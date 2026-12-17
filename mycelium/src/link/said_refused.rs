@@ -1,0 +1,24 @@
+//! What an end has said in its log of the asks it refused while its
+//! link stands, which `mod.rs` keeps apart from itself for its
+//! length. The other end chooses how often it asks, so the log says
+//! each reason an ask is refused for once a link, and of the
+//! arrivals refused as they are weighed no more than a few.
+
+/// What an end has said in its log of the asks it refused while its
+/// link stands, each kind of ask by itself.
+#[derive(Default)]
+pub(super) struct SaidRefused {
+    /// The reasons it has said it refused an ask after an arrival
+    /// or a regrow, each a bit ([`super::End::unbegun`],
+    /// [`super::End::regrow`]).
+    pub(super) once: u8,
+    /// How many arrivals weighed before their carries it has said
+    /// it refused ([`super::End::weigh`]).
+    pub(super) weigh: u8,
+    /// The reasons it has said it refused an ask how sessions
+    /// stand or what they use, each a bit ([`super::End::stands`]).
+    pub(super) stands: u8,
+    /// The reasons it has said it refused a secret's value, each a
+    /// bit ([`super::End::secret`]).
+    pub(super) secret: u8,
+}

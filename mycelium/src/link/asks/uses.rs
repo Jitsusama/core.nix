@@ -22,7 +22,7 @@ use crate::wire::{Reply, Request, Stands, UsesOn};
 /// Why an end refuses the other end's ask what sessions use, each a
 /// bit of those it has said in its log while its link stands, kept
 /// beside those of an ask how sessions stand
-/// (`End::stands_refused`), whose bits are below these: nothing
+/// (`SaidRefused::stands`), whose bits are below these: nothing
 /// proved the other end.
 const UNPROVED: u8 = 8;
 
@@ -138,8 +138,8 @@ impl<S: Store> End<S> {
         let node = match node {
             Ok(node) => node,
             Err((reason, why)) => {
-                if self.stands_refused & reason == 0 {
-                    self.stands_refused |= reason;
+                if self.said_refused.stands & reason == 0 {
+                    self.said_refused.stands |= reason;
                     said!(
                         "{} asked what sessions use here, refused: {why}; said once a reason \
                          while this link stands",
