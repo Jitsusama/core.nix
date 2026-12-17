@@ -15,7 +15,6 @@ import { messageOf } from "../../../lib/internal/carry/message.ts";
 import { singleFlight } from "../../../lib/internal/process/single-flight.ts";
 import { lastRun, restingLine } from "../../../lib/internal/session/ending.ts";
 import { firstPromptPending } from "../../../lib/internal/session/first-prompt.ts";
-import { namesLanding } from "../../../lib/internal/session/landings.ts";
 import {
 	askWake,
 	askWakeForMessage,
@@ -118,7 +117,6 @@ import {
 	delivered,
 	type Heeded,
 	LEFT_MS,
-	ledBy,
 	type MeshState,
 	STOPPED,
 } from "./mesh.ts";
@@ -429,38 +427,12 @@ export function createHearing(m: MeshState, f: Handing) {
 		};
 		const self: Self = { addresses: m.peer.addresses, ...senderIdentity() };
 		const listener = m.peer.listener;
-		// Every address the orchestrator signs with, so a pivot under
-		// either its quest's or its session's is known as its own.
-		const orchestrator = m.peer.orchestratedBy
-			? addressesOf(m.peer.orchestratedBy)
-			: undefined;
 		const read = (id: string) => m.transport.read(id);
 		const everyone = m.presences.all();
 		const stopped = messages.map((message) =>
 			isStopped(message, m.peer?.stops ?? [], everyone),
 		);
 		const answering = messages.map((message) => answers(message, read, self));
-		// What an orchestrator can read from a sender's presence rather than
-		// its message: only an orchestrator is spared, since only it is sent
-		// status (RSCH-20261031-GUDOJV, piece 1).
-		const restating = messages.map(
-			(message) =>
-				m.peer?.orchestrates !== undefined &&
-				message.intent === "fyi" &&
-				namesLanding(
-					message.text,
-					everyone.find((one) => one.addresses.includes(message.from))
-						?.landings ?? [],
-				),
-		);
-		const led = messages.map(
-			(message) =>
-				routedFor.orchestrates !== undefined &&
-				ledBy(
-					everyone.find((one) => one.addresses.includes(message.from)),
-					routedFor.addresses,
-				),
-		);
 		const asked = messages.map(
 			(message) =>
 				answersQuestion(message, read, self) ||
@@ -539,9 +511,6 @@ export function createHearing(m: MeshState, f: Handing) {
 				...(awaiting[at] ? { awaits: true } : {}),
 				askedEach: asksEach(message, listener),
 				now: Date.now(),
-				...(restating[at] ? { restates: true } : {}),
-				...(led[at] ? { led: true } : {}),
-				...(orchestrator ? { orchestrator } : {}),
 				...(concerns[at] ? { concern: concerns[at] } : {}),
 			});
 			// What a starting peer catches up on rides the first prompt. A
