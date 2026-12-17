@@ -103,6 +103,10 @@ let
     osConfig.jitsusama.call-transcripts.summarizerModel
       or (pkgs.callPackage ./summarizer-smaller.nix { });
   smallerModel = osConfig.jitsusama.call-transcripts.summarizerSmallerModel or null;
+  # The least memory free a room's making begins with, which the
+  # machine names (nixos.nix) and holds root's makings to as well; an
+  # account on no such machine is told none, and holds none back.
+  leastFree = osConfig.jitsusama.call-transcripts.summarizerLeastFree or null;
   # The program the daemon asks a summary's questions of, which runs in
   # a group of its own held to a soft bar (barred.nix says why).
   summarizer =
@@ -210,6 +214,9 @@ in
         # (nixos.nix); on an account whose machine has no such socket the
         # summarizer finds none and asks its own groups.
         "SUMMARIZER_ROOM=/run/summarizer-room.sock"
+      ]
+      ++ lib.optional (leastFree != null) "SUMMARIZER_LEAST_FREE=${toString leastFree}"
+      ++ [
         "LD_LIBRARY_PATH=${lib.makeLibraryPath [ pkgs.level-zero ]}"
         "OPENVINO_TOKENIZERS_PATH_GENAI=${dictation.openvino-tokenizers}/lib/libopenvino_tokenizers.so"
         "OV_NPU_LOG_LEVEL=LOG_ERROR"

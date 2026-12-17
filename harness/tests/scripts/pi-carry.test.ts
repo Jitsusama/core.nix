@@ -130,7 +130,7 @@ function filesHolding(dir: string, secret: string): string[] {
 }
 
 describe("pi-carry", () => {
-	it("carries a quest's resting session on one machine, and arrives with it on another", async () => {
+	it("carries a hypha's resting session on one machine, and arrives with it on another", async () => {
 		const cache = folder(made, "cache");
 		const from = await leaving(cache);
 		const to = machine("arriving", cache);
@@ -360,7 +360,7 @@ describe("pi-carry", () => {
 			"an orchestrator",
 			"WCJQSG",
 			"by WCJQSG",
-			"the orchestrator above its quest",
+			"the orchestrator above its hypha",
 		],
 		[
 			"the node of the machine it left",
@@ -376,7 +376,7 @@ describe("pi-carry", () => {
 		],
 		// On a quest it goes by its quest's address, which the node stamps.
 		[
-			"the session itself, by its quest's address",
+			"the session itself, by its hypha's address",
 			"CARRY3",
 			"at its own asking",
 			"this session asked to be carried itself",
@@ -663,7 +663,7 @@ describe("pi-carry", () => {
 
 		expect(asked.code).toBe(64);
 		expect(asked.lines).toEqual([
-			{ kind: "failed", why: expect.stringContaining("Say which quest") },
+			{ kind: "failed", why: expect.stringContaining("Say which hypha") },
 		]);
 	});
 

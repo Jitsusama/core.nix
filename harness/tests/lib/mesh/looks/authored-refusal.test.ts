@@ -38,7 +38,7 @@ describe("refusing a look for who wrote its change", () => {
 
 	it("refuses a change this session or its quest proposed", () => {
 		expect(OWN_CHANGE_REFUSED).toBe(
-			`This session or its quest proposed that change. ${OWN}`,
+			`This session or its hypha proposed that change. ${OWN}`,
 		);
 	});
 

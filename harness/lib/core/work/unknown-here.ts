@@ -32,11 +32,11 @@ import { touches } from "./node-frees.ts";
 
 /** Why not, where no claim lets idle rules take any tree this run. */
 export const HERE_NONE_LET_GO =
-	"no claim lets idle rules take any tree this run, so which is a quest's newest can't be told";
+	"no claim lets idle rules take any tree this run, so which is a hypha's newest can't be told";
 
 /** Why not, where its quests keep it from idle rules while letting others go. */
 export const HERE_NEWEST =
-	"no live quest lets idle rules take it, as none does its repository's newest tree";
+	"no live hypha lets idle rules take it, as none does its repository's newest tree";
 
 /** Why none is asked of, where the run took it by the rules that stand. */
 export const HERE_WENT = "this run took it by the rules that stand";

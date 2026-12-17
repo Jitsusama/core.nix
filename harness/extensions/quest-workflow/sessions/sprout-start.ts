@@ -599,7 +599,7 @@ function seedLog(
 /** What a session whose sprout's quest has ended is told, naming it. */
 const endedSaid = (id: string): string =>
 	started(
-		`This session was sprouted for quest ${id}, which has since ended, so its work is done. Take on nothing new; say so in a line.`,
+		`This session was sprouted for hypha ${id}, which has since ended, so its work is done. Take on nothing new; say so in a line.`,
 	);
 
 /**
@@ -724,23 +724,23 @@ function joinedMark(alias: { type: string; value: string }): {
 }
 
 /** What a made quest's missing mark costs a replay of its sprout. */
-const UNFOUND = "a replay of it may not find this quest and make another";
+const UNFOUND = "a replay of it may not find this hypha and make another";
 
 /** What a made quest's missing link mark costs the next sprout of its link. */
 const LINK_UNFOUND =
-	"the next sprout of its link may not find this quest and make another";
+	"the next sprout of its link may not find this hypha and make another";
 
 /** What a joined quest's missing mark costs a replay of its sprout. */
 const RESTARTED =
-	"a replay of it after this quest ends may start its work again";
+	"a replay of it after this hypha ends may start its work again";
 
 /** What a split its quest doesn't record costs the node's forage. */
 const UNSPLIT =
-	"the cell it split from isn't recorded on the quest, so the map can't draw the split";
+	"the cell it split from isn't recorded on the hypha, so the map can't draw the split";
 
 /** What a need its quest doesn't record costs the node's forage. */
 const UNSERVED =
-	"the need it serves isn't recorded on the quest, so the node can't say whose need its cell serves";
+	"the need it serves isn't recorded on the hypha, so the node can't say whose need its cell serves";
 
 /**
  * What became of a mark: written; refused, by the alias verb's answer

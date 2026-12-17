@@ -24,7 +24,7 @@
  * A machine has one ask waiting at a time, and none for an item and
  * command Joel said no to from it within the hour: the bounds a session
  * holds itself to, kept here as well since nothing on the other machine
- * can be relied on to keep them (room-ask-bounds.ts).
+ * can be relied on to keep them (machine-ask-bounds.ts).
  */
 
 import { existsSync } from "node:fs";
@@ -35,7 +35,7 @@ import {
 	fileWithinBounds,
 	keepNo,
 	whatAsked,
-} from "./room-ask-bounds.ts";
+} from "./machine-ask-bounds.ts";
 import {
 	answerOf,
 	asksAnswered,
@@ -50,7 +50,7 @@ import {
 import { waitForAnswer } from "./secret-wait.ts";
 
 /** The kind a want carrying an ask says it is. */
-export const ROOM_ASK_KIND = "secret-ask";
+export const MACHINE_ASK_KIND = "secret-ask";
 
 /** How long an ask waits on Joel before the daemon ends it. */
 const WAITS_MS = 10 * 60 * 1000;
@@ -69,7 +69,7 @@ const ASK_FIELDS: ReadonlySet<string> = new Set([
 ]);
 
 /** What a session on another machine asks for. */
-export interface RoomAsk {
+export interface MachineAsk {
 	/** The 1Password reference, `op://<vault>/<item>/<field>`. */
 	readonly item: string;
 	/** The command, as words. */
@@ -83,7 +83,7 @@ export interface RoomAsk {
 }
 
 /** How an ask from another machine ended, as that machine is told. */
-export interface RoomAnswer {
+export interface MachineAnswer {
 	/** ran, refused, expired, failed, stopped, unanswered, or another the daemon names. */
 	readonly state: string;
 	/** The command's exit code; null when it was stopped at its limit. */
@@ -100,7 +100,7 @@ export interface RoomAnswer {
 export const REFUSED_UNSEEN = "refused before it reached Joel: ";
 
 /** An ask refused here, before it reached Joel, and why. */
-function refused(why: string): RoomAnswer {
+function refused(why: string): MachineAnswer {
 	return { state: "refused", why: `${REFUSED_UNSEEN}${why}` };
 }
 
@@ -111,9 +111,9 @@ function refused(why: string): RoomAnswer {
  * ask to (the reference's form, the variable's name, the minutes) is
  * `putAsk`'s to refuse, as it is a local ask's.
  */
-export function roomAskOf(
+export function machineAskOf(
 	body: string,
-): RoomAsk | { readonly refused: string } {
+): MachineAsk | { readonly refused: string } {
 	let said: unknown;
 	try {
 		said = JSON.parse(body);
@@ -121,8 +121,8 @@ export function roomAskOf(
 		// Whatever it is, it isn't an ask.
 		return { refused: "the ask isn't JSON" };
 	}
-	if (!isRecord(said) || said.kind !== ROOM_ASK_KIND) {
-		return { refused: `the ask isn't of kind ${ROOM_ASK_KIND}` };
+	if (!isRecord(said) || said.kind !== MACHINE_ASK_KIND) {
+		return { refused: `the ask isn't of kind ${MACHINE_ASK_KIND}` };
 	}
 	if (Object.keys(said).some((field) => !ASK_FIELDS.has(field))) {
 		return { refused: "the ask holds a field no ask has" };
@@ -192,19 +192,19 @@ export interface Filing {
  * nothing, where the body is no ask, the machine isn't named as a host
  * is, nothing answers asks here, the machine already has an ask waiting, or Joel said no to
  * the same item and command from it within the hour
- * (room-ask-bounds.ts); each says why. The ask is taken back when the wait ends,
+ * (machine-ask-bounds.ts); each says why. The ask is taken back when the wait ends,
  * however it ends. A wait stopped once Joel had said yes says so, and
  * says the answer where the command had already ended, since by then
  * the item was released whatever the caller went on to do.
  */
-export async function fileRoomAsk(
+export async function fileMachineAsk(
 	body: string,
 	at: Filing,
-): Promise<RoomAnswer> {
+): Promise<MachineAnswer> {
 	if (!namesAMachine(at.machine)) {
 		return refused("the machine it's from isn't named as a host is");
 	}
-	const ask = roomAskOf(body);
+	const ask = machineAskOf(body);
 	if ("refused" in ask) return refused(ask.refused);
 	const runtime = at.runtimeDir;
 	if (!(runtime && asksAnswered(runtime))) {
@@ -271,7 +271,7 @@ export async function fileRoomAsk(
 			if (answer.state === "ran") at.released?.();
 			// Kept before the ask is taken back, so no re-ask finds neither.
 			// One that couldn't be kept is left lying, where it says Joel's
-			// no for the hour itself (room-ask-bounds.ts), and the answer is
+			// no for the hour itself (machine-ask-bounds.ts), and the answer is
 			// still his: the other machine holds itself to it too. A refusal
 			// the daemon made before he saw a line is no no of his: nothing
 			// is kept for it, and the next ask reaches him.
@@ -299,12 +299,12 @@ export async function fileRoomAsk(
 export const NO_UNKEPT =
 	"Joel's no couldn't be kept beside the asks, so the answered ask is left among them to say it for the hour";
 
-/** How `pi-room-ask` is asked, said on `--help`. */
-export const ROOM_ASK_HELP = `pi-room-ask: files a secret ask a session on another machine sent, on this one.
+/** How `pi-machine-ask` is asked, said on `--help`. */
+export const MACHINE_ASK_HELP = `pi-machine-ask: files a secret ask a session on another machine sent, on this one.
 
-  pi-room-ask file --from MACHINE [--session ADDRESS] [--quest ID --quest-title TITLE] [--told PROGRAM]
+  pi-machine-ask file --from MACHINE [--session ADDRESS] [--quest ID --quest-title TITLE] [--told PROGRAM]
 
-The ask is read from stdin: JSON of kind ${ROOM_ASK_KIND} with item, argv (a
+The ask is read from stdin: JSON of kind ${MACHINE_ASK_KIND} with item, argv (a
 list of words), why, given and minutes. It is put to Joel marked as from
 MACHINE, and its command runs here in an empty folder, this machine's home
 out of reach. One line of JSON says how it ended: state, exit, output
@@ -325,8 +325,8 @@ refused here, unseen.
 It exits 0 when the command ran, 1 when it didn't, and 2 when asked wrongly.
 `;
 
-/** What `pi-room-ask` was asked to do. */
-export type RoomAskAsked =
+/** What `pi-machine-ask` was asked to do. */
+export type MachineAskAsked =
 	| { readonly help: true }
 	| { readonly wrong: string }
 	| {
@@ -337,7 +337,7 @@ export type RoomAskAsked =
 			readonly told?: string;
 	  };
 
-/** The options `pi-room-ask file` takes, each with one value. */
+/** The options `pi-machine-ask file` takes, each with one value. */
 const OPTIONS: ReadonlySet<string> = new Set([
 	"--from",
 	"--session",
@@ -347,12 +347,12 @@ const OPTIONS: ReadonlySet<string> = new Set([
 ]);
 
 /**
- * What `pi-room-ask`'s words ask for: help, a filing with where the ask
+ * What `pi-machine-ask`'s words ask for: help, a filing with where the ask
  * came from, or what is wrong with them. Nothing is guessed: a word it
  * doesn't know, an option said twice or without its value, and a quest
  * with no title are each wrong.
  */
-export function roomAskAsked(words: readonly string[]): RoomAskAsked {
+export function machineAskAsked(words: readonly string[]): MachineAskAsked {
 	if (words.includes("--help") || words.includes("-h")) return { help: true };
 	const [verb, ...rest] = words;
 	if (verb !== "file") {
@@ -398,12 +398,12 @@ export function roomAskAsked(words: readonly string[]): RoomAskAsked {
  * of its release: the reference as it was asked, never a value.
  */
 export function itemAsked(body: string): string | undefined {
-	const ask = roomAskOf(body);
+	const ask = machineAskOf(body);
 	return "refused" in ask ? undefined : ask.item;
 }
 
 /** An answer as the other machine is told it: its fields and nothing more. */
-function answerSaid(answer: SecretAnswer): RoomAnswer {
+function answerSaid(answer: SecretAnswer): MachineAnswer {
 	return {
 		state: answer.state,
 		...(answer.exit === undefined ? {} : { exit: answer.exit }),

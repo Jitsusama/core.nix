@@ -313,7 +313,7 @@ describe("a carried session's waiting items, where it lands", () => {
 		expect(kept[0]?.title).not.toMatch(/[\n\u202e]/);
 		expect(kept[0]?.why).not.toMatch(/\n/);
 		expect(left).toEqual([
-			`Of the 3 its done file says session ${SESSION} has waiting on its person, 1 is kept on kestrel. 2 read as no item of the quest it arrived for. An item neither kept nor standing there is said by no session on kestrel and stands on the machine it left until its session says it again with mesh_wait.`,
+			`Of the 3 its done file says session ${SESSION} has waiting on its person, 1 is kept on kestrel. 2 read as no item of the hypha it arrived for. An item neither kept nor standing there is said by no session on kestrel and stands on the machine it left until its session says it again with mesh_wait.`,
 		]);
 	});
 

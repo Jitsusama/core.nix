@@ -86,7 +86,7 @@ describe("the count of the person's lines, asked by a session", () => {
 		expect(text).toContain(
 			`By the record kept on this machine, between ${at(NOON)} and ${at(NOON + 2 * MINUTE)} the person said 2 lines to 1 session.`,
 		);
-		expect(text).toContain(`- ${sessionAddress(ALPHA)} on no quest: 2 lines`);
+		expect(text).toContain(`- ${sessionAddress(ALPHA)} on no hypha: 2 lines`);
 		expect(text).not.toContain(SECRET);
 		expect(text).not.toContain("saturn");
 	});

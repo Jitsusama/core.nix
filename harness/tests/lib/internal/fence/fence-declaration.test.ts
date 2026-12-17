@@ -235,6 +235,6 @@ describe("the declaration said", () => {
 		expect(
 			declarationSaid({ kind: "strict", from: "quest" }, "strict"),
 			"strict handed and claimed",
-		).toBe("It runs strict, as its quest declares.");
+		).toBe("It runs strict, as its hypha declares.");
 	});
 });

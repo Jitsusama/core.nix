@@ -91,6 +91,8 @@ const SCRIPT_MODULES: Record<string, () => Promise<unknown>> = {
 	"scripts/pi-fence.ts": () => import("../../../scripts/pi-fence.ts"),
 	"scripts/pi-here.ts": () => import("../../../scripts/pi-here.ts"),
 	"scripts/pi-host.mjs": () => import("../../../scripts/pi-host.mjs"),
+	"scripts/pi-machine-ask.ts": () =>
+		import("../../../scripts/pi-machine-ask.ts"),
 	"scripts/pi-recall.ts": () => import("../../../scripts/pi-recall.ts"),
 	"scripts/pi-record.ts": () => import("../../../scripts/pi-record.ts"),
 	"scripts/pi-room-ask.ts": () => import("../../../scripts/pi-room-ask.ts"),

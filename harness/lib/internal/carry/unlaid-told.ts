@@ -35,7 +35,7 @@ const MOST_OF_WHY = 1000;
 
 /** What it costs the session, and what it does about it. */
 const COST =
-	"Unless this machine holds those READMEs already, in its own quests or as an earlier carry laid them, it is in no orchestration here: it is given no standing rules of an orchestrator and hears no group of one, whatever it had where it left. Carry on where you left off, and say so to the session that led it or to the person where it matters to what they do next.";
+	"Unless this machine holds those READMEs already, in its own hyphae or as an earlier carry laid them, it is in no orchestration here: it is given no standing rules of an orchestrator and hears no group of one, whatever it had where it left. Carry on where you left off, and say so to the session that led it or to the person where it matters to what they do next.";
 
 /** What became of the steer: given as a file, withheld, or why it failed. */
 export type UnlaidTold =
@@ -61,7 +61,7 @@ export function tellUnlaid(
 	if (answered) return { told: "withheld" };
 	try {
 		const file = giveSteer(root, sessionAddress(session), {
-			text: `This session arrived here, and the READMEs of the quests above its own weren't laid. ${cutMiddle(oneLine(why), MOST_OF_WHY)} ${COST}`,
+			text: `This session arrived here, and the READMEs of the hyphae above its own weren't laid. ${cutMiddle(oneLine(why), MOST_OF_WHY)} ${COST}`,
 			from: FROM_MACHINE,
 			by: PI_CARRY,
 			at: new Date().toISOString(),

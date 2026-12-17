@@ -81,7 +81,7 @@ describe("a hub from use", () => {
 		);
 
 		expect(above).toMatchObject({
-			none: expect.stringContaining("no live cell on a quest above it"),
+			none: expect.stringContaining("no live cell on a hypha above it"),
 		});
 	});
 
@@ -138,7 +138,7 @@ describe("a hub from use", () => {
 
 		expect(above).toEqual({
 			none: expect.stringContaining(
-				"no live cell on a quest above it has a tie",
+				"no live cell on a hypha above it has a tie",
 			),
 		});
 	});
@@ -288,7 +288,7 @@ describe("a hub from use", () => {
 
 		expect(above).toEqual({
 			none: expect.stringContaining(
-				"no live cell on a quest above it has a tie",
+				"no live cell on a hypha above it has a tie",
 			),
 		});
 	});
@@ -512,7 +512,7 @@ describe("a hub from use", () => {
 		const above = hubFromUse(top, [top, root], [tie("ROOT01", 9)]);
 
 		expect(above).toEqual({
-			none: "no orchestrator is above this peer's quest, QEST-20261021-7M6JKG, and no quest is above it to find a hub from use in",
+			none: "no orchestrator is above this peer's hypha, QEST-20261021-7M6JKG, and no hypha is above it to find a hub from use in",
 		});
 	});
 
@@ -521,7 +521,7 @@ describe("a hub from use", () => {
 
 		expect(above).toMatchObject({
 			none: expect.stringMatching(
-				/^no orchestrator is above this peer's quest, QEST-20261021-7M6JKG, and no ties came from the node \(none answered in time, or it keeps none\)/,
+				/^no orchestrator is above this peer's hypha, QEST-20261021-7M6JKG, and no ties came from the node \(none answered in time, or it keeps none\)/,
 			),
 		});
 	});
@@ -530,7 +530,7 @@ describe("a hub from use", () => {
 		const loose = cell("s", ["7M6JKG"], []);
 
 		expect(hubFromUse(loose, [loose, root], [tie("ROOT01", 9)])).toMatchObject({
-			none: expect.stringContaining("on no quest"),
+			none: expect.stringContaining("on no hypha"),
 		});
 	});
 });

@@ -818,7 +818,7 @@ export function localPeer(at: Surroundings): Peer {
 		} = want;
 		return {
 			...standing,
-			said: `kept home with ${keptQuest ?? "its quest"}`,
+			said: `kept home with ${keptQuest ?? "its hypha"}`,
 		};
 	};
 	/** Whether the step it is on was said on a quest kept home. */
