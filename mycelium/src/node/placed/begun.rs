@@ -377,18 +377,15 @@ impl<S: Store> Shared<S> {
             });
         }
         // Whether it runs within the launcher this machine declares, which
-        // may run it as another account than the node's.
-        let mut launched = false;
+        // may run it as another account than the node's, and where that
+        // is declared, which its holder is told.
+        let (mut launched, mut follows) = (false, None);
         let judged = judged_by(&asked.command, pi_fences_itself);
         let within = held_within(fences, fence, (&judged, &agent), |kind| {
             launched = true;
-            crate::declared::launcher(&self.declared, kind, &self.runs.declarers).map_err(|why| {
-                if raised {
-                    format!("{machine}{LAUNCHER_REFUSED}unfenced: {UNFENCED_APART}{why}")
-                } else {
-                    format!("{machine}{LAUNCHER_REFUSED}{kind}: {why}")
-                }
-            })
+            let (words, read) = self.declared_now(kind, (&machine, raised))?;
+            follows = Some(read);
+            Ok(words)
         })?;
         // Where sessions run apart, only a launcher runs a start as their
         // account, so one none took would run as this node's own, which
@@ -461,6 +458,7 @@ impl<S: Store> Shared<S> {
         // Last of all, so an asker that hung up while this start
         // waited for room or for its turn has no holder begun.
         self.asker_stands(&asked, &machine)?;
+        let within = hold::launcher::Launched { within, follows };
         let told = (within, self.tells_its_realm(asked.command));
         let (held, holder) = (self.holds(starter, folder.clone(), told, how, tree)).await?;
         // Said beside the hold, so what it reads on the worker socket is
@@ -488,6 +486,29 @@ impl<S: Store> Shared<S> {
             tree: self.tree_said(&held),
             ..Started::held_on(machine, held, attach)
         })))
+    }
+
+    /// The launcher this machine declares for the fence `kind` now, and
+    /// where it is declared, which the holder of a hold begun within it
+    /// is told, so each start of its program runs within the one
+    /// declared by then ([`hold::launcher`]).
+    ///
+    /// # Errors
+    ///
+    /// Why `machine`, this one, starts nothing within it, said as a
+    /// start `raised` from no fence is where it was.
+    fn declared_now(
+        &self,
+        kind: crate::declared::Kind,
+        (machine, raised): (&str, bool),
+    ) -> Result<(Vec<String>, hold::launcher::Follows), String> {
+        hold::launcher::Follows::read(&self.declared, kind, &self.runs.declarers).map_err(|why| {
+            if raised {
+                format!("{machine}{LAUNCHER_REFUSED}unfenced: {UNFENCED_APART}{why}")
+            } else {
+                format!("{machine}{LAUNCHER_REFUSED}{kind}: {why}")
+            }
+        })
     }
 }
 

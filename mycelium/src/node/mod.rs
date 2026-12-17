@@ -22706,7 +22706,7 @@ impl<S: Store> Shared<S> {
         &self,
         starter: Arc<Starter>,
         begins: PathBuf,
-        (within, command): (Vec<String>, Vec<String>),
+        (within, command): (hold::launcher::Launched, Vec<String>),
         (exactly, none_joined): (bool, bool),
         tree: Option<tree_again::Tree>,
     ) -> Result<(String, Option<(u32, Option<String>)>), String> {
@@ -22731,7 +22731,7 @@ impl<S: Store> Shared<S> {
                     .and_then(|holder| asker::started_as(&processes, holder));
                 (holder, since)
             };
-            let (id, told) = (hold::new_id(), (within.as_slice(), command.as_slice()));
+            let (id, told) = (hold::new_id(), (&within, command.as_slice()));
             let unkept = tree.as_ref().and_then(|tree| {
                 let error = kept.say_tree(&id, tree).err()?;
                 Some(format!(
@@ -22742,7 +22742,7 @@ impl<S: Store> Shared<S> {
                 ))
             });
             let ends = (reads, Some(ends));
-            let held = starter.start_ending(id.clone(), &realm, &begins, told, (true, how), ends);
+            let held = starter.start_within(id.clone(), &realm, &begins, told, (true, how), ends);
             if held.is_err() {
                 kept.unsay_tree(&id);
             }

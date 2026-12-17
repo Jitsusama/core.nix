@@ -28,6 +28,7 @@ use mycelium::guarded::{Guarded, Guards, Kept};
 use mycelium::hold::attach::{ended_line, gone_before_joining};
 use mycelium::hold::environment::ServiceManager;
 use mycelium::hold::journal::{Broke, SystemJournal};
+use mycelium::hold::launcher::{Follows, Launcher};
 use mycelium::hold::start::{Scope, Starter};
 use mycelium::lend::lender::{LENDS_DRAIN_WITHIN, Lender};
 use mycelium::link::dial::{Connection, Dial as _, Held, KEYS_MOST, Program, Ssh, Way};
@@ -189,7 +190,7 @@ mod held_own;
 use held_own::own_held;
 #[path = "main/held_within.rs"]
 mod held_within;
-use held_within::{Within, held_through, within};
+use held_within::{Within, follows, held_through, within};
 #[path = "main/keeps.rs"]
 mod keeps;
 use keeps::{WAYS, keeps};
@@ -1356,6 +1357,10 @@ enum Action {
         /// first and every one after a park, as a JSON list of its words.
         #[arg(long, value_parser = within)]
         within: Option<Within>,
+        /// Where that launcher is declared, in JSON, so each start runs
+        /// within the one declared by then.
+        #[arg(long, requires = "within", value_parser = follows)]
+        within_follows: Option<Follows>,
         /// Says the session its program resumes has had no terminal
         /// joined since it began, as the node starting it read of the
         /// session's last hold, so its record says no time a last one
@@ -4137,6 +4142,7 @@ fn run(realm: Option<String>, socket: Option<PathBuf>, action: Action) -> io::Re
             login,
             kit,
             within,
+            within_follows,
             never_joined,
             no_echo,
             command,
@@ -4146,11 +4152,12 @@ fn run(realm: Option<String>, socket: Option<PathBuf>, action: Action) -> io::Re
             }
             let within = within.map(|Within(words)| words).unwrap_or_default();
             let through = held_through(&within, login, &realm, kit.as_deref());
+            let launcher = within_follows.map_or_else(Launcher::as_begun, Launcher::following);
             hold_here(
                 &realm,
                 &id,
                 &folder,
-                &through,
+                (&through, &launcher),
                 &command,
                 (never_joined, no_echo),
                 &socket,
@@ -8899,7 +8906,8 @@ fn enter_exactly(folder: &Path) -> io::Result<()> {
 }
 
 /// Holds `command` here as the session `id`, in `folder`, each start of
-/// it inside the words `through` ([`held_through`]), until its scope's
+/// it inside the words `through` ([`held_through`]), their launcher
+/// read anew by `launcher`, until its scope's
 /// stop tells it to end, asking the node at `node` for a turn
 /// first when it resumes a session, and keeping how long each resume
 /// took in the node's timings, where the machine's name reads. Where
@@ -8909,7 +8917,7 @@ fn hold_here(
     realm: &str,
     id: &str,
     folder: &Path,
-    through: &[String],
+    (through, launcher): (&[String], &Launcher),
     command: &[String],
     (never_joined, no_echo): (bool, bool),
     node: &Path,
@@ -8940,16 +8948,20 @@ fn hold_here(
             machine,
         }),
     };
-    be_holder(&holding, first)
+    be_holder(&holding, (launcher, first))
 }
 
 /// Is the holder `hold` starts: in a session of its own, so the window it
 /// was started from never hangs up on it, saying `held` once a terminal
 /// can join, or why it can't. Its program's `first` start finds the
-/// echo as it was told.
-fn be_holder(holding: &hold::holder::Holding<'_>, first: hold::holder::Echo) -> io::Result<()> {
+/// echo as it was told, and each start runs within what `launcher`
+/// reads then.
+fn be_holder(
+    holding: &hold::holder::Holding<'_>,
+    (launcher, first): (&Launcher, hold::holder::Echo),
+) -> io::Result<()> {
     rustix::process::setsid()?;
-    let held = runtime()?.block_on(hold::holder::hold(holding, first, |_| {
+    let held = runtime()?.block_on(hold::holder::hold(holding, launcher, first, |_| {
         let mut out = io::stdout();
         writeln!(out, "held")?;
         out.flush()?;

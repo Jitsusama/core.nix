@@ -32,6 +32,7 @@ use tokio::task::JoinSet;
 
 use super::environment::Environment;
 use super::journal::{Ended, How, Journal, TooOften};
+use super::launcher::Launcher;
 use super::modes::Modes;
 use super::named::{seat, standing};
 use super::outcome::{self, Outcome, Tail};
@@ -539,7 +540,9 @@ fn on_end(
 /// one. Its `first` start finds the terminal's echo as whoever started
 /// the holder said ([`Echo`]). `ready` is told what is held once a terminal can join it. Each
 /// start of the program has the person's environment as it is then, over
-/// the one the holder was started with. The program is told its realm in `MYCELIUM_REALM`, whatever realm the
+/// the one the holder was started with, and runs within the `launcher`
+/// its machine declares then, where the holder was told where that is
+/// declared ([`Launcher::through`]). The program is told its realm in `MYCELIUM_REALM`, whatever realm the
 /// environment it was held from said, its id in `MYCELIUM_HELD`, the file that wakes it once
 /// parked in `MYCELIUM_WAKE`, the file it may name its next command in
 /// as it parks in `MYCELIUM_AGAIN`, and the file it may say where its
@@ -569,6 +572,7 @@ fn on_end(
 )]
 pub async fn hold(
     holding: &Holding<'_>,
+    launcher: &Launcher,
     first: Echo,
     ready: impl FnOnce(&Held) -> io::Result<()>,
 ) -> io::Result<Option<i32>> {
@@ -589,7 +593,8 @@ pub async fn hold(
     // The holder keeps the terminal's other end, so a parked program's
     // terminal outlives it and the program starts again on the same one.
     let start = |command: &[String], size: Size, woke: Option<Woke>| {
-        end.start(starting(holding, command, &files, woke)?, size)
+        let through = launcher.through(holding.id, holding.through);
+        end.start(starting(holding, &through, command, &files, woke)?, size)
             .map_err(|error| not_started(holding.folder, error))
     };
     let running = |child: &tokio::process::Child| child.id().unwrap_or_default();
@@ -2406,7 +2411,7 @@ mod tests {
         holding: &Holding<'_>,
         ready: impl FnOnce(&Held) -> io::Result<()>,
     ) -> io::Result<Option<i32>> {
-        super::hold(holding, Echo::AsOpened, ready).await
+        super::hold(holding, &Launcher::as_begun(), Echo::AsOpened, ready).await
     }
 
     /// The size of the window each test joins with. The tests that ask

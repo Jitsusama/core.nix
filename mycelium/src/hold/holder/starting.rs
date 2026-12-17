@@ -39,11 +39,14 @@ pub(super) fn not_started(folder: &Path, error: io::Error) -> io::Error {
     )
 }
 
-/// How `command` starts, as `holding` says, told its wake, next-command
+/// How `command` starts, as `holding` says and inside the words
+/// `through`, its holding's as they read for this start
+/// ([`hold::launcher::Launcher::through`]), told its wake, next-command
 /// and steers files, and whether nobody is sure to watch it, by what
 /// `woke` it if anything did.
 pub(super) fn starting(
     holding: &Holding<'_>,
+    through: &[String],
     command: &[String],
     files: &Files,
     woke: Option<Woke>,
@@ -52,7 +55,7 @@ pub(super) fn starting(
     // end in the person's login shell: a terminal's hold has none.
     let by_the_node = !holding.through.is_empty();
     let unwatched = began::said(by_the_node, woke, turn::resumed(command).is_some());
-    let words: Vec<&String> = holding.through.iter().chain(command).collect();
+    let words: Vec<&String> = through.iter().chain(command).collect();
     let Some((program, arguments)) = words.split_first() else {
         return Err(io::Error::other("there is nothing to start"));
     };

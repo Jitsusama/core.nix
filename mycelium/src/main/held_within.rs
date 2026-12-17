@@ -3,6 +3,7 @@
 
 use std::path::Path;
 
+use mycelium::hold::launcher::Follows;
 use mycelium::hold::start::login_shell;
 
 /// The words a held program starts inside: a login shell, for a hold a
@@ -36,4 +37,12 @@ pub(super) fn within(said: &str) -> Result<Within, String> {
         return Err(format!("{said:?} names no launcher"));
     }
     Ok(Within(words))
+}
+
+/// Where a launcher is declared, as `said` says it in JSON: what the
+/// node that begins a hold within one tells its holder beside the
+/// launcher's words, which reads it there again as each start begins.
+pub(super) fn follows(said: &str) -> Result<Follows, String> {
+    serde_json::from_str(said)
+        .map_err(|error| format!("{said:?} doesn't say where a launcher is declared: {error}"))
 }
