@@ -35,7 +35,7 @@ parts live; it does not name every file.
 | `src/state/paths.rs`      | a path as those files keep it, and as the status tells it |
 | `src/sizes.rs`            | what surveys sized, by each entry's stamp, kept on disk  |
 | `src/uses_kept.rs`        | what uses each source, kept whole and by what changed since |
-| `src/walked.rs`, `walked/opened.rs`, `walked/bulk.rs`, `walked/records.rs`, `walked/stat.rs` | a disk with no trees, counted by walking its classes' roots |
+| `src/walked.rs`, `walked/opened.rs`, `walked/bulk.rs`, `walked/records.rs`, `walked/roots.rs`, `walked/stat.rs` | a disk with no trees, counted by walking its classes' roots |
 | `src/uses_kept/tests.rs`  | that keeping's cases, which read its private parts       |
 | `src/uses_kept/tests/edges.rs` | its cases at the edges: what is said, and what no guard writes |
 | `src/marks.rs`            | the targets each walk of a root found, kept for the marks |
@@ -4038,9 +4038,8 @@ a folder at a time and lays every file's bytes to the class whose root is neares
 `src/walked.rs` holds the walk and `src/walked/opened.rs` the machine's own folders, opened
 through no link. A Mac's reading of a folder is in `src/walked/bulk.rs`, parsed by
 `src/walked/records.rs`, and a Linux machine's in `src/walked/stat.rs`. Such a disk is counted
-only when asked: no guard counts one by night. A walk holds no lock, so two asked at once both
-run and the later is kept; and where the night counts a Btrfs disk beside it, a walked count is
-let go thirty days on, as any disk's not counted since is.
+only when asked: no guard counts one by night. Where the night counts a Btrfs disk beside it,
+a walked count is let go thirty days on, as any disk's not counted since is.
 
 - **What a file takes.** One call to macOS answers for many entries of a folder: what each file
   takes of the disk, what of that it holds alone, and which clone it is a copy of, which no stat
@@ -4050,10 +4049,8 @@ let go thirty days on, as any disk's not counted since is.
   files share bytes, so a file of several names is counted once and nothing else is: where the
   filesystem lets two files share bytes, as ext4 doesn't, they are counted in each, and the
   count's first note says so. A name gone since its folder listed it holds nothing and isn't
-  said. Such a disk is known by its device's number, which a restart may give another disk:
-  count it again after one. A Btrfs disk whose trees can't be reached, as where
-  `/sys/fs/btrfs` isn't mounted, is refused and never walked in their place. What follows of
-  clones is a Mac's alone.
+  said. A Btrfs disk whose trees can't be reached, as where `/sys/fs/btrfs` isn't mounted, is
+  refused and never walked in their place. What follows of clones is a Mac's alone.
 - **A folder once.** A folder is known by its filesystem and its number there, never by its
   name. One filesystem mounted at two places, as a home folder a machine also keeps beneath its
   data disk, gives every folder in it two names: the walk goes into each once, where it first
@@ -4098,11 +4095,38 @@ let go thirty days on, as any disk's not counted since is.
   so nothing put in a path's place while the walk runs is counted as this disk's. A class whose
   every root is on another disk is that disk's to count and isn't said here; a disk no class
   has a root on isn't counted at all, and the command says so. The trees' count of a Btrfs disk
-  still names every declared class, one rooted on another disk at nothing.
+  still names every declared class, one rooted on another disk at nothing. The command holds
+  open the folder it was asked of, asks of that handle whether the disk is Btrfs, and walks
+  the handle's disk: asked by name twice, a name aimed at a Btrfs disk between the two would
+  have that disk walked and its trees' count replaced.
+- **Whose count.** A disk that isn't Btrfs is known by its device's number, which a restart
+  may give another disk. So a walked count keeps the path it was asked of, and the account says
+  the count only while that path is found on the disk asked about. After a restart that moved
+  the numbers it says in one sentence that a count kept under this disk's number is set aside,
+  where it would have said another disk's classes as this one's at that count's hour, until
+  root counts the disk again. A count whose path is gone since, or closed to whoever asks,
+  reads the same way; one kept before counts kept their path is said as it was. The path is
+  asked by name, through any link on the way.
 - **Where it stops.** At another class's root, which is walked for its own class; at another
   disk, whose bytes are that disk's; at another volume of this disk, which is said as unread
   with the word to declare it as a root; and 128 folders down, each folder on the way being
   held open.
+- **One count of a disk at a time.** A walk holds its disk by the lock a count of a disk's
+  trees holds its own by, a file beneath the state folder's `account`, so a second count of
+  the disk is answered that one is under way and walks nothing. The lock lies in a folder of
+  the disk's own there, which a walk keeps nothing else in and which stays once asked of,
+  whether or not a class had a root to walk: a lock taken away could be held twice.
+- **What it keeps at once.** So that no tree an account makes beneath a root grows the guard
+  without end, a walk keeps eight million files of several names, clones and folders in mind
+  and holds two million entries of folders listed: those of the root it walks and of each
+  folder on the way down from it, a root at a time. Both count entries, not bytes: some
+  hundreds of megabytes on a disk as disks are, past a gigabyte only where every entry is a
+  clone or bears the longest of names. Past the first, what a file of several names holds or
+  a clone's copy shares is laid to no class and a folder isn't walked into; a folder wider
+  than the room left to list it isn't listed, the note saying the room there was. The
+  count's notes say each apart: how often and how much at most, or how many folders and the
+  first. A swap file whose folder is wider than a walk lists is said as counted in its class
+  too.
 
 For such a count the account's `runs`, `subvolumes` and `read` say the files counted, the roots
 given and the roots read.

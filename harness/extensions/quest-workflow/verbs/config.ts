@@ -31,6 +31,7 @@ import {
 import { askedSandbox } from "../../../lib/internal/fence/fence-stage.ts";
 import { thisMachine } from "../../../lib/internal/machine/machine.ts";
 import { dataDir, packageConfigPath } from "../../../lib/internal/paths.ts";
+import { heavySaid } from "../../../lib/internal/priority/heavy-said.ts";
 import { appendJourneyByPath } from "../../../lib/internal/quest/documents/append-journey.ts";
 import { parseQuestFrontMatter } from "../../../lib/internal/quest/documents/frontmatter.ts";
 import { mutateQuestFrontMatter } from "../../../lib/internal/quest/fields/mutate.ts";
@@ -48,6 +49,7 @@ import {
 	settledChangeHost,
 	whyNoChangeHost,
 } from "../../../lib/internal/workplace/change-host.ts";
+import { settledHeavy } from "../../../lib/internal/workplace/heavy.ts";
 import {
 	ownConfig,
 	STRAYED,
@@ -676,6 +678,7 @@ async function configReport(): Promise<QuestResult> {
 	lines.push(
 		ownMachineSaid(place),
 		timedProjectsSaid(place),
+		...heavySaid(settledHeavy(loaded)),
 		hiddenSaid(
 			machineHidden(home),
 			home,

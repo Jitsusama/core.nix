@@ -10,7 +10,7 @@ import { type Fields, isObject, number, object, text } from "../../local-sites/k
 import { oneCopyEach } from "./lineage.ts";
 import type { Now } from "./model.ts";
 import { branchOf, nameOf, wholeRepositoryOf } from "./names.ts";
-import { type Cell, plural, type Standing, type Usage } from "./words.ts";
+import { type Answers, type Cell, plural, type Standing, type Usage } from "./words.ts";
 
 /** How the node says a cell stands, as the page's own word for it. */
 const STANDING_OF: Readonly<Record<string, Standing>> = {
@@ -21,6 +21,39 @@ const STANDING_OF: Readonly<Record<string, Standing>> = {
   dormant: "dormant",
   unreachable: "unreached",
 };
+
+/**
+ * How many choices of a want the map offers, one for each digit's key.
+ * A want that offers more is answered in the launcher: half its choices
+ * would read as all of them.
+ */
+const CHOICES = 9;
+
+/**
+ * What the cell `record` is of is answered by, where it says: its want
+ * and every choice by its value, each read only when it is what it should
+ * be, so a record that says one choice the page can't read offers none.
+ */
+function answersOf(record: Fields): Answers | undefined {
+  const want = text(record, "want");
+  const said = record["choices"];
+  if (want === undefined || !Array.isArray(said) || said.length > CHOICES) {
+    return undefined;
+  }
+  const choices = said.flatMap((each) => {
+    const value = isObject(each) ? text(each, "value") : undefined;
+    return value === undefined || !isObject(each)
+      ? []
+      : [{ value, label: text(each, "label") ?? value }];
+  });
+  if (choices.length === 0 || choices.length < said.length) {
+    return undefined;
+  }
+  const raised = number(record, "raised");
+  const counted = raised !== undefined && Number.isSafeInteger(raised) && raised > 0;
+  const more = text(record, "asked") !== undefined;
+  return { want, raised: counted ? raised : null, choices, more };
+}
 
 /** Pi's own window title, which names the program and the folder, never the work. */
 const PI_WINDOW = "\u03c0 - ";
@@ -98,6 +131,7 @@ function cellOf(record: Fields, address: string, stand: string | undefined): Cel
   // What a cell out of reach says beside its standing: since when, and whether it had parked.
   const since = text(record, "unreachable_since") ?? null;
   const out = { since, parked: record["parked"] === true };
+  const answers = standing === "asks" ? answersOf(record) : undefined;
   return {
     address,
     short: named.short,
@@ -115,6 +149,7 @@ function cellOf(record: Fields, address: string, stand: string | undefined): Cel
     usage: receptor ? null : usageOf(record),
     ...(standing === "unreached" ? { out } : {}),
     ...(paused ? { paused } : {}),
+    ...(answers === undefined ? {} : { answers }),
   };
 }
 

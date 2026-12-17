@@ -81,6 +81,7 @@ import { holderSteers } from "../../../lib/mesh/parked.ts";
 import { tellQuestWeb } from "../../../lib/mesh/past-the-bar.ts";
 import type { Peer } from "../../../lib/mesh/peer.ts";
 import { takenBy } from "../../../lib/mesh/remains.ts";
+import { soughtOf } from "../../../lib/mesh/strain.ts";
 import { sentBy } from "../../../lib/mesh/thread.ts";
 import {
 	aliasesIn,
@@ -515,7 +516,8 @@ export function onBus(m: MeshState, f: Handing) {
 
 	// A session's own reading asks what the mesh holds of the session
 	// itself: the address it signs with, who asked each question put to
-	// it and unanswered, and how many waits it names.
+	// it and unanswered, how many waits it names, and what asked
+	// something of it in the last hour.
 	m.pi.events?.on(OWN_ON_MESH_ASK, (data: unknown) => {
 		if (!isOwnOnMeshAsk(data) || !m.peer || data.session !== m.peer.session)
 			return;
@@ -529,6 +531,7 @@ export function onBus(m: MeshState, f: Handing) {
 			now,
 		);
 		data.waits = waitsNamed(own.leases, now);
+		data.sought = soughtOf(own.messages, own.addresses, now);
 	});
 
 	// A session's flow reading asks the same of its flow: the cells live

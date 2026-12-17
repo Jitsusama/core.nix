@@ -313,6 +313,12 @@ pub fn device(
                 .map(|app| app.name.clone());
             vec![("on screen".to_owned(), app)]
         }
+        // An Apple TV says nothing of itself but what it is; its power is
+        // asked only as it's set.
+        (Kind::Television, _, None) => {
+            blocks.push(controls(place, &called, pen, room));
+            vec![("model".to_owned(), device.model.clone())]
+        }
         // A console holds no control: it says only that it's on, and what
         // it is.
         (Kind::GameConsole, _, _) => vec![

@@ -177,3 +177,29 @@ fn a_sprout_naming_no_asker_says_no_such_key_and_one_naming_it_reads_back() {
     let read: Sprout = serde_json::from_str(&said).expect("it reads back");
     assert_eq!(read, asked, "as it was said");
 }
+
+// Nothing yet draws a cell's session that pi doesn't, so a sprout a
+// cell asks for is one pi draws: said with no screen of pi's it
+// starts nothing, and says which of the two words to leave out.
+#[test]
+fn a_sprout_naming_its_asker_that_asks_for_no_screen_of_pis_is_refused_saying_which_to_drop() {
+    let said = serde_json::json!({
+        "words": ["tidy", "the", "rows"],
+        "folder": "src/rows",
+        "on": "tern",
+        "asker": "HARBOR",
+        "screen": "none",
+    });
+    let asked = serde_json::from_value::<Sprout>(said);
+    let asked = asked.expect("a sprout may say its session has no screen of pi's");
+    let refused = judged(&asked).expect_err("a cell's sprout with no screen of pi's is refused");
+    assert_eq!(refused.code, Code::NotACell, "by the code a launcher knows");
+    assert_eq!(
+        refused.why,
+        "a sprout that says a cell asks it starts a session pi draws, and this one asks for \
+         no screen of pi's, so nothing was started: leave `screen` out, or leave the asker \
+         out where the person asks",
+        "word for word"
+    );
+    assert!(refused.why.len() < 240, "one short line: {}", refused.why);
+}

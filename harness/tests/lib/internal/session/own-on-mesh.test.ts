@@ -33,6 +33,31 @@ describe("what the mesh holds of a session, asked over the bus", () => {
 		});
 	});
 
+	it("says what asked something of it in the hour where its keeper counted, and nothing where the count is no count", () => {
+		const sought = (filled: unknown) =>
+			askOwnOnMesh(
+				busThat((ask) => {
+					ask.cell = "HRDLLP";
+					Reflect.set(ask, "sought", filled);
+				}),
+				"the-session",
+			)?.sought;
+
+		expect([
+			sought({ count: 18, by: 7 }),
+			sought({ count: "many", by: 7 }),
+			sought({ count: 18 }),
+			sought("eighteen"),
+			sought(undefined),
+		]).toEqual([
+			{ count: 18, by: 7 },
+			undefined,
+			undefined,
+			undefined,
+			undefined,
+		]);
+	});
+
 	it("names the session it asks of", () => {
 		const asked: string[] = [];
 

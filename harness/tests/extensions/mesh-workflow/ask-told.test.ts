@@ -693,7 +693,7 @@ describe("what tells nobody", () => {
 
 	/** What a to-do's answer says of whom it reached, on a worker machine. */
 	const NOBODY =
-		"so it has reached nobody: lay it with show_person and its choices, in one look with all else that is open";
+		"so it has reached nobody: lay it with show_person (load it with tool_search) and its choices, in one look with all else that is open";
 	const RELAYED =
 		"it reaches the person only through their steward, who was told of it";
 	const onWorker = () => ({

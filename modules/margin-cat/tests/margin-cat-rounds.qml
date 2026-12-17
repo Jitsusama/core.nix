@@ -59,8 +59,7 @@ QtObject {
             [Ledge.posed(loading), loading.every(on => on.stands.held !== null),
                 loading.map(on => on.stands.bag), leaves.done,
                 leaves.steps[leaves.steps.length - 1].rest],
-            [["puppyUnslingingB", "puppyUnslingingA", Mail.DRAWN.halts.both, bearing.pose], true,
-                [null, null, null, null],
+            [["puppyUnslingingB", "puppyUnslingingA", bearing.pose], true, [null, null, null],
                 Object.assign(Mail.bare(), { side: 1, puppy: bearing, seen: 2,
                     held: Mail.jaws(46, Mail.CARRIED) }), true]);
         const going = by => {
@@ -425,10 +424,12 @@ QtObject {
                 theirs.length, new Set(theirs).size,
                 theirs.every(pose => Boolean(Drawings.poses[pose]))],
             [["puppyPostingDroppingA", "puppyPostingDroppingB", "puppyPostingLanding",
-                Mail.DRAWN.halts.bag], 5, 10, 10, true]);
-        expect("he lands, settles with one wag and trots on: he never stops dead",
+                Mail.DRAWN.posts[Trots.STOOD]], 5, 10, 10, true]);
+        // His wag is his hail beside her (Joel, 2026-12-16: "he still needs a
+        // lot of refinement": it ended every stop, a tic).
+        expect("he lands, is up out of his squash and trots on: no dead stop and no wag",
             fell.way.slice(9, 12).map(on => [on.pose, frames(on), on.x]),
-            [["puppyPostingLanding", 5, 108], [Mail.DRAWN.halts.bag, 6, 108],
+            [["puppyPostingLanding", 5, 108], [Mail.DRAWN.posts[Trots.STOOD], 6, 108],
                 [Mail.DRAWN.posts[Trots.STOOD], 4, 107]]);
         const bears = Ledge.drawn(came(screened(384, 32), true)).filter(on => on.beat === "comes");
         expect("the letter falls in his jaws, as high in them as each drawing has it",

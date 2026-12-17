@@ -68,7 +68,8 @@ function runtime(install: string) {
 			seen.looks += 1;
 			return { root: install, install };
 		},
-		{ env: {}, quietMs: QUIET_MS, spreadMs: 0 },
+		// No rest: these cases are about the replaced runtime alone.
+		{ env: {}, quietMs: QUIET_MS, spreadMs: 0, restMs: 0 },
 	);
 	// What it looked at to say what it runs, before it waited on anything.
 	const lookedAtStart = seen.looks;

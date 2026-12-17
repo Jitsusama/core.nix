@@ -80,7 +80,12 @@ let
   # about; the eyes and nose are the darkest itself. The weights are by
   # eye, on Osaka Jade and Flexoki Light at the screen's own size: an
   # outline dark enough to hold its shape over a bright window, a shade
-  # that still reads as the voice.
+  # that still reads as the voice. What an animal wears and isn't of it,
+  # the puppy's pack, is canvas: the theme's muted colour (`%`), a tone
+  # lighter on a light theme, and that a tone darker for its flap (`&`),
+  # so it stands off its coat and off a letter's cream on either theme.
+  # The letters in its mouth are in a letter's own shades, a made
+  # thing's: its light (`~`), its shade (`;`) and its face (`:`).
   mix = import ../theme/mix.nix { inherit lib; };
   tones =
     let
@@ -96,11 +101,18 @@ let
         "w" = lightest;
       };
       outline = mix 0.38 colours.voice darkest;
+      canvas = if dark then colours.muted else mix 0.8 colours.muted lightest;
+      paper = shades colours.text;
     in
     {
       alive = shades colours.voice // {
         "@" = outline;
         "o" = darkest;
+        "%" = canvas;
+        "&" = mix 0.68 canvas darkest;
+        "~" = paper."'";
+        ";" = paper."=";
+        ":" = paper."+";
       };
       # The made things beside them (modules/theme/things.nix), for
       # Theme.made: the same shades mixed from the text's colour, so a

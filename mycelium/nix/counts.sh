@@ -41,12 +41,39 @@
 # not, it says nothing of them. A line that is no path and a count
 # above 0 is summed on neither side, main's or the head's, and main's
 # is held at 0, so a head's line over it is named as risen; a path
-# main's list names twice is summed once, as its last line.
+# main's list names twice is summed once, as its last line. A fourth,
+# tests/leaves-unjudged.txt, names the kinds of frame that bear a
+# session's words past no judge of what leaves a machine, a kind a line,
+# as a case of tests/sources classes them: it is read whole, as the long
+# files' is, and each line main's list lacks is said the same way, so a
+# head may take a kind off that list and never lay one on it.
+# After the lists it holds one count that has none: the comment lines
+# of the Rust under src, tests and benches that name a day, since a
+# comment says why in the present and when a thing came about is its
+# commit's to say. It counts them in both trees, the same way, so no
+# figure is kept in a file for two heads to meet in, and holds the sum
+# to FOLDER's, so a line moved or reworded adds none: where the sum is
+# above main's it says both, as `comments that name a day: N in all,
+# main has M`, and after it each such line that main's tree doesn't
+# hold, as `PATH:LINE: TEXT`, a line main holds once and the tree
+# twice named where it comes second. A comment line is one
+# that opens with `//`, and it names a day by a month's name, whole or
+# short, with a day before it or a year after it, or by a date in
+# figures, as 2026-12-07, that stands alone; what lies between
+# backticks is code and names none, nor does a time written out to its
+# seconds. A comment after code on its line, and one between `/*` and
+# `*/`, are not read. It is asked only of a tree that raises no list.
+# Under what it refuses it says the way out, as `way WORDS`, the words
+# the gate ends its refusal of the head on: a raised list's, to fix
+# the code rather than list it, or a dated comment's, to say it in the
+# present or put the day in the commit. So the gate, which may grow no
+# longer, writes neither, and a rise alone is led by no way.
 # With --against it first holds the lists to those of FOLDER, main's
 # tree, as the gate does, and then runs as with nothing, so a writer
 # meets before a push what the gate would refuse after it: each line
 # --name-raised says, a rise in its words alone, and under them what
-# the gate says of such a head. A count that rises in a tree whose
+# the gate says of such a head, a comment that names a day ending on
+# the way to say it. A count that rises in a tree whose
 # nix/counts.sh is a file other than FOLDER's is said and not refused:
 # the gate alone judges that rise, by building the tree's reader.
 set -euo pipefail
@@ -81,9 +108,11 @@ export LC_ALL=C
 long_list=nix/long-files-waiting.txt
 suppression_list=nix/suppressions-waiting.txt
 old_words_list=tests/old-words.txt
+unjudged_list=tests/leaves-unjudged.txt
 
 # Each line of a list against the list as it was, read as the lists are
-# below: the long list's whole, as one path, and the suppressions' and
+# below: the long list's and the unjudged kinds' whole, as one path or
+# one kind, and the suppressions' and
 # the old words' as "path count". Such a line that isn't a path and a
 # count above 0 is said as it stands, as is a line with a space at either
 # end, which is read below as another path than the one it is keyed by
@@ -92,13 +121,13 @@ old_words_list=tests/old-words.txt
 # never taken for the second.
 raised_rows() {
   local list before after whole rises summed
-  for list in "${long_list}" "${suppression_list}" "${old_words_list}"; do
+  for list in "${long_list}" "${suppression_list}" "${old_words_list}" "${unjudged_list}"; do
     before=""
     if [[ -f ${was}/${list} ]]; then before=$(< "${was}/${list}"); fi
     after=""
     if [[ -f ${list} ]]; then after=$(< "${list}"); fi
     whole=0
-    if [[ ${list} == "${long_list}" ]]; then whole=1; fi
+    if [[ ${list} == "${long_list}" || ${list} == "${unjudged_list}" ]]; then whole=1; fi
     rises=0
     if [[ ${list} == "${suppression_list}" ]]; then rises=1; fi
     summed=0
@@ -140,8 +169,99 @@ raised_rows() {
     ' <(printf '%s\n' "${before}") <(printf '%s\n' "${after}")
   done
 }
+
+# What grep takes for a comment line that may name a day, so awk reads
+# a few thousand lines and not a million: one that opens with `//` and
+# holds a figure before a month's first letters, a word that opens
+# with them before a year, or a date in figures.
+months='Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec'
+may_name_a_day="^[[:space:]]*//.*([0-9] (${months})|(${months})[a-z]* [12][0-9]{3}"
+may_name_a_day+="|[12][0-9]{3}-[01][0-9]-[0-3][0-9])"
+
+# Each such line of the Rust under the tree at $1, as `PATH:LINE:TEXT`
+# in the order of its path and line. Every file there is read, git or
+# no git, so both trees are read alike. A grep that ends above 1, or a
+# find that can't walk a folder, could not read: a tree not read whole
+# has no sum to hold, so this says so and ends above what a refusal
+# ends on, and the run with it.
+may_be_dated() {
+  local folder found under=()
+  for folder in src tests benches; do
+    if [[ -d $1/${folder} ]]; then under+=("${folder}"); fi
+  done
+  if ((${#under[@]} == 0)); then return 0; fi
+  if ! found=$(cd "$1" && find "${under[@]}" -type f -name '*.rs' \
+    -exec sh -c 'grep -a -H -n -E "$0" "$@"; [ "$?" -lt 2 ]' "${may_name_a_day}" {} +); then
+    echo "counts.sh: can't read the Rust under $1 for its comments that name a day, as" \
+      "said above, so its sum is unsaid." >&2
+    return 2
+  fi
+  if [[ -n ${found} ]]; then sort -t : -k 1,1 -k 2,2n <<< "${found}"; fi
+}
+
+# The comment lines that name a day in this tree against those of the
+# tree as it was, said only where this tree holds more: the sums, then
+# each line of this tree that no line of the other's, by its words
+# alone, is left to stand for. They are left in `dated`, this being
+# asked outside any condition so that a tree it can't read ends the run.
+dated=""
+dated_rows() {
+  local before after
+  before=$(may_be_dated "${was}")
+  after=$(may_be_dated .)
+  dated=$(awk '
+    BEGIN {
+      month = "(January|February|March|April|May|June|July|August|September|October"
+      month = month "|November|December|Jan|Feb|Mar|Apr|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec)"
+      day = "[^0-9A-Za-z][0-3]?[0-9] " month "[^A-Za-z]"
+      year = "[^A-Za-z]" month " [12][0-9][0-9][0-9][^0-9A-Za-z]"
+      figures = "[^0-9A-Za-z_/-][12][0-9][0-9][0-9]-[01][0-9]-[0-3][0-9][^0-9A-Za-z_-]"
+    }
+    function names_a_day(text) {
+      gsub(/`[^`]*`/, "`", text)
+      text = " " text " "
+      return text ~ day || text ~ year || text ~ figures
+    }
+    {
+      if (!match($0, /:[0-9]+:/)) next
+      path = substr($0, 1, RSTART - 1)
+      line = substr($0, RSTART + 1, RLENGTH - 2)
+      text = substr($0, RSTART + RLENGTH)
+      sub(/^[ \t]+/, "", text)
+      sub(/[ \t\r]+$/, "", text)
+      if (!names_a_day(text)) next
+    }
+    FNR == NR { was[text]++; before++; next }
+    {
+      after++
+      if (was[text] > 0) was[text]--
+      else added[++some] = path ":" line ": " text
+    }
+    END {
+      if (after > before) {
+        print "comments that name a day: " after " in all, main has " before + 0
+        for (one = 1; one <= some; one++) print added[one]
+      }
+    }
+  ' <(printf '%s\n' "${before}") <(printf '%s\n' "${after}"))
+}
+
+# The way out of each refusal, as the gate and the run held to main's
+# tree end on it.
+shrinks="raises a list that only shrinks, above main's"
+mend="fix the code the line names rather than listing it."
+dated_way="adds a comment that names a day to the crate's Rust, above by its file and line:"
+dated_way+=" say it in the present, or put the day in the commit."
 if [[ ${naming} == raised ]]; then
-  raised_rows
+  said=$(raised_rows)
+  if [[ -n ${said} ]]; then printf '%s\n' "${said}"; fi
+  raised=$(sed '/^$/d; /^rise /d' <<< "${said}")
+  if [[ -n ${raised} ]]; then
+    echo "way ${shrinks}: ${mend}"
+    exit 0
+  fi
+  dated_rows
+  if [[ -n ${dated} ]]; then printf '%s\n' "${dated}" "way ${dated_way}"; fi
   exit 0
 fi
 
@@ -153,11 +273,9 @@ failed=0
 if [[ ${naming} == against ]]; then
   naming=""
   said="$(raised_rows)"
-  shrinks="counts.sh: this tree raises a list that only shrinks, above main's"
-  mend="fix the code the line names rather than listing it."
   raised="$(sed '/^$/d; /^rise /d' <<< "${said}")"
   if [[ -n ${raised} ]]; then
-    printf '%s\n' "${raised}" "${shrinks}: ${mend}" >&2
+    printf '%s\n' "${raised}" "counts.sh: this tree ${shrinks}: ${mend}" >&2
     failed=1
   fi
   rises="$(sed -n 's/^rise [^ ]* [^ ]* [^ ]* //p' <<< "${said}")"
@@ -171,9 +289,14 @@ if [[ ${naming} == against ]]; then
         "building the tree's reader: it lets by the lines that reader counts in" \
         "a Rust file left as main has it, and no other." >&2
     else
-      printf '%s\n' "${shrinks}, with main's own reader: ${mend}" >&2
+      printf '%s\n' "counts.sh: this tree ${shrinks}, with main's own reader: ${mend}" >&2
       failed=1
     fi
+  fi
+  dated_rows
+  if [[ -n ${dated} ]]; then
+    printf '%s\n' "${dated}" "counts.sh: this tree ${dated_way}" >&2
+    failed=1
   fi
 fi
 

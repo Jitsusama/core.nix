@@ -139,6 +139,11 @@ describe("a session's own record, counted", () => {
 		["nobody", {}, { by: "nobody" }],
 		["nobody, in an empty line", { asker: "" }, { by: "nobody" }],
 		["a cell", { asker: "FZ9MFJ" }, { by: "cell", address: "FZ9MFJ" }],
+		[
+			"the cell its work split from, where it names no asker",
+			{ "split-from": "tern02" },
+			{ by: "cell", address: "TERN02" },
+		],
 	])(
 		"reads who the quest's record names as its asker: %s",
 		(_who, extra, asker) => {
