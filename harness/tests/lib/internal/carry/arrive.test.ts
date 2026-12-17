@@ -79,6 +79,22 @@ function arriveTakingNotes(
 	});
 }
 
+/**
+ * A tree carried from a sparse checkout set as `set` says, with a file
+ * in `zone` and one in `elsewhere`, and the home it is to arrive at.
+ */
+async function carriedSparse(...set: string[]) {
+	const { from } = await carried(undefined, {}, async (tree) => {
+		mkdirSync(join(tree, "zone"));
+		mkdirSync(join(tree, "elsewhere"));
+		await commit(tree, "zone/kept.txt", "kept\n");
+		await commit(tree, "elsewhere/left.txt", "left\n");
+		await git(tree, "sparse-checkout", "set", ...set);
+	});
+	const home = folder(made, "arriving");
+	return { from, home, tree: join(home, "src", "app") };
+}
+
 describe("arriving with a carried session", () => {
 	it("clones a tree that isn't here, with its commits and changes, and places its session", async () => {
 		const { from, head } = await carried();
@@ -380,15 +396,7 @@ describe("arriving with a carried session", () => {
 	});
 
 	it("stands a tree it clones in the sparse checkout it left in", async () => {
-		const { from } = await carried(undefined, {}, async (tree) => {
-			mkdirSync(join(tree, "zone"));
-			mkdirSync(join(tree, "elsewhere"));
-			await commit(tree, "zone/kept.txt", "kept\n");
-			await commit(tree, "elsewhere/left.txt", "left\n");
-			await git(tree, "sparse-checkout", "set", "--cone", "zone");
-		});
-		const home = folder(made, "arriving");
-		const tree = join(home, "src", "app");
+		const { from, home, tree } = await carriedSparse("--cone", "zone");
 
 		const { whole } = await arriveAt(home, from);
 
@@ -411,15 +419,7 @@ describe("arriving with a carried session", () => {
 	// at the checkout: on a repository of 3.5 million files that was
 	// 650 MB and 19.5 s of an arrival, against 0.4 MB and 0.3 s closed.
 	it("keeps a folder its cones leave out as one entry of the index it clones with", async () => {
-		const { from } = await carried(undefined, {}, async (tree) => {
-			mkdirSync(join(tree, "zone"));
-			mkdirSync(join(tree, "elsewhere"));
-			await commit(tree, "zone/kept.txt", "kept\n");
-			await commit(tree, "elsewhere/left.txt", "left\n");
-			await git(tree, "sparse-checkout", "set", "--cone", "zone");
-		});
-		const home = folder(made, "arriving");
-		const tree = join(home, "src", "app");
+		const { from, home, tree } = await carriedSparse("--cone", "zone");
 
 		const { whole } = await arriveAt(home, from);
 
@@ -432,16 +432,8 @@ describe("arriving with a carried session", () => {
 
 	// Git keeps no folder closed for patterns that are no cones.
 	it("names each file in the index of a tree whose patterns are no cones", async () => {
-		const { from } = await carried(undefined, {}, async (tree) => {
-			mkdirSync(join(tree, "zone"));
-			mkdirSync(join(tree, "elsewhere"));
-			await commit(tree, "zone/kept.txt", "kept\n");
-			await commit(tree, "elsewhere/left.txt", "left\n");
-			const files = ["/zone/", "/*.txt", "/*.md"];
-			await git(tree, "sparse-checkout", "set", "--no-cone", ...files);
-		});
-		const home = folder(made, "arriving");
-		const tree = join(home, "src", "app");
+		const files = ["/zone/", "/*.txt", "/*.md"];
+		const { from, home, tree } = await carriedSparse("--no-cone", ...files);
 
 		const { whole } = await arriveAt(home, from);
 

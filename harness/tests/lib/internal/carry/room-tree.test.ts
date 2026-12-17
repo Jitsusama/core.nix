@@ -68,6 +68,26 @@ async function carriedToRoom(place: readonly string[] = PLACE) {
 	return { room, ...carried, tree: join(room.trees, "app", "src") };
 }
 
+/**
+ * A room, and a tree carried to it that stood in a cone of `zone` with
+ * `elsewhere` left out, after `more` was done in it.
+ */
+async function carriedInACone(more: (tree: string) => void = () => undefined) {
+	const origin = await bareOrigin(made);
+	const room = await roomOf(made, origin);
+	const { from } = await carriedFrom(made, origin, PLACE, async (tree) => {
+		mkdirSync(join(tree, "zone"));
+		mkdirSync(join(tree, "elsewhere"));
+		await commit(tree, "zone/kept.txt", "kept\n");
+		await commit(tree, "elsewhere/left.txt", "left\n");
+		await git(tree, "push", "-q", "origin", "main");
+		await git(room.store, "fetch", "-q", "upstream", "main:main");
+		await git(tree, "sparse-checkout", "set", "--cone", "zone");
+		more(tree);
+	});
+	return { room, from, tree: join(room.trees, "app", "src") };
+}
+
 /** A program that leaves `marker` where it is started, named as git would start it. */
 function programLeaving(marker: string): string {
 	const program = join(folder(made, "program"), "run.sh");
@@ -157,21 +177,10 @@ describe("a tree arriving in a room's shared trees", () => {
 	});
 
 	it("stands in the sparse checkout it left in", async () => {
-		const origin = await bareOrigin(made);
-		const room = await roomOf(made, origin);
-		const { from } = await carriedFrom(made, origin, PLACE, async (tree) => {
-			mkdirSync(join(tree, "zone"));
-			mkdirSync(join(tree, "elsewhere"));
-			await commit(tree, "zone/kept.txt", "kept\n");
-			await commit(tree, "elsewhere/left.txt", "left\n");
-			await git(tree, "push", "-q", "origin", "main");
-			await git(room.store, "fetch", "-q", "upstream", "main:main");
-			await git(tree, "sparse-checkout", "set", "--cone", "zone");
-		});
+		const { room, from, tree } = await carriedInACone();
 
 		const { whole } = await arriveOn(made, room, from);
 
-		const tree = join(room.trees, "app", "src");
 		expect(whole, "it arrived whole").toBe(true);
 		expect(await git(tree, "sparse-checkout", "list")).toBe("zone");
 		expect(existsSync(join(tree, "zone", "kept.txt")), "its zone is here").toBe(
@@ -186,21 +195,10 @@ describe("a tree arriving in a room's shared trees", () => {
 	// A room's store is kept for a repository of millions of files, and
 	// an index naming each one a checkout leaves out is written whole.
 	it("keeps a folder its cones leave out as one entry of its index", async () => {
-		const origin = await bareOrigin(made);
-		const room = await roomOf(made, origin);
-		const { from } = await carriedFrom(made, origin, PLACE, async (tree) => {
-			mkdirSync(join(tree, "zone"));
-			mkdirSync(join(tree, "elsewhere"));
-			await commit(tree, "zone/kept.txt", "kept\n");
-			await commit(tree, "elsewhere/left.txt", "left\n");
-			await git(tree, "push", "-q", "origin", "main");
-			await git(room.store, "fetch", "-q", "upstream", "main:main");
-			await git(tree, "sparse-checkout", "set", "--cone", "zone");
-		});
+		const { room, from, tree } = await carriedInACone();
 
 		const { whole } = await arriveOn(made, room, from);
 
-		const tree = join(room.trees, "app", "src");
 		expect(whole, "it arrived whole").toBe(true);
 		expect(
 			(await git(tree, "ls-files", "--sparse")).split("\n"),
@@ -212,23 +210,13 @@ describe("a tree arriving in a room's shared trees", () => {
 	// index keeps closed stands (room-git.ts), so a tree that brings a
 	// file there arrives naming each file, and can be carried on.
 	it("can be read by a carry's git where it brings a file its cones leave out", async () => {
-		const origin = await bareOrigin(made);
-		const room = await roomOf(made, origin);
-		const { from } = await carriedFrom(made, origin, PLACE, async (tree) => {
-			mkdirSync(join(tree, "zone"));
-			mkdirSync(join(tree, "elsewhere"));
-			await commit(tree, "zone/kept.txt", "kept\n");
-			await commit(tree, "elsewhere/left.txt", "left\n");
-			await git(tree, "push", "-q", "origin", "main");
-			await git(room.store, "fetch", "-q", "upstream", "main:main");
-			await git(tree, "sparse-checkout", "set", "--cone", "zone");
-			mkdirSync(join(tree, "elsewhere"), { recursive: true });
-			writeFileSync(join(tree, "elsewhere", "new.txt"), "never added\n");
+		const { room, from, tree } = await carriedInACone((left) => {
+			mkdirSync(join(left, "elsewhere"), { recursive: true });
+			writeFileSync(join(left, "elsewhere", "new.txt"), "never added\n");
 		});
 
 		const { whole } = await arriveOn(made, room, from);
 
-		const tree = join(room.trees, "app", "src");
 		expect(whole, "it arrived whole").toBe(true);
 		const words = ["status", "--porcelain", "--untracked-files=all"];
 		const read = await ownSettingsAsideOnRoom(exec, room)("git", [
