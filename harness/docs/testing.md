@@ -525,11 +525,17 @@ fails ends the run as vitest ended, each such file on a line
 opening `related-failed `. The run ends 90 where the tests judged
 less than they were given: where vitest left no report or found no
 test, where a test it found ran no case (`related-unrun `: a
-host's, which a merged run has no runtime for), and where a path
+host's, which a merged run has no runtime for), where a path
 both moved is itself a test it didn't find (`by-tests-unreached `:
-one of the browser's lane). Each of those leaves no line, and the
+one of the browser's lane), and where both took every such path
+away. Each of those leaves no line, and the
 head is gated again at a join, as it is at any other path both
-moved, where the run ends 96. Where both moved two helpers and
+moved, where the run ends 96. So a helper that a host's test
+reaches never passes this way. Where the tests passed, the line
+holds one more before its last, `tests N rc=0`, N being the test
+files that passed, and a gate that reads the line asks it wherever
+a path both moved is the tests': a run that ran none lets no such
+head by. Where both moved two helpers and
 only one is imported by a test, the run doesn't tell them apart:
 vitest says which tests ran, and not which path led to each.
 

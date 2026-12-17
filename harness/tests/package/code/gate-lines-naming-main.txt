@@ -66,7 +66,7 @@ hgate-run.sh: if [[ -n $MAIN_SHA && $worst == 0 ]]; then
 hgate-run.sh: if [[ -n $MAIN_SHA ]] && ! git cat-file -e "$HEAD_SHA^{commit}" 2> /dev/null; then
 hgate-run.sh: if [[ -n $MAIN_SHA ]]; then
 hgate-run.sh: if [[ -n $MAIN_SHA ]]; then
-hgate-run.sh: if [[ -n $new ]] && printf 'head %s main %s merged %s\nrules %s\nrc=0\n' "$weighed" "$main" "$judging" "$ruled_by" > "$new" && mv -fT "$new" "$line" && [[ -f $line && ! -L $line ]]; then
+hgate-run.sh: if [[ -n $new ]] && printf 'head %s main %s merged %s\nrules %s\n%src=0\n' "$weighed" "$main" "$judging" "$ruled_by" "$counted" > "$new" && mv -fT "$new" "$line" && [[ -f $line && ! -L $line ]]; then
 hgate-run.sh: if [[ -n $new ]] && printf 'main %s\nhead %s\ntree %s\n' "$MAIN_SHA" "$HEAD_SHA" "$join_tree" > "$new" && mv -fT "$new" "$joined" && [[ -f $joined && ! -L $joined ]]; then
 hgate-run.sh: if [[ -z $MERGED && $MAIN_SHA != "$main" ]]; then
 hgate-run.sh: if text=$(git cat-file blob "$main:$list" 2>> ../out/clone.log); then

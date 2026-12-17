@@ -81,8 +81,12 @@
 # every test that imports one of them, and each of them that is a
 # test, what they said in out/related.log. It ends as they did where
 # one failed, 90 where they judged less than they were given (no
-# word of which ran, no test found, a test that ran no case), and
-# its line is left only where they passed. It doesn't
+# word of which ran, no test found, a test that ran no case, every
+# such path taken away by both), and its line is left only where
+# they passed, holding then a line before its last, `tests N rc=0`,
+# N being the test files that passed: the line's reader asks it
+# wherever a path both moved is the tests', so a run that ran none
+# lets no such head by. It doesn't
 # weigh the tests a change on one side reaches through a file of the
 # source the other moved. Like every run it empties ./out first, so
 # it is laid in a folder apart from the head's pass.
@@ -1053,6 +1057,9 @@ if [[ -n $MERGED ]]; then
     done
     [[ $# -le $BY_TESTS_NAMED ]] || say "$opens and $(($# - BY_TESTS_NAMED)) more"
   }
+  # How many test files passed over the paths the tests speak for:
+  # empty where the run ran none, having none to speak for.
+  tested=
   if [[ $worst == 0 && ${#by_tests[@]} -gt 0 ]] && grep -q "^merged-rules: passed: " ../out/rules.log; then
     found="out/related.log says what the tests found"
     reaching=()
@@ -1061,7 +1068,8 @@ if [[ -n $MERGED ]]; then
     done
     rm -rf ../out/related.json ../out/related.log
     if [[ ${#reaching[@]} == 0 ]]; then
-      say "related: what git made of the two holds none of the ${#by_tests[@]} path(s) main's scripts/both-moved-by-tests.txt gives to the tests that reach them, both having taken each away, so no test was run for them"
+      say "related: what git made of the two holds none of the ${#by_tests[@]} path(s) main's scripts/both-moved-by-tests.txt gives to the tests that reach them, both having taken each away, so no test had a file to run over, the line can count none and none is left: $again"
+      worst=90
     else
       began=$(clock)
       (cd "./$PACKAGE" && env -u PI_HOST_WORKERS pnpm exec vitest related --run \
@@ -1113,6 +1121,7 @@ if [[ -n $MERGED ]]; then
         worst=90
       else
         say "related: ${#passed[@]} test file(s) that reach the ${#by_tests[@]} path(s) both moved passed over what git made of the two"
+        tested=${#passed[@]}
       fi
     fi
   fi
@@ -1138,8 +1147,11 @@ if [[ -n $MERGED ]]; then
     # Moved over the line's name from one of its own (-T: into no folder),
     # so a link the tree's code laid there is replaced, not written through.
     new=$(mktemp ../out/merged.XXXXXX) || new=
-    if [[ -n $new ]] && printf 'head %s main %s merged %s\nrules %s\nrc=0\n' "$weighed" "$main" "$judging" "$ruled_by" > "$new" && mv -fT "$new" "$line" && [[ -f $line && ! -L $line ]]; then
-      say "merged-${weighed:0:8}.log: head $weighed main $main merged $judging rules $ruled_by"
+    # The tests' own line, which a run that ran none doesn't write.
+    counted=
+    [[ -z $tested ]] || counted="tests $tested rc=0"$'\n'
+    if [[ -n $new ]] && printf 'head %s main %s merged %s\nrules %s\n%src=0\n' "$weighed" "$main" "$judging" "$ruled_by" "$counted" > "$new" && mv -fT "$new" "$line" && [[ -f $line && ! -L $line ]]; then
+      say "merged-${weighed:0:8}.log: head $weighed main $main merged $judging rules $ruled_by${tested:+ tests $tested}"
     else
       [[ -z $new ]] || rm -f "$new"
       say "merged: the line couldn't be written in out/, so the run ends 1 though the rules passed"

@@ -25,9 +25,13 @@
 # `by-tests `. It leaves no line where a test failed, and none where
 # the tests judged less than they were given: where they found no
 # test, where one they found ran no case (a host's, which such a run
-# has no runtime for), and where such a path is itself a test they
-# didn't find (one of the browser's lane). That head is gated again
-# at a join.
+# has no runtime for), where such a path is itself a test they
+# didn't find (one of the browser's lane), and where both took every
+# such path away. That head is gated again at a join. The line it
+# does leave counts the test files that passed (`tests N rc=0`), and
+# its reader asks that count wherever a path both moved is named
+# here, so this list on a main whose run runs no test lets nothing
+# by.
 #
 # Two kinds of path stay as they were, whatever is named here. A path
 # both-moved-by-rules.txt names is the rules'. And tests/package is
