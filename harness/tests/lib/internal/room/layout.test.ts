@@ -14,6 +14,7 @@ import {
 	roomCheckouts,
 	roomLayout,
 	roomMark,
+	roomReading,
 	roomStore,
 	roomTrees,
 	roomWork,
@@ -70,14 +71,27 @@ describe("the layout a machine reads for its cloud machines", () => {
 		).toBe(ROOM_BEFORE);
 	});
 
-	// A machine whose config can't be read is still a cloud machine: read
-	// as none, no fence there would keep the folder its lanes share.
-	it("is the one held before where what the config tells can't be read", () => {
+	// What a machine did before a config could tell: a machine laid out
+	// as the package held is still read as a cloud one, and the reading
+	// keeps how the config failed, for what reports the key.
+	it("is the one held before where what the config tells can't be read, and says how", () => {
 		expect(
-			roomLayout(homeWith("out-of-shape", telling({ root: "atoll" }))),
+			roomReading(homeWith("out-of-shape", telling({ root: "atoll" }))),
 			"out of shape",
-		).toBe(ROOM_BEFORE);
-		expect(roomLayout(homeWith("not-json", "{")), "not JSON").toBe(ROOM_BEFORE);
+		).toEqual({ layout: ROOM_BEFORE, unread: "shape" });
+		expect(roomReading(homeWith("not-json", "{")), "not JSON").toEqual({
+			layout: ROOM_BEFORE,
+			unread: "config",
+		});
+	});
+
+	it("says nothing went unread where the config tells one, or tells none", () => {
+		expect(
+			roomReading(
+				homeWith("read", telling({ root: "/holm", store: "reef.git" })),
+			).unread,
+		).toBeUndefined();
+		expect(roomReading(homeWith("quiet")).unread).toBeUndefined();
 	});
 
 	it("is read once for a home folder, whatever its config says after", () => {

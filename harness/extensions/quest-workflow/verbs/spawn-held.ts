@@ -38,7 +38,7 @@
 import { randomBytes } from "node:crypto";
 import { readFileSync, statSync } from "node:fs";
 import { hostname } from "node:os";
-import { join, posix, relative, resolve } from "node:path";
+import { dirname, join, posix, relative, resolve } from "node:path";
 import { stripVTControlCharacters } from "node:util";
 import { type Exec, spawnExec } from "../../../lib/core/exec/index.ts";
 import { shellQuote } from "../../../lib/core/internal/terminal/drivers/shared.ts";
@@ -661,7 +661,9 @@ export function makeFolderThrough(exec: Exec): MakeRoomFolder {
 			"--need",
 			`machine=${machine}`,
 			"--folder",
-			roomTrees(roomLayout()),
+			// The trees the lane's folder was named under, by the one
+			// layout the start was resolved with.
+			dirname(folder),
 			"--",
 			ROOM_SHELL,
 			"-c",
@@ -1217,7 +1219,7 @@ function ownMachine(asked: HeldSpawn): {
  * The folder a start names for `machine`: this machine's own folder as
  * it is, or for another the folder's place within home, since that
  * machine's home is elsewhere (/home/joel here is /Users/joel on a
- * Mac). A room's own folder, under `/world`, is the same on every room,
+ * Mac). A room's own folder, under its root, is the same on every room,
  * so it is named as it is, though a lane's own under a room's trees is
  * one room's alone and is the caller's to leave out (spawnHeld). Any
  * other folder outside home names nothing there, so its node begins

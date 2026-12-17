@@ -359,10 +359,18 @@ describe("a machine's setting that leads into the working tree", () => {
 		const inTrees = join(room, "trees", "lane", "bin", "ssh");
 		mkdirSync(dirname(inTrees), { recursive: true });
 		const beside = join(room, "tools", "ssh");
+		// A further folder the room's layout tells is theirs to write too.
+		const told = join(room, "home", "basin", "git", "bin", "ssh");
 
 		expect(
-			[`${inTrees} -F none`, `'${inTrees}'`, `${beside} -F none`].map(sshFor),
+			[
+				`${inTrees} -F none`,
+				`'${inTrees}'`,
+				`${told} -F none`,
+				`${beside} -F none`,
+			].map(sshFor),
 		).toEqual([
+			["core.sshcommand=ssh"],
 			["core.sshcommand=ssh"],
 			["core.sshcommand=ssh"],
 			[`core.sshcommand=${beside} -F none`],

@@ -13,6 +13,7 @@ import {
 	roomLaneFor,
 } from "../../../../extensions/quest-workflow/verbs/spawn-held.ts";
 import type { RoomLayout } from "../../../../lib/internal/room/layout.ts";
+import { ROOM_BEFORE } from "../../../../lib/internal/room/layout-told-before.ts";
 
 const ATOLL: RoomLayout = {
 	root: "/srv/atoll",
@@ -43,9 +44,16 @@ describe("the folders a start names on a room laid out as its config tells", () 
 		);
 	});
 
-	it("names no folder that only opens as the root does, nor another layout's", () => {
+	it("names no folder that only opens as the root does, nor one above it", () => {
 		expect(folderFor("/srv/atolls", HOME, false, ATOLL)).toBeUndefined();
 		expect(folderFor("/srv", HOME, false, ATOLL)).toBeUndefined();
-		expect(folderFor("/strait/src/skiff", HOME, false, ATOLL)).toBeUndefined();
+	});
+
+	// A start must not take the root the package held before beside the
+	// one its config tells.
+	it("names no folder under the root held before a config could tell one", () => {
+		const before = `${ROOM_BEFORE.root}/src/skiff`;
+		expect(folderFor(before, HOME, false, ATOLL)).toBeUndefined();
+		expect(folderFor(before, HOME, false, ROOM_BEFORE)).toBe(before);
 	});
 });

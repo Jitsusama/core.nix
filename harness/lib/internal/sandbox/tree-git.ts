@@ -685,7 +685,7 @@ const CUT_ELSEWHERE =
  * ones pi's git accepts, in the room's trees and in that repository's
  * own layout alike; review
  * rounds, the ready gate and the work tool's record and push need it.
- * Each folder from the room's root down to an accepted one must be a
+ * The room's root, and each folder from it down to an accepted one, must be a
  * folder, never a link: a sandboxed command that can write the room's
  * home could otherwise point one at any repository on the machine. A sandboxed command on the room can write such a tree's
  * `.git`, as one on the desktop can write a checkout's working files,
@@ -693,6 +693,9 @@ const CUT_ELSEWHERE =
  * only as `unguarded` has it.
  */
 function roomAccepts(top: string, room: RoomLayout): boolean {
+	// The root is the folder itself: one that is a link leads wherever
+	// whoever can write beside it points it.
+	if (kindOf(room.root) !== "folder") return false;
 	if (kindOf(roomMark(room)) !== "folder") return false;
 	return roomAccepted(room).some(
 		(parts) =>
@@ -790,6 +793,8 @@ export function gitRun(
 	) {
 		return outside(args);
 	}
+	// One layout for the whole decision: the session's own, unless told.
+	const room = rules.room ?? roomLayout();
 	const found = foundGit(folder);
 	// Every folder where the work tool cuts trees is a worktree, so one
 	// whose git is none, or a repository above the trees, had its own
@@ -820,7 +825,7 @@ export function gitRun(
 		}
 		if (!rules.fenced) return outside(args);
 		const guarded = guardsGitFolder(real(found.git), rules.home, rules.disk);
-		if (!guarded && !roomAccepts(found.top, rules.room ?? roomLayout())) {
+		if (!guarded && !roomAccepts(found.top, room)) {
 			return {
 				top: found.top,
 				refused: `${doorFor(found.top, rules.home)}${found.top} is a repository the sandbox doesn't keep read-only, so a sandboxed command could have set what git runs there, and pi runs git outside the sandbox. ${whatToDo(real(found.git), rules.home)}`,
@@ -855,7 +860,7 @@ export function gitRun(
 			found.git,
 			args,
 			named,
-			rules.room ?? roomLayout(),
+			room,
 			list,
 			bare
 				? undefined
@@ -885,10 +890,7 @@ export function gitRun(
 	const named = [`--git-dir=${tree.gitDir}`, `--work-tree=${found.top}`];
 	if (!(rules.fenced || cut)) return outside([...named, ...args]);
 	const guarded = guardsGitFolder(real(tree.common), rules.home, rules.disk);
-	if (
-		!guarded &&
-		!roomAccepts(repositoryOf(tree.common), rules.room ?? roomLayout())
-	) {
+	if (!guarded && !roomAccepts(repositoryOf(tree.common), room)) {
 		return {
 			top: found.top,
 			refused: `${doorFor(repositoryOf(tree.common), rules.home)}${found.top} is a worktree of ${tree.common}, which the sandbox doesn't keep read-only, so a sandboxed command could have set what git runs there, and pi runs git outside the sandbox. ${whatToDo(real(tree.common), rules.home)}`,
@@ -912,15 +914,7 @@ export function gitRun(
 	// F75).
 	return guarded || !rules.fenced
 		? alone(outer, [...named, ...args], list)
-		: unguarded(
-				found.top,
-				tree.gitDir,
-				args,
-				named,
-				rules.room ?? roomLayout(),
-				list,
-				outer,
-			);
+		: unguarded(found.top, tree.gitDir, args, named, room, list, outer);
 }
 
 /** How many indexes are read ahead for one git: the repository's and its submodules', one inside another. */

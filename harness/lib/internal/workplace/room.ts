@@ -23,6 +23,15 @@
  * held to a shape that names no folder outside the root: a root is an
  * absolute path of plain parts, the store one plain name, and each
  * further folder a path of plain parts under the root.
+ *
+ * Where the root lies is the config's writer's to say, and it is the
+ * folder itself, by no link. A root fenced commands can write under
+ * would let one lay the mark and have the machine read as a cloud one;
+ * that gives a repository there only what a cloud machine's get, pi's
+ * git with its hooks and settings off, and keeps one more folder
+ * read-only. Every machine of a place tells the same layout: a start
+ * asked on one machine names the folders of the cloud machine it goes
+ * to by its own config.
  */
 
 import type { ConfigLoadResult } from "../config/loader.ts";
@@ -49,7 +58,7 @@ export interface RoomTold {
 const PART = /^(?!\.{1,2}$)[A-Za-z0-9._-]{1,64}$/;
 
 /** The most parts a root, or a folder under it, is told in. */
-const MOST_PARTS = 8;
+const MOST_PARTS = 16;
 
 /** The most further folders a config tells. */
 const MOST_REPOSITORIES = 8;

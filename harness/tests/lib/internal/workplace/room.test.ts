@@ -79,7 +79,7 @@ describe("the layout a machine's config tells for its cloud machines", () => {
 		["a root that climbs", { ...TOLD, root: "/atoll/../home" }],
 		["a root with a dot part", { ...TOLD, root: "/atoll/." }],
 		["a root with a space", { ...TOLD, root: "/the atoll" }],
-		["a root of nine parts", { ...TOLD, root: "/a/b/c/d/e/f/g/h/i" }],
+		["a root of seventeen parts", { ...TOLD, root: "/a".repeat(17) }],
 		["a root that is a list", { ...TOLD, root: ["/atoll"] }],
 	])("is unread with %s", (_, room) => {
 		expect(settledRoom(telling(room))).toEqual({ unread: "shape" });
@@ -114,6 +114,15 @@ describe("the layout a machine's config tells for its cloud machines", () => {
 		expect(settledRoom(telling({ ...TOLD, repositories }))).toEqual({
 			unread: "shape",
 		});
+	});
+
+	it.each([
+		["a word", "/atoll"],
+		["a list", [TOLD]],
+		["nothing", null],
+		["a number", 7],
+	])("is unread where it is %s and no set", (_, room) => {
+		expect(settledRoom(telling(room))).toEqual({ unread: "shape" });
 	});
 
 	it("is unread with a key it doesn't know, or the key spelt another way", () => {
