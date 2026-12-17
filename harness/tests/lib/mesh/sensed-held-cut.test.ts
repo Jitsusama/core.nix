@@ -7,7 +7,12 @@
  */
 
 import { describe, expect, it } from "vitest";
-import { heldOf, news, type Sensed } from "../../../lib/mesh/sensed.ts";
+import {
+	heldOf,
+	news,
+	type Sensed,
+	sensedFrom,
+} from "../../../lib/mesh/sensed.ts";
 
 const UNIT = "mail/example/inbox";
 const WANT = "sense@2026-12-17T16:00:00.000Z";
@@ -66,6 +71,55 @@ describe("a record that names nothing, beside what the grammar leaves out", () =
 		const said = UNIT;
 		const read = { [WANT]: heldOf({ ...READ, said }) };
 		const anew = leftOut(stands(ASKED, { said }));
+
+		expect(news({}, [anew], read)).toEqual([anew]);
+	});
+});
+
+/** The record a node's line holds, told its unit's `fields` as read. */
+function readFrom(fields: Record<string, unknown>): Sensed {
+	const told = [{ unit: UNIT, at: "2026-12-17T16:05:11Z", changed: [], fields }];
+	const line = { want: WANT, said: `${UNIT} on=latest`, state: "taken", told };
+	const record = sensedFrom(JSON.stringify(line));
+	if (record === undefined) throw new Error("a record here is one the grammar reads");
+	return record;
+}
+
+/** A check's name, a stranger's text outside the grammar's letters. */
+const STRANGE = "lint (a stranger's check)";
+
+describe("a field its want asks of, some of whose values can't be read", () => {
+	const readable = ["2026-12-17T15:05:09Z"];
+
+	it("is word where it gains a value that can't be read", () => {
+		const read = { [WANT]: heldOf(readFrom({ latest: readable })) };
+		const anew = readFrom({ latest: [...readable, STRANGE] });
+
+		expect(news({}, [anew], read)).toEqual([anew]);
+	});
+
+	it("is word where it loses its one value that couldn't be read", () => {
+		const read = { [WANT]: heldOf(readFrom({ latest: [...readable, STRANGE] })) };
+		const anew = readFrom({ latest: readable });
+
+		expect(news({}, [anew], read)).toEqual([anew]);
+	});
+
+	it("is no word where a field it doesn't ask of gains such a value", () => {
+		const read = { [WANT]: heldOf(readFrom({ latest: readable })) };
+		const anew = readFrom({ latest: readable, checks: [STRANGE] });
+
+		expect(news({}, [anew], read)).toEqual([]);
+	});
+
+	it("is word where more fields were told than are kept", () => {
+		const letter = (at: number) => String.fromCharCode("a".charCodeAt(0) + at);
+		const other = (at: number) => `f${letter(Math.floor(at / 26))}${letter(at % 26)}`;
+		const many = Object.fromEntries(
+			Array.from({ length: 40 }, (_, at) => [other(at), ["1"]]),
+		);
+		const read = { [WANT]: heldOf(readFrom({ latest: readable })) };
+		const anew = readFrom({ latest: readable, ...many });
 
 		expect(news({}, [anew], read)).toEqual([anew]);
 	});
