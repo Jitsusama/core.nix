@@ -25,6 +25,8 @@ import {
 	personSpokeAfter,
 	personSpokeIn,
 	personsNewestLine,
+	personWroteIn,
+	spokeCarry,
 	startAskedOf,
 	startAskedSaid,
 	startHandedFor,
@@ -47,6 +49,13 @@ const handed = (first?: string) => ({
 	type: "custom",
 	customType: "session-start-handed",
 	data: { ...(first === undefined ? {} : { first }), files: false, later: [] },
+});
+
+/** A log entry keeping the first words a pi host's open handed the session. */
+const handedByOpen = (first: string) => ({
+	type: "custom",
+	customType: "session-start-handed",
+	data: { first, files: false, later: [], open: true },
 });
 
 /** The record a rolled log opens with, carrying `carried` across. */
@@ -343,8 +352,11 @@ describe("the first words a pi host's open handed a conversation", () => {
 		opened(WORDS, () => {
 			expect([
 				startHandedFor([], undefined, ID),
-				startHandedFor([handed(WORDS), said(WORDS)], undefined, ID),
-			]).toEqual([{ first: WORDS, files: false, later: [] }, undefined]);
+				startHandedFor([handedByOpen(WORDS), said(WORDS)], undefined, ID),
+			]).toEqual([
+				{ first: WORDS, files: false, later: [], open: true },
+				undefined,
+			]);
 		});
 		opened(undefined, () => {
 			expect(
@@ -372,13 +384,33 @@ describe("the first words a pi host's open handed a conversation", () => {
 
 	it("are left out of what its log says the person wrote, by the start it kept", () => {
 		inHost(() => {
-			const log = [handed(WORDS), said(WORDS)];
+			const log = [handedByOpen(WORDS), said(WORDS)];
 
 			expect([
 				personSpokeIn(log),
 				personLastSpoke(log),
 				personSpokeIn([...log, said("and the build")]),
 			]).toEqual([false, undefined, true]);
+		});
+	});
+
+	// What their writing holds back for their word, as a hypha's seal
+	// and a session's own end are, stays held: nobody vouched the words,
+	// and unsure is theirs to decide. So the two readings of one log
+	// differ, each failing shut: no line of theirs where one would let
+	// something go in their name, written by them where it holds.
+	it("still count as written by the person where their writing holds something back", () => {
+		inHost(() => {
+			const log = [handedByOpen(WORDS), said(WORDS)];
+
+			expect(
+				[personWroteIn(log), spokeCarry(log)],
+				"written, and carried across a roll as written and not spoken",
+			).toEqual([true, { "person-spoke": false, "person-wrote": true }]);
+			expect(
+				personWroteIn([handed(WORDS), said(WORDS)]),
+				"a command line's words are whoever started pi's, as before",
+			).toBe(false);
 		});
 	});
 });
