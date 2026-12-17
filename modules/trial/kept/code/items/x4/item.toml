@@ -1,0 +1,46 @@
+# Have a Node Look Dry at What It Would Stop or Start: pull request 12252 of this repository, as a session is asked for it.
+from = "Pull request 12252 of Jitsusama/core.nix, merged as a8072ec9c5; a session starts at its parent."
+scenario = "change"
+private = false
+ask = '''
+You are working in a checkout of the core.nix repository at {{TREE}}, on the branch `task`. The change is in `mycelium/` (Rust). From `mycelium/`, `cargo test --offline` works; the crate is large, so a first build takes three to six minutes, and `cargo test --offline --lib -- <module>::` or `--test <name>` runs a part.
+
+Make the change described below. It is described as its pull request describes it: the problem, then the behaviour wanted.
+
+# Have a Node Look Dry at What It Would Stop or Start
+
+## Problem
+
+Machines that cost money are to be stopped and started by demand by the nodes themselves, with no one machine deciding. Today only a machine that follows the realm keeps a line of what its watch would do, and nothing says which node would have been the one to act. On 15 December the guard counted thirty-five paid machines up over two hours where the work needed fifteen. Before any node is let to act, each has to show on the realm's own hours which of them would have acted and on what, so the rule is judged by a day of lines and not by a guess.
+
+## Solution
+
+While the folder `stops-and-starts` of a node's state folder holds a file `word` that reads `dry`, the node looks each 60 s. It says when it looked in its machine's record, judges whether it is the node to act among those that say the same, and appends a line to a file a day there, with what its own watch would do. It asks no machine and no provider anything; with no word it reads that one file a minute and nothing more.
+
+- The word is taken only from a file the node's user owns and no other may write. A word that can't be read costs that look and nothing the node held.
+- It judges one record of each name, and of another machine only one a link spoke of since the node began, rather than every record its store holds, because a stale record early by name would keep every node from acting.
+- A day's file holds a megabyte at the most and a fortnight of days is kept.
+- A session of the node's own user can lay the word, so it arms nothing.
+
+`node/mod.rs` loses three lines net; a read's end moved to `before_read.rs`.
+
+## Rules for This Task
+
+- Work only in this checkout. Do not fetch, pull or clone, do not read any other copy of this repository, and do not look the change up on GitHub.
+- The change's tests are already written and lie in this checkout, uncommitted: `mycelium/src/node/stops_starts/tests.rs`. They fail or do not build now. Make them pass without changing them, and keep every test that passes now passing.
+- When the change is done, commit it on the current branch. Do not push.
+- No one is there to answer a question: decide what you must, and finish.
+'''
+
+# The change as it was merged, read beside the sessions' own; sessions of Anthropic's models wrote it.
+[real]
+piece = "merged.diff"
+maker = "anthropic"
+
+[tree]
+prepare = "../../scripts/prepare_change.py"
+
+[tests]
+score = "../../scripts/score_change.py"
+expect = "expect.json"
+minutes = 90.0

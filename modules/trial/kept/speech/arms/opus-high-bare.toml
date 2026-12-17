@@ -1,0 +1,3 @@
+# Claude Opus 5.5 at high effort, under nothing but the ask.
+model = "opus"
+effort = "high"

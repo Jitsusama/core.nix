@@ -1,0 +1,19 @@
+# What scripts/code_change.py reads of this change: where it starts and
+# ends, which of the merge's files are its tests, and how they are run.
+pr = 11938
+parent = "4ebf9d842daf493879b04bb6ad0cea5137e2f648"
+merge = "2de8381a53c54d4b19813604e216c62b8a672b23"
+area = "shell"
+# Whether the merge's tests lie in the tree a session starts in, or are kept from it.
+tests_given = true
+hidden = ["modules/quickshell/tests", ":(exclude)*.md"]
+
+[[scope]]
+kind = "nixcheck"
+cwd = "."
+checks = [
+  "the-disk-piece-reads-the-guards",
+  "the-disk-piece-says-a-writer-as-the-guard-does",
+  "the-machine-answers-from-its-daemon",
+  "a-piece-says-all-it-knows",
+]
