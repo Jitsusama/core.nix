@@ -213,7 +213,6 @@ const PROCESS_TESTS = [
 	"tests/lib/internal/carry/start-fenced-runs.test.ts",
 	"tests/extensions/mesh-workflow/carrying-start-fenced.test.ts",
 	"tests/scripts/pi-machine-ask.test.ts",
-	"tests/host/service/gateway-key-late-refusal.test.ts",
 ];
 
 /**
