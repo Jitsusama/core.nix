@@ -197,6 +197,14 @@ impl Ledger {
         dropped |= keep_in(&mut self.by_workers, &was.by_workers, &turned, |key, _| {
             live(key)
         });
+        self.bound = Bound {
+            files: self.files.clone(),
+            theirs: self.theirs.clone(),
+            read: self.read.clone(),
+            sent: self.sent.clone(),
+            weighed: self.weighed.clone(),
+            by_workers: self.by_workers.clone(),
+        };
         dropped
     }
 }
