@@ -191,6 +191,7 @@ pub mod recall_bounds {
 }
 mod dial_turn;
 mod machines_made;
+mod machines_read;
 mod machines_stopped;
 mod rested;
 mod rests;
@@ -12708,6 +12709,8 @@ impl<S: Store> Shared<S> {
     /// look is over ([`Self::lays_own_word`]). The `machine` kind is
     /// served with more laid on each ([`Self::machines_served`]).
     fn machine_records(&self) -> BTreeMap<String, serde_json::Value> {
+        #[cfg(test)]
+        machines_read::READ.set(machines_read::READ.get() + 1);
         let kind = "machine";
         self.known_machines()
             .into_iter()
@@ -26379,6 +26382,8 @@ mod tests {
     // And a folder a boot took, made again for its session.
     mod made_again;
     mod made_said;
+    // And the machines read once for the kinds built at one moment.
+    mod machines_read;
     // And a session that ran in a cut tree, begun again in it.
     mod tree_again;
     // And what a session's row says of its return.

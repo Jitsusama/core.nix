@@ -738,6 +738,10 @@ areas sharing one would hide one from a reader:
   word of a make whose machine's name is another's to keep, and
   `made_said/once.rs` that a maker's word and the node's own acts
   move a make once between them.
+- `machines_read.rs`: what reading the machines costs the node. The
+  cells, the networks and the `machine` kind built as of one moment,
+  the one their watches waited to, share one reading of the
+  machines' records.
 - `made_as_copies.rs`: a machine made under the name of the machine
   that keeps copies. A start whose make a provider names so is
   refused and the machine asked released, one the book holds from
