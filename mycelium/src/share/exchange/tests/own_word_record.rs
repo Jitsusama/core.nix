@@ -587,3 +587,79 @@ fn a_file_named_as_a_secret_said_before_the_mark_is_asked_for_and_taken_never() 
     );
     assert_eq!(tern.read("attachments/id_rsa"), None, "and takes none");
 }
+
+// HMP0QA's finding of core#13961: skiff's link looked between the
+// gift its carry made and the mark tern's arrival makes, so skiff
+// said the record to a tern that took nothing from it yet. Tern let
+// it go, skiff says nothing twice, and the session landed with its
+// handover and no README, no notes. Skiff never looks again here,
+// and its link stands, so nothing is said a second time.
+#[test]
+fn a_record_said_before_the_mark_of_a_machines_own_word_crosses_once_the_mark_is_made() {
+    let (_osprey, skiff, tern) = two_workers();
+    let day = "attachments/journey/2026-12-17-from-skiff.md";
+    let plan = "plans/PLAN-20261217-RECORD.md";
+    skiff.write(day, "what its session did\n");
+    skiff.write(plan, "# A plan\n");
+    shares_for_a_carry(&skiff, &tern);
+    let mut ends = beside(&skiff, &tern);
+    talk_twice(&mut ends);
+    assert_eq!(
+        (tern.read(NOTES), in_scratch(&tern, QUEST, HANDED)),
+        (None, None),
+        "the control: tern, which holds the quest on no word, takes nothing skiff said"
+    );
+
+    lets_on_its_word(&tern, &skiff).expect("tern holds nothing of it");
+    lands_looks(&mut ends);
+    assert_eq!(
+        in_scratch(&tern, QUEST, HANDED).as_deref(),
+        Some(&b"its talk\n"[..]),
+        "the control: the handover skiff said before the mark crossed on it"
+    );
+    let held = [NOTES, day, plan].map(|path| tern.read(path));
+    let left = [NOTES, day, plan].map(|path| skiff.read(path));
+    assert!(left.iter().all(Option::is_some), "skiff holds each");
+    assert_eq!(
+        held, left,
+        "tern holds each file of the record skiff said before the mark, as skiff held it"
+    );
+    assert_eq!(
+        tern.read("README.md").as_deref(),
+        Some(AS_SHARED),
+        "and the quest's README, of which it held none"
+    );
+}
+
+// A lane a session sprouts on the worker beside it is given the
+// quest before its start is asked, as a carry's session is, and
+// brings no handover: no mark of one is made for a look to find,
+// and what skiff said in between was let go the same way.
+#[test]
+fn a_record_said_before_the_mark_of_a_start_that_brings_no_handover_crosses_once_it_is_made() {
+    let (_osprey, skiff, tern) = two_workers();
+    let given = (skiff.places).give_to_write_for_a_carry("tern", QUEST, "sprout-1");
+    given.expect("given to write for the lane");
+    let mut ends = beside(&skiff, &tern);
+    talk_twice(&mut ends);
+    assert_eq!(
+        tern.read(NOTES),
+        None,
+        "the control: tern, which holds the quest on no word, takes nothing skiff said"
+    );
+
+    let marking = tern.places.marking("skiff", QUEST, None, true);
+    let marked = marking.on_its_word_alone().make();
+    marked.expect("tern holds nothing of it");
+    lands_looks(&mut ends);
+    assert_eq!(
+        tern.read(NOTES).as_deref(),
+        Some("written on skiff\n"),
+        "tern holds the file of the record skiff said before the mark"
+    );
+    assert_eq!(
+        tern.read("README.md").as_deref(),
+        Some(AS_SHARED),
+        "and the quest's README, of which it held none"
+    );
+}
