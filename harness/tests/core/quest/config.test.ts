@@ -93,7 +93,7 @@ describe("parseQuestWorkflowConfig", () => {
 			"",
 			"  ",
 			7,
-			"world tree",
+			"wharf tree",
 			"-x",
 			"a".repeat(65),
 		]) {

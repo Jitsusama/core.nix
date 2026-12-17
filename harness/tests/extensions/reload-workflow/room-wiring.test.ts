@@ -18,9 +18,9 @@ import {
 	type ExtensionAPI,
 } from "@earendil-works/pi-coding-agent";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { RESTARTING_ENTRY } from "../../../extensions/reload-workflow/follow.ts";
 import reloadWorkflow from "../../../extensions/reload-workflow/index.ts";
 import { PACKAGE_ROOT } from "../../../extensions/reload-workflow/lifecycle.ts";
+import { RESTARTING_ENTRY } from "../../../extensions/reload-workflow/start-over.ts";
 import { reloadSlot } from "../../../lib/internal/reload/slot.ts";
 import { PARKED_EXIT } from "../../../lib/internal/session/park.ts";
 import { takeBackExit } from "../../../lib/internal/session/parked-exit.ts";

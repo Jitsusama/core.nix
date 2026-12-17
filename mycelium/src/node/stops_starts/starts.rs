@@ -31,6 +31,7 @@ use super::super::demand::names_a_machine;
 use super::super::{Shared, still_asked};
 use super::acts::{self, ASKED_AGAIN_AFTER, Acting};
 use super::armed::{ARMED, May, Outside};
+use super::timed::{self, Timed};
 use super::{Line, keep_as};
 use crate::balance::Act;
 use crate::facts::{self, Readiness};
@@ -500,17 +501,35 @@ impl<S: Store> Shared<S> {
     /// end told the node's log and kept as a line of the day's file
     /// in `folder`, laid in `asking` so the next may begin, and,
     /// where it ended well, kept in `started` and the machine kept
-    /// as stopped no longer.
+    /// as stopped no longer. How long it took is a line of the
+    /// node's timings: kept here where its provider refused, and by
+    /// a watch of the machine begun here where its provider started
+    /// it ([`Self::times_start`]).
     pub(super) async fn asks_start(
         self,
         (machine, outside, by): (String, Option<Outside>, By),
         (asking, started): (Acting, Started),
         folder: PathBuf,
     ) {
+        let mut timed = Timed::asked(self.held_of(&machine).as_ref(), Instant::now());
         let ended = self.starts(&machine, outside.as_ref(), by).await;
         let now = Instant::now();
         asking.end(&machine, now);
         said!("{}", ended.said(&machine));
+        match &ended {
+            Begun::Started => {
+                timed.provider(now);
+                let watch = (self.clone()).times_start(machine.clone(), timed, timed::HEARD_EVERY);
+                tokio::spawn(watch);
+            }
+            Begun::Refused(_) => {
+                timed.provider(now);
+                let at = Timestamp::now();
+                let line = timed.record((&machine, &self.machine), Some(timed::PROVIDER), at);
+                self.keeps_timed(line).await;
+            }
+            Begun::NotOurs(_) => {}
+        }
         let at = Timestamp::now().to_string();
         let line = serde_json::json!({
             "at": at,

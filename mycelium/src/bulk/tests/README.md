@@ -39,6 +39,16 @@ end of a stream.
   which staged more begins the count again; and that no way, a way
   that carries none, a node from before the ask and a refusal each
   end it at once in words.
+- `sends.rs`: a node's sends in hand: that one taken is answered
+  with its parts unsent and lands apart from its asker, counted
+  among what its machine holds until it is over; that a second
+  session's send to one machine waits behind the first and one to
+  another machine doesn't; that a send asked again starts nothing
+  while in hand or once landed and is begun again once given up;
+  that none is taken unless its carry's mark names the machine for
+  the done file as it stands, nor one out of shape or past the most
+  in hand; and that how a send fared is kept for a bounded count of
+  them.
 - `dialled.rs`: a stream's process, a shell in SSH's place: that
   its input and output are the stream, and that a far node which
   knows no bulk ask is told by the words it refuses in.
@@ -50,4 +60,5 @@ end of a stream.
   the next stream from its machine opens.
 - `words.rs`: that every refusal stays under its bound with the
   longest names and figures, and opens with its machine; and that
-  the words a part is unsent in stay under it too.
+  the words a part is unsent in stay under it too, as do those a
+  node takes no send in.

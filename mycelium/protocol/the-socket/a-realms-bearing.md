@@ -16,8 +16,10 @@ no machine made is told none by any link: it reads one only once one
 is laid at it, and nothing holds the two to the same words. A
 machine made before its maker's node kept a bearing reads none until
 both nodes keep one. A machine whose record of its maker was kept on
-an end's own first word takes none until a hand that knows the maker
-takes that mark away.
+an end's own first word takes none until a hand that knows its maker
+checks the name in `made-by` and takes the mark `said-made-by` beside
+it away, with the node stopped; the maker's link tells the bearing
+again as it next opens.
 
 It is laid whole with `{"LayBearing": {"text"}}`: `text` takes the
 place of the bearing kept, and nothing is added to it. The ask names
@@ -149,9 +151,9 @@ Every other is refused and nothing is kept, each refusal opening
 
 - `: one is taken from the machine that made this one alone; lay it
   here where no machine made this one, or at the machine that did`;
-- `: its record of the machine that made it was kept on an end's own
-  first word, which a machine beside it may have said; it is kept
-  once a hand that knows the maker takes that mark away`;
+- ``: its record of its maker was kept on an end's own first word,
+  which a machine beside may have said; it is kept once the mark
+  `said-made-by` is taken from its state, the node stopped``;
 - `: it reads as no bearing (WHY); it is kept when a node tells one
   whole`, of one with a field left out or a field this node doesn't
   know;

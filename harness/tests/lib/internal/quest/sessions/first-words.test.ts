@@ -75,7 +75,7 @@ describe("a spawned session's first words", () => {
 
 	it("say to carry on with the quest, and what the spawn gave as its spec", () => {
 		expect(spawnedWords("QEST-1")).toMatch(
-			/^\[Automated message, no human input: quest spawn started this session on QEST-1\.\] Carry on with QEST-1/,
+			/^\[Automated message, no human input: hypha inoculate started this session on QEST-1\.\] Carry on with QEST-1/,
 		);
 		expect(spawnedWords("QEST-1", "  ")).not.toContain("started for");
 		expect(spawnedWords("QEST-1", "build it")).toMatch(

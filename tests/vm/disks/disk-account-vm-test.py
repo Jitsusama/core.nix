@@ -28,6 +28,10 @@ GUARD = "/run/current-system/sw/bin/disk-guard"
 # Where the machine's guard keeps what it counted, for any account to read.
 KEPT = "/var/lib/disk-guard/account.json"
 LAST = "/var/lib/disk-guard/account/last.json"
+# The folder each disk counted is held by, and those of them that hold more than a lock: one
+# whose trees were read keeps its runs there.
+FOLDERS = "find /var/lib/disk-guard/account -mindepth 1 -maxdepth 1 -type d -name '[!.]*'"
+MORE = f"""{FOLDERS} -exec sh -c 'ls -A "$1" | grep -qvx lock' _ {{}} \\; -print"""
 MIB = 1 << 20
 # The subvolumes the layout makes of /home: its first, two work trees and the swap file's.
 SUBVOLUMES = 4
@@ -131,7 +135,8 @@ def test_an_account_says_a_btrfs_disks_own_lines_which_sum_to_it(laid_out: BaseM
 
 def test_the_machines_guard_counts_a_btrfs_disk_by_itself(laid_out: BaseMachine) -> None:
     """The machine's guard counts its Btrfs disk from its own unit and journals what it read."""
-    laid_out.wait_until_succeeds(f"jq -e 'length == 1' {KEPT}", timeout=SOON)
+    # A count of a disk's trees keeps no path it was asked of, as a walk's does.
+    laid_out.wait_until_succeeds(f"jq -e 'any(.[]; .walked_of == null)' {KEPT}", timeout=SOON)
     walked = 'select(.event == "walk" and .step == "account")'
     laid_out.wait_until_succeeds(f"jq -e '{walked} | .seconds >= 0' {JOURNAL}", timeout=SOON)
     said = json.loads(as_account(laid_out, f"{GUARD} account --json /home"))
@@ -358,12 +363,13 @@ def test_a_root_never_made_lies_where_it_was_declared_and_not_where_a_link_above
     """A guard whose one root was never made, under a link aimed off Btrfs, says none counted."""
     counted(laid_out)
     lost, state = "/run/lost.json", "/run/lost-state"
-    # The one class left declares a path through a link to a disk no count reads: the root
-    # lies on /home, where the link does, so a night that counted nothing isn't a silent one.
-    # A look that followed the link would take the root as lying off Btrfs, and say nothing;
-    # that one refuses a link above the folder a root would be in is held by a cargo case.
+    # The one class left declares a path through a link to another disk, which this guard is
+    # asked no walk of: followed, the root would lie on a disk no count reads and the night
+    # be silent. It lies on /home, where the link does, and a night with no root to count a
+    # disk through says that nothing was counted.
     never = '.roots = ["/home/joel/aimed/never-made"]'
     only = f'.account.classes |= {{"work trees": (.["work trees"] | {never})}}'
+    only += " | .account.walks = false"
     stood_in = f"systemd-run --collect --unit=lost-root {GUARD} system --config {lost}"
     laid_out.succeed(f"jq '{only}' /etc/disk-guard/config.json > {lost}")
     try:
@@ -400,7 +406,9 @@ def test_a_count_asked_for_while_another_is_under_way_is_told_to_try_again(
 ) -> None:
     """A count asked for while the disk's lock is held ends at once, saying to try again."""
     counted(laid_out)
-    lock = laid_out.succeed("ls /var/lib/disk-guard/account/*/lock").strip()
+    # /home's own: a disk the night walked leaves a folder that holds a lock too.
+    lock = laid_out.succeed(MORE).strip() + "/lock"
+    laid_out.succeed(f"test -f {lock}")
     # A unit's own path names neither, so each is named whole.
     holding = f"$(command -v flock) {lock} $(command -v sleep) infinity"
     laid_out.succeed(f"systemd-run --unit=counts-the-disk {holding}")
@@ -451,18 +459,25 @@ def test_a_disk_that_isnt_btrfs_is_counted_by_walking_the_roots_declared_on_it(
     hidden = f"unshare -m sh -c '{masked} && {GUARD} account --count /home' 2>&1"
     status, why = laid_out.execute(hidden)
     assert (status, "Btrfs trees can't be reached" in why) == (FAILED, True), why
-    # /home's count stands beside the walked one, which keeps no folder of runs: beside the
-    # guard's own note of its last count, and the folder that is written through, the one
-    # folder that holds more than a lock is /home's.
-    assert len(json.loads(laid_out.succeed(f"cat {KEPT}"))) == 1 + 1, laid_out.succeed(
-        f"cat {KEPT}"
-    )
+    # /home's count stands beside the walked one, and beside whatever the night walked of
+    # the machine's other disks, none of which keeps a folder of runs: beside the guard's own
+    # note of its last count, and the folder that is written through, the one folder that
+    # holds more than a lock is /home's.
+    kept = json.loads(laid_out.succeed(f"cat {KEPT}"))
+    assert {None, "/run/walked"} <= {count.get("walked_of") for count in kept}, kept
     # A disk asked of this way is held by a lock in a folder of its own, all that folder
     # holds.
-    folders = "find /var/lib/disk-guard/account -mindepth 1 -maxdepth 1 -type d -name '[!.]*'"
-    more = f"""{folders} -exec sh -c 'ls -A "$1" | grep -qvx lock' _ {{}} \\; -print"""
-    assert len(laid_out.succeed(more).split()) == 1, laid_out.succeed(f"{folders} -ls")
-    assert len(laid_out.succeed(folders).split()) > 1, laid_out.succeed(f"{folders} -ls")
+    assert len(laid_out.succeed(MORE).split()) == 1, laid_out.succeed(f"{FOLDERS} -ls")
+    assert len(laid_out.succeed(FOLDERS).split()) > 1, laid_out.succeed(f"{FOLDERS} -ls")
+    # The machine's guard walks the disk by night too: with its note of the last count gone
+    # a guard started again is due at once, and keeps a count of /run made after the one by
+    # hand, told by that count's own time and no clock's. Its note written again says every
+    # disk was tried, so no case after this meets a count under way.
+    by_hand = max(count["at"] for count in kept if count.get("walked_of") == "/run/walked")
+    laid_out.succeed(f"rm -f {LAST}", "systemctl restart disk-guard.service")
+    laid_out.wait_until_succeeds(f"jq -e '. > 0' {LAST}", timeout=SOON)
+    renewed = f'any(.[]; .walked_of == "/run/walked" and .at > {by_hand!r})'
+    laid_out.succeed(f"jq -e '{renewed}' {KEPT}")
 
 
 def moves_stamp(machine: BaseMachine, *, committed: bool = True) -> str:

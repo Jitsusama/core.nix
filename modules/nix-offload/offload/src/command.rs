@@ -994,10 +994,36 @@ mod tests {
     /// A command that says `one` on each stream, waits, then says `two` on
     /// each and ends 4.
     fn says_twice() -> Asked {
+        says_twice_once("sleep 3")
+    }
+
+    /// A command that says `one` on each stream, then `two` on each once
+    /// `waits` has ended, and ends 4.
+    fn says_twice_once(waits: &str) -> Asked {
         shell(
             60,
-            "echo one; echo err-one >&2; sleep 3; echo two; echo err-two >&2; exit 4".to_owned(),
+            format!("echo one; echo err-one >&2; {waits}; echo two; echo err-two >&2; exit 4"),
         )
+    }
+
+    /// A pipe in `folder`, and the words a run waits with until the test
+    /// writes a line to it, so a run goes on only once its link is lost,
+    /// however busy the host: one that ends before then is followed to
+    /// its end by the link not yet lost, which takes its files as any
+    /// follower does, and leaves no run to follow on. Opened to read as
+    /// well as write, it holds the line until the run reads it, and
+    /// never waits on a run that's gone.
+    fn held_back(folder: &Path) -> (std::fs::File, String) {
+        let pipe = folder.join("held-back");
+        let path = std::ffi::CString::new(pipe.as_os_str().as_encoded_bytes()).expect("a path");
+        // SAFETY: the path is a valid C string, and mkfifo only makes a file.
+        assert_eq!(unsafe { libc::mkfifo(path.as_ptr(), 0o600) }, 0, "a pipe");
+        let go = std::fs::OpenOptions::new()
+            .read(true)
+            .write(true)
+            .open(&pipe)
+            .expect("the pipe opened");
+        (go, format!("read go < {}", pipe.display()))
     }
 
     /// `script` run by `sh -c`, for at most `longest` seconds, sending
@@ -1044,7 +1070,9 @@ mod tests {
     #[test]
     fn a_run_whose_link_was_lost_is_followed_on_from_what_came_back() {
         let folder = tempfile::tempdir().unwrap();
-        started_then_lost(&says_twice(), "lost", folder.path(), "120");
+        let (mut go, waits) = held_back(folder.path());
+        started_then_lost(&says_twice_once(&waits), "lost", folder.path(), "120");
+        go.write_all(b"go\n").expect("the run was let on");
         let followed = far_side(&follow("lost", 4, 8), folder.path())
             .output()
             .unwrap();
@@ -1081,7 +1109,8 @@ mod tests {
     fn a_lost_link_leaves_the_run_its_tree_until_it_ends() {
         let folder = tempfile::tempdir().unwrap();
         let tree = folder.path().join("tree");
-        let asked = shell(60, "echo started; sleep 3; cat kept; exit 4".to_owned());
+        let (mut go, waits) = held_back(folder.path());
+        let asked = shell(60, format!("echo started; {waits}; cat kept; exit 4"));
         let sent = there::far_brief(&command(&checked_out_in(&tree), &asked, "kept"));
         let mut far = far_side(&sent, folder.path())
             .stdout(Stdio::piped())
@@ -1095,6 +1124,7 @@ mod tests {
         let group = libc::pid_t::try_from(far.id()).unwrap();
         assert_eq!(unsafe { libc::kill(-group, libc::SIGHUP) }, 0);
         far.wait().unwrap();
+        go.write_all(b"go\n").expect("the run was let on");
         let followed = far_side(&follow("kept", 8, 0), folder.path())
             .output()
             .unwrap();

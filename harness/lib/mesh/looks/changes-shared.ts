@@ -15,7 +15,8 @@
  * last read it to stand, in a record beside this machine's own
  * (`saidElsewhereBeside`), which every reader of a quest's changes
  * reads after its own (`ownChanges`): a change this machine keeps
- * itself stands as this machine read it, whatever a file says of it.
+ * itself stands as this machine read it, whatever a file says of it,
+ * but one a carry brought that no ask here has read (as-left.ts).
  *
  * What another machine said is kept as this machine keeps its own, a
  * file a change and its standing beside it, so a change another

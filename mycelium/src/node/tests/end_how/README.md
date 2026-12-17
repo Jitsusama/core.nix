@@ -14,6 +14,15 @@ and how the session itself said it ended.
   not ended as asked and words that are no asker's each name nobody.
   A cell's end asked of the node's own socket, and a starter's end
   another node relayed here, each keep that cell beside the hold.
+- `asked_there.rs`: the same read of another machine, asked of this
+  node at its own socket. It asks that machine once over the link
+  reaching it and passes on what it said of the sessions asked
+  alone, one it left out as not known; of its own name it answers
+  as of its own sessions. A machine no link reaches, one at rest
+  among them, is refused and nothing dialled; so are a link from
+  before the ask, more sessions than a link carries, an answer out
+  of shape and a second ask while one is out to that machine, each
+  in words that open with the machine's name.
 - `said_itself.rs`: the `ending` a session says in the last presence
   it writes, as its record carries it. The record of this machine's
   session, and of one another machine's word was carried here of,

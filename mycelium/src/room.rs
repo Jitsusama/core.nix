@@ -87,6 +87,10 @@ use std::path::{Component, Path};
 
 use serde::{Deserialize, Serialize};
 
+mod felt;
+
+pub use felt::felt;
+
 /// The room a machine has, as its queue last said it, or as its node
 /// felt it ([`felt`]).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -1054,27 +1058,6 @@ pub fn is_below_the_root(group: &Path) -> bool {
             .all(|part| matches!(part, Component::Normal(_)))
 }
 
-/// This machine's room as its own kernel says it, read from `procs`
-/// (Linux's `/proc`, or a stand-in for it) and said `at`: the pressure
-/// from `pressure/cpu`, `pressure/memory` and `pressure/io`, the memory
-/// free from `meminfo`, and the limits it is past judged here by
-/// [`crate::balance`]'s lines. It is what a node eases its machine by,
-/// since a queue's record is a file any session can write, and none of
-/// it is. A machine whose kernel says none of it, as a Mac's, has no room
-/// felt, so its node never judges it over. It takes nothing, since a
-/// session carried by it is no build or VM test.
-#[must_use]
-pub fn felt(procs: &Path, at: &str) -> Option<Room> {
-    let read = |name: &str| fs::read_to_string(procs.join(name)).ok();
-    felt_from(
-        &read("pressure/cpu")?,
-        &read("pressure/memory")?,
-        &read("pressure/io")?,
-        &read("meminfo")?,
-        at,
-    )
-}
-
 /// The room the kernel's `cpu`, `memory` and `io` pressure and its
 /// `meminfo` say, `at`, or none where any can't be read. Memory pressure
 /// past the line is over the machine's memory only where the machine is
@@ -1160,6 +1143,8 @@ fn stalled_on(pressure: &str, kind: &str, average: &str) -> Option<f64> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    mod idle_cores;
 
     const KEPT_AT: i64 = 1_793_248_698;
 

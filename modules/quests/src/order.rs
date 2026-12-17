@@ -1,6 +1,7 @@
 //! The one order Quests keeps with nothing typed, as the launcher's
 //! `Order.js` kept it for things returned to (`returned`): those open
-//! first, by their priority and then their rank; then each by when it was
+//! first, by their priority and then their rank, those no session works
+//! on last of them, the newest written first; then each by when it was
 //! last touched, the newest first, one never touched after; then A to Z,
 //! numbers by their value so Part 9 comes before Part 10, case alike.
 //! Each title is broken into its pieces once per making, where the shell
@@ -65,6 +66,7 @@ pub fn sorted<'a>(quests: &[Quest<'a>]) -> Vec<Quest<'a>> {
                 if a.open() && b.open() {
                     a.bucket()
                         .cmp(&b.bucket())
+                        .then_with(|| by_updated(a.moved(), b.moved()))
                         .then_with(|| a.rank().total_cmp(&b.rank()))
                 } else {
                     Ordering::Equal
@@ -100,6 +102,31 @@ mod tests {
         assert_eq!(
             ids(&records),
             ["first", "second", "unranked", "queued", "ended"]
+        );
+    }
+
+    #[test]
+    fn one_no_session_works_on_comes_last_of_those_open_the_newest_written_first() {
+        fn left(written: &str) -> Value {
+            json!({"on": "kestrel", "written": written, "takenUp": "2026-12-01T00:00:00Z"})
+        }
+        let records = [
+            json!({"id": "ended", "status": "concluded", "updated": "2026-11-01"}),
+            json!({"id": "older", "status": "active", "priority": "driving", "rank": 1,
+                "leftBehind": left("2026-12-02T00:00:00Z")}),
+            json!({"id": "newer", "status": "active", "priority": "driving", "rank": 2,
+                "leftBehind": left("2026-12-03T00:00:00Z")}),
+            json!({"id": "taken", "status": "active", "priority": "active",
+                "leftBehind": {"on": "kestrel", "takenUp": "2026-12-04T00:00:00Z"}}),
+            json!({"id": "someday", "status": "active", "priority": "someday"}),
+            json!({"id": "unplaced", "status": "active", "priority": "later"}),
+            json!({"id": "driving", "status": "active", "priority": "driving"}),
+        ];
+        assert_eq!(
+            ids(&records),
+            [
+                "driving", "someday", "unplaced", "taken", "newer", "older", "ended"
+            ]
         );
     }
 

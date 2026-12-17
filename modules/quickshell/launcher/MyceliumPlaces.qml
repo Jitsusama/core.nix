@@ -33,6 +33,7 @@ Scope {
     onOpenChanged: {
         if (open)
             return;
+        drawerOut = "";
         searchRests();
     }
     // Agents' own make of an act, `(ready, key, act, row)` to its row, else null: Go To,
@@ -454,7 +455,39 @@ Scope {
     readonly property var wanted: Mycelium.opened(open
         ? (maker.launcher?.held ?? []).map(step => step.row) : [])
     readonly property string wantedSaid: wanted.join("\n")
-    onWantedSaidChanged: follow()
+    onWantedSaidChanged: {
+        drawerOut = "";
+        follow();
+    }
+
+    // What the launcher shows is said to the daemon, which tells its node the sessions a
+    // viewer shows, so a session on another machine that none shows is told home far more
+    // seldom (the seam's `shown`): the place the last step holds and the key of the
+    // drawer served apart for the row the selection rested on last, whole each time. Only
+    // the shell knows either, since it watches places ahead of the one on screen. The
+    // drawer stands while the selection moves, as the place watched ahead does, so an
+    // arrow held down a list says one pair, as it rests; a step taken or left and the
+    // launcher shutting take it back, since its row is under the selection no longer. It
+    // is said once the shell's turn ends, so a step that moves the steps, the selection
+    // and the rest in one turn says the pair they come to and none on the way, only where
+    // that differs from the last said, and once on each new connection, since a daemon
+    // started again holds none of it. Nothing waits on its answer, as with `went`.
+    property string drawerOut: ""
+    readonly property var shown: Mycelium.shownOf(inside, wanted, drawerOut)
+    readonly property string shownSaid: JSON.stringify(shown)
+    property string shownLast: ""
+    readonly property var homeWire: home?.wire ?? null
+    onShownSaidChanged: Qt.callLater(shownTold)
+    onHomeWireChanged: {
+        shownLast = "";
+        Qt.callLater(shownTold);
+    }
+    function shownTold() {
+        if (homeWire === null || shownSaid === shownLast)
+            return;
+        shownLast = shownSaid;
+        home.ask(shown);
+    }
 
     // The place the selection rests on is watched ahead of the step into it, so Return
     // finds its rows held and draws them in the step's own frame. Watched only once held,
@@ -508,6 +541,8 @@ Scope {
     }
     readonly property var restsOn: open ? maker.launcher?.restsOn ?? null : null
     onRestsOnChanged: {
+        if (restsOn !== null)
+            drawerOut = String(restsOn.drawerKey ?? "");
         const rests = inside ? Mycelium.rested(restsOn) : "";
         const rested = restsOn === null ? ahead
             : Mycelium.aheadOf(rests, ahead, keeps(rests));
