@@ -515,7 +515,13 @@ leads or says of itself, and a presence that names a hold or an
 orchestrator proves nothing: such a session is refused as `<machine>
 ends <held> for the session that runs in it or the cell that started
 it, and <address> is neither: tell that session to end its own, or
-end the hypha, whose end ends its holds; the person ends it too`. But
+end the hypha, whose end ends its holds; the person ends it too`. A
+hypha's end ends its holds by its sessions' own doing and no node's.
+A session whose hypha has ended ends itself once it is quiet, and one
+parked is woken to do the same, each ending its own hold. So a
+session that is never quiet, one that extends another hypha or none,
+and one whose harness is from before this are ended by no hypha's
+end. But
 for the starts below that
 bring a carried session in or back, or are shaped as one that
 does, the book names as the starter of an agent's start the cell
