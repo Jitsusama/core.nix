@@ -54,9 +54,11 @@ import type { QuestPriority } from "../../lib/quest/index.ts";
 import { isQuestAction, suggestAction } from "./actions.ts";
 import { refuseIgnoredDryRun, refuseUndoElsewhere } from "./dry-run.ts";
 import { logOf } from "./lifecycle.ts";
+import { ownTreeOf } from "./own-tree.ts";
 import { sealedNow, withFarParksAsked } from "./sessions/far-parks-asked.ts";
 import { lookAtHyphaState } from "./sessions/hypha-state.ts";
 import type { QuestState } from "./state.ts";
+import { tie, untie } from "./ties/tie.ts";
 import { addressOf } from "./verbs/address.ts";
 import { aliasAdd, aliasRemove } from "./verbs/alias.ts";
 import { budget } from "./verbs/budget.ts";
@@ -428,7 +430,7 @@ function tellConcluded(
 		// The answer names titles, and this goes to whoever is above the
 		// quest, on any machine: a quest kept home says its ids alone.
 		said: kept
-			? `${how === "concluded" ? "Concluded" : "Retired"} ${ids.join(", ")}.`
+			? `${how === "concluded" ? "Autolysed" : "Regressed"} ${ids.join(", ")}.`
 			: result.message,
 	});
 }
@@ -570,6 +572,10 @@ async function dispatch(
 			return queueOrder(state, params, false);
 		case "need-add":
 			return needAdd(state, params);
+		case "tie":
+			return tie(state, params);
+		case "untie":
+			return untie(state, params);
 		case "need-remove":
 			return needRemove(state, params);
 		case "budget":
@@ -637,12 +643,16 @@ async function dispatch(
 			// Whether a row stands for their word is read, not taken from the call.
 			keepAskedAtSeal(state, before, keptRowOf(row));
 			if (held) return held;
+			const session = currentSessionId(ctx, undefined);
 			const sealed = await concludeOrRetire(
 				state,
 				params.action,
 				params,
 				signal,
 				rewordedAtSeal(state, ctx, params.action, params),
+				// Where this session's commands start, so a carried tree's git
+				// runs where they do.
+				session ? { session, cwd: ctx.cwd } : undefined,
 			);
 			// Sealed by its session: what they were asked before holds nothing after.
 			forgetLeftAtSeal(state, sealed.ok && params.dryRun !== true);
@@ -685,17 +695,18 @@ async function dispatch(
 				await treeAdd(state, { ...params, cwd: params.cwd ?? ctx.cwd }, signal),
 				ctx,
 			);
-		case "tree-adopt":
-			return withRepoRules(
-				treeAdopt(state, { ...params, cwd: params.cwd ?? ctx.cwd }),
-				ctx,
-			);
+		case "tree-adopt": {
+			const cwd = params.cwd ?? ctx.cwd;
+			const asks = state.questDir !== undefined && params.force !== true;
+			const own = asks && (await ownTreeOf(pi, ctx)(cwd));
+			return withRepoRules(treeAdopt(state, { ...params, cwd }, own), ctx);
+		}
 		case "tree-list":
 			return treeList(state);
 		case "tree-release":
 			return treeRelease(state, params, signal, ctx.cwd);
 		case "tree-expand":
-			return treeExpand(state, params);
+			return treeExpand(state, params, ownTreeOf(pi, ctx));
 		case "expand":
 			return expand(state, params);
 		case "session-attach":

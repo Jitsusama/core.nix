@@ -81,7 +81,6 @@ import {
 	type Wake,
 	whyNotPark,
 	writeAwake,
-	writeParked,
 } from "../../lib/internal/session/park.ts";
 import {
 	type Desk,
@@ -91,6 +90,7 @@ import {
 	machineDesk,
 	onNiri,
 } from "../../lib/internal/session/park-desktop.ts";
+import { markParked } from "../../lib/internal/session/park-marker.ts";
 import {
 	type HeldWindow,
 	heldWindowsOf,
@@ -133,7 +133,7 @@ import { awakeNote } from "./awake.ts";
 import { type OutlivedAsks, sweepOutlived } from "./outlived.ts";
 import { answerParkNow } from "./park-now.ts";
 import { niriFocused, restartNamed, restartWith, shownIn } from "./restart.ts";
-import { spokeAtIn, wroteLately } from "./spoke.ts";
+import { keptByLine, lineIn, namedWait, wroteLately } from "./spoke.ts";
 import {
 	type FailedPark,
 	heldByFailure,
@@ -409,10 +409,6 @@ export function noteNeverParks(
 	}
 }
 
-/** Why a background conversation idle past its five minutes is awake, when its person's line is why. */
-export const KEPT_BY_LINE =
-	"its person wrote to it within the hour, so it waits as one a window views";
-
 /** A session watched for parking. */
 export interface Watch {
 	/** Something happened in the session: count idle from now. */
@@ -423,10 +419,10 @@ export interface Watch {
 	present(): void;
 	/**
 	 * Its person wrote to it at `at`, typed to it or sent from the
-	 * launcher: for an hour a background conversation waits as one a
-	 * window views does (spoke.ts). It counts idle from now. Answers
-	 * whether a line is weighed here at all, which only a background
-	 * host's conversation does, so nothing else keeps one in its log.
+	 * launcher: for a day the idle clock parks it not at all, whatever
+	 * kind of session it is (spoke.ts). It counts idle from now. Answers
+	 * whether its log keeps an entry of it, which only a background
+	 * host's conversation's does: their line is in the log either way.
 	 */
 	spoke(at: number): boolean;
 	/** Look now whether it may park, and park it if so; answers why not. */
@@ -541,7 +537,7 @@ export interface WatchOptions {
 	readonly setExitCode?: (code: number) => void;
 	/**
 	 * Told, as it parks, that this park judged the line its person wrote
-	 * within the hour, for its log to say (spoke.ts).
+	 * within the day, for its log to say (spoke.ts).
 	 */
 	readonly judged?: (at: number) => void;
 	/** Told, as it starts, the wake it noted where a park just ended (woke.ts). */
@@ -713,11 +709,9 @@ export function watch(
 	// Its person last wrote to it, as its log says, so a reload or a
 	// wake starts this watch knowing it. A park that judged it is in the
 	// log too, and ends it there (spoke.ts).
-	let spokeAt = spokeAtIn(ctx.sessionManager.getBranch?.() ?? [], now());
-	const waits = idleWait(session, options);
-	// Whether its person's line is all that keeps it past the five
-	// minutes a background conversation waits, for its note to say.
-	let lineKeeps = false;
+	let spokeAt = lineIn(ctx.sessionManager.getBranch?.() ?? [], now(), env);
+	// For a day after their line the clock parks it not at all.
+	const waits = keptByLine(idleWait(session, options), () => spokeAt, now);
 	let prompts = 0;
 	let parked = false;
 	// Ended pi's own process, as a host's conversation never does.
@@ -818,7 +812,6 @@ export function watch(
 	// since on 22 November 15 children ran host code 34 hours old, and its
 	// next wake starts it on current code. PI_PARK=off keeps it awake still.
 	const dueAfterMs = (asked = false): number | undefined => {
-		lineKeeps = false;
 		const usual = waits.due(asked);
 		if (env[PARK_ENV] === "off") return usual;
 		if (parkingHost()) {
@@ -838,11 +831,8 @@ export function watch(
 			if (usual === undefined) return usual;
 			// Nobody watches a background conversation wake, and what it holds
 			// goes as it parks: its own process in a child, its share of the
-			// host's in the host. One its person wrote to within the hour
-			// they may come back to, so it waits as one a window views.
-			lineKeeps =
-				wroteLately(spokeAt, now()) && usual > BACKGROUND_PARK_AFTER_MS;
-			return lineKeeps ? usual : Math.min(usual, BACKGROUND_PARK_AFTER_MS);
+			// host's in the host.
+			return Math.min(usual, BACKGROUND_PARK_AFTER_MS);
 		}
 		if (usual === undefined) return usual;
 		// A plain pi parks sooner once its process is old, since its wake
@@ -1074,19 +1064,6 @@ export function watch(
 			refusals: ask.refusals,
 		};
 		const why = whyNotPark({ ...still, idleMs: now() - last });
-		// Idle past a background conversation's five minutes and short of
-		// its usual limit, with nothing else holding it, it is their line
-		// that keeps it: a run, a job or a draft says itself instead.
-		if (
-			!asked &&
-			lineKeeps &&
-			afterMs !== undefined &&
-			now() - last < afterMs &&
-			now() - last >= BACKGROUND_PARK_AFTER_MS &&
-			whyNotPark({ ...still, idleMs: afterMs }) === undefined
-		) {
-			return KEPT_BY_LINE;
-		}
 		if (why !== undefined) return (!asked && waits.kept()) || why;
 		// Its person asking is the moment, as for the windows below.
 		const busy = asked || !parkingHost() ? undefined : screenBusy();
@@ -1178,18 +1155,18 @@ export function watch(
 		}
 	};
 	// A park that judged it ends what its person's line gave it, said in
-	// its log so no later start reads the line back: their own Park, an
-	// ask to ease or the idle rule. One its host's drain or roll made,
-	// waiting no idle time at all, judged nothing and leaves it standing.
+	// its log so no later start reads the line back: their own Park or
+	// an ask to ease. One its host's drain or roll made, waiting no idle
+	// time at all, or the switch naming it, judged nothing and leaves it.
 	const judge = (asked: boolean, afterMs: number | undefined): void => {
-		const moved = !asked && afterMs === 0 && moving();
-		if (moved || !wroteLately(spokeAt, now())) return;
+		const unweighed = (afterMs === 0 && moving()) || namedWait(waits);
+		if ((!asked && unweighed) || !wroteLately(spokeAt, now())) return;
 		spokeAt = undefined;
 		try {
 			options.judged?.(now());
 		} catch {
 			// Unsaid, the line is read back at a later start and may keep it
-			// half an hour once more; the park itself still goes ahead.
+			// the rest of its day; the park itself still goes ahead.
 		}
 	};
 	// Say it parks, to the mesh and in its marker, before its holder ends it.
@@ -1224,14 +1201,14 @@ export function watch(
 			wake,
 			...(goesOn ? { goesOn: true } : {}),
 		};
-		writeParked(marker, folder);
+		markParked(marker, folder);
 		// Its holder outlives the window; whatever stays open stays parked,
 		// its marker saying why, so a sleeper's window still there explains
 		// itself.
 		if (windows.length > 0) {
 			const left = leftOf(leaveScreen(session, windows, desk()));
 			closedWindows = left.closed.length;
-			writeParked({ ...marker, windows: left }, folder);
+			markParked({ ...marker, windows: left }, folder);
 			// Every window it showed in is closed, each found unfocused as it
 			// went, so its presence may say it is out of sight, which is all
 			// a node reads of a sleeper. One left open says nothing: what the
@@ -1426,10 +1403,9 @@ export function watch(
 		},
 		spoke(at) {
 			last = now();
-			if (!inBackgroundHost(options.platform)) return false;
 			const said = Math.min(at, now());
 			spokeAt = Math.max(spokeAt ?? said, said);
-			return true;
+			return inBackgroundHost(options.platform);
 		},
 		look,
 		turnEnded,

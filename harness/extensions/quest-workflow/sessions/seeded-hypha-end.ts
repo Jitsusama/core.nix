@@ -57,7 +57,7 @@ import {
 	sproutSeedFrom,
 } from "../../../lib/internal/quest/sessions/sprout-seed.ts";
 import { cacheWorkspacesRoot } from "../../../lib/internal/quest/workspace/workspace-root.ts";
-import { personSpokeIn } from "../../../lib/internal/session/person-behind.ts";
+import { personWroteIn } from "../../../lib/internal/session/person-behind.ts";
 import { cellAloneStarted } from "../../../lib/mesh/started-own.ts";
 import { workerSocket } from "../../../lib/mesh/worker-socket.ts";
 import { logOf } from "../lifecycle.ts";
@@ -113,7 +113,7 @@ async function retired(
 	if (!seed) return undefined;
 	const made = replayedQuest(state, seed).made;
 	if (!made?.dir || made.sealed) return undefined;
-	if (personSpokeIn(log)) return undefined;
+	if (personWroteIn(log)) return undefined;
 	if (sealWaitsOnWord(ctx, made.id)) return undefined;
 	if (writtenUnder(state, made.id, made.dir, session, seed)) return undefined;
 	const socket = workerSocket();

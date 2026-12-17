@@ -142,7 +142,8 @@ in order and says each step:
    home, and as `scratch` the archive of its quest's scratch, which
    that key's `file` names as `<session>.scratch.tar` beside the done
    file: at most 64 MiB a file, 448 MiB and 16,384 entries in all,
-   with the paths that stayed behind named), and ends.
+   with the paths that stayed behind named, and as `timed` how long
+   its packing took, as How Long Each Act Took says), and ends.
    Once each has, `pi-carry QEST-... --to <machine>` carries what no
    session held. A cell is read only with the done file it sits beside,
    as that session starts there. A carry taken again here takes away
@@ -540,6 +541,31 @@ in order and says each step:
    each that doesn't, with the words that join its start to see why,
    and one whose record there reads `unreachable` as out of reach,
    whether it runs unknown, not ended; what started stays started.
+   Ahead of that wait, the carry asks this machine's node to send
+   the parts of the scratch of each session started whose done file
+   here names any (The Bulk Road), once the machine says it holds
+   those done files, waited for on the step's own wait: that machine
+   takes a part only under a done file it holds. The carry waits for
+   no part, since the node sends by itself and the session's harness
+   lays them once all have come. Once the sessions run it asks once
+   how the parts fare and says so after how many run, each clause
+   led by `; `: `the 2 parts of ADDRESS's scratch landed on TO`; `1
+   of the 2 parts of ADDRESS's scratch landed on TO, and HERE's node
+   goes on sending the rest`; or, of a part given up, which ends its
+   send, `and the rest stays on HERE:` with the refusal quoted. A
+   look that can't be made says `how the parts of ADDRESS's scratch
+   fare can't be told:` with why. A session whose done file the
+   machine never said it holds, or whose send the node takes none
+   of, has none sent: `the parts of ADDRESS's scratch weren't sent
+   to TO and stay on HERE:` with why. Each of the last three is a
+   line of the carry's log too, and none fails the step. The carry
+   asks for no part again: a node that goes on sending dials an
+   ended stream again by the sending end's own bound (The Bulk Road;
+   RETRIES.md, the row of a bulk stream's sending end). A part given
+   up after that one look is said by no carry: the node answers it
+   to a `BulkFared` asked of it, and the session's scratch stays
+   unlaid where it went, whole only on the machine it left, until a
+   send is asked again.
 
 Each step prints `{"step", "state", "said"}` on a line as it begins
 (`doing`) and ends (`done`, `skipped` or `failed`); a `share` that
@@ -1084,12 +1110,15 @@ whole carry took here as `ms` and each step's as `steps`, each
 
 ### How Long Each Act Took
 
-Each carry, resume and fork finished on a machine, or failed, is kept
+Each carry, resume and fork finished on a machine, or failed, and
+each start or stop of a machine an armed node asked of its provider,
+is kept
 as a JSON line in `timings/<date>.jsonl` in mycelium's folder, a file
 for each day of the machine's calendar: `{"at", "act", "subject",
 "from", "to", "failed", "ms", "steps"}`, with `act` one of `carry`,
-`resume`, `fork`, `handover` and `arrive`, `subject` the quest's or
-the session's id and never words of its own, `to` only where the act
+`resume`, `fork`, `handover`, `arrive`, `start` and `stop`, `subject`
+the quest's or the session's id, or the machine's name, and never
+words of its own, `to` only where the act
 went to another machine, `failed` only where it failed, naming the step
 it went no further than, and `steps` each `{"step", "ms"}` in the order
 they finished. Each line is appended in one write, so lines kept at
@@ -1114,7 +1143,36 @@ once never interleave.
   (until the new session's presence is held); its subject is the new
   session's id.
 - `handover` and `arrive`: kept by `pi-carry` as it packs a session's
-  work and lays it down again, in the same form.
+  work and lays it down again, in the same form. A line stays with
+  the machine and the account that kept it, so each is also said in
+  a file a node reads: a done file's `timed` is
+  `{"handover": {"ms", "steps", "failed"}}`, the packing up to that
+  file's writing, and the word an arrival on a worker leaves in its
+  quest's outbox as `<session>.arrival.json` holds, whole or not,
+  `timed` as `{"arrive": {"ms", "steps", "failed"}}`. Each is in
+  whole milliseconds, with `failed` only where it failed and at most
+  100 steps, any more summed as one step `cut`. Neither file is
+  judged by the key: one without it is read as it was, and a node
+  from before this reads past it.
+- `start`: kept by the armed node that asked a stopped machine
+  started, once, as the start ends; `from` is that node's machine and
+  `to` and its subject the machine started. Its steps are `provider`
+  (from the asking to its provider's call returning), `heard` (until
+  the node holds the machine's own record, said now, of a boot it
+  hadn't before), `ready` (until that record's room lacks nothing a
+  session there would want), and `run` or `session` (until its queue
+  first holds a run, or its node a session); `ms` is their sum. The
+  node reads what it holds of the machine each second meanwhile, in one
+  watch with an end: a machine that took no work ten minutes after it
+  was ready is kept with the steps it reached, a step that didn't
+  happen left out, and one not ready twenty minutes after its asking
+  is kept as failed at `heard` or `ready`, the step it never reached.
+  A start its provider refused is kept at once, failed at `provider`.
+  A node that restarts meanwhile keeps no line of that start.
+- `stop`: kept by the armed node that asked a machine stopped, as its
+  provider's call returns, as the one step `provider`, failed there
+  where its provider refused. A machine left up, whose provider was
+  asked nothing, keeps none.
 
 A carry its node carries on says more in its line. `by` is the
 address that ordered it: a session's, or the node's own name,
@@ -2215,7 +2273,7 @@ session on no quest, one on a quest that names no realm or another's
 or keeps its documents home, one whose quest's README can't be read
 and any session of a node that keeps no store to show it by, is
 refused as `MACHINE doesn't carry ADDRESS: its node finds it on no
-quest its realm shares, so nothing shows its words may leave: start a
+hypha its realm shares, so nothing shows its words may leave: start a
 new session on TO instead`, `elsewhere` for `on TO` where the carry
 names no machine, one line for every reason, 238 characters where the
 address is 36 and each machine's name 34. The reason is kept on the
@@ -2258,7 +2316,7 @@ stands. One carry is one use: nothing is kept that lets the next
 carry by. Each session so carried is a line of the day's file whose
 `answer` is `persons-word`, every use of it, and the log says each.
 To their own login the refusal ends on that door, `MACHINE doesn't
-carry ADDRESS: its node finds it on no quest its realm shares, so
+carry ADDRESS: its node finds it on no hypha its realm shares, so
 nothing shows its words may leave: ask again with --though-unshown to
 carry it all the same`, 233 characters at those lengths.
 
@@ -2277,7 +2335,11 @@ and where either can't be read the carry is judged. A machine made
 to work runs what the realm's own nodes started there and what was
 judged as it left another, and its store holds a quest's README only
 once its share has crossed, so a judge there would refuse the carries
-that empty it, for a file that is seconds late. And a carry to
+that empty it, for a file that is seconds late. One carry between
+two made machines is asked it all the same, of its quest and not its
+session: a session's own that goes on the leaving machine's own word
+([A Session Carrying Itself](#a-session-carrying-itself)), which no
+other word holds to the realm. And a carry to
 another of the person's own machines passes, whoever asks it, since
 nothing leaves them by it. The machine it goes to is one of theirs
 only by what the node itself holds of it, never by a record alone: a
@@ -2501,6 +2563,46 @@ such a session is asked nothing.
 A made machine's session has no node socket to steer through, so it
 asks the same of its node's worker socket (`"CarryOwn"`, [The
 Worker Socket](the-socket/the-worker-socket.md#the-worker-socket)).
+
+A made machine's session carries itself to a made machine beside it
+over the link the two hold, whatever the machine that made them said
+and whether or not it can be reached. Where that machine said the one
+beside was given the session's quest, the carry goes on that word.
+Where it said nothing of the two, the carry goes on the leaving
+machine's own word, and three things hold it. The machine named is one
+the leaving node hears as a worker machine beside it, never itself or
+the machine that made it: `MACHINE hears no worker machine "TO" beside
+it, so ADDRESS isn't carried there: ask the same carry to one beside
+MACHINE`, TO said back as it was asked, 235 characters where the
+address is 36 and each machine's name 34. The quest the carry is made
+in is shown to be the realm's work: the one judge of what leaves a
+person's machines ([Only a Session Shown to Be Work Is
+Carried](#only-a-session-shown-to-be-work-is-carried)) is asked of
+that quest on the made machine, for this carry alone, so a quest whose
+README there names no realm or another's, keeps its documents home or
+can't be read stays, refused in that judge's one line and kept in its
+record, before the machine beside is asked anything. And the machine
+beside, asked first as below, takes it: on the leaving machine's word
+it lets a session only of a quest it holds nothing of, 32 such quests
+of one machine and 64 of all, and none a person took back from that
+machine there (A Link). A place among those frees with no person's
+command: as the machine that made the two says the leaving machine
+was given the quest, and once none of the quest is held there and six
+hours have passed since it came. Its no reads as any other of its
+refusals, so
+the leaving machine learns nothing of what it holds. The node's log
+says of a carry so asked `, on MACHINE's own word`. The quest's
+record crosses with a session so carried, over the same link and
+from the leaving machine alone: each file of it a made machine may
+write, and its README as a first copy (A Shared Quest). KNOWN WRONG:
+what a session so carried writes of its quest on the machine it
+landed on reaches the machine that made the two by no road, since
+that machine gave the landing machine no such quest and takes nothing
+of one it never gave; the session can't carry itself back to the
+machine it left, which holds the quest, nor on to a third before the
+quest's README has crossed to the machine it landed on, at the two
+machines' next look of their link; and a session of a quest the
+machine beside holds any of waits on its maker's word as before.
 
 Before a made machine's node keeps or tells a carry of a session to a
 made machine beside it (the session's own, one a program on its maker
@@ -2817,9 +2919,10 @@ its facts are, not how long ago they were measured: facts dated ahead
 read fresh for the five minutes around the time they say, whenever
 that comes, and are stale before and after.
 
-Each choice to sleep or carry, and each change in why it does nothing,
-is a JSON line in the state folder's `eases`, a file each day of at
-most 8 MiB but for carries, the folder its owner's alone. Each line
+Each choice to sleep or carry, each change in why it does nothing, and
+the same reason again ten minutes after a line last said it, is a JSON
+line in the state folder's `eases`, a file each day of at most 8 MiB
+but for carries, the folder its owner's alone. Each line
 holds `at`, `would: true`, `choice` (`nothing` with `why`, `sleep`
 with `sessions`, or `carry` with `session`, `to` and `why`) and the
 `reading` it was chosen by. A sleep made only because no carry could
@@ -3116,7 +3219,9 @@ Whether its own machine is over it judges only from what the kernel
 says, read afresh each look and kept in memory: the `some` `avg10`
 processor, memory and I/O pressure in `/proc/pressure`, the memory
 free in `/proc/meminfo`, the last minute's load in `/proc/loadavg`
-and the cores in `/proc/stat`. Over is the queue's lines judged by
+and the cores in `/proc/stat`, and the memory of the groups its
+sessions share, found by `/proc/self/cgroup` and
+`/proc/self/mounts`. Over is the queue's lines judged by
 the node: processor pressure of 70 or more on a machine whose load
 is at half its cores or more, or memory pressure of 10 or more on a
 machine with under a fifth of its memory free. The kernel's pressure
@@ -3125,6 +3230,20 @@ a run held to its share of the cores, so with memory free or cores
 idle it is that lane's or that run's, not the machine's. A kernel
 that says no load or no cores is judged on its processors by its
 pressure alone.
+A machine is over its memory too where a control group that every
+session of its node runs below is spent. Such a group is the agents'
+slice of the account's service manager the node runs under, that
+manager's own group, or any group above it. One is spent where under
+a fifth of its ceiling is left, the ceiling being the lesser of its
+`memory.high` and `memory.max`, and all its work at once stalled a
+tenth or more of the last ten seconds, the `full` `avg10` of its
+`memory.pressure`. Sessions stalled together at such a ceiling are
+crowded with most of the machine's memory free, and a session begun
+beside them begins under it. A lane at a cap of its own fills none of
+these groups. A session of the account can lower such a ceiling,
+which crowds its sessions in truth; what a group uses and its stall
+are the kernel's alone to write. A node under no account's service
+manager reads none.
 The queue's record, the store's facts and every presence are files or
 words a session can write, so none of them moves that verdict. A
 machine whose kernel says none of this, as a Mac's, whose files can't
@@ -3135,6 +3254,32 @@ whether it has room to take a session, is as its own node said it over
 the link, from that machine's queue. The queue's record also still
 names the sessions holding a heavy run, which can only keep a session
 here.
+
+A look weighs, beside the reading, the share of its machine's cores
+its node itself measured busy as it looked. Where the machine's
+pressure moves nothing and its looks have read half its cores busy or
+more for ten minutes, it carries one session, chosen and paced as any
+carry that eases it, to a machine that takes work, has room in the
+reading and has fewer than half its cores taken as placement counts
+them, and its line says `NAME over at load N with half its cores busy
+since TIME while OTHER has room`. Short of the ten minutes its line
+says, beside why it does nothing, `and half its cores have been busy
+only since TIME, not 10 minutes`. One look that reads fewer busy keeps
+the ten minutes running and carries nothing; a second on end starts
+them again. It puts no session to sleep for its cores, and a machine
+whose pressure can't be felt eases itself by this no more than by
+pressure.
+
+A machine with more work than cores waits no ten minutes. Where the
+last minute's load is at the machine's cores its node judges its
+processors saturated and the machine over them, whatever its
+pressure: a task asleep on memory it is kept from waits on no
+processor, and is in the load. At the second such look on end it
+carries one session, chosen, paced and placed as one carried for busy
+cores, and its line says `NAME over at load N since TIME with more
+work than cores while OTHER has room`. At the first its line says,
+beside why it does nothing, `and it has had more work than cores for
+1 look, not 2 on end`; a look with less work starts the count again.
 
 A session orchestrates others where this node's record of
 orchestrations holds a claim of its naming a quest, or where the

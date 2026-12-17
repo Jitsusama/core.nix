@@ -28,6 +28,7 @@ use crate::wire::{By, Ran, Run};
 
 pub mod at_commit;
 pub mod fed;
+pub mod laid;
 pub mod stranger;
 
 /// How long what a run started has to end once asked to stop, before it
@@ -429,6 +430,8 @@ pub fn asked(work: Work, folder: Option<PathBuf>, command: Vec<String>) -> Run {
         asked_on: None,
         commit: None,
         stranger: stranger::Whose::Own,
+        laid: None,
+        ran: None,
     }
 }
 

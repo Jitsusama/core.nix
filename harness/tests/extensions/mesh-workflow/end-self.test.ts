@@ -96,11 +96,12 @@ function cell(over: Partial<OwnEnding> = {}): { own: OwnEnding; seen: Seen } {
 			};
 		},
 		row: {
+			confirmed: true,
 			state: () => seen.row,
 			lay: async (undelivered) => {
 				seen.rows.push(undelivered);
 				seen.row = "waits";
-				return { kept: true, said: "It is on their list." };
+				return { written: true, said: "It is on their list." };
 			},
 			settle: () => {
 				seen.settled += 1;
@@ -525,12 +526,13 @@ describe("a cell on the person's own ask ending itself", () => {
 		expect(seen.settled).toBe(1);
 	});
 
-	it("ends nothing where the row could not be kept", async () => {
+	it("ends nothing where the row could not be written", async () => {
 		const { own, seen } = cell({
 			...HIS,
 			row: {
+				confirmed: true,
 				state: () => "gone",
-				lay: async () => ({ kept: false, said: "no folder is kept here" }),
+				lay: async () => ({ written: false, said: "no folder is kept here" }),
 				settle: () => {},
 			},
 		});

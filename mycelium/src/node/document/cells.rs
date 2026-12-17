@@ -519,7 +519,7 @@ impl<S: Store> Shared<S> {
         };
         let Some(_turn) = self.hyphae.asking().await else {
             return Err(format!(
-                "this node is asking {lender} for as many quests as it asks at once; ask again"
+                "this node is asking {lender} for as many hyphae as it asks at once; ask again"
             ));
         };
         let refused = |why: &str| {

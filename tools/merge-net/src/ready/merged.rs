@@ -152,11 +152,12 @@ fn which(also: &[String]) -> &'static str {
     }
 }
 
-/// Refuses `commit` where a check judging the whole tree, or one of
-/// `also`, which an earlier pass of its change named, doesn't pass at
-/// what it lands on `main` as, saying what nix said.
-pub fn weighed(commit: &str, main: &str, also: &[String]) -> Result<(), String> {
+/// Refuses the head `of` where a check judging the whole tree, or one of `also`, which an
+/// earlier pass of its change named, doesn't pass at what it lands on main as, saying
+/// what nix said: but for a held count its own rise fits, read by its pass (`held.rs`).
+pub fn weighed(of: &held::Head, also: &[String]) -> Result<(), String> {
     use std::env::consts::{ARCH, OS};
+    let (commit, main) = (of.commit, of.main);
     if let Some(unweighed) = built_elsewhere(OS, ARCH) {
         eprintln!(
             "merge-net: what {} lands as isn't weighed: {unweighed}",
@@ -181,12 +182,8 @@ pub fn weighed(commit: &str, main: &str, also: &[String]) -> Result<(), String> 
         }
         built(&bounded, &top, lands, checks)
     })
-    .map(|red| {
-        if let Some(red) = red {
-            eprintln!("merge-net: {red}");
-        }
-    })
-    .map_err(|refused| held::roomed(refused, &|| held::logged(&top, main)))
+    .map(|red| red.iter().for_each(|red| eprintln!("merge-net: {red}")))
+    .or_else(|refused| held::fitted(refused, &top, of, also))
 }
 
 /// Nix, stopped where it isn't done within `seconds` and killed ten
@@ -789,7 +786,7 @@ fn failed(ran: &Output, said: &str, seconds: u64) -> Unbuilt {
 }
 
 mod again;
-mod held;
+pub(crate) mod held;
 #[cfg(test)]
 mod kept;
 pub(super) mod parts;

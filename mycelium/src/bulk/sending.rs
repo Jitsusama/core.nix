@@ -14,6 +14,7 @@
 
 use std::fs;
 use std::io::{self, Read as _, Seek as _, SeekFrom};
+use std::os::unix::fs::MetadataExt as _;
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex, PoisonError};
 
@@ -68,6 +69,39 @@ pub enum Over {
 pub struct Faring(Arc<Mutex<Vec<Fared>>>);
 
 impl Faring {
+    /// What is kept of the parts `named`, in their order, none of
+    /// them sent yet.
+    pub(super) fn of<'a>(named: impl Iterator<Item = (&'a str, u64)>) -> Self {
+        let fared = named
+            .map(|(file, bytes)| Fared {
+                file: file.to_owned(),
+                bytes,
+                sent: 0,
+                landed: None,
+                refused: None,
+            })
+            .collect();
+        Self(Arc::new(Mutex::new(fared)))
+    }
+
+    /// Gives the part in hand up in `words`, which are told its
+    /// file: the first that neither landed nor was refused.
+    pub(super) fn given_up(&self, words: impl FnOnce(&str) -> String) {
+        let open = |one: &&mut Fared| one.landed.is_none() && one.refused.is_none();
+        let mut fared = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        if let Some(one) = fared.iter_mut().find(open) {
+            one.refused = Some(words(&one.file));
+        }
+    }
+
+    /// Notes of the part whose file is `file` what `noted` writes of
+    /// it, and gives what `noted` gave; none where no part is named
+    /// so.
+    pub(super) fn note_of<T>(&self, file: &str, noted: impl FnOnce(&mut Fared) -> T) -> Option<T> {
+        let mut fared = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        fared.iter_mut().find(|one| one.file == file).map(noted)
+    }
+
     /// How each part fared so far, in the done file's order.
     #[must_use]
     pub fn now(&self) -> Vec<Fared> {
@@ -135,22 +169,13 @@ impl Sending {
         if !parts.iter().all(Part::shaped) {
             return Err(unsaid());
         }
-        let fared: Vec<Fared> = parts
-            .iter()
-            .map(|part| Fared {
-                file: part.file.clone(),
-                bytes: part.bytes,
-                sent: 0,
-                landed: None,
-                refused: None,
-            })
-            .collect();
+        let fared = Faring::of(parts.iter().map(|part| (part.file.as_str(), part.bytes)));
         Ok(Self {
             here,
             to: to.to_owned(),
             scratch: ground.scratch().to_owned(),
             parts,
-            fared: Faring(Arc::new(Mutex::new(fared))),
+            fared,
         })
     }
 
@@ -176,11 +201,15 @@ impl Sending {
     /// landed nor was refused, where a stream could not so much as
     /// be dialled or ended too often.
     pub fn given_up(&mut self, words: impl FnOnce(&str) -> String) {
-        let open = |one: &&mut Fared| one.landed.is_none() && one.refused.is_none();
-        let mut fared = self.fared.0.lock().unwrap_or_else(PoisonError::into_inner);
-        if let Some(one) = fared.iter_mut().find(open) {
-            one.refused = Some(words(&one.file));
-        }
+        self.fared.given_up(words);
+    }
+
+    /// The words this end gave a part up in, where it gave one up:
+    /// the landing end's where that end refused it, else its own.
+    #[must_use]
+    pub fn refused(&self) -> Option<String> {
+        let fared = self.fared.now();
+        fared.into_iter().find_map(|one| one.refused)
     }
 
     /// Sends over one stream, `writing` its lines and `reading` the
@@ -342,6 +371,12 @@ impl Sending {
         };
         let says = part.bytes;
         match file.metadata() {
+            // A session may lay a part's name on a file of its
+            // machine's that is no part: one that bears another name
+            // as well is sent to no machine.
+            Ok(held) if held.nlink() != 1 => {
+                Err(unread("it bears another name as well".to_owned()))
+            }
             Ok(held) if held.len() == says => Ok(file),
             Ok(held) => {
                 let holds = held.len();

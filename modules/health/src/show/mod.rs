@@ -435,13 +435,13 @@ mod tests {
 
     #[test]
     fn errors_say_how_many_were_agents() {
-        let tec = Thing {
+        let tex = Thing {
             agents_errors: 1_200,
             agents_lines: 1_200,
             ..thing(Kind::Programs, 2_000, 1_205, 0, 0)
         };
         assert_eq!(
-            counted(&tec.badness(), 0),
+            counted(&tex.badness(), 0),
             "1,205 errors (1,200 agents'), 795 warnings",
             "what agents' commands said is told apart, as Joel's crashes are"
         );
@@ -451,7 +451,7 @@ mod tests {
     fn agents_errors_rank_below_his() {
         let mut day = Day::new("2026-11-16");
         day.things.insert(
-            "tec".into(),
+            "tex".into(),
             Thing {
                 agents_errors: 60,
                 agents_lines: 90,
@@ -466,7 +466,7 @@ mod tests {
             .collect();
         assert_eq!(
             worst,
-            ["kitty", "tec"],
+            ["kitty", "tex"],
             "five warnings of his are worse than ninety lines of agents'"
         );
     }

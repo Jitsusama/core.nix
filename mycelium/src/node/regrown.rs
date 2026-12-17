@@ -17,7 +17,11 @@
 //! A regrow is refused, saying why, where it would begin a session
 //! twice or one its own word ended:
 //!
-//! - no line here names the session, or two each keep it;
+//! - no line here names the session and no other machine is known
+//!   to keep it, whose node is asked in this one's place
+//!   ([`elsewhere`]); or two lines here each keep it;
+//! - another regrow of it is under way here ([`under_way`]), so a
+//!   second ask ends nothing the first just began;
 //! - its cell lives or left, as a boot's return reads that
 //!   ([`Shared::lives_or_left`]);
 //! - it ended itself: the newest of its lines among the kinds
@@ -35,7 +39,9 @@
 //!   that the node before this one left it and its session may
 //!   still be on its way here;
 //! - it was regrown [`AN_HOUR_MOST`] times within the hour, so
-//!   asks in a loop thrash nothing.
+//!   asks in a loop thrash nothing. One that ended no hold and
+//!   began none thrashed nothing and is none of them, so a start
+//!   refused the same way each time spends no later ask.
 //!
 //! Where the judge says a hold of it has run a program that was not
 //! presenting for the bound, the regrow ends that hold, its program
@@ -52,11 +58,14 @@
 //! or says that it began and didn't present within
 //! [`PRESENT_WITHIN`], leaving the new hold as it stands.
 //!
-//! The session is then told, as the first words of its next turn,
-//! that it was regrown, which hold was ended, when and at whose
-//! asking: a steer from the machine. What it had under way in the
-//! old hold, its senses and its jobs, is its harness's to say and
-//! lay again, which reads them from its own log.
+//! The session is told, as the first words of its next turn, that
+//! it was regrown, which hold was ended, when and at whose asking:
+//! a steer from the machine whose `act` says `regrown`, laid as
+//! its new hold begins, so the harness that starts there finds it,
+//! and again once it is present where it presents under another
+//! address. What it had under way in the old hold, its senses and
+//! its jobs, is its harness's to say and lay again, which reads
+//! them from its own log.
 //!
 //! KNOWN. A line stands while its hold lies: once the hold ends it
 //! goes at the next look where the end was asked, and is laid aside
@@ -92,9 +101,12 @@ use crate::steer::Steer;
 use crate::store::Store;
 use crate::wire::{By, Regrew, Regrow, Response};
 
+mod elsewhere;
 mod own_end;
+mod under_way;
 
 use own_end::ended_itself;
+use under_way::UnderWay;
 
 /// How long a session regrown is waited on to be present before its
 /// asker is answered that it began and isn't here yet: past the
@@ -147,9 +159,18 @@ fn two_ends(name: &str, most: usize) -> String {
 pub(super) enum Asks {
     /// The person's own login.
     Person,
-    /// A cell of this machine, by the address of the session the
-    /// node proved asks, where it proved one.
-    Cell(Option<String>),
+    /// A cell of this machine, in the fence it runs in, by the
+    /// address of the session the node proved asks, where it proved
+    /// one.
+    Cell(Kind, Option<String>),
+    /// Another machine's node, over the link between the two
+    /// ([`elsewhere`]): who asked it and by which address are that
+    /// machine's word alone, and weigh as a cell's at the most.
+    Far {
+        machine: String,
+        by: By,
+        asker: Option<String>,
+    },
     /// This machine's node itself, of a hold its own judge found not
     /// presenting and saw stand still (the worker's `unsaid/regrows.rs`).
     Node,
@@ -160,8 +181,9 @@ impl Asks {
     fn said(&self) -> String {
         match self {
             Self::Person => "the person".to_owned(),
-            Self::Cell(Some(address)) => format!("the cell {}", address.escape_debug()),
-            Self::Cell(None) => "a cell this node proved no session of".to_owned(),
+            Self::Cell(_, Some(address)) => format!("the cell {}", address.escape_debug()),
+            Self::Cell(_, None) => "a cell this node proved no session of".to_owned(),
+            Self::Far { machine, by, asker } => elsewhere::said(machine, *by, asker.as_deref()),
             Self::Node => "this node itself".to_owned(),
         }
     }
@@ -233,9 +255,9 @@ impl<S: Store> Shared<S> {
         let by = match judged {
             By::Person => Asks::Person,
             By::Agent(Kind::Strict) => return Err(STRICT.to_owned()),
-            By::Agent(_) => {
+            By::Agent(fence) => {
                 let cell = self.asking_cell(judged).await;
-                Asks::Cell(cell.map(|(_, address)| address))
+                Asks::Cell(fence, cell.map(|(_, address)| address))
             }
         };
         let regrew = self.regrow(&asked.session, None, by).await?;
@@ -273,12 +295,15 @@ impl<S: Store> Shared<S> {
         let boot = crate::store::folders::boot_id()
             .ok_or("this boot's id can't be read, so no line kept here is believed")?;
         let kept = self.kept_holds();
-        let line = self.line_named(&kept, named)?;
+        let Some(line) = self.line_named(&kept, named)? else {
+            return self.regrow_there(named, &by).await;
+        };
         let session = line.session.escape_debug().to_string();
+        let _under_way = UnderWay::of(&self.held, &line.session)?;
         let ends = self.to_end(&line, held)?;
         self.still_wanted(&line, &ends)?;
         self.begins_within(&kept, &line, &by)?;
-        self.regrows_counted(&line.session)?;
+        self.regrows_counted(&line.session, asked)?;
         let own = kept.own(&line.id);
         let ended = self.ended_for(&session, ends).await?;
         // The look the node makes as what is held changes, made now:
@@ -303,12 +328,19 @@ impl<S: Store> Shared<S> {
         let began = match Box::pin(self.begin(&kept, &line, &here)).await {
             Came::Began(began) => began,
             Came::Waits(why) | Came::Ended(why) => {
+                if ended.is_none() {
+                    self.uncounted(&line.session, asked);
+                }
                 let ended = ended.map_or_else(String::new, |ended| {
                     format!(", though its hold {ended} was ended for it")
                 });
                 return Err(format!("{session} isn't regrown{ended}: {why}"));
             }
         };
+        // Told as its hold begins, so the harness that starts in it
+        // finds the word there.
+        let words = told(&by, jiff::Timestamp::now(), &began.held, ended.as_deref());
+        self.tell_regrown(&line.address, &words);
         // Only once the new hold's own line is laid: a hold that
         // resumes the session and isn't the one begun is no place
         // to move its line to.
@@ -341,8 +373,9 @@ impl<S: Store> Shared<S> {
             ));
         };
         let took_ms = u64::try_from(asked.elapsed().as_millis()).unwrap_or(u64::MAX);
-        let words = told(&by, jiff::Timestamp::now(), &began.held, ended.as_deref());
-        self.tell_regrown(&address, &words);
+        if !address.eq_ignore_ascii_case(&line.address) {
+            self.tell_regrown(&address, &words);
+        }
         said!(
             "regrew {session} as the hold {} at the asking of {}, present after {took_ms} ms{}",
             began.held,
@@ -363,39 +396,23 @@ impl<S: Store> Shared<S> {
     }
 
     /// The one line kept here whose session `named` names, by its id
-    /// or the address it went by.
+    /// or the address it went by, or none where no line here names
+    /// it.
     ///
     /// # Errors
     ///
-    /// Where the lines can't be listed, none names it, the lines of
-    /// several sessions do, or two holds' lines each keep the one
+    /// Where the lines can't be listed, the lines of several
+    /// sessions name it, or two holds' lines each keep the one
     /// session, which the look that begins sessions after a boot
     /// begins by neither.
-    fn line_named(&self, kept: &Kept, named: &str) -> Result<Line, String> {
+    fn line_named(&self, kept: &Kept, named: &str) -> Result<Option<Line>, String> {
         let shown = named.escape_debug();
         let lines = self.lines_for(kept, named).map_err(|error| {
             format!("the lines this node keeps of its holds can't be listed: {error}")
         })?;
         let its = |line: &&Line| line.session == named || line.address.eq_ignore_ascii_case(named);
         let Some(first) = lines.iter().find(its) else {
-            let elsewhere = (self.lock().state.sessions().into_iter())
-                .find(|one| {
-                    one.machine != self.machine
-                        && (easing::id(one) == named || one.address.eq_ignore_ascii_case(named))
-                })
-                .map(|one| one.machine);
-            return Err(match elsewhere {
-                Some(machine) => format!(
-                    "{shown} is a session of {}, whose own node regrows it: ask it there",
-                    machine.escape_debug()
-                ),
-                None => format!(
-                    "{} keeps no line of a hold that held {shown}, so nothing here says \
-                     where it began: a line stands while its hold lies and for a day past \
-                     an end nobody asked. `mycelium sessions` lists what is here",
-                    self.machine
-                ),
-            });
+            return Ok(None);
         };
         if lines
             .iter()
@@ -408,10 +425,12 @@ impl<S: Store> Shared<S> {
         }
         let holds = keepers_of(kept, &first.session, &lines);
         match holds.as_slice() {
-            [one] => Ok((lines.iter().find(|line| line.id == *one))
-                .unwrap_or(first)
-                .clone()),
-            [] => Ok(first.clone()),
+            [one] => Ok(Some(
+                (lines.iter().find(|line| line.id == *one))
+                    .unwrap_or(first)
+                    .clone(),
+            )),
+            [] => Ok(Some(first.clone())),
             _ => Err(format!(
                 "the lines of the holds {} each keep {shown} as theirs, and nothing here \
                  tells which it stood in, so it is regrown by neither",
@@ -569,9 +588,9 @@ impl<S: Store> Shared<S> {
     /// Whether the begin of `line` would be refused for what is read
     /// before any hold is ended: the person's stop of agents' starts,
     /// which holds the return of a session that ran in a fence and
-    /// any regrow a cell asks, `by` saying who does, since a cell
-    /// would begin a session at a time of its choosing; and a line
-    /// whose tree or fence isn't believed.
+    /// any regrow a cell or another machine's node asks, `by` saying
+    /// who does, since either would begin a session at a time of
+    /// its choosing; and a line whose tree or fence isn't believed.
     ///
     /// # Errors
     ///
@@ -580,7 +599,8 @@ impl<S: Store> Shared<S> {
     fn begins_within(&self, kept: &Kept, line: &Line, by: &Asks) -> Result<(), String> {
         let session = line.session.escape_debug();
         let agents = match (line.ran, by) {
-            (Some(Kind::None), Asks::Cell(_)) => Some("a cell asks this regrow"),
+            (Some(Kind::None), Asks::Cell(..)) => Some("a cell asks this regrow"),
+            (Some(Kind::None), Asks::Far { .. }) => Some("another machine asks this regrow"),
             (Some(Kind::None), _) => None,
             _ => Some("it ran in a fence"),
         };
@@ -627,17 +647,18 @@ impl<S: Store> Shared<S> {
         self.unwatch(watching);
     }
 
-    /// Counts a regrow of `session` set out on now, where fewer
+    /// Counts a regrow of `session` set out on at `now`, where fewer
     /// than [`AN_HOUR_MOST`] were counted of it within the hour:
     /// each that came as far as ending a hold or asking a start,
-    /// whatever came of that, since each may have ended a hold.
+    /// since each may have ended a hold, but for one that ended
+    /// none and began none ([`Self::uncounted`]), which is taken
+    /// out by the same instant.
     ///
     /// # Errors
     ///
     /// Where that many were, saying when the next may be asked.
-    fn regrows_counted(&self, session: &str) -> Result<(), String> {
+    fn regrows_counted(&self, session: &str, now: Instant) -> Result<(), String> {
         let key = (self.held.clone(), session.to_owned());
-        let now = Instant::now();
         let oldest = book(|book| {
             let within = book.regrown.entry(key).or_default();
             within.retain(|at| now.duration_since(*at) < HOUR);
@@ -662,6 +683,21 @@ impl<S: Store> Shared<S> {
             session.escape_debug(),
             after.strftime("%H:%M:%SZ")
         ))
+    }
+
+    /// Takes the regrow of `session` counted at `at` out of the
+    /// hour's count ([`Self::regrows_counted`]): it ended no hold
+    /// and its start began none, so it thrashed nothing, and a
+    /// regrow refused so each time it is asked, as one whose folder
+    /// is closed to this node, is still asked once that is mended.
+    fn uncounted(&self, session: &str, at: Instant) {
+        let key = (self.held.clone(), session.to_owned());
+        book(|book| {
+            let within = book.regrown.entry(key).or_default();
+            if let Some(counted) = within.iter().position(|one| *one == at) {
+                within.remove(counted);
+            }
+        });
     }
 
     /// Ends each of the holds `ends` for the regrow of `session`, as
@@ -707,15 +743,22 @@ impl<S: Store> Shared<S> {
     }
 
     /// Tells the session regrown, by `address`, `words` as a steer
-    /// from the machine, which starts its next turn. The log says
-    /// one that couldn't be told.
+    /// from the machine, which starts its next turn and says by its
+    /// `act` what it tells of. A line that kept no address tells
+    /// nobody, and the log says one that couldn't be told.
     fn tell_regrown(&self, address: &str, words: &str) {
+        if address.is_empty() {
+            return;
+        }
         let said = json!({
             "text": words,
             "at": jiff::Timestamp::now().to_string(),
             "from": handover::FROM,
         });
-        let told = Steer::new(address, &said).and_then(|steer| {
+        let told = Steer::new(address, &said).and_then(|mut steer| {
+            // The act is this node's alone to lay: no asker's steer may
+            // name it, so it is no act a steer is made with.
+            steer.body.insert("act".to_owned(), json!("regrown"));
             steer
                 .deliver(&self.steers)
                 .map_err(|error| error.to_string())

@@ -24,7 +24,7 @@ pub(super) struct Sprouting {
     /// one where the machine chosen hasn't it), else this one. Name this
     /// one for work on what a checkout holds uncommitted. From a
     /// worker's session, a machine beside its own, with `--in` its zone,
-    /// or `none` for no repository.
+    /// a repository by its host, or `none` for no repository.
     #[arg(long, value_name = "MACHINE")]
     pub(super) on: Option<String>,
     /// What that machine must be, such as `cloud`.
@@ -57,7 +57,7 @@ pub(super) struct Sprouting {
     /// The folder or place it works in, or `none`.
     ///
     /// The folder it works in, or a place by name, such as
-    /// `//system/reef` or `reef`; or `none`, for work with no
+    /// `//shoals/reef` or `reef`; or `none`, for work with no
     /// repository, which begins in a folder of its own on whichever
     /// machine placement chooses, where no folder or place is so named.
     /// Or a repository by its host, such as `example.com:owner/skiff`
@@ -66,7 +66,10 @@ pub(super) struct Sprouting {
     /// told to clone it.
     /// A folder said from `~` is the one in this account's home. From
     /// a worker's session `none` begins it on its own machine, below
-    /// no tree.
+    /// no tree, and a repository by its host begins it in a tree its
+    /// machine cuts of its own checkout of that repository, at its
+    /// origin's trunk, and begins nothing where that machine holds
+    /// no checkout of it.
     #[arg(long = "in")]
     pub(super) folder: Option<PathBuf>,
     /// The cell it comes from.
@@ -169,12 +172,12 @@ pub(super) struct Sprouting {
     pub(super) screen: Option<mycelium::wire::Screen>,
     /// Declares its lane the strict fence, from a cell's session.
     ///
-    /// The fence its lane is declared, `strict` alone: a lane below a
-    /// worker's session is then strict whatever that session's own
-    /// fence, begun where a strict session's lane is or nowhere. The
-    /// word only tightens, so no other is taken, and the node's own
-    /// socket takes none. A node older than the option starts nothing
-    /// for it.
+    /// The fence its lane is declared, `strict` alone: a lane a
+    /// cell's session sprouts is then strict whatever that session's
+    /// own fence, begun where a strict session's lane is or nowhere.
+    /// The word only tightens, so no other is taken, and the person's
+    /// own sprout, which starts in no fence, is refused with it. A
+    /// node from before the option starts nothing for it.
     #[arg(long, value_name = "strict", value_parser = strict, hide_short_help = true)]
     pub(super) fence: Option<String>,
     /// Joins it from this terminal once it starts.
@@ -208,6 +211,7 @@ impl Sprouting {
             on: self.on.clone(),
             needs: self.needs.clone(),
             tolerates: self.tolerates.clone(),
+            fence: self.fence.clone(),
             cwd: Some(cwd.to_owned()),
             model: self.model.clone(),
             typed: typed_as_fits(self.typed.as_deref()),
@@ -234,12 +238,27 @@ fn strict(said: &str) -> Result<String, String> {
     )
 }
 
-/// What refuses `--fence` at the node's own socket, before it is
-/// asked: that socket takes no fence for a sprout, which is not
-/// built, and the same ask without the word could start a lane
-/// looser than the one asked for.
-const FENCE_OWN: &str = "this build's node takes --fence only from a worker's session, so \
-                         nothing was started: ask again without it, or from a worker's session";
+/// What `mycelium sprout --fence strict` says where the node whose
+/// own socket it asked is from before a sprout said its fence there:
+/// that node refused the whole ask, so nothing began, and the
+/// command asks nothing in its stead, since the same ask without the
+/// word could start a lane looser than the one asked for. It ends on
+/// where the word is taken until a build there reads it.
+const BEFORE_FENCE: &str = "the node here is from before --fence at its own socket, so nothing \
+                            was started, since without the word a looser lane could start; \
+                            ask from a worker's session, whose socket takes it, until a \
+                            build of mycelium here reads it";
+
+/// Whether `answer` is how a node from before a sprout said its
+/// fence at the node's own socket refuses the sprout that says so:
+/// as a request it can't read, naming that key, or, where it is from
+/// before a sprout was a node's own to judge, naming the sprout
+/// itself, so that node is asked no start either.
+fn refused_before_fence(answer: &Answer) -> bool {
+    let unread = "not a request: unknown field `fence`";
+    let no_sprouts = |why: &str| why.starts_with("not a request") && why.contains("Sprout");
+    matches!(answer, Answer::Err(why) if why.starts_with(unread) || no_sprouts(why))
+}
 
 /// What refuses `--quest` beside `--quest-as`, before either socket
 /// is asked: one names a hypha already made and the other the id one
@@ -335,23 +354,18 @@ pub(super) fn below_before_unattended(ask: &serde_json::Value, answer: &serde_js
 
 /// What refuses the sprout `asked` in `realm` before either socket
 /// is asked, as a call asked wrongly: `--asker` or `--screen` given
-/// where it is asked `below`, of a worker socket; `--fence` given
-/// where it is asked of the node's own; the word `--quest` was given,
-/// where it is no quest's id, said in the option's own name, or
-/// beside `--quest-as` ([`QUEST_AND_ITS_ID`]); or the
-/// taints it says it tolerates, where they are more or longer than a
-/// sprout may name ([`mycelium::sprout::keys_refused`]), said as a
-/// node says it, since a node from before that bound judges nothing
-/// of them.
+/// where it is asked `below`, of a worker socket; the word `--quest`
+/// was given, where it is no quest's id, said in the option's own
+/// name, or beside `--quest-as` ([`QUEST_AND_ITS_ID`]); or the taints
+/// it says it tolerates, where they are more or longer than a sprout
+/// may name ([`mycelium::sprout::keys_refused`]), said as a node says
+/// it, since a node from before that bound judges nothing of them.
 pub(super) fn asked_wrongly(asked: &Sprouting, realm: &str, below: bool) -> Option<io::Error> {
     if below && asked.asker.is_some() {
         return Some(super::asked_wrongly_by(ASKER_BELOW));
     }
     if below && asked.screen.is_some() {
         return Some(super::asked_wrongly_by(SCREEN_BELOW));
-    }
-    if !below && asked.fence.is_some() {
-        return Some(super::asked_wrongly_by(FENCE_OWN));
     }
     if asked.quest.is_some() && asked.quest_as.is_some() {
         return Some(super::asked_wrongly_by(QUEST_AND_ITS_ID));
@@ -416,11 +430,12 @@ pub(super) fn below_before_tolerate(ask: &serde_json::Value, answer: &serde_json
 /// without it would start a lane making a quest of its own; that
 /// nobody attends it, where the same ask without the word starts a
 /// lane somebody attends; that its session has no screen of pi's,
-/// where the same ask without the word starts one pi draws; or what
-/// it tolerates, where the same ask without its keys is weighed as
-/// work that tolerates nothing. Each is asked only of a sprout that
-/// said the word, but the quest, whose refusal only such a sprout
-/// meets.
+/// where the same ask without the word starts one pi draws; the
+/// fence it asks for, where the same ask without the word could
+/// start a lane looser than that; or what it tolerates, where the
+/// same ask without its keys is weighed as work that tolerates
+/// nothing. Each is asked only of a sprout that said the word, but
+/// the quest, whose refusal only such a sprout meets.
 pub(super) fn before_a_word(asked: &Sprouting, answer: &Answer) -> Option<io::Error> {
     if super::refused_before_quest(answer) {
         return Some(io::Error::other(super::BEFORE_QUEST));
@@ -431,7 +446,20 @@ pub(super) fn before_a_word(asked: &Sprouting, answer: &Answer) -> Option<io::Er
     if asked.screen.is_some() && refused_before_screen(answer) {
         return Some(io::Error::other(BEFORE_SCREEN));
     }
+    if asked.fence.is_some() && refused_before_fence(answer) {
+        return Some(io::Error::other(BEFORE_FENCE));
+    }
     (!asked.tolerates.is_empty() && refused_before_tolerate(answer)).then(before_tolerate)
+}
+
+/// Whether `word`, as `--in` names it from a worker's session, goes
+/// to the node as said and not as a folder's whole path: the word
+/// that asks for no repository ([`mycelium::sprout::NONE`]), in any
+/// case and nothing more, or a repository as a tree's record spells
+/// one, `<host>:<owner>/<repo>` ([`mycelium::sprout::carried`]),
+/// which its machine cuts a tree of. The node judges each.
+pub(super) fn goes_as_said(word: &str) -> bool {
+    word.eq_ignore_ascii_case(mycelium::sprout::NONE) || mycelium::sprout::carried(word).is_some()
 }
 
 /// What a sprout through a worker socket says before it asks, after

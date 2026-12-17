@@ -179,6 +179,8 @@ import {
 	processCwds,
 	settle,
 } from "../lib/internal/carry/settle.ts";
+import { shedsHere } from "../lib/internal/carry/settle-temp.ts";
+import { shedAsked } from "../lib/internal/carry/shed-ended.ts";
 import {
 	type Act,
 	keepTiming,
@@ -258,6 +260,7 @@ if (positionals[0] === "lays") {
 	const at = { workspaces: questWorkspacesRoot(), room: onRoom() };
 	laysAsked(positionals, values, at);
 }
+await shedAsked(positionals, values);
 
 if (positionals[0] === "begins") {
 	const { session, to, from, by, why } = values;
@@ -341,6 +344,7 @@ if (settling) {
 		forget: (folder) => createTreeMemory(treeRecordDir()).forget(folder),
 		say,
 		room: roomShared(),
+		...shedsHere(workspaces),
 	});
 	process.exit(settled ? 0 : 1);
 }
@@ -391,6 +395,8 @@ if (arriving) {
 	}
 	// Why the READMEs above its quest weren't laid, kept in its record.
 	let unlaid: string | undefined;
+	// How long each step of arriving took, once it ended, said home too.
+	let howLong: Timed | undefined;
 	// The room, whether a pi here runs the session, and the telling of
 	// its trees as its lines are said: made where a test holds each.
 	const here = arrivingHere({
@@ -474,11 +480,13 @@ if (arriving) {
 				);
 			}
 		},
-		timed: (timed) =>
-			logTiming(
+		timed: (timed) => {
+			howLong = timed;
+			return logTiming(
 				{ act: "arrive", subject: session, from: thisMachine(), to: from },
 				timed,
-			),
+			);
+		},
 		takeNotes: async (carried, notes) => {
 			const store = await openMemoryStore(await memoryDbPath());
 			const { judging, holds } = keepingHolds();
@@ -723,6 +731,7 @@ if (arriving) {
 					...(copied.length === 0 ? {} : { copied }),
 				},
 				lacking,
+				howLong,
 			);
 		} catch (error) {
 			process.stderr.write(

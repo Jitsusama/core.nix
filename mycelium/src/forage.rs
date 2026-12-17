@@ -1689,7 +1689,7 @@ fn drawn(forages: &[Value], named: Option<&str>, width: usize, whole: bool) -> S
     if forages.is_empty() {
         let said = match named {
             Some(name) => format!("No cell named {name} has a forage."),
-            None => "No cell works on a quest, so none has a forage.".to_owned(),
+            None => "No cell works on a hypha, so none has a forage.".to_owned(),
         };
         return wrapped(&said, "", "", width);
     }
@@ -1710,7 +1710,7 @@ fn drawn(forages: &[Value], named: Option<&str>, width: usize, whole: bool) -> S
             block.push('\n');
             let purpose = forage["purpose"]
                 .as_str()
-                .unwrap_or("Its quest says no purpose yet.");
+                .unwrap_or("Its hypha says no purpose yet.");
             block.push_str(&purpose_drawn(purpose, width, whole));
             for wait in forage["waits"].as_array().map_or(&[][..], Vec::as_slice) {
                 let when = wait["when"]
@@ -2810,7 +2810,7 @@ mod tests {
     fn no_forage_is_said_in_words() {
         assert_eq!(
             draw(&[], None, 80),
-            "No cell works on a quest, so none has a forage.\n"
+            "No cell works on a hypha, so none has a forage.\n"
         );
         assert_eq!(
             draw(&[], Some("KESTRL"), 80),
@@ -2818,7 +2818,7 @@ mod tests {
         );
         assert_eq!(
             draw(&[], None, 30),
-            "No cell works on a quest, so\nnone has a forage.\n"
+            "No cell works on a hypha, so\nnone has a forage.\n"
         );
     }
 

@@ -39,6 +39,13 @@ outside it to read from the install, so the two can't drift.
   a row only where somebody wrote one, and that row can leave with its
   number changed and nothing said. A row's `why` is prose nothing
   checks.
+- `hypha-said.json`: the word the hypha tool says for each word a
+  quest's record keeps, by `kind`, `priority`, `status` and a
+  document's `stage`, read by `lib/core/quest/said.ts`. The record's
+  word is the key and the said word its value. Mycelium keeps the same
+  pairs in a copy of its own, since neither builds from the other's
+  folder. `tests/core/quest/said.test.ts` fails where the file names a
+  kind or a priority the record's types don't, or leaves one out.
 - `fence-hidden.json`: what the agent fence keeps from every command,
   read by `lib/internal/fence/fence-hidden.ts`. Core's secret asks read it
   through the install's current link, to hide the same paths from a

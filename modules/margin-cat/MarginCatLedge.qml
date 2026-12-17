@@ -152,6 +152,10 @@ Item {
     // from then, and with a letter out it wags no more for a while.
     property bool calm: false
     property real largeAt: 0
+    // When it last set off from its seat to fetch what came as it held
+    // one out, and how long until it may again (Posts.fetches).
+    property real fetchedAt: 0
+    property real fetchEvery: Posts.FETCHES
 
     // Whether anything is on the ledge, and whether the puppy is about on
     // it, which her screen holds its visit at play off for, since there
@@ -365,7 +369,7 @@ Item {
         // Her seat only moved along the top the puppy stands on: it waits
         // there with its bag on, the ledge is drawn at her new seat once
         // she sits and it stands there packed, with no step of its own,
-        // and it walks to her along the top (Rounds.follows).
+        // and it walks to her along the top (Comes.follows).
         // Stood on another top than hers, where her way climbed, it has
         // no way along hers: only a hop to it, or the air.
         const apart = stands.puppy?.set === "laden" && (stands.puppy.lifted ?? 0) !== 0;
@@ -489,6 +493,12 @@ Item {
                 gazes(now);
             return;
         }
+        const fetches = !(carded || wanted.gone) && Posts.fetches(stands, wanted);
+        if (showing === null && fetches && Date.now() < fetchedAt + fetchEvery) {
+            fetch.interval = fetchedAt + fetchEvery - Date.now();
+            fetch.restart();
+            return;
+        }
         // Turned after her, it turns back to the pile first, and what's
         // wanted is planned from there once it has.
         if (showing === null && stands.puppy?.minds && !(carded || wanted.gone)) {
@@ -501,6 +511,8 @@ Item {
             return;
         }
         wantedFor = wants;
+        if (fetches)
+            fetchedAt = Date.now();
         // Not there yet as she sits, with new mail or gone with a
         // workspace, it comes as a first time: told its way in along
         // the tops where her own top's end is out in the screen (Joel,
@@ -619,6 +631,12 @@ Item {
                 ledge.later();
             }
         }
+    }
+
+    Timer {
+        id: fetch
+
+        onTriggered: ledge.later()
     }
 
     // Sat with nothing to do, it's never still for long: a rest, then an

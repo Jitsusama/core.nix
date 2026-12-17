@@ -29,10 +29,11 @@ choosing, and begins a run that names no folder in the node's home there, which 
 account can't enter: so each run is asked to begin in `/tmp`, which any account may, and
 the script names each place it reads or writes whole. A fence that lets a run read none of
 that account's logs is said by the machine as one, and it is a machine out of reach, never
-one with no logs. A machine that takes only work tolerating what it minds, as one being
-emptied of its sessions does, is asked again saying it tolerates that, by the keys the
-node's refusal names: the gatherer starts nothing there and only reads, and such a
-machine's lines are wanted before any other's, since it is let go next. A run asked from a
+one with no logs. A machine that takes only work tolerating what it minds is asked again
+saying it tolerates that, by the keys the node's refusal names. One being emptied of its
+sessions refuses work and its refusal names no key, so every ask says it tolerates that
+unasked: the gatherer starts nothing there and only reads, and such a machine's lines are
+wanted before any other's, since it is let go next. A run asked from a
 hold is held by the node to 8,192 bytes, its whole command, that script among its words; one
 a unit of the account's asks isn't, and this holds itself to the same wherever it runs. So
 the script goes without its comments and what is asked about many sessions goes in as many
@@ -429,11 +430,17 @@ LAST_AT_MOST = 1200
 CLAUSE = re.compile(r"[.;:,)] ")
 ITS_END = "the end of what it said: "
 # What the node's command says last of a machine that takes only work tolerating what it
-# minds, as one being emptied does, each by its key; and the most keys a machine is taken
+# minds, each by its key; and the most keys a machine is taken
 # to mind. The gatherer only reads there, so it asks again saying it tolerates them.
 # checks.nix holds it to what core's mycelium says.
 MINDS = re.compile(r": ask again with((?: --tolerate [a-z0-9][a-z0-9-]{0,63})+)")
 MINDS_AT_MOST = 8
+# The key a machine being emptied refuses work by. The node tells no flag past it, since
+# a session told one would begin where every session is being moved off; it still takes
+# work that says it tolerates the key. So every ask says so unasked: the gatherer only
+# reads there, and a machine being emptied is the one let go next. checks.nix holds it to
+# core's mycelium.
+EMPTYING = "cordoned"
 # The most bytes the node carries as one run's command at its worker socket, where a session
 # in a hold asks, its words joined by spaces; a run past it is refused before it leaves. A
 # unit of the account's asks at the node's own socket, which refuses nothing at that size,
@@ -719,6 +726,10 @@ class Ask:
     tolerates: dict[str, tuple[str, ...]] = field(default_factory=dict)
     # Whether each machine's part of a pass is said as it is done: the watch's, in words.
     as_it_goes: bool = False
+    # What was last said became of each log of each machine, by a pass said as it goes: a
+    # watch passes a machine at every end on it, and says a log left alone again only once
+    # what became of it changes.
+    fates: dict[str, dict[str, tuple[str, str]]] = field(default_factory=dict)
     # What is told the machines of a pass once the node has named them, before any is asked.
     named: Callable[[list[str]], None] | None = None
     # What runs the machine's count of its own pains, and the count: none where none is said.
@@ -956,7 +967,8 @@ def answers(ask: Ask, machine: str, within_seconds: float, *asked: str) -> Gener
     held waiting to be read, and fills nothing here. One that said its `end` is left a
     moment to end by itself, which its seconds count, and any other is stopped at once.
     """
-    minds = [word for key in ask.tolerates.get(machine, ()) for word in ("--tolerate", key)]
+    keys = dict.fromkeys([EMPTYING, *ask.tolerates.get(machine, ())])
+    minds = [word for key in keys for word in ("--tolerate", key)]
     words_sent = [ask.mycelium, "run", *minds, "--need", f"machine={machine}"]
     words_sent += ["--folder", BEGINS_IN, "--", "sh", "-c", ask.script, "far", *asked]
     within_seconds = ask.gives(machine, within_seconds)
@@ -1659,7 +1671,7 @@ def done_with(ask: Ask, one: From) -> From:
     else:
         ask.bare.discard(one.machine)
     if ask.as_it_goes and not (one.why == BARE and known_bare):
-        print(in_words([one]), flush=True)
+        print(in_words([one], ask.fates), flush=True)
     ask.holds(one.machine)
     return one
 
@@ -1704,11 +1716,29 @@ def gather(ask: Ask) -> list[From]:
     return sorted(machines, key=lambda one: one.machine)
 
 
-def in_words(machines: list[From]) -> str:
+def anew(one: From, fates: dict[str, dict[str, tuple[str, str]]] | None) -> list[Became]:
+    """Give the logs of a machine's part to say: all, or those not said so the pass before.
+
+    A line written is said each time it is. What is kept of a machine is its last part's
+    alone, so a log it no longer lists is forgotten with it.
+    """
+    if fates is None:
+        return one.logs
+    before = fates.get(one.machine, {})
+    fates[one.machine] = {log.log: (log.did, log.why) for log in one.logs}
+    return [
+        log for log in one.logs if log.did == WROTE or before.get(log.log) != (log.did, log.why)
+    ]
+
+
+def in_words(
+    machines: list[From], fates: dict[str, dict[str, tuple[str, str]]] | None = None
+) -> str:
     """Say a pass for a person: each line written, what was left and why, then the counts.
 
     With each machine's counts, how many bytes its answers came to, in how many asks, and
-    how long those took.
+    how long those took. Given what was last said of each machine's logs, it says of a
+    machine only the logs that became something else since, and keeps what it says.
     """
     said: list[str] = []
     for one in machines:
@@ -1717,7 +1747,7 @@ def in_words(machines: list[From]) -> str:
             continue
         said += [
             f"{log.did}  {log.session}  {one.machine}  {log.why}"
-            for log in one.logs
+            for log in anew(one, fates)
             if log.did not in {HELD, LIVES}
         ]
         said += [f"{day.did}  {day.day}  {one.machine}  {day.why}" for day in one.sums]

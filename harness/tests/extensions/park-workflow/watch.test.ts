@@ -27,6 +27,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { restartEnvironment } from "../../../extensions/park-workflow/restart.ts";
 import {
 	judgedEntry,
+	KEPT_BY_LINE,
 	PERSON_HOLDS_MS,
 	PERSON_SPOKE,
 	spokeEntry,
@@ -34,7 +35,6 @@ import {
 import {
 	HOST_PARKS,
 	heedTurnEnds,
-	KEPT_BY_LINE,
 	mayPark,
 	noteNeverParks,
 	type Parkable,
@@ -1967,39 +1967,59 @@ describe("why a session stays awake", () => {
 
 	// 4 December: Joel typed to a background conversation at 23:53 and
 	// found it parked by 23:58, three times in half an hour, and asked
-	// "why do you keep getting put to sleep?" (WCJQSG [2d69c5bb]).
+	// "why do you keep getting put to sleep?" (WCJQSG [2d69c5bb]). On 17
+	// December the clock's `on` was held off his laptop until no session
+	// he typed in within a day could be parked under him.
 	describe("a line its person wrote", () => {
 		const conversation = () => ({
 			MYCELIUM_WAKE: join(folder, "conversation.wake"),
 		});
 		const MINUTE = 60 * 1000;
+		const HOUR = 60 * MINUTE;
+		const DAY = PERSON_HOLDS_MS;
 		const at = (ms: number) => new Date(ms).toISOString();
+		/** A session whose log holds `entries`. */
+		const holding = (entries: readonly unknown[]): Parkable =>
+			session({
+				sessionManager: {
+					getSessionId: () => SESSION,
+					getSessionFile: () => logOf(),
+					getBranch: () => entries,
+				} as unknown as Parkable["sessionManager"],
+			});
+		/** A park that judged the lines before it, as the log keeps it. */
+		const judgedAt = (ms: number) => ({
+			type: "custom",
+			customType: PERSON_SPOKE,
+			timestamp: at(ms),
+			data: judgedEntry(ms),
+		});
+		/** A line the person typed, as the log keeps the message itself. */
+		const typedAt = (ms: number) => ({
+			type: "message",
+			timestamp: at(ms),
+			message: { role: "user", content: "where are we at?" },
+		});
 		/** A session whose log says its person wrote to it at `spokeAt`, and a message a minute on. */
 		const logged = (
 			spokeAt: number,
 			messageAt = spokeAt + MINUTE,
 			between: readonly unknown[] = [],
 		): Parkable =>
-			session({
-				sessionManager: {
-					getSessionId: () => SESSION,
-					getSessionFile: () => logOf(),
-					getBranch: () => [
-						{
-							type: "custom",
-							customType: PERSON_SPOKE,
-							timestamp: at(spokeAt),
-							data: spokeEntry(spokeAt),
-						},
-						...between,
-						{ type: "message", timestamp: at(messageAt) },
-					],
-				} as unknown as Parkable["sessionManager"],
-			});
+			holding([
+				{
+					type: "custom",
+					customType: PERSON_SPOKE,
+					timestamp: at(spokeAt),
+					data: spokeEntry(spokeAt),
+				},
+				...between,
+				{ type: "message", timestamp: at(messageAt) },
+			]);
 		/**
-		 * When a conversation parks, looked at each minute for two hours
-		 * from a clock at nought, after `before` has had its watch: one
-		 * in a background host no window views, unless told otherwise.
+		 * When a conversation parks, looked at each minute for twenty-six
+		 * hours from a clock at nought, after `before` has had its watch:
+		 * one in a background host no window views, unless told otherwise.
 		 */
 		const parksAt = (
 			before: (watched: ReturnType<typeof watching>) => void,
@@ -2009,6 +2029,7 @@ describe("why a session stays awake", () => {
 				ctx = session(),
 				stirs = [] as readonly number[],
 				viewed = false,
+				platform = "linux" as NodeJS.Platform,
 				// Lines written later: the clock each is said at, and its time.
 				lines = {} as Readonly<Record<number, number>>,
 			} = {},
@@ -2023,9 +2044,14 @@ describe("why a session stays awake", () => {
 			}
 			try {
 				clock = 0;
-				const watched = watching(ctx, host ? conversation() : holder());
+				const watched = watching(
+					ctx,
+					host ? conversation() : holder(),
+					[],
+					platform,
+				);
 				before(watched);
-				for (let now = MINUTE; now <= 120 * MINUTE; now += MINUTE) {
+				for (let now = MINUTE; now <= 26 * HOUR; now += MINUTE) {
 					clock = now;
 					if (stirs.includes(now)) watched.stirred();
 					const line = lines[now];
@@ -2042,30 +2068,46 @@ describe("why a session stays awake", () => {
 		};
 		const wrote = (watched: ReturnType<typeof watching>) => watched.spoke(0);
 
-		it("has a background conversation wait as one a window views does, where any other message leaves it five minutes", () => {
+		it("keeps a background conversation from the clock for a day, where any other message leaves it five minutes", () => {
 			expect(
 				parksAt((watched) => watched.stirred()).at,
 				"a message nobody typed",
 			).toBe(BACKGROUND_PARK_AFTER_MS);
 			expect(
 				parksAt(wrote),
-				"a line its person wrote, its marker naming the usual limit",
-			).toEqual({ at: PARK_AFTER_MS, afterMs: PARK_AFTER_MS });
+				"a line its person wrote: it parks as the day ends, long idle",
+			).toEqual({ at: DAY, afterMs: BACKGROUND_PARK_AFTER_MS });
 		});
 
-		it("counts for an hour, through a message that stirs it, and then its five minutes are back", () => {
+		it("keeps every kind of session the same day: an attended host's, one a window views, a plain pi and a Mac's", () => {
 			expect(
-				parksAt(wrote, { stirs: [28 * MINUTE] }).at,
-				"stirred at twenty-eight minutes, it waits its half hour from then",
-			).toBe(58 * MINUTE);
+				parksAt(wrote, { key: "one-attended" }),
+				"in an attended host",
+			).toEqual({ at: DAY, afterMs: PARK_AFTER_MS });
 			expect(
-				parksAt(wrote, { stirs: [25 * MINUTE, 50 * MINUTE] }),
-				"stirred at twenty-five and at fifty, it parks as the hour ends, ten minutes idle",
-			).toEqual({ at: PERSON_HOLDS_MS, afterMs: BACKGROUND_PARK_AFTER_MS });
+				parksAt(wrote, { viewed: true }),
+				"a background conversation a window views",
+			).toEqual({ at: DAY, afterMs: PARK_AFTER_MS });
+			expect(parksAt(wrote, { key: null }).at, "a plain pi").toBe(DAY);
 			expect(
-				parksAt(wrote, { stirs: [25 * MINUTE, 50 * MINUTE, 58 * MINUTE] }).at,
-				"stirred again two minutes short of the hour, it waits its five from then",
-			).toBe(58 * MINUTE + BACKGROUND_PARK_AFTER_MS);
+				parksAt(wrote, { platform: "darwin" }),
+				"a background conversation on macOS",
+			).toEqual({ at: DAY, afterMs: PARK_AFTER_MS });
+		});
+
+		it("counts for a day, through a message that stirs it, and then its usual wait is back", () => {
+			expect(
+				parksAt(wrote, { stirs: [12 * HOUR] }),
+				"stirred at twelve hours, it parks as the day ends",
+			).toEqual({ at: DAY, afterMs: BACKGROUND_PARK_AFTER_MS });
+			expect(
+				parksAt(wrote, { stirs: [12 * HOUR, DAY - 2 * MINUTE] }).at,
+				"stirred again two minutes short of the day, it waits its five from then",
+			).toBe(DAY - 2 * MINUTE + BACKGROUND_PARK_AFTER_MS);
+			expect(
+				parksAt(wrote, { key: null, stirs: [DAY - 2 * MINUTE] }).at,
+				"a plain pi stirred then, over a day old, waits its ten",
+			).toBe(DAY - 2 * MINUTE + OLD_PARK_AFTER_MS);
 		});
 
 		it("gives way to an ask to ease and to the switch naming it", () => {
@@ -2075,43 +2117,47 @@ describe("why a session stays awake", () => {
 			);
 			rmSync(easePath(SESSION, folder), { force: true });
 			expect(
-				parksAt(wrote, { line: SESSION }).at,
+				parksAt(wrote, { line: SESSION }),
 				"named to prove parking, it keeps its two minutes",
+			).toEqual({ at: NAMED_PARK_AFTER_MS, afterMs: NAMED_PARK_AFTER_MS });
+			expect(
+				parksAt(wrote, { line: `on\n${SESSION}` }).at,
+				"named under a switch that is on",
 			).toBe(NAMED_PARK_AFTER_MS);
 		});
 
-		it("makes no session wait longer than its usual limit", () => {
-			expect(
-				parksAt(wrote, { key: "one-attended" }).at,
-				"in an attended host",
-			).toBe(PARK_AFTER_MS);
-			expect(
-				parksAt(wrote, { viewed: true }).at,
-				"a background conversation a window views",
-			).toBe(PARK_AFTER_MS);
-			expect(parksAt(wrote, { key: null }).at, "a plain pi").toBe(
-				PARK_AFTER_MS,
-			);
-		});
-
-		it("says in its awake note that their line keeps it, once idle past its five minutes", () => {
+		it("says in its awake note that their line keeps it, from its first look and through a run", () => {
 			writeFileSync(parkSwitch(folder), "on\n");
+			const noted = () =>
+				JSON.parse(readFileSync(awakePath(SESSION, folder), "utf8"));
+			clock = 0;
+			const plain = watching();
+			expect(
+				plain.spoke(0),
+				"its log needs no entry: the line in it is read at the next start",
+			).toBe(false);
+			clock = MINUTE;
+			expect(plain.look(), "a plain pi, a minute idle").toBe(KEPT_BY_LINE);
+			expect(noted()).toMatchObject({ why: KEPT_BY_LINE });
+			clock = DAY - 1;
+			expect(plain.look(), "a moment short of the day").toBe(KEPT_BY_LINE);
+			plain.stop();
+
 			const host = installTestHost("one-background");
 			host.host.park = () => undefined;
 			host.host.viewed = () => false;
 			try {
 				clock = 0;
-				const watched = watching(session(), conversation());
-				watched.spoke(0);
-				clock = BACKGROUND_PARK_AFTER_MS - 1;
-				expect(watched.look(), "short of five minutes").toBe(
-					"not idle long enough",
+				// The clock parks it neither way, so a run under way is not
+				// what keeps it: the note says the reason that outlasts the run.
+				const watched = watching(
+					session({ isIdle: () => false }),
+					conversation(),
 				);
+				expect(watched.spoke(0), "kept in its log, as it was").toBe(true);
 				clock = BACKGROUND_PARK_AFTER_MS;
-				expect(watched.look(), "past them").toBe(KEPT_BY_LINE);
-				expect(
-					JSON.parse(readFileSync(awakePath(SESSION, folder), "utf8")),
-				).toMatchObject({ why: KEPT_BY_LINE });
+				expect(watched.look(), "a background conversation").toBe(KEPT_BY_LINE);
+				expect(noted()).toMatchObject({ why: KEPT_BY_LINE });
 			} finally {
 				host.dispose();
 			}
@@ -2120,36 +2166,82 @@ describe("why a session stays awake", () => {
 		it("is read from the session's log by the watch a reload starts", () => {
 			expect(
 				parksAt(() => undefined, { ctx: logged(-20 * MINUTE) }).at,
-				"written twenty minutes before, idle since a minute after: half an hour from then",
-			).toBe(11 * MINUTE);
+				"written twenty minutes before: a day from then",
+			).toBe(DAY - 20 * MINUTE);
 			expect(
 				parksAt(() => undefined, {
-					ctx: logged(-61 * MINUTE, -2 * MINUTE),
+					ctx: logged(-DAY - MINUTE, -2 * MINUTE),
 				}).at,
-				"written over an hour before, a message two minutes ago: five minutes from that",
+				"written over a day before, a message two minutes ago: five minutes from that",
 			).toBe(3 * MINUTE);
 		});
 
-		it("stays ended, once a park has judged it, through a reload after its wake", () => {
+		// A log from before every session kept an entry for a line holds
+		// the line itself, and a plain pi's held nothing else of it.
+		it("is read from their own last line where the log kept no entry for it", () => {
 			expect(
 				parksAt(() => undefined, {
-					ctx: logged(-20 * MINUTE, -MINUTE, [
+					key: null,
+					ctx: holding([
+						typedAt(-3 * HOUR),
+						{ type: "message", timestamp: at(-3 * HOUR + MINUTE) },
+					]),
+				}).at,
+				"a plain pi typed to three hours before",
+			).toBe(DAY - 3 * HOUR);
+			expect(
+				parksAt(() => undefined, {
+					key: null,
+					ctx: holding([
 						{
-							type: "custom",
-							customType: PERSON_SPOKE,
-							timestamp: at(-10 * MINUTE),
-							data: judgedEntry(-10 * MINUTE),
+							...typedAt(-3 * HOUR),
+							message: {
+								role: "user",
+								content:
+									"[Automated message, no human input: a job is reporting.]",
+							},
 						},
 					]),
 				}).at,
+				"one a machine wrote to",
+			).toBe(MINUTE);
+		});
+
+		it("stays ended, once a park has judged it, through a wake or a reload after: it parks at its usual wait", () => {
+			expect(
+				parksAt(() => undefined, {
+					ctx: logged(-20 * MINUTE, -MINUTE, [judgedAt(-10 * MINUTE)]),
+				}).at,
 				"a line twenty minutes ago, a park ten minutes ago, a message a minute ago",
 			).toBe(4 * MINUTE);
+			expect(
+				parksAt(() => undefined, {
+					key: null,
+					ctx: holding([
+						typedAt(-20 * MINUTE),
+						judgedAt(-10 * MINUTE),
+						{ type: "message", timestamp: at(-MINUTE) },
+					]),
+				}).at,
+				"a plain pi whose log holds the line itself, woken by a message a minute ago",
+			).toBe(PARK_AFTER_MS - MINUTE);
+			expect(
+				parksAt(() => undefined, {
+					key: null,
+					ctx: holding([
+						typedAt(-20 * MINUTE),
+						judgedAt(-10 * MINUTE),
+						typedAt(-MINUTE),
+					]),
+				}).at,
+				"and one their own line woke, kept a day from that line",
+			).toBe(DAY - MINUTE);
 		});
 
 		/**
 		 * What a park of a conversation its person wrote to at nought
 		 * tells its log, parked as `how` has it a minute on or, left
-		 * alone, by the idle rule.
+		 * alone, by the idle rule within two hours.
 		 */
 		const judgedBy = (
 			how: (
@@ -2183,11 +2275,13 @@ describe("why a session stays awake", () => {
 			}
 		};
 
-		it("is ended in its log by a park that judged it: the idle rule's, or its person's own under a drain", () => {
+		it("is ended in its log by a park that judged it: its person's own, under a drain too, or an ask to ease", () => {
 			expect(
-				judgedBy(() => undefined),
-				"the idle rule's",
-			).toEqual({ parkedAt: PARK_AFTER_MS, judged: [PARK_AFTER_MS] });
+				judgedBy((_host, watched) => {
+					expect(watched.parkNow(), "their own Park").toBeUndefined();
+				}),
+				"their own Park",
+			).toEqual({ parkedAt: MINUTE, judged: [MINUTE] });
 			expect(
 				judgedBy((host, watched) => {
 					host.draining = () => true;
@@ -2196,12 +2290,47 @@ describe("why a session stays awake", () => {
 				"their own Park, though its host drains",
 			).toEqual({ parkedAt: MINUTE, judged: [MINUTE] });
 			expect(
+				judgedBy(() => askToEase()),
+				"an ask to ease",
+			).toEqual({
+				parkedAt: EASED_PARK_AFTER_MS,
+				judged: [EASED_PARK_AFTER_MS],
+			});
+			rmSync(easePath(SESSION, folder), { force: true });
+		});
+
+		it("is judged by the idle rule no more, which parks it not at all inside its day", () => {
+			expect(
+				judgedBy(() => undefined),
+				"left alone",
+			).toEqual({ parkedAt: undefined, judged: [] });
+			expect(
 				judgedBy((host) => {
 					host.rolling = () => true;
 					host.viewed = () => true;
 				}),
-				"the idle rule's while a roll waits on its window",
-			).toEqual({ parkedAt: PARK_AFTER_MS, judged: [PARK_AFTER_MS] });
+				"while a roll waits on its window",
+			).toEqual({ parkedAt: undefined, judged: [] });
+		});
+
+		// The host's soak names each conversation it parks, types to it as
+		// its person and holds its log to plain pi's, entry for entry.
+		it("stands through a park the switch naming it made, which weighed no line", () => {
+			expect(
+				judgedBy(() => writeFileSync(parkSwitch(folder), `${SESSION}\n`)),
+				"named alone",
+			).toEqual({ parkedAt: NAMED_PARK_AFTER_MS, judged: [] });
+			expect(
+				judgedBy(() => writeFileSync(parkSwitch(folder), `on\n${SESSION}\n`)),
+				"named under a switch that is on",
+			).toEqual({ parkedAt: NAMED_PARK_AFTER_MS, judged: [] });
+			expect(
+				judgedBy((_host, watched) => {
+					writeFileSync(parkSwitch(folder), `${SESSION}\n`);
+					expect(watched.parkNow(), "their own Park").toBeUndefined();
+				}),
+				"their own Park of one it names judges it all the same",
+			).toEqual({ parkedAt: MINUTE, judged: [MINUTE] });
 		});
 
 		it("stands through a park its host's drain or roll made, which judged nothing", () => {
@@ -2226,55 +2355,29 @@ describe("why a session stays awake", () => {
 			).toEqual({ parkedAt: BACKGROUND_PARK_AFTER_MS, judged: [] });
 			expect(
 				judgedBy(() => undefined, -PERSON_HOLDS_MS),
-				"written an hour before",
+				"written a day before",
 			).toEqual({ parkedAt: BACKGROUND_PARK_AFTER_MS, judged: [] });
-		});
-
-		it("says a run, not their line, where a run is what keeps it", () => {
-			writeFileSync(parkSwitch(folder), "on\n");
-			const host = installTestHost("one-background");
-			host.host.park = () => undefined;
-			host.host.viewed = () => false;
-			try {
-				clock = 0;
-				const watched = watching(
-					session({ isIdle: () => false }),
-					conversation(),
-				);
-				watched.spoke(0);
-				clock = BACKGROUND_PARK_AFTER_MS;
-				const why = watched.look();
-
-				expect(why, "something keeps it").toBeDefined();
-				expect(why, "and it isn't their line").not.toBe(KEPT_BY_LINE);
-			} finally {
-				host.dispose();
-			}
 		});
 
 		it("never counts a line as written after now", () => {
 			expect(
-				parksAt((watched) => watched.spoke(90 * MINUTE), {
-					stirs: [25 * MINUTE, 50 * MINUTE],
-				}),
-				"dated ninety minutes ahead, its hour still ends an hour from now",
-			).toEqual({ at: PERSON_HOLDS_MS, afterMs: BACKGROUND_PARK_AFTER_MS });
+				parksAt((watched) => watched.spoke(90 * MINUTE)),
+				"dated ninety minutes ahead, its day still ends a day from now",
+			).toEqual({ at: DAY, afterMs: BACKGROUND_PARK_AFTER_MS });
 		});
 
-		it("starts its hour again at a later line, which an earlier time said late pulls nothing back from", () => {
+		it("starts its day again at a later line, which an earlier time said late pulls nothing back from", () => {
 			const again = { [40 * MINUTE]: 40 * MINUTE };
-			const stirs = [25 * MINUTE, 65 * MINUTE];
 			expect(
-				parksAt(wrote, { lines: again, stirs }),
-				"a second line at forty minutes: its half hour from the stir after",
-			).toEqual({ at: 95 * MINUTE, afterMs: PARK_AFTER_MS });
+				parksAt(wrote, { lines: again }),
+				"a second line at forty minutes: a day from then",
+			).toEqual({ at: DAY + 40 * MINUTE, afterMs: BACKGROUND_PARK_AFTER_MS });
 			expect(
 				parksAt(wrote, {
 					lines: { ...again, [41 * MINUTE]: -30 * MINUTE },
-					stirs,
 				}),
 				"and words written before it, taken a minute after",
-			).toEqual({ at: 95 * MINUTE, afterMs: PARK_AFTER_MS });
+			).toEqual({ at: DAY + 40 * MINUTE, afterMs: BACKGROUND_PARK_AFTER_MS });
 		});
 	});
 

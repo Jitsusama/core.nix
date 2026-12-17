@@ -138,7 +138,7 @@ fn a_ledger_kept_shares_what_its_holder_left_alone_with_the_one_read_before() {
 #[test]
 fn a_ledger_read_on_from_a_line_shares_what_the_line_left_alone() {
     let (dir, ledgers, _first) = kept_in_parts();
-    kept_notes(&ledgers, "two");
+    left_beside(dir.path(), "two");
     let read = ledgers.look(QUEST).expect("looked");
     line_added(dir.path(), "three");
     let after = ledgers.look(QUEST).expect("looked again");

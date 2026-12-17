@@ -20,6 +20,8 @@ import type {
 
 const SESSION = "session-a";
 const SHA = "d".repeat(64);
+/** The line's name in the machine's count: its keyed sum. */
+const REF = "e".repeat(64);
 const AT = Date.parse("2026-12-16T18:00:00.000Z");
 const NOW = AT + 900;
 const MARK = {
@@ -56,6 +58,7 @@ function door(
 const line = (terminal: boolean) => ({
 	session: SESSION,
 	sha: SHA,
+	ref: REF,
 	at: AT,
 	terminal,
 });
@@ -85,7 +88,7 @@ describe("the node's word of a line typed to this session", () => {
 		});
 	});
 
-	it("counts a line the node marked as fired, by its sum", async () => {
+	it("counts a line the node marked as fired, by its keyed sum and never the sum the node is told", async () => {
 		const node = door();
 
 		await typedVouch(line(true), node);
@@ -96,7 +99,7 @@ describe("the node's word of a line typed to this session", () => {
 				mechanism: "line-mark",
 				fired: 1,
 				session: SESSION,
-				ref: SHA,
+				ref: REF,
 			},
 		]);
 	});

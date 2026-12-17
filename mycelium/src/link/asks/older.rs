@@ -2,7 +2,7 @@
 //! end to have said in its hello.
 
 use crate::hold::end::Asker;
-use crate::link::asks::roads;
+use crate::link::asks::{regrows, roads};
 use crate::link::membership::Hello;
 use crate::link::starts::Asked;
 use crate::link::{stands, weigh};
@@ -29,13 +29,18 @@ pub(in crate::link) const TAKES_NO_INPUT: &str = "take a run's input";
 
 /// What the asker of something the end of `other` is too old for
 /// ([`cannot_carry`], which says what it `cannot`) is told by the
-/// link of the machine `here`. A start nobody attends is refused for
+/// link of the machine `here`. A regrow's asker is told in words of
+/// its own ([`regrows::from_before`]), which end on the way that
+/// stands. A start nobody attends is refused for
 /// the far node's age, which no asker mends: its refusal goes on to
 /// name `here`, where such a start is kept so, and ends on who is
 /// told ([`crate::acts::TELLS`]).
 pub(in crate::link) fn too_old_for(other: &str, here: &str, cannot: &str) -> String {
     if cannot == TAKES_NO_INPUT {
         return crate::run::fed::from_an_older_end(other);
+    }
+    if cannot == regrows::CANNOT {
+        return regrows::from_before(other);
     }
     let why = format!("{other}'s mycelium is too old to {cannot}");
     if cannot != KEEPS_NONE_UNATTENDED {
@@ -76,6 +81,7 @@ pub(in crate::link) fn cannot_carry(asked: &Asked, said: &Hello) -> Option<&'sta
             said.unbegun,
             "say whether an arrival began no session there",
         ),
+        Asked::Regrow { .. } => (said.regrows, regrows::CANNOT),
         Asked::Weigh { .. } => (said.weighs, weigh::CANNOT),
         Asked::Stands { .. } => (said.stands, stands::CANNOT),
         Asked::Take(take) | Asked::Passed(take) if take.kind == crate::take::Kind::Pi => {
@@ -113,7 +119,7 @@ pub(in crate::link) fn cannot_carry(asked: &Asked, said: &Hello) -> Option<&'sta
             document: Some(name),
             ..
         } if crate::wire::View::named(name).is_some() => {
-            (said.hyphae && said.views, "answer a quest's view")
+            (said.hyphae && said.views, "answer a hypha's view")
         }
         Asked::Hypha { .. } => (said.hyphae, "answer a quest asked of it"),
         Asked::Senses { .. } => (said.senses, "tell a room what it senses"),
@@ -143,7 +149,7 @@ pub(in crate::link) fn refusal(asked: &Asked, why: &str, other: &str) -> String 
     // A session's entries have a road meanwhile, which no other ask
     // a cell makes of an older end has.
     let meanwhile = match asked {
-        Asked::Entries(..) => "; until then ask the quest of the session they are of",
+        Asked::Entries(..) => "; until then ask the hypha of the session they are of",
         _ => "",
     };
     format!("{why}: {}{meanwhile}", roads::of_an_older_end(other))
@@ -182,6 +188,7 @@ fn a_cells(asked: &Asked) -> bool {
         | Asked::Stops(_)
         | Asked::StartsOf(_)
         | Asked::Unbegun { .. }
+        | Asked::Regrow { .. }
         | Asked::Weigh { .. }
         | Asked::Stands { .. }
         | Asked::Take(_)

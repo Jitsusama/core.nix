@@ -9,7 +9,8 @@
  * wakes it for a message that would give it a turn were it there and
  * idle: a question or hold sent to it, an answer to it, a pivot, and
  * for an orchestrator a finding or news sent to it by a session it
- * leads. Judged as attention.ts judges for a receiver, without a
+ * leads, and a line the person typed, carried to it as a need: his ask
+ * went to this cell alone, and would rest until its next start. Judged as attention.ts judges for a receiver, without a
  * classifier, so a message noted or glanced at waits for its next start.
  *
  * A steer is read as the peer starts. A talk wakes it, since a running
@@ -249,7 +250,10 @@ function wakesOnceReached(
 	// session that can't take up its pivot asks it a question re the pivot,
 	// which is a turn however the asker's presence here names who leads it,
 	// as one on another machine's may not.
-	return heed.attention === "turn" || (led && heed.attention === "act");
+	return (
+		heed.attention === "turn" ||
+		(heed.attention === "act" && (led || heed.carried === true))
+	);
 }
 
 /**

@@ -376,8 +376,8 @@ describe("whether a copy of a tree may go as a folder", () => {
 		expect(
 			copyThere(COPY, TREE, true, { ...TAKES, folder: false }),
 		).toBeUndefined();
-		// One with an origin is flakeThere's: a World tree's is Delta.
-		const world = { ...COPY, origin: "https://delta.example/world.git" };
+		// One with an origin is flakeThere's: a World tree's is Ridge.
+		const world = { ...COPY, origin: "https://delta.example/wharf.git" };
 		expect(copyThere(world, TREE, true, TAKES)).toBeUndefined();
 		// Unknown to git, as a slow, huge repository's can be, only a
 		// path: build is known to send just its folder.

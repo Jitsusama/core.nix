@@ -14,6 +14,7 @@ use serde_json::json;
 use super::super::super::document;
 use super::super::super::hyphae::tests::faults::{Step, faulty};
 use super::far::{LATER, OSPREY, PLAN, SKIFF, asking, dialled, first_handed, hanging};
+use crate::link::starts::Asks;
 
 // KP0L6A 9773fc1e, our council 000039 (F2, F13, F17, F23, F32): the
 // rule of a store unread, in `far`, held for one quest. A quest a
@@ -65,7 +66,7 @@ async fn a_quest_a_look_left_out_is_asked_of_no_machine_until_a_look_reads_it() 
             .expect("the reader's run");
         assert_eq!(
             refused,
-            json!({"Err": "this node can't read its quest store now; ask again"}),
+            json!({"Err": "this node can't read its store of hyphae now; ask again"}),
             "{ask} is refused as its own store's to answer"
         );
     }
@@ -75,11 +76,14 @@ async fn a_quest_a_look_left_out_is_asked_of_no_machine_until_a_look_reads_it() 
         "unasked"
     );
     // Only the quest left out is refused so: one the store has no
-    // folder of is still one the index lacks (council 000043, F10).
-    let lacked = asking(&alone, json!({"Hyphae": {"quest": LATER}})).await;
+    // folder of is still one the index lacks (council 000043, F10),
+    // as a node no link reaches says at once.
+    let mut unlinked = alone.clone();
+    unlinked.asks = Asks::default();
+    let lacked = asking(&unlinked, json!({"Hyphae": {"quest": LATER}})).await;
     assert_eq!(
         lacked.expect("the reader's run"),
-        json!({"Err": "this node's index holds no such quest"}),
+        json!({"Err": "this node's index holds no such hypha"}),
         "a quest beside the one left out"
     );
 
@@ -110,16 +114,16 @@ async fn a_quest_a_look_left_out_is_asked_of_no_machine_until_a_look_reads_it() 
     let again = asking(&alone, ask.clone()).await.expect("the reader's run");
     assert_eq!(
         again,
-        json!({"Err": "this node can't read its quest store now; ask again"}),
+        json!({"Err": "this node can't read its store of hyphae now; ask again"}),
         "left out once more"
     );
     fs::remove_file(store.join(OSPREY).join("README.md")).expect("its README gone");
     disk.mend();
     look(3).await.expect("the look's run");
-    let unheld = asking(&alone, ask).await.expect("the reader's run");
+    let unheld = asking(&unlinked, ask).await.expect("the reader's run");
     assert_eq!(
         unheld,
-        json!({"Err": "this node's index holds no such quest"}),
+        json!({"Err": "this node's index holds no such hypha"}),
         "one let go is no longer a store that can't be read"
     );
 }
@@ -150,7 +154,7 @@ async fn a_document_is_refused_as_its_record_is_where_the_index_cant_say_its_que
     let (mut lines, _writing) = dialled(&machine, &carry).await;
     let mut alone = machine.clone();
     alone.lends_from = None;
-    let cant = json!({"Err": "this node can't read its quest store now; ask again"});
+    let cant = json!({"Err": "this node can't read its store of hyphae now; ask again"});
     let document = json!({"Hyphae": {"quest": OSPREY, "document": "README.md"}});
 
     let first = asking(&alone, document.clone()).await;
