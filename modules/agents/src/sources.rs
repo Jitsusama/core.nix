@@ -123,6 +123,10 @@ pub enum Heard {
     /// from their file already (wants/kept/ungiven.rs), so the records
     /// are made again without them.
     UngivenRead,
+    /// The node took Joel's answer, steered to the session heard at
+    /// this address, to the want named so (unreached.rs), so that
+    /// want's leaving is said as answered (wants/kept/left.rs).
+    WantTaken(String, String),
     /// The starts kept moved, one asked, ended or told, each kept on disk
     /// before its ask was answered (starts.rs's Keeping), so their
     /// records are made again.
@@ -249,6 +253,7 @@ impl Heard {
             Self::KeptAnswer(..) => "kept-answer",
             Self::WantGiven(..) => "want-given",
             Self::UngivenRead => "ungiven-read",
+            Self::WantTaken(..) => "want-taken",
             Self::StartsMoved => "starts-moved",
             Self::Starts(_) => "starts",
             Self::StartsUnheard => "starts-unheard",
@@ -307,6 +312,7 @@ impl Heard {
             | Self::KeptAnswer(..)
             | Self::WantGiven(..)
             | Self::UngivenRead
+            | Self::WantTaken(..)
             | Self::StartsMoved
             | Self::Asked
             | Self::Stepped(_)
@@ -705,8 +711,10 @@ impl Inputs {
     /// is unheard, how handing the node such an answer went, said
     /// where it didn't go, and that he cleared answers that reached
     /// nobody, which takes what he answered of them out of what the
-    /// service manager is handed.
-    fn kept_want_heard(&mut self, heard: &Heard, paths: &Paths) {
+    /// service manager is handed. Gives whether what is served may
+    /// have moved: not for which want the node took an answer steered
+    /// to a session heard, which the keep only knows from then.
+    fn kept_want_heard(&mut self, heard: &Heard, paths: &Paths) -> bool {
         match heard {
             Heard::UngivenRead => self.kept_wants.ungiven_cleared(),
             Heard::KeptAnswer(address, answer, now) => {
@@ -723,9 +731,14 @@ impl Inputs {
                     eprintln!("{line}");
                 }
             }
+            Heard::WantTaken(address, want) => {
+                self.kept_wants.took(address, want);
+                return false;
+            }
             _ => {}
         }
         self.write_kept_wants(paths);
+        true
     }
 
     /// Writes the asks kept beside the daemon's other files, where they
@@ -889,21 +902,16 @@ impl Inputs {
     /// only when it moved by more than when it was said.
     fn hear(&mut self, heard: Heard, paths: &Paths) -> bool {
         let watched = |held: &mut Held, answer: &Value| !held.took(answer).is_empty();
+        // The wall's milliseconds, read only by an arm that needs them.
+        let now = || i64::try_from(crate::clock::now_ms()).unwrap_or(i64::MAX);
         match heard {
-            Heard::Sessions(answer) => {
-                let now = i64::try_from(crate::clock::now_ms()).unwrap_or(i64::MAX);
-                return self.hear_sessions(&answer, paths, now).0;
-            }
-            Heard::SessionsStand(stood) => {
-                let now = i64::try_from(crate::clock::now_ms()).unwrap_or(i64::MAX);
-                return self.sessions_stand(&stood, now);
-            }
+            Heard::Sessions(answer) => return self.hear_sessions(&answer, paths, now()).0,
+            Heard::SessionsStand(stood) => return self.sessions_stand(&stood, now()),
             Heard::Jobs(answer) => return watched(&mut self.jobs, &answer),
             Heard::Landings(answer) => {
                 let moved = watched(&mut self.landings, &answer);
                 if moved {
-                    let now = i64::try_from(crate::clock::now_ms()).unwrap_or(i64::MAX);
-                    self.landings_moved(paths, now);
+                    self.landings_moved(paths, now());
                 }
                 return moved;
             }
@@ -1002,8 +1010,11 @@ impl Inputs {
                 self.kept_wants.put_off(&known);
                 self.write_kept_wants(paths);
             }
-            Heard::KeptAnswer(..) | Heard::WantGiven(..) | Heard::UngivenRead => {
-                self.kept_want_heard(&heard, paths);
+            Heard::KeptAnswer(..)
+            | Heard::WantGiven(..)
+            | Heard::UngivenRead
+            | Heard::WantTaken(..) => {
+                return self.kept_want_heard(&heard, paths);
             }
             Heard::StartsMoved => {}
             Heard::Asked | Heard::Stepped(_) | Heard::Unpaced => return false,
@@ -2469,6 +2480,7 @@ pub(crate) mod tests {
             Heard::KeptAnswer(String::new(), Value::Null, 0),
             Heard::WantGiven(String::new(), wants::kept::Gave::Took),
             Heard::UngivenRead,
+            Heard::WantTaken(String::new(), String::new()),
             Heard::StartsMoved,
             Heard::Asked,
             Heard::Stepped(Vec::new()),

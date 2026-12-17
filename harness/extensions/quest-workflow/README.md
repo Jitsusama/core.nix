@@ -953,7 +953,16 @@ while it waits its turn leaves without running.
   before, since a README's Journey section only points
   there: each line found is listed under its file with its
   number there, its entry's stamp and the part of the entry
-  that holds the words. A search of a plan that finds no
+  that holds the words. Where no line holds the words as
+  written, the search lists the lines holding the most of
+  those of three letters or more, in any order: at least
+  two, and more than half of them
+  (`lib/internal/quest/documents/sought.ts`). A session
+  remembers a row of its record by a few of its words, in
+  another order or form than the record says them. A search
+  that finds nothing says so in a line, without the list of
+  items a `tick` that names none is given. A search of a
+  plan that finds no
   line names the call that searches the Journey. With
   neither an id nor either of those, `show` projects the
   hypha as before. Plans grow past 400 KB, mostly as notes
