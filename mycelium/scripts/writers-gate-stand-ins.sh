@@ -2,7 +2,8 @@
 # The programs that stand in for nix, nix-offload and cargo in the
 # cases of the writers' gate, sourced by a suite of them once
 # gate-test-kit.sh has named ${work}: each keeps what it was asked
-# and answers as a case orders. With them, what each suite does to a
+# and answers as a case orders, cargo saying each test program's
+# result by a program that keeps how it stood. With them, what each suite does to a
 # case's orders, a repository whose main the run can tell an address
 # by, and how a suite that keeps a run's end judges it and its log.
 
@@ -55,6 +56,9 @@ if [[ -L ${TMPDIR-} && -d ${TMPDIR}/ ]]; then
 else
   echo "handed ${TMPDIR-} $*" >> "${STUB}/cargo-tmp"
 fi
+# The home each asking of cargo was handed, which is cargo's own: a
+# test program's is kept by the program.
+echo "${HOME-} $*" >> "${STUB}/cargo-home"
 # Whether the last run's `rc` still stood as a step of this one ran.
 [[ ! -e ${STUB%/*}/out/rc ]] || echo "rc stood" > "${STUB}/stale"
 # An order laid in the target folder a step is asked on is that
@@ -75,6 +79,33 @@ said() {
   else
     printf '%s\n' "${@:2}"
   fi
+}
+# The runner cargo takes for the machine it runs on, by the name it
+# reads one from its environment under: none where the step names
+# none for this machine, as cargo then runs a test program itself.
+case "$(uname -s) $(uname -m)" in
+  'Linux x86_64') host=X86_64_UNKNOWN_LINUX_GNU ;;
+  'Linux aarch64') host=AARCH64_UNKNOWN_LINUX_GNU ;;
+  'Darwin arm64') host=AARCH64_APPLE_DARWIN ;;
+  *) host=NONE ;;
+esac
+named=CARGO_TARGET_${host}_RUNNER
+read -r -a runner <<< "${!named-}"
+# What a step of tests says, as test programs say it: each line that
+# ends a program's run, `test result:`, is said by a program of its
+# own, run as cargo runs one, through the runner where there is one;
+# every other line is said as it is. A program that can't be run
+# says nothing, and cargo ends 101 for it.
+by_programs() {
+  local line code=0
+  while IFS= read -r line; do
+    if [[ ${line} == "test result:"* ]]; then
+      "${runner[@]}" "${0%/*}/a-test-program" "${line}" || code=101
+    else
+      printf '%s\n' "${line}"
+    fi
+  done
+  return "${code}"
 }
 # A build says the crate compiled, as cargo does of a tree it builds,
 # or what a case orders in its place, and ends as ordered. How cargo
@@ -101,25 +132,43 @@ case "$*" in
   *--no-run*--lib) built lib ;;
   *--no-run*) built rest ;;
   *--lib)
-    said lib "test result: ok. 5 passed; 0 failed; 0 ignored"
+    said lib "test result: ok. 5 passed; 0 failed; 0 ignored" | by_programs || exit
     ordered lib
     ;;
-  *--doc) echo "test result: ok. 1 passed; 0 failed; 0 ignored" ;;
+  *--doc) by_programs <<< "test result: ok. 1 passed; 0 failed; 0 ignored" ;;
   test*)
     if [[ -f ${STUB}/rest ]]; then
-      cat "${STUB}/rest"
-      exit 0
+      by_programs < "${STUB}/rest"
+      exit
     fi
     # The command's own tests, then each file under tests/ in the tree
     # this is run in.
-    echo "test result: ok. 2 passed; 0 failed; 0 ignored"
-    for each in tests/*.rs; do
-      [[ ! -e ${each} ]] || echo "test result: ok. 2 passed; 0 failed; 0 ignored"
-    done
+    {
+      echo "test result: ok. 2 passed; 0 failed; 0 ignored"
+      for each in tests/*.rs; do
+        [[ ! -e ${each} ]] || echo "test result: ok. 2 passed; 0 failed; 0 ignored"
+      done
+    } | by_programs
     ;;
   *) exit 1 ;;
 esac
 CARGO
+# A test program: it keeps how it stood as it ran, its home, whether
+# that home can be opened and what the kernel says bars it from
+# gaining privileges, `none` on a machine whose /proc says no such
+# thing, and says the one line it was handed.
+printf '#!%s\n' "${BASH}" > "${work}/bin/a-test-program"
+cat >> "${work}/bin/a-test-program" << 'PROGRAM'
+opens=no bar=none
+[[ ! -d ${HOME-} ]] || opens=yes
+if [[ -r /proc/self/status ]]; then
+  while read -r key value _; do
+    [[ ${key} != NoNewPrivs: ]] || bar=${value}
+  done < /proc/self/status
+fi
+echo "home ${HOME-} opens ${opens} bar ${bar}" >> "${STUB}/stood"
+printf '%s\n' "$1"
+PROGRAM
 chmod +x "${work}"/bin/*
 export PATH="${work}/bin:${PATH}"
 
