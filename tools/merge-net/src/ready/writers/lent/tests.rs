@@ -353,9 +353,10 @@ fn a_head_that_has_a_note_as_main_does_is_lent_the_step_of_the_change_that_held_
                  change is this head's once the notes src/README.md are left out of both, \
                  each of which this head holds as its base on main does; the two are apart \
                  only in src/README.md; the tests that read mycelium's source, its notes \
-                 among it, were not run at what this head lands as and ride the run its \
-                 writer lays on main as it lands; it merges as it stands, and made again \
-                 with any other file apart it lays its gate and its second step again"
+                 among it, were not run on the tree this head lands as: they run in the \
+                 run its writer lays on main once it lands; it merges as it stands, and \
+                 made again with any other file apart it lays its gate and its second \
+                 step again"
             ),
             format!(", lent by {lender}: step two; apart in src/README.md")
         ),

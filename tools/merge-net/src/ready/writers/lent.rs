@@ -64,7 +64,7 @@
 //! tests that read the source would be a build of the crate at every
 //! such ask, where `ready` builds no crate, and the notes that land
 //! are main's own, which those tests passed over there. So the yes
-//! says they were not run and ride the run laid on what lands.
+//! says they were not run, and which run they run in.
 //!
 //! Not lent: a head whose own lines in a page differ from the earlier
 //! head's finds no second step, since its id is another, and nor
@@ -94,8 +94,8 @@ const NOTES: &str = "mycelium-tree-keeps-its-rules";
 /// What a yes says of the tests no check here runs, where a note is
 /// apart or left out.
 const UNREAD: &str = "; the tests that read mycelium's source, its notes among it, were not \
-                      run at what this head lands as and ride the run its writer lays on \
-                      main as it lands";
+                      run on the tree this head lands as: they run in the run its writer \
+                      lays on main once it lands";
 
 /// The shape of the diff a change's id is read from here, which is
 /// a pass's (`gits.rs`).
