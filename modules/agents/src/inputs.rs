@@ -879,21 +879,29 @@ impl Inputs {
     /// redial rides no longer (`Session::rides`), so the rows are made again
     /// then though nothing else moved; none while none rides.
     pub fn rides_end(&self, now: i64) -> Option<Duration> {
-        self.sessions
-            .records()
-            .filter_map(|(_, one)| Session(one).rides_for(now, self.reached_of(Session(one))))
+        self.out_of_reach()
+            .filter_map(|one| one.rides_for(now, self.reached_of(one)))
             .min()
     }
 
     /// Whether a want that rode as the rows were made rides no longer at `ms`.
     fn ride_ended(&self, ms: i64) -> bool {
-        self.sessions
-            .records()
-            .map(|(_, one)| Session(one))
-            .any(|one| {
-                let reached = self.reached_of(one);
-                one.rides(self.made_at, reached) && !one.rides(ms, reached)
-            })
+        self.out_of_reach().any(|one| {
+            let reached = self.reached_of(one);
+            one.rides(self.made_at, reached) && !one.rides(ms, reached)
+        })
+    }
+
+    /// The sessions whose machine is out of reach, the only ones a
+    /// want rides for (ride.rs's `rides`). Asked before when each was
+    /// last heard in reach, which is found by its address, read of
+    /// its presence: found for every session at every turn of the
+    /// loop, once as it weighs and once as it waits, that was 4.7%
+    /// of the loop's work on the laptop at rest, 165 turns a minute
+    /// (perf, 2026-12-17).
+    fn out_of_reach(&self) -> impl Iterator<Item = Session<'_>> {
+        let all = self.sessions.records().map(|(_, one)| Session(one));
+        all.filter(|one| !one.reachable())
     }
 
     /// When `session` was last heard in reach, or none where it never was.

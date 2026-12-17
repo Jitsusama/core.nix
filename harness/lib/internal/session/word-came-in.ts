@@ -91,7 +91,7 @@ function cameIn(entry: unknown): readonly CameIn[] {
  * When `entry` was written, or nothing where its date can't be read:
  * pi has dated entries by a count of milliseconds and by an ISO time.
  */
-function writtenAt(entry: unknown): number | undefined {
+export function writtenAt(entry: unknown): number | undefined {
 	const dated = isRecord(entry) ? entry.timestamp : undefined;
 	const at =
 		typeof dated === "number" ? dated : Date.parse(zonedTimeOf(dated) ?? "");

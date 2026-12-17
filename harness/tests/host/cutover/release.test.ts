@@ -36,7 +36,13 @@ function fakeRealm(
 	{
 		conversations = Object.keys(closes).map((one) => held(one)),
 		launcherTakes = true,
-	}: { conversations?: HeldConversation[]; launcherTakes?: boolean } = {},
+		byInbox = {},
+	}: {
+		conversations?: HeldConversation[];
+		launcherTakes?: boolean;
+		/** Why each address the node didn't steer was told by its inbox alone. */
+		byInbox?: Record<string, string>;
+	} = {},
 ) {
 	let looks = 0;
 	let clock = 0;
@@ -59,7 +65,10 @@ function fakeRealm(
 		addressesOf: (session) =>
 			// Its presence goes once it has closed.
 			gone(session) ? [] : (ADDRESSES[session] ?? []),
-		tell: (address) => told.push(address),
+		tell: async (address) => {
+			told.push(address);
+			return byInbox[address];
+		},
 		wake: (session) => woken.push(session),
 		note: (session): MoveNote | undefined =>
 			closes[session]?.note === false
@@ -280,6 +289,35 @@ describe("releaseBack", () => {
 		expect(report.lost).toEqual([]);
 		expect(report.released).toMatchObject([
 			{ address: "AAAAAA", opened: "window" },
+		]);
+	});
+
+	// A session with no screen of pi's takes a move to plain pi only on
+	// its node's word, so a release its node didn't steer for says which
+	// it told by the inbox alone, and why, once for each reason.
+	it("says which it told by the inbox alone, and why, once a reason", async () => {
+		const agents = "this machine's node didn't steer it: an agent asks";
+		const realm = fakeRealm(
+			{ s1: { after: 0 }, s2: { after: 0 }, s3: { after: 0 } },
+			{ byInbox: { AAAAAA: agents, CCCCCC: agents } },
+		);
+		const report = await releaseBack("all", realm.facts, 60_000);
+
+		expect(realm.said.slice(0, 4)).toEqual([
+			"told AAAAAA to move back to pi, by its inbox alone",
+			"told BBBBBB to move back to pi",
+			"told CCCCCC to move back to pi, by its inbox alone",
+			`AAAAAA, CCCCCC: told by the inbox alone, since ${agents}. One with no screen of pi's takes this move only on its node's word, so it may stay hosted`,
+		]);
+		expect(realm.woken, "each woken, however it was told").toEqual([
+			"s1",
+			"s2",
+			"s3",
+		]);
+		expect(report.released.map((one) => one.session)).toEqual([
+			"s1",
+			"s2",
+			"s3",
 		]);
 	});
 

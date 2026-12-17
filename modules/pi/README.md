@@ -1,10 +1,12 @@
 # pi
 
 pi, the coding agent, as a machine runs it: `home.nix` for the account,
-with its theme, keys, settings and fence, and the standard a session of
-the account reads for how to write for Joel unless it is started with no
-context files (`speaking-to-joel.txt`), after a machine's own notes
-where it says any (`jitsusama.pi.notes`);
+with its theme, keys, settings and fence, and the two standards a session
+of the account reads unless it is started with no context files, how to
+write for Joel (`speaking-to-joel.txt`) and what a change is held to
+(`repository-standard.txt`), after a machine's own notes where it says
+any (`jitsusama.pi.notes`), joined in `notes.nix`, which a repository
+built on core reads as `lib.piNotes` for a machine with no such account;
 `host.nix` and `darwin.nix` for the shared hosts each realm runs, built by
 `hosted-pi.nix` with the patches in `host-patches`; the launcher's
 `ask.nix` and Claude's `claude.nix`, each beside its program; and

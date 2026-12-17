@@ -93,7 +93,8 @@ in order and says each step:
    still refuse them, so they start last (step 4).
 2. `push`: before any is told, the node takes away each
    `<session>.cell.json` in the quest's scratch, under
-   `handover/<this machine's short hostname>/` (up to its first dot),
+   `handover/<this machine's name>/`, the name its node goes by in the
+   realm,
    of a session it won't carry whose `<session>.done.json` is gone or
    started: an earlier carry's, refused or finished. One beside a done
    file not yet started, as a failed carry leaves it, stays, so a carry
@@ -182,9 +183,10 @@ in order and says each step:
    never below none, its hour and today as two counts that fit 32
    bits, intents the mesh has and groups' names, each once, at most 64
    groups; a talk's hour, today and ties as counts. The
-   folder a cell is read in is the short name of the machine the carry
-   came from as its link names it, and the leaving machine writes the
-   folder by its hostname, so a cell arrives only where the two agree;
+   folder a cell is read in is named for the machine the carry came
+   from as its link names it, which is the name that machine's node
+   goes by in the realm and the one its sessions write the folder
+   under;
    the node logs each carry it lets go whose session ran there with no
    cell standing, naming the folder it read. On a
    machine nobody works at, every link's end is judged an agent's, so a
@@ -1807,14 +1809,21 @@ the node's own record, never from what a session says of itself:
   read, whoever asks. So a session brought back after a restart, as a
   Mac's are by its login agent, which declares no fence, resumes no
   looser than it ran.
-- A strict session goes only to a machine whose `system` is this
-  machine's, since each system's strict fence reads and writes its own
-  way: a Mac's reads more of the home folder than Linux's, so carried
-  across it would land looser though both say strict. A machine that
-  names no system is taken as another's. This holds for every carry a
-  node makes, eased, a program's or a session's of itself; only the
-  person,
-  whose carry no node makes, takes a strict session across.
+- A strict session goes only between machines that each say their
+  `system`: one that names none is a node from before this, and what
+  can't be told can't be judged. Each system's strict fence reads
+  and writes its own way: a Mac's reads more of the home folder than
+  Linux's. Between two systems that differ, only the carry a node
+  makes by itself, to ease its machine, takes a strict session
+  across. Every carry asked is refused: the session's own, since a
+  session that read a stranger's text may choose itself no fence
+  that reads more, and one a program asks by its machine's unit with
+  it: the judge refuses whatever is asked, so a way of asking it
+  knows nothing of is shut too. The refusal ends on what works: ask
+  the cell that started the session to start the work there, or the
+  person where none did. Known wrong: under the node's own carry the
+  session lands under the other system's own strict fence, and
+  nothing weighs that difference.
 
 A carry a node takes is told with `by` and `from` as the node proved
 them, whatever the client gave, so none reads as the person's.
@@ -2867,6 +2876,132 @@ beside was given can't be read, in words that send their reader to
 the log; the log says why at the same pace, counted apart, with the
 same words after it.
 
+### A Session Asks the Machine It Left to Settle
+
+A session carried from a machine leaves its trees there for a day,
+and for good where that machine's node kept no word that it arrived
+before the session was carried on. The session knows its carry is
+done, and only the node of the machine it left reads the carries
+that machine kept and runs what lets their trees go. So the session
+asks its own machine's node, which asks that node over their link.
+
+The session asks `{"Settle": {"machine", "tree"}}` at its node's
+socket, or on a worker machine at the worker socket, as the first
+ask of a connection of its own. `machine` is the machine it was
+carried from, and `tree` the one tree to let go, as its whole path
+there, left out for every tree the carry left. It names no session,
+and one it names is passed over: the node asks for the session it
+reads asking, at its own socket the one it proves the asking
+process to own and at the worker socket the one session of the
+hold that process runs in (The Worker Socket), so one session has
+let go no other's trees. An asker it proves no session asks no
+machine. It asks none either by a name that is empty, past 253
+bytes or holds a space or a control character, or of a tree by no
+whole path or past 4096 bytes, `HERE asks no machine to settle a
+carry by a name that is none or past 253 bytes, or of a tree by no
+whole path or one past 4096; name the machine you were carried from
+and a tree as its path there`; nor of itself, `HERE is the machine
+that session runs on, and its trees there are in use; name the
+machine it was carried from`.
+
+The node hands the ask to the link that reaches `machine` now, which
+carries it as `Settle` (A Link, frame 47) to an end that hands its
+own node `{"SettleAsked": {"session", "tree", "from"}}`, `from` the
+machine its link proved. The ask is made once and waited on two
+minutes; it is put to no second link where the first dropped it,
+and nothing asks it again, since a settling begun runs to its end
+there whether or not its answer comes. So what the session is told
+says whether that machine was asked: `HERE asked nothing, so no
+tree was let go: WHY; ask again once a link reaches that machine`
+where no link reached it, and `HERE heard no answer to its ask:
+WHY; the settling may run there yet, so look at what trees stand
+there before asking again` where the ask went and its link dropped
+or two minutes passed, WHY the link's own word of which. An end, or
+a link here, from before this word is asked nothing, and the session
+is told so and to ask again once that node or that link is started
+afresh.
+
+The node asked honours the ask by four things it reads itself, and
+by no word of the asker's but the session and the tree. The asker
+is the end of its link with `from`, proved as an asker that relays
+a start is, else `HERE lets a carried session's trees go only as
+the end of its link with the machine that asks, and this asker
+isn't proved that end: ask it of the node where that session
+runs`; a client, which says no `from`, is refused in like words.
+The newest carry of the session it keeps, however long ago it was
+ordered, is one from this machine, else `HERE keeps
+no carry of that session from HERE as its newest, so it holds no
+trees such a carry left; ask the machine it was last carried from`.
+It doesn't see the session running here, else `HERE sees that
+session running on HERE, so the trees its carry left there are in
+use and stay`. And it sees the session running on `from`, else
+`HERE doesn't see that session running on FROM now, so it lets none
+of its trees go as FROM asks; ask again once it does`. The carry's
+`to` isn't compared, since a session carried on since runs on a
+third machine, and no line of an arrival is asked for, since a node
+started afresh has none. An ask that names no session, one past
+128 bytes, or a tree by no whole path or past 4096 is refused
+before any of it is read, and a node run to settle no carries
+refuses each. The log says nothing of a refusal, since whoever
+reaches the socket chooses how often it asks; it says each ask it
+honours, `FROM's node asks that ADDRESS's carry be settled now for
+its session,` and `every tree it left` or `one tree of it`.
+
+Then the node runs `pi-carry settle <quest> --session <session>`,
+with `--tree <path>` where the ask names a tree, at once and
+whatever line of the carry stands in `settles.jsonl`: an `arrived`
+one, a `kept` one to be asked again, a `settled` one or none. Two
+things refuse it there. A carry kept for good, by a `kept` line
+without `again` or a session this node saw back, is `HERE keeps
+that carry's trees for good (WHY); they stay until that session,
+carried back to HERE, lets them go there itself`, with WHY cut to
+58 characters so the way on is said whole. Carried back, the
+session lands on those trees, its own again, and lets them go with
+its tree tool. KNOWN WRONG: no ask from another machine lets a tree
+kept for good go.
+And a settling of the same carry under way, the day's or another
+ask's, since two at once could each judge a tree the other lets
+go: `HERE is settling that carry now, or lost a settling's answer
+and asks it again once its node starts afresh; ask again in a
+minute`. An ask of the whole carry keeps the line the day's
+settling would, so the day's doesn't ask again what was answered,
+but never over a `settled` line, which stands for good; an ask of
+one tree keeps no line, since it says nothing of the carry's other
+trees.
+
+The answer is `{"Settled": {"trees", "scratch", "let"}}`. `trees`
+holds each tree `pi-carry` spoke of, in the order it judged them,
+as `{"path", "did", "why"}`: `did` is `let go`, `gone` where it
+was gone already, `stays` where it is no worktree to let go, or
+`kept`, with `why`. `scratch` holds each temporary folder of the
+carry's hypha it spoke of, the one in its scratch folder and one
+that lies apart from it alike, as `{"path", "did", "bytes",
+"why"}`, `did` being `let go`, `listed` or `stays`, and is left
+out where it spoke of none. `let` is how many trees it let go.
+Each `why` is said with no control character as itself and cut to
+240 characters, and a line of a tree or a folder in words this
+build doesn't read is left out, the log saying how many. Where
+`pi-carry` settled nothing the answer is a refusal that opens with
+the machine and says which: it didn't run, a signal ended it, it
+refused the ask as put, exiting 2 or 64 as one from before `--tree`
+does and as it does of a tree the carry's done file doesn't name,
+it let nothing go, or it ended saying nothing it settled. The why
+`pi-carry` gave is quoted last and cut to 240 characters, so the
+way on, where the refusal says one, stands whole before it.
+
+The session's node hands on an answer only where it is a `Settled`
+of 1024 trees and 1024 folders at the most, each path within 4096
+bytes and each `why` within 1024: one that says more is `MACHINE
+answered more than a settling says, past 1024 trees or folders or a
+why past 1024 bytes, so HERE hands none of it on; look at what
+trees stand there before asking again`, and any other answer
+`MACHINE answered what is no settling's answer, so HERE can't say
+what it let go; look at what trees stand there before asking
+again`. A refusal is handed on in the words of the machine or the
+link that refused, with no control character as itself and cut to
+480 characters. A node from before this word answers `Settle` and
+`SettleAsked` as it answers any line it can't read.
+
 ### A Machine Easing Itself
 
 A node run with `--eases` looks each minute at what its machine would
@@ -3106,12 +3241,16 @@ by anyone stays put for a day, by the carries kept here, and nothing
 goes to a machine a session came from within the hour, nor to a Mac
 whose node doesn't say `fences_held` (see The Socket), since the node
 starts what it carries in the agent fence at the least. A strict
-session goes only to a machine of its own
-system, by each machine's `system`, since a Mac's strict fence reads
-more of the home folder than Linux's: carried across, it would land
-looser though both say strict. A machine that names no system is
-taken as another. As with every carry a node makes (see A Carry an
-Orchestrator Orders), only the person takes such a session across.
+session goes only to a machine that says its `system`, from one that
+says its own: one that names none is a node from before this, and
+what can't be told can't be judged. It goes to a machine of another
+system as to one of its own, though a Mac's strict fence reads more
+of the home folder than Linux's. A made machine's node takes a
+session by the session's own word, so its carry is judged as one
+asked and goes only within its system. Known wrong: a session
+carried to another system lands under that machine's own strict
+fence, and nothing weighs the difference (see A Carry an
+Orchestrator Orders).
 Nor does anything go to a machine whose facts are too old to place by
 (the `stale` flag: past 150 seconds, or saying no time they were
 measured at or one further ahead than that), since it may have filled

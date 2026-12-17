@@ -201,6 +201,12 @@ export const QUEST_PARAMETERS = Type.Object({
 				"Say what would change, doing nothing: rebranch, inoculate, reopen-sessions, budget-sweep, autolyse/regress of hyphae this session doesn't extend.",
 		}),
 	),
+	answered: Type.Optional(
+		Type.Boolean({
+			description:
+				"autolyse/regress: true where the person answered its row in a line to this session.",
+		}),
+	),
 	limit: Type.Optional(
 		Type.Integer({
 			description:

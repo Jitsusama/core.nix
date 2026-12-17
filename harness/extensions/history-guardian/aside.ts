@@ -33,6 +33,8 @@ import { existsSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import {
 	applyEdits,
+	type CommandLine,
+	type Connector,
 	type Edit,
 	type SimpleCommand,
 	tokenize,
@@ -118,9 +120,7 @@ export function setAside(
 	let mayNotHaveMoved = false;
 	let before = 0;
 	for (const one of line.commands) {
-		const joins = line.connectors.filter(
-			({ span }) => span.start >= before && span.end <= one.span.start,
-		);
+		const joins = joinedBy(line, before, one.span.start);
 		before = one.span.end;
 		// A move after an and ran only where what came before it ended
 		// well, so past that run of ands the folder is not known.
@@ -162,6 +162,20 @@ export function setAside(
 	}
 	if (kept !== wanted || edits.length === 0) return null;
 	return { call: applyEdits(command, edits), asWritten: unkept };
+}
+
+/**
+ * What joins a command of `line` to the one before it: the connectors
+ * written from `from`, where that one ends, to `to`, where this starts.
+ */
+export function joinedBy(
+	line: CommandLine,
+	from: number,
+	to: number,
+): Connector[] {
+	return line.connectors.filter(
+		({ span }) => span.start >= from && span.end <= to,
+	);
 }
 
 /** Whether a command is a clean, forced or not: the step moves files for either. */

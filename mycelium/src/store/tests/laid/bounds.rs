@@ -184,13 +184,13 @@ fn a_laid_file_invites_to_any_group_a_workers_session_may_say_to() {
         ("t1", json!("#quest/zz99zz"), "a quest's group"),
         ("t2", json!("#harness"), "a group of one part"),
         ("t3", Value::Null, "an invite nowhere"),
+        ("t5", json!("#quest"), "a whole kind"),
     ];
     for (tail, invite, what) in taken {
         assert!(invites(tail, invite).is_some(), "{what} is taken");
     }
     let refused = [
         ("t4", json!("#machine"), "the machine's group"),
-        ("t5", json!("#quest"), "a whole kind"),
         ("t6", json!("#outside/github"), "the receptors' network"),
         ("t7", json!("harness"), "a word with no mark"),
         ("t8", json!("@GULL0001"), "a peer's address"),

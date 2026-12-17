@@ -5,8 +5,9 @@
 //! a session in a hold the node proves, in a fence looser than the
 //! strict one, a node that hangs from none asks the machines a link
 //! of its reaches, by the round a worker socket's reader has asked
-//! and under its bounds, and says whose copy it read. Any other asker
-//! is answered as the node always answered, from its own store alone.
+//! and under its bounds, and says whose copy it read. A session the
+//! node proves in no hold is asked for too, as `in_no_hold` holds.
+//! Any other asker is answered from the node's own store alone.
 
 use std::fs;
 
@@ -25,7 +26,7 @@ use crate::store::memory::Memory;
 use crate::wire::AskedBy;
 
 /// What the node's own store says of a hypha it holds none of.
-const HOLDS_NONE: &str = "this node holds no such hypha";
+pub(super) const HOLDS_NONE: &str = "this node holds no such hypha";
 
 /// What sets an asker apart from a session in a hold that is asked
 /// a round for.
@@ -35,7 +36,8 @@ enum Unlike {
     Strict,
     /// No session claims it, as none claims the person's own shell.
     Unclaimed,
-    /// It runs in no hold the node keeps.
+    /// It runs in no hold the node keeps, and no session is proved
+    /// to ask as it.
     Unheld,
     /// It names who asked, as only the end of a link does.
     SaysWhoAsked,
@@ -47,7 +49,7 @@ enum Unlike {
 /// tern dialled: this process asks at its own socket, below the
 /// program of the hold `5e551011`, claimed by a session that says
 /// the fence `fence` where one is given.
-async fn a_machine_asked_at_its_own(
+pub(super) async fn a_machine_asked_at_its_own(
     dir: &std::path::Path,
     fence: Option<&str>,
 ) -> (Shared<Memory>, Link) {
@@ -71,7 +73,7 @@ async fn a_machine_asked_at_its_own(
 /// What `skiff`'s own socket answers this process for `quest`, as a
 /// line's JSON, once it is asked for; with `asked_by` where the ask
 /// names who asked.
-fn asking_its_own(
+pub(super) fn asking_its_own(
     skiff: &Shared<Memory>,
     quest: &str,
     asked_by: Option<AskedBy>,
@@ -85,7 +87,7 @@ fn asking_its_own(
 
 /// What `skiff` answers `asking` where `tern` is asked nothing for
 /// it.
-async fn unasked(tern: &mut Link, asking: JoinHandle<Value>) -> Value {
+pub(super) async fn unasked(tern: &mut Link, asking: JoinHandle<Value>) -> Value {
     let told = tokio::select! {
         biased;
         handed = heard(&mut tern.0) => panic!("tern was asked: {handed}"),
@@ -133,9 +135,9 @@ async fn a_round_that_found_none_is_asked_of_none_again_for_a_minute_at_the_own_
     );
 }
 
-// What stays as it was: a round is asked for a session in a hold and
-// for no other asker, and never by a node that hangs from a machine,
-// which a worker socket's reader has asked first.
+// A round is asked for a session in a hold, or one proved in none,
+// and for no other asker, and never by a node that hangs from a
+// machine, which a worker socket's reader has asked first.
 #[tokio::test]
 async fn an_asker_that_is_no_session_in_a_hold_is_answered_by_its_nodes_own_store_alone() {
     for unlike in [

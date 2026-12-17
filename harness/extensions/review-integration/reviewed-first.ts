@@ -373,15 +373,52 @@ function hasCode(error: unknown, code: string): boolean {
 	);
 }
 
-let judge: Witnesses | undefined;
+/** The range a council is started over, in the checkout that reads it. */
+export interface CouncilRange {
+	readonly checkout: string;
+	readonly base: string;
+	readonly head: string;
+}
+
+/** Starts a council over a range: what the start said, or why it was refused. */
+export type StartsCouncil = (
+	range: CouncilRange,
+	signal?: AbortSignal,
+) => Promise<{ said: string } | { refused: string }>;
+
+/**
+ * What a test puts in the gate's place: who judges whether a council
+ * read a change, and who starts the council a proposal waits on
+ * (tools/offer-council.ts). One value, so only a test replaces either.
+ */
+let standIns: { witnesses?: Witnesses; starts?: StartsCouncil } = {};
 
 /** Judge councils by `witnesses` instead of the ledgers, for a test. */
 export function witnessCouncilsWith(witnesses: Witnesses | undefined): void {
-	judge = witnesses;
+	const { starts } = standIns;
+	standIns = {
+		...(witnesses === undefined ? {} : { witnesses }),
+		...(starts === undefined ? {} : { starts }),
+	};
+}
+
+/** Start councils by `starts` instead of `review_ask`, for a test. */
+export function startCouncilsWith(starts: StartsCouncil | undefined): void {
+	const { witnesses } = standIns;
+	standIns = {
+		...(witnesses === undefined ? {} : { witnesses }),
+		...(starts === undefined ? {} : { starts }),
+	};
+}
+
+/** A test's stand-in for starting a council, where it set one. */
+export function councilStartStandIn(): StartsCouncil | undefined {
+	return standIns.starts;
 }
 
 /** The ledgers a judgement asks: a test's stand-in, or the realm's. */
 function ledgersNow(): Ledgers {
+	const judge = standIns.witnesses;
 	return judge === undefined
 		? realmLedgers()
 		: { witnessed: judge, readOn: async () => [], said: async () => "" };
@@ -434,15 +471,38 @@ export const OWN_REVIEW_FIRST =
 	'Joel, 17 November: "we must run our own reviews on everything before asking for reviews from others"';
 
 /**
- * Why `doing` must wait for a council of ours, or nothing when one has
- * read a commit of the change; its whole time written down when slow,
- * as each of its calls is, since many short calls can make it slow too.
+ * A wait for a council of ours: why, and, where a council started at
+ * the change's head is all it waits on, the base and head to start one
+ * over, each as the checkout read it. A wait with no `start` wants
+ * something else first, as a push or a restack, which no round mends.
  */
-export function councilFirst(
+export interface CouncilWait {
+	readonly said: string;
+	readonly start?: { readonly base: string; readonly head: string };
+}
+
+/**
+ * Why `doing` must wait for a council of ours, or nothing when one has
+ * read a commit of the change.
+ */
+export async function councilFirst(
 	exec: Exec,
 	change: ChangeCommits,
 	doing: string,
 ): Promise<string | undefined> {
+	return (await councilOwed(exec, change, doing))?.said;
+}
+
+/**
+ * The wait `doing` is held by, or nothing when a council of ours has
+ * read a commit of the change; its whole time written down when slow,
+ * as each of its calls is, since many short calls can make it slow too.
+ */
+export function councilOwed(
+	exec: Exec,
+	change: ChangeCommits,
+	doing: string,
+): Promise<CouncilWait | undefined> {
 	return timedRead(
 		`the own-council gate on ${change.base}..${change.head} in ${change.checkout}`,
 		() => judged(exec, change, doing),
@@ -462,12 +522,12 @@ export function councilBeforeReady(base: string, head: string): string {
 	return `Marking it ready waits on a council of ours over ${base}..${head}: run review_ask start on it at its head before you mark it ready. It counts once started, so start it beside the head's checks rather than after them.`;
 }
 
-/** {@link councilFirst}'s judgement, untimed. */
+/** {@link councilOwed}'s judgement, untimed. */
 async function judged(
 	exec: Exec,
 	change: ChangeCommits,
 	doing: string,
-): Promise<string | undefined> {
+): Promise<CouncilWait | undefined> {
 	const { witnessed, readOn, said } = ledgersNow();
 	const seen = sightOf(exec, change);
 	const read = await commitsOf(exec, change, seen);
@@ -476,7 +536,14 @@ async function judged(
 	if (await witnessed(change.repo, commits)) return undefined;
 	const range = `${change.base}..${change.head}`;
 	if ("unread" in read) {
-		return unreadHere(change, read.unread, doing, readOn, await said());
+		const why = await unreadHere(
+			change,
+			read.unread,
+			doing,
+			readOn,
+			await said(),
+		);
+		return why === undefined ? undefined : { said: why };
 	}
 	if (await rebasedReviewed(exec, change, read, witnessed, seen))
 		return undefined;
@@ -491,13 +558,18 @@ async function judged(
 	) {
 		const named = read.holders.slice(0, HOLDERS_NAMED).join(", ");
 		const more = read.holders.length > HOLDERS_NAMED ? " and others" : "";
-		return `${range} isn't ${doing} yet: the council of ours that read it read commits ${named}${more} also hold without its head, so they count as that work's, not this change's (${OWN_REVIEW_FIRST}). If those are this change before its last fix, as a branch above it in a stack or an old copy, restack them onto its head or delete them, push, and ask again. Otherwise start review_ask on this change at its head: it counts once started, and its findings land as the next change.${await said()}`;
+		return {
+			said: `${range} isn't ${doing} yet: the council of ours that read it read commits ${named}${more} also hold without its head, so they count as that work's, not this change's (${OWN_REVIEW_FIRST}). If those are this change before its last fix, as a branch above it in a stack or an old copy, restack them onto its head or delete them, push, and ask again. Otherwise start review_ask on this change at its head: it counts once started, and its findings land as the next change.${await said()}`,
+		};
 	}
 	const crowded = read.crowded
 		? ` (This checkout has more than ${BRANCHES_ASKED} remote branches, so only those pointing into the range, and what this branch's reflog here says it was cut from or brought to, were asked about, at this head and at each earlier one.)`
 		: "";
 	const kept = `(A rebase keeps a council when the commit it read is among the last ${EARLIER_HEADS} heads this checkout's reflogs recall, or under one of them, the branch's reflog here reaches back to its making, that commit is its own work above wherever it was made, reset or fast-forwarded to, and git replays it onto the new base cleanly to this change's tree, or to one of its commits below a fix. A council held on the hosted change itself in the last day keeps it too, when this checkout has the head it read and that head replays the same way.)${crowded}`;
-	return `No council of ours has read ${range} yet, so it isn't ${doing} (${OWN_REVIEW_FIRST}). ${kept} Run review_ask start on it at its head (base the change below it, for a change in a stack), or review_ask stack over a stack already proposed, as drafts if need be (with an intent saying why, if it refuses another), then ask again: a council counts here once started, for two hours, and its findings land as the next change rather than holding this one. A draft can go up first: propose with draft true and no reviewers.${await said()}`;
+	return {
+		said: `No council of ours has read ${range} yet, so it isn't ${doing} (${OWN_REVIEW_FIRST}). ${kept} Run review_ask start on it at its head (base the change below it, for a change in a stack), or review_ask stack over a stack already proposed, as drafts if need be (with an intent saying why, if it refuses another), then ask again: a council counts here once started, for two hours, and its findings land as the next change rather than holding this one. A draft can go up first: propose with draft true and no reviewers.${await said()}`,
+		start: { base: read.base, head: read.head },
+	};
 }
 
 /**

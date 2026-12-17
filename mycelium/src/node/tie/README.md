@@ -14,4 +14,7 @@ into the talk between cells and makes its records.
 - `names.rs`: the names every cell goes by as the ties name it, made
   of every session and kept until a session comes, goes or moves a
   word that bears a name, or one arrives.
+- `spans.rs`: the day's talk by ten-minute spans (`talked`), folded
+  of the same talk and of what waits when a node is asked, and kept
+  by nothing.
 - `tests.rs`: what the talk and its records say of messages.

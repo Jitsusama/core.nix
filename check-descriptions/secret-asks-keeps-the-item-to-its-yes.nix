@@ -1,6 +1,10 @@
 ''
   a yes releases the one item to the checker alone, which says its length and never the value;
-  an ask for another item reads nothing and draws no row; a yes for a line that changed since it
+  an ask for another item reads nothing and draws no row; an ask made on another machine to
+  run there, naming its tree and a key to seal its value to, reads only with all three said,
+  is refused unseen by a daemon that seals nothing, by any where its key shares no secret or
+  what it is bound to is too long, and its value, sealed, opens with that key for the same
+  item, variable, tree and command alone; a yes for a line that changed since it
   was drawn is refused and drawn again; an ask's file written again while a yes reads it is
   left as it stands, whatever the yes read; a pipe, a link or a socket at an ask's path is
   refused unread, a pipe nobody writes holding up neither a look nor a yes, and a folder there

@@ -37,7 +37,7 @@ a rule covers.
   carry a hypha to another machine, `pi-machine-ask`, which it
   runs to file a secret ask another machine's session sent,
   `pi-recall`, which it runs to answer what sessions on its
-  machine wrote,
+  machine wrote, `pi-page-at-home`, an act's page read,
   `pi-record`, which says a session's record as data, a line
   an entry, for a page of its history,
   `pi-here`, which the desk's shell runs at a press to say the

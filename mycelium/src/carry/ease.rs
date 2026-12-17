@@ -1657,7 +1657,7 @@ fn off_the_persons_own(
 }
 
 /// Those of `peers` a session in the fence `kind` may be carried to by
-/// [`ground::alike`], within `here`'s own system where it runs strict, and
+/// [`ground::alike`], each that says its system where it runs strict, and
 /// why each other is left out, each reason once, so a machine that can't
 /// say its own system says so once rather than of every peer. The carry
 /// judges it again as it is made.
@@ -1782,6 +1782,7 @@ pub(super) mod tests {
     mod looser;
     mod nearly_full;
     mod own_name;
+    mod systems;
 
     pub(in crate::carry) const NOW: &str = "2026-11-16T08:00:00Z";
 
@@ -5273,82 +5274,6 @@ pub(super) mod tests {
             why_not(&chose(&realm, &[unsaid], &history)),
             "S1: \"the session doesn't say which fence it runs in, so where it lands can't \
              be judged\""
-        );
-    }
-
-    // Each system's strict fence reads and writes its own way, a Mac's
-    // more of the home folder, so easing never carries a strict session
-    // across though both say strict.
-    #[test]
-    fn a_strict_session_is_carried_unasked_only_to_its_own_system() {
-        let kinds = [Kind::None, Kind::Fence, Kind::Strict];
-        let mut realm = realm();
-        realm.push(machine("osprey", 20.0));
-        for one in &mut realm {
-            one.declared = Some(declaring(&kinds));
-            one.system = Some("linux".to_owned());
-        }
-        realm[1].system = Some("macos".to_owned());
-        realm[1].fences_held = true;
-        realm[1].room.as_mut().expect("room").pressure.cpu = 0.0;
-        let mut strict = cell("s1");
-        strict.fence = Some(Kind::Strict);
-        let declared = declaring(&kinds);
-        let chosen = |machines: &[Machine], cell: &Cell| {
-            let here = Here {
-                name: "skiff",
-                declared: Some(&declared),
-                machines,
-                loads: &Loads::new(),
-                workers: &BTreeSet::new(),
-                guarded: &Guarded::of(&[]),
-            };
-            let history = hot_for(machines, 11);
-            choose(
-                &here,
-                std::slice::from_ref(cell),
-                &reading(machines, now()),
-                &history,
-                now(),
-            )
-        };
-        assert_eq!(
-            carries(&chosen(&realm, &strict)),
-            Some(("s1", "osprey")),
-            "the Mac has the most room, but the next Linux machine takes it"
-        );
-        assert_eq!(
-            carries(&chosen(&realm, &cell("s2"))),
-            Some(("s2", "tern")),
-            "a fenced session still goes to the Mac that holds its fence"
-        );
-        realm.pop();
-        assert_eq!(
-            why_not(&chosen(&realm, &strict)),
-            "S1: \"tern runs macos, whose strict fence reads and writes other than linux's, \
-             so only the person carries a strict session there\""
-        );
-        // A node too old to say its system, holding the fence all the
-        // same, is taken as another system's.
-        realm[1].system = None;
-        assert_eq!(
-            why_not(&chosen(&realm, &strict)),
-            "S1: \"tern doesn't say its system, so only the person carries a strict session \
-             there\""
-        );
-        let unsaid = "S1: \"skiff can't say its own system, so only the person carries a \
-                      strict session from it\"";
-        realm[0].system = None;
-        assert_eq!(
-            why_not(&chosen(&realm, &strict)),
-            unsaid,
-            "where neither can say, neither is the other's"
-        );
-        realm[1].system = Some("linux".to_owned());
-        assert_eq!(
-            why_not(&chosen(&realm, &strict)),
-            unsaid,
-            "where this machine can't say its system, none is its own"
         );
     }
 

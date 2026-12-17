@@ -642,6 +642,7 @@ gather {
     ./modules/daemon-serve/checks.nix
     ./modules/ddcutil/checks.nix
     ./modules/desk-facts/checks.nix
+    ./modules/desktop-acts/checks.nix
     ./modules/device-check/checks.nix
     ./modules/dictation/checks.nix
     ./modules/disk-account/checks.nix
@@ -793,6 +794,7 @@ gather {
     ./modules/sccache/checks.nix
     ./modules/screen-text/checks.nix
     ./modules/sd-switch/checks.nix
+    ./modules/second-copy/checks.nix
     ./modules/secret-asks/checks.nix
     ./modules/session-backup/checks.nix
     ./modules/sessions-come-back/checks.nix

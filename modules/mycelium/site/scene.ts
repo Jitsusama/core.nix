@@ -6,16 +6,18 @@
 
 import { apart, type Part, saidIn } from "./alike.ts";
 import { type Box, type Frame, keepOf, type Place } from "./layout.ts";
-import { bowed, type Line, type Point, quadAt, type Run, straight, stretchIn } from "./lines.ts";
+import { quadAt, type Run, straight, stretchIn } from "./lines.ts";
+import { backOf, endsOf, litPair, MAKING, makingLine, makingWidth } from "./lit.ts";
+import { strainBarbs, waitRings } from "./lit.ts";
 import { brief, SAID, telling } from "./names.ts";
 import { saysBriefly } from "./opened.ts";
 import { ownOf } from "./own.ts";
-import type { Stroke } from "./paint.ts";
+import type { Barb, Stroke } from "./paint.ts";
 import { busiest, chosen, type Named, neighbours, placedAgain, placedCuts } from "./said.ts";
 import type { Naming } from "./spots.ts";
 import { onScreen, seen, type View } from "./view.ts";
 import type { Reached } from "./walk.ts";
-import { type Ring, ringsOf } from "./waits.ts";
+import type { Ring } from "./waits.ts";
 import { heardOf, type Mark, nearOf, radiusOf, type Web, widthOf } from "./web.ts";
 import { underOf } from "./words.ts";
 import { CLOSEST, clearedAt } from "./zoom.ts";
@@ -36,6 +38,8 @@ interface Scene {
   readonly settled: boolean;
   /** Whether names are hidden (bare.ts): only the keys' own is said, with no line under it. */
   readonly bare?: boolean;
+  /** While the view glides: where it is going, and how far along it is, from 0 to 1. */
+  readonly glide?: { readonly to: View; readonly share: number };
 }
 
 /** A mark as it falls on screen: its middle, its radius there and at the map's own size. */
@@ -56,8 +60,6 @@ const RECEDED = 0.3;
 const TENTHS = 10;
 /** How far past its mark's edge the ring of one that needs him or is stuck reaches, in px. */
 const RING = 5;
-/** How far a making bends off the straight, of its length. */
-const BEND = 0.16;
 /**
  * How plain to see a line must be for a name to keep off it at the whole
  * web: its width in px times how bright it is drawn. A hair at full strength
@@ -139,8 +141,12 @@ function walkedOf(
 /** The lines of a scene, as painted, and the runs of them a name keeps off. */
 interface Lines {
   readonly strokes: readonly Stroke[];
+  /** How many of the strokes, counted from the first, are not lit: the lit ones follow. */
+  readonly unlit: number;
   /** A ring for each question waiting between two marks shown, at the end that owes it. */
   readonly rings: readonly Ring[];
+  /** Two chevrons on each tie into an overloaded cell, pointing at it. */
+  readonly barbs: readonly Barb[];
   /**
    * The lines plain to see and the makings, which a name at rest keeps off,
    * the same wherever the keys are, so no name that stands moves as they
@@ -159,6 +165,7 @@ function linesOf(scene: Scene, shown: ReadonlyMap<string, Shown>): Lines {
   const { web, frame, open, cursor } = scene;
   const lit = open ?? cursor;
   const stepped = open !== null || scene.found !== null;
+  const back = backOf(scene, shown);
   const plainest = PLAIN * Math.max(1, scene.view.z);
   // With a cell open or a name being found the names are of what stands, over lines that
   // have stepped back: they keep off what the keys' own does.
@@ -174,20 +181,7 @@ function linesOf(scene: Scene, shown: ReadonlyMap<string, Shown>): Lines {
       heaviest.push(run);
     }
   };
-  const between = (a: string, b: string): readonly [Point, Point] | undefined => {
-    const [p, q] = [shown.get(a), shown.get(b)];
-    return p === undefined || q === undefined
-      ? undefined
-      : [
-          [p.x, p.y],
-          [q.x, q.y],
-        ];
-  };
-  // What steps back while a cell is open or a name is being found: every line
-  // but the lit ones, and those between two marks that haven't stepped back.
-  const back = (a: string, b: string): boolean =>
-    stepped &&
-    ((shown.get(a)?.recedes ?? true) || (shown.get(b)?.recedes ?? true) || open !== null);
+  const between = (a: string, b: string) => endsOf(shown, a, b);
   const under: Stroke[] = [];
   const over: Stroke[] = [];
   const mine: Run[] = [];
@@ -203,8 +197,7 @@ function linesOf(scene: Scene, shown: ReadonlyMap<string, Shown>): Lines {
     const faded = back(pair.a, pair.b) ? RECEDED_TALK : 1;
     weighed(run, width * pair.fresh * faded, own && open !== null);
     if (own) {
-      const wide = open === null ? width : width * 1.5;
-      over.push({ line, width: wide, alpha: Math.max(0.75, pair.fresh), ink: "tint" });
+      over.push(litPair(line, width, pair.fresh, open !== null));
       mine.push(run);
     } else {
       under.push({ line, width, alpha: pair.fresh * faded, ink: "talk" });
@@ -228,22 +221,19 @@ function linesOf(scene: Scene, shown: ReadonlyMap<string, Shown>): Lines {
     if (ends === undefined) {
       continue;
     }
-    const line: Line = bowed(...ends, at % 2 === 1 ? BEND : -BEND);
+    const line = makingLine(ends, at);
     const own = making.by === lit || making.cell === lit;
     const receded = back(making.by, making.cell) ? RECEDED : 1;
-    const width = frame.phone ? 1.1 : 1.5;
-    (own ? over : under).push({ line, width, alpha: 0.9 * (own ? 1 : receded), ink: "gold" });
+    const width = makingWidth(frame.phone);
+    (own ? over : under).push({ line, width, alpha: MAKING * (own ? 1 : receded), ink: "gold" });
     for (let along = 0; along < CURVE_RUNS; along += 1) {
       const [from, to] = [quadAt(line, along / CURVE_RUNS), quadAt(line, (along + 1) / CURVE_RUNS)];
-      weighed([...from, ...to], width * 0.9 * (own && open !== null ? 1 : receded), false);
+      weighed([...from, ...to], width * MAKING * (own && open !== null ? 1 : receded), false);
     }
   }
-  // A ring steps back with the line it stands on, but for one at the lit cell's end.
-  const rings = ringsOf(web.waits, shown, {
-    phone: frame.phone,
-    recedes: (a, b) => back(a, b) && a !== lit && b !== lit,
-  });
-  return { strokes: [...under, ...over], rings, heavy, heaviest, lit: mine };
+  const [rings, barbs] = [waitRings(scene, shown), strainBarbs(scene, shown)];
+  const strokes = [...under, ...over];
+  return { strokes, unlit: under.length, rings, barbs, heavy, heaviest, lit: mine };
 }
 
 /** A name asked for: whose, its words, its note, and how it is drawn. */

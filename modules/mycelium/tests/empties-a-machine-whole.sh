@@ -10,7 +10,9 @@
 # goes is asked nothing more; and where that machine's node is from
 # before the ask, the node of a machine nobody made judges by its own
 # list and says so, and a worker's node judges nothing and ends 78,
-# which empties-a-machine-asks.sh holds with whom the program asks.
+# which empties-a-machine-asks.sh holds with whom the program asks;
+# and a mycelium that is itself from before the ask is read as that
+# machine's node from before it is.
 #
 # Usage: tests/empties-a-machine-whole.sh EMPTIES [NODE [KIT]]
 #
@@ -206,5 +208,38 @@ says "passes over skiff: it has a question standing to the person" "$case"
 says "moved wren to osprey" "$case"
 asked_there=$(grep -cxF "sessions --on kestrel -o json" "$WORK/calls") || asked_there=0
 ((asked_there == 1)) || fail "$case: it asked kestrel of its sessions $asked_there times"
+
+# A mycelium that is itself from before the ask takes no such word
+# and ends on its usage. The run reads that as it reads a node from
+# before the ask: the node of a machine nobody made judges by its own
+# list as it did and says that this machine's mycelium is from
+# before the ask, and a worker's node judges nothing and says where
+# to run.
+before="mycelium is from before it asks a machine of its own sessions"
+case="a mycelium from before the ask, at a machine nobody made"
+fresh
+echo "unexpected argument '--on' found" >"$WORK/takes-no-on"
+listing "$holding" "$free"
+run --all
+ends 0 "$case"
+says "judges kestrel's sessions by the list of this node, which is told each whole: this \
+machine's $before" "$case"
+says "passes over skiff: it has a question standing to the person" "$case"
+says "moved wren to osprey" "$case"
+never_says "nothing is judged" "$case"
+asked_there=$(grep -cxF "sessions --on kestrel -o json" "$WORK/calls") || asked_there=0
+((asked_there == 1)) || fail "$case: it asked kestrel of its sessions $asked_there times"
+
+case="a mycelium from before the ask, at a worker's node"
+fresh
+at_a_workers_node
+echo "unexpected argument '--on' found" >"$WORK/takes-no-on"
+listing "$holding" "$free"
+run --all
+ends 78 "$case"
+closes "this machine's $before and merlin, a worker, is told them cut short, so nothing is \
+judged here; run this on harrier" "$case"
+never_says "skiff" "$case"
+asked_nothing "$case"
 
 echo "empties-a-machine-whole: every case held"

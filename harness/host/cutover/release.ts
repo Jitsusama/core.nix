@@ -13,6 +13,12 @@
  * held: its screen, which any viewer was attached to, and what the
  * conversation waited for before it closed.
  *
+ * Each is told through this machine's node, so one with no screen of
+ * pi's, which takes that move only on its node's word, takes it where
+ * the person's own login runs the release; where the node doesn't
+ * steer, each is told by its inbox as before, and the release says
+ * which and why (node-told.ts).
+ *
  * Each is opened again the moment it has gone, not once the last has:
  * on 15 November a drill released ten, and the six that left at once
  * sat off the mesh with no pi until the release ended, one of them
@@ -61,8 +67,12 @@ export interface ReleaseFacts {
 	held(): Promise<HostsLook>;
 	/** The addresses a conversation answers to, its signature first. */
 	addressesOf(session: string): readonly string[];
-	/** Ask the conversation going by `address` to move to plain pi. */
-	tell(address: string): void;
+	/**
+	 * Ask the conversation going by `address` to move to plain pi:
+	 * nothing where this machine's node steered it, or why it was told
+	 * by its inbox alone.
+	 */
+	tell(address: string): Promise<string | undefined>;
 	/**
 	 * Wake the conversation if it is parked, so it starts and reads what it
 	 * was told; nothing for one running.
@@ -337,14 +347,25 @@ export async function releaseBack(
 	);
 	const addressOf = (session: string) => addresses.get(session) ?? session;
 	const waitedFor = new Map<string, string[]>();
+	// Why each told by its inbox alone was, and which those were.
+	const byInbox = new Map<string, string[]>();
 	for (const one of chosen) {
-		facts.tell(addressOf(one.session));
+		const address = addressOf(one.session);
+		const why = await facts.tell(address);
 		// A parked one reads its inbox only once it runs, and nothing else
 		// need be running to wake it overnight.
 		facts.wake(one.session);
-		facts.say(`told ${addressOf(one.session)} to move back to pi`);
+		facts.say(
+			`told ${address} to move back to pi${why === undefined ? "" : ", by its inbox alone"}`,
+		);
+		if (why !== undefined)
+			byInbox.set(why, [...(byInbox.get(why) ?? []), address]);
 		waitedFor.set(one.session, []);
 	}
+	for (const [why, told] of byInbox)
+		facts.say(
+			`${told.join(", ")}: told by the inbox alone, since ${why}. One with no screen of pi's takes this move only on its node's word, so it may stay hosted`,
+		);
 	const left = new Map(chosen.map((one) => [one.session, one]));
 	const departed = new Map<string, Departed>();
 	// Read as each leaves, since the pi that takes it up settles its note.

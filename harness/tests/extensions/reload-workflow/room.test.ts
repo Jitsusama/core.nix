@@ -288,6 +288,8 @@ function seat({
 	const quits: number[] = [];
 	// What the seat told its own session, in the order told.
 	const told: string[] = [];
+	// What it answered its session as a turn, of a start it asked for.
+	const answered: string[] = [];
 	// What the node's answer waits on, for a seat that changes meanwhile.
 	let release: (() => void) | undefined;
 	const gate = { hold: false, back: false };
@@ -407,6 +409,9 @@ function seat({
 			tell: (text) => {
 				told.push(text);
 			},
+			answer: (text) => {
+				answered.push(text);
+			},
 		});
 	const follower = follow();
 	stops.push(() => stopFollowingLaid(ctx as never));
@@ -429,6 +434,7 @@ function seat({
 		parks,
 		quits,
 		told,
+		answered,
 		events,
 		ctx,
 		lay,
@@ -2312,6 +2318,188 @@ describe("a room's seat kept from the harness its node laid", () => {
 
 		await until("the seat to quit", () => room.quits.length > 0);
 		expect(room.order).toEqual(["take back", "take back", "name"]);
+	});
+});
+
+describe("a room's seat asked to start again on a harness tree", () => {
+	/** What a launcher that takes a harness tree on a start lays. */
+	const TAKES = "keeps-sessions\nbegins-where-held\ntakes-harness-tree\n";
+
+	/** A seat that runs the harness laid, its run under way, and a tree. */
+	function asking(given: Seat = {}) {
+		const room = seat({ current: true, busy: true, says: TAKES, ...given });
+		room.state.underWay = true;
+		const tree = join(room.root, "trees", "mine", "harness");
+		return { room, tree, asked: { reason: "try the new mark", tree } };
+	}
+
+	/** The run that asked ends. */
+	function runEnds(room: ReturnType<typeof seat>): void {
+		room.state.underWay = false;
+		room.state.idle = true;
+		room.follower?.consider(true);
+	}
+
+	it("asks its node, once the run that asked has ended, to start it with the tree named last, and quits as parked", async () => {
+		const { room, tree, asked } = asking({
+			args: ["-e", "/nix/store/was", "--thinking", "high"],
+		});
+
+		expect(room.follower?.onto(asked), "nothing keeps it").toBeUndefined();
+		await quietFor(LOOK_MS * 2);
+		expect(room.asked, "nothing is asked while the run goes on").toEqual([]);
+		runEnds(room);
+		await until("the seat to quit", () => room.quits.length > 0);
+
+		expect(room.asked).toEqual([
+			{
+				socket: SOCKET,
+				command: [
+					"pi",
+					"--session",
+					SESSION,
+					"--thinking",
+					"high",
+					"--harness-tree",
+					tree,
+				],
+			},
+		]);
+		expect(room.entries.at(-1)?.data).toMatchObject({
+			laid: tree,
+			from: room.was,
+			asked,
+		});
+		expect(room.answered, "the pi it starts says what runs").toEqual([]);
+	});
+
+	it("goes whoever was at its window, since its session ordered it", async () => {
+		const { room, asked } = asking();
+		room.state.presentAt = Date.now();
+
+		room.follower?.onto(asked);
+		runEnds(room);
+		await until("the seat to quit", () => room.quits.length > 0);
+
+		expect(room.answered).toEqual([]);
+	});
+
+	it("starts nothing where the ask was dropped before its run ended, as a run stopped drops it", async () => {
+		const { room, asked } = asking();
+		room.follower?.onto(asked);
+
+		expect(room.follower?.drop(), "one waited").toBe(true);
+		expect(room.follower?.drop(), "and none waits now").toBe(false);
+		runEnds(room);
+		await quietFor(LOOK_MS * 2);
+
+		expect(room.order).toEqual([]);
+	});
+
+	it("says what keeps a seat for good as the ask is made, and queues nothing", async () => {
+		const { room, asked } = asking({
+			says: "begins-where-held\ntakes-harness-tree\n",
+		});
+
+		expect(room.follower?.onto(asked)).toBe(
+			"this machine's launcher does not say, in the file it lays, that it keeps a conversation across a start",
+		);
+		runEnds(room);
+		await quietFor(LOOK_MS * 2);
+
+		expect(room.order).toEqual([]);
+	});
+
+	it("says why none is asked where its launcher doesn't say it takes a tree, and asks its node nothing", async () => {
+		const { room, asked } = asking({
+			says: "keeps-sessions\nbegins-where-held\n",
+		});
+
+		expect(room.follower?.onto(asked)).toBe(
+			"this machine's launcher does not say that it starts a session on a harness tree",
+		);
+		runEnds(room);
+		await quietFor(LOOK_MS * 2);
+
+		expect(room.order).toEqual([]);
+	});
+
+	it("starts again with no tree named where it is asked back onto the harness laid", async () => {
+		// Whatever its launcher says of trees: one that took a tree and
+		// says so no longer still starts the harness laid.
+		const { room } = asking({ says: "keeps-sessions\nbegins-where-held\n" });
+		const back = { reason: "done with the tree" };
+
+		expect(room.follower?.onto(back)).toBeUndefined();
+		runEnds(room);
+		await until("the seat to quit", () => room.quits.length > 0);
+
+		expect(room.asked.map((ask) => ask.command)).toEqual([
+			["pi", "--session", SESSION],
+		]);
+		expect(room.entries.at(-1)?.data).toMatchObject({
+			laid: room.was,
+			asked: back,
+		});
+	});
+
+	it("tells its session why it stayed, and the way to try the tree, where its node is from before it takes one", async () => {
+		const { room, tree, asked } = asking({
+			answers: [
+				{
+					ok: false,
+					why: "a command named for a hold is pi, --session and a session's bare id",
+				},
+			],
+		});
+
+		room.follower?.onto(asked);
+		runEnds(room);
+		await until("the session to be told", () => room.answered.length > 0);
+
+		expect(room.quits).toEqual([]);
+		expect(room.answered).toEqual([
+			`This session was not started again on ${tree}: its node wouldn't start it again: a command named for a hold is pi, --session and a session's bare id. It keeps the code it runs. A node from before a start could name a harness tree answers so, and takes one once this machine runs a newer node. Try the tree in a pi of its own, as a command: \`pi -p --no-session --no-extensions -e ${tree} "<what to try>"\`, or call reload again once what kept it has passed.`,
+		]);
+		expect(room.told, "nothing is said of a harness laid").toEqual([]);
+		expect(room.whys()).toEqual([]);
+	});
+
+	it("asks for a harness laid as before, after a node from before it took a tree refused one", async () => {
+		const { room, asked } = asking({
+			heldMs: MINUTE,
+			answers: [
+				{ ok: false, why: "a command named for a hold is pi, --session" },
+				{ ok: true, held: "hold-7" },
+			],
+		});
+		room.follower?.onto(asked);
+		runEnds(room);
+		await until("the session to be told", () => room.answered.length > 0);
+
+		room.lay("now");
+		room.follower?.consider(true);
+		await until("the seat to quit", () => room.quits.length > 0);
+
+		expect(room.asked.at(-1)?.command).toEqual(["pi", "--session", SESSION]);
+	});
+
+	it("tells its session what kept it, where something would be lost by starting again", async () => {
+		const { room, tree, asked } = asking();
+		room.follower?.onto(asked);
+		room.state.typed = "half a thought";
+
+		runEnds(room);
+		await until("the session to be told", () => room.answered.length > 0);
+
+		expect(room.asked, "its node is asked to start nothing").toEqual([]);
+		expect(room.answered).toEqual([
+			`This session was not started again on ${tree}: text is typed and unsent. It keeps the code it runs. Try the tree in a pi of its own, as a command: \`pi -p --no-session --no-extensions -e ${tree} "<what to try>"\`, or call reload again once what kept it has passed.`,
+		]);
+		room.state.typed = "";
+		room.follower?.consider(true);
+		await quietFor(LOOK_MS * 2);
+		expect(room.asked, "and it is tried once").toEqual([]);
 	});
 });
 

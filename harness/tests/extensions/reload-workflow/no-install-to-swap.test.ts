@@ -54,6 +54,24 @@ describe("the reload tool's rules", () => {
 		);
 	});
 
+	it("tell a session to reload onto its worktree's harness folder where they name none and the machine's launcher takes a tree on a start", () => {
+		const rules = reloadRules(false, "installed", true);
+
+		expect(rules[0]).toMatch(/^When you change this harness's extensions, /u);
+		expect(rules[0]).toContain(
+			"call reload with onto set to the worktree's harness folder",
+		);
+		expect(rules[0]).toContain("started again on the tree");
+		expect(rules.join(" ")).not.toContain("refused");
+		expect(rules.at(-1)).toContain('Reload onto "installed"');
+	});
+
+	it("keep the rules of a machine whose settings name an install, whatever its launcher takes", () => {
+		expect(reloadRules(true, "installed", true)).toEqual(
+			reloadRules(true, "installed"),
+		);
+	});
+
 	it("name the command by the tree's harness folder, loading it alone, with a prompt to give it", () => {
 		// Without --no-extensions a pi whose settings name an install
 		// loads the tree beside it, and every tool is registered twice.
