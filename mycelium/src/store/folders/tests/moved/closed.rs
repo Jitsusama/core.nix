@@ -16,7 +16,8 @@
 //! count of listings holds there.
 
 use std::fs;
-use std::path::PathBuf;
+use std::os::unix::fs::PermissionsExt;
+use std::path::{Path, PathBuf};
 
 use notify::event::{Flag, MetadataKind, ModifyKind};
 use notify::{Event, EventKind};
@@ -24,7 +25,7 @@ use serde_json::json;
 
 use super::super::super::{Folders, moves};
 use super::super::{lay, shared, write_over};
-use super::{holds, put, sessions, title, until};
+use super::{holds, put, sessions, title, until, watched};
 use crate::store::{Changes, Store};
 
 /// A store whose presence folder its group may write in, with its
@@ -34,6 +35,11 @@ fn watched_shared() -> (tempfile::TempDir, Folders, Changes, PathBuf, PathBuf) {
     let (dir, store, presence, own) = shared();
     let changes = store.changes().expect("the store tells its changes");
     (dir, store, changes, presence, own)
+}
+
+/// Gives `folder` the `mode`.
+fn set(folder: &Path, mode: u32) {
+    fs::set_permissions(folder, fs::Permissions::from_mode(mode)).expect("its mode");
 }
 
 // Its own fault: a closed folder taken as one no watch hears, so
@@ -249,5 +255,70 @@ async fn the_copies_are_listed_at_each_reading_from_their_watchs_end_until_one_s
         store.presence_listings() - listed,
         0,
         "each is read by its name once a watch hears the copies again"
+    );
+}
+
+// A pin: a folder found open as the watch is made and closed since
+// has copies that watch never heard, so each reading lists it.
+#[tokio::test]
+async fn a_folder_closed_since_its_watch_was_made_is_listed_at_each_reading() {
+    let (dir, store, _changes) = watched();
+    put(&store, "s-own", "first");
+    assert_eq!(sessions(&store), ["s-own"], "the first reading");
+    set(&dir.path().join("mesh/presence"), 0o770);
+    let listed = store.presence_listings();
+    for round in ["second", "third", "fourth"] {
+        put(&store, "s-own", round);
+        assert_eq!(title(&store, "s-own").as_deref(), Some(round), "read");
+    }
+    assert!(
+        dir.path().join("claims/presence-own/s-own.json").exists(),
+        "closed, it is read from its copy"
+    );
+    assert_eq!(
+        store.presence_listings() - listed,
+        3,
+        "each reading lists a closed folder whose copies no watch hears"
+    );
+}
+
+// A pin: a closed folder that turns open lets go what was kept of
+// it, so the reading at the turn lists it whole: a file with no
+// copy is named by nothing there, and another account's, read as
+// none while the folder was closed, is read as it stands from the
+// turn. The folder is closed and opened here by the mesh's own
+// folder, which no watch of presence tells of, so nothing but the
+// turn has it listed.
+#[tokio::test]
+async fn a_closed_folder_that_turns_open_is_listed_whole_at_the_turn() {
+    let (dir, store, _changes, presence, _own) = watched_shared();
+    let mesh = dir.path().join("mesh");
+    set(&mesh, 0o770);
+    set(&presence, 0o755);
+    put(&store, "s-own", "first");
+    let of = |session: &str| json!({"session": session, "machine": "tern"});
+    lay(&presence, "s-far", &of("s-far"), true);
+    // A watch tells in the order things were written, so once a file
+    // laid after it is read, another account's was told of.
+    lay(&presence, "s-after", &of("s-after"), false);
+    until("the file laid after it is read", || {
+        holds(&store, "s-after")
+    });
+    assert_eq!(
+        sessions(&store),
+        ["s-after", "s-own"],
+        "closed, another account's file is read as none"
+    );
+    set(&mesh, 0o755);
+    put(&store, "s-own", "second");
+    assert_eq!(
+        sessions(&store),
+        ["s-after", "s-far", "s-own"],
+        "every file that stands is read at the turn, not the one named alone"
+    );
+    assert_eq!(
+        title(&store, "s-own").as_deref(),
+        Some("second"),
+        "as written"
     );
 }
