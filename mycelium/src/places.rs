@@ -648,7 +648,7 @@ pub(crate) mod tests {
         let places = on(Path::new(HOME), &home());
         let basin = Path::new(BASIN);
         assert_eq!(
-            zone_of_link(&places, basin, &["tree", "main", "system", "reef", "src"]),
+            zone_of_link(&places, basin, &["tree", "main", "shoals", "reef", "src"]),
             basin.join("shoals/reef")
         );
         assert_eq!(
