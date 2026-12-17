@@ -826,15 +826,80 @@ QtObject {
             Expect.same("as is one put", Answers.unheard(true, { steered: {} }), false);
             Expect.same("and none where there was no daemon to send it to",
                 Answers.unheard(false, null), false);
-            // One the daemon kept for a session the node couldn't tell just then is neither
-            // put nor refused (Agents.qml's answerWant, the daemon's unreached.rs).
-            Expect.same("a reply naming whom it's kept for says the daemon kept it",
-                Receipts.kept({ kept: "WANTE" }), true);
-            Expect.same("a refusal says none kept",
-                Receipts.kept({ error: { code: "refused", message: "out of reach" } }), false);
-            Expect.same("nor does one put",
-                Receipts.kept({ steered: { machine: "skiff" } }), false);
-            Expect.same("nor no reply at all", Receipts.kept(null), false);
+            // What that reply made of the answer, each word by its name (Agents.qml's
+            // answerWant): one the daemon kept for a session the node couldn't tell just then
+            // is held, neither put nor refused, and never read as a steer's answer (the
+            // daemon's unreached.rs); one nothing said of is unheard; else it's the node's
+            // word, read once as a steer's is (`steered`, Sessions.qml's), put or why not.
+            const steers = [];
+            const steered = reply => {
+                steers.push(reply);
+                return reply?.steered?.machine !== undefined;
+            };
+            const repliedAs = (sent, reply) => Receipts.repliedAs(sent, reply, steered);
+            const keptFor = { kept: "WANTE" };
+            const refusedFar = { error: { code: "refused", message: "out of reach" } };
+            const heldSaid = { put: false, why: "", unheard: false, held: true };
+            const unputSaid = { put: false, why: "out of reach", unheard: false, held: false };
+            Expect.same("a reply naming whom it's kept for says the daemon holds it, and is"
+                + " read as no steer's answer",
+                [repliedAs(true, keptFor), steers.length], [heldSaid, 0]);
+            Expect.same("a refusal says none held: it's the node's word, read as a steer's",
+                [repliedAs(true, refusedFar), steers], [unputSaid, [refusedFar]]);
+            Expect.same("nor does one put, which says so",
+                [repliedAs(true, { steered: { machine: "skiff" } }), steers.length],
+                [{ put: true, why: "", unheard: false, held: false }, 2]);
+            Expect.same("no reply where it was sent is unheard, read as no steer's, and none"
+                + " where no daemon was there to send it to is not put, as a steer's none is",
+                [repliedAs(true, null), steers.length, repliedAs(false, null), steers.length],
+                [{ put: false, why: "", unheard: true, held: false }, 2,
+                    { put: false, why: "", unheard: false, held: false }, 3]);
+            Expect.same("the node never answering is unheard, with what the daemon said of it",
+                repliedAs(true, { error: { code: "unanswered", message: "hung up" } }),
+                { put: false, why: "hung up", unheard: true, held: false });
+            Expect.same("and a reply saying both kept and an error is the error's, held nowhere",
+                repliedAs(true, Object.assign({}, keptFor, refusedFar)), unputSaid);
+            // That word laid among its session's answers (Agents.qml's answerKept): one the
+            // daemon holds stands as sent, the node having said nothing of putting it, the
+            // list itself, and its giver is told held by name, never put, refused or unheard.
+            // Any other is laid as the node's word is.
+            const bothSent = [sentOther, sentTo];
+            const heldLaid = Receipts.toldOf(bothSent, sentTo, heldSaid, "Skiff took");
+            const unputLaid = Receipts.toldOf(bothSent, sentTo, unputSaid, "Skiff took");
+            Expect.same("an answer the daemon holds stands as sent among its session's, and"
+                + " its giver is told it's held: not put, not refused, not unheard",
+                [heldLaid.kept.map(each => each.stage), heldLaid.kept === bothSent,
+                    heldLaid.told, Receipts.toldOf(undefined, sentTo, heldSaid, "").kept],
+                [["sent", "sent"], true, heldSaid, undefined]);
+            Expect.same("and one the node refused is laid not delivered, its giver told the"
+                + " node's word",
+                [unputLaid.kept.map(each => [each.stage, each.why]), unputLaid.told],
+                [[["sent", ""], ["failed", "out of reach"]], unputSaid]);
+            // What the Talk's foot says once its giver is told (Agents.qml's answerIn), in
+            // words of this case's own, and whether his words went, or may have, so his
+            // field gives none of them back.
+            const footWords = { unheardWhy: "{name} may not have it", answerKept: "{label} kept" };
+            const footOf = told => Receipts.footOf(told, footWords,
+                { name: "Skiff", label: "Yes" });
+            const refusedFoot = { put: true, why: "Skiff took nothing", unheard: false,
+                refused: true };
+            Expect.same("the foot says an answer held is kept, by the choice's label",
+                footOf(heldSaid), "Yes kept");
+            Expect.same("one refused says why, were it put or not, and nothing kept",
+                [footOf(refusedFoot), footOf(Object.assign({}, refusedFoot, { put: false })),
+                    footOf({ put: false, why: "", unheard: false, refused: true })],
+                ["Skiff took nothing", "Skiff took nothing", ""]);
+            Expect.same("one nothing said of says it may not have arrived, by its session",
+                footOf(repliedAs(true, null)), "Skiff may not have it");
+            Expect.same("one the node didn't put says the node's why, and goes on saying sent"
+                + " where the node gave none, as one put does",
+                [footOf(unputSaid), footOf(repliedAs(false, null)),
+                    footOf({ put: true, why: "", unheard: false })],
+                ["out of reach", null, null]);
+            Expect.same("his words went where it was put, held or may have arrived, and not"
+                + " where the node refused it",
+                [{ put: true, why: "", unheard: false }, heldSaid, repliedAs(true, null),
+                    unputSaid].map(told => Receipts.went(told)), [true, true, true, false]);
 
             // Whether an answer goes at all, from any row, asked before it's kept (Agents.qml's
             // answerKept), so a refused one never shows in its Talk as his.

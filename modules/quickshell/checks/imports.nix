@@ -542,6 +542,7 @@
     "launcher/Raised.js"
   ];
   "launcher/TalkOn.js" = [ "launcher/Order.js" ];
+  "launcher/TalkReceipts.js" = [ "launcher/TalkAnswers.js" ];
   "launcher/Timers.qml" = [
     "Fuzzy.js"
     "launcher/KeysServed.js"
