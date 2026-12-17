@@ -177,6 +177,16 @@ impl Documents {
         }
     }
 
+    /// Those of the quests in `store` ([`Self::of`]), kept by a node
+    /// of `realm`: every reading of that store from here on keeps
+    /// home what names another realm ([`front::kept_in`]).
+    pub(super) fn in_realm(store: Option<PathBuf>, hyphae: &Arc<Hyphae>, realm: &str) -> Arc<Self> {
+        if let Some(store) = &store {
+            front::kept_in(store, realm);
+        }
+        Arc::new(Self::of(store, Arc::clone(hyphae)))
+    }
+
     /// A turn among the reads this node makes at once
     /// ([`READING_AT_ONCE`]), for a look that reads no document but
     /// costs as a read does, held until it is dropped.
@@ -509,9 +519,10 @@ fn sent(
         return Ok(Sent::Record(record));
     };
     if View::named(name) == Some(View::Open) {
-        return open::view(&folder, readme, record);
+        let home = marked_home(store, readme)?;
+        return Ok(open::view(&folder, home, record));
     }
-    if marked_home(readme)? {
+    if marked_home(store, readme)? {
         return Ok(Sent::Home(record));
     }
     Ok(match text_asked(&folder, &record, name, MOST_SENT)? {
