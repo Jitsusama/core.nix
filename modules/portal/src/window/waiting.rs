@@ -24,7 +24,7 @@
 use std::io::Write;
 
 use super::Window;
-use crate::cells::{self, Cell, Standing, Waits, Wants};
+use crate::cells::{self, Waits, Wants};
 use crate::looks::Look;
 use crate::reach::Asked;
 
@@ -108,12 +108,11 @@ impl<Out: Write> Window<Out> {
     /// look that asks nothing of him, wherever that look is read:
     /// a cell next passes and the line counts out. One whose look
     /// offers him a pick or takes his words is none, nor one that
-    /// needs him no more.
+    /// needs him no more, whose look went with its wait
+    /// (`read_waits`).
     pub(super) fn only_shows(&self, address: &str) -> bool {
-        let its = |look: &&Look| look.address.as_deref() == Some(address);
-        let needs = |cell: Cell| cell.standing == Standing::NeedsYou;
-        let shown = self.waiting.shows.iter().any(|look| its(&look));
-        shown && cells::at(&self.held, address).is_some_and(needs)
+        let its = |look: &Look| look.address.as_deref() == Some(address);
+        self.waiting.shows.iter().any(its)
     }
 
     /// The looks that are all a cell other than the one shown wants
