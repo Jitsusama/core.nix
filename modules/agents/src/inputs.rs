@@ -2781,7 +2781,7 @@ mod tests {
         assert_eq!(
             [&kept["s-LOST01"], &kept["s-WRACK1"]],
             [&place(5), &place(6)],
-            "the node has said no quest record yet, as when the daemon starts, so a place \
+            "the node has said no hypha record yet, as when the daemon starts, so a place \
              kept before keeps the cell it named and whether it led: {kept}"
         );
         // LOST01's hypha has no record, and WRACK1's branches from one that has none.

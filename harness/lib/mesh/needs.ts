@@ -13,11 +13,14 @@
  *
  * The listing's `since` is when the cell's session began, which the node
  * makes from its id so a row never changes place: it orders the rows and
- * is never an ask's age. When the ask began is on a line only in its
- * `want`, as the want's kind, an @ and the time. The node writes one for
- * a question or an approval with a choice on a machine it reaches; a
- * line with none, as a blocked cell's or one out of reach, says no time
- * its ask began.
+ * is never an ask's age. When the ask began is the line's `asks_since`,
+ * which a node that writes it gives for every kind of want, a blocked
+ * cell's and one out of reach too: the start of the latest asking, so an
+ * ask ended and asked again says the wait of its last asking alone. A
+ * node from before that field says the time only in the line's `want`,
+ * as the want's kind, an @ and the time, and only for a question or an
+ * approval with a choice on a machine it reaches. A line with neither
+ * says no time its ask began.
  */
 
 import { isRecord } from "../internal/record.ts";
@@ -63,8 +66,9 @@ export interface Need {
 	 */
 	readonly since?: string;
 	/**
-	 * When its ask began, as an ISO time in UTC, where the line's want
-	 * says one that reads as a time; absent on every other line.
+	 * When its ask began, as an ISO time in UTC, where the line says one
+	 * that reads as a time, by itself or in its want; absent on every
+	 * other line.
 	 */
 	readonly askedSince?: string;
 	readonly machine?: string;
@@ -116,7 +120,7 @@ function needOf(line: string): Need | undefined {
 			? oneLine(field)
 			: undefined;
 	const since = said(cell.since);
-	const askedSince = askedSinceOf(cell.want);
+	const askedSince = zonedTimeOf(cell.asks_since) ?? wantSinceOf(cell.want);
 	const machine = said(cell.machine);
 	const quest = said(cell.quest);
 	const asked = wholeOf(cell.asked);
@@ -170,7 +174,7 @@ function labelsOf(field: unknown): string[] {
  * kept only where it is a date and time with its zone. Nothing for a
  * line with no want, or a want that ends on no such time.
  */
-function askedSinceOf(want: unknown): string | undefined {
+function wantSinceOf(want: unknown): string | undefined {
 	if (typeof want !== "string") return undefined;
 	const at = want.lastIndexOf("@");
 	return at < 0 ? undefined : zonedTimeOf(want.slice(at + 1));

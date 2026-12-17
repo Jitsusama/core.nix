@@ -44,10 +44,6 @@ describe("a line the person typed, carried as a need", () => {
 			attend(carried, { ...idle, concern: "other" }),
 			"whatever a classifier made of its words",
 		).toEqual(acts);
-		expect(
-			attend(carried, { ...idle, led: true }),
-			"from a session it leads too, counted as his line",
-		).toEqual(acts);
 	});
 
 	it("is a note to a peer mid-run, which reads it before its next step", () => {

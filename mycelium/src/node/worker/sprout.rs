@@ -15,8 +15,8 @@
 //! below, and the node's own listing names the one session in that hold.
 //! The ask carries its words and, at most, a folder within that
 //! hold's tree, the word that asks for no repository ([`asks_none`]),
-//! a repository this machine cuts a tree of ([`repository`]), or a
-//! machine beside and a zone; a name for its start; and
+//! a zone or a repository this machine cuts a tree of ([`cut_here`],
+//! [`repository`]), or a machine beside and a zone; a name for its start; and
 //! what a person's sprout may say too: the model its session runs on,
 //! where the machine's choice is only the default, what the machine it
 //! begins on must be, and the cell its work comes from. None of those
@@ -27,6 +27,7 @@
 mod asked;
 mod below;
 mod beside;
+mod cut_here;
 mod early;
 mod emptied;
 mod ends_with;

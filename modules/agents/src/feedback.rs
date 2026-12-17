@@ -210,7 +210,7 @@ pub fn answer(
         (Some(heard), _) => Goes::Talk(heard),
         (None, Some(group)) => Goes::Finding(group),
         (None, None) => {
-            let why = "the landing names no quest or session to tell";
+            let why = "the landing names no hypha or session to tell";
             return (refused("no-one", why), None);
         }
     };

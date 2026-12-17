@@ -184,10 +184,10 @@ async fn a_quest_held_on_a_machines_word_lets_its_next_session_arrive_and_is_cou
 async fn a_machine_holds_32_quests_on_one_machines_word_and_64_on_all_and_takes_no_more() {
     let one = "skiff keeps no word of the machine that made it that tern was given \
                QEST-20261124-SKIFF1, and tern's own word lets it no more: this machine holds \
-               32 quests on tern's own word, as many as it holds on one machine's";
+               32 hyphae on tern's own word, as many as it holds on one machine's";
     let all = "skiff keeps no word of the machine that made it that tern was given \
                QEST-20261124-SKIFF1, and tern's own word lets it no more: this machine holds \
-               64 quests on the words of machines beside it, as many as it holds so";
+               64 hyphae on the words of machines beside it, as many as it holds so";
     for (tern, wren, heron, full) in [
         (31, 0, 0, None),
         (32, 0, 0, Some(one)),

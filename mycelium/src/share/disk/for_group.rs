@@ -248,7 +248,7 @@ impl Walked {
         let left = if left > 0 {
             format!(
                 ", and {left} that lack it are left as they were: {}; each is tried again \
-                 the next time a link first says the quest",
+                 the next time a link first says the hypha",
                 why.join("; ")
             )
         } else {

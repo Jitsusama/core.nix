@@ -28,6 +28,16 @@ export const ALL = "#all";
 export const MACHINE = "#machine";
 
 /**
+ * How the groups of a hypha's work open, without their #: as they are
+ * kept in what is written, which every harness and node reads, and as
+ * a session may type them. Only the typed word is read as the kept
+ * one, never the other way, so nothing a peer on an older harness
+ * reads changes.
+ */
+const KEPT_HYPHA = "quest/";
+const SAID_HYPHA = "hypha/";
+
+/**
  * Whether the machine's group takes a message: a hold, or an answer to
  * one, which is how a hold ends for everyone it parked.
  */
@@ -43,14 +53,18 @@ export function machineTakes(
  * when it cannot be one.
  *
  * `machine`, `all` and `global`, with or without a #, are the machine. `#harness` and
- * `harness/x` with a # are named groups, lower-cased. Anything else is
- * a peer's address, upper-cased, with or without its @, standing for
- * that peer's home group.
+ * `harness/x` with a # are named groups, lower-cased, and a hypha's
+ * group typed as `#hypha/x` is the `#quest/x` it is kept as. Anything
+ * else is a peer's address, upper-cased, with or without its @,
+ * standing for that peer's home group.
  */
 export function groupNamed(written: string): string | undefined {
 	const one = written.trim();
-	const bare = one.replace(/^[#@]/, "").toLowerCase();
-	if (bare === "machine" || bare === "all" || bare === "global") return ALL;
+	const typed = one.replace(/^[#@]/, "").toLowerCase();
+	if (typed === "machine" || typed === "all" || typed === "global") return ALL;
+	const bare = typed.startsWith(SAID_HYPHA)
+		? `${KEPT_HYPHA}${typed.slice(SAID_HYPHA.length)}`
+		: typed;
 	if (one.startsWith("#")) return isPath(bare) ? `#${bare}` : undefined;
 	const address = one.replace(/^@/, "").toUpperCase();
 	return /^[A-Z0-9]+$/.test(address) ? `@${address}` : undefined;

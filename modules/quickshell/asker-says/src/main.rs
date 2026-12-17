@@ -100,7 +100,7 @@ fn quest_shaped(value: &str) -> bool {
     let parts: Vec<&str> = value.split('-').collect();
     match parts.as_slice() {
         [short] => six(short),
-        ["QEST", date, short] => {
+        ["QEST" | "HYPH", date, short] => {
             date.len() == 8 && date.bytes().all(|byte| byte.is_ascii_digit()) && six(short)
         }
         _ => false,

@@ -181,18 +181,18 @@ fn numbered_prs(words: &[String]) -> Vec<Target> {
         .collect()
 }
 
-/// Quests named by id, `QEST-20261113-OX4WFV`, which split into three
-/// words.
+/// Quests named by id, `QEST-20261113-OX4WFV`, or the same under `HYPH-`,
+/// which split into three words.
 fn quest_ids(words: &[String]) -> Vec<Target> {
     words
         .windows(3)
         .filter(|three| {
-            three[0] == "qest"
+            matches!(three[0].as_str(), "qest" | "hyph")
                 && three[1].len() == 8
                 && three[1].chars().all(|c| c.is_ascii_digit())
                 && three[2].len() == 6
         })
-        .map(|three| Target::Quest(format!("QEST-{}-{}", three[1], three[2]).to_uppercase()))
+        .map(|three| Target::Quest(three.join("-").to_uppercase()))
         .collect()
 }
 
@@ -236,7 +236,7 @@ fn bare_name(words: &[String], after: usize) -> Option<Target> {
     let name = words.get(after + 1)?;
     let is_number = name.chars().all(|c| c.is_ascii_digit());
     // A link or a quest's id names its target already, read elsewhere.
-    let starts_another = matches!(name.as_str(), "http" | "https" | "qest");
+    let starts_another = matches!(name.as_str(), "http" | "https" | "qest" | "hyph");
     (!is_number && !starts_another && !NOT_NAMES.contains(&name.as_str()))
         .then(|| Target::Named(name.clone()))
 }

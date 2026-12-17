@@ -87,6 +87,17 @@ describe("a command that only waits", () => {
 			'until [ "$(cat f)" = ok ]; do sleep 5; done',
 		],
 		["arithmetic on numbers", "echo $((1 + 2)); sleep 1"],
+		["a one-capital-letter name given and read", "T=abc; sleep 1; echo $T"],
+		["a folder kept in a one-capital-letter name", "O=/srv/in/out; cat $O/rc"],
+		[
+			"a change's state read from its forge",
+			'gh pr view 12 --repo owner/name --json state,mergedAt -q \'.state+" "+(.mergedAt//"")\'',
+		],
+		["a change's checks watched", "gh pr checks 12 --watch; echo ended"],
+		[
+			"a change's state read in a substitution",
+			"s=$(gh pr view 12 --json state -q .state); echo $s",
+		],
 	])("waits: %s", (_, command) => {
 		expect(onlyWaits(command), `the command only waits: ${command}`).toBe(true);
 	});
@@ -337,10 +348,188 @@ describe("a command that only waits", () => {
 			"sleep 5 # don't race\ngrep -q 'rc=' log # it's done",
 		],
 		["a count of arguments", 'sleep "$#"'],
+		["a name of two capital letters given a value", "TZ=UTC; sleep 0"],
+		["the field separators given a value", "IFS=x; sleep 0"],
+		["a one-capital-letter name a loop gives", "for T in a; do sleep 0; done"],
+		["a change merged", "gh pr merge 12"],
+		["a comment left on a change", "gh pr comment 12 -b hi"],
+		["a forge asked anything", "gh api repos/owner/name -X POST"],
+		["a change's state written to a file", "gh pr view 12 > state.json"],
+		["an option before what the forge is asked", "gh -R owner/name pr view 12"],
+		["a change opened in a browser", "gh pr view 12 --web"],
+		["a change opened in a browser, in short", "gh pr view -cw 12"],
+		["a change opened in a browser, said true", "gh pr view 12 --web=true"],
+		["a change opened in a browser, quoted", "gh pr view 12 '--web'"],
+		["an option of the forge's read from a name", "w=--web; gh pr view 12 $w"],
+		[
+			"an option of the forge's read from a quoted name",
+			'w=--web; gh pr view 12 "$w"',
+		],
+		["an option of the forge's through braces", "gh pr view 12 {--web,}"],
+		[
+			"a name set for the forge on its step",
+			"https_proxy=osprey:1 gh pr view 12",
+		],
+		["a name set for the forge through env", "env a=b gh pr view 12"],
+		["a proxy named before the forge", "https_proxy=osprey:1; gh pr view 12"],
+		["a name exported before the forge", "export a=b; gh pr view 12"],
 	])("doesn't wait: %s", (_, command) => {
 		expect(
 			onlyWaits(command),
 			`the command does more than wait: ${command}`,
 		).toBe(false);
+	});
+});
+
+describe("a wait on a program its machine names", () => {
+	const WAIT = "/opt/waits/wait.sh";
+	/** The machine names one program, and only it. */
+	const named = (path: string) => (path === WAIT ? "its text" : undefined);
+
+	it.each([
+		["the program alone", `bash ${WAIT} skiff-build-1`],
+		["the program with its limit", `bash ${WAIT} skiff-build-1 3600`],
+		[
+			"the program under a time limit",
+			`timeout 3700 bash ${WAIT} skiff-1 3600`,
+		],
+		[
+			"the program, then what it waited on read",
+			`bash ${WAIT} skiff-build-1 3600; grep -v x /srv/in/out.txt | cut -c1-170`,
+		],
+		[
+			"work named with a name this command gave a plain value",
+			`T=c199-8c7f; bash ${WAIT} skiff-faults1-$T 3600; grep -v '^   ' /srv/in/skiff-faults1-$T/out/faults.txt | cut -c1-170`,
+		],
+		[
+			"two waits, their reads and a look at a change",
+			`T=c199-8c7f; bash ${WAIT} skiff-faults1-$T 3600; bash ${WAIT} skiff-faults2-$T 3600; cat /srv/in/skiff-faults1-$T/out/faults.txt /srv/in/skiff-faults2-$T/out/faults.txt | grep -v '^   ' | cut -c1-170; gh pr view 13531 --repo owner/name --json state,mergedAt,mergeCommit -q '.state+" "+(.mergedAt//"")+" "+(.mergeCommit.oid//"")'`,
+		],
+		["its errors put away", `bash ${WAIT} skiff-build-1 60 2>/dev/null`],
+		[
+			"the program under a limit that kills",
+			`timeout -k 5 60 bash ${WAIT} s-1`,
+		],
+		["work named by a name alone", `t=skiff-1; bash ${WAIT} $t`],
+		[
+			"work named with a name given a quoted word",
+			`T="c199"; bash ${WAIT} s-$T`,
+		],
+		[
+			"work named with a name given twice, plainly",
+			`T=a; T=b\nbash ${WAIT} skiff-$T`,
+		],
+		[
+			"another name given again beside it",
+			`T=a; n=0; bash ${WAIT} skiff-$T 60; n=1; echo $n`,
+		],
+	])("waits: %s", (_, command) => {
+		expect(onlyWaits(command, named), `it only waits: ${command}`).toBe(true);
+	});
+
+	it.each([
+		["a program the machine doesn't name", "bash /opt/waits/other.sh skiff-1"],
+		["an option to bash before it", `bash -x ${WAIT} skiff-1`],
+		["another shell", `sh ${WAIT} skiff-1`],
+		["work named with a name never given here", `bash ${WAIT} skiff-$T`],
+		[
+			"work named with a name given a substitution",
+			`T=$(cat f); bash ${WAIT} skiff-$T`,
+		],
+		[
+			"work named with a name given a quoted value",
+			`T='a b'; bash ${WAIT} skiff-$T`,
+		],
+		["work named with a name given a path", `T=../x; bash ${WAIT} skiff-$T`],
+		[
+			"work named with a name given twice, once from a variable",
+			`t=a; t=$x; bash ${WAIT} skiff-$t`,
+		],
+		[
+			"work named with a name a loop gives",
+			`t=a; for t in $x; do bash ${WAIT} skiff-$t; done`,
+		],
+		[
+			"work named with a name read into",
+			`t=a; read t < f; bash ${WAIT} skiff-$t`,
+		],
+		[
+			"work named with a longer name than the one given",
+			`t=a; bash ${WAIT} $tx`,
+		],
+		[
+			"work named with a name given again later, from a variable",
+			`t=a; bash ${WAIT} skiff-$t; t=$x`,
+		],
+		[
+			"work named with a name given only where a step before it passed",
+			`false && T=a; bash ${WAIT} skiff-$T`,
+		],
+		[
+			"work named with a name given past the command's start",
+			`sleep 1; T=a; bash ${WAIT} skiff-$T`,
+		],
+		[
+			"work named with a name read into, its file against it",
+			`t=a; read t</srv/f; bash ${WAIT} $t`,
+		],
+		[
+			"work named with a name read into, quoted",
+			`t=a; read "t"; bash ${WAIT} $t`,
+		],
+		[
+			"work named with a name given where it was empty",
+			`t=a; : \${t:=b c}; bash ${WAIT} $t`,
+		],
+		[
+			"work named with the name bash keeps the last word in",
+			`_=a; echo x y z; bash ${WAIT} $_ 5`,
+		],
+		["work named with a name given nothing", `T=; bash ${WAIT} $T 5`],
+		["work named with a name given an option", `T=-x; bash ${WAIT} $T`],
+		["the program fed by a pipe", `echo x | bash ${WAIT} skiff-1`],
+		["a proxy named before it", `http_proxy=osprey:1; bash ${WAIT} skiff-1`],
+		[
+			"a name exported behind another on its step",
+			`a=1 export secs=9; bash ${WAIT} skiff-1`,
+		],
+		["a quoted word for its work", `T=a; bash ${WAIT} "skiff-$T"`],
+		["work named as an option", `bash ${WAIT} -x`],
+		["a limit that is no number", `n=5; bash ${WAIT} skiff-1 $n`],
+		["a word past its limit", `bash ${WAIT} skiff-1 3600 more`],
+		["its words sent to a file", `bash ${WAIT} skiff-1 > out.log`],
+		["the program in a substitution", `x=$(bash ${WAIT} skiff-1); echo $x`],
+		["a build after it", `bash ${WAIT} skiff-1; nix build .#a`],
+		["a name set for it on its step", `secs=9 bash ${WAIT} skiff-1`],
+		["a name set for it through env", `env secs=9 bash ${WAIT} skiff-1`],
+		["a name exported before it", `export secs=9; bash ${WAIT} skiff-1`],
+		[
+			"a name exported after it, in a loop",
+			`while :; do bash ${WAIT} skiff-1 5; export t=$x; done`,
+		],
+	])("doesn't wait: %s", (_, command) => {
+		expect(
+			onlyWaits(command, named),
+			`it does more than wait: ${command}`,
+		).toBe(false);
+	});
+
+	it("is a script like any other where no machine names it", () => {
+		expect(
+			onlyWaits(`bash ${WAIT} skiff-build-1 3600`),
+			"no machine named the program, so it may do anything",
+		).toBe(false);
+	});
+
+	it("asks the machine only of the program a step runs", () => {
+		const asked: string[] = [];
+		const program = (path: string) => {
+			asked.push(path);
+			return named(path);
+		};
+
+		onlyWaits(`sleep 1; bash ${WAIT} skiff-1; cat /srv/other.sh`, program);
+
+		expect(asked).toEqual([WAIT]);
 	});
 });

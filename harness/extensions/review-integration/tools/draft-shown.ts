@@ -45,7 +45,7 @@ import {
 } from "../../../lib/core/review/posting/shown.ts";
 import { stateDir } from "../../../lib/internal/paths.ts";
 import { askShown } from "../../../lib/internal/session/held-review.ts";
-import { writtenAt } from "../../../lib/internal/session/person-behind.ts";
+import { writtenAt } from "../../../lib/internal/session/person-said-since.ts";
 import type { HeldRow } from "../bidden/held-row.ts";
 import type { Says } from "./draft-approved.ts";
 
