@@ -41,15 +41,6 @@ if [ "$#" -ne 1 ] || [[ $1 != https://?* ]]; then
 fi
 address=$1
 
-# Whether the process of this id was started as a session's niri.
-is_the_sessions() {
-  local word
-  while IFS= read -r -d '' word; do
-    [ "$word" = --session ] && return 0
-  done < "/proc/$1/cmdline"
-  return 1
-}
-
 socket=${NIRI_SOCKET:-}
 if [ -z "$socket" ]; then
   runtime=${XDG_RUNTIME_DIR:-/run/user/$(id -u)}
@@ -62,10 +53,14 @@ if [ -z "$socket" ]; then
     '' | *[!0-9]*) continue ;;
     *) ;;
     esac
-    # shellcheck disable=SC2310 # A process that is gone or another's is no session's niri.
-    if is_the_sessions "$pid" 2> /dev/null; then
-      socket=$found
-    fi
+    # The words its process was started with: a process that is gone, or
+    # another account's, has none to read and is no session's niri.
+    [ -r "/proc/$pid/cmdline" ] || continue
+    while IFS= read -r -d '' word; do
+      if [ "$word" = --session ]; then
+        socket=$found
+      fi
+    done < "/proc/$pid/cmdline"
   done
 fi
 

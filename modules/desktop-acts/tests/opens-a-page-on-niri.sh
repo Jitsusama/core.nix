@@ -1,5 +1,4 @@
 # shellcheck shell=bash
-# shellcheck disable=SC2154 # tests/lib/nested-niri.sh sets XDG_RUNTIME_DIR and NIRI_SOCKET.
 # open-page on a real niri, nested in the build sandbox
 # (tests/lib/nested-niri.sh runs this with NIRI_SOCKET at niri, whose PATH
 # holds xdg-open's stand-in, tests/opened.sh). Asked as a terminal of the
@@ -14,6 +13,9 @@ set -euo pipefail
 
 open=$1
 opened=$2
+# Both set by tests/lib/nested-niri.sh.
+runtime=${XDG_RUNTIME_DIR:?}
+nested=${NIRI_SOCKET:?}
 
 fail() {
   echo "FAIL: $*" >&2
@@ -43,8 +45,7 @@ opens_nothing() {
 
 # As a terminal of the session asks. The marks would each run or split
 # the word in a shell.
-# shellcheck disable=SC2016 # The marks are the case: nothing is to expand them.
-marked='https://pages.example/a?b=$(touch ran)&c=`touch ran`;touch ran #d e'
+marked="https://pages.example/a?b=\$(touch ran)&c=\`touch ran\`;touch ran #d e"
 said=$("$open" "$marked") || fail "open-page failed on a session's niri: $said"
 [ "$said" = "asked the desktop here to open $marked" ] || fail "it said: $said"
 says 1 "$marked"
@@ -68,7 +69,7 @@ opens_nothing "a refused ask opened something"
 # As an act asks: no environment, so no niri is named. The nested niri
 # was started by no session, so it isn't asked.
 status=0
-said=$(env -i XDG_RUNTIME_DIR="$XDG_RUNTIME_DIR" "$open" https://pages.example/act 2>&1) || status=$?
+said=$(env -i XDG_RUNTIME_DIR="$runtime" "$open" https://pages.example/act 2>&1) || status=$?
 [ "$status" = 69 ] || fail "with no session's niri it ended $status, not 69: $said"
 [[ $said == "no one is signed in at this machine's desktop, so nothing was opened" ]] ||
   fail "with no session's niri it said: $said"
@@ -79,12 +80,12 @@ opens_nothing "a niri no session started was asked"
 bash -c 'while :; do sleep 1; done' waits --session &
 session=$!
 trap 'kill "$session" 2> /dev/null || true' EXIT
-ln -s "$NIRI_SOCKET" "$XDG_RUNTIME_DIR/niri.wayland-9.$session.sock"
+ln -s "$nested" "$runtime/niri.wayland-9.$session.sock"
 # One named for a process that is gone, and one that names none, are
 # passed by.
-ln -s "$NIRI_SOCKET" "$XDG_RUNTIME_DIR/niri.wayland-8.4194999.sock"
-ln -s "$NIRI_SOCKET" "$XDG_RUNTIME_DIR/niri.wayland-7.none.sock"
-said=$(env -i XDG_RUNTIME_DIR="$XDG_RUNTIME_DIR" "$open" https://pages.example/act 2>&1) ||
+ln -s "$nested" "$runtime/niri.wayland-8.4194999.sock"
+ln -s "$nested" "$runtime/niri.wayland-7.none.sock"
+said=$(env -i XDG_RUNTIME_DIR="$runtime" "$open" https://pages.example/act 2>&1) ||
   fail "open-page failed as an act asks: $said"
 says 1 https://pages.example/act
 rm "$opened"
@@ -94,7 +95,7 @@ rm "$opened"
 kill "$session"
 wait "$session" 2> /dev/null || true
 status=0
-said=$(NIRI_SOCKET=$XDG_RUNTIME_DIR/gone.sock "$open" https://pages.example/gone 2>&1) || status=$?
+said=$(NIRI_SOCKET=$runtime/gone.sock "$open" https://pages.example/gone 2>&1) || status=$?
 [ "$status" = 69 ] || fail "with its niri gone it ended $status, not 69: $said"
 [[ $said == "this machine's desktop didn't answer, so nothing was opened"* ]] ||
   fail "with its niri gone it said: $said"
