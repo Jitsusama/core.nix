@@ -11,6 +11,10 @@ import { afterEach, describe, expect, it } from "vitest";
 import { createOrderedCarrying } from "../../../extensions/mesh-workflow/ordered-carry.ts";
 import type { MeshState } from "../../../extensions/mesh-workflow/peer/mesh.ts";
 import { createSteerer } from "../../../extensions/mesh-workflow/peer/steerer.ts";
+import {
+	ANSWER_CARRIED,
+	ANSWER_NOT_TAKEN,
+} from "../../../extensions/mesh-workflow/steer.ts";
 import { PERSON_TALKED } from "../../../lib/internal/priority/typed.ts";
 import {
 	letIn,
@@ -350,5 +354,35 @@ describe("an answer given from away to a session that takes nothing here", () =>
 			talkEvents(inboxOf(root, ADDRESS), "a1").map(({ stage }) => stage),
 			"what the person's list reads of the answer",
 		).toEqual(["failed"]);
+	});
+
+	// The person's list read "nothing here waits for it any more" of an
+	// ask that went with its session and waits where it lands.
+	it("says under each such answer's talk that the session is moving, so they can be counted", () => {
+		const one = sessionTaking();
+		const root = mkdtempSync(join(tmpdir(), "steerer-away-"));
+		roots.push(root);
+		const inbox = inboxOf(root, ADDRESS);
+		turnAway(SESSION, LINE, "open");
+		const answers = ["a1", "a2"];
+
+		for (const id of answers) {
+			const given = { value: "Posted" };
+			const answer = { text: "", act: "answer", from: "joel", given, id };
+			createSteerer(one.m).answerFromAway(
+				{ ...answer, act: "answer", want: "blocked:1", file: "f" },
+				inbox,
+			);
+		}
+
+		const whys = answers.map((id) => talkEvents(inbox, id).at(-1)?.why);
+		expect(whys, "answers of theirs turned back at a carry: 2").toEqual([
+			ANSWER_CARRIED,
+			ANSWER_CARRIED,
+		]);
+		expect(ANSWER_CARRIED).not.toBe(ANSWER_NOT_TAKEN);
+		expect(ANSWER_CARRIED, "what still waits, and a way to take").toMatch(
+			/another machine.*still waits.*answer it again/u,
+		);
 	});
 });
