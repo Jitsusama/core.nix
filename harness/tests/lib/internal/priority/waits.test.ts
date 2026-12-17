@@ -22,6 +22,7 @@ import {
 	waitReasons,
 	waitsWithRoom,
 } from "../../../../lib/internal/priority/queue.ts";
+import { WALK } from "../../../../lib/internal/priority/walk-kind.ts";
 import { BUSY, job, NOW, ROOMY, startedAgo } from "./queue-line.ts";
 
 describe("why each job waits", () => {
@@ -60,7 +61,7 @@ describe("why each job waits", () => {
 				needsGib: EVALUATION_GIB,
 			}),
 			older("push", 8_000, {
-				kind: "world-walk",
+				kind: WALK,
 				walk: "push",
 				what: "git push origin x",
 				needsGib: PUSH_GIB,
@@ -191,7 +192,7 @@ describe("why each job waits", () => {
 					what: "nix-offload there --here-when-idle . checks.x86_64-linux.x",
 					sent: true,
 				}),
-				running("fetch", { kind: "world-walk", walk: "main-fetch" }),
+				running("fetch", { kind: WALK, walk: "main-fetch" }),
 				running("vm", { kind: "vm-test" }),
 			];
 			for (const holder of holders) {
@@ -242,7 +243,7 @@ describe("why each job waits", () => {
 		it("keeps it open beside light quick work, a sent run and an answered fetch", () => {
 			const beside = [
 				running("push", {
-					kind: "world-walk",
+					kind: WALK,
 					walk: "push",
 					what: "git push origin x",
 					needsGib: PUSH_GIB,
@@ -250,7 +251,7 @@ describe("why each job waits", () => {
 				}),
 				running("sent", { what: "direnv exec . changed-checks", sent: true }),
 				running("fetch", {
-					kind: "world-walk",
+					kind: WALK,
 					walk: "main-fetch",
 					answered: true,
 				}),
@@ -314,7 +315,7 @@ describe("why each job waits", () => {
 	describe("while the person is on a call", () => {
 		const onCall = { ...ROOMY, onCall: true };
 		const light = {
-			kind: "world-walk" as const,
+			kind: WALK,
 			walk: "push" as const,
 			what: "git push origin x",
 			needsGib: PUSH_GIB,
@@ -325,7 +326,7 @@ describe("why each job waits", () => {
 			const jobs = [
 				older("build", 9_000),
 				older("test", 8_500, { kind: "vm-test" }),
-				older("walk", 8_000, { kind: "world-walk", walk: "other" }),
+				older("walk", 8_000, { kind: WALK, walk: "other" }),
 			];
 
 			expect(nextTurn(jobs, onCall, NOW)).toBeUndefined();

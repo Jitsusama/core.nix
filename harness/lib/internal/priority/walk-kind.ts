@@ -18,8 +18,12 @@
  * the first. Nothing else in the package says either word.
  */
 
-/** The word written, and the kind as every reader here holds it. */
-export const WALK = "world-walk";
+/**
+ * The word written, and the kind as every reader here holds it. It is
+ * held as this one word and no wider, so a record built with it reads
+ * as a walk's wherever it is handed on.
+ */
+export const WALK = "world-walk" as const;
 
 /** The word that follows it, read as the same kind wherever it is met. */
 export const WALK_TO_BE = "heavy-walk";

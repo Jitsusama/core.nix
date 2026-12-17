@@ -36,6 +36,7 @@ import {
 	queueHeavyWork,
 	waitsForTurn,
 } from "../../../../lib/internal/priority/turn.ts";
+import { WALK } from "../../../../lib/internal/priority/walk-kind.ts";
 import { offerShellEnvironment } from "../../../../lib/internal/shell/environment.ts";
 import { PLACE_TOLD } from "./place-told.ts";
 
@@ -192,7 +193,7 @@ describe("heavy work waiting for its turn", () => {
 		const fetch = "git fetch origin someone/branch";
 		await ranBefore(
 			{
-				kind: "world-walk",
+				kind: WALK,
 				what: fetch,
 				ownedPeakBytes: 0.5 * 1024 ** 3,
 			},
@@ -205,7 +206,7 @@ describe("heavy work waiting for its turn", () => {
 		queuedCommand(fetch, wharf);
 		const [job] = jobsAsked();
 		expect(job).toMatchObject({
-			kind: "world-walk",
+			kind: WALK,
 			what: fetch,
 			needsGib: 6,
 		});
@@ -241,7 +242,7 @@ describe("heavy work waiting for its turn", () => {
 	it("asks a push of Wharf that leaves out its LFS scan for what it holds, as quick work", async () => {
 		await ranBefore(
 			{
-				kind: "world-walk",
+				kind: WALK,
 				what: "git push origin seen",
 				ownedPeakBytes: 1.5 * 1024 ** 3,
 			},
@@ -280,8 +281,8 @@ describe("heavy work waiting for its turn", () => {
 			.map((job) => [job.walk, job.quick, job.needsGib])
 			.sort();
 		expect(booked).toEqual([
-			["branch", undefined, NEEDS_GIB["world-walk"]],
-			["branch", undefined, NEEDS_GIB["world-walk"]],
+			["branch", undefined, NEEDS_GIB[WALK]],
+			["branch", undefined, NEEDS_GIB[WALK]],
 		]);
 	});
 
@@ -325,8 +326,8 @@ describe("heavy work waiting for its turn", () => {
 		const jobs = jobsAsked();
 		const fetch = jobs.find((job) => job.what.startsWith("git fetch"));
 		const push = jobs.find((job) => job.what.startsWith("git push"));
-		expect(fetch).toMatchObject({ kind: "world-walk", walk: "main-fetch" });
-		expect(push).toMatchObject({ kind: "world-walk", walk: "push" });
+		expect(fetch).toMatchObject({ kind: WALK, walk: "main-fetch" });
+		expect(push).toMatchObject({ kind: WALK, walk: "push" });
 		const git = join(homedir(), "wharf", "git");
 		expect(fetching).toContain(
 			`.fetched" ]; then PATH="$__queue/fetched:$PATH"`,

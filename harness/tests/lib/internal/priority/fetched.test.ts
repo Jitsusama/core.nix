@@ -27,6 +27,7 @@ import {
 	type Outcome,
 } from "../../../../lib/internal/priority/outcome.ts";
 import type { Job } from "../../../../lib/internal/priority/queue.ts";
+import { WALK } from "../../../../lib/internal/priority/walk-kind.ts";
 
 const NOW = Date.parse("2026-11-05T21:03:00Z");
 const A = "a".repeat(40);
@@ -36,7 +37,7 @@ function outcome(id: string, over: Partial<Outcome> = {}): Outcome {
 	return {
 		v: 1,
 		id,
-		kind: "world-walk",
+		kind: WALK,
 		class: "bulk",
 		what: "git fetch origin main",
 		session: "s",
@@ -70,7 +71,7 @@ describe("a fetch of World's main answered by one just made", () => {
 	it("answers only fetches of main still waiting for their turn", () => {
 		const job = (id: string, over: Partial<Job> = {}): Job => ({
 			id,
-			kind: "world-walk",
+			kind: WALK,
 			what: "git fetch origin main",
 			walk: "main-fetch",
 			owner: { session: "s", pid: 1 },
