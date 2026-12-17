@@ -928,8 +928,10 @@ refuses and gives the `nix build` that builds main's. One built before 7
 December 2026, when the hand-over came in, as a machine's image may still
 carry, can't hand anything over: it refuses with that build step, and the
 yes main's own then says is written on the host as the `merge-net/ready`
-status, where `review_offer merge` takes it for two minutes
-(`.pi/merge-gate-yes.json`). A merge-net handed
+status, where `review_offer merge` takes it for the minutes
+`.pi/merge-gate-yes.json` names, an hour, while main moves no path the
+head moves; a yes past them, or one main moved a path under, has the
+merge ask the gate again. A merge-net handed
 the ask that is older too, as where main moved merge-net while the head
 was weighed, hands it on the same way, four times in one ask at the most,
 and the last one handed it refuses and says last to ask again. One built
