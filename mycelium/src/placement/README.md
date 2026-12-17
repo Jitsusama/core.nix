@@ -19,6 +19,10 @@ What `../placement.rs` keeps apart from itself for its length:
   shown, and those it keeps for its sessions.
 - `newest.rs`: how new each machine's kit is as work weighs it, which
   orders machines after what the work prefers and before headroom.
+- `runs_alone.rs`: which machines take runs and no session, by
+  what their own records say a session there would lack or by the
+  key they declare it under, and that all that refuses on one is
+  of that.
 - `said.rs`: why work went to no machine, in the words whoever asked
   reads.
 - `saturation.rs`: whether a machine's processors are saturated, as
