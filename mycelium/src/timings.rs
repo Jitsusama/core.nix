@@ -92,6 +92,62 @@ pub struct Record {
     pub steps: Vec<Took>,
 }
 
+/// How long an act of `pi-carry`'s took, as the file it wrote says
+/// beside what it carried: the handover in a session's done file, the
+/// arrival in the file it sends home.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Timed {
+    /// How long it took, all told, in milliseconds.
+    pub ms: u64,
+    /// How long each step took, in the order they finished.
+    pub steps: Vec<Took>,
+    /// The step it failed at, where it failed.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub failed: Option<String>,
+}
+
+/// What a carry's line says of one session it carried, each part only
+/// where a file on the machine that keeps the line says it: one left
+/// out was said nowhere this machine reads, and took no time of none.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Moved {
+    /// The session's id.
+    pub session: String,
+    /// When its carry was asked, as an RFC 3339 time: before it was
+    /// told.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub asked: Option<String>,
+    /// How long after that its handover's packing began, in
+    /// milliseconds: the session hearing it was told, and winding
+    /// down what it ran.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub told: Option<u64>,
+    /// Its handover, as its done file says it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub handover: Option<Timed>,
+    /// Its arrival, as the file it sent home says it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub arrive: Option<Timed>,
+}
+
+/// A carry as the node that carried it on keeps it: its record, who
+/// ordered it and what it says of each session it carried. A reader
+/// of records alone reads its line as one.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Carry {
+    /// The carry's record.
+    #[serde(flatten)]
+    pub record: Record,
+    /// Who ordered it, by address: a session, or the node under its
+    /// own name, `node@<machine>`, where a program asked the carry of
+    /// it or it eased its machine.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub by: Option<String>,
+    /// Each session it carried.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub sessions: Vec<Moved>,
+}
+
 /// What an act said of its steps, heard one line at a time, as a carry
 /// says them: each line with an `ms` is a step that finished, and one
 /// whose `state` is `failed` is the step it went no further than, whether

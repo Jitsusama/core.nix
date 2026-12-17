@@ -1,0 +1,453 @@
+//! What a carry's line says of each session it carried, read from the
+//! files `pi-carry` wrote, and the copy of that line a machine another
+//! made lays for its maker.
+//!
+//! A carry's six steps say how long its push and its answer took and
+//! nothing of what filled them. `pi-carry` says that under a `timed`
+//! key of each file it writes: the handover's steps in a session's
+//! done file, the arrival's in the file it sends home. The carry's
+//! line takes each as its file says it, under `sessions`, with when
+//! the carry was asked and how long after that the packing began. A
+//! file without the key, or one an earlier carry left, says nothing,
+//! and its part of the line is left out: never a zero.
+//!
+//! The arrival's file reaches only the machine that takes the landing
+//! machine's outbox, so the line of a machine another made never
+//! holds an arrival. That machine's line stays on it, too, and it may
+//! be stopped once it is emptied. So it also lays the line in the
+//! quest's outbox ([`CARRIED`]), the quest's last [`KEPT`] carries
+//! from there, which its maker takes home as it takes an arrival's
+//! file: once as the answer step begins, with the steps done by then,
+//! and again as the carry ends, over that.
+
+use std::path::PathBuf;
+
+use serde_json::Value;
+
+use crate::timings::{Log, Record, Timed};
+
+/// The file of a quest's outbox a machine another made lays its
+/// carries' lines in, one a line.
+pub(in crate::node) const CARRIED: &str = "carried.jsonl";
+
+/// How many of a quest's carries that file keeps, the newest last: a
+/// quest carried from one machine more often than this inside the
+/// time its maker reads loses the oldest.
+const KEPT: usize = 8;
+
+/// How many steps of an act are kept at most: the hundred `pi-carry`
+/// says and the one it sums the rest as.
+const STEPS_MOST: usize = 101;
+
+/// The most bytes of a step's name.
+const NAME_MOST: usize = 24;
+
+/// A stand-in for the tests that name it: the change that says a
+/// carry's sessions in its line gives it its body.
+fn act(_said: &Value) -> Option<Timed> {
+    todo!("an act is read as the file pi-carry wrote says it")
+}
+
+/// One carry's sessions, as its line says them.
+pub(in crate::node) struct Moves {
+    /// The quest's scratch here.
+    scratch: PathBuf,
+    /// Where this machine's sessions of the quest hand over.
+    handover: PathBuf,
+    /// Where the files the machine carried to sent home land here.
+    landed: Option<PathBuf>,
+    /// Each session carried, by id.
+    sessions: Vec<String>,
+    /// When the carry was asked.
+    asked: jiff::Timestamp,
+    /// Who ordered it, by address.
+    by: String,
+    /// Whether another machine made this one.
+    made: bool,
+    /// Whether the answer step was heard begun.
+    answering: bool,
+}
+
+impl Moves {
+    /// A stand-in for the tests that name it: the change that says a
+    /// carry's sessions in its line gives it its body.
+    pub(in crate::node) fn heard(&mut self, _line: &Value, _so_far: impl FnOnce() -> Record) {
+        todo!("a machine another made lays its carry as the answer begins")
+    }
+
+    /// A stand-in for the tests that name it: the change that says a
+    /// carry's sessions in its line gives it its body.
+    pub(in crate::node) fn ended(&self, _log: &Log, _record: Record) {
+        todo!("a carry is kept with what it says of each session")
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::fs;
+    use std::path::{Path, PathBuf};
+
+    use serde_json::{Value, json};
+
+    use super::{CARRIED, KEPT, Moves, NAME_MOST, STEPS_MOST, act};
+    use crate::timings::{Act, Log, Record, Timed, Took};
+
+    /// The quest carried.
+    const QUEST: &str = "QEST-20261128-HARBOR";
+
+    /// When its carry was asked.
+    const ASKED: &str = "2026-11-28T20:00:00.25Z";
+
+    /// The carry of `sessions` of [`QUEST`] from skiff to tern, asked
+    /// at [`ASKED`] by skiff's own node, skiff keeping all it keeps in
+    /// `dir` and `made` by another machine or by none.
+    fn moves(dir: &Path, sessions: &[&str], made: bool) -> Moves {
+        let scratch = dir.join("scratch").join(QUEST);
+        fs::create_dir_all(dir.join("scratch")).expect("the quests' scratch");
+        Moves {
+            handover: scratch.join("handover").join("skiff"),
+            landed: Some(scratch.join("outbox.from-tern")),
+            scratch,
+            sessions: sessions.iter().map(|one| (*one).to_owned()).collect(),
+            asked: ASKED.parse().expect("a time"),
+            by: "node@skiff".to_owned(),
+            made,
+            answering: false,
+        }
+    }
+
+    /// That carry's record once `steps` finished.
+    fn record(steps: &[(&str, u64)]) -> Record {
+        Record {
+            at: "2026-11-28T20:00:41Z".to_owned(),
+            act: Act::Carry,
+            subject: QUEST.to_owned(),
+            from: "skiff".to_owned(),
+            to: Some("tern".to_owned()),
+            failed: None,
+            ms: 40_750,
+            steps: (steps.iter())
+                .map(|&(step, ms)| Took {
+                    step: step.to_owned(),
+                    ms,
+                })
+                .collect(),
+        }
+    }
+
+    /// The steps of a carry up to its answer, and all six.
+    const BEFORE_ANSWER: [(&str, u64); 5] = [
+        ("find", 40),
+        ("push", 5_200),
+        ("share", 900),
+        ("start", 310),
+        ("close", 2_300),
+    ];
+
+    /// Writes `said` as the file `named` in `folder`.
+    fn put(folder: &Path, named: &str, said: &Value) {
+        fs::create_dir_all(folder).expect("its folder");
+        fs::write(folder.join(named), said.to_string()).expect("the file");
+    }
+
+    /// A done file of `session` written at `at` whose handover took
+    /// 3,180 ms.
+    fn done(session: &str, at: &str) -> Value {
+        json!({"session": session, "at": at, "trees": ["since"], "timed": {"handover": {
+            "ms": 3_180,
+            "steps": [{"step": "session", "ms": 31}, {"step": "tree", "ms": 1_204},
+                      {"step": "tree", "ms": 40}, {"step": "scratch", "ms": 1_900}],
+        }}})
+    }
+
+    /// The file an arrival of `session` sent home at `at`, which
+    /// failed at its tree after 21,912 ms.
+    fn arrival(session: &str, at: &str) -> Value {
+        json!({"session": session, "at": at, "why": "its tree wasn't laid", "timed": {"arrive": {
+            "ms": 21_912,
+            "steps": [{"step": "wait", "ms": 16}, {"step": "tree", "ms": 21_870}],
+            "failed": "tree",
+        }}})
+    }
+
+    /// Each line of the files in `folder`, as JSON.
+    fn lines(folder: &Path) -> Vec<Value> {
+        let mut files: Vec<PathBuf> = (fs::read_dir(folder).into_iter().flatten().flatten())
+            .map(|file| file.path())
+            .filter(|file| file.is_file())
+            .collect();
+        files.sort();
+        (files.iter())
+            .flat_map(|file| {
+                let held = fs::read_to_string(file).expect("a file of lines");
+                let read: Vec<Value> = (held.lines())
+                    .map(|line| serde_json::from_str(line).expect("a JSON line"))
+                    .collect();
+                read
+            })
+            .collect()
+    }
+
+    /// What skiff laid for its maker of [`QUEST`], a carry a line.
+    fn laid(moves: &Moves) -> Vec<Value> {
+        lines(&moves.scratch.join("handover").join("outbox"))
+    }
+
+    #[test]
+    fn a_carrys_line_says_what_each_sessions_files_say_took_how_long() {
+        let dir = tempfile::tempdir().expect("a folder");
+        let mut moves = moves(dir.path(), &["s-one"], false);
+        put(
+            &moves.handover,
+            "s-one.done.json",
+            &done("s-one", "2026-11-28T20:00:05.25Z"),
+        );
+        let landed = moves.landed.clone().expect("where tern's files land");
+        put(
+            &landed,
+            "s-one.arrival.json",
+            &arrival("s-one", "2026-11-28T20:00:30Z"),
+        );
+        let answering = json!({"step": "answer", "state": "doing", "said": "waiting"});
+        moves.heard(&answering, || {
+            panic!("a machine nobody made lays nothing as its answer begins")
+        });
+        let record = record(&BEFORE_ANSWER);
+        moves.ended(&Log::at(dir.path().join("timings")), record.clone());
+        let kept = lines(&dir.path().join("timings"));
+        let [line] = kept.as_slice() else {
+            panic!("the carry is kept as one line: {kept:?}");
+        };
+        assert_eq!(
+            line["sessions"],
+            json!([{
+                "session": "s-one",
+                "asked": ASKED,
+                "told": 1_820,
+                "handover": {"ms": 3_180, "steps": [
+                    {"step": "session", "ms": 31}, {"step": "tree", "ms": 1_204},
+                    {"step": "tree", "ms": 40}, {"step": "scratch", "ms": 1_900},
+                ]},
+                "arrive": {"ms": 21_912, "failed": "tree", "steps": [
+                    {"step": "wait", "ms": 16}, {"step": "tree", "ms": 21_870},
+                ]},
+            }]),
+            "each act as its file says it, and the packing begun five seconds after the asking \
+             less the handover's own"
+        );
+        assert_eq!(line["by"], "node@skiff", "and who ordered it: {line}");
+        assert_eq!(
+            serde_json::from_value::<Record>(line.clone()).expect("a record"),
+            record,
+            "a reader of records alone reads the line as it did"
+        );
+        assert_eq!(laid(&moves), [json!(null); 0], "and nothing is laid");
+    }
+
+    #[test]
+    fn a_file_that_says_no_time_or_is_an_earlier_carrys_leaves_its_part_out() {
+        let dir = tempfile::tempdir().expect("a folder");
+        let sessions = ["s-plain", "s-older", "s-none", "../s-out", "s-ahead"];
+        let moves = moves(dir.path(), &sessions, false);
+        let landed = moves.landed.clone().expect("where tern's files land");
+        // Files with no `timed` key, as an older harness writes them.
+        let plain = json!({"session": "s-plain", "at": "2026-11-28T20:00:05Z"});
+        put(&moves.handover, "s-plain.done.json", &plain);
+        let arriving =
+            json!({"session": "s-plain", "at": "2026-11-28T20:00:09Z", "arriving": true});
+        put(&landed, "s-plain.arrival.json", &arriving);
+        // Files an earlier carry left.
+        put(
+            &moves.handover,
+            "s-older.done.json",
+            &done("s-older", "2026-11-28T19:59:59Z"),
+        );
+        put(
+            &landed,
+            "s-older.arrival.json",
+            &arrival("s-older", "2026-11-28T19:58:00Z"),
+        );
+        // Files a session named as no file of the folder would read.
+        put(
+            &moves.scratch.join("handover"),
+            "s-out.done.json",
+            &done("../s-out", "2026-11-28T20:00:05Z"),
+        );
+        // An arrival stamped by a clock half a minute behind.
+        put(
+            &landed,
+            "s-ahead.arrival.json",
+            &arrival("s-ahead", "2026-11-28T19:59:30Z"),
+        );
+        moves.ended(&Log::at(dir.path().join("timings")), record(&BEFORE_ANSWER));
+        let kept = lines(&dir.path().join("timings"));
+        let said = kept[0]["sessions"].as_array().expect("its sessions");
+        for (one, session) in said.iter().zip(sessions).take(4) {
+            assert_eq!(
+                one,
+                &json!({"session": session, "asked": ASKED}),
+                "a part no file of this carry says is left out, never a zero"
+            );
+        }
+        assert_eq!(
+            (said[4].get("handover"), &said[4]["arrive"]["ms"]),
+            (None, &json!(21_912)),
+            "an arrival stamped inside a minute before the asking is this carry's"
+        );
+    }
+
+    #[test]
+    fn a_step_is_kept_only_under_a_plain_name_and_an_act_only_so_long() {
+        let long = "x".repeat(NAME_MOST + 1);
+        let said = json!({"ms": 7, "failed": "its tree at /home/reef", "steps": [
+            {"step": "tree", "ms": 3},
+            {"step": "Tree of /home/reef", "ms": 2},
+            {"step": "notes"},
+            {"step": "place", "ms": "2"},
+            {"step": long, "ms": 1},
+            {"step": "a-2nd-tree", "ms": 1},
+        ]});
+        assert_eq!(
+            act(&said),
+            Some(Timed {
+                ms: 7,
+                steps: vec![
+                    Took {
+                        step: "tree".to_owned(),
+                        ms: 3
+                    },
+                    Took {
+                        step: "a-2nd-tree".to_owned(),
+                        ms: 1
+                    },
+                ],
+                failed: None,
+            }),
+            "a session writes the file, so only a step's plain name and whole milliseconds \
+             are kept"
+        );
+        let many: Vec<Value> = (0..150).map(|_| json!({"step": "tree", "ms": 1})).collect();
+        let kept = act(&json!({"ms": 150, "steps": many})).expect("an act");
+        assert_eq!(
+            kept.steps.len(),
+            STEPS_MOST,
+            "no more steps than a file says"
+        );
+        assert_eq!(
+            act(&json!({"steps": []})),
+            None,
+            "an act that says no time says nothing"
+        );
+    }
+
+    #[test]
+    fn a_machine_another_made_lays_its_carry_as_the_answer_begins_and_as_it_ends() {
+        let dir = tempfile::tempdir().expect("a folder");
+        let mut moves = moves(dir.path(), &["s-one"], true);
+        put(
+            &moves.handover,
+            "s-one.done.json",
+            &done("s-one", "2026-11-28T20:00:05.25Z"),
+        );
+        let pushing = json!({"step": "push", "state": "doing", "said": "waiting"});
+        moves.heard(&pushing, || {
+            panic!("nothing is laid before the answer step")
+        });
+        assert_eq!(laid(&moves), [json!(null); 0], "nothing yet");
+        let answering = json!({"step": "answer", "state": "doing", "said": "waiting"});
+        moves.heard(&answering, || record(&BEFORE_ANSWER));
+        let first = laid(&moves);
+        let [line] = first.as_slice() else {
+            panic!("laid as its sessions here have ended: {first:?}");
+        };
+        assert_eq!(
+            (
+                line["steps"].as_array().map(Vec::len),
+                &line["steps"][4]["step"],
+                &line["sessions"][0]["handover"]["ms"],
+                &line["from"]
+            ),
+            (Some(5), &json!("close"), &json!(3_180), &json!("skiff")),
+            "with the steps done by then and each handover: {line}"
+        );
+        moves.heard(&answering, || {
+            panic!("laid once as the answer begins, not at each wait it says")
+        });
+        let mut all = BEFORE_ANSWER.to_vec();
+        all.push(("answer", 32_000));
+        moves.ended(&Log::at(dir.path().join("timings")), record(&all));
+        assert_eq!(
+            laid(&moves),
+            lines(&dir.path().join("timings")),
+            "and laid over that as it ends: the one line its own log keeps"
+        );
+        assert_eq!(laid(&moves)[0]["steps"][5]["step"], "answer");
+    }
+
+    #[test]
+    fn a_quests_last_carries_are_laid_the_newest_last() {
+        let dir = tempfile::tempdir().expect("a folder");
+        let log = Log::at(dir.path().join("timings"));
+        let outbox = dir
+            .path()
+            .join("scratch")
+            .join(QUEST)
+            .join("handover/outbox");
+        fs::create_dir_all(&outbox).expect("the outbox");
+        fs::write(outbox.join(CARRIED), "no carry's line\n").expect("a file left there");
+        for minute in 0..=KEPT {
+            let mut moves = moves(dir.path(), &["s-one"], true);
+            let asked: jiff::Timestamp = ASKED.parse().expect("a time");
+            moves.asked = asked
+                .checked_add(jiff::SignedDuration::from_mins(
+                    i64::try_from(minute).expect("few"),
+                ))
+                .expect("a later time");
+            moves.ended(&log, record(&BEFORE_ANSWER));
+        }
+        let laid = lines(&outbox);
+        let asked: Vec<&str> = (laid.iter())
+            .filter_map(|line| line["sessions"][0]["asked"].as_str())
+            .collect();
+        assert_eq!(
+            asked.len(),
+            KEPT,
+            "the oldest is let go, and what was no line"
+        );
+        assert_eq!(
+            (asked[0], asked[KEPT - 1]),
+            ("2026-11-28T20:01:00.25Z", "2026-11-28T20:08:00.25Z"),
+            "the second carry first, the ninth last"
+        );
+    }
+
+    #[test]
+    fn nothing_is_laid_through_a_link_and_the_line_is_still_kept() {
+        let dir = tempfile::tempdir().expect("a folder");
+        let moves = moves(dir.path(), &["s-one"], true);
+        let elsewhere = dir.path().join("elsewhere");
+        fs::create_dir_all(&elsewhere).expect("a folder a session chose");
+        let handover = moves.scratch.join("handover");
+        fs::create_dir_all(&handover).expect("the handover");
+        std::os::unix::fs::symlink(&elsewhere, handover.join("outbox")).expect("a link");
+        let before = crate::lines::said().len();
+        moves.ended(&Log::at(dir.path().join("timings")), record(&BEFORE_ANSWER));
+        assert_eq!(
+            fs::read_dir(&elsewhere).expect("the folder").count(),
+            0,
+            "the node writes nothing where a session's link leads"
+        );
+        assert_eq!(
+            lines(&dir.path().join("timings")).len(),
+            1,
+            "its own line is kept"
+        );
+        let said = &crate::lines::said()[before..];
+        assert!(
+            said.iter()
+                .any(|line| line.contains("wasn't laid for this machine's maker")
+                    && line.ends_with("a link or no folder")),
+            "and its log says why nothing was laid: {said:?}"
+        );
+    }
+}
