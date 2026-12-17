@@ -11,8 +11,10 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createEventBus } from "@earendil-works/pi-coding-agent";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { askIn } from "../../../extensions/away-workflow/asking.ts";
 import { judgeEarlier } from "../../../extensions/away-workflow/earlier-ask.ts";
 import { hereWants } from "../../../extensions/away-workflow/here.ts";
+import type { RunSummary } from "../../../extensions/away-workflow/keep-going.ts";
 import { keptWants } from "../../../extensions/away-workflow/kept-wants.ts";
 import type { Earlier } from "../../../lib/internal/session/askings.ts";
 import {
@@ -40,6 +42,10 @@ const SETTLING = {
 	aborted: false,
 	earlierAsk: { lastText: `Two ways on.\n\n${NOW}`, endedAt: ASKED.getTime() },
 };
+/** The line that earlier reply asks on. */
+const ASKS = askIn(SETTLING.earlierAsk.lastText) ?? "";
+/** The words of the reply that first laid an ask out. */
+const LAID_OUT = "The store can open in either region.\n\nNeeds you: which?";
 
 let dir: string;
 beforeEach(() => {
@@ -75,13 +81,20 @@ function asking() {
 	};
 	const ctx = { sessionManager: { getSessionId: () => "sess-earlier" } };
 	const ends = (text: string) => here.settled(ctx as never, text);
-	/** The settling ends as its session rests: each reply is judged in turn. */
-	const settles = () => {
+	/**
+	 * The settling `ran` ends as its session rests: each reply is
+	 * judged in turn, none sent back first, as where the ask stood
+	 * already or settling first is off.
+	 */
+	const judges = (ran: RunSummary = SETTLING) => {
 		const by = { sendBack: () => false, log: () => undefined };
-		judgeEarlier(here, ctx as never, SETTLING, by);
-		ends(SETTLING.lastText);
+		judgeEarlier(here, ctx as never, ran, by);
 	};
-	return { wants, here, told, ended, marked, ends, settles };
+	const settles = (ran: RunSummary = SETTLING) => {
+		judges(ran);
+		ends(ran.lastText);
+	};
+	return { wants, here, told, ended, marked, ends, judges, settles };
 }
 
 describe("words written to an asking that gave way to another ask", () => {
@@ -150,8 +163,34 @@ describe("words written to an asking that gave way to another ask", () => {
 		},
 	);
 
+	// The earlier reply ended before they wrote, so it answers no line
+	// of theirs: it says nothing anew of an ask that stood already.
+	it("leave an ask that stood, which a reply before them ended on again, with the words that first laid it out", () => {
+		const { wants, here, settles } = asking();
+		wants.say("question", ASKS, ASKED, LAID_OUT);
+
+		here.wrote(SETTLING.earlierAsk.endedAt + 1_000, true, false, to);
+		settles();
+
+		expect(wants.standing("question"), "as first laid out").toMatchObject({
+			said: ASKS,
+			asked: LAID_OUT,
+		});
+	});
+
+	it("are answered by the reply to them, not by one that ended before they came", () => {
+		const { here, judges } = asking();
+
+		const wroteAt = SETTLING.earlierAsk.endedAt + 1_000;
+		here.wrote(wroteAt, true, false, to);
+		judges();
+
+		const answers = here.passed(wroteAt + 1_000);
+		expect(answers, "their line still awaits its reply").toBe(true);
+	});
+
 	it("leave a block a reply before them ended on to be said, too", () => {
-		const { here } = asking();
+		const { wants, here, settles } = asking();
 		const endedAt = SETTLING.earlierAsk.endedAt;
 		const ran = {
 			lastText: SETTLING.lastText,
@@ -161,8 +200,11 @@ describe("words written to an asking that gave way to another ask", () => {
 		};
 
 		here.wrote(endedAt + 1_000, true, false, to);
+		settles(ran);
 
-		expect(here.earlierBlocked(ran), "the block is judged").toBeDefined();
+		expect(wants.standing("blocked"), "the block is said").toMatchObject({
+			said: BLOCK,
+		});
 	});
 });
 
