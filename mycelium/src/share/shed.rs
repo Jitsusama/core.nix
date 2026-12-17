@@ -1,38 +1,123 @@
 //! What a node asks of the account its machine's sessions run as, of
 //! an ended quest's scratch: `pi-carry shed`.
 //!
-//! A stand-in that asks nothing, so the cases of the asking can be
-//! read against it: the asking itself is the commit after this one.
+//! On a machine whose sessions run as another account than its node,
+//! a folder a session made for itself alone is one the node can
+//! neither enter nor make writable, and a temporary folder kept apart
+//! from the scratches is one it can't see. So once the node's own
+//! taking of an ended quest's scratch has ended, the scratch gone,
+//! absent or stuck, it asks that account to take what is left, by
+//! the quest's id and never a path. The node stays the judge: it
+//! asks only of a quest it found ended at both ends of a link, and
+//! believes an answer only of its own scratch of that quest.
+//!
+//! Asks go one at a time, on a thread of their own, so no link waits
+//! on one and many quests ending together start one program at a
+//! time. An ask is kept in memory alone: a node that starts afresh
+//! asks of no quest it stopped sharing before.
 
+#[cfg(test)]
+use std::cell::RefCell;
+use std::collections::VecDeque;
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::process::Command;
-use std::sync::Arc;
-use std::time::Duration;
+use std::process::{Command, Stdio};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError};
+use std::thread;
+use std::time::{Duration, Instant};
+
+use serde::Deserialize;
 
 /// How long after an answer that a scratch stays, or that its removal
-/// is unfinished, it is asked of again.
+/// is unfinished, it is asked of again: as long as the node's own
+/// taking waits on a scratch in use.
 pub const ASKED_AGAIN: Duration = Duration::from_secs(60);
 
 /// How many times a quest's scratch is asked of before it is said to
-/// stay.
+/// stay and left to the machine's own sweep.
 pub const ASKED_AT_MOST: u32 = 5;
 
-/// Has nothing ask through `sheds`, in this stand-in.
+/// How many characters of the reason the program gives the log says.
+const WHY_SAID: usize = 300;
+
+/// The asking this node does, where its machine's sessions run as
+/// another account: set once, as the node starts.
+static HERE: OnceLock<Arc<Sheds>> = OnceLock::new();
+
+/// Has this node ask `program`, the `pi-carry` that runs as the
+/// account its machine's sessions run as, to shed each ended quest.
+/// The first call stands.
+pub fn asked_through(program: impl Into<PathBuf>) {
+    let _ = HERE.set(Sheds::new(program));
+}
+
+/// The asking this node does, and none on a machine whose node and
+/// sessions are one account, where the node's own taking is all.
+#[cfg(not(test))]
+pub(crate) fn here() -> Option<Arc<Sheds>> {
+    HERE.get().cloned()
+}
+
+#[cfg(test)]
+thread_local! {
+    /// The asking a case gives the exchanges its own thread runs.
+    static IN_CASE: RefCell<Option<Arc<Sheds>>> = const { RefCell::new(None) };
+}
+
+/// The asking a case gave its own thread, and none otherwise: a
+/// case's node asks no program of the machine that runs it.
+#[cfg(test)]
+pub(crate) fn here() -> Option<Arc<Sheds>> {
+    IN_CASE.with(|given| given.borrow().clone())
+}
+
+/// Has the exchanges this case's thread runs ask through `sheds`,
+/// for as long as what it returns is held.
 #[cfg(test)]
 #[must_use]
 pub(crate) fn in_this_case(sheds: &Arc<Sheds>) -> InCase {
-    let _ = sheds;
+    IN_CASE.with(|given| *given.borrow_mut() = Some(Arc::clone(sheds)));
     InCase
 }
 
-/// A case's asking, which ends with it.
+/// A case's asking, which ends with it: a thread that runs a case
+/// after this one asks through nothing.
 #[cfg(test)]
 pub(crate) struct InCase;
 
-/// The asks of `pi-carry shed` a node makes.
+#[cfg(test)]
+impl Drop for InCase {
+    fn drop(&mut self) {
+        IN_CASE.with(|given| *given.borrow_mut() = None);
+    }
+}
+
+/// The asks of `pi-carry shed` a node makes, and those that wait.
 pub struct Sheds {
     program: PathBuf,
+    waiting: Mutex<Waiting>,
+    /// Whether the log said that the program didn't run, or can't
+    /// shed: said once, since every ask after would say the same.
+    unrun: AtomicBool,
+}
+
+/// The asks yet to make, and whether a thread makes them.
+#[derive(Default)]
+struct Waiting {
+    asks: VecDeque<Ask>,
+    draining: bool,
+    #[cfg(test)]
+    drain: Option<thread::JoinHandle<()>>,
+}
+
+/// One quest's scratch to ask of.
+struct Ask {
+    id: String,
+    scratch: PathBuf,
+    /// How many times it has been asked of.
+    tried: u32,
+    due: Instant,
 }
 
 /// What follows an ask.
@@ -44,32 +129,237 @@ pub(crate) enum Next {
     Again(Duration),
 }
 
+/// A line `pi-carry shed` prints, each word read as the text or
+/// number it is and as nothing where it is anything else.
+#[derive(Deserialize, Default)]
+struct Line {
+    #[serde(default, deserialize_with = "text")]
+    kind: Option<String>,
+    #[serde(default, deserialize_with = "text")]
+    path: Option<String>,
+    #[serde(default, deserialize_with = "text")]
+    did: Option<String>,
+    #[serde(default, deserialize_with = "text")]
+    why: Option<String>,
+    #[serde(default, deserialize_with = "number")]
+    bytes: Option<u64>,
+}
+
+/// The text `said` is, and none where it is anything else.
+fn text<'de, D: serde::Deserializer<'de>>(said: D) -> Result<Option<String>, D::Error> {
+    crate::heard::word(said).map(|said| said.as_str().map(str::to_owned))
+}
+
+/// The whole number `said` is, and none where it is anything else.
+fn number<'de, D: serde::Deserializer<'de>>(said: D) -> Result<Option<u64>, D::Error> {
+    crate::heard::word(said).map(|said| said.as_u64())
+}
+
 impl Sheds {
-    /// The asking of `program`.
+    /// The asking of `program`, with nothing waiting.
     #[must_use]
     pub fn new(program: impl Into<PathBuf>) -> Arc<Self> {
-        let program = program.into();
-        Arc::new(Self { program })
+        Arc::new(Self {
+            program: program.into(),
+            waiting: Mutex::default(),
+            unrun: AtomicBool::new(false),
+        })
     }
 
-    /// Asks nothing of quest `id`'s scratch, in this stand-in.
+    fn waiting(&self) -> MutexGuard<'_, Waiting> {
+        self.waiting.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// Asks of quest `id`'s scratch, `scratch` on this machine, once
+    /// the asks before it are made: on a thread of its own, started
+    /// where none makes them. One already waiting is asked of once.
     pub(crate) fn ask(self: &Arc<Self>, id: &str, scratch: &Path) {
-        let _ = (&self.program, id, scratch);
-    }
-
-    /// Asks nothing and says nothing, in this stand-in.
-    pub(crate) fn asked(&self, id: &str, scratch: &Path, tried: u32) -> Next {
-        let _ = (&self.program, id, scratch);
-        if tried > ASKED_AT_MOST {
-            Next::Again(ASKED_AGAIN)
-        } else {
-            Next::Done
+        let mut waiting = self.waiting();
+        if waiting.asks.iter().any(|ask| ask.id == id) {
+            return;
+        }
+        waiting.asks.push_back(Ask {
+            id: id.to_owned(),
+            scratch: scratch.to_owned(),
+            tried: 0,
+            due: Instant::now(),
+        });
+        if waiting.draining {
+            return;
+        }
+        let sheds = Arc::clone(self);
+        let drain = thread::Builder::new()
+            .name("shed".to_owned())
+            .spawn(move || sheds.drain());
+        match drain {
+            Ok(drain) => {
+                waiting.draining = true;
+                #[cfg(test)]
+                {
+                    waiting.drain = Some(drain);
+                }
+                // It ends by itself once nothing waits, so nothing joins it.
+                #[cfg(not(test))]
+                drop(drain);
+            }
+            Err(error) => {
+                waiting.asks.clear();
+                said!(
+                    "no thread could be started to ask the account this machine's sessions \
+                     run as to take {id}'s scratch away, so that scratch is asked of no \
+                     more: {error}"
+                );
+            }
         }
     }
 
-    /// Waits on nothing, in this stand-in.
+    /// Makes each waiting ask, the one due soonest first, until none
+    /// waits.
+    fn drain(&self) {
+        loop {
+            let mut ask = {
+                let mut waiting = self.waiting();
+                let soonest = (0..waiting.asks.len()).min_by_key(|at| waiting.asks[*at].due);
+                let Some(ask) = soonest.and_then(|at| waiting.asks.remove(at)) else {
+                    waiting.draining = false;
+                    return;
+                };
+                ask
+            };
+            thread::sleep(ask.due.saturating_duration_since(Instant::now()));
+            ask.tried += 1;
+            if let Next::Again(after) = self.asked(&ask.id, &ask.scratch, ask.tried) {
+                ask.due = Instant::now() + after;
+                self.waiting().asks.push_back(ask);
+            }
+        }
+    }
+
+    /// Asks the program to shed quest `id`, whose scratch on this
+    /// machine is `scratch`, for the `tried`th time, says in the log
+    /// what came of it where that is more than a scratch already gone,
+    /// and answers what follows. What the program says is believed
+    /// only of `scratch` itself.
+    pub(crate) fn asked(&self, id: &str, scratch: &Path, tried: u32) -> Next {
+        let ran = Command::new(&self.program)
+            .args(["shed", id])
+            .stdin(Stdio::null())
+            .stderr(Stdio::null())
+            .output();
+        let ran = match ran {
+            Ok(ran) => ran,
+            Err(error) => {
+                self.unrun_said(&format!(
+                    "pi-carry didn't run to take {id}'s scratch away as the account this \
+                     machine's sessions run as: {error}"
+                ));
+                return Next::Done;
+            }
+        };
+        if matches!(ran.status.code(), Some(2 | 64)) {
+            self.unrun_said(&format!(
+                "pi-carry here can't take {id}'s scratch away as the account this machine's \
+                 sessions run as: it answered `shed` as an ask made wrongly"
+            ));
+            return Next::Done;
+        }
+        let said = String::from_utf8_lossy(&ran.stdout);
+        let of = |kind: &str| {
+            let mut lines = said.lines().filter_map(line_of);
+            lines.rfind(|line| line.kind.as_deref() == Some(kind))
+        };
+        let Some(line) = of("scratch") else {
+            let why = why_said(of("failed").and_then(|line| line.why));
+            said!(
+                "the account this machine's sessions run as was asked to take {id}'s \
+                 scratch here away, and said nothing of it: {why}"
+            );
+            return Next::Done;
+        };
+        let path = line.path.clone().unwrap_or_default();
+        if !same(Path::new(&path), scratch) {
+            said!(
+                "the account this machine's sessions run as answered of {path:?} where it \
+                 was asked of {id}'s scratch at {}, so nothing it said is believed",
+                scratch.display()
+            );
+            return Next::Done;
+        }
+        let stays = |why: Option<String>| {
+            let why = why_said(why);
+            let times = if tried == 1 {
+                "once".to_owned()
+            } else {
+                format!("{tried} times")
+            };
+            said!(
+                "{id}'s scratch at {} stays, though the account this machine's sessions \
+                 run as was asked {times} to take it away, and is asked no more: {why}",
+                scratch.display()
+            );
+            Next::Done
+        };
+        match line.did.as_deref() {
+            Some("gone") => Next::Done,
+            Some("let go") => {
+                said!(
+                    "{id}'s scratch here, which this node couldn't empty, is taken away by \
+                     the account this machine's sessions run as: {} bytes",
+                    line.bytes.unwrap_or_default()
+                );
+                Next::Done
+            }
+            Some("listed") if tried < ASKED_AT_MOST => Next::Again(Duration::ZERO),
+            Some("stays" | "kept") if tried < ASKED_AT_MOST => Next::Again(ASKED_AGAIN),
+            _ => stays(line.why),
+        }
+    }
+
+    /// Says `line` in the log, the first time alone.
+    fn unrun_said(&self, line: &str) {
+        if !self.unrun.swap(true, Ordering::Relaxed) {
+            said!("{line}; said once, until this node starts afresh");
+        }
+    }
+
+    /// Waits until no ask waits and the thread that made them ended.
     #[cfg(test)]
-    pub(crate) fn rests(&self) {}
+    pub(crate) fn rests(&self) {
+        loop {
+            let drain = self.waiting().drain.take();
+            let Some(drain) = drain else { return };
+            drain.join().expect("the asks are made");
+        }
+    }
+}
+
+/// The reason the program gave, as the log says it: its first
+/// [`WHY_SAID`] characters, or that it gave none.
+fn why_said(why: Option<String>) -> String {
+    let why = why.unwrap_or_else(|| "it gave no reason".to_owned());
+    why.chars().take(WHY_SAID).collect()
+}
+
+/// The line `said` is, where it reads as one.
+fn line_of(said: &str) -> Option<Line> {
+    serde_json::from_str(said).ok()
+}
+
+/// Whether `path`, as the program names a scratch, is `scratch`: the
+/// same name in the same folder, each folder read as what it leads
+/// to, since the program may name a link's end and the scratch itself
+/// may be gone.
+fn same(path: &Path, scratch: &Path) -> bool {
+    if path == scratch {
+        return true;
+    }
+    let within = |path: &Path| {
+        // A folder that can't be read through is no folder to hold
+        // another against, so such a path is the same as nothing.
+        let folder = fs::canonicalize(path.parent()?).ok()?;
+        Some((folder, path.file_name()?.to_owned()))
+    };
+    within(path).is_some_and(|said| Some(said) == within(scratch))
 }
 
 /// A `pi-carry` in `dir` that writes down what it is given, a line

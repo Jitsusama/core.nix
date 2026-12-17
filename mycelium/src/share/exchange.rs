@@ -27,7 +27,7 @@ use super::aside::{
 };
 use super::clones::{Clone, Cloning};
 use super::disk::{BESIDE_AT_MOST, Locked, Put, local};
-use super::ended::{Processes, Removal, Users, take_away_keeping_aside};
+use super::ended::{Processes, Users};
 use super::landed::{WEIGHED_BYTES, WEIGHED_PLACES, Weighed};
 use super::ledger::{
     Entry, Held, Ledger, Ledgers, Scan, Sight, Unseen, clock, is_quest, key_of, lasting,
@@ -71,6 +71,7 @@ mod passed_by;
 mod quest_looked;
 mod removed;
 mod rests;
+mod scratch_swept;
 mod session_sent;
 mod session_shared;
 mod spent;
@@ -7059,51 +7060,6 @@ impl Exchange {
             held.keep()?;
         }
         Ok(())
-    }
-
-    /// Takes ended quest `id`'s scratch away on this machine, as
-    /// concluding it did where it ended, saying whether it is gone, but
-    /// for this machine's own copies moved aside in it before it was
-    /// shared, which are kept ([`take_away_keeping_aside`]). One a
-    /// process works inside is let be, and tried again a minute on, with
-    /// the quest still shared meanwhile; one that can't be removed is left
-    /// and said, since trying again won't help.
-    fn swept(&mut self, id: &str) -> bool {
-        if self
-            .sweep_again
-            .get(id)
-            .is_some_and(|again| Instant::now() < *again)
-        {
-            return false;
-        }
-        let scratch = self.places.scratch.join(id);
-        match take_away_keeping_aside(&scratch, self.users.as_ref()) {
-            Removal::Removed => {
-                said!("{id} has ended, so its scratch here is taken away");
-            }
-            Removal::Kept(kept) => {
-                let kept: Vec<String> =
-                    kept.iter().map(|path| path.display().to_string()).collect();
-                said!(
-                    "{id} has ended, so its scratch here is taken away, but for this machine's own copies moved aside before it was shared, kept at {}",
-                    kept.join(", ")
-                );
-            }
-            Removal::Absent => {}
-            Removal::InUse => {
-                self.sweep_again
-                    .insert(id.to_owned(), Instant::now() + SWEEP_AGAIN);
-                return false;
-            }
-            Removal::Stuck(error) => {
-                said!(
-                    "{id} has ended, but its scratch at {} couldn't be taken away: {error}",
-                    scratch.display()
-                );
-            }
-        }
-        self.sweep_again.remove(id);
-        true
     }
 
     /// Whether this end leaves a copy of file `key` written apart to
