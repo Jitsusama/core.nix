@@ -235,6 +235,34 @@ fn a_seed_left_out_for_its_words_says_the_id_went_with_it() {
     );
 }
 
+// A lane a worker's session sprouts is handed a seed only to carry
+// the id, so where that seed is left out the lane is the one naming
+// no id: no command of a sprout's own is written for it, and what
+// was left out says why the seed went and that the id went with it.
+#[test]
+fn a_lane_whose_seed_is_left_out_has_no_command_and_says_the_id_went() {
+    let long = "a".repeat(SEED_MOST + 1);
+    let (command, left_out) = Sprouted::lane_made_under(("4UHC5Q", None), &long, None, UNDER);
+
+    assert!(
+        command.is_none(),
+        "words too long for a seed leave the lane no sprout's command"
+    );
+    assert_eq!(
+        left_out,
+        [
+            format!(
+                "its seed is left out, its id with it: {} UTF-16 units of words, past the \
+                 {SEED_MOST} a session reads, so its first words alone make the quest, and a \
+                 session of it started again can't tell it made one",
+                SEED_MOST + 1
+            ),
+            goes_with_its_seed(UNDER),
+        ],
+        "and what that leaves says why the seed went and that the id went too"
+    );
+}
+
 // A seed left out for what its session was told after says the same
 // of the id it held.
 #[test]
