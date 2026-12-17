@@ -1,0 +1,176 @@
+/**
+ * A sprout names the id its session makes its hypha under, where its
+ * asker minted one, and its answer says where that id never went.
+ *
+ * The person, 9 December 2026: "please give me the cell id of the
+ * cell created so i can follow along". A cell's address is its
+ * hypha's tag, so an asker that mints the id can say the address as
+ * it asks, but only where the id reached the session: a node from
+ * before the key is asked once more without it, which mycelium says
+ * as it asks, and a mycelium from before the flag refuses it unasked.
+ */
+
+import { describe, expect, it } from "vitest";
+import { sproutSeedFrom } from "../../../lib/internal/quest/sessions/sprout-seed.ts";
+import { type Ran, sprout, sproutArguments } from "../../../lib/mesh/sprout.ts";
+import { SEED_HOLDS } from "../../../lib/mesh/sprout-left-out.ts";
+import { inTurn, STARTED } from "./support/sprout.ts";
+
+const ID = "QEST-20261217-0SPREY";
+
+/** A sprout whose asker minted the id its hypha is made under. */
+const MINTED = { words: "brew tea", madeAs: ID };
+
+const started: Ran = { code: 0, stdout: `${STARTED}\n`, stderr: "" };
+
+/**
+ * How a mycelium from before the flag refused it, by the bytes one
+ * wrote on 17 December 2026: its own mark and code, and a tip naming
+ * the flag it does take.
+ */
+const drawn: Ran = {
+	code: 64,
+	stdout: "",
+	stderr:
+		"\u2715 unexpected argument '--quest-as' found tip: a similar argument exists: '--quest'\n  try  mycelium sprout --help\n",
+};
+
+/** How clap's bare refusal says the same. */
+const bare: Ran = {
+	code: 2,
+	stdout: "",
+	stderr:
+		"error: unexpected argument '--quest-as' found\n\nUsage: mycelium sprout [OPTIONS] [WORDS]...\n",
+};
+
+/** What mycelium says as it asks a node from before the key once more. */
+const NODE_BEFORE =
+	"mycelium sprout: the node here is from before a sprout said the id its hypha is made under, so it is asked once more without it: its session makes that hypha under an id of its own\n";
+
+/** Whether each run was asked with the id. */
+const named = (asked: readonly { args: readonly string[] }[]): boolean[] =>
+	asked.map((one) => one.args.includes(`--quest-as=${ID}`));
+
+describe("the id a sprout names for its session's hypha", () => {
+	it("goes as a flag of its own, after the start's name and ahead of its needs", () => {
+		expect(
+			sproutArguments({
+				...MINTED,
+				once: "sprout-17-4bca",
+				needs: ["cloud"],
+				behind: true,
+			}),
+		).toEqual([
+			"sprout",
+			"-o",
+			"json",
+			"--once=sprout-17-4bca",
+			`--quest-as=${ID}`,
+			"--need=cloud",
+			"--behind",
+			"--",
+			"brew tea",
+		]);
+	});
+
+	it("is left out where its asker minted none", () => {
+		expect(sproutArguments({ words: "brew tea" }).join(" ")).not.toMatch(
+			/--quest-as/u,
+		);
+	});
+
+	it("is said to have gone where mycelium and its node took it", async () => {
+		const { run, asked } = inTurn([started]);
+
+		const answer = await sprout(MINTED, "/", run);
+
+		expect(answer.ok).toBe(true);
+		expect(answer).not.toHaveProperty("madeAsUnsaid");
+		expect(named(asked)).toEqual([true]);
+	});
+
+	it("is said to have gone nowhere where mycelium asked its node once more without it", async () => {
+		const { run, asked } = inTurn([{ ...started, stderr: NODE_BEFORE }]);
+
+		const answer = await sprout(MINTED, "/", run);
+
+		expect(answer).toMatchObject({ ok: true, madeAsUnsaid: true });
+		expect(asked, "mycelium asks again itself").toHaveLength(1);
+	});
+
+	it.each([
+		["as mycelium draws it", drawn],
+		["as clap says it bare", bare],
+	])(
+		"is asked again without, where this machine's mycelium refuses the flag %s",
+		async (_how, refusal) => {
+			const { run, asked } = inTurn([refusal, started]);
+
+			const answer = await sprout(MINTED, "/", run);
+
+			expect(answer).toMatchObject({ ok: true, madeAsUnsaid: true });
+			expect(named(asked)).toEqual([true, false]);
+			expect(asked[1]?.args.at(-1)).toBe("brew tea");
+		},
+	);
+
+	it("is asked again without each word a mycelium from before both refuses", async () => {
+		const { run, asked } = inTurn([
+			drawn,
+			{
+				code: 64,
+				stdout: "",
+				stderr: "\u2715 unexpected argument '--behind' found\n",
+			},
+			started,
+		]);
+
+		const answer = await sprout({ ...MINTED, behind: true }, "/", run);
+
+		expect(answer).toMatchObject({
+			ok: true,
+			madeAsUnsaid: true,
+			behindUnsaid: true,
+		});
+		expect(named(asked)).toEqual([true, false, false]);
+		expect(asked.map((one) => one.args.includes("--behind"))).toEqual([
+			true,
+			true,
+			false,
+		]);
+	});
+
+	it("says nothing of where the id went of a sprout that named none", async () => {
+		const { run } = inTurn([{ ...started, stderr: NODE_BEFORE }]);
+
+		const answer = await sprout({ words: "brew tea" }, "/", run);
+
+		expect(answer.ok).toBe(true);
+		expect(answer).not.toHaveProperty("madeAsUnsaid");
+	});
+
+	// A start of words past it names no id, so the two must agree.
+	it("reaches a session whose words run to the most its seed's reader takes", () => {
+		const seed = (words: string) =>
+			sproutSeedFrom(JSON.stringify({ v: 1, words, quest_as: ID }));
+
+		expect(seed("w".repeat(SEED_HOLDS))?.under).toBe(ID);
+		expect(seed("w".repeat(SEED_HOLDS + 1))).toBeUndefined();
+	});
+
+	it("is not asked again where the node refused the start for another reason", async () => {
+		const { run, asked } = inTurn([
+			{
+				code: 1,
+				stdout: '{"Err":"skiff makes no quest under \\"QEST\\""}\n',
+				stderr: "",
+			},
+			started,
+		]);
+
+		const answer = await sprout(MINTED, "/", run);
+
+		expect(answer.ok, "the node's refusal stands").toBe(false);
+		expect(asked).toHaveLength(1);
+	});
+});
