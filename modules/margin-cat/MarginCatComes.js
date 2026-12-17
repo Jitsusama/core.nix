@@ -48,7 +48,7 @@ const SCOUTS = 400;
 // the screen, he jumps up and down from the top"). His desk's half,
 // 451 pixels, is within both; past either, a third alone on his laptop
 // and on his desk, it drops yet.
-const BOUND = { most: 500, frames: 48 };
+const BOUND = { most: 502, frames: 54 };
 
 // Whether it can come in behind her, her square at `place` on her way
 // to her seat to be, the ledge laid `at` it (as Letters.laid takes it):
