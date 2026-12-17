@@ -1798,7 +1798,17 @@ own word of a reason its `whyKept` gave) is logged the same and
 remembered by nothing, so the next run asks of the tree again
 (`keep-waits.ts`): a provider that reads a few trees a run answers
 the rest so, and on 11 December 24 snapshots told once to wait were
-never asked of again. They go last, oldest
+never asked of again. One whose record
+names no holder is judged the same way, as a git snapshot's is, and
+its line says "its record naming no holder": kept for that alone it
+stood for good and no line of any run named it, as a session on a
+Mac read of one hypha's snapshots on 16 December. Where a folder has
+several records the line is read off one that names a holder, if any
+does. Should its removal fail with the tree standing, its record
+names whoever tried: the sweeping process, or in a host the
+conversation the sweep ran in, which then lists the snapshot among its
+own until it closes. The ended rules judge it once that has ended.
+They go last, oldest
 first, with a share of their own as large as the others' together,
 and `idleProvidedLeft` says how many a run left.
 

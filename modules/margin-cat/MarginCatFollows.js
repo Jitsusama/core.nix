@@ -17,6 +17,7 @@
 .pragma library
 .import "MarginCatLetters.js" as Letters
 .import "MarginCatMail.js" as Mail
+.import "MarginCatRests.js" as Rests
 .import "MarginCatRounds.js" as Rounds
 .import "MarginCatTrots.js" as Trots
 
@@ -265,7 +266,7 @@ function jumps(to, steps, gaps, bears) {
                 x: from - Math.round((ground * (frame + 1)) / frames),
                 y: Math.min(Math.round(4 * high * share * (1 - share)), room + LEAPS.clear) });
         });
-        const down = Rounds.held(to, Rounds.AIRS.lands,
+        const down = Rounds.held(to, Rests.spread(to, Rounds.AIRS.lands, 1),
             { pose: landed.lands, x: land, facing, jaws: landed.jaws.lands });
         // One drawing of its gallop's before and after, the one it was in.
         const up = run.slice(0, off);
@@ -283,7 +284,7 @@ function jumps(to, steps, gaps, bears) {
 }
 
 // It stands with its bag on and watches her go, `frames` long, its
-// tail wagging now and then so it's never a dead hold (Mail.halts).
+// tail wagging now and then so it's never a dead hold (Rests.halts).
 function watches(to, frames) {
     let left = frames;
     while (left > 0) {
@@ -292,7 +293,7 @@ function watches(to, frames) {
         Mail.show(to, still, "follows", {});
         left -= still;
         if (left >= wag) {
-            Mail.halts(to, "follows", {});
+            Rests.halts(to, "follows", {});
             left -= wag;
         }
     }
@@ -407,13 +408,14 @@ function runs(to, chase) {
         to.steps.push({ ms: Trots.lasts(way), beat: "follows", way, bears, past: 1,
             stands: Mail.copied(to.now), rest: false });
     }
-    Mail.halts(to, "hails", {});
+    Rests.halts(to, "hails", {});
     to.steps[to.steps.length - 1].rest = true;
 }
 
 // Its run after her cut short where it `stands`, a drawing of its run
 // on her ground, as she changes her mind: stood there, through its
-// gather where it galloped, and its hail, where the script may stop, so
+// gather where it galloped, with no wag, since she isn't there to
+// hail, where the script may stop, so
 // it's set after her anew from where it is and never runs on, past her,
 // to a seat she isn't bound for (Joel, 2026-12-15: "follow after the
 // kitty"). It's drawn past her top's end yet, wherever that leaves it,
@@ -431,7 +433,6 @@ function stops(stands, at) {
     }
     Rounds.stood(to, x, faces);
     Mail.show(to, Mail.HELD.stands, "hails", {});
-    Mail.halts(to, "hails", {});
     to.now.puppy.past = 1;
     for (const step of to.steps) {
         step.stands.puppy.past = 1;

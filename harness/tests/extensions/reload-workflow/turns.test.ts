@@ -148,6 +148,8 @@ async function behind({
 			env: {},
 			quietMs: QUIET_MS,
 			spreadMs,
+			// No rest: these cases are about the machine's turns alone.
+			restMs: 0,
 			extensions,
 			startedAt,
 			...(settleMs === undefined ? {} : { settleMs }),

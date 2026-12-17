@@ -44,7 +44,7 @@ import {
 	unreadRostersSaid,
 } from "../session/host-holds.ts";
 import { type RecordedTree, recordedTrees } from "../work-records.ts";
-import { type CarriedAbove, readmesAboveHere } from "./above.ts";
+import { type CarriedAbove, readmesAboveHere, type WhyStays } from "./above.ts";
 import { messageOf } from "./message.ts";
 import { continuedSessions, neverRan } from "./session-logs.ts";
 
@@ -98,7 +98,10 @@ export interface QuestHere {
 	 * checkout stands in (tree-place.ts's `checkoutFolder`).
 	 */
 	readonly trees: readonly string[];
-	/** The README of each quest above it, the nearest first (above.ts). */
+	/**
+	 * The README of each quest above it that may leave this machine,
+	 * the nearest first (above.ts).
+	 */
 	readonly above: readonly CarriedAbove[];
 }
 
@@ -114,6 +117,13 @@ export interface Stores {
 	readonly sessionStore: string;
 	/** The quests' scratches, beside which an earlier carry's copies lie. */
 	readonly workspaces: string;
+	/**
+	 * What is asked of each README above it before it leaves this
+	 * machine (above-realm.ts's `aboveStaysHere`), or nothing on a
+	 * machine made to work. Said by every caller, so none takes a README
+	 * off a machine nothing made for want of having thought of it.
+	 */
+	readonly aboveStays: WhyStays | undefined;
 }
 
 /** How a session's pi is asked after; real processes unless a test says. */
@@ -190,7 +200,12 @@ export function questHere(
 		sessions,
 		held: recordedTrees(stores.treeRecords),
 		trees: listedHere(readme),
-		above: readmesAboveHere(stores.quests, stores.workspaces, quest),
+		above: readmesAboveHere(
+			stores.quests,
+			stores.workspaces,
+			quest,
+			stores.aboveStays,
+		),
 	};
 }
 

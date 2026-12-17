@@ -119,9 +119,13 @@ Singleton {
     // his looks just now or left them with its machine's link, so a redial makes no row
     // of a look that had none. Each says for how many `seconds` it rides that redial,
     // weighed on the thing as the daemon serves it, which the row is made by: the copy
-    // `beside` hands on may have lost the answers it is reached by.
+    // `beside` hands on may have lost the answers it is reached by. One that asks nothing
+    // beside a first, as most do, is passed over before its look is read: this is asked
+    // of every session at each move of any.
     function besideOf(session) {
         const through = Sessions.standingThrough(session);
+        if (!through.some(one => one?.beside === true))
+            return [];
         const led = ForYouAsks.ledByLook(session);
         const laid = led !== null && LookWants.look(led) !== null ? led.presence.wants : null;
         return ForYouAsks.beside(through, session.presence, laid)
@@ -193,8 +197,20 @@ Singleton {
     // first ask only shows him something, or is put off, isn't among those wanting,
     // and For You's own row said nothing waits while a question of its own did.
     // Counted with the rest before what he took out is taken off, which counts them.
-    readonly property int beside: Sessions.running.concat(Sessions.parked)
-        .reduce((sum, session) => sum + besideOf(session).length, 0)
+    readonly property int beside: besideEach.length
+    // Each of them beside its session, { session, one }, in the sessions' order: the one
+    // list their count here and For You's rows of them both read, so a session's move
+    // asks each session once. Each had asked every session itself, twice at each move of
+    // any: 29 of the 99 ms ten moves among 170 sessions took in the keys lab
+    // (2026-12-16).
+    readonly property var besideEach: {
+        const each = [];
+        for (const session of Sessions.running.concat(Sessions.parked)) {
+            for (const one of besideOf(session))
+                each.push({ session, one });
+        }
+        return each;
+    }
     // What sessions asked that the agents daemon keeps while each is unheard
     // (Sessions.unheardAsks), each a row of its own in For You made of its record
     // (launcher/Now.qml's unheardRow), so each counts as one: no session stands

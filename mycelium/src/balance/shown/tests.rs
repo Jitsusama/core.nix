@@ -1694,6 +1694,7 @@ fn three_packing() -> Pack {
             sessions: 2,
             cores: 96,
             cores_taken: 4.0,
+            in_hand: Some(0),
         }),
         verdict: Some(Verdict::OneFewer),
         ..Pack::default()
@@ -1725,7 +1726,7 @@ const THOSE: &str = "the 3 machines that cost money and take work";
 // reading a line of JSON.
 #[test]
 fn the_machines_that_cost_money_say_whether_they_pack() {
-    use super::super::{Emptiest, Pack, Verdict};
+    use super::super::{Pack, Verdict};
     let three = three_packing();
     let shown = packing(three.clone());
     let fewer = format!(
@@ -1752,12 +1753,8 @@ fn the_machines_that_cost_money_say_whether_they_pack() {
     // One session is one, and a name that couldn't be a machine's is
     // said in quotes, with nothing a terminal would act on.
     let mut one_held = three.clone();
-    one_held.emptiest = Some(Emptiest {
-        machine: "te\x1b[31mrn".to_owned(),
-        sessions: 1,
-        cores: 96,
-        cores_taken: 4.2,
-    });
+    let tern = one_held.emptiest.as_mut().expect("an emptiest");
+    (tern.machine, tern.sessions, tern.cores_taken) = ("te\x1b[31mrn".to_owned(), 1, 4.2);
     let shown = packing(one_held);
     assert!(
         shown.contains(r#", "te\u{1b}[31mrn" going first with its 1 session;"#)

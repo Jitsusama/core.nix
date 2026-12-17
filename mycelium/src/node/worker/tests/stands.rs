@@ -34,6 +34,7 @@ mod named_here;
 mod node_before;
 mod not_presenting;
 mod outlived;
+mod parked_weigh;
 mod path_named;
 mod raced;
 mod read_once;
