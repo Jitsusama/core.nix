@@ -500,10 +500,15 @@ one.
 
 A session's own are the worktrees it cut or took up by asking, and
 those whose records name it, as a session a pi host resumed after a
-restart holds its own. A plain pi's record names its process, so one
-resumed in a new process names its tree, as a listing marks it an
-earlier session's, and a tree the process ran for an earlier
-conversation is that one's until this one asks for it or lists it.
+restart holds its own. A plain pi's row names its process and the
+conversation it ran, and nothing writes that row anew when the
+session starts again, as a cloud room's does onto a newly laid
+harness; so a row naming the conversation says the tree is its own
+whatever process asks, though a listing still marks it an earlier
+session's. Before that, on 17 December, a session that had asked
+for one worktree and started again was told none was its own. A tree the
+process ran for an earlier conversation is that one's until this one
+asks for it or lists it.
 Several are still a question, naming only those, and none is said
 with how a tree is named. A snapshot, a tree a carry
 made, another session's tree and a hypha's tree are acted on only by
