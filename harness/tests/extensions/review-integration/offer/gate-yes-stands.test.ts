@@ -503,18 +503,6 @@ describe("a merge whose gate's yes doesn't stand on the head runs the gate as be
 		ranAsBefore(merges, text);
 	});
 
-	it("where the checkout doesn't hold where main stands on origin now and can't fetch it", async () => {
-		repository();
-		const { merges } = host([yesSaid("main")]);
-		lateOnOrigin();
-		mainMovesTo("late");
-		fetchesFail();
-
-		const { text } = await merged();
-
-		ranAsBefore(merges, text);
-	});
-
 	it("where this machine's config names the gate, whose word wins, and asks the host for none", async () => {
 		repository();
 		const { merges, asked } = host([yesSaid()]);
@@ -609,20 +597,6 @@ describe("a gate that refuses a head whose yes was looked for and not taken", ()
 		);
 	});
 
-	it("names a main that couldn't be fetched as why", async () => {
-		repository({ exit: 1 });
-		host([yesSaid("main")]);
-		lateOnOrigin();
-		mainMovesTo("late");
-		fetchesFail();
-
-		const { text } = await merged();
-
-		expect(text.split("\n")[0]).toContain(
-			`⊘ The gate's yes was not taken from the host (fetching main from origin in ${checkout} failed (exit `,
-		);
-	});
-
 	it("says nothing of a yes where the repository names no status", async () => {
 		repository({ yes: null, exit: 1 });
 		host([yesSaid()]);
@@ -631,6 +605,24 @@ describe("a gate that refuses a head whose yes was looked for and not taken", ()
 
 		expect(text.split("\n")[0]).toBe(
 			`⊘ The merge gate \`sh ${join(root, "gate.sh")}\` refused ${at("topic").slice(0, 12)} (exit 1), so it was not merged.`,
+		);
+	});
+});
+
+describe("a merge whose checkout can't fetch where origin's main stands now", () => {
+	it("merges nothing and runs no gate, since the gate is believed only as origin has it now", async () => {
+		repository();
+		const { merges } = host([yesSaid("main")]);
+		lateOnOrigin();
+		mainMovesTo("late");
+		fetchesFail();
+
+		const { text } = await merged();
+
+		expect(merges, "nothing merged").toEqual([]);
+		expect(gateRan(), "no gate ran").toEqual([]);
+		expect(text.split("\n")[0]).toContain(
+			`⊘ Whether ${KEY} names a merge gate couldn't be read in ${checkout}: fetching main from origin failed (exit `,
 		);
 	});
 });

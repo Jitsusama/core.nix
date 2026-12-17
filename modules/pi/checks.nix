@@ -104,23 +104,28 @@ import ./host-checks.nix args
         && !(mac.systemd.user.sockets ? pi-verbs)
       );
 
-  # The account's own notes for pi are the standard for writing to Joel,
-  # on a Linux machine and a Mac alike: the declared text is the file
-  # beside the module, whole, and that file is the standard as it was
-  # handed over, by its hash, so an edit to either fails here until the
-  # pin moves with it. A machine that says notes of its own has them
-  # first, a blank line after them however many blank lines they begin
-  # or end with, and the standard whole after that; notes of blank lines
-  # alone are none. The file is written over what stands there, and the
+  # The account's own notes for pi are the two standards core keeps, on
+  # a Linux machine and a Mac alike: the declared text is the file for
+  # writing to Joel, whole, then a blank line and the file for what a
+  # change is held to, whole, and each file is its standard as it was
+  # handed over, by its hash, so an edit to either, or a join that
+  # leaves one out, fails here until the pin moves with it. A machine
+  # that says notes of its own has them first, a blank line after them
+  # however many blank lines they begin or end with, and the standards
+  # whole after that; notes of blank lines alone are none. A repository
+  # built on core is given the same text, for a machine with no such
+  # account. The file is written over what stands there, and the
   # step that keeps a hand's notes (pi-keeps-the-notes-a-hand-laid runs
   # it) is handed the declared file, after the switch's checks and
   # before its links. It proves what a switch lays, not that a pi reads
   # the file or heeds it.
-  pi-s-own-notes-are-the-speaking-standard =
+  pi-s-own-notes-are-the-kept-standards =
     let
       notes = home: home.home.file.".pi/agent/AGENTS.md";
       keeps = home: home.home.activation.piKeepsNotesLaidByHand;
-      kept = builtins.readFile ./speaking-to-joel.txt;
+      speaking = builtins.readFile ./speaking-to-joel.txt;
+      held = builtins.readFile ./repository-standard.txt;
+      kept = speaking + "\n" + held;
       own = "Source lives under ~/src here.\nA second line of its own.";
       # The account of `machine` saying `said` as its own notes.
       saying =
@@ -146,8 +151,8 @@ import ./host-checks.nix args
         && (keeps home).before == [ "linkGeneration" ]
         && (keeps home).after == [ "writeBoundary" ];
     in
-    holds "pi-s-own-notes-are-the-speaking-standard"
-      "The account's own notes for pi, on a Linux machine or a Mac, aren't the standard for writing to Joel as speaking-to-joel.txt keeps it, with a machine's own notes first and one blank line between where it says any; or they aren't written over a file a hand laid there, with the keeping step handed the declared file between the switch's checks and its links; or the standard's file is no longer the one handed over, by its hash."
+    holds "pi-s-own-notes-are-the-kept-standards"
+      "The account's own notes for pi, on a Linux machine or a Mac, aren't the standard for writing to Joel as speaking-to-joel.txt keeps it and, a blank line after it, what a change is held to as repository-standard.txt keeps it, with a machine's own notes first and one blank line between where it says any; or core.lib.piNotes gives a repository built on core another text; or they aren't written over a file a hand laid there, with the keeping step handed the declared file between the switch's checks and its links; or one of the two files is no longer the one handed over, by its hash."
       (
         lays (account workstation) kept
         && lays (account macWorkstation) kept
@@ -155,10 +160,16 @@ import ./host-checks.nix args
         && lays (saying macWorkstation (own + "\n")) (own + "\n\n" + kept)
         && lays (saying workstation ("\n\n" + own + "\n\n\n")) (own + "\n\n" + kept)
         && lays (saying macWorkstation "\n \n") kept
-        && lib.hasPrefix "## Speaking to Joel\n" kept
+        && self.lib.piNotes "" == kept
+        && self.lib.piNotes ("\n" + own + "\n\n") == own + "\n\n" + kept
+        && lib.hasPrefix "## Speaking to Joel\n" speaking
         &&
-          builtins.hashString "sha256" kept
+          builtins.hashString "sha256" speaking
           == "a9d766641492733ea8623f9cda615b80675d55005e02f2f8676d9e33e10f4795"
+        && lib.hasPrefix "## The Repository's Standard\n\nHold every change to " held
+        &&
+          builtins.hashString "sha256" held
+          == "606c6c89169805b53af9a68e2742cb03f3ce272e2d94a1465963a300d6aee584"
       );
 
   # The step a switch runs before it lays pi's declared notes, run over
