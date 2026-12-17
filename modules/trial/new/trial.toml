@@ -1,0 +1,61 @@
+# A trial: what is compared, on what, and how it is read. `trial check` says what is wrong
+# with it; the trial skill says how to design one that isn't fooled.
+name = "status replies"
+# What the trial is to settle, its primary measure and when it stops, written before anything
+# is read: they are kept with the first reading, and a report says when they changed after.
+question = "Which arm tells the person where the work stands so they follow it in one read?"
+primary = "read-cold"
+stop = "Every item is read by both readers in both orders; nothing is added once tables are seen."
+# How many pieces each arm makes of each item, and what every shuffle and interval is seeded by.
+repeats = 1
+seed = 1
+calls_at_once = 4
+# Files of the trial's that hold nothing private, which `trial publish` copies out with the
+# report and the declaration; everything else it leaves behind.
+public = []
+
+# What makes a piece good enough to use, by one of the measures below: the report then says
+# what a piece that will do costs from each arm, the ones that won't counted in.
+[good_enough]
+measure = "read-cold"
+at_least = 7
+
+# What wraps an item's context in the text every arm holds before the person's line.
+[frame]
+before = "texts/before.txt"
+after = "texts/after.txt"
+
+# Counts over each piece, which need no reader.
+[[measure]]
+name = "counts"
+kind = "counts"
+
+# What got across: two models that hold the context list what the person most needs, a third
+# merges what both say into questions, and a reader holding only a piece answers them.
+[[measure]]
+name = "got-across"
+kind = "quiz"
+drafted_by = ["alder", "birch"]
+merged_by = "cedar"
+readers = ["cedar"]
+graded_by = "cedar"
+effort = "low"
+
+# A blind panel: readers from makers that wrote no arm, holding only the person's line and the
+# pieces under letters, in an order and then its mirror.
+[[measure]]
+name = "read-cold"
+kind = "panel"
+readers = ["cedar", "dogwood"]
+effort = "medium"
+reader_is = """
+You read replies an assistant wrote to the person it works for. That person knows the field \
+well but saw nothing the assistant did: none of its steps, and none of the names, labels or \
+numbers it made up along the way. They read once, in the middle of other work."""
+
+[measure.marks]
+flow = "each sentence leads to the next; it reads as connected speech, not fragments or a log."
+easy = "after one read the person knows what is being said and could act on it."
+
+[measure.checks]
+answers_first = "its first sentence answers what the person asked."

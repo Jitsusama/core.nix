@@ -93,12 +93,27 @@ long it had run so and, where the kernel says, that its program
 had used no processor or was working still, and this word alone
 says `weight`, what hangs
 on the session as the node read it then, so a reader weighs it and
-guesses nothing: `started`, how many living sessions the node's book
-of starts says it started; `orchestrates`, how many living sessions
-name it as their orchestrator; `quest`, its quest's priority, such
+guesses nothing: `started`, how many sessions the node's book of
+starts says it started; `orchestrates`, how many sessions name it
+as their orchestrator; `quest`, its quest's priority, such
 as `driving`, where the node's index of quests holds that quest;
 and `first`, two addresses at the most, of the sessions
 `orchestrates` counts and then of those `started` counts.
+A session is counted where it lives, and where it is parked, as
+its node says how it stands, with its hypha standing open: the
+hypha it names has a status that is neither `concluded` nor
+`retired`, by the node's index of hyphae where that holds the
+hypha and says one, else by the `questInfo` its own presence last
+said of that hypha. A parked session that names no hypha, or of
+whose hypha neither says a status, is not counted, and none parked
+is told of the judgement, which would wake it. Nothing says
+whether an open hypha has anything undelivered, so one that rests
+unsealed is counted too. A word that only parked sessions gave a
+count is weighed again at each look the node makes: once no
+session hangs on its session any more, living or parked, it is
+said again with both counts 0 and no `first`, and stays so until
+the session is judged anew. Any other word keeps the weight it
+was said with.
 The judgement says and ends nothing: the session's presence stands
 as it did. Apart from it, the node asks the regrow of a session it
 judged so (`"Regrow"`, in The Socket) of itself, once a judgement:
@@ -202,11 +217,11 @@ was refused is on a record only where something else made one. A refusal
 a build from before the word kept is dated too, by the writing of the
 file that keeps it, and a state folder copied without its files' times
 dates each by the copy. Only a file a refusal is read from is dated, so
-the record says `refused` of no machine `mycelium health` could say no
-why of. It is each node's own count: two nodes may say different numbers
-of one machine, each right of what it keeps; no link carries it, and
-this machine's own record says none. A node from before the word says
-none either, and a reader that finds no `link` on another machine's
+the record says `refused` only of a machine `mycelium health` has a why
+to say of. It is each node's own count: two nodes may say different
+numbers of one machine, each right of what it keeps; no link carries it,
+and this machine's own record says none. A node from before the word
+says none either, and a reader that finds no `link` on another machine's
 record is on such a node: it knows nothing of that link by this record.
 No change of `link` tells a watch by itself, not a refusal kept, a link
 admitted, a drop marked, nor the count falling by the clock as a drop
@@ -1057,6 +1072,24 @@ and writes its line without them, and one taken forward again gives
 them anew to each end noted within the week. An end kept as having
 left says none.
 
+A record whose `how` is `asked` may say besides who asked that end,
+`asked_by`, in one word: the address of the cell that asked, in
+capitals, as the node the end was first asked of proved it; `person`,
+the person's own login; or `itself`, where the ask came from inside
+the hold, which the kernel proves and no address does. It is what the
+node that passed the end on kept beside the hold before it told the
+hold anything (A Held Session), read with the outcome `how` is read
+from, so it is said when `how` is and never changed after. A record
+says none where its `how` is another word or none; where the node
+asked the end of itself, as of a parked hold nothing wakes and of
+what a hold sprouted once that hold's end was asked; of a hold held
+by a record longer than is read; where what is kept is of a hold
+begun at another time than the one that ended; and as a node from
+before the word noted it. It
+says who asked and no more: the node judged the asker as it took the
+end, and judges nothing by this word after. A reader that doesn't
+know it reads the record as before it.
+
 The `gone` kind holds each session another machine ran whose
 presence a link let go here, keyed `gone:<session>`. A record says
 a link let the session's presence go here; it does not say the
@@ -1170,7 +1203,11 @@ quests notes, which reads no handover. An end that says `own` alone
 was noted by a node older than `seen`, which took the hold's end as
 the session's last word, and is kept and told as it was noted: whoever
 purges by `own` asks for `seen` and `leaving` after it. An end a node
-older than these noted says no `by`. `{"is": "unknown"}` is everything
+older than these noted says no `by`. An `ended` says besides `how`
+and `asked_by`, each as the `end` kind's record of that end says it
+and left out where that says none, so one may be said at a later
+ask that an earlier left out; whoever purges judges by neither.
+`{"is": "unknown"}` is everything
 else: an id of no session here, another machine's session, one that
 left with no start marked, one that ended before the record began or
 less than ten minutes ago, and any session ended here where the node's

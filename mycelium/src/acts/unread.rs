@@ -41,7 +41,17 @@ const KEYS: [&str; 3] = ["runs", "does", "apart_s"];
 #[derive(Deserialize)]
 struct Said {
     #[serde(default)]
-    acts: BTreeMap<String, serde_json::Value>,
+    acts: BTreeMap<String, Row>,
+}
+
+/// One row as the file says it, taken by the crate's one reader of a
+/// heard word: a row that can't be read at all is null, which is no
+/// act's row, and costs the rows beside it nothing.
+#[derive(Deserialize)]
+#[serde(transparent)]
+struct Row {
+    #[serde(deserialize_with = "crate::heard::word")]
+    said: serde_json::Value,
 }
 
 /// Why a row is left out, where that is a cause the node says.
@@ -179,7 +189,7 @@ pub(super) fn rows(file: &Path, declarers: &[u32]) -> Result<Rows, String> {
         acts: BTreeMap::new(),
         unread: BTreeMap::new(),
     };
-    for (name, row) in said.into_iter().filter(|(name, _)| named(name)) {
+    for (name, Row { said: row }) in said.into_iter().filter(|(name, _)| named(name)) {
         if let Some(cause) = Cause::of(&row) {
             rows.unread.insert(name, cause);
             continue;

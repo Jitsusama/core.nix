@@ -23,7 +23,7 @@ use crate::running;
 use crate::state::{State, now, short};
 use crate::subtests;
 use crate::watch::{
-    Changed, MOVED, Merged, UNCHECKED, UNCOMPARED, UNREACHED, UNSENT, World, untaken,
+    Changed, MOVED, Merged, UNCHECKED, UNCOMPARED, UNREACHED, UNSENT, World, built, untaken,
 };
 
 /// What the net's changed-checks runs ask, so a builder lets them ahead of
@@ -811,7 +811,7 @@ const HERE: [&str; 2] = ["unix://", "daemon'"];
 
 /// How nix's own lines begin when a build ran and failed, and what
 /// changed-checks says after one.
-const FAILED_BUILDS: [&str; 4] = [
+pub const FAILED_BUILDS: [&str; 4] = [
     "error: Cannot build '",
     "error: builder for '",
     "Reason: builder failed",
@@ -1327,7 +1327,7 @@ fn ended(
     loop {
         match child.try_wait() {
             // A run whose builder couldn't fetch the commit's source, or
-            // whose store wouldn't take its connection, ran nothing, so
+            // that the store here kept from building, ran nothing, so
             // it's sent again like one no builder took. Only its own part
             // of the log says so: the sends before it wrote there too.
             Ok(Some(status)) if !status.success() => {
@@ -1335,12 +1335,12 @@ fn ended(
                 if unfetched(lines_since(log, from), commit) {
                     return Some(UNSENT);
                 }
-                if unopened(lines_since(log, from)) {
+                if let Some(why) = built::kept_by_the_store(|| lines_since(log, from)) {
                     // Said where the net's own lines go, since a store
                     // that keeps refusing is the machine's to mend.
                     eprintln!(
-                        "merge-net: the nix store here wouldn't take a connection, so a run at {} \
-                         built nothing and is sent again; {} says so",
+                        "merge-net: the nix store here {why}, so a run at {} built nothing and \
+                         is sent again; {} says so",
                         commit.get(..12).unwrap_or(commit),
                         log.display()
                     );

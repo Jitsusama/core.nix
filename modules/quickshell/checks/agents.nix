@@ -36,12 +36,19 @@
   an-agents-return-does-its-harmless-act-on-niri = launcherOnNiri {
     name = "an-agents-return-does-its-harmless-act-on-niri";
     tests = ../tests/agents-on-niri-test.py;
-    # Three parts side by side, of about 130 s of cases each by their
-    # times on 9 December (--durations): in one run its 96 cases took
-    # 408 s, the longest build of a gate once the cat's ran in parts.
+    # Seven parts side by side, of 74 to 114 s of cases each by their
+    # longest times in three gates of 16 December (--durations). In three
+    # parts its 134 cases took 199 to 278 s a part, begun only once
+    # mycelium was built, 269 s from nothing, or the agents daemon: the
+    # longest chain of builds in a gate that moved either. No part starts
+    # between two cases that say the one leans on what the other left.
     parts = [
+      "test_a_talks_words_come_back_after_the_shell_starts_again"
+      "test_a_press_says_a_key_of_his_made_it_only_where_one_did"
       "test_networks_lists_each_shape_under_its_heading_never_selected_those_at_rest_folded"
+      "test_a_looks_choice_steers_its_answer_to_the_session_that_left_it"
       "test_super_s_line_says_a_parked_cell_and_closes_its_line_as_the_cell_goes"
+      "test_needs_you_opens_by_its_name_through_for_you_and_minus_climbs_out"
     ];
     inputs = [
       (pkgs.writeShellScriptBin "xdg-open" ''printf '%s\n' "$@" >> "$XDG_RUNTIME_DIR/opened"'')
@@ -729,7 +736,8 @@
   # session a line is said over where the agents daemon names none, which
   # TalkOver.js reads and tests/talk-over.qml holds it to, and where a start
   # that says no place begins, which TalkWhere.js asks him and
-  # tests/talk-where.qml holds it to.
+  # tests/talk-where.qml holds it to, and what a program made of a line at his
+  # Return, which TalkVoid.js reads and tests/talk-void.qml holds it to.
   the-talk-line-says-what-became-of-its-words =
     let
       qt = pkgs.qt6.qtdeclarative;
@@ -742,6 +750,7 @@
       cp ${../tests/talk-starts.qml} talk-starts.qml
       cp ${../tests/talk-over.qml} talk-over.qml
       cp ${../tests/talk-where.qml} talk-where.qml
+      cp ${../tests/talk-void.qml} talk-void.qml
       ${copied [
         "SessionTalks.js"
         "TalkAsks.js"
@@ -751,6 +760,7 @@
         "TalkPuts.js"
         "TalkStarts.js"
         "TalkThread.js"
+        "TalkVoid.js"
         "TalkWhere.js"
         "launcher/Sprouting.js"
       ]}
@@ -765,6 +775,7 @@
       QML_IMPORT_PATH=${qt}/lib/qt-6/qml timeout 60 ${qt}/bin/qml talk-starts.qml
       QML_IMPORT_PATH=${qt}/lib/qt-6/qml timeout 60 ${qt}/bin/qml talk-over.qml
       QML_IMPORT_PATH=${qt}/lib/qt-6/qml timeout 60 ${qt}/bin/qml talk-where.qml
+      QML_IMPORT_PATH=${qt}/lib/qt-6/qml timeout 60 ${qt}/bin/qml talk-void.qml
       touch $out
     '';
 

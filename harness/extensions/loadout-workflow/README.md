@@ -101,4 +101,6 @@ key for them wins over the package's.
 Register it with `exposure: "deferred"`, and give a set of tools that
 go together a shared `namespace` with a description. Defer a tool
 when sessions seldom call it; a tool most sessions call is cheaper
-declared.
+declared. A tool registered declared says why in
+`tests/package/tools/declared-up-front.ts`, with the count that earns
+it, or the merge gate refuses it.

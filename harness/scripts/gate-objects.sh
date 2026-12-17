@@ -45,6 +45,10 @@ GATE_FOLDER=harness
 
 gate_home=${XDG_STATE_HOME:-$HOME/.local/state}/pi/agentic-harness.pi/merge-gate
 gate_store=$gate_home/objects.git
+# What the store keeps of the commits it names and for how long, and
+# gate_named, by which gate_objects says each commit it reads.
+# shellcheck source=gate-store-kept.sh
+source "$(dirname "${BASH_SOURCE[0]}")/gate-store-kept.sh"
 
 # Where the package is a folder, the repository it is a folder of asks
 # whether this gate passed a head before its own gate lets one merge,
@@ -480,7 +484,9 @@ gate_objects() {
   # the fetch, decides. Whatever is held is then checked for every tree
   # and file, and fetched again whole when some are lost: a new main is
   # fetched against the commits the store names, so a file an older main
-  # lost and the new one shares would never be sent otherwise.
+  # lost and the new one shares would never be sent otherwise. It is
+  # named before it is read, so no tidy takes it from under this run.
+  gate_named "$main_id"
   said=
   if ! holds "$main_id" "refs/gate/commits/$main_id"; then
     said=$(fetched signing_in "$url" "$main_id" "refs/gate/commits/$main_id" 2>&1) || true
@@ -504,6 +510,7 @@ gate_objects() {
     echo "$gate: $sha names no commit here." >&2
     exit 1
   fi
+  gate_named "$head_id"
   local held=refs/gate/commits/$head_id
   if ! holds "$head_id" "$held"; then
     # The checkout first, since the head may be nowhere else yet, then

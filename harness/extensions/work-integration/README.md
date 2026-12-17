@@ -88,6 +88,14 @@ by, every commit the base lacks is replayed, and the answer says
 so. `restack` still replays each branch as git does; it isn't
 judged by trunk.
 
+A replay that halts counts the commits still to replay that
+change a file now in conflict, and names them, since git replays
+a commit at a time and each may halt there again. On 16 December
+a branch of several commits, replayed onto a main that had gained
+about 250, halted five times over a list both had added to, and
+no halt said that more were to come. A resumed halt says the
+same of what is left, and so does a `restack`'s.
+
 The tool is marked sequential, so pi runs any batch holding a
 `work` call one call at a time, in the order written. Side by side,
 a resume once read the tree before the `git add` written ahead of
@@ -1798,7 +1806,17 @@ own word of a reason its `whyKept` gave) is logged the same and
 remembered by nothing, so the next run asks of the tree again
 (`keep-waits.ts`): a provider that reads a few trees a run answers
 the rest so, and on 11 December 24 snapshots told once to wait were
-never asked of again. They go last, oldest
+never asked of again. One whose record
+names no holder is judged the same way, as a git snapshot's is, and
+its line says "its record naming no holder": kept for that alone it
+stood for good and no line of any run named it, as a session on a
+Mac read of one hypha's snapshots on 16 December. Where a folder has
+several records the line is read off one that names a holder, if any
+does. Should its removal fail with the tree standing, its record
+names whoever tried: the sweeping process, or in a host the
+conversation the sweep ran in, which then lists the snapshot among its
+own until it closes. The ended rules judge it once that has ended.
+They go last, oldest
 first, with a share of their own as large as the others' together,
 and `idleProvidedLeft` says how many a run left.
 

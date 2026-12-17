@@ -66,6 +66,7 @@ import {
 } from "./engine.ts";
 import { guardPublishes } from "./guard-publish.ts";
 import { watchQueued } from "./queued.ts";
+import { endsLandedBranch } from "./queued-ending.ts";
 import { refuseShellPosts } from "./shell-posts.ts";
 import { settleModule } from "./tools/ask-tool.ts";
 import { watchWithdrawals } from "./tools/draft-approved.ts";
@@ -463,8 +464,9 @@ export default function reviewIntegration(pi: ExtensionAPI) {
 	answerWhoWrote(pi);
 
 	// A change sent to a merge queue is said landed once it merges, which
-	// is after the call that sent it has answered (queued.ts).
-	watchQueued(pi);
+	// is after the call that sent it has answered (queued.ts), and its
+	// branch is ended then (queued-ending.ts).
+	watchQueued(pi, endsLandedBranch(pi));
 
 	// An approval said as a landing is taken back on the person's word,
 	// which the mesh hands on over the bus (tools/draft-approved.ts).

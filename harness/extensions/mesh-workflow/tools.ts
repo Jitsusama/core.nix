@@ -81,6 +81,7 @@ import {
 	tiesText,
 } from "./tools/groups.ts";
 import { type Answer, answer, type Local, peers } from "./tools/local.ts";
+import { carryingBy, onlyWindowRefusal } from "./tools/look-only-window.ts";
 import { NO_LIST, NOT_TAKEN, refusalsMet } from "./tools/look-refused.ts";
 import {
 	NOTICE_KIND_LEFT_OFF,
@@ -474,13 +475,13 @@ export function registerTools(
 		exposure: "deferred",
 		label: "Mesh",
 		promptSnippet:
-			"Point the person at something to look at (a PR, a page, a file, a diff, a terminal): it goes on their look list, never opened for them.",
+			"Point the person at something to look at (a PR, a page, a file, a diff): it goes on their look list, never opened for them.",
 		description:
-			"Point the person at something to look at: a pull request, a page, a file, a diff or a session's terminal. It goes on their look list in the launcher, newest first, where they open it in its place or clear it; nothing opens by itself. It stays until they do, through reboots, apart from notices and Needs You, naming this session, what it is and why they should look. A look that offers no choices and takes none of their words is a read: it leaves once they open it, and one that asks nothing back (an act of 'Just See') leaves a day on unopened too. A look with choices leaves a day after they open it unanswered, and you are told. Any look leaves once its session ends with no session left on its hypha or at its address to carry it on. Pointing at the same thing again from this session or another on its hypha replaces the look in its place rather than adding it twice: a pull request's tabs and diffs count as the pull request, and a page's fragment as the page. Use it whenever you would otherwise tell them a link or a path to go and find, but never for a pull request you or another session put up: review it yourself, take it out of draft and ask for review (Joel, 24 November); one this session or its hypha proposed is refused, whatever kind it is said as. Never lay one to hold back a review they asked for, either: publish it with review_draft once you are confident in it, and only their own line asking to see it before it is posted (as \"show me first\" or \"give me an overview before posting\") makes it wait: said to you, or passed on to you word for word, with its time, by the session they said it to. Write title, happened, matters, act and follows for the person reaching it hours later, in plain words: no message or hypha ids, session addresses, paths or code. When it no longer applies (the question was answered, the work moved on), take it back with withdraw.",
+			"Point the person at something to look at: a pull request, a page, a file or a diff. It goes on their look list in the launcher, newest first, where they open it in its place or clear it; nothing opens by itself. It stays until they do, through reboots, apart from notices and Needs You, naming this session, what it is and why they should look. A look that offers no choices and takes none of their words is a read: it leaves once they open it, and one that asks nothing back (an act of 'Just See') leaves a day on unopened too. A read is refused where all it would open is a session's window, which holds nothing for them to read: kind terminal, and from a worker machine a diff, an address that is not https or a file none of whose words go with it; point at the thing you report, or say it in your reply to them and lay no look. A look with choices leaves a day after they open it unanswered, and you are told. Any look leaves once its session ends with no session left on its hypha or at its address to carry it on. Pointing at the same thing again from this session or another on its hypha replaces the look in its place rather than adding it twice: a pull request's tabs and diffs count as the pull request, and a page's fragment as the page. Use it whenever you would otherwise tell them a link or a path to go and find, but never for a pull request you or another session put up: review it yourself, take it out of draft and ask for review (Joel, 24 November); one this session or its hypha proposed is refused, whatever kind it is said as. Never lay one to hold back a review they asked for, either: publish it with review_draft once you are confident in it, and only their own line asking to see it before it is posted (as \"show me first\" or \"give me an overview before posting\") makes it wait: said to you, or passed on to you word for word, with its time, by the session they said it to. Write title, happened, matters, act and follows for the person reaching it hours later, in plain words: no message or hypha ids, session addresses, paths or code. When it no longer applies (the question was answered, the work moved on), take it back with withdraw.",
 		parameters: Type.Object({
 			kind: StringEnum([...LOOK_KINDS], {
 				description:
-					"What it opens: pr or page (a URL, in their browser), file or diff (a file's absolute path, or a diff's URL, in their editor), terminal (a session's window)",
+					"What it opens: pr or page (a URL, in their browser), file or diff (a file's absolute path, or a diff's URL, in their editor), terminal (a session's window, taken only with choices, for what you ask them where nothing else opens)",
 			}),
 			target: Type.String({
 				description:
@@ -592,6 +593,15 @@ export function registerTools(
 				);
 				if (authored) return refusals.answer(authored, at.quests, quest);
 			}
+			// One that asks nothing back and would open only a session's
+			// window gives the person nothing: refused before anything is kept.
+			const windowed = onlyWindowRefusal(
+				pointing,
+				looksCross(),
+				quest,
+				carryingBy(pointing, ctx, quest),
+			);
+			if (windowed) return refusals.answer(windowed, at.quests, quest);
 			const now = new Date();
 			const pointer = {
 				session: at.peer.session,

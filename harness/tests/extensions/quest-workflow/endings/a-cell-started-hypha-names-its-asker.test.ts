@@ -158,6 +158,83 @@ describe("the first hypha made by a session a cell started", () => {
 		expect(askerIn(readme)).toBe("CELL42");
 	});
 
+	/**
+	 * What a node answers of a start it took over a relay and counted
+	 * toward nobody: the ask it was handed, `asked`, and the machine
+	 * that `relayed` it, where it names one.
+	 */
+	const relayed = (asked: unknown, relayedFrom?: unknown) =>
+		JSON.stringify({
+			Ok: {
+				StartedOwn: {
+					held: "hold-7",
+					by: "unknown",
+					at: AT + 40,
+					asked,
+					...(relayedFrom === undefined ? {} : { relayed_from: relayedFrom }),
+				},
+			},
+		});
+
+	/** An ask a cell made on osprey, as the node that took it says it. */
+	const OVER = { by: { cell: "CELL42" }, at: AT, words: HASH, from: "osprey" };
+
+	it("names the cell that asked on another machine, where the machine that relayed the start is the one its ask came from", async () => {
+		await node(() => [relayed(OVER, "osprey")]);
+
+		const readme = await session().makes("Calm Water");
+
+		expect(askerIn(readme)).toBe("CELL42");
+	});
+
+	// As a start the person's own machine relays for a cell says it.
+	it("names the cell that asked on another machine also where it said the person was behind it", async () => {
+		const of = { address: "CELL42", at: AT, words: HASH, joined: 0 };
+		const said = JSON.parse(relayed(OVER, "osprey"));
+		Object.assign(said.Ok.StartedOwn, { asked_of: of, behind: true });
+		await node(() => [JSON.stringify(said)]);
+
+		const readme = await session().makes("Calm Water");
+
+		expect(askerIn(readme)).toBe("CELL42");
+	});
+
+	it("names the cell the start was counted toward before one a relayed ask names", async () => {
+		const asked = { ...OVER, by: { cell: "CELL77" } };
+		await node(() => [cellAsked("CELL42", { asked, relayed_from: "osprey" })]);
+
+		const readme = await session().makes("Calm Water");
+
+		expect(askerIn(readme)).toBe("CELL42");
+	});
+
+	it.each([
+		["names no machine that relayed the start", relayed(OVER)],
+		["names another machine as the one that relayed it", relayed(OVER, "tern")],
+		[
+			"names no machine its ask came from",
+			relayed({ ...OVER, from: undefined }, "osprey"),
+		],
+		["names its machines by what is no name", relayed({ ...OVER, from: 7 }, 7)],
+		[
+			"names the asking cell by what is no session's address",
+			relayed({ ...OVER, by: { cell: "ABC" } }, "osprey"),
+		],
+		[
+			"says the person asked over that relay",
+			relayed({ ...OVER, by: "person" }, "osprey"),
+		],
+	])(
+		"names no asker where a node that counted the start toward nobody %s",
+		async (_why, answer) => {
+			await node(() => [answer]);
+
+			const readme = await session().makes("Calm Water");
+
+			expect(askerIn(readme)).toBeUndefined();
+		},
+	);
+
 	it("concludes on the session's word with an item of its plan unchecked, and raises no row", async () => {
 		await node(() => [cellAsked()]);
 		const { state, act, row, makes } = session();
@@ -340,6 +417,35 @@ describe("a hypha a cell-started session made before its record named an asker",
 		expect(made.row()?.asked).toContain(
 			"since no node says a cell asked for it",
 		);
+	});
+
+	// Such a hypha is more likely a cell's than theirs, so the road to
+	// that cell is said before the row that rings them.
+	it("is told the cell's road before the row's at a conclude that gives no reason, where its node no longer answers", async () => {
+		await node(() => [cellAsked()]);
+		const made = session();
+		const id = await madeBefore(made);
+		await made.act({ action: "think", kind: "plan", note: "scope" });
+		await made.act({ action: "draft", title: "The plan" });
+		writeFileSync(
+			made.state.documentPath ?? "",
+			"# The plan\n\n## Work\n- [ ] open item\n",
+		);
+		vi.stubEnv(WORKER_SOCKET_VARIABLE, join(root, "gone.sock"));
+
+		const told = refused(await made.act({ action: "conclude", id })).guidance;
+
+		const cell = told.indexOf(
+			"Where a cell asked for this hypha, say to that cell why it should close with that open and leave the hypha open, raising no row.",
+		);
+		const rings = told.indexOf(
+			"raises a row in their launcher, which rings them with what is open and your reason: it is for work they asked for or took up.",
+		);
+		expect(cell, "the cell's road was not said").toBeGreaterThan(-1);
+		expect(rings, "the row's cost came before the cell's road").toBeGreaterThan(
+			cell,
+		);
+		expect(made.row(), "a row was raised with no reason").toBeUndefined();
 	});
 
 	it("is held for their word where the person wrote in its session", async () => {

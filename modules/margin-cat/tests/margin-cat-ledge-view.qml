@@ -174,7 +174,24 @@ ShellRoot {
             expect("the ground sliding under it, the row is held in the drawing it was on",
                 [held() === was, seen.length, ledge.showing !== null], [true, drew, true]);
             doing = does({});
-            until("laid and sat", () => rests(2), leaves);
+            until("laid and sat", () => rests(2), heeds);
+        });
+    }
+
+    // She hops where she sits and lands: his head goes up at her and
+    // down again, the pile as it lay (Rests.heeds).
+    function heeds(): void {
+        const turned = () => ledge.stands.puppy?.minds ?? "";
+        doing = does({ place: { x: home.x, y: home.y - 60 } });
+        until("his head up at her", () => ledge.showing === null && turned() === "up", () => {
+            expect("she hops where she sits: sat at ease, his head goes up at her",
+                [ledge.pose, ledge.lie.length, ledge.beat], ["puppyLookingUp", 2, ""]);
+            doing = does({});
+            until("his head down again", () => rests(2) && turned() === "", () => {
+                expect("she lands: his head comes down to the pile again",
+                    [ledge.pose, ledge.lie.length], ["puppyOffering", 2]);
+                leaves();
+            });
         });
     }
 

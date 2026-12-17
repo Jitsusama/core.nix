@@ -13,6 +13,9 @@ its path, since the crate's own modules sit beside `../main.rs`.
 - `balancing.rs`: what `mycelium balance` takes and prints, the
   realm's balance now, each minute or over the hours kept, and, asked
   of its providers' programs, what they rent against the node's book.
+- `bulk_landing.rs`: the landing end of a bulk stream, as sshd starts
+  it for a pinned key that asked `mycelium bulk`, landing where this
+  machine's node says it keeps its scratch.
 - `forking.rs`: what `mycelium fork` takes, and the fork it asks
   the node for.
 - `glimpsing.rs`: what `mycelium node --glimpse` takes, the daemons
@@ -42,6 +45,9 @@ its path, since the crate's own modules sit beside `../main.rs`.
   what it serves: its probing, its ways and its counting of itself.
 - `made_said.rs`: what `mycelium made` takes, and the word it says
   to this machine's node for the program that made a machine.
+- `node_awaited.rs`: how long a process a pinned key started waits
+  on this machine's node, and what says no node serves at a socket
+  yet.
 - `own_node.rs`: this machine's own node as `mycelium follow` asks
   it: which machine this is, how each machine's last take ended,
   and to take a build.
@@ -59,6 +65,9 @@ its path, since the crate's own modules sit beside `../main.rs`.
   with the rest of the sentence under it.
 - `regrowing.rs`: what `mycelium regrow` takes, and the regrow it
   asks its node's own socket or the worker socket it was told.
+- `running.rs`: what `mycelium run` takes, and a run asked at a
+  commit (`--commit REPOSITORY@ID`), asked once of the one machine
+  it names.
 - `sending.rs`: what `mycelium send` takes: who says the line, a
   session by its name or a program that is no session by its label,
   and what the node is asked to send for either.
@@ -68,7 +77,8 @@ its path, since the crate's own modules sit beside `../main.rs`.
   the command's name where a program reads them and, at a terminal,
   where it started under the done mark with what opens it under that,
   the line to type alone.
-- `sprouting.rs`: what `mycelium sprout` takes.
+- `sprouting.rs`: what `mycelium sprout` takes, and the surface it
+  says asks.
 - `starts_asked.rs`: `mycelium starts MACHINE`, this machine's node
   asked to have a machine it made stop, resume or list its agents'
   starts.

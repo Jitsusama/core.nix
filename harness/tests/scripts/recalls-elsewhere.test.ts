@@ -3,11 +3,15 @@
  * keeps, and how long the machine's node took over each.
  */
 
+import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
 	asked,
 	formatRecallsCount,
 	recallsCounted,
+	recallsSection,
 } from "../../scripts/recalls-elsewhere.ts";
 
 const HERE = "QEST-20261206-5HJZ8Z";
@@ -125,6 +129,55 @@ describe("saying a day's count", () => {
 				"",
 			].join("\n"),
 		);
+	});
+});
+
+describe("the section a day's measure holds", () => {
+	const HEADING = "## Recalls That Named Another Machine's Record";
+
+	/** A mesh folder keeping `lines` as the recalls of 17 December. */
+	const meshKeeping = (...lines: string[]): string => {
+		const mesh = mkdtempSync(join(tmpdir(), "recalls-"));
+		mkdirSync(join(mesh, "recalls"));
+		writeFileSync(join(mesh, "recalls", "2026-12-17.jsonl"), day(...lines));
+		return mesh;
+	};
+
+	it("says the day's count under its heading, then what it leaves out", () => {
+		const mesh = meshKeeping(
+			kept({ found: [on("kestrel")], node: { ms: 900, asked: 1, silent: 0 } }),
+			kept(),
+		);
+
+		const lines = recallsSection("2026-12-17", mesh, "tern").split("\n");
+
+		expect(lines.slice(0, 4)).toEqual([
+			HEADING,
+			"",
+			"Recalls on tern on 2026-12-17 (UTC): 2.",
+			"Named a record another machine keeps: 1 (on kestrel 1).",
+		]);
+		expect(lines.at(-2)).toMatch(/^Known wrong: it counts this machine's/u);
+		expect(lines.at(-1)).toBe("");
+	});
+
+	it("says a day no recall was kept of as that, and counts nothing", () => {
+		const said = recallsSection("2026-12-16", meshKeeping(kept()), "tern");
+
+		expect(said.split("\n").slice(0, 3)).toEqual([
+			HEADING,
+			"",
+			"No recall was kept on tern on 2026-12-16 (UTC).",
+		]);
+	});
+
+	it("says why where the day's file can't be read, and still makes a section", () => {
+		const mesh = mkdtempSync(join(tmpdir(), "recalls-"));
+		mkdirSync(join(mesh, "recalls", "2026-12-17.jsonl"), { recursive: true });
+
+		const said = recallsSection("2026-12-17", mesh, "tern");
+
+		expect(said.split("\n")[2]).toMatch(/^Not counted for 2026-12-17: EISDIR/u);
 	});
 });
 

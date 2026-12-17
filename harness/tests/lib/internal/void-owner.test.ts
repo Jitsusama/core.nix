@@ -240,7 +240,17 @@ describe("placing a pull request by the zone it touches", () => {
 			address: "WM4KSZ",
 			title: CISTERN.title,
 			how: "claims areas/incubating/cistern, where 2 of its 2 files sit",
+			claim: true,
 		});
+	});
+
+	it("marks no session that only wrote of it as claiming it", () => {
+		const mesh = [{ from: "2AF2DH", text: "pushed quay/world#2431000" }];
+
+		const placement = placeLine(text, sources([GIT, ZONED], mesh, {}));
+
+		expect(placement.candidates.map((c) => c.address)).toContain("2AF2DH");
+		expect(placement.candidates.filter((c) => c.claim)).toEqual([]);
 	});
 
 	it("puts the zone's owner before the session that wrote of it", () => {

@@ -83,6 +83,19 @@ pub(super) fn using(mut machine: Machine, busy: u32) -> Machine {
     machine
 }
 
+/// `machine` saying this many heavy runs `running` and `waiting`,
+/// each waiting one having said a core.
+pub(super) fn in_hand(mut machine: Machine, running: u32, waiting: u32) -> Machine {
+    let room = machine.room.as_mut().expect("a room");
+    let runs = room.in_hand.as_mut().expect("runs in hand");
+    (runs.running, runs.waiting) = (running, waiting);
+    runs.waiting_cores = Some(Cores {
+        said: waiting,
+        unsaid: 0,
+    });
+    machine
+}
+
 /// `machine` with `cores` and as many GiB of memory, `used` of them,
 /// as many of its cores busy as were before.
 pub(super) fn sized(mut machine: Machine, cores: u32, used: u64) -> Machine {

@@ -74,10 +74,11 @@ enum Ways {
     Files { mesh: PathBuf, socket: PathBuf },
     /// As a worker machine's: each a connection on its worker's
     /// socket, one of `sockets`, by which it says its presence and
-    /// sends what it says.
+    /// sends what it says. A cell whose worker runs on another part's
+    /// machine has no socket here and no hold: that part holds it.
     Sockets {
-        holds: Vec<Hold>,
-        sockets: Vec<PathBuf>,
+        holds: Vec<Option<Hold>>,
+        sockets: Vec<Option<PathBuf>>,
         said: Said,
     },
 }
@@ -114,18 +115,28 @@ impl Realm {
     /// Holds `count` cells on the workers whose sockets are `sockets`,
     /// each machine as many as the next: every cell's connection
     /// opened and its presence said. No quest is laid and no message
-    /// lies in a store.
-    pub fn spread(sockets: Vec<PathBuf>, count: usize) -> io::Result<(Self, Measure)> {
+    /// lies in a store. Where a machine has no socket here, as one of
+    /// another part's has none, its cells are made and not held, and
+    /// only the cells held here count as hearing a group.
+    pub fn spread(sockets: Vec<Option<PathBuf>>, count: usize) -> io::Result<(Self, Measure)> {
         let mut random =
             Random::seeded(0x9e37_79b9_7f4a_7c15 ^ u64::try_from(count).unwrap_or(u64::MAX));
-        let (cells, members) = cells(count, &mut random)?;
+        let (cells, _) = cells(count, &mut random)?;
         let begun = Instant::now();
         let mut said = Said::default();
         let mut holds = Vec::with_capacity(count);
+        let mut members: HashMap<String, u32> = HashMap::new();
         for (n, cell) in cells.iter().enumerate() {
-            let mut hold = Hold::opened(&sockets[n % sockets.len()])?;
+            let Some(socket) = &sockets[n % sockets.len()] else {
+                holds.push(None);
+                continue;
+            };
+            let mut hold = Hold::opened(socket)?;
             said.presence(&mut hold, &cell.presence)?;
-            holds.push(hold);
+            holds.push(Some(hold));
+            for group in &cell.groups {
+                *members.entry(group.clone()).or_default() += 1;
+            }
         }
         let took = Measure::said(
             "workers",
@@ -149,6 +160,20 @@ impl Realm {
     /// How many cells there are.
     pub fn len(&self) -> usize {
         self.cells.len()
+    }
+
+    /// Whether cell `n` is held here: every one is, but those of a
+    /// realm run as parts whose worker is on another part's machine.
+    pub fn here(&self, n: usize) -> bool {
+        match &self.ways {
+            Ways::Files { .. } => true,
+            Ways::Sockets { holds, .. } => holds[n].is_some(),
+        }
+    }
+
+    /// How many cells are held here.
+    pub fn held_here(&self) -> usize {
+        (0..self.len()).filter(|&n| self.here(n)).count()
     }
 
     /// Cell `n`.
@@ -192,8 +217,9 @@ impl Realm {
                 socket.clone(),
                 json!({"Watch": {"groups": ">", "recent": recent}}).to_string(),
             ),
+            // A cell not held here has no watch to ask, and no path.
             Ways::Sockets { sockets, .. } => (
-                sockets[n % sockets.len()].clone(),
+                sockets[n % sockets.len()].clone().unwrap_or_default(),
                 json!({"Watch": {
                     "session": self.cells[n].session, "groups": null, "recent": recent,
                 }})
@@ -226,7 +252,8 @@ impl Realm {
     }
 
     /// Writes cell `n`'s presence anew, as a session does when it
-    /// starts or ends a turn.
+    /// starts or ends a turn. Of a cell held on another part's
+    /// machine it only keeps what that part writes.
     pub fn changed(&mut self, n: usize, busy: bool) -> io::Result<()> {
         let now = format!("{:.3}", jiff::Timestamp::now());
         let cell = &mut self.cells[n];
@@ -236,17 +263,24 @@ impl Realm {
         cell.presence["at"] = json!(now);
         match &mut self.ways {
             Ways::Files { mesh, .. } => put(&mesh.join("presence"), &cell.session, &cell.presence),
-            Ways::Sockets { holds, said, .. } => said.presence(&mut holds[n], &cell.presence),
+            Ways::Sockets { holds, said, .. } => match &mut holds[n] {
+                Some(hold) => said.presence(hold, &cell.presence),
+                None => Ok(()),
+            },
         }
     }
 
     /// Sends the message `id`, whose file holds `body`, as cell `from`
     /// does: written into the mesh's folders on a person's machine,
-    /// said to its node on a worker.
+    /// said to its node on a worker. A cell held on another part's
+    /// machine sends nothing here.
     pub fn post(&mut self, from: usize, id: &str, body: &Value) -> io::Result<()> {
         match &mut self.ways {
             Ways::Files { mesh, .. } => put(&mesh.join("messages"), id, body),
-            Ways::Sockets { holds, said, .. } => said.send(&mut holds[from], body),
+            Ways::Sockets { holds, said, .. } => match &mut holds[from] {
+                Some(hold) => said.send(hold, body),
+                None => Ok(()),
+            },
         }
     }
 
