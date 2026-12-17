@@ -153,9 +153,10 @@ interface Held {
 	readonly said?: string;
 	/**
 	 * Whether their next line, where a yes, takes it though they left
-	 * it: set as the act is refused as left, and spent by that line.
+	 * it: `soon` as the act is refused as left, true once that run
+	 * ended and they were told, and spent by that line.
 	 */
-	readonly awaits?: boolean;
+	readonly awaits?: boolean | "soon";
 	/** Lowers its row, while one stands. */
 	readonly lower?: () => void;
 	/** Its row's words, where it was raised as one: what a start says again. */
@@ -610,15 +611,22 @@ export function typedYes(line: string): string | undefined {
 /**
  * The run a line of theirs began or came into has ended in
  * `session`: what it does from here on is on no line of theirs.
+ * An act refused as left in it awaits their line from here, since
+ * only now have they been told a yes takes it.
  */
 export function theirRunEnded(session: ExtensionContext): void {
-	delete wanted(session).theirLine;
+	const state = wanted(session);
+	delete state.theirLine;
+	for (const [key, held] of state.held) {
+		if (held.awaits === "soon") state.held.set(key, { ...held, awaits: true });
+	}
 }
 
 /**
  * Have their next line, where a yes, take the act `key` though they
  * left it, as its session is refused it and tells them so: once for
- * each leaving, and never where no window stands to type a yes in.
+ * each leaving, from the end of the run that refuses it
+ * ({@link theirRunEnded}), and never where no window stands.
  * Answers the line that left it as `said`, where this process heard
  * one, or nothing where it awaits no line from now.
  */
@@ -630,7 +638,7 @@ export function awaitTheirYes(
 	const held = state.held.get(key);
 	if (held?.left !== true || held.typed === false) return undefined;
 	if (held.awaits !== undefined) return undefined;
-	state.held.set(key, { ...held, awaits: true });
+	state.held.set(key, { ...held, awaits: "soon" });
 	return held.said === undefined ? {} : { said: held.said };
 }
 

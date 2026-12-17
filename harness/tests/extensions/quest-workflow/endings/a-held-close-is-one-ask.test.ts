@@ -100,6 +100,7 @@ const hypha = async () => {
 		answerWanted(ctx, yes, { text, at: Date.now() }, true);
 		if (!runGoesOn) theirRunEnded(ctx);
 	};
+	const runEnds = () => theirRunEnded(ctx);
 	const journey = () => journeyOf(state.questDir ?? "");
 	const plans = async (...items: string[]) => {
 		await act({ action: "think", kind: "plan", note: "scope" });
@@ -115,6 +116,7 @@ const hypha = async () => {
 		retires,
 		concludes,
 		types,
+		runEnds,
 		plans,
 		row,
 		picks,
@@ -282,11 +284,12 @@ describe("a close held on a row, once a line they typed that was no yes ended it
 
 describe("a close they left, once its session was refused and told them so", () => {
 	it("goes on by the same call where their very next line is a yes: no row, and both lines in its Journey", async () => {
-		const { state, retires, types, row, journey } = await hypha();
+		const { state, retires, types, runEnds, row, journey } = await hypha();
 		await retires();
 		types("what do you want me for?");
 
 		const held = refusal(await retires());
+		runEnds();
 		types("yes", true);
 
 		expect(held).toContain(THEY_WROTE);
@@ -301,10 +304,11 @@ describe("a close they left, once its session was refused and told them so", () 
 	});
 
 	it("is spent by any other next line: a yes after that takes nothing, and no refusal promises one", async () => {
-		const { state, retires, types } = await hypha();
+		const { state, retires, types, runEnds } = await hypha();
 		await retires();
 		types("what do you want me for?");
 		await retires();
+		runEnds();
 
 		types("let me think");
 		types("yes", true);
@@ -318,17 +322,34 @@ describe("a close they left, once its session was refused and told them so", () 
 	});
 
 	it("goes on the same way after Keep It Open on its row", async () => {
-		const { state, retires, types, picks } = await hypha();
+		const { state, retires, types, runEnds, picks } = await hypha();
 		await retires();
 		expect(picks("Keep It Open"), "the pick was taken").toBe(true);
 
 		const held = refusal(await retires());
+		runEnds();
 		types("do it", true);
 
 		expect(held).toContain('The person answered "Keep It Open" on the row');
 		expect(held.endsWith(YES_NEXT)).toBe(true);
 		expect(await retires()).toMatchObject({ ok: true });
 		expect(state.questStatus).toBe("retired");
+	});
+
+	it("is not theirs by a yes typed into the run that refused it, before they were told: that yes was for something else", async () => {
+		const { state, retires, types, runEnds, picks } = await hypha();
+		await retires();
+		expect(picks("Keep It Open"), "the pick was taken").toBe(true);
+		await retires();
+
+		types("ok", true, true);
+		const held = refusal(await retires());
+
+		expect(held).toContain('The person answered "Keep It Open" on the row');
+		expect(state.questStatus).toBe("active");
+		runEnds();
+		types("yes", true);
+		expect(await retires(), "that line spent it").toMatchObject({ ok: true });
 	});
 });
 
