@@ -3071,6 +3071,17 @@ impl Store for Folders {
     }
 
     fn changes(&self) -> io::Result<Changes> {
+        // A Mac, where no process can be watched, judges the sessions
+        // from a task as the changes are read, and refuses the read
+        // where no runtime stands. A Linux's read needs none, and the
+        // gate that weighs a change is a Linux's: so a case with no
+        // runtime is refused on every machine, not once a Mac builds
+        // it.
+        #[cfg(test)]
+        assert!(
+            tokio::runtime::Handle::try_current().is_ok(),
+            "a case that asks a store for its changes runs in a runtime, which a Mac's read needs"
+        );
         let (sender, changes) = mpsc::unbounded_channel();
         // Before the watch is asked for, so one made now tells this
         // reader from its first change.
