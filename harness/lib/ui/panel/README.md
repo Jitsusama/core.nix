@@ -8,6 +8,9 @@ that closes every panel up or waiting when a session ends
 (`panel-registry.ts`). And the one way a panel goes with no screen
 at all: a question in a session whose pi draws nothing is said
 whole with its want and answered by the want's id (`panel-said.ts`).
+And whose a panel is: it comes down once the call that asked is
+stopped, and an approval stands in its session's list until then,
+for its session to take back (`panel-standing.ts`).
 
 The panels themselves, and what callers mount them through, are
 `../panel.ts` and `../mount.ts`.
