@@ -109,10 +109,10 @@ export const NOT_ANSWERED =
 	"this machine's node, asked again, didn't say whether it laid such a steer";
 
 /**
- * Why his list says an answer such a node left unanswered failed: it
- * may be his own pick, so it is turned back, never dropped unsaid.
+ * Why his list says an answer no node vouched for failed: it may be
+ * his own pick, so it is turned back, never dropped unsaid.
  */
-export const ANSWER_UNANSWERED =
+export const ANSWER_UNVOUCHED =
 	"this session's machine could not tell that this answer was yours, so nothing took the answer: it still waits, so answer it again";
 
 /** The sha256 of a steer file's bytes, in hex, as the node marks it. */
@@ -147,14 +147,14 @@ function untaken(steer: Steer): string {
 /**
  * `steer`, which claimed the person, as a writer's no node vouched
  * for, and `why`: its words kept, under a name that isn't his, and its
- * act not taken, said in words instead. A talk keeps its id, so an
- * answer still reaches whoever opened it. An answer `turned` back
- * gives its id up as the talk his list reads that under, so no reply
- * of the session's is said there as the answer taken.
+ * act not taken, said in words instead. A talk keeps its id, so a
+ * reply still reaches whoever opened it. An answer is turned back:
+ * it gives its id up as the talk his list reads that under, so no
+ * reply of the session's is said there as the answer taken.
  */
-function unvouched(steer: Steer, why: string, turned = false): Steer {
+function unvouched(steer: Steer, why: string): Steer {
 	const words = steer.act === undefined || steer.act === "resume";
-	const talk = turned && steer.act === "answer" ? steer.id : undefined;
+	const talk = steer.act === "answer" ? steer.id : undefined;
 	return {
 		text: words ? steer.text : untaken(steer),
 		...(steer.at === undefined ? {} : { at: steer.at }),
@@ -164,7 +164,7 @@ function unvouched(steer: Steer, why: string, turned = false): Steer {
 		unvouched: why,
 		...(talk === undefined
 			? {}
-			: { turnedBack: { talk, why: ANSWER_UNANSWERED } }),
+			: { turnedBack: { talk, why: ANSWER_UNVOUCHED } }),
 		file: steer.file,
 	};
 }
@@ -190,7 +190,7 @@ function saysPage(raw: string | undefined): boolean {
  * `steer`, one that asks the node's word, as the node's answer leaves
  * it: his, with what the node laid; a writer's no node vouched for,
  * where a node that knows the word says nothing or leaves it
- * unanswered; and read by its
+ * unanswered, an answer among them turned back; and read by its
  * name where the node is from before the word or none answered. It
  * is a page's where the node vouched that surface, or, read by its
  * name, where `raw`, its file's bytes, says so.
@@ -201,8 +201,7 @@ export function steerJudged(
 	raw?: string,
 ): Steer {
 	if (vouching.kind === "nothing") return unvouched(steer, NOT_LAID);
-	if (vouching.kind === "unanswered")
-		return unvouched(steer, NOT_ANSWERED, true);
+	if (vouching.kind === "unanswered") return unvouched(steer, NOT_ANSWERED);
 	const page =
 		vouching.kind === "vouched"
 			? vouching.vouch.surface === PAGE

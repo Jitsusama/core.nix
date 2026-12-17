@@ -107,38 +107,41 @@ async function talkedTo(one: ReturnType<typeof sessionTaking>) {
 	return root;
 }
 
-describe("an answer a worker's node left unanswered", () => {
-	it("is said under its talk to have failed and to wait still, and told to the session as not taken", async () => {
-		const one = sessionTaking();
-		Object.assign(one.m, {
-			env: {},
-			// A link that has asked its node again and heard nothing.
-			workerLink: { steered: async () => ({ kind: "unanswered" }) },
-			talks: createTalks({ session: () => SESSION }),
-		});
-		Object.assign(one.m.pi, { appendEntry: () => undefined });
-		const root = mkdtempSync(join(tmpdir(), "steerer-back-"));
-		roots.push(root);
-		const inbox = inboxOf(root, ADDRESS);
-		mkdirSync(inbox, { recursive: true });
-		const pick = { act: "answer", from: "joel", want: "blocked:1" };
-		writeFileSync(
-			join(inbox, "1-a.json"),
-			JSON.stringify({ ...pick, value: "Posted", id: "a1" }),
-		);
+describe("an answer a worker's node didn't vouch for", () => {
+	// A link whose node says it laid none, and one asked again in vain.
+	it.each(["nothing", "unanswered"] as const)(
+		"read %s, is said under its talk to have failed and to wait still, and told to the session as not taken",
+		async (kind) => {
+			const one = sessionTaking();
+			Object.assign(one.m, {
+				env: {},
+				workerLink: { steered: async () => ({ kind }) },
+				talks: createTalks({ session: () => SESSION }),
+			});
+			Object.assign(one.m.pi, { appendEntry: () => undefined });
+			const root = mkdtempSync(join(tmpdir(), "steerer-back-"));
+			roots.push(root);
+			const inbox = inboxOf(root, ADDRESS);
+			mkdirSync(inbox, { recursive: true });
+			const pick = { act: "answer", from: "joel", want: "blocked:1" };
+			writeFileSync(
+				join(inbox, "1-a.json"),
+				JSON.stringify({ ...pick, value: "Posted", id: "a1" }),
+			);
 
-		createSteerer(one.m).steer(root);
-		one.start();
-		await one.m.steering?.look();
-		one.m.steering?.stop();
+			createSteerer(one.m).steer(root);
+			one.start();
+			await one.m.steering?.look();
+			one.m.steering?.stop();
 
-		const said = talkEvents(inbox, "a1");
-		expect(said.map(({ stage }) => stage)).toEqual(["failed"]);
-		expect(said[0]?.why).toMatch(/still waits, so answer it again/);
-		expect(one.sent.join("\n")).toMatch(
-			/An answer to what this session asked of its person lay.*not taken\./,
-		);
-	});
+			const said = talkEvents(inbox, "a1");
+			expect(said.map(({ stage }) => stage)).toEqual(["failed"]);
+			expect(said[0]?.why).toMatch(/still waits, so answer it again/);
+			expect(one.sent.join("\n")).toMatch(
+				/An answer to what this session asked of its person lay.*not taken\./,
+			);
+		},
+	);
 });
 
 describe("a talk sent to a session that takes nothing here", () => {

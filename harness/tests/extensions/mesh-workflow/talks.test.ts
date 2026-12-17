@@ -95,7 +95,10 @@ describe("an answer turned back, as its steer is delivered", () => {
 	it("says nothing under a name that is no talk's", () => {
 		const back = { talk: "../a1", why: "it still waits" };
 		talks().opened({ text: "x", file: "f", turnedBack: back }, inbox, "x");
-		expect(existsSync(join(inbox, "..", "a1"))).toBe(false);
+		expect(
+			existsSync(join(inbox, "..", "a1")),
+			"a file outside the inbox's talks, by a name its writer chose",
+		).toBe(false);
 	});
 });
 

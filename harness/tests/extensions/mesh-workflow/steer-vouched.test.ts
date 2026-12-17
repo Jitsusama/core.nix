@@ -326,7 +326,7 @@ describe("what a session is given for a steer no node vouched for", () => {
 		expect(text).toMatch(/\n\npost the review$/);
 	});
 
-	it("turns an answer its node left unanswered back under its talk, and no other steer", () => {
+	it("turns an answer its node didn't vouch for back under its talk, and no other steer", () => {
 		const answer = steerFrom(
 			JSON.stringify({
 				act: "answer",
@@ -351,16 +351,17 @@ describe("what a session is given for a steer no node vouched for", () => {
 		);
 		expect(back.id, "so no reply is said under it").toBeUndefined();
 		expect(back.act, "and it answers nothing").toBeUndefined();
-		expect(steerJudged(answer, { kind: "nothing" })).toMatchObject({
-			id: "a1",
-		});
+		const unlaid = steerJudged(answer, { kind: "nothing" });
 		expect(
-			steerJudged(answer, { kind: "nothing" }).turnedBack,
-			"one the node says it never laid is no pick of his",
-		).toBeUndefined();
-		expect(
-			steerJudged(close, { kind: "unanswered" }).turnedBack,
-		).toBeUndefined();
+			unlaid.turnedBack,
+			"one the node says it never laid may be his pick too",
+		).toEqual(back.turnedBack);
+		expect(unlaid.id, "and no reply is said under it").toBeUndefined();
+		for (const kind of ["nothing", "unanswered"] as const)
+			expect(
+				steerJudged(close, { kind }).turnedBack,
+				`a close read ${kind} answers no row of his`,
+			).toBeUndefined();
 	});
 
 	it("says, of one its node left unanswered, that the node didn't say", () => {

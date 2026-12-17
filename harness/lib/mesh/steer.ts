@@ -338,7 +338,7 @@ export interface Steer {
 	readonly unvouched?: string;
 	/**
 	 * The talk of an answer turned back where a node that knows the
-	 * word left it unanswered, and why his list says so: it may be
+	 * word didn't vouch for it, and why his list says so: it may be
 	 * his, and what it answers still waits.
 	 */
 	readonly turnedBack?: { readonly talk: string; readonly why: string };
