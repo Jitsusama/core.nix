@@ -175,7 +175,7 @@ import { piSummaryProvider } from "./pi-summary.ts";
 import { registerCompactionStatus } from "./status.ts";
 import { registerStillMoments } from "./still.ts";
 import { registerThinkingTrim } from "./trim.ts";
-import { registerIdleWarming } from "./warm.ts";
+import { registerWarming } from "./warming.ts";
 
 /** Modes whose runs continue after a compaction and can be resumed. */
 const RESUMABLE_MODES: ReadonlySet<string> = new Set(["tui", "rpc"]);
@@ -514,7 +514,7 @@ export default function compactionWorkflow(pi: ExtensionAPI) {
 		LONG_CACHE_LIFETIME_MS - IDLE_LEAD_MS,
 	);
 
-	const warming = registerIdleWarming(pi, {
+	const warming = registerWarming(pi, {
 		onStart: () => idle.cancel(),
 		onWarmed: (payload, at) => conversation.refreshed(payload, at),
 		onEnd: (ctx, refreshedAt) => {

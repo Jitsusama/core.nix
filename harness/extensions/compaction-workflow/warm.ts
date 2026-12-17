@@ -51,8 +51,10 @@
  * rules (`lib/internal/cache/warming-carry.ts`), with no header that could
  * hold a credential, and the next start of the session takes it back,
  * once, while the entry it warmed can still be warm. A pi host warms a
- * parked session's carry on (`host/engine/parked-warming.ts`), keeping
- * each warm it sends for that next start to record here.
+ * parked session's carry on (`host/engine/parked-warming.ts`), and a
+ * live neighbour that of a session no host runs (`warm-neighbours.ts`),
+ * which is why such a carry says the budget it drew on. Each keeps
+ * the warms it sends for that next start to record here.
  * `PI_COMPACTION_KEEP_REQUEST=off` keeps nothing on disk.
  *
  * After the fact, a warm that wrote more than 2,000 tokens to the cache
@@ -78,6 +80,8 @@ import type {
 	ExtensionAPI,
 	ExtensionContext,
 } from "@earendil-works/pi-coding-agent";
+import { budgetDrawnOn } from "../../lib/budget/record.ts";
+import { hosted } from "../../lib/core/session/index.ts";
 import {
 	cacheLifetimeOf,
 	LONG_CACHE_LIFETIME_MS,
@@ -126,7 +130,7 @@ export const CONFIG_SECTION = "compaction";
 export const WARM_KEY = "warmWhileIdle";
 
 /** Modes whose sessions sit idle between runs; a subagent ends with its run. */
-const IDLE_MODES: ReadonlySet<string> = new Set(["tui", "rpc"]);
+export const IDLE_MODES: ReadonlySet<string> = new Set(["tui", "rpc"]);
 
 /** A failed warm is tried once more after this, if its deadline allows. */
 const RETRY_AFTER_MS = 30_000;
@@ -525,6 +529,8 @@ function onDisk(sessionId: string, going: Carried): WarmingCarry {
 		at: going.held.at,
 		refreshedAt: going.refreshedAt,
 		warms: going.warms,
+		// No host warms this one on, so a neighbour on its budget does.
+		...(hosted() ? {} : { drawsOn: budgetDrawnOn(process.env) }),
 	};
 }
 

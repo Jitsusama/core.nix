@@ -135,7 +135,7 @@ laid again.
   a session nobody can name, ends the watch: an ordered one says
   so in a note the session reads where it lands, the person's own
   only on their screen and in its journal.
-- **Read again where it lands.** A log arrives through a quest's
+- **Read again where it lands.** A log arrives through a hypha's
   handover, which a fenced command may write, so a record is taken
   up only by its unit's name, its start and how the change stood,
   each read to its shape; its start is held no later than now, so

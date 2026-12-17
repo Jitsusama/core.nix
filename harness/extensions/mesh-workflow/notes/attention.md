@@ -4,7 +4,7 @@ Most of what went to `#all` was one peer's progress on its own
 work, and carried in full in every other peer's context it is
 spent on what they will never act on. So each message to a
 group is judged against what the receiving peer works on: its
-quest's title and summary, the repositories its trees are in,
+hypha's title and summary, the repositories its trees are in,
 and its groups.
 
 - **Note:** in full to the model, with what its intent asks.
@@ -78,7 +78,7 @@ question this peer asked, which it is waiting on however the
 answer was sent. What a peer catches up on as it starts is
 noted, since it rides the first prompt.
 
-A quest marked `hears: addressed` (set with the quest tool's
+A hypha marked `hears: addressed` (set with the hypha tool's
 `config`, `ref` `hears=addressed`, and cleared with `hears=all`)
 hears in full only what is put to its sessions: what is sent to
 their address, answers them, names them or holds. Everything else, group fyis, findings and
@@ -86,12 +86,12 @@ questions included, is a glance, and the classifier isn't asked.
 So a finding about its own work reaches it in full only when it
 is sent to it or names its address; one sent to a group about
 what it owns, without naming it, is a glance. `config` with only
-the quest's `id` says how it hears, naming a value written by hand
+the hypha's `id` says how it hears, naming a value written by hand
 that it can't read. It is for Joel's router (QEST-20261112-8GYNJ6), which is in a
 group by lineage: in the six hours to 02:45 on 12 November,
 93 messages and 65k characters went to that group,
 and each would sit in its context to be read again with every line
-he says. It is set on the quest rather than by environment, so it
+he says. It is set on the hypha rather than by environment, so it
 holds through restarts and respawns.
 
 An fyi other than an awaited answer, more than an hour old when it
@@ -149,12 +149,12 @@ still about its work.
 A merge the mesh tells a repository's network by itself
 (`landing-notes.ts`), said as landed or as found, is judged
 without the classifier too, and from the first: of a change the
-peer's own quest proposed it is about its work and read whole,
+peer's own hypha proposed it is about its work and read whole,
 and of any other it is another peer's and a glance, room or no
 room. The line names the change, which is what a peer rebasing
 over it reads. On 16 December 2,898 of 4,625 messages handed
 whole in two hours on one machine were such notes, each read in
-full by every peer working in the repository. Where the quest's
+full by every peer working in the repository. Where the hypha's
 record can't be asked, the note is noted.
 
 While a peer is changing files, the classifier is shown them,

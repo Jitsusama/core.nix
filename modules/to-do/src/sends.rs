@@ -242,6 +242,17 @@ pub fn unsent(done: &Done) -> String {
     )
 }
 
+/// What the journal is told of `done`, which rested for a session that
+/// has ended, as it is owed the session going by `heir` instead, which
+/// says that saying of its to-do as its own.
+pub fn inherited(done: &Done, heir: &str) -> String {
+    format!(
+        "<6>the done given on {:?} rested for the session {}, which has ended, and is owed \
+         the session {heir} now, which says that to-do as its own",
+        done.key, done.address
+    )
+}
+
 /// What the journal is told of `done` let go to keep to [`MOST`].
 pub fn let_go(done: &Done) -> String {
     format!(
@@ -319,6 +330,12 @@ impl Sends {
         if held.book.reached(address, (self.clock)()) {
             self.stirred(held);
         }
+    }
+
+    /// Each done still owed its session, and whether it rests, its
+    /// session having ended.
+    pub fn owed(&self) -> Vec<(Done, bool)> {
+        self.held().book.owed()
     }
 
     /// Keeps only what `told` says is still owed, and gives those let

@@ -133,7 +133,7 @@ impl<S: Store> Shared<S> {
         // One line a worker, however many quests it names that it
         // was never given: their ids are its own to make.
         if !writes(teller) {
-            let about = format!("{teller} told of a carry of a quest it isn't given here to write");
+            let about = format!("{teller} told of a carry of a hypha it isn't given here to write");
             let line = format!("{about}, {quest} to {to}, so its word gives none of it");
             if self.unreadable.first_of(&about, &line) {
                 said!("mycelium: {line}");
@@ -167,7 +167,7 @@ impl<S: Store> Shared<S> {
                 said!(
                     "mycelium: {to} is given a session on {quest}, {whose}, since {teller} \
                      told this node it carried a session of it there; it stays so until the \
-                     quest ends or {back}"
+                     hypha ends or {back}"
                 );
             }
             Ok(CarriedBeside::TakenBack(at)) => once(taken_back(at)),
