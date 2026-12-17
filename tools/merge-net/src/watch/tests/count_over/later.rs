@@ -234,7 +234,7 @@ fn a_file_that_doesnt_read_is_said_as_it_is_written_anew() {
 fn a_quick_look_tells_the_merge_that_crossed_a_figure_and_holds_nothing() {
     let state = state("over-quick");
     state.set_heads("s", "s").unwrap();
-    failed_saying(&state, "bb", &run_said(38421, 77));
+    failed_saying(&state, "bb", &run_said(38423, 77));
     failed_saying(&state, "ccc", &run_said(38423, 77));
     let world = broken_after_the_first("ccc", "a bb ccc", CHECK);
     let looked = quick(&world, &state);

@@ -7,6 +7,7 @@ use crate::ready::merged::held::CHECK;
 use crate::watch::over;
 
 mod later;
+mod onward;
 mod rises;
 
 /// The figure repeated lines are held at in these cases.
@@ -69,12 +70,12 @@ fn broken_after_the_first(head: &str, merges: &str, checks: &str) -> Stand {
     })
 }
 
-/// A state whose main crossed the figure at `bb`, counting 38421, and
-/// counts 38423 at its head `ccc`, with the search for that head
+/// A state whose main crossed the figure at `bb`, counting 38423
+/// there and at its head `ccc`, with the search for that head
 /// settled; and the world it stands in.
 fn crossed_at_bb(name: &str) -> (Scratch, Stand) {
     let state = state(name);
-    failed_saying(&state, "bb", &run_said(38421, 77));
+    failed_saying(&state, "bb", &run_said(38423, 77));
     failed_saying(&state, "ccc", &run_said(38423, 77));
     let world = broken_after_the_first("ccc", "a bb ccc", CHECK);
     let found = search(&world, &state, "s", "ccc", CHECK, &|| SPLITS).unwrap();
@@ -155,7 +156,7 @@ fn a_merge_that_crosses_a_figure_is_told_once_and_holds_nothing() {
          the next round's base: {log}"
     );
     let told = told(&state, KIND);
-    let counts = json!([{ "name": "duplicated-lines", "count": 38421, "figure": FIGURE }]);
+    let counts = json!([{ "name": "duplicated-lines", "count": 38423, "figure": FIGURE }]);
     assert_eq!(
         (told.len(), &told[0]["commit"], &told[0]["owner_pr"]),
         (1, &json!("bb"), &json!(2)),
@@ -166,7 +167,7 @@ fn a_merge_that_crosses_a_figure_is_told_once_and_holds_nothing() {
         (&json!("ccc"), &counts),
         "the finding doesn't name the head it fails at and each count over: {told:?}"
     );
-    let line = "duplicated-lines counts 38421, over its figure 38415, from bb (#2): the \
+    let line = "duplicated-lines counts 38423, over its figure 38415, from bb (#2): the \
                 figure's keeper is told and nothing is held";
     assert_eq!(
         (log.matches(line).count(), blamed(&state).len()),
