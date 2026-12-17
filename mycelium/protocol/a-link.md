@@ -44,7 +44,8 @@ The lines are:
    "hyphae",
    "senses", "views", "ways", "many", "seats", "stood", "stays",
    "brakes", "homes", "lists", "unbegun", "regrows", "secrets", "stops",
-   "weighs", "stands", "uses", "starts_of", "entries", "unattended",
+   "weighs", "stands", "uses", "sessions", "starts_of", "entries",
+   "unattended",
    "watched", "watched_most", "entries_as", "away", "chemosense",
    "steers_surface", "ended_here", "got", "swears"}}`,
    first, from each end. Each end's
@@ -175,6 +176,10 @@ The lines are:
    `uses` says it hands its node an ask what sessions use on its
    machine (`Uses`, frame 43), or refuses it saying why; an end
    older than it would skip the frame, so it is asked none.
+   `sessions` says it hands its node an ask of its machine's own
+   sessions (`Sessions`, frame 46), or refuses it saying why; an
+   end older than it would skip the frame, and its asker would
+   wait on an answer that never comes, so it is asked none.
    `starts_of` says it hands its node an ask that the starts agents
    ask of its machine be stopped, resumed or listed (`StartsOf`,
    below), or answers it that its machine takes the asker for no
@@ -4513,7 +4518,6 @@ The lines are:
     before it, it crosses no link with the machine that keeps
     copies, and a body that can't be read is let go as an `Away`'s
     is.
-
 42. `{"Got": {"ids"}}`: the ids of lines the sending end's machine,
     a worker, kept that it heard over another link, as a worker
     beside it sends it a line by their own link. It is a worker's
@@ -4529,7 +4533,6 @@ The lines are:
     dropped whole, which its log says once a link. From any other
     end the frame is let go. A worker that names a line it lacks
     keeps that line from itself and from nobody else.
-
 43. `{"Uses": {"ask", "sessions"}}`: say what each of `sessions`
     uses on the other end's machine, by its id, answered by
     `Started` with `{"Uses": {session: uses}}`, each `uses` what
@@ -4620,6 +4623,58 @@ The lines are:
     once a link, and what a machine told over one link is let go as
     the next under its name opens. What its node gives by them is
     in Carrying a Quest. From any other end the frame is let go.
+46. `{"Sessions": {"ask"}}`: say the other end's machine's own
+    sessions, answered by `Started` with `{"SessionsOn":
+    [session]}`, what that machine's node answers of its own
+    machine at its socket (`SessionsOn`, The Socket), or an error
+    saying why not. It changes nothing there. A node is told
+    another machine's sessions cut to what routing reads, so what
+    says whether one may be moved off its machine is whole on that
+    machine alone, and whatever would move one asks its node. The
+    answer says who each session is and how it stands, by kinds and
+    instants, and none of a session's words.
+
+    An end hands the ask to its node only where something proved
+    which machine the other end is, the key its link came in by or
+    its own dial of a line of its SSH file: `HERE says of its own
+    sessions only over a link something proved the other end of,
+    which this one isn't`. Nor does it hand on the ask of an end
+    it hears as a worker unless its own machine declares itself
+    one: a worker reads the sessions of a machine that is none by
+    what its link tells it already, and nothing a worker runs asks
+    such a machine for more, so `HERE says of its own sessions to
+    a worker only where it declares itself one; ask on HERE
+    itself`. One ask is with its node at a time over a link, since
+    each answer is the node's whole listing and the other end
+    chooses how often it asks: a second meanwhile is answered `HERE
+    answers one ask of its own sessions at a time over a link, and
+    one is with its node; ask again`. An end with no node beside it
+    answers
+    `HERE runs beside no node to ask of its own sessions`; one
+    whose node is from before the ask answers `{"SessionsOn":
+    "older"}`, which is no refusal and tells whoever asked that
+    nothing was asked of that node; one whose node couldn't be
+    asked, or went before it answered, says so; one whose node
+    took the ask and answered nothing in thirty seconds says `HERE's
+    node took an ask of its own sessions and answered nothing in
+    30 s, so none is said; ask again`, and the next ask is handed
+    on; and one whose
+    node's answer is written past 512 KiB sends none of it, `HERE's
+    answer of its own sessions is past what a link answers in one
+    line, so none of it is said`. Each says nothing of any session.
+    Its log says `OTHER asked of this machine's own sessions,
+    refused: WHY; said once a reason while this link stands`, each
+    of the first four reasons once a link, and says nothing of an
+    ask it handed on.
+
+    An end sends it only to one saying `sessions`; where the other
+    end didn't say it, the ask is answered at the asking end that
+    its mycelium is too old to answer of its own sessions, and
+    nothing crosses. A link the other machine dialled carries one
+    where it said `sessions` as it connected. The answer is waited
+    on as a steer's is, thirty seconds, and an ask whose link
+    dropped before it answered is not asked again: its asker reads
+    a silence as sessions unread, which stay where they are.
 
 Two ends of one `version` link whichever of them is newer, for as
 long as each change keeps to three rules. A new field is optional, so

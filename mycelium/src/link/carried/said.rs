@@ -64,6 +64,8 @@ pub enum Newer {
     /// it as what its machine says of itself moves
     /// ([`super::moved`]).
     MachineMoved,
+    /// An ask of the own sessions of the machine the link reaches.
+    Sessions,
 }
 
 /// What a link from before [`Newer::EntriesAs`] is said not to
@@ -120,6 +122,7 @@ impl Carries {
             chemosense,
             regrows,
             machine_moved,
+            sessions,
         } = request
         else {
             return None;
@@ -148,6 +151,7 @@ impl Carries {
             (Newer::Chemosense, *chemosense),
             (Newer::Regrows, *regrows),
             (Newer::MachineMoved, *machine_moved),
+            (Newer::Sessions, *sessions),
         ]);
         Some((machine, said))
     }
@@ -213,6 +217,10 @@ impl Carries {
                 (Newer::Stands, crate::link::stands::AN_OLDER_LINK_CARRIES_NO)
             }
             Carried::Uses { .. } => (Newer::Uses, crate::wire::uses::AN_OLDER_LINK_CARRIES_NO),
+            Carried::Sessions => (
+                Newer::Sessions,
+                crate::link::stands::sessions_here::AN_OLDER_LINK_CARRIES_NO,
+            ),
             Carried::Stops(_) => (Newer::Stops, crate::stop_kept::AN_OLDER_LINK_CARRIES_NO),
             Carried::StartsOf(_) => (Newer::StartsOf, crate::starts_of::AN_OLDER_LINK_CARRIES_NO),
             // Each named, so a kind added later says here whether a
