@@ -4123,7 +4123,12 @@ def test_a_thousand_cells_are_laid_out_in_slices_and_drawn_within_their_bound(
 # how much of the canvas holds ink, the marks being painted there with the lines.
 PAINTED_READ = """() => {
   const canvas = document.querySelector("#lines");
-  const { data } = canvas.getContext("2d").getImageData(0, 0, canvas.width, canvas.height);
+  const copy = document.createElement("canvas");
+  copy.width = canvas.width;
+  copy.height = canvas.height;
+  const pen = copy.getContext("2d", { willReadFrequently: true });
+  pen.drawImage(canvas, 0, 0);
+  const { data } = pen.getImageData(0, 0, copy.width, copy.height);
   let inked = 0;
   for (let at = 3; at < data.length; at += 4) {
     inked += data[at] > 200 ? 1 : 0;
@@ -4179,9 +4184,8 @@ def test_a_thousand_cells_are_painted_and_the_keys_and_a_press_still_open_one(
         # The keys move on, so the mark they were on is painted and no element: a pointer
         # over it is shown a hand, and a press there opens it.
         page.keyboard.press("ArrowRight")
-        expect(page.locator("#cells [data-here]"), "the keys moved to no mark").not_to_have_attribute(
-            "data-key", first["here"]
-        )
+        here = page.locator("#cells [data-here]")
+        expect(here, "the keys moved to no mark").not_to_have_attribute("data-key", first["here"])
         expect(web, "the map never came to rest").to_have_attribute(
             "data-state", "settled", timeout=SOON_MS
         )
@@ -4495,7 +4499,13 @@ def test_the_heads_sentence_breaks_at_its_colon_and_its_key_to_the_lines_is_one_
 # and its words in the modules that describe a mark and open a cell. A bud on each cell made in
 # the last ten minutes took it to 88 files, 689.5 KB and 261 elements: what is grown and worn of a
 # mark (buds.ts), the bud's ink, and its words in the modules that describe a mark and open a cell.
-BUDGET = Budget(files=90, kilobytes=691, elements=277)
+# A web past 400 marks painted, so that Return is answered within three frames at ten thousand
+# cells where it took a second, took it to 95 files, 715.9 KB and 266 elements: the marks painted
+# (dots.ts), the layers kept and laid (layer.ts, painted.ts), what is lit (lit.ts), a pointer
+# answered by where the marks stand (pointed.ts), the names and an element's making in modules of
+# their own, the stage having no line to spare (labels.ts, made.ts), and five elements the inks
+# are read from. A page of fewer marks is sent them too, and uses none of it.
+BUDGET = Budget(files=97, kilobytes=718, elements=277)
 
 
 def test_the_map_keeps_to_its_budget(opened: Opened) -> None:

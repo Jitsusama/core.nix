@@ -321,10 +321,14 @@ again.
 Measured on 17 December 2026 in headless Chromium, 1440 by 900, on a
 cloud machine of 48 cores, on a made-up web of 10,000 cells and 20,000
 ties (`map_live.grown`): from Return to the next paint, by the browser's
-own event timing, 32 to 48 ms where it had been about a second, and the
-laying of the web 35 s where it had been 60, since open ground is asked
-of a grid (`layout.ts`'s `Placed`). What is still slow at that size, and
-wrong:
+own event timing, 24 to 40 ms over thirty presses with the machine
+quiet, 32 the median, and 32 to 48 ms with it busy, where it had been
+920 to 1,456 ms, 996 the median; and the laying of the web 35 s where it
+had been 60, since open ground is asked of a grid (`layout.ts`'s
+`Placed`). At 3,000 cells the median went from 356 ms to 32, and at
+1,000 from 180 to 32. A web of 250 marks, drawn as elements before and
+after, was 104 ms on that machine, which rasters without a graphics
+card. What is still slow at 10,000 cells, and wrong:
 
 - An arrow is 55 to 75 ms, and the first onto a cell of 800 ties 170 to
   215 ms: each is a drawing at rest, which places the names and weighs
