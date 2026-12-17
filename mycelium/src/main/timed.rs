@@ -2,7 +2,9 @@
 //! machine kept took, each act and each of its steps, or, asked for
 //! the moves, one line of them and a line a move.
 
+use std::collections::BTreeSet;
 use std::io::{self, Write as _};
+use std::path::Path;
 
 use mycelium::moves::{self, Held};
 use mycelium::place;
@@ -30,8 +32,8 @@ pub(super) struct TimingsAsked {
 
 /// Prints how long the acts kept in this machine's timings over the last
 /// `hours` took, each act and each of its steps, or the moves of those
-/// hours where they are asked for.
-pub(super) fn timings(asked: &TimingsAsked) -> io::Result<()> {
+/// hours where they are asked for, as `realm`'s node holds them.
+pub(super) fn timings(realm: &str, asked: &TimingsAsked) -> io::Result<()> {
     let now = jiff::Zoned::now();
     let since = now
         .timestamp()
@@ -41,7 +43,7 @@ pub(super) fn timings(asked: &TimingsAsked) -> io::Result<()> {
     let folder = timings_folder(&asked.here);
     if asked.moves {
         let own: Vec<Carry> = kept_lines(&folder, since_day)?;
-        return moved(asked, &own, (since, now.timestamp()));
+        return moved(realm, asked, &own, (since, now.timestamp()));
     }
     let records: Vec<Record> = kept_lines(&folder, since_day)?
         .into_iter()
@@ -62,8 +64,9 @@ pub(super) fn timings(asked: &TimingsAsked) -> io::Result<()> {
 /// line of, `own` being the carries its timings keep: the one line of
 /// them, then a line a move, and nothing where there were none. They
 /// are read from this machine's folders alone, so nothing is asked of
-/// a node.
+/// a node; the machines it made are those `realm`'s node did.
 fn moved(
+    realm: &str,
     asked: &TimingsAsked,
     own: &[Carry],
     hour: (jiff::Timestamp, jiff::Timestamp),
@@ -75,7 +78,7 @@ fn moved(
         own,
         scratch: &scratch,
         machine: &machine,
-        made: &std::collections::BTreeSet::new(),
+        made: &made(&state, realm),
     };
     let moves = moves::read(&held, hour);
     let Some(said) = moves::said(&moves, asked.hours) else {
@@ -87,4 +90,18 @@ fn moved(
         writeln!(out, "{}", one.said())?;
     }
     Ok(())
+}
+
+/// The machines the book in `state` says `realm`'s node made, let go
+/// since or not, with those of a make that names no realm. None where
+/// the book can't be read: a machine is then named only as this one,
+/// which costs the hour's line a name and no more.
+fn made(state: &Path, realm: &str) -> BTreeSet<String> {
+    let book = mycelium::made::Book::at(state.join("made.jsonl")).of_realm(realm);
+    let Ok(standing) = book.standing() else {
+        return BTreeSet::new();
+    };
+    let stands = standing.made.iter().chain(&standing.unnamed);
+    let stands = stands.map(|made| made.machine.clone());
+    stands.chain(standing.let_go).collect()
 }

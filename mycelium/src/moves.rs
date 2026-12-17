@@ -39,7 +39,9 @@
 //! taken as from the machine its folder names and of the quest whose
 //! scratch it came home to, and one that names anything by other than
 //! a plain name is no line: no word of a machine's own choosing is
-//! said on.
+//! said on. Where such a line's move went is such a word too, so the
+//! hour's line names that machine only where it is the one that
+//! reads or one its book says it made.
 
 use std::collections::BTreeSet;
 use std::fmt::Write as _;
@@ -119,6 +121,9 @@ pub struct Move {
     pub from: String,
     /// The machine it went to.
     pub to: String,
+    /// Whether the machine that reads knows that machine: by its own
+    /// node's line, as itself, or as one its book says it made.
+    pub to_known: bool,
     /// When it was asked, where its line says, else when it ended.
     pub at: String,
     /// How long its carry took, in milliseconds.
@@ -311,8 +316,9 @@ fn ended(carry: &Carry) -> End {
 }
 
 /// Each move `carry` records, a session a move, read against the
-/// arrivals the `quest`'s scratch holds on the machine `here`.
-fn moves_of(carry: &Carry, quest: &Path, here: &str) -> Vec<Move> {
+/// arrivals the `quest`'s scratch holds on the machine `here`, which
+/// knows the machine it went to or not, as `to_known` says.
+fn moves_of(carry: &Carry, quest: &Path, here: &str, to_known: bool) -> Vec<Move> {
     let record = &carry.record;
     let one = |moved: Option<&Moved>| {
         let asked = moved.and_then(|moved| moved.asked.as_deref());
@@ -331,6 +337,7 @@ fn moves_of(carry: &Carry, quest: &Path, here: &str) -> Vec<Move> {
             quest: record.subject.clone(),
             from: record.from.clone(),
             to: record.to.clone().unwrap_or_default(),
+            to_known,
             at: asked.unwrap_or(&record.at).to_owned(),
             ms: record.ms,
             steps: steps(carry, moved, arrive.as_ref()),
@@ -394,7 +401,7 @@ pub fn read(held: &Held, (since, until): (jiff::Timestamp, jiff::Timestamp)) -> 
         .filter(|carry| within(carry))
         .flat_map(|carry| {
             let quest = held.scratch.join(&carry.record.subject);
-            moves_of(carry, &quest, held.machine)
+            moves_of(carry, &quest, held.machine, true)
         })
         .collect();
     for quest in folders(held.scratch) {
@@ -410,7 +417,9 @@ pub fn read(held: &Held, (since, until): (jiff::Timestamp, jiff::Timestamp)) -> 
             for mut carry in carries {
                 from.clone_into(&mut carry.record.from);
                 if within(&carry) && named(&quest) == Some(&carry.record.subject) {
-                    moves.extend(moves_of(&carry, &quest, held.machine));
+                    let to = carry.record.to.as_deref();
+                    let known = to.is_some_and(|to| to == held.machine || held.made.contains(to));
+                    moves.extend(moves_of(&carry, &quest, held.machine, known));
                 }
             }
         }
@@ -422,8 +431,9 @@ pub fn read(held: &Held, (since, until): (jiff::Timestamp, jiff::Timestamp)) -> 
 /// The one line of `moves` over the last `hours`: how many there
 /// were and how many of them software began, the middle and the
 /// slowest of those that ran where they went with the slowest's
-/// longest step, and how many landed whole. Nothing where there were
-/// none.
+/// longest step, and how many landed whole. The slowest is said to
+/// have gone to a machine by name only where [`Move::to_known`].
+/// Nothing where there were none.
 #[must_use]
 pub fn said(moves: &[Move], hours: u16) -> Option<String> {
     if moves.is_empty() {
@@ -447,14 +457,18 @@ pub fn said(moves: &[Move], hours: u16) -> Option<String> {
         Some(slowest) => {
             // The middle one by nearest rank, as a spread takes it.
             let median = ran[ran.len().div_ceil(2) - 1];
+            let to = if slowest.to_known {
+                slowest.to.as_str()
+            } else {
+                "a machine it doesn't know"
+            };
             let _ = write!(
                 line,
-                ": median {} s, slowest {} s ({} {} to {}",
+                ": median {} s, slowest {} s ({} {} to {to}",
                 seconds(median.ms),
                 seconds(slowest.ms),
                 slowest.quest,
-                slowest.from,
-                slowest.to
+                slowest.from
             );
             if let Some(step) = slowest.slowest() {
                 let _ = write!(line, ", its {} {} s", step.step, seconds(step.ms));
