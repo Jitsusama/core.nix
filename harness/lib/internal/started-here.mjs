@@ -9,10 +9,12 @@
  * compared as given never agree there: a hook started so ran nothing
  * and ended 0, which passed a push over its repository's own hooks.
  *
- * Node's own word (`import.meta.main`) is taken where it has one. A
- * hook's wrapper starts the node it finds, which may be older than
- * that word, so without it the path given is followed to where it
- * lies and compared there.
+ * Node's own word (`import.meta.main`) is taken where it has one, as
+ * every node this package asks for has, and as pi's loader gives a
+ * module it loads. On a node older than that word the path given is
+ * followed to where it lies and compared there, rather than read as
+ * never started: for a hook that reading is the fault itself, a push
+ * passed over in silence.
  *
  * Plain `.mjs` because node runs its callers directly, from where
  * consumers install this package, and won't strip types there.

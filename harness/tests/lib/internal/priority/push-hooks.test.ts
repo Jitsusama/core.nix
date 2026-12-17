@@ -6,10 +6,12 @@ import {
 	mkdtempSync,
 	readFileSync,
 	rmSync,
+	symlinkSync,
 	writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { withoutOurs } from "../../../../lib/internal/priority/push-hooks.mjs";
 import {
@@ -84,9 +86,16 @@ const commit = (path: string, text: string) => {
 	git("commit", "-q", "-m", path);
 };
 
-/** Runs `script` in a shell set up as a pushing walk's is. */
-const pushing = (script: string, env: Record<string, string> = {}) => {
-	const line = pushesLine(queue);
+/**
+ * Runs `script` in a shell set up as a pushing walk's is, its hooks
+ * those placed for `hooks`, or for this version's own script.
+ */
+const pushing = (
+	script: string,
+	env: Record<string, string> = {},
+	hooks?: string,
+) => {
+	const line = pushesLine(queue, hooks);
 	if (line === undefined) throw new Error("the queue's folder can't be quoted");
 	// No socket on stdin: bash given one sources the system's bashrc,
 	// which on NixOS sets PATH again.
@@ -459,6 +468,30 @@ describe("every other hook", () => {
 		);
 		expect(committing.status).toBe(0);
 		expect(ran()).toEqual(["post-commit"]);
+	});
+
+	it("runs the repository's own when the script is reached through a link", () => {
+		// As an install names its version in use. Started so the script
+		// once ran nothing and ended 0, the repository's hook passed over.
+		const current = join(root, "current");
+		symlinkSync(
+			fileURLToPath(new URL("../../../..", import.meta.url)),
+			current,
+		);
+		const linked = join(current, "lib/internal/priority/push-hooks.mjs");
+		expect(
+			placePushHooks(queue, linked),
+			"every push hook is placed to run the linked script",
+		).toBe(true);
+
+		const committing = pushing(
+			"echo x > a.txt && git add a.txt && git commit -q -m a",
+			{},
+			linked,
+		);
+
+		expect(committing.status, committing.stderr).toBe(0);
+		expect(ran(), committing.stderr).toEqual(["post-commit"]);
 	});
 });
 
