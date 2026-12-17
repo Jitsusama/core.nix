@@ -13,6 +13,9 @@
  * apart, as neither put nor left: it was weighed by the one session
  * that could, and there was no cause for a cell. A put outranks that
  * word: a pain some session went on to put is counted as put alone.
+ * A pain whose need the mesh sent to nobody, because a hypha holds it
+ * already, is counted apart too, as held: it reached no cell anew and
+ * its minutes say nothing of how long a cell took to be on it.
  *
  * Known wrong: a pain's mark lasts a week and a later finding of the
  * same pain writes over it, so a day read more than a week on has lost
@@ -56,6 +59,15 @@ export interface FoundOfDay {
 	readonly to?: readonly string[];
 	/** Whole minutes from its first call to its put. */
 	readonly minutes?: number;
+	/**
+	 * The hypha that held it already, where its need went to nobody,
+	 * when the mesh answered so, and the cell on that hypha then, none
+	 * where no live cell was. A pain held was not put, and has no put's
+	 * time, cells or minutes.
+	 */
+	readonly held?: string;
+	readonly heldAt?: string;
+	readonly heldBy?: string;
 	/** When its told session said it was its own doing, and why; none of a pain put. */
 	readonly ownAt?: string;
 	readonly why?: string;
@@ -76,8 +88,12 @@ export interface PainDay {
 	readonly signatures: number;
 	readonly kinds: readonly KindOfDay[];
 	readonly found: readonly FoundOfDay[];
-	/** How many of the found were put to the network. */
+	/** How many of the found were put to the network and reached a cell. */
 	readonly put: number;
+	/** How many of the found a hypha held already, so their need went to nobody. */
+	readonly held: number;
+	/** How many of those held had no live cell on their hypha. */
+	readonly heldAlone: number;
 	/** How many of the found a told session said were its own doing. */
 	readonly own: number;
 	/** The median minutes from first call to put, where any was put. */
@@ -104,13 +120,19 @@ function foundOf(mark: Mark): FoundOfDay {
 		since: mark.since,
 		soreAt: mark.soreAt,
 		told: mark.told.length,
-		...(put !== undefined && {
-			putAt: put.at,
-			to: put.to,
-			minutes: Math.max(
-				0,
-				Math.round((Date.parse(put.at) - Date.parse(mark.since)) / MINUTE_MS),
-			),
+		...(put !== undefined &&
+			put.held === undefined && {
+				putAt: put.at,
+				to: put.to,
+				minutes: Math.max(
+					0,
+					Math.round((Date.parse(put.at) - Date.parse(mark.since)) / MINUTE_MS),
+				),
+			}),
+		...(put?.held !== undefined && {
+			held: put.held,
+			heldAt: put.at,
+			...(put.cell !== undefined && { heldBy: put.cell }),
 		}),
 		...(put === undefined &&
 			own !== undefined && { ownAt: own.at, why: own.why }),
@@ -178,6 +200,10 @@ export async function painDay(
 			.slice(0, KINDS_LISTED),
 		found,
 		put: minutes.length,
+		held: found.filter((one) => one.held !== undefined).length,
+		heldAlone: found.filter(
+			(one) => one.held !== undefined && one.heldBy === undefined,
+		).length,
 		own: found.filter((one) => one.ownAt !== undefined).length,
 		...(middle !== undefined && { medianMinutes: middle }),
 	};
