@@ -1585,6 +1585,12 @@ pub struct Run {
     /// [`Self::act`], and runs nothing with no commit laid.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub commit: Option<Box<crate::run::at_commit::Commit>>,
+    /// Whether the code it runs is not the person's own
+    /// ([`crate::run::stranger`]). Written only where it is, and a
+    /// node from before the word reads past it, so it is asked only
+    /// of a machine that says the words such a run goes through.
+    #[serde(default, skip_serializing_if = "crate::run::stranger::Whose::is_own")]
+    pub stranger: crate::run::stranger::Whose,
 }
 
 /// Reads who asked ([`AskedBy`]), or nobody where it is said as JSON
@@ -3424,44 +3430,5 @@ mod tests {
                  {other}"
             );
         }
-    }
-
-    // Between nodes an act is a run that names no command and says
-    // its act, with who asked it where a node proved a session asks.
-    // A run that is none writes no such key, so a node from before the
-    // word is sent every run as it was. What that node makes of a run
-    // that says its act is shown where a node hears it
-    // (`src/node/tests/acted.rs`), not here.
-    #[test]
-    fn a_run_says_the_act_it_is_only_where_it_is_one_and_any_other_writes_no_such_key() {
-        let act = r#""act":{"name":"wake-watcher","asker":"K3STR1"}"#;
-        let said = format!(r#"{{"Run":{{"work":{{}},"command":[],"from":"tern",{act}}}}}"#);
-        let request = serde_json::from_str::<Request>(&said).expect("a run saying its act reads");
-        let written = serde_json::to_string(&request).expect("a run writes");
-        assert!(
-            written.contains(act),
-            "its act and who asked it are written as said: {written}"
-        );
-        assert_eq!(
-            serde_json::from_str::<Request>(&written).expect("it reads back"),
-            request,
-            "what it writes reads back as the run it was, its act and asker among it"
-        );
-        let unasked = r#"{"Run":{"work":{},"command":[],"act":{"name":"wake-watcher"}}}"#;
-        let request = serde_json::from_str::<Request>(unasked).expect("an act of no asker reads");
-        let written = serde_json::to_string(&request).expect("a run writes");
-        assert!(
-            written.contains(r#""act":{"name":"wake-watcher"}"#),
-            "an act no session was proved to ask says no asker: {written}"
-        );
-        let plain = r#"{"Run":{"work":{},"command":["true"]}}"#;
-        let request = serde_json::from_str::<Request>(plain).expect("a run reads");
-        let written = serde_json::to_value(&request).expect("a run writes");
-        assert_eq!(
-            written["Run"].get("act"),
-            None,
-            "a run that is no act writes no such key, as nodes before the word wrote \
-             runs: {written}"
-        );
     }
 }

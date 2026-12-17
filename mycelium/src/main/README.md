@@ -68,9 +68,11 @@ its path, since the crate's own modules sit beside `../main.rs`.
   with the rest of the sentence under it.
 - `regrowing.rs`: what `mycelium regrow` takes, and the regrow it
   asks its node's own socket or the worker socket it was told.
-- `running.rs`: what `mycelium run` takes, and a run asked at a
+- `running.rs`: what `mycelium run` takes, a run asked at a
   commit (`--commit REPOSITORY@ID`), asked once of the one machine
-  it names.
+  it names, a run fed its asker's input (`--input`), and a
+  stranger's run (`--stranger`), asked only where a machine says
+  the words one goes through.
 - `sending.rs`: what `mycelium send` takes: who says the line, a
   session by its name or a program that is no session by its label,
   and what the node is asked to send for either.
