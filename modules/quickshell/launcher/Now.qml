@@ -806,8 +806,15 @@ Provider {
         // under its name, wrapping at its own punctuation (Drawer.qml).
         const identifier = (id, value, under) => Object.assign(fact(id, value),
             { identifies: true }, under ? { words: true } : {});
+        // One back under his word says why and when he gave it, before
+        // its other facts: it is what tells this row from the one he
+        // answered (WaitingWord.js).
+        const back = each.back ?? null;
         const facts = [
             fact("weight", ForYou.weightSaid(itemThing(each), now, say)),
+            fact("back", NeedsYou.backWhy(back, say)),
+            fact(back?.how === "done" ? "saidDone" : "putOff",
+                back === null ? "" : say.clock(back.at)),
             fact("due", owner.due),
             fact("set-for", owner.setFor),
             fact("takes", typeof each.minutes === "number"

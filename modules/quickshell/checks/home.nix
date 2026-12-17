@@ -24,6 +24,7 @@ let
       "WaitingOnYou.qml" = ../WaitingOnYou.qml;
       "Waiting.js" = ../Waiting.js;
       "WaitingAfar.js" = ../WaitingAfar.js;
+      "WaitingWord.js" = ../WaitingWord.js;
       "PiSource.js" = ../PiSource.js;
       "QuestId.js" = ../QuestId.js;
       "Daemon.qml" = ../Daemon.qml;
@@ -461,6 +462,9 @@ in
   # What a session on another machine says stands among them as the to-do
   # daemon's records and his own word say, as
   # modules/quickshell/tests/waiting-afar.qml holds WaitingAfar.js to.
+  # One he answered that waits again is told, rung or left silent, and
+  # says why on its row, as modules/quickshell/tests/waiting-word.qml
+  # holds WaitingWord.js and launcher/NeedsYou.js to.
   needs-you-is-true =
     let
       qt = pkgs.qt6.qtdeclarative;
@@ -470,6 +474,7 @@ in
     pkgs.runCommandLocal "needs-you-is-true" { } ''
       cp ${../tests/waiting-on-you.qml} waiting-on-you.qml
       cp ${../tests/waiting-afar.qml} waiting-afar.qml
+      cp ${../tests/waiting-word.qml} waiting-word.qml
       cp ${../tests/far-record.js} far-record.js
       cp ${../tests/wants-left.qml} wants-left.qml
       ${copied [
@@ -481,10 +486,12 @@ in
       ]}
       cp ${../launcher/NeedsYou.js} NeedsYou.js
       cp ${../launcher/Ago.js} Ago.js
+      cp ${../../../tests/lib/Expect.js} Expect.js
       export HOME=$TMPDIR LANG=C.UTF-8 QT_FORCE_STDERR_LOGGING=1 QT_QPA_PLATFORM=offscreen FONTCONFIG_FILE=${noFonts}
       ${shellFolderLint}
       QML_IMPORT_PATH=${qt}/lib/qt-6/qml timeout 60 ${qt}/bin/qml waiting-on-you.qml
       QML_IMPORT_PATH=${qt}/lib/qt-6/qml timeout 60 ${qt}/bin/qml waiting-afar.qml
+      QML_IMPORT_PATH=${qt}/lib/qt-6/qml timeout 60 ${qt}/bin/qml waiting-word.qml
       QML_IMPORT_PATH=${qt}/lib/qt-6/qml timeout 60 ${qt}/bin/qml wants-left.qml
       touch $out
     '';
@@ -514,7 +521,13 @@ in
   # for the first time ever, and again as a shell and a daemon started
   # again. The stand-in daemon takes each to-do said as drawn and refuses
   # one, and a stand-in want holds one session's end hold back until it
-  # is gone. The journal's lines are held to their words after each.
+  # is gone. One he answered is said in other words, asks otherwise and
+  # is raised anew, the folder's own too, and the second run finds the
+  # one raised anew already rung. One back that he answers is told as
+  # answered as it leaves, and the folder's, on which the stand-in daemon
+  # keeps no word of his, is told in the second run as waiting on and
+  # back no longer. The journal's lines are held to their words after
+  # each.
   for-you-holds-to-dos-said-on-other-machines =
     let
       notifySend = pkgs.writeShellScript "notify-send" ''
@@ -554,8 +567,17 @@ in
       ${said "first" "of the session KTT752, an end left unfinished, is held back from For You while"}
       ${said "first" "of the session KTT752, held back while that session's ask stood, is drawn in For"}
       ${said "first" "a to-do the session KTT752 said on another machine left For You with no word of"}
+      ${said "first" "was said in other words and asks the same, so the person's put-off stands"}
+      ${said "first" "asking otherwise than the person's put-off was given on: its steps (b), silent"}
+      ${said "first" "of the session KTT752, back silent (b), stood"}
+      ${said "first" " s until the person answered it"}
+      ${said "first" ":anew of the session KTT752 waits again, raised anew since the person's done"}
+      ${said "first" "slack:home of this machine's folder waits again, raised anew since the person's"}
+      ${said "first" "given on it (a), a new ask, so it rings once"}
       ${ran "again"}
       ${said "again" "the person's put-off on a to-do of the session KTT752 was kept by the to-do daemon"}
+      ${said "again" "slack:home of this machine's folder, back (a), stood"}
+      ${said "again" " s and waits on, no longer back under the person's word"}
       touch $out
     '';
 }

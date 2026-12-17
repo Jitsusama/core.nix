@@ -190,7 +190,7 @@ in
         (believed "folder" "never added among them")
         (believed "says" "go as a tree of that session's own")
         (believed "says" "go whole by the work tool's record of it")
-        (believed "leaves" "CARRY_LEAVES: readonly string[] = [\"older-files\"]")
+        (believed "leaves" "CARRY_LEAVES: readonly string[] = [\n\t\"older-files\",\n\t\"credential-files\",\n]")
         (believed "presence" "? { carryLeaves: leaves } : {}")
       ];
       untrue = builtins.filter (thing: !said.${thing}) (builtins.attrNames said);

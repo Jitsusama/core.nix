@@ -2597,9 +2597,12 @@ The lines are:
     or `{"Starter": address}` for the cell this end's book of starts
     names as that start's starter, proved to be asking. The other end
     takes it only if its membership proved which machine asked, as for
-    an update, and `by` is the person or the starter, since a session's
-    orchestration is proved only where both run; otherwise it refuses,
-    saying why. A worker machine takes of a sibling machine a starter's
+    an update, and `by` is the person or the starter, since the session
+    a hold runs asks its end where it is held; otherwise it refuses,
+    saying why: a session's end is refused as `HERE ends a held session
+    over a link for the person or the cell that started it, and ADDRESS
+    is neither: tell that session to end its own`. A worker machine
+    takes of a sibling machine a starter's
     end alone, by the proofs its whole start goes by (see what a worker
     is asked, below). A starter's end is sent only where both hellos say
     `ends_starts`, and the other end's node ends the hold only where its
@@ -3930,10 +3933,10 @@ The lines are:
     is waited on as a steer's is, thirty seconds, and an ask whose
     link dropped before it answered is not asked again: its asker
     tells a silence as one (RETRIES.md).
-32. `{"StartsOf": {"ask", "act"}}`: stop the starts agents ask of
-    the other end's machine, let them again, or only say how they
-    stand, as a `"StartsOf"` request says it: `act` is `"stop"`,
-    `"resume"` or `"list"`. It is answered by `Started` with
+32. `{"StartsOf": {"ask", "act", "machine"?}}`: stop the starts
+    agents ask of the other end's machine, let them again, or only
+    say how they stand, as a `"StartsOf"` request says it: `act` is
+    `"stop"`, `"resume"` or `"list"`. It is answered by `Started` with
     `{"StartsOf": {"machine", "ended"}}`, how it ended there. An end
     sends it only to one saying `starts_of`; where the other end
     didn't say it, the ask is answered at the asking end that its
@@ -3965,6 +3968,25 @@ The lines are:
     where it said `starts_of` as it connected. The answer is waited
     on as a steer's is, thirty seconds, and never asked again by the
     link: whatever asked sees how it ended, and asks again.
+    `machine`, where it is said, names the machine whose starts they
+    are in place of the other end's own: a worker machine's node
+    says it to the machine that made it, for a session of its own
+    (The Worker Socket), and no end says it otherwise. The other end
+    hands such an ask to its node's socket, the worker's name as
+    `from`, only for a worker it dialled, and its node takes it as an
+    agent's. An end weighed as a worker that it didn't dial is
+    answered `not-its-maker` as above, and any other end
+    `{"StartsOf": {"machine", "ended": {"refused": {"why"}}}}`,
+    `HERE has another machine's starts stopped, resumed or listed
+    only for a worker it dialled, which OTHER isn't to it; ask from
+    a session on a worker it made`, its node asked nothing. An end
+    from before `machine` reads past it, and answers a worker
+    `not-its-maker`. Its log says `OTHER, a worker
+    this machine dialled, asked HERE to stop agents' starts on
+    "MACHINE"`, and of one it refused, `OTHER asked HERE to stop
+    agents' starts on "MACHINE", refused: WHY`. A link the other
+    machine dialled carries one that names a machine where it said
+    `starts_named` as it connected.
 33. `{"Entries": {"ask", "asked", "asker", "looser"}}`: say the
     entries of a session's log on the other end's machine, as an
     `"Entries"`

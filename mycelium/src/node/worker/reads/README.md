@@ -10,6 +10,9 @@ What `../reads.rs` keeps apart from itself:
   three waiting, and one hold has two of them at most, so a hold that
   asks and asks again leaves the other two to the other holds
   together; a place is given back however its ask ends.
+- `follows.rs`: the update a session asks of the machine it runs
+  on, which is an ask of that machine's follower and never a take
+  of the node's own, and the words each refusal of one is said in.
 - `fed.rs`: what a feeding leaves on a node that this socket hands to
   no hold. A tie of what was found, the message that fed a cell, said
   by its receptor's cell or as a desk's question from the node

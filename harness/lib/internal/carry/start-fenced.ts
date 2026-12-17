@@ -70,6 +70,11 @@ import {
 import { isRecord } from "../record.ts";
 import { quoted } from "../sandbox/sandbox-shell.ts";
 import { WRITING } from "../write-whole.ts";
+import {
+	CREDENTIALS_READ_MS,
+	type Kept,
+	unreadBecause,
+} from "./credential-files.ts";
 import { EXIT_UNKEPT } from "./fenced-ran.ts";
 import {
 	flagIn,
@@ -80,14 +85,17 @@ import {
 } from "./handover.ts";
 import { SHARE_TAKES, sized } from "./log-copy.ts";
 import { messageOf } from "./message.ts";
-import type { Began, Older } from "./older-files.ts";
+import type { NeverAdded } from "./never-added.ts";
+import type { Older } from "./older-files.ts";
 import { linkedTo, type StartFolder } from "./start-folder.ts";
+import { leftClean } from "./start-left.ts";
 import type { FencedFor } from "./start-placed.ts";
 
 /**
  * How long a read made inside a fence may take: the minute the read
  * allows itself in all (start-folder.ts), and the time a node takes
- * to start inside a fence on a busy machine.
+ * to start inside a fence on a busy machine. A read for a credential
+ * is given its own clock beside it (credential-files.ts).
  */
 const FENCED_READ_MS = 90_000;
 
@@ -120,9 +128,12 @@ const PI_CARRY_SCRIPT = fileURLToPath(
 /** The kinds a read answers that say why and nothing else. */
 const SAYS_WHY: readonly string[] = ["clean", "apart", "refused", "unread"];
 
-/** The shell text that runs pi-carry's `form` on the checkout at `top`, told when its session `began` where the runs hold that. */
-function asked(form: "reads" | "packs", top: string, began?: Began): string {
-	const since = began === undefined ? [] : [String(began)];
+/** The shell text that runs pi-carry's `form` on the checkout at `top`, told what `runs` holds: when its session began, and after it that its carry reads for a credential. */
+function asked(form: "reads" | "packs", top: string, runs: FencedFor): string {
+	const since =
+		runs.began === undefined
+			? []
+			: [String(runs.began), ...(runs.reads ? ["credentials"] : [])];
 	return [process.execPath, PI_CARRY_SCRIPT, form, top, ...since]
 		.map(quoted)
 		.join(" ");
@@ -134,6 +145,49 @@ function stayed(runs: FencedFor, count: unknown): Older | undefined {
 	return runs.began === undefined || said === undefined || said === 0
 		? undefined
 		: { count: said, names: [], since: runs.began };
+}
+
+/**
+ * The files never added that a read made by `runs` said would go and
+ * stay, by the counts in `said`: read as holding a credential, or
+ * read by nothing. It names none, and why some went unread is said
+ * in this package's words for each word it gave that a read knows;
+ * nothing where it said none or its carry reads none.
+ */
+function keptBack(runs: FencedFor, said: unknown): Kept | undefined {
+	if (runs.reads !== true || !isRecord(said)) return undefined;
+	const matched = countIn(said.matched) ?? 0;
+	const unread = countIn(said.unread) ?? 0;
+	if (matched + unread === 0) return undefined;
+	const why = unreadBecause(said.codes);
+	return { matched, unread, ...(unread === 0 ? {} : { why }), names: [] };
+}
+
+/**
+ * What a pack made by `runs` said of the checkout's files never
+ * added, for its done file: how many went, how many its own read
+ * kept back, and how many were made after that read and stayed;
+ * each a count and no name. Nothing where it said none.
+ */
+function neverIn(runs: FencedFor, said: unknown): NeverAdded | undefined {
+	const went = isRecord(said) ? countIn(said.count) : undefined;
+	if (!isRecord(said) || went === undefined) return undefined;
+	const kept = keptBack(runs, said.kept);
+	const since = countIn(said.since) ?? 0;
+	if (went === 0 && kept === undefined && since === 0) return undefined;
+	return {
+		count: went,
+		...(kept === undefined
+			? {}
+			: {
+					kept: {
+						matched: kept.matched,
+						unread: kept.unread,
+						...(kept.why === undefined ? {} : { why: kept.why }),
+					},
+				}),
+		...(since === 0 ? {} : { since }),
+	};
 }
 
 /** How a run that didn't end 0 ended, in this package's words and none of its own. */
@@ -195,8 +249,9 @@ export async function fencedRead(
 	top: string,
 ): Promise<StartFolder> {
 	const unread = (why: string): StartFolder => ({ kind: "unread", why });
-	const limits = { size: SAID_MOST, clockMs: FENCED_READ_MS };
-	const ran = await runs.said(asked("reads", top, runs.began), limits);
+	const clockMs = FENCED_READ_MS + (runs.reads ? CREDENTIALS_READ_MS : 0);
+	const limits = { size: SAID_MOST, clockMs };
+	const ran = await runs.said(asked("reads", top, runs), limits);
 	if (ran.code !== 0) {
 		return unread(
 			`Its read, run inside this session's fence, ${endedSaid(ran.code, limits.clockMs)}; nothing it said is passed on.`,
@@ -205,6 +260,7 @@ export async function fencedRead(
 	const said = objectIn(ran.said);
 	const added = countIn(said?.added);
 	const older = stayed(runs, said?.older);
+	const kept = keptBack(runs, said?.kept);
 	if (said?.kind === "brought" && added !== undefined) {
 		return {
 			kind: "brought",
@@ -214,15 +270,15 @@ export async function fencedRead(
 			inside: [],
 			added,
 			...(older === undefined ? {} : { older }),
+			...(kept === undefined ? {} : { kept }),
 		};
 	}
 	if (typeof said?.kind === "string" && SAYS_WHY.includes(said.kind)) {
+		const left = leftClean(top, older, kept)?.left;
 		return {
 			kind: said.kind as "clean" | "apart" | "refused" | "unread",
 			why: whySaid(said.why),
-			...(said.kind !== "clean" || older === undefined
-				? {}
-				: { left: { ...older, folder: top } }),
+			...(said.kind !== "clean" || left === undefined ? {} : { left }),
 		};
 	}
 	return unread(
@@ -236,8 +292,13 @@ export type Packed =
 			readonly kind: "carried";
 			readonly path: string;
 			readonly tree: HandedTree;
+			readonly never?: NeverAdded;
 	  }
-	| { readonly kind: "refused"; readonly path: string; readonly why: string };
+	| {
+			readonly kind: "skipped" | "refused";
+			readonly path: string;
+			readonly why: string;
+	  };
 
 /**
  * Copies `length` bytes of `from`, starting at `start`, to a file made
@@ -280,7 +341,11 @@ function firstLine(
  * them, and its tree as a done file names one, lying where `top` does
  * within `home`. Refused, saying why, where the run didn't end well,
  * what it wrote doesn't hold up as the note above says, or it
- * couldn't be kept here. It never throws.
+ * couldn't be kept here. Where the pack found nothing in it for a
+ * carry to take, it goes as no tree: the pack reads the checkout
+ * again, files never added for a credential among it, and a read
+ * that keeps back what an earlier one let go refuses no carry. It
+ * never throws.
  */
 export async function packedAway(
 	runs: FencedFor,
@@ -301,7 +366,7 @@ export async function packedAway(
 	);
 	const limits = { size: SAID_MOST + 2 * largest, clockMs: FENCED_PACK_MS };
 	try {
-		const ran = await runs.into(asked("packs", top, runs.began), whole, limits);
+		const ran = await runs.into(asked("packs", top, runs), whole, limits);
 		if (ran.code !== 0) {
 			return no(
 				`${made} weren't taken: the run ${endedSaid(ran.code, limits.clockMs)}; nothing it said is passed on.`,
@@ -311,6 +376,13 @@ export async function packedAway(
 		const said = first === undefined ? undefined : objectIn(first.line);
 		if (first === undefined || said === undefined) {
 			return no(`${made} weren't taken: the run said nothing a pack says.`);
+		}
+		if (said.kind === "clean") {
+			return {
+				kind: "skipped",
+				path: top,
+				why: `It held nothing for a carry to take when its bundle and its patch were made inside this session's fence, so it isn't carried and stays as it is. ${whySaid(said.why)}`,
+			};
 		}
 		if (said.kind !== "packed") {
 			return no(
@@ -369,7 +441,13 @@ export async function packedAway(
 		if (tree.patch !== undefined) {
 			await cut(whole, first.after + bundle, patch, join(into, tree.patch));
 		}
-		return { kind: "carried", path: top, tree };
+		const never = neverIn(runs, said.never);
+		return {
+			kind: "carried",
+			path: top,
+			tree,
+			...(never === undefined ? {} : { never }),
+		};
 	} catch (error) {
 		// The carry's own disk: its staging couldn't be written or read.
 		return no(`${made} couldn't be kept here: ${messageOf(error)}`);

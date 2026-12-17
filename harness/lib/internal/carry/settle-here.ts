@@ -28,6 +28,7 @@ import {
 	type ProcessCwd,
 	processCwds,
 	type SettleLine,
+	type Settling,
 	settleTo,
 } from "./settle.ts";
 import { shedsHere } from "./settle-temp.ts";
@@ -43,6 +44,8 @@ export interface SettleAsked {
 	/** The one tree asked of, where the ask names one. */
 	readonly tree?: string | undefined;
 	readonly say: (line: SettleLine) => void;
+	/** What takes the folder the session began in, where this machine has one. */
+	readonly lane?: Settling["lane"];
 	/** The process that settles, which stands in no tree it judges. */
 	readonly self: number;
 }
@@ -79,6 +82,7 @@ export async function settledHere(asked: SettleAsked): Promise<number> {
 		forget: (folder) => createTreeMemory(treeRecordDir()).forget(folder),
 		say,
 		room: roomShared(),
+		lane: asked.lane,
 		...shedsHere(workspaces),
 	});
 	if (ended === "unnamed") return ASKED_WRONGLY;

@@ -73,6 +73,7 @@ mod passed_by;
 mod quest_looked;
 mod removed;
 mod rests;
+mod said_over;
 mod scratch_swept;
 mod session_sent;
 mod session_shared;
@@ -3627,7 +3628,8 @@ pub struct Exchange {
     /// holding a count this end's lacks reads this end's copy newer and
     /// takes it. Forgotten as the worker says the file again, until that
     /// copy is settled too, so nothing it wrote and hasn't sent is said
-    /// over.
+    /// over; but kept on where it says a copy this end sent it before
+    /// ([`Self::held_alike`]).
     settled: BTreeMap<String, BTreeMap<String, Version>>,
     /// This end's journey of each quest as this link's worker last said
     /// it held it, under its hash: what the worker's next entries are
@@ -5870,30 +5872,6 @@ impl Exchange {
         }
     }
 
-    /// Forgets the version kept of each of `files` of quest `id` as the
-    /// other end, a worker, says it again, since what it holds now may
-    /// be a copy this end has yet to read, and keeps the version of one
-    /// it holds as this end does, where this end's ledger holds less
-    /// ([`Self::settle_over`]): what this end writes of it next is then
-    /// said over that, and the worker takes it.
-    fn held_alike(&mut self, id: &str, files: &BTreeMap<String, State>) {
-        let Ok(ledger) = self.places.ledgers().look(id) else {
-            return;
-        };
-        for (key, theirs) in files {
-            if let Some(kept) = self.settled.get_mut(id) {
-                kept.remove(key);
-            }
-            let alike = theirs.hash.is_some()
-                && ledger.files.get(key).is_some_and(|ours| {
-                    ours.hash == theirs.hash && !ours.version.holds(&theirs.version)
-                });
-            if alike {
-                self.settle_over(id, key, &theirs.version);
-            }
-        }
-    }
-
     /// What this end says in `says`, to a worker with the version of each
     /// file over the one the worker said of the copy settled
     /// ([`Self::settled`]): a ledger takes only a worker's own changes of
@@ -7754,7 +7732,8 @@ impl Exchange {
     /// is taken ([`Self::takes_own`]), which is asked for
     /// ([`Self::asks_own`]), held other than as this end
     /// holds it under a change of the worker's own that this end's
-    /// version hasn't seen. A copy it only took from here carries no
+    /// version hasn't seen and this end said no copy of its own over
+    /// ([`Self::seen_of_theirs`]). A copy it only took from here carries no
     /// change of its own, and one it wrote while it was given the
     /// quest to write, taken here since, carries none this end
     /// lacks, so a worker that reads a quest and writes nothing has
@@ -7785,7 +7764,7 @@ impl Exchange {
                 && !self.takes_own(id, key)
                 && theirs.hash.as_deref().is_some_and(is_hash)
                 && ours.hash != theirs.hash
-                && !ours.version.holds(&theirs.version.of(&self.other))
+                && !self.seen_of_theirs((id, key), &ours.version, &theirs.version)
                 && (ours.version.against(&theirs.version) == Standing::Older
                     || !only_behind(&ledger, &self.other, key, theirs))
         };
@@ -15324,6 +15303,7 @@ mod tests {
     mod reopened_files;
     mod reopened_here;
     mod rests;
+    mod said_over;
     mod scratch_named;
     mod session_sent;
     mod shed_asked;
