@@ -123,7 +123,7 @@ afterEach(() => vi.unstubAllEnvs());
 describe("a line the person's page said, in a session's log", () => {
 	it("still reads as the person's words, which start its turn", () => {
 		expect(FROM_PAGE.endsWith(`\n\n${WORDS}`), FROM_PAGE).toBe(true);
-		expect(isPersonsOwnText(FROM_PAGE)).toBe(true);
+		expect(isPersonsOwnText(FROM_PAGE), "reads as their words").toBe(true);
 	});
 
 	it.each([
@@ -132,9 +132,9 @@ describe("a line the person's page said, in a session's log", () => {
 	])("is no line of theirs for who is behind it, %s", (_how, busy) => {
 		const log = [said(given(WORDS, vouched("page"), busy))];
 
-		expect(personSpokeIn(log, [])).toBe(false);
+		expect(personSpokeIn(log, []), "they spoke in it").toBe(false);
 		expect(personsNewestLine(log, [], false)).toBeUndefined();
-		expect(personSpokeAfter(log, 0, [], false)).toBe(false);
+		expect(personSpokeAfter(log, 0, [], false), "they spoke after").toBe(false);
 	});
 
 	// The log keeps its start, so its first line is read and not
@@ -213,7 +213,7 @@ describe("every other line of the person's, beside one a page said", () => {
 	it("is theirs where the node says they typed it at a terminal program of theirs", () => {
 		const typed = given(WORDS, vouched("portal", true));
 
-		expect(personSpokeIn([said(typed)], [])).toBe(true);
+		expect(personSpokeIn([said(typed)], []), "they spoke in it").toBe(true);
 		expect(personsNewestLine([said(FROM_PAGE), said(typed)], [], false)).toBe(
 			typed,
 		);
@@ -230,8 +230,8 @@ describe("every other line of the person's, beside one a page said", () => {
 	it("is theirs where they typed it in the session's own window", () => {
 		const log = [said(FROM_PAGE), said(WORDS)];
 
-		expect(personSpokeIn([said(WORDS)], [])).toBe(true);
-		expect(personSpokeIn(log, [])).toBe(true);
+		expect(personSpokeIn([said(WORDS)], []), "a typed line alone").toBe(true);
+		expect(personSpokeIn(log, []), "a typed line beside a page's").toBe(true);
 		expect(personsNewestLine(log, [], false)).toBe(WORDS);
 		expect(
 			[0, 1, 2].map((place) => personSpokeAfter(log, place, [], false)),
@@ -242,7 +242,10 @@ describe("every other line of the person's, beside one a page said", () => {
 	// surface, a page's among them where the page's words were sent
 	// with none, so it reads as their own line as it did before.
 	it("is theirs where no node says which surface asked it", () => {
-		expect(personSpokeIn([said(given(WORDS, BY_NAME))], [])).toBe(true);
+		expect(
+			personSpokeIn([said(given(WORDS, BY_NAME))], []),
+			"they spoke in it",
+		).toBe(true);
 	});
 });
 
@@ -296,7 +299,12 @@ describe("what a roll or a held log carries of a line a page said", () => {
 	it("is read by the fresh log as the roll said it", () => {
 		const carried = { [SPOKE_CARRY]: personSpokeIn([said(FROM_PAGE)], []) };
 
-		expect(personSpokeIn([rolled(carried)], [])).toBe(false);
-		expect(personSpokeIn([rolled(carried), said(WORDS)], [])).toBe(true);
+		expect(personSpokeIn([rolled(carried)], []), "the rolled log alone").toBe(
+			false,
+		);
+		expect(
+			personSpokeIn([rolled(carried), said(WORDS)], []),
+			"a line typed after the roll",
+		).toBe(true);
 	});
 });

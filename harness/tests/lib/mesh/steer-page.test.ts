@@ -46,7 +46,7 @@ const TALK = { text: "fix the lock", from: "joel" };
 
 describe("which steers a page said", () => {
 	it("is one its node vouches a page asked", () => {
-		expect(judged(TALK, vouched("page")).page).toBe(true);
+		expect(judged(TALK, vouched("page")).page, "marked a page's").toBe(true);
 	});
 
 	it.each([
@@ -73,7 +73,7 @@ describe("which steers a page said", () => {
 		(_what, vouching) => {
 			const marked = judged({ ...TALK, asked: laid("page") }, vouching);
 
-			expect(marked.page).toBe(true);
+			expect(marked.page, "marked a page's").toBe(true);
 			expect(marked.from, "still read by the name it claims").toBe("joel");
 			expect(marked.asked, "nothing of the node's is read from a file").toBe(
 				undefined,
@@ -158,7 +158,7 @@ describe("the words a session is given for a line a page said", () => {
 	it("are none where the frame names another asker", () => {
 		const peers = steerText(page, { busy: false }).replace("[Joel", "[AB12CD");
 
-		expect(isPageLine(peers)).toBe(false);
+		expect(isPageLine(peers), "a peer's line read as a page's").toBe(false);
 	});
 });
 
