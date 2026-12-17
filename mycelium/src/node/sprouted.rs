@@ -353,9 +353,9 @@ impl<S: Store> Shared<S> {
         let judged = tokio::task::spawn_blocking(move || {
             // Read as it starts, so a switch's new word counts from then.
             let known = crate::declared::known(&declared_at);
-            let peer = (client, started);
+            let (peer, asks) = ((client, started), (client, &*processes));
             let surface = super::asker::surface::of_a_sprout(surface, by, peer, &processes, &known);
-            let login = super::marks::started::Login::of(&asked, by, client, &processes);
+            let login = super::marks::started::Login::of(&asked, by, asks, surface.as_ref());
             let connected = client.zip(started);
             let known = (&known, &guarded, reached);
             let judged = sprouted_known(&asked, by, connected, &processes, &home, &here, known);

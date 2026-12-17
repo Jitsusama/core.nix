@@ -223,7 +223,7 @@ describe("an approval panel nobody answers", () => {
 		expect(shown.closer().verdict).toContain(
 			"taken back, unanswered for ten minutes",
 		);
-		expect(reports).toEqual([
+		expect(reports).toMatchObject([
 			{ guard: GUARD, kind: "unanswered", title: "Send", body: "hi" },
 		]);
 	});
@@ -740,7 +740,7 @@ describe("an approval panel standing when its session goes away", () => {
 			),
 		});
 		expect(heldCalls(), "held with nobody away").toEqual([]);
-		expect(reports).toEqual([
+		expect(reports).toMatchObject([
 			{
 				guard: GUARD,
 				kind: "unanswered",
@@ -752,7 +752,7 @@ describe("an approval panel standing when its session goes away", () => {
 });
 
 describe("a gate that names no guard", () => {
-	it("is taken back unanswered too, and reports nothing", async () => {
+	it("is taken back unanswered too, its report only counted", async () => {
 		const shown = panel();
 		const asked = askedUnguarded("Post Remark")(shown.show);
 		await vi.advanceTimersByTimeAsync(TAKEN_BACK_AFTER_MS);
@@ -762,7 +762,7 @@ describe("a gate that names no guard", () => {
 				"Not done (Post Remark): its gate asked the person, and nobody answered its panel in ten minutes",
 			),
 		});
-		expect(reports).toEqual([]);
+		expect(reports.map((one) => one.counted)).toEqual([true]);
 	});
 
 	it("is refused without a panel while the person is away, and says it keeps nothing", async () => {
@@ -783,7 +783,7 @@ describe("a gate that names no guard", () => {
 		});
 		expect(show, "a panel for nobody").not.toHaveBeenCalled();
 		expect(heldCalls(), "kept for their return").toEqual([]);
-		expect(reports).toEqual([]);
+		expect(reports.map((one) => one.counted)).toEqual([true]);
 	});
 
 	it("says the person went away, where that took it back", async () => {

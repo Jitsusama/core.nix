@@ -1267,7 +1267,16 @@ while it waits its turn leaves without running.
   no second row is raised. A session that puts a hypha down, or
   takes up another in its place, lowers the row it raised and
   is told so, and a row they answered Keep It Open stays
-  (`sessions/put-down.ts`).
+  (`sessions/put-down.ts`). A session with no window has no typed
+  yes, so where they answer it in a line of their own, it says
+  the close again with `answered: true`. Their newest line in
+  its log since the row rose is then read, the launcher's frame
+  taken off, as a window reads a typed line: a plain yes closes,
+  a plain no is kept as Keep It Open, and any other line answers
+  nothing, so the call is refused and the row stands, as where
+  no line of theirs does. The answer and the hypha's Journey
+  quote their yes and say when it was written
+  (`sessions/answered-in-log.ts`).
 - A session on screen ends itself once its hypha has ended
   (`ends-with-quest.ts`), as Joel asked on 4 November: "make
   sure we are closing any pi processes and/or kitty windows

@@ -24,6 +24,7 @@ that day, in the look he took for Code (the web-design skill's
 | `waits.ts`     | each question waiting between two cells, and its ring       |
 | `landed.ts`    | the work each cell landed today, and the cap it wears       |
 | `buds.ts`      | which cells were just made, and the bud each one grows      |
+| `strains.ts`   | which cells are overloaded, and the chevrons on their ties  |
 | `names.ts`     | what each cell is called, and its repository and tree       |
 | `web.ts`       | the web of a reading: marks, pairs, makings, receptors      |
 | `layout.ts`    | the web laid out whole once, by pushes and pulls            |
@@ -50,7 +51,7 @@ that day, in the look he took for Code (the web-design skill's
 | `spots.ts`     | the spots a name is tried at, by its mark and off it        |
 | `hairs.ts`     | the hair to a name stood off its mark, and what it crosses  |
 | `lines.ts`     | a line knocked out round a name, and the lines as said      |
-| `lit.ts`       | the lines a cell lights, read alone, and the waits' rings   |
+| `lit.ts`       | the lines a cell lights, read alone, the rings and chevrons |
 | `paint.ts`     | the lines painted on the canvas                             |
 | `dots.ts`      | a mark painted on the canvas, as the sheet draws its element |
 | `layer.ts`     | one painting of the lines and one of the marks, in slices   |
@@ -189,6 +190,17 @@ thing that has stopped.
   curl and its round end, and the page draws again as the first falls.
   To a screen reader a cell says "just made"; opened, where no line
   names its maker and when, its facts say how long ago it was made.
+- Two small ember chevrons on each tie into a living cell overloaded
+  (`strains.ts`), pointing at it, from each cell that sent it something
+  this hour, as the ties' `hour` counts tell it: sixty or more from five
+  cells or more, no sender counted past twelve, and four times the
+  median other living cell, harness/lib/mesh/strain.ts's bar. They are
+  painted on the canvas over the lines, 16 and 20 px past the cell's
+  edge, clear of a question's ring; none where the two marks crowd. They
+  step back with their line while another cell is open. A husk has
+  none. To a screen reader, and opened, a cell says "overloaded by 75
+  messages from 5 cells this hour". The canvas says how many chevrons
+  it drew (`data-barbs`).
 - Names only beside the cell the keys or the pointer are on, each cell
   that needs him or is stuck, and the eight busiest others; a phone names
   two and the one he is on. Marks
@@ -290,7 +302,9 @@ sheet). The lines and the marks are each painted once into a layer
 changed: the web, its places, the window, the view, the cell open, what
 is found and the look. Where the keys are is none of those, so the keys
 walking the marks paint nothing again: the lines the keys' cell lights
-(`lit.ts`) are stroked over the layer's lines once for each cell. Two
+(`lit.ts`) are stroked over the layer's lines once for each cell, with
+the rings of the questions waiting and the chevrons into a cell
+overloaded. Two
 layers are kept, the view
 he has and the one before or the one a cell opens to.
 

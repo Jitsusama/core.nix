@@ -218,7 +218,9 @@ pub(super) fn crossed(repo: &Path, main: &str, commit: &str) -> Result<bool, Str
         Err(Unlanded::Unmade(why)) => {
             return Err(format!(
                 "{at} meets main at {met} commits, and what it lands isn't read, since no \
-                 plain merge is made here, so whether a round read it can't be told: {why}"
+                 plain merge is made here, so whether a round read it can't be told: {why}; \
+                 taking origin's main in by a merge is the other way, after which no such \
+                 merge is asked for"
             ));
         }
     };
@@ -259,7 +261,9 @@ enum Unlanded {
     Unsaid(String),
     /// No plain merge is made in the repository, and why
     /// (`unpinned.rs`): asked again it is the same, until what the
-    /// reason names is taken out, so no asking again is told.
+    /// reason names is taken out, so no asking again is told. The
+    /// way that needs no such merge is told, since it works whatever
+    /// the reason is (council 000074, F).
     Unmade(String),
 }
 

@@ -743,12 +743,8 @@ async fn a_sessions_node_carries_on_one_carry_of_it_at_a_time_and_says_how_it_en
 
     // Its session refuses, as the harness writes it: whole, beside
     // its name, and renamed into place.
-    let host = rustix::system::uname()
-        .nodename()
-        .to_string_lossy()
-        .into_owned();
     let scratch = dir.path().join("places").join("scratch");
-    let handover = through::handover(&scratch, QUEST, &host);
+    let handover = through::handover(&scratch, QUEST, "skiff");
     fs::create_dir_all(&handover).expect("its handover");
     let refusal = json!({"session": "01b2", "why": "it holds a lease",
                          "at": jiff::Timestamp::now().to_string()});

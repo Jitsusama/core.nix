@@ -719,11 +719,14 @@ impl Inputs {
     /// (inputs.rs's `ride_ended`). Never one whose want only shows him
     /// something (joels.rs's `only_shows`), which rides nothing.
     pub(crate) fn beyond_reach(&self, one: Session<'_>, ms: i64) -> bool {
-        let shows = one
-            .presence()
-            .and_then(|presence| presence.get("wants"))
-            .is_some_and(crate::joels::only_shows);
-        !one.reachable() && !shows && !one.rides(ms, self.reached.get(one.address()).copied())
+        // Asked of every session twice as each move is weighed, so
+        // what it wants is read only of one out of reach, which at
+        // rest none is.
+        let shows = || {
+            let wants = one.presence().and_then(|presence| presence.get("wants"));
+            wants.is_some_and(crate::joels::only_shows)
+        };
+        !one.reachable() && !shows() && !one.rides(ms, self.reached.get(one.address()).copied())
     }
 
     /// Takes what was heard of an ask kept (wants/kept.rs) and writes

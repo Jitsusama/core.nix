@@ -116,6 +116,25 @@ describe("a guard's panel whose call is stopped", () => {
 		expect(standingAsks()).toEqual([]);
 	});
 
+	it("writes one entry that says how long it stood and that a stop took it", async () => {
+		const call = new AbortController();
+		const panel = askedIn(call.signal);
+		await rowUp();
+
+		call.abort();
+		await panel.answer;
+
+		expect(reports).toHaveLength(1);
+		expect(reports[0]).toMatchObject({
+			guard: GUARD,
+			kind: "unanswered",
+			answered: { road: "stop", waitedMs: expect.any(Number) },
+		});
+		expect(panel.closer?.guard, "the panel's entry is filed under it").toBe(
+			GUARD,
+		);
+	});
+
 	it("is refused in words that send nobody to wait for the person", async () => {
 		const call = new AbortController();
 		const panel = askedIn(call.signal);

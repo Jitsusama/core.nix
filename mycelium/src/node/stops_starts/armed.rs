@@ -52,7 +52,7 @@ pub(super) const ROOT: u32 = 0;
 const ARMED_HOLDS: u64 = 1 << 16;
 
 /// How many machines it names at most.
-const NAMED_MOST: usize = 512;
+pub(super) const NAMED_MOST: usize = 512;
 
 /// How many machines a line of the log names at most; the rest are
 /// counted.

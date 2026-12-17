@@ -22,7 +22,7 @@ import { brief, cut, repoName } from "./names.ts";
 import { waitAsides } from "./waits.ts";
 import { type Drawn, type Mark, type Pair, talkOf, type Web } from "./web.ts";
 import { age, dayClock } from "./when.ts";
-import { type Cell, NUMBER, plural, STANDING_WORD, turnedWords } from "./words.ts";
+import { type Cell, NUMBER, plural, STANDING_WORD, strainWords, turnedWords } from "./words.ts";
 
 /** What a row is of, which its mark draws. */
 type RowKind = "talk" | "look" | "document" | "more" | "cell";
@@ -470,9 +470,8 @@ function standsOf(cell: Cell, at: string): string {
 /** The one line of facts a session ends on: what it landed today, its context and its turns. */
 function factsOf(cell: Cell, mark: Mark, web: Web): string[] {
   const landed = landedFact(mark.landed, web.at);
-  return [...budFact(web, mark), ...landed, contextWords(cell), turnedWords(cell.usage)].filter(
-    Boolean,
-  );
+  const facts = [...budFact(web, mark), ...strainWords(mark.strained), ...landed];
+  return [...facts, contextWords(cell), turnedWords(cell.usage)].filter(Boolean);
 }
 
 /**
