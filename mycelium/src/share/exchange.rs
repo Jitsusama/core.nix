@@ -15844,6 +15844,7 @@ mod tests {
     mod reopened_here;
     mod rests;
     mod scratch_named;
+    mod took_said;
     mod watcher_asked;
     mod watcher_failed;
 
@@ -43096,7 +43097,9 @@ mod tests {
         );
 
         // Merged into skiff's, what tern wrote is said taken too (our
-        // council on the fix, F10).
+        // council on the fix, F10), a minute on, since an end says
+        // what it took once a minute at the most.
+        super::rests::ahead_here(Duration::from_secs(60));
         let before = crate::lines::said().len();
         let [h, r] = [entry(4, "h"), entry(4, "r")];
         skiff.write("JOURNEY.md", &journey_of(&[&h]));
