@@ -1238,8 +1238,10 @@ handover stays where a carry reads it.
 An end on a
 build before this one shares nothing with another worker and lets go
 what one says of a quest. Two things this leaves as they are: a
-machine whose hostname differs from the name its link gives it hands
-nothing over so; and a taking end that held no
+machine whose name in the realm holds `_` or `@` hands nothing over
+so, since its sessions' harness takes no such name and writes the
+folder under the system's hostname instead; and a taking end that
+held no
 ledger of the quest shares it from then, so says it to its home,
 which takes nothing of a quest it never gave that worker. A home
 that asked the carry itself gave that worker a seat first, as A
