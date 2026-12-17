@@ -183,7 +183,13 @@ that held one. The two are read as one change where their ids are one once
 each note the earlier head's change holds is left out of both and the new
 head's own change holds no line of any note, so that what lands of each
 note is main's, byte for byte. It is lent by the same merge, with the
-tree's rules built, and its yes names each note left out. A head
+tree's rules built, and its yes names each note left out. A head whose own
+change is the notes keeps its second step the same way with its own side
+kept: each note its change holds is the earlier head's, byte for byte, it
+holds no other, and the two trees are apart in notes alone. `ready` then
+says each row main added to such a note since that the head drops, a line a
+row, for whoever lands it to tell the row's writer, and builds
+`mycelium-counts-only-fall` as well. A head
 that adds a line to a note, or whose own lines in a page differ from the
 earlier head's, finds no second step
 (`tools/merge-net/src/ready/writers/lent.rs`).

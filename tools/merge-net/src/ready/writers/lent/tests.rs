@@ -328,11 +328,11 @@ fn a_head_that_has_a_note_as_main_does_is_lent_the_step_of_the_change_that_held_
     let out = |head: &str| left_out(&repo, (&base, &earlier), (&main, head));
     assert_eq!(
         [out(&again), out(&adding), out(&astray)],
-        [Some(vec![note.to_owned()]), None, None],
+        [Some((vec![note.to_owned()], false)), None, None],
         "a head with the note as main has it wasn't read as the change that held a row in \
          it, or one that adds a line to the note or holds other Rust was"
     );
-    let notes = vec![note.to_owned()];
+    let notes = (vec![note.to_owned()], false);
     assert_eq!(
         step(&repo, (&main, &earlier, &again), notes, true),
         Some(base),
@@ -367,6 +367,73 @@ fn a_head_that_has_a_note_as_main_does_is_lent_the_step_of_the_change_that_held_
         unnoted(&repo, &main, &earlier, &again).is_some(),
         crate::ready::merged::builds_here(),
         "the step wasn't lent wherever what reads a note is built, or was where it isn't"
+    );
+    let _ = fs::remove_dir_all(&repo);
+}
+
+#[test]
+fn a_notes_head_made_again_with_its_own_side_kept_is_lent_its_step_and_says_each_row_dropped() {
+    let (note, other) = ("mycelium/src/README.md", "mycelium/tests/README.md");
+    let (rowed, plain) = ("What it holds.\na: one\n", "What it holds.\n");
+    let repo = scratch("lent-own-side");
+    let base = laid_as(&repo, &[(note, rowed), (other, "Tests.\n"), (RUST, "")]);
+    git_in(&repo, &["checkout", "-q", "-b", "topic"]);
+    let earlier = laid_as(&repo, &[(note, plain)]);
+    git_in(&repo, &["checkout", "-q", "main"]);
+    let main = laid_as(&repo, &[(note, "What it holds.\na: one\nb: two\n")]);
+    git_in(&repo, &["checkout", "-q", "-b", "again"]);
+    let again = laid_as(&repo, &[(note, plain)]);
+    git_in(&repo, &["checkout", "-q", "-b", "edited", "main"]);
+    let edited = laid_as(&repo, &[(note, "What it holds, said anew.\n")]);
+    git_in(&repo, &["checkout", "-q", "-b", "folding", "main"]);
+    let folding = laid_as(&repo, &[(note, plain), (other, "Tests, folded.\n")]);
+
+    let out = |head: &str| left_out(&repo, (&base, &earlier), (&main, head));
+    let notes = vec![note.to_owned()];
+    assert_eq!(
+        [out(&again), out(&edited), out(&folding)],
+        [Some((notes.clone(), true)), None, None],
+        "a notes head made again with its own side kept wasn't read as its change, or one \
+         that words a note anew or folds a note the gated head left was"
+    );
+    assert_eq!(
+        dropped(&repo, (&base, &main), &again, &notes),
+        Some(vec![(note.to_owned(), "b: two".to_owned())]),
+        "the row main added to the note since, which the head's own side drops, wasn't named"
+    );
+    assert_eq!(
+        step(&repo, (&main, &earlier, &again), (notes, true), true),
+        Some(base),
+        "a notes head made again with its own side kept wasn't lent its second step"
+    );
+    assert_eq!(
+        with(&[&earlier], &[]),
+        [PAGES[0], PAGES[1], PAGES[2], NOTES, COUNTS],
+        "the tree's rules and the counts weren't built at what the head lands as"
+    );
+    let lender = short(&earlier);
+    assert_eq!(
+        LENT.with_borrow(|kept| kept.iter().flat_map(Lent::drops).collect::<Vec<_>>()),
+        [format!(
+            "src/README.md keeps this head's own side, which drops a row origin's main \
+             added since {lender} was cut: b: two"
+        )],
+        "the row dropped wasn't said in a line of its own"
+    );
+    assert_eq!(
+        beside("ready: yes"),
+        format!(
+            "ready: yes; lent to it, a head made again, from git's merge of an earlier one \
+             with its base on main: the changed-checks run at {lender}, whose change is \
+             this head's once the notes src/README.md are left out of both, this head's \
+             own side kept in each, which drops the 1 said above of the rows origin's \
+             main added to them since; the two are apart only in src/README.md; the \
+             tests that read mycelium's source, its notes among it, were not run on the \
+             tree this head lands as: they run in the run its writer lays on main once \
+             it lands; it merges as it stands, and made again with any other file apart \
+             it lays its gate and its second step again"
+        ),
+        "the yes didn't say whose side of the note was kept and that a row was dropped"
     );
     let _ = fs::remove_dir_all(&repo);
 }

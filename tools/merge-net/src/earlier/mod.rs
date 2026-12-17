@@ -189,11 +189,9 @@ pub fn judged_among(
                 || ready::writers::lent::recut(repo, main, candidate, commit);
             carried.then(|| shared_since(candidate, base)).flatten()
         });
-        // Or its id is the head's once main's notes are left out.
-        whole.or_else(|| {
-            let base = ready::writers::lent::unnoted(repo, main, candidate, commit)?;
-            shared_since(candidate, base)
-        })
+        // Or its id is the head's once the notes are left out of both.
+        let noteless = || ready::writers::lent::unnoted(repo, main, candidate, commit);
+        whole.or_else(|| shared_since(candidate, noteless()?))
     };
     let candidates = ready::speakers(
         commit,
