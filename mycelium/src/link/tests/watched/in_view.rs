@@ -149,6 +149,30 @@ async fn an_end_that_named_past_the_bound_keeps_the_minute() {
     );
 }
 
+// A step held back as of a session that end shows nowhere must not
+// outlast its view going unknown: once a frame past the bound
+// comes, the step waits out the minute and no longer.
+#[tokio::test(start_paused = true)]
+async fn a_step_held_back_as_a_frame_past_the_bound_comes_keeps_the_minute() {
+    let mut told = kestrel_telling_skiff().await;
+    told.shown(&[], "lane-2").await;
+    told.moves_to("writes");
+    assert_eq!(
+        told.steps_after(paced::PACE, "zulu-1").await,
+        [] as [Value; 0],
+        "the steps kestrel told skiff of 0e50 a pace after its step moved alone, \
+         skiff's viewers showing none"
+    );
+
+    told.shown_past_the_bound("lane-3").await;
+    assert_eq!(
+        told.steps_after(paced::REFRESH, "zulu-2").await,
+        ["writes"],
+        "the steps kestrel told skiff of 0e50 a minute on, skiff having said a frame \
+         of one name more than the bound after the step was held back"
+    );
+}
+
 // A session skiff's viewers show is drawn there, whoever is joined
 // to its hold on kestrel: its step goes on the pace, as a joined
 // one's does, and never a minute late onto his screen.
