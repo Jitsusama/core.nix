@@ -3971,6 +3971,30 @@ as an exception with the reason.
 
 What each studio round settled, newest first, with the reason.
 
+- **Nothing about Joel's Slack is typed** (2026-12-17). A machine
+  could still give his names, the bots that write to him and the
+  channels he set to every message, held together with what Slack's
+  daemon reads that he set there. He had asked why any were typed
+  (2026-12-15). The read held on his laptop over a day: eleven
+  starts of the notices daemon, each told what he set within five
+  seconds, none refused, and no notice of Slack's came inside those
+  seconds. It held both names typed and all three bots typed. Of
+  the seven channels typed, none was among the four Slack holds at
+  every message and unmuted, and Slack holds no other word for a
+  channel than every message, mentions, nothing or none at all, so
+  each of the seven is one Slack tells him no plain post of: the
+  list was typed from a guess. It moved one notice of 78 in the
+  day, a post naming nobody that Slack still told him of, from one
+  that knocks to one counted. So the three options are gone, and
+  `addressed` says only whether a program's notices are judged by
+  who he is in it. Known wrong: for the seconds after the notices
+  daemon starts, and for as long as Slack's daemon can't be asked
+  from its start, nothing is known of him, so a thread's reply and
+  a bot's message knock as a mention and a person's do; a post
+  naming nobody that Slack tells him of in a channel he didn't set
+  to every message now knocks once its daemon says it was a post,
+  as any other channel's does; and why Slack tells him of such a
+  post is still unread, which its daemon's line for each will say.
 - **A notice that says the machine is about to stop knocks**
   (2026-12-17). Joel was told another program sounds only when the
   machine is about to stop, its battery running out or its disk
