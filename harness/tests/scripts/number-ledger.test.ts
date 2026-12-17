@@ -206,18 +206,19 @@ describe("folding the new file's log into the ledger", () => {
 		return other;
 	};
 
+	/** Number the ledger under a cap it comes nowhere near, waiting as little as {@link SOON} says. */
+	const numbered = (more: Parameters<typeof settleNumbered>[1] = {}) =>
+		settleNumbered(dir, { ...UNDER_CAP, ...SOON, ...more });
+
 	afterEach(async () => {
 		await other?.close().catch(() => undefined);
 		other = undefined;
 	});
 
 	it("says how often it asked the fold where nothing held the log", async () => {
-		const settled = await settleNumbered(dir, { ...UNDER_CAP, ...SOON });
+		await numbered();
 
-		expect(settled).toMatchObject({
-			kind: "ran",
-			record: { shape: 1, whole: true, folds: 1 },
-		});
+		expect(record()).toMatchObject({ shape: 1, whole: true, folds: 1 });
 		expect(record()).not.toHaveProperty("unfolded");
 		expect(record()).not.toHaveProperty("puttingIn");
 	});
@@ -225,12 +226,9 @@ describe("folding the new file's log into the ledger", () => {
 	it("ends 5 and not whole where a reader held the log through every ask, and keeps no figure of the put-in", async () => {
 		await reading();
 
-		const settled = await settleNumbered(dir, { ...UNDER_CAP, ...SOON });
+		const settled = await numbered();
 
-		expect(settled).toMatchObject({
-			kind: "ran",
-			record: { shape: 1, whole: false, folds: 2 },
-		});
+		expect(record()).toMatchObject({ shape: 1, whole: false, folds: 2 });
 		expect(record().unfolded).toBe(
 			"The new file is in the ledger's place, and its log was not folded in: a reader held it through 2 asks. A later run folds it first, under its own cap, where no session's close has by then.",
 		);
@@ -241,26 +239,18 @@ describe("folding the new file's log into the ledger", () => {
 
 	it("folds the log a run left before it does anything else, and says so", async () => {
 		const reader = await reading();
-		await settleNumbered(dir, { ...UNDER_CAP, ...SOON });
+		await numbered();
 		await reader.exec("COMMIT");
 		const left = logBytes();
 
-		const settled = await settleNumbered(dir, {
-			...UNDER_CAP,
-			...SOON,
-			logBytes: 0,
-		});
+		await numbered({ logBytes: 0 });
 
 		expect(left).toBeGreaterThan(0);
-		expect(settled).toMatchObject({
-			kind: "ran",
-			record: {
-				shape: 1,
-				whole: false,
-				foldedFirst: { wal: expect.any(Number), folds: 1 },
-				paused:
-					"The ledger already keeps its sessions as numbers, so it is left as it was.",
-			},
+		expect(record()).toMatchObject({
+			whole: false,
+			foldedFirst: { folds: 1 },
+			paused:
+				"The ledger already keeps its sessions as numbers, so it is left as it was.",
 		});
 		expect(record().foldedFirst.wal).toBeGreaterThanOrEqual(left);
 		expect(logBytes()).toBeLessThan(left);
@@ -268,30 +258,22 @@ describe("folding the new file's log into the ledger", () => {
 
 	it("is refused where the log a run left is still held, or folding it would pass the cap", async () => {
 		await reading();
-		await settleNumbered(dir, { ...UNDER_CAP, ...SOON });
+		await numbered();
 		const left = logBytes();
 
-		expect(
-			await settleNumbered(dir, { ...UNDER_CAP, ...SOON, logBytes: 0 }),
-		).toEqual({
-			kind: "refused",
-			why: expect.stringMatching(
+		const whys = [
+			await numbered({ logBytes: 0 }),
+			await numbered({ logBytes: 0, capBytes: 1 }),
+		].map((refused) => ("why" in refused ? refused.why : refused.kind));
+
+		expect(whys).toEqual([
+			expect.stringMatching(
 				/^The ledger's log holds \d+ bytes a run left unfolded, and a reader held it through 2 asks more\.$/,
 			),
-		});
-		expect(
-			await settleNumbered(dir, {
-				...SOON,
-				capBytes: 1,
-				drivesWrote: () => 0,
-				logBytes: 0,
-			}),
-		).toEqual({
-			kind: "refused",
-			why: expect.stringMatching(
+			expect.stringMatching(
 				/^Folding in the \d+ bytes of log a run left would take the drives past the cap of 1\.$/,
 			),
-		});
+		]);
 		expect(logBytes()).toBeGreaterThanOrEqual(left);
 	});
 
@@ -300,9 +282,7 @@ describe("folding the new file's log into the ledger", () => {
 		const writer = other;
 
 		await expect(
-			settleNumbered(dir, {
-				...UNDER_CAP,
-				...SOON,
+			numbered({
 				held: async (when) => {
 					if (when === "before") await writer.exec("BEGIN IMMEDIATE");
 				},

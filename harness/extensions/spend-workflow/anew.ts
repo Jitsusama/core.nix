@@ -32,7 +32,10 @@ import { existsSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { foldLog, openDb } from "../../lib/core/internal/sqlite/db.ts";
 import { openTurnStore } from "../../lib/core/observability/ledger/index.ts";
-import { FOLD_ASKS } from "../../lib/core/observability/ledger/rebuild.ts";
+import {
+	FOLD_ASKS,
+	type Put,
+} from "../../lib/core/observability/ledger/rebuild.ts";
 import {
 	LOG_BYTES,
 	WAITS_MS,
@@ -198,11 +201,8 @@ export type AnewSettled<R> =
 	| { readonly kind: "ran"; readonly record: R & TermsRecord };
 
 /** What the lib's run answers with, as far as the terms read it. */
-interface Ran {
+interface Ran extends Partial<Put> {
 	readonly paused?: string;
-	readonly heldMs?: number;
-	readonly folds?: number;
-	readonly folded?: boolean;
 }
 
 /** What the lib's run is asked as it goes. */

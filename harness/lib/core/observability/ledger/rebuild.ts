@@ -94,20 +94,22 @@ export interface Written<T> {
 	readonly writtenSince: () => Promise<string | undefined>;
 }
 
+/** What putting the new file in the ledger's place took. */
+export interface Put {
+	/** How long the ledger was held against writers while the new file went in, in milliseconds. */
+	readonly heldMs: number;
+	/** How often the new file's log was asked to fold into the ledger. */
+	readonly folds: number;
+	/**
+	 * Whether it folded. Where it did not, the ledger reads as the
+	 * new file and a reader held its log through every ask.
+	 */
+	readonly folded: boolean;
+}
+
 /** How a run that writes the ledger anew ended. */
 export type Rebuilt<T> =
-	| {
-			readonly built: T;
-			/** How long the ledger was held against writers while the new file went in. */
-			readonly heldMs: number;
-			/** How often the new file's log was asked to fold into the ledger. */
-			readonly folds: number;
-			/**
-			 * Whether it folded. Where it did not, the ledger reads as the
-			 * new file and a reader held its log through every ask.
-			 */
-			readonly folded: boolean;
-	  }
+	| ({ readonly built: T } & Put)
 	| { readonly paused: string };
 
 /** A name as a statement reads it whatever it holds. */
