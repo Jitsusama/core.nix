@@ -137,7 +137,11 @@ Five things such lines have read are outputs already:
 aCallIsOn = lib.getExe (core.lib.aCallIsOn pkgs);
 # git's own clean-up for the repositories under the roots it is given, for
 # a unit of the machine's own where the night's job (homeModules.git-upkeep)
-# doesn't fit; its --help says its words and its ends.
+# doesn't fit. Only the command comes with it: the unit bounds its time and
+# memory itself, and gives --keep only a root where no fenced command can
+# write a clone's config, which git reads, with no --name root inside one;
+# core's modules/git-upkeep/README.md says which roots those are, and the
+# command's --help its words and its ends.
 gitUpkeep = lib.getExe (core.lib.gitUpkeep pkgs);
 # The terminal kit's crate alone, which a Rust package lays beside its own
 # crate (commands.md says how its Cargo.toml names it).

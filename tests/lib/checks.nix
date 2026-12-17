@@ -49,7 +49,7 @@ in
       built = pkgs.callPackage ../../modules/calls/package.nix { };
       given = self.lib.aCallIsOn pkgs;
       upkeepBuilt = pkgs.callPackage ../../modules/git-upkeep/package.nix { };
-      upkeepGiven = self.lib.gitUpkeep pkgs;
+      upkeep = self.lib.gitUpkeep pkgs;
       # What the kit's folder holds that only core reads: its own lock,
       # package, checks and tests, none of which a crate built on it takes.
       coresAlone = [
@@ -80,7 +80,7 @@ in
         "lib.aCallIsOn of a package set is modules/calls' package, its command a-call-is-on" =
           given.drvPath == built.drvPath && hasSuffix "/bin/a-call-is-on" (getExe given);
         "lib.gitUpkeep of a package set is modules/git-upkeep's package, its command git-upkeep" =
-          upkeepGiven.drvPath == upkeepBuilt.drvPath && hasSuffix "/bin/git-upkeep" (getExe upkeepGiven);
+          upkeep.drvPath == upkeepBuilt.drvPath && hasSuffix "/bin/git-upkeep" (getExe upkeep);
         "lib.terminalKit is modules/terminal-kit less what this check names core's alone" =
           builtins.readDir self.lib.terminalKit
           == removeAttrs (builtins.readDir ../../modules/terminal-kit) coresAlone;
