@@ -70,6 +70,30 @@ fn a_pressed_machine_is_over_from_half_its_cores_busy() {
 }
 
 #[test]
+fn a_machine_that_says_no_load_or_no_cores_is_judged_by_pressure_alone() {
+    let sums_only = "cpu  9 0 9 900 0 0 0 0 0 0\nintr 12345 0 0\n".to_owned();
+    let untold: [(&str, Vec<(&str, String)>); 5] = [
+        ("no load said", vec![("stat", stat(96))]),
+        ("no cores said", vec![("loadavg", loadavg("0.20"))]),
+        (
+            "a load that is no number",
+            vec![("loadavg", loadavg("low")), ("stat", stat(96))],
+        ),
+        (
+            "an empty load",
+            vec![("loadavg", String::new()), ("stat", stat(96))],
+        ),
+        (
+            "the sum of the cores and none of them",
+            vec![("loadavg", loadavg("0.20")), ("stat", sums_only)],
+        ),
+    ];
+    for (which, said) in untold {
+        assert_eq!(past(&said), [Limit::Cpu], "{which}");
+    }
+}
+
+#[test]
 fn idle_cores_leave_a_machine_short_of_memory_over_it() {
     let procs = tempfile::tempdir().expect("a folder");
     let said = [("loadavg", loadavg("27.66")), ("stat", stat(96))];
