@@ -19,7 +19,7 @@ import { existsSync, lstatSync, readdirSync, readlinkSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 import { COUNTS_IN_HOME } from "../counts-folder.ts";
 import { workerSocketRule } from "../fence/fence-worker-socket.ts";
-import { roomWorkFolder } from "../paths.ts";
+import { roomWorkFolder } from "../room/place.ts";
 import { aroundGits, gitFolderAt, isBareGit, namedBare } from "./git-under.ts";
 import type { MachineGrants } from "./machine-grants.ts";
 import { questScratch } from "./quest-folders.ts";

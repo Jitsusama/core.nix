@@ -9,10 +9,32 @@
  */
 
 import { vi } from "vitest";
-import { MACHINE_DISK } from "../../lib/internal/paths.ts";
+import {
+	type RoomLayout,
+	roomLayout,
+	roomMark,
+	roomTrees,
+} from "../../lib/internal/room/layout.ts";
+import { MACHINE_DISK } from "../../lib/internal/room/place.ts";
 
-/** The folders whose presence makes a disk a room's. */
-const MAKES_A_ROOM = ["/world/world.git/objects", "/world/trees"];
+/** The folders whose presence makes this machine's disk a room's. */
+const MAKES_A_ROOM = [roomMark(roomLayout()), roomTrees(roomLayout())];
+
+/**
+ * A room's layout at `root`, of the cases' own: a bare repository
+ * called `reef.git` marks it, and a large repository keeps its own
+ * checkout and trees under `home/basin`.
+ */
+export function roomAt(root: string): RoomLayout {
+	return {
+		root,
+		store: "reef.git",
+		repositories: [
+			["home", "basin", "git"],
+			["home", "basin", "trees"],
+		],
+	};
+}
 
 const really = MACHINE_DISK.isFolder;
 

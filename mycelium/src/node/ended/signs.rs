@@ -1,5 +1,6 @@
 //! The signs that a session left for another machine, each held to
-//! when the hold the session is kept in here began.
+//! when the session last came back here: when the hold it is kept
+//! in began, or the last look that didn't find it standing.
 //!
 //! What says a session left outlives its coming back. Its carry's
 //! order counts for an hour, and the done file it wrote and the mark
@@ -25,10 +26,24 @@
 //! said now and by another clock, and is held to nothing here.
 //!
 //! Where sessions run as the node's own account no hold is kept as
-//! a session's, so none is read and each sign counts as it is. So
-//! does each sign of a session whose hold's beginning can't be read.
+//! a session's, and one brought back may run in no hold at all.
+//! What the node has there is its own looks. One that read who
+//! stands here didn't find the session, which the record of every
+//! end kept as having left, and a later one finds it standing
+//! here: it came back between the two. So each sign is made with
+//! the time of the earlier, in the place of a hold's beginning
+//! ([`super::Ran::stood_again`]), and one dated before it is none.
+//! That time is kept in memory, with what the node keeps of the
+//! session as it saw it running, so a node started again since
+//! holds the session's signs to nothing. Nor is a sign written
+//! between that look and the session's coming back held back by
+//! it, as the mark of a start elsewhere answered in that minute.
+//!
+//! A session held to nothing has each sign count as it is: one no
+//! look found gone and back, and one whose hold's beginning can't
+//! be read.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use super::super::Shared;
 use super::every::{Left, by};
@@ -39,15 +54,16 @@ use crate::store::Store;
 #[derive(Debug, Default)]
 pub(in crate::node) struct Began(HashMap<String, jiff::Timestamp>);
 
-/// When the hold a session is kept in began, where one is kept for
-/// it and says when: what a sign of its leaving is held to.
+/// What a sign of a session's leaving is held to, where anything
+/// says: when the hold kept as the session's began, or the look the
+/// node keeps for one it found back ([`super::Ran::back`]).
 #[derive(Debug, Clone, Copy, Default)]
 pub(in crate::node) struct Since(Option<jiff::Timestamp>);
 
 impl Since {
     /// The sign that a session left written `at`, which says so for
     /// `within` after and names `to` as where it started; none
-    /// where the hold the session is kept in began later than that.
+    /// where what the session is held to is later than that.
     pub(in crate::node) fn sign(
         self,
         at: jiff::Timestamp,
@@ -75,9 +91,29 @@ impl<S: Store> Shared<S> {
         Began(began)
     }
 
-    /// When the hold `session` is kept in began, by `began`.
+    /// What the signs of `session` are held to: when the hold it is
+    /// kept in began, by `began`, or where none says, the look kept
+    /// for one found back ([`Self::stand_again`]).
     pub(in crate::node) fn kept_since(&self, began: &Began, session: &str) -> Since {
         let hold = self.in_holds.hold_of(session);
-        Since(hold.and_then(|(hold, _)| began.0.get(&hold).copied()))
+        let began = hold.and_then(|(hold, _)| began.0.get(&hold).copied());
+        Since(began.or_else(|| self.ran.back(session)))
+    }
+
+    /// Has what the node keeps of the sessions it saw running take
+    /// in the look at `now`, which read who stands here, and each
+    /// of `stand`, those it found standing, that the record of
+    /// every end keeps as having left ([`super::Ran::stood_again`]).
+    /// Nothing where sessions run as another account than the
+    /// node's, whose signs are held to their holds.
+    pub(in crate::node) fn stand_again(&self, stand: &HashSet<String>, now: jiff::Timestamp) {
+        if self.launches_as.is_some() {
+            return;
+        }
+        let back: Vec<&str> = (stand.iter())
+            .filter(|one| self.kept_left(one, now))
+            .map(String::as_str)
+            .collect();
+        self.ran.stood_again(back.into_iter(), now);
     }
 }

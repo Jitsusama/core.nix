@@ -1,0 +1,105 @@
+/**
+ * What a search of a hypha's document or Journey asks for, and how well
+ * a line holds it: whole, as it was written, or else most of its words
+ * in any order.
+ *
+ * A search first read only for the words as written, so a session that
+ * remembered a row of its record by a few of its words, in another
+ * order or another form, was told no line held them and was handed the
+ * document's whole list of items in their place: 5 times in 2 sessions
+ * on one machine in the day to 2026-12-17, 2 to 6 KB each. A line that
+ * holds what was asked whole still wins, and only where none does are
+ * the lines holding the most of its words found.
+ */
+
+/** How well a line holds what a search asks for whole, above any count of words. */
+export const WHOLE: number = Number.POSITIVE_INFINITY;
+
+/**
+ * How long a word must be to be counted: `a`, `an` and `of` are inside
+ * nearly every line, and would make every line hold some of any search.
+ */
+const COUNTED_LETTERS = 3;
+
+/** What a search asks for, read once and put to every line. */
+export interface Sought {
+	/**
+	 * What it asks for whole, in lower case: the words as written, or
+	 * each side of an `a|b`.
+	 */
+	readonly alternatives: readonly string[];
+	/**
+	 * The words counted where no line holds it whole, in lower case and
+	 * each once: those of three letters or more, on either side of an
+	 * `a|b`. None where it has fewer than two, since one word is held
+	 * whole or not at all.
+	 */
+	readonly words: readonly string[];
+	/**
+	 * How well `line` holds it: {@link WHOLE} where it holds one of the
+	 * alternatives as written, else how many of the words it holds, and
+	 * 0 where that is not most of them: fewer than two, or half or less.
+	 */
+	held(line: string): number;
+}
+
+/**
+ * What `query` asks a search for. The words match without case, and
+ * `a|b` (or grep's `a\|b`) asks for either, where every side holds
+ * something, so a table's `| H17 |` stays itself.
+ */
+export function soughtBy(query: string): Sought {
+	const alternatives = alternativesOf(query);
+	const counted = [
+		...new Set(
+			alternatives
+				.flatMap((one) => one.split(/\s+/))
+				.filter((word) => word.length >= COUNTED_LETTERS),
+		),
+	];
+	const words = counted.length > 1 ? counted : [];
+	const fewest = Math.max(2, Math.floor(words.length / 2) + 1);
+	return {
+		alternatives,
+		words,
+		held(line) {
+			const lower = line.toLowerCase();
+			if (alternatives.some((one) => lower.includes(one))) return WHOLE;
+			const count = words.filter((word) => lower.includes(word)).length;
+			return count >= fewest ? count : 0;
+		},
+	};
+}
+
+/**
+ * What a search asks for whole, in lower case: the words as written, or
+ * each side of a `|` when every side holds something. None for a search
+ * that asks for nothing.
+ */
+function alternativesOf(query: string): string[] {
+	const whole = query.trim().replace(/\\\|/g, "|").toLowerCase();
+	if (!whole) return [];
+	const sides = whole.split("|").map((one) => one.trim());
+	return sides.length > 1 && sides.every(Boolean) ? sides : [whole];
+}
+
+/**
+ * The best of what a search found, by how well each holds what was
+ * asked: every line that holds it whole, or, where none does, those
+ * holding the most of its words, and how well that is. Nothing found
+ * is held 0.
+ */
+export function bestHeld<Line>(
+	found: readonly Line[],
+	held: (line: Line) => number,
+): { readonly lines: Line[]; readonly held: number } {
+	const each = found.map((line) => ({ line, held: held(line) }));
+	const best = each.reduce((most, one) => Math.max(most, one.held), 0);
+	return {
+		lines:
+			best === 0
+				? []
+				: each.filter((one) => one.held === best).map((one) => one.line),
+		held: best,
+	};
+}

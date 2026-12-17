@@ -1050,7 +1050,14 @@ another account than the node's, a carry's order, a done file and the
 mark of a start each count only where written no earlier than the
 hold kept as the session's began. An older one is of a leaving the
 session came back from, into that hold, so the session's end there is
-an end. What the node saw of a
+an end. Where sessions run as the node's own account no hold is kept
+as a session's. There, where a look finds standing here a session the
+node kept as having left, those three count only where written no
+earlier than the look before it that read who stands here: an older
+one is of the leaving the session came back from. Known wrong: the
+node keeps the time of that look in memory alone, so for a node
+started again since each of the three counts as it is. What the node
+saw of a
 leaving is kept with the ends, so a handover cleared away later makes
 no end of it. A node holds one presence a session, so one kept as
 ended that another machine then says anything of, by its own word or
