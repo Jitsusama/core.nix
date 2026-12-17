@@ -7,7 +7,9 @@
 
 use super::super::carried::{heard, said};
 use super::super::every_end::{began, looks};
-use super::super::lost_asked::{gone_from_tern, looks_until, skiff_linked, terns_end};
+use super::super::lost_asked::{
+    gone_from_tern, looks_until, skiff_linked, terns_end, told_once_each,
+};
 use super::super::told_lost::{booked, ended_here, looks_in, runs_here, started, told_lost};
 use super::super::*;
 
@@ -76,6 +78,44 @@ async fn a_lane_its_machines_node_says_ended_as_asked_or_exited_0_is_told_to_nob
         Vec::<String>::new(),
         "and no cell is told of a lane that ended well"
     );
+}
+
+// Any other end is a loss its machine confirms, as it was: a program
+// that exited with another code, one a signal ended, and one whose
+// node says it exited and no code, as a node from before the code
+// does, which may have fallen over.
+#[tokio::test]
+async fn a_lane_that_ended_any_other_way_or_says_no_code_is_told_as_a_loss_confirmed() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    for held in ["w5", "w6", "w7"] {
+        booked(dir.path(), "tern", held, &json!({}));
+    }
+    let store = Memory::default();
+    runs_here(&store, "OAR001");
+    gone_from_tern(&store, ("0w05", "LANE05"), "w5");
+    gone_from_tern(&store, ("0w06", "LANE06"), "w6");
+    gone_from_tern(&store, ("0w07", "LANE07"), "w7");
+
+    let (skiff, (mut lines, mut writing)) = skiff_linked(dir.path(), &store, &terns_end()).await;
+    let asked = heard(&mut lines).await;
+    let stands = json!({
+        "0w05": {"is": "ended", "since": SINCE, "how": "exited", "code": 3},
+        "0w06": {"is": "ended", "since": SINCE, "how": "killed"},
+        "0w07": {"is": "ended", "since": SINCE, "how": "exited"},
+    });
+    said(&mut writing, &answer(&asked, &stands)).await;
+    told_once_each(&skiff, &store, &["held w5,", "held w6,", "held w7,"]).await;
+    let told = told_lost(&store).join("\n");
+    for held in ["w5", "w6", "w7"] {
+        let named = format!("held {held}, ");
+        let confirmed = |line: &str| line.contains(": it ended, as tern's node confirms");
+        assert!(
+            told.lines()
+                .any(|line| line.contains(&named) && confirmed(line)),
+            "{held} is told as a loss its machine confirms: {told}"
+        );
+    }
+    assert_eq!(hushed(), Vec::<String>::new(), "and none is hushed");
 }
 
 // The node that asks can hush a clean exit only where the node asked
