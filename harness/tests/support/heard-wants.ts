@@ -2,21 +2,27 @@
  * What a session says of its wants, heard by a test: a bus of its own
  * bound to the session's wants, each want said on it kept in order. For
  * the tests of a session whose pi draws nothing, where the want said is
- * all its person's window has to draw. And a process's wants of a
- * test's own making, for the tests of the rows a session holds for
- * its person's word.
+ * all its person's window has to draw, and answered as that window
+ * would answer it. And a process's wants of a test's own making, for
+ * the tests of the rows a session holds for its person's word.
  */
 
 import { createEventBus } from "@earendil-works/pi-coding-agent";
 import { forgetNoScreen } from "../../lib/internal/session/no-screen.ts";
 import {
+	answerWant,
 	createWants,
 	forgetWants,
+	type GivenAnswer,
 	onWants,
 	sessionWants,
 	type WantEvent,
 	wantId,
 } from "../../lib/internal/session/wants.ts";
+import { closeEveryPanel } from "../../lib/ui/panel/panel-registry.ts";
+
+/** A want that stands: said, and not yet taken back. */
+export type StandingWant = Extract<WantEvent, { since: string }>;
 
 /**
  * Hear the session's wants from here on, having forgotten those said
@@ -58,4 +64,36 @@ export function rowsAt(at: number) {
 		);
 	};
 	return { wants, standing, pick };
+}
+
+/** The want standing among `heard`, as last said; thrown where none does. */
+export function standingWant(heard: readonly WantEvent[]): StandingWant {
+	const last = heard.at(-1);
+	if (!last || last.said === null) throw new Error("no want stands");
+	return last;
+}
+
+/**
+ * Answer the want standing among `heard` as its reader would, naming
+ * the raising it read: whether the session took the answer, or took
+ * it as a line of the person's.
+ */
+export function answerStanding(
+	heard: readonly WantEvent[],
+	given: GivenAnswer,
+): boolean | "line" {
+	const want = standingWant(heard);
+	return answerWant(
+		wantId(want.kind, want.since),
+		given,
+		undefined,
+		want.ask?.raised,
+	);
+}
+
+/** Leave nothing of a case behind: no panel open, no want, no binding. */
+export function forgetHeard(): void {
+	closeEveryPanel();
+	forgetWants();
+	forgetNoScreen();
 }
