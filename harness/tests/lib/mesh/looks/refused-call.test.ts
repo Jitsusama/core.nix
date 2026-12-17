@@ -44,7 +44,7 @@ const TALK = [
 	[{ act: "Ask WCJQSG" }, "a session's address"],
 	[
 		{ follows: ["It stays.", "QEST-20261025-123456 takes it."] },
-		"a quest's or document's id",
+		"a hypha's or document's id",
 	],
 	[{ title: "What [0123abcd] asked for" }, "a mesh message's id"],
 ] as const;

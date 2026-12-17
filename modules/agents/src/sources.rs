@@ -26,7 +26,7 @@ use crate::arrangement::{self, Arrangement, Still};
 use crate::carried::{Carried, Said};
 use crate::clock;
 use crate::file::{self, Files};
-use crate::floor::{Floor, Lift, Whose};
+use crate::floor::{Floor, Lift, Moved, Whose};
 use crate::inboxes::{self, Inboxes};
 use crate::inputs::Inputs;
 use crate::joels::JoelCan;
@@ -406,7 +406,7 @@ impl Inputs {
         at: (Instant, i64),
     ) -> Option<bool> {
         let (moved, lift) = self.heard_all(said, still, paths, at);
-        floor.makes(moved, lift, at.0)
+        floor.makes(Moved::of(&self.weighing, moved), lift, at.0)
     }
 
     /// Takes everything said at `at` (now, and the wall's milliseconds)
@@ -444,7 +444,11 @@ impl Inputs {
             }
             // A session's answer is stamped by the clock the rides are weighed by.
             let heard = match one {
-                Heard::Sessions(answer) => self.hear_sessions(&answer, paths, ms),
+                Heard::Sessions(answer) => {
+                    let (moved, beside) = self.hear_sessions(&answer, paths, ms);
+                    found.beside |= beside;
+                    moved
+                }
                 Heard::SessionsStand(stood) => self.sessions_stand(&stood, ms),
                 other => self.hear(other, paths),
             };
@@ -662,7 +666,10 @@ impl Inputs {
     /// one it marks out of reach is stamped no later than it was last
     /// heard in reach. An answer that says its records makes the list a
     /// reading of now, which Health's Cells waits for (health.rs).
-    fn hear_sessions(&mut self, answer: &Value, paths: &Paths, ms: i64) -> bool {
+    /// With it, whether one may have moved by more than the sessions'
+    /// fields: a landing seen, a shut session placed or the list read,
+    /// which the floor makes every record for (floor.rs's `Moved`).
+    fn hear_sessions(&mut self, answer: &Value, paths: &Paths, ms: i64) -> (bool, bool) {
         let read = reads("sessions", answer);
         // A verdict of now ends the word kept as the watch last went:
         // left standing, a list refused since read as its last reading
@@ -674,7 +681,8 @@ impl Inputs {
         self.joined = crate::joels::joined_still(&self.joined, heard());
         self.reached = crate::ride::reached_still(&self.reached, heard(), ms);
         let placed = self.shut_placed(paths);
-        self.saw_landings(answer, paths) || moved || placed || read
+        let beside = self.saw_landings(answer, paths) || placed || read;
+        (moved || beside, beside)
     }
 
     /// Takes how the node's watch of its sessions stands at `ms`, the
@@ -728,7 +736,7 @@ impl Inputs {
         match heard {
             Heard::Sessions(answer) => {
                 let now = i64::try_from(crate::clock::now_ms()).unwrap_or(i64::MAX);
-                return self.hear_sessions(&answer, paths, now);
+                return self.hear_sessions(&answer, paths, now).0;
             }
             Heard::SessionsStand(stood) => {
                 let now = i64::try_from(crate::clock::now_ms()).unwrap_or(i64::MAX);
@@ -1453,8 +1461,24 @@ pub(crate) mod tests {
         let _ = inputs.heard_all(said, &mut still, &paths, (now, ms + 60_000));
         let second = inputs.weighing.clone();
         let _ = inputs.heard_all(Vec::new(), &mut still, &paths, (now, ms + 61_000));
+        let third = inputs.weighing.clone();
+        // The sessions listed whole, as its watch opens again, each as
+        // it was held: read, which moves the rows beside any field.
+        let listed = json!({"records": inputs.sessions.records().map(|(_, one)| one.clone())
+            .collect::<Vec<_>>()});
+        let _ = inputs.heard_all(
+            vec![Heard::Sessions(listed)],
+            &mut still,
+            &paths,
+            (now, ms + 62_000),
+        );
         assert_eq!(
-            (first, second, inputs.weighing.clone()),
+            (inputs.weighing.fields.clone(), inputs.weighing.beside),
+            (Vec::new(), true),
+            "a list read names no field and says the rows moved beside them"
+        );
+        assert_eq!(
+            (first, second, third),
             (
                 Weighing {
                     heard: vec![("sessions", true)],
@@ -1473,6 +1497,7 @@ pub(crate) mod tests {
                     fields: vec!["presence.step".to_owned()],
                     files: vec!["budgets.json".to_owned()],
                     lifted: Some("asked"),
+                    beside: false,
                 },
                 Weighing::default()
             ),
@@ -1871,6 +1896,90 @@ pub(crate) mod tests {
              held; a step after a window that moved made ahead; his ask before a window \
              made ahead; the step after his ask ahead; one past his three seconds made and \
              not ahead; and the next held"
+        );
+    }
+
+    // The loop's weighing and its making, run as it runs them. A
+    // record new to a watch is told at once whatever its pace
+    // (daemon-serve's change.rs), so only how sessions held do is made
+    // light, and not where that brings a row.
+    #[test]
+    fn how_sessions_do_is_made_light_until_it_brings_a_row() {
+        let paths = paths_in(&std::env::temp_dir().join("agents-made-light"));
+        let mut inputs = Inputs::default();
+        let (mut still, mut floor) = (Still::default(), Floor::default());
+        let mut served = crate::served::Served::default();
+        let start = Instant::now();
+        let ms = 1_794_312_000_000;
+        (inputs.made_on, inputs.made_at) = (clock::date_of(ms), ms);
+        let session = |address: &str, mut presence: Value| {
+            presence["addresses"] = json!([address]);
+            json!({"key": format!("session:{address}"), "standing": "running",
+                "here": true, "presence": presence})
+        };
+        // Whether the making a batch calls for is whole, and the rows
+        // it moved.
+        let mut turn = |sessions: Vec<Value>, after: u64| {
+            let at = (start + Duration::from_millis(after), ms);
+            let said = vec![Heard::Sessions(json!({"changed": sessions}))];
+            floor.paced(Some(Duration::from_secs(10)));
+            inputs.weighed(said, (&mut still, &mut floor), &paths, at)?;
+            let moved = served.take(inputs.made_by(&mut floor, &served));
+            let keys = moved.changed.iter().filter_map(|one| one["key"].as_str());
+            let rows = keys
+                .filter(|key| key.starts_with("row:"))
+                .map(str::to_owned);
+            Some((floor.whole(), rows.collect::<Vec<_>>()))
+        };
+        let works = |step: &str| json!({"orchestratedBy": "O", "busy": true, "step": step});
+        let listens = |step: &str| json!({"orchestratedBy": "O", "step": step});
+        let first = turn(
+            vec![
+                session("O", json!({"busy": true})),
+                session("P", works("reading")),
+                session("R", works("reading")),
+            ],
+            0,
+        );
+        let stepped = turn(vec![session("P", works("writing"))], 2000);
+        let folded = turn(
+            vec![
+                session("P", listens("writing")),
+                session("R", listens("reading")),
+            ],
+            4000,
+        );
+        let begun = turn(vec![session("Q", json!({"busy": true}))], 6000);
+        let after = turn(vec![session("P", listens("waiting"))], 8000);
+        // Its machine lost, which says which sessions are offered again.
+        let mut lost = session("P", listens("waiting"));
+        lost["state"] = json!("unreachable");
+        let away = turn(vec![lost], 10_000);
+        let moved = |made: &Option<(bool, Vec<String>)>, row: &str| {
+            let (whole, rows) = made.clone().unwrap_or_default();
+            (whole, rows.iter().any(|one| one == row))
+        };
+        assert_eq!(
+            (
+                moved(&first, "row:agents:P"),
+                stepped,
+                moved(&folded, "row:agents:fold:O"),
+                moved(&begun, "row:agents:Q"),
+                after,
+                moved(&away, "row:agents:P")
+            ),
+            (
+                (true, true),
+                Some((false, Vec::new())),
+                (true, true),
+                (true, true),
+                Some((false, Vec::new())),
+                (true, true)
+            ),
+            "the first making whole; a step made light, no row moved; two that stop \
+             working fold, a row to come, so every record is made; a session begun is \
+             made whole with its row; a step after is light again; and one out of \
+             reach is made whole"
         );
     }
 

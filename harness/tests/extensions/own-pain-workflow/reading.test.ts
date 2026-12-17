@@ -160,7 +160,7 @@ describe("the seeded case", () => {
 				"  12:00Z  d  ⊘ This pull request body is",
 				"  12:00Z  e  ⊘ This pull request body is",
 				"",
-				`So that a cell mends the cause rather than each session paying for it again, put it to the network now, once, and then carry on with your own work: mesh_send with \`to\` need, \`intent\` question and \`about\` saying in a few words of the work what refused and what it holds to. In the text say what was asked for, what it answered and how often, as above; ask whether the cell takes it; and keep the line \`${BODY_SIGN}\` in it, by which this count knows the pain was put. If it comes back «Not sent», say it once more with other words in \`about\`. Mend it yourself only where it is your own quest's work. You are told of this pain once.`,
+				`So that a cell mends the cause rather than each session paying for it again, put it to the network now, once, and then carry on with your own work: mesh_send with \`to\` need, \`intent\` question and \`about\` saying in a few words of the work what refused and what it holds to. In the text say what was asked for, what it answered and how often, as above; ask whether the cell takes it; and keep the line \`${BODY_SIGN}\` in it, by which this count knows the pain was put. If it comes back «Not sent», say it once more with other words in \`about\`. Mend it yourself only where it is your own hypha's work. You are told of this pain once.`,
 			].join("\n"),
 		);
 	});

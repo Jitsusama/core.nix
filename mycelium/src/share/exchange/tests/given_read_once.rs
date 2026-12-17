@@ -40,6 +40,16 @@ fn marked(skiff: &Machine, machine: &str, id: &str, word: &[u8]) -> PathBuf {
     folder.join(id)
 }
 
+/// The machines given [`QUEST`] to write or as a session, in the
+/// order of their names: the gifts' folder listed, and each
+/// machine's mark of the quest asked of.
+fn writers(skiff: &Machine) -> Vec<String> {
+    let places = &skiff.places;
+    let writes =
+        |name: &String| places.given_to_write(name, QUEST) || places.given_a_session(name, QUEST);
+    places.given_machines().into_iter().filter(writes).collect()
+}
+
 /// The one quest, as the names of a machine's marks.
 fn the_one() -> BTreeSet<String> {
     BTreeSet::from([QUEST.to_owned()])
@@ -143,8 +153,7 @@ fn a_hundred_asks_who_writes_a_quest_list_the_gifts_once_and_open_each_mark_once
     settled();
     let (opened, listed) = read();
     for _ in 0..100 {
-        let writers = skiff.places.writers_of(QUEST, "");
-        assert_eq!(writers, ["gull", "tern"], "the two that write it");
+        assert_eq!(writers(&skiff), ["gull", "tern"], "the two that write it");
     }
     assert_eq!(LISTED.get() - listed, 1, "the gifts are listed once");
     assert_eq!(OPENED.get() - opened, 3, "and each mark opened once");
@@ -157,11 +166,11 @@ fn a_machine_first_given_a_quest_is_named_at_the_next_ask_with_one_listing_more(
     aged(&skiff.places.state.join("given"));
     settled();
     let tern = vec!["tern".to_owned()];
-    let one = thrice(|| skiff.places.writers_of(QUEST, ""), &tern);
+    let one = thrice(|| writers(&skiff), &tern);
     assert_eq!(one.1, 1, "the gifts are listed once while they stand");
     marked(&skiff, "gull", QUEST, WRITES);
     let two = vec!["gull".to_owned(), "tern".to_owned()];
-    let both = thrice(|| skiff.places.writers_of(QUEST, ""), &two);
+    let both = thrice(|| writers(&skiff), &two);
     assert_eq!(both.1, 1, "and once more as a machine is first given");
 }
 

@@ -316,9 +316,9 @@ describe("reparent / undo", () => {
 			id: " , ",
 		});
 
-		expect(!moved.ok && moved.guidance).toContain("Pass the quest id to move");
+		expect(!moved.ok && moved.guidance).toContain("Pass the hypha id to move");
 		expect(!swept.ok && swept.guidance).toContain(
-			"Pass the quest ids to sweep",
+			"Pass the hypha ids to sweep",
 		);
 	});
 
@@ -395,7 +395,7 @@ describe("reparent / undo", () => {
 
 		expect(reverted).toMatchObject({
 			ok: true,
-			message: "Undid conclude of 1 quest.",
+			message: "Undid conclude of 1 hypha.",
 			details: { reverted: [swept.id], skipped: [] },
 		});
 	});

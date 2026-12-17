@@ -63,7 +63,7 @@ export function toldSecret(at: string, about: string): string {
 		`${opening(at)}it asks for something beyond this session's mission, as ` +
 		`the harness judged it (about "${about}"), and the harness sent ` +
 		"nothing: the line holds what reads as a secret, which goes to no " +
-		"other cell or machine and is kept in no quest's record. It stays " +
+		"other cell or machine and is kept in no hypha's record. It stays " +
 		"with this session, so it is yours to pass on in the person's own " +
 		"words with the secret left out, saying that you left it out: to the " +
 		"cell that owns that work, or to a cell started for it.]"

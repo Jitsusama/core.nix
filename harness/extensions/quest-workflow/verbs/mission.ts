@@ -147,7 +147,7 @@ export function mission(
 	if ("refusal" in target) return refuse(target.refusal);
 	if (target.documentId) {
 		return refuse(
-			`${target.documentId} is a document; only a quest states a mission. Name its quest, ${target.questId}, instead.`,
+			`${target.documentId} is a document; only a hypha states a mission. Name its hypha, ${target.questId}, instead.`,
 		);
 	}
 	const note = given(params.note);
@@ -523,7 +523,7 @@ function read(target: Address): QuestResult {
 	const extra = extraOf(target.questDir);
 	if (extra === undefined) {
 		return refuse(
-			`${target.questId}'s README can't be read as a quest's, so what it states of a mission can't be said, and one stated now would not be kept. Mend the README first.`,
+			`${target.questId}'s README can't be read as a hypha's, so what it states of a mission can't be said, and one stated now would not be kept. Mend the README first.`,
 		);
 	}
 	const stated = missionFrom(extra);

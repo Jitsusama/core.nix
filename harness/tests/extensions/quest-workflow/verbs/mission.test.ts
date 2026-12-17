@@ -713,7 +713,7 @@ describe("a mission that can't be said whole", () => {
 			}),
 		);
 
-		expect(refusal.guidance).toContain("only a quest states a mission");
+		expect(refusal.guidance).toContain("only a hypha states a mission");
 	});
 });
 
@@ -756,7 +756,7 @@ describe("reading a quest's mission", () => {
 		const refusal = refused(await run({ action: "mission" }));
 
 		expect(refusal.guidance).toContain(
-			`${id}'s README can't be read as a quest's, so what it states of a mission can't be said`,
+			`${id}'s README can't be read as a hypha's, so what it states of a mission can't be said`,
 		);
 	});
 

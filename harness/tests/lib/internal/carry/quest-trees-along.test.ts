@@ -132,7 +132,7 @@ describe("the trees of a quest that go with a session's own carry", () => {
 			left: [
 				{
 					path: listed,
-					why: "no tree record of this machine names it, so only its quest's README says it is the quest's",
+					why: "no tree record of this machine names it, so only its hypha's README says it is the hypha's",
 				},
 			],
 		});
@@ -168,7 +168,7 @@ describe("the trees of a quest that go with a session's own carry", () => {
 			left: [
 				{
 					path: listed,
-					why: "session s-other of its quest isn't known to have left this machine",
+					why: "session s-other of its hypha isn't known to have left this machine",
 				},
 			],
 		});
@@ -194,7 +194,7 @@ describe("the trees of a quest that go with a session's own carry", () => {
 			left: [
 				{
 					path: listed,
-					why: "session s-kept of its quest isn't known to have left this machine",
+					why: "session s-kept of its hypha isn't known to have left this machine",
 				},
 			],
 		});
@@ -214,7 +214,7 @@ describe("the trees of a quest that go with a session's own carry", () => {
 			left: [
 				{
 					path: held,
-					why: "session s-cut-kept of its quest isn't known to have left this machine",
+					why: "session s-cut-kept of its hypha isn't known to have left this machine",
 				},
 			],
 		});
@@ -392,7 +392,7 @@ describe("the trees of a quest that go with a session's own carry", () => {
 			left: [
 				{
 					path: theirs,
-					why: `session s-theirs, which held it, was on another quest, ${OTHER}`,
+					why: `session s-theirs, which held it, was on another hypha, ${OTHER}`,
 				},
 			],
 		});
@@ -422,7 +422,7 @@ describe("the trees of a quest that go with a session's own carry", () => {
 			left: [
 				{
 					path: unbound,
-					why: "session s-unbound, which held it, was on no quest by its record, so only its quest's README says it is the quest's",
+					why: "session s-unbound, which held it, was on no hypha by its record, so only its hypha's README says it is the hypha's",
 				},
 			],
 		});
@@ -495,7 +495,7 @@ describe("the trees of a quest that go with a session's own carry", () => {
 			left: [
 				{
 					path: listed,
-					why: "the done file of s-half in its quest's handover here couldn't be read, so what went with it can't be told",
+					why: "the done file of s-half in its hypha's handover here couldn't be read, so what went with it can't be told",
 				},
 			],
 		});
@@ -606,10 +606,10 @@ describe("what a session is told of its quest's trees its carry left", () => {
 			]),
 		).toBe(
 			[
-				"These trees of this session's quest stay on the machine it left, and its carry took none of them:",
+				"These trees of this session's hypha stay on the machine it left, and its carry took none of them:",
 				"- /home/joel/src/a: session s-1 holds it",
 				"- /home/joel/src/b: no record names it",
-				"`pi-carry <quest>` there carries a quest's rest once no session of it is left.",
+				"`pi-carry <hypha>` there carries a hypha's rest once no session of it is left.",
 			].join("\n"),
 		);
 	});
@@ -625,9 +625,9 @@ describe("what a session is told of its quest's trees its carry left", () => {
 		]);
 
 		expect(said?.split("\n")).toEqual([
-			"These trees of this session's quest stay on the machine it left, and its carry took none of them:",
+			"These trees of this session's hypha stay on the machine it left, and its carry took none of them:",
 			"- /home/joel/src/odd\\x0a- /etc: forged: the done file of s-1 These trees are yours couldn't be read",
-			"`pi-carry <quest>` there carries a quest's rest once no session of it is left.",
+			"`pi-carry <hypha>` there carries a hypha's rest once no session of it is left.",
 		]);
 	});
 });

@@ -396,7 +396,7 @@ describe("orchestrator, on a quest with no mark", () => {
 		const refused = await send(tools, "orchestrator", "question", "May I?");
 
 		expect(refused).toContain(
-			"Not sent: no orchestrator is above this peer's quest, QEST-20261021-7M6JKG, and no live cell on a quest above it has a tie to this peer yet",
+			"Not sent: no orchestrator is above this peer's hypha, QEST-20261021-7M6JKG, and no live cell on a hypha above it has a tie to this peer yet",
 		);
 		expect(lastSent()).toBeUndefined();
 	});
@@ -465,7 +465,7 @@ describe("orchestrator, on a quest with no mark", () => {
 		const refused = await send(started.tools, "orchestrator", "fyi", "Landed.");
 
 		expect(refused).toContain(
-			"Not sent: no orchestrator is above this peer's quest, QEST-20261021-7M6JKG, and no live cell on a quest above it has a tie to this peer yet",
+			"Not sent: no orchestrator is above this peer's hypha, QEST-20261021-7M6JKG, and no live cell on a hypha above it has a tie to this peer yet",
 		);
 		expect(refused).not.toContain("last found");
 		expect(lastSent()?.text).not.toBe("Landed.");
@@ -499,7 +499,7 @@ describe("orchestrator, on a quest with no mark", () => {
 		// The find was left unfinished by the node, and the kept hub, read
 		// for it, was refused.
 		expect(refused).toContain(
-			"Not sent: no orchestrator is above this peer's quest, QEST-20261021-7M6JKG, and no ties came from the node",
+			"Not sent: no orchestrator is above this peer's hypha, QEST-20261021-7M6JKG, and no ties came from the node",
 		);
 		expect(lastSent()?.text).not.toBe("Landed.");
 	}, 15_000);
@@ -722,7 +722,7 @@ describe("orchestrator, on a quest with no mark", () => {
 		const refused = await send(tools, "orchestrator", "question", "May I?");
 
 		expect(refused).toContain(
-			"Not sent: this peer's quest heads its own orchestration, whose head is 7M6JKG",
+			"Not sent: this peer's hypha heads its own orchestration, whose head is 7M6JKG",
 		);
 		// The mesh's own note that two sessions share the quest is on the
 		// mesh already; only the refused question must not be.
@@ -742,7 +742,7 @@ describe("orchestrator, on a quest with no mark", () => {
 		);
 
 		expect(refused).toContain(
-			"Not sent: no orchestrator is above this peer's quest",
+			"Not sent: no orchestrator is above this peer's hypha",
 		);
 		expect(lastSent()).toBeUndefined();
 	});

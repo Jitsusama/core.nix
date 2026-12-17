@@ -4,7 +4,9 @@
  * Putting a branch up should not mean retyping three things git
  * already knows. The branch you are on is the head, the trunk is the
  * base, and the last commit's subject is a better title than most
- * people write twice.
+ * people write twice, once a conventional type and scope are off it:
+ * the title convention refuses that form, so a guess in it would put
+ * up a title no caller may give.
  *
  * The provider deliberately infers none of this: it is handed explicit
  * values, because a layer that quietly overrules a caller who already
@@ -24,6 +26,8 @@
  * So it guesses freely and reports every guess, and refuses outright
  * where a wrong guess is expensive rather than merely wrong.
  */
+
+import { titleFromSubject } from "../title/index.ts";
 
 /** What the checkout can tell us. */
 export interface CheckoutFacts {
@@ -120,7 +124,9 @@ export function fillProposal(
 		};
 	}
 
-	const title = wanted.title ?? facts.subject;
+	const title =
+		wanted.title ??
+		(facts.subject === undefined ? undefined : titleFromSubject(facts.subject));
 	if (title === undefined) {
 		return {
 			refusal:

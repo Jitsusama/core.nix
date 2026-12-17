@@ -20,15 +20,16 @@
 //! that stands in a folder of its work, whose tree is there alone;
 //! one asked on a machine that costs nothing, whose work is held to
 //! it, since what was lent with it may be reached from no cloud
-//! machine; one from a hold that may sprout nothing looser than
-//! strict, which no machine beside begins; and one the placing
+//! machine; one that asks for the strict fence or comes from a hold
+//! that may sprout nothing looser, which no machine beside begins;
+//! and one the placing
 //! leaves on this machine or places nowhere.
 
 use std::path::Path;
 
 use super::super::super::Shared;
 use super::Sprouting;
-use super::beside::{Begins, said_looser};
+use super::beside::Begins;
 use super::emptied;
 use crate::declared;
 use crate::placement::{Need, Work};
@@ -65,8 +66,8 @@ fn among_cloud<S>(shared: &Shared<S>, asked: &Sprouting) -> Option<Work> {
 /// Where the sprout `asked` from `hold`, which `begins` so, begins
 /// instead: as [`emptied::sent_on`] answers it, and whether it was
 /// so sent on, but for a lane that names nothing and would begin
-/// here in its sessions' home ([`is_sessions_home`]), from a hold
-/// this node says it started looser than strict ([`said_looser`]).
+/// here in its sessions' home ([`is_sessions_home`]), where it may
+/// be looser than strict ([`Sprouting::looser`]).
 /// That one begins on the machine placement would choose for it now
 /// among the cloud machines ([`among_cloud`], [`emptied::placed`]),
 /// looked for once: on a machine beside this
@@ -91,7 +92,7 @@ pub(super) fn sent_on<S: Store>(
         Begins::Here(folder) if names_nothing && is_sessions_home(shared, &folder) => folder,
         other => return Ok((other, sent_on)),
     };
-    let beside = (said_looser(shared, hold).ok())
+    let beside = (asked.looser(shared, hold).ok())
         .and_then(|()| among_cloud(shared, asked))
         .and_then(|work| emptied::placed(shared, &work).ok())
         .flatten()

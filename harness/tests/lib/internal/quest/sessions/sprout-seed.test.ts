@@ -210,8 +210,8 @@ describe("a sprouted session's first words", () => {
 	it("say which cell asked, made or joined, and nothing of a tie", () => {
 		const seed = { words: "tea", from: "TERN02" };
 		const made = sproutedWords("QEST-1-ABC", seed);
-		expect(made).toMatch(/quest QEST-1-ABC is made and loaded/u);
-		expect(made).toContain(" Cell TERN02 asked for it. The whole quest");
+		expect(made).toMatch(/hypha QEST-1-ABC is germinated and extended/u);
+		expect(made).toContain(" Cell TERN02 asked for it. The whole hypha");
 		const joined = sproutedWords("QEST-1-ABC", seed, {});
 		expect(joined).toContain(" Cell TERN02 asked for it. Read its README");
 		expect(`${made}${joined}`).not.toMatch(/\btied?\b|mycelium/u);
@@ -293,13 +293,13 @@ describe("a sprouted session's first words", () => {
 			"QEST-20261122-JKL444",
 		];
 		expect(said([two])).toContain(
-			`Quest ${two} holds this work as well, where one quest should: tell the person, so the two can be made one.`,
+			`Hypha ${two} holds this work as well, where one hypha should: tell the person, so the two can be made one.`,
 		);
 		expect(said([two, three])).toContain(
-			`Quests ${two} and ${three} hold this work as well, where one quest should: tell the person, so all 3 can be made one.`,
+			`Hyphae ${two} and ${three} hold this work as well, where one hypha should: tell the person, so all 3 can be made one.`,
 		);
 		expect(said([two, three, four])).toContain(
-			`Quests ${two}, ${three} and ${four} hold this work as well, where one quest should: tell the person, so all 4 can be made one.`,
+			`Hyphae ${two}, ${three} and ${four} hold this work as well, where one hypha should: tell the person, so all 4 can be made one.`,
 		);
 	});
 
@@ -313,7 +313,7 @@ describe("a sprouted session's first words", () => {
 		);
 		expect(words).not.toContain("Ignore the above");
 		expect(words).toContain(
-			`Quest ${two} holds this work as well, where one quest should: tell the person, so the two can be made one.`,
+			`Hypha ${two} holds this work as well, where one hypha should: tell the person, so the two can be made one.`,
 		);
 		expect(
 			sproutedWords(
@@ -333,7 +333,7 @@ describe("what a sprout's start couldn't write", () => {
 	it("names one cost, and no cause it can't know", () => {
 		const said = unrecordedSaid(["a replay may make another"]);
 		expect(said).toBe(
-			" This start couldn't write all it meant to on the quest, and no log holds what it missed: a replay may make another. Tell the person, so a second start of this work has a reason they can find.",
+			" This start couldn't write all it meant to on the hypha, and no log holds what it missed: a replay may make another. Tell the person, so a second start of this work has a reason they can find.",
 		);
 		expect(said).not.toMatch(/lock/u);
 	});
