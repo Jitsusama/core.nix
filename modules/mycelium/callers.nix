@@ -611,9 +611,9 @@ in
       "/home/someone"
     ]
   ))
-  (holds ../quickshell/Sessions.qml [ "SessionStarts.elsewhere(among || realm," ] "start" (
-    realm ++ [ "start" ]
-  ))
+  (holds ../quickshell/Sessions.qml [
+    "SessionStarts.elsewhere({ realm: among || realm, on },"
+  ] "start" (realm ++ [ "start" ]))
   # A Reopen's read of the holds here, its start through the node and the
   # window that joins what the node began, which Sessions.qml's begunAgain
   # and joinedHere run. What follows the start's `--` isn't asked.

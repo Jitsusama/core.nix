@@ -434,7 +434,7 @@ impl<S: Store> Shared<S> {
         }
         let started_by = started_by.filter(|_| by != By::Person);
         let quest = quest.filter(|_| started_by.is_some());
-        let resumes = Self::brought_there(reopened, on, &mut asked, Whither::Placed);
+        let resumes = self.brought(reopened, on, &mut asked, Whither::Placed);
         // An arrival of an ordered carry from here to the one machine it
         // names, as Start frees it, but for the carry line, which is kept
         // only after the ask, and the orchestrator who ordered it, which

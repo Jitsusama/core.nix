@@ -89,16 +89,22 @@ export function startWordsOf(text: string): string | undefined {
 }
 
 /**
- * Why a quest spawn's first words are marked: it started the session on
- * `questId`. Its words are a start's too, holding what the session was
- * started for, so `startWordsOf` reads them; logs on disk are matched by
- * these exact words.
+ * Why the first words of a session the tool inoculated are marked: it
+ * started the session on `questId`. Its words are a start's too, holding
+ * what the session was started for, so `startWordsOf` reads them.
  */
 export function spawnReason(questId: string): string {
 	return `${SPAWN_OPENING}${questId}`;
 }
 
-const SPAWN_OPENING = "quest spawn started this session on ";
+const SPAWN_OPENING = "hypha inoculate started this session on ";
+
+/**
+ * How those words opened while the tool was named quest. Logs on disk
+ * hold it, and are matched by these exact words for as long as they
+ * are read.
+ */
+const OLD_SPAWN_OPENING = "quest spawn started this session on ";
 
 /** How a header and the words after it are parted. */
 const HEADER_CLOSE = ".] ";
@@ -114,8 +120,10 @@ export function isSpawnedText(text: string): boolean {
 
 /** A spawn's words after their header, or nothing when `opening` isn't. */
 function spawnedBodyOf(opening: string): string | undefined {
-	const lead = `${HEADER_OPENING}${SPAWN_OPENING}`;
-	if (!opening.startsWith(lead)) return undefined;
+	const lead = [SPAWN_OPENING, OLD_SPAWN_OPENING]
+		.map((said) => `${HEADER_OPENING}${said}`)
+		.find((said) => opening.startsWith(said));
+	if (lead === undefined) return undefined;
 	const close = opening.indexOf(HEADER_CLOSE, lead.length);
 	if (close < 0) return undefined;
 	// A quest's id holds no space, so a header that closes past one isn't

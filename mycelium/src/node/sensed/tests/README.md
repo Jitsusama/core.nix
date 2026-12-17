@@ -21,6 +21,13 @@ a module of `tests.rs` that shares its helpers:
   is passed over and keeps none after it from resting. What the
   node's log says of how they went, and a wait open across the
   start, are tested in `../../sensing.rs`.
+- `again_moved.rs`: a record that rested and is newly taken, a unit
+  beneath its sense having moved or been first said while it waited
+  its turn, marks each field it tells of that unit as moved, so a
+  cell waiting for a word is told the move as one; a unit that never
+  moved is marked as nothing. On the helpers of `again.rs`. Not held
+  here: a record let go after its ten minutes, whose sense is told
+  afresh with nothing marked.
 - `asked.rs`: what a place that is no cell senses of the cells and
   machines the node lists, asked at its socket: how they stand, then
   each move of what it senses and nothing else, from the count it
@@ -80,9 +87,10 @@ a module of `tests.rs` that shares its helpers:
   at the most, for the node's account alone, never through a link,
   with no cell's address in it: a minute of its last hour and an
   hour before. A find at a node keeps the feeding it counts, and a
-  node started there says it. Not held here: a node that stops
-  inside a minute of its last write, which loses what it counted
-  since.
+  node started there says it, and so is one counted inside a
+  minute of the last write said by a node started where the node
+  that counted it stopped. Not held here: a node that falls over
+  inside that minute, which loses what it counted since.
 - `fences.rs`: a room's ask that says the fence each unit's cell
   runs in there, on the helpers of `machines.rs`. Each unit is judged
   at the fence said for it, and one with none said at the

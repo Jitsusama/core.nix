@@ -148,11 +148,12 @@ holds in memory. `fed` outlasts a start within a UTC day: the node
 keeps how many feedings each source's receptor counted, and no cell's
 name, in `fed.json` in a folder `sensed` beside the receptors' folder,
 written as `sensed.json` is, as a feeding counts and once a minute at
-the most. A node that starts on the UTC day that file names adds what
-it holds to what its own ties count, a feeding of the file's last hour
-from its minute and an older one from its hour. A node that starts on
-another day counts from none, and one that stops within a minute of
-its last write loses what it counted since. Like `wanted`, neither is
+the most, and as the node stops, whatever the minute. A node that
+starts on the UTC day that file names adds what it holds to what its
+own ties count, a feeding of the file's last hour from its minute and
+an older one from its hour. A node that starts on
+another day counts from none, and one that falls over within a minute
+of its last write loses what it counted since. Like `wanted`, neither is
 a field of a receptor's file, so a file that says one is malformed and
 left out. The records' watchers, and the cells', are told as `sensed_by` moves with a
 gathering and as a feeding counts, not as one leaves its hour or its
@@ -1765,7 +1766,12 @@ count its node had reached, as one may that another sense or a worker machine
 held while this sense waited its turn, is believed in nothing: its
 sense is newly taken and told afresh how things stand, as is one
 whose record didn't rest and every sense under a node built before
-records rested, which passes over them. Which unit moved is known
+records rested, which passes over them. Told so where its record
+rested, each unit it is told of that moved after that count shows
+every field it is told as `changed`, since what rested names the
+fields it was told and not what they held: a cell waiting for a word
+has the move as one, and may be told a field that never moved. One
+let go after its ten minutes is told with nothing marked. Which unit moved is known
 and which field isn't, so a move the sense takes no word of, made
 while its record waited, has it told afresh too. A sense newly taken
 is told of fifty units at most, so on a wider one a move made while

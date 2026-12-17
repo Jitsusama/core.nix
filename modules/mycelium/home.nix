@@ -307,8 +307,9 @@ let
   # the same file, since the node takes the two as one word of his. A
   # desk's `in` is left out where it names no repository, since the node
   # reads one said and empty as a desk out of shape, and refuses the
-  # whole table over it. With no desk the file is as it was, which a
-  # node from before desks still takes.
+  # whole table over it. A desk says `starts` only where it starts its
+  # cells, which a node from before starts refuses. With no desk the
+  # file is as it was, which a node from before desks still takes.
   repoPart = "[A-Za-z0-9._-]*[A-Za-z0-9_-][A-Za-z0-9._-]*";
   # An author a desk may name, as the node takes each: a person's login
   # as GitHub gives one, letters and digits with single dashes between,
@@ -331,6 +332,7 @@ let
         reason = "review-asked";
       }
       // lib.optionalAttrs (desk."in" != [ ]) { inherit (desk) "in"; }
+      // lib.optionalAttrs desk.starts { starts = true; }
     ) cfg.desks;
   };
   stimuliArgs = lib.optionals (cfg.stimuli != [ ]) [
@@ -826,6 +828,18 @@ in
                 The repositories, as owner/name, the desk takes those
                 authors' changes in, or none for every repository the
                 machine's receptors read.
+              '';
+            };
+            starts = lib.mkOption {
+              type = lib.types.bool;
+              default = false;
+              description = ''
+                Whether the node starts a cell for the desk where it
+                holds changes and none of its quest's cells runs, one
+                ask in ten minutes at the most. A node from before
+                starts refuses a table naming it and says nothing at
+                all, so set it only once every node of this machine
+                runs a mycelium that takes it.
               '';
             };
           };
