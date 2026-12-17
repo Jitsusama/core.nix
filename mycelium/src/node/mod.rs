@@ -18894,7 +18894,7 @@ impl<S: Store> Shared<S> {
         self.session_may_be_carried(&address, session, to)?;
         let mut body = said.as_object().cloned().unwrap_or_default();
         carried::judged::ordered_as_judged(&mut body, by, declared, self.carries_bulk_to(to));
-        let steer = Steer::new(&address, &serde_json::Value::Object(body))?;
+        let steer = carried::order_stands::as_told(&address, body, &extra)?;
         let mut kept = serde_json::json!({
             "at": jiff::Timestamp::now().to_string(),
             "by": by,

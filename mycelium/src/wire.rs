@@ -1134,23 +1134,23 @@ pub struct ByAProgram {
     pub unit: String,
     /// Why it asks, in its own words.
     pub why: String,
+    /// How long its order stands, or that it takes one back.
+    #[serde(flatten)]
+    pub standing: crate::carry::Standing,
 }
 
-/// A carry of a room's one seat that a program on the machine that
-/// made the room asks ([`Request::CarryAsked`]).
+/// A carry a program on this machine's maker asks ([`Request::CarryAsked`]).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct CarryAsked {
     /// The quest whose seat is carried.
     pub quest: String,
     /// The room beside this one it goes to.
     pub to: String,
-    /// The machine whose program asks, as the end of its link with
-    /// this one says.
+    /// The machine whose program asks, as its link's end here says.
     pub from: String,
-    /// The unit that program runs in.
-    pub unit: String,
-    /// Why it asks.
-    pub why: String,
+    /// The unit that program runs in, why it asks and for how long.
+    #[serde(flatten)]
+    pub asked: ByAProgram,
 }
 
 /// A secret's value on its way to the one command the person
