@@ -16,8 +16,11 @@
 //! that spent a round of asks and was still short has cost what runs
 //! in the background its cache, so the next round comes much later.
 //! Neither is counted against the call, since memory comes free by
-//! itself, so a call's first such wait is said in a notice that opens
-//! its transcript, withdrawn once the summary is made or given up on.
+//! itself. A making begins only with a least memory free (ask.rs), and
+//! about every other look finds less, so a first such wait is ordinary
+//! and over in minutes: only a call that has waited so half an hour is
+//! said in a notice that opens its transcript, withdrawn once the
+//! summary is made or given up on.
 //!
 //! Where there's a program for a smaller model, a call the larger one
 //! has no memory for is given to it at once, so its summary comes the
@@ -110,6 +113,15 @@ const TAKE_UP: Duration = Duration::from_secs(30);
 /// How many times a summary that failed is tried before it's given up
 /// on, and Joel told.
 const TRIES: u32 = 3;
+
+/// How long a call's summary has waited for memory before Joel is
+/// told it does. Of nine readings of the memory free as a making began
+/// on the XPS 14 (16 and 17 December 2026) four held the least a
+/// making begins with, so about every other call's summary waits a
+/// look or two; told at once, the notice would say "can take hours"
+/// of a wait that's over in minutes. Half an hour is a round of asks'
+/// rest, past which the summary no longer comes the same hour.
+const TOLD_AFTER: Duration = AFTER_ASKING;
 
 /// What the summarizer thread is given and shares.
 pub struct Summarizer {
@@ -413,27 +425,31 @@ fn turn(
     }
 }
 
-/// The notice that a call's summary waits for memory, raised at its
-/// first such wait and withdrawn once the call is summed up or given up
-/// on, so it never stays saying so.
+/// The notice that a call's summary waits for memory, raised once it
+/// has waited so `TOLD_AFTER` and withdrawn once the call is summed up
+/// or given up on, so it never stays saying so; and since when the
+/// call has waited, as this run of the daemon saw it.
 #[derive(Default)]
-struct Waiting(Option<notices::Shown>);
+struct Waiting {
+    since: Option<Instant>,
+    shown: Option<notices::Shown>,
+}
 
 impl Waiting {
-    /// Whether a wait for memory seen at `now` is one to tell Joel of:
-    /// every one, as it stood before this was asked apart.
-    fn long(&mut self, _now: Instant) -> bool {
-        self.0.is_none()
+    /// Whether a wait for memory seen at `now` has stood long enough
+    /// to tell Joel of, counted from the first one seen.
+    fn long(&mut self, now: Instant) -> bool {
+        now.duration_since(*self.since.get_or_insert(now)) >= TOLD_AFTER
     }
 
     /// Says the wait, unless it's said already.
     fn say(&mut self, record: &Record) {
-        if self.0.is_some() {
+        if self.shown.is_some() {
             return;
         }
         let transcript = record.transcript.clone();
         let notice = notices::waits_for_memory(&record.title);
-        self.0 = Some(notices::show(&notice, move |chosen| {
+        self.shown = Some(notices::show(&notice, move |chosen| {
             if let ("transcript" | "default", Some(file)) = (chosen, &transcript) {
                 notices::open(file);
             }
@@ -443,7 +459,7 @@ impl Waiting {
 
 impl Drop for Waiting {
     fn drop(&mut self) {
-        if let Some(shown) = &self.0 {
+        if let Some(shown) = &self.shown {
             shown.withdraw();
         }
     }
