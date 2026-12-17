@@ -14,15 +14,10 @@ import {
 	type Theme,
 } from "@earendil-works/pi-coding-agent";
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import {
-	boundWithNoScreen,
-	forgetNoScreen,
-} from "../../../../lib/internal/session/no-screen.ts";
+import { boundWithNoScreen } from "../../../../lib/internal/session/no-screen.ts";
 import { PANEL_BODY_CHARS } from "../../../../lib/internal/session/said-panel.ts";
-import type { Took } from "../../../../lib/internal/session/took.ts";
 import {
 	answerWant,
-	forgetWants,
 	type GivenAnswer,
 	type WantEvent,
 	wantId,
@@ -32,7 +27,12 @@ import { closeEveryPanel } from "../../../../lib/ui/panel/panel-registry.ts";
 import { promptSingle } from "../../../../lib/ui/panel.ts";
 import { HSCROLL_CONTENT_WIDTH } from "../../../../lib/ui/scroll-region.ts";
 import type { SinglePromptConfig } from "../../../../lib/ui/types.ts";
-import { hearWants } from "../../../support/heard-wants.ts";
+import {
+	answerStanding,
+	forgetHeard,
+	hearWants,
+	standingWant,
+} from "../../../support/heard-wants.ts";
 import { pinStdout } from "../pi-screen.ts";
 
 /** A theme that colours as a terminal's would, in escape sequences. */
@@ -77,22 +77,10 @@ let heard: WantEvent[] = [];
 let unpin: (() => void) | undefined;
 
 /** The want standing, as last said. */
-function standing(): Extract<WantEvent, { since: string }> {
-	const last = heard.at(-1);
-	if (!last || last.said === null) throw new Error("no want stands");
-	return last;
-}
+const standing = () => standingWant(heard);
 
 /** Answer the standing want as its reader would, naming the raising it read. */
-function answer(given: GivenAnswer): Took {
-	const want = standing();
-	return answerWant(
-		wantId(want.kind, want.since),
-		given,
-		undefined,
-		want.ask?.raised,
-	);
-}
+const answer = (given: GivenAnswer) => answerStanding(heard, given);
 
 beforeAll(() => {
 	// Prose is laid with pi's own theme for markdown.
@@ -104,9 +92,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-	closeEveryPanel();
-	forgetWants();
-	forgetNoScreen();
+	forgetHeard();
 	unpin?.();
 	unpin = undefined;
 });

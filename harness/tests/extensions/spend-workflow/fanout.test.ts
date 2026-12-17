@@ -262,7 +262,7 @@ describe("formatFanOut", () => {
 		});
 
 		expect(text).toContain(
-			"Fleets by quest (1 named, $3,653 unattributed, 33%)",
+			"Fleets by hypha (1 named, $3,653 unattributed, 33%)",
 		);
 		expect(text).toContain("QEST-A");
 	});

@@ -85,7 +85,7 @@ impl<S: Store> End<S> {
     fn lets_given(&self, quest: &str) -> Result<Let, String> {
         let (machine, here) = (&self.other, &self.here);
         let shares = self.exchange.as_ref().map(Exchange::places);
-        let places = shares.ok_or_else(|| "this link shares no quests".to_owned())?;
+        let places = shares.ok_or_else(|| "this link shares no hyphae".to_owned())?;
         let own = hyphae::shared_in_its_own_right(&places.ledgers(), quest)
             .map_err(|error| format!("{quest}'s ledger can't be read: {error}"))?;
         if own {
@@ -176,7 +176,7 @@ impl<S: Store> End<S> {
         move |why: &str| {
             said!(
                 "sprout: refused a lane of {quest} that {machine}, a worker machine beside \
-                 this one, asked, giving the quest on its own word: {why}"
+                 this one, asked, giving the hypha on its own word: {why}"
             );
             let refused = Err(format!(
                 "{opens}{here} starts no lane of {quest} for {machine}, since it keeps no \

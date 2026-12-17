@@ -359,7 +359,7 @@ mod tests {
         let said = json!({"ok": true, "messages": {"matches": [
             {"channel": {"id": "C1", "is_channel": true, "name": "deploys"},
              "ts": "1730300000.000100", "user": "B9", "username": "deploys",
-             "bot_id": "B9", "bot_profile": {"name": "Merge Garden"}, "text": "merged"},
+             "bot_id": "B9", "bot_profile": {"name": "Wharf Keeper"}, "text": "merged"},
             {"channel": {"id": "C1", "is_channel": true, "name": "deploys"},
              "ts": "1730300001.000100", "user": "B8", "username": "pager",
              "bot_id": "B8", "text": "paged"}
@@ -370,7 +370,7 @@ mod tests {
             .map(|one| (one.who.as_str(), one.user.as_str()))
             .collect();
         // As a held one's `by`: its profile's name, else its handle.
-        assert_eq!(named, [("Merge Garden", ""), ("pager", "")]);
+        assert_eq!(named, [("Wharf Keeper", ""), ("pager", "")]);
     }
 
     #[test]

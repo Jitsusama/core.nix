@@ -218,9 +218,9 @@ pub struct Known {
 
 /// Whether `file` is one unlike changes move, which makes no two of
 /// them one piece: a folder's list of checks and a check's description,
-/// a guide, the flake and the lists of modules it reads from beside it,
-/// lines of the flake until 17 December, a program's list of what it
-/// builds on and any
+/// a guide, the flake and the lists of modules and the `lib` outputs it
+/// reads from beside it, lines of the flake until 17 December, a
+/// program's list of what it builds on and any
 /// lock of one, and the documents: the tree's, a folder's own, and a
 /// program's page of what good is, which each of its measures moves. A
 /// file many unlike changes move that is none of these, as a program's
@@ -235,6 +235,7 @@ fn shared(file: &str) -> bool {
         "flake.nix",
         "darwin-modules.nix",
         "home-modules.nix",
+        "lib-outputs.nix",
         "nixos-modules.nix",
         "Cargo.toml",
         "good.md",

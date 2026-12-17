@@ -85,14 +85,10 @@ impl Drop for Kept<'_> {
 #[cfg(test)]
 mod tests {
     use super::super::super::stepped::of_two_disks;
+    use super::super::tests::SAID_WITHIN;
     use super::{Asking, Beaten, By, Out, wall_now};
     use std::path::{Path, PathBuf};
-    use std::time::{Duration, Instant};
-
-    /// The longest a case waits for a thread to say its keepers
-    /// done. Met only by one that says nothing before it has the
-    /// status, so such a case fails and doesn't wait for good.
-    const SAID_WITHIN: Duration = Duration::from_secs(30);
+    use std::time::Instant;
 
     // What the heartbeat's thread kept is let go with what is to
     // be said of it: that the thread is back from its write, where

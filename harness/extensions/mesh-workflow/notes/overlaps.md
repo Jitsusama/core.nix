@@ -23,7 +23,9 @@ its quest (`lib/mesh/on-quest.ts`). A session counts only where
 the machine says it surely runs: not ended, not at rest, and with
 a process that answers. One that can't be told is left out, since
 a stale record named as a live peer teaches a reader to pass over
-the telling.
+the telling. On a worker no presence names a process a reader can
+judge, so there a session of the same machine counts where the
+node holds it busy or idle, and is left out where no node answers.
 
 While it has not said what it holds, the session is told who the
 others are, by address and machine, what stance each has taken,
@@ -65,11 +67,21 @@ two landings in 31 minutes each voided twenty gates begun before
 them. A session was told of another only while both edited one
 file within ten minutes on one machine's board.
 
-Every session's presence already names the trees it holds, by
-repository and branch, on every machine, and the remote holds
-each pushed branch's head. So a session with unmerged commits
-asks the remote for the heads of the branches other cells hold
-in its repository, and git whether its own head joins with each
+Other cells' branches are read two ways and joined. A session's
+presence names the trees it asked for, by repository and branch,
+but a machine another made is told no other machine's trees, and
+a session working in a tree its hypha cut names none. So each
+hypha's record is read too: every machine writes there the
+changes its sessions proposed, with the branch that holds each
+(`lib/mesh/heads-recorded.ts`), and a hypha's sessions are the
+cells of its open changes in the session's repository. A
+session's own trees are those it asked for and those its hypha's
+record names. A hypha this machine keeps no record of, and a
+branch nobody proposed a change from, are still unseen.
+
+The remote holds each pushed branch's head. So a session with
+unmerged commits asks the remote for the heads of those branches,
+and git whether its own head joins with each
 (`lib/mesh/heads.ts`). It is told of a cell only for a path both
 branches changed since they left the trunk and git can't join:
 two heads on one file where git joins them are said nothing of.

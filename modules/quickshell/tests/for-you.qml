@@ -1319,11 +1319,11 @@ QtObject {
         // gross line wraps").
         const pointing = { review: "{at} review", diff: "{at} diff" };
         expect("a change reads as its repository and number",
-            [ForYou.pointsAt("pr", "https://github.com/shop/world/pull/2396409", pointing),
-                ForYou.pointsAt("pr", "https://github.com/shop/world/pull/2396409/files",
+            [ForYou.pointsAt("pr", "https://github.com/quay/wharf/pull/2396409", pointing),
+                ForYou.pointsAt("pr", "https://github.com/quay/wharf/pull/2396409/files",
                     pointing),
-                ForYou.pointsAt("diff", "https://github.com/shop/world/pull/12/files", pointing)],
-            ["world#2396409 review", "world#2396409 review", "world#12 diff"]);
+                ForYou.pointsAt("diff", "https://github.com/quay/wharf/pull/12/files", pointing)],
+            ["wharf#2396409 review", "wharf#2396409 review", "wharf#12 diff"]);
         expect("a page reads as its site and its last step",
             [ForYou.pointsAt("page", "http://sites.localhost:8484/web/", pointing),
                 ForYou.pointsAt("page", "https://example.org/a/b/report.html?x=1#top", pointing),
