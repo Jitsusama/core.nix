@@ -9519,6 +9519,20 @@ session's arrival, as any is: a `to` the record names for no quest
 reads as none beside, which is why the word is kept and not only
 believed.
 
+A quest that ended on this machine, its README saying so, is given
+to no machine by the machine that made this one, so of such a quest
+the asking is no word of a gift and nothing is kept by it. Where
+the record doesn't keep `to` as given the quest, the session is
+carried on this machine's own word, as a session's own carry is
+where that machine said nothing of `to` and the quest (The Worker
+Socket): `to` is a worker machine this node hears beside it and
+the quest is shown to be of this node's realm, or the carry is
+refused in that carry's words with no session told, and `to` is
+asked first whether it lets the arrival on this machine's word. The
+log says `MACHINE carries ADDRESS to TO on its own word at a
+program's asking: QUEST ended here, and the machine that made
+MACHINE gives a hypha that ended to no machine`.
+
 Otherwise the node tells each session an ordered carry by
 `node@<machine>`, its own name, which a worker machine beside takes of
 the one that asks it a session's arrival: never by the person, and
