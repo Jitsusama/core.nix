@@ -731,10 +731,16 @@ the cell beyond it was told. The node asks itself a sprout (The
 Socket) on its own machine, which is where a desk's cells start
 whether its table says `on` or not: in the desk's quest, with no
 repository, saying nobody attends its session, as an agent in the
-agent fence. It counts toward no cell, so with the agents of no
-known cell, by whose number the hour's limits hold it, and the
-person's stop of agents' starts holds it as it holds any agent's
-(The Socket). Its words
+agent fence, or in the strict fence for the desk for the rest, whose
+cell reads a change by an author the table names nowhere. Where the
+machine declares no strict launcher, no cell is started for the desk
+for the rest, and the log says so as it says a start refused, with the
+why `CHANGE is by an author the table names nowhere, so its cell is
+begun only in the strict fence, and MACHINE declares no launcher for
+it`; no other machine's launcher stands in for it. It counts toward no
+cell, so with the agents of no known cell, by whose number the hour's
+limits hold it, and the person's stop of agents' starts holds it as it
+holds any agent's (The Socket). Its words
 are the desk's feeding of the change it has held longest, as a cell
 on another machine is said it, `Held beside it and said in this line
 alone` and every other change the desk holds among them. The
