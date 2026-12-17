@@ -59,9 +59,12 @@ gone_since() {
 }
 
 # The run's last lines, and its end: what moved, what still stands on
-# the machine left where that is read, and each session left.
+# the machine left where that is read, and each session left. An
+# order that still stands is taken back first (carries.sh), so no
+# session leaves for a run that ended.
 closes() {
 	local remain one all total tried=0 refused=0 denied=0
+	takes_back
 	say "moved $moved, $by_file read back whole by an arrival's file and" \
 		"$((moved - by_file)) by the list alone; passed over $passed"
 	# A refusal stops no run, so a look at the end reads here how far

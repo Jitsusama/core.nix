@@ -41,6 +41,15 @@
 # the carry is refused in the node's words for one made in part. One
 # marked `carry-handed.QUEST` says after its answer, in the node's
 # line of whom it handed, the addresses the mark names, a line each.
+# A carry of a quest marked `carry-stands.QUEST` answers, in the
+# node's line of whom it handed, until when its order stands: as many
+# seconds from now as the carry said with `--stands`. One marked
+# `carry-goes.QUEST` beside `carry-refuses.QUEST` refuses and then
+# lands all the same, as many sleeps later as the mark counts, as a
+# session does that kept its order and went once nothing held it. A
+# carry said `--withdrawn` carries nothing: it answers the sessions of
+# the quest on kestrel as those told that their order is taken back,
+# or, marked `withdrawn-refused.QUEST`, is refused in the mark's words.
 # An act ends 0 and says nothing, or, marked `act-ends.NAME`, ends as
 # the mark's first line counts, saying its second.
 set -euo pipefail
@@ -113,6 +122,25 @@ share)
 carry)
 	quest=$1 to=$3
 	cat >>"$WORK/read"
+	stands=0
+	for ((word = 1; word < $#; word++)); do
+		if [[ "${!word}" == --stands ]]; then
+			count=$((word + 1))
+			stands=${!count}
+		fi
+	done
+	if [[ " $* " == *" --withdrawn "* ]]; then
+		if [[ -s "$WORK/withdrawn-refused.$quest" ]]; then
+			cat "$WORK/withdrawn-refused.$quest" >&2
+			exit 1
+		fi
+		echo '{"step":"find","state":"doing","said":"asking this machine to take it back"}'
+		jq -c --arg quest "$quest" --arg to "$to" '{step: "withdrawn", state: "done",
+			machine: $to, sessions: [.Ok.Sessions[]
+				| select(.quest == $quest and .machine == "kestrel") | .address]}' \
+			"$WORK/sessions"
+		exit 0
+	fi
 	unheard=0
 	if [[ -s "$WORK/carry-unheard.$quest" ]]; then
 		unheard=$(cat "$WORK/carry-unheard.$quest")
@@ -182,6 +210,11 @@ carry)
 		exit 1
 	fi
 	echo "{\"Ok\":{\"Carrying\":{\"quest\":\"$quest\",\"to\":\"$to\"}}}"
+	if [[ -e "$WORK/carry-stands.$quest" ]]; then
+		until=$(date -u -d "$stands seconds" +%Y-%m-%dT%H:%M:%S.000Z)
+		jq -nc --arg to "$to" --arg until "$until" '{step: "handed", state: "done",
+			machine: $to, sessions: [], handed: [], standsUntil: $until}'
+	fi
 	if [[ -s "$WORK/carry-handed.$quest" ]]; then
 		jq -Rsc --arg to "$to" '{step: "handed", state: "done", machine: $to, sessions: [],
 			handed: (split("\n") | map(select(. != "")))}' "$WORK/carry-handed.$quest"
@@ -201,6 +234,12 @@ carry)
 					why: "it is in a turn"}
 				else . end)' "$WORK/sessions" >"$WORK/sessions.next"
 		mv "$WORK/sessions.next" "$WORK/sessions"
+		if [[ -s "$WORK/carry-goes.$quest" ]]; then
+			mkdir -p "$WORK/arrivals/$quest/outbox.from-$to"
+			goes=$(($(wc -l <"$WORK/sleeps") + $(cat "$WORK/carry-goes.$quest")))
+			echo "$quest $to $goes" >>"$WORK/landings"
+			rm "$WORK/carry-goes.$quest"
+		fi
 		exit 0
 	fi
 	if [[ -e "$WORK/carry-lost.$quest" ]]; then
