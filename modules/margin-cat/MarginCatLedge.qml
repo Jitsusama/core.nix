@@ -141,6 +141,8 @@ Item {
     // Her seat to be on the workspace she moves to, where the puppy
     // comes in behind her on her last stretch to it (Comes.heads).
     property string tailed: ""
+    // Scratch, for the pictures only: what her way was said as, each change.
+    property string dbgSaid: ""
     // Whether the pile it had went with a workspace that slid off: its
     // next coming is along the tops, as a first one is (Comes.enters).
     property bool slidOff: false
@@ -507,6 +509,14 @@ Item {
         const along = behind !== null ? `${tailed} trails` : heads === null && hops === null ? null
             : drawnAt === null || !Letters.there(drawnAt, to) ? "sets"
             : Waits.named(to) + (hops === null || lands ? "" : " waits");
+        const dbg = JSON.stringify({ dep: Boolean(now.departing), rid: Boolean(now.riding),
+            sit: Boolean(now.sitting), said: next?.tops ?? null, tiles: next?.tiles ?? null,
+            to: next ? [next.x, next.column?.left ?? null] : null, tops, heads: heads !== null,
+            hops: hops !== null, on: drawnOn?.left ?? null, at: drawnAt?.x ?? null, along });
+        if (up && !set.here && dbg !== dbgSaid) {
+            dbgSaid = dbg;
+            console.warn(`LEDGEDBG ${dbg}`);
+        }
         const chase = along === null || along === "sets" ? null : Object.assign({
             her: now.place ? ahead(now.place) : 0, pace: Trots.hers(lies.pixel),
             left: now.bound ? to.left - (Date.now() - heard.at) : 0
