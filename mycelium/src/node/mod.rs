@@ -18213,6 +18213,7 @@ impl<S: Store> Shared<S> {
 
     /// What this machine would do now to ease itself, as `easing` says
     /// it, with `sampler` back, having counted its sessions' processes.
+    /// The turns are told whether the look holds it short of memory.
     async fn look_to_ease(
         &self,
         easing: &mut Easing,
@@ -18332,6 +18333,7 @@ impl<S: Store> Shared<S> {
         // isn't told: such a node isn't run to carry.
         easing.carries_none(self.starts_as_an_agent().err());
         let line = easing.look(&here, reading, cells, &holds, kept_eases, now);
+        self.lock().turns.short(easing.still_short());
         (line, sampler)
     }
 
