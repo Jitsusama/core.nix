@@ -9,9 +9,13 @@ import type {
 	TurnKind,
 	TurnRecord,
 } from "../core/observability/index.ts";
+import {
+	type RelayTool,
+	relayedTool,
+} from "../internal/workplace/ledger-tools.ts";
 import { BranchWalk } from "./branch.ts";
 import { declarationsOf } from "./declarations.ts";
-import { GATEWAY_TOOL, gatewayTarget, innerCallsOf } from "./inner.ts";
+import { innerCallsOf } from "./inner.ts";
 import { SessionCollector } from "./session.ts";
 import type { DroppedCallRecord, LedgerScan, ToolCallRecord } from "./types.ts";
 
@@ -38,7 +42,7 @@ const DIGEST_CHARS = 24;
  * new tool declarations caused is told from one a tool loaded mid-run
  * caused.
  *
- * The calls a script or a gateway call made to other tools, and what
+ * The calls a script or a relay made to other tools, and what
  * each system message declared, are read without a bump: a log that grows is read again in full anyway, so
  * every session working when they landed has them from then on. A bump
  * would read all of a machine's finished logs again (16 GB on 12
@@ -64,13 +68,15 @@ interface RawUsage {
  * Every place a turn can carry usage is read: assistant turns hold it
  * under `message`, compactions hold it at the top level beside `type`,
  * and a side call an extension made records it under its custom
- * entry's `data`.
+ * entry's `data`. `relays` are the tools the machine tells that run
+ * another by name.
  */
 export function readTurns(
 	sessionId: string,
 	lines: Iterable<string>,
+	relays: readonly RelayTool[] = [],
 ): LedgerScan {
-	const scan = startScan(sessionId);
+	const scan = startScan(sessionId, undefined, relays);
 	for (const line of lines) scan.feed(line);
 	return scan.take();
 }
@@ -122,9 +128,14 @@ export interface Boundary {
 
 /**
  * Start a scan of a log, from its first line or, given what an earlier
- * pass carried, from where that pass stopped.
+ * pass carried, from where that pass stopped. A call of one of
+ * `relays` is read for the tool it ran.
  */
-export function startScan(sessionId: string, from?: ScanState): Scan {
+export function startScan(
+	sessionId: string,
+	from?: ScanState,
+	relays: readonly RelayTool[] = [],
+): Scan {
 	let turns: TurnRecord[] = [];
 	// Keyed by call id so a result can find the call it answers. A call
 	// whose result never arrives stays in the list with an unknown
@@ -134,7 +145,7 @@ export function startScan(sessionId: string, from?: ScanState): Scan {
 	);
 	// The calls made since the last take, which are the ones it gives.
 	let made = new Set<string>();
-	// The tool each gateway call named, by call id, read when the call
+	// The tool each relay's call named, by call id, read when the call
 	// is made since its arguments are digested away then.
 	const targets = new Map(from?.targets);
 	let inner: InnerCallRecord[] = [];
@@ -212,7 +223,7 @@ export function startScan(sessionId: string, from?: ScanState): Scan {
 		const message = asRecord(entry.message);
 		if (message?.role === "toolResult") {
 			absorbResult(calls, message);
-			inner.push(...innerOf(calls, targets, message));
+			inner.push(...innerOf(calls, targets, message, relays));
 			return;
 		}
 		if (message?.role === "system") {
@@ -233,7 +244,7 @@ export function startScan(sessionId: string, from?: ScanState): Scan {
 		if (turn.cost) billable += 1;
 		else unmetered += 1;
 		collectCalls(
-			{ calls, targets, made },
+			{ calls, targets, made, relays },
 			sessionId,
 			turn.entryId,
 			turn.timestamp,
@@ -664,6 +675,7 @@ function collectCalls(
 		readonly calls: Map<string, MutableCall>;
 		readonly targets: Map<string, string>;
 		readonly made: Set<string>;
+		readonly relays: readonly RelayTool[];
 	},
 	sessionId: string,
 	entryId: string,
@@ -680,7 +692,7 @@ function collectCalls(
 		const args = asRecord(b.arguments);
 		const declared = args?.[PATH_ARG];
 		const command = args?.command;
-		const target = name === GATEWAY_TOOL ? gatewayTarget(args) : undefined;
+		const target = relayedTool(into.relays, name, args);
 		if (target) into.targets.set(callId, target);
 		into.made.add(callId);
 		into.calls.set(callId, {
@@ -707,11 +719,12 @@ function innerOf(
 	calls: ReadonlyMap<string, MutableCall>,
 	targets: ReadonlyMap<string, string>,
 	message: Record<string, unknown>,
+	relays: readonly RelayTool[],
 ): InnerCallRecord[] {
 	const callId =
 		typeof message.toolCallId === "string" ? message.toolCallId : "";
 	const outer = calls.get(callId);
-	return outer ? innerCallsOf(outer, message, targets.get(callId)) : [];
+	return outer ? innerCallsOf(outer, message, targets.get(callId), relays) : [];
 }
 
 /** Attach a result to the call it answers. */

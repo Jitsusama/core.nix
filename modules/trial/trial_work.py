@@ -11,6 +11,7 @@ of tests may be shared by items from the trial's folder, and lies nowhere outsid
 
 from __future__ import annotations
 
+import contextlib
 import hashlib
 import json
 import os
@@ -85,7 +86,7 @@ def public_name(said: str) -> str:
 
 def _behind(trial: Trial) -> list[Path]:
     """Give what never leaves a trial: its records, trees and models, a private item's own."""
-    behind = [trial.records, trial.heavy.work, trial.models_file]
+    behind = [trial.records, trial.heavy.work, trial.models_file, trial.folder / "models.toml"]
     for item in trial.items.values():
         if item.private:
             behind += [trial.folder / "items" / item.name]
@@ -95,20 +96,36 @@ def _behind(trial: Trial) -> list[Path]:
     return [path.resolve() for path in behind]
 
 
+def _reaches(path: Path, kept: list[Path]) -> bool:
+    """Say whether a file is, or lies under, one of the kept, by whatever name it goes.
+
+    The same file is asked for and no name compared, so a disk that takes `Records` for
+    `records` and a second name given to the models file are told as what they are. A
+    record under a second name is a copy of one, which the search for its text is for.
+    """
+    for part in (path, *path.parents):
+        for one in kept:
+            with contextlib.suppress(OSError):
+                if part.samefile(one):
+                    return True
+    return False
+
+
 def unpublishable(trial: Trial, said: str) -> str:
     """Say why a file named under `public` can't be published, nothing where it can.
 
     It is judged by the file it reaches and not by how its name was written: `./models.toml`
     is the models file, and a link to a record is a record.
     """
-    name = public_name(said)
-    path, parts = trial.folder / name, Path(name).parts
-    if Path(said).is_absolute() or ".." in parts or not path.is_file():
+    name = public_name(said).lower()
+    path, parts = trial.folder / said, Path(name).parts
+    # A path that climbs is read by where its links lead, and not where its name seems to.
+    if Path(said).is_absolute() or ".." in Path(said).parts or not path.is_file():
         return "which is no file under the trial"
     real = path.resolve()
     if not real.is_relative_to(trial.folder.resolve()):
         return "which is a link to a file outside the trial"
-    if any(real == kept or real.is_relative_to(kept) for kept in _behind(trial)):
+    if _reaches(real, _behind(trial)):
         return (
             "which stays behind: a record, a tree, the models file and what a private item "
             "holds are never published"

@@ -30,8 +30,12 @@ mod agent_machines;
 pub use agent_machines::{AgentMachines, AgentMachinesAct, AgentMachinesNamed};
 mod asked;
 pub use asked::{ArrivalKept, Asked, Asker, Behind};
+mod bearing;
+pub use bearing::{Bearing, LayBearing, TEXT_MOST, sum_of};
 mod bid;
 pub use bid::{Bid, Bidden};
+mod by;
+pub use by::By;
 mod business;
 pub use business::{Business, Linked};
 mod chemosense;
@@ -602,6 +606,8 @@ pub enum Request {
     Arrange(Arrange),
     /// Keep an arrangement a link of this node's heard ([`Arranged`]).
     Arranged(Arranged),
+    /// Lay the realm's bearing ([`LayBearing`]); answered [`Response::Bearing`].
+    LayBearing(LayBearing),
     /// The machines named rooms for agents to share, after naming
     /// `machine` one or taking it out, as `act` asks: the node writes
     /// `agent-rooms` so, and names only a machine its own book holds as
@@ -1581,25 +1587,6 @@ pub struct Run {
     pub commit: Option<Box<crate::run::at_commit::Commit>>,
 }
 
-/// Who asks a run: the person, or an agent and the fence it runs in.
-/// Ordered from loosest to strictest.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
-pub enum By {
-    /// The person's own login.
-    Person,
-    /// An agent, in this fence.
-    Agent(Kind),
-}
-
-impl std::fmt::Display for By {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            By::Person => f.write_str("the person"),
-            By::Agent(kind) => write!(f, "a {kind} agent"),
-        }
-    }
-}
-
 /// Reads who asked ([`AskedBy`]), or nobody where it is said as JSON
 /// of a shape this build doesn't read: it is for the log alone, so an
 /// ask is never refused for its shape.
@@ -2175,6 +2162,8 @@ pub enum Response {
     /// The arrangement the node keeps of a [`Request::Arrange`], its
     /// person and its instant with it; boxed, as the widest answer.
     Arrangement(Box<crate::record::arrangement::Arrangement>),
+    /// The bearing the node keeps ([`Request::LayBearing`]), summed.
+    Bearing(Box<Bearing>),
     /// The machines named rooms for agents to share, after the act asked.
     Rooms {
         /// Each, by name, in order.

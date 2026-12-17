@@ -159,6 +159,14 @@ as that build ends well. The log alone is still the pass. The checks left
 are built on what merged, by the set mycelium's keeper lays at each main,
 which is where what only an optimised or a static build shows is found.
 
+A check `tools/merge-net/left-to-the-net.txt` names first on a line is built
+by no run before a merge, whatever the change moves; the line's second name
+is the twin a gate builds in its place (`docs/testing.md`). The net builds
+such a check as it builds any, at each main that moved it, and holds its
+failure as any check's. `ready` reads no list for it: it says again, with its
+yes, each line in which a run the head merges on said what it left
+(`tools/merge-net/src/ready/own/left.rs`).
+
 Such a head is held to mycelium's counts as well, which no pass carries:
 `ready` runs main's copy of `mycelium/scripts/merge-gate.sh --lists`, in the
 `mycelium` folder of the checkout it is asked in, on the commit the head lands
