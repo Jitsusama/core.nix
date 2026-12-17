@@ -504,7 +504,36 @@ ShellRoot {
                 expect("her mind changes as he waits: he springs out from his own top",
                     [went(way)[0].y, way.past, ledge.showing.done.puppy],
                     [100, 1, null]);
-                ends();
+                enters();
+            });
+        });
+    }
+
+    // No letter left, and then new mail as she sits on the west window,
+    // the pile's end of her top out in the screen (Joel, 2026-12-16
+    // 19:24Z: "the puppy is not racing across the screen, he jumps up
+    // and down from the top"): he's in over the screen's edge onto the
+    // east window's top and along the tops to her.
+    function enters(): void {
+        MarginSays.letters = 0;
+        column = west;
+        home = { x: 60, y: 336 };
+        doing = does({ tiles: [west, east] });
+        until("gone with no letter left", () => ledge.showing === null && !ledge.up
+            && ledge.stands.seen === 0, () => {
+            seen = [];
+            MarginSays.letters = 2;
+            until("his coming along the tops planned", () => ledge.showing !== null, () => {
+                const way = ledge.showing.steps.find(step => step.way);
+                expect("new mail and her top's end out in the screen: the view plans his way "
+                    + "in over the screen's edge and along the tops",
+                    [beats(ledge.showing).split(" ")[0], way.past, went(way)[0].x > 300],
+                    ["follows", 1, true]);
+                until("laid out beside her by the tops", () => rests(2), () => {
+                    expect("he came along the tops, never from over the screen's",
+                        [seen[0].x > 300, seen.every(on => on.up < 50)], [true, true]);
+                    ends();
+                });
             });
         });
     }

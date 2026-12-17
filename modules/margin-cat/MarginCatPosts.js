@@ -265,12 +265,19 @@ function shows(from, wanted, at) {
     } else if (wanted.laid && wanted.count > 0) {
         // It comes after her with what he has seen, or with new mail.
         const after = now.seen > 0;
-        if (!here && after && Follows.aloft(to)) {
+        // Her own top's end out in the screen, it comes along the tops
+        // where it's told a way in, and stands by her with its bag on.
+        const came = !here && Boolean(to.chase?.enters)
+            && Comes.arrives(to, to.chase.enters, wanted.waited);
+        // Gone after her by the air it's over the screen's top yet;
+        // gone with a workspace that slid off, it comes as a first time.
+        const flown = after && !to.chase?.fresh;
+        if (!(here || came) && flown && Follows.aloft(to)) {
             Follows.lands(to, wanted.waited);
-        } else if (!here) {
+        } else if (!(here || came)) {
             // After her, it comes by the end she came from; with new
             // mail, by the pile's.
-            Rounds.comes(to, after ? wanted.enters * now.side : 1, wanted.waited);
+            Rounds.comes(to, flown ? wanted.enters * now.side : 1, wanted.waited);
         } else if (now.puppy.set === "laden") {
             Waits.unseats(to);
             Rounds.follows(to);

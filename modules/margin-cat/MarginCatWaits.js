@@ -126,10 +126,14 @@ function still(to, frames) {
 // It goes with its bag on along a top `up` over her ground to `out`,
 // one step of the script: over the `gaps` in its way in a jump each
 // (Follows.jumps), and as it `hurries`, or at its own gaits with none.
+// Where it `lands` running, as in over the screen's edge, it sets off
+// from no stand: at its gallop from the first, down to her pace, which
+// that says, for the last of its way.
 function strides(to, up, out, how) {
     const bears = to.now.held !== null;
-    const paced = Object.assign(Rounds.gaited(bears),
-        { starts: true, stops: true, slowdown: to.slow, hurries: how.hurries });
+    const paced = Object.assign(Rounds.gaited(bears), { stops: true, slowdown: to.slow },
+        how.lands ? { trails: { from: Trots.HURRIES, pace: how.lands } }
+            : { starts: true, hurries: how.hurries });
     const shim = { slow: to.slow, now: to.now,
         screen: Object.assign({}, to.screen, { top: to.screen.top - up }) };
     const steps = Follows.jumps(shim, Trots.way(to.now.puppy.x, out, paced), how.gaps, bears)

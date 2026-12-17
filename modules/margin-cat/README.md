@@ -364,9 +364,28 @@ a second after she sits, and lays the pile out. It's unseen until its
 way keeps that distance, so she's some 94 pixels along her top as it
 appears. Known wrong: where the end she came by is out in the screen,
 her seat is too near it for the pile, or she's sat before it's told,
-it drops beside her from over the screen's top once she sits, as
-below; and no case runs what her screen hands the ledge on a real
-move.
+it comes only once she sits, as with new mail: over her top's end, or
+along the tops (below); and no case runs what her screen hands the
+ledge on a real move.
+
+With new mail, or come after a workspace slid off with it, where the
+pile's end of her top is out in the screen it comes to her along the
+tops (`Comes.enters`, `Comes.arrives`; Joel, 2026-12-16 19:24Z: "the
+puppy is not racing across the screen, he jumps up and down from the
+top"). It's in over the screen's edge on the pile's side in its jump,
+onto the top that ends within a bound of that edge, the nearest her
+top's height first; it lands at its gallop with no stand, takes each
+gap between tops in a jump and unlevel tops by a hop beside a side, as
+it goes after her on them (`Hops.heads`), and comes down through its
+trot for the last 64 pixels to its halt at the bag's place, the letter
+somebody waits on in its jaws all the way. On his laptop it halts 2.9
+to 3.7 seconds after the mail came, two or three windows side by side.
+A way of over five seconds isn't taken (`Comes.LONGEST`, a cap and not
+its pace): then, as where no top ends beside that edge, it drops in
+beside her as above. Known wrong: on his desk monitor two windows side
+by side are 5.4 to 6.4 seconds, so it drops there yet, as it does onto
+a stack's lower window from the next column (6.1); its way in is one
+stretch nothing cuts short; and gone after her by the air it drops yet.
 
 Where no top serves so, or where her next top has no room for it on the
 side it comes by, it goes after her by

@@ -7,19 +7,30 @@
 // seconds after her. Now it's in over the end of her new top she came
 // by while she walks her last stretch along it, its bag on, and trails
 // her at her pace to the bag's place by her seat, where it halts as she
-// sits: the pair arrive together, as they left. Imported as Comes.
+// sits: the pair arrive together, as they left. And how it comes to
+// her along the tops where her own top's end is out in the screen
+// (Joel, 2026-12-16 19:24Z: "the puppy is not racing across the screen,
+// he jumps up and down from the top"): in over the screen's edge onto
+// the nearest top that ends beside it, and along the tops to her as it
+// goes after her on them. Imported as Comes.
 .pragma library
 .import "MarginCatFollows.js" as Follows
+.import "MarginCatHops.js" as Hops
+.import "MarginCatLeaps.js" as Leaps
 .import "MarginCatLetters.js" as Letters
 .import "MarginCatMail.js" as Mail
 .import "MarginCatRests.js" as Rests
 .import "MarginCatRounds.js" as Rounds
 .import "MarginCatTrots.js" as Trots
+.import "MarginCatWaits.js" as Waits
 
 // The frames of each hold it's unseen in before it comes, every one a
 // hold the script may stop at, so a seat she changes her mind about
 // plans its coming anew.
 const EACH = 6;
+// The longest its coming along the tops may take, in ms: a cap and not
+// its pace, past which it drops in beside her as it did.
+const LONGEST = 5000;
 
 // Whether it can come in behind her, her square at `place` on her way
 // to her seat to be, the ledge laid `at` it (as Letters.laid takes it):
@@ -97,4 +108,76 @@ function trails(to, chase) {
         stands: Mail.copied(now), rest: false });
     Rests.halts(to, "hails", {});
     to.steps[to.steps.length - 1].rest = true;
+}
+
+// Its way in along the tops to her seat, the ledge as it `lies` there
+// (Letters.laid) and laid `at` it, over the `tiles` of her workspace
+// whole on the glass. Null where her own top ends within a bound of
+// the screen's edge on the pile's side, or at the corner's line: it
+// comes over that end as ever (Rounds.way). Else it's in by the top
+// that ends within a bound of that edge, the nearest her top's height
+// first, where a way from that top's end to her serves (Hops.heads):
+// the `puppy` as it's counted from her seat where its drawing is whole
+// past the screen's edge, `lifted` as far as that top is over hers; its
+// `legs` from there, the first with the gap from the edge to jump; and
+// her `pace`, which its trot keeps here too.
+function enters(lies, at, tiles) {
+    if (!lies || !at.seat || !at.column || !tiles || lies.closed.ends
+        || lies.screen.ends <= Rounds.LEAPS + 0.5) {
+        return null;
+    }
+    const out = px => ((px - lies.middle) * lies.side) / lies.pixel;
+    const edge = lies.ends + lies.screen.ends;
+    const ended = tile => Math.max(out(tile.left), out(tile.left + tile.width));
+    const up = tile => Math.round((at.column.top - tile.top) / lies.pixel);
+    const beside = tiles.filter(tile => !tile.floats && tile.width / lies.pixel >= Hops.WIDE
+        && edge - ended(tile) <= Rounds.LEAPS + 0.5)
+        .sort((one, other) => Math.abs(up(one)) - Math.abs(up(other)));
+    for (const tile of beside) {
+        const gap = Math.max(0, edge - ended(tile));
+        const stood = { x: Math.round(ended(tile)) - Letters.SQUARE, faces: -1, lifted: up(tile),
+            past: 1 };
+        const found = Hops.heads(lies, at, stood, { tiles, perch: tile });
+        if (found !== null && found.side === lies.side && !found.legs[0].hops) {
+            const jumped = gap > 0.5 ? [{ from: ended(tile), to: edge }] : [];
+            const first = Object.assign({}, found.legs[0],
+                { gaps: jumped.concat(found.legs[0].gaps ?? []) });
+            return { puppy: Object.assign({}, stood, { x: Math.round(ended(tile) + gap) }),
+                legs: [first].concat(found.legs.slice(1)), pace: Trots.hers(lies.pixel) };
+        }
+    }
+    return null;
+}
+
+// It comes to her along the tops by its `way` in (enters()), the
+// letter somebody is `waited` on in its jaws from the first: in a jump
+// from past the screen's edge onto the first top's end, which it lands
+// from at its gallop with no stand (Waits.strides), to the end of its
+// first leg; on her own top that's the bag's place, where it halts, its
+// hail; from another it goes on by its legs as it goes after her on
+// them (Leaps.goes), she sat, so it gallops each long stretch. Whether
+// it did: not where that would take over LONGEST, and then nothing is
+// added.
+function arrives(to, way, waited) {
+    const trial = Object.assign({}, to, { steps: [], now: Mail.copied(to.now) });
+    const first = way.legs[0];
+    trial.now.held = waited ? Mail.jaws(way.puppy.x, Mail.CARRIED) : null;
+    Rounds.stood(trial, way.puppy.x, -1);
+    Waits.strides(trial, way.puppy.lifted, first.runs, { gaps: first.gaps, lands: way.pace });
+    Waits.lifts(trial, 0, way.puppy.lifted);
+    Waits.raised(trial.now, way.puppy.lifted);
+    if (way.legs.length > 1) {
+        Leaps.goes(trial, { legs: way.legs, her: 0, left: 0, pace: way.pace });
+    } else {
+        Rests.halts(trial, "hails", {});
+        trial.steps[trial.steps.length - 1].rest = true;
+    }
+    if (trial.steps.reduce((ms, step) => ms + step.ms, 0) > LONGEST * to.slow) {
+        return false;
+    }
+    for (const step of trial.steps) {
+        to.steps.push(step);
+    }
+    Object.assign(to.now, trial.now);
+    return true;
 }

@@ -143,6 +143,9 @@ Item {
     // Her seat to be on the workspace she moves to, where the puppy
     // comes in behind her on her last stretch to it (Comes.heads).
     property string tailed: ""
+    // Whether the pile it had went with a workspace that slid off: its
+    // next coming is along the tops, as a first one is (Comes.enters).
+    property bool slidOff: false
     // Whether the last thing it did of its own at rest was a larger one,
     // after which its next is small and its rest long (Rests.eases), and
     // when its last larger one ended, by the clock: lain down it lies on
@@ -223,6 +226,8 @@ Item {
         bagAt = now.bag ?? -1;
         beat = now.beat ?? "";
         stands = now;
+        if (puppy !== null && slidOff)
+            slidOff = false;
         if (tells)
             changed();
     }
@@ -495,8 +500,16 @@ Item {
             return;
         }
         wantedFor = wants;
+        // Not there yet as she sits, with new mail or gone with a
+        // workspace, it comes as a first time: told its way in along
+        // the tops where her own top's end is out in the screen (Joel,
+        // 2026-12-16 19:24Z: "the puppy is not racing across the screen,
+        // he jumps up and down from the top"). Gone by the air it drops.
+        const fresh = chase === null && set.here && stands.puppy === null
+            && (stands.seen === 0 || slidOff);
+        const enters = fresh ? Comes.enters(lies, laidOn(drawnAt), now.tiles) : null;
         const plan = Posts.shows(showing?.done ?? stands, wanted,
-            Object.assign(paced(), { chase }));
+            Object.assign(paced(), { chase: fresh ? { enters, fresh } : chase }));
         if (plan.steps.length === 0 || carded || wanted.gone) {
             clock.stop();
             showing = null;
@@ -540,6 +553,7 @@ Item {
             return;
         }
         settle(Letters.slid(was, Object.assign({ home }, doing)));
+        slidOff = was.moved && stands.puppy === null && stands.seen > 0;
         if (showing !== null)
             clock.restart();
     }
