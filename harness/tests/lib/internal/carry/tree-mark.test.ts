@@ -4,6 +4,7 @@
  * over another's.
  */
 
+import { execFileSync } from "node:child_process";
 import { chmodSync, existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
@@ -64,13 +65,34 @@ describe("a folder's mark, read before a tree is put in it", () => {
 		expect(markRefused(top, QUEST)).toBe(
 			"in a folder whose mark names no hypha",
 		);
-		plantMark(top, "x".repeat(4000));
+		// Read to its bound, a mark that opens with the hypha's id and runs
+		// on past it names nobody.
+		plantMark(top, `${QUEST}\n${" ".repeat(4000)}`);
 		expect(markRefused(top, QUEST)).toBe(
 			"in a folder whose mark names no hypha",
 		);
 	});
 
-	it("refuses a mark that is a link or a folder, and reads nothing through it", () => {
+	it("refuses nothing where the mark is empty, as a write cut short leaves one", () => {
+		const top = folder(made, "top");
+		plantMark(top, "");
+		expect(markRefused(top, QUEST)).toBeUndefined();
+		expect(markRefused(top, undefined)).toBeUndefined();
+	});
+
+	it.skipIf(process.getuid?.() === 0)(
+		"says a mark it may not read can't be read, not that it is no file",
+		() => {
+			const top = folder(made, "top");
+			plantMark(top, `${QUEST}\n`);
+			chmodSync(join(top, MARK), 0o000);
+			expect(markRefused(top, QUEST)).toBe(
+				"in a folder whose .quest can't be read (EACCES), which says nothing of whose the folder is",
+			);
+		},
+	);
+
+	it("refuses a mark that is a link, a folder or a pipe, and is held by none", () => {
 		const top = folder(made, "top");
 		const led = join(folder(made, "elsewhere"), "led-to");
 		writeFileSync(led, `${QUEST}\n`);
@@ -81,12 +103,25 @@ describe("a folder's mark, read before a tree is put in it", () => {
 		const other = folder(made, "other");
 		mkdirSync(join(other, MARK));
 		expect(markRefused(other, QUEST)).toBe(said);
+		// A pipe nobody writes holds a plain open for good.
+		const piped = folder(made, "piped");
+		execFileSync("mkfifo", [join(piped, MARK)]);
+		expect(markRefused(piped, QUEST)).toBe(said);
 	});
 });
 
 describe("marking the folder of a tree an arrival made", () => {
 	it("writes the hypha's id in small letters, on a line", () => {
 		const top = folder(made, "top");
+
+		expect(markFolder({ at: top }, QUEST)).toBeUndefined();
+
+		expect(markIn(top)).toBe(`${QUEST.toLowerCase()}\n`);
+	});
+
+	it("fills a mark that stands empty, as a write cut short leaves one", () => {
+		const top = folder(made, "top");
+		plantMark(top, "");
 
 		expect(markFolder({ at: top }, QUEST)).toBeUndefined();
 
@@ -131,13 +166,15 @@ describe("marking the folder of a tree an arrival made", () => {
 			const top = folder(made, "top");
 			chmodSync(top, 0o555);
 			try {
-				const said = markFolder({ at: top }, QUEST);
+				const said = markFolder({ at: top }, QUEST, "/its/place");
 
 				expect(
 					said?.startsWith(`Its folder couldn't be marked as ${QUEST}'s: `),
 					"it names the hypha it wasn't marked as",
 				).toBe(true);
 				expect(said).toContain("EACCES");
+				expect(said, "by its place").toContain("'/its/place/.quest'");
+				expect(said, "not by the folder held").not.toContain(top);
 				expect(said?.endsWith(` ${STAYS}`), "and what that costs").toBe(true);
 			} finally {
 				chmodSync(top, 0o755);

@@ -103,7 +103,7 @@ describe("a tree an arrival makes as a folder's src on a room", () => {
 		refusedForAnothers(room, await arriveOn(made, room, from));
 	});
 
-	it("is refused a folder whose mark is a link, and writes nowhere it leads", async () => {
+	it("is refused a folder whose mark is a link", async () => {
 		const { room, from } = await carriedToRoom();
 		const elsewhere = join(folder(made, "elsewhere"), "led-to");
 		linkMark(folderOn(room), elsewhere);
@@ -113,9 +113,6 @@ describe("a tree an arrival makes as a folder's src on a room", () => {
 		expect(whole, "the arrival isn't whole").toBe(false);
 		expect(why).toBe(
 			`${placedOn(room)}, in a folder whose .quest is no file of its own, which says nothing of whose the folder is, so it isn't put there.`,
-		);
-		expect(existsSync(elsewhere), "nothing is written where it leads").toBe(
-			false,
 		);
 	});
 

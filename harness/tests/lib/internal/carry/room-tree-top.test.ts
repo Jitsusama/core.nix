@@ -14,8 +14,8 @@ import { arriveOn, carriedFrom, PLACE, roomOf } from "./support/room.ts";
 const made: string[] = [];
 afterEach(() => removeAll(made));
 
-/** What each account may do with the folder at `path`, as its mode says. */
-const modeOf = (path: string) => statSync(path).mode & 0o777;
+/** What each account may do with the folder at `path`, its set bits too. */
+const modeOf = (path: string) => statSync(path).mode & 0o7777;
 
 /** A room, and a tree carried to lie at `place` within its home. */
 async function carriedTo(place: readonly string[]) {
@@ -34,11 +34,16 @@ describe("the top of a tree an arrival makes on a room", () => {
 		expect(whole, "the arrival is whole").toBe(true);
 		expect(tree, "nothing is said shut").not.toHaveProperty("topShut");
 		expect(modeOf(join(room.trees, "app")).toString(8)).toBe("711");
+		expect(
+			modeOf(join(room.trees, "app", "src")),
+			"nothing under the top changes: its src is as it was made",
+		).toBe(0o777 & ~process.umask());
 	});
 
-	it.skipIf(process.getuid?.() === 0).each([
+	it.each([
 		["only its owner could enter", 0o700, "711"],
 		["others could read too", 0o755, "755"],
+		["it kept a bit of its own", 0o1700, "1711"],
 	])(
 		"gains only the entering it lacked, where the folder stood and %s",
 		async (_what, stood, laid) => {
