@@ -225,7 +225,7 @@ describe("a hypha the person asked for, closed by its own session", () => {
 	// 16 December: six sessions were refused a conclude over a merge
 	// not yet on the person's machine, each said the close needed no
 	// word of theirs, and none had a call that took its row back.
-	it("names in its refusal the door that takes the row back, and by that name the row goes and the quest stays open", async () => {
+	it("names in its refusal the door that takes the row back, and by that name the row goes and the hypha stays open", async () => {
 		const { state, plans, concludes, row, takesBack, startsAgain } =
 			await quest();
 		await plans("- [ ] open item");
@@ -253,7 +253,7 @@ describe("a hypha the person asked for, closed by its own session", () => {
 		expect(again).toContain("The conclude is held on a row");
 		expect(row()).toMatchObject({
 			said: opening(
-				"Held for your word: concluding the quest Calm Water, with 1 item of its plan unchecked",
+				"Held for your word: autolysing the hypha Calm Water, with 1 item of its plan unchecked",
 			),
 		});
 	});
