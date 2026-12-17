@@ -117,6 +117,7 @@ Launcher.qml words 1 line
 Launcher.qml words 1 lines.said
 Launcher.qml words 1 live.said
 Launcher.qml words 1 madeFrom.when
+Launcher.qml words 1 meanwhile
 Launcher.qml words 3 most
 Launcher.qml words 1 offerWithheldSaid[withheld]
 Launcher.qml words 1 parts

@@ -14578,7 +14578,7 @@ Scope {
 
     // A chord heard a frame or more after it ran is said with when it ran
     // and what the shell's loop did meanwhile, as a drawer followed late
-    // says it (DrawerSaid.before): the work it ran by name, the turns that
+    // says it (DrawerSaid.beforeIt): the work it ran by name, the turns that
     // held it, or that none did, the chord then late reaching the shell.
     // Joel's first Super+E after a restart was heard about 17 s late, with
     // two more pressed behind it, and nothing the shell said showed it: its
@@ -14591,11 +14591,11 @@ Scope {
     function chordLate(at) {
         const late = Math.round(Date.now() - at);
         const heard = KeyTimes.now();
-        const before = DrawerSaid.before(heard - late, heard,
-            () => loopHeld(heard - late, heard), Hearing.latelyRan, "was heard");
-        if (before !== "")
+        const meanwhile = DrawerSaid.beforeIt("was heard", { from: heard - late, to: heard },
+            () => loopHeld(heard - late, heard), Hearing.latelyRan);
+        if (meanwhile !== "")
             console.info(`launcher: heard a chord ${late} ms after it ran at`
-                + ` ${Qt.formatDateTime(new Date(at), "hh:mm:ss.zzz")}${before}`);
+                + ` ${Qt.formatDateTime(new Date(at), "hh:mm:ss.zzz")}${meanwhile}`);
     }
 
     // The chord's toggle: shut while shown, and opened while shut, from

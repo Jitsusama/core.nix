@@ -45,10 +45,17 @@ const HELD = "; its loop held it in";
 // no turn held it where none did, as when the key reached the shell late
 // or its drawer rested for his letters. Neither is asked for a drawer
 // followed sooner. Nothing listens before a key is heard, so no span of
-// an opening's or a drawer's names what a key waited behind. A chord
-// heard late says the same of its wait (Launcher.qml's chordLate), `came`
-// then what it waited to be: "was heard".
-function before(from, followed, loop, lately, came = "followed") {
+// an opening's or a drawer's names what a key waited behind.
+function before(from, followed, loop, lately) {
+    return beforeIt("followed", { from, to: followed }, loop, lately);
+}
+
+// The same of any wait on the shell's loop, from `waited.from` to
+// `waited.to`, `came` what it waited to be, as a sentence says it after
+// "before it": a drawer "followed", and a chord heard late "was heard"
+// (Launcher.qml's chordLate).
+function beforeIt(came, waited, loop, lately) {
+    const { from, to: followed } = waited;
     if (!(followed - from >= BEFORE_LEAST)) {
         return "";
     }
