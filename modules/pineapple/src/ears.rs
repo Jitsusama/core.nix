@@ -172,6 +172,14 @@ impl Ears for Api<'_> {
 /// such gap. What an answer it can't read, or whose page went
 /// unanswered, gave is kept for the round ([`Unread`]), so a stop in it
 /// isn't lost while the search is deaf or waits.
+///
+/// An answer whose newest messages each read as someone repeating
+/// another, none as its writer's own words ([`gateway::repeated`]), can't
+/// be read either: a wording that hides every text from the judge would
+/// else be heard and judge nothing a stop, with no word of it anywhere.
+/// It's deaf as any such answer is, told in Joel's row, and none of it
+/// is judged, so the last read stays put and what it gave is judged once
+/// a reading of that wording is built.
 pub struct Through {
     gateway: Gateway,
     /// How many rounds each search's answer, by its query, has left
@@ -586,6 +594,11 @@ impl Ears for Through {
         self.unread.remove(query);
         self.waiting.remove(query);
         let (found, asked, cuts) = self.agreed(query, None)?;
+        // Judged, such an answer would be written down as heard and never
+        // judged again, so it's left unread, for the reading that mends it.
+        if let Some(why) = gateway::repeated(&found) {
+            return Err(unread(why));
+        }
         let cut = !cuts.is_empty();
         let cut_to = |why: String| cut_to(&cuts, asked, why);
         // Fewer than asked for, never cut, is every message it finds. Any

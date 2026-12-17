@@ -11,7 +11,57 @@ use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
 use serde_json::{Value, json};
 
 use super::cut::{a_gap, nothing, result, stop, tags, tags_answer, told_and_read_on};
-use super::{FAILS, JOEL, Until, each, hearing, hearing_in, poisoned, said};
+use super::{FAILS, JOEL, READ_WHOLE, Until, each, hearing, hearing_in, poisoned, said};
+
+#[test]
+fn a_search_whose_every_text_only_repeats_is_told_and_none_of_it_judged() {
+    let came = hearing(
+        |tool, asked, now| {
+            if tool != "slack_search_public_and_private" {
+                return said(tool, now);
+            }
+            if asked["query"] == "pineapple" {
+                return nothing();
+            }
+            // Six people's messages, the stop among them, each in a fence,
+            // as a gateway that came to fence every text would give them.
+            let stop = format!("```\n{}\n```", stop());
+            let word = "```\na word\n```";
+            let found: Vec<(u64, &str)> = (0..6)
+                .map(|at| (now - 60 - at, if at == 2 { stop.as_str() } else { word }))
+                .collect();
+            tags(asked, &found, found.len())
+        },
+        // Only until the row is told.
+        &Until {
+            judging: 0,
+            asks: 0,
+            read_at: Some(READ_WHOLE),
+        },
+    );
+    assert!(
+        came.why
+            .contains("search of Slack for your tag can't be read"),
+        "a search whose every text is hidden from the judge is told as one it can't read: {}",
+        came.why
+    );
+    assert!(
+        came.journal.contains("none as its writer's own words"),
+        "its journal says why: {}",
+        came.journal
+    );
+    assert_eq!(
+        each(&came.said, "verdict"),
+        [""; 0],
+        "the stop in a fence is left unjudged, not written down as quoted, so it's judged \
+         once the wording is read"
+    );
+    assert_eq!(
+        (came.read_at, came.keys),
+        (Some(READ_WHOLE), 0),
+        "Slack wasn't read whole, so its last whole read stays, and nothing is kept as judged"
+    );
+}
 
 #[test]
 fn a_tag_search_failing_every_round_beside_the_phrases_is_told_as_unread() {

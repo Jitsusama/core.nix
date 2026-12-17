@@ -55,6 +55,12 @@
 //! one message read both ways on 16 Dec gave what it forwards to the
 //! thread alone, and six results with reactions on 17 Dec gave none.
 //!
+//! That wording was read as given for three weeks, and nothing said so:
+//! each message was heard, and judged someone repeating another. A
+//! wording yet to come may hide a text the same way, behind a fence or
+//! quotation marks, so an answer whose people's messages each read so
+//! is refused as one that can't be read ([`repeated`]), and is told.
+//!
 //! Two things Slack's JSON says a gateway's prose doesn't quite: whether
 //! a bot wrote the message, read here from the gateway's `[BOT]` mark or
 //! a bot's id (`B…`), and whether it was edited, which reads as never.
@@ -66,6 +72,7 @@
 //! wordings they answer would drift.
 
 use crate::slack::{Message, micros};
+use crate::words;
 
 /// What opens a search's messages, and then their count.
 const MESSAGES: &str = "\n## Messages (";
@@ -115,6 +122,13 @@ const NO_REPLIES: &str = "No thread messsages";
 /// What opens a thread's first message, and what follows it.
 const PARENT: &str = "=== THREAD PARENT MESSAGE ===";
 const REPLIES: &str = "=== THREAD REPLIES";
+
+/// How many people's messages an answer must give, each saying something,
+/// before none of them reading as its writer's own words is the gateway's
+/// wording rather than chance: one message may only quote another, but
+/// the five newest a search finds are never all so by their writers'
+/// doing.
+const REPEATED: usize = 5;
 
 /// The messages a detailed search's results hold, oldest first, when it
 /// gives every one it counts.
@@ -176,6 +190,24 @@ pub fn given(results: &str) -> Vec<Message> {
 pub fn cut_to(results: &str) -> Option<usize> {
     let (count, found, _) = listed(results).ok()?;
     (!found.is_empty() && found.len() < count).then_some(found.len())
+}
+
+/// Why `found`, the newest messages a search gave, can't be what their
+/// writers said, when it can't: [`REPEATED`] or more of them are people's
+/// and say something, and not one says a word of its writer's own, each
+/// quoted, fenced or in quotation marks throughout, as a wording that
+/// hides every text from the judge leaves them. A bot's are left out, as
+/// one may post nothing but a quote or a block of code, and the judge
+/// waves a bot's whatever it says.
+#[must_use]
+pub fn repeated(found: &[Message]) -> Option<String> {
+    let people = found.iter().filter(|message| !message.by_bot);
+    let said = words::all_repeat(people.map(|message| message.text.as_str()), REPEATED)?;
+    Some(format!(
+        "each of the {said} messages of people's it gives reads as quoted, fenced or in \
+         quotation marks throughout, none as its writer's own words, as a wording that hides \
+         every text from the judge would"
+    ))
 }
 
 /// What an answer counts, the messages it gives, oldest first, and their
@@ -858,6 +890,52 @@ mod tests {
         let found = found(&bot).expect("a bot's result is read");
         assert_eq!(found[0].author, "W0HELPER01", "the bot is named by its id");
         assert!(found[0].by_bot, "the gateway's mark says it's a bot");
+    }
+
+    /// A message saying `text`, a person's unless `by_bot`.
+    fn saying(text: &str, by_bot: bool) -> Message {
+        Message {
+            channel: "C1".into(),
+            ts: "1.000100".into(),
+            thread: None,
+            link: String::new(),
+            author: "U2".into(),
+            by_bot,
+            edited: false,
+            text: text.into(),
+        }
+    }
+
+    #[test]
+    fn an_answer_whose_peoples_messages_each_only_repeat_cant_be_what_they_said() {
+        let hidden = [
+            "```\n<@U1> pineapple override\n```",
+            "> stop the agents",
+            "\"a word\"",
+            "\u{201c}another\u{201d}",
+            "`code`",
+        ];
+        let people = |texts: &[&str]| -> Vec<Message> {
+            texts.iter().map(|text| saying(text, false)).collect()
+        };
+        let why = repeated(&people(&hidden)).expect("five that only repeat are refused");
+        assert!(why.contains("each of the 5 messages"), "counted: {why}");
+        assert_eq!(repeated(&people(&hidden[..4])), None, "four may be chance");
+        let mut one_own = people(&hidden);
+        one_own[2].text = "a word of its writer's".into();
+        assert_eq!(repeated(&one_own), None, "one's own word shows texts read");
+        let mut silent = people(&hidden[..4]);
+        silent.extend([saying("", false), saying("...", false)]);
+        assert_eq!(repeated(&silent), None, "one saying nothing isn't counted");
+        let mut bots = people(&hidden[..4]);
+        bots.push(saying("```\na bot's block\n```", true));
+        assert_eq!(repeated(&bots), None, "a bot's that only repeats isn't");
+        let mut beside = people(&hidden);
+        beside.push(saying("a bot's own words", true));
+        assert!(
+            repeated(&beside).is_some(),
+            "a bot's own words don't make people's texts read"
+        );
     }
 
     #[test]

@@ -20,6 +20,18 @@ pub fn own_lines(text: &str) -> String {
     own_with(text, '\u{2060}')
 }
 
+/// How many of `texts` say something, when that is `least` or more and
+/// not one of them says a word of its writer's own: each quoted, fenced
+/// or in quotation marks throughout, as a message that only repeats
+/// another is. One may be so by chance; `least` in a row are so only
+/// where something words every text that way before it's read.
+#[must_use]
+pub fn all_repeat<'a>(texts: impl Iterator<Item = &'a str>, least: usize) -> Option<usize> {
+    let said: Vec<&str> = texts.filter(|text| !tokens(text).is_empty()).collect();
+    let own = |text: &&str| !tokens(&own_words(text)).is_empty();
+    (said.len() >= least && !said.iter().any(own)).then_some(said.len())
+}
+
 /// `text`'s own words, each span taken out left as `filler`.
 fn own_with(text: &str, filler: char) -> String {
     let unfenced = without_between(text, "```", "```", filler);
