@@ -368,3 +368,45 @@ async fn a_machines_move_that_names_it_copies_no_session_of_another_machine() {
     );
     saying.abort();
 }
+
+/// What AAAAAA was last told of the machine `name` at the node of
+/// `shared`: its fields.
+fn last_told<S: Store>(shared: &Shared<S>, name: &str) -> Option<Value> {
+    let unit = json!(format!("machines/skiff/{name}"));
+    let records = read(&shared.sensing.tray, 0);
+    let told = |record: &Value| record["told"].as_array().cloned().unwrap_or_default();
+    let of_it = records.iter().flat_map(told);
+    let mut of_it = of_it.filter(|told| told["unit"] == unit);
+    of_it.next_back().map(|told| told["fields"].clone())
+}
+
+// A machine read by its name is listed as one read among every
+// other is: stopped where the node's own way in said so since the
+// node began, whatever link reached it, and counting the sessions
+// that run on it.
+#[tokio::test]
+async fn a_machine_named_by_its_move_is_said_as_the_node_lists_it() {
+    let dir = tempfile::tempdir().expect("a folder");
+    let shared = node(dir.path());
+    let held = vec![runs_on("tern", "DDDDDD"), runs_on("kestrel", "BBBBBB")];
+    drop(shared.lock().state.set_moved(|_| true, held));
+    says(&shared, "kestrel");
+    let saying = sensed(&shared, "kestrel").await;
+    let now = jiff::Timestamp::now().as_second();
+    let mut tern = facts::measure("tern", &facts::Sources::nowhere());
+    tern.state = Readiness::Stopped;
+    tern.stopped = Some(facts::Stopped {
+        since: now,
+        said: now,
+        by: "its provider".to_owned(),
+    });
+    shared.store.put_machine(&tern).expect("its record");
+    shared.changed(Change::Machine("tern".to_owned()));
+    told_in_time(&shared, "machines/skiff/tern").await;
+    assert_eq!(
+        last_told(&shared, "tern"),
+        Some(json!({"reach": "stopped", "sessions": "1"})),
+        "wanted tern said stopped, as its way in said since the node began, running one"
+    );
+    saying.abort();
+}
