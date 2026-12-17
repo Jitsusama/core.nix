@@ -203,11 +203,9 @@ fn rises(refused: &str, main: &Main) -> Option<String> {
     let rises: Vec<String> = merge
         .iter()
         .filter_map(|(name, (at_merge, figure))| {
-            // A stand-in: a count the log doesn't name is told no
-            // rise, as it was, until the mend.
             let (at_main, held) = match said.get(name) {
                 Some(said) => *said,
-                None => (main.held)(name).and(None)?,
+                None => (main.held)(name).map(|held| (held, held))?,
             };
             let rise = at_merge.checked_sub(at_main)?;
             if rise == 0 || held != *figure {
