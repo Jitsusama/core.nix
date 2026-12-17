@@ -238,9 +238,9 @@ describe("what a peer's presence says of rooms", () => {
 	// A room makes such a tree in the trees its sessions share, so a quest
 	// working in World's trees is one a mover may take.
 	it("is nothing of a Wharf tree of its hypha, which a room makes at that name", async () => {
-		const tree = treeAt("world", "trees", "app");
+		const tree = treeAt("wharf", "trees", "app");
 		mkdirSync(join(tree, "src", ".git"), { recursive: true });
-		record("theirs", treeAt("world", "trees", "lib"), [other]);
+		record("theirs", treeAt("wharf", "trees", "lib"), [other]);
 		onQuest([tree], [session, other]);
 		const { presences, peer } = await peerHavingRead();
 

@@ -106,7 +106,7 @@ import { plainQuotes } from "../../mesh/one-line.ts";
 import { count } from "../../ui/count.ts";
 import { guardsGitFolder } from "../fence/fence.ts";
 import { isGone } from "../files/errno.ts";
-import { ROOM_TREES_LINK } from "./arrival-place.ts";
+import { roomTreesLink } from "./arrival-place.ts";
 import { HELPER_ORIGIN, helperIn } from "./handover.ts";
 import { SHARE_TAKES, sized } from "./log-copy.ts";
 import { messageOf } from "./message.ts";
@@ -243,9 +243,10 @@ function liesApart(real: string, places: StartPlaces): string | undefined {
 	}
 	// A room's trees are reached from home through a link, and the
 	// folder that link lies in holds the checkouts they are cut from.
-	const link = join(places.home, ...ROOM_TREES_LINK);
-	for (const world of [dirname(link), link]) {
-		const root = leadsTo(world);
+	const parts = roomTreesLink();
+	const link = parts === undefined ? undefined : join(places.home, ...parts);
+	for (const through of link === undefined ? [] : [dirname(link), link]) {
+		const root = leadsTo(through);
 		if (root !== undefined && within(real, root)) {
 			return "It lies in the folder a room's shared trees are reached through, where a carry takes a tree by the work tool's record of it and never by a session's folder.";
 		}

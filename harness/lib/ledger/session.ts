@@ -1,9 +1,13 @@
+import { basename } from "node:path";
 import type { SessionRecord } from "../core/observability/index.ts";
+import {
+	type RoomLayout,
+	roomLayout,
+	roomTrees,
+} from "../internal/room/layout.ts";
 
 /** Where a per-host checkout tree begins, as `src/{host}/{owner}/{repo}`. */
 const CHECKOUT_MARKER = "/src/";
-/** Where a worktree of World begins, as `world/trees/{tree}/src/{zone}`. */
-const WORLD_MARKER = "/world/trees/";
 /** Segments naming a repo under the checkout marker: host, owner, name. */
 const REPO_SEGMENTS = 3;
 
@@ -14,16 +18,28 @@ const REPO_SEGMENTS = 3;
  * A zone of a large repository is named by the zone rather than the
  * worktree it was cut into, because two trees of the same zone are the
  * same subject and naming the tree would split one zone's spend across
- * every tree ever cut for it.
+ * every tree ever cut for it. Such a tree is known by where a place's
+ * config tells its trees lie, as `{trees}/{tree}/src/{zone}`: under
+ * the path they are reached by from a home, or in a cloud machine's
+ * own trees. Its zone is named under the folder that path opens with,
+ * or the root's own name where the place tells no path.
  */
-export function repoOf(cwd: string | null): string | null {
+export function repoOf(
+	cwd: string | null,
+	layout: RoomLayout = roomLayout(),
+): string | null {
 	if (!cwd) return null;
 
-	const world = cwd.indexOf(WORLD_MARKER);
-	if (world >= 0) {
-		const tail = cwd.slice(world + WORLD_MARKER.length);
-		const zone = tail.split("/src/")[1];
-		return zone ? `world/${zone}` : null;
+	const { link } = layout;
+	const markers = [
+		...(link === undefined ? [] : [`/${link.join("/")}/`]),
+		`${roomTrees(layout)}/`,
+	];
+	for (const marker of markers) {
+		const tree = cwd.indexOf(marker);
+		if (tree < 0) continue;
+		const zone = cwd.slice(tree + marker.length).split("/src/")[1];
+		return zone ? `${link?.[0] ?? basename(layout.root)}/${zone}` : null;
 	}
 
 	const checkout = cwd.indexOf(CHECKOUT_MARKER);

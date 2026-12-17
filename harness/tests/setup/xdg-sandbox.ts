@@ -108,4 +108,5 @@ holdRoomLayoutForTests({
 		["home", "basin", "trees"],
 	],
 	machines: "skiff-cloud-room-",
+	link: ["wharf", "trees"],
 });

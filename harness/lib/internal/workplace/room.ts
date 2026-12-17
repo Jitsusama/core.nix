@@ -6,7 +6,8 @@
  *       "root": "/ABSOLUTE/PATH",
  *       "store": "NAME.git",
  *       "repositories": ["PATH/UNDER/ROOT"],
- *       "machines": "OPENING-OF-EACH-NAME-"
+ *       "machines": "OPENING-OF-EACH-NAME-",
+ *       "link": "PATH/UNDER/HOME"
  *     }
  *
  * A cloud machine keeps what every session seated on it shares under
@@ -18,7 +19,11 @@
  * place's, so they are told here. So is how a place names its cloud
  * machines: the opening every one's name has, by which a machine is
  * known as one from afar. A place that tells none has no machine known
- * so by its name.
+ * so by its name. And so is the path under each home folder by which
+ * the trees are reached: on a cloud machine a link into the trees
+ * under the root, on a person's machine the folder of the same name
+ * that holds such trees and, beside them, the checkouts they are cut
+ * from. A place that tells none has no trees reached so from a home.
  *
  * What reads it decides where a lane's trees go, which folder every
  * fence on the machine keeps read-only and which repositories pi's git
@@ -26,7 +31,10 @@
  * (`own-config.ts`), which no fenced command writes, and each part is
  * held to a shape that names no folder outside the root: a root is an
  * absolute path of plain parts, the store one plain name, and each
- * further folder a path of plain parts under the root.
+ * further folder a path of plain parts under the root. The path from a
+ * home is two plain parts or more, none hidden by a dot: a carry lays a
+ * tree in the folder the first names, so one part alone would name
+ * home itself, and a hidden folder holds settings.
  *
  * Where the root lies is the config's writer's to say, and it is the
  * folder itself, by no link. A root fenced commands can write under
@@ -58,6 +66,11 @@ export interface RoomTold {
 	readonly repositories: readonly (readonly string[])[];
 	/** The opening every cloud machine's name has, where the place tells one. */
 	readonly machines?: string;
+	/**
+	 * The path under each home folder by which the trees are reached, as
+	 * its parts from home, where the place tells one.
+	 */
+	readonly link?: readonly string[];
 }
 
 /** One part of a path: a plain name, and neither of the two dot parts. */
@@ -76,7 +89,7 @@ const OWN_FOLDERS: ReadonlySet<string> = new Set(["src", "trees"]);
 const OPENING = /^[a-z0-9][a-z0-9-]{0,62}-$/;
 
 /** The shape the key is read in, in words a model may read. */
-const ROOM_RULE = `a set holding root, an absolute path of 1 to ${MOST_PARTS} plain parts (letters, digits, dots, hyphens and underscores, none of them . or ..) with no slash at its end, store, one such part that is neither src nor trees, and at most repositories, a list of up to ${MOST_REPOSITORIES} paths of such parts with no slash at either end, none opening with the store, and at most machines, the opening every cloud machine's name has, of 2 to 64 lower-case letters, digits and hyphens, a letter or digit first and a hyphen last`;
+const ROOM_RULE = `a set holding root, an absolute path of 1 to ${MOST_PARTS} plain parts (letters, digits, dots, hyphens and underscores, none of them . or ..) with no slash at its end, store, one such part that is neither src nor trees, and at most repositories, a list of up to ${MOST_REPOSITORIES} paths of such parts with no slash at either end, none opening with the store, and at most machines, the opening every cloud machine's name has, of 2 to 64 lower-case letters, digits and hyphens, a letter or digit first and a hyphen last, and at most link, the path under each home folder by which the trees are reached, of 2 to ${MOST_PARTS} such parts, none opening with a dot, with no slash at either end`;
 
 /** The plain parts of `path`, or nothing where it isn't made of them. */
 function partsOf(path: string): readonly string[] | undefined {
@@ -119,6 +132,16 @@ function repositoriesOf(
 	return folders;
 }
 
+/** The path from a home as it is told, or nothing where it isn't in shape. */
+function linkOf(value: unknown): readonly string[] | undefined {
+	const parts = typeof value === "string" ? partsOf(value) : undefined;
+	return parts !== undefined &&
+		parts.length >= 2 &&
+		parts.every((part) => !part.startsWith("."))
+		? parts
+		: undefined;
+}
+
 /** The key as `section` tells it. */
 function roomIn(section: Record<string, unknown>): KeyRead<RoomTold> {
 	if (Object.keys(section).some((key) => meant(KEY, key))) {
@@ -127,7 +150,7 @@ function roomIn(section: Record<string, unknown>): KeyRead<RoomTold> {
 	const { room } = section;
 	if (room === undefined) return { ok: true, value: undefined };
 	if (!isRecord(room)) return { ok: false };
-	const known = new Set(["root", "store", "repositories", "machines"]);
+	const known = new Set(["root", "store", "repositories", "machines", "link"]);
 	if (Object.keys(room).some((key) => !known.has(key))) return { ok: false };
 	const root = rootOf(room.root);
 	const store = storeOf(room.store);
@@ -135,12 +158,24 @@ function roomIn(section: Record<string, unknown>): KeyRead<RoomTold> {
 	const repositories = repositoriesOf(room.repositories, store);
 	const { machines } = room;
 	if (repositories === undefined) return { ok: false };
-	if (machines === undefined) {
-		return { ok: true, value: { root, store, repositories } };
-	}
-	return typeof machines === "string" && OPENING.test(machines)
-		? { ok: true, value: { root, store, repositories, machines } }
-		: { ok: false };
+	if (machines !== undefined && !opens(machines)) return { ok: false };
+	const link = room.link === undefined ? undefined : linkOf(room.link);
+	if (room.link !== undefined && link === undefined) return { ok: false };
+	return {
+		ok: true,
+		value: {
+			root,
+			store,
+			repositories,
+			...(machines === undefined ? {} : { machines }),
+			...(link === undefined ? {} : { link }),
+		},
+	};
+}
+
+/** Whether `value` is an opening of machines' names, in shape. */
+function opens(value: unknown): value is string {
+	return typeof value === "string" && OPENING.test(value);
 }
 
 /** The layout as `loaded`, the home folder's own config, settles it. */

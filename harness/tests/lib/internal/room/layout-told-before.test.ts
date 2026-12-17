@@ -10,7 +10,7 @@ import { ROOM_BEFORE } from "../../../../lib/internal/room/layout-told-before.ts
 import { settledRoom } from "../../../../lib/internal/workplace/room.ts";
 
 describe("the layout held before a config could tell one", () => {
-	it("is the root, the bare repository, the two folders and the opening of a machine's name the code held", () => {
+	it("is the root, the bare repository, the two folders, the opening of a machine's name and the path from a home the code held", () => {
 		expect(ROOM_BEFORE).toEqual({
 			root: "/world",
 			store: "world.git",
@@ -19,6 +19,7 @@ describe("the layout held before a config could tell one", () => {
 				["home", "world", "trees"],
 			],
 			machines: "v2s-gcp-provider-",
+			link: ["world", "trees"],
 		});
 	});
 
@@ -28,6 +29,7 @@ describe("the layout held before a config could tell one", () => {
 			store: ROOM_BEFORE.store,
 			repositories: ROOM_BEFORE.repositories.map((parts) => parts.join("/")),
 			machines: ROOM_BEFORE.machines,
+			link: ROOM_BEFORE.link?.join("/"),
 		};
 		expect(
 			settledRoom({

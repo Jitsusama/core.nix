@@ -356,7 +356,7 @@ describe("a steered session's carry and the trees its quest lists here", () => {
 		const home = folder(made, "home");
 		const tree = await cloneAt(
 			await bareOrigin(made),
-			join(home, "world", "trees", "app", "src"),
+			join(home, "wharf", "trees", "app", "src"),
 		);
 		lists(QUEST, [tree]);
 		loaded("s-asked", QUEST);
@@ -377,7 +377,7 @@ describe("a steered session's carry and the trees its quest lists here", () => {
 		vi.stubEnv("HOME", home);
 		const tree = await cloneAt(
 			await bareOrigin(made),
-			join(home, "world", "trees", "app", "src"),
+			join(home, "wharf", "trees", "app", "src"),
 		);
 		lists(QUEST, [tree]);
 		loaded("s-ordered", QUEST);
@@ -402,6 +402,6 @@ describe("a steered session's carry and the trees its quest lists here", () => {
 			false,
 		);
 
-		expect(why ?? "").not.toContain("world/trees/app/src");
+		expect(why ?? "").not.toContain("wharf/trees/app/src");
 	});
 });

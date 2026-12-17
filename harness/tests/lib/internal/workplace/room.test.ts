@@ -146,6 +146,36 @@ describe("the layout a machine's config tells for its cloud machines", () => {
 		});
 	});
 
+	// A carry lays a tree in the folder the path's first part names, so
+	// the path is two parts or more, none hidden: one part would name
+	// home itself, and a hidden folder holds settings.
+	it("is the path under each home by which the trees are reached too, where the config tells one", () => {
+		expect(settledRoom(telling({ ...TOLD, link: "shoal/trees" }))).toEqual({
+			value: {
+				root: "/atoll",
+				store: "reef.git",
+				repositories: [],
+				link: ["shoal", "trees"],
+			},
+		});
+	});
+
+	it.each([
+		["one part alone", "trees"],
+		["one with a hidden part", ".config/trees"],
+		["one with a hidden part further in", "shoal/.trees"],
+		["one that climbs", "shoal/../trees"],
+		["an absolute path", "/shoal/trees"],
+		["one with a slash at its end", "shoal/trees/"],
+		["nothing in it", ""],
+		["a list", ["shoal", "trees"]],
+		["a number", 7],
+	])("is unread with a path from a home that is %s", (_, link) => {
+		expect(settledRoom(telling({ ...TOLD, link }))).toEqual({
+			unread: "shape",
+		});
+	});
+
 	it.each([
 		["a word", "/atoll"],
 		["a list", [TOLD]],
@@ -175,6 +205,9 @@ describe("the layout a machine's config tells for its cloud machines", () => {
 		expect(why).toContain("none opening with the store");
 		expect(why).toContain(
 			"at most machines, the opening every cloud machine's name has, of 2 to 64 lower-case letters, digits and hyphens, a letter or digit first and a hyphen last",
+		);
+		expect(why).toContain(
+			"at most link, the path under each home folder by which the trees are reached, of 2 to 16 such parts, none opening with a dot, with no slash at either end",
 		);
 	});
 });

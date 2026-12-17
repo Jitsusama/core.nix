@@ -33,7 +33,7 @@ const STANDING_IN = {
 const SOMEWHERE_ELSE = {
 	key: "github:Harbour/wharf",
 	remoteUrl: "https://github.com/Harbour/wharf.git",
-	localPath: "/Users/someone/world",
+	localPath: "/Users/someone/wharf",
 };
 
 const FORMS = [

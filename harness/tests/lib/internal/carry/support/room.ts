@@ -2,7 +2,7 @@
  * A room for the tests of arriving in its shared trees, through real
  * git: the trees folder its sessions share, its store of an origin, the
  * folder its arrivals make trees in, the one they put a returning
- * session's earlier tree aside in, and a home whose `world/trees` is a
+ * session's earlier tree aside in, and a home whose `wharf/trees` is a
  * link to those trees, as a room's is.
  */
 
@@ -36,7 +36,7 @@ const run = promisify(execFile);
 export const TREES = join(".local", "state", "pi", "work", "trees");
 
 /** A carried tree's place as World lays one: the `src` of a folder in the trees. */
-export const PLACE = ["world", "trees", "app", "src"];
+export const PLACE = ["wharf", "trees", "app", "src"];
 
 /** A room's folders, and the origin its store is a store of. */
 export interface TestRoom {
@@ -64,8 +64,8 @@ export async function roomOf(
 	await git(store, "remote", "set-url", "origin", "https://example.com/x.git");
 	await git(store, "remote", "add", "upstream", origin);
 	const home = folder(made, "arriving");
-	mkdirSync(join(home, "world"));
-	symlinkSync(trees, join(home, "world", "trees"));
+	mkdirSync(join(home, "wharf"));
+	symlinkSync(trees, join(home, "wharf", "trees"));
 	const making = join(trees, ".pi-work", ".arriving");
 	const aside = join(trees, ".pi-work", ".returned");
 	return { trees, store, making, aside, home, origin };
@@ -80,7 +80,7 @@ export function fromHome(
 	room: Pick<TestRoom, "trees" | "home">,
 	tree: string,
 ): string {
-	return join(room.home, "world", "trees", relative(room.trees, tree));
+	return join(room.home, "wharf", "trees", relative(room.trees, tree));
 }
 
 /** How a tree is left before it is carried. */

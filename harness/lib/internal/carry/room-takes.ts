@@ -12,8 +12,9 @@
  * The rule is the arrival's own, so the two can't drift. A place in
  * the broker's trees is judged over this machine's home and trees, as
  * its links lead. A place in a room's shared trees is judged by its
- * name under home alone, `~/world/trees` by a tree's name or as its
- * `src`, since a room's home reaches those trees by that name whatever
+ * name under home alone, the link its place's config tells by a
+ * tree's name or as its `src`, since a room's home reaches those
+ * trees by that name whatever
  * it leads to here. It can't see the room, so four things a room may
  * still refuse on arrival pass here: a room whose pi-carry is from
  * before its arrival made such trees (unless the carry's order holds
@@ -48,11 +49,13 @@ import { homedir } from "node:os";
 import type { Exec } from "../../core/exec/index.ts";
 import { oneLine } from "../../mesh/one-line.ts";
 import { isRoom } from "../away/room.ts";
+import { type RoomLayout, roomLayout } from "../room/layout.ts";
 import { cutTreeDir } from "../work-records.ts";
 import {
 	placeRefused,
 	ROOM_CHECKOUT_ROOTS,
 	roomSharesPlace,
+	roomTreesLink,
 } from "./arrival-place.ts";
 import { type RoomTreesSaid, roomTreesSaid } from "./arrival-takes.ts";
 import { withinHome } from "./handover.ts";
@@ -217,10 +220,20 @@ const WORD_SAID: Record<Exclude<RoomTreesSaid, "made">, string> = {
  * it is, for whoever reads it from a record. A tree a carry's arrival
  * made here is released by nothing (arrival-holds.ts), so the way on
  * it names for one is what a carry leaves behind: a tree on no
- * branch, or gone from where it lay (stays-here.ts).
+ * branch, or gone from where it lay (stays-here.ts). A place whose
+ * config tells no link from a home to a room's shared trees has only
+ * the work tool's trees to name.
  */
-export function toThePerson(why: string): string {
-	return `${why}. A room takes only a tree the work tool cut, or one at ~/world/trees by its name or as its src. Move its work into one of those and release that tree; one a carry made here nothing releases, and a carry leaves it here, keeping no session back, once it is on no branch (\`git switch --detach\` in it) or its folder is moved away. Then Carry again`;
+export function toThePerson(
+	why: string,
+	layout: Pick<RoomLayout, "link"> = roomLayout(),
+): string {
+	const link = roomTreesLink(layout);
+	const shared =
+		link === undefined
+			? ""
+			: `, or one at ~/${link.join("/")} by its name or as its src`;
+	return `${why}. A room takes only a tree the work tool cut${shared}. Move its work into one of those and release that tree; one a carry made here nothing releases, and a carry leaves it here, keeping no session back, once it is on no branch (\`git switch --detach\` in it) or its folder is moved away. Then Carry again`;
 }
 
 /**

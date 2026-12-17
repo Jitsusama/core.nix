@@ -9,7 +9,7 @@ import { mkdirSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Exec } from "../../../../lib/core/exec/index.ts";
-import { ROOM_TREES_LINK } from "../../../../lib/internal/carry/arrival-place.ts";
+import { roomTreesLink } from "../../../../lib/internal/carry/arrival-place.ts";
 import { bringsAnswered } from "../../../../lib/internal/carry/brings.ts";
 import {
 	type StartPlaces,
@@ -31,6 +31,8 @@ import {
 	removeAll,
 } from "./support/machines.ts";
 
+/** The link the suite's layout reaches a room's shared trees by. */
+const ROOM_TREES_LINK = roomTreesLink() ?? [];
 const made: string[] = [];
 afterEach(() => {
 	vi.restoreAllMocks();

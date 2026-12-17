@@ -26,7 +26,7 @@ const disk: Disk = {
 		folder === HOME
 			? [
 					"src",
-					"world",
+					"wharf",
 					".cache",
 					".local",
 					".pi",

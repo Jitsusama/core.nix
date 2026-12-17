@@ -220,7 +220,7 @@ describe("the line's fields as parts", () => {
 		const deep = facts({
 			place: {
 				lead: "",
-				parts: ["world", "a".repeat(30), "b".repeat(30), "harness"],
+				parts: ["wharf", "a".repeat(30), "b".repeat(30), "harness"],
 				first: "text",
 			},
 		});
@@ -239,7 +239,7 @@ describe("the line's fields as parts", () => {
 			},
 		});
 
-		expect(parts(deep).left[0]?.text).toBe("world/~/harness");
+		expect(parts(deep).left[0]?.text).toBe("wharf/~/harness");
 		expect(parts(long).left[0]?.text).toBe("~/harness");
 		const cut = parts(longest).left[0]?.text ?? "";
 		expect(cut).toMatch(/^~\/nx/);

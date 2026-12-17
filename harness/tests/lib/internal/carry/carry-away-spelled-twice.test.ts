@@ -31,7 +31,7 @@ const made: string[] = [];
 afterEach(() => removeAll(made));
 
 /** The tree as a done file names it. */
-const NAMED = "~/world/trees/app/src";
+const NAMED = "~/wharf/trees/app/src";
 
 /**
  * A session's tree in a room's shared trees with a commit no remote
@@ -44,7 +44,7 @@ async function treeSpelledTwice() {
 	const led = await cloneAt(origin, join(room.trees, "app", "src"));
 	await git(led, "checkout", "-q", "-b", "topic");
 	await commit(led, "work.txt", "unpushed\n");
-	const named = join(room.home, "world", "trees", "app", "src");
+	const named = join(room.home, "wharf", "trees", "app", "src");
 	const into = join(folder(made, "scratch"), QUEST, "handover", "room");
 	return { room, led, named, into };
 }

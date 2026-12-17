@@ -1349,8 +1349,11 @@ how the place's cloud machines are laid out
 (`lib/internal/workplace/room.ts`): the root each keeps what its
 sessions share under, the bare repository there that marks one, any
 further folders under the root whose repositories pi's git accepts,
-each of plain parts, and the opening each cloud machine's name has,
-by which one is known from afar. Untold or unread, a machine goes by
+each of plain parts, the opening each cloud machine's name has, by
+which one is known from afar, and the path under each home folder by
+which the trees are reached, which names the folder a carry lays a
+heavy checkout's tree in and the trees a ledger names by their zone.
+Untold or unread, a machine goes by
 the layout the package held before a config could say
 (`lib/internal/room/layout-told-before.ts`), and the report says
 which. Told another root on a machine that layout marks, the report

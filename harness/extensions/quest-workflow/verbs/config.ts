@@ -677,8 +677,8 @@ function launcherFactsSaid(own: ConfigLoadResult): string[] {
 /**
  * Where a cloud machine keeps what its sessions share, on its line:
  * its root, the bare repository that marks it, how many further
- * folders of repositories it tells and the opening its machines'
- * names have. Untold, or unread for `why`, it says the layout held
+ * folders of repositories it tells, the path its trees are reached
+ * by from a home and the opening its machines' names have. Untold, or unread for `why`, it says the layout held
  * before a config could tell one
  * (`lib/internal/room/layout-told-before.ts`), since that is what the
  * machine then goes by. Told another root on a machine the layout
@@ -695,8 +695,12 @@ function roomSaid(told: RoomTold | undefined, why: string | undefined): string {
 		machines === undefined
 			? "no cloud machine known by its name"
 			: `a cloud machine known by a name that opens ${machines}`;
-	const where = ({ root, store, repositories, machines }: RoomTold) =>
-		`under ${root}, marked by ${store} there, with ${further(repositories.length)} of repositories, and ${named(machines)}`;
+	const reached = (link: readonly string[] | undefined) =>
+		link === undefined
+			? "its trees reached from no home"
+			: `its trees reached from a home by ~/${link.join("/")}`;
+	const where = ({ root, store, repositories, machines, link }: RoomTold) =>
+		`under ${root}, marked by ${store} there, with ${further(repositories.length)} of repositories, ${reached(link)}, and ${named(machines)}`;
 	const held = roomBefore();
 	if (told !== undefined) {
 		const left =

@@ -144,7 +144,7 @@ describe("posting in the person's name on a change", () => {
 
 		expect(await inRepo("DELTA:Quay/Wharf", short)).toBe("may");
 		expect(await inRepo("delta:quay/wharf-tools", short)).toBe("may not");
-		expect(await inRepo("delta:workquay/world", short)).toBe("may not");
+		expect(await inRepo("delta:workquay/wharf", short)).toBe("may not");
 		expect(await inRepo("delta:quay/wharf", whole)).toBe("may");
 		expect(await inRepo("github:quay/wharf", whole)).toBe("may not");
 	});

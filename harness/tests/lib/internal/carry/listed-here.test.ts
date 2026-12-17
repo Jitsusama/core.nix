@@ -158,7 +158,7 @@ describe("the quest's record of a tree an arrival brought here", () => {
 
 	it("knows a tree named through a link by where it really stands", () => {
 		const stands = laidAt("trees", "w-app");
-		const named = join(laidAt("home"), "world");
+		const named = join(laidAt("home"), "wharf");
 		symlinkSync(join(stands, ".."), named);
 		const dir = questListing([
 			{ path: stands, providerId: "p", host: "kestrel" },

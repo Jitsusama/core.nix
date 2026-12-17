@@ -352,7 +352,7 @@ describe("an order that holds its room's word, steered into a whole session", ()
 		vi.stubEnv("HOME", home);
 		const tree = await cloneAt(
 			await bareOrigin(made),
-			join(home, "world", "trees", "app", "src"),
+			join(home, "wharf", "trees", "app", "src"),
 		);
 		const records = createTreeMemory(treeRecordDir());
 		let took = false;
@@ -382,7 +382,7 @@ describe("an order that holds its room's word, steered into a whole session", ()
 
 		expect(took, "its run took the tree up under the carry").toBe(true);
 		expect(ended()).toContain(
-			`its work couldn't be carried: it holds ~/world/trees/app/src, which ${ROOM} makes in the trees its sessions share only with a pi-carry that says so, and the room declared nothing of its pi-carry: \`pi-carry takes\`, run there, prints what to declare`,
+			`its work couldn't be carried: it holds ~/wharf/trees/app/src, which ${ROOM} makes in the trees its sessions share only with a pi-carry that says so, and the room declared nothing of its pi-carry: \`pi-carry takes\`, run there, prints what to declare`,
 		);
 		expect(existsSync(doneFile()), "a done file says it left").toBe(false);
 	}, 30_000);

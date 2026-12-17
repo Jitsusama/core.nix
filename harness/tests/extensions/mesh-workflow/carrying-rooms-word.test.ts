@@ -51,14 +51,14 @@ const ROOM = "skiff-cloud-room-lane-1";
 const QUEST = "QEST-20261107-CARRYW";
 
 /** What a refusal by the word says of a tree a room's sessions share. */
-const UNDECLARED = `it holds ~/world/trees/app/src, which ${ROOM} makes in the trees its sessions share only with a pi-carry that says so, and the room declared nothing of its pi-carry: \`pi-carry takes\`, run there, prints what to declare.`;
+const UNDECLARED = `it holds ~/wharf/trees/app/src, which ${ROOM} makes in the trees its sessions share only with a pi-carry that says so, and the room declared nothing of its pi-carry: \`pi-carry takes\`, run there, prints what to declare.`;
 
 /** The word of a room whose pi-carry makes such a tree. */
 const MADE = takesSaid({ isFolder: () => true });
 
-/** A tree on a branch at home's world/trees, as a room's own lies. */
+/** A tree on a branch at home's wharf/trees, as a room's own lies. */
 const shared = async (home: string): Promise<string> =>
-	cloneAt(await bareOrigin(made), join(home, "world", "trees", "app", "src"));
+	cloneAt(await bareOrigin(made), join(home, "wharf", "trees", "app", "src"));
 
 /** Record `tree` as one the session `id` holds. */
 function holds(id: string, tree: string): void {
@@ -173,7 +173,7 @@ describe("a carry given the room's word on what its arrival takes", () => {
 		);
 
 		expect(readHandover(done)?.trees).toMatchObject([
-			{ path: "~/world/trees/app/src", branch: "main" },
+			{ path: "~/wharf/trees/app/src", branch: "main" },
 		]);
 	});
 
@@ -190,7 +190,7 @@ describe("a carry given the room's word on what its arrival takes", () => {
 		);
 
 		expect(readHandover(done)?.trees).toMatchObject([
-			{ path: "~/world/trees/app/src", branch: "main" },
+			{ path: "~/wharf/trees/app/src", branch: "main" },
 		]);
 	});
 
@@ -214,7 +214,7 @@ describe("a carry given the room's word on what its arrival takes", () => {
 		);
 
 		expect(readHandover(done)?.trees).toMatchObject([
-			{ path: "~/world/trees/app/src", branch: "main" },
+			{ path: "~/wharf/trees/app/src", branch: "main" },
 		]);
 	});
 });

@@ -53,7 +53,7 @@
 
 import { realpathSync } from "node:fs";
 import { join, relative, sep } from "node:path";
-import { ROOM_TREES_LINK } from "./arrival-place.ts";
+import { roomTreesLink } from "./arrival-place.ts";
 import { underHome, withinHome } from "./handover.ts";
 
 /** The folder `path` leads to, every link in it followed, where one stands. */
@@ -89,13 +89,15 @@ function spelledUnder(path: string, home: string): boolean {
 
 /**
  * The tree at `path` as `home`'s link to a room's shared trees reaches
- * it; nothing where it is gone, home has no such folder, it lies
- * nowhere inside what that leads to, a folder down to it from there
- * is hidden, or `path` spells it neither as the disk has it nor by
- * that link from the folder home leads to.
+ * it; nothing where the place tells no such link, it is gone, home
+ * has no such folder, it lies nowhere inside what that leads to, a
+ * folder down to it from there is hidden, or `path` spells it neither
+ * as the disk has it nor by that link from the folder home leads to.
  */
 function reachedFromHome(path: string, home: string): string | undefined {
-	const link = join(home, ...ROOM_TREES_LINK);
+	const parts = roomTreesLink();
+	if (parts === undefined) return undefined;
+	const link = join(home, ...parts);
 	const shared = leadsTo(link);
 	const folder = leadsTo(path);
 	if (shared === undefined || folder === undefined) return undefined;
@@ -112,8 +114,7 @@ function reachedFromHome(path: string, home: string): string | undefined {
 	// carry names the tree by, spelled from the folder home leads to
 	// where home is itself reached through a link.
 	const real = leadsTo(home);
-	const byHome =
-		real !== undefined && path === join(real, ...ROOM_TREES_LINK, inside);
+	const byHome = real !== undefined && path === join(real, ...parts, inside);
 	return plain && (path === folder || byHome) ? join(link, inside) : undefined;
 }
 

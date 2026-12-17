@@ -34,15 +34,39 @@ describe("repoOf", () => {
 		);
 	});
 
+	it("names a zone under the root's own name on a cloud machine whose place tells no path from a home", () => {
+		const layout = { root: "/srv/atoll", store: "reef.git", repositories: [] };
+		expect(repoOf("/srv/atoll/trees/lane/src/system/longshore", layout)).toBe(
+			"atoll/system/longshore",
+		);
+		expect(repoOf("/Users/j/atoll/trees/lane/src/system", layout)).toBeNull();
+	});
+
+	it("names a zone by the path a place tells its trees are reached by, wherever that lies", () => {
+		const layout = {
+			root: "/srv/atoll",
+			store: "reef.git",
+			repositories: [],
+			link: ["shoal", "trees"],
+		};
+		expect(
+			repoOf("/Users/j/shoal/trees/app/src/system/longshore", layout),
+		).toBe("shoal/system/longshore");
+		expect(repoOf("/srv/atoll/trees/lane/src/system/longshore", layout)).toBe(
+			"shoal/system/longshore",
+		);
+		expect(repoOf("/Users/j/shoal/trees/app", layout)).toBeNull();
+	});
+
 	it("names a World zone rather than the tree it was cut into", () => {
 		// Two worktrees of the same zone are the same subject. Naming the
 		// tree would split one zone's spend across every tree ever cut.
-		expect(repoOf("/Users/j/world/trees/root/src/system/longshore")).toBe(
-			"world/system/longshore",
+		expect(repoOf("/Users/j/wharf/trees/root/src/system/longshore")).toBe(
+			"wharf/system/longshore",
 		);
 		expect(
-			repoOf("/Users/j/world/trees/pi-pr-workflow-8d7f/src/system/longshore"),
-		).toBe("world/system/longshore");
+			repoOf("/Users/j/wharf/trees/pi-pr-workflow-8d7f/src/system/longshore"),
+		).toBe("wharf/system/longshore");
 	});
 
 	it("gives back nothing when the path names no repo", () => {
@@ -66,14 +90,14 @@ describe("readTurns session attribution", () => {
 		// with a session header naming its cwd. Depending on the former
 		// left 42 percent of spend unattributed to any repo.
 		const scan = readTurns("s1", [
-			headerLine("/Users/j/world/trees/root/src/system/longshore"),
+			headerLine("/Users/j/wharf/trees/root/src/system/longshore"),
 			assistantLine("a1", "2026-09-21T17:10:00.000Z"),
 		]);
 
 		expect(scan.session.cwd).toBe(
-			"/Users/j/world/trees/root/src/system/longshore",
+			"/Users/j/wharf/trees/root/src/system/longshore",
 		);
-		expect(scan.session.repo).toBe("world/system/longshore");
+		expect(scan.session.repo).toBe("wharf/system/longshore");
 		expect(scan.session.quest).toBeNull();
 	});
 

@@ -200,7 +200,7 @@ describe("a machine's grants to the strict profile", () => {
 	});
 
 	it.each([
-		["a relative path", "write", "world", "isn't an absolute path"],
+		["a relative path", "write", "wharf", "isn't an absolute path"],
 		["a path not in its plainest form", "write", "/wharf/../x", "plainest"],
 		["the root folder", "write", "/", "other than /"],
 		["a path with a trailing slash", "read", "/wharf/", "plainest"],

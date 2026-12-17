@@ -26,9 +26,9 @@ beforeEach(() => {
 	const shared = join(root, "disk", "trees");
 	onDisk = join(shared, "app", "src");
 	mkdirSync(onDisk, { recursive: true });
-	mkdirSync(join(home, "world"), { recursive: true });
-	symlinkSync(shared, join(home, "world", "trees"));
-	underHome = join(home, "world", "trees", "app", "src");
+	mkdirSync(join(home, "wharf"), { recursive: true });
+	symlinkSync(shared, join(home, "wharf", "trees"));
+	underHome = join(home, "wharf", "trees", "app", "src");
 });
 
 afterEach(() => {
@@ -95,7 +95,7 @@ describe("the trees a carry takes, each folder once", () => {
 		expect(heldOnce([onDisk, inside, beside], home)).toEqual([
 			underHome,
 			join(underHome, "pkg"),
-			join(home, "world", "trees", "app", "src2"),
+			join(home, "wharf", "trees", "app", "src2"),
 		]);
 	});
 });
@@ -112,7 +112,7 @@ describe("a tree its records spell only as home's link to the shared trees leads
 		const whole = standing(join(root, "disk", "trees", "whole"));
 
 		expect(heldOnce([whole], home)).toEqual([
-			join(home, "world", "trees", "whole"),
+			join(home, "wharf", "trees", "whole"),
 		]);
 	});
 
@@ -120,18 +120,18 @@ describe("a tree its records spell only as home's link to the shared trees leads
 		const hop = join(root, "hop");
 		symlinkSync(join(root, "disk", "trees"), hop);
 		const far = standing(join(root, "far-home"));
-		mkdirSync(join(far, "world"));
-		symlinkSync(hop, join(far, "world", "trees"));
+		mkdirSync(join(far, "wharf"));
+		symlinkSync(hop, join(far, "wharf", "trees"));
 
 		expect(heldOnce([onDisk], far)).toEqual([
-			join(far, "world", "trees", "app", "src"),
+			join(far, "wharf", "trees", "app", "src"),
 		]);
 	});
 
 	it("is spelled from home as it was handed, where home is reached through a link", () => {
 		const linkedHome = join(root, "home-link");
 		symlinkSync(home, linkedHome);
-		const named = join(linkedHome, "world", "trees", "app", "src");
+		const named = join(linkedHome, "wharf", "trees", "app", "src");
 
 		expect(heldOnce([onDisk], linkedHome)).toEqual([named]);
 		expect(heldOnce([underHome], linkedHome)).toEqual([named]);
@@ -201,7 +201,7 @@ describe("a tree its records spell only as home's link to the shared trees leads
 		[
 			"from a folder that isn't home, named as home's link is",
 			(shared: string) => {
-				const other = standing(join(root, "other", "world"));
+				const other = standing(join(root, "other", "wharf"));
 				symlinkSync(shared, join(other, "trees"));
 				return join(other, "trees", "src");
 			},
@@ -290,8 +290,8 @@ describe("a tree its records spell only as home's link to the shared trees leads
 	it("stays as it was spelled under a home that lies in the shared trees", () => {
 		const shared = join(root, "disk", "trees");
 		const inner = standing(join(shared, "house"));
-		mkdirSync(join(inner, "world"));
-		symlinkSync(shared, join(inner, "world", "trees"));
+		mkdirSync(join(inner, "wharf"));
+		symlinkSync(shared, join(inner, "wharf", "trees"));
 		const tree = standing(join(inner, "src", "app"));
 
 		expect(heldOnce([tree], inner)).toEqual([tree]);

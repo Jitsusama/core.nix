@@ -1793,7 +1793,7 @@ describe("spawn into a host", () => {
 			);
 		const label = "Where a cloud machine keeps what its sessions share";
 		const before =
-			"so as it was before a config could say, under /wharf, marked by wharf.git there, with 2 further folders of repositories, and a cloud machine known by a name that opens skiff-cloud-room-";
+			"so as it was before a config could say, under /wharf, marked by wharf.git there, with 2 further folders of repositories, its trees reached from a home by ~/wharf/trees, and a cloud machine known by a name that opens skiff-cloud-room-";
 
 		expect(await report()).toContain(`${label}: none told, ${before}\n`);
 		setSections({
@@ -1802,15 +1802,20 @@ describe("spawn into a host", () => {
 			},
 		});
 		expect(await report()).toContain(
-			`${label}: under /atoll, marked by reef.git there, with 1 further folder of repositories, and no cloud machine known by its name\n`,
+			`${label}: under /atoll, marked by reef.git there, with 1 further folder of repositories, its trees reached from no home, and no cloud machine known by its name\n`,
 		);
 		setSections({
 			workplace: {
-				room: { root: "/atoll", store: "reef.git", machines: "tern-room-" },
+				room: {
+					root: "/atoll",
+					store: "reef.git",
+					machines: "tern-room-",
+					link: "shoal/trees",
+				},
 			},
 		});
 		expect(await report()).toContain(
-			`${label}: under /atoll, marked by reef.git there, with no further folder of repositories, and a cloud machine known by a name that opens tern-room-\n`,
+			`${label}: under /atoll, marked by reef.git there, with no further folder of repositories, its trees reached from a home by ~/shoal/trees, and a cloud machine known by a name that opens tern-room-\n`,
 		);
 		// On a machine the layout held before marks, a config that tells
 		// another root takes the fences' hold off its work folder.
@@ -1828,7 +1833,7 @@ describe("spawn into a host", () => {
 			`${label}: none read, since the workplace section of this machine's package config isn't in the shape read, where room, spelt so, is a set holding root, an absolute path of 1 to 16 plain parts`,
 		);
 		expect(unread).toContain(
-			`a letter or digit first and a hyphen last, ${before}\n`,
+			`none opening with a dot, with no slash at either end, ${before}\n`,
 		);
 	});
 

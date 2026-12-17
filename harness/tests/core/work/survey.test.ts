@@ -3,8 +3,8 @@ import { pinsAt, surveyTarget } from "../../../lib/core/work/survey.ts";
 import { treeIdentity } from "../../../lib/core/work/tree.ts";
 
 const held = [
-	{ key: "world/fix-410", path: "/work/fix-410" },
-	{ key: "world/spike", path: "/work/spike" },
+	{ key: "wharf/fix-410", path: "/work/fix-410" },
+	{ key: "wharf/spike", path: "/work/spike" },
 ];
 
 /** A repo at /repo; everything under it is inside that working tree. */
@@ -79,12 +79,12 @@ describe("choosing what a survey looks at", () => {
 			gitRootOf,
 		});
 
-		expect(out).toMatchObject({ ok: true, key: "world/fix-410", held: true });
+		expect(out).toMatchObject({ ok: true, key: "wharf/fix-410", held: true });
 	});
 
 	it("uses a held tree named outright", () => {
 		const out = surveyTarget({
-			tree: "world/spike",
+			tree: "wharf/spike",
 			held,
 			cwd: "/x",
 			gitRootOf,
@@ -126,7 +126,7 @@ describe("choosing what a survey looks at", () => {
 		const out = surveyTarget({ held, cwd: "/nowhere", gitRootOf });
 
 		expect(out).toMatchObject({ ok: false });
-		expect(out.ok === false && out.refusal).toContain("world/spike");
+		expect(out.ok === false && out.refusal).toContain("wharf/spike");
 	});
 
 	it("refuses a name that is neither a held tree nor a checkout", () => {
@@ -140,7 +140,7 @@ describe("choosing what a survey looks at", () => {
 		// A typo should become a correction rather than a second guess.
 		const out = surveyTarget({ tree: "typo", held, cwd: "/x", gitRootOf });
 
-		expect(out.ok === false && out.refusal).toContain("world/fix-410");
+		expect(out.ok === false && out.refusal).toContain("wharf/fix-410");
 	});
 
 	it("refuses when nothing is held and the cwd is not a checkout", () => {

@@ -23,7 +23,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { carryThisSession } from "../../../extensions/mesh-workflow/carrying.ts";
-import { ROOM_TREES_LINK } from "../../../lib/internal/carry/arrival-place.ts";
+import { roomTreesLink } from "../../../lib/internal/carry/arrival-place.ts";
 import { arrivalFolder } from "../../../lib/internal/carry/arrive.ts";
 import { underHome } from "../../../lib/internal/carry/handover.ts";
 import { closeLanded } from "../../../lib/internal/carry/under-way.ts";
@@ -40,6 +40,8 @@ import { git } from "../../support/git-fixture.ts";
 import { loaded, session } from "./support/carrying.ts";
 import { carriedStart, treesOf } from "./support/carrying-start.ts";
 
+/** The link the suite's layout reaches a room's shared trees by. */
+const ROOM_TREES_LINK = roomTreesLink() ?? [];
 const QUEST = "QEST-20261216-STARTF";
 // An id as pi makes one, which holds when its session began: at the
 // epoch, so every file a case makes was made since.
