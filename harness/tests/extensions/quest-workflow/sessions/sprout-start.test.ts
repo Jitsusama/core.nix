@@ -2359,7 +2359,7 @@ describe("a sprouted session's start, where its seed names its hypha's id", () =
 
 	it("mints its own for an id no start would mint, quoting it", async () => {
 		const { state, words } = await start({ words: "tea", quest_as: "KESTR1" });
-		expect(state.questId).toMatch(/^QEST-\d{8}-[0-9A-Z]{6}$/u);
+		expect(state.questId).toMatch(/^HYPH-\d{8}-[0-9A-Z]{6}$/u);
 		expect(words).toContain('"KESTR1"');
 		expect(words).toContain("it isn't an id as a start mints one");
 	});
