@@ -313,6 +313,23 @@ describe(
 			expect(line(on, head)).toBe("");
 		});
 
+		it("ends 90 where they end well and their report names a test that failed, naming it", async () => {
+			const { on, head, code, result } = await ended({
+				relates: "failed tests/a.test.ts\npassed tests/b.test.ts\n",
+			});
+
+			expect(code).toBe(90);
+			expect(result).toMatch(/\npart related rc=0 began \S+ ended \S+\n/);
+			expect(result).toContain(
+				"\nrelated-failed tests/a.test.ts\nrelated: vitest ended 0 and its report names 1 test file(s) that reach a path both moved as failed, each on a line above opening 'related-failed ', so its end isn't taken for a pass and no line is left: out/related.log says how they failed, and the head is made again on main and run whole\n",
+			);
+			expect(result).not.toContain("related-failed tests/b.test.ts");
+			expect(result).toContain(
+				"merged: no line left in out/, since the run ends 90; out/related.log says what the tests found\n",
+			);
+			expect(line(on, head)).toBe("");
+		});
+
 		it("ends 90 where they find no test that reaches the path", async () => {
 			const { on, head, code, result } = await ended({
 				relates: "nothing\n",
@@ -361,6 +378,22 @@ describe(
 			);
 			expect(line(on, head)).toBe("");
 		});
+
+		// Both lanes take a test by the one ending `.test.ts`, so a file
+		// named as a test under another ending is a test neither runs.
+		it.each(["tests/lib/told.test.mts", "tests/lib/told.test.mjs"])(
+			"ends 90 where both moved %s, a test by its name that neither lane runs",
+			async (told) => {
+				const { on, head, code, result } = await ended(
+					{ relates: "passed tests/a.test.ts\n" },
+					told,
+				);
+
+				expect(code).toBe(90);
+				expect(result).toContain(`\nby-tests-unreached ${told}\n`);
+				expect(line(on, head)).toBe("");
+			},
+		);
 
 		it("runs no test where main's rules fail", async () => {
 			const { on, head, code, result } = await ended({ ends: "3\n" });
