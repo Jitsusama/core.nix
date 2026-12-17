@@ -16,11 +16,13 @@ const PAIR: [&str; 2] = ["session", "team"];
 const TICK: Duration = Duration::from_millis(70);
 
 /// A daemon of two kinds, each told on its own, sharing its builds
-/// as a node does, and noting the moment each kind is built.
+/// as a node does, and noting the moment each kind is built and the
+/// moment each build is asked as of.
 struct Paired {
     told: [watch::Sender<u64>; 2],
     built: Built,
     builds: Mutex<Vec<(usize, Instant)>>,
+    asked_as_of: Mutex<Vec<(usize, Instant)>>,
 }
 
 impl Paired {
@@ -29,6 +31,7 @@ impl Paired {
             told: [watch::Sender::new(0), watch::Sender::new(0)],
             built: Built::default(),
             builds: Mutex::new(Vec::new()),
+            asked_as_of: Mutex::new(Vec::new()),
         })
     }
 
@@ -64,6 +67,14 @@ impl Holds for Paired {
         let moved = *self.told[at].borrow();
         let one = record(kind, "skiff", 1, json!({"moved": moved}));
         Some(BTreeMap::from([(key(kind, "skiff"), Record::from(one))]))
+    }
+
+    fn records_at(&self, kind: &str, moment: Option<Instant>) -> Option<BTreeMap<String, Record>> {
+        let at = PAIR.iter().position(|one| *one == kind)?;
+        let mut asked = self.asked_as_of.lock().expect("its asks");
+        asked.extend(moment.map(|moment| (at, moment)));
+        drop(asked);
+        self.records(kind)
     }
 
     fn told(&self, kind: &str) -> Option<watch::Receiver<u64>> {
@@ -164,6 +175,29 @@ async fn kinds_whose_words_fall_apart_are_built_at_one_moment() {
         teams[1..],
         "past each kind's first build, a moment that builds one builds the other"
     );
+}
+
+// The same node reads its machines for its cells' build, again for
+// its networks' and again for the machines' own, a moment apart:
+// a daemon asked for a kind is told nothing of the moment its
+// watch waited to, so it can't know two kinds are built at one.
+#[tokio::test(start_paused = true)]
+async fn the_kinds_built_at_one_moment_are_each_asked_as_of_it() {
+    let holds = Paired::new();
+    let _running = watching_both(&holds).await;
+    holds.moves(0);
+    tokio::time::sleep(BETWEEN_SENDS / 3).await;
+    holds.moves(1);
+    tokio::time::sleep(BETWEEN_SENDS * 2).await;
+    let built = [holds.built_at(0)[1], holds.built_at(1)[1]];
+    let mut asked = holds.asked_as_of.lock().expect("its asks").clone();
+    asked.sort_unstable();
+    assert_eq!(
+        asked,
+        [(0, built[0]), (1, built[1])],
+        "each kind's build past its first is asked as of the moment it is built at"
+    );
+    assert_eq!(built[0], built[1], "which is one moment for the two");
 }
 
 // The same node: a watch woken while another kind's already waits
