@@ -636,8 +636,8 @@ fn answered(
 ) {
     let ended = fs::read_to_string(&config.ended).unwrap_or_default();
     let system = follow::system(&config.profile);
-    if let Some(why) =
-        follower.answered_at(heads, at, ending, &ended, system, Instant::now(), follow::wall())
+    let wall = follow::wall();
+    if let Some(why) = follower.answered_at(heads, at, ending, &ended, system, Instant::now(), wall)
     {
         println!("stopped until someone asks by hand: {why}");
     }
