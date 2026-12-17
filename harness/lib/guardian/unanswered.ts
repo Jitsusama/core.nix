@@ -49,7 +49,7 @@
  * panel stands as before.
  */
 
-import { callSignal } from "../core/exec/index.ts";
+import { callSignal, onCallEnded } from "../core/exec/index.ts";
 import { sessionEnv, sessionSlot } from "../core/session/index.ts";
 import {
 	isAway,
@@ -61,6 +61,11 @@ import {
 import { sessionWants } from "../internal/session/wants.ts";
 import { keysWatched, lastSeenAt } from "../ui/dock.ts";
 import { OUTCOME_GLYPH } from "../ui/outcome-glyphs.ts";
+import {
+	type StandingAsk,
+	type Stood,
+	stood,
+} from "../ui/panel/panel-standing.ts";
 import type { PromptCloser } from "../ui/types.ts";
 import { reportGuard } from "./report.ts";
 
@@ -140,25 +145,7 @@ const HAPPENED: Record<Cause, string> = {
 		"asked the person, and this session took it back while its panel stood",
 };
 
-/** An approval panel standing in a session, as its session names it. */
-export interface StandingAsk {
-	/** What the panel asks a yes for, which takes it back. */
-	readonly title: string;
-	/** The guard that asks, where one does. */
-	readonly guard?: string;
-}
-
-/** A panel standing, and what takes it down for its session. */
-interface Stood {
-	readonly ask: StandingAsk;
-	/** Take it back, answering whether that took it down. */
-	readonly takeBack: () => boolean;
-}
-
-/** The panels standing in this session, in the order they were asked. */
-function stood(): Stood[] {
-	return sessionSlot<Stood[]>("pi:approval-standing", undefined, () => []);
-}
+export type { StandingAsk };
 
 /** Each approval panel standing in this session, in the order asked. */
 export function standingAsks(): readonly StandingAsk[] {
@@ -306,6 +293,9 @@ export function askInTime(asking: Asking): AskInTime {
 		};
 		const callStopped = (): void => void takeBack("stopped");
 		call?.addEventListener("abort", callStopped, { once: true });
+		// A call that ends with its panel standing, as a script ended at
+		// its limit does, fires no signal and leaves nobody to answer.
+		const unhearEnd = onCallEnded(callStopped);
 		// Read here, as the wants are: what takes it back may run later.
 		const standing = stood();
 		const self: Stood = {
@@ -375,6 +365,8 @@ export function askInTime(asking: Asking): AskInTime {
 		try {
 			const answer = await show({
 				signal: closing.signal,
+				// Listed above and followed here, where the cause is known.
+				listed: true,
 				get verdict() {
 					return `${OUTCOME_GLYPH.cancelled} ${VERDICT[taken.cause ?? "unanswered"]}`;
 				},
@@ -393,6 +385,7 @@ export function askInTime(asking: Asking): AskInTime {
 			stopListening();
 			settleOnReturn?.();
 			call?.removeEventListener("abort", callStopped);
+			unhearEnd?.();
 			leave();
 		}
 		return { takenBack: refusalFor(asking, taken.cause) };
