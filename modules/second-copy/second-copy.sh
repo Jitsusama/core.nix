@@ -94,10 +94,22 @@ cleaned_up() {
 trap cleaned_up EXIT
 trap 'exit 1' TERM
 
-# One command on the far machine, in its account's home. Names and the
-# folder are held to letters, digits, dots, dashes and slashes (home.nix),
-# so none needs quoting there.
+# One command on the far machine, in its account's home. The folder is
+# held to letters, digits, dots, dashes and slashes by home.nix, and each
+# name by the check below, so none needs quoting there.
 far() { "${ssh[@]}" "${host}" "$1"; }
+
+# Every line of the list of what is kept is in the shape a run writes,
+# before a word of it reaches the far machine's shell: whatever else can
+# write the state folder could otherwise have this run say its words there.
+if jq -e 'select((.name | test("^[A-Za-z0-9._-]+\\.tar\\.zst\\.age$") | not)
+    or (.kind != "full" and .kind != "differential")
+    or (.sha256 | test("^[0-9a-f]{64}$") | not)
+    or (.bytes | type != "number") or (.at | type != "number"))' "${kept}" >/dev/null 2>&1 ||
+  ! jq -e . "${kept}" >/dev/null 2>&1 && [[ -s ${kept} ]]; then
+  say "${kept} holds a line no run of this wrote; nothing is asked of ${host} until it is put right or removed"
+  exit 1
+fi
 
 # What this run's group has written to the drive, by the kernel's count, or
 # nothing where the group keeps none, as in a build's sandbox.
@@ -266,7 +278,9 @@ A name ending -full holds everything; one ending -on-STAMP holds what
 moved since the full of that stamp, so unpack the full first and the
 newest -on- of its stamp over it, both with tar's --listed-incremental=/dev/null.
 NAME.sig is ${machine}'s signature over the line "second-copy NAME SHA256":
-check it with ssh-keygen -Y verify before trusting a copy.
+check it with ssh-keygen -Y verify before trusting a copy, against the
+key ${machine}'s own configuration names as its signer, and never against
+one found in this folder, which whoever writes here could have laid.
 EOF
 }
 

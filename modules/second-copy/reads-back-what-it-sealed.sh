@@ -6,7 +6,8 @@
 # back out of each byte for byte, the older differential goes only once a
 # newer is kept, a root past its bound is left out and said, a forged copy
 # is refused, a silent far machine stands the run down and a stale copy
-# fails it, and so does a root too large for the bound.
+# fails it, a line of the kept list no run wrote reaches no shell, and
+# roots too large for the bound send nothing.
 #   bash reads-back-what-it-sealed.sh SECOND_COPY
 set -euo pipefail
 
@@ -166,6 +167,15 @@ days_pass 30
 [[ $(ends run "${settings}") == 0 ]] || fail "the second full's run failed: $(<"${here}/said")"
 [[ $(copies) == 1 && ! -e ${full} ]] || fail "after a second full the far machine holds more than it: $(ls "${far}/copies/a-machine")"
 read_back Documents/deep/letter.txt -full
+
+# A line in the list of what is kept that no run wrote reaches no shell.
+cp "${here}/state/kept.jsonl" "${here}/true-kept"
+echo '{"name":"x.tar.zst.age; touch laid-by-another","kind":"full","bytes":1,"sha256":"0","at":1}' >>"${here}/state/kept.jsonl"
+for asked in run status; do
+  [[ $(ends "${asked}" "${settings}") == 1 ]] || fail "${asked} went on over a line of the list no run wrote: $(<"${here}/said")"
+done
+[[ -z $(find "${far}" -name laid-by-another) ]] || fail "a line of the list no run wrote was run on the far machine"
+cp "${here}/true-kept" "${here}/state/kept.jsonl"
 
 # Roots past a full copy's bound send nothing.
 settings_with 100
