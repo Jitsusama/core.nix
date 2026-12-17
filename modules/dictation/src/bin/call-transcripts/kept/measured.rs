@@ -21,7 +21,17 @@
 //! can only stand between a voice and a name (mod.rs): a voice given a
 //! name under any voices kept is given it under that person's alone. So
 //! these are the runs a wrong name is likeliest in, and one voice wrongly
-//! named in any of them fails the check too.
+//! named in any of them fails the check too. They name no less than every
+//! voice kept did, or that reasoning no longer holds of the rule, which
+//! fails the check as well.
+//!
+//! In those runs the person kept is on the call, and where their own
+//! voice is heard near their kept one the rule gives no other voice
+//! their name whatever it sounds like. So each meeting is named once
+//! more for each person kept who isn't on its far end, from their kept
+//! voice alone, with them held to be on the call: someone in the Meet
+//! who says nothing, beside voices that are all new. Every name given
+//! there is wrong, and one fails the check.
 //!
 //! Each later meeting's far end is three people's, and it says of each
 //! whether mod.rs would keep it as one person's all the same, as it
@@ -75,8 +85,9 @@ struct Call {
 /// fails when the set names right less than `floors`' first, in tenths of
 /// a percent, of what it names, or names less than its second of the
 /// speech. It fails, whether or not `floors` are given, when any voice is
-/// given a name not its own: with everyone's voice kept, or with any one
-/// voice kept of the call's own far end and no other.
+/// given a name not its own: with everyone's voice kept, with any one
+/// voice kept of the call's own far end and no other, or with any one
+/// kept of someone else, held to be on the call.
 pub fn measure(model: &Path, set: &Path, floors: Option<(usize, usize)>) -> Result<(), String> {
     let mut speaker = Voices::load(model, None)?;
     let mut kept = Vec::new();
@@ -85,7 +96,7 @@ pub fn measure(model: &Path, set: &Path, floors: Option<(usize, usize)>) -> Resu
         let folder = set.join(&series.name);
         for person in &series.people {
             let name = kept_as(&series.name, person);
-            let Some(largest) = alone(&folder, person, &mut speaker)? else {
+            let Some(largest) = heard_alone(&folder, person, &mut speaker)? else {
                 println!("{name}: not kept, no words were heard");
                 continue;
             };
@@ -109,7 +120,7 @@ pub fn measure(model: &Path, set: &Path, floors: Option<(usize, usize)>) -> Resu
     }
     let mut all = Names::default();
     for call in &calls {
-        let (named, voices) = name(call, &kept);
+        let (named, voices) = name(call, &kept, None);
         println!("{}: {voices}", call.name);
         println!("{}", report(&call.name, &named));
         if call.as_one {
@@ -130,25 +141,49 @@ pub fn measure(model: &Path, set: &Path, floors: Option<(usize, usize)>) -> Resu
         calls.iter().filter(|call| call.as_one).count(),
         calls.len()
     );
-    let alone = each_alone(&calls, &kept);
-    println!("{}", report("with one kept voice at a time", &alone));
-    verdict(&all, &alone, floors)
+    let one_kept = each_alone(&calls, &kept);
+    println!("{}", report("with one kept voice at a time", &one_kept));
+    let strangers = each_stranger(&calls, &kept);
+    println!(
+        "with one kept voice at a time of someone not on the call, held to be on it: {} voices \
+         heard over {} runs",
+        strangers.voices, strangers.runs
+    );
+    verdict(&all, &one_kept, strangers.wrong, floors)
 }
 
 /// What the measure comes to: an error where any voice was given a name
-/// not its own, with every voice kept, as `all` counts, or over the runs
-/// with one kept voice at a time, as `alone` does, whether or not
-/// `floors` are given; then `all` held to `floors`, where they are.
-fn verdict(all: &Names, alone: &Names, floors: Option<(usize, usize)>) -> Result<(), String> {
+/// not its own, with every voice kept, as `all` counts, over the runs
+/// with one kept voice at a time, as `one_kept` does, or over those with
+/// a kept voice of someone not on the call, `strangers` of them, whether
+/// or not `floors` are given; an error where the runs with one kept voice
+/// at a time named less than every voice kept did, since they are then
+/// not the runs a wrong name is likeliest in; then `all` held to
+/// `floors`, where they are.
+fn verdict(
+    all: &Names,
+    one_kept: &Names,
+    strangers: usize,
+    floors: Option<(usize, usize)>,
+) -> Result<(), String> {
     let wrong = format!(
         "voices given the name of someone who isn't most of what they hold: {} with every \
-         voice kept, and {} over the runs with one kept voice at a time",
-        all.wrong, alone.wrong
+         voice kept, {} over the runs with one kept voice at a time, and {strangers} over \
+         the runs with a kept voice of someone not on the call",
+        all.wrong, one_kept.wrong
     );
-    if all.wrong + alone.wrong > 0 {
+    if all.wrong + one_kept.wrong + strangers > 0 {
         return Err(wrong);
     }
     println!("{wrong}");
+    if one_kept.named < all.named {
+        return Err(format!(
+            "the runs with one kept voice at a time named {} samples of speech and every \
+             voice kept named {}, so a voice was named that its own person's kept voice \
+             alone doesn't name, and those runs aren't where a wrong name is likeliest",
+            one_kept.named, all.named
+        ));
+    }
     floors.map_or(Ok(()), |floors| all.within(floors))
 }
 
@@ -206,7 +241,11 @@ fn folders(set: &Path) -> Result<Vec<std::path::PathBuf>, String> {
 /// The largest voice of `person` of the series in `folder`, heard alone
 /// as a call's far end, which mod.rs keeps where it is the one voice
 /// there; none where no words were heard.
-fn alone(folder: &Path, person: &str, speaker: &mut Voices) -> Result<Option<Largest>, String> {
+fn heard_alone(
+    folder: &Path,
+    person: &str,
+    speaker: &mut Voices,
+) -> Result<Option<Largest>, String> {
     let voices = folder.join("voices");
     let said = voices.join(format!("{person}.ref"));
     let reference =
@@ -275,10 +314,11 @@ fn told_apart(name: &str, series: &str, far: Vec<String>, heard: &[Heard], cuts:
 }
 
 /// `call`'s voices named from the voices `kept` and held to the
-/// reference; and who each voice was taken to be beside whose speech it
-/// holds, so a meeting naming little can be seen to.
-fn name(call: &Call, kept: &[Kept]) -> (Names, String) {
-    let present: Vec<&str> = call.far.iter().map(String::as_str).collect();
+/// reference, with `also` held to be on the call beside its far end,
+/// where someone is; and who each voice was taken to be beside whose
+/// speech it holds, so a meeting naming little can be seen to.
+fn name(call: &Call, kept: &[Kept], also: Option<&str>) -> (Names, String) {
+    let present: Vec<&str> = call.far.iter().map(String::as_str).chain(also).collect();
     let who = kept::who(&call.sounds, kept, &present);
     let held: Vec<HashMap<&str, usize>> = call
         .held
@@ -350,7 +390,7 @@ fn each_alone(calls: &[Call], kept: &[Kept]) -> Names {
     let mut all = Names::default();
     for call in calls {
         for one in kept.iter().filter(|one| call.far.contains(&one.name)) {
-            let (named, voices) = name(call, std::slice::from_ref(one));
+            let (named, voices) = name(call, std::slice::from_ref(one), None);
             if named.wrong > 0 {
                 println!(
                     "{} with only {}'s voice kept: {voices}",
@@ -358,6 +398,39 @@ fn each_alone(calls: &[Call], kept: &[Kept]) -> Names {
                 );
             }
             all.add(named);
+        }
+    }
+    all
+}
+
+/// What the runs with a stranger's kept voice came to: how many there
+/// were, how many voices they heard against one, and how many of those
+/// were given the stranger's name.
+#[derive(Debug, Default, PartialEq, Eq)]
+struct Strangers {
+    runs: usize,
+    voices: usize,
+    wrong: usize,
+}
+
+/// Every call named once for each voice `kept` of someone not on its far
+/// end, from that voice alone, with them held to be on the call, summed
+/// over the runs. Whoever they are, they hold none of its far end's
+/// speech, so each voice named is named wrongly.
+fn each_stranger(calls: &[Call], kept: &[Kept]) -> Strangers {
+    let mut all = Strangers::default();
+    for call in calls {
+        for one in kept.iter().filter(|one| !call.far.contains(&one.name)) {
+            let (named, voices) = name(call, std::slice::from_ref(one), Some(one.name.as_str()));
+            if named.wrong > 0 {
+                println!(
+                    "{} with only {}'s voice kept, who isn't on it: {voices}",
+                    call.name, one.name
+                );
+            }
+            all.runs += 1;
+            all.voices += call.sounds.len();
+            all.wrong += named.wrong;
         }
     }
     all
@@ -408,7 +481,7 @@ mod tests {
 
     #[test]
     fn a_voice_kept_is_named_and_only_its_own_speech_under_the_name_is_right() {
-        let (named, _) = name(&call(), &book());
+        let (named, _) = name(&call(), &book(), None);
         assert_eq!(
             (named.right, named.named, named.speech, named.wrong),
             (630, 700, 800, 0),
@@ -419,7 +492,7 @@ mod tests {
     #[test]
     fn a_voice_kept_under_anothers_name_is_wrong() {
         let book = [kept("B", &A), kept("C", &B), kept("A", &C)];
-        let (named, _) = name(&call(), &book);
+        let (named, _) = name(&call(), &book, None);
         assert_eq!(
             (named.right, named.wrong),
             (70, 3),
@@ -431,7 +504,7 @@ mod tests {
     fn a_call_is_named_again_from_each_of_its_own_peoples_voices_alone() {
         let mut book = book().to_vec();
         book.push(kept("D", &from_a(0.15)));
-        let (all, _) = name(&call(), &book);
+        let (all, _) = name(&call(), &book, None);
         assert_eq!(
             all.named, 600,
             "A's voice was named though D's kept voice, D not on the call, is 0.15 from it"
@@ -457,7 +530,7 @@ mod tests {
             as_one: false,
         };
         let book = [kept("A", &A), kept("B", &theirs)];
-        let (all, _) = name(&call, &book);
+        let (all, _) = name(&call, &book, None);
         assert_eq!(
             (all.right, all.wrong),
             (100, 0),
@@ -472,6 +545,30 @@ mod tests {
     }
 
     #[test]
+    fn a_voice_given_the_name_of_someone_kept_who_isnt_on_the_call_is_counted_wrong() {
+        // D's kept voice is 0.15 from A's voice and E's is far from all
+        // three; neither is on the call, whose own three are kept too.
+        let mut book = book().to_vec();
+        book.push(kept("D", &from_a(0.15)));
+        book.push(kept("E", &[-1.0, 0.0, 0.0]));
+        assert_eq!(
+            each_stranger(&[call()], &book),
+            Strangers {
+                runs: 2,
+                voices: 6,
+                wrong: 1
+            },
+            "the call wasn't named twice, once from each kept voice of someone not on it and \
+             held to be, or A's voice, named D with only D's kept, wasn't one wrong name"
+        );
+        assert_eq!(
+            each_stranger(&[call()], &book[..3]),
+            Strangers::default(),
+            "a call was named as from a stranger's kept voice with only its own people kept"
+        );
+    }
+
+    #[test]
     fn a_wrong_name_fails_the_measure_with_floors_or_without() {
         let clean = Names {
             right: 90,
@@ -481,29 +578,43 @@ mod tests {
         };
         let wrong = Names { wrong: 1, ..clean };
         assert_eq!(
-            verdict(&clean, &clean, None),
+            verdict(&clean, &clean, 0, None),
             Ok(()),
             "a measure with no voice named wrongly failed with no floors to hold it to"
         );
-        for (all, alone) in [(&wrong, &clean), (&clean, &wrong)] {
+        for (all, alone, strangers) in [
+            (&wrong, &clean, 0),
+            (&clean, &wrong, 0),
+            (&clean, &clean, 1),
+        ] {
             for floors in [None, Some((0, 0))] {
                 assert!(
-                    verdict(all, alone, floors).is_err(),
-                    "a voice named wrongly, of {} with every voice kept and {} with one at a \
-                     time, passed with floors {floors:?}",
+                    verdict(all, alone, strangers, floors).is_err(),
+                    "a voice named wrongly, of {} with every voice kept, {} with one at a time \
+                     and {strangers} with a stranger's, passed with floors {floors:?}",
                     all.wrong,
                     alone.wrong
                 );
             }
         }
         assert!(
-            verdict(&clean, &clean, Some((901, 0))).is_err(),
+            verdict(&clean, &clean, 0, Some((901, 0))).is_err(),
             "90.0% named right passed a floor of 90.1%"
         );
+        assert!(
+            verdict(&clean, &clean, 0, Some((900, 501))).is_err(),
+            "50.0% of the speech named passed a floor of 50.1%"
+        );
         assert_eq!(
-            verdict(&clean, &clean, Some((900, 500))),
+            verdict(&clean, &clean, 0, Some((900, 500))),
             Ok(()),
             "90.0% named right and 50.0% named failed floors of as much"
+        );
+        let less = Names { named: 99, ..clean };
+        assert!(
+            verdict(&clean, &less, 0, None).is_err(),
+            "the runs with one kept voice at a time named less than every voice kept did, \
+             and the measure passed as though a wrong name were likeliest in them"
         );
     }
 

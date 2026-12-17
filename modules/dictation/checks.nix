@@ -369,20 +369,24 @@
   # in the Meet names nobody and only kept/mod.rs can. Of the speech given a
   # name at least `right` is that person's, at least `named` of the
   # speech is given one, and no voice is given a name not its own: with
-  # every kept voice to choose from, and with each kept voice of the
-  # call's own people alone, the voices kept under which a wrong name is
-  # likeliest, as when everyone else on a call is new. Each floor sits
+  # every kept voice to choose from, with each kept voice of the call's
+  # own people alone, the voices kept under which a wrong name is
+  # likeliest, as when everyone else on a call is new, and with each kept
+  # voice of someone not on the call alone, held to be on it, as when
+  # someone kept is in the Meet and says nothing. Each floor sits
   # half a point under what was measured on 2026-12-17, 96.2% and 48.0%,
   # with no voice named wrongly: what is named and not right is
   # another's words in a voice that is mostly the one named. Nine voices
   # were named, the smallest heard in 28 pieces, each 0.04 to 0.26 from
   # its own person's kept voice and 0.50 or more from anyone else's.
-  # What goes unnamed: three of the twelve people aren't kept, ES2004 C
-  # and TS3003 B for a second group of pieces holding a tenth or more of
-  # what they said alone and TS3003 C for being heard in eight pieces,
-  # and ES2004 C says most of that series' far ends; and IS1009b and
-  # IS1009c, where one talker holds all but a twentieth of the far end,
-  # so no voices are told apart to name.
+  # Three of the twelve, ES2004 B, IS1009 A and TS3003 B, are Joel's side
+  # of their series and on no far end, so kept or not they can only
+  # stand between a voice and a name. What goes unnamed: of the nine who
+  # can be named two aren't kept, ES2004 C for a second group of pieces
+  # holding a tenth or more of what they said alone and TS3003 C for
+  # being heard in eight pieces, and ES2004 C says most of that series'
+  # far ends; and IS1009b and IS1009c, where one talker holds all but a
+  # twentieth of the far end, so no voices are told apart to name.
   #
   # The floors' half point is not the check's margin. Who is kept turns
   # on a threshold, and a person crossing it moves `named` by all they

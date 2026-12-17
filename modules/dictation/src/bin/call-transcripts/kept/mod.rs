@@ -19,10 +19,16 @@
 //! What is kept under a name is taken on trust: a voice kept under the
 //! wrong one names for it, and nothing heard later tells it from a right
 //! one. A person kept from several calls sounds as all of them together,
-//! so one call's voice unlike the rest pulls their sound toward it by its
-//! share of the pieces, and names nobody by itself. No measure here
-//! keeps more than one call's voice of anyone, so how well several name
-//! is unmeasured.
+//! each by its share of the pieces, and nothing here asks whether those
+//! calls agree. So another's voice kept under a person's name names
+//! nobody by itself only while its share is small: wholly unlike theirs
+//! it takes the name over once it holds most of the pieces, their own
+//! voice then left a numbered one, and as near theirs as two of the AMI
+//! series' people were, 0.53, a quarter of the pieces is enough for the
+//! other to be named them too. Whatever keeps a second call's voice of a
+//! person must hold it against what it kept of them before; this rule
+//! doesn't. No measure here keeps more than one call's voice of anyone,
+//! so how well several name is unmeasured.
 //!
 //! A voice is kept from a far end taken to be one person, and only where
 //! it is that far end's one voice (`Largest::alone`): kept from the one
@@ -46,7 +52,6 @@
 //! This is the rule alone. How well it names is kept/measured.rs.
 
 use dictation::voices::{self, Heard, LEAST_SHARE};
-use serde::{Deserialize, Serialize};
 
 pub mod measured;
 
@@ -61,7 +66,7 @@ pub const CLEAR: f32 = 0.2;
 pub const LEAST_PIECES: usize = 10;
 
 /// How a voice sounds over the pieces heard of it.
-#[derive(Clone, Default, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Default, PartialEq)]
 pub struct Sound {
     sum: Vec<f32>,
     pieces: usize,
@@ -149,7 +154,10 @@ pub struct Kept {
 /// within `NEAR` of them too, or less than `CLEAR` further from them than
 /// it is. A voice that can't be held against someone kept, as one of
 /// another model's embeddings, is nobody: whoever it can't be held
-/// against may be who it is.
+/// against may be who it is. Another voice of the call that can't be
+/// is no rival, though: within a call that is a voice with no worded
+/// piece, which has no line to name, and it would otherwise take every
+/// name from a call it coughed through.
 pub fn who<'a>(voices: &[Sound], kept: &'a [Kept], present: &[&str]) -> Vec<Option<&'a str>> {
     let people = people(kept);
     let apart: Vec<Option<Vec<f32>>> = voices
@@ -349,6 +357,11 @@ pub(crate) mod tests {
             None,
             "sounds of two and of three numbers were some distance apart"
         );
+        assert_eq!(
+            Sound::of([&A[..], &[1.0, 0.0][..]]),
+            sound(&A, 1),
+            "a piece of two numbers was taken into a sound of three"
+        );
     }
 
     #[test]
@@ -490,6 +503,43 @@ pub(crate) mod tests {
                  didn't name their voice, or the ten named the other by themselves"
             );
         }
+    }
+
+    /// What trusting a name costs, pinned so that whoever keeps a second
+    /// call's voice of a person reads it: the rule doesn't ask whether a
+    /// person's kept voices agree.
+    #[test]
+    fn anothers_voice_kept_under_a_name_takes_it_once_its_share_is_large() {
+        let long = Kept {
+            name: "A".to_owned(),
+            sound: sound(&B, 100),
+        };
+        assert_eq!(
+            who(
+                &[sound(&A, 12), sound(&B, 12)],
+                &[kept("A", &A), long],
+                &["A"]
+            ),
+            [None, Some("A")],
+            "of someone kept in forty pieces of their voice and a hundred of another, the \
+             hundred didn't take the name, or the forty still named their own voice"
+        );
+        let alike = from_a(0.53);
+        let some = Kept {
+            name: "A".to_owned(),
+            sound: sound(&alike, 14),
+        };
+        assert_eq!(
+            who(&[sound(&alike, 12)], &[kept("A", &A), some], &["A"]),
+            [Some("A")],
+            "a voice 0.53 from A's, kept under A's name in fourteen pieces beside A's forty, \
+             wasn't named A"
+        );
+        assert_eq!(
+            who(&[sound(&alike, 12)], &[kept("A", &A)], &["A"]),
+            [None],
+            "a voice 0.53 from A's kept voice was named A with nothing of its own kept"
+        );
     }
 
     #[test]
