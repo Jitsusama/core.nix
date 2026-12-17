@@ -600,3 +600,28 @@ fn a_disk_of_another_kind_is_walked_by_night_and_its_count_kept() {
     );
     heard_only(&heard, &[" begins at ", "every disk was tried"]);
 }
+
+// A walk reads every root it can, and says how many it was handed and
+// how many of those it read: the difference is roots it couldn't
+// read, where a count of trees says there the subvolumes it spared.
+#[test]
+fn a_walk_s_line_says_no_read_spared_of_the_roots_it_couldn_t_read() {
+    let home = Home::new();
+    let mut guard = home.guard(declaring(&home));
+    let counter: Counter = Arc::new(|root, _, _, _, _| {
+        let walked = found(root)?.map(|counted| Counted {
+            walked_of: Some(root.to_owned()),
+            ..counted
+        });
+        Ok(walked)
+    });
+    guard.count_with(counter);
+    still(&mut guard);
+    until(&mut guard, NIGHT, &|| !walks(&home, "account").is_empty());
+    let walks = walks(&home, "account");
+    assert_eq!(
+        walks[0]["spared"].as_u64(),
+        Some(0),
+        "a walk of three roots that read two: {walks:?}"
+    );
+}
