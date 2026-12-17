@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Holds empties/a-machine.sh to how many carries it has out at once:
-# four unless said, each looked at beside the others, and one more
+# four unless said and sixteen at the most, each looked at beside the
+# others, and one more
 # asked only once one came in; a carry not read back stops the asking
 # and those still out are read back; a session that refuses its carry
 # takes no other's place; a node that refuses one more a turn of the
@@ -89,13 +90,29 @@ before "asks the carry of crane to osprey" "moved bittern to osprey" "$case"
 closes "moved 3, 3 read back whole by an arrival's file and 0 by the list alone; passed over 0" \
 	"$case"
 
-# Asked for none, for more than four or for no number, it ends 64 and
-# asks the node nothing.
-for many in 0 5 some; do
+# Asked for more than four, as many are out at once: the sixth is
+# asked before the first is read back.
+case="six at once"
+fresh
+listing "$auk" "$bittern" "$crane" "$dunlin" "$egret" "$fulmar"
+lands 9 Q-A Q-B Q-C Q-D Q-E Q-F
+run --all --at-once 6
+ends 0 "$case"
+before "asks the carry of fulmar to osprey" "moved auk to osprey" "$case"
+closes "moved 6, 6 read back whole by an arrival's file and 0 by the list alone; passed over 0" \
+	"$case"
+fresh
+listing "$auk"
+run --all --at-once 16
+ends 0 "sixteen at once"
+says "moved auk to osprey" "sixteen at once"
+# Asked for none, for more than sixteen or for no number, it ends 64
+# and asks the node nothing.
+for many in 0 17 016 some; do
 	fresh
 	run --all --at-once "$many"
 	ends 64 "at once $many"
-	grep -qxF "empties-a-machine: --at-once wants how many carries are out at once, 1 to 4, \
+	grep -qxF "empties-a-machine: --at-once wants how many carries are out at once, 1 to 16, \
 and $many is none" "$WORK/err" || fail "at once $many: it isn't told so"
 	[[ ! -e "$WORK/calls" ]] || fail "at once $many: the node was asked"
 done
