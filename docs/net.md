@@ -114,8 +114,19 @@ stands where the head was weighed against it, or moved and left the head
 alone. The yes is then said for the main that was weighed. Left alone is by
 paths: main moved no path the head moves, one it took away or renamed
 counted as moved, no file either moved names a path the other took away,
-and git merges the two with no conflict, by the plain merge that reads no
-attributes of the tree's or the asker's. A page both moved stops no yes
+and git merges the two with no conflict. Every merge `ready` asks git for is
+the plain one the host makes (`plain` in `tools/merge-net/src/gits.rs`), so
+one ask holds one answer on whether a head and main merge. Attributes are
+read from a tree with no file in it; the asker's own list of them, its
+default driver and the machine's list aren't heeded; and a file one side
+adds in a folder the other renamed is a conflict whatever the asker's git is
+set to. So a file marked `merge=union` clashes where both sides wrote the
+same lines. What that gives up is the other side: a file marked `-merge` or `binary`, which git
+would refuse to merge by lines, merges here by lines, as it does on the
+host. What a repository's own `info/attributes` says is still heeded, which
+no head can write. The harness's join alone is made by its run's own words,
+which read no attributes either
+(`tools/merge-net/src/ready/harness/join.rs`). A page both moved stops no yes
 where git merges it and no build or check reads it as data: a file whose
 name ends in `.md`, and none of these. One named `AGENTS.md`,
 `AGENTS.override.md` or `CLAUDE.md` in either case, which a size's ceiling
@@ -157,8 +168,12 @@ top of `harness/scripts/`) or a path its list of judges names. Where that
 list can't say, main keeping none, or one that names no path, or one with a
 line that names no file main holds, the head is weighed again at a move of
 main under `harness/`, where each line of the list lies, and at every move
-where the stale line lies outside it. Such a head is told that nothing is
-asked of it and that a head which mends main's list ends it. A pass read at a
+where a stale line lies outside it. Such a head is told that a head which
+mends main's list ends such meetings, what that mend must keep, and to look
+for an open one before it puts one up. Where main moved no path under
+`harness/` it is told that its gate asks nothing of it; past a main that
+did, the weighing made again refuses the gate's pass whatever the list
+says. A pass read at a
 join is asked no more than one read at the head, but where the join's file
 names no main the one weighed holds
 (`tools/merge-net/src/ready/harness/met.rs`). Where the move met the
@@ -168,7 +183,8 @@ the weighing made again says what is asked of its writer. The move is kept
 as a line of `through.jsonl` under a word for it (`met-refused`,
 `met-install`, `met-read`, `met-judge`, `met-join`, or for a list that
 can't say `met-unkept`, `met-pathless` or `met-stale`), so the causes can be
-counted.
+counted. Lines kept before those three had a word each bear `met-unlisted`,
+written then at any move of main.
 
 What this gives up: two changes that share no path, each green at the main
 weighed, can be red together, and that red lands on main. For a head of
@@ -403,11 +419,8 @@ merge, is told as a head to remake on main and gate again. A merge git
 couldn't make, a change at the head it gave no id for, or a search for
 Rust taking a note in that failed, is told as a road not read, the
 writer's to read, with what git failed at. The merge is the plain one
-the host makes, whatever the asking tree's `.gitattributes` or its
-asker's config says of how a file merges: git reads its attributes
-from a tree with no file in it, so files marked `merge=union` are no
-way to have a conflict read as none. What a repository's own
-`info/attributes` says is still heeded, which no head can write.
+the host makes, as every merge `ready` asks for is (above), so files
+marked `merge=union` are no way to have a conflict read as none.
 A folder's note, a `README.md` under the folder's `src` or `tests`,
 asks for no test where no Rust under `mycelium/` holds both an
 `include` macro and the name `README.md`: where main

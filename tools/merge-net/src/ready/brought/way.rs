@@ -68,10 +68,11 @@ pub(super) fn weighed(folder: &Path, head: &str, main: &str) -> Result<Weighed, 
             plainly(why.trim())
         )
     };
+    // Git is set for the plain merge (`gits.rs`), so what is taken
+    // in is the tree the host makes of the two, and the tree `ready`
+    // weighs.
     let ran = |arguments: &[&str]| {
-        crate::gits::git()
-            .arg("-C")
-            .arg(folder)
+        crate::gits::plain(folder)
             .args(arguments)
             .output()
             .map_err(|error| unweighed(&format!("running git: {error}")))
