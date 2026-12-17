@@ -597,8 +597,9 @@ def run(trial: Trial, only: Only, usd_most: float) -> Tally:
     every = steps(trial)
     made = stands(every, trial.records)
     left = [step for step in every if only.takes(step) and step.path not in made]
-    untold = [step for step in left if _untold(step)]
-    if any(all(need in made for need in step.needs) for step in untold):
+    takes = _adoptable(every, made)
+    untold = [step for step in left if step.path in takes and _untold(step)]
+    if untold:
         # Made here, each would be paid for again and written over what was brought in.
         os.close(lock)
         raise FailedError(
@@ -607,12 +608,7 @@ def run(trial: Trial, only: Only, usd_most: float) -> Tally:
             "a run would pay for each again and write over it",
             f"trial adopt {trial.folder}",
         )
-    if untold:
-        # None is adopt's to take: what each was read from was never brought in with it.
-        note(
-            f"{len(untold)} records another program laid rest on records that aren't there, "
-            "so each is made again once what it rests on is"
-        )
+    _waiting_set_aside(trial, [step for step in every if step.path not in made | takes])
     if any(step.heavy for step in left):
         session.owned(trial.heavy.work)
     for sent in (signal.SIGTERM, signal.SIGHUP):
@@ -649,6 +645,40 @@ def run(trial: Trial, only: Only, usd_most: float) -> Tally:
 def _untold(step: Step) -> bool:
     """Say whether a step's record lies there without saying what it was read from."""
     return "read" not in (records.read(step.path) or {"read": 0})
+
+
+def _waiting_set_aside(trial: Trial, unmade: list[Step]) -> None:
+    """Set aside each record another program laid that adopt can't take, and say how many.
+
+    What such a record was read from was never brought in. Left where it lies, it would be
+    taken later as a reading of the piece a run makes anew, which it never was.
+    """
+    waiting = [step for step in unmade if _untold(step)]
+    for step in waiting:
+        why = "what it was read from was never brought in"
+        records.set_aside(trial.records, step.path, {**(records.read(step.path) or {}), "why": why})
+        step.path.unlink()
+    if waiting:
+        note(
+            f"{len(waiting)} records another program laid rest on records that were never "
+            "brought in, so each is set aside and made again"
+        )
+
+
+def _adoptable(every: list[Step], made: set[Path]) -> set[Path]:
+    """Give the records adopt would take or cut as the folder lies, each resting on the last."""
+    reach = set(made)
+    moved = True
+    while moved:
+        moved = False
+        for step in every:
+            if step.path in reach or not all(need in reach for need in step.needs):
+                continue
+            held = records.read(step.path)
+            if "read" not in held if held is not None else step.free:
+                reach.add(step.path)
+                moved = True
+    return reach - made
 
 
 def adopt(trial: Trial) -> dict[str, int]:

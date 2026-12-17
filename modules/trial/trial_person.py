@@ -427,7 +427,10 @@ def pick(trial: Trial, measure: Measure, source: Path | None) -> dict[str, objec
     of = (measure.name, records.text_in(kept, "drawn_at"))
     path = _folder(trial, measure) / "picks.json"
     before = records.read(path) or {}
-    # Picks of a set since drawn again are of pairs this set doesn't hold.
+    # Picks of a set since drawn again are of pairs this set doesn't hold. They cost the
+    # person a sitting, so they are kept under their own set's time, not written over.
+    if before and before.get("set") != of[1]:
+        path.rename(path.with_name(f"picks.{records.stamp()}.json"))
     earlier = records.table_in(before, "picks") if before.get("set") == of[1] else {}
     done = {int(number): str(said) for number, said in earlier.items()}
 
@@ -501,9 +504,16 @@ def _picked(trial: Trial, measure: Measure, of: Within) -> list[tuple[Pair, str]
     """Give each pair the person picked from whose two pieces still stand, with the pick.
 
     Only the pairs of the group and rung a report is narrowed to. A pair is kept under the
-    first group that holds both its arms, and is a pair of every group that does.
+    first group that reads both its pieces side by side, and is a pair of every group that
+    does: the readers' verdicts on it are those of the group it is kept under.
     """
-    arms = set(trial.groups().get(of.group, ()))
+
+    def reads(pair: Pair) -> bool:
+        if of.group in {"", pair.group}:
+            return True
+        on = trial.covers(measure, pair.item, of.group) and trial.read_on(of.group, pair.item)
+        return on and set(pair.sides.values()) <= set(trial.candidates(of.group, pair.item))
+
     folder = _folder(trial, measure)
     kept, said = records.read(folder / "set.json"), records.read(folder / "picks.json")
     if kept is None or said is None or said.get("set") != kept.get("drawn_at"):
@@ -514,7 +524,7 @@ def _picked(trial: Trial, measure: Measure, of: Within) -> list[tuple[Pair, str]
         for pair in _pairs(kept)
         if str(pair.number) in picks
         and _texts(trial, measure, pair) is not None
-        and (of.group in {"", pair.group} or set(pair.sides.values()) <= arms)
+        and reads(pair)
         and of.rung in {"", trial.items[pair.item].rung}
     ]
 

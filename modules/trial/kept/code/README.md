@@ -84,18 +84,22 @@ Scoring runs what a session left as the account that runs `trial`, outside
 whatever its dress closed: the tree's own package scripts, build scripts and
 test settings run with the tests. Every file the merge holds where the
 change's tests lie is laid over it as the merge has it, so a test a session
-rewrote counts for nothing, whether the merge's or one that stood before;
-and a test's place that a patch turned into a link out of the tree stops
-the scoring. What the tests say is still read from what the tree's own code
-writes as they run. So score only sessions of models trusted that far, or
-run `trial run` itself where nothing it could harm is reached.
+rewrote counts for nothing, whether the merge's or one that stood before.
+A link out of the tree, or a plain file, that a patch left where a test's
+folder goes is removed, never written through, and the folder made anew,
+so such a session is scored like any other. What the tests say is still
+read from what the tree's own code writes as they run. So score only
+sessions of models trusted that far, or run `trial run` itself where
+nothing it could harm is reached.
 
-A scoring in which not one test that passed before the change passes is
+A scoring in which not one test a finished change must pass passes is
 either a change that broke them all, as one that doesn't compile does, or
 tests that never ran: a toolchain missing, a build killed. The same tests
-are then run on the change's parent. Where they pass there the score
-stands, the session's worst; where they don't, the scoring is set aside
-with what the tests last wrote, to be made again.
+are then run on the merge itself, in a tree made beside the one scored.
+Where none passes there either, the scoring is set aside with what the
+tests last wrote, to be made again. Where they pass, the session's tree is
+run a last time, since the machine may only now have room, and what that
+gives stands: the session's worst, if still none passes.
 
 git lays each tree and reads each patch under none of the account's
 settings or attributes, so both are the same on every machine. Only

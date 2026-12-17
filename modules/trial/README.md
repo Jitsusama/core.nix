@@ -205,9 +205,11 @@ each other, and makes the pieces that are cut from another. It asks no
 model. Until then `trial run` is refused over them: it would pay for each
 again and write over what was brought in. A record brought in without the
 one it was read from is nothing adopt can take; it is counted as waiting,
-and a run then makes both, saying how many. A record that already says what
-it was read from is left as it is, so one read from a piece since made again
-stays stale; and what a record holds is taken on trust, as the folder is.
+and a run then sets it aside and makes both, saying how many: left where it
+lay, it would later be taken as read from the piece made anew. A record
+that already says what it was read from is left as it is, so one read from
+a piece since made again stays stale; and what a record holds is taken on
+trust, as the folder is.
 
 ## Sessions
 

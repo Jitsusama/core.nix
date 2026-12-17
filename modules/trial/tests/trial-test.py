@@ -41,6 +41,7 @@ from typing import TYPE_CHECKING
 if TYPE_CHECKING:
     from collections.abc import Callable
     from email.message import Message
+    from types import ModuleType
 
 USAGE = 64
 BAD_INPUT = 65
@@ -1542,6 +1543,25 @@ def a_blind_set_keeps_to_the_group_it_was_drawn_from(program: str, here: Path) -
     assert isinstance(pairs, list), pairs
     shown = [f"{pair['item']} {pair['repeat']} {sorted(pair['sides'].values())}" for pair in pairs]
     assert len(shown) == len(set(shown)), shown
+    # A pick counts in every group that reads its pair, and in no other.
+    given = here / "every" / "picks.json"
+    picks = {str(pair["number"]): "A" for pair in pairs}
+    given.write_text(json.dumps({**held_in(given), "picks": picks}))
+
+    def counted(*named: str) -> object:
+        report = answered(program, "report", str(folder), *named)
+        return table(report, "read-cold", "the person's picks")["rests_on"]
+
+    assert answered(program, "pick", str(folder), "--from", str(given))["picked"] == len(pairs)
+    assert str(counted()).startswith("4 picks on 2 items"), counted()
+    for group in ("kin", "again"):
+        assert str(counted("--group", group)).startswith("2 picks on 2 items"), group
+    # Picks kept of another set than the one drawn are moved aside, never written over.
+    earlier = {**held_in(kept.with_name("picks.json")), "set": "an earlier set"}
+    kept.with_name("picks.json").write_text(json.dumps(earlier))
+    assert trial(program, "pick", str(folder), "--from", str(given)).returncode == 0
+    aside = [held_in(path)["set"] for path in kept.parent.glob("picks.*.json")]
+    assert aside == ["an earlier set"], aside
     kept.unlink()
     top.write_text(whole + kin)
     # A set drawn from one group holds that group's pairs, and is the set laid from then on:
@@ -1853,9 +1873,11 @@ def records_laid_by_another_program_are_adopted(program: str, here: Path) -> Non
         assert isinstance(owed, list), owed
         # What rests on nothing stands as it lies: two pieces and four drafts of a key.
         assert [stage["made"] for stage in owed] == [2, 4, 0], owed
-        # A run now would pay again for each and write over it, so it is refused.
-        refused = trial(program, "run", str(folder))
-        assert (refused.returncode, "trial adopt" in refused.stderr) == (1, True), refused
+        # A run now would pay again for each and write over it, so it is refused: narrowed
+        # to readings of pieces that adopt would cut, which aren't there yet, as well.
+        for narrowed in ((), ("--item", "first", "--measure", "read-cold")):
+            refused = trial(program, "run", str(folder), *narrowed)
+            assert (refused.returncode, "trial adopt" in refused.stderr) == (1, True), refused
         assert len(models.asked) == calls, "a run before adopting asked a model"
         told = answered(program, "adopt", str(folder))
         # The piece made from another's, two keys and thirteen readings are told what they
@@ -1884,8 +1906,11 @@ def records_laid_by_another_program_are_adopted(program: str, here: Path) -> Non
         assert answered(program, "adopt", str(folder))["waiting"] == 1, "none was left waiting"
         made = trial(program, "run", str(folder))
         assert made.returncode == 0, made
-        assert "rest on records that aren't there" in made.stderr, made.stderr
+        assert "rest on records that were never brought in" in made.stderr, made.stderr
         assert "read" in held_in(lone), "the reading wasn't made again"
+        # What was brought in is kept apart, where adopt can't take it for the new piece's.
+        aside = folder / "records" / "set-aside" / lone.parent.relative_to(folder / "records")
+        assert list(aside.glob(f"{lone.stem}.*.json")), "the reading brought in wasn't kept"
 
 
 def unlaid(folder: str, names: list[str]) -> set[str]:
@@ -1978,6 +2003,15 @@ def a_kept_trial_laid_from_what_a_machine_holds_is_sound(program: str, here: Pat
     assert stat.S_IMODE(held.stat().st_mode) == stat.S_IRWXU, "another account can read it"
     sound = trial(program, "check", str(kept / "speech"))
     assert sound.returncode == 0, sound
+    # Laid again for another session, the items of the one no longer named are gone.
+    (held / "sessions" / "0c0c-0d0d.txt").write_text("### USER\nis the disk full?\n")
+    (held / "sessions.toml").write_text(
+        f'standard_sha256 = "{sha}"\n[sessions]\n"0c0c-0d0d" = "x"\n'
+    )
+    done = ran(*speech)
+    assert "Removed 8 items of sessions" in done.stdout, done
+    items = {item.name.rsplit("-", 1)[0] for item in (kept / "speech" / "items").iterdir()}
+    assert items == {"0c0c-0d0d"}, items
     # The code trial's declaration is read the same, each change's laid files standing in.
     for item in (kept / "code" / "items").glob("*/item.toml"):
         (item.parent / "merged.diff").write_text("+as it was merged\n")
@@ -1988,7 +2022,10 @@ def a_kept_trial_laid_from_what_a_machine_holds_is_sound(program: str, here: Pat
 
 def _told(scope: dict[str, object], cwd: Path, _env: dict[str, str]) -> object:
     """Stand in for a change's tests: each passes by what the tree holds, or none runs."""
-    if scope.get("down"):
+    killed = scope.get("killed", 0)
+    assert isinstance(killed, int), scope
+    scope["killed"] = max(killed - 1, 0)
+    if scope.get("down") or killed:
         return {}, False, "no toolchain"
     code = cwd / "src" / "code.txt"
     if not code.is_file():
@@ -2039,7 +2076,8 @@ def a_change_of_two_commits(here: Path, data: Path, plain: dict[str, str]) -> di
     return of | {"hidden": ["tests"], "tests_given": False, "area": "none"}
 
 
-def a_kept_change_is_scored_by_the_merges_tests_whole(_program: str, here: Path) -> None:
+def the_code_trials_scorer(here: Path) -> tuple[ModuleType, Path]:
+    """Load the code trial's scorer over a machine's material that holds nothing yet."""
     kept, data, _ = kept_trials(here)
     spec = importlib.util.spec_from_file_location(
         "code_change", kept / "code" / "scripts" / "code_change.py"
@@ -2050,17 +2088,29 @@ def a_kept_change_is_scored_by_the_merges_tests_whole(_program: str, here: Path)
     spec.loader.exec_module(change)
     vars(change)["data"] = lambda: data / "code"
     change.RUNNERS["told"] = _told
-    os.environ["TRIAL_CODE_TMP"] = str(here / "t")
+    return change, data
+
+
+def a_kept_change_is_scored_by_the_merges_tests_whole(_program: str, here: Path) -> None:
+    change, data = the_code_trials_scorer(here)
+    # The account's git settings would lay each text file with another line ending.
+    (here / "gitconfig").write_text("[core]\n\tautocrlf = true\n")
+    os.environ |= {"TRIAL_CODE_TMP": str(here / "t"), "GIT_CONFIG_GLOBAL": str(here / "gitconfig")}
     scope: dict[str, object] = {"kind": "told", "cwd": "."}
     of = a_change_of_two_commits(here, data / "code", change.plain()) | {"scope": [scope]}
     expect = {"fail_to_pass": ["t::new"], "pass_to_pass": ["t::standing"]}
 
     def left(name: str) -> Path:
-        tree = here / name
-        tree.mkdir()
+        tree = here / name / "tree"
+        tree.mkdir(parents=True)
         change.prepare(of, tree)
+        assert (tree / "src" / "code.txt").read_bytes() == b"v1\n", "laid by the account's git"
         (tree / "src" / "code.txt").write_text("v2\n")
         return tree
+
+    # The tests a finished change must pass are found by running the merge's own.
+    found = change.expected(of, here / "expected")
+    assert found == {**expect, "red_compiled": True, "green_not_passed": []}, found
 
     # A session that rewrote a test that stood before it, and left a folder where the
     # merge's own test goes, is judged by the merge's tests as the merge holds them.
@@ -2071,22 +2121,36 @@ def a_kept_change_is_scored_by_the_merges_tests_whole(_program: str, here: Path)
     assert set(scored["tests"].values()) == {"passed"}, scored
     assert (tree / "tests" / "standing.txt").read_text() == "standing\n", "it stood rewritten"
     assert not (tree / "tests" / "old.txt").exists(), "a test the merge removed was left"
-    # A test's place that leads out of the tree is never written through.
+    # A test's place that leads out of the tree is never written through, and neither it
+    # nor a file left where the tests' folder goes keeps the session from being scored.
     tree = left("linked")
     shutil.rmtree(tree / "tests")
     (here / "out").mkdir()
     (tree / "tests").symlink_to(here / "out")
-    assert "leads out of the tree" in why_stopped(lambda: change.score(of, tree, expect)), tree
+    assert set(change.score(of, tree, expect)["tests"].values()) == {"passed"}, tree
     assert list((here / "out").iterdir()) == [], "it wrote outside the tree"
-    # A change that breaks every test is scored as that, since the parent's tests run here.
+    tree = left("filed")
+    shutil.rmtree(tree / "tests")
+    (tree / "tests").write_text("no folder\n")
+    assert set(change.score(of, tree, expect)["tests"].values()) == {"passed"}, tree
+    # A change that breaks every test is scored as that, since the merge's tests run here.
     broke = left("broke")
     (broke / "src" / "code.txt").unlink()
     scored = change.score(of, broke, expect)
     assert (scored["compiled"], scored.get("broke_every_test")) == (False, True), scored
-    # Where they run on the parent no better, the machine failed: no score is kept.
+    assert list(broke.parent.iterdir()) == [broke], "the merge's tree was left beside it"
+    # A machine that ran no test twice, and does once the merge's have run, did the failing.
+    scope["killed"] = 2
+    scored = change.score(of, left("killed"), expect)
+    assert set(scored["tests"].values()) == {"passed"}, scored
+    assert scored["broke_every_test"] is False, scored
+    # Where they run on the merge no better, the machine failed: no score is kept, and no
+    # list of the tests a change must pass.
     scope["down"] = True
     down = left("down")
-    assert "on its parent either" in why_stopped(lambda: change.score(of, down, expect)), down
+    assert "on the merge itself either" in why_stopped(lambda: change.score(of, down, expect)), down
+    stopped = why_stopped(lambda: change.expected(of, here / "unexpected"))
+    assert "didn't run here on the merge itself" in stopped, stopped
 
 
 def main() -> None:
