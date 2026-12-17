@@ -2658,6 +2658,84 @@ mod tests {
     }
 
     #[test]
+    fn a_place_whose_session_runs_on_in_no_window_takes_its_hyphas_cell_anew() {
+        let mut inputs = inputs();
+        inputs.boot = "this-one".into();
+        let session = |address: &str| {
+            json!({"key": format!("session:{address}"), "standing": "running", "here": true,
+                "presence": {"addresses": [address], "session": format!("s-{address}"),
+                    "quest": format!("QEST-20261201-{address}")}})
+        };
+        // REEF01 alone is in a window; the rest run on in a host, drawn nowhere.
+        let mut shown = session("REEF01");
+        shown["window"] = json!({"terminal": "kitty", "within": "unix:@kitty-4", "id": 1,
+            "app_id": "pi-session.1"});
+        inputs.sessions.took(&json!({"records": [
+            shown, session("KELP01"), session("WRACK1"), session("MATE01")
+        ]}));
+        inputs.quests.took(&json!({"records": [
+            {"key": "quest:QEST-20261201-REEF01", "id": "QEST-20261201-REEF01",
+             "address": "REEF01"},
+            {"key": "quest:QEST-20261201-KELP01", "id": "QEST-20261201-KELP01",
+             "address": "KELP01", "parent": "QEST-20261201-REEF01"},
+            {"key": "quest:QEST-20261201-WRACK1", "id": "QEST-20261201-WRACK1",
+             "address": "WRACK1"},
+            {"key": "quest:QEST-20261201-MATE01", "id": "QEST-20261201-MATE01",
+             "address": "MATE01", "parent": "QEST-20261201-KELP01"}
+        ]}));
+        inputs.workspaces.took(&json!({"records": [
+            {"key": "workspace:1", "id": 1, "idx": 2, "output": "eDP-1"}
+        ]}));
+        inputs.windows.took(&json!({"records": [
+            {"key": "window:7", "id": 7, "pid": 4, "app_id": "kitty", "opened": "pi-session.1",
+             "workspace": 1, "column": 1, "down": 1, "floating": false}
+        ]}));
+        // Each place as a keep left it while a presence still said who
+        // orchestrated its session: under BUOY01, and KELP01 leading.
+        inputs.arrangement = Arrangement::of(&json!({"v": 1, "boots": {"this-one": {
+            "s-KELP01": {"workspace": 4, "column": 5, "leads": false, "under": "BUOY01"},
+            "s-WRACK1": {"workspace": 4, "column": 6, "leads": true, "under": "BUOY01"},
+            "s-MATE01": {"workspace": 4, "column": 7, "leads": false, "under": "BUOY01"},
+            "s-GONE01": {"workspace": 4, "column": 8, "leads": true, "under": "BUOY01"}
+        }}}));
+        let folder =
+            std::env::temp_dir().join(format!("agents-inputs-windowless-{}", std::process::id()));
+        // Only this case's own folder, left by a run that failed.
+        let _ = std::fs::remove_dir_all(&folder);
+        inputs.keep_places(&folder.join("arrangement.json"));
+        let kept = &inputs.arrangement.boots["this-one"];
+        let said = |id: &str| {
+            let place = &kept[id];
+            (
+                place["leads"].clone(),
+                place.get("under").cloned(),
+                place["column"].clone(),
+            )
+        };
+        assert_eq!(
+            [
+                said("s-KELP01"),
+                said("s-WRACK1"),
+                said("s-MATE01"),
+                said("s-GONE01")
+            ],
+            [
+                (json!(true), Some(json!("REEF01")), json!(5)),
+                (json!(false), None, json!(6)),
+                (json!(false), Some(json!("KELP01")), json!(7)),
+                (json!(true), Some(json!("BUOY01")), json!(8)),
+            ],
+            "a session running on here in no window keeps its column, and its place says \
+             anew what the quest records say: KELP01's hypha branches from REEF01's and \
+             MATE01's from KELP01's, so each names that cell and KELP01 leads; WRACK1's \
+             branches from none, so the cell an earlier keep named is gone and it leads no \
+             more; GONE01, which the node lists no more, keeps what it had: {kept}"
+        );
+        // Only this case's own folder, which the next run makes afresh.
+        let _ = std::fs::remove_dir_all(&folder);
+    }
+
+    #[test]
     fn a_portal_open_is_kept_with_the_places_by_the_cell_its_file_says() {
         let mut inputs = inputs();
         inputs.boot = "this-one".into();
