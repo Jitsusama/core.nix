@@ -57,6 +57,7 @@ import {
 	orchestrates,
 	questsOrchestratedBy,
 } from "../../../lib/internal/quest/fields/orchestration.ts";
+import { isLiveStatus } from "../../../lib/internal/quest/status.ts";
 import {
 	journalCommand,
 	sayInJournal,
@@ -74,7 +75,6 @@ import {
 	type OrchestrationClaim,
 	tellOrchestrates,
 } from "../../../lib/mesh/orchestrates.ts";
-import { isOpen } from "../desktop/orchestrators.ts";
 import { endReasonForShutdown } from "../session-registry.ts";
 import type { QuestState } from "../state.ts";
 import { currentSessionId } from "../verbs/shared.ts";
@@ -545,9 +545,9 @@ function claimOf(state: QuestState): OrchestrationClaim | "forget" {
 	const own = read(heads);
 	// A marked quest with nothing open below it yet still heads its own
 	// orchestration, so it is claimed; only an unmarked one is forgotten.
-	if (!(own && isOpen(own.status) && orchestrates(own))) return "forget";
+	if (!(own && isLiveStatus(own.status) && orchestrates(own))) return "forget";
 	const open = [...index.quests.entries()]
-		.filter(([, entry]) => isOpen(entry.doc.frontMatter.status))
+		.filter(([, entry]) => isLiveStatus(entry.doc.frontMatter.status))
 		.map(([id]) => id);
 	return { heads, quests: questsOrchestratedBy(heads, open, read) };
 }

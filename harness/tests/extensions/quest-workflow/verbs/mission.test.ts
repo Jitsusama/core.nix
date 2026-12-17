@@ -98,7 +98,7 @@ async function loadedQuest(session?: string) {
 
 describe("a quest made by the session that becomes its cell", () => {
 	const FIRST =
-		"It states no mission yet. State it now, before other work: `hypha mission` with `note` what this cell is for, in one sentence of at most 240 bytes and in the words of who asked for it where they said it so, and `until` what ends it, as short, or `role` keeper, owner or lead for a cell that stands with no end.";
+		"It states no mission yet. State it now, before other work: `hypha mission` with `note` what this cell is for, in one sentence of at most 240 bytes and in the words of who asked for it where they said it so, and `until` what ends it, in a few words, or `role` keeper, owner or lead for a cell that stands with no end.";
 
 	it("answers with how to state its mission first", async () => {
 		const state = createQuestState({ questsRoot: join(tmpRoot, "quests") });
@@ -724,7 +724,7 @@ describe("reading a quest's mission", () => {
 		const read = succeeded(await run({ action: "mission" }));
 
 		expect(read.message).toBe(
-			`${id} states no mission. To state one: \`note\` what its cell is for, in one sentence of at most 240 bytes, and either \`until\` what ends it, as short, or \`role\` keeper, owner or lead for a cell that stands with no end.`,
+			`${id} states no mission. To state one: \`note\` what its cell is for, in one sentence of at most 240 bytes, and either \`until\` what ends it, in a few words, or \`role\` keeper, owner or lead for a cell that stands with no end.`,
 		);
 	});
 

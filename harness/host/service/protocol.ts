@@ -59,7 +59,11 @@ const request = z.discriminatedUnion("op", [
 		first: text.optional(),
 		// What a sprout seeded it with, as the node wrote it, handed on unread.
 		sprout: text.optional(),
-		// Whether it orchestrates its quest, as the launcher's Orchestrate asks.
+		// Taken and read nowhere: a spawn-decide from an install older than
+		// 16 December sends it for the launcher's Orchestrate entry, and a
+		// host restarts onto a laid harness before every client does, so a
+		// strict schema without it would refuse those opens. It goes once
+		// every machine's laid harness sends it no more (XL4N3E [a034fcc1]).
 		orchestrate: z.boolean().optional(),
 		env: carried,
 	}),

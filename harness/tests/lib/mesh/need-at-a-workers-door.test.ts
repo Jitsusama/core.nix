@@ -103,6 +103,32 @@ describe("a need asked on a worker machine", () => {
 		);
 	});
 
+	it("goes by the door's list where none of the door's ties reaches a cell, and only there", async () => {
+		const untied = { ...REALM, tie: [] };
+		const worker = await serving("worker.sock", untied);
+		const own = await serving("own.sock", untied);
+
+		const atDoor = await needAt(
+			join(root, "none.sock"),
+			asked("AAAAAA", "carry"),
+			{ ...everyone, keep: root, worker },
+		);
+		const atOwn = await needAt(own, asked("AAAAAA", "session"), {
+			...everyone,
+			keep: root,
+		});
+
+		expect(atDoor).toMatchObject({
+			fit: "BBBBBB",
+			door: "worker",
+			byList: true,
+		});
+		expect(atOwn).toMatchObject({ fit: null });
+		expect(readFileSync(needsFile(root, AT), "utf8")).toContain(
+			'"byList":true',
+		);
+	});
+
 	it("is routed at the node's own socket where the door lists no cells, as a node before these kinds does", async () => {
 		const worker = await serving("worker.sock", {});
 		const own = await serving("own.sock", REALM);

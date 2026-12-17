@@ -6,6 +6,7 @@
 
 import type { Job } from "./job.ts";
 import { pushClassOfJob } from "./push-class.ts";
+import { WALK } from "./walk-kind.ts";
 
 /** Where a push, a fetch of main or a branch's own walk stands in its class. */
 const LEADS = 0;
@@ -73,7 +74,7 @@ export const CLASS_HOLDS_FOR_MS = 20 * 60_000;
  */
 export function walksLeadingFirst(line: readonly Job[], now: number): Job[] {
 	const placed = line.map((job, at) => ({ job, at }));
-	const isWalk = ({ job }: { job: Job }) => job.kind === "world-walk";
+	const isWalk = ({ job }: { job: Job }) => job.kind === WALK;
 	const waited = (job: Job) => now - Date.parse(job.since);
 	const age = (job: Job) => (waited(job) > CLASS_HOLDS_FOR_MS ? AGED : FRESH);
 	const leads = (job: Job) =>

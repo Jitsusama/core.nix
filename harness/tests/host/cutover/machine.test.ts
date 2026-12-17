@@ -260,6 +260,51 @@ describe("releaseFacts", () => {
 		}
 	});
 
+	// Until 16 December one on a hypha was handed the address of a marked
+	// hypha above it and a workspace named for one, else for its own.
+	it("hands one on a hypha its hypha and its name, and no lead or workspace", async () => {
+		const { root, asked, places } = releasePlaces("taken");
+		const LEAD = "QEST-20260101-LEADER";
+		const WORK = "QEST-20260101-WORKER";
+		const readme = (id: string, fields: string) => {
+			mkdirSync(join(places.quests, id), { recursive: true });
+			writeFileSync(
+				join(places.quests, id, "README.md"),
+				`---\nid: ${id}\nkind: quest\nstatus: active\nrank: 1\npriority: active\nstarted: 2026-01-01\nupdated: 2026-01-01\n${fields}\n---\n\n# ${id}\n`,
+			);
+		};
+		try {
+			readme(LEAD, "orchestrator: true");
+			readme(WORK, `parent: ${LEAD}`);
+			const facts = releaseFacts(places);
+
+			expect(
+				await facts.reopen({
+					...letGo(root),
+					quest: WORK,
+					title: "Edge Checks",
+				}),
+				"the launcher took it",
+			).toBe(true);
+			expect(asked.map((one) => JSON.parse(one))).toEqual([
+				{
+					sessions: [
+						{
+							id: HOPPING,
+							cwd: root,
+							quest: WORK,
+							title: "Edge Checks",
+							replaces: HOPPING,
+							focus: false,
+						},
+					],
+				},
+			]);
+		} finally {
+			rmSync(root, { recursive: true, force: true });
+		}
+	});
+
 	it("opens none whose folder is gone, since pi would ask to fork it", async () => {
 		const { root, asked, places } = releasePlaces("taken");
 		try {

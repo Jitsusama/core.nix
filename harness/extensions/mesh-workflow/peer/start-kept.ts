@@ -6,8 +6,10 @@
 
 import type { ExtensionContext } from "@earendil-works/pi-coding-agent";
 import { hosted, sessionEnv } from "../../../lib/core/session/index.ts";
-import { isPersonWords } from "../../../lib/internal/session/driven.ts";
-import { personLastWroteAt } from "../../../lib/internal/session/said-line.ts";
+import {
+	personLastSpoke,
+	startDoubted,
+} from "../../../lib/internal/session/person-behind.ts";
 import { showWants } from "../../../lib/internal/session/wants.ts";
 import { MESH_SESSION_ENV } from "../../../lib/mesh/hand.ts";
 import { ownLeases } from "../../../lib/mesh/lease.ts";
@@ -54,14 +56,19 @@ export function pickUpKept(
 	if (peer.moving) m.moving.look();
 	// Read from the log pi holds, so the cutover need read no log.
 	// A rolled log holds none of their words: its roll's record says it.
-	if (branch.some(isPersonWords) || drivenBeforeRoll(branch)) {
+	// Their lines are read as the gate on acting in their name reads
+	// them (person-behind.ts), so a line a start handed pi is none: on
+	// 15 December a cell's sprout put a session's first words on pi's
+	// command line, and its presence said the person spoke then.
+	const spoke = personLastSpoke(branch, undefined, startDoubted(m.env));
+	if (spoke !== undefined || drivenBeforeRoll(branch)) {
 		// A time held already is the one their input said. The log dates
 		// the same line later, as it is appended, so reading it at a
 		// reload would move the time with nobody writing. Any other start
 		// takes the later of the two, as the peer keeps a time: a line no
 		// peer of this session heard, as one written while its presence
 		// stood on another machine, is dated by the log alone.
-		const read = personLastWroteAt(branch) ?? spokenBeforeRoll(branch);
+		const read = spoke?.at ?? spokenBeforeRoll(branch);
 		const heard = reloaded && peer.spokenAt !== undefined;
 		peer.setDriven(heard ? undefined : read);
 	}

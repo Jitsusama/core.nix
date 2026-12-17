@@ -305,12 +305,15 @@ impl<S: Store> Shared<S> {
     /// Such a run is told a scratch made for it alone, where this
     /// machine lays its commit first: it then names the folder laid,
     /// as its record `started` keeps, and what this answers beside
-    /// the scratch is held until the run ends ([`ends`]).
+    /// the scratch is held until the run ends ([`ends`]). One a
+    /// worker machine `beside` asked is laid so too, in a scratch of
+    /// its own and never the one of the quest it names, and enters
+    /// the folder laid or nothing ([`super::run_beside::strays`]).
     ///
     /// # Errors
     ///
     /// Of a run at a commit, in words that name this machine first:
-    /// when it was taken as a worker machine `beside`'s, when this
+    /// when this
     /// machine declares no such repository or keeps no scratch, and
     /// when the commit isn't laid, nothing of it left behind.
     pub(super) async fn laid_or_told(
@@ -324,7 +327,7 @@ impl<S: Store> Shared<S> {
             let told = self.temporary(by, asked, beside, started).await;
             return Ok((told, None));
         };
-        let laid = (self.lays(&commit, beside)).await;
+        let laid = (self.lays(&commit)).await;
         let (temporary, laid) = laid.inspect_err(|why| refused(why))?;
         started["folder"] = serde_json::json!(laid.folder);
         started["temporary"] = serde_json::json!(temporary);
@@ -336,11 +339,8 @@ impl<S: Store> Shared<S> {
     /// that scratch's temporary folder and what holds the commit
     /// laid, in a folder there named for its repository. Ended runs'
     /// scratches past their keeping are let go first ([`let_go`]).
-    async fn lays(&self, commit: &Commit, beside: bool) -> Result<(PathBuf, Laid), String> {
+    async fn lays(&self, commit: &Commit) -> Result<(PathBuf, Laid), String> {
         let machine = &self.machine;
-        if beside {
-            return Err(at_commit::not_for_a_worker_beside(machine));
-        }
         let (name, id) = (commit.repository.as_str(), commit.id.as_str());
         let declarers = &self.runs.declarers;
         let declared = repositories::asked(&self.declared, name, declarers, machine)?;

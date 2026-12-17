@@ -155,6 +155,7 @@ export function loaded({
 	now = NOW,
 	records = folder("records"),
 	lookMs,
+	lays = async () => undefined,
 	send = (message: unknown, how: unknown) => {
 		sent.push({ message, how });
 	},
@@ -164,6 +165,8 @@ export function loaded({
 	records?: string;
 	/** How long a start waits on its look at those records; its own unless said. */
 	lookMs?: number;
+	/** What lays a scratch's archive that landed late; nothing unless said, so no test starts pi-carry. */
+	lays?: (session: string) => Promise<void>;
 	/** What the pi does with a message sent to its session. */
 	send?: (message: unknown, how: unknown) => void;
 	/** The node's rows, or what answers them as it is asked. */
@@ -183,6 +186,7 @@ export function loaded({
 	carriedAwayWorkflow({
 		workspaces,
 		records,
+		lays,
 		...(lookMs === undefined ? {} : { lookMs }),
 		here: HERE,
 		now: typeof now === "number" ? () => now : now,
