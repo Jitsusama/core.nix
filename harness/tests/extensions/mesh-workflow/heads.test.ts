@@ -15,6 +15,7 @@ import {
 } from "../../../extensions/mesh-workflow/peer/overlap/heads.ts";
 import { type Exec, spawnExec } from "../../../lib/core/exec/index.ts";
 import { serializeQuestFrontMatter } from "../../../lib/internal/quest/documents/frontmatter.ts";
+import type { OtherHead } from "../../../lib/mesh/heads.ts";
 import { overlapsOf } from "../../../lib/mesh/overlap.ts";
 import type { Presence } from "../../../lib/mesh/presence.ts";
 import { heldTreeAt } from "../../../lib/mesh/scope.ts";
@@ -52,6 +53,9 @@ describe("a session's reading of where its head stands", () => {
 	};
 	const remoteAsked = () =>
 		asked.filter((args) => args.includes("ls-remote")).length;
+	/** The branches the host says open changes were proposed from, and its asks. */
+	let proposed: OtherHead[];
+	let hostAsked: string[];
 
 	const heads = (): Heads =>
 		createHeads(
@@ -60,7 +64,15 @@ describe("a session's reading of where its head stands", () => {
 				paths: { quests },
 				presences: { listed: async () => everyone },
 			},
-			{ exec, trees: () => held, now: () => clock },
+			{
+				exec,
+				trees: () => held,
+				now: () => clock,
+				proposed: async (_git, repo) => {
+					hostAsked.push(repo);
+					return proposed;
+				},
+			},
 		);
 	const looked = async (one: Heads) => {
 		one.look();
@@ -86,6 +98,8 @@ describe("a session's reading of where its head stands", () => {
 		down = false;
 		everyone.length = 0;
 		asked.length = 0;
+		proposed = [];
+		hostAsked = [];
 		await remote.land(remote.theirs, "same-line", {
 			"shared.txt": withLine(2, "theirs"),
 		});
@@ -107,6 +121,30 @@ describe("a session's reading of where its head stands", () => {
 		await looked(one);
 
 		expect(one.said()).toContain("ABC123, on same-line: shared.txt.");
+	});
+
+	it("names the change of a clashing head no cell it hears of is on", async () => {
+		everyone.length = 0;
+		proposed = [{ branch: "same-line", cells: [], change: 7 }];
+		const one = heads();
+
+		await looked(one);
+
+		expect(one.said()).toContain(
+			"the cell that proposed #7, on same-line: shared.txt.",
+		);
+		expect(hostAsked).toEqual([heldTreeAt(remote.mine)?.repo]);
+	});
+
+	it("asks the host nothing while its head holds nothing unmerged", async () => {
+		await git(remote.mine, "checkout", "--quiet", "--detach", "origin/main");
+		await git(remote.mine, "checkout", "--quiet", "-B", "mine");
+		const one = heads();
+
+		await looked(one);
+
+		expect(one.said()).toBeNull();
+		expect(hostAsked).toEqual([]);
 	});
 
 	it("keeps in the quest's record, once a cell, that its harness told it", async () => {

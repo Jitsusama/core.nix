@@ -120,6 +120,10 @@ in its own `tests`, under `tests/`, and:
   nothing; a whole look comes where it can't be told which
   hyphae stirred, and a minute after the last all the same, and
   says in the log once a link what the looks before kept back.
+  And what wakes a link for a look ahead of its pace: a gift to
+  its other end, the coming due of a ledger that a word it heard
+  left held back, and, for one link of the node, a folder of
+  ledgers or of marks made.
 - `scratch_swept.rs`: an ended quest's scratch on this machine,
   taken away by this node's own hand and then, where the machine's
   sessions run as another account, by that account at the node's

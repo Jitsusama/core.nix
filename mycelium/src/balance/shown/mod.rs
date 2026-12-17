@@ -282,7 +282,7 @@ fn sentences(reading: &Reading) -> Vec<(&'static str, String)> {
 /// ([`passed_over`]), it says those and not that none has room.
 fn would_move(from: &str, would: &WouldMove, passed: Option<&str>) -> String {
     let off = named(from);
-    let none = "none of its sessions is idle and leads no other";
+    let none = "none of its sessions is idle";
     match (would.session.as_deref(), would.to.as_deref(), passed) {
         (Some(session), Some(to), _) => format!(
             "{}, idle on {off}, to {}, which has room; said only, nothing carries it",

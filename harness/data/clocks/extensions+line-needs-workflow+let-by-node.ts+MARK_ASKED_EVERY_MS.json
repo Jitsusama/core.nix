@@ -1,0 +1,7 @@
+{
+	"name": "MARK_ASKED_EVERY_MS",
+	"where": "extensions/line-needs-workflow/let-by-node.ts",
+	"number": 2,
+	"unit": "s",
+	"why": "How long a node that said nothing of whether a carried line's message may leave is left before it is asked again. A node judges a message as it reads it from the store, which on 17 December was within the same second a rig's session was handed it; asked MARK_ASKS times, 5, the wait is 8 s at most, inside the 10 s a session's end waits on a line's road (END_WAITS_MS)."
+}
