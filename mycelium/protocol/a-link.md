@@ -2735,7 +2735,10 @@ The lines are:
     shares still in its own right which the machine that made it
     said this end was given, or reaches without being given it
     ([A Shared Quest](a-shared-quest.md#a-shared-quest), `given` and `reaches`), by
-    that record on its own disk and never by this end's word. That
+    that record on its own disk and never by this end's word. Which
+    of those machines its maker said write a quest, `writes` beside
+    `given` and `reaches` in the same `Shares`, bears on no answer
+    here: two workers go by it as they share a quest's record. That
     covers a quest it holds still which its maker serves it no
     longer and said this end was given. An
     end named only as one that reaches the quest is answered none

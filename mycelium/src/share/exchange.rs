@@ -5135,6 +5135,7 @@ impl Exchange {
                 names = self.cuts.keep((0, &id, &self.other), names, &linked);
             }
             if let Some(told) = shares.get_mut(&id) {
+                told.writes = self.places.writing(&id, &names);
                 told.given = names;
             }
         }
@@ -5162,7 +5163,10 @@ impl Exchange {
             let first = last.replace(*which) != Some(*which);
             let told = (self.cuts).cut((*which, id, &self.other), names, &linked, first);
             match (which, shares.get_mut(id)) {
-                (0, Some(quest)) => quest.given = told,
+                (0, Some(quest)) => {
+                    quest.writes.retain(|name| told.contains(name));
+                    quest.given = told;
+                }
                 (1, Some(quest)) => quest.reaches = told,
                 (2, _) => drop(reached.insert(id.clone(), told)),
                 _ => {}

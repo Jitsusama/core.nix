@@ -1406,6 +1406,38 @@ leaves none kept. A machine taken back to a build older than
 its `siblings` folder is removed with the build, and its maker's next
 `Shares` writes it again.
 
+With `given` that end names, in `writes`, those of the machines
+given each quest that write it: each given it to write or given a
+seat. The machine made keeps it as an empty file
+`siblings/<machine>/<quest>/writes`, only of a machine it keeps as
+given that quest, and on every other term as `given` is kept. An
+end older than `writes` names none, and none is then kept as
+writing.
+
+By those two words two worker machines the same machine made share
+a quest's record over their own link, with nothing asked of that
+machine, and so while it can't be reached. A worker says the record
+of a quest to a worker beside it that its maker said was given the
+quest: as much of it as a worker given a quest only to read is
+sent, and never the README, a deletion, a file whose name says it
+holds a secret or anything of the quest's scratch. It takes what a
+worker beside it changed only where its maker said that worker
+writes the quest: a plain file of the record that a worker may
+write, held to a worker's sizes. A change
+from a worker its maker never said writes the quest is turned
+away, and the log says so once a link for the quest, naming the
+worker first and ending on what gives it. A file both wrote apart
+is settled by neither: each keeps its own until the machine that
+made them settles the two, as it does today. What a worker took
+from a worker beside it it doesn't say on to its maker until the
+maker says the same text, so the maker never takes it for that
+worker's own writing and lays it beside its own copy. Known wrong:
+two workers that different machines made hear no `writes` of each
+other and share by their makers still; a README, and a file whose
+name says it holds a secret, cross by the maker alone; and a file
+one worker wrote and the worker beside it then changed, with their
+maker silent, comes home as written apart.
+
 Any end that dials in can say `releases` in its hello, so a machine
 keeps as the one that made it the first that does over a link a
 pinned key proved, one let in by a key pinned to that end's name as
@@ -1824,9 +1856,10 @@ a machine about to leave doesn't say it has handed over (A Link,
 A change found while hearing the other end is said at the next look:
 
 - `{"Shares": {"quests", "scratch", "clones", "ended", "above",
-  "given", "reaches", "known"}}`: every quest it shares, the other
-  machines given each and those that reach each where the end made
-  the other's machine (`given` and `reaches`, above), the quests that
+  "given", "reaches", "known", "writes"}}`: every quest it shares,
+  the other machines given each, those that reach each and those
+  that write each where the end made the other's machine (`given`,
+  `reaches` and `writes`, above), the quests that
   machine named which this end knows and never gave it (`known`,
   above), the scratch
   folders named of each, by quest, the

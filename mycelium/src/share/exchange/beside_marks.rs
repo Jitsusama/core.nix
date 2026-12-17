@@ -36,6 +36,14 @@ pub(super) fn kept_writing(
 }
 
 impl Places {
+    /// Those of `names`, machines given quest `id`, that write it:
+    /// each given it to write or for a session of its own.
+    pub(super) fn writing(&self, id: &str, names: &BTreeSet<String>) -> BTreeSet<String> {
+        let writes =
+            |name: &&String| self.given_to_write(name, id) || self.given_a_session(name, id);
+        names.iter().filter(writes).cloned().collect()
+    }
+
     /// The quests the end that made this machine said `machine` was
     /// given, each with whether it said that machine writes it, by
     /// one listing of what is kept under the machine's name, in a
