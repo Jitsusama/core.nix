@@ -179,6 +179,7 @@ src/room.rs room how much more a machine can take
 src/room/felt.rs ROOM how much more a machine can take
 src/room/felt.rs Room how much more a machine can take
 src/room/felt.rs room how much more a machine can take
+src/room/felt/shared.rs room how much more a machine can take
 src/room/tests/idle_cores.rs room how much more a machine can take
 src/share/exchange.rs room how much more a disk or a handover can take
 src/sprout.rs room how much more a machine can take

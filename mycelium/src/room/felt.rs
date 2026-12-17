@@ -13,6 +13,11 @@
 //! may have. The load is slower than the pressure: a machine filled
 //! all at once is over some tens of seconds later than it is
 //! pressed, and is over no longer as soon as it is pressed no more.
+//!
+//! Short of memory is said of the whole machine, and the sessions a
+//! node holds can be held to less: where a group they all run below
+//! is at its ceiling with all its work stalling, the machine is over
+//! its memory with most of its own free ([`shared`]).
 
 use std::fs;
 use std::path::Path;
@@ -20,12 +25,16 @@ use std::path::Path;
 use super::{Limit, Room, felt_from};
 use crate::balance::ROOM_PROCESSOR;
 
+mod shared;
+
 /// This machine's room as its own kernel says it, read from `procs`
 /// (Linux's `/proc`, or a stand-in for it) and said `at`: the pressure
 /// from `pressure/cpu`, `pressure/memory` and `pressure/io`, the memory
 /// free from `meminfo`, the load from `loadavg` and the cores from
-/// `stat`, and the limits it is past judged here by
-/// [`crate::balance`]'s lines. It is what a node eases its machine by,
+/// `stat`, the memory of the groups its sessions share from
+/// `self/cgroup`, `self/mounts` and those groups' own counts, and
+/// the limits it is past judged here by [`crate::balance`]'s lines.
+/// It is what a node eases its machine by,
 /// since a queue's record is a file any session can write, and none of
 /// it is. A machine whose kernel says none of it, as a Mac's, has no room
 /// felt, so its node never judges it over. It takes nothing, since a
@@ -48,6 +57,12 @@ pub fn felt(procs: &Path, at: &str) -> Option<Room> {
         .is_some_and(|(loadavg, stat)| cores_stand_idle(&loadavg, &stat));
     if idle && let Some(over) = room.over.as_mut() {
         over.retain(|limit| *limit != Limit::Cpu);
+    }
+    if let Some(over) = room.over.as_mut()
+        && !over.contains(&Limit::Memory)
+        && shared::spent(procs)
+    {
+        over.insert(0, Limit::Memory);
     }
     Some(room)
 }
