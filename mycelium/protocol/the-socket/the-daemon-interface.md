@@ -14,6 +14,7 @@ in milliseconds.
 | `list` with `kind`, and `limit` and `fields` | `records`, every one of the kind |
 | `watch` with `kind`, and `keys`, `when` and `deep` | `records` whole, then `changed` and `gone` |
 | `unwatch` | nothing; the watch with that `id` ends |
+| `shows` with `keys` | `shows`, how many sessions it took of them |
 | `health` | `state`, and each linked machine and served file, and the lend, as a source; a machine's state is `answering`, `refused` with `why`, or `stopped` with `why`, its provider's words, for one stopped on purpose, which is never read as broken |
 | `steer` with `address` and `steer` | `steered` with the `machine` whose session's inbox has it, or that judged it where a wake or a park written nowhere leaves no line there |
 | `update` with `machine` | `updated`, the ending its updater said, as `Updated` gives it |
@@ -1562,6 +1563,26 @@ one of `unknown-ask`, `unknown-kind`, `not-an-ask`, `not-a-steer` for a
 steer that is none by what it says, `unreached` for a steer handed
 nowhere because its session's machine is out of reach, or `refused`
 for an ask understood that it couldn't do, its message saying why.
+
+A `shows` says which sessions the client's viewers show now, each as
+its key, `session:<id>`: whole each time, in place of all this
+connection said before, an empty `keys` saying its viewers show none.
+A client says it once on each new connection and again only as its
+set moves; nothing asks it again, and an `unwatch` ends none of it.
+The node names each session so shown to the machine that runs it,
+over the link there (`Watched`, A Link), so that machine's node
+tells it what a viewer draws and paces the rest. It names what all
+its connections show together, takes a connection's set back as the
+connection ends, and writes nothing: a node no client said `shows`
+to names nothing, and each machine tells it as it did. The answer's
+`shows` counts the sessions taken, each once, one the node holds
+nothing of too; a key of another kind is dropped uncounted. An ask
+of more than 256 keys is `refused`, none of it taken and what the
+connection said before standing, in one line naming the machine,
+the 256 and how many it named; one with no `keys` list is
+`not-an-ask`; and a node from before the word, or one that keeps
+its links in another process, answers `unknown-ask`, which a client
+reads as not taken and says no more to that node.
 
 A `steer` puts what the person says, in the shape `Steer` takes, into
 the inbox of the session going by `address`, on the one machine running
