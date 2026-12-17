@@ -20,6 +20,7 @@ import {
 	endConversation,
 } from "../../../lib/core/session/owner.ts";
 import { tickedStanding } from "../../../lib/internal/process-ticks.ts";
+import { personSpokeIn } from "../../../lib/internal/session/person-behind.ts";
 import { OWN_END_OTHERWISE, selfEndTarget } from "../../../lib/mesh/end.ts";
 import { groupNamed } from "../../../lib/mesh/group.ts";
 import { closeThroughHost, hostedHere } from "../../../lib/mesh/host-close.ts";
@@ -43,10 +44,12 @@ export type AfterTurn = (run: () => Promise<unknown>) => void;
 export type EndParams = { readonly peer: string } & OwnEndParams;
 
 /**
- * What a session's own end needs of its pi context: its close, and
- * whether words wait to be read or a line is being typed to it.
+ * What a session's own end needs of its pi context: its close, its
+ * log, and whether words wait to be read or a line is being typed to
+ * it.
  */
 export type OwnContext = Ending & {
+	readonly sessionManager: { getEntries?(): readonly unknown[] };
 	hasPendingMessages?(): boolean;
 	readonly hasUI?: boolean;
 	readonly ui?: { getEditorText?(): string };
@@ -62,6 +65,22 @@ export async function end(
 	const address = home?.startsWith("@") ? home.slice(1) : params.peer.trim();
 	if (!isSelf(at, address)) return answer(notItsOwn(address));
 	return endSelf(at, address, params, afterTurn, ctx);
+}
+
+/**
+ * Whether the person wrote a line of their own in the session `ctx`
+ * runs, read from its log as the seal of a hypha reads it
+ * (quest-workflow's verbs/seal-asked.ts). A log that can't be read
+ * may hold their words, so it counts as holding them: the doubt falls
+ * to the row laid for their say, never to an end without it.
+ */
+function personWroteIn(ctx: OwnContext | undefined): boolean {
+	try {
+		const log = ctx?.sessionManager.getEntries?.();
+		return log === undefined || personSpokeIn(log);
+	} catch {
+		return true;
+	}
 }
 
 /** What a session is told when it asks to end any session but itself. */
@@ -130,6 +149,7 @@ async function endSelf(
 			}
 		});
 	ending.own = await endingOf(at, {
+		personWrote: personWroteIn(ctx),
 		close,
 		// A no-op in the close's place takes it back.
 		stay: () => afterTurn(async () => undefined),

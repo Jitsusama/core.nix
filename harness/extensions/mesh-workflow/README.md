@@ -255,10 +255,13 @@ Pieces, so a change to one piece touches that piece's note.
     laid anew, and one say stands for one end. A row they did not
     settle is the session's own to take back once the record names
     a cell as who asked for the work, by an `asker` line written
-    since or the cell its work split from: the call says so, the
-    hypha's Journey keeps a line of it and the end goes on as a
-    cell's ask does. No other row is in its reach, and a row it
-    can't take back still holds it.
+    since or the cell its work split from, and the person wrote
+    nothing in the session, read from its log as a hypha's seal
+    reads it: the call says so, the hypha's Journey keeps a line
+    of it and the end goes on as a cell's ask does. A session
+    they wrote in, or whose log can't be read, holds on its row
+    whatever its record has come to say. No other row is in its
+    reach, and a row it can't take back still holds it.
     On a cloud machine it counts as laid only where the
     steward's relay reached. Then its remains (what its quest holds open by
     kind, its own words of what it learnt and leaves undone, and

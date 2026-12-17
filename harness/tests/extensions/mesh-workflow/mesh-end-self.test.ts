@@ -44,21 +44,29 @@ const ROW = "ends-unfinished-7m6jkg";
 
 /**
  * The session on its quest, what waits on the person kept, and its
- * mesh_end. `log` holds the entries of its branch, and `pending`
- * says whether words wait to be read once its turn ends.
+ * mesh_end. `log` holds the entries of its branch, which can't be
+ * read while `words.unread` is set, and `pending` says whether words
+ * wait to be read once its turn ends.
  */
 async function ending(env?: Parameters<typeof startSession>[0]) {
 	fixture.paths = { ...fixture.paths, waiting: join(fixture.root, "waiting") };
 	const quits: number[] = [];
 	const log: unknown[] = [];
-	const words = { pending: false, typed: "" };
+	const words = { pending: false, typed: "", unread: false };
 	const started = await startSession(env);
 	const ctx = {
 		shutdown: () => quits.push(Date.now()),
 		hasPendingMessages: () => words.pending,
 		hasUI: true,
 		ui: { getEditorText: () => words.typed, notify: () => undefined },
-		sessionManager: { getSessionId: () => session, getBranch: () => log },
+		sessionManager: {
+			getSessionId: () => session,
+			getBranch: () => log,
+			getEntries: () => {
+				if (words.unread) throw new Error("this session's log is gone");
+				return log;
+			},
+		},
 	};
 	const end = async (params: Record<string, unknown> = {}) =>
 		(
@@ -301,6 +309,40 @@ describe("a session ending itself over the mesh", () => {
 			his_say: 0,
 		});
 		expect(journey()).toContain("took back the row");
+	});
+
+	it("holds on its row where the person wrote in it, or its log can't be read, whatever its record has come to say", async () => {
+		onQuest();
+		const { end, quits, log, words } = await ending(await node([asker], []));
+		const folder = fixture.paths.waiting ?? "";
+		const rows = () => waitingOf(folder, QUEST).map((one) => one.id);
+		await end({ undelivered: "The ferry timetable page is not live." });
+		const readme = join(fixture.paths.quests, QUEST, "README.md");
+		writeFileSync(
+			readme,
+			readFileSync(readme, "utf8").replace(
+				"\n---\n#",
+				"\nsplit-from: HARBR1\n---\n#",
+			),
+		);
+
+		// A log that can't be read may hold their words: the row holds it.
+		words.unread = true;
+		expect(await end()).toMatch(/still waits on the person/u);
+		words.unread = false;
+		// A line of their own, typed in the session whose work split off.
+		log.push({
+			type: "message",
+			timestamp: new Date().toISOString(),
+			message: { role: "user", content: "Is the east route checked yet?" },
+		});
+		const said = await end({ undone: ["The east route is unchecked."] });
+
+		expect(said).toMatch(/still waits on the person/u);
+		expect(said).toContain("the person wrote in this session");
+		expect(rows(), "its row stands").toEqual([ROW]);
+		expect(quits).toEqual([]);
+		expect(journey()).not.toContain("took back the row");
 	});
 
 	it("takes back an end made earlier in the turn when it is asked again", async () => {

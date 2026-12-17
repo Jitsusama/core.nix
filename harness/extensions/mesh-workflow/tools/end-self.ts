@@ -11,7 +11,8 @@
  *   quest's record says the work was theirs and nothing it holds is
  *   known to have reached them. The session waits on the row, and
  *   takes it back itself only once that record names a cell as who
- *   asked for the work, which was then never theirs;
+ *   asked for the work and the person wrote nothing in the session:
+ *   the work was then never theirs;
  * - its remains go as one question to the cells live on its mission,
  *   three at most, and it waits on one answer: a cell takes them up,
  *   or says it should carry on, which the session then says here;
@@ -117,6 +118,12 @@ export interface OwnEnding {
 	readonly open: Remains["open"];
 	/** The cells live on its mission, nearest first, by address. */
 	readonly web: readonly string[];
+	/**
+	 * Whether its log holds a line of the person's own, or rolled from
+	 * one that did, read as the seal reads it; so too where the log
+	 * can't be read, since their words may be in it.
+	 */
+	readonly personWrote: boolean;
 	/** What it asks the person now, which leaves their list as it ends. */
 	readonly asks?: readonly PersonAsk[];
 	/** The folder of the machine's fallow record. */
@@ -200,8 +207,9 @@ type Said =
 /**
  * What becomes of the row laid at `laid`, which the person did not
  * settle, now that the record names a cell as who asked for the
- * session's work: by an `asker` line written since, or by the cell
- * its work split from. The work was never theirs, so the session
+ * session's work, by an `asker` line written since or by the cell
+ * its work split from, and the person wrote nothing in the session.
+ * The work was never theirs, so the session
  * takes its own row back where it still `stands`, forgets that it laid
  * one and goes on by the cell's road, saying so. No other row is in
  * its reach, and a row that stands after that still holds it: it does
@@ -211,7 +219,7 @@ function rowNotTheirs(own: OwnEnding, laid: string, stands: boolean): Said {
 	const at = Date.parse(laid);
 	const row = `row laid for the person's say at ${clock(at)}`;
 	const why =
-		"this hypha's record names a cell as who asked for its work, so the work was a cell's ask and nothing of the person's was closed";
+		"this hypha's record names a cell as who asked for its work and the person wrote nothing in this session, so the work was a cell's ask and nothing of the person's was closed";
 	if (stands) {
 		own.row.settle();
 		if (own.row.state(at, own.now()) === "waits") {
@@ -234,7 +242,11 @@ function rowNotTheirs(own: OwnEnding, laid: string, stands: boolean): Said {
  * web has become since, and one that is gone with no word that they
  * settled it is laid anew: a row gone by another hand is no say. Only
  * a record that has come to name a cell as who asked for the work
- * frees a row they did not settle ({@link rowNotTheirs}).
+ * frees a row they did not settle ({@link rowNotTheirs}), and only
+ * where the person wrote nothing in the session. An `asker` line is
+ * the session's own to write, and a cell's work splits off also for
+ * a start the person asked through it, so neither shows alone that
+ * the work was not theirs where their own words are in its log.
  */
 async function hisSay(own: OwnEnding, params: OwnEndParams): Promise<Said> {
 	const laid = rowLaid(own.dir, own.session);
@@ -246,12 +258,16 @@ async function hisSay(own: OwnEnding, params: OwnEndParams): Promise<Said> {
 	if (laid !== undefined) {
 		const state = own.row.state(Date.parse(laid), own.now());
 		if (state === "settled") return { had: true };
-		if (own.reading.asker.by === "cell") {
+		const aCells = own.reading.asker.by === "cell";
+		if (aCells && !own.personWrote) {
 			return rowNotTheirs(own, laid, state === "waits");
 		}
 		if (state === "waits") {
+			const theirs = aCells
+				? " Its record names a cell as who asked for its work, but the person wrote in this session, or its log could not be read to say they did not, so the work may be theirs and the row stays theirs to settle."
+				: "";
 			return {
-				waits: `Nothing ended: the row laid for the person's say at ${clock(Date.parse(laid))} still waits on the person, and it holds this session. Ask them nothing more; end the turn, and call mesh_end again once this session is told they settled it.`,
+				waits: `Nothing ended: the row laid for the person's say at ${clock(Date.parse(laid))} still waits on the person, and it holds this session.${theirs} Ask them nothing more; end the turn, and call mesh_end again once this session is told they settled it.`,
 			};
 		}
 		why = `the row laid for the person's say at ${clock(Date.parse(laid))} is gone, and no answer of their own to it is kept: a row that went by another hand is no say of theirs, nor is a say given for an end it did not then make, so it is laid anew.`;
@@ -619,13 +635,15 @@ function rowOf(at: Local, quest: string | undefined): OwnEnding["row"] {
 
 /**
  * What this session's own end reads and does, from the mesh it is on:
- * its record and its web as they stand now, and `closing` to end it
- * once its turn is over or to take that back. `starter` names the cell its node says started it, which a
- * quest another cell started keeps no word of.
+ * its record and its web as they stand now, and `own` for what only
+ * its pi holds: whether the person wrote in it, and its close once
+ * its turn is over or that taken back. `starter` names the cell its
+ * node says started it, which a quest another cell started keeps no
+ * word of.
  */
 export async function endingOf(
 	at: Local,
-	closing: Pick<OwnEnding, "close" | "stay">,
+	own: Pick<OwnEnding, "close" | "stay" | "personWrote">,
 	starter: () => Promise<string | undefined> = () => starterOf(workerSocket()),
 ): Promise<OwnEnding> {
 	const quest = at.waiting?.quest();
@@ -661,6 +679,7 @@ export async function endingOf(
 		reading,
 		open: left?.open,
 		web,
+		personWrote: own.personWrote,
 		asks: at.peer.asks,
 		dir: flowFolder(),
 		now: () => Date.now(),
@@ -673,7 +692,7 @@ export async function endingOf(
 		row: rowOf(at, quest),
 		journal: (line) =>
 			left?.dir !== undefined && appendJourneyByPath(left.dir, line),
-		close: closing.close,
-		stay: closing.stay,
+		close: own.close,
+		stay: own.stay,
 	};
 }

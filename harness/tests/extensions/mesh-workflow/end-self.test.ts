@@ -82,6 +82,7 @@ function cell(over: Partial<OwnEnding> = {}): { own: OwnEnding; seen: Seen } {
 		reading: ASKED_BY_CELL,
 		open: { planUnchecked: 3, liveChildren: 0, changes: 1, waiting: 0 },
 		web: ["HARBOR", "KESTRL", "OSPREY", "TERN22"],
+		personWrote: false,
 		dir,
 		now: () => NOW,
 		messagesSince: () => seen.messages,
@@ -633,6 +634,36 @@ describe("a cell whose record names a cell once its row is laid", () => {
 		expect(seen.settled).toBe(0);
 		expect(rowLaid(dir, "skiff-session")).toBeDefined();
 		expect(seen.put).toEqual([]);
+	});
+
+	it("holds to its row where the person wrote in the session", async () => {
+		const { own, seen } = await laid();
+
+		// The record names a cell since, but their own words are in its log.
+		const theirs = { ...own, reading: ASKED_BY_CELL, personWrote: true };
+		const said = await ownEnd(theirs, {});
+
+		expect(said).toMatch(/still waits on the person/u);
+		expect(said).toContain("the person wrote in this session");
+		expect(said).not.toContain("taken back");
+		expect(seen.settled).toBe(0);
+		expect(rowLaid(dir, "skiff-session")).toBeDefined();
+		expect(seen.put).toEqual([]);
+		expect(seen.closed).toEqual([]);
+	});
+
+	it("lays its row anew where the person wrote in the session and it went by another hand", async () => {
+		const { own, seen } = await laid();
+		seen.row = "gone";
+
+		const theirs = { ...own, reading: ASKED_BY_CELL, personWrote: true };
+		const said = await ownEnd(theirs, UNDELIVERED);
+
+		expect(said).toMatch(/^Nothing ended: the person has their say first/u);
+		expect(seen.rows, "the row is laid anew").toHaveLength(2);
+		expect(seen.settled).toBe(0);
+		expect(seen.put).toEqual([]);
+		expect(seen.closed).toEqual([]);
 	});
 
 	it("holds to the row of a record that still names nobody", async () => {
