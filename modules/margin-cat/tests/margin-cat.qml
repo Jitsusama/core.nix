@@ -48,6 +48,13 @@ QtObject {
         // 1.94:1), so with no air between them it melts into it.
         expect("a gap with no room for the air under it holds it nowhere",
             MarginCat.sits(at(column(100, 8, 400))), null);
+        // niri tells a window taken into a column there for a moment, the row over it not
+        // shrunk yet, and she rode that word down to the floor (a pictured run, 2026-12-17).
+        expect("a column told at the screen's foot, or under it, holds it nowhere",
+            [600, 640].map(top => MarginCat.sits(at(column(100, top, 400), { down: 600 }))),
+            [null, null]);
+        expect("and one a pixel over the foot is sat on as any",
+            MarginCat.sits(at(column(100, 599, 400), { down: 600 })), { x: 296, y: 590 });
         expect("a column half off the screen has it over the half that's seen",
             MarginCat.sits(at(column(-200, 12, 400))), { x: 96, y: 3 });
         expect("and never past the screen's edge",
