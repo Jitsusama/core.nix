@@ -61,10 +61,10 @@ impl Running {
     /// have a file open on a filesystem it didn't find: a fault of
     /// the moment, as `parks::passing` tells one, kept it from the
     /// folder of the process's files, from an entry of it or from
-    /// the disk a file lies on, and what it found isn't `enough`. A
-    /// guard out of open files reads no folder at all, and a writer
-    /// read so had nothing open anywhere. Why names the folder and
-    /// not the file, which is another at each try.
+    /// the disk a file lies on. A guard out of open files reads no
+    /// folder at all, and a writer read so had nothing open
+    /// anywhere. Why names the folder and not the file, which is
+    /// another at each try.
     fn walk(&self, pid: u32, enough: impl Fn(&BTreeSet<u64>) -> bool) -> Walked {
         let folder = self.processes.join(pid.to_string()).join("fd");
         let passing = |error: &io::Error| {
@@ -86,7 +86,6 @@ impl Running {
             }
             Err(error) => unread = passing(&error),
         }
-        let unread = unread.filter(|_| !enough(&open));
         (open, unread)
     }
 

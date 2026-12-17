@@ -93,11 +93,11 @@ fn held_at(
 // is said as it begins and a day on, and not at each step. A fault
 // that is none of the moment's leaves a file on no disk, as ever,
 // and keeps when the hold was said, so a step that reads between two
-// that don't brings no second line. One met before a file was found
-// on each watched disk holds nothing: there is no other disk for a
-// file to lie on. A file read on a short disk holds the writer for
-// that disk, whatever else is unread, and with room on every disk
-// watched nothing holds it: wherever the file lies has room.
+// that don't brings no second line. A file read on a short disk
+// holds the writer for that disk, whatever else is unread, and with
+// room on every disk watched nothing holds it, a fault met before a
+// file was found on each of them neither: wherever the file lies
+// has room.
 #[test]
 fn a_writer_whose_files_a_fault_of_the_moment_keeps_unread_stays_frozen_until_they_read() {
     static FIRST: AtomicBool = AtomicBool::new(true);
