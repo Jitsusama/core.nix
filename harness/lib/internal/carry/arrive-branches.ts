@@ -17,25 +17,25 @@
  * remote's branch, or a branch that differs from it only by case,
  * which a disk that folds case reads as the same file.
  *
- * The bundle is unpacked and each branch it lists named under names
- * of this arrival's own, aside, which claim nothing: put onto the
- * branches themselves it would move one that stands. It isn't
+ * The bundle is unpacked, and nothing it lists is named. It isn't
  * fetched from, since a fetch ends by walking every file of what the
  * tree already holds (settle-tree.ts); what that walk alone refused,
  * a bundle that leaves out a folder or a file its commits name, is
- * looked for among what its commits changed, before anything is
- * named. A bundle that isn't taken whole may still have left commits
- * in the tree, so a branch is then made only of a commit that was
- * here before the bundle was read: a branch is a name others trust
- * to be whole. A tree that keeps only part of its repository is
- * fetched into, as before.
+ * looked for among what the commits the done file names changed,
+ * each time a tree arrives: a commit being here says nothing of its
+ * files, and one an earlier arrival's bundle left is here too. Where
+ * something is lacking, a branch is made only of a commit that what
+ * the tree holds whole reaches: a branch is a name others trust to
+ * be whole. A tree that keeps only part of its repository rightly
+ * lacks files, and is fetched into, under names of this arrival's
+ * own, aside, which claim nothing.
  *
- * Once the branches are made the names of those made go, and the
- * name of each that wasn't made stays, holding what was carried of
- * it for as long as the tree stands, and is said. Git is given each
- * name only as a whole ref, never as a word of its own, so none
- * reads as an option, and runs by the git its tree was made with, on
- * whichever road that was.
+ * Once the branches are made, each that wasn't made and whose commit
+ * is here is named aside, holding what was carried of it for as long
+ * as the tree stands, and is said; no other name stays there. Git is
+ * given each name only as a whole ref, never as a word of its own,
+ * so none reads as an option, and runs by the git its tree was made
+ * with, on whichever road that was.
  *
  * Nothing here refuses the tree, which stands either way: a bundle
  * that hadn't come, one git can't take, a name git won't make and a
@@ -49,7 +49,8 @@
  * said in quotes they can't close, as its own.
  *
  * What it doesn't do: fetch a commit it lacks from origin; set a
- * branch's upstream; take a bundle that lands after it looked; or
+ * branch's upstream; take a bundle that lands after it looked; hold
+ * what it unpacks to a `fetch.fsckObjects` the person set; or
  * write anything where its tree was found standing in a room's shared
  * trees, which an arrival only reads. In a tree cut from a checkout
  * the branches are made in that checkout, whose branches the tree
@@ -185,19 +186,24 @@ async function broughtIn(
 	left: string[],
 ): Promise<string | undefined> {
 	const aside = `${ASIDE}${randomBytes(6).toString("hex")}/`;
-	// Read before the bundle is: one not taken whole may leave commits.
-	const before = bundle === undefined ? undefined : await hereOf(git, branches);
+	const part = await keepsPart(git);
 	const untaken =
-		bundle === undefined ? undefined : await taken(git, bundle, aside, whole);
+		bundle === undefined
+			? undefined
+			: await taken(git, bundle, part ? aside : undefined);
 	if (untaken !== undefined) left.push(untaken);
-	const sorted = await sortedOut(
-		git,
-		branches,
-		untaken === undefined ? undefined : before,
-	);
+	const short = part ? undefined : await foundShort(git, branches, whole);
+	if (short !== undefined) left.push(short.said);
+	const sorted = await sortedOut(git, branches, short?.reached);
 	if (typeof sorted === "string") {
+		const kept =
+			bundle === undefined || untaken !== undefined
+				? ""
+				: part
+					? ` What their bundle brought is kept under ${aside}, which claims nothing.`
+					: ` \`git fetch\` takes them from their bundle, kept at ${checkoutSaid(bundle)}.`;
 		left.push(
-			`None of its ${count(branches.length, "other local branch", "other local branches")} was made, since ${sentence(sorted)} What their bundle brought is kept under ${aside}, which claims nothing.`,
+			`None of its ${count(branches.length, "other local branch", "other local branches")} was made, since ${sentence(sorted)}${kept}`,
 		);
 		return undefined;
 	}
@@ -251,17 +257,17 @@ async function broughtIn(
 }
 
 /**
- * Unpacks the bundle at `bundle` and names each branch it lists under
- * `aside`, once all its commits name is found here; answers what to
- * say where it wasn't taken. Only a file of its own is given to git,
- * and within a time: what stands at a name a done file gives may be a
- * folder git would read as a repository, or a pipe it would wait on.
+ * Unpacks the bundle at `bundle`, naming nothing it lists; or, in a
+ * tree that keeps part of its repository, fetches its branches under
+ * `aside`. Answers what to say where it wasn't taken. Only a file of
+ * its own is given to git, and within a time: what stands at a name a
+ * done file gives may be a folder git would read as a repository, or
+ * a pipe it would wait on.
  */
 async function taken(
 	git: ViewGit,
 	bundle: string,
-	aside: string,
-	whole: readonly string[],
+	aside: string | undefined,
 ): Promise<string | undefined> {
 	let found: ReturnType<typeof lstatSync> | undefined;
 	try {
@@ -278,38 +284,51 @@ async function taken(
 	const untaken = (why: string) =>
 		`git couldn't take the bundle of its other branches, kept at ${checkoutSaid(bundle)}: ${quoted(why)}.`;
 	const timed = git.within(TAKING);
-	if (await keepsPart(git)) {
-		const fetched = await timed.run(
-			"fetch",
-			"-q",
-			"--no-tags",
-			bundle,
-			`+${HEADS}*:${aside}*`,
-		);
-		return fetched.code === 0 ? undefined : untaken(saidOf(fetched));
-	}
-	const unpacked = await timed.run("bundle", "unbundle", bundle);
-	if (unpacked.code !== 0) return untaken(saidOf(unpacked));
-	// Each line is a commit and the whole name it had: "<commit> <ref>".
-	const brought = unpacked.stdout.split("\n").flatMap((line) => {
-		const [, commit = "", branch = ""] = LISTED.exec(line) ?? [];
-		return branch === "" ? [] : [[aside + branch, commit] as const];
-	});
-	if (brought.length === 0) return undefined;
-	const lacks = await lacking(
-		git,
-		[...new Set(brought.map(([, commit]) => commit))],
-		whole,
-	);
-	if (lacks !== undefined) {
-		return `The bundle of its other branches, kept at ${checkoutSaid(bundle)}, wasn't taken whole, so a commit only it brought is counted as not here: ${quoted(lacks)}.`;
-	}
-	const unnamed = await setRefs(git, [], brought, "name what it brought");
-	return unnamed === undefined ? undefined : untaken(unnamed);
+	const took =
+		aside === undefined
+			? await timed.run("bundle", "unbundle", bundle)
+			: await timed.run(
+					"fetch",
+					"-q",
+					"--no-tags",
+					bundle,
+					`+${HEADS}*:${aside}*`,
+				);
+	return took.code === 0 ? undefined : untaken(saidOf(took));
 }
 
-/** A line of what unpacking a bundle lists that names a branch: its commit, then its name. */
-const LISTED = /^([0-9a-f]{40,64}) refs\/heads\/(\S+)$/;
+/**
+ * Looks through the commits `branches` stood at that are here, as far
+ * as `whole`, for a folder or a file one names that isn't here
+ * ({@link lacking}); answers nothing where each is whole, or what to
+ * say and which of them what the tree holds whole reaches, which lack
+ * nothing. Asked each time, whatever became of their bundle: a commit
+ * an earlier arrival's bundle left is here, and no more whole for it.
+ */
+async function foundShort(
+	git: ViewGit,
+	branches: readonly OtherBranch[],
+	whole: readonly string[],
+): Promise<
+	{ readonly said: string; readonly reached: ReadonlySet<string> } | undefined
+> {
+	const held = await hereOf(git, branches);
+	// Git's own word on why it couldn't say is the sorting's to give.
+	if (typeof held === "string") return undefined;
+	const heads = [...held].filter((commit) => commit !== "");
+	if (heads.length === 0) return undefined;
+	const lacks = await lacking(git, heads, whole);
+	if (lacks === undefined) return undefined;
+	const past = await git
+		.within(TAKING)
+		.run("rev-list", ...heads, "--not", ...whole);
+	// Where git can't say which are past what is whole, each counts as past it.
+	const unreached = new Set(past.code === 0 ? past.stdout.split("\n") : heads);
+	return {
+		said: `Not all its other branches' commits name is here, so a commit of theirs is counted as not here unless what the tree holds whole reaches it: ${quoted(lacks)}.`,
+		reached: new Set(heads.filter((commit) => !unreached.has(commit))),
+	};
+}
 
 /** Which of the commits `branches` stood at are here; or why git couldn't say. */
 async function hereOf(
@@ -348,14 +367,14 @@ interface Sorted {
 /**
  * Sorts `branches` by what stands in the tree; or why git couldn't
  * say. A commit counts as here only where `trusted` holds it, where
- * that is said: what was here before a bundle that wasn't taken whole.
+ * that is said: those found whole where not all were
+ * ({@link foundShort}).
  */
 async function sortedOut(
 	git: ViewGit,
 	branches: readonly OtherBranch[],
-	trusted?: ReadonlySet<string> | string,
+	trusted?: ReadonlySet<string>,
 ): Promise<Sorted | string> {
-	if (typeof trusted === "string") return trusted;
 	const listed = await git.run(
 		"for-each-ref",
 		"--format=%(objectname) %(refname)",
@@ -452,7 +471,7 @@ async function made(
 /**
  * Leaves under `aside` only a name for each of `keep`, the branches
  * not made whose carried commit is here, at that commit, removing the
- * rest a bundle's branches were named under; answers what to say of
+ * rest a bundle's branches were fetched under; answers what to say of
  * those kept, or of names it couldn't set, which hold their commits
  * here and claim nothing.
  */
@@ -473,7 +492,7 @@ async function keptAside(
 			? await setRefs(git, gone, [...wanted], "set them")
 			: saidOf(listed);
 	if (why !== undefined) {
-		return `The names their bundle was taken under, ${aside}, which claim nothing, couldn't be set to those of the branches not made: ${quoted(why)}.`;
+		return `The names under ${aside}, which claim nothing, couldn't be set to those of the branches not made: ${quoted(why)}.`;
 	}
 	return keep.length === 0
 		? undefined

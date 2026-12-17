@@ -517,6 +517,30 @@ describe("the other local branches of a tree that arrives", () => {
 		expect(await heldAside(here), "and no name is left aside").toBe("");
 	});
 
+	it("makes none and says where their bundle lies, for `git fetch` to take them from, where git can't read which branches stand", async () => {
+		const { origin, from } = await carriedWithBranches();
+		const tree = treeIn(from);
+		const here = await cloneAt(origin, join(folder(made, "here"), "app"));
+		const view = viewOf(here);
+
+		const came = await branchesArrive(
+			{
+				...view,
+				run: (...args) =>
+					args[0] === "for-each-ref"
+						? Promise.resolve({ code: 128, stdout: "", stderr: "fatal: no" })
+						: view.run(...args),
+			},
+			tree,
+			from,
+		);
+
+		expect(came).toEqual({
+			branchesLeft: `None of its 5 other local branches was made, since git couldn't read which branches stand here: "fatal: no". \`git fetch\` takes them from their bundle, kept at "${join(from, tree.others?.bundle ?? "-")}".`,
+		});
+		expect(await heldAside(here), "and nothing is named aside").toBe("");
+	});
+
 	it("makes no branch in a room's shared trees of a commit their bundle brought short", async () => {
 		const origin = await bareOrigin(made);
 		const room = await roomOf(made, origin);
