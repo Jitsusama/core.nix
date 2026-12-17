@@ -11,7 +11,7 @@ import {
 	symlinkSync,
 	writeFileSync,
 } from "node:fs";
-import { tmpdir } from "node:os";
+import os from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
@@ -24,7 +24,7 @@ import {
 let hyphae: string;
 
 beforeEach(() => {
-	hyphae = mkdtempSync(join(tmpdir(), "known-cell-"));
+	hyphae = mkdtempSync(join(os.tmpdir(), "known-cell-"));
 });
 
 afterEach(() => {
