@@ -13,23 +13,67 @@
 //! go when he answers that ask again and when its session asks it no
 //! more, and by no clock: an undelivered thing is not closed without
 //! his say (the person, 2026-12-17).
+//!
+//! They are kept whole, his own words being dropped for no count
+//! (VV0WMB, 2026-12-17): the answer they were is held whole while
+//! it is owed, in the same two places, and nothing here or in the
+//! launcher bounds what he types. The record says beside them that
+//! they are not cut (`answerWordsCut`, false), since a row lays
+//! them before him to send as his answer. A daemon from before this
+//! cut them at six hundred characters and said nothing of it, so
+//! words it handed over are served with no word of their cut, which
+//! a reader takes as not known to be whole.
 
-use serde_json::Value;
+use serde_json::{Value, json};
 
-/// The most of his words kept, in characters: what a row can lay
-/// before him to change, where a longer answer is one to write anew.
-const CUT_AT: usize = 600;
-
-/// `words` as they are kept: cut at `CUT_AT` characters, and none
-/// where they say nothing.
-pub(super) fn cut(words: &str) -> Option<String> {
-    (!words.trim().is_empty()).then(|| words.chars().take(CUT_AT).collect())
+/// His own words of an answer let go.
+#[derive(Clone, Debug, PartialEq)]
+pub(super) struct Words {
+    said: String,
+    /// Whether they are known to be all he typed: not so only of
+    /// words a daemon from before this handed over.
+    whole: bool,
 }
 
-/// His own words in `answer`, as they are kept once it is let go:
-/// none of an answer by a choice, which the row offers him still.
-pub(super) fn of(answer: Option<&Value>) -> Option<String> {
-    cut(answer?["other"].as_str()?)
+impl Words {
+    /// His own words in `answer`, whole, as they are kept once it
+    /// is let go: none of an answer by a choice, which the row
+    /// offers him still, and none of words that say nothing.
+    pub(super) fn of(answer: Option<&Value>) -> Option<Self> {
+        let said = answer?["other"].as_str()?;
+        (!said.trim().is_empty()).then(|| Self {
+            said: said.to_owned(),
+            whole: true,
+        })
+    }
+
+    /// The words the hand-over's entry `kept` bears, whole only
+    /// where it says so; none where it bears none.
+    pub(super) fn handed(kept: &Value) -> Option<Self> {
+        let said = kept["words"].as_str()?;
+        (!said.trim().is_empty()).then(|| Self {
+            said: said.to_owned(),
+            whole: kept["whole"] == true,
+        })
+    }
+
+    /// Says them on `entry`, one of the hand-over's, as `handed`
+    /// reads them.
+    pub(super) fn hand(&self, entry: &mut Value) {
+        entry["words"] = json!(self.said);
+        if self.whole {
+            entry["whole"] = json!(true);
+        }
+    }
+
+    /// Says them on `record`, the one served of their ask, and that
+    /// they are not cut where that is known.
+    pub(super) fn say(&self, record: &mut Value) {
+        record["answerWords"] = json!(self.said);
+        if self.whole {
+            record["answerWordsCut"] = json!(false);
+        }
+    }
 }
 
 #[cfg(test)]
@@ -87,6 +131,18 @@ mod tests {
                 .map(str::to_owned)
         };
         (said("answerWords"), said("answerRefused"))
+    }
+
+    /// What the one ask served of `made` bears of his words: the
+    /// words, and what it says of their cut, each none where the
+    /// record has no such key.
+    fn borne(kept: &Kept, made: &[Value]) -> (Option<Value>, Option<Value>) {
+        let shown = kept.standing(made.to_vec());
+        let said = |field: &str| {
+            let row = shown.first().filter(|_| shown.len() == 1)?;
+            row.get(field).cloned()
+        };
+        (said("answerWords"), said("answerWordsCut"))
     }
 
     /// An empty folder of the case `name`'s own.
@@ -165,17 +221,60 @@ mod tests {
         );
     }
 
-    /// What is laid before him is bounded: words longer than six
-    /// hundred characters come back cut there, at a character's end.
+    /// His own words are never dropped for a count (VV0WMB,
+    /// 2026-12-17): however long, they come back whole, and the
+    /// record says so. It says it both ways, a key left out reading
+    /// on this wire as a daemon from before the key (KP0L6A): so an
+    /// answer by a choice, which bears no words, bears no word of
+    /// their cut either.
     #[test]
-    fn his_words_let_go_come_back_cut_at_six_hundred_characters() {
-        let (kept, other) = let_go_in(&"é".repeat(700));
-        let (words, _) = says(&kept, &other);
+    fn his_words_let_go_come_back_whole_and_the_record_says_so() {
+        let long = "é".repeat(5_000);
+        let (kept, other) = let_go_in(&long);
+        let mut chose = Kept::default();
+        let _ = served(&mut chose, &[asks("SKIFF", AT, "aa")], Heard::Unheard, NOON);
+        let _ = served(&mut chose, &[], Heard::Unheard, NOON + 1);
+        let yes = json!({"want": format!("question@{AT}"), "value": "yes"});
+        assert!(
+            chose.answered("SKIFF", &yes, NOON + 2),
+            "his choice wasn't kept"
+        );
+        let _ = chose.heard(&other, |_| Heard::Unheard, NOON + 3);
+        let (words, cut) = borne(&kept, &other);
         assert_eq!(
-            words.map(|words| (words.chars().count(), words.chars().all(|one| one == 'é'))),
-            Some((600, true)),
-            "seven hundred characters of his let go as (how many the ask standing again \
-             bears, whether each is one he typed)"
+            (words == Some(json!(long)), cut, borne(&chose, &other)),
+            (true, Some(json!(false)), (None, None)),
+            "five thousand characters of his let go as (whether the ask standing again \
+             bears them all, what it says of their cut), and a choice let go as (the \
+             words its ask bears, what it says of their cut)"
+        );
+    }
+
+    /// Past a start his words are whole where this daemon handed
+    /// them over, and the record says so. Words a daemon from before
+    /// this handed over, which cut them at six hundred characters
+    /// and said nothing of it, are laid back as not known to be
+    /// whole: the record bears them and no word of their cut, never
+    /// a «whole» nobody can stand behind.
+    #[test]
+    fn words_handed_over_say_they_are_whole_only_where_the_hand_over_did() {
+        let (mut kept, other) = let_go_in(WORDS);
+        let said = kept.answers_said();
+        let mut earlier = said.clone();
+        if let Some(one) = earlier["answers"].get_mut(0).and_then(Value::as_object_mut) {
+            one.remove("whole");
+        }
+        let path = scratch("whole").join(FILE);
+        kept.write(&path).expect("the asks written");
+        let after = |answers: &Value| borne(&Kept::read_with(&path, Some(answers)).0, &other);
+        assert_eq!(
+            (after(&said), after(&earlier)),
+            (
+                (Some(json!(WORDS)), Some(json!(false))),
+                (Some(json!(WORDS)), None)
+            ),
+            "his words past a start, handed over by this daemon and by one from before \
+             it, each as (the words the ask bears, what it says of their cut)"
         );
     }
 

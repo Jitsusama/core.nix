@@ -146,7 +146,7 @@ impl Kept {
                     said["taken"] = json!(one.taken);
                     said["answer"] = answer.clone();
                 } else {
-                    said["words"] = json!(one.lost_words.as_ref()?);
+                    one.lost_words.as_ref()?.hand(&mut said);
                 }
                 Some(said)
             })
@@ -168,7 +168,7 @@ pub(super) fn given_back(read: &mut [(Stood, bool)], said: Option<&Value>) -> Op
         .map_or(&[][..], Vec::as_slice);
     let mut dropped = 0_usize;
     for kept in answers {
-        let words = kept["words"].as_str().and_then(let_words::cut);
+        let words = let_words::Words::handed(kept);
         let its = |(one, _): &&mut (Stood, bool)| {
             one.answer.is_none()
                 && (words.is_none() || one.lost_why.is_some() && one.lost_words.is_none())

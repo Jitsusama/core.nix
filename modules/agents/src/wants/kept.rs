@@ -233,7 +233,7 @@ struct Stood {
     lost_why: Option<String>,
     /// His own words of that answer, for the ask to lay before him
     /// again (`let_words.rs`); none where he answered by a choice.
-    lost_words: Option<String>,
+    lost_words: Option<let_words::Words>,
     /// How handing his answer again stands.
     handing: let_go::Handing,
     /// Which way that answer is in the node's hands, how it went not
@@ -4049,6 +4049,7 @@ mod tests {
         let on = served(&mut kept, &said, Heard::Without, NOON + 2_000);
         let mut back = let_go_at(line, NOON + 2, "no session takes it");
         back["answerWords"] = json!("the blue key");
+        back["answerWordsCut"] = json!(false);
         assert_eq!(
             on,
             vec![back],
@@ -4138,6 +4139,7 @@ mod tests {
         // under what its session really asks, his to send or not.
         let mut marked = let_go_at(real, NOON + 2, let_go::REWORDED);
         marked["answerWords"] = json!("the blue key");
+        marked["answerWordsCut"] = json!(false);
         assert_eq!(
             (kept.to_give(NOON + 1_000).len(), back),
             (0, vec![marked]),
