@@ -268,7 +268,14 @@ node answers what it laid (`surface`, `at`, `typed`), once for a
 steer, or nothing. What the answer is read as:
 
 - **A vouch**: the steer is his, and carries what the node laid as
-  `asked`, which is never read from the file.
+  `asked`, which is never read from the file. An answer so read is
+  said in the log once a file, as `mesh-answer-vouched`: which node
+  vouched it (`link`, a worker's on the session's link, or `socket`,
+  this machine's own), the `at` and `surface` that node proved, no
+  surface where it proved his own login, and the `talk` the answer
+  names; never what it answered. So a pick taken as his is read from
+  an entry, not from the log's silence. It says the answer was read
+  as his, not which ask took it.
 - **Nothing**, from a node that knows the word: its words reach the
   session under the harness's header, as a writer's nobody vouches
   for, and its act is not taken; the session is told which act lay
