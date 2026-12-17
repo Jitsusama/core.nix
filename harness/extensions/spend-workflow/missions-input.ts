@@ -31,13 +31,17 @@ import {
 	type ShareRead,
 	shareQuestChanges,
 } from "../../lib/mesh/looks/changes-shared.ts";
+import { groundsOf, isCodeGround } from "../../lib/mesh/looks/grounds.ts";
+import { machineAsked } from "../../lib/mesh/looks/machine-held.ts";
 import {
 	changesKeptHere,
 	dueToAsk,
 	keepStands,
+	landingsOf,
 	type OwnChange,
 	ownChanges,
 	ownQueryFor,
+	repositoryOf,
 	saidStands,
 	standsFrom,
 } from "../../lib/mesh/looks/own-landed.ts";
@@ -46,12 +50,7 @@ import {
 	type MachineHeld,
 	machinesReadOn,
 } from "../../lib/mesh/looks/reach-read.ts";
-import {
-	type RunGh,
-	type Trunk,
-	trunkHeldBy,
-	unansweredOf,
-} from "../../lib/mesh/looks/trunk-held.ts";
+import type { RunGh, Trunk } from "../../lib/mesh/looks/trunk-held.ts";
 import { trunksOf } from "../../lib/mesh/looks/undelivered.ts";
 import {
 	dayCounted,
@@ -81,7 +80,8 @@ export interface MissionsSources {
 	readonly trunkHeld: string;
 	/**
 	 * The machines that say what they are built from, as the node told
-	 * them; undefined where no node answered.
+	 * them, each with the code its living sessions run
+	 * (lib/mesh/code-run.ts); undefined where no node answered.
 	 */
 	readonly built: readonly BuiltFrom[] | undefined;
 	/** Runs `gh`; one that answers nothing asks no host. */
@@ -287,24 +287,13 @@ async function heldBy(
 	sources: MissionsSources,
 	trunks: readonly Trunk[],
 ): Promise<MachineHeld[]> {
-	const built = sources.built ?? [];
-	const held = await Promise.all(
-		built.map((one) =>
-			trunkHeldBy(
-				sources.trunkHeld,
-				one.commit,
-				trunks,
-				sources.gh,
-				sources.now,
+	const { trunkHeld, gh, now } = sources;
+	return heldReadOn(
+		await Promise.all(
+			(sources.built ?? []).map((one) =>
+				machineAsked(trunkHeld, one, trunks, gh, now),
 			),
 		),
-	);
-	return heldReadOn(
-		built.map((one, at) => ({
-			machine: one.machine,
-			held: held[at] ?? [],
-			unanswered: unansweredOf(sources.trunkHeld, one.commit, trunks),
-		})),
 	);
 }
 
@@ -353,10 +342,18 @@ export async function gatherMissions(
 	const trunks = trunksOf(all);
 	const machines = await heldBy(sources, trunks);
 	const held = machines.flatMap((one) => one.held);
-	const reach = machinesReadOn(
-		machines,
-		new Set(trunks.map((one) => one.repository)),
+	const grounds = new Set(
+		landingsOf(all).flatMap(({ change }) =>
+			groundsOf(repositoryOf(change.url), change.stands?.moves),
+		),
 	);
+	const reach = machinesReadOn(machines, grounds);
+	// Said only where a landing is held against the harness's code.
+	const running = [...grounds].some(isCodeGround)
+		? machines.flatMap(({ machine, running: code = [] }) =>
+				code.map((one) => ({ machine, ...one })),
+			)
+		: undefined;
 	const unnamed = spend.find((one) => one.quest === null);
 	return {
 		now: sources.now,
@@ -377,5 +374,6 @@ export async function gatherMissions(
 		})),
 		held,
 		...(reach ? { reach } : {}),
+		...(running ? { running } : {}),
 	};
 }

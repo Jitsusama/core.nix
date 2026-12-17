@@ -8,6 +8,7 @@ import { chmodSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { codeGround } from "../../../../lib/mesh/looks/grounds.ts";
 import { saidElsewhereBeside } from "../../../../lib/mesh/looks/own-changes.ts";
 import {
 	ownChanges,
@@ -214,6 +215,86 @@ describe("what of a quest's landings is undelivered", () => {
 	});
 });
 
+describe("what of a quest's changes to the harness is undelivered", () => {
+	/** A change to the harness alone, merged onto main at `at`. */
+	const code = (at: number) => ({ ...merged(at), moves: "code" }) as const;
+
+	/** Kestrel, its system holding the widgets as of `system` and its living sessions' code as of `run`. */
+	const running = (system: number, run?: number): MachineHeld => ({
+		machine: "kestrel",
+		held: [
+			{ repository: WIDGETS, made: system },
+			...(run === undefined
+				? []
+				: [{ repository: codeGround(WIDGETS), made: run }]),
+		],
+		unanswered: [],
+	});
+
+	// The conclude held on a change every session on the laptop ran.
+	it("holds nothing on one a living session's code holds, though the system doesn't", () => {
+		standing(pull(1), code(NOON - 10 * MINUTE));
+
+		expect(
+			undeliveredOf(kept(), [running(NOON - 60 * MINUTE, NOON - 5 * MINUTE)]),
+			"with the code ahead of the system",
+		).toEqual({
+			notOn: [],
+			unread: 0,
+			landed: 1,
+			machines: { read: ["kestrel"], unknown: [] },
+		});
+	});
+
+	it("names one the system holds and no living session's code does, with the machine", () => {
+		standing(pull(1), code(NOON - 10 * MINUTE));
+
+		expect(
+			undeliveredOf(kept(), [running(NOON, NOON - 60 * MINUTE)]).notOn,
+			"with the system ahead of the code",
+		).toEqual([{ url: pull(1), machines: ["kestrel"], nowhere: true }]);
+	});
+
+	it("counts one as unread where no living session says its code, and holds on nothing", () => {
+		standing(pull(1), code(NOON - 10 * MINUTE));
+
+		expect(
+			undeliveredOf(kept(), [running(NOON - 60 * MINUTE)]),
+			"with no code said and the system behind",
+		).toEqual({
+			notOn: [],
+			unread: 1,
+			landed: 1,
+			machines: { read: [], unknown: ["kestrel"] },
+		});
+	});
+
+	it("names one that moved both where either is behind, and counts it unread where only the code is not known", () => {
+		standing(pull(1), { ...merged(NOON - 10 * MINUTE), moves: "both" });
+		const of = (machine: MachineHeld) => {
+			const { notOn, unread } = undeliveredOf(kept(), [machine]);
+			return [notOn.map((one) => one.machines), unread];
+		};
+
+		expect(
+			[
+				of(running(NOON, NOON)),
+				of(running(NOON, NOON - 60 * MINUTE)),
+				of(running(NOON - 60 * MINUTE, NOON)),
+				of(running(NOON)),
+				of(running(NOON - 60 * MINUTE)),
+			],
+			"both hold it; the code behind; the system behind; no code said; no code said and the system behind",
+		).toEqual([
+			[[], 0],
+			[[["kestrel"]], 0],
+			[[["kestrel"]], 0],
+			[[], 1],
+			[[["kestrel"]], 0],
+		]);
+	});
+});
+
 describe("asking what each machine holds", () => {
 	it("asks nobody for a quest with nothing on trunk", async () => {
 		standing(pull(1), { state: "open" });
@@ -312,8 +393,8 @@ describe("how the undelivered are said", () => {
 	it("says the unread as a merge and no more, and nothing where there are none", () => {
 		expect([unreadSaid(0), unreadSaid(1), unreadSaid(2)]).toEqual([
 			undefined,
-			"Whether 1 change it merged is on a machine of the person's could not be read here: no machine of theirs says a build that holds its repository, so a merge is all that is known of it.",
-			"Whether 2 changes it merged are on a machine of the person's could not be read here: no machine of theirs says a build that holds their repository, so a merge is all that is known of them.",
+			"Whether 1 change it merged is on a machine of the person's could not be read here: no machine of theirs says a build, and no living session there says code, that holds its repository, so a merge is all that is known of it.",
+			"Whether 2 changes it merged are on a machine of the person's could not be read here: no machine of theirs says a build, and no living session there says code, that holds their repository, so a merge is all that is known of them.",
 		]);
 	});
 });

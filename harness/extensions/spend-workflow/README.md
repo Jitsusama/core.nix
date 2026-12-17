@@ -104,6 +104,16 @@ when that was made, asked once a commit and kept
 a change in a repository no machine is built from, a host that gave no
 time, a node that didn't answer.
 
+The harness is laid apart from a machine's system, so a change is held
+against what it moved (`lib/mesh/looks/grounds.ts`). One that moved
+only `harness/` is live once a living session on a machine he works at
+runs a harness built from a commit that holds it, as the sessions'
+presences say (`lib/mesh/code-run.ts`); a parked session counts for
+nothing, and where no living session there says its code the change is
+not known. One that moved none of it is held against the system, as
+above. One that also moved the system, or whose files couldn't be read
+whole, is live when both hold it. The head names the code each machine runs.
+
 The report says what it can't see rather than leaving a row to read as
 whole:
 

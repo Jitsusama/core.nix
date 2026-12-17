@@ -52,6 +52,8 @@ import type { QuestFrontMatter } from "../quest/index.ts";
 import { FROM_PERSON, isAddress, questAddress } from "./address.ts";
 import type { BuiltFrom } from "./built-from.ts";
 import { isCurrent, type Lease } from "./lease.ts";
+import { groundsOf } from "./looks/grounds.ts";
+import { machineKept } from "./looks/machine-held.ts";
 import {
 	landingsOf,
 	type OwnChange,
@@ -64,7 +66,7 @@ import {
 	type MachineHeld,
 	machinesReadOn,
 } from "./looks/reach-read.ts";
-import { keptOfCommit, type Trunk, unansweredOf } from "./looks/trunk-held.ts";
+import type { Trunk } from "./looks/trunk-held.ts";
 import { trunksOf, undeliveredOf } from "./looks/undelivered.ts";
 import type { Message } from "./message.ts";
 import {
@@ -152,7 +154,10 @@ function changesOf(dir: string, quest: string): OwnChange[] {
 export interface ReachKept {
 	/** The folder of what each commit holds of each trunk (looks/trunk-held.ts). */
 	readonly trunkHeld: string;
-	/** The machines that say what they are built from (built-from.ts). */
+	/**
+	 * The machines that say what they are built from (built-from.ts),
+	 * each with the code its living sessions run (code-run.ts).
+	 */
 	readonly built: readonly BuiltFrom[];
 }
 
@@ -164,11 +169,7 @@ function machinesKept(
 	reach: ReachKept,
 	trunks: readonly Trunk[],
 ): MachineHeld[] {
-	return reach.built.map(({ machine, commit }) => ({
-		machine,
-		held: keptOfCommit(reach.trunkHeld, commit).held,
-		unanswered: unansweredOf(reach.trunkHeld, commit, trunks),
-	}));
+	return reach.built.map((one) => machineKept(reach.trunkHeld, one, trunks));
 }
 
 /**
@@ -191,7 +192,9 @@ function reachOf(
 		since,
 	);
 	const landedOn = new Set(
-		landingsOf(changes).map((landing) => repositoryOf(landing.change.url)),
+		landingsOf(changes).flatMap(({ change }) =>
+			groundsOf(repositoryOf(change.url), change.stands?.moves),
+		),
 	);
 	const read = machinesReadOn(readBy, landedOn);
 	return read ? { landed, machines: read } : { landed };

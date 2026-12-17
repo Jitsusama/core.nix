@@ -40,6 +40,7 @@ import {
 	tallyOf,
 	UNANSWERED_WAIT_MS,
 } from "../../../../lib/mesh/looks/own-landed.ts";
+import { mergedOnTrunk } from "../../../support/kept-changes.ts";
 
 const QUEST = "QEST-20261201-ABC123";
 const NOON = Date.parse("2026-12-08T12:00:00Z");
@@ -146,11 +147,7 @@ describe("what is asked of next", () => {
 
 	it("never asks again of one merged onto trunk", () => {
 		keepProposed(dir, QUEST, [pull(1)]);
-		keepStands(change(pull(1)), {
-			state: "merged",
-			readAt: NOON,
-			onTrunk: true,
-		});
+		keepStands(change(pull(1)), mergedOnTrunk(NOON));
 
 		expect(dueToAsk(kept(), NOON + 30 * 24 * 60 * MINUTE)).toEqual({
 			pulls: [],
@@ -287,7 +284,7 @@ describe("GitHub's word of a quest's pull requests", () => {
 		]);
 
 		expect(query).toContain(
-			'p0: repository(owner: "acme", name: "widgets") { owner { login } defaultBranchRef { name } pullRequest(number: 7) { state mergedAt baseRefName headRefName title author { login } mergeCommit { oid message parents { totalCount } } } }',
+			'p0: repository(owner: "acme", name: "widgets") { owner { login } defaultBranchRef { name } pullRequest(number: 7) { state mergedAt baseRefName headRefName title author { login } mergeCommit { oid message parents { totalCount } } changedFiles files(first: 100) { nodes { path } } } }',
 		);
 		expect(query).toContain('p1: repository(owner: "acme", name: "gears")');
 	});
@@ -302,6 +299,8 @@ describe("GitHub's word of a quest's pull requests", () => {
 						mergedAt: "2026-12-08T11:30:00Z",
 						baseRefName: "main",
 						headRefName: "someone/a-change",
+						changedFiles: 1,
+						files: { nodes: [{ path: "harness/lib/a.ts" }] },
 					},
 				},
 			},
@@ -316,6 +315,7 @@ describe("GitHub's word of a quest's pull requests", () => {
 				base: "main",
 				head: "someone/a-change",
 				mergeRead: true,
+				moves: "code",
 			},
 		]);
 	});
@@ -382,6 +382,7 @@ describe("another host's word of a change", () => {
 			base: "main",
 			head: "someone/a",
 			mergeRead: true,
+			moves: "both",
 		});
 	});
 
@@ -390,6 +391,7 @@ describe("another host's word of a change", () => {
 			state: "merged",
 			readAt: NOON,
 			mergeRead: true,
+			moves: "both",
 		});
 	});
 
@@ -542,6 +544,7 @@ describe("an answer that comes late", () => {
 		readAt: NOON + MINUTE,
 		mergedAt: NOON + 30_000,
 		onTrunk: true,
+		moves: "system",
 	};
 
 	// An ask in flight as the change merged answered open after the
@@ -736,11 +739,7 @@ describe("a change merged beneath another", () => {
 describe("a quest's record read again and again", () => {
 	it("reads a settled change from disk once", () => {
 		keepProposed(dir, QUEST, [pull(1), pull(2)]);
-		keepStands(change(pull(1)), {
-			state: "merged",
-			readAt: NOON,
-			onTrunk: true,
-		});
+		keepStands(change(pull(1)), mergedOnTrunk(NOON - 2 * 60 * MINUTE));
 		keepStands(change(pull(2)), { state: "open", readAt: NOON });
 		const state = (url: string) =>
 			change(url).file.replace(/\.json$/, ".state");

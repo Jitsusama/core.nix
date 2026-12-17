@@ -45,6 +45,7 @@
  * live is falling; the window's own figures move too slowly to say.
  */
 
+import { isCodeGround } from "../../lib/mesh/looks/grounds.ts";
 import {
 	type OwnChange,
 	repositoryOf,
@@ -55,6 +56,7 @@ import {
 	type TrunkHeld,
 } from "../../lib/mesh/looks/reach.ts";
 import {
+	type CodeHeld,
 	type ReachRead,
 	reachReadSaid,
 } from "../../lib/mesh/looks/reach-read.ts";
@@ -191,6 +193,13 @@ export interface MissionsInput {
 	 * not be; nothing where there is no landing or no machine.
 	 */
 	readonly reach?: ReachRead;
+	/**
+	 * The harness code each machine's living sessions run, where a
+	 * landing is held against it: empty where no living session says
+	 * any, and left out where no landing is held against the harness's
+	 * code.
+	 */
+	readonly running?: readonly (CodeHeld & { readonly machine: string })[];
 }
 
 /** A landing as a row names it. */
@@ -407,16 +416,21 @@ function heldSaid(input: MissionsInput): string[] {
 			"  no machine says what it is built from, so every landing is not known",
 		];
 	}
-	const read = input.reach?.read;
+	// Where every landing is held against the harness's code and no
+	// machine says any, none is read on, and the builds still stand.
+	const read = input.reach?.read.length ? input.reach.read : undefined;
 	const machines = input.built
 		.filter((one) => read === undefined || read.includes(one.machine))
 		.map(
 			(one) =>
 				`${one.machine} (commit ${one.commit.slice(0, 8)}, run since ${minuteOf(one.since)})`,
 		);
-	const points = input.held.map(
-		(one) => `${one.repository.split("/").at(-1)} as of ${minuteOf(one.made)}`,
-	);
+	const points = input.held
+		.filter((one) => !isCodeGround(one.repository))
+		.map(
+			(one) =>
+				`${one.repository.split("/").at(-1)} as of ${minuteOf(one.made)}`,
+		);
 	const reach = reachReadSaid(input.reach, true);
 	return [
 		...(points.length > 0 && machines.length > 0
@@ -427,7 +441,29 @@ function heldSaid(input: MissionsInput): string[] {
 			: [
 					"  the host of no landing here knows the commit a machine is built from, or it couldn't be asked: every landing is not known",
 				]),
+		...runningSaid(input.running),
 		...(reach === "" ? [] : [`  ${reach}`]),
+	];
+}
+
+/**
+ * What a change to the harness is held against, as the head says it:
+ * the code each machine's living sessions run, or that none says
+ * any. Nothing where no landing is held against the harness's code.
+ */
+function runningSaid(running: MissionsInput["running"]): string[] {
+	if (running === undefined) return [];
+	if (running.length === 0) {
+		return [
+			"  harness: no living session on those machines says the code it runs, so whether a change to the harness is live is not known",
+		];
+	}
+	const code = running.map(
+		(one) =>
+			`${one.machine} (commit ${one.commit.slice(0, 8)}, loaded since ${minuteOf(one.loaded)}, ${one.repository.split("/").at(-1)} as of ${minuteOf(one.made)})`,
+	);
+	return [
+		`  harness: a change to the harness alone is live once a living session runs it, on ${code.join(" and ")}; one that also moved the system is live when both hold it`,
 	];
 }
 

@@ -34,10 +34,20 @@
  * on the one machine that was read. What was read on and what was
  * not is kept beside the changes (reach-read.ts), so the seal says it
  * in the words a session's own reading does.
+ *
+ * A change is held against a ground by what it moved (grounds.ts):
+ * the machine's system, the harness code its living sessions run, or
+ * both. On each a machine holds it, is behind, gave no answer or has
+ * no point at all, as above; a change is not on a machine that is
+ * behind on any ground it is held against, and one a ground of whose
+ * no machine holds a point of is not known, and could not be read.
  */
 
 import { count } from "../../ui/count.ts";
-import { type BuiltFrom, builtFromAt } from "../built-from.ts";
+import type { BuiltFrom } from "../built-from.ts";
+import { machinesRunAt } from "../code-run.ts";
+import { groundsOf } from "./grounds.ts";
+import { machineAsked } from "./machine-held.ts";
 import {
 	landingsOf,
 	type OwnChange,
@@ -49,13 +59,7 @@ import {
 	machinesReadOn,
 	type ReachRead,
 } from "./reach-read.ts";
-import {
-	type RunGh,
-	type Trunk,
-	trunkHeldBy,
-	trunkHeldDir,
-	unansweredOf,
-} from "./trunk-held.ts";
+import { type RunGh, type Trunk, trunkHeldDir } from "./trunk-held.ts";
 import { refOf } from "./untold.ts";
 
 /** The most changes named in the one phrase; the rest are counted. */
@@ -89,7 +93,10 @@ export interface Undelivered {
 export interface ReachAsks {
 	/** The folder of what each commit holds of each trunk (trunk-held.ts). */
 	readonly trunkHeld: string;
-	/** The machines that say what they are built from; nothing where no node answers. */
+	/**
+	 * The machines that say what they are built from, each with the
+	 * code its living sessions run; nothing where no node answers.
+	 */
 	readonly built: () => Promise<readonly BuiltFrom[] | undefined>;
 	/** Runs `gh`; one that answers nothing asks no host. */
 	readonly gh: RunGh;
@@ -97,11 +104,12 @@ export interface ReachAsks {
 }
 
 /**
- * What is asked on this machine: its own node, the folder it keeps
- * what each commit holds in, and the host through `gh`.
+ * What is asked on this machine: its own node and the presences it
+ * keeps, the folder it keeps what each commit holds in, and the host
+ * through `gh`.
  */
 export function reachAsksHere(gh: RunGh, now: number): ReachAsks {
-	return { trunkHeld: trunkHeldDir(), built: () => builtFromAt(), gh, now };
+	return { trunkHeld: trunkHeldDir(), built: () => machinesRunAt(), gh, now };
 }
 
 /** The trunks the landings among `changes` are on, each repository once. */
@@ -132,18 +140,24 @@ export async function machinesHeld(
 	const built = await asks.built().catch(() => undefined);
 	if (built === undefined) return undefined;
 	return Promise.all(
-		built.map(async ({ machine, commit }) => ({
-			machine,
-			held: await trunkHeldBy(
-				asks.trunkHeld,
-				commit,
-				trunks,
-				asks.gh,
-				asks.now,
-			),
-			unanswered: unansweredOf(asks.trunkHeld, commit, trunks),
-		})),
+		built.map((one) =>
+			machineAsked(asks.trunkHeld, one, trunks, asks.gh, asks.now),
+		),
 	);
+}
+
+/** The machines that hold a point on `ground`, each with the oldest it holds. */
+function holdersOf(
+	machines: readonly MachineHeld[],
+	ground: string,
+): { machine: string; made: number }[] {
+	return machines.flatMap(({ machine, held }) => {
+		const made = held
+			.filter((one) => one.repository === ground)
+			.map((one) => one.made)
+			.filter(Number.isFinite);
+		return made.length === 0 ? [] : [{ machine, made: Math.min(...made) }];
+	});
 }
 
 /**
@@ -165,40 +179,40 @@ export function undeliveredOf(
 	const notOn: NotOn[] = [];
 	let unread = 0;
 	const landings = landingsOf(changes).filter(({ at }) => at >= since);
+	const all = machines ?? [];
+	const grounds = (landing: (typeof landings)[number]) =>
+		groundsOf(repositoryOf(landing.change.url), landing.change.stands?.moves);
 	for (const landing of landings) {
-		const repository = repositoryOf(landing.change.url);
-		const holders = (machines ?? []).flatMap(({ machine, held }) => {
-			const made = held
-				.filter((one) => one.repository === repository)
-				.map((one) => one.made)
-				.filter(Number.isFinite);
-			return made.length === 0 ? [] : [{ machine, made: Math.min(...made) }];
+		const on = grounds(landing).map((ground) => {
+			const holders = holdersOf(all, ground);
+			return {
+				holders: holders.map(({ machine }) => machine),
+				behind: holders
+					.filter(({ made }) => landing.at > made)
+					.map(({ machine }) => machine),
+				waiting: all
+					.filter(({ unanswered }) => unanswered.includes(ground))
+					.map(({ machine }) => machine),
+			};
 		});
-		if (holders.length === 0) {
+		const behind = new Set(on.flatMap((one) => one.behind));
+		if (behind.size === 0 && on.some((one) => one.holders.length === 0)) {
 			unread += 1;
 			continue;
 		}
-		const behind = holders
-			.filter(({ made }) => landing.at > made)
-			.map(({ machine }) => machine);
 		const without = [
-			...behind,
-			...(machines ?? [])
-				.filter(({ unanswered }) => unanswered.includes(repository))
-				.map(({ machine }) => machine),
+			...new Set([...behind, ...on.flatMap((one) => one.waiting)]),
 		];
 		if (without.length > 0) {
+			const holders = new Set(on.flatMap((one) => one.holders));
 			notOn.push({
 				url: landing.change.url,
 				machines: without,
-				nowhere: behind.length === holders.length,
+				nowhere: behind.size === holders.size,
 			});
 		}
 	}
-	const machinesRead = machinesReadOn(
-		machines ?? [],
-		new Set(landings.map((landing) => repositoryOf(landing.change.url))),
-	);
+	const machinesRead = machinesReadOn(all, new Set(landings.flatMap(grounds)));
 	return {
 		notOn,
 		unread,
@@ -267,9 +281,10 @@ export function notOnSaid(
 
 /**
  * The one line for `unread` changes on trunk that no machine could be
- * held against: nothing where there are none.
+ * held against, by its build or by the code its living sessions run:
+ * nothing where there are none.
  */
 export function unreadSaid(unread: number): string | undefined {
 	if (!(unread > 0)) return undefined;
-	return `Whether ${count(unread, "change")} it merged ${unread === 1 ? "is" : "are"} on a machine of the person's could not be read here: no machine of theirs says a build that holds ${unread === 1 ? "its" : "their"} repository, so a merge is all that is known of ${unread === 1 ? "it" : "them"}.`;
+	return `Whether ${count(unread, "change")} it merged ${unread === 1 ? "is" : "are"} on a machine of the person's could not be read here: no machine of theirs says a build, and no living session there says code, that holds ${unread === 1 ? "its" : "their"} repository, so a merge is all that is known of ${unread === 1 ? "it" : "them"}.`;
 }

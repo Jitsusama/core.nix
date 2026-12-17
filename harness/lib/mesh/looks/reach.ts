@@ -17,13 +17,18 @@
  * merged before the point was made, since it merged no later than it
  * was read so.
  *
- * Two things read too soon and are left. A change that was merged
- * and then undone by a later merge reads as reached once the machine
- * holds both. And a machine's system holding a merge is not every
- * program on it running it: a session runs the harness it started
- * with until it reloads.
+ * A machine's system holding a merge is not every program on it
+ * running it: a session runs the harness it started with until it
+ * reloads. So a landing is held against a ground by what it moved
+ * (grounds.ts): the system's, the code its machine's living sessions
+ * run, or both, and it is reached once every one of them holds it.
+ *
+ * One thing reads too soon and is left. A change that was merged and
+ * then undone by a later merge reads as reached once the machine
+ * holds both.
  */
 
+import { groundsOf } from "./grounds.ts";
 import {
 	landingsOf,
 	type OnTrunk,
@@ -31,9 +36,14 @@ import {
 	repositoryOf,
 } from "./own-landed.ts";
 
-/** The newest point of a repository's trunk that a machine's build holds. */
+/** The newest point of a repository's trunk that a machine holds on one ground. */
 export interface TrunkHeld {
-	/** The repository, as a change's URL names it (own-landed.ts). */
+	/**
+	 * The ground: the repository, as a change's URL names it
+	 * (own-landed.ts), for what the machine's system holds, or the
+	 * harness's code in it for what its living sessions run
+	 * (grounds.ts).
+	 */
 	readonly repository: string;
 	/** When that point of trunk was made, in milliseconds. */
 	readonly made: number;
@@ -69,17 +79,31 @@ function oldestHeld(held: readonly TrunkHeld[]): ReadonlyMap<string, number> {
 	return oldest;
 }
 
-/** How far `landing` has come, by the point its repository's trunk is held at. */
-function reachOf(landing: OnTrunk, made: number | undefined): Reach {
+/** How far `landing` has come on one ground, by the point its trunk is held at there. */
+function reachOn(landing: OnTrunk, made: number | undefined): Reach {
 	if (made === undefined) return "unknown";
 	if (landing.at <= made) return "reached";
 	return landing.seen ? "unknown" : "merged-only";
 }
 
 /**
+ * How far `landing` has come over every ground it is held against:
+ * reached where each holds it, merged only where one is known not
+ * to, and else not known.
+ */
+function reachOf(landing: OnTrunk, oldest: ReadonlyMap<string, number>): Reach {
+	const { url, stands } = landing.change;
+	const on = groundsOf(repositoryOf(url), stands?.moves).map((ground) =>
+		reachOn(landing, oldest.get(ground)),
+	);
+	if (on.includes("merged-only")) return "merged-only";
+	return on.includes("unknown") ? "unknown" : "reached";
+}
+
+/**
  * Each of `changes` kept as on trunk (own-landed.ts), with how far it
- * has come by what the machines' builds hold of each repository's
- * trunk, `held`. With nothing held, every landing is not known.
+ * has come by what the machines hold of each ground's trunk, `held`.
+ * With nothing held, every landing is not known.
  */
 export function landingsReached(
 	changes: readonly OwnChange[],
@@ -88,7 +112,7 @@ export function landingsReached(
 	const oldest = oldestHeld(held);
 	return landingsOf(changes).map((landing) => ({
 		...landing,
-		reach: reachOf(landing, oldest.get(repositoryOf(landing.change.url))),
+		reach: reachOf(landing, oldest),
 	}));
 }
 

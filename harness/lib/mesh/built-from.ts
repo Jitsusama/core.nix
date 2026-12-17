@@ -33,6 +33,14 @@ const BUILT_PATIENCE_MS = 5_000;
 /** A commit as a node says one: git's forty or sixty-four of hex. */
 const COMMIT = /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/;
 
+/** One commit of the harness that sessions living on a machine run. */
+export interface CodeRun {
+	/** The commit the code was built from, whole. */
+	readonly commit: string;
+	/** When the first of them loaded it, in milliseconds. */
+	readonly loaded: number;
+}
+
 /** A machine that says what it is built from. */
 export interface BuiltFrom {
 	readonly machine: string;
@@ -40,6 +48,12 @@ export interface BuiltFrom {
 	readonly commit: string;
 	/** When it first ran a system of that commit, in milliseconds. */
 	readonly since: number;
+	/**
+	 * The harness code its living sessions run, which no node says and
+	 * a reader of presences adds (code-run.ts): missing where none of
+	 * them says a commit.
+	 */
+	readonly code?: readonly CodeRun[];
 }
 
 /**

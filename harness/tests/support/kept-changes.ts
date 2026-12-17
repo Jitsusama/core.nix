@@ -37,7 +37,10 @@ export function pullOfWidgets(number: number): string {
 	return `https://github.com/acme/widgets/pull/${number}`;
 }
 
-/** A standing merged onto trunk at `at`, read an hour later. */
+/**
+ * A standing merged onto trunk at `at`, read an hour later, of a change
+ * that moved none of the harness's code.
+ */
 export function mergedOnTrunk(at: number, title?: string): Stands {
 	return {
 		state: "merged",
@@ -45,6 +48,7 @@ export function mergedOnTrunk(at: number, title?: string): Stands {
 		mergedAt: at,
 		onTrunk: true,
 		base: "main",
+		moves: "system",
 		...(title === undefined ? {} : { title }),
 	};
 }

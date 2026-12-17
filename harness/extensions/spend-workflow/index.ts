@@ -76,7 +76,7 @@ import {
 	type BillPeriod,
 	isBillCut,
 } from "../../lib/internal/spend/spend-watch.ts";
-import { builtFromAt } from "../../lib/mesh/built-from.ts";
+import { machinesRunAt } from "../../lib/mesh/code-run.ts";
 import { oneLine } from "../../lib/mesh/one-line.ts";
 import { barPlacesHere, registerBar } from "./bar.ts";
 import { boundFolder, RESOURCES_FOLDER } from "./bound.ts";
@@ -714,7 +714,7 @@ export default function spendWorkflow(pi: ExtensionAPI) {
 							...(signal ? { signal } : {}),
 						})
 					).stdout,
-				built: () => builtFromAt(),
+				built: () => machinesRunAt(),
 			});
 			if (reported) return reported;
 

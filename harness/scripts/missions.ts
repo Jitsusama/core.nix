@@ -40,7 +40,7 @@ import { spawnExec } from "../lib/core/exec/index.ts";
 import { thisMachine } from "../lib/internal/machine/machine.ts";
 import { questsDir, stateDir } from "../lib/internal/paths.ts";
 import { writeWhole } from "../lib/internal/write-whole.ts";
-import { builtFromAt } from "../lib/mesh/built-from.ts";
+import { machinesRunAt } from "../lib/mesh/code-run.ts";
 import { ownChangesBeside } from "../lib/mesh/looks/own-changes.ts";
 import { type RunGh, trunkHeldDir } from "../lib/mesh/looks/trunk-held.ts";
 import { refOf } from "../lib/mesh/looks/untold.ts";
@@ -72,7 +72,7 @@ export async function missionsNow(
 		now,
 		ownChanges: ownChangesBeside(stateDir("looks")),
 		trunkHeld: trunkHeldDir(),
-		built: await builtFromAt(),
+		built: await machinesRunAt(),
 		gh: run,
 		titleOf: questTitles(),
 		shared: { quests: questsDir(), machine: thisMachine() },

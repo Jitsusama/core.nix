@@ -29,12 +29,30 @@ const MOST_MACHINES_NAMED = 3;
 /** The most letters of a machine's name that is printed. */
 const MOST_NAME_LETTERS = 32;
 
-/** What one machine's build holds of each trunk asked of it. */
+/** The code a machine's living sessions run that holds most of a repository's trunk. */
+export interface CodeHeld {
+	readonly repository: string;
+	/** The commit of the harness that holds it. */
+	readonly commit: string;
+	/** When the first living session there loaded that commit, in milliseconds. */
+	readonly loaded: number;
+	/** When the point of trunk it holds was made, in milliseconds. */
+	readonly made: number;
+}
+
+/**
+ * What one machine holds of each ground asked of it (grounds.ts): a
+ * repository's own for what its system's build holds, and the
+ * harness's code in that repository for what its living sessions run
+ * (machine-held.ts).
+ */
 export interface MachineHeld {
 	readonly machine: string;
 	readonly held: readonly TrunkHeld[];
-	/** The repositories asked of whose host gave no answer for its build. */
+	/** The grounds asked of whose host gave no answer for it. */
 	readonly unanswered: readonly string[];
+	/** The code behind each point it holds on a code's ground; missing where it holds none. */
+	readonly running?: readonly CodeHeld[];
 }
 
 /** The machines reach was read on, and those it could not be read on. */
@@ -60,8 +78,10 @@ export function heldReadOn(machines: readonly MachineHeld[]): MachineHeld[] {
 /**
  * Which of `machines` the landings in `repositories` were held
  * against, and which they could not be: a machine is read on where it
- * holds a point of one of those repositories' trunks. Nothing where
- * there is no landing or no machine.
+ * holds a point of one of those repositories' trunks. A landing held
+ * against the harness's code names that ground in its repository's
+ * place (grounds.ts). Nothing where there is no landing or no
+ * machine.
  */
 export function machinesReadOn(
 	machines: readonly Pick<MachineHeld, "machine" | "held">[],

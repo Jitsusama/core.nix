@@ -14,6 +14,7 @@
 
 import { isRecord } from "../../internal/record.ts";
 import { handedLine } from "../../internal/session/handed-landing.ts";
+import { movesKept } from "./grounds.ts";
 import type { Stands } from "./own-landed.ts";
 
 /** A commit id as a host writes one, whole. */
@@ -81,9 +82,11 @@ export function standsIn(parsed: Record<string, unknown>): Stands | undefined {
 	const mergedAt = time(parsed.mergedAt);
 	const base = branch(parsed.base);
 	const head = branch(parsed.head);
+	const moves = movesKept(parsed.moves);
 	return {
 		state,
 		readAt,
+		...(moves === undefined ? {} : { moves }),
 		...(mergedAt === undefined ? {} : { mergedAt }),
 		...(typeof parsed.onTrunk === "boolean" ? { onTrunk: parsed.onTrunk } : {}),
 		...(base === undefined ? {} : { base }),

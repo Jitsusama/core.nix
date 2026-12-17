@@ -275,6 +275,8 @@ describe("a mission's row", () => {
 							baseRefName: "main",
 							headRefName: "tide",
 							title: "Draw the tide",
+							changedFiles: 1,
+							files: { nodes: [{ path: "sails/tide.txt" }] },
 						},
 					},
 				},
@@ -491,6 +493,72 @@ describe("the missions report", () => {
 				"      live, merged 15 Dec: «Draw the tide»",
 			].join("\n"),
 		);
+	});
+
+	// On 16 December a change to the harness alone ran in every session
+	// on the laptop, and its mission's row read «merged, not live».
+	it("reads a change to the harness alone as live once a living session runs it, and says which code", async () => {
+		const code = "2222222222222222222222222222222222222222";
+		standing(SHIPS, pull(1), {
+			...merged(NOW - 2 * HOUR, "Draw the tide"),
+			moves: "code",
+		});
+		standing(MERGES, pull(2), {
+			...merged(NOW - 2 * HOUR, "Count the gulls"),
+			moves: "system",
+		});
+		const held = async (args: readonly string[]) =>
+			args.some((arg) => arg.endsWith(code))
+				? JSON.stringify({ made: new Date(NOW - HOUR).toISOString() })
+				: gh(args);
+
+		const input = await gatherMissions(
+			ledger({ here: { [SHIPS]: 9, [MERGES]: 5 } }),
+			sources({
+				gh: held,
+				built: [
+					{
+						machine: "kestrel",
+						commit: COMMIT,
+						since: NOW - 4 * HOUR,
+						code: [{ commit: code, loaded: NOW - 30 * 60_000 }],
+					},
+				],
+			}),
+		);
+
+		expect(
+			[input.rows.map(read), formatMissions(input, 12).split("\n").slice(1, 5)],
+			"each mission's row, and what the head says live is held against",
+		).toEqual([
+			[
+				{ quest: SHIPS, live: 1, merged: 0, unknown: 0, open: 0, whole: true },
+				{ quest: MERGES, live: 0, merged: 1, unknown: 0, open: 0, whole: true },
+			],
+			[
+				"  live: merged onto trunk no later than the trunk held by kestrel (commit d3049eb4, run since 16 Dec 02:00Z)",
+				"  trunk held: widgets as of 16 Dec 01:00Z; a change in any other repository is not known",
+				"  harness: a change to the harness alone is live once a living session runs it, on kestrel (commit 22222222, loaded since 16 Dec 05:30Z, widgets as of 16 Dec 05:00Z); one that also moved the system is live when both hold it",
+				"  Reach is read on kestrel.",
+			],
+		]);
+	});
+
+	it("says that no living session says its code, where a change to the harness is held against it", async () => {
+		standing(SHIPS, pull(1), { ...merged(NOW - 2 * HOUR), moves: "code" });
+
+		const input = await gatherMissions(
+			ledger({ here: { [SHIPS]: 9 } }),
+			sources(),
+		);
+
+		expect(
+			[input.rows.map(read), formatMissions(input, 12).split("\n")[3]],
+			"the mission's row, and the head's line of the harness",
+		).toEqual([
+			[{ quest: SHIPS, live: 0, merged: 0, unknown: 1, open: 0, whole: true }],
+			"  harness: no living session on those machines says the code it runs, so whether a change to the harness is live is not known",
+		]);
 	});
 
 	it("shows as many rows as asked and says how many are left", async () => {
