@@ -4,9 +4,17 @@
 //! node shares it as no quest made there. And the record made
 //! again where one moved aside, or a shared folder of a scratch
 //! made again where one was renamed away: what is written in it is
-//! said by each link whose watch held the one that went.
+//! said by each link whose watch held the one that went. Past
+//! those, at the file's end: what the watcher a share's watch keeps
+//! asks of the one under it for a path it is asked to watch again,
+//! kept by a stand-in that holds a path by its name.
+
+use std::sync::Mutex;
+
+use notify::{Config, EventHandler, PathOp, RecursiveMode, Watcher, WatcherKind};
 
 use super::*;
+use crate::share::remade::Remade;
 
 /// Links tern, which keeps a record of [`QUEST`] and no ledger of
 /// it, to skiff, which made it and shares that quest with it, given
@@ -218,5 +226,131 @@ fn a_file_written_in_a_scratch_folder_made_again_is_said_at_the_links_next_look(
     assert!(
         said.contains("scratch/notes/kept/second.md"),
         "the link says what is written in the folder made again: {said:?}"
+    );
+}
+
+/// What a watcher that holds each path by its name was asked, oldest
+/// first, and the paths it holds.
+#[derive(Default)]
+struct Told {
+    asked: Vec<String>,
+    held: BTreeSet<PathBuf>,
+}
+
+/// A watcher that holds a path by its name whatever folder stands
+/// there, as Linux's does, and keeps what it is asked.
+#[derive(Default)]
+struct ByName(Arc<Mutex<Told>>);
+
+impl ByName {
+    /// Keeps that it was asked to `act` on `path`.
+    fn asked(&self, act: &str, path: &Path) -> std::sync::MutexGuard<'_, Told> {
+        let mut told = self.0.lock().expect("what it was told");
+        let name = path.file_name().unwrap_or_default().to_string_lossy();
+        told.asked.push(format!("{act} {name}"));
+        told
+    }
+}
+
+impl Watcher for ByName {
+    fn new<F: EventHandler>(_handler: F, _config: Config) -> notify::Result<Self> {
+        Ok(Self::default())
+    }
+
+    fn watch(&mut self, path: &Path, _mode: RecursiveMode) -> notify::Result<()> {
+        self.asked("watch", path).held.insert(path.to_owned());
+        Ok(())
+    }
+
+    fn unwatch(&mut self, path: &Path) -> notify::Result<()> {
+        if self.asked("unwatch", path).held.remove(path) {
+            Ok(())
+        } else {
+            Err(notify::Error::watch_not_found())
+        }
+    }
+
+    fn watched_paths(&self) -> notify::Result<Vec<(PathBuf, RecursiveMode)>> {
+        let told = self.0.lock().expect("what it was told");
+        let held = told.held.iter();
+        Ok(held
+            .map(|path| (path.clone(), RecursiveMode::Recursive))
+            .collect())
+    }
+
+    fn kind() -> WatcherKind {
+        WatcherKind::NullWatcher
+    }
+}
+
+/// The watcher a share's watch keeps, over one that holds paths by
+/// name, asked to watch the folder `notes` under tern's scratch:
+/// answers it, that folder and what the one under it is told.
+fn watching_notes(tern: &Machine) -> (Box<dyn Watcher + Send>, PathBuf, Arc<Mutex<Told>>) {
+    let notes = tern.places.scratch.join("notes");
+    fs::create_dir_all(&notes).expect("the folder made");
+    let under = ByName::default();
+    let told = Arc::clone(&under.0);
+    let mut watcher = Remade::boxed(under);
+    watch_again(watcher.as_mut(), &notes);
+    (watcher, notes, told)
+}
+
+/// Asks `watcher` to watch `path`, in a batch as a share's watch asks.
+fn watch_again(watcher: &mut (dyn Watcher + Send), path: &Path) {
+    let asked = watcher.update_paths(vec![PathOp::watch_recursive(path)]);
+    asked.expect("the path is watched");
+}
+
+/// What the watcher under was asked, oldest first.
+fn asked_of(told: &Arc<Mutex<Told>>) -> Vec<String> {
+    told.lock().expect("what it was told").asked.clone()
+}
+
+#[test]
+fn a_path_where_another_folder_stands_is_given_back_before_it_is_watched_again() {
+    let tern = Machine::new("tern");
+    let (mut watcher, notes, told) = watching_notes(&tern);
+    fs::rename(&notes, notes.with_file_name("notes-before")).expect("renamed away");
+    fs::create_dir(&notes).expect("made again");
+    watch_again(watcher.as_mut(), &notes);
+    assert_eq!(
+        asked_of(&told),
+        ["watch notes", "unwatch notes", "watch notes"],
+        "the path is given back, then watched"
+    );
+}
+
+// Giving a path back costs macOS a start of its stream, so a folder
+// that still stands is asked for and nothing more.
+#[test]
+fn a_path_whose_folder_still_stands_is_not_given_back() {
+    let tern = Machine::new("tern");
+    let (mut watcher, notes, told) = watching_notes(&tern);
+    watch_again(watcher.as_mut(), &notes);
+    assert_eq!(
+        asked_of(&told),
+        ["watch notes", "watch notes"],
+        "the path is watched and nothing given back"
+    );
+}
+
+// A watcher lets a folder removed go by itself: asked to give back
+// a path it no longer holds it would refuse, and the batch that
+// held the ask would stop there. The folder is renamed away here,
+// so that the one made again is surely another, and the stand-in
+// is made to let its path go as a watcher does of one removed.
+#[test]
+fn a_path_its_watcher_let_go_is_not_given_back() {
+    let tern = Machine::new("tern");
+    let (mut watcher, notes, told) = watching_notes(&tern);
+    fs::rename(&notes, notes.with_file_name("notes-before")).expect("renamed away");
+    told.lock().expect("what it was told").held.clear();
+    fs::create_dir(&notes).expect("made again");
+    watch_again(watcher.as_mut(), &notes);
+    assert_eq!(
+        asked_of(&told),
+        ["watch notes", "watch notes"],
+        "the path is watched and nothing given back"
     );
 }
