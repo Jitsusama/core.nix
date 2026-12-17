@@ -76,7 +76,7 @@ mod reached;
 pub(super) mod unplaced;
 mod waited;
 
-pub use emptiest_first::Emptiest;
+pub use emptiest_first::{Emptiest, read_past};
 pub use held::VerdictHeld;
 use laden::Laden;
 
@@ -146,6 +146,10 @@ pub struct Pack {
     /// How many from the front of those could go together.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub fewer: Option<usize>,
+    /// Those a reader passed that stood before the emptiest, beside
+    /// any verdict ([`emptiest_first::read_past`]): said on no line.
+    #[serde(skip)]
+    pub passed: Vec<String>,
     /// What machines say they hold unplaced, summed: its cores count
     /// beside those taken for every verdict ([`unplaced`]).
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -585,7 +589,7 @@ pub(super) fn may_fill(cores: u32) -> f64 {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use serde_json::{Value, json};
 
     use crate::balance::{HELD_FROM, Reading, WINDOW, Watch, follow, read};
@@ -598,13 +602,13 @@ mod tests {
     mod emptiest_first;
     mod half;
     mod in_hand;
-    mod machines;
+    pub(crate) mod machines;
     mod out_of_reach;
     mod runs;
     mod unplaced;
     mod waited;
 
-    const NOW: &str = "2026-11-15T23:39:00Z";
+    pub(crate) const NOW: &str = "2026-11-15T23:39:00Z";
     const GIB: u64 = 1 << 30;
 
     fn now() -> jiff::Timestamp {

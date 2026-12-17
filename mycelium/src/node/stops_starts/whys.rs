@@ -19,6 +19,7 @@ use std::path::Path;
 use serde::Serialize;
 
 use super::armed::May;
+use super::passes::Passed;
 use super::unstarted::Start;
 use super::{Line, Looking, acts, keep, keep_as};
 use crate::balance::{self, Act, Emptiest, Reading};
@@ -234,6 +235,14 @@ impl Said {
     /// node only looks.
     pub(super) fn of(line: Line, machines: Vec<Entry>) -> Self {
         Self { line, machines }
+    }
+
+    /// The same, of a look whose reading `passed` these to name
+    /// another, and `more` unnamed. A stand-in the cases are red
+    /// on: the line says them with the change.
+    pub(super) fn past(self, passed: Vec<Passed>, more: usize) -> Self {
+        let _ = (self, passed, more);
+        todo!("a look's line says those it passed with the change")
     }
 
     /// Keeps it in `folder` as a look's line is kept ([`keep`]): one
