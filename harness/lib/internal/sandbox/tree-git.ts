@@ -62,6 +62,12 @@ import {
 	namedHomeDoubt,
 	namedRepositoryHomes,
 } from "../fence/fence-repository-homes.ts";
+import {
+	type RoomLayout,
+	roomAccepted,
+	roomLayout,
+	roomMark,
+} from "../room/layout.ts";
 import { finishesWritten, type Halted } from "./halted-git.ts";
 import {
 	type Gitlinks,
@@ -222,8 +228,8 @@ export interface GitRules {
 	/** Where the work tool cuts trees, each of which must be a worktree. */
 	readonly trees: string;
 	readonly disk?: Disk;
-	/** A cloud room's root, `/world` unless a test names another. */
-	readonly room?: string;
+	/** A cloud room's layout, the machine's own unless a test tells another. */
+	readonly room?: RoomLayout;
 }
 
 /**
@@ -615,7 +621,7 @@ function unguarded(
 	git: string,
 	args: readonly string[],
 	named: readonly string[],
-	root: string,
+	room: RoomLayout,
 	list: Gitlinks | undefined,
 	outer?: Outer,
 ): GitRun {
@@ -634,7 +640,7 @@ function unguarded(
 		return besidePlanted(top, planted, outer?.lent ?? []);
 	}
 	const aside = ownSettingsAside(top, [`--git-dir=${git}`], {
-		written: (path) => roomWrites(path, root),
+		written: (path) => roomWrites(path, room),
 	});
 	if ("refused" in aside) {
 		countUnlike("harness:git");
@@ -670,56 +676,46 @@ const CUT_ELSEWHERE =
 	"Cut the tree from a checkout under ~/src, or under a repository home the person's settings name in sections.fence.repositoryHomes, whose settings the fence keeps read-only (`work tree`).";
 
 /**
- * Where a cloud room keeps World's shared objects (`world.git/objects`,
- * which marks a room), its checkouts (`src`), the trees its sessions
- * cut (`trees`), and World's own repository and trees in World's layout
- * (`home/world`: `git` and `trees`, where the room's base folder for
- * World's tools is `/world/home`).
- */
-export const ROOM_ROOT = "/world";
-
-/** The folders under a room's root whose repositories pi's git accepts. */
-const ROOM_ACCEPTS = [
-	["src"],
-	["trees"],
-	["home", "world", "git"],
-	["home", "world", "trees"],
-];
-
-/**
  * Whether pi's git accepts a repository at `top` on a cloud room as it
  * accepts one under ~/src on the desktop: one under the room's checkouts
- * or trees. Joel's ruling of 2 December, 17:46: a room is held to the
- * desktop's own bar, no higher, so World's trees there are ones pi's git
- * accepts, in the room's trees and in World's own layout alike; review
+ * or trees, or under a further folder its layout tells
+ * (`../room/layout.ts`), on a disk the layout's bare repository marks
+ * as a room's. Joel's ruling of 2 December, 17:46: a room is held to the
+ * desktop's own bar, no higher, so a large repository's trees there are
+ * ones pi's git accepts, in the room's trees and in that repository's
+ * own layout alike; review
  * rounds, the ready gate and the work tool's record and push need it.
- * Each folder from the room's root down to an accepted one must be a
+ * The room's root, and each folder from it down to an accepted one, must be a
  * folder, never a link: a sandboxed command that can write the room's
  * home could otherwise point one at any repository on the machine. A sandboxed command on the room can write such a tree's
  * `.git`, as one on the desktop can write a checkout's working files,
  * and the repository's settings and hooks besides, so git runs there
  * only as `unguarded` has it.
  */
-function roomAccepts(top: string, root: string): boolean {
-	if (kindOf(join(root, "world.git", "objects")) !== "folder") return false;
-	return ROOM_ACCEPTS.some(
+function roomAccepts(top: string, room: RoomLayout): boolean {
+	// The root is the folder itself: one that is a link leads wherever
+	// whoever can write beside it points it.
+	if (kindOf(room.root) !== "folder") return false;
+	if (kindOf(roomMark(room)) !== "folder") return false;
+	return roomAccepted(room).some(
 		(parts) =>
 			parts.every(
-				(_, at) => kindOf(join(root, ...parts.slice(0, at + 1))) === "folder",
-			) && within(top, join(root, ...parts)),
+				(_, at) =>
+					kindOf(join(room.root, ...parts.slice(0, at + 1))) === "folder",
+			) && within(top, join(room.root, ...parts)),
 	);
 }
 
 /**
- * Whether `path`, named whole, lies in a folder of the room at `root`
- * whose repositories pi's git accepts: one a sandboxed command there
+ * Whether `path`, named whole, lies in a folder of the room laid out
+ * as `room` whose repositories pi's git accepts: one a sandboxed command there
  * writes, so a program a machine's setting names in it is such a
  * command's to write (council 000001, F6).
  */
-export function roomWrites(path: string, root: string): boolean {
+export function roomWrites(path: string, room: RoomLayout): boolean {
 	return (
 		isAbsolute(path) &&
-		ROOM_ACCEPTS.some((parts) => within(path, join(root, ...parts)))
+		roomAccepted(room).some((parts) => within(path, join(room.root, ...parts)))
 	);
 }
 
@@ -729,7 +725,7 @@ const PLAIN_NAME = /^[\w.-]+$/;
 /**
  * The door a refusal opens with, when the repository refused at `top`
  * has a checkout of its own name under ~/src: on a cloud room a session
- * starts in /world/src/REPO, which the fence doesn't guard, while
+ * starts in REPO under the room's checkouts, which the fence doesn't guard, while
  * ~/src/REPO is the same repository by a door it does, so a session
  * asking for a tree there is told where to cut it before why
  * (WCJQSG, 2 December). Nothing when no such checkout stands, or `top`
@@ -797,6 +793,8 @@ export function gitRun(
 	) {
 		return outside(args);
 	}
+	// One layout for the whole decision: the session's own, unless told.
+	const room = rules.room ?? roomLayout();
 	const found = foundGit(folder);
 	// Every folder where the work tool cuts trees is a worktree, so one
 	// whose git is none, or a repository above the trees, had its own
@@ -827,7 +825,7 @@ export function gitRun(
 		}
 		if (!rules.fenced) return outside(args);
 		const guarded = guardsGitFolder(real(found.git), rules.home, rules.disk);
-		if (!guarded && !roomAccepts(found.top, rules.room ?? ROOM_ROOT)) {
+		if (!guarded && !roomAccepts(found.top, room)) {
 			return {
 				top: found.top,
 				refused: `${doorFor(found.top, rules.home)}${found.top} is a repository the sandbox doesn't keep read-only, so a sandboxed command could have set what git runs there, and pi runs git outside the sandbox. ${whatToDo(real(found.git), rules.home)}`,
@@ -862,7 +860,7 @@ export function gitRun(
 			found.git,
 			args,
 			named,
-			rules.room ?? ROOM_ROOT,
+			room,
 			list,
 			bare
 				? undefined
@@ -892,10 +890,7 @@ export function gitRun(
 	const named = [`--git-dir=${tree.gitDir}`, `--work-tree=${found.top}`];
 	if (!(rules.fenced || cut)) return outside([...named, ...args]);
 	const guarded = guardsGitFolder(real(tree.common), rules.home, rules.disk);
-	if (
-		!guarded &&
-		!roomAccepts(repositoryOf(tree.common), rules.room ?? ROOM_ROOT)
-	) {
+	if (!guarded && !roomAccepts(repositoryOf(tree.common), room)) {
 		return {
 			top: found.top,
 			refused: `${doorFor(repositoryOf(tree.common), rules.home)}${found.top} is a worktree of ${tree.common}, which the sandbox doesn't keep read-only, so a sandboxed command could have set what git runs there, and pi runs git outside the sandbox. ${whatToDo(real(tree.common), rules.home)}`,
@@ -919,15 +914,7 @@ export function gitRun(
 	// F75).
 	return guarded || !rules.fenced
 		? alone(outer, [...named, ...args], list)
-		: unguarded(
-				found.top,
-				tree.gitDir,
-				args,
-				named,
-				rules.room ?? ROOM_ROOT,
-				list,
-				outer,
-			);
+		: unguarded(found.top, tree.gitDir, args, named, room, list, outer);
 }
 
 /** How many indexes are read ahead for one git: the repository's and its submodules', one inside another. */
