@@ -8857,7 +8857,21 @@ in a unit of the person's service manager whose name begins
 named `pi`, or below a Mac's pi host, the `node` its runtime keeps in a
 folder named `pi-host`, as `/proc` or `ps` tells it. It is refused too
 when the
-kernel names no process at the client's end. Where the process can be
+kernel names no process at the client's end. On Linux it is refused
+as well, and so is every ask that only the person's own login makes,
+when the process runs in a service a command had the person's
+service manager start, as a session starts for a run that must
+outlive it: the first unit below that manager in the process's
+control group, where it is a service that stands in the manager's
+folder of such units (`systemd/transient` under the account's
+runtime folder). The manager starts such a service itself, so no
+`pi` stands above it. The refusal names the unit, its first forty
+letters, and ends on what the asker can do. A scope a command
+started, as a terminal's is, and a service the machine declares, as
+a launcher's is, stay the person's; so does what such a service
+asks that is not the person's alone, a run or a start among them.
+This fences habit: a process of the account can write a unit its
+manager reads as declared. Where the process can be
 told and is the person's, the node says so to a link carrying the steer
 to another machine; where it can't be read, the steer goes here but
 crosses no link, since the far end refuses what claims the person
