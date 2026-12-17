@@ -25,8 +25,9 @@ use crate::store::Store;
 
 /// Where the sprout `asked` from `hold` begins: on the machine that
 /// made this one, where it names that ([`super::maker::begins`]); on
-/// this machine in a tree cut of the repository it names ([`here`]);
-/// or as [`beside::begins`] judges every other.
+/// this machine in a tree cut for the zone it names
+/// ([`super::cut_here::begins`]) or of the repository it names
+/// ([`here`]); or as [`beside::begins`] judges every other.
 ///
 /// # Errors
 ///
@@ -38,6 +39,9 @@ pub(super) fn begins<S: Store>(
 ) -> Result<Begins, String> {
     if let Some(on_its_maker) = super::maker::begins(shared, hold, asked)? {
         return Ok(on_its_maker);
+    }
+    if let Some(in_its_zone) = super::cut_here::begins(shared, hold, asked)? {
+        return Ok(in_its_zone);
     }
     let Some(spelled) = here(shared, hold, asked) else {
         return beside::begins(shared, hold, asked);
@@ -108,15 +112,23 @@ pub(super) fn zone_beside<S: Store>(
     match zone.and_then(Path::to_str).and_then(crate::sprout::carried) {
         Some(Ok(spelled)) if cuts_one(shared, named, &spelled) => Ok(PathBuf::from(spelled)),
         Some(Ok(spelled)) => Err(undeclared(shared, hold, named, &spelled)?),
-        Some(Err(unknown)) => Err(format!(
-            "{hold} sprouts nothing on {named}: {}",
-            unknown.why
-        )),
-        None => Err(format!(
+        _ => Err(names_none(hold, named, zone)),
+    }
+}
+
+/// Why a sprout from `hold` on `named`, this machine or one beside
+/// it, begins nothing where `zone` is neither a zone a cut may be
+/// given nor a repository as a start carries one: it names a forge
+/// this node doesn't know, said as that is, or nothing a tree is cut
+/// of.
+pub(super) fn names_none(hold: &str, named: &str, zone: Option<&Path>) -> String {
+    match zone.and_then(Path::to_str).and_then(crate::sprout::carried) {
+        Some(Err(unknown)) => format!("{hold} sprouts nothing on {named}: {}", unknown.why),
+        _ => format!(
             "a sprout on {named} names a zone, a path of plain parts within its checkout, \
              or a repository, as <host>:<owner>/<repo>, which {named} cuts a tree of its \
              own for, so {hold} sprouts nothing there"
-        )),
+        ),
     }
 }
 

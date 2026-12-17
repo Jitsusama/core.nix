@@ -1058,8 +1058,8 @@ enum Action {
     /// dash. A session running as a worker's account, which can't reach
     /// the node's own socket, sprouts through the worker socket instead:
     /// a lane on its own machine below its own hold, in its tree or a
-    /// folder within it, or with --on a lane on a machine beside its own,
-    /// in a tree that machine cuts for the zone --in names; strict, or at
+    /// folder within it, or with --on a lane on that machine or one beside
+    /// it, in a tree the machine cuts for the zone --in names; strict, or at
     /// the fence level where it begins on a worker machine. A model, a need, a
     /// cell it comes from and a name for its start go with it, counted
     /// toward its own cell whatever cell it names; --join starts it
