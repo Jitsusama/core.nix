@@ -40,7 +40,10 @@
  * extensions/mesh-workflow/ordered-carry.ts). A carry mycelium's node
  * chose itself, to ease a machine whose kernel says it is stalling, comes
  * the same way with `node@<machine>` as `by` and `from`, kept as written,
- * so it reads as that node's, never an orchestrator's. Two acts are
+ * so it reads as that node's, never an orchestrator's. Either may name
+ * a time it stands until (`"standsUntil"`), and is taken back by
+ * `{"act": "ordered-carry-withdrawn", "to", "by"}`, read as `ordered`
+ * too (extensions/mesh-workflow/peer/order-stands.ts). Two acts are
  * taken from the machine: an `answer` in words to a want that is a
  * secret ask sent home (`secret-ask@…`), since how such an ask ended
  * is the home node's to say (one naming the person or nobody is not

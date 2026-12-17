@@ -104,7 +104,7 @@ import { createGlances } from "../glances.ts";
 import { handOverOf } from "../in-place.ts";
 import { createLeasing, queueKept, type TakenCall } from "../leases.ts";
 import { createMoving, holdsOf, moveNoteOf } from "../moving.ts";
-import { createOrderedCarrying, refuseInHandover } from "../ordered-carry.ts";
+import { refuseInHandover } from "../ordered-carry.ts";
 import { createPausing, NOTHING_WAKES, resumedBy } from "../pausing.ts";
 import { createScreenSaying } from "../screen.ts";
 import { createTalks, talkUnwritten } from "../talks.ts";
@@ -114,6 +114,7 @@ import { type Waiting, watchSettling } from "../wait.ts";
 import { carryJobs, carryNoteBy, carryTells } from "./carry-tells.ts";
 import { handLinesSaid } from "./hand-lines.ts";
 import type { Left, MeshPaths, MeshState } from "./mesh.ts";
+import { createOrderStanding } from "./order-stands.ts";
 import { orderedHolds } from "./ordered-holds.ts";
 import { REFUSAL_ENTRY } from "./refusal-kept.ts";
 import { createStuckSaying } from "./stuck.ts";
@@ -508,8 +509,8 @@ export function createState(
 				})
 			: undefined;
 	// A carry its orchestrator ordered through the node, or the node chose
-	// (ordered-carry.ts).
-	const ordering = createOrderedCarrying({
+	// (ordered-carry.ts), kept through a refusal by order-stands.ts.
+	const ordering = createOrderStanding({
 		session: sessionOf,
 		idle: () => m.ctx?.isIdle?.() ?? true,
 		abort: () => {

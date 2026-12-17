@@ -95,6 +95,26 @@ while a refusal whose steer's time can't be told, or is named
 later than now, is being written, is said on screen alone, since
 a refusal written then would read as the carry before it's; such
 a refusal's `at` is the moment it was asked for.
+
+A refusal spends an order, unless the order names a time it
+stands until (`"standsUntil"`, an ISO time, which its node
+writes and waits out). Such an order is kept where it is refused
+(`peer/order-stands.ts`): the session asks again what holds it as
+each turn ends and at each tick of its looks' clock, writing and
+saying nothing, and the first look that finds nothing takes the
+same order up again, so its done file is that carry's. Its node
+is told each reason once. It is let go at its time, by a later
+order, by a carry that goes, and by
+`{"act": "ordered-carry-withdrawn", "to", "by"}` from who ordered
+it for the machine it named, which wakes no parked session.
+Known wrongs: it is kept in the session's memory alone, so a
+reload, a park or a start again lets it go, but for a seat that
+puts it back to start again first; a withdrawal that comes while
+a look has taken it up again doesn't stop that carry; a carry
+that fails is tried again at each look; and a harness from
+before this reads the order as one a refusal spends and the
+withdrawal as no steer it knows.
+
 On arrival, `pi-carry arrive --by --why` tells the session by a
 steer from the machine's pi-carry who carried it and why, never
 as the person, and a node's carry as that node's, never an

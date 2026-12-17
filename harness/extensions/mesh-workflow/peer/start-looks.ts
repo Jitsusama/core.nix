@@ -165,6 +165,9 @@ export function keepLooksClock(
 						// Unreadable now: read again on the next tick.
 					});
 			}
+			// An ordered carry kept through its refusal goes once nothing
+			// holds it (order-stands.ts); it throws nothing.
+			void m.ordering.look();
 			// How the quest's own changes stand, for the count on its strip.
 			askAboutThisQuests(m, asking);
 			// A change of the quest's found on trunk that nobody said landed.

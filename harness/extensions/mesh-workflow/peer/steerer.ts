@@ -541,6 +541,14 @@ export function createSteerer(m: MeshState) {
 				// A carry is judged by what the last one latched, and one that
 				// never left lets that go only as its mark is looked at: so it
 				// is looked at here, before the carry its node tries again.
+				if (one.ordered?.withdrawn) {
+					// It takes back an order kept, and one turned down as it was
+					// taken, which no node here wrote, takes back nothing.
+					if (one.ordered.refused === undefined) {
+						m.ordering.withdrawn(one.ordered);
+					}
+					return;
+				}
 				if (one.ordered || one.act === "carry") takesNothing();
 				if (one.ordered) {
 					const { ordered } = one;

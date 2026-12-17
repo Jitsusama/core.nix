@@ -53,13 +53,13 @@ import type { createGlances } from "../glances.ts";
 import type { handOverOf } from "../in-place.ts";
 import type { createLeasing, HoldEnd, TakenCall } from "../leases.ts";
 import type { createMoving } from "../moving.ts";
-import type { createOrderedCarrying } from "../ordered-carry.ts";
 import type { createPausing } from "../pausing.ts";
 import type { ScreenSaying } from "../screen.ts";
 import type { Steering } from "../steer.ts";
 import type { createTalks } from "../talks.ts";
 import type { HubTiming, KeptHub } from "../tools/above.ts";
 import type { Waiting, watchSettling } from "../wait.ts";
+import type { OrderStanding } from "./order-stands.ts";
 import type { createStuckSaying } from "./stuck.ts";
 
 /**
@@ -429,7 +429,7 @@ export interface MeshState {
 	readonly talks: ReturnType<typeof createTalks>;
 	readonly pausing: ReturnType<typeof createPausing>;
 	readonly handOver: () => ReturnType<typeof handOverOf> | undefined;
-	readonly ordering: ReturnType<typeof createOrderedCarrying>;
+	readonly ordering: OrderStanding;
 	readonly moving: ReturnType<typeof createMoving>;
 	/** What says the session's own stuck word in its presence (stuck.ts). */
 	readonly stuck: ReturnType<typeof createStuckSaying>;
