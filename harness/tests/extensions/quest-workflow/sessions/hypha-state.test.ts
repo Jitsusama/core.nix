@@ -49,12 +49,22 @@ afterEach(() => {
 /** The id of the `nth` hypha these tests write. */
 const idOf = (nth: number) => `QEST-20261101-${String(nth).padStart(6, "A")}`;
 
-/** Write hypha `id`, begun 1 November, listing the tree at `tree`. */
-function hypha(id: string, tree: string, status = "active"): void {
+/**
+ * Write hypha `id`, begun 1 November, listing the tree at `tree`, under
+ * the hypha `parent` where one is given.
+ */
+function hypha(
+	id: string,
+	tree: string,
+	status = "active",
+	parent?: string,
+): void {
 	mkdirSync(join(root, id), { recursive: true });
 	writeFileSync(
 		join(root, id, "README.md"),
-		`---\nid: ${id}\nkind: quest\nstatus: ${status}\npriority: active\n` +
+		`---\nid: ${id}\nkind: ${parent === undefined ? "quest" : "subquest"}\n` +
+			(parent === undefined ? "" : `parent: ${parent}\n`) +
+			`status: ${status}\npriority: active\n` +
 			"rank: 1\nstarted: 2026-11-01\nupdated: 2026-11-01\nsessions: []\n" +
 			`trees:\n  - path: ${tree}\n    providerId: git-worktree\n` +
 			`    repoRoot: ${tree}\n    origin: adopted\n` +
@@ -62,10 +72,19 @@ function hypha(id: string, tree: string, status = "active"): void {
 	);
 }
 
-/** What the tool reads by: this session present, every `/held` tree standing. */
+/** What a hypha's home answers of it, its record reading `status`. */
+const homeReads = (id: string, status: string) => ({
+	record: { id, status, documents: [], more: 0 },
+});
+
+/**
+ * What the tool reads by: this session present, every `/held` tree
+ * standing, and no node to ask what a hypha's home says of it.
+ */
 function sight(more: Partial<HyphaStateSight> = {}): HyphaStateSight {
 	return {
 		now: () => NOW,
+		home: () => undefined,
 		records: () => ({ seen: [], unreadAt: Number.NEGATIVE_INFINITY }),
 		present: () => [{ session: ME }],
 		stands: (path) => path.startsWith("/held"),
@@ -108,6 +127,61 @@ describe("a look for hyphae open with nobody alive", () => {
 		const present = () => [{ session: ME }, { session: "far", quest: idOf(1) }];
 
 		expect(await lookAtHyphaState(root, ME, sight({ present }))).toEqual([]);
+	});
+
+	it("says none where a cell is on a hypha under it past a sealed one between", async () => {
+		hypha(idOf(1), "/held/one");
+		hypha(idOf(2), "/gone/two", "concluded", idOf(1));
+		hypha(idOf(3), "/gone/three", "active", idOf(2));
+		const present = () => [{ session: ME }, { session: "far", quest: idOf(3) }];
+
+		expect(await lookAtHyphaState(root, ME, sight({ present }))).toEqual([]);
+	});
+
+	it("says one its home reads open too", async () => {
+		hypha(idOf(1), "/held/one");
+		const home = (id: string) => homeReads(id, "active");
+
+		expect(await lookAtHyphaState(root, ME, sight({ home }))).toEqual([
+			idOf(1),
+		]);
+	});
+
+	it("says none its home reads sealed, and asks no more of it inside the day", async () => {
+		hypha(idOf(1), "/held/one");
+		const asked: string[] = [];
+		const home = (id: string) => {
+			asked.push(id);
+			return homeReads(id, "concluded");
+		};
+		const at = (now: number) => sight({ home, now: () => now });
+
+		expect(await lookAtHyphaState(root, ME, at(NOW))).toEqual([]);
+		expect(await lookAtHyphaState(root, ME, at(NOW + LOOK_EVERY_MS))).toEqual(
+			[],
+		);
+		expect(asked).toEqual([idOf(1)]);
+		expect(await lookAtHyphaState(root, ME, at(NOW + SAID_AGAIN_MS))).toEqual(
+			[],
+		);
+		expect(asked).toEqual([idOf(1), idOf(1)]);
+		expect(said).toEqual([]);
+	});
+
+	it("says none its node gave no answer of at this look, and asks at the next", async () => {
+		hypha(idOf(1), "/held/one");
+		hypha(idOf(2), "/held/two");
+		const unheard = sight({
+			home: (id) =>
+				id === idOf(1) ? { unanswered: "no node" } : { refused: "not held" },
+		});
+		const heard = sight({
+			home: (id) => homeReads(id, "active"),
+			now: () => NOW + LOOK_EVERY_MS,
+		});
+
+		expect(await lookAtHyphaState(root, ME, unheard)).toEqual([]);
+		expect(await lookAtHyphaState(root, ME, heard)).toEqual([idOf(1), idOf(2)]);
 	});
 
 	it("says none where the mesh doesn't show this session itself", async () => {
