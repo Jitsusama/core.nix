@@ -54,6 +54,7 @@
 //! main moved since.
 
 use std::cell::{Cell, RefCell};
+use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
@@ -118,13 +119,15 @@ fn may_stand(head: &[String], main: &[String]) -> bool {
 /// What is told of a head of the harness's that main's move from
 /// `at` to `is` met, `how`: said before the line that says the head
 /// is weighed again, or, of a weighing that is its ask's `last`,
-/// that it is to be asked again.
+/// that it is to be asked again. It promises nothing of what that
+/// weighing asks: one made past a main that moved the harness's
+/// folder refuses the gate's pass, and the writer gates again.
 fn met_line(how: &harness::met::Met, (at, is): (&str, &str), last: bool) -> String {
     let then = if last {
         String::new()
     } else {
         format!(
-            "; so the head is weighed again at {}, and nothing is asked of you",
+            "; so the head is weighed again at {}, and that weighing says what is asked of you",
             short(is)
         )
     };
@@ -211,17 +214,24 @@ fn left_alone(
     let base = crate::git_at(repo, &["merge-base", at, commit])?;
     let head = crate::touched_in(repo, &base, commit)?;
     let main = crate::touched_in(repo, at, is)?;
-    // The names cost nothing, and git writes the merge's tree to
-    // answer the last.
-    let alone = !leaning()
-        && may_stand(&head, &main)
-        && reached_since(repo, commit, is, at)?.files.is_empty()
-        && crate::earlier::merged_tree(repo, is, commit).is_some();
-    if !alone {
+    let gated = under(&head, GATED);
+    // The names cost nothing. A head of the harness's is asked on
+    // past them, so it is told what met its gate, and the move is
+    // counted, whatever else has it weighed again.
+    let stopped = leaning() || !may_stand(&head, &main);
+    if stopped && !gated {
         return Ok(Left::Reached);
     }
-    let gated = under(&head, GATED);
-    let moves = (head.len(), under(&head, CRATE[0]), gated);
+    // A main that doesn't come after the one weighed is said here.
+    let reached = !reached_since(repo, commit, is, at)?.files.is_empty();
+    if reached && !gated {
+        return Ok(Left::Reached);
+    }
+    // Git writes the merge's tree to answer this. Two it can't merge
+    // land no folder, and the weighing made again says so.
+    if crate::earlier::merged_tree(repo, is, commit).is_none() {
+        return Ok(Left::Reached);
+    }
     // Asked last, and only of a head of the harness's: it has git
     // merge the head with both mains.
     let met = if gated {
@@ -231,7 +241,8 @@ fn left_alone(
     };
     Ok(match met {
         Some(how) => Left::Met(how, named(&main)),
-        None => Left::Alone((moves, named(&main))),
+        None if stopped || reached => Left::Reached,
+        None => Left::Alone(((head.len(), under(&head, CRATE[0]), gated), named(&main))),
     })
 }
 
@@ -249,14 +260,21 @@ pub struct Past<'a> {
 }
 
 /// The word a line of `through.jsonl` bears for a yes that stood.
-const YES: &str = "yes";
+pub(super) const YES: &str = "yes";
 
 impl<'a> Past<'a> {
-    /// Of an ask made in the folder it runs in.
+    /// Of an ask made in the folder it runs in, by its environment.
     pub fn of(commit: &'a str) -> Self {
-        let named = std::env::var_os(harness::FOLDER).filter(|folder| !folder.is_empty());
+        Self::of_with(commit, &|word| std::env::var_os(word))
+    }
+
+    /// [`Past::of`], its environment read by `named`: the harness's
+    /// pass lies in the folder that gate's own word names, and a word
+    /// that is empty names none.
+    fn of_with(commit: &'a str, named: &dyn Fn(&str) -> Option<OsString>) -> Self {
+        let gate = named(harness::FOLDER).filter(|folder| !folder.is_empty());
         Self {
-            gate: named.map(PathBuf::from),
+            gate: gate.map(PathBuf::from),
             ..Self::of_in(Path::new("."), commit)
         }
     }
@@ -322,6 +340,9 @@ impl<'a> Past<'a> {
 }
 
 #[cfg(test)]
+mod told;
+
+#[cfg(test)]
 mod tests {
     use std::fs;
 
@@ -340,7 +361,7 @@ mod tests {
     /// repository, the main weighed at, main as it is and the head.
     /// Main writes a line above what a file held and the head one
     /// below, so `both` moved by the two merges with no conflict.
-    fn moved(
+    pub(super) fn moved(
         name: &str,
         earlier: &[&str],
         on_main: &[&str],
@@ -520,7 +541,7 @@ mod tests {
 
     /// What [`Past::said`] answers and tells of `past`, of [`moved`]'s
     /// mains, their names read as AT and IS.
-    fn heard(past: &Past<'_>, at: &str, is: &str) -> (Option<String>, Vec<String>) {
+    pub(super) fn heard(past: &Past<'_>, at: &str, is: &str) -> (Option<String>, Vec<String>) {
         let plain = |line: &str| line.replace(short(at), "AT").replace(short(is), "IS");
         let told = RefCell::new(Vec::new());
         let said = past.said(at, is, &|line| told.borrow_mut().push(plain(line)));
@@ -528,16 +549,17 @@ mod tests {
     }
 
     /// How a head is told its gate's pass is read at a join.
-    const JOINED: &str = "the gate's pass is read at a join of the head with an earlier \
-                          main, and what git makes of that join and main is asked only in \
-                          a weighing";
+    pub(super) const JOINED: &str = "the gate's pass is read at a join of the head with an \
+                                     earlier main, and what git makes of that join and main \
+                                     is asked only in a weighing";
 
     /// What a harness head is told where main's move met its gate,
     /// `how`, in a weighing that isn't its ask's last.
-    fn met_as(how: &str) -> Vec<String> {
+    pub(super) fn met_as(how: &str) -> Vec<String> {
         vec![format!(
             "origin's main moved from AT to IS while this was weighed and met the harness's \
-             gate: {how}; so the head is weighed again at IS, and nothing is asked of you"
+             gate: {how}; so the head is weighed again at IS, and that weighing says what \
+             is asked of you"
         )]
     }
 
@@ -577,54 +599,6 @@ mod tests {
                  wasn't told how that met its gate"
             );
         }
-    }
-
-    #[test]
-    fn a_pass_read_at_a_join_is_weighed_again_told_so_and_kept_by_its_word() {
-        let (repo, at, is, head) = moved("apart-join", &[], &["docs/b.md"], &["harness/b.ts"]);
-        let folder = repo.join("gate-out");
-        fs::create_dir_all(&folder).unwrap();
-        let mut past = Past::of_in(&repo, &head);
-        past.gate = Some(folder.clone());
-        let bare = heard(&past, &at, &is).0.is_some();
-        fs::write(folder.join("join.txt"), "").unwrap();
-        let joined = heard(&past, &at, &is);
-        // The ask's last weighing is told to ask again by the line
-        // after this one, so this one says no more than how.
-        begun(true);
-        let ending = heard(&past, &at, &is).1;
-        begun(false);
-        let state = repo.join("state");
-        let answer = past.kept_in(&state, ExitCode::FAILURE);
-        let line = fs::read_to_string(state.join("through.jsonl")).unwrap_or_default();
-        let line = serde_json::from_str::<serde_json::Value>(&line).unwrap_or_default();
-        let _ = fs::remove_dir_all(&repo);
-        assert_eq!(
-            (bare, joined),
-            (true, (None, met_as(JOINED))),
-            "a harness head whose folder holds no join's file was weighed again, or one \
-             whose pass is read at a join stood or wasn't told so"
-        );
-        assert_eq!(
-            ending,
-            [format!(
-                "origin's main moved from AT to IS while this was weighed and met the \
-                 harness's gate: {JOINED}"
-            )],
-            "an ask's last weighing told a head it is weighed again and nothing is \
-             asked of it, though the next line tells it to ask again"
-        );
-        assert_eq!(
-            (answer, &line["on"], &line["main"], &line["weighed_at"]),
-            (
-                ExitCode::FAILURE,
-                &json!("met-join"),
-                &json!(is),
-                &json!(at)
-            ),
-            "a move that met the harness's gate isn't kept under the word of how it \
-             did, with both mains, whatever the answer: {line}"
-        );
     }
 
     #[test]
