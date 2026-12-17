@@ -772,6 +772,59 @@ than something you run `drop` for beforehand and then cannot see
 what you dropped. Remarks are shown against the code they point
 at, from the diff already fetched to judge degradation.
 
+## A Review From a Machine the Host Refuses
+
+An owner on a host may list the addresses its repositories
+answer, and a machine made for the work, as a cloud one, has an
+address of its own that is on no such list. Every call it makes
+of that owner's changes is refused with the right sign-in, and
+the refusal now says so (`lib/core/exec/machine-refused.ts`):
+asking again from that machine can't help. On 17 December two
+reviews the person had asked for were written on such a machine
+and posted by another session's hand at home. The person, that
+day: "how many times do I need to say that cloud machines need
+the same level of access?!"
+
+`review_draft publish` on such a change sends the review to the
+person's own machine instead (`tools/draft-at-home.ts`,
+`lib/core/review/home/`). The call names the commit the review
+read as `head`, by its whole name, since nothing here can read
+the change's head. The plan is compiled here without the diff,
+as one review of a verdict, a summary and line remarks, and is
+held to the same prose and workings gates and the same publish
+gate. The session's node is then asked for the act
+`review-post` on the machine that made this one, with the
+change's page as the act's one word and the draft, as JSON, on
+its standard input. A strict session asks no act: it is told to
+hand its review to the session that asked for the work.
+
+Whether the review is posted is judged on the person's machine,
+by the program the act runs (`scripts/pi-review-at-home.ts`),
+from what the host says of the change with their sign-in and
+what that machine keeps. Nothing the asking session says of
+itself lets a post go. It posts only where the change is open
+and still at that commit, and its author is on that machine's
+`review.posting.authors` list, within the entry's repositories
+and paths and, for an entry with `whenAsked`, while the host
+says the person is asked to review it; or the person's
+arrangement with the author says post. Their bidding to be
+shown a review first, or declining one, holds it. One review
+goes on a change at a head by this road, and where this road
+approved a change, a later approval or request for changes is
+posted only where the host says the person is asked again. A
+remark whose line is not in the diff goes into the summary
+there. What was posted is a line in that machine's own record
+(`posted-for-machines.jsonl`, in the review state folder).
+
+A review that is not posted leaves the draft whole, and its
+refusal says the machine, the cause and a way on. One held
+because nothing lets a post go is sent to the person's steward
+(`mesh_send` to `person`), which posts it from a machine the
+host answers; no row is laid for the person and no word is
+asked of them. Only the review goes by this road: a reply, a
+resolution, a reaction and every read of the change still ask
+the host from the refused machine, and are refused there.
+
 ## A Round While It Runs
 
 A council, judge, critique or audit docks a board above the
@@ -1014,10 +1067,14 @@ repositories it names, each by its whole key
 and `paths` to changes whose every touched path, a moved file's
 old place too, lies in or under one of its folders; a change
 that strays outside, or shows no paths, is not covered, and its
-refusal says so. An entry that doesn't read, or that names a
-key other than these three, is reported and dropped, never read
-as wider than it was written, and a refusal names what was
-dropped.
+refusal says so. `whenAsked`, set true, holds an entry to a
+change its host says the person is asked to review now; it is
+read where a review is posted from the person's own machine for
+a machine the host refuses (below), and a session's own review
+tools, which read no review request, read the entry without it.
+An entry that doesn't read, or that names a key other than
+these four, is reported and dropped, never read as wider than
+it was written, and a refusal names what was dropped.
 
 ### What a Repo Says Before a Merge
 

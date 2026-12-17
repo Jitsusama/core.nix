@@ -25,6 +25,7 @@ import type {
 	ExtensionToolContext,
 } from "@earendil-works/pi-coding-agent";
 import type { BoundTarget } from "../../../lib/core/review/index.ts";
+import { queuesMerge } from "../../../lib/core/review/posting/merge-command.ts";
 import {
 	keepPosted,
 	type Posted,
@@ -40,7 +41,7 @@ import {
 	postingFor,
 	postRefused,
 } from "../posting.ts";
-import { noteQueued, onlyQueuesMerge, queuesMerge } from "../queued.ts";
+import { noteQueued, onlyQueuesMerge } from "../queued.ts";
 import { toldOfLine } from "../typed.ts";
 import {
 	batchRefusal,
