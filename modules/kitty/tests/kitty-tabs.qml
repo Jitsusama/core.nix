@@ -145,7 +145,7 @@ QtObject {
         const second = { pid: 20, windows: [
             { id: 1, tabs: [tab(1, true, [pane(1, home, [[61, ["sleep", "infinity"]]],
                 { title: "sleep" })])] },
-            { id: 2, tabs: [tab(2, true, [pane(2, `${home}/world`, [[62, ["mycelium", "hold",
+            { id: 2, tabs: [tab(2, true, [pane(2, `${home}/wharf`, [[62, ["mycelium", "hold",
                 "--", "pi"]]], { title: "\u03c0 - Faster Refs - world", is_active: true })])] }
         ] };
         const niri = [
@@ -186,7 +186,7 @@ QtObject {
         // doesn't say it, and the folder, never for an ssh session.
         const row = one => [Kitty.nameOf(one, said), Kitty.sideOf(one, said, home)];
         check("a pi session", row(all[0]),
-            ["\u03c0 - Faster Refs - world", "active \u00b7 pi \u00b7 ~/world"]);
+            ["\u03c0 - Faster Refs - world", "active \u00b7 pi \u00b7 ~/wharf"]);
         check("a shell at its prompt", row(all[1]), ["zsh", "active \u00b7 ~/src/core.nix"]);
         check("Neovim, titled", row(all[2]),
             ["\ud83d\udcdd modules/kitty/home.nix", "nvim \u00b7 ~/src/core.nix"]);

@@ -116,7 +116,7 @@ mod tests {
     /// a real one on 31 October came out once the words Whisper had been
     /// told were taken from it.
     const HELLOS: &str = "# Transcript\n\n**Joel**, 0:01: Okay. Hello? Hello? Hello.\n\n\
-         **Others**, 0:43: Binks.\n\n**Joel**, 0:46: Hello, hello, hello. Hello? Thank you.\n\n\
+         **Others**, 0:43: Blink.\n\n**Joel**, 0:46: Hello, hello, hello. Hello? Thank you.\n\n\
          **Others**, 8:15: Hello. Hello. Hello. Hello.\n\n**Others**, 9:15: Thank you. Go. Hi.\n\n\
          **Others**, 10:54: You\n";
 
