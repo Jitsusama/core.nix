@@ -57,3 +57,38 @@ fn a_marker_whose_boot_is_no_name_goes_by_its_files_time() {
         );
     }
 }
+
+// The boot's time is the wall clock less the time since boot, so a
+// clock stepped forward by more than a park's age puts it after the
+// marker's file's time. The harness, which reads the boot the marker
+// names, keeps such a park; a node that judged it by its file's time
+// took it for an earlier boot's, and no message woke it again.
+#[test]
+fn a_marker_naming_this_boot_is_woken_though_the_clock_stepped_past_it() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (park, wakes) = (dir.path().join("park"), dir.path().join("held"));
+    let boot = crate::store::folders::boot_id().expect("this boot is named");
+    let wake = park_naming(&park, &wakes, &json!(boot));
+    let stepped = jiff::Timestamp::now().as_millisecond() + 60_000;
+
+    let (woken, _) = wake_for(&park, Some(stepped), "m2", &question(), &[], |_| None, None);
+    assert_eq!(woken, ["s1"], "its boot is this one, whatever its time");
+    assert!(wake.exists(), "its wake is written");
+}
+
+// A marker says which boot it was made in, and a park ends with that
+// boot: one that names another has no holder left, however new its
+// file reads, as where a clock stepped back or the file was laid again.
+#[test]
+fn a_marker_naming_another_boot_wakes_nothing_though_its_file_is_new() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (park, wakes) = (dir.path().join("park"), dir.path().join("held"));
+    let wake = park_naming(&park, &wakes, &json!("an-earlier-boot"));
+    let before = jiff::Timestamp::now().as_millisecond() - 60_000;
+
+    for booted in [Some(before), None] {
+        let (woken, _) = wake_for(&park, booted, "m2", &question(), &[], |_| None, None);
+        assert_eq!(woken, Vec::<String>::new(), "its boot is over: {booted:?}");
+        assert!(!wake.exists(), "no wake is written: {booted:?}");
+    }
+}
