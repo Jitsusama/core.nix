@@ -90,7 +90,7 @@ fn a_closed_change_has_merged_or_closed_and_is_read_no_further() {
             })
         );
     }
-    assert!(!ended(&pull()));
+    assert!(!ended(&pull()), "an open change read as one that ended");
 }
 
 #[test]
