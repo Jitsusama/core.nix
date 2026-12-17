@@ -12,13 +12,17 @@ import {
 	NEIGHBOUR_FRESH_MS,
 	NEIGHBOUR_LOOK_MS,
 	neighbourLooks,
+	STAND_DOWN_MS,
+	saysMissed,
 	saysNeighbour,
+	stoodDown,
 	sweepNeighbours,
 	unsaysNeighbour,
 } from "../../../../lib/internal/cache/neighbours.ts";
 
 const TERN = "01a27d63-0000-7000-8000-00000000tern";
 const OSPREY = "01a27d63-0000-7000-8000-000000osprey";
+const SKIFF = "01a27d63-0000-7000-8000-0000000skiff";
 const NOW = Date.parse("2026-12-17T12:00:00.000Z");
 
 let dir: string;
@@ -61,11 +65,32 @@ describe("the sessions that say they warm their parked neighbours", () => {
 		unsaysNeighbour(OSPREY, null, dir);
 	});
 
+	it("stand a budget's sessions down once three warms missed within the hour", () => {
+		saysNeighbour(OSPREY, null, dir, NOW);
+		saysMissed(OSPREY, null, dir, NOW);
+		saysMissed(SKIFF, null, dir, NOW + 1);
+		expect(stoodDown(null, dir, NOW + 2), "two misses").toBe(false);
+		expect(neighbourLooks(TERN, null, dir, NOW + 2), "still").toBe(true);
+
+		saysMissed(SKIFF, "harbour", dir, NOW + 2);
+		expect(stoodDown(null, dir, NOW + 3), "another's miss").toBe(false);
+		saysMissed(TERN, null, dir, NOW + 3);
+		expect(stoodDown(null, dir, NOW + 4), "three misses").toBe(true);
+		expect(stoodDown("harbour", dir, NOW + 4), "another").toBe(false);
+		saysNeighbour(OSPREY, null, dir, NOW + 4);
+		expect(neighbourLooks(TERN, null, dir, NOW + 4), "none").toBe(false);
+
+		const later = NOW + STAND_DOWN_MS + 1;
+		expect(stoodDown(null, dir, later), "the first lapsed").toBe(false);
+	});
+
 	it("sweep what a session that went without a word left behind", () => {
 		saysNeighbour(OSPREY, null, dir, NOW);
 		saysNeighbour(TERN, null, dir, NOW + 30 * 60_000);
+		saysMissed(OSPREY, null, dir, NOW);
 		sweepNeighbours(null, dir, NOW + 61 * 60_000);
 		expect(readdirSync(join(dir, "_default"))).toEqual([TERN]);
+		expect(readdirSync(join(dir, "_missed-_default"))).toEqual([]);
 		sweepNeighbours("harbour", dir, NOW);
 	});
 });

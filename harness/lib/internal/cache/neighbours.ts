@@ -17,6 +17,14 @@
  *
  * Only a file under the same budget counts: a session on another key
  * reads another cache and can't warm this one's entry.
+ *
+ * A warm that wrote the whole prompt again found no entry to read,
+ * and costs dollars where a good one costs cents. One such miss may be
+ * a warm that ran late; three within an hour on one budget say the
+ * sessions here don't read each other's cache, whatever the budget's
+ * name says. Each miss is said here too, and while three stand no
+ * session of that budget looks or counts as looking, so the idle
+ * clock holds each awake to warm itself, as before any looked.
  */
 
 import {
@@ -43,6 +51,12 @@ export const NEIGHBOUR_FRESH_MS = 120_000;
 /** A file a session that went without unsaying it left is swept after this. */
 const LEFT_BEHIND_MS = 60 * 60_000;
 
+/** How long a miss counts toward standing a budget's sessions down. */
+export const STAND_DOWN_MS = 60 * 60_000;
+
+/** How many misses within that time stand them down. */
+const MISSES_TO_STAND_DOWN = 3;
+
 /** The folder name for sessions that draw on the machine's default. */
 const DEFAULT_BUDGET = "_default";
 
@@ -58,6 +72,54 @@ export function budgetName(drawsOn: string | null): string {
 
 const folderOf = (dir: string, drawsOn: string | null) =>
 	join(dir, budgetName(drawsOn));
+
+/** Where a budget's misses are said; no budget's folder opens `_missed-`. */
+const missesOf = (dir: string, drawsOn: string | null) =>
+	join(dir, `_missed-${budgetName(drawsOn)}`);
+
+/** The names in `folder` written within `withinMs` of `now`. */
+function fresh(folder: string, now: number, withinMs: number): string[] {
+	let names: string[];
+	try {
+		names = readdirSync(folder);
+	} catch {
+		// Nothing has been said there yet.
+		return [];
+	}
+	return names.filter((name) => {
+		try {
+			return now - statSync(join(folder, name)).mtimeMs <= withinMs;
+		} catch {
+			// Taken away as it was looked at, so it says nothing now.
+			return false;
+		}
+	});
+}
+
+/** Say a warm `session` sent for a neighbour found no entry to read. */
+export function saysMissed(
+	session: string,
+	drawsOn: string | null,
+	dir: string = neighboursDir(),
+	now: number = Date.now(),
+): void {
+	const folder = missesOf(dir, drawsOn);
+	mkdirSync(folder, { recursive: true });
+	const file = join(folder, `${now}-${nameFor(session)}`);
+	writeFileSync(file, "");
+	const at = new Date(now);
+	utimesSync(file, at, at);
+}
+
+/** Whether enough warms missed lately that no session of `drawsOn` looks. */
+export function stoodDown(
+	drawsOn: string | null,
+	dir: string = neighboursDir(),
+	now: number = Date.now(),
+): boolean {
+	const misses = fresh(missesOf(dir, drawsOn), now, STAND_DOWN_MS);
+	return misses.length >= MISSES_TO_STAND_DOWN;
+}
 
 /** Say `session`, drawing on `drawsOn`, looks for parked neighbours to warm. */
 export function saysNeighbour(
@@ -99,24 +161,11 @@ export function neighbourLooks(
 	dir: string = neighboursDir(),
 	now: number = Date.now(),
 ): boolean {
-	const folder = folderOf(dir, drawsOn);
+	if (stoodDown(drawsOn, dir, now)) return false;
 	const own = nameFor(session);
-	let names: string[];
-	try {
-		names = readdirSync(folder);
-	} catch {
-		// No session on this budget has looked yet.
-		return false;
-	}
-	return names.some((name) => {
-		if (name === own) return false;
-		try {
-			return now - statSync(join(folder, name)).mtimeMs <= NEIGHBOUR_FRESH_MS;
-		} catch {
-			// Taken away as it was looked at: that session stopped looking.
-			return false;
-		}
-	});
+	return fresh(folderOf(dir, drawsOn), now, NEIGHBOUR_FRESH_MS).some(
+		(name) => name !== own,
+	);
 }
 
 /** Remove the files of sessions that went without taking theirs away. */
@@ -125,21 +174,22 @@ export function sweepNeighbours(
 	dir: string = neighboursDir(),
 	now: number = Date.now(),
 ): void {
-	const folder = folderOf(dir, drawsOn);
-	let names: string[];
-	try {
-		names = readdirSync(folder);
-	} catch {
-		// Nobody has said anything yet, so there is nothing to sweep.
-		return;
-	}
-	for (const name of names) {
-		const file = join(folder, name);
+	for (const folder of [folderOf(dir, drawsOn), missesOf(dir, drawsOn)]) {
+		let names: string[];
 		try {
-			if (now - statSync(file).mtimeMs > LEFT_BEHIND_MS)
-				rmSync(file, { force: true });
+			names = readdirSync(folder);
 		} catch {
-			// Its session took it away first, which is the same end.
+			// Nobody has said anything there yet, so there is nothing to sweep.
+			continue;
+		}
+		for (const name of names) {
+			const file = join(folder, name);
+			try {
+				if (now - statSync(file).mtimeMs > LEFT_BEHIND_MS)
+					rmSync(file, { force: true });
+			} catch {
+				// Its session took it away first, which is the same end.
+			}
 		}
 	}
 }

@@ -26,6 +26,9 @@ const { registerNeighbourWarming } = await import(
 const { neighbourLooks } = await import(
 	"../../../lib/internal/cache/neighbours.ts"
 );
+const { MAX_IDLE_WARMS } = await import(
+	"../../../lib/internal/cache/cache-warming.ts"
+);
 const { readWarmingCarry, warmingCarryDir, writeWarmingCarryOff } =
 	await import("../../../lib/internal/cache/warming-carry.ts");
 const { markParked } = await import(
@@ -46,6 +49,34 @@ const payload = {
 /** What the model runtime was asked to send, by the session id it went under. */
 const sentAs: string[] = [];
 
+/** What a warm writes to the cache, which a test may set. */
+let cacheWrite = 0;
+
+/** OSPREY parked, its carry's warm due now. */
+async function ospreyDue() {
+	const refreshedAt = Date.now() - 55 * 60_000;
+	await writeWarmingCarryOff(warmingCarryDir(), {
+		sessionId: OSPREY,
+		payload,
+		headers: {},
+		provider: "a",
+		modelId: payload.model,
+		at: refreshedAt,
+		refreshedAt,
+		warms: 0,
+		drawsOn: null,
+	});
+	markParked({
+		session: OSPREY,
+		sessionFile: "/tmp/osprey.jsonl",
+		cwd: "/tmp",
+		addresses: ["OSPREY"],
+		parkedAt: new Date(refreshedAt).toISOString(),
+		pid: 1,
+		wake: "/tmp/osprey.wake",
+	});
+}
+
 /** TERN, registered and started in `mode`; its events, to fire more. */
 async function started(mode = "tui") {
 	const on = new Map<string, (event: unknown, ctx: unknown) => unknown>();
@@ -65,7 +96,7 @@ async function started(mode = "tui") {
 			) => {
 				options.onPayload();
 				sentAs.push(options.sessionId);
-				const usage = { input: 3, output: 1, cacheRead: 9, cacheWrite: 0 };
+				const usage = { input: 3, output: 1, cacheRead: 9, cacheWrite };
 				return { result: async () => ({ ...model, usage, content: [] }) };
 			},
 		},
@@ -80,6 +111,7 @@ const looks = () => neighbourLooks(OSPREY, null);
 
 beforeEach(() => {
 	sentAs.length = 0;
+	cacheWrite = 0;
 	vi.stubEnv("PI_BUDGET", "");
 });
 afterEach(() => vi.unstubAllEnvs());
@@ -107,33 +139,27 @@ describe("a session under no host and its parked neighbours", () => {
 	});
 
 	it("sends a parked neighbour's due warm under that neighbour's id", async () => {
-		const refreshedAt = Date.now() - 55 * 60_000;
-		await writeWarmingCarryOff(warmingCarryDir(), {
-			sessionId: OSPREY,
-			payload,
-			headers: {},
-			provider: "a",
-			modelId: payload.model,
-			at: refreshedAt,
-			refreshedAt,
-			warms: 0,
-			drawsOn: null,
-		});
-		markParked({
-			session: OSPREY,
-			sessionFile: "/tmp/osprey.jsonl",
-			cwd: "/tmp",
-			addresses: ["OSPREY"],
-			parkedAt: new Date(refreshedAt).toISOString(),
-			pid: 1,
-			wake: "/tmp/osprey.wake",
-		});
+		await ospreyDue();
 
 		const session = await started();
 		await vi.waitFor(() =>
 			expect(readWarmingCarry(warmingCarryDir(), OSPREY)?.warms).toBe(1),
 		);
 		expect(sentAs).toEqual([OSPREY]);
+		await session.fire("session_shutdown", { reason: "quit" });
+	});
+
+	it("takes its word back once a warm it sent wrote the prompt again", async () => {
+		await ospreyDue();
+		cacheWrite = 150_000;
+
+		const session = await started();
+		await vi.waitFor(() =>
+			expect(readWarmingCarry(warmingCarryDir(), OSPREY)?.warms).toBe(
+				MAX_IDLE_WARMS,
+			),
+		);
+		expect(looks(), "once it missed").toBe(false);
 		await session.fire("session_shutdown", { reason: "quit" });
 	});
 });

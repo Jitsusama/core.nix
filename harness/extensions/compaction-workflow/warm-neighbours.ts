@@ -39,7 +39,10 @@
  * mean this session's key reads another cache than its neighbours'
  * for all the budget's name says. So the session stands down for an
  * hour: it takes its word back, and the idle clock holds its
- * neighbours awake again unless another still looks.
+ * neighbours awake again unless another still looks. It says the miss
+ * as well, and three said within an hour stand every session of the
+ * budget down (lib/internal/cache/neighbours.ts), so keys that read
+ * no common cache cost a few misses an hour rather than one a session.
  */
 
 import { mkdir, open, readdir, rm, stat } from "node:fs/promises";
@@ -64,7 +67,10 @@ import { callIsOn } from "../../lib/internal/cache/calls.ts";
 import {
 	budgetName,
 	NEIGHBOUR_LOOK_MS,
+	STAND_DOWN_MS,
+	saysMissed,
 	saysNeighbour,
+	stoodDown,
 	sweepNeighbours,
 	unsaysNeighbour,
 } from "../../lib/internal/cache/neighbours.ts";
@@ -83,9 +89,6 @@ import { stateDir } from "../../lib/internal/paths.ts";
 import { isParked } from "../../lib/internal/session/park.ts";
 import { keepingRequests } from "./kept-request.ts";
 import { IDLE_MODES, warmingSwitchedOn } from "./warm.ts";
-
-/** How long a session stops looking after a warm of its found no entry. */
-const STAND_DOWN_MS = 60 * 60_000;
 
 /** A claim nobody's carry answers to any more is swept after this. */
 const CLAIM_KEPT_MS = 2 * 60 * 60_000;
@@ -357,6 +360,10 @@ export function registerNeighbourWarming(pi: ExtensionAPI): void {
 				keepingRequests() && (await warmingSwitchedOn());
 			// Stopped while it asked: a look under way says nothing after.
 			if (!(await enabled()) || timer === undefined) return;
+			if (stoodDown(drawsOn)) {
+				unsay();
+				return;
+			}
 			said = { session, drawsOn };
 			saysNeighbour(session, drawsOn);
 			looks += 1;
@@ -377,6 +384,7 @@ export function registerNeighbourWarming(pi: ExtensionAPI): void {
 				callOn: () => callIsOn(),
 				missed: () => {
 					standsDownUntil = Date.now() + STAND_DOWN_MS;
+					saysMissed(session, drawsOn);
 					unsay();
 				},
 			});
