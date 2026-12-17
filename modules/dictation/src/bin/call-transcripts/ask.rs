@@ -77,6 +77,30 @@
 //! cost him little, which only a making by hand told a larger share
 //! can show, since one turned back never runs.
 //!
+//! And no room is begun where the memory free and the file cache the
+//! whole machine ranks inactive come to less than the machine names
+//! (`SUMMARIZER_LOAD_COVERED`, in MiB, from the same module): the
+//! most the load is taken to draw, the model's size in memory no
+//! group is charged for and the 2 GiB of its own file that its group
+//! may hold under its bar (modules/call-transcripts' barred.nix). On
+//! 17 December 2026 a making by hand begun with 2361 MiB free, where
+//! 3960 MiB of file cache stood inactive in the machine, had its
+//! room made whole by five asks, 7522 MiB free, and its load then
+//! took the memory free to 640 MiB and the kernel's Normal zone to
+//! 67, three over its least, and stalled Joel's programs 66,234
+//! millionths of a second; one begun that day with 1991 MiB free
+//! and 8896 inactive loaded and stalled them 1101. The least free
+//! and the share both let the first begin. So this is a guard until
+//! the load lets its own file's pages go as it reads, after which a
+//! load draws the model alone and this turns makings back for
+//! nothing: it's derived from what a load may draw and read on that
+//! one making, and of the five loads begun at or over the least
+//! free it turns back the one that stalled him and, wrongly, one
+//! that loaded and stalled him 1473 (1340 MiB free and 5606
+//! inactive). It's weighed once, as a making begins, and not again
+//! once the machine has made the room: the asks turn inactive cache
+//! into memory free, and the two together then say nothing new.
+//!
 //! On a machine that has root make the room (room.rs, named here by
 //! `SUMMARIZER_ROOM`, its socket), that is asked first, since the
 //! account's own groups hold too little on a full laptop however they
@@ -241,7 +265,9 @@ fn load_after<M: Memory, T>(
         Some(ask) => roomed_by(size, memory, ask)?,
         None => false,
     };
-    load_into(size, memory, load).map_err(|unloaded| match unloaded {
+    // A room the machine made was weighed for its load's cover as
+    // its making began, by this process and by root.
+    load_into(size, memory, made, load).map_err(|unloaded| match unloaded {
         Unloaded::Short(why) if made => Unloaded::Spent(format!(
             "{why}; the machine's cache had been asked for its room"
         )),
@@ -270,6 +296,7 @@ fn roomed_by(
     // Before root is asked, which holds its own makings to the same:
     // a making turned back here costs the machine no round's rest.
     free_to_begin(free, memory)?;
+    load_covered(free, memory)?;
     match ask() {
         Rooted::Made => Ok(true),
         Rooted::Short(why) => Err(Unloaded::Short(why)),
@@ -289,10 +316,13 @@ fn roomed_by(
 /// it, the memory available weighed again where cache was asked for,
 /// since that took time, the memory free held to the model's size, and
 /// then the load, with what it cost the machine said whether or not it
-/// loaded: a load that fails is the one that went worst.
+/// loaded: a load that fails is the one that went worst. A room
+/// `covered` already, its load's cover weighed as the machine began
+/// its making, isn't weighed for it again.
 fn load_into<M: Memory, T>(
     size: u64,
     memory: &mut M,
+    covered: bool,
     load: impl FnOnce(&mut M) -> Result<T, String>,
 ) -> Result<T, Unloaded> {
     let needed = size + MARGIN;
@@ -303,6 +333,9 @@ fn load_into<M: Memory, T>(
         eprintln!("call-transcripts: {}", room_free(room, free));
     } else {
         free_to_begin(free, memory)?;
+        if !covered {
+            load_covered(free, memory)?;
+        }
         within_reach(size, free, memory)?;
         let asked = make_room(room, free, memory);
         if asked {
@@ -395,6 +428,65 @@ pub(crate) fn free_to_begin(free: u64, memory: &mut dyn Memory) -> Result<(), Un
              read: {why}"
         ))),
     }
+}
+
+/// Whether a room's making may begin in `memory` with `free` bytes of
+/// it free, by what its load may draw: short, having asked for
+/// nothing, where the memory free and the machine's inactive file
+/// cache come to less than the machine names for the two, all three
+/// figures said so the turns back can be counted and read; and short
+/// as well where what the machine names isn't read, as a least free
+/// that isn't is. A machine that names none holds nothing back and is
+/// read for nothing. Inactive cache that can't be read turns nothing
+/// back either: the journal says why, and the other gates decide.
+pub(crate) fn load_covered(free: u64, memory: &mut dyn Memory) -> Result<(), Unloaded> {
+    let least = memory.load_covered().map_err(|why| {
+        Unloaded::Short(format!(
+            "the summarizer makes no room, what its load must be covered by not read: {why}"
+        ))
+    })?;
+    if least == 0 {
+        return Ok(());
+    }
+    let inactive = match memory.machine_inactive() {
+        Ok(inactive) => inactive,
+        Err(why) => {
+            eprintln!(
+                "call-transcripts: the summarizer's load is held to no cover, the machine's \
+                 inactive file cache not read: {why}"
+            );
+            return Ok(());
+        }
+    };
+    if free.saturating_add(inactive) < least {
+        return Err(Unloaded::Short(format!(
+            "the summarizer waits for {} MiB between the memory free and the machine's \
+             inactive file cache before it makes room, and {} MiB is free and {} MiB \
+             inactive",
+            mib(least),
+            mib(free),
+            mib(inactive)
+        )));
+    }
+    eprintln!(
+        "call-transcripts: {}",
+        load_covered_said(least, free, inactive)
+    );
+    Ok(())
+}
+
+/// What the journal says of a making that begins with its load
+/// covered: the two figures read and the one they were held to, in
+/// bytes, so a making that goes badly all the same can be read
+/// against them.
+fn load_covered_said(least: u64, free: u64, inactive: u64) -> String {
+    format!(
+        "the summarizer's load is covered, {} MiB free and {} MiB of file cache inactive \
+         in the machine, where the two are to come to {} MiB",
+        mib(free),
+        mib(inactive),
+        mib(least)
+    )
 }
 
 /// Whether the asks could make a model of `size` bytes its room out of
@@ -592,7 +684,7 @@ mod tests {
         memory: &mut Stood,
         ends: Result<&'static str, String>,
     ) -> (Result<&'static str, Unloaded>, Vec<&'static str>) {
-        let loaded = load_into(16 * GIB, memory, |memory| {
+        let loaded = load_into(16 * GIB, memory, false, |memory| {
             memory.did.push("load");
             ends
         });
@@ -822,6 +914,149 @@ mod tests {
             ))
         );
         assert_eq!(did, ["available"]);
+    }
+
+    #[test]
+    fn a_room_isnt_begun_where_the_free_and_the_machines_inactive_cache_dont_cover_its_load() {
+        const MIB: u64 = 1 << 20;
+        // The makings of 17 December 2026, held to the model's 6234
+        // MiB and its group's 2048: what was free and what stood
+        // inactive in the machine as each began.
+        let begun = |free: u64, inactive: u64| {
+            let mut memory = Stood::with(free * MIB, 20 * GIB);
+            memory.covered = Ok(8282 * MIB);
+            memory.inactive = Ok(inactive * MIB);
+            let covered = load_covered(free * MIB, &mut memory);
+            assert_eq!(
+                memory.asked,
+                [] as [u64; 0],
+                "weighing a load's cover asked for cache"
+            );
+            covered
+        };
+        // The one whose load took the Normal zone to its least.
+        assert_eq!(
+            begun(2361, 3960),
+            Err(Unloaded::Short(
+                "the summarizer waits for 8282 MiB between the memory free and the machine's \
+                 inactive file cache before it makes room, and 2361 MiB is free and 3960 MiB \
+                 inactive"
+                    .to_owned()
+            )),
+            "a room was begun whose load the memory free and the inactive cache didn't \
+             cover, or the turn back isn't the short one that costs no round"
+        );
+        // The one that loaded and cost him little, and the figure
+        // itself.
+        assert_eq!(begun(1991, 8896), Ok(()));
+        assert_eq!(begun(1024, 7258), Ok(()));
+        assert!(begun(1024, 7257).is_err(), "a making a MiB short was begun");
+        // Its known wrongs: one that loaded and stalled him 1473
+        // millionths of a second is turned back too, and one whose
+        // room came up 74 MiB short and stalled him 11,584 is begun.
+        assert!(
+            begun(1340, 5606).is_err(),
+            "a making 1336 MiB short of its load's cover was begun"
+        );
+        assert_eq!(begun(1395, 8605), Ok(()));
+        // Through the load: nothing is asked for, and the wait is the
+        // short one.
+        let mut memory = Stood::with(4 * GIB, 20 * GIB);
+        memory.covered = Ok(8282 * MIB);
+        memory.inactive = Ok(3960 * MIB);
+        let (loaded, did) = loaded_into(&mut memory, Ok("the model"));
+        assert_eq!(
+            loaded,
+            Err(Unloaded::Short(
+                "the summarizer waits for 8282 MiB between the memory free and the machine's \
+                 inactive file cache before it makes room, and 4096 MiB is free and 3960 MiB \
+                 inactive"
+                    .to_owned()
+            ))
+        );
+        assert_eq!(did, ["available"], "cache was asked for all the same");
+        // Root isn't asked for it either, so no round of its is rested.
+        let mut memory = Stood::with(4 * GIB, 20 * GIB);
+        memory.covered = Ok(8282 * MIB);
+        memory.inactive = Ok(3960 * MIB);
+        let (gave, asked) = roomed(&mut memory, Rooted::Made);
+        assert!(matches!(gave, Err(Unloaded::Short(_))), "gave {gave:?}");
+        assert!(!asked, "root was asked for a room that isn't to be begun");
+        // Covered, the room is made as before.
+        let mut memory = Stood::with(4 * GIB, 20 * GIB);
+        memory.covered = Ok(8282 * MIB);
+        memory.inactive = Ok(8896 * MIB);
+        let (loaded, _) = loaded_into(&mut memory, Ok("the model"));
+        assert_eq!(loaded, Ok("the model"));
+        assert!(!memory.asked.is_empty(), "no cache was asked for");
+        // A room free already is no making, and is held to no cover.
+        let mut memory = Stood::with(17 * GIB, 0);
+        memory.covered = Ok(64 * GIB);
+        assert_eq!(loaded_into(&mut memory, Ok("the model")).0, Ok("the model"));
+    }
+
+    #[test]
+    fn a_machine_that_names_no_cover_or_cant_read_its_cache_turns_no_making_back_for_it() {
+        // None named: nothing is held back, whatever stands inactive,
+        // and what stands inactive isn't read.
+        let mut memory = Stood::with(4 * GIB, 20 * GIB);
+        memory.inactive = Err("it was read".to_owned());
+        assert_eq!(load_covered(4 * GIB, &mut memory), Ok(()));
+        assert_eq!(loaded_into(&mut memory, Ok("the model")).0, Ok("the model"));
+        // Inactive cache that can't be read turns nothing back.
+        let mut memory = Stood::with(4 * GIB, 20 * GIB);
+        memory.covered = Ok(64 * GIB);
+        memory.inactive = Err("memory.stat is gone".to_owned());
+        assert_eq!(loaded_into(&mut memory, Ok("the model")).0, Ok("the model"));
+        // A figure that can't be read begins none.
+        let mut memory = Stood::with(4 * GIB, 20 * GIB);
+        memory.covered = Err("it says \"plenty\"".to_owned());
+        memory.inactive = Ok(64 * GIB);
+        let (loaded, did) = loaded_into(&mut memory, Ok("the model"));
+        assert_eq!(
+            loaded,
+            Err(Unloaded::Short(
+                "the summarizer makes no room, what its load must be covered by not read: it \
+                 says \"plenty\""
+                    .to_owned()
+            ))
+        );
+        assert_eq!(did, ["available"]);
+    }
+
+    #[test]
+    fn a_room_the_machine_made_isnt_weighed_for_its_loads_cover_again() {
+        // Root made the model's size free and not the step to spare,
+        // out of the inactive cache the cover counted: the two now
+        // come to less, the account's own asks go on, and the model
+        // loads.
+        let mut memory = Stood::with(16 * GIB, 2 * GIB);
+        memory.covered = Ok(64 * GIB);
+        memory.inactive = Ok(0);
+        let loaded = load_into(16 * GIB, &mut memory, true, |_| Ok("the model"));
+        assert_eq!(
+            loaded,
+            Ok("the model"),
+            "a room the machine had made was turned back for a cover weighed at its begin"
+        );
+        // With no machine's making before it, the same room waits.
+        let mut memory = Stood::with(16 * GIB, 2 * GIB);
+        memory.covered = Ok(64 * GIB);
+        memory.inactive = Ok(0);
+        let loaded = load_into(16 * GIB, &mut memory, false, |_| Ok("the model"));
+        assert!(
+            matches!(loaded, Err(Unloaded::Short(_))),
+            "ended {loaded:?}"
+        );
+    }
+
+    #[test]
+    fn the_journal_says_what_a_load_was_covered_by_as_its_making_begins() {
+        assert_eq!(
+            load_covered_said(8282 << 20, 1991 << 20, 8896 << 20),
+            "the summarizer's load is covered, 1991 MiB free and 8896 MiB of file cache \
+             inactive in the machine, where the two are to come to 8282 MiB"
+        );
     }
 
     #[test]

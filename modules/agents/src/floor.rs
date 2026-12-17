@@ -47,6 +47,15 @@
 //! as soon as it was, and the whole making stays owed ahead of the
 //! telling, as after a light one.
 //!
+//! A paced watch is told at once only of a record new to it, and how
+//! one it holds reads waits for its pace (daemon-serve's change.rs).
+//! So a making of the rows gives way to what is told at once alone
+//! where each row laid is served and each served is laid
+//! (`served_part.rs`'s `differs`), and the floor is told so
+//! ([`Floor::made_laid`]); and the windows, the workspaces, the
+//! screens and the teams, which bring no more than a row, are weighed
+//! as the sessions are (weighed.rs's `LAID`).
+//!
 //! And most of what the sessions say of how they do, no record told
 //! at once reads: a step, a footer, what was spent. A light making
 //! made for those moved nothing, 25 to 30 times a minute at rest
@@ -289,6 +298,14 @@ impl Floor {
     /// rows, and the whole one stays owed.
     pub const fn made_rows(&mut self) {
         self.last = Some(Tier::Rows);
+    }
+
+    /// The making of the rows last let run found the rows laid to be
+    /// the ones served (`served_part.rs`'s `differs`), so only what is
+    /// told at once was made in its place: how a row reads waits for
+    /// the whole one, which stays owed.
+    pub const fn made_laid(&mut self) {
+        self.last = Some(Tier::Laid);
     }
 
     /// A whole making is let run at `now`: none is owed after it.

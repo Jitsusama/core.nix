@@ -5,6 +5,7 @@
 // its cell, so nothing under the reader moves unless something of it did.
 // What is drawn where is scene.ts's; this writes it.
 
+import { SQUARE_SIDE, wornOf } from "./buds.ts";
 import type { Box, Frame } from "./layout.ts";
 import type { Box as Plate } from "./lines.ts";
 import { openedOf } from "./opened.ts";
@@ -302,7 +303,10 @@ class Stage {
     // A receptor's square is made at its size, which no view changes: only a window that
     // becomes a phone's, or a desk's again, where it is made anew.
     const square = mark.drawn === "receptor" ? r : "";
-    const key = [mark.drawn, square, asks, stuck, at.here].join(" ");
+    const capped = mark.landed !== undefined;
+    const key = [mark.drawn, square, asks, stuck, at.here, capped, mark.budded].join(" ");
+    // A cap and a bud stand clear of every ring a mark may wear.
+    const worn = wornOf(mark, r, Math.max(at.rings.state, at.rings.here));
     // How far out each part of a mark stands, by the class it is drawn in.
     const out: Readonly<Record<string, number>> = {
       hit: Math.max(r + 4, 9),
@@ -333,12 +337,15 @@ class Stage {
         : element.querySelectorAll("circle")) {
         part.setAttribute("r", String(out[part.classList[0] ?? ""] ?? r));
       }
+      for (const { name, d } of element.dataset["size"] === size ? [] : worn) {
+        element.querySelector(`.${name}`)?.setAttribute("d", d);
+      }
       element.dataset["size"] = size;
       return;
     }
     element.dataset["drawn"] = key;
     element.dataset["size"] = size;
-    const side = r * 1.7;
+    const side = r * SQUARE_SIDE;
     // The ring of a mark out of reach is cut in two by shares of its length (marks.css).
     const cut = mark.drawn === "unreached" ? { pathLength: RING_LENGTH } : {};
     const shape =
@@ -363,6 +370,7 @@ class Stage {
     if (at.here) {
       parts.push(ring("on-ring"));
     }
+    parts.push(...worn.map(({ name, d }) => made("path", { class: name, d })));
     element.replaceChildren(...parts);
   }
 

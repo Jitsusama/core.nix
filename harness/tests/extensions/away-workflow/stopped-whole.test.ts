@@ -490,12 +490,38 @@ describe("a run stopped from outside its window, its last reply whole, its perso
 	// raised was not found and the one ask stood in two rows.
 	it("keeps the ask that reply made through a look in the look's one row, at their own stop", async () => {
 		await session.leaves();
+		// A look is its run's by the clock, which the case moves itself.
+		vi.useFakeTimers({ toFake: ["Date"], now: Date.now() + 1000 });
 		session.lays("https://example.test/pull/7");
+		vi.setSystemTime(Date.now() + 1000);
 
 		await session.stopped(ASK);
 
 		expect(isAway(), "Escape is the person, here").toBe(false);
 		expect(session.stands().map(([kind]) => kind)).toEqual(["approval"]);
+		expect(
+			session.logged("away-ask-folded").map((one) => one.data),
+			"the reply was judged, its ask kept under the look",
+		).toEqual([
+			{
+				asked: LINE,
+				look: { kind: "page", target: "https://example.test/pull/7" },
+			},
+		]);
+	});
+
+	// A room's run is stopped by its node and its peers too, so a stop
+	// there says nothing of its person: they stay away, the run left.
+	it("reads a room's unmarked stop as no return of theirs, and leaves the run where it ended", async () => {
+		vi.stubEnv("MYCELIUM_WORKER_SOCKET", "/run/node/worker.sock");
+		await session.leaves();
+
+		await session.stopped(ASK);
+
+		expect(isAway(), "a room's stop says nothing of them").toBe(true);
+		expect(session.stands()).toEqual([["question", LINE]]);
+		expect(session.jobs, "the run is left where it ended").toEqual([]);
+		expect(session.did()).toEqual(left("raised"));
 	});
 
 	it("takes their own stop of a reply cut short for their return alone", async () => {

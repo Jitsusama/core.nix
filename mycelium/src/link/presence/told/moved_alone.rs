@@ -20,10 +20,13 @@
 //! ([`End::asks_due`]); each presence in the place it had, living as
 //! it did and reached as it was, with its node's word of it stuck
 //! the same; and the stubs as last chosen, but for what they say.
-//! And of what moved, none is a session of the other end's own,
-//! which may move what that end reads of every other; none began or
-//! ended; none is newly held; and none is a stub the link has yet to
-//! say. Where any of that is otherwise the pass is whole, as is
+//! And of what moved, none is a session of the other end's own
+//! whose word moved what that end's sessions work in, by which it
+//! reads every other; none began or ended; none is newly held; and
+//! none is a stub the link has yet to say. A worker's session says
+//! each step and each tick home over its own link, and few of those
+//! words move a quest it works in: weighed whole at each, that link
+//! found every session as it had judged it. Where any of that is otherwise the pass is whole, as is
 //! every pass anything else wakes: a minute's keep, a session's pace
 //! come due, an answer of the node's, a word of the other end's. A
 //! link that tells few of its machine's sessions, one that tells the
@@ -295,12 +298,17 @@ impl<S: Store> End<S> {
         let was = &passed.reading;
         let boot = store::folders::boot_id();
         let mut moved = Living::new();
+        let mut theirs = false;
         for nth in places.iter().copied() {
             let (before, presence) = (&was.presences[nth], &read.reading.presences[nth]);
             match presence.elsewhere.as_deref() {
                 // What the other end's own sessions work in is what
-                // it reads every other session by.
-                Some(machine) if machine == self.other => return None,
+                // it reads every other session by, weighed once all
+                // that moved is walked.
+                Some(machine) if machine == self.other => {
+                    theirs = true;
+                    continue;
+                }
                 // A third machine's moves no more here than its stub.
                 Some(_) => continue,
                 None => {}
@@ -320,7 +328,22 @@ impl<S: Store> End<S> {
             let said = (Arc::clone(&presence.body), held);
             moved.insert(presence.session.clone(), said);
         }
-        Some(moved)
+        (!theirs || self.read_by_the_same(&read.reading)).then_some(moved)
+    }
+
+    /// Whether what the other end's own sessions work in, as
+    /// `reading` holds them ([`interest::Interest::of`]), is what
+    /// the last whole pass judged every session by: then a word of
+    /// one of them moves nothing that end reads of any other. Only
+    /// a worker by its way in is weighed so. Any other end, a
+    /// machine beside this one among them, is read by more than
+    /// that, and a word of its own session passes whole.
+    fn read_by_the_same(&self, reading: &Reading) -> bool {
+        if !self.worker {
+            return false;
+        }
+        let read_by = interest::Interest::of(reading, &self.other);
+        self.judging.interest.as_ref() == Some(&read_by)
     }
 
     /// Puts into `moved` the stub of each session whose stub, as the

@@ -2036,7 +2036,10 @@ PanelWindow {
         id: leaving
         interval: MarginCat.LEAVES
         onTriggered: {
-            if (window.there !== null || window.emptied)
+            // Held, not gone, while its column is only told at the screen's
+            // foot (Carried.footed): niri's next word seats or restarts it.
+            if (window.there !== null || window.emptied
+                || Carried.footed(window.column, window.present?.height))
                 return;
             window.halt();
             window.closedOn = null;
@@ -2242,7 +2245,12 @@ PanelWindow {
 
     // Nowhere over no column, or on a screen going away, whose width
     // is null (vm-screens-keep-the-launcher, "Cannot read property
-    // 'width' of null", 4 runs of 4 on 2026-11-12).
+    // 'width' of null", 4 runs of 4 on 2026-11-12); nor over a tile
+    // niri tells at the screen's foot, as it tells a window taken into
+    // a column for a moment, the row over it not shrunk yet (Joel,
+    // 2026-12-16 06:19Z: "i still see the cat climbing up the side of
+    // the screen instead of the window often": it rode that word to
+    // the floor and climbed back by the column's side at the edge).
     function seat(over: var): var {
         if (!over || present === null)
             return null;
@@ -2250,6 +2258,7 @@ PanelWindow {
             column: over,
             // The screen's, since the window's own is 0 until it's shown.
             across: present.width,
+            down: present.height,
             corner: ledge.corner,
             wide: size,
             tall: size,

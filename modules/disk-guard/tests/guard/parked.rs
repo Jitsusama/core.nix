@@ -66,7 +66,8 @@ pub(crate) fn set(names: &[&str]) -> HashSet<String> {
 // who is at work, and take nothing from a quest they don't name. A marker
 // that says nothing of its quest holds it by its session's record, which
 // is the one named for the session, whatever it says of its session. A
-// quest a host's roster holds is held with or without the records.
+// quest a host's roster holds is held with or without the records, and
+// rosters that won't list may hold any.
 #[test]
 fn a_quest_whose_session_is_parked_keeps_what_it_left() {
     let home = tempfile::tempdir().unwrap();
@@ -148,6 +149,17 @@ fn a_quest_whose_session_is_parked_keeps_what_it_left() {
             );
         }
     }
+    // Rosters that are there and won't list may hold a conversation
+    // on any quest, so with no records named none gives anything up.
+    fs::remove_dir_all(&rosters).unwrap();
+    file(&rosters, "a file\n");
+    let found = offers(&source(""), &[], &|_| false);
+    let offered = |path: &&PathBuf| found.iter().any(|offer| &offer.candidate.path == *path);
+    let given: Vec<_> = forgotten.iter().chain(&ended).filter(offered).collect();
+    assert!(
+        given.is_empty(),
+        "with rosters that won't list, a quest nobody is parked on gave up {given:?}"
+    );
 }
 
 // A marker holds from the boot it was written in and for a week awake.
@@ -454,7 +466,7 @@ fn a_parked_sessions_trees_and_its_quests_are_held() {
     );
     assert_eq!(
         held_trees(&records, (None, &resting), ended),
-        [PathBuf::from("/t/resting")],
+        Ok(vec![PathBuf::from("/t/resting")]),
         "a parked session's tree wasn't held"
     );
     assert_eq!(
