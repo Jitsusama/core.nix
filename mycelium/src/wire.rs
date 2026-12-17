@@ -34,6 +34,8 @@ mod bearing;
 pub use bearing::{Bearing, LayBearing, TEXT_MOST, sum_of};
 mod bid;
 pub use bid::{Bid, Bidden};
+mod bulk;
+pub use bulk::{BulkAsked, BulkFared, BulkPart};
 mod by;
 pub use by::By;
 mod business;
@@ -66,6 +68,8 @@ pub use reads_as::{ReadsAs, ReadsAsHere};
 mod regrow;
 pub use regrow::{Regrew, Regrow};
 pub mod relayed_ended;
+mod rests;
+pub use rests::{Rest, Rests};
 mod returned;
 pub use returned::{Returned, Unread};
 mod saying;
@@ -298,6 +302,12 @@ pub enum Request {
     /// own records and watches nothing. A node from before it reads
     /// this as no request.
     Chemosense(Chemosense),
+    /// Send a carried session's scratch parts to a machine by the
+    /// bulk road ([`BulkAsked`]): answered with
+    /// [`Response::BulkFared`] once the send is taken.
+    BulkSend(BulkAsked),
+    /// How each part of such a send fared ([`Response::BulkFared`]).
+    BulkFared(BulkAsked),
     /// Run a command where placement chooses, as the node's own: answered
     /// with [`Response::Running`], then a [`Ran`] a line for as long as it
     /// runs, ending with its exit or why it couldn't run. A client that
@@ -2031,6 +2041,9 @@ pub enum Response {
     /// What each machine asked said of its own quests' words
     /// ([`Request::Chemosense`]).
     Chemosense(Chemosensed),
+    /// How each part a node sends of a session fares
+    /// ([`Request::BulkSend`], [`Request::BulkFared`]).
+    BulkFared(BulkFared),
     /// Where the work asked about goes.
     Placement(Placement),
     /// The program asked for, started, boxed so what it says may grow.
@@ -2378,74 +2391,6 @@ impl KeptHold {
     pub const UNKEPT: &'static str = "unkept";
 }
 
-/// Which of the machines a node links itself it would let its link
-/// with rest, as it judges now ([`Request::Rests`]). Nothing rests by
-/// it: it is the judgement, said so it is read before anything acts
-/// on it.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
-pub struct Rests {
-    /// The whole in a line a person reads.
-    pub says: String,
-    /// What the node weighed of each machine, by the names
-    /// [`Rest::keeps`] says them under. What a node doesn't name here
-    /// it never asked of any machine, so a machine nothing keeps is
-    /// one none of these keeps, and unknown in all else.
-    #[serde(default)]
-    pub weighs: Vec<String>,
-    /// Each machine whose claim the node's own process holds now, in
-    /// the order of their names, as [`Business::linked`] names them.
-    pub machines: Vec<Rest>,
-}
-
-/// A machine a node links itself, and what keeps the node's link
-/// with it from resting.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
-pub struct Rest {
-    /// Its name.
-    pub machine: String,
-    /// What keeps its link, each by a name of [`Rest::WEIGHS`], in
-    /// that order; left out where nothing weighed does.
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub keeps: Vec<String>,
-    /// Whether its link would rest by all that was weighed: said, and
-    /// never read from `keeps` being left out, so a reader that loses
-    /// a word of `keeps` reads no machine as one to rest. Left out
-    /// where it wouldn't.
-    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
-    pub rests: bool,
-    /// How many rooms beside it name it as one their own link stands
-    /// with ([`crate::facts::Machine::stands`]), counting only a
-    /// worker of the node's that the node links itself and hears,
-    /// and whose own link the node keeps for what is on it or as
-    /// ground; left out where none does, and of a machine that is no
-    /// worker of the node's.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub named_by: Option<usize>,
-}
-
-impl Rest {
-    /// What this build weighs of a machine before its link would
-    /// rest, by the names [`Rest::keeps`] says them under, in the
-    /// order they are said: `lasting`, it is no worker of the node's;
-    /// `sessions`, the node holds a session there that hasn't ended;
-    /// `parked`, it holds one that ended and stands still; `unheard`,
-    /// the machine's own word of itself isn't fresh; `holds`, its
-    /// node holds a program running or hasn't said; `runs`, its
-    /// harness has a heavy run running or waiting; `untold`, it says
-    /// none of its harness's runs; `leaving`, it declares a leaving
-    /// it means; `tells`, it tells the node of a session on a
-    /// machine the node links none of; `starting`, a start the node
-    /// placed is on its way there; `handed`, a run the node handed
-    /// on runs there; `carries`, a carry the node asked has it in
-    /// hand; `unnamed`, no room beside it names it; `ground`, it is
-    /// one of the few rooms kept linked so that work has somewhere
-    /// to land.
-    pub const WEIGHS: [&'static str; 14] = [
-        "lasting", "sessions", "parked", "unheard", "holds", "runs", "untold", "leaving", "tells",
-        "starting", "handed", "carries", "unnamed", "ground",
-    ];
-}
-
 /// What a node's providers' programs offer, and why any couldn't say.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Offers {
@@ -2470,6 +2415,7 @@ mod tests {
     mod asker;
     mod behind;
     mod bid;
+    mod bulk;
     mod chemosense;
     mod entries_as;
     mod event;

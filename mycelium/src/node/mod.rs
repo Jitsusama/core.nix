@@ -92,6 +92,7 @@ mod first_look;
 mod held_before;
 mod held_here;
 mod kept_told;
+mod lend_told;
 mod line_kept;
 mod link_fared;
 pub use kept_told::AfterBoot;
@@ -135,6 +136,7 @@ pub mod entries_bounds {
 }
 mod arrangements;
 mod bidding;
+mod bulk_sent;
 mod entries_shape;
 mod own_file;
 mod passes;
@@ -14678,6 +14680,7 @@ impl<S: Store> Shared<S> {
             ),
             Request::Sprout(_) => Err("a sprout is answered by `sprout`".to_owned()),
             Request::Fork(_) | Request::Regrow(_) => Err(regrown::ANSWERED_BY.into()),
+            Request::BulkSend(_) | Request::BulkFared(_) => Err(bulk_sent::ANSWERED_BY.into()),
             Request::Places {} => Err("places are answered by `places`".to_owned()),
             Request::Hypha { .. } | Request::HyphaPiece(_) => Err("answered by `hypha_at`".into()),
             Request::Chemosense(_) => Err("answered by `chemosense`".into()),
@@ -24592,6 +24595,9 @@ async fn answered<S: Store>(shared: &Shared<S>, request: Result<Request, String>
         Ok(Request::Sprout(asked)) => shared.sprout(asked).await,
         Ok(Request::Fork(asked)) => shared.fork(asked).await.into(),
         Ok(Request::Regrow(asked)) => shared.regrow_asked(asked).await.into(),
+        Ok(of @ (Request::BulkSend(_) | Request::BulkFared(_))) => {
+            shared.bulk_asked(of).await.into()
+        }
         Ok(Request::Places {}) => shared.places().await.into(),
         Ok(Request::Fared(word)) => shared.fared(word).await.into(),
         Ok(Request::Hypha {
@@ -25496,7 +25502,7 @@ async fn hand_on_lend<S: Store>(
                 told
             };
             let told = match &unlent {
-                Some(unlent) => none_beside(&told, unlent),
+                Some(unlent) => lend_told::none_beside(&told, unlent),
                 None => told,
             };
             let _ = write(&mut writing, &refused(503, told)).await;
@@ -25610,17 +25616,6 @@ async fn lender_reached_again<S: Store>(shared: &Shared<S>, lender: &str) {
         if shared.asks.there(lender).is_some() {
             return;
         }
-    }
-}
-
-/// What pi is told of a lend refused for `why` that no room beside this
-/// machine lent either: what each said, as `unlent` holds it, or that no
-/// link reaches one.
-fn none_beside(why: &str, unlent: &[String]) -> String {
-    if unlent.is_empty() {
-        format!("{why}; and no link reaches a room beside it")
-    } else {
-        format!("{why}; and no room beside it lent: {}", unlent.join("; "))
     }
 }
 
@@ -26346,6 +26341,7 @@ mod tests {
     // And the sessions a boot ended, begun again.
     mod begins_again;
     // And a session regrown as its machine's node is asked.
+    mod bulk_sent;
     mod regrown;
     // And one begun whose hold ended before it was here.
     mod begun_died;

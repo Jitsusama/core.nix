@@ -32,7 +32,8 @@
 //! never passed over for another head's. The gate that ran for the
 //! lender is the one that would run for the head only while main has
 //! moved nothing the gate is made of between their two bases: its
-//! scripts, mycelium's Nix and the list of checks left to it. Where
+//! scripts, the two of the pages aside ([`ASIDE`]), mycelium's Nix
+//! and the list of checks left to it. Where
 //! it has, the log lends nothing. Nor does it where main moved,
 //! between the two bases, a file of the change that is no page: git
 //! merges it cleanly, but no gate compiled it as it lands
@@ -141,6 +142,17 @@ const LOGS: usize = 8;
 /// What the writers' gate is made of: the folders of its scripts and
 /// of mycelium's Nix, and the list of checks left to it.
 const GATE: [&str; 3] = ["mycelium/scripts", "mycelium/nix", super::LEFT];
+
+/// The files under [`GATE`]'s folders the gate is not made of: the
+/// scripts that cut and test the pages, which it neither runs nor
+/// reads. Only a check of the pages runs them, in the second step
+/// (`mycelium/nix/checks.nix`). On 17 December 2026 main moved the
+/// second, and every head made again across that was lent no gate
+/// with only pages apart.
+const ASIDE: [&str; 2] = [
+    "mycelium/scripts/protocol-pages.sh",
+    "mycelium/scripts/protocol-pages-test.sh",
+];
 
 /// The most letters GitHub keeps of a status's description.
 pub(in crate::ready) const DESCRIBED: usize = 140;
@@ -432,8 +444,8 @@ fn unmoved(repo: &Path, base: &str, branched: &str, head: &str) -> Result<(), St
 
 /// Why a gate run for a head cut from `base` isn't the one that
 /// would run for a head cut from `branched`, in the repository at
-/// `repo`: main moved a file the gate is made of between the two, or
-/// git couldn't say.
+/// `repo`: main moved a file the gate is made of between the two, one
+/// of [`ASIDE`] being none, or git couldn't say.
 fn regated(repo: &Path, base: &str, branched: &str) -> Result<(), String> {
     let asked = ["diff", "--name-only", "-z", "--no-renames"];
     let between = [base, branched, "--"];
@@ -445,7 +457,8 @@ fn regated(repo: &Path, base: &str, branched: &str) -> Result<(), String> {
             super::super::plainly(&why)
         )
     })?;
-    match moved.split('\0').find(|file| !file.is_empty()) {
+    let of_the_gate = |file: &&str| !file.is_empty() && !ASIDE.contains(file);
+    match moved.split('\0').find(of_the_gate) {
         None => Ok(()),
         Some(file) => Err(format!(
             "main moved {}, which the gate is made of, between that head's base and this \

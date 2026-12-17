@@ -1,14 +1,16 @@
 # shellcheck shell=bash
-# share-built's test of its bound: over a stand-in store and a folder laid
-# as nix packs a file cache, it lists and takes nothing where no command
-# to take is given; hands that command each narinfo no main kept within
-# its hours names, and one whose nar is gone whoever names it, and strikes
-# from what was handed on each path whose narinfo the command took; hands
-# it a nar no narinfo names only at a later run, once its seconds have
-# passed, and never one a narinfo names again; asks the store of a main
-# once; and takes nothing where no main was kept within its hours, none
-# names anything of the folder, the command fails, the store can't be
-# asked or another run holds what was handed on.
+# share-built's test of its bound: over what its runs that hand on kept
+# of each main's names and a folder laid as nix packs a file cache, it
+# lists and takes nothing where no command to take is given; hands that
+# command each narinfo no main handed on for within its hours names, and
+# one whose nar is gone whoever names it, and strikes from what was
+# handed on each path whose narinfo the command took; hands it a nar no
+# narinfo names only at a later run, once its seconds have passed, and
+# never one a narinfo names again; asks the store nothing; and takes
+# nothing where names have been kept for less than its hours or never,
+# no main was handed on for within them, none names anything of the
+# folder, the command fails, what it keeps can't be read or another run
+# holds what was handed on.
 #
 #   bash share-built-bound-test.sh SHARE-BUILT
 set -euo pipefail
@@ -20,13 +22,18 @@ past=89abcdef0123456789abcdef0123456789abcdef
 # shellcheck source=tools/share-built/share-built-test-kit.sh
 source "$(dirname "${BASH_SOURCE[0]}")/share-built-test-kit.sh"
 
-# The stand-ins for nix-store, which the kit writes, and for the command
-# that takes, run by the bash that runs this, since a check's build
-# holds no /usr/bin/env: it removes what it is handed, as rm does, and
-# keeps their names in the folder SHARE_BUILT_TEST names.
+# The stand-ins for the store's two commands and the command that takes.
+# Each is run by the bash that runs this, since a check's build holds no
+# /usr/bin/env. The store's keep that they were asked and fail, since a
+# run that bounds asks the store nothing: it collects a derivation within
+# minutes of a main naming it. The command removes what it is handed, as
+# rm does, and keeps their names.
 mkdir bin
-store_stands_in
-printf '#!%s\n' "$BASH" > bin/take
+printf '#!%s\n' "$BASH" | tee bin/nix-store bin/nix > bin/take
+tee -a bin/nix-store >> bin/nix << 'EOF'
+printf '%s\n' "$*" >> "$SHARE_BUILT_TEST/asked"
+exit 1
+EOF
 cat >> bin/take << 'EOF'
 set -euo pipefail
 at=$SHARE_BUILT_TEST
@@ -34,7 +41,7 @@ if [ -e "$at/take-fails" ]; then exit 3; fi
 printf '%s\n' "$@" >> "$at/taken"
 rm -f -- "$@"
 EOF
-chmod +x bin/take
+chmod +x bin/nix-store bin/nix bin/take
 PATH=$PWD/bin:$PATH
 store=$PWD/store
 folder=$PWD/folder
@@ -48,27 +55,26 @@ pack() {
   touch -d "$4" "$folder/${1%%-*}.narinfo"
 }
 
-# Lays the store, the records and the folder anew. A main kept now names
-# a check that builds on a package, on a source and, through a derivation
-# between, on a deeper package; a main kept thirteen hours ago names one
-# more. The folder holds, packed, the package, the source and the deeper
-# one; the older main's; one no main names; one no main names whose nar
-# is the package's own; a narinfo of the check's, which the main names,
-# whose nar is gone; a nar no narinfo names; and what nix lays beside
-# them, which is no narinfo or nar.
+# Lays what the runs that hand on kept, and the folder, anew. They have
+# kept names for twenty-five hours, more than any run's. A run for a
+# main, now, named a package, a source, a deeper package and a check, as
+# what each path's name opens with; a run for another main, thirteen
+# hours ago, named one more. The folder holds, packed, the package, the
+# source and the deeper one; the older main's; one no main names; one no
+# main names whose nar is the package's own; a narinfo of the check's,
+# which the main names, whose nar is gone; a nar no narinfo names; and
+# what nix lays beside them, which is no narinfo or nar. No run before
+# it asked the store.
 lay() {
-  rm -rf at state cache store folder
-  mkdir -p at/references cache/changed-checks store folder/nar
-  touch store/a-package.drv store/d-uses.drv store/g-deep.drv store/h-between.drv \
-    store/y-past.drv
-  printf '%s\n' "$store/a-package.drv" "$store/h-between.drv" "$store/e-source" \
-    > at/references/d-uses.drv
-  printf '%s\n' "$store/g-deep.drv" > at/references/h-between.drv
-  printf '{"d":"%s","f":"%s"}\n' "$store/d-uses.drv" "$store/f-gone.drv" \
-    > "cache/changed-checks/$main-x86_64-linux.json"
-  printf '{"y":"%s"}\n' "$store/y-past.drv" > "cache/changed-checks/$past-x86_64-linux.json"
-  touch -d '13 hours ago' "cache/changed-checks/$past-x86_64-linux.json"
-  printf '{}\n' > cache/changed-checks/costs-x86_64-linux.json
+  local now
+  [ ! -e at/asked ] || fail "a run that bounds asked the store, as the file at/asked holds"
+  rm -rf at state store folder
+  mkdir -p at state/share-built store folder/nar
+  now=$(date +%s)
+  printf '%s\n' "$now a" "$now d" "$now e" "$now g" "$((now - 46800)) y" \
+    > state/share-built/named
+  printf '%s\n' "$now $main" "$((now - 46800)) $past" > state/share-built/named-for
+  printf '%s\n' "$((now - 90000))" > state/share-built/named-since
   pack a-package-out a1 3 '2026-12-16 17:00Z'
   pack e-source e1 1 '2026-12-16 17:00Z'
   pack g-deep-out g1 1 '2026-12-16 17:00Z'
@@ -80,7 +86,6 @@ lay() {
   truncate -s 1M folder/nar/o1.nar.xz
   printf 'StoreDir: %s\n' "$store" > folder/nix-cache-info
   touch folder/nar/.keep
-  mkdir -p state/share-built
   printf '%s\n' "$store/x-old-out" "$store/a-package-out" > state/share-built/handed-on
 }
 
@@ -88,7 +93,7 @@ lay() {
 # what the command that takes was handed and what stands in the folder.
 run() {
   status=0
-  SHARE_BUILT_TEST=$PWD/at XDG_CACHE_HOME=$PWD/cache XDG_STATE_HOME=$PWD/state \
+  SHARE_BUILT_TEST=$PWD/at XDG_CACHE_HOME=$PWD/none XDG_STATE_HOME=$PWD/state \
     "$BASH" "$script" "$@" > said 2> errors || status=$?
   taken=''
   if [ -e at/taken ]; then taken=$(sed "s|^$folder/||" at/taken | sort | tr '\n' ' '); fi
@@ -98,22 +103,16 @@ run() {
 whole='a.narinfo d.narinfo e.narinfo g.narinfo nar/.keep nar/a1.nar.xz nar/e1.nar.xz '
 whole+='nar/g1.nar.xz nar/o1.nar.xz nar/x1.nar.xz nar/y1.nar.xz nix-cache-info x.narinfo '
 whole+='y.narinfo z.narinfo '
-named='named within 12 h by a main of the 1 kept'
+named='named within 12 h by a main of the 1 this handed on for'
 
 lay
 run --bound "$folder"
 says 0 "would take 4 narinfos and 3 nars of $folder, 6 MiB, written 15:59Z 16 Dec to \
 18:02Z 16 Dec; 3 narinfos and 5 MiB would stay, $named$" \
-  "share-built didn't list the four narinfos and three nars no main kept in twelve hours names"
+  "share-built didn't list the four narinfos and three nars no main of twelve hours names"
 [ "$stands" = "$whole" ] || fail "a run given no command to take changed the folder: $stands"
 [ -z "$taken" ] || fail "a run given no command to take handed one something: $taken"
 [ ! -s state/share-built/going ] || fail "a run given no command to take marked a nar to go"
-
-touch at/store-fails
-run --bound "$folder"
-says 0 "would take 4 narinfos and 3 nars of $folder, 6 MiB" \
-  "a main the store was asked of once was asked of it again at the next run"
-rm at/store-fails
 
 run --bound "$folder" -- take these
 says 0 "took 4 narinfos and 0 nars of $folder, 0 MiB; 3 narinfos and 11 MiB stay, $named; \
@@ -149,8 +148,9 @@ nar/g1.nar.xz nar/y1.nar.xz nix-cache-info " ] ||
 lay
 SHARE_BUILT_BOUND_HOURS=14 run --bound "$folder"
 says 0 "would take 3 narinfos and 2 nars of $folder, 3 MiB, written 15:59Z 16 Dec to \
-16:30Z 16 Dec; 4 narinfos and 8 MiB would stay, named within 14 h by a main of the 2 kept$" \
-  "what a main kept thirteen hours ago names wasn't left where a run's hours are fourteen"
+16:30Z 16 Dec; 4 narinfos and 8 MiB would stay, named within 14 h by a main of the 2 this \
+handed on for$" \
+  "what a main of thirteen hours ago names wasn't left where a run's hours are fourteen"
 
 lay
 touch at/take-fails
@@ -168,28 +168,58 @@ run --bound "$folder" -- take
 says 0 "took 4 narinfos and 0 nars of $folder, 0 MiB" \
   "the narinfos a failed command left weren't taken by the next run"
 
+# The runs that hand on began to keep names two hours ago, as they do
+# when this first lands on a machine or its state folder was lost: what
+# a main named three hours ago is kept nowhere, so a run of twelve hours
+# would take it, and a run of one hour reads all it needs.
 lay
-touch -d '13 hours ago' "cache/changed-checks/$main-x86_64-linux.json"
+began=$(date +%s)
+printf '%s\n' "$((began - 7200))" > state/share-built/named-since
 run --bound "$folder" -- take
-says 0 "took nothing: no main's checks were kept here in the last 12 h$" \
+when='[0-2][0-9]:[0-5][0-9]Z [0-9]* [A-Z][a-z][a-z]'
+says 0 "took nothing: what a main names is kept here only since $when, under 12 h ago; a \
+run from $when reads 12 h of it$" \
+  "share-built took by names kept for two hours of its twelve"
+[ "$stands" = "$whole" ] || fail "the folder changed though names span too few hours: $stands"
+run --bound "$folder"
+says 0 "took nothing: what a main names is kept here only since $when, under 12 h ago" \
+  "share-built listed by names kept for two hours of its twelve"
+SHARE_BUILT_BOUND_HOURS=1 run --bound "$folder"
+says 0 "would take 4 narinfos and 3 nars of $folder, 6 MiB, .*, named within 1 h by a main \
+of the 1 this handed on for$" \
+  "a run of one hour didn't list over names kept for two"
+
+# No run that hands on has said since when it keeps names, as none has
+# on a machine whose runs are of before they kept any.
+lay
+rm state/share-built/named-since
+run --bound "$folder" -- take
+says 0 "took nothing: no run that hands on has kept here what a main names$" \
+  "share-built took where no run says since when names are kept"
+[ "$stands" = "$whole" ] || fail "the folder changed though no names are kept: $stands"
+
+lay
+sed -i "s/^[0-9]* $main\$/1 $main/" state/share-built/named-for
+run --bound "$folder" -- take
+says 0 "took nothing: this handed on for no main in the last 12 h$" \
   "a store whose keeper has stopped was emptied rather than left"
-[ "$stands" = "$whole" ] || fail "the folder changed though no main was kept: $stands"
+[ "$stands" = "$whole" ] || fail "the folder changed though no main was handed on for: $stands"
 
 lay
 rm folder/[adeg].narinfo
 run --bound "$folder" -- take
-says 0 "took nothing: no main kept in the last 12 h names anything of $folder, which reads \
-as another store's folder$" \
-  "a folder no kept main names anything of was emptied rather than left"
-[ -z "$taken" ] || fail "something was taken from a folder no kept main names: $taken"
+says 0 "took nothing: no main handed on for in the last 12 h names anything of $folder, \
+which reads as another store's folder$" \
+  "a folder no main names anything of was emptied rather than left"
+[ -z "$taken" ] || fail "something was taken from a folder no main names: $taken"
 
+# What stands to go can't be read where a folder lies in its place.
 lay
-touch at/store-fails
+mkdir state/share-built/going
 run --bound "$folder" -- take
 says 0 "took nothing: a step of its own ended [0-9]* at line [0-9]*$" \
   "share-built didn't say a step of its own failed"
-[ "$stands" = "$whole" ] || fail "the folder changed though the store couldn't be asked: $stands"
-rm at/store-fails
+[ "$stands" = "$whole" ] || fail "the folder changed though a step had failed: $stands"
 
 # This shell holds the lock a run that hands on holds, for as long as the
 # run that bounds waits for it.
@@ -221,3 +251,5 @@ SHARE_BUILT_BOUND_HOURS=25 run --bound "$folder"
 [ "$status" = 64 ] || fail "share-built exited $status, not 64, asked to keep more than a day"
 SHARE_BUILT_BOUND_NAR_AFTER=0 run --bound "$folder"
 [ "$status" = 64 ] || fail "share-built exited $status, not 64, asked to take a nar at once"
+# Laying once more says whether the last of them asked the store.
+lay

@@ -61,6 +61,7 @@ import type { Steering } from "../steer.ts";
 import type { createTalks } from "../talks.ts";
 import type { HubTiming, KeptHub } from "../tools/above.ts";
 import type { Waiting, watchSettling } from "../wait.ts";
+import type { createStuckSaying } from "./stuck.ts";
 
 /**
  * The environment variable naming the classifier that judges messages
@@ -438,4 +439,6 @@ export interface MeshState {
 	readonly handOver: () => ReturnType<typeof handOverOf> | undefined;
 	readonly ordering: ReturnType<typeof createOrderedCarrying>;
 	readonly moving: ReturnType<typeof createMoving>;
+	/** What says the session's own stuck word in its presence (stuck.ts). */
+	readonly stuck: ReturnType<typeof createStuckSaying>;
 }

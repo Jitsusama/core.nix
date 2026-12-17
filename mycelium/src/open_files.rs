@@ -66,6 +66,26 @@ pub fn raise() -> std::io::Result<Option<Raised>> {
     }))
 }
 
+/// Raises this process's soft limit as [`raise`] does and keeps nothing
+/// of the limit it started with: for a case that needs more files than
+/// a process starts with. A test program that kept it would give each
+/// holder and each run its cases start after a step between fork and
+/// exec ([`as_started`]), which the standard library can't spawn, so it
+/// forks the test program whole for each, all its memory with it, and
+/// every case run beside waits on that.
+///
+/// # Errors
+///
+/// Where the system refuses the new limit.
+#[cfg(test)]
+pub(crate) fn raise_keeping_nothing() -> std::io::Result<()> {
+    let now = getrlimit(Resource::Nofile);
+    let Some(new) = raised(&now, ceiling()) else {
+        return Ok(());
+    };
+    setrlimit(Resource::Nofile, new).map_err(std::io::Error::from)
+}
+
 /// Has `command` start with the limit on open files this process was
 /// started with, where [`raise`] raised it since: set between its fork
 /// and its exec, so this process's own stays as raised. A child whose
@@ -215,11 +235,35 @@ mod tests {
         );
     }
 
-    /// What this test process started with is kept by the first raise,
-    /// this one or that of a test that needs more files than a process
-    /// starts with, so it is known here whichever came first.
+    /// What names, to a run of the test program, that it is the one
+    /// the case below runs apart.
+    const APART: &str = "MYCELIUM_TEST_RAISES_APART";
+
+    /// Run in a test program of its own, begun with a soft limit of
+    /// 256: the first raise keeps what its process started with, and
+    /// the test program the cases share keeps none
+    /// ([`super::raise_keeping_nothing`]).
     #[test]
     fn the_process_takes_all_it_may_and_what_it_starts_gets_what_it_started_with() {
+        if std::env::var_os(APART).is_none() {
+            let this = std::env::current_exe().expect("this test program");
+            let case = "open_files::tests::\
+                        the_process_takes_all_it_may_and_what_it_starts_gets_what_it_started_with";
+            let apart = std::process::Command::new("sh")
+                .args(["-c", "ulimit -S -n 256 && exec \"$@\"", "sh"])
+                .arg(this)
+                .args([case, "--exact"])
+                .env(APART, "1")
+                .output()
+                .expect("the test program runs again");
+            let said = String::from_utf8_lossy(&apart.stdout);
+            assert!(
+                apart.status.success() && said.contains("test result: ok. 1 passed"),
+                "the case passes in a test program of its own: {said}{}",
+                String::from_utf8_lossy(&apart.stderr)
+            );
+            return;
+        }
         let before = getrlimit(Resource::Nofile);
         raise().expect("a process may raise its own soft limit");
         let expected = raised(&before, ceiling()).unwrap_or(before);

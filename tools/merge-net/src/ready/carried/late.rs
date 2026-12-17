@@ -5,9 +5,10 @@
 //! late for and the tests each runs first. A head whose own change
 //! touches one has those tests named whole, and each holds the head
 //! to main. A test named by its subtests is named for a file it owns
-//! that is no such area, and its pass stands (`carried.rs`), but not
-//! where it is a test of an area main itself moved since the head
-//! parted from it. The change that moved the area ran the test
+//! that is no such area, or by an area the list marks `subtests`,
+//! which names what a revert mends. Its pass stands (`carried.rs`),
+//! but not where it is a test of an area not so marked that main
+//! itself moved since the head parted from it. The change that moved the area ran the test
 //! without this head's change, and this head ran it without main's,
 //! so nothing has run the two together, where a machine that can't
 //! boot or unlock is the cost.
@@ -107,7 +108,8 @@ pub(super) fn mains_moves(repo: &Path, of: (&str, &str, &str)) -> Result<Vec<Str
 /// moves reach, of those `named` for a head, where main moved the
 /// files `mains` and the list holds `areas`: none where each one's
 /// pass may stand. A test named whole is one, and so is a test of an
-/// area main moved.
+/// area main moved, but for an area marked `subtests`: main's move of
+/// a module's source is mended by a revert, and holds no head.
 pub(super) fn late(
     areas: &[Area],
     named: &Named,

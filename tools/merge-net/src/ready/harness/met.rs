@@ -310,6 +310,24 @@ mod tests {
         );
     }
 
+    // Two git can't merge land no folder to hold to the one weighed.
+    #[test]
+    fn a_head_git_merges_with_main_only_with_a_conflict_is_said_and_meets_nothing() {
+        let (repo, at, _) = gated("met-clash");
+        git_in(&repo, &["checkout", "-q", "topic"]);
+        let head = lay(&repo, "page.md", "the head's\n");
+        git_in(&repo, &["checkout", "-q", "main"]);
+        let is = lay(&repo, "page.md", "main's\n");
+        let said = by_main(&repo, &head, (&at, &is), &["page.md".to_owned()], None);
+        let _ = fs::remove_dir_all(&repo);
+        assert!(
+            said.as_ref()
+                .is_err_and(|why| why.ends_with("and the head only with a conflict")),
+            "a head git can't merge with the main that is was read as one main's move \
+             met, or as one it left alone: {said:?}"
+        );
+    }
+
     #[test]
     fn a_pass_read_at_a_join_or_a_move_git_cant_read_stands_past_no_move() {
         let (repo, at, head) = gated("met-join");

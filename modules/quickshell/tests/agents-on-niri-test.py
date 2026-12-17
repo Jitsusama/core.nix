@@ -397,7 +397,9 @@ def shell() -> Iterator[Shell]:
     with (logs / "agents.log").open("w") as log:
         # The agents daemon makes Agents' rows from the node, the store's own as the check
         # names it, as the account's unit runs it, and the sessions to reopen from what
-        # the harness kept; this sandbox has no to-do daemon, nor any windows daemon.
+        # the harness kept; this sandbox has no to-do daemon, nor any windows daemon. One
+        # flag the unit never gives: the shell here runs outside the unit the daemon proves
+        # the launcher by, so a read of a landing is taken from any program (read.rs).
         rows = subprocess.Popen(
             [os.environ["AGENTS"], "--vocabulary", os.environ["WORDS"], "--node", str(NODE),
              "--to-do", str(ROWS.parent / "to-do.sock"),
@@ -407,7 +409,7 @@ def shell() -> Iterator[Shell]:
              "--kept", str(STATE / "agents/reopen.json"),
              "--landed", str(STATE / "agents/landed.json"), "--steer", str(STEER),
              "--shells", str(STATE / "quickshell/by-shell"), "--map", MAP,
-             "--socket", str(ROWS)],
+             "--reads-from-any", "--socket", str(ROWS)],
             stdout=log, stderr=log,
         )  # fmt: skip
     while not ROWS.exists():

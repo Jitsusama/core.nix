@@ -1,5 +1,5 @@
 /**
- * A push of World from a cloud room's own layout of it: given the
+ * A push of Wharf from a cloud room's own layout of it: given the
  * queue's push hooks, so it leaves out its LFS scan, and nothing else
  * of the queue's.
  */
@@ -23,14 +23,14 @@ import {
 	pushesHeavy,
 } from "../../../../lib/internal/priority/queue.ts";
 import { queuedExec } from "../../../../lib/internal/priority/queued-exec.ts";
-import { BEFORE_TOLD } from "../../../../lib/internal/priority/told-before.ts";
 import {
 	queuedCommand,
 	queueHeavyWork,
 } from "../../../../lib/internal/priority/turn.ts";
+import { PLACE_TOLD } from "./place-told.ts";
 
-/** A tree of World as a room's `dev tree add` cuts one. */
-const TREE = "/world/home/world/trees/aq/src";
+/** A tree of Wharf as a room's `dex tree add` cuts one. */
+const TREE = "/wharf/home/wharf/trees/aq/src";
 
 const home = homedir();
 
@@ -66,7 +66,7 @@ function keepQueue(): void {
 			pressure: { cpu: 0, memory: 0, io: 0 },
 		}),
 		cgroupFor: () => undefined,
-		told: () => BEFORE_TOLD,
+		told: () => PLACE_TOLD,
 	});
 }
 
@@ -77,16 +77,16 @@ const jobs = () => readdirSync(dir).filter((name) => name.endsWith(".job"));
 const hooksSet = () =>
 	`"GIT_CONFIG_VALUE_$PI_PUSH_HOOKS_PRIOR=${pushesFolder(dir)}"`;
 
-describe("a push read as one of a room's World", () => {
-	it("is one run in a room's tree of World, by its folder, a cd or a -C", () => {
+describe("a push read as one of a room's Wharf", () => {
+	it("is one run in a room's tree of Wharf, by its folder, a cd or a -C", () => {
 		const push = "git push origin HEAD:refs/heads/x";
 
 		expect([
-			pushesApart(push, { ...BEFORE_TOLD, home, cwd: TREE }),
-			pushesApart(`cd ${TREE} && ${push}`, { ...BEFORE_TOLD, home, cwd: home }),
-			pushesApart(`git -C ${TREE} push origin x`, { ...BEFORE_TOLD, home }),
+			pushesApart(push, { ...PLACE_TOLD, home, cwd: TREE }),
+			pushesApart(`cd ${TREE} && ${push}`, { ...PLACE_TOLD, home, cwd: home }),
+			pushesApart(`git -C ${TREE} push origin x`, { ...PLACE_TOLD, home }),
 			pushesApart(`git fetch -q origin main && ${push}`, {
-				...BEFORE_TOLD,
+				...PLACE_TOLD,
 				home,
 				cwd: TREE,
 			}),
@@ -98,67 +98,67 @@ describe("a push read as one of a room's World", () => {
 
 		expect([
 			pushesApart("git fetch -q origin main", {
-				...BEFORE_TOLD,
+				...PLACE_TOLD,
 				home,
 				cwd: TREE,
 			}),
 			pushesApart("git rebase origin/main", {
-				...BEFORE_TOLD,
+				...PLACE_TOLD,
 				home,
 				cwd: TREE,
 			}),
 			// A tree the work tool cut, from a git that keeps no hooks.
 			pushesApart(push, {
-				...BEFORE_TOLD,
+				...PLACE_TOLD,
 				home,
-				cwd: "/world/trees/85pkb2/h-lfs",
+				cwd: "/wharf/trees/85pkb2/h-lfs",
 			}),
-			// A folder that only starts as the room's World does.
+			// A folder that only starts as the room's Wharf does.
 			pushesApart(push, {
-				...BEFORE_TOLD,
+				...PLACE_TOLD,
 				home,
-				cwd: "/world/home/worldly/src",
+				cwd: "/wharf/home/wharfly/src",
 			}),
-			// World on a person's machine, which the queue takes whole.
+			// Wharf on a person's machine, which the queue takes whole.
 			pushesApart(push, {
-				...BEFORE_TOLD,
+				...PLACE_TOLD,
 				home,
-				cwd: join(home, "world/trees/a/src"),
+				cwd: join(home, "wharf/trees/a/src"),
 			}),
-			pushesApart(`cd ~/world/trees/a/src && ${push}`, {
-				...BEFORE_TOLD,
+			pushesApart(`cd ~/wharf/trees/a/src && ${push}`, {
+				...PLACE_TOLD,
 				home,
 			}),
 			// The work tool's look for a branch: dry, its hooks off, none to set.
 			pushesApart(
 				`git -C ${TREE} push --dry-run --porcelain --no-verify -- origin x`,
-				{ ...BEFORE_TOLD, home },
+				{ ...PLACE_TOLD, home },
 			),
-			// A machine whose home keeps World in that very folder: the
+			// A machine whose home keeps Wharf in that very folder: the
 			// queue takes its pushes whole, as it always did.
-			pushesApart(push, { ...BEFORE_TOLD, home: "/world/home", cwd: TREE }),
+			pushesApart(push, { ...PLACE_TOLD, home: "/wharf/home", cwd: TREE }),
 		]).toEqual([false, false, false, false, false, false, false, false]);
 		expect(
 			[
-				pushesHeavy(push, { ...BEFORE_TOLD, home, cwd: TREE }),
+				pushesHeavy(push, { ...PLACE_TOLD, home, cwd: TREE }),
 				pushesHeavy(push, {
-					...BEFORE_TOLD,
+					...PLACE_TOLD,
 					home,
-					cwd: join(home, "world/trees/a/src"),
+					cwd: join(home, "wharf/trees/a/src"),
 				}),
 				pushesHeavy(push, {
-					...BEFORE_TOLD,
+					...PLACE_TOLD,
 					home,
 					cwd: join(home, "src/harness"),
 				}),
-				pushesHeavy(push, { ...BEFORE_TOLD, home: "/world/home", cwd: TREE }),
+				pushesHeavy(push, { ...PLACE_TOLD, home: "/wharf/home", cwd: TREE }),
 			],
-			"the home's World is read as it was",
+			"the home's Wharf is read as it was",
 		).toEqual([false, true, false, true]);
 	});
 });
 
-describe("a room's push of World through the queue", () => {
+describe("a room's push of Wharf through the queue", () => {
 	it("runs behind the queue's push hooks, asking no turn", () => {
 		keepQueue();
 		const push = "git push origin HEAD:refs/heads/x";
@@ -246,16 +246,16 @@ describe("a room's push of World through the queue", () => {
 		expect(queuedCommand("git status --short", TREE)).toBe(
 			"git status --short",
 		);
-		expect(queuedCommand(push, "/world/trees/85pkb2/h-lfs")).toBe(push);
+		expect(queuedCommand(push, "/wharf/trees/85pkb2/h-lfs")).toBe(push);
 		expect(jobs()).toEqual([]);
 	});
 
-	it("still takes a push of the home's World for a walk, waiting its turn", () => {
+	it("still takes a push of the home's Wharf for a walk, waiting its turn", () => {
 		keepQueue();
 
 		const shell = queuedCommand(
 			"git push origin x",
-			join(home, "world", "trees", "w-main", "src"),
+			join(home, "wharf", "trees", "w-main", "src"),
 		);
 
 		expect(shell).toContain("__queue=");

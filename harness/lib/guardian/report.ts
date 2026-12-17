@@ -17,6 +17,7 @@
  * renderer would amount to: there is nobody to show them to.
  */
 
+import type { EventBus } from "@earendil-works/pi-coding-agent";
 import { type SessionRef, sessionCell } from "../core/session/index.ts";
 
 /** The custom entry type a report is stored under. */
@@ -99,6 +100,30 @@ export function setGuardReportSink(
 /** Hand a report to the installed sink, if there is one. */
 export function reportGuard(report: GuardReport): void {
 	sinkOf().get()?.(report);
+}
+
+/** Said on a session's bus for each report its sink took. */
+const GUARD_REPORTED = "session:guard-report:v1";
+
+/**
+ * Say `report` on the session's bus, for an extension that counts
+ * what the guards did without being the one sink they hand to.
+ */
+export function sayGuardReport(
+	bus: Pick<EventBus, "emit">,
+	report: GuardReport,
+): void {
+	bus.emit(GUARD_REPORTED, report);
+}
+
+/** Hear each report said on the session's bus. Returns a disposer. */
+export function onGuardReport(
+	bus: Pick<EventBus, "on">,
+	heard: (report: GuardReport) => void,
+): () => void {
+	return bus.on(GUARD_REPORTED, (data) => {
+		if (isGuardReport(data)) heard(data);
+	});
 }
 
 /** Whether `value` names what became of an action a guard looked at. */
