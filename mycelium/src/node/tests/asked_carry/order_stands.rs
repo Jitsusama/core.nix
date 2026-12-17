@@ -4,6 +4,7 @@
 //! takes the order back in a word of its own, which tells the
 //! session and ends the wait.
 
+use super::super::carries_itself::PlayedSession;
 use super::*;
 
 /// The carry of skiff's session to tern that [`UNIT`] on kestrel
@@ -16,6 +17,22 @@ fn asks_with(why: &str, more: &Value) -> Request {
         said[word.as_str()] = value.clone();
     }
     serde_json::from_value(json!({"CarryAsked": said})).expect("a node of this build reads it")
+}
+
+/// Skiff, all it keeps being in `dir`, with its session told a carry
+/// to tern whose order stands twenty minutes, and its end of the
+/// link that carry was asked over. It is stopped, and the case
+/// failed, where its node doesn't carry the session on.
+async fn told_an_order(dir: &Path) -> (PlayedSession, Shared<Memory>) {
+    let store = Memory::default();
+    let machine = skiff_given_a_session(dir, &store).await;
+    let end = as_its_links_end(dir, &machine);
+    let told = answered(&end, Ok(asks_with(WHY, &json!({"stands": 1200})))).await;
+    if !matches!(told, Answer::Ok(Response::Carried(_))) {
+        stops(&machine);
+        panic!("its node carries the session on: {told:?}");
+    }
+    (machine, end)
 }
 
 /// Where skiff's session writes that it left or refused, all skiff
@@ -63,15 +80,13 @@ fn told_in_order(dir: &Path) -> Vec<Value> {
 /// all it keeps being in `dir`.
 async fn failed(dir: &Path) -> Value {
     let carries = dir.join("carries.jsonl");
-    let failed = || {
-        let kept = fs::read_to_string(&carries).unwrap_or_default();
-        kept.lines()
-            .filter_map(|line| serde_json::from_str::<Value>(line).ok())
-            .find(|line| line.get("failed").is_some())
-    };
     let ended = tokio::time::timeout(PATIENCE, async {
         loop {
-            if let Some(line) = failed() {
+            let kept = fs::read_to_string(&carries).unwrap_or_default();
+            let mut lines = kept
+                .lines()
+                .filter_map(|line| serde_json::from_str(line).ok());
+            if let Some(line) = lines.find(|line: &Value| line.get("failed").is_some()) {
                 break line;
             }
             tokio::time::sleep(Duration::from_millis(20)).await;
@@ -176,14 +191,7 @@ async fn an_order_that_stands_no_second_or_more_than_an_hour_is_refused_with_no_
 #[tokio::test]
 async fn a_refused_order_that_stands_is_waited_out_until_the_program_takes_it_back() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let store = Memory::default();
-    let machine = skiff_given_a_session(dir.path(), &store).await;
-    let end = as_its_links_end(dir.path(), &machine);
-    let told = answered(&end, Ok(asks_with(WHY, &json!({"stands": 1200})))).await;
-    if !matches!(told, Answer::Ok(Response::Carried(_))) {
-        stops(&machine);
-        panic!("its node carries the session on: {told:?}");
-    }
+    let (machine, end) = told_an_order(dir.path()).await;
     refuses(&its_handover(dir.path()));
     let again = answered(&end, Ok(asks_with(WHY, &json!({"stands": 1200})))).await;
     let held = refused(&again).to_owned();
@@ -246,14 +254,7 @@ async fn a_refused_order_that_stands_is_waited_out_until_the_program_takes_it_ba
 #[tokio::test]
 async fn a_session_that_went_on_an_order_it_refused_first_is_not_failed_as_refusing() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let store = Memory::default();
-    let machine = skiff_given_a_session(dir.path(), &store).await;
-    let end = as_its_links_end(dir.path(), &machine);
-    let told = answered(&end, Ok(asks_with(WHY, &json!({"stands": 1200})))).await;
-    if !matches!(told, Answer::Ok(Response::Carried(_))) {
-        stops(&machine);
-        panic!("its node carries the session on: {told:?}");
-    }
+    let (machine, end) = told_an_order(dir.path()).await;
     let handover = its_handover(dir.path());
     refuses(&handover);
     let left = json!({"session": "01b2", "at": jiff::Timestamp::now().to_string()});
