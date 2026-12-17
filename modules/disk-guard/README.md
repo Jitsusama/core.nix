@@ -2172,8 +2172,14 @@ name.
   Counted by Walking»), through the root the night comes to, so its
   count is renewed each night and not let go for its age beside a
   Btrfs disk's. It is off unless asked: a walk lists every folder
-  beneath the roots, a root disk's store among them, and no night
-  has been measured at that. Two things of such a night are known and
+  beneath the roots, a root disk's store among them. One walk of a
+  whole ext4 root disk has been measured, by hand at idle priority
+  on a machine busy with other work, as an account that is not root:
+  13.46 million files holding 311 GB took 335 s, read 3.3 GB from
+  the disk and held 139 MiB at its most. That is past the five
+  minutes set before the run for a walk every machine would get, so
+  a machine still asks, and no night has been run with it. Two
+  things of such a night are known and
   unmended. A walk told to stand down keeps nothing and starts again,
   and the guard's line says so: one that takes longer than the night
   leaves it between stand-downs never ends. And its memory is held in
