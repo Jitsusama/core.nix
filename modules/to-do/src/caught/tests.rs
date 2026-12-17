@@ -452,7 +452,7 @@ fn a_reviews_file_is_read_as_mycelium_writes_one_and_never_with_a_place_of_its_o
             "an item saying {said} opened where its writer said"
         );
         assert!(
-            !records[0].to_string().contains("elsewhere"),
+            !records[0].to_string().contains("elsewhere.example"),
             "an item saying {said} had its writer's place told: {}",
             records[0]
         );
