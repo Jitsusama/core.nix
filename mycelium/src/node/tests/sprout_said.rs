@@ -6,6 +6,7 @@
 
 use super::*;
 
+mod alone;
 mod fenced;
 mod off_home;
 pub(super) mod surface;
