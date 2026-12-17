@@ -251,6 +251,29 @@ describe("a line left to a go that leaves their list", () => {
 		});
 	});
 
+	it("is let go where a later reply ended in the ordinary way and asked nothing", () => {
+		session("moved-on", (at) => {
+			const lower = at.gates(PANEL);
+			at.ends(reply(OTHER), SAID_AGAIN);
+			at.ends("Told a peer where the write stands.", minutes(1));
+			vi.setSystemTime(minutes(3));
+			lower();
+			expect(at.rang()).toEqual([`approval: ${GO}`]);
+		});
+	});
+
+	it("never turns their row back from a newer ask said since to the line once held", () => {
+		session("newer", (at) => {
+			const lower = at.gates(PANEL);
+			at.ends(reply(OTHER), SAID_AGAIN);
+			at.writes(minutes(1));
+			at.ends(reply(NEEDS), minutes(2));
+			vi.setSystemTime(minutes(3));
+			lower();
+			expect(at.rang()).toEqual([`approval: ${GO}`, `question: ${NEEDS}`]);
+		});
+	});
+
 	it("rings nothing where the gated command is still under way, as on 17 December", () => {
 		session("under-way", (at) => {
 			at.commands();
