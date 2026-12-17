@@ -1238,12 +1238,12 @@ fn hypha_said(machine: &str, (quest, document): (&str, Option<&str>), said: Repl
                 )),
                 None if asked => Ok(Response::Hypha(answer)),
                 None => Err(format!(
-                    "{machine} answered another quest or document than was asked"
+                    "{machine} answered another hypha or document than was asked"
                 )),
             }
         }
         Ok(_) => Err(format!(
-            "{machine} answered a quest's ask as no quest is answered"
+            "{machine} answered a hypha's ask as no hypha is answered"
         )),
         Err(why) => Err(why),
     }

@@ -255,7 +255,7 @@ to a worker's session as it is said (The Worker Socket). The
 sender of a message that stays is told so by the node, in one
 finding that answers it, once a day for each reason: `MACHINE
 sends your line ID to no other machine: its node finds your
-session on no quest its realm shares, so nothing shows its words
+session on no hypha its realm shares, so nothing shows its words
 may leave: say it to a cell here instead`, the one line whatever
 the judge's reason, 234 characters at a machine's name of 34 and
 an id of 36; or, of a word unknown, `…: it bears a word this
@@ -7585,7 +7585,7 @@ and begins nothing; `mycelium sprout --quest` then asks nothing
 more, since the same ask without the quest starts a session that
 makes a quest of its own where one was named, and ends ``the node
 here is older than --quest, so nothing was started: `mycelium sprout
--- WORDS`, with no --quest, starts a lane that makes a quest of its
+-- WORDS`, with no --quest, starts a lane that makes a hypha of its
 own``, at a worker socket as at the
 node's own; with `-o json` it prints that as `{"Err": WORDS}`, as a
 socket answers a failure. A node from before `typed` too names that
@@ -8119,7 +8119,7 @@ where its work may begin.
 `folder` may instead name a place, as `"Places"` lists them: a zone by
 its path, `//<path>`, a checkout from `~`, as `~/src/skiff`, or one
 plain name that isn't a folder where the asker is, which is the last
-step of exactly one place's name, as `reef` names `//system/reef`.
+step of exactly one place's name, as `reef` names `//shoals/reef`.
 `folder` may be the word `none`, in any case, for work with no
 repository, where it is no folder where the asker is and names no
 place, either of which it means first. Such a sprout begins in a
@@ -8223,14 +8223,14 @@ says that it begins with none and asks its node for it by the word
 `none`, which such a node takes, where that word names no folder and
 no place from where it stands. A
 zone's path that no manifest lists begins as a zone does where zones
-lie under it, as `//areas/kit` holds `//areas/kit/wren`, or where a
+lie under it, as `//banks/kit` holds `//banks/kit/wren`, or where a
 folder stands at it in a checkout that names zones, and exactly one
 checkout has it: in that folder where one stands, and else at its
 checkout's top, as a zone not checked out begins. A path in a checkout
 that names no zone is no place, nor is one two checkouts have. Else a
 zone's path that names no place begins in the one place that ends in
-the most of its last steps, two at least, as `//system/tools/reef`
-begins in `//areas/tools/reef` where no other place ends in
+the most of its last steps, two at least, as `//shoals/tools/reef`
+begins in `//banks/tools/reef` where no other place ends in
 `tools/reef`; `mycelium sprout` says which place it took, and asks its
 node for that place by its own name. Where one place ends as it does in
 its last step alone, or several end so, it is refused as
@@ -8803,7 +8803,10 @@ It regrows none, saying why, where:
   person's own regrow of a session that ran in no fence is held by
   no stop, as a boot's return of one isn't;
 - this node set out to regrow it three times within the hour, which
-  the refusal says with the time the next may be asked.
+  the refusal says with the time the next may be asked. A regrow
+  that ended no hold and whose start began none is none of the
+  three, so one refused the same way each time it is asked spends
+  no later ask.
 
 A hold of the session that still lies here is ended only on the word
 of the one judge of a hold whose program is not presenting (The
@@ -8847,7 +8850,18 @@ commands and what it sensed, went with that hold and is its
 harness's to say and lay again. Where a regrow ended a hold and the
 begin after it was refused, the line of that hold is kept as of an
 end nobody asked (A Held Session), so a regrow asked again goes by
-it. What was regrown within the hour and
+it. A begin refused since this machine has no folder its start
+names, where a folder on the way there is closed to the node's own
+account, is refused as closed, naming the folder that stops it and
+who opens it, and no folder to ask again with, since a regrow names
+none: `` tern can't begin this in /srv/reef/deck, since its node
+holds it as account 1000 (mycelium), which can't enter /srv/reef; it
+is begun once /srv/reef is opened to that account on tern, which is
+for whoever keeps tern to bring about: a session that meets this
+tells its orchestrator, as a finding ``. The node can't tell a
+folder it may not look at from one that is gone, and one only
+closed is mended by opening it, after which the regrow asked again
+begins. What was regrown within the hour and
 which holds a regrow ended are kept by the running node alone, so its
 restart forgets both, and reads such a hold as ended as asked. A
 node from before `"Regrow"` answers `not a
@@ -11530,7 +11544,7 @@ machine that is none of the person's own, as a carry is (Carrying
 a Quest). A session shown to be the realm's work has its run sent
 on; any other, and an agent no session is proved of, is refused
 before anything is said to a link, as `MACHINE sends TO no run of
-this session: its node finds it on no quest its realm shares, so
+this session: its node finds it on no hypha its realm shares, so
 its words stay: run it on MACHINE instead`, one line for every
 reason, 219 characters at machines' names of 34, the reason kept
 as a line of the day's file in the folder `leaves`. The person's
@@ -11658,9 +11672,9 @@ MACHINE to mend`; of a root that binds no tree, `MACHINE's node
 finds no work tree by ROOT: REASON. While that holds, a run another
 machine's agent asks is found in a work tree only where a record
 names it. That is for whoever keeps MACHINE to mend`; of pi's
-records unread, `MACHINE's node reads no session's quest under
+records unread, `MACHINE's node reads no session's hypha under
 SESSIONS: REASON. While that holds, each session holding a work tree
-reads as working no quest, and a run another machine's agent asks in
+reads as working no hypha, and a run another machine's agent asks in
 such a tree is refused. That is for whoever keeps MACHINE to mend`;
 and, for each bound a listing is past half of, `RECORDS, where
 MACHINE's node reads the records of work trees, holds more than half

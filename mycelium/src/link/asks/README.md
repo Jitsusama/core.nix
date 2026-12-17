@@ -59,12 +59,17 @@ folder for each thing asked.
   lends and through whom, what it was handed to lend from, the
   answering of a lend asked of this machine, and why an end is asked
   none.
+- `measured.rs`: the measure of its machine a node's links share.
+  A measure one link took at a keep, or as the node said a move,
+  stands fifteen seconds for every link the node keeps in its own
+  process; a link that opens, and one its node doesn't keep,
+  measures for itself.
 - `older.rs`: what an end is too old to be asked, by what it said
   in its hello. The end's file names it still, for the cases there
   and in `carried.rs` in the folder above.
 - `own_word.rs`: a session's own arrival let on the word of the
   worker machine that asks it, where the machine that made this one
-  said nothing of that machine and quest: what holds that word (a
+  said nothing of that machine and hypha: what holds that word (a
   quest this machine holds none of, so many held so, none a person
   took back), what the log says where it lets nothing, and the mark
   such an arrival is let on. `starting.rs` judges the arrival up to

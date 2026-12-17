@@ -89,7 +89,7 @@ impl Asks {
         tokio::spawn(async move {
             while let Some(Ask { asked, answer, .. }) = asked.recv().await {
                 let Asked::Hypha { quest, .. } = asked else {
-                    let _ = answer.send(Err("only a quest is asked here".to_owned()));
+                    let _ = answer.send(Err("only a hypha is asked here".to_owned()));
                     continue;
                 };
                 if hand.send((quest, answer)).is_err() {

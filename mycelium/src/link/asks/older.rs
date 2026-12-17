@@ -119,7 +119,7 @@ pub(in crate::link) fn cannot_carry(asked: &Asked, said: &Hello) -> Option<&'sta
             document: Some(name),
             ..
         } if crate::wire::View::named(name).is_some() => {
-            (said.hyphae && said.views, "answer a quest's view")
+            (said.hyphae && said.views, "answer a hypha's view")
         }
         Asked::Hypha { .. } => (said.hyphae, "answer a quest asked of it"),
         Asked::Senses { .. } => (said.senses, "tell a room what it senses"),
@@ -149,7 +149,7 @@ pub(in crate::link) fn refusal(asked: &Asked, why: &str, other: &str) -> String 
     // A session's entries have a road meanwhile, which no other ask
     // a cell makes of an older end has.
     let meanwhile = match asked {
-        Asked::Entries(..) => "; until then ask the quest of the session they are of",
+        Asked::Entries(..) => "; until then ask the hypha of the session they are of",
         _ => "",
     };
     format!("{why}: {}{meanwhile}", roads::of_an_older_end(other))

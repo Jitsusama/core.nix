@@ -24,6 +24,7 @@ import {
 	send,
 	session,
 	startSession,
+	stewarded,
 } from "./support/mesh.ts";
 
 /**
@@ -55,12 +56,22 @@ function orchestratingQuest() {
 }
 
 describe("an orchestrator", () => {
-	it("tells the orchestrator when a quest or document ends", async () => {
+	// Until 16 December the mesh itself told the session a mark above
+	// named, or with no mark the cell above this one talked with most,
+	// each time a quest or document ended: a report up, sent with no
+	// model's say. An ending is on its quest's own record, which any cell
+	// reads, so the mesh sends it to no cell above, marked or not.
+	it.each([
+		["a mark on the quest above", "orchestrator: true\n"],
+		["the person's steward above", "steward: true\n"],
+		["nothing marked above", ""],
+	])("tells no cell above of an ending, with %s", async (_with, mark) => {
 		onQuest();
 		writeFileSync(
 			join(fixture.paths.quests, "QEST-20261021-5GV2AH", "README.md"),
-			"---\nid: QEST-20261021-5GV2AH\nkind: quest\nparent: null\nstatus: active\npriority: active\nrank: 1\nstarted: 2026-10-21\nupdated: 2026-10-21\norchestrator: true\n---\n# QEST-20261021-5GV2AH\n",
+			`---\nid: QEST-20261021-5GV2AH\nkind: quest\nparent: null\nstatus: active\npriority: active\nrank: 1\nstarted: 2026-10-21\nupdated: 2026-10-21\n${mark}---\n# QEST-20261021-5GV2AH\n`,
 		);
+		peer("session-o", ["5GV2AH"], []);
 		const { emit } = await startSession();
 		const transport = folderTransport(join(fixture.paths.mesh, "messages"));
 
@@ -69,33 +80,6 @@ describe("an orchestrator", () => {
 			ids: ["PLAN-20261021-AAAAAA"],
 			said: "Now concluded on plan PLAN-20261021-AAAAAA (The Plan).",
 		});
-
-		const told = transport.read(transport.ids().at(-1) ?? "");
-		expect(told).toMatchObject({ to: ["@5GV2AH"], intent: "fyi" });
-		expect(told?.text).toContain("PLAN-20261021-AAAAAA concluded");
-		expect(told?.text).toContain("(The Plan)");
-	});
-
-	it("tells an orchestrator nothing once it has stopped this peer", async () => {
-		onQuest();
-		writeFileSync(
-			join(fixture.paths.quests, "QEST-20261021-5GV2AH", "README.md"),
-			"---\nid: QEST-20261021-5GV2AH\nkind: quest\nparent: null\nstatus: active\npriority: active\nrank: 1\nstarted: 2026-10-21\nupdated: 2026-10-21\norchestrator: true\n---\n# QEST-20261021-5GV2AH\n",
-		);
-		createPresences(join(fixture.paths.mesh, "presence")).publish({
-			session: "session-o",
-			addresses: ["5GV2AH"],
-			groups: ["#orchestration/5gv2ah"],
-			stops: [{ address: "7M6JKG", at: new Date().toISOString() }],
-			worksOn: "",
-			owns: [],
-			busy: false,
-			at: new Date().toISOString(),
-		});
-		const { emit } = await startSession();
-		const transport = folderTransport(join(fixture.paths.mesh, "messages"));
-
-		emit(QUEST_CONCLUDED, { how: "concluded", ids: ["X"], said: "Done." });
 
 		expect(transport.ids()).toEqual([]);
 	});
@@ -241,12 +225,11 @@ describe("an orchestrator", () => {
 		expect(ask.wakers).toEqual(["sessions it leads are at work (85PKB2)"]);
 	});
 
-	it("tells the orchestrator once, as a finding, when its session is on no model", async () => {
-		onQuest();
-		writeFileSync(
-			join(fixture.paths.quests, "QEST-20261021-5GV2AH", "README.md"),
-			"---\nid: QEST-20261021-5GV2AH\nkind: quest\nparent: null\nstatus: active\npriority: active\nrank: 1\nstarted: 2026-10-21\nupdated: 2026-10-21\norchestrator: true\n---\n# QEST-20261021-5GV2AH\n",
-		);
+	// A session on no model answers nothing, and only the person can
+	// choose it one, so it is told to the cell that carries what needs
+	// the person, his steward, and to no cell a mark names.
+	it("tells the person's steward once, as a finding, when its session is on no model", async () => {
+		stewarded();
 		const lost = {
 			when: "start",
 			model: "proxied/faux-1",
@@ -275,8 +258,13 @@ describe("an orchestrator", () => {
 		expect(told?.text).toContain(`${told?.from}${SAID_BY_THE_MESH}`);
 	});
 
-	it("tells nobody a session is on no model when no orchestrator is above its quest", async () => {
+	it("tells nobody a session is on no model where no steward is live, marked above or not", async () => {
 		onQuest();
+		writeFileSync(
+			join(fixture.paths.quests, "QEST-20261021-5GV2AH", "README.md"),
+			"---\nid: QEST-20261021-5GV2AH\nkind: quest\nparent: null\nstatus: active\npriority: active\nrank: 1\nstarted: 2026-10-21\nupdated: 2026-10-21\norchestrator: true\n---\n# QEST-20261021-5GV2AH\n",
+		);
+		peer("session-o", ["5GV2AH"], []);
 		const { emit } = await startSession();
 		const transport = folderTransport(join(fixture.paths.mesh, "messages"));
 
@@ -334,7 +322,7 @@ describe("an orchestrator", () => {
 
 		const sent = await send(
 			tools,
-			"orchestrator",
+			"5GV2AH",
 			"question",
 			"I'll post no approval or block on it, only a comment.",
 		);
@@ -343,15 +331,5 @@ describe("an orchestrator", () => {
 		expect(sent, "no order of an orchestrator's").not.toContain(
 			"limits a verdict",
 		);
-	});
-
-	it("tells nobody of an ending when no orchestrator is above the quest", async () => {
-		onQuest();
-		const { emit } = await startSession();
-		const transport = folderTransport(join(fixture.paths.mesh, "messages"));
-
-		emit(QUEST_CONCLUDED, { how: "retired", ids: ["X"], said: "Retired." });
-
-		expect(transport.ids()).toEqual([]);
 	});
 });

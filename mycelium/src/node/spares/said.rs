@@ -337,8 +337,8 @@ impl Of<'_> {
         }
         let (machine, sessions) = (self.machine, self.sessions.display());
         said!(
-            "{machine}'s node reads no session's quest under {sessions}: {}. While that \
-             holds, each session holding a work tree reads as working no quest, and a run \
+            "{machine}'s node reads no session's hypha under {sessions}: {}. While that \
+             holds, each session holding a work tree reads as working no hypha, and a run \
              another machine's agent asks in such a tree is refused. That is for whoever \
              keeps {machine} to mend",
             why.reason()

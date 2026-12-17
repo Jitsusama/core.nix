@@ -302,7 +302,7 @@ fn a_sprout_naming_a_quest_that_a_rule_moves_with_its_zone_names_it_still() {
     let mut moved = starting(&asked, home, home, "osprey", &disk).expect("it starts");
     let _ = as_declared(&mut moved, &asked, home, (&[], &rules), &disk);
 
-    let zone = Some(PathBuf::from("areas/tools/wren"));
+    let zone = Some(PathBuf::from("banks/tools/wren"));
     assert_eq!(moved.start.zone, zone, "the rule moved it, zone and all");
     let told = first_text(&moved.start);
     let loads =
