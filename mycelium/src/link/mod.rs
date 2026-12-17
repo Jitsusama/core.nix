@@ -6517,7 +6517,7 @@ impl<S: Store> End<S> {
                     self.pacing.settled(&session);
                     continue;
                 }
-                going if !self.pacing.allows(&session, now, going.after(lightly)) => {
+                going if !self.pacing.allows(&session, now, &going, lightly) => {
                     continue;
                 }
                 _ => {}
