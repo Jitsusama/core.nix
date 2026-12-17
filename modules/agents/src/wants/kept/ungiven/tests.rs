@@ -12,6 +12,7 @@ use super::super::{AT_MOST, GIVEN_AGAIN_MS, Gave, Heard, Kept, WORDS_AGAIN_MS, Y
 use super::*;
 
 mod bound;
+mod seen;
 mod sent;
 
 /// SKIFF's ask of `kind`, as wants.rs makes it of a session named
