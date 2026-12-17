@@ -7,8 +7,10 @@
 
 use super::opened::Folder;
 use super::{Entry, records};
+use std::ffi::OsStr;
 use std::io;
 use std::os::fd::AsRawFd;
+use std::os::unix::ffi::OsStrExt;
 use std::path::Path;
 use std::ptr;
 
@@ -20,10 +22,15 @@ pub(super) fn device(said: &rustix::fs::Stat) -> u64 {
     u64::from(said.st_dev.cast_unsigned())
 }
 
-/// The disk what is mounted at `path` shares its room with, by the
-/// mounts the kernel lists.
-pub(super) fn mounted(path: &Path) -> io::Result<Option<u64>> {
-    crate::pool::container_mounted(path)
+/// The disk what is mounted on `name` in `folder` shares its room
+/// with, by the mounts the kernel lists. The kernel names a mount by
+/// its own spelling of the path, so the folder's is asked of the
+/// kernel too: a root declared in another case than the disk's, or by
+/// another of a volume's names, is spelled as it was declared.
+pub(super) fn mounted(folder: &Folder, name: &OsStr) -> io::Result<Option<u64>> {
+    let within = rustix::fs::getpath(&folder.fd)?;
+    let within = Path::new(OsStr::from_bytes(within.as_bytes()));
+    crate::pool::container_mounted(&within.join(name))
 }
 
 /// The room one answer is given: a few hundred entries' worth.

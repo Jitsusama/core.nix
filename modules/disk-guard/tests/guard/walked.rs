@@ -234,8 +234,8 @@ impl Folders for Made {
         self.most.unwrap_or(MOST)
     }
 
-    fn mounted(&self, path: &Path) -> io::Result<Option<u64>> {
-        let listed = self.over.get(path).copied();
+    fn mounted(&self, parent: &PathBuf, name: &OsStr) -> io::Result<Option<u64>> {
+        let listed = self.over.get(&parent.join(name)).copied();
         listed.ok_or_else(|| io::Error::from_raw_os_error(libc::ENOENT))
     }
 }
@@ -602,6 +602,10 @@ fn a_tree_deeper_than_a_walk_goes_is_said_and_not_walked() {
     );
 }
 
+/// The bits by which a record says it holds an error and its flags.
+pub(super) const ERROR: u32 = 0x2000_0000;
+pub(super) const FLAGS: u32 = 0x0004_0000;
+
 /// One record as the kernel packs it: its length, what it returned,
 /// what reading it failed with where it says, its name's place, the
 /// attributes in their order, then the name.
@@ -634,9 +638,9 @@ pub(super) fn record(
 #[test]
 fn a_folder_s_answer_is_read_by_what_each_record_says_it_returned() {
     let (common, file, extended) = (records::COMMON, records::FILE, records::EXTENDED);
-    let no_error = common & !0x2004_0000;
+    let bare = common & !(ERROR | FLAGS);
     let cloned = record(
-        [no_error, 0, 0, file, extended],
+        [bare, 0, 0, file, extended],
         None,
         "copy",
         &[
@@ -651,7 +655,7 @@ fn a_folder_s_answer_is_read_by_what_each_record_says_it_returned() {
     );
     // The one copy of its clone, on a filesystem that says so.
     let alone = record(
-        [no_error, 0, 0, file, extended],
+        [bare, 0, 0, file, extended],
         None,
         "alone",
         &[
@@ -666,13 +670,13 @@ fn a_folder_s_answer_is_read_by_what_each_record_says_it_returned() {
     );
     // A folder says nothing of a file's own, nor of clones.
     let folder = record(
-        [no_error, 0, 0, 0, 0],
+        [bare, 0, 0, 0, 0],
         None,
         "inner",
         &[&2_u32.to_ne_bytes(), &79_u64.to_ne_bytes()],
     );
     // An entry that failed still names itself, after its error.
-    let named_and_failed = 0x8000_0000 | 0x2000_0000 | 0x1;
+    let named_and_failed = 0x8000_0000 | ERROR | 0x1;
     let failed = record([named_and_failed, 0, 0, 0, 0], Some(13), "bad", &[]);
     // One that read says so with an error of nought, and the rest.
     let read = record(
@@ -689,7 +693,7 @@ fn a_folder_s_answer_is_read_by_what_each_record_says_it_returned() {
     );
     // A file that doesn't say what it takes can't be counted.
     let sizeless = record(
-        [no_error, 0, 0, 0x1, 0],
+        [bare, 0, 0, 0x1, 0],
         None,
         "sizeless",
         &[
@@ -734,9 +738,9 @@ fn a_folder_s_answer_is_read_by_what_each_record_says_it_returned() {
 
 #[test]
 fn a_record_that_isnt_whole_fails_its_folder_s_answer() {
-    let (file, no_error) = (records::FILE, records::COMMON & !0x2004_0000);
+    let (file, bare) = (records::FILE, records::COMMON & !(ERROR | FLAGS));
     let folder = record(
-        [no_error, 0, 0, 0, 0],
+        [bare, 0, 0, 0, 0],
         None,
         "inner",
         &[&2_u32.to_ne_bytes(), &79_u64.to_ne_bytes()],
@@ -754,7 +758,7 @@ fn a_record_that_isnt_whole_fails_its_folder_s_answer() {
     // Says it returned what a file holds alone, and ends at its name,
     // which is too short to be read as that.
     let short = record(
-        [no_error, 0, 0, file, 0x8],
+        [bare, 0, 0, file, 0x8],
         None,
         "c",
         &[
@@ -765,7 +769,7 @@ fn a_record_that_isnt_whole_fails_its_folder_s_answer() {
         ],
     );
     let slashed = record(
-        [no_error, 0, 0, 0, 0],
+        [bare, 0, 0, 0, 0],
         None,
         "a/b",
         &[&2_u32.to_ne_bytes(), &83_u64.to_ne_bytes()],

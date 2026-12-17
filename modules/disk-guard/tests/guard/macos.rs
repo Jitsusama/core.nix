@@ -168,8 +168,10 @@ fn walked(dir: &Path, roots: &[(&str, &Path)]) -> Counted {
 
 /// What each class of `counted` holds alone, by its name.
 fn own(counted: &Counted) -> Vec<(&str, u64)> {
-    let own = |class: &disk_guard::accounting::Class| (class.name.as_str(), class.own);
-    counted.classes.iter().map(own).collect()
+    let classes = counted.classes.iter();
+    classes
+        .map(|class| (class.name.as_str(), class.own))
+        .collect()
 }
 
 // Only a Mac's own filesystem says what a clone's copies share, so the
@@ -252,19 +254,19 @@ fn this_mac_s_walk_counts_a_root_spelled_otherwise_once() {
         file.sync_all().unwrap();
         fs::metadata(path).unwrap().blocks() * 512
     };
-    let (own, within) = (
+    let (alone, within) = (
         written(&outer.join("own")),
         written(&outer.join("Inner/file")),
     );
     let counted = walked(&dir, &[("inner", &spelled), ("outer", &outer)]);
     let held = own(&counted);
     assert!(
-        own > 0 && within > 0,
-        "the files take {own} and {within} bytes"
+        alone > 0 && within > 0,
+        "the files take {alone} and {within} bytes"
     );
     assert_eq!(
         held,
-        [("inner", within), ("outer", own)],
+        [("inner", within), ("outer", alone)],
         "a root declared by another spelling than the disk's own was counted in \
          the class around it too, or not in its own: {:?}",
         counted.notes
