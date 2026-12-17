@@ -6794,7 +6794,7 @@ impl<S: Store> End<S> {
         if !self.tells_maker() {
             return HashSet::new();
         }
-        let (stubs, left) = stubs::beside(&reading.presences, &self.other, &self.linked.there);
+        let (stubs, left) = stubs::beside(reading, &self.other, &self.linked.there);
         if left != std::mem::replace(&mut self.beside_left, left) && left > 0 {
             said!(
                 "{} is told of {} sessions living on machines {} links itself, and of \
@@ -10969,6 +10969,7 @@ mod tests {
         write("s-first", "FIRST1");
         // Whatever this thread built before the links here is not theirs.
         built::taken("lives");
+        let looked = skiff.presence_looks();
         let mut ends = linked_to_each(&skiff, &FAR, "s-first").await;
         // A far end has heard of the first session before its link's
         // opening catch-up, where a link holding a message would judge
@@ -10982,15 +10983,9 @@ mod tests {
         }
         let (unknown, known) = (recent(0, "FIRST1", 1), recent(0, "FIRST1", 2));
         let last = recent(0, "FIRST1", 3);
-        // A link works out where sessions live only to judge a message,
-        // and skiff holds none yet: so the first to judge the one below
-        // builds, and the count is one at least.
-        assert_eq!(
-            built::taken("lives"),
-            0,
-            "no link works out where sessions live before it judges a message"
-        );
-        let looked = skiff.presence_looks();
+        // A link works out where sessions live as it tells of presence
+        // and as it judges a message, the first to ask of a reading: so
+        // the count is one at least, and no more than the readings.
         // For a peer known nowhere, which a link no worker's carries on.
         said(&unknown, "@NEWONE");
         for (_, lines, _) in &mut ends {
@@ -11000,8 +10995,8 @@ mod tests {
         let readings = 1 + skiff.presence_looks() - looked;
         assert!(
             (1..=readings).contains(&built),
-            "{} links judging one message worked out where sessions live {built} times \
-             over {readings} readings of presence",
+            "{} links telling of presence and judging one message worked out where \
+             sessions live {built} times over {readings} readings of presence",
             FAR.len()
         );
         // A session begun since lives here, by that address: the next
