@@ -94,6 +94,20 @@ async fn leader_wakes(shared: &Shared<Memory>, after: i64) {
     );
 }
 
+/// Lands a question 7WRKR1 puts to session 05f6's own address,
+/// `after` the lines before it, and holds that it woke that
+/// session: the last step of a case whose other lines wake none,
+/// so that it passes only on a session a line can wake.
+async fn named_wakes(shared: &Shared<Memory>, after: i64) {
+    let (_, wake, _) = hold_of(shared);
+    let asked = lands(shared, &line(after, "@3WRKR5", "question")).await;
+    assert_eq!(
+        woken_for(&wake),
+        Some(asked),
+        "a question put to its own address"
+    );
+}
+
 // What gives no turn at home gives none on a room, though the line
 // goes to a group the seat is in or to every session: a question
 // or a hold to every session, a hold to its group, and news or a
@@ -233,6 +247,22 @@ async fn a_question_to_a_named_group_from_the_session_a_parked_session_says_lead
         fs::remove_file(&wake).expect("the wake is taken");
         parks_led(&shared, &holdings, Some("7WRKR1")).await;
     }
+}
+
+// A presence may say who leads its session. A worker machine's node
+// reads no such word: a question the session named so puts to a
+// group the parked session is in, or to one above it, wakes it not,
+// and one put to its own address does.
+#[tokio::test]
+async fn a_question_to_a_named_group_wakes_no_parked_session_though_it_says_its_sender_leads_it() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (shared, _holdings) = led_worker_machine(dir.path(), Some("7WRKR1")).await;
+    wakes_none(
+        &shared,
+        &[line(1, ITS, "question"), line(2, ABOVE, "question")],
+    )
+    .await;
+    named_wakes(&shared, 3).await;
 }
 
 // The same council's row: a line that names one seat by address and
