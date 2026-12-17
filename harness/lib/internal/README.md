@@ -117,6 +117,11 @@ no caller reads by.
   and a version of an install may hold the package's files alone:
   its folder's name then says its commit, and the install's mirror
   its history (`loaded.ts` `mirrorOf`, `version-order.ts`).
+- **`room/`**: a cloud machine's layout as its config tells it
+  (its root, the bare repository that marks it and the further folders
+  whose repositories pi's git accepts there), the one layout held
+  before a config could, and where a room's sessions keep the work
+  tool's trees by it.
 - **`sandbox/`**: which sandbox a session asked for and what both
   sandboxes build on: the shell text, which tree a fenced command
   stands in and where pi may run git outside it, the programs that
@@ -243,7 +248,8 @@ no caller reads by.
   edit distance, which a command or tool says back when it doesn't
   know a word: the quest tool's actions, pi-verbs' commands.
 - **`paths.ts`**: the package's configuration, data, state and cache
-  paths, by the XDG base directories.
+  paths, by the XDG base directories, and the quest store a machine
+  shares with its node.
 - **`process-ticks.ts`**: a process's start in the kernel's ticks
   since boot, which no suspend or clock change moves, and the one
   judgement of whether a recorded process (a mesh presence, a

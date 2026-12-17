@@ -187,7 +187,6 @@ import {
 import { isMachineName, thisMachine } from "../lib/internal/machine/machine.ts";
 import {
 	everyRealmsDir,
-	roomShared,
 	sessionsDir,
 	whyRealmsUnlisted,
 } from "../lib/internal/paths.ts";
@@ -195,6 +194,7 @@ import { isId } from "../lib/internal/quest/creation/id.ts";
 import { sessionRegistryDir } from "../lib/internal/quest/sessions/loaded.ts";
 import { questsRootHere } from "../lib/internal/quest/workspace/record-of.ts";
 import { questWorkspacesRoot } from "../lib/internal/quest/workspace/workspace-root.ts";
+import { roomShared } from "../lib/internal/room/place.ts";
 import { rostersRead } from "../lib/internal/session/host-holds.ts";
 import { isParked } from "../lib/internal/session/park.ts";
 import { treeRecordDir } from "../lib/internal/work-records.ts";

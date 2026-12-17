@@ -42,7 +42,7 @@
  * session running where it is.
  */
 
-import { type RoomDisk, roomShared } from "../paths.ts";
+import { type RoomDisk, roomShared } from "../room/place.ts";
 
 /** What stands for a room that declared nothing of its pi-carry. */
 export const UNSAID = "unsaid";

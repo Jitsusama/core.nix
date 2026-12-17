@@ -1,0 +1,26 @@
+# Room
+
+A cloud machine's layout, and where its sessions keep the work tool's
+trees on one. A room keeps what every session seated on it shares
+under one root: a bare repository whose objects its trees borrow,
+each repository's checkout under `src` and the trees its sessions cut
+under `trees`. Those two folders are this package's own to name; the
+root, the bare repository's name and any further folders whose
+repositories pi's git accepts there are a place's, told in its
+machines' config.
+
+- **`layout.ts`**: the layout this machine reads, once for each home
+  folder: what the home folder's own config tells in the `room` key of
+  its `workplace` section (`../workplace/room.ts`), else the one held
+  before a config could, with the folders the package names itself
+  under the root.
+- **`layout-told-before.ts`**: the one layout the package held in its
+  own code before a config could tell one, read where a machine's
+  config tells none or can't be read, so such a machine is still known
+  as a cloud one. It goes whole once every machine's config tells the
+  key.
+- **`place.ts`**: where a room's sessions cut the work tool's trees
+  (a lane's own folder in the room's work folder, or home), the work
+  folder every fence on a room keeps read-only, and the folders every
+  session there shares, each by the layout handed in, the machine's
+  own unless a caller tells another.
