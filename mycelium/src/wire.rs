@@ -54,6 +54,8 @@ mod hypha;
 pub use hypha::{AskedBy, Document, FROM_ITS_START, Hypha, HyphaPiece, Kept, Piece};
 mod joined;
 pub use joined::{Afar, Joined};
+mod laid;
+pub use laid::{Laid, LaidAs, LaidStands, OfLaid};
 mod made_said;
 pub use made_said::{BY_LONGEST, MadeKept, MadeSaid, MadeWord};
 pub mod marked;
@@ -1605,6 +1607,14 @@ pub struct Run {
     /// of a machine that says the words such a run goes through.
     #[serde(default, skip_serializing_if = "crate::run::stranger::Whose::is_own")]
     pub stranger: crate::run::stranger::Whose,
+    /// The command this run lays, where it is laid ([`Laid`]): no
+    /// node reads or writes it yet.
+    #[serde(skip)]
+    pub laid: Option<Box<Laid>>,
+    /// The run laid before that it asks of ([`OfLaid`]): no node
+    /// reads or writes it yet.
+    #[serde(skip)]
+    pub ran: Option<Box<OfLaid>>,
 }
 
 /// The word that asks for a quest's open view ([`Open`]), standing

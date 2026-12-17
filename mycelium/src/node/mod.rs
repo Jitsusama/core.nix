@@ -240,6 +240,7 @@ pub use tie::{
     HALF_LIFE as TIE_HALF_LIFE, KIND as TIE_KIND, Talk, aliases as tie_aliases,
     records as tie_records, talk,
 };
+mod laid_run;
 mod run_asked;
 mod run_at_commit;
 mod run_launcher;
@@ -25968,6 +25969,7 @@ mod tests {
     pub(super) use kept_beside::runs_of;
     use kept_beside::{held_of, inboxes, parks_of, procs_of};
     // And a run fed its asker's input at a node's socket.
+    mod laid_run;
     mod run_fed;
     // And a start that waits for a machine to be fed.
     mod fed_wait;
