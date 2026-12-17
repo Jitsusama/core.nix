@@ -242,11 +242,24 @@ impl Guard {
         for (device, watched) in &mut seen {
             watched.looked_up(tick, unfound.get(device).map(String::as_str));
         }
-        // What is left went. The beats' record is had behind no
-        // more than a beat's write, as at each write of the status.
+        // What is left went. The beats measure a disk by its place,
+        // and one whose disk has left it is a folder of the disk
+        // beneath, which a beat reads: so the row's word is heeded
+        // only of a disk that answers at its place still, looked up
+        // before the beats' record is had, and only where its going
+        // has a failure to say. Heeded of any, a failing disk
+        // unmounted went as one a beat had measured since.
+        let here: BTreeSet<u64> = (self.watched.iter())
+            .filter(|(_, went)| went.unmeasured_open())
+            .filter(|(device, went)| self.lies(&went.path).is_ok_and(|now| now == **device))
+            .map(|(device, _)| *device)
+            .collect();
+        // The beats' record is had behind no more than a beat's
+        // write, as at each write of the status.
         let mut beaten = self.beaten.lock().unwrap_or_else(PoisonError::into_inner);
-        for watched in self.watched.values_mut() {
-            let read = beaten.read_of(&watched.path);
+        for (device, watched) in &mut self.watched {
+            let row = beaten.read_of(&watched.path);
+            let read = row.filter(|_| here.contains(device));
             watched.goes(&mut beaten.missed, read);
             // Its row goes with it, where no disk is watched there
             // now: left until the step's write, a beat before it, or

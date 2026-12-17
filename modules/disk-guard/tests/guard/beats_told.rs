@@ -2,7 +2,7 @@
 //! of it: by the step that writes next, since no beat tells.
 
 use crate::daemon::{CALM, tick};
-use crate::unmeasured::Does::{self, Beats, Goes, Steps, Unwritten};
+use crate::unmeasured::Does::{self, Beats, Goes, Leaves, Steps, Unwritten};
 use crate::unmeasured::{all_said_through, held, said_through};
 use crate::weighed::{said_of_failed, stepped_as_its_pass_closes};
 use disk_guard::clock::Tick;
@@ -238,6 +238,38 @@ fn a_disk_a_beat_couldnt_measure_after_one_could_goes_unmeasured_still() {
     );
 }
 
+/// A lookup that answers each path as the disk after its own: what
+/// every place says once the disk a guard watched there has left it
+/// and the folder left behind is the disk's beneath.
+pub(crate) fn elsewhere() -> disk_guard::pool::Lookup {
+    std::sync::Arc::new(|path| disk_guard::pool::pool(path).map(|disk| disk.wrapping_add(1)))
+}
+
+// The beats measure a place, and a place its disk has left answers
+// as the disk beneath: heeded as the gone disk's, a beat's read there
+// had a disk that failed and was unmounted go as measuring.
+#[test]
+fn a_disk_that_left_its_place_goes_unmeasured_still_whatever_a_beat_reads_there() {
+    let name = "beats_told::\
+                a_disk_that_left_its_place_goes_unmeasured_still_whatever_a_beat_reads_there";
+    let does = [
+        Steps(0.0, 10),
+        Steps(5.0, 0),
+        Leaves,
+        Beats(10),
+        Steps(10.0, 10),
+    ];
+    let Some(gone) = goings(name, &does) else {
+        return;
+    };
+    assert!(
+        went_with(&gone, "unmeasured still", "1 step"),
+        "a disk whose step couldn't measure it, gone from its place before a beat read \
+         what answers there, wasn't said to go unmeasured still, with its step \
+         counted: {gone:?}"
+    );
+}
+
 // A step's write joins what the beats missed to its disk's outage,
 // with whether the status goes on saying the disk unmeasured: joined
 // as beats whose last read, a disk whose beat and whose step after
@@ -289,9 +321,11 @@ fn a_disk_a_beat_couldnt_measure_after_a_step_could_goes_unmeasured_still() {
     );
 }
 
-// The beats' record holds whether one read after the last that
-// failed: joined to the outage as a failure all the same, a disk
-// the last beat measured went as unmeasured still.
+// A beat that reads after the last that failed is the last heard
+// of its disk, and its going says so in one line, with its step and
+// its beat counted. The row the beats keep says that read here; the
+// crate's case of a disk whose last beat read holds the record's own
+// word of it, where no row says it.
 #[test]
 fn a_disk_a_beat_measured_after_one_couldnt_goes_as_measuring() {
     let name = "beats_told::a_disk_a_beat_measured_after_one_couldnt_goes_as_measuring";
