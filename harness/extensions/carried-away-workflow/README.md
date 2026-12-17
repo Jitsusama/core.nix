@@ -181,7 +181,11 @@ looks for it. So as each run of the session begins, a pi that didn't
 turn it away looks beside the done file its newest arrival here read:
 once the archive is there, at the size that done file gives it, the
 pi asks `pi-carry lays --session ID` and holds the run two seconds
-for it at the most. That program lays the archive as the arrival
+for it at the most. A run that goes on while the laying still writes
+is told, once, that its scratch isn't whole yet, and that its
+arrival's record names a time once the laying has ended: a scratch
+of gigabytes is laid over many seconds, and a run that lists it
+meanwhile finds a part of its files. That program lays the archive as the arrival
 would have, writes the arrival's record anew with what was laid and
 when (`scratchLate`), and on a room says the same home. It is a
 program of its own because a laying reads and writes on its caller's
