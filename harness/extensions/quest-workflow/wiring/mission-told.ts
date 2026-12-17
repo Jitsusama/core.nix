@@ -130,11 +130,12 @@ const ONE_SENTENCE = `one sentence of at most ${MISSION_MOST_BYTES} bytes`;
 const HOW = `Where this hypha's work is this session's own, state it now, before other work, with \`hypha mission\`: \`note\` the purpose in one sentence of at most ${MISSION_MOST_BYTES} bytes, in the words of who asked for this cell where they said it so, and either \`until\` what ends it, in a few words, or \`role\` keeper, owner or lead for a cell that stands with no end. A session only helping on the hypha states none. Nothing is refused without one.`;
 
 /**
- * How one that stands is stated anew, with the bound said: a session
- * told only the verb wrote a longer sentence, was refused and wrote
- * it again, five times in five sessions on one machine in a day.
+ * How one that stands is stated anew, with the bound said and which
+ * parameter says which half: a session told only the verb wrote both
+ * halves into one longer sentence, was refused and wrote it again,
+ * five times in five sessions on one machine in a day.
  */
-const ANEW = `state it anew with \`hypha mission\`, \`note\` and \`until\` each ${ONE_SENTENCE}`;
+const ANEW = `state it anew with \`hypha mission\`, \`note\` the purpose and \`until\` what ends it, each ${ONE_SENTENCE}`;
 
 /**
  * Who asked for the cell, as its quest's record names them, said after
