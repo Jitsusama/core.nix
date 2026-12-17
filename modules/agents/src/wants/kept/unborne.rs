@@ -10,8 +10,43 @@
 //! crate's `unreached.rs`), so of that the line says only how many
 //! characters (VV0WMB, 2026-12-17).
 
+use serde_json::Value;
+
 use super::{Stood, quoted};
 use crate::clock;
+
+/// What his `answer` gave, for the journal: the label of what he
+/// chose among `choices`, its value where none of them is it, or
+/// how many characters he typed, and never a word of those.
+fn gave(answer: &Value, choices: Option<&Vec<Value>>) -> String {
+    if let Some(typed) = answer["other"].as_str() {
+        return format!("typed {} characters", typed.chars().count());
+    }
+    let Some(value) = answer["value"].as_str() else {
+        return "what, it does not say".to_owned();
+    };
+    let label = choices
+        .into_iter()
+        .flatten()
+        .find_map(|choice| (choice["value"] == value).then(|| choice["label"].as_str())?);
+    format!("chose \"{}\"", quoted(label.unwrap_or(value)))
+}
+
+/// The same ending for an `answer` given at `at_ms` that found no
+/// ask at all to be kept for (`Kept::laid`): no record is at hand,
+/// so it says what the answer itself holds, the want's kind and
+/// start by its id, and the value he chose.
+pub(super) fn unkept(answer: &Value, at_ms: i64) -> String {
+    let want = answer["want"].as_str().unwrap_or("");
+    let (kind, since) = want.split_once('@').unwrap_or((want, ""));
+    format!(
+        ". It was asked ({}) at {}. The person answered at {}: {}",
+        quoted(kind),
+        quoted(since),
+        clock::text_of(at_ms),
+        gave(answer, None)
+    )
+}
 
 impl Stood {
     /// What the journal's line of his answer let go ends on where no
@@ -35,25 +70,11 @@ impl Stood {
             .and_then(|answer| answer["at"].as_i64())
             .map_or_else(|| "a time not kept".to_owned(), clock::text_of);
         let choices = self.record["answers"]["choices"].as_array();
-        let chose = answer.and_then(|answer| {
-            let value = answer["value"].as_str()?;
-            let label = choices
-                .into_iter()
-                .flatten()
-                .find_map(|choice| (choice["value"] == value).then(|| choice["label"].as_str())?);
-            Some(format!("chose \"{}\"", quoted(label.unwrap_or(value))))
-        });
-        let typed = answer.and_then(|answer| {
-            let typed = answer["other"].as_str()?.chars().count();
-            Some(format!("typed {typed} characters"))
-        });
         format!(
             ". It was asked{who} ({}) at {}{what}. The person answered at {at}: {}",
             line("wants").unwrap_or(""),
             quoted(line("since").unwrap_or("")),
-            typed
-                .or(chose)
-                .unwrap_or_else(|| "what, it does not say".to_owned())
+            gave(answer.unwrap_or(&Value::Null), choices)
         )
     }
 }

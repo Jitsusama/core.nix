@@ -131,7 +131,8 @@ impl Kept {
                 "agents: the person's answer to {address}, which the node wouldn't hand on \
                  ({why}), found nothing unanswered to be kept for: an answer of the person's \
                  to that ask is kept already, or its session asks it no more, so no row \
-                 waits on it"
+                 waits on it{}",
+                super::unborne::unkept(&kept, now_ms)
             );
             return (false, Some(line));
         }
@@ -248,7 +249,9 @@ mod tests {
                     "agents: the person's answer to SKIFF, which the node wouldn't hand on \
                      (skiff is out of reach, so SKIFF can't be told now), found nothing \
                      unanswered to be kept for: an answer of the person's to that ask is \
-                     kept already, or its session asks it no more, so no row waits on it"
+                     kept already, or its session asks it no more, so no row waits on it. \
+                     It was asked (question) at 2026-12-15T12:00:00.000Z. The person \
+                     answered at 2026-12-15T12:00:03.000Z: chose \"yes\""
                 )
             ),
             "a second answer to an ask he answered was kept, or its line says otherwise"
