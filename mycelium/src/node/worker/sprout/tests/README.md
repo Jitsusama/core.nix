@@ -184,11 +184,13 @@ to an area, each a module of `tests.rs` that shares its helpers:
   with the asks that do end a hold.
 - `ends_with.rs`: which sprouts end with the hold they came from.
   Those of a hold the person ended end with it. Those of a hold gone
-  with no end asked, as a seat carried to another room goes, of one
-  its own session ended and of one held again under its id hold on,
-  and what is kept of an end asked before a hold began again says
-  nothing of what it sprouts since. A room's session ends the lane it
-  sprouted below its own hold, and none sprouted from another. An
+  with no end asked, as a session carried to another machine goes,
+  of one a session ended, its own or a cell's that started it or
+  another machine's node asking for such a cell, and of one held
+  again under its id hold on, and what is kept of an end asked
+  before a hold began again says nothing of what it sprouts since.
+  A machine's session ends the lane it sprouted below its own hold,
+  that lane alone, and none sprouted from another. An
   end asked under a name that is a path takes away nothing beside
   the held sessions, at that call and at the two below it.
 - `refused.rs`: what a hosted session's sprout keeps of its asking

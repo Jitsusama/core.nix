@@ -400,6 +400,10 @@ areas sharing one would hide one from a reader:
   log says who asked and which sessions claim it, since only the
   person ends it then, and it ends for its starter again once one
   session claims it.
+- `ends_one.rs`: a cell's end of a hold it started here ends that
+  hold alone. A node runs, and its own sweep leaves what the hold
+  sprouted holding while it ends the sprout of a hold the person
+  ended.
 - `moved_alone.rs`: a judgement of the sessions makes again and
   compares only those that moved. Each thing that shapes a session
   makes it again where it moves alone: its presence's body, whether
