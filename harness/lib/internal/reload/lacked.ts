@@ -32,7 +32,22 @@
  * nothing laid elsewhere, whyever it found none.
  */
 
+import { realpathSync } from "node:fs";
 import { BEHIND_FOR_MS } from "../carry/current-code.ts";
+
+/**
+ * Whether `link` leads to the harness at `running`, so the seat runs
+ * what its node laid; not so where there is no link, where it leads
+ * nowhere, or where the folder the seat runs is gone.
+ */
+export function runsLaid(running: string, link: string): boolean {
+	try {
+		return realpathSync(link) === realpathSync(running);
+	} catch {
+		// Nothing whole is laid, or nothing is left to compare it with.
+		return false;
+	}
+}
 
 /** Where a seat stands against the bar: inside it, past it, or not read. */
 export type Lag = "inside" | "past" | "unread";

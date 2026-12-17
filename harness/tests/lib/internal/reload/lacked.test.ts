@@ -3,9 +3,12 @@
  * puts the seat against the bar a carry goes inside.
  */
 
-import { describe, expect, it } from "vitest";
+import { mkdirSync, mkdtempSync, rmSync, symlinkSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterEach, describe, expect, it } from "vitest";
 import { BEHIND_FOR_MS } from "../../../../lib/internal/carry/current-code.ts";
-import { lackedBy } from "../../../../lib/internal/reload/lacked.ts";
+import { lackedBy, runsLaid } from "../../../../lib/internal/reload/lacked.ts";
 
 const MINUTE = 60_000;
 /** When its node laid the harness the seat lacks. */
@@ -119,6 +122,43 @@ describe("a seat whose follower never saw it on the harness laid", () => {
 		lacked.lacksLaid(link.at);
 
 		expect(lacked.lag(link.at + MINUTE)).toBe("unread");
+	});
+});
+
+describe("whether a seat runs the harness its node's link leads to", () => {
+	const made: string[] = [];
+	afterEach(() => {
+		for (const folder of made.splice(0)) {
+			rmSync(folder, { recursive: true, force: true });
+		}
+	});
+	/** A store of two harnesses, the link leading to `to`, where any. */
+	const store = (to?: string) => {
+		const root = mkdtempSync(join(tmpdir(), "lacked-"));
+		made.push(root);
+		mkdirSync(join(root, "was"));
+		mkdirSync(join(root, "now"));
+		const link = join(root, "node-harness");
+		if (to !== undefined) symlinkSync(join(root, to), link);
+		return { was: join(root, "was"), link };
+	};
+
+	it.each([
+		["the one it runs", "was", true],
+		["another", "now", false],
+		["nowhere", "gone", false],
+		["nothing, there being no link", undefined, false],
+	] as const)("says so of a link that leads to %s", (_where, to, runs) => {
+		const { was, link } = store(to);
+
+		expect(runsLaid(was, link)).toBe(runs);
+	});
+
+	it("doesn't where the folder it runs is gone", () => {
+		const { was, link } = store("now");
+		rmSync(was, { recursive: true });
+
+		expect(runsLaid(was, link), "nothing to compare").toBe(false);
 	});
 });
 

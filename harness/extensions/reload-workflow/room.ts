@@ -93,7 +93,7 @@ import {
 	spreadOf,
 	type Unwatch,
 } from "../../lib/internal/reload/follow.ts";
-import { lackedBy } from "../../lib/internal/reload/lacked.ts";
+import { lackedBy, runsLaid } from "../../lib/internal/reload/lacked.ts";
 import {
 	type AgainAnswer,
 	againCommand,
@@ -107,7 +107,6 @@ import {
 	LAID_HARNESS,
 	laidElsewhere,
 	roomStartReads,
-	runsLaid,
 	startMisses,
 	takeBackAgain,
 } from "../../lib/internal/reload/laid.ts";
