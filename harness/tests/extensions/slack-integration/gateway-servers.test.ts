@@ -52,6 +52,21 @@ describe("a gateway's Slack writes, whatever its server is named", () => {
 		).toBeUndefined();
 	});
 
+	it.each(["slack_workflow_run_tool", "slack_canvas_run_read_tool"])(
+		"holds a Slack tool named %s as the write it is, not as a helper",
+		(tool) => {
+			expect(gatewaySlackWrite(tool, {}), "a direct tool").toBe(tool);
+			expect(
+				gatewaySlackWrite(`mcp__relay_server__${tool}`, { text: "hi" }),
+				"on pi's MCP road",
+			).toBe(tool);
+			expect(
+				gatewaySlackWrite("relay_server_run_tool", { tool_name: tool }),
+				"under a helper",
+			).toBe(tool);
+		},
+	);
+
 	it("takes `mcp__` for a prefix only where a server's name follows", () => {
 		expect(
 			gatewaySlackWrite("mcp____slack_post_message", {}),

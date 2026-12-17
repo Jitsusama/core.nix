@@ -51,13 +51,15 @@ import { confirmGatewayWrite, unasked } from "./confirmation.ts";
  * only what its server labels a read is read all the same, since that
  * label is the server's to change. A tool of another kind whose name
  * ends so is read as a helper too, and asked about only where its
- * input names a Slack tool that writes.
+ * input names a Slack tool that writes. A name that opens `slack_` is
+ * never one, however it ends: it is a Slack tool, held by its own
+ * name, since a helper is asked about only for what it names.
  */
 const RUNS_BY_NAME = /(?:^|_)run(?:_read)?_tool$/;
 
 /** Whether a tool, by its folded name, is such a helper. */
 function isHelper(tool: string): boolean {
-	return RUNS_BY_NAME.test(tool);
+	return RUNS_BY_NAME.test(tool) && !tool.startsWith("slack_");
 }
 
 /** How pi's name for an MCP server's tool begins, before the server's. */
