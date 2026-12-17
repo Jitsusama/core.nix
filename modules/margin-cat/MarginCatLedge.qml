@@ -496,7 +496,7 @@ Item {
         const there = bent !== null && drawnAt !== null && Letters.there(drawnAt, bent);
         const finds = Boolean(bent?.tiles) && !bent.tops
             && (!there || stands.puppy?.set === "laden");
-        const found = finds ? Hops.heads(lies,
+        const found = finds ? Comes.climbs(lies,
             Object.assign(laidOn({ x: bent.x, y: bent.y }), { column: bent.column }),
             stands.puppy?.set === "laden" ? stands.puppy
                 : stands.puppy && { x: Mail.OVER, faces: -1 },

@@ -39,6 +39,26 @@ let
       words
       ;
   };
+  # The emptying program's giving of a quest, waited for as many
+  # seconds as it says.
+  gives =
+    within:
+    holds ./empties/gives.sh
+      [ "share \"$1\" --to \"$to\" --for-a-session --wait --within ${within} \\" ]
+      "share"
+      (
+        realm
+        ++ [
+          "share"
+          "QEST-20260101-ABCDEF"
+          "--to"
+          "osprey"
+          "--for-a-session"
+          "--wait"
+          "--within"
+          within
+        ]
+      );
   # A tell's one send: its line on standard input, from the name it was
   # given, to a group, as the intent it says.
   tells =
@@ -137,31 +157,20 @@ in
       "json"
     ]
   ))
-  (holds ./empties/carries.sh [ "sessions -o json </dev/null" ] "sessions" (
+  (holds ./empties/judges.sh [ "sessions --on \"$from\" -o json" ] "sessions" (
     realm
     ++ [
       "sessions"
+      "--on"
+      "somewhere"
       "-o"
       "json"
     ]
   ))
-  (holds ./empties/a-machine.sh
-    [ "share \"$quest\" --to \"$to\" --for-a-session --wait --within 120" ]
-    "share"
-    (
-      realm
-      ++ [
-        "share"
-        "QEST-20260101-ABCDEF"
-        "--to"
-        "osprey"
-        "--for-a-session"
-        "--wait"
-        "--within"
-        "120"
-      ]
-    )
-  )
+  # A quest's giving asked with a second's wait, and the wait for a gift
+  # the landing machine doesn't hold by then.
+  (gives "1")
+  (gives "120")
   (holds ./empties/carries.sh
     [ "carry \"$1\" --to \"$to\" --why \"$why\" --stands \"$order_stands\"" "order_stands=1200" ]
     "carry"

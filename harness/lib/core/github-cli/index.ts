@@ -233,6 +233,26 @@ export function hostRefused(said: string): boolean {
 	return HOST_ANSWERED.test(said) && !HOST_BROKE.test(said);
 }
 
+/**
+ * What `gh` says, in its own words and not in what the host sent
+ * back beside them, of a merge whose base took another commit
+ * between the host's read of it and its writing the merge there.
+ */
+const BASE_MOVED = /(?:^|failed: )gh: Base branch was modified\b/m;
+
+/**
+ * Whether `said`, the words a failed merge on GitHub was thrown
+ * with, are the host's no for a base that moved as it merged. It is
+ * a no to that asking alone: nothing of the change is at fault, and
+ * the same merge asked again is read against the base as it then
+ * stands. On 17 December one was refused so and went through, asked
+ * again unchanged, seconds later. A head that moved is said in other
+ * words, and is no such thing.
+ */
+export function baseMovedUnder(said: string): boolean {
+	return BASE_MOVED.test(said);
+}
+
 /** The one way of merging a `gh pr merge` on the fault road may name. */
 const MERGE_METHOD = /^(?:--merge|--squash|--rebase|-m|-s|-r)$/;
 

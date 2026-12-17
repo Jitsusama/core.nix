@@ -72,6 +72,12 @@ pub fn stop_for_newer(socket: &Path) -> io::Result<Line> {
     once(socket, STOP_FOR_NEWER)
 }
 
+/// Asks what holds updates back now, changing nothing, and gives the one
+/// answer, a refusal whose words say it (`crate::held::said_of`).
+pub fn holds(socket: &Path) -> io::Result<Line> {
+    once(socket, crate::held::HOLDS)
+}
+
 /// Sends an ask with one answer, such as a pause or a hold on a commit,
 /// and gives that answer.
 pub fn once(socket: &Path, ask: &str) -> io::Result<Line> {

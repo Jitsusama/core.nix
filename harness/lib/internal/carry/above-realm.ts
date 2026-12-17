@@ -40,10 +40,21 @@
  * where the node or the person started it so. And it reads the text
  * as decoded, so bytes that are no UTF-8, which the node takes as no
  * README, are read here as the marks they became.
+ *
+ * The node reads the line a second way for a session whose realm a
+ * starter chose: such a session is shown on any hypha whose README
+ * says no other realm ({@link namesAnotherRealm}). No carry asks
+ * that; what holds a line the person typed to a session shown to be
+ * of its realm does (extensions/line-needs-workflow/shown.ts), from
+ * here so the two readings of the line stay beside each other. That
+ * road reads one line more, which no node does: the starter's word
+ * a README says chose its hypha's realm ({@link realmChosenIn}),
+ * held to the same strictness as the realm it stands beside.
  */
 
 import { realmOf } from "../../mesh/node.ts";
 import { onRoom } from "../away/room.ts";
+import { REALM_CHOSEN_BY, starterWord } from "../quest/fields/realm-chosen.ts";
 import type { WhyStays } from "./above.ts";
 
 /** Why a README that doesn't name the node's realm is left. */
@@ -87,6 +98,39 @@ function fences(line: string): boolean {
 }
 
 /**
+ * What follows `key`, `realm:` unless another is asked, on each line
+ * of the front matter of `readme` that begins so, trimmed, and
+ * whether that front matter closes, as the node reads both of a
+ * realm (its `realms_in`). None of text that holds a NUL or opens no
+ * front matter on its first line.
+ */
+function realmsSaidIn(
+	readme: string,
+	key = KEY,
+): { readonly said: readonly string[]; readonly closed: boolean } | undefined {
+	if (readme.includes("\0")) return undefined;
+	const [first, ...lines] = readme.split("\n");
+	if (first === undefined || !fences(first)) return undefined;
+	const closes = lines.findIndex(fences);
+	const said = (closes < 0 ? lines : lines.slice(0, closes))
+		.filter((line) => line.startsWith(key))
+		.map((line) => trimmed(line.slice(key.length)));
+	return { said, closed: closes >= 0 };
+}
+
+/**
+ * What follows `key` on the one line of the front matter of `readme`
+ * that begins so, where that can be told for sure: the front matter
+ * closes, and the key is on one line with something after it.
+ */
+function saidOnce(readme: string, key = KEY): string | undefined {
+	const read = realmsSaidIn(readme, key);
+	if (read === undefined || !read.closed) return undefined;
+	const [one] = read.said;
+	return read.said.length === 1 && one !== "" ? one : undefined;
+}
+
+/**
  * The realm `readme` names as its hypha's own, read as the node reads
  * it: what follows `realm:` on the one line of its front matter that
  * begins so, trimmed and to the letter. None where that can't be told
@@ -96,17 +140,32 @@ function fences(line: string): boolean {
  * note is given as written, which is no realm's name.
  */
 export function realmNamedIn(readme: string): string | undefined {
-	if (readme.includes("\0")) return undefined;
-	const [first, ...lines] = readme.split("\n");
-	if (first === undefined || !fences(first)) return undefined;
-	const closes = lines.findIndex(fences);
-	if (closes < 0) return undefined;
-	const said = lines
-		.slice(0, closes)
-		.filter((line) => line.startsWith(KEY))
-		.map((line) => trimmed(line.slice(KEY.length)));
-	const [one] = said;
-	return said.length === 1 && one !== "" ? one : undefined;
+	return saidOnce(readme);
+}
+
+/**
+ * The starter's word `readme` says chose its hypha's realm: what
+ * follows `realm-chosen-by:` on the one line of its front matter that
+ * begins so (lib/internal/quest/fields/realm-chosen.ts), read as
+ * strictly as the realm it stands beside and held to a starter's
+ * word in a presence's own shape. None where that can't be told for
+ * sure, which a hypha made before the line was written is among.
+ */
+export function realmChosenIn(readme: string): string | undefined {
+	return starterWord(saidOnce(readme, `${REALM_CHOSEN_BY}:`));
+}
+
+/**
+ * Whether `readme` says a realm that is not `realm`, read as the node
+ * reads it (its `names_another`): any line of its front matter that
+ * begins `realm:` is followed by something other than `realm` to the
+ * letter, a word quoted, one with a note after it and nothing at all
+ * among them, whether or not the front matter closes. One that says
+ * the key on no such line, and text that holds a NUL or opens no
+ * front matter, says none.
+ */
+export function namesAnotherRealm(readme: string, realm: string): boolean {
+	return realmsSaidIn(readme)?.said.some((one) => one !== realm) ?? false;
 }
 
 /**

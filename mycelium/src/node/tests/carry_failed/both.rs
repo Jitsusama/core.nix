@@ -208,14 +208,13 @@ async fn a_carry_of_two_sessions_that_ended_without_leaving_starts_neither_again
 // A fenced agent ordered the carry, and nothing on skiff declares how
 // that fence runs a command, so the node may start neither session
 // again as that agent. Whoever ordered it hears of each, and so does
-// the cell that orchestrates the quest, which ordered nothing.
+// the cell that started both, which ordered nothing, of both at once.
 #[tokio::test]
-async fn a_failed_carry_of_two_an_agent_ordered_tells_its_orderer_and_the_orchestrator_of_both() {
+async fn a_failed_carry_of_two_an_agent_ordered_tells_its_orderer_and_their_starter_of_both() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let both = [("s-harbour", "HARBOR"), ("s-busy", "BUSY01")];
-    let laid = (&json!({}), None);
+    let laid = (&json!({"starter": "KESTRL"}), None);
     let (mut skiff, sessions, began) = begun::each_carried_on(dir.path(), "OSPREY", both, laid);
-    orchestrated(&mut skiff, dir.path());
     skiff.vouched = Some(Arc::new(Vouched {
         by: By::Agent(crate::declared::Kind::Fence),
         charged: None,
@@ -234,10 +233,10 @@ async fn a_failed_carry_of_two_an_agent_ordered_tells_its_orderer_and_the_orches
             format!("The carry of HARBOR, BUSY01 ({QUEST}) to tern that you ordered failed"),
         ),
         (
-            "WCJQSG",
+            "KESTRL",
             format!(
-                "The carry of HARBOR, BUSY01 ({QUEST}, which you orchestrate) to tern, ordered \
-                 by OSPREY, failed"
+                "You are told this as the cell that started HARBOR, BUSY01, whose carry \
+                 ({QUEST}) to tern, ordered by OSPREY, failed"
             ),
         ),
     ];

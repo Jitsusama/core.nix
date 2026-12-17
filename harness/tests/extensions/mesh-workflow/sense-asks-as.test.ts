@@ -143,9 +143,8 @@ it("names a change's, Slack's, a calendar's, the mail's and the calls' units and
 	expect(words).toMatch(
 		/its fields: starts, ends, state \(coming\|on\|over\|gone\), guests \(.*\), answer \(yes\|no\|maybe\|waiting\|none\)\./,
 	);
-	// The one unit a machine may be told where the calendar itself
-	// stays on the machine that reads it: a cell there that is told only
-	// of `calendar/WORD/events` asks for what its node refuses. Its
+	// Whether a meeting is near, a unit of its own for a cell that
+	// wants only that or whose machine's table opens only that. Its
 	// third word is said with what to do on it: a cell that read
 	// `unknown` as `no` would interrupt a meeting nobody could see.
 	expect(words).toMatch(

@@ -8,7 +8,9 @@
 //! and a word of the other end's own session moves what that end
 //! reads of this machine's. And they hold such a wake to weighing
 //! the session that moved and no other, of this machine's own and
-//! of those living elsewhere that the link tells as stubs.
+//! of those living elsewhere that the link tells as stubs, and to
+//! weighing none for a word of the other end's own session that
+//! leaves it working in the quests it worked in.
 
 use super::*;
 
@@ -36,6 +38,15 @@ fn said_of(heard: &[Frame]) -> Vec<&str> {
         _ => None,
     });
     named.collect()
+}
+
+/// Whether `store` keeps a presence of the lane, kestrel's session,
+/// that says `said` at `at`, a pointer into its body.
+fn lane_says(store: &Memory, at: &str, said: &str) -> bool {
+    let mut all = store.presences().into_iter();
+    all.any(|one| {
+        one.session == "lane" && one.body.pointer(at).and_then(Value::as_str) == Some(said)
+    })
 }
 
 /// Has [`SESSIONS`] sessions live on `skiff` and links it with
@@ -174,6 +185,41 @@ async fn a_lease_taken_after_one_said_another_word_goes_at_once() {
     );
 }
 
+// Each word a worker's session says comes home over its link and
+// wakes it, and most move no quest that session works in: a step,
+// a title, a tick. The link weighed every session it tells of at
+// each, to find each as it had judged it.
+#[tokio::test(start_paused = true)]
+async fn a_word_of_the_other_ends_own_session_in_the_quest_it_was_in_weighs_none() {
+    let skiff = Memory::default();
+    let (_skiff_end, mut far_writing, mut lines) = linked_with_a_worker(&skiff).await;
+    let lane = |doing: &str| {
+        let body = json!({"session": "lane", "groups": ["#quest/q03/lane"], "doing": doing});
+        Frame::presence("lane", body)
+    };
+    says(&mut far_writing, &[lane("one thing")]).await;
+    // Kept ahead of skiff's word, so the pass that says that word
+    // has read the lane and judged by the quest it works in.
+    until(&skiff, |store| lane_says(store, "/doing", "one thing")).await;
+    one_says_another_title(&skiff, &mut lines).await;
+    built::taken("weighed");
+
+    says(&mut far_writing, &[lane("another thing")]).await;
+    until(&skiff, |store| lane_says(store, "/doing", "another thing")).await;
+    // A word of another of skiff's own after it, that one's first
+    // since the link opened, so it waits out no pace: once kestrel
+    // hears that, the pass the lane's word woke is behind it.
+    skiff.start_here("cell01", cell(1, "another title"), true);
+    heard_until(&mut lines, |frame| titled(frame, "cell01", "another title")).await;
+
+    let weighed = built::taken("weighed");
+    assert_eq!(
+        weighed, 1,
+        "the lane said another step in its quest and one session here another title, and \
+         the link weighed {weighed} sessions over the two"
+    );
+}
+
 // What a worker reads of a session here goes by what its own
 // sessions work in, so a word of one of its own moves what it is
 // told of a session whose presence stood still.
@@ -183,8 +229,13 @@ async fn a_word_of_the_other_ends_own_session_moves_what_it_reads_of_one_here() 
     let (_skiff_end, mut far_writing, mut lines) = linked_with_a_worker(&skiff).await;
     let lane = |quest: &str| Frame::presence("lane", json!({"session": "lane", "groups": [quest]}));
     says(&mut far_writing, &[lane("#quest/elsewhere")]).await;
+    // Kept ahead of skiff's word, so the pass that says that word
+    // has read the lane, and the lane's next word is of no session
+    // new to the link, which passes whole whatever it says.
+    until(&skiff, |store| lane_says(store, "/session", "lane")).await;
     one_says_another_title(&skiff, &mut lines).await;
 
+    let said_at = tokio::time::Instant::now();
     says(&mut far_writing, &[lane("#quest/q03/lane")]).await;
     let whole = |frame: &Frame| {
         matches!(frame, Frame::Presence { session, body, .. }
@@ -196,5 +247,10 @@ async fn a_word_of_the_other_ends_own_session_moves_what_it_reads_of_one_here() 
         said_of(&heard),
         ["cell03"],
         "the session the lane now works under is said whole, and no other with it"
+    );
+    let waited = said_at.elapsed();
+    assert!(
+        waited < paced::PACE,
+        "it went {waited:?} after the lane's word, which the pass that word woke was to say"
     );
 }

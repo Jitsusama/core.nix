@@ -348,6 +348,18 @@ would miss what another binds over it.
   socket that runs gcloud for its caller: the ordinary fence reaches its
   folder, a language server's, the strict fence and the nest never do,
   and where it is laid a fenced command is told nothing of a token.
+- **`fence-doors.ts`**: a machine's doors as the fence lays them: a
+  folder under `/run`, where root's unit keeps a relay's socket, bound
+  read-only at a name in the emptied runtime folder, before the
+  fence's own doors, and told to Landlock whole; only the ordinary
+  fence takes one, never a language server's, the strict fence or the
+  nest. What a relay behind one answers is the machine's to say.
+- **`fence-machine-doors.ts`**: those doors read from
+  `/etc/pi-sandbox/fence-doors.json` under the grants' own check of
+  who wrote it, and weighed: a name of one path part that meets no
+  door the fence lays or keeps out, and a folder under `/run` that is
+  root's alone, in no runtime folder or home; one wrong entry refuses
+  the file, and a folder that isn't there is skipped unsaid.
 - **`fence-gcloud-ssh.ts`**: the session's copies of what gcloud's ssh
   writes in `~/.ssh`: its known hosts, bound writable and brought up to
   date before each command, and a stand-in for its private key, so

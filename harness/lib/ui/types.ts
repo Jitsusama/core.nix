@@ -192,6 +192,13 @@ export interface PromptCloser {
 	 * behind another, so the time it stands is counted from there.
 	 */
 	readonly shown?: () => void;
+	/**
+	 * Whether its asker lists the prompt among its session's panels
+	 * standing and follows its call itself, as a guard's gate does to
+	 * say why it was taken back; the prompt then does neither
+	 * (`panel/panel-standing.ts`).
+	 */
+	readonly listed?: boolean;
 }
 
 /** What an unanswered prompt is waiting for, and the line saying it. */

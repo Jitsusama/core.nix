@@ -155,7 +155,7 @@ describe("a gate with no screen", () => {
 		const said = unattendedRefusal("Send");
 
 		expect(said).toBe(
-			"Not done: Send waits on the person's yes, and this session has no screen of pi's to ask it on: so far only a question with its choices is answered from the window that reads it. Say in your reply what waits on their yes and why, so they read it there. Nothing is done in their name unseen.",
+			"Not done: Send waits on the person's yes, and this session has no screen of pi's to ask it on: so far only a question with its choices and a command guard's approval are answered from the window that reads it. Say in your reply what waits on their yes and why, so they read it there. Nothing is done in their name unseen.",
 		);
 	});
 });

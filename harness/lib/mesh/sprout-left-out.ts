@@ -36,8 +36,8 @@ export const MADE_AS_FLAG = "--quest-as";
  * The most words a node hands a session a seed for, counted as a
  * string counts them (SEED_MOST in mycelium/src/sprout.rs), which is
  * the most a session's reader takes (quest/sessions/sprout-seed.ts).
- * It stood at 4000 until every node a start is asked of held a brief
- * whole: a node's rose on 17 December 2026, and each follows main
+ * It stood at 4000 until a node held a brief whole: a node's rose on
+ * 17 December 2026 (core#13887), and a worker's machine follows main
  * within the hour. Held lower, a start of longer words names no id, a
  * worker's lane is then handed no seed, and its model copies the
  * whole brief out as its hypha's note before its first act, 10.9 ms a
@@ -45,6 +45,25 @@ export const MADE_AS_FLAG = "--quest-as";
  * start names an id its node then leaves out.
  */
 const SEED_HOLDS = 16_384;
+
+/**
+ * The most words a start asked at a node's own socket names an id
+ * for: what a node held before a seed held a brief. A person's
+ * machine follows main when it is switched, not within the hour: on
+ * 17 December 2026 the laptop's node was ten hours behind the bound's
+ * rise, and a start of longer words that named an id there said an
+ * address nothing stood as. A sprout there is handed its seed whether
+ * or not it names an id, so only the address said ahead waits on
+ * this. It goes once no machine a person sits at runs a node from
+ * before core#13887.
+ */
+const OWN_NODE_HOLDS = 4000;
+
+/**
+ * The door a start is asked at: a worker's, whose machine follows
+ * main within the hour, or a node's own socket.
+ */
+export type AskedAt = "worker" | "own";
 
 /** The longest link that reader takes, as the URL it parses to. */
 const LINK_HOLDS = 2000;
@@ -57,11 +76,13 @@ const LONE_LINK = /^https?:\/\/\S+$/u;
  * so an id laid in it. A node leaves out the seed of words past
  * what one holds, and a session's reader drops a seed whose link
  * runs past what it takes, the id going with either and no answer
- * saying so: a start of such words names no id.
+ * saying so: a start of such words names no id. What a node holds is
+ * judged by the door the start is asked `at`.
  */
-export function seedReaches(words: string): boolean {
+export function seedReaches(words: string, at: AskedAt): boolean {
 	const said = words.trim();
-	if (!LONE_LINK.test(said)) return said.length <= SEED_HOLDS;
+	const holds = at === "worker" ? SEED_HOLDS : OWN_NODE_HOLDS;
+	if (!LONE_LINK.test(said)) return said.length <= holds;
 	try {
 		return new URL(said).href.length <= LINK_HOLDS;
 	} catch {
