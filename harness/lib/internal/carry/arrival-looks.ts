@@ -2,7 +2,7 @@
  * How often an arrival that waits for its handover looks for it.
  *
  * A session's start may ask it to arrive a moment before its done
- * file, or a file that names, has landed in the share. A look a
+ * file, or a file it names, has landed in the share. A look a
  * second made a whole second of every such wait, whenever in it the
  * file came: of 33 arrivals on one machine on 17 December 11 waited,
  * 15 seconds between them, and 8 of those for exactly one look. So a
