@@ -96,16 +96,13 @@ done
 # Asked with fewer words than a program, a realm, a name and a group, it
 # ends 64 as a command asked wrongly does, having read and sent nothing:
 # a name with no group would be sent to nobody and count as told.
-wrongly() {
-	local ended=0
-	"$tells" "$@" 2>"$work/why" || ended=$?
-	[ "$ended" -eq 64 ] || fail "asked as '$*' it ended $ended, not 64"
-	grep -q 'MYCELIUM REALM FROM GROUP' "$work/why" ||
-		fail "asked as '$*' it didn't say its usage"
-	[ ! -e "$work/calls" ] || fail "asked as '$*' it still ran mycelium"
-}
 standin "$line" 0
-wrongly
-wrongly "$work/mycelium"
-wrongly "$work/mycelium" home
-wrongly "$work/mycelium" home BALANCE
+short=("$work/mycelium" home BALANCE)
+for words in 0 1 2 3; do
+	ended=0
+	"$tells" "${short[@]:0:words}" 2>"$work/why" || ended=$?
+	[ "$ended" -eq 64 ] || fail "asked with $words words it ended $ended, not 64"
+	grep -q 'MYCELIUM REALM FROM GROUP' "$work/why" ||
+		fail "asked with $words words it didn't say its usage"
+	[ ! -e "$work/calls" ] || fail "asked with $words words it still ran mycelium"
+done
