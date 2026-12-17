@@ -105,6 +105,26 @@ fn a_machine_with_no_session_that_says_no_count_of_its_runs_would_stop_by_its_co
     );
 }
 
+// Its own node's word is believed at once: a run it says in hand is
+// work whatever its cores read, and a line that says no count of its
+// runs leaves only its cores to judge it by.
+#[test]
+fn a_run_said_in_hand_or_a_core_taken_with_no_count_said_begins_the_count_again() {
+    let in_hand = saying(&fewer("skiff", 0), Some(1));
+    let uncounted = saying(&working("skiff", 1.0), None);
+    for (which, line) in [("a run in hand", in_hand), ("no count", uncounted)] {
+        let mut lines = vec![fewer("skiff", 0); 10];
+        lines.push(line);
+        lines.extend(vec![fewer("skiff", 0); 21]);
+        let said = said(&lines);
+        assert_eq!(
+            (&said[20], &said[31]),
+            (&None, &Some(would(Act::Stop, Some("skiff"), 11))),
+            "a look that said {which} was carried, or the count didn't begin again"
+        );
+    }
+}
+
 // A run that sleeps may show as no core busy for a minute.
 #[test]
 fn a_machine_with_no_session_that_says_a_run_in_hand_isnt_said_to_stop() {

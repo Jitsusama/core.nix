@@ -6,6 +6,7 @@ use super::*;
 use crate::balance::{Emptiest, MEASURES, Reading, Verdict, VerdictHeld, Watch};
 
 mod abreast;
+mod changed_list;
 mod in_hand;
 mod passed_over;
 
