@@ -6847,6 +6847,8 @@ struct Shared<S> {
     /// again after, which pace an agent's next carry of it
     /// ([`Self::came_back_its_most`]).
     carry_returns: Arc<carried::paced::Returns>,
+    /// The orders of a carry it told that stand through a refusal.
+    standing: Arc<carried::order_stands::Orders>,
     /// The rooms the person's stop of agents' starts, said here,
     /// reaches, and whose word each one's starts stand by.
     machines_stopped: Arc<machines_stopped::Machines>,
@@ -8743,28 +8745,6 @@ fn full_among(
         .collect()
 }
 
-/// Lays on `body`, what a session is told as its carry is ordered,
-/// the words that are this node's own to say whatever whoever asked
-/// the carry gave: `by`, who ordered it, as `by` and as who it is
-/// from, so it never reads as the person's; and what the machine it
-/// goes to says the program laying its work down there takes
-/// ([`steer::TAKES`]), only ever as `there`, that machine's own
-/// record, declares it, which is kept off the link that is that
-/// machine, and [`steer::TAKES_UNSAID`] where it declares none or
-/// isn't known. The session's harness judges by that line whether
-/// its tree is taken there, before anything leaves.
-fn ordered_as_judged(
-    body: &mut serde_json::Map<String, serde_json::Value>,
-    by: &str,
-    there: Option<&crate::declared::Declared>,
-) {
-    body.insert("by".to_owned(), by.into());
-    body.insert("from".to_owned(), by.into());
-    let takes = there.and_then(|declared| declared.carry_takes.as_deref());
-    let takes = takes.unwrap_or(steer::TAKES_UNSAID);
-    body.insert(steer::TAKES.to_owned(), takes.into());
-}
-
 /// Why `address` isn't carried to `there`, where a taint it carries
 /// refuses a carried session's arrival outright: one of effect
 /// `never` that it declares, that its measures give or that this
@@ -10124,6 +10104,7 @@ impl<S: Store> Shared<S> {
             kept_failed: Arc::default(),
             starts: book_said::relayed::read_by(starts, &asks, &hello.machine),
             carry_returns: Arc::default(),
+            standing: Arc::default(),
             machines_stopped,
             rejudge: Arc::default(),
             onces: Arc::default(),
@@ -18922,9 +18903,8 @@ impl<S: Store> Shared<S> {
         there.as_ref().and_then(tainted).map_or(Ok(()), Err)?;
         self.shares_what_it_carries(&extra, (&address, to))?;
         self.session_may_be_carried(&address, session, to)?;
-        let mut body = said.as_object().cloned().unwrap_or_default();
-        ordered_as_judged(&mut body, by, declared);
-        let steer = Steer::new(&address, &serde_json::Value::Object(body))?;
+        let body = said.as_object().cloned().unwrap_or_default();
+        let steer = carried::order_stands::as_judged(&address, body, (by, declared), &extra)?;
         let mut kept = serde_json::json!({
             "at": jiff::Timestamp::now().to_string(),
             "by": by,

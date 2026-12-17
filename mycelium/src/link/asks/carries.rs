@@ -698,8 +698,7 @@ impl<S: Store> End<S> {
             quest,
             to,
             from: other.clone(),
-            unit: asked.unit,
-            why: asked.why,
+            asked,
         };
         tokio::spawn(async move {
             let reply = starts::carry_asked(node, carry).await;

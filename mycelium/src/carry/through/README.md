@@ -5,6 +5,9 @@ What `../through.rs` keeps apart from itself for its length:
 - `bulk_asked.rs`: the two asks these hands put to their machine's
   node for a session's scratch parts, the send and how each fares,
   and what they make of its answer.
+- `for_a_program.rs`: the carry a program asks of its machine's node
+  with a reason, and its taking back of the order that carry left,
+  each one ask of the daemon interface.
 - `looks.rs`: how long the hands sleep between two looks at what a
   wait is for: little before a wait's first look and twice as long
   before each after it, up to the steady pace.
@@ -17,4 +20,6 @@ What `../through.rs` keeps apart from itself for its length:
   holding a done file.
 - `pi_carry_said.rs`: why `pi-carry` failed, as a carry says it: what
   it said of that itself, else its errors, else how it ended.
+- `stands.rs`: an order that stands through its session's refusal,
+  as the hands that carry it on wait the refusal out.
 - `tests/`: cases of its own, each in a file of its own.

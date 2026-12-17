@@ -3,6 +3,23 @@
 
 use serde_json::{Value, json};
 
+use crate::carry::Standing;
+
+/// A carry as a client asks it, or the taking back of one.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CarryAsk {
+    /// The quest, by its id.
+    pub quest: String,
+    /// The machine it goes to.
+    pub to: String,
+    /// Why, where a program asks it: the person's own carry says
+    /// none. A `why` that is no string is passed over.
+    pub why: Option<String>,
+    /// How long the order a program asks stands, as `stands`, or
+    /// that it is taken back ([`Standing`]).
+    pub standing: Standing,
+}
+
 /// What a client asks, by the `id` it is answered with.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Ask {
@@ -61,16 +78,9 @@ pub enum What {
     /// The person's own carry of `quest`'s sessions to the machine `to`,
     /// from whichever machine runs them; or, said with `why`, a
     /// program's ask that the room the quest's seat runs on carry it to
-    /// the room `to`.
-    Carry {
-        /// The quest, by its id.
-        quest: String,
-        /// The machine it goes to.
-        to: String,
-        /// Why, where a program asks it: the person's own carry says
-        /// none. A `why` that is no string is passed over.
-        why: Option<String>,
-    },
+    /// the room `to`; or, asked as `carry-withdrawn`, a program's
+    /// taking back of the order such an ask left standing.
+    Carry(CarryAsk),
     /// A search of what sessions wrote, as the ask's line says it: the
     /// sessions it names with the words each is searched for, how many
     /// lines it asks of each and how long it waits. The daemon that
@@ -211,11 +221,18 @@ pub fn read(line: &str) -> Result<Ask, (Value, Refusal)> {
                     refused(Refusal::NotAnAsk("an update names no `machine`".to_owned()))
                 })?,
         },
-        "carry" => What::Carry {
+        "carry" => What::Carry(CarryAsk {
             quest: named("quest", "a carry names no `quest`")?,
             to: named("to", "a carry names no machine it goes `to`")?,
             why: value.get("why").and_then(Value::as_str).map(str::to_owned),
-        },
+            standing: Standing::said(&value),
+        }),
+        "carry-withdrawn" => What::Carry(CarryAsk {
+            quest: named("quest", "a taking back names no `quest`")?,
+            to: named("to", "a taking back names no machine its carry went `to`")?,
+            why: None,
+            standing: Standing::WITHDRAWN,
+        }),
         "recall" => What::Recall(value.clone()),
         other => return Err(refused(Refusal::UnknownAsk(other.to_owned()))),
     };
@@ -316,11 +333,12 @@ mod tests {
             read(r#"{"id":8,"ask":"carry","quest":"QEST-1","to":"tern"}"#),
             Ok(Ask {
                 id: json!(8),
-                what: What::Carry {
+                what: What::Carry(CarryAsk {
                     quest: "QEST-1".to_owned(),
                     to: "tern".to_owned(),
                     why: None,
-                },
+                    standing: Standing::default(),
+                }),
             }),
             "a carry names its quest and the machine it goes to"
         );

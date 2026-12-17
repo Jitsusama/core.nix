@@ -10,3 +10,7 @@ What `../asks_carry.rs` keeps apart from itself:
   strictly fenced and one whose fence can't be read stay, each told
   nothing; and its quest holds a turn of the pair of machines as a
   carry between two worker machines does.
+- `taken_back.rs`: a program's taking back of a carry it asked,
+  where the order stands through its session's refusal: asked of
+  the machine its sessions run on in a carry's frame, said as
+  withdrawn and with no reason, with no turn of the pair taken.

@@ -39,6 +39,9 @@
 //! - `told_beside.rs`: a carry a worker this node made told it of,
 //!   made to a worker beside it: the session on its quest the node
 //!   gives the worker it went to, each minute, by the marks.
+//! - `order_stands.rs`: an order that stands through its session's
+//!   refusal: what the session is told, what the node holds of it
+//!   while it carries the carry on, and how it is taken back.
 
 mod arrival_said;
 mod back;
@@ -49,6 +52,7 @@ mod kept;
 mod looked_at;
 mod moved;
 mod on;
+pub(super) mod order_stands;
 mod ordered;
 mod own_failed;
 pub(super) mod paced;
