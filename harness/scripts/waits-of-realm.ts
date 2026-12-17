@@ -25,7 +25,10 @@
  *
  *   node scripts/waits-of-realm.ts [--day YYYY-MM-DD]
  *
- * Without a day it reads the UTC day before today.
+ * Without a day it reads the UTC day before today. The daily measure
+ * run by a timer ends on the same reading as a section of its own
+ * (`measure.ts`), so the realm's day is in the morning's report with
+ * no cell reading it out.
  */
 
 import { execFile } from "node:child_process";
@@ -297,6 +300,33 @@ export async function readRealm(
 	};
 	await Promise.all(Array.from({ length: AT_ONCE }, one));
 	return reads;
+}
+
+/**
+ * The realm's `day` as a section of the daily measure: the machines
+ * `listed` gives, each asked through `ask`. A node that lists no
+ * machines, or a reading that throws, is said in the section's
+ * place: a day's measure is worth more than one section of it.
+ */
+export async function realmSection(
+	day: string,
+	listed: () => string[] | undefined = () => readyIn(machinesListed()),
+	ask?: (machine: string, day: string) => Promise<string | undefined>,
+): Promise<string> {
+	const title = `## Waits on One Named Cell or Machine Across the Realm, ${day}\n\n`;
+	try {
+		const machines = listed();
+		if (machines === undefined) {
+			return `${title}This machine's node lists no machines to ask.\n`;
+		}
+		return renderRealm(day, await readRealm(machines, day, ask)).replace(
+			/^#/,
+			"##",
+		);
+	} catch (error) {
+		const why = error instanceof Error ? error.message : String(error);
+		return `${title}Not read this time: ${why}\n`;
+	}
 }
 
 const USAGE = "Usage: node scripts/waits-of-realm.ts [--day YYYY-MM-DD]";

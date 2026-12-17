@@ -8,6 +8,7 @@ import {
 	dayTold,
 	readRealm,
 	readyIn,
+	realmSection,
 	renderRealm,
 } from "../../scripts/waits-of-realm.ts";
 
@@ -148,6 +149,36 @@ describe("the realm's day", () => {
 		const report = renderRealm(DAY, [{ machine: "tern", unread: "it slept" }]);
 		expect(report).toContain("| **All 0** | 0 | 0 | 0 | 0 | 0 |");
 		expect(report).not.toContain("By act");
+	});
+});
+
+describe("the realm's day as a section of the daily measure", () => {
+	it("is the report under a heading one step down", async () => {
+		const section = await realmSection(
+			DAY,
+			() => ["kestrel"],
+			async () => file(),
+		);
+		expect(section).toMatch(
+			/^## Waits on One Named Cell or Machine Across the Realm, 2026-12-15\n/,
+		);
+		expect(section).toContain("| kestrel | 2 | 3 | 1.5 | 1 | 0.25 |");
+		expect(section).not.toMatch(/^# /m);
+	});
+
+	it("says a node that lists no machines", async () => {
+		expect(await realmSection(DAY, () => undefined)).toBe(
+			"## Waits on One Named Cell or Machine Across the Realm, 2026-12-15\n\nThis machine's node lists no machines to ask.\n",
+		);
+	});
+
+	it("says a reading that throws in the section's place", async () => {
+		const section = await realmSection(
+			DAY,
+			() => ["kestrel"],
+			() => Promise.reject(new Error("the node went away")),
+		);
+		expect(section).toContain("Not read this time: the node went away\n");
 	});
 });
 
