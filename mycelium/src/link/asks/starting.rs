@@ -400,11 +400,7 @@ impl<S: Store> End<S> {
     /// log says which it was once the mark is made or refused, as
     /// `arrival` names it.
     fn hand_on_marked(&self, ask: u64, start: Start, arrival: String, marking: Marking) {
-        let opens = if self.said.seats {
-            crate::wire::NOTHING_STARTED
-        } else {
-            ""
-        };
+        let opens = self.opens_unstarted();
         let handing = self.handing();
         let what = if marking.is_a_sessions_own() {
             "its seat's own"
@@ -531,11 +527,7 @@ impl<S: Store> End<S> {
                 said!("carry: refused an arrival {machine}, a sibling room, asked: {why}{besides}");
                 // Only to an end that reads the words: nothing was
                 // handed to this machine's node, so nothing started.
-                let opens = if self.said.seats {
-                    crate::wire::NOTHING_STARTED
-                } else {
-                    ""
-                };
+                let opens = self.opens_unstarted();
                 let refused = Err(format!(
                     "{opens}{here} starts no arrival for {machine}: {why}"
                 ));

@@ -163,6 +163,10 @@ folder for each thing asked.
   refusal that carries them says for itself, and those of which
   proof a start wants, where `start_refused` in `starting.rs` says
   them.
+- `unstarted.rs`: the words that open the refusal of a start this
+  end handed nothing on for, those that promise nothing started,
+  told only to an end whose hello says it reads them. The refusals
+  in `starting.rs` open by it.
 
 The node's own half of a start, a run, a carry and a lend, and the
 asks that have a file of their own in the folder above, move in by
