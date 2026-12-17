@@ -245,7 +245,12 @@ shipped and tested.
   `tree-release`, `tree-expand`. `tree-add` scaffolds a fresh
   worktree the hypha owns and auto-prunes on conclude; `tree-adopt`
   registers an existing tree the hypha only references and never
-  auto-prunes. A session's record that is detached blocks neither
+  auto-prunes. `tree-add` names its tree by `name`, else for the
+  hypha; where the hypha's own-named tree stands here and another
+  session added it, a call naming none is cut a tree beside it,
+  named for the hypha and the asking session, and one that can't
+  be is told to pass `name`.
+  A session's record that is detached blocks neither
   a prune nor a `tree-release`, unless a pi on this machine still
   runs that session or may, as one does whose session loaded
   another hypha, was swapped for another or is held parked (asked
