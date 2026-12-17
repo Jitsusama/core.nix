@@ -123,6 +123,41 @@ describe("a start the person asked from a surface a node proved", () => {
 		});
 	});
 
+	// `mycelium sprout` says its own word where the person asks it
+	// and no session does, typed or run by a unit of theirs, and a
+	// node proves it of any process of theirs. A node from before the
+	// word said no surface of such a start, which a machine it was
+	// relayed to read as theirs; one that says the word must not cost
+	// the start its person.
+	it("is theirs from the sprout command where a machine relayed it", () => {
+		const typed = { ...own, surface: "command" };
+
+		expect(personAskedIn(started({ ...typed, from: "home" }))).toEqual({
+			at: AT,
+			words: HASH,
+			from: "home",
+			surface: "command",
+		});
+	});
+
+	it("is nobody's from the command where a machine relayed it and its ask names none", () => {
+		const typed = { ...own, surface: "command" };
+
+		expect(personAskedIn(started(typed))).toBeUndefined();
+	});
+
+	// A node proves the command's word of any process it judges the
+	// person's, where it proves a launcher's of one declared program.
+	// A process that shed a session's marks is judged so and says the
+	// word as easily, so the word makes no start theirs that named no
+	// surface before it: one this machine's own node counted stays
+	// nobody's, as it was.
+	it("is nobody's from the command where this machine's own node counted it", () => {
+		const typed = { ...own, surface: "command" };
+
+		expect(personAskedIn(counted(typed))).toBeUndefined();
+	});
+
 	it("is nobody's from a portal where a machine relayed it and its ask names none", () => {
 		const typed = { ...own, surface: "portal" };
 
@@ -153,6 +188,8 @@ describe("a start the person asked from a surface a node proved", () => {
 		["is a known word with letters before it", "xportal"],
 		["is a known word made longer", "portals"],
 		["is a portal's with a capital", "Portal"],
+		["is the command's made longer", "commands"],
+		["is the command's with a capital", "Command"],
 		["holds a digit", "launcher2"],
 		["holds a line feed", "launcher\nPost"],
 		["is empty", ""],
@@ -615,6 +652,26 @@ describe("asking a node which cell this session's start was counted toward", () 
 
 	it("reads no cell where nothing listens", async () => {
 		expect(await cellStartedOwn(socket())).toBeUndefined();
+	});
+
+	// A quest's making waits on this, so its own times are pinned: a
+	// node that never answers holds a create no longer than a start
+	// still going is given, and not the ten seconds a person's ask is.
+	it("waits on a silent node no longer than a start still going is asked of", async () => {
+		await node(() => []);
+		const began = performance.now();
+
+		expect(await cellStartedOwn(socket())).toBeUndefined();
+		expect(performance.now() - began).toBeLessThan(4_500);
+	}, 8_000);
+
+	it("reads no cell of a start that never settles, once its time is up", async () => {
+		const heard = await node(() => [JSON.stringify(going)]);
+		const began = performance.now();
+
+		expect(await cellStartedOwn(socket(), 5_000, 20, 200)).toBeUndefined();
+		expect(performance.now() - began).toBeLessThan(2_000);
+		expect(heard.connections.length, "asked again").toBeGreaterThan(1);
 	});
 });
 

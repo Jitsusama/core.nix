@@ -54,6 +54,7 @@ import {
 } from "../merge-gate.ts";
 import { forgetQueued, noteQueued } from "../queued.ts";
 import { GLYPH } from "../render.ts";
+import { repoGate, unearnedStatus } from "../repo-gate.ts";
 import type { AwaitingAsk } from "../runs-yet.ts";
 import { cautioned, confirmWrite } from "./offer-gates.ts";
 import { handOver } from "./offer-handed.ts";
@@ -394,12 +395,20 @@ export interface MergeGating {
 	readonly unread?: string;
 	readonly cwd: string;
 	readonly run: RunGate;
+	/**
+	 * The sandbox this session's commands run in, where they do: a gate
+	 * the repository names is then neither read nor run (repo-gate.ts).
+	 */
+	readonly sandbox?: string;
 }
 
 /**
  * Why the repo's gate refuses this merge, or the head it let through;
- * or, when the repo names no gate (merge-gate.ts), that none is named,
- * so the merge can say no gate read it. The gate is handed
+ * or, when neither this machine's config (merge-gate.ts) nor the
+ * repository itself (repo-gate.ts) names a gate, that none is named
+ * and why the repository's couldn't be read, so the merge can say no
+ * gate read it. The machine's entry is read first, so a machine may
+ * name another gate than the repository's. The gate is handed
  * the head as the backend reports it, always the full sha, and a backend
  * that reports none can't be gated. Once it passes, the head and where
  * the base is on origin are read again, so a push or another merge
@@ -418,7 +427,12 @@ async function gated(
 	method: string | undefined,
 ): Promise<
 	| { refused: string }
-	| { passed?: string; base?: { name: string; at: string }; unnamed?: true }
+	| {
+			passed?: string;
+			base?: { name: string; at: string };
+			unnamed?: string;
+			ran?: Gate;
+	  }
 > {
 	if (!gating) return {};
 	if (gating.unread !== undefined) {
@@ -426,25 +440,30 @@ async function gated(
 			refused: `${gating.unread.replace(/\.$/, "")}. So whether ${change.repo.key} names a merge gate can't be known, and nothing was merged; mend the file, then merge again.`,
 		};
 	}
-	const gate = gateFor(gating.review, change.repo.key);
-	if (gate.kind === "none") return { unnamed: true };
-	if (gate.kind === "malformed") {
+	const here = gateFor(gating.review, change.repo.key);
+	if (here.kind === "malformed") {
 		// A refusal with no file named leaves a session nobody watches
 		// with nothing to mend, and every merge on the machine stopped.
 		const where =
 			gating.path === undefined
 				? ""
 				: ` It is read from sections.${REVIEW_SLUG} in ${gating.path}: mend it there, then merge again.`;
-		return { refused: `${gate.problem}${where} Not merged.` };
+		return { refused: `${here.problem}${where} Not merged.` };
 	}
-	const unreadable = gateMethodRefusal(method, change.repo.key);
-	if (unreadable !== undefined) return { refused: unreadable };
 	// Read here whether or not an expectation was given: one the backend
 	// couldn't check is a typed prefix, and a head nothing can read again
 	// after the gate would refuse only once the gate had spent its time.
 	const read = await bound.proposal();
 	const head = read?.headCommit;
 	const base = read?.base ?? "";
+	const gate =
+		here.kind === "gate" ? here : await repoGate(change.repo.key, base, gating);
+	if (gate.kind === "none") return { unnamed: gate.why };
+	if (gate.kind === "malformed") {
+		return { refused: `${gate.problem} Not merged.` };
+	}
+	const unreadable = gateMethodRefusal(method, change.repo.key);
+	if (unreadable !== undefined) return { refused: unreadable };
 	if (!head) {
 		return {
 			refused: `${change.repo.key} has a merge gate, \`${gate.command}\`, but ${bound.provider.id} doesn't report the head of ${change.label}, so no gate can be held to one. Not merged.`,
@@ -482,7 +501,7 @@ async function gated(
 			refused: `${base} moved on origin from ${before.at.slice(0, 12)} to ${after.at.slice(0, 12)} while the merge gate read ${head.slice(0, 12)}, so what would merge onto it is a pair nothing built. Not merged; rebase onto it and merge again.`,
 		};
 	}
-	return { passed: head, base: { name: base, at: after.at } };
+	return { passed: head, base: { name: base, at: after.at }, ran: gate };
 }
 
 /**
@@ -500,7 +519,7 @@ async function queuedGate(
 	change: NonNullable<ReturnType<typeof hostedChange>>,
 	gating: MergeGating,
 	method: string | undefined,
-): Promise<{ refused: string } | { passed: string }> {
+): Promise<{ refused: string } | { passed: string; ran: Gate }> {
 	if (base === "") {
 		return {
 			refused: `${change.label} names no base, so the queue it would join can't be told. Not merged; a gated merge needs the base it lands on.`,
@@ -509,7 +528,7 @@ async function queuedGate(
 	const refused = await gateRefusal(gate, head, gating.cwd, gating.run, method);
 	if (refused !== undefined) return { refused };
 	const moved = await headMovedWhileGated(head, bound, change);
-	return moved === undefined ? { passed: head } : { refused: moved };
+	return moved === undefined ? { passed: head, ran: gate } : { refused: moved };
 }
 
 /**
@@ -627,14 +646,15 @@ export async function merge(
 	const said = await gated(gating, bound, change, guard.head, method);
 	if ("refused" in said) return refuse(said.refused);
 	const expectedHead = guard.head ?? said.passed;
-	// A machine whose config names no gate for the repo merged it with a
-	// gated merge's own words, so one laid without the entry let every
-	// merge through unread and said nothing of it. It is said on top of
-	// what the person is asked, who can still stop it, and in the answer,
-	// which is all a session with nobody watching reads.
-	const noGate = said.unnamed
-		? `No merge gate is named for ${change.repo.key} on this machine, so none ran.`
-		: undefined;
+	// A repo no gate is named for merged with a gated merge's own words,
+	// so a machine laid without the entry let every merge through unread
+	// and said nothing of it. It is said on top of what the person is
+	// asked, who can still stop it, and in the answer, which is all a
+	// session with nobody watching reads.
+	const noGate =
+		gating !== undefined && said.unnamed !== undefined
+			? `No merge gate is named for ${change.repo.key} in this machine's config, and none was read from the repository (${said.unnamed}), so none ran.`
+			: undefined;
 	const noGateSaid = noGate ? ` ${noGate}` : "";
 	const ungated = noGate ? { mergeGate: "none" } : {};
 
@@ -668,7 +688,22 @@ export async function merge(
 			...(expectedHead === undefined ? {} : { expectedHead }),
 			trailer: coAuthorTrailer(ctx.model?.id ?? null),
 		})
-		.catch((error: unknown) => {
+		.catch(async (error: unknown) => {
+			// A host that wants a status no gate here earned says only its
+			// name: eight merges were refused so, each left to find the gate.
+			const unearned =
+				gating === undefined
+					? undefined
+					: await unearnedStatus(messageOf(error), {
+							label: change.label,
+							head: async () =>
+								expectedHead ?? (await readAgain(bound))?.headCommit,
+							cwd: gating.cwd,
+							ran: said.ran,
+							why: said.unnamed,
+							run: gating.run,
+						});
+			if (unearned !== undefined) throw new Error(unearned);
 			throw faulted(error, bus, change, expectedHead, method);
 		});
 

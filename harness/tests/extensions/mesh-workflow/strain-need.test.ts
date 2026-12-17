@@ -13,7 +13,13 @@
  * judging would have left it.
  */
 
-import { chmodSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import {
+	chmodSync,
+	existsSync,
+	mkdirSync,
+	readFileSync,
+	writeFileSync,
+} from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import type { Message } from "../../../lib/mesh/message.ts";
@@ -22,6 +28,7 @@ import {
 	type NeedPut,
 	needAsks,
 	needPutIn,
+	needPutOmni,
 } from "../../../lib/mesh/need-onward.ts";
 import {
 	HOUR_READ_FROM,
@@ -48,6 +55,7 @@ import {
 	keptNeedFile,
 	standInNode,
 	tiedTo,
+	turnedAway,
 } from "./support/need.ts";
 import { closeNodes, node } from "./support/node.ts";
 
@@ -598,5 +606,86 @@ describe("an overloaded session whose work no other cell works on, on a worker m
 		expect(readFileSync(standIn.asked, "utf8")).toContain(
 			`7M6JKG was sent ${OVERLOADED_FROM} messages by address in the last hour`,
 		);
+	}, 30_000);
+});
+
+describe("an overloaded session whose need the cell it reached turns away", () => {
+	const id = "7M6JKG/mxq1.0a1b2c3d4e5f";
+	const words = "A strain of the mycelium's own, put by 7M6JKG's harness.";
+
+	/**
+	 * The record and the need's message as a judging two hours ago left
+	 * them, the cell the need reached there to turn it away, and a
+	 * node's program that starts a cell where it is asked for one.
+	 */
+	async function putEarlier() {
+		onItsQuest();
+		const standIn = standInNode();
+		await seeded(2 * HOUR, "stands", { heard: 70, median: 2 });
+		await seeded(2 * HOUR, "putting", { need: id });
+		await seeded(2 * HOUR, "needed", { need: id, took: "5HJZ8Z" });
+		const need = fromElsewhere({
+			from: "7M6JKG",
+			to: ["@5HJZ8Z"],
+			intent: "finding",
+			text: words,
+			omni: needPutOmni({
+				id,
+				about: ["funnel", "web"],
+				by: ["funnel", "web"],
+				passed: ["7M6JKG"],
+			}),
+		});
+		peer("session-c", ["5HJZ8Z"], []);
+		beside();
+		const { sent } = await atADoor([asker, NEAR, FAR], [tiedTo("5HJZ8Z")], {
+			PATH: standIn.path,
+		});
+		return { need, sent, asked: standIn.asked };
+	}
+
+	/** What the session was handed of the mesh's own word on its need. */
+	const mesh = (sent: Awaited<ReturnType<typeof putEarlier>>["sent"]) =>
+		sent.filter((one) =>
+			one.message.content.includes("(The mesh, not its sender:"),
+		);
+
+	it("sends it on to nobody, and starts no cell, once what was put to it has passed", async () => {
+		const { need, sent, asked } = await putEarlier();
+
+		turnedAway(need, "5HJZ8Z");
+
+		await until("the cell's word is acted on", () => mesh(sent).length === 1);
+		await quietFor(100);
+		expect(mesh(sent)[0]?.message.content).toContain(
+			`5HJZ8Z said need ${id} is no work of its own. It was put for this cell's own overload, which has passed: the last hour's count by address is 1. So it was sent on to nobody, and no cell was started for it.)`,
+		);
+		expect(existsSync(asked), "no cell is asked of the node").toBe(false);
+		expect(ownSent().map((one) => one.id)).toEqual([need.id]);
+		expect(keptStrains()).toContainEqual({
+			at: expect.any(String),
+			strain: overloadedKey("7M6JKG"),
+			moved: "unneeded",
+			need: id,
+			held: true,
+			why: "the cell it reached turned it away after this cell's overload had passed (the last hour's count by address: 1), so it went no further",
+		});
+	}, 30_000);
+
+	it("sends it on while it is still put as much", async () => {
+		const { need, sent, asked } = await putEarlier();
+		await putTo(OVERLOADED_FROM);
+
+		turnedAway(need, "5HJZ8Z");
+
+		await until("the cell's word is acted on", () => mesh(sent).length === 1);
+		expect(
+			readFileSync(asked, "utf8"),
+			"a cell is asked of the node",
+		).toContain(words);
+		expect(
+			keptStrains().filter((line) => line.moved === "unneeded"),
+			"no line says it went no further",
+		).toEqual([]);
 	}, 30_000);
 });

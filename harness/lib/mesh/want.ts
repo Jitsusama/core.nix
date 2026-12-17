@@ -109,6 +109,20 @@ export interface Want {
 	 * is there and guesses nothing from `asked`.
 	 */
 	readonly parts?: WantParts;
+	/**
+	 * When a line of the person's came for its ask, as an ISO time,
+	 * where the reply to that line has not settled the ask yet: the
+	 * want is otherwise as it was before the line, so a reader shows
+	 * it as written to and rings nothing for the mark coming or going.
+	 * Absent on a want nobody wrote to, and from older harnesses.
+	 */
+	readonly writtenTo?: string;
+}
+
+/** `value` as an ISO time, or nothing where it reads as none. */
+function timeOf(value: unknown): string | undefined {
+	const at = typeof value === "string" ? Date.parse(value) : Number.NaN;
+	return Number.isFinite(at) ? new Date(at).toISOString() : undefined;
 }
 
 /**
@@ -150,6 +164,8 @@ export function wantFrom(value: unknown): Want | undefined {
 	// A record that names none says null, as it says every word it lacks.
 	const unread = (one.panel ?? undefined) !== undefined && panel === undefined;
 	const parts = partsOf(one.parts);
+	// Only a question stands through a line written to it.
+	const writtenTo = one.kind === "question" ? timeOf(one.writtenTo) : undefined;
 	return {
 		id: wantId(one.kind, began),
 		kind: one.kind,
@@ -162,6 +178,7 @@ export function wantFrom(value: unknown): Want | undefined {
 		...(one.answer === true ? { answer: true as const } : {}),
 		...(firstSince === undefined ? {} : { firstSince }),
 		...(parts === undefined ? {} : { parts }),
+		...(writtenTo === undefined ? {} : { writtenTo }),
 	};
 }
 

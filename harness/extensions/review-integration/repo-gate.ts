@@ -1,0 +1,249 @@
+/**
+ * A repository's own word on its merge gate, read from its checkout.
+ *
+ * A gate was named only in the package config of the machine a merge
+ * was asked on (merge-gate.ts), so every machine had to be laid with
+ * each repository's entry, and one that wasn't merged unread. A cloud
+ * machine's config named none: on 16 December eight merges of one
+ * repository there went to its host with no gate run, and each was
+ * refused for a status only that repository's gate writes. So a
+ * repository says its gate itself, in `.pi/merge-gate.json` at its
+ * top, in either form a machine's config gives one:
+ *
+ *   { "command": "merge-net ready", "minutes": 60 }
+ *
+ * and `review_offer merge` runs it wherever a machine's config names
+ * none for the repository. A machine's entry still wins, so one
+ * machine may name another gate.
+ *
+ * Where the file is read from decides who names the command a merge
+ * runs, so it is read narrowly:
+ *
+ * - As origin's own branch holds it in the checkout (`origin/HEAD`,
+ *   the repository's default), never from the working tree and never
+ *   from the change's base. The change being merged is often what the
+ *   checkout stands on, and a stacked change's base is its author's
+ *   own lower branch: read from either, a change would name the gate
+ *   it is held to. Only a clone that doesn't say which branch is
+ *   origin's own is read at the change's base. A change to the gate
+ *   so takes hold once it has merged, under the gate it replaces.
+ * - Only in a checkout whose origin is the change's repository, so a
+ *   merge asked from another repository's folder never runs that
+ *   one's gate.
+ * - Never in a session whose commands run in a sandbox (offer-merge.ts
+ *   asks before it calls here). The gate runs outside it, and a fenced
+ *   command can write the refs and objects the file is read from, and
+ *   the settings git itself runs by. A reload onto a tree is refused
+ *   there for the same reason.
+ * - As the checkout last fetched it. Nothing is fetched here: a merge
+ *   that pulled a large repository's history over a person's own line
+ *   is what a gate's own reads were kept from (merge-gate.ts). Every
+ *   sentence that says what was read names the commit it was read at,
+ *   so a checkout behind the commit that names the gate shows as one.
+ *
+ * Where no gate ran and the host refuses the merge for a status it
+ * wants, the refusal says which status, on which head, and why no
+ * gate ran that might have earned it. A host says the same of a check
+ * still running, so the refusal says that too, and names a command
+ * only as what a program of the status's name would be asked.
+ */
+
+import { repoElsewhere } from "../../lib/core/review/index.ts";
+import {
+	type Gate,
+	type GateRun,
+	gateNamed,
+	isFolder,
+	quoted,
+	type RunGate,
+} from "./merge-gate.ts";
+
+/** Where a repository says its gate, from its checkout's top. */
+export const REPO_GATE_FILE = ".pi/merge-gate.json";
+
+/**
+ * How long each read of the checkout may take: git reading its own
+ * objects, and at most one small file fetched where a clone keeps none.
+ */
+const READ_MS = 30_000;
+
+/** What a repository says of its gate, as its checkout reads. */
+type RepoGate =
+	/** It names none that can be read here, and why. */
+	| { readonly kind: "none"; readonly why: string }
+	| ({ readonly kind: "gate" } & Gate)
+	/** It names one that can't be read as a gate, or couldn't be read. */
+	| { readonly kind: "malformed"; readonly problem: string };
+
+/** Whether a read ended by the runner's hand, not git's. */
+function stopped(ran: GateRun): boolean {
+	return ran.killed || ran.aborted === true;
+}
+
+/** How a read that gave nothing to go on ended, for a refusal. */
+function ended(ran: GateRun): string {
+	if (ran.killed) return `took more than ${READ_MS / 1000} seconds`;
+	if (ran.aborted === true) return "was stopped with the call";
+	const last = ran.stderr.trim().split("\n").at(-1);
+	return `failed (exit ${ran.code})${last ? `: ${last}` : ""}`;
+}
+
+/**
+ * The gate `repo` names for itself, read in the checkout at `cwd` from
+ * the file as origin's own branch holds it there, or as origin's
+ * `base` does where the clone doesn't say which branch is origin's own.
+ * A session whose commands run in `sandbox` reads none, and that is
+ * said as the reason none ran.
+ */
+export async function repoGate(
+	repo: string,
+	base: string,
+	{ cwd, run, sandbox }: { cwd: string; run: RunGate; sandbox?: string },
+): Promise<RepoGate> {
+	const none = (why: string): RepoGate => ({ kind: "none", why });
+	if (sandbox !== undefined) {
+		return none(
+			`this session's commands run in the ${sandbox} sandbox, where a command may have written what the repository's gate is read from, so it is neither read nor run outside it`,
+		);
+	}
+	if (!(await isFolder(cwd))) return none(`${cwd} is no folder`);
+	const unread = (what: string, ran: GateRun): RepoGate => ({
+		kind: "malformed",
+		problem: `Whether ${repo} names a merge gate couldn't be read in ${cwd}: ${what} ${ended(ran)}. Merge again once it can be.`,
+	});
+	const read = (line: string) => run(line, cwd, READ_MS);
+
+	const origin = await read("git remote get-url origin");
+	if (stopped(origin)) return unread("reading its origin", origin);
+	if (origin.code !== 0) {
+		return none(`${cwd} is no checkout with an origin to say whose it is`);
+	}
+	const apart = repoElsewhere(origin.stdout.trim(), repo);
+	if (apart !== undefined) {
+		return none(`${cwd} is a checkout of ${apart.checkout}, not of ${repo}`);
+	}
+
+	const own = await read(
+		"git symbolic-ref --quiet --short refs/remotes/origin/HEAD",
+	);
+	if (stopped(own)) return unread("reading which branch is origin's own", own);
+	const said = own.code === 0 ? own.stdout.trim() : "";
+	if (said === "" && base === "") {
+		return none(
+			`the checkout at ${cwd} doesn't say which branch is origin's own, and the change names no base`,
+		);
+	}
+	const tracking = said === "" ? `origin/${base}` : said;
+	const tip = await read(
+		`git rev-parse --verify --quiet ${quoted(`refs/remotes/${tracking}^{commit}`)}`,
+	);
+	if (stopped(tip)) return unread(`reading ${tracking}`, tip);
+	const at = tip.stdout.trim();
+	if (tip.code !== 0 || at === "") {
+		return none(`the checkout at ${cwd} has no ${tracking}`);
+	}
+	const fetched = `${tracking} in ${cwd}, last fetched at ${at.slice(0, 12)},`;
+
+	const where = `${REPO_GATE_FILE} on ${tracking}`;
+	// From the top whatever folder of the checkout the merge runs in.
+	const listed = await read(
+		`git ls-tree --full-tree ${quoted(at)} -- ${quoted(REPO_GATE_FILE)}`,
+	);
+	if (stopped(listed) || listed.code !== 0) {
+		return unread(`looking for ${where}`, listed);
+	}
+	const entry = /^\d+ (\w+) ([0-9a-f]+)\t/.exec(listed.stdout);
+	if (entry === null) return none(`${fetched} holds no ${REPO_GATE_FILE}`);
+	const mend = `It is read as ${fetched} holds it: mend it on ${tracking.replace(/^origin\//, "")} and fetch that, then merge again.`;
+	if (entry[1] !== "blob") {
+		return {
+			kind: "malformed",
+			problem: `${where} is no file, so it names no gate. ${mend}`,
+		};
+	}
+	const file = await read(`git cat-file blob ${quoted(entry[2] ?? "")}`);
+	if (stopped(file) || file.code !== 0) return unread(`reading ${where}`, file);
+	let named: unknown;
+	try {
+		named = JSON.parse(file.stdout);
+	} catch {
+		return {
+			kind: "malformed",
+			problem: `${where} isn't JSON, so the gate it names can't be read. ${mend}`,
+		};
+	}
+	const gate = gateNamed(named, repo, where);
+	if (gate.kind === "malformed") {
+		return { kind: "malformed", problem: `${gate.problem} ${mend}` };
+	}
+	return gate.kind === "gate" ? gate : none(`${where} names none`);
+}
+
+/** A host's refusal of a merge for a status the head lacks. */
+const STATUS_WANTED = /Required status check "([^"]+)" is expected/;
+
+/** A status named as a program and its verb, as `merge-net/ready` is. */
+const PROGRAM_AND_VERB = /^([A-Za-z0-9._-]+)\/([A-Za-z0-9._-]+)$/;
+
+/** What a merge its host refused for a wanted status is asked of. */
+export interface Unearned {
+	/** The change, as a refusal names it. */
+	readonly label: string;
+	/**
+	 * The head the merge was held to, in full where it can be known:
+	 * asked only once the refusal is one for a wanted status.
+	 */
+	readonly head: () => Promise<string | undefined>;
+	readonly cwd: string;
+	/** The gate that ran and passed, where one did. */
+	readonly ran: Gate | undefined;
+	/** Why none ran, where none did. */
+	readonly why: string | undefined;
+	readonly run: RunGate;
+}
+
+/**
+ * Whether a program named `program` is a file on this machine's PATH,
+ * as bash run in `cwd` finds it: no builtin, keyword or function, so a
+ * status called `test/unit` names none.
+ */
+async function onPath(
+	program: string,
+	cwd: string,
+	run: RunGate,
+): Promise<boolean> {
+	if (!(await isFolder(cwd))) return false;
+	return run(`type -P -- ${quoted(program)} > /dev/null`, cwd, READ_MS).then(
+		(ran) => ran.code === 0 && !stopped(ran),
+		() => false,
+	);
+}
+
+/**
+ * What to say of a merge the host refused with `said`, where that
+ * refusal is for a status the head lacks, or nothing where it isn't.
+ * The host says the same of a check still running as of a status a
+ * gate never wrote, so both are said, and the host's own words are
+ * kept last.
+ */
+export async function unearnedStatus(
+	said: string,
+	merge: Unearned,
+): Promise<string | undefined> {
+	const status = STATUS_WANTED.exec(said)?.[1];
+	if (status === undefined) return undefined;
+	const full = await merge.head();
+	const wants = `${merge.label} was not merged: its host wants the status "${status}" on ${full?.slice(0, 12) ?? "its head"}`;
+	const host = `The host said: ${said.trim()}`;
+	if (merge.ran !== undefined) {
+		return `${wants}, which its merge gate \`${merge.ran.command}\`, though it passed, did not leave there. Where it is a check still running, wait for it; where the gate is what writes it, running the gate by hand in ${merge.cwd} shows why it wasn't written. ${host}`;
+	}
+	const named = PROGRAM_AND_VERB.exec(status);
+	const byName =
+		named !== null &&
+		full !== undefined &&
+		(await onPath(named[1] ?? "", merge.cwd, merge.run))
+			? ` A program of the status's name is on this machine: where \`${named[1]} ${named[2]} ${full}\`, run in a checkout of the repository at that head, is what writes it, run that, then merge again.`
+			: "";
+	return `${wants}, and no merge gate ran that might have earned it, since ${merge.why ?? "none is named"}.${byName} Where it is a check still running, wait for it; where a gate writes it, the repository names that gate in ${REPO_GATE_FILE} on its own branch, which a merge asked with \`repo\` naming a checkout of it then runs itself. ${host}`;
+}

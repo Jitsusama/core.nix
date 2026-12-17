@@ -1,8 +1,8 @@
 /**
  * Reads the number each constant of the package's code says, and weighs
  * what the code says against its table of clocks, paces and bounds
- * (a row a file under `data/clocks/`, and the rows `data/clocks.json`
- * still holds), for `every-clock-has-its-row.test.ts`.
+ * (a row a file under `data/clocks/`), for
+ * `every-clock-has-its-row.test.ts`.
  *
  * A constant's number is read from its source, never by loading the
  * module: a literal, or arithmetic over literals and other constants by
@@ -88,11 +88,11 @@ const SCRIPT_SETS =
 /** What a script's constant is set to when it is a number: digits, then at most a comment. */
 const SCRIPT_NUMBER = /^(\d+)[ \t]*(?:#.*)?$/;
 
-/** The table's version this rule reads. */
-const VERSION = 1;
-
-/** Where the rows not yet in files of their own are, for the words a fault says. */
-const TABLE = "data/clocks.json";
+/**
+ * The table as it was once kept, one sorted array. Nothing reads it
+ * now, and a change begun before it went can bring it back.
+ */
+const ARRAY = "data/clocks.json";
 
 /** The folder that holds a row a file. */
 const ROWS = "data/clocks";
@@ -369,31 +369,6 @@ function isRow(value: unknown): value is Row {
 	return words && typeof row.number === "number" && Number.isFinite(row.number);
 }
 
-/** The table's rows, and a fault for each entry that is no row. */
-function rowsOf(table: unknown): { rows: Row[]; faults: string[] } {
-	const held: Record<string, unknown> =
-		typeof table === "object" && table !== null ? { ...table } : {};
-	if (held.version !== VERSION || !Array.isArray(held.rows)) {
-		return {
-			rows: [],
-			faults: [
-				`${TABLE} is not a table this rule reads: write it as { "version": ${VERSION}, "rows": [...] }`,
-			],
-		};
-	}
-	const rows: Row[] = [];
-	const faults: string[] = [];
-	for (const entry of held.rows) {
-		if (isRow(entry)) rows.push(entry);
-		else {
-			faults.push(
-				`${TABLE} holds ${JSON.stringify(entry)}, which is no row: say its name, where, number, unit and why`,
-			);
-		}
-	}
-	return { rows, faults };
-}
-
 /** A row's key, and a waiting line: the file, a space, the name. */
 function keyOf(where: string, name: string): string {
 	return `${where} ${name}`;
@@ -431,8 +406,8 @@ function inSource(row: Row): number | undefined {
 }
 
 /**
- * What is wrong with one row, set against what its file says. `from`
- * is where the row is kept, the table or a file of its own.
+ * What is wrong with one row, set against what its code file says.
+ * `from` is the file the row is kept in.
  */
 function rowFaults(row: Row, said: SaidRead, from: string): string[] {
 	const at = keyOf(row.where, row.name);
@@ -476,17 +451,24 @@ function outOfOrder(lines: readonly string[]): string[] {
 }
 
 /**
- * The rows kept a file each, by their key, and a fault for each file
- * that is no row, is named for another constant than the one it says,
- * or says a constant the table says too.
+ * The table's rows, each with the file it is kept in, and a fault for
+ * each file that is no row or is named for another constant than the
+ * one it says, and for the one array where it stands again: no row is
+ * read from it, so a clock only it says has none.
  */
-function rowsInFiles(
-	files: ReadonlyMap<string, unknown>,
-	tabled: ReadonlySet<string>,
-): { rows: [row: Row, from: string][]; faults: string[] } {
+function rowsOf(files: ReadonlyMap<string, unknown>): {
+	rows: [row: Row, from: string][];
+	faults: string[];
+} {
 	const rows: [Row, string][] = [];
 	const faults: string[] = [];
 	for (const [file, entry] of files) {
+		if (file === ARRAY) {
+			faults.push(
+				`${ARRAY} is the table as one array, which nothing reads now: lay each row it holds that has no file as a file of its own under ${ROWS}/, and take it out`,
+			);
+			continue;
+		}
 		if (!isRow(entry)) {
 			faults.push(
 				`${file} holds ${JSON.stringify(entry)}, which is no row: say its name, where, number, unit and why`,
@@ -500,11 +482,6 @@ function rowsInFiles(
 				`${file} holds the row for ${key}, and a row's file is named for its code file and its constant: name it ${named}`,
 			);
 		}
-		if (tabled.has(key)) {
-			faults.push(
-				`${key} has a row in ${TABLE} and another in ${file}: a clock has one row, so take one of the two out`,
-			);
-		}
 		rows.push([entry, file]);
 	}
 	return { rows, faults };
@@ -512,29 +489,21 @@ function rowsInFiles(
 
 /**
  * Everything wrong between the table, the waiting list and the code: a
- * fault a line, each saying what to do. `said` is what every code file's
- * constants say ({@link codeSaid}); `waiting` is the waiting list's
- * lines, a file and a name each, or a folder ending `/` and a name
- * ({@link folderKeyOf}); `files` is what each file under the rows'
- * folder holds, by its path ({@link rowFileOf}).
+ * fault a line, each saying what to do. `files` is the table: what each
+ * file under the rows' folder holds, by its path ({@link rowFileOf}),
+ * and the one array by its own path where it stands again. `waiting`
+ * is the waiting list's lines, a file and a name each, or a folder
+ * ending `/` and a name ({@link folderKeyOf}); `said` is what every
+ * code file's constants say ({@link codeSaid}).
  */
 export function clockFaults(
-	table: unknown,
+	files: ReadonlyMap<string, unknown>,
 	waiting: readonly string[],
 	said: SaidRead,
-	files: ReadonlyMap<string, unknown> = new Map(),
 ): string[] {
-	const { rows, faults } = rowsOf(table);
-	const rowed = rows.map((row) => keyOf(row.where, row.name));
-	for (const key of outOfOrder(rowed)) {
-		faults.push(
-			`${TABLE} has the row for ${key} out of order or twice: rows go by where, then name, each as LC_ALL=C sort orders it, once each`,
-		);
-	}
-	for (const row of rows) faults.push(...rowFaults(row, said, TABLE));
-	const filed = rowsInFiles(files, new Set(rowed));
-	faults.push(...filed.faults);
-	for (const [row, from] of filed.rows) {
+	const { rows, faults } = rowsOf(files);
+	const rowed: string[] = [];
+	for (const [row, from] of rows) {
 		faults.push(...rowFaults(row, said, from));
 		rowed.push(keyOf(row.where, row.name));
 	}

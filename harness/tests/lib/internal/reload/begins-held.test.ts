@@ -20,6 +20,7 @@ import {
 	BEGINS_WHERE_HELD_ENV,
 	beginsElsewhere,
 	beginsSaid,
+	begunApart,
 } from "../../../../lib/internal/reload/begins-held.ts";
 import type { BeginsCarried } from "../../../../lib/internal/reload/laid.ts";
 
@@ -161,6 +162,18 @@ describe("a start made again where the hold was begun", () => {
 		).toContain(
 			"its hold was begun in a folder it can't read, its conversation was made in a folder it can't read",
 		);
+	});
+
+	it("names where a start would begin instead only where both folders are told and differ", () => {
+		const seat = madeWhereItRuns();
+
+		expect(begunApart({ ...seat, heldIn: seat.root })).toBe(seat.root);
+		expect(begunApart({ ...seat, heldIn: `${seat.folder}/` })).toBeUndefined();
+		expect(begunApart(seat), "its node said no folder").toBeUndefined();
+		expect(
+			begunApart({ ...seat, record: undefined, heldIn: seat.root }),
+			"it has no record",
+		).toBeUndefined();
 	});
 });
 

@@ -4,6 +4,14 @@
  * finds it here. The older rules keep theirs beside their code
  * (`IDLE_HELD_MS`, `IDLE_WORKTREE_MS`, `LOST_HOLDS_FOR_MS`).
  */
+
+/**
+ * The row {@link SWEEP_NUMBERS.sessionlessHyphaDays}, named here so
+ * the rule that holds every clock to the table of clocks
+ * (`data/clocks.json`) can read {@link SESSIONLESS_HYPHA_MS} from it.
+ */
+const SESSIONLESS_HYPHA_DAYS = 7;
+
 export const SWEEP_NUMBERS = {
 	/**
 	 * How many days from its park a parked session's folder keeps the
@@ -101,8 +109,20 @@ export const SWEEP_NUMBERS = {
 	 * wrote is told no further than this.
 	 */
 	takenLinesMost: 24,
+	/**
+	 * How many days a hypha goes with no living session before its claim
+	 * keeps no clean snapshot from the idle rules: a week, as a parked
+	 * session's folder keeps its tree, so work picked up after a weekend
+	 * finds every snapshot it left, and a hypha benched for a month keeps
+	 * none it can cut again by asking.
+	 */
+	sessionlessHyphaDays: SESSIONLESS_HYPHA_DAYS,
 } as const;
 
 /** {@link SWEEP_NUMBERS.parkedFolderDays} in milliseconds. */
 export const PARKED_FOLDER_HOLDS_MS =
 	SWEEP_NUMBERS.parkedFolderDays * 24 * 60 * 60 * 1000;
+
+/** {@link SWEEP_NUMBERS.sessionlessHyphaDays} in milliseconds. */
+export const SESSIONLESS_HYPHA_MS =
+	SESSIONLESS_HYPHA_DAYS * 24 * 60 * 60 * 1000;

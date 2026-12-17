@@ -1,0 +1,7 @@
+{
+	"name": "LEFT_AFTER_MS",
+	"where": "lib/internal/quest/discovery/left-behind.ts",
+	"number": 1,
+	"unit": "d",
+	"why": "How long a quest home's node took up from a worker machine goes with no write, and no living session naming it, before the readers of quests draw it apart as left behind. Shorter, and a quest whose session only paused overnight on its machine would drop from the list of live work; longer, and the quests a cloud machine made and nothing works on stand among the ones being driven."
+}
