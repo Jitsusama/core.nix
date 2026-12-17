@@ -78,7 +78,8 @@ pub(super) fn asked<S: Store>(
         ));
         let refused = format!(
             "{here} couldn't lay its ask, so its follower goes at its own pace: ask again, and \
-             where it fails the same way tell your orchestrator, as a finding. It failed: "
+             where it fails the same way tell this session's starter, or else the person. It \
+             failed: "
         );
         within(refused, &error.to_string())
     })?;
