@@ -10,15 +10,9 @@
  */
 import { describe, expect, it } from "vitest";
 import { SENSE_SAYS } from "../../../extensions/mesh-workflow/tools/sense-words.ts";
+import type { Sensed } from "../../../lib/mesh/sensed.ts";
 import { until } from "../../support/until.ts";
-import {
-	cell,
-	holding,
-	QUIET,
-	record,
-	UNIT,
-	useCells,
-} from "./support/sense.ts";
+import { cell, holding, record, UNIT, useCells } from "./support/sense.ts";
 
 useCells();
 
@@ -26,31 +20,27 @@ useCells();
 const WAIT_AGAIN =
 	"This wait has ended; its senses still stand: wait again with mesh_sense to be told of the next word.";
 
+/** The word a wait hands over when its node tells `told`. */
+async function wordOf(told: Sensed): Promise<string> {
+	// Every read before the wait finds nothing new.
+	const one = cell({ waits: [holding(told)] });
+	await one.call({ action: "want", said: UNIT });
+	await one.call({ action: "wait", seconds: 600 });
+	await until("the wait's word", () => one.finished.length > 0);
+	return one.finished[0]?.summary ?? "";
+}
+
 describe("a wait's word", () => {
 	it("says the wait has ended and how to be told of the next", async () => {
-		const one = cell({
-			reads: [QUIET, QUIET],
-			waits: [holding(record({ seq: 8 }))],
-		});
-		await one.call({ action: "want", said: UNIT });
-		await one.call({ action: "wait", seconds: 600 });
-		await until("the wait's word", () => one.finished.length > 0);
+		const said = await wordOf(record({ seq: 8 }));
 
-		const said = one.finished[0]?.summary ?? "";
 		expect(said, "the word itself").toContain("checks=passing");
 		expect(said.endsWith(`\n\n${WAIT_AGAIN}`), said).toBe(true);
 	});
 
 	it("says it before a refused want's way on, which closes the word", async () => {
-		const one = cell({
-			reads: [QUIET, QUIET],
-			waits: [holding(record({ seq: 8, state: "refused" }))],
-		});
-		await one.call({ action: "want", said: UNIT });
-		await one.call({ action: "wait", seconds: 600 });
-		await until("the wait's word", () => one.finished.length > 0);
+		const said = await wordOf(record({ seq: 8, state: "refused" }));
 
-		const said = one.finished[0]?.summary ?? "";
 		expect(
 			said.endsWith(
 				`\n\n${WAIT_AGAIN}\n\nA refused want may be watched all the same: action read says how.`,
