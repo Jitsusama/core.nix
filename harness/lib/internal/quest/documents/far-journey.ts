@@ -43,9 +43,22 @@ export interface JourneyRead {
 	readonly part?: boolean;
 }
 
-/** Where an answer says a hypha read this way is kept. */
-const KEPT_ELSEWHERE =
-	"kept on another machine and read through this room's node";
+/**
+ * The words a search says where it read: where the hypha is kept, as
+ * an answer says it, and what this machine is called where its node is
+ * spoken of, a room or, where its realm's node serves no worker
+ * socket, a machine.
+ */
+interface FarPlace {
+	readonly kept: string;
+	readonly place: "room" | "machine";
+}
+
+/** A room whose node named no machine that keeps the hypha. */
+const A_ROOM: FarPlace = {
+	kept: "kept on another machine and read through this room's node",
+	place: "room",
+};
 
 /** The name a node lists a hypha's attachments under. */
 const LISTED = "attachments";
@@ -163,8 +176,8 @@ interface Asked {
 	readonly unnamed: number;
 }
 
-/** What is said of the files of a Journey a search did not read. */
-function unread(asked: Asked): string {
+/** What is said of the files of a Journey a search on a `place` did not read. */
+function unread(asked: Asked, place: FarPlace["place"]): string {
 	const { total, read, kept, untold, stopped, unnamed } = asked;
 	const causes = [
 		...(total > FILES_MOST
@@ -187,8 +200,8 @@ function unread(asked: Asked): string {
 	];
 	const gave =
 		total === 0
-			? "This room's node named no file of its Journey"
-			: `This room's node gave ${read} of the ${count(total, "Journey file")} it names`;
+			? `This ${place}'s node named no file of its Journey`
+			: `This ${place}'s node gave ${read} of the ${count(total, "Journey file")} it names`;
 	const rest =
 		read === 0
 			? "Its Journey was not read"
@@ -201,13 +214,16 @@ function unread(asked: Asked): string {
  * `holds` says yes to by asking its node, through `ask`, for the list
  * of its attachments and then for each file of its Journey. Where the
  * node gives no list nothing of the Journey is read, and that is said.
+ * `said` holds the words for where it was read; left out, a room's.
  */
 export async function farJourney(
 	ask: AskDocument,
 	record: HyphaRecord,
 	holds: (line: string) => boolean,
+	said: FarPlace = A_ROOM,
 ): Promise<JourneyRead> {
-	const where = `${KEPT_ELSEWHERE}, each numbered as its file counts them`;
+	const { kept, place } = said;
+	const where = `${kept}, each numbered as its file counts them`;
 	const heard = await ask(LISTED);
 	const list =
 		"record" in heard && heard.document && "said" in heard.document
@@ -217,7 +233,7 @@ export async function farJourney(
 		return {
 			lines: [],
 			where,
-			unread: `This room's node gave no list of its attachments, where its Journey is kept (${unsaid(heard)}), so its Journey was not read: ${RECALL}`,
+			unread: `This ${place}'s node gave no list of its attachments, where its Journey is kept (${unsaid(heard)}), so its Journey was not read: ${RECALL}`,
 		};
 	}
 	const files = journeyFiles(record, list);
@@ -246,6 +262,6 @@ export async function farJourney(
 		lines,
 		where,
 		part: asked.read > 0,
-		unread: unread({ ...asked, ...(stopped ? { stopped } : {}) }),
+		unread: unread({ ...asked, ...(stopped ? { stopped } : {}) }, place),
 	};
 }

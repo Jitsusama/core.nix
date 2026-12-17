@@ -374,6 +374,7 @@ export async function showFar(
 					(file) => ask(named.quest, file, signal),
 					record,
 					holding(sought),
+					{ kept: keptElsewhere(from), place: placeSaid() },
 				);
 	const text =
 		said === undefined
