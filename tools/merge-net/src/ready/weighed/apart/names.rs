@@ -19,11 +19,12 @@ pub(super) const GATED: &str = "harness/";
 pub(super) const CRATE: &str = "mycelium/";
 
 /// The files at the top that each check's derivation is read from,
-/// and the lists of modules the flake reads, held as they were when
-/// they were its lines: any head is weighed again where main moved one.
-const FLAKE: [&str; 5] = {
-    let [darwin, home, nixos] = crate::apart::MODULE_LISTS;
-    ["flake.nix", "flake.lock", darwin, home, nixos]
+/// and the lists of modules and the `lib` outputs the flake reads,
+/// held as they were when they were its lines: any head is weighed
+/// again where main moved one.
+const FLAKE: [&str; 6] = {
+    let [darwin, home, lib, nixos] = crate::apart::BESIDE_THE_FLAKE;
+    ["flake.nix", "flake.lock", darwin, home, lib, nixos]
 };
 
 /// The names of the files a crate is built from, in its folder.
@@ -77,6 +78,12 @@ pub(super) fn builder(head: &[String]) -> bool {
     names.any(|name| BUILT_FROM.iter().any(|built| name == *built))
 }
 
+/// Whether `file` is by its name one of [`RULES`].
+pub(in crate::ready) fn ruled(file: &str) -> bool {
+    let name = Path::new(file).file_name();
+    name.is_some_and(|name| RULES.iter().any(|rule| name.eq_ignore_ascii_case(rule)))
+}
+
 /// Whether `file` is by its name a page both sides may move under
 /// a yes that stands, where git merges the two: its name ends in
 /// `.md`, it is none of [`RULES`], under [`NOTES`] it is no note a
@@ -86,13 +93,9 @@ pub(super) fn builder(head: &[String]) -> bool {
 /// either, which the tree answers ([`in_a_crate`]). What reads the
 /// joined page is the net's round after the merge.
 pub(super) fn page(file: &str) -> bool {
-    let named = Path::new(file);
-    let kind = named.extension();
-    let rules = named
-        .file_name()
-        .is_some_and(|name| RULES.iter().any(|rule| name.eq_ignore_ascii_case(rule)));
+    let kind = Path::new(file).extension();
     let data = file.starts_with(NOTES) && !is_prose(file);
-    kind.is_some_and(|kind| kind == "md") && !rules && !data && !file.starts_with(GATED)
+    kind.is_some_and(|kind| kind == "md") && !ruled(file) && !data && !file.starts_with(GATED)
 }
 
 /// The manifest a crate would keep in each folder above `page`.
@@ -170,6 +173,7 @@ pub(super) fn stopped_by(head: &[String], main: &[String]) -> Option<String> {
         name if name.starts_with(FOLDER) => Some("a file of merge-net's own"),
         _ if head.contains(file) && !page(file) => Some("which the head moves too"),
         name if FLAKE[..2].contains(&name) => Some("which every check is read from"),
+        crate::apart::LIB_OUTPUTS => Some("the `lib` outputs the flake reads"),
         name if FLAKE.contains(&name) => Some("a list of modules the flake reads"),
         _ if builds(file, head) => Some("which a file the head moves is built from"),
         name if of_crate && locks(name) => Some("a lock the crate under mycelium/ is built from"),

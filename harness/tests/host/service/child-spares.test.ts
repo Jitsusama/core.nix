@@ -34,6 +34,8 @@ const SPARE_AFTER_MS = 30;
 const SPARE_CHECK_MS = 50;
 /** Long enough for any spare these cases start to have started and warmed. */
 const SETTLED_MS = 600;
+/** How long a turn held 200 ms is given to be given back, and the next to start. */
+const GIVEN_BACK_MS = 5_000;
 
 /** A supervisor keeping spares while `wanted` says so. */
 /** Why a host's install says it moved, as its own words. */
@@ -612,42 +614,54 @@ describe("a warm spare", () => {
 		expect(reported).toEqual([]);
 	});
 
-	it("gives its turn back once held as long as any start may, warm or not", async () => {
-		superviseAgain({
-			clocks: {
-				spares: () => true,
-				spareAfterMs: SPARE_AFTER_MS,
-				spareCheckMs: 60_000,
-				turnHeldWithinMs: 200,
-			},
-		});
-		roster.held = [entry(a), entry(b)];
-		units.next = { warmsWhen: new Promise<void>(() => undefined) };
-		await supervisor.adopt();
-		await vi.waitFor(() => expect(units.started).toHaveLength(1));
-		const spare = units.started[0] ?? "";
-		const listen = deferred();
-		units.traitsOf = () => ({ listensWhen: listen.promise });
-		const first = supervisor.resume(entry(a));
-		const second = supervisor.resume(entry(b));
+	it(
+		"gives its turn back once held as long as any start may, warm or not",
+		async () => {
+			superviseAgain({
+				clocks: {
+					spares: () => true,
+					spareAfterMs: SPARE_AFTER_MS,
+					spareCheckMs: 60_000,
+					turnHeldWithinMs: 200,
+				},
+			});
+			roster.held = [entry(a), entry(b)];
+			units.next = { warmsWhen: new Promise<void>(() => undefined) };
+			await supervisor.adopt();
+			await vi.waitFor(() => expect(units.started).toHaveLength(1));
+			const spare = units.started[0] ?? "";
+			const listen = deferred();
+			units.traitsOf = () => ({ listensWhen: listen.promise });
+			const first = supervisor.resume(entry(a));
+			const second = supervisor.resume(entry(b));
 
-		// The first holds the other turn, and gives it back at the same
-		// bound: which of the two turns comes back first is the machine's to
-		// say, and on 16 December, at a load of 160 on 48 cores, the first's
-		// did in 3 runs of 24, before the spare had said a word. So each is
-		// waited on by itself: the spare says it gave its turn back, and the
-		// second starts.
-		await until("the spare to say it gave its turn back", () =>
-			said.some((line) =>
-				line.includes(`${spare}: a spare held its turn to start`),
-			),
-		);
-		await until("the second to start", () =>
-			units.started.includes(slotOf(folder, key, b).unit),
-		);
-		listen.settle();
-		await Promise.all([first, second]);
-	});
+			// The first holds the other turn, and gives it back at the same
+			// bound: which of the two turns comes back first is the machine's to
+			// say, and on 16 December, at a load of 160 on 48 cores, the first's
+			// did in 3 runs of 24, before the spare had said a word. So each is
+			// waited on by itself: the spare says it gave its turn back, and the
+			// second starts.
+			await until(
+				"the spare to say it gave its turn back",
+				() =>
+					said.some((line) =>
+						line.includes(`${spare}: a spare held its turn to start`),
+					),
+				GIVEN_BACK_MS,
+			);
+			await until(
+				"the second to start",
+				() => units.started.includes(slotOf(folder, key, b).unit),
+				GIVEN_BACK_MS,
+			);
+			listen.settle();
+			await Promise.all([first, second]);
+			// As long as the two waits above and as much again for the rest, so
+			// one that runs out says what it waited on, where the case's own
+			// bound, as long as one of them, would only say that it timed out.
+		},
+		GIVEN_BACK_MS * 4,
+	);
 
 	it("still warming as its host closes during a take, is stopped once the take passes it over", async () => {
 		keepingSpares();

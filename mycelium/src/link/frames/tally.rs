@@ -624,6 +624,8 @@ pub const fn kind(frame: &Frame) -> &'static str {
         Frame::Regrow { .. } => "Regrow",
         Frame::Weigh { .. } => "Weigh",
         Frame::Stands { .. } => "Stands",
+        Frame::Uses { .. } => "Uses",
+        Frame::Sessions { .. } => "Sessions",
         Frame::Secret { .. } => "Secret",
         Frame::Take { .. } => "Take",
         Frame::Carry { .. } => "Carry",
@@ -652,6 +654,8 @@ pub const fn kind(frame: &Frame) -> &'static str {
         Frame::Ways { .. } => "Ways",
         Frame::Watched { .. } => "Watched",
         Frame::Got { .. } => "Got",
+        Frame::SwearBy { .. } => "SwearBy",
+        Frame::Sworn { .. } => "Sworn",
     }
 }
 

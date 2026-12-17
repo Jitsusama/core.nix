@@ -162,7 +162,25 @@ in
       ]
     )
   )
-  (holds ./empties/carries.sh [ "carry \"$1\" --to \"$to\" --why \"$why\"" ] "carry" (
+  (holds ./empties/carries.sh
+    [ "carry \"$1\" --to \"$to\" --why \"$why\" --stands \"$order_stands\"" "order_stands=1200" ]
+    "carry"
+    (
+      realm
+      ++ [
+        "carry"
+        "QEST-20260101-ABCDEF"
+        "--to"
+        "osprey"
+        "--why"
+        "emptying a machine"
+        "--stands"
+        "1200"
+      ]
+    )
+  )
+  # The same carry as it is asked of a mycelium that takes no `--stands`.
+  (holds ./empties/carries.sh [ "carry \"$1\" --to \"$to\" --why \"$why\" 2>&1 </dev/null" ] "carry" (
     realm
     ++ [
       "carry"
@@ -171,6 +189,26 @@ in
       "osprey"
       "--why"
       "emptying a machine"
+    ]
+  ))
+  # The order such a carry left standing, taken back as a run ends or
+  # is called off, and the list read for the quests it is taken back of.
+  (holds ./empties/cordons.sh [ "carry \"$1\" --to \"$2\" --withdrawn" ] "carry" (
+    realm
+    ++ [
+      "carry"
+      "QEST-20260101-ABCDEF"
+      "--to"
+      "osprey"
+      "--withdrawn"
+    ]
+  ))
+  (holds ./empties/cordons.sh [ "sessions -o json </dev/null" ] "sessions" (
+    realm
+    ++ [
+      "sessions"
+      "-o"
+      "json"
     ]
   ))
   (holds ./empties/cordons.sh [ "act \"$1\" --on \"$from\" </dev/null" "acts cordon" ] "act" (

@@ -13,6 +13,7 @@
 //! a link a key proved, and refuses the steer whole from any other.
 
 use super::*;
+use makers::greeted;
 
 /// `far`'s machine under the model `tag`, saying `mark` of whether
 /// the person is at it, as the word crosses.
@@ -277,31 +278,13 @@ async fn kept_link_watching(
         }
     });
     tokio::spawn(here_watch::keep(file.to_owned(), asks));
-    let (near, far) = tokio::io::duplex(1 << 16);
-    let (reading, writing) = tokio::io::split(near);
-    tokio::spawn(async move {
-        let made = connection(reading, writing);
-        run(
-            Memory::default(),
-            &realm("skiff"),
-            made,
-            None,
-            Some(starting),
-        )
-        .await
-    });
-    let (far_reading, mut far_writing) = tokio::io::split(far);
     let hello = Hello {
         facts,
         ..realm("tern").hello()
     };
-    let have = Frame::Have {
-        messages: Vec::new(),
-        living: Some(Vec::new()),
-    };
-    says(&mut far_writing, &[Frame::Hello(hello), have]).await;
     // The far end's writing half is let go: it says no more.
-    (count, woken, BufReader::new(far_reading).lines())
+    let (lines, _) = greeted("skiff", starting, hello).await;
+    (count, woken, lines)
 }
 
 /// Writes the word `file` holds, here, again until the node has

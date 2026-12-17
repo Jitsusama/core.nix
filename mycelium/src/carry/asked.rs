@@ -76,6 +76,18 @@ impl Standing {
     }
 }
 
+/// Why no order of the carry of the session going by `address` is
+/// told it: a steer whose act is [`ordered::ACT`] is the line a node
+/// writes into an inbox itself, and none a session, the person or a
+/// link's end says to it.
+#[must_use]
+pub fn by_no_order(address: &str) -> String {
+    format!(
+        "a session carries only itself, so {address} is carried at no other session's \
+         order: tell it to carry itself"
+    )
+}
+
 /// Who asks for a carry, which each session told hears it is from.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Asked<'a> {

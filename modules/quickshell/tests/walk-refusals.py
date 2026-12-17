@@ -42,7 +42,6 @@ MUST = {
     "verb:carry:back": "outside",
     "verb:agent:carry": "outside",
     "verb:agent:talk": "answerWalked",
-    "verb:on:look:read": "outside",
     "verb:on:look:pick": "outside",
     "verb:on:look:answer": "outside",
     "verb:on:away:back": "outside",
@@ -73,7 +72,7 @@ FAULTS = {
 # Stand-ins: each ending the rule passes.
 SOUND = (
     f"only your Return starts it{DOT}from outside, `mycelium sprout WORDS` starts it",
-    f"a look is read only by Return on it{DOT}{NONE[0]}reads one",
+    f"a look's answers are stepped into only by Return or Tab on its row{DOT}{NONE[0]}does",
     f"only your word starts them: Return, or `mycelium starts resume`{HIS}{DOT}{NONE[1]}does",
 )
 

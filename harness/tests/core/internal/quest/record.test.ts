@@ -241,6 +241,25 @@ describe("attachmentProblem", () => {
 		expect(attachmentNameProblem("attachments/notes.md")).toBeUndefined();
 		expect(attachmentNameProblem("attachments/blob")).toBeUndefined();
 	});
+
+	// The harness chose the type of a file it keeps there itself, so its
+	// name is what is judged: a session told to move one took it from
+	// every machine that reads it, and the harness wrote it again.
+	it("calls no file the harness keeps beside the record raw data", () => {
+		expect(
+			attachmentNameProblem("attachments/overlaps-from-kestrel.jsonl"),
+		).toBeUndefined();
+		for (const near of [
+			"attachments/kept/overlaps-from-kestrel.jsonl",
+			"attachments/overlaps-from-.jsonl",
+			"attachments/overlaps-from-kestrel.jsonl.gz",
+			"attachments/overlaps.jsonl",
+			"attachments/looks/0123456789ab-events.jsonl",
+			"attachments/r/.git/overlaps-from-kestrel.jsonl",
+		]) {
+			expect(attachmentNameProblem(near), near).toBeDefined();
+		}
+	});
 });
 
 describe("questRecordPath", () => {

@@ -28,6 +28,6 @@ in
   name ? "every-assert-says-what-was-wrong",
 }:
 runCommandLocal name { } ''
-  ${lib.getExe python3} ${rule}/every-assert-says-what-was-wrong.py ${src} ${writeText "waiting.json" (builtins.toJSON waiting)}
+  ${lib.getExe python3} ${rule}/every-assert-says-what-was-wrong.py ${import ./as-stored.nix src} ${writeText "waiting.json" (builtins.toJSON waiting)}
   touch $out
 ''

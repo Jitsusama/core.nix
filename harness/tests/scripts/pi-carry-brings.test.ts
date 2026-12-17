@@ -19,6 +19,7 @@ import {
 } from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
+import { createTreeMemory } from "../../lib/core/work/memory.ts";
 import {
 	bareOrigin,
 	cloneAt,
@@ -182,7 +183,44 @@ describe("pi-carry brings", () => {
 		const said = await piCarrySaid(env, "brings", tree);
 
 		expect(said.stdout).toContain(
-			"and its changes, 1 file never added among them, go as a tree",
+			"and its changes, 1 file never added among them, go as a tree of that session's own, and the checkout stays",
+		);
+	});
+
+	// A session that holds its start checkout by a record takes it by
+	// that, whole, and weighs no file in it by age: a mover that lets a
+	// session leave on the word that its carry leaves an older file must
+	// not read this line as the one it knows.
+	it("says files never added go whole by the work tool's record of a checkout one names, and as before of one with none", async () => {
+		const { env, home, tree } = await machine();
+		const records = join(
+			home,
+			".local",
+			"state",
+			"pi",
+			"agentic-harness.pi",
+			"work",
+			"cut",
+		);
+		createTreeMemory(records).remember({
+			identity: { key: "app", shareable: false },
+			path: tree,
+			providerId: "git",
+			sessions: ["s-holds"],
+		});
+		mkdirSync(join(tree, "deep"));
+
+		const said = await piCarrySaid(env, "brings", join(tree, "deep"));
+
+		expect(said.code, said.stderr).toBe(0);
+		expect(said.stdout).toContain(
+			"and its changes, 1 file never added among them, go whole by the work tool's record of it where that session or its hypha holds one, each file never added with them, and else as a tree of that session's own, and the checkout stays",
+		);
+
+		await git(tree, "add", "draft.txt");
+		const added = await piCarrySaid(env, "brings", tree);
+		expect(added.stdout, "none never added").toContain(
+			"and its changes go as a tree of that session's own",
 		);
 	});
 

@@ -9,6 +9,7 @@ import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
 	type NoScreenFacts,
+	plainPi,
 	settleNoScreenStart,
 	startWithNoScreen,
 	tenderArguments,
@@ -192,6 +193,11 @@ describe("a start with no screen of pi's", () => {
 			"can't leave a tender in its place (this node has no execve)",
 		],
 		[
+			"a fence's setting its host would never be handed",
+			{ env: { ...facts().env, PI_SANDBOX: "agent; rm -rf /" } },
+			"its PI_SANDBOX is set to more than a plain word, which its host is never handed",
+		],
+		[
 			"a realm no host is named for",
 			{ env: { [SCREEN_VARIABLE]: "none" } },
 			"no host can be named for it",
@@ -236,6 +242,62 @@ describe("a start with no screen of pi's", () => {
 		expect(start).toMatchObject({ note: expect.stringContaining(why) });
 	});
 
+	it("keeps pi's screen for a start its node says has no person, or says nothing of, and asks its host nothing", async () => {
+		// Under a host a session is read as one with a person, so what
+		// such a start asked there would wait on nobody.
+		const env = {
+			...facts().env,
+			MYCELIUM_WORKER_SOCKET: "/run/mycelium/worker.sock",
+		};
+		const asked: string[] = [];
+		const says = (word: boolean | undefined) => async (socket: string) => {
+			asked.push(socket);
+			return word;
+		};
+
+		const none = await startWithNoScreen(facts({ env, noPerson: says(true) }));
+		const silent = await startWithNoScreen(
+			facts({ env, noPerson: says(undefined) }),
+		);
+
+		expect(none).toEqual({
+			handed: false,
+			note: expect.stringContaining(
+				"its node says it was started with no person, and its host would run it as a session with one",
+			),
+		});
+		expect(silent).toEqual({
+			handed: false,
+			note: expect.stringContaining(
+				"its node gave no answer on whether it was started with no person",
+			),
+		});
+		expect(sent, "no host is asked anything").toEqual([]);
+		expect(asked, "the worker socket its machine names").toEqual([
+			"/run/mycelium/worker.sock",
+			"/run/mycelium/worker.sock",
+		]);
+	});
+
+	it("hands over a start its node says has a person, and asks no node where no worker socket is named", async () => {
+		const env = {
+			...facts().env,
+			MYCELIUM_WORKER_SOCKET: "/run/mycelium/worker.sock",
+		};
+		const unasked = async () => {
+			throw new Error("no node is asked");
+		};
+
+		const starts = await Promise.all([
+			startWithNoScreen(facts({ env, noPerson: async () => false })),
+			startWithNoScreen(facts({ noPerson: unasked })),
+		]);
+
+		expect(starts).toEqual(
+			starts.map(() => expect.objectContaining({ handed: true })),
+		);
+	});
+
 	it("leaves its tender where it was handed over, and says nothing", async () => {
 		const left: string[][] = [];
 
@@ -249,8 +311,9 @@ describe("a start with no screen of pi's", () => {
 		]);
 	});
 
-	it("starts its tender told of its machine's node, where a realm is named", () => {
+	it("starts its tender told of its machine's node, by the worker socket where one is named", () => {
 		const socket = join(runtime, "pi-host/work-background.sock");
+		const nodeOf = (said: readonly string[]) => said.slice(4);
 
 		const named = tenderArguments(socket, OPENED, {
 			MYCELIUM_REALM: "work",
@@ -270,6 +333,64 @@ describe("a start with no screen of pi's", () => {
 			join(runtime, "mycelium/work.sock"),
 		]);
 		expect(unnamed).toEqual(["--socket", socket, "--session", OPENED]);
+		expect(
+			nodeOf(
+				tenderArguments(socket, OPENED, {
+					MYCELIUM_REALM: "work",
+					XDG_RUNTIME_DIR: runtime,
+					MYCELIUM_WORKER_SOCKET: "/run/mycelium/worker.sock",
+				}),
+			),
+			"a session there reaches its node no other way",
+		).toEqual(["--node", "/run/mycelium/worker.sock"]);
+	});
+
+	it("hands its tender the pi to become once its session leaves its host for plain pi, and what that pi leaves behind", () => {
+		const socket = join(runtime, "pi-host/work-background.sock");
+		const plain = plainPi(
+			[
+				"/bin/node",
+				"/package/pi.js",
+				"--model",
+				"a/model",
+				"--session",
+				"/logs/a.jsonl",
+				"--thinking",
+				"high",
+			],
+			["--max-old-space-size=4096"],
+		);
+
+		const said = tenderArguments(
+			socket,
+			OPENED,
+			{ MYCELIUM_REALM: "not a realm's name", XDG_RUNTIME_DIR: runtime },
+			plain,
+		);
+
+		// Its log is named by the host as the session leaves, never here:
+		// a session may have become another since.
+		expect(plain).toEqual([
+			"--max-old-space-size=4096",
+			"/package/pi.js",
+			"--model",
+			"a/model",
+			"--thinking",
+			"high",
+		]);
+		expect(said).toEqual([
+			"--socket",
+			socket,
+			"--session",
+			OPENED,
+			// What asked for no screen, and what its first start alone was
+			// given, which its host was told: said again, a session would
+			// hear its first words twice.
+			"--without",
+			"PI_SCREEN,PI_SESSION_FILE,PI_SESSION_ID,QUEST_WORKFLOW_AUTOLOAD_ID,QUEST_WORKFLOW_FIRST_WORDS,QUEST_WORKFLOW_FIRST_TEXT,QUEST_WORKFLOW_SPROUT,QUEST_WORKFLOW_ORCHESTRATE",
+			"--",
+			...plain,
+		]);
 	});
 
 	it("drops the variable from a pi that kept its screen, so nothing it starts asks again", async () => {

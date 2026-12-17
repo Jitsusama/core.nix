@@ -20,12 +20,12 @@
  * keeps it, in the same kinds and on the same one line.
  */
 
+import { firstSinceOf } from "../internal/session/first-since.ts";
 import { panelFrom, type SaidPanel } from "../internal/session/said-panel.ts";
 import { partsOf, type WantParts } from "../internal/session/want-parts.ts";
 import {
 	ASKED_CHARS,
 	askFrom,
-	firstSinceOf,
 	oneLine,
 	onlyShows,
 	type WantAsk,

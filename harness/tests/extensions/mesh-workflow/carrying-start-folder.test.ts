@@ -26,6 +26,7 @@ import { carryThisSession } from "../../../extensions/mesh-workflow/carrying.ts"
 import { ROOM_TREES_LINK } from "../../../lib/internal/carry/arrival-place.ts";
 import { arrivalFolder } from "../../../lib/internal/carry/arrive.ts";
 import { underHome } from "../../../lib/internal/carry/handover.ts";
+import { CARRY_LEAVES } from "../../../lib/internal/carry/older-files.ts";
 import { closeLanded } from "../../../lib/internal/carry/under-way.ts";
 import { uuidv7 } from "../../../lib/internal/session/uuidv7.ts";
 import {
@@ -240,7 +241,9 @@ describe("a steered session's carry and the checkout it was started in", () => {
 	});
 
 	// The steward's term: what lay there before the session is the
-	// person's, and goes to no machine other sessions share.
+	// person's, and goes to no machine other sessions share. A session's
+	// presence says `older-files` on the strength of this carry, and a
+	// mover lets it leave by that word: the word goes when this case does.
 	it("leaves a file never added that lay there before the session began, and tells the session which stayed", async () => {
 		const home = folder(made, "home");
 		const { tree } = await started(home);
@@ -253,6 +256,9 @@ describe("a steered session's carry and the checkout it was started in", () => {
 		);
 		expect(patch, "its change goes").toContain("+changed, never committed");
 		expect(patch, "and the older file doesn't").not.toContain("draft.txt");
+		expect(CARRY_LEAVES, "which is the word its presence says").toEqual([
+			"older-files",
+		]);
 		expect(told.join("\n"), "the session is told").toContain(
 			'1 file lay there before this session began and is unchanged since, so it stayed in the checkout and went with no carry. Its name, as the checkout gives it and nothing checked: "draft.txt". Ask for one where it is needed.',
 		);

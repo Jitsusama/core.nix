@@ -187,7 +187,7 @@ export function takeUpAtStart(
 	memory: SettleFirstMemory,
 	ask: EarlierAsk | undefined,
 ): RunSummary {
-	here.restore();
+	here.restore(ctx);
 	if (ask === undefined) return run;
 	if (!isAway()) {
 		const weigh = (at: ExtensionContext, kept: RunSummary) =>

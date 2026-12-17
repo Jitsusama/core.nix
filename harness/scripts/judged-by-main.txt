@@ -62,9 +62,10 @@
 # whole meets both, and so does a kept run told MAIN_SHA, which runs
 # the whole gate at what git makes of the head and the main it
 # names, for that main. No merged run is weighed where both moved a path
-# that main's both-moved-by-rules.txt doesn't give to the rules alone,
-# and that head is made again on main, nor where main holds the
-# package as the head left it, where none is owed.
+# that main's both-moved-by-rules.txt doesn't give to the rules alone
+# nor its both-moved-by-tests.txt to the tests that reach it, and that
+# head is made again on main, nor where main holds the package as the
+# head left it, where none is owed.
 
 # The gate itself: a kept run lays main's copy of this folder and runs
 # the head by it (hgate-run.sh, `git archive "$laying" scripts`), and
@@ -81,12 +82,14 @@
 # so a pass made before it stands. A program that a shell script comes
 # to run from its own folder is named here with it:
 # the-gate-lists-what-main-judges.test.ts fails until it is. The
-# merged run reads one list more off main's laid copy: the paths both
-# moved that the rules alone speak for.
+# merged run reads two lists more off main's copy: the paths both
+# moved that the rules alone speak for, and those the tests that
+# reach them speak for.
 harness/scripts/*.sh
 harness/scripts/host-reach.ts
 harness/scripts/judged-by-main.txt
 harness/scripts/both-moved-by-rules.txt
+harness/scripts/both-moved-by-tests.txt
 
 # The rules that count, their lists that only shrink, the rules that
 # hold the type check's settings and what the other checks run, and

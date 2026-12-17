@@ -75,7 +75,7 @@ const fenced = (): GitRules => ({
 	home,
 	fenced: true,
 	trees,
-	room: join(home, "no-room"),
+	room: { root: join(home, "no-room"), store: "reef.git", repositories: [] },
 });
 
 /** pi's git, held to the guard, as the work tool runs it in `cut`. */

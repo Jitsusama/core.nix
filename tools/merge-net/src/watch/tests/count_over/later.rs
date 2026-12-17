@@ -232,6 +232,20 @@ fn a_file_that_doesnt_read_is_said_as_it_is_written_anew() {
         (true, true),
         "an over.json that doesn't read was written over without a word: {log}"
     );
+    // One that holds what isn't text is no file not written yet.
+    let state = super::state("over-unread-bytes");
+    failed_saying(&state, "ccc", &run_said(38423, 77));
+    fs::write(state.root.join("over.json"), [0xff, 0xfe, b'{', b'}']).unwrap();
+    let stood = over::stood(&state, ("s", "ccc"), CHECK);
+    let log = said(&state);
+    assert_eq!(
+        (
+            stood,
+            log.contains("over.json doesn't read as what the net keeps")
+        ),
+        (true, true),
+        "an over.json that holds what isn't text was written over without a word: {log}"
+    );
 }
 
 #[test]

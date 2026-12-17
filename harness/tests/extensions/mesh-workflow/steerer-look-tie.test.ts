@@ -13,10 +13,15 @@ import { afterEach, describe, expect, it } from "vitest";
 import { raiseLook } from "../../../extensions/mesh-workflow/look-want.ts";
 import type { MeshState } from "../../../extensions/mesh-workflow/peer/mesh.ts";
 import { createSteerer } from "../../../extensions/mesh-workflow/peer/steerer.ts";
+import { OVER } from "../../../extensions/mesh-workflow/steer.ts";
 import { type Host, installHost } from "../../../lib/core/session/host.ts";
 import { withSession } from "../../../lib/core/session/index.ts";
-import { PERSON_ANSWERED } from "../../../lib/internal/priority/typed.ts";
+import {
+	PERSON_ANSWERED,
+	PERSON_TALKED,
+} from "../../../lib/internal/priority/typed.ts";
 import { HELD_ASKS_DUE } from "../../../lib/internal/session/held-asks.ts";
+import { GONE } from "../../../lib/internal/session/took.ts";
 import {
 	forgetWants,
 	type GivenAnswer,
@@ -33,7 +38,7 @@ import {
 	type Pointing,
 	pointAt,
 } from "../../../lib/mesh/looks/looks.ts";
-import { onLookLeft } from "../../../lib/mesh/looks/raised.ts";
+import { onLookLeft, raisedOn } from "../../../lib/mesh/looks/raised.ts";
 import { inboxOf } from "../../../lib/mesh/steer.ts";
 
 const ADDRESS = "A1B2C3";
@@ -71,6 +76,7 @@ function sessionHolding(looks: string) {
 	const sent: string[] = [];
 	const said: string[][] = [];
 	const emitted: string[] = [];
+	const talked: unknown[] = [];
 	const state = {
 		peer: {
 			addresses: [ADDRESS],
@@ -80,6 +86,7 @@ function sessionHolding(looks: string) {
 			},
 		},
 		paths: { looks },
+		wanting: new Map(),
 		pausing: {
 			act: () => undefined,
 			talked: () => undefined,
@@ -98,11 +105,12 @@ function sessionHolding(looks: string) {
 			sendUserMessage: (text: string) => sent.push(text),
 			on: () => undefined,
 			events: {
-				emit: (name: string) => {
+				emit: (name: string, heard?: unknown) => {
 					// Asked before every answer to an approval, a look's among
 					// them (held-asks.test.ts): these cases count what is said
 					// of the answer.
 					if (name !== HELD_ASKS_DUE) emitted.push(name);
+					if (name === PERSON_TALKED) talked.push(heard);
 				},
 				on: () => () => undefined,
 			},
@@ -113,7 +121,7 @@ function sessionHolding(looks: string) {
 	// The steerer is wired against the whole peer state; these are the
 	// parts an answer to a look reaches.
 	const m = state as unknown as MeshState;
-	return { m, sent, said, emitted };
+	return { m, sent, said, emitted, talked };
 }
 
 /**
@@ -343,22 +351,24 @@ describe("an answer from away that names a look also said as a want", () => {
 describe("an answer from away that names the want a session's bus last said", () => {
 	/**
 	 * Hand the session an answer to the want `heard` last said standing:
-	 * his, or one `from` signed.
+	 * his, or one `from` signed, `named` for the ask it says or for none.
 	 */
 	function answeredWant(
 		one: ReturnType<typeof sessionHolding>,
 		heard: readonly WantEvent[],
 		given: GivenAnswer,
 		from = "joel",
+		named = true,
 	): void {
 		const standing = [...heard].reverse().find((want) => "since" in want);
-		const since = standing && "since" in standing ? standing.since : "";
+		const shown = standing && "since" in standing ? standing : undefined;
 		createSteerer(one.m).answerFromAway(
 			{
 				text: "",
 				act: "answer",
 				from,
-				want: wantId("approval", since),
+				want: wantId("approval", shown?.since ?? ""),
+				raised: named ? shown?.ask?.raised : undefined,
 				given,
 				at: "2026-12-14T16:01:47.000Z",
 				file: "f",
@@ -474,6 +484,70 @@ describe("an answer from away that names the want a session's bus last said", ()
 		answeredWant(one, heard, { value: "Keep It" });
 
 		expect(one.emitted).toEqual([PERSON_ANSWERED]);
+	});
+
+	// Their words that name no ask, to a want that has said the look and
+	// a gate, go on as their line: no look took them, so they answer
+	// nothing the session asked, though the look is what the want says.
+	it("says no answer of words that named no ask, handed on while a look is said again", () => {
+		const looks = folder();
+		const heard = raisedAsWant(pointAt(looks, asking, { session: SESSION }));
+		gateRaised().lower();
+		const one = sessionHolding(looks);
+
+		answeredWant(one, heard, { other: "keep it for now" }, "joel", false);
+
+		expect(one.sent, "handed on as their line").toHaveLength(1);
+		expect(one.emitted).toEqual([PERSON_TALKED]);
+	});
+
+	/**
+	 * Raise, as the session's approval, a look that takes the person's
+	 * words and whose ask was over by the time any came, answering what
+	 * its wants then say. A look's own want takes whatever it offers
+	 * (look-want.ts), so this one is raised by hand and kept among the
+	 * session's looks as that one is.
+	 */
+	function lookOver(): WantEvent[] {
+		const bus = createEventBus();
+		const heard: WantEvent[] = [];
+		onWants(bus, (want) => heard.push(want));
+		withSession(SESSION, () => {
+			const wants = sessionWants();
+			wants.bind(bus);
+			const { kind, target, title } = asking;
+			const lower = wants.raise("approval", `Look: ${title}`, new Date(), {
+				choices: [],
+				allowOther: true,
+				look: { kind, target, title },
+				take: () => GONE,
+			});
+			raisedOn(wants).push({ kind, target, lower });
+		});
+		return heard;
+	}
+
+	// Their words to an ask that was over go on as their line, said
+	// written to it, and that holds where the want they named says a
+	// look: a yes is only ever to the thing asked, so words written to
+	// an ask that was over end nothing the session asks now.
+	// A pick the look took is said as their answer (the first case here).
+	it("says no answer of words to a look's ask that was over, handed on as written to it", () => {
+		const heard = lookOver();
+		const one = sessionHolding(folder());
+
+		answeredWant(one, heard, { other: "keep it for now" });
+
+		expect(heard.at(-1), "the look is what the want says").toMatchObject({
+			said: "Look: The tie",
+		});
+		expect(one.sent, "handed on as their line").toHaveLength(1);
+		expect(one.talked, "their talk, to an ask that was over").toMatchObject([
+			{ earlier: OVER },
+		]);
+		expect(one.emitted, "and no answer to what is asked now").toEqual([
+			PERSON_TALKED,
+		]);
 	});
 
 	// A panel's question is a want of another kind, taken inside a

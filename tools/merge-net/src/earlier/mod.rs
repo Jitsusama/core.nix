@@ -16,6 +16,7 @@ pub mod reads;
 pub mod same;
 mod seen;
 mod under;
+pub mod unpinned;
 
 pub use pins::caches_swept as pin_caches_swept;
 
@@ -208,25 +209,47 @@ fn judged_too(mut shared: Vec<String>, change: &[String], since: &[String]) -> V
     shared
 }
 
+/// Said once: that no plain merge is made here ([`merged_tree`]).
+static UNMADE: std::sync::Once = std::sync::Once::new();
+
 /// The tree merging `commit` into `main` in the repository at `folder`
 /// makes, which a head behind main lands as; none where they conflict.
 /// The merge is the plain one the host makes (`gits.rs`): a page
 /// marked to merge by union would else read as merged here where
 /// the host's merge clashes, and a yes stands past a page both
-/// moved on this answer alone.
+/// moved on this answer alone. None too where no plain merge is made
+/// here (`unpinned.rs`): that is the same for every commit asked of
+/// until what it names is out, so it is said once, as what it is,
+/// where a merge that failed is said each time.
 pub(crate) fn merged_tree(folder: &Path, main: &str, commit: &str) -> Option<String> {
-    let merged = crate::gits::plain(folder)
-        .args(["merge-tree", "--write-tree", main, commit])
-        .output()
-        .ok()?;
+    let unmade = |why: &str| {
+        eprintln!("merge-net: merging {commit} into {main} to judge it apart failed: {why}");
+    };
+    let mut git = match crate::gits::plain(folder) {
+        Ok(git) => git,
+        Err(why) => {
+            UNMADE.call_once(|| {
+                eprintln!(
+                    "merge-net: no plain merge is made here, so each merge that judges a \
+                     head apart reads as one that clashes: {why}"
+                );
+            });
+            return None;
+        }
+    };
+    let asked = git.args(["merge-tree", "--write-tree", main, commit]);
+    let merged = match asked.output() {
+        Ok(merged) => merged,
+        Err(error) => {
+            unmade(&format!("running git: {error}"));
+            return None;
+        }
+    };
     // A conflict exits 1 and writes a tree with its markers in, which no
     // file of the change would land as. Any other failure reads the same,
     // the head's own copy, and is said, since it looks like a clash.
     if !matches!(merged.status.code(), Some(0 | 1)) {
-        eprintln!(
-            "merge-net: merging {commit} into {main} to judge it apart failed: {}",
-            String::from_utf8_lossy(&merged.stderr).trim()
-        );
+        unmade(String::from_utf8_lossy(&merged.stderr).trim());
     }
     let said = String::from_utf8_lossy(&merged.stdout);
     let tree = said.lines().next().unwrap_or_default();

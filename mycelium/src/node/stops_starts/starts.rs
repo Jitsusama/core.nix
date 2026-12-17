@@ -7,9 +7,11 @@
 //! now; then what another stopped ([`to_start`]), a machine whose
 //! record reads stopped on its provider's word for twenty minutes
 //! or more, so a node that stopped nothing, or that forgot what it
-//! stopped, starts a machine too. Neither is started while it is
-//! cordoned outright ([`set_aside`]): a hand that sets a machine
-//! aside and stops it says so, and it would come up taking none.
+//! stopped, starts a machine too; and last what another stopped
+//! that none of its records holds any more ([`super::left`]).
+//! None is started while it is cordoned outright ([`set_aside`]):
+//! a hand that sets a machine aside and stops it says so, and it
+//! would come up taking none.
 //!
 //! A start a look begins is one of the node's askings ([`Acting`]):
 //! one at a time with those to stop, and none of a machine inside
@@ -36,6 +38,7 @@ use super::super::demand::{UNREAD, names_a_machine};
 use super::super::{Shared, still_asked};
 use super::acts::{self, ASKED_AGAIN_AFTER, Acting};
 use super::armed::{ARMED, May, Outside};
+use super::left::{self, Leaving};
 use super::needs::{Asks, Need};
 use super::timed::{self, Timed};
 use super::{Line, keep_as};
@@ -77,8 +80,18 @@ static LAID: Mutex<()> = Mutex::new(());
 /// When it can't be read, isn't a plain file or holds more than
 /// [`STOPPED_HOLDS`] bytes.
 pub(super) fn stopped(folder: &Path) -> io::Result<Vec<String>> {
+    named_in(folder, STOPPED)
+}
+
+/// The machines the file `which` in `folder` names, as
+/// [`stopped`] reads its own.
+///
+/// # Errors
+///
+/// As [`stopped`].
+pub(super) fn named_in(folder: &Path, which: &str) -> io::Result<Vec<String>> {
     let flags = OFlags::RDONLY | OFlags::NOFOLLOW | OFlags::NONBLOCK | OFlags::CLOEXEC;
-    let file = match rustix::fs::open(folder.join(STOPPED), flags, Mode::empty()) {
+    let file = match rustix::fs::open(folder.join(which), flags, Mode::empty()) {
         Ok(file) => fs::File::from(file),
         Err(rustix::io::Errno::NOENT) => return Ok(Vec::new()),
         Err(error) => return Err(error.into()),
@@ -101,10 +114,20 @@ pub(super) fn stopped(folder: &Path) -> io::Result<Vec<String>> {
     Ok(names)
 }
 
-/// Lays `names` as the file in `folder`, whole: written beside it
-/// and put in its place, so a read finds the old file or the new.
+/// Lays `names` as the file in `folder`, whole ([`lay_in`]).
 fn lay(folder: &Path, names: &[String]) -> io::Result<()> {
-    let beside = folder.join(format!("{STOPPED}.new"));
+    lay_in(folder, STOPPED, names)
+}
+
+/// Lays `names` as the file `which` in `folder`, whole: written
+/// beside it and put in its place, so a read finds the old file or
+/// the new.
+///
+/// # Errors
+///
+/// When it can't be written or put in its place.
+pub(super) fn lay_in(folder: &Path, which: &str, names: &[String]) -> io::Result<()> {
+    let beside = folder.join(format!("{which}.new"));
     let flags =
         OFlags::WRONLY | OFlags::CREATE | OFlags::TRUNC | OFlags::NOFOLLOW | OFlags::CLOEXEC;
     let opened = rustix::fs::open(&beside, flags, Mode::from_raw_mode(0o600))?;
@@ -115,7 +138,7 @@ fn lay(folder: &Path, names: &[String]) -> io::Result<()> {
     }
     file.write_all(text.as_bytes())?;
     file.sync_all()?;
-    fs::rename(&beside, folder.join(STOPPED))
+    fs::rename(&beside, folder.join(which))
 }
 
 /// Keeps `machine` in the file in `folder` as the last stopped, the
@@ -186,6 +209,25 @@ pub(super) enum By {
     /// Its provider's, as the node's way in to it said: another
     /// stopped it.
     Provider,
+    /// None's: another stopped it, and none of the node's records
+    /// holds it any more, the last having said this node made it
+    /// ([`super::left`]).
+    Left,
+}
+
+impl By {
+    /// On whose word `machine` is stopped: the node's own where it
+    /// is among those it `kept` as stopped, its provider's where a
+    /// record among `others` holds it, and else none's.
+    pub(super) fn of(machine: &str, kept: &[String], others: &[facts::Machine]) -> Self {
+        if kept.iter().any(|one| one == machine) {
+            Self::Look
+        } else if others.iter().any(|one| one.name == machine) {
+            Self::Provider
+        } else {
+            Self::Left
+        }
+    }
 }
 
 /// The machines a look may ask started, the one to ask first last
@@ -243,13 +285,13 @@ pub(super) fn to_start(
 /// that says never bars a machine: the node lays `world` so on
 /// each machine its ways mark as reaching it, and work that names
 /// that lands there all the same.
-fn set_aside(machine: &facts::Machine) -> bool {
+pub(super) fn set_aside(machine: &facts::Machine) -> bool {
     never(machine, CORDONED)
 }
 
 /// Whether `machine`, as the node holds it, carries a taint of
 /// `key` that says never.
-fn never(machine: &facts::Machine, key: &str) -> bool {
+pub(super) fn never(machine: &facts::Machine, key: &str) -> bool {
     let says = |its: &crate::declared::Declared| {
         (its.taints.iter()).any(|one| one.key == key && one.effect == Effect::Never)
     };
@@ -283,6 +325,8 @@ pub(super) struct Starting {
     pub(super) need: Need,
     /// The starts it asked at need that are out.
     pub(super) asks: Asks,
+    /// The machines another stopped that left its records.
+    pub(super) leaving: Leaving,
     /// Why the file of machines it stopped wasn't read, as its log
     /// was last told, so it is told once as that changes.
     unread: Option<String>,
@@ -385,8 +429,9 @@ impl<S: Store> Shared<S> {
     /// start ended well inside [`SETTLES_WITHIN`], the last machine
     /// it stopped that the arming file names still and that doesn't
     /// say itself now is asked started, or, where none of those may
-    /// be asked, the last another stopped ([`to_start`]), as one of
-    /// its askings (`asking`). A machine it stopped that says itself
+    /// be asked, the last another stopped ([`to_start`]), or, past
+    /// those, the last that left its records ([`left::before`]), as
+    /// one of its askings (`asking`). A machine it stopped that says itself
     /// now was started by another and is kept as stopped no longer.
     /// The asking is begun here and ends by itself, its line kept
     /// in `folder`.
@@ -413,19 +458,27 @@ impl<S: Store> Shared<S> {
         };
         let begins = |one: &str| asking.begin(one, now);
         let all = to_start(may, &others, &names, said_at);
+        let tainted = self.demand.tainted();
+        let gone = starting.leaving.due(now);
+        let all = left::before(gone, (&others, &tainted), all);
         let Some(machine) = due_start(line, may, &all, &up, begins) else {
             return;
         };
-        let by = if names.contains(&machine) {
-            said!("asks to start {machine}, which it stopped by a look and root armed it for");
-            By::Look
-        } else {
-            said!(
+        let by = By::of(&machine, &names, &others);
+        match by {
+            By::Look => {
+                said!("asks to start {machine}, which it stopped by a look and root armed it for");
+            }
+            By::Provider => said!(
                 "asks to start {machine}, which its provider says is stopped and root armed \
                  it for"
-            );
-            By::Provider
-        };
+            ),
+            By::Left => said!(
+                "asks to start {machine}, which another stopped and root armed it for: none \
+                 of its records has held it for twenty minutes or more, and the last said \
+                 this node made it"
+            ),
+        }
         let asked = (machine.clone(), may.get(&machine).cloned().flatten(), by);
         let held = (asking.clone(), starting.started.clone());
         tokio::spawn((self.clone()).asks_start(asked, held, folder.to_owned()));
@@ -478,9 +531,10 @@ impl<S: Store> Shared<S> {
     /// asker. Where the book holds none, what the arming file says
     /// of it does, `outside`, by the one provider the node asks.
     /// For one the node stopped itself (`by`), that the machine
-    /// says this node made it was judged as it was stopped; for one
-    /// another stopped, the record the node keeps of it must say
-    /// so, as it must for a stop.
+    /// says this node made it was judged as it was stopped, and for
+    /// one that left its records, as it was kept
+    /// ([`Leaving`]); for one another stopped that a record
+    /// holds still, that record must say so, as it must for a stop.
     async fn how_to_start(
         &self,
         machine: &str,
@@ -616,8 +670,9 @@ impl<S: Store> Shared<S> {
     /// Asks a start of `machine` and keeps how it ended: its end
     /// told the node's log as `said` words it and kept as a line of
     /// the day's file in `folder`, and, where it ended well, the
-    /// machine kept as stopped no longer and its filling begun
-    /// ([`Self::fills_started`]). How long it took is a line of the
+    /// machine kept as stopped no longer and the wait for its link
+    /// begun, which its filling follows ([`Self::fills_started`]).
+    /// How long it took is a line of the
     /// node's timings: kept here where its provider refused, and by
     /// a watch of the machine begun here where its provider started
     /// it ([`Self::times_start`]). Answers whether it ended well,

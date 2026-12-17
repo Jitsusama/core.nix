@@ -3,7 +3,7 @@
  * tree it arrives as stands in the same one.
  *
  * World's trees check out only the zones their work needs; checked out
- * whole on the other machine, a World tree would write every file World
+ * whole on the other machine, such a tree would write every file World
  * has. So carrying away reads the patterns `git sparse-checkout list`
  * gives, and whether they are cone patterns, and arriving sets them on
  * the tree it cloned before checking out its branch. A tree that was

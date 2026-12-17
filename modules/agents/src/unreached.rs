@@ -26,7 +26,8 @@
 //!
 //! Each answer that didn't go says a line in the journal, so what he
 //! was refused is counted from the daemon and not from a shell's
-//! reports.
+//! reports. One the node never answered says that it may have gone,
+//! since the keep takes it as gone and hands it no more ([`gave`]).
 
 use std::sync::mpsc;
 
@@ -36,7 +37,7 @@ use crate::address::asked_by;
 use crate::by_page;
 use crate::sources::Heard;
 use crate::wants::Wants;
-use crate::wants::kept::Gave;
+use crate::wants::kept::{Gave, quoted, said_why};
 
 /// The code a steer the node understood and wouldn't hand on is
 /// refused under, by the node's interface and by the daemon speaking
@@ -83,17 +84,24 @@ pub fn gave(answered: &Value) -> Gave {
 
 /// The journal's line of the answer `asked` that didn't go, as
 /// `answered` says it didn't: whom it was to, by an address of an
-/// address's shape alone, the code it was refused under and why. None
-/// of one that went. It says nothing of what he answered.
+/// address's shape alone, the code it was refused under and why,
+/// each another's text and so on the one line (`quoted`). One sent
+/// and never answered is said to may have gone. None of one that
+/// went. It says nothing of what he answered.
 #[must_use]
 pub fn line(asked: &Value, answered: &Value) -> Option<String> {
     let error = answered.get("error")?;
     let to = asked_by("answer", &asked["address"])
         .unwrap_or_else(|_| "a name that is no address".to_owned());
+    let code = quoted(error["code"].as_str().unwrap_or("no code"));
+    let went = if code == "unanswered" {
+        "was sent and never answered, so it may have gone"
+    } else {
+        "didn't go"
+    };
+    let why = said_why(error["message"].as_str().unwrap_or(""));
     Some(format!(
-        "agents: the person's answer to {to} didn't go ({}): {}",
-        error["code"].as_str().unwrap_or("no code"),
-        error["message"].as_str().unwrap_or("")
+        "agents: the person's answer to {to} {went} ({code}): {why}"
     ))
 }
 
@@ -114,6 +122,13 @@ pub fn said(asked: &Value, answered: Value) -> Value {
 /// `told` to keep it with the node's why beside it (`unreached`,
 /// which wants/kept.rs reads and keeps nowhere); else `answered`
 /// itself, said in the journal where it didn't go ([`said`]).
+///
+/// Where the node took it, the loop is told which want of which
+/// session he answered (`Heard::WantTaken`), so the keep says that
+/// want's leaving as answered and not as its session's taking back
+/// (wants/kept/left.rs). Only the node's taking tells it, never a
+/// send alone: one the node never answered may have gone, which is
+/// no word that it did.
 #[must_use]
 pub fn kept(
     wants: &Wants,
@@ -125,6 +140,13 @@ pub fn kept(
     let held =
         why(&answered).and_then(|why| Some((why.to_owned(), wants.answer_told(asked, now)?)));
     let Some((why, (address, mut answer))) = held else {
+        let took = answered.get("error").is_none();
+        let told_of = took.then(|| wants.answer_told(asked, now)).flatten();
+        if let Some((address, answer)) = told_of
+            && let Some(want) = answer["want"].as_str()
+        {
+            let _ = told.send(Heard::WantTaken(address, want.to_owned()));
+        }
         return said(asked, answered);
     };
     answer["unreached"] = json!(why);
@@ -252,6 +274,130 @@ mod tests {
             line(&asked, &json!({"kept": "SKIFF"})),
             None,
             "an answer kept was said not to have gone"
+        );
+    }
+
+    /// What refused it is another's text, the node's or a shell's:
+    /// the line stays one line, and a why that says nothing is said
+    /// to.
+    #[test]
+    fn what_an_answer_was_refused_for_stays_on_the_one_line() {
+        let asked = json!({"ask": "answer", "address": "skiff"});
+        assert_eq!(
+            line(
+                &asked,
+                &refused("not-a\nsteer", "no \"such\"\nagents: forged")
+            ),
+            Some(
+                "agents: the person's answer to SKIFF didn't go (not-a steer): no 'such' \
+                 agents: forged"
+                    .to_owned()
+            ),
+            "the line of an answer refused took a line's end or a quote from its refusal"
+        );
+        assert_eq!(
+            line(&asked, &refused("refused", "")),
+            Some(
+                "agents: the person's answer to SKIFF didn't go (refused): no reason was given"
+                    .to_owned()
+            ),
+            "a refusal that says no why wasn't said to say none"
+        );
+    }
+
+    /// One the node was sent and never answered may have gone
+    /// (`gave` reads it as taken), so the line doesn't say it didn't.
+    #[test]
+    fn an_answer_the_node_never_answered_is_said_to_may_have_gone() {
+        let asked = json!({"ask": "answer", "address": "skiff"});
+        assert_eq!(
+            line(&asked, &refused("unanswered", "the node fell silent")),
+            Some(
+                "agents: the person's answer to SKIFF was sent and never answered, so it may \
+                 have gone (unanswered): the node fell silent"
+                    .to_owned()
+            ),
+            "an answer that may have gone was said not to have"
+        );
+    }
+
+    /// The node refuses for reach an answer to an ask the daemon
+    /// holds no more: nothing is left to keep it for, so the loop is
+    /// told of none and he is answered the refusal itself.
+    #[test]
+    fn a_refusal_for_reach_of_an_ask_held_no_more_is_kept_nowhere() {
+        let (told, heard) = mpsc::channel();
+        let asked = json!({"ask": "answer", "address": "skiff", "value": "yes"});
+        let answered = refused("refused", "skiff is out of reach");
+        let said = kept(
+            &Wants::default(),
+            &asked,
+            answered.clone(),
+            (0, None),
+            &told,
+        );
+        assert_eq!(
+            said, answered,
+            "he wasn't answered the node's refusal as it was"
+        );
+        assert!(
+            heard.try_recv().is_err(),
+            "the loop was told to keep an answer to an ask nothing holds"
+        );
+    }
+
+    /// The node took a steer: the loop is told which want of which
+    /// session he answered, so the keep says that want's leaving as
+    /// answered and not as its session's taking back. Only the node's
+    /// taking tells it: one never answered may have gone, and one
+    /// refused went nowhere.
+    #[test]
+    fn only_a_steer_the_node_took_tells_the_loop_which_want_he_answered() {
+        let want = json!({"kind": crate::wants::KIND, "address": "SKIFF",
+            "answers": {"want": "which"}});
+        let wants = Wants::default();
+        let _ = wants.hold([&want].into_iter(), 0);
+        let asked = json!({"ask": "answer", "address": "SKIFF", "value": "this", "keyed": true});
+        let told_of = |answered: Value| {
+            let (told, heard) = mpsc::channel();
+            let _ = kept(&wants, &asked, answered, (0, None), &told);
+            let taken = heard.try_iter().filter_map(|said| match said {
+                Heard::WantTaken(address, want) => Some((address, want)),
+                _ => None,
+            });
+            taken.collect::<Vec<_>>()
+        };
+        assert_eq!(
+            told_of(json!({"steered": "SKIFF"})),
+            [("SKIFF".to_owned(), "which".to_owned())],
+            "the loop wasn't told, once, which want the node took his answer to"
+        );
+        for code in [
+            "unanswered",
+            "refused",
+            "unreached",
+            "not-a-steer",
+            "unsteered",
+            "not-an-ask",
+        ] {
+            assert_eq!(
+                told_of(refused(code, "why")),
+                [],
+                "an answer refused as {code} was told as one the node took"
+            );
+        }
+        let unheld = json!({"ask": "answer", "address": "BUOY", "value": "this", "keyed": true});
+        let (told, heard) = mpsc::channel();
+        let _ = kept(
+            &wants,
+            &unheld,
+            json!({"steered": "BUOY"}),
+            (0, None),
+            &told,
+        );
+        assert!(
+            heard.try_recv().is_err(),
+            "an answer to an ask nothing holds was told as one the node took"
         );
     }
 }

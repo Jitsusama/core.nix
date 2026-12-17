@@ -1,4 +1,5 @@
--- The turns of rowids ?1 to ?2 older than ?3, rolled to one row a day,
+-- The old ledger's turns of rowids ?1 to ?2 older than ?3, rolled in
+-- the new file to one row a day,
 -- session, model, kind and quest: their tokens and cost summed, and
 -- `rolled` saying how many turns the row stands for. The day is the
 -- machine's own, as spend by day reads it, and the row is stamped at
@@ -26,7 +27,7 @@ SELECT
 	SUM(cost_input), SUM(cost_output), SUM(cost_cache_read),
 	SUM(cost_cache_write), SUM(cost_total),
 	quest, COUNT(*)
-FROM turns
+FROM old.turns
 WHERE rowid >= ?1 AND rowid <= ?2 AND timestamp < ?3 AND rolled IS NULL
 	AND timestamp GLOB '[12][0-9][0-9][0-9]-[01][0-9]-[0-3][0-9]T*'
 GROUP BY date(timestamp, 'localtime'), session_id, model, kind, quest,

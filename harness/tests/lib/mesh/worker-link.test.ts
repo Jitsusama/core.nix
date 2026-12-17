@@ -141,6 +141,33 @@ describe("a worker's link to its node", () => {
 		).toBeLessThan(said.length * 2);
 	});
 
+	it("says each message the watch tells as the node said it, a node's own though it keeps none", async () => {
+		const held = await node(agreed());
+		const session = linked();
+		link?.present(presence());
+		await until("the watch opens", () => held.connections.length === 2);
+		// A node's own line: its id holds its name, and it is in the
+		// folder by the node's hand, so the link names no file by it.
+		const nodes = {
+			...message("3-mycelium@lane_room_1-7-cc"),
+			from: "mycelium@lane_room_1",
+		};
+
+		held.connections[1]?.socket.write(
+			`${JSON.stringify({
+				MessagesChanged: { messages: [nodes, message("2-KP0L6A-7-bb")] },
+			})}\n`,
+		);
+		await until("the message is kept", () => session.kept.length === 1);
+
+		expect(session.told, "as said, with no hosted mark").toEqual([
+			nodes,
+			message("2-KP0L6A-7-bb"),
+		]);
+		expect(session.kept).toEqual([heardAs(message("2-KP0L6A-7-bb"))]);
+		expect(session.refused, "a node's own line is no refusal").toEqual([]);
+	});
+
 	it("tells the session which send the node refused, and why", async () => {
 		await node((asked) =>
 			"Send" in asked
@@ -644,7 +671,7 @@ describe("reading the node's lines", () => {
 		expect(replyFrom("garbled").ok, "a garbled reply is not done").toBe(false);
 	});
 
-	it("reads messages from either event, and drops what isn't one", () => {
+	it("reads messages from either event, drops what isn't one, and sets apart one no file is named by", () => {
 		const one = message("7-KP0L6A-7-gg");
 		expect(eventFrom(JSON.stringify({ Message: { message: one } }))).toEqual({
 			kind: "messages",
@@ -658,7 +685,11 @@ describe("reading the node's lines", () => {
 					},
 				}),
 			),
-		).toEqual({ kind: "messages", messages: [one] });
+		).toEqual({
+			kind: "messages",
+			messages: [one],
+			unkept: [message("1-KP0L6A-7-../x")],
+		});
 		expect(eventFrom('{"Ok":"Watching"}')).toEqual({
 			kind: "messages",
 			messages: [],

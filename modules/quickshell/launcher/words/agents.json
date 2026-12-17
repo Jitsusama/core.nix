@@ -766,6 +766,7 @@
         "stuckStepSilent": "its step has gone silent",
         "stuckTurnFailed": "its turn ended on a failed call",
         "stuckUnread": "why is said in a word that isn't read here",
+        "stuckUnsaid": "it says it is stuck, and not why",
         "writtenTo": "written to {time} \u00b7 waiting for its reply"
       }
     },
@@ -860,7 +861,7 @@
         "usesOnce": "a rate takes two readings, and this is the first",
         "usesAnew": "a count of it began again, and its rate takes a reading more",
         "usesMisread": "its machine's node says it in a shape that isn't read here",
-        "usesFar": "it runs on another machine, whose node isn't asked from here yet",
+        "usesFar": "its machine's node is asked only while its page is open",
         "usesUnanswered": "its machine's node hasn't said what it uses yet",
         "usesOlder": "its machine's node says no cell's, as one from before it counted them does",
         "usesHosted": "it runs in one process with others, which is counted as one",
@@ -1205,6 +1206,7 @@
         "answerMoved": "{name} asks something else now, so your answer to what it asked wasn't sent",
         "answerMovedWhy": "it asked something else by then",
         "answerUntaken": "{name} took nothing of your answer",
+        "answerUntakenBecause": "{name} took nothing of your answer: {why}",
         "answerUntakenWhy": "its session took nothing of it",
         "asks": "{name} asks you",
         "alsoAsks": "{name} also asks, each on its row in For You",

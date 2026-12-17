@@ -23,7 +23,9 @@ its quest (`lib/mesh/on-quest.ts`). A session counts only where
 the machine says it surely runs: not ended, not at rest, and with
 a process that answers. One that can't be told is left out, since
 a stale record named as a live peer teaches a reader to pass over
-the telling.
+the telling. On a worker no presence names a process a reader can
+judge, so there a session of the same machine counts where the
+node holds it busy or idle, and is left out where no node answers.
 
 While it has not said what it holds, the session is told who the
 others are, by address and machine, what stance each has taken,
@@ -65,14 +67,50 @@ two landings in 31 minutes each voided twenty gates begun before
 them. A session was told of another only while both edited one
 file within ten minutes on one machine's board.
 
-Every session's presence already names the trees it holds, by
-repository and branch, on every machine, and the remote holds
-each pushed branch's head. So a session with unmerged commits
-asks the remote for the heads of the branches other cells hold
-in its repository, and git whether its own head joins with each
+Other cells' branches are read three ways and joined. A session's
+presence names the trees it asked for, by repository and branch,
+but a machine another made is told no other machine's trees, and
+a session working in a tree its hypha cut names none. So each
+hypha's record is read too: every machine writes there the
+changes its sessions proposed, with the branch that holds each
+(`lib/mesh/heads-recorded.ts`), and a hypha's sessions are the
+cells of its open changes in the session's repository. A
+session's own trees are those it asked for and those its hypha's
+record names.
+
+A machine another made keeps the record only of a hypha shared
+with it: on one (17 December) those two readings named the
+branch of 10 of the repository's 281 open changes. So the
+repository's host is asked too, once an asking, for the open
+changes that moved last and the branch of each
+(`lib/mesh/heads-proposed.ts`). It names no cell. So for a
+clash with such a head the session's node is asked which
+hyphae's records say the branch's name, and then for the file
+of changes each such hypha's machines wrote: the cells on a
+hypha whose file holds that change are named, and a record that
+only says the name names nobody (`lib/mesh/heads-holders.ts`).
+Of the 40 open changes that moved last on 17 December that named
+the cells of 9, where the first two readings named those of 4:
+a node finds a hypha by its branch only where its journey says
+the name. A head whose cell isn't found is told by its change's
+number, with how its cell is found from it. A node is asked of
+two changes an asking and of each once, since a machine's link
+takes thirty such asks a minute for all its sessions. An asking
+weighs a bound of branches, the records' and the host's before
+those of presences' trees, since a tree's branch may never have
+been pushed: on one machine the trees named 100 branches and 22
+of them were. A pushed branch nobody proposed a change from is
+seen only where a presence names it, and only GitHub is asked.
+
+The remote holds each pushed branch's head. So a session with
+unmerged commits asks the remote for the heads of those branches,
+and git whether its own head joins with each
 (`lib/mesh/heads.ts`). It is told of a cell only for a path both
 branches changed since they left the trunk and git can't join:
 two heads on one file where git joins them are said nothing of.
+A path either head can't join with main is left out too: that
+is the head's own to mend, and a head left far behind main would
+otherwise be named to every cell that touched its files.
 The same asking says where main itself has moved under the head.
 
 The asking runs beside the session, begun before a run and as
@@ -81,6 +119,28 @@ standing context (`mesh-heads`). The remote is asked again only
 once the session's head has moved or a quarter of an hour has
 passed, and never by a session with nothing unmerged. A pair of
 heads is weighed once while neither moves.
+
+### A Crowded Path
+
+Git joining two heads on one file is not the end of what it
+costs: each landing on that file sends the others through their
+gates again. Of 101 changes ready to merge on 17 December, 51
+changed a file that five or more of them changed, and those
+files were lists every cell adds to. "Dynamically centralize
+responsibilities" (14 December) is here one cell cutting such a
+list once, so the rest stop meeting on it.
+
+So the same asking counts, for each path this head changes, the
+other cells whose heads change it too (`lib/mesh/crowded.ts`).
+Where four or more cells in all change a path, only the session
+whose head changes it most, by lines, is told, with the cells and
+a rule: cut a shared list so each addition is a file or a line of
+its own, or do nothing where it is no such list. Every harness
+reads the same heads, so each finds the same cell and nobody
+names it; it passes to the next when that head lands. The
+telling is a `told` line whose `about` is `crowded`. What a
+session sees is bounded by the branches it can read, so two
+machines may count a path differently.
 
 The rule it gives costs neither cell a wait: the head that lands
 first stands, and the other takes main in and mends those lines.

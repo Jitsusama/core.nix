@@ -161,7 +161,7 @@ async function attachChange(
 
 	// Said, never done. Attaching is the cheap act that makes later
 	// calls terser, and cutting a tree here would make it the expensive
-	// one: a World tree costs minutes and most readers only want the
+	// one: a heavy tree costs minutes and most readers only want the
 	// diff. So this reports where things stand and names the call that
 	// would change it, which is a choice rather than a slow surprise.
 	const proposal = await bound.proposal();

@@ -85,9 +85,17 @@ export async function peer(
 		registerEntryRenderer() {},
 		appendEntry() {},
 		sendMessage: (message: { content: string }) => messages.push(message),
+		// What a steer says to the session is told it as its person's line.
+		sendUserMessage: (content: string) => messages.push({ content }),
 		events: {
-			on: (name: string, handler: (data: unknown) => void) =>
-				bus.set(name, [...(bus.get(name) ?? []), handler]),
+			// As pi's bus: what `on` returns takes the listener off again.
+			on: (name: string, handler: (data: unknown) => void) => {
+				bus.set(name, [...(bus.get(name) ?? []), handler]);
+				return () => {
+					const left = (bus.get(name) ?? []).filter((one) => one !== handler);
+					bus.set(name, left);
+				};
+			},
 			emit: (name: string, data: unknown) => {
 				for (const handler of bus.get(name) ?? []) handler(data);
 			},

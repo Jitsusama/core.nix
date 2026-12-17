@@ -14,11 +14,8 @@ import {
 	vi,
 } from "vitest";
 import type { TestModule } from "vitest/node";
-import EveryCaseRan, {
-	saidTwice,
-	skipsIn,
-	twiceIn,
-} from "./every-case-ran.mts";
+import { runEnded, saidTwice, skipsIn, twiceIn } from "./every-case-ran.mts";
+import { leftAfter, leftBy, type Running, runFolders } from "./left-behind.ts";
 import { onlyOnBody, onlyOnNote } from "./only-on.mts";
 
 /** A case as a file ended it: its name, its state, and its note and meta if any. */
@@ -257,10 +254,14 @@ describe("the reporter", () => {
 		vi.restoreAllMocks();
 	});
 
-	/** The exit code and what it said, after a run on `platform` that ended with `ran`. */
-	function report(
+	/**
+	 * The exit code and what it said, after a run on `platform` that ended
+	 * with `ran` and left `left` running.
+	 */
+	async function report(
 		ran: readonly ReturnType<typeof file>[],
 		platform: NodeJS.Platform,
+		left: readonly Running[] | Error = [],
 	) {
 		const said: string[] = [];
 		const real = Object.getOwnPropertyDescriptor(process, "platform");
@@ -275,12 +276,48 @@ describe("the reporter", () => {
 			said.push(line),
 		);
 		process.exitCode = 0;
-		new EveryCaseRan().onTestRunEnd(ran as unknown as readonly TestModule[]);
+		await runEnded(ran as unknown as readonly TestModule[], async () => {
+			if (left instanceof Error) throw left;
+			return left;
+		});
 		return { exitCode: process.exitCode, said: said.join("\n") };
 	}
 
-	it("fails a run any case skipped in, naming it", () => {
-		const { exitCode, said } = report(
+	it("fails a run it could not look over for what it left, saying why", async () => {
+		const { exitCode, said } = await report(
+			[file("fleet-carry.test.ts", [{ name: "E22", state: "passed" }])],
+			"linux",
+			new Error("its setup names no folder of its own here"),
+		);
+		expect(exitCode).toBe(1);
+		expect(said).toBe(
+			"pnpm test:host could not look for what it left running: its setup names no folder of its own here",
+		);
+	});
+
+	it("fails a run that left a process of its own running, naming it", async () => {
+		const { exitCode, said } = await report(
+			[file("fleet-carry.test.ts", [{ name: "E22", state: "passed" }])],
+			"linux",
+			[
+				{
+					pid: 4242,
+					parent: 1,
+					command:
+						"node scripts/host-take-up.ts --session 01a2 --to background",
+					environ: ["HOME=/tmp/vs-abc123/e-9zl/h"],
+				},
+			],
+		);
+		expect(exitCode).toBe(1);
+		expect(said).toBe(
+			"pnpm test:host left 1 process(es) of its own running, each still there once every case had ended:\n" +
+				"  4242 (parent 1, HOME=/tmp/vs-abc123/e-9zl/h): node scripts/host-take-up.ts --session 01a2 --to background",
+		);
+	});
+
+	it("fails a run any case skipped in, naming it", async () => {
+		const { exitCode, said } = await report(
 			[
 				file("engine.test.ts", [
 					{ name: "resumes", state: "skipped", note: "No pi built" },
@@ -292,8 +329,8 @@ describe("the reporter", () => {
 		expect(said).toContain("engine.test.ts: resumes: No pi built");
 	});
 
-	it("passes a run a case was asked twice in, and says which in one block", () => {
-		const { exitCode, said } = report(
+	it("passes a run a case was asked twice in, and says which in one block", async () => {
+		const { exitCode, said } = await report(
 			[
 				file("early-attach.test.ts", [
 					{ name: "draws a window", state: "passed", twice: true },
@@ -310,16 +347,50 @@ describe("the reporter", () => {
 		);
 	});
 
-	it("says nothing of asking twice where no case was", () => {
-		const { said } = report(
+	it("says what a first asking failed with whole, in a block before the names", async () => {
+		const message =
+			"Error: Timed out waiting for the reload onto three.\n\nThe host wrote:\nits open took 61.0 s\n";
+		const { exitCode, said } = await report(
+			[
+				file("reload.test.ts", [
+					{
+						name: "reloads",
+						state: "passed",
+						twice: true,
+						errors: [{ message }],
+					},
+					{ name: "opens", state: "failed", errors: [{ message: "no" }] },
+				]),
+			],
+			"linux",
+		);
+		expect(exitCode).toBe(0);
+		// The gate's run cuts the first block out by its first line and the
+		// indent under it (scripts/hgate-run.sh), a failure's blank line too.
+		expect(said).toBe(
+			[
+				"pnpm test:host kept what 1 first asking(s) failed with, whole:",
+				"  reload.test.ts: reloads:",
+				"    Error: Timed out waiting for the reload onto three.",
+				"    ",
+				"    The host wrote:",
+				"    its open took 61.0 s",
+				"pnpm test:host asked 1 case(s) twice, each passing the second time:",
+				"  reload.test.ts: reloads (first: Error: Timed out waiting for the reload onto three.)",
+			].join("\n"),
+		);
+	});
+
+	it("says nothing of asking twice where no case was", async () => {
+		const { said } = await report(
 			[file("engine.test.ts", [{ name: "opens", state: "passed" }])],
 			"linux",
 		);
 		expect(said).toBe("");
 	});
 
-	it("passes a Mac's run whose only skips are Linux's, naming them", () => {
-		const { exitCode, said } = report(
+	it("passes a Mac's run whose only skips are Linux's, naming them", async () => {
+		const { exitCode, said } = await report(
 			[file("held-logs.test.ts", [onlyOn("holds a log once", "linux")])],
 			"darwin",
 		);
@@ -328,9 +399,9 @@ describe("the reporter", () => {
 		expect(said).toContain("held-logs.test.ts: holds a log once");
 	});
 
-	it("fails a Linux run whose cases skipped as only a Mac's or a made-up platform's, naming each", () => {
+	it("fails a Linux run whose cases skipped as only a Mac's or a made-up platform's, naming each", async () => {
 		const made = "only on never: it can't run anywhere";
-		const { exitCode, said } = report(
+		const { exitCode, said } = await report(
 			[
 				file("held-logs.test.ts", [
 					onlyOn("holds a log once", "darwin"),
@@ -346,8 +417,8 @@ describe("the reporter", () => {
 		);
 	});
 
-	it("fails a run that let one skip by and refused another, naming each", () => {
-		const { exitCode, said } = report(
+	it("fails a run that let one skip by and refused another, naming each", async () => {
+		const { exitCode, said } = await report(
 			[
 				file("engine.test.ts", [
 					onlyOn("holds a log once", "linux"),
@@ -360,6 +431,60 @@ describe("the reporter", () => {
 		expect(said).toContain("let by 1 only Linux runs");
 		expect(said).toContain(
 			"1 skipped:\n  engine.test.ts: resumes: No pi built",
+		);
+	});
+});
+
+describe("what a run left running", () => {
+	const folders = ["/tmp/q/vitest-run-Ab12Cd", "/tmp/vs-abc123"];
+	const one = (pid: number, parent: number, ...environ: string[]): Running => ({
+		pid,
+		parent,
+		command: `program ${pid}`,
+		environ,
+	});
+
+	it("refuses to look with no folder of the run's named, where processes show", async () => {
+		await expect(
+			leftAfter([], 900, () => [one(900, 1, "HOME=/root")]),
+		).rejects.toThrow("its setup names no folder of its own here");
+		await expect(
+			leftAfter([], 900, () => []),
+			"no /proc, as on a Mac",
+		).resolves.toEqual([]);
+	});
+
+	it("names each process whose environment names a folder of the run's, whatever started it", () => {
+		const left = leftBy(
+			[
+				one(1, 0, "HOME=/root"),
+				one(50, 1, "PATH=/bin", "HOME=/tmp/vs-abc123/e-9zl/h"),
+				one(51, 50, "TMPDIR=/tmp/q/vitest-run-Ab12Cd"),
+			],
+			folders,
+			900,
+		);
+		expect(left.map((each) => each.pid)).toEqual([50, 51]);
+	});
+
+	it("leaves out the runner, what it started that still hangs from it, and strangers", () => {
+		const left = leftBy(
+			[
+				one(900, 1, "TMPDIR=/tmp/q"),
+				one(901, 900, "TMPDIR=/tmp/q/vitest-run-Ab12Cd"),
+				one(902, 901, "HOME=/tmp/vs-abc123/e-9zl/h"),
+				// Another run's folders, one named as this run's begins.
+				one(60, 1, "TMPDIR=/tmp/q/vitest-run-Ab12Cd9", "HOME=/tmp/vs-zzz999/h"),
+			],
+			folders,
+			900,
+		);
+		expect(left).toEqual([]);
+	});
+
+	it("takes as the run's only folders named as its setup names them", () => {
+		expect(runFolders(["/tmp", undefined, ...folders, "/tmp/vs-"])).toEqual(
+			folders,
 		);
 	});
 });

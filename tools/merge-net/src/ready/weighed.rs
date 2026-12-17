@@ -105,7 +105,7 @@ use crate_reach::Crates;
 use serde_json::{Value, json};
 
 use super::overlap::Here;
-use crate::apart::MODULE_LISTS;
+use crate::apart::BESIDE_THE_FLAKE;
 use crate::state::{State, now, short};
 
 pub(super) mod apart;
@@ -316,15 +316,16 @@ fn reached_since(repo: &Path, commit: &str, main: &str, from: &str) -> Result<Re
     let more = own.beside_in_either(&mains, &files, &since);
     // Every check's derivation is read from the flake's own file and
     // its lock, and a crate's from a lock: no crate's reach says so.
-    // Nor does one say which checks read a list of modules the flake
-    // reads from beside it, lines of that file until 17 December.
+    // Nor does one say which checks read a list of modules or the
+    // `lib` outputs the flake reads from beside it, lines of that
+    // file until 17 December.
     // One crate's own lock is that crate's file, and `more` holds it
     // where the crate is beside the change's (`own.rs`).
     let manifest = |file: &str| super::text_at(repo, main, file).ok();
     let unheld = since.iter().filter(|file| {
         let kind = Path::new(file).extension();
         let lock = kind.is_some_and(|kind| kind.eq_ignore_ascii_case("lock"));
-        let flakes = file.as_str() == "flake.nix" || MODULE_LISTS.contains(&file.as_str());
+        let flakes = file.as_str() == "flake.nix" || BESIDE_THE_FLAKE.contains(&file.as_str());
         flakes || (lock && !own::one_crates(file, &manifest))
     });
     let unheld: Vec<String> = unheld.cloned().collect();
@@ -598,4 +599,4 @@ pub(super) fn asked_at(
 }
 
 #[cfg(test)]
-mod tests;
+pub(super) mod tests;

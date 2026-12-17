@@ -181,7 +181,10 @@ of such an install and reads the sealed host through its inspector:
 a snapshot of its heap names no script of a replaced version held but
 the modules node loaded itself, one copy of mesh-workflow's teller and
 timer still runs and no old copy's folder mirror keeps its clock, so
-each old runtime lets its copy of the harness go. It counts what is
+each old runtime lets its copy of the harness go. A kept mirror shows
+only for a minute from its last ask, so the run says how long after
+each reload it read them, and that it judged nothing of them where
+that was a minute or more. It counts what is
 held and waits on that count: the heap's size, which a machine's load
 moves by megabytes with nothing kept, is said and judges nothing.
 
@@ -431,6 +434,17 @@ lets by is a case only Linux can run, written with `itOnlyOn("linux",
 Linux's /proc are listed as let by, and the run proves the rest. On
 Linux, where merges are gated, nothing is let by.
 
+A run that leaves a process of its own running fails too, though every
+case passed: once all have ended the reporter reads /proc for each
+process whose environment names a folder of the run's, its temp folder
+or a sealed home under it, and that no longer hangs from the runner
+(support/left-behind.ts), waits ten seconds for what a killed host
+started to go, and names what is left by pid, parent, HOME and command.
+On 17 December 2026 the take-up a `/host` case started stood on a run
+machine for 57 minutes after its gate passed, and held the machine up.
+A case that starts something on its own ends it before its seal goes,
+as the `/host` cases end their take-ups (support/take-ups.ts).
+
 A cloud room's merge gate has `pnpm test:host` ask a failed case once
 more in the same run (`PI_HOST_ASKS_TWICE=1`, read as
 `HOST_CASE_RETRIES` in vitest.config.ts), since a timing case that
@@ -490,4 +504,5 @@ without it the check skips, or fails under `pnpm test:host`, saying so.
   collection says it took off, read from its line, with the falls
   child.test.ts holds it to; the gate's reporter, failing a run in
   which any case skipped; and, in `held/`, what a reloaded host still
-  holds of the versions it replaced, counted from a heap snapshot.
+  holds of the versions it replaced, counted from a heap snapshot, and
+  what a reading of its folder mirrors is said as.

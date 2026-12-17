@@ -15,6 +15,20 @@
  * can't be told or words to say first, keeps its screen rather than
  * run without them.
  *
+ * The tender is handed the way back as it starts ({@link plainPi}):
+ * this pi's own program and the flags that say which model it runs,
+ * to become on the session's log once the session leaves its host for
+ * plain pi, and the variables that pi starts without.
+ *
+ * A start its node says has no person keeps its screen too. Under a host
+ * a session is read as one with a person (lib/internal/session/
+ * no-person.ts), since the hold its process runs in is the host's, so
+ * every ask, gate and chime of such a start would wait there on
+ * nobody. Here, in its own hold, it learns the node's word as any start
+ * does and refuses each road to a person. The asking is of the worker
+ * socket its machine names, and of nobody where it names none: a
+ * machine made for the person starts no session without one.
+ *
  * A pi started again on a log (`--session FILE`), as a hold's restart
  * is, tends the conversation its host already holds on that log, or has
  * the host adopt the log first.
@@ -45,7 +59,11 @@ import {
 	replaceInPlace,
 	runnable,
 } from "../../../lib/internal/process/replace-in-place.ts";
-import { carriedEnvironment } from "../../../lib/internal/session/carried-environment.ts";
+import {
+	carriedEnvironment,
+	leftBehind,
+} from "../../../lib/internal/session/carried-environment.ts";
+import { restartCommand } from "../../../lib/internal/session/park.ts";
 import {
 	asksNoScreen,
 	SCREEN_VARIABLE,
@@ -56,6 +74,8 @@ import {
 	hostProtocol,
 } from "../../../lib/mesh/host-control.ts";
 import { nodeSocket } from "../../../lib/mesh/node.ts";
+import { startUnattended } from "../../../lib/mesh/started-own.ts";
+import { workerSocket } from "../../../lib/mesh/worker-socket.ts";
 import { isThinkingLevel } from "../../../lib/thinking/index.ts";
 import { type ControlCall, OPEN_PATIENCE_MS } from "../verbs/spawn-host.ts";
 import { flagValue, modelOf } from "./launched-spawn.ts";
@@ -84,6 +104,12 @@ export interface NoScreenFacts {
 	/** Why this process can't become its tender, or nothing when it can. */
 	readonly irreplaceable: () => string | undefined;
 	readonly call?: ControlCall;
+	/**
+	 * Whether the node at a worker socket says this start has no person,
+	 * or nothing where it gave no answer; the node itself is asked where
+	 * this is left out.
+	 */
+	readonly noPerson?: (socket: string) => Promise<boolean | undefined>;
 }
 
 /** Where a start with no screen went. */
@@ -142,6 +168,24 @@ function messageOf(error: unknown): string {
 }
 
 /**
+ * Why the start `facts` tell of can't run under a host for want of a
+ * person, or nothing where its node says it has one or its machine
+ * names no worker socket to ask at. A node that gives no answer has
+ * not said a person is there, so that start keeps its screen too.
+ */
+async function personless(facts: NoScreenFacts): Promise<string | undefined> {
+	const socket = workerSocket({ ...facts.env });
+	if (socket === undefined) return undefined;
+	const none = await (facts.noPerson ?? startUnattended)(socket).catch(
+		() => undefined,
+	);
+	if (none === false) return undefined;
+	return none
+		? "its node says it was started with no person, and its host would run it as a session with one, so what it asked there would wait on nobody"
+		: "its node gave no answer on whether it was started with no person, and its host would run it as a session with one";
+}
+
+/**
  * Hand the start `facts` tell of to its realm's background host, when
  * it asks for no screen and is the pi a hold runs for its person.
  */
@@ -162,6 +206,13 @@ export async function startWithNoScreen(
 	const fixed = facts.irreplaceable();
 	if (fixed)
 		return kept(`this pi can't leave a tender in its place (${fixed})`);
+	const dropped = leftBehind({ ...env });
+	if (dropped !== undefined)
+		return kept(
+			`its ${dropped} is set to more than a plain word, which its host is never handed, so it would run there without it`,
+		);
+	const nobody = await personless(facts);
+	if (nobody) return kept(nobody);
 	let key: string;
 	let socket: string;
 	try {
@@ -275,24 +326,67 @@ function irreplaceable(): string | undefined {
 }
 
 /**
+ * The variables the pi a tender becomes starts without: what asked for
+ * no screen, the session its first pi named, and what the first start
+ * alone was given. This pi hands over before it takes those out of its
+ * environment (lib/core/session/env.ts) and its host was told them, so
+ * a pi started with them would say the session's first words again.
+ */
+const LEFT_BY_PLAIN = [
+	SCREEN_VARIABLE,
+	"PI_SESSION_FILE",
+	"PI_SESSION_ID",
+	"QUEST_WORKFLOW_AUTOLOAD_ID",
+	"QUEST_WORKFLOW_FIRST_WORDS",
+	"QUEST_WORKFLOW_FIRST_TEXT",
+	"QUEST_WORKFLOW_SPROUT",
+	"QUEST_WORKFLOW_ORCHESTRATE",
+];
+
+/**
+ * The pi a tender becomes once its session leaves its host for plain
+ * pi, as node is told it: what node itself was started with, this pi's
+ * program, and the flags that say which model it runs. It names no
+ * log, since the host names the session's as it leaves: a session may
+ * have become another since.
+ */
+export function plainPi(
+	argv: readonly string[] = process.argv,
+	execArgv: readonly string[] = process.execArgv,
+): string[] {
+	const [, script, ...args] = argv;
+	if (script === undefined) return [];
+	// Past the program, `--session` and the log, which are named anew.
+	return [...execArgv, script, ...restartCommand("", args, "").slice(3)];
+}
+
+/**
  * What the tender of `sessionId` at the host on `socket` is started
- * with: the host's socket, the session, and this machine's node's
- * socket where `env` names a realm, so the tender tells the node which
- * session its hold tends. With no realm the node is told nothing, and
- * names no hold for the session.
+ * with: the host's socket, the session, and the socket this machine's
+ * node takes a tender's word at, so the tender tells the node which
+ * session its hold tends. That is the worker socket where `env` names
+ * one, since a session there reaches its node no other way, and else
+ * the node's own where `env` names a realm. With neither the node is
+ * told nothing, and names no hold for the session. Where `plain` names
+ * the pi to become ({@link plainPi}), it follows a `--`, behind the
+ * variables that pi starts without.
  */
 export function tenderArguments(
 	socket: string,
 	sessionId: string,
 	env: NodeJS.ProcessEnv = process.env,
+	plain: readonly string[] = [],
 ): string[] {
-	const node = nodeSocket(env);
+	const node = workerSocket(env) ?? nodeSocket(env);
 	return [
 		"--socket",
 		socket,
 		"--session",
 		sessionId,
 		...(node === undefined ? [] : ["--node", node]),
+		...(plain.length === 0
+			? []
+			: ["--without", LEFT_BY_PLAIN.join(","), "--", ...plain]),
 	];
 }
 
@@ -303,7 +397,11 @@ export function tenderArguments(
  */
 function leaveTender(socket: string, sessionId: string): void {
 	process.once("exit", () => {
-		const argv = [TENDER_QUIET, TENDER, ...tenderArguments(socket, sessionId)];
+		const argv = [
+			TENDER_QUIET,
+			TENDER,
+			...tenderArguments(socket, sessionId, process.env, plainPi()),
+		];
 		const { NODE_OPTIONS: _, ...env } = process.env;
 		// Node calls execve experimental and would print so in the hold.
 		process.removeAllListeners("warning");

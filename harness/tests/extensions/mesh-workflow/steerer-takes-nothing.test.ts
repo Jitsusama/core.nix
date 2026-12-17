@@ -14,7 +14,8 @@ import { createSteerer } from "../../../extensions/mesh-workflow/peer/steerer.ts
 import {
 	ANSWER_CARRIED,
 	ANSWER_NOT_TAKEN,
-} from "../../../extensions/mesh-workflow/steer.ts";
+	createTalks,
+} from "../../../extensions/mesh-workflow/talks.ts";
 import { PERSON_TALKED } from "../../../lib/internal/priority/typed.ts";
 import {
 	letIn,
@@ -105,6 +106,43 @@ async function talkedTo(one: ReturnType<typeof sessionTaking>) {
 	one.m.steering?.stop();
 	return root;
 }
+
+describe("an answer a worker's node didn't vouch for", () => {
+	// A link whose node says it laid none, and one asked again in vain.
+	it.each(["nothing", "unanswered"] as const)(
+		"read %s, is said under its talk to have failed and to wait still, and told to the session as not taken",
+		async (kind) => {
+			const one = sessionTaking();
+			Object.assign(one.m, {
+				env: {},
+				workerLink: { steered: async () => ({ kind }) },
+				talks: createTalks({ session: () => SESSION }),
+			});
+			Object.assign(one.m.pi, { appendEntry: () => undefined });
+			const root = mkdtempSync(join(tmpdir(), "steerer-back-"));
+			roots.push(root);
+			const inbox = inboxOf(root, ADDRESS);
+			mkdirSync(inbox, { recursive: true });
+			const pick = { act: "answer", from: "joel", want: "blocked:1" };
+			writeFileSync(
+				join(inbox, "1-a.json"),
+				JSON.stringify({ ...pick, value: "Posted", id: "a1" }),
+			);
+
+			createSteerer(one.m).steer(root);
+			one.start();
+			await one.m.steering?.look();
+			one.m.steering?.stop();
+
+			const said = talkEvents(inbox, "a1");
+			expect(said.map(({ stage }) => stage)).toEqual(["failed"]);
+			expect(said[0]?.why).toMatch(/still waits, so answer it again/);
+			expect(one.sent.join("\n")).toMatch(
+				/An answer to what this session asked of its person lay.*not taken\./,
+			);
+		},
+	);
+});
 
 describe("a talk sent to a session that takes nothing here", () => {
 	it("is said to have failed, with what the session says of itself, and handed on as nothing", async () => {

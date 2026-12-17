@@ -955,15 +955,15 @@ mod tests {
         let row = |own: Machine| {
             serde_json::to_value(of(&read(&[own], &[], now()), "tern")).expect("a row")
         };
-        let said = row(lacking(&["delta"]));
+        let said = row(lacking(&["atoll"]));
         assert_eq!(
             (&said["refuses"], &said["refuses_by"], &said["takes_runs"]),
             (
                 &json!(
-                    "its own record says a session there would lack delta (key lacks-delta); \
+                    "its own record says a session there would lack atoll (key lacks-atoll); \
                      no run is kept off"
                 ),
-                &json!("lacks-delta"),
+                &json!("lacks-atoll"),
                 &json!(true)
             ),
             "the why is kept whole, and the row says runs still go there"
@@ -983,7 +983,7 @@ mod tests {
             effect: Effect::Never,
             why: "its keeper keeps work off it".to_owned(),
         };
-        let mut held = lacking(&["delta"]);
+        let mut held = lacking(&["atoll"]);
         held.declared.get_or_insert_with(Default::default).taints = vec![taint("key-held")];
         let said = row(held);
         assert_eq!(
@@ -997,11 +997,11 @@ mod tests {
         declares
             .declared
             .get_or_insert_with(Default::default)
-            .taints = vec![taint("lacks-delta")];
+            .taints = vec![taint("lacks-atoll")];
         let said = row(declares);
         assert_eq!(
             (&said["refuses_by"], said.get("takes_runs")),
-            (&json!("lacks-delta"), None),
+            (&json!("lacks-atoll"), None),
             "a taint declared under a room's key keeps runs off as any does"
         );
         assert!(
@@ -1018,7 +1018,7 @@ mod tests {
     #[test]
     fn a_row_read_back_says_of_runs_what_it_said() {
         let mut own = machine("tern", 16, 64, 40, 4.6, 20);
-        own.room.as_mut().expect("a room").lacks = Some(vec!["delta".to_owned()]);
+        own.room.as_mut().expect("a room").lacks = Some(vec!["atoll".to_owned()]);
         let reading = read(&[own, machine("gull", 16, 64, 40, 4.6, 20)], &[], now());
         let kept = serde_json::to_string(&reading).expect("a reading kept");
         let back: Reading = serde_json::from_str(&kept).expect("a reading read back");
@@ -1701,35 +1701,29 @@ mod tests {
         assert_eq!(again, reading, "and a line kept of it reads back as it was");
     }
 
+    // A presence may say who leads its session. What a reading says
+    // it would move reads no such word: the session idle longest
+    // goes, whoever says it leads them.
     #[test]
-    fn the_session_it_would_move_is_idle_and_leads_no_other() {
-        let moved =
-            |sessions: &[Session]| would_move(&read(&osprey_over(), sessions, now()), "osprey");
+    fn the_session_it_would_move_is_idle_longest_whoever_says_it_leads_them() {
         let waits = [
             waiting("B", "osprey", "23:10"),
             waiting("C", "osprey", "22:50"),
         ];
         let mut lane = session("L", "kestrel", "busy");
         lane.orchestrated_by = Some("c".to_owned());
-        let led = |lane: &Session| [waits.as_slice(), std::slice::from_ref(lane)].concat();
+        let sessions = [waits.as_slice(), std::slice::from_ref(&lane)].concat();
         assert_eq!(
-            moved(&led(&lane)),
-            json!({"session": "B", "to": "kestrel"}),
-            "C leads a lane that runs, so it stays"
-        );
-        lane.state = State::Ended;
-        assert_eq!(
-            moved(&led(&lane)),
+            would_move(&read(&osprey_over(), &sessions, now()), "osprey"),
             json!({"session": "C", "to": "kestrel"}),
-            "a lane that has ended is led by nobody"
+            "C waited longest, and a lane's word that C leads it keeps it nowhere"
         );
-        let mut own = waiting("C", "osprey", "22:50");
-        own.orchestrated_by = Some("C".to_owned());
-        assert_eq!(
-            moved(&[waiting("B", "osprey", "23:10"), own]),
-            json!({"session": "C", "to": "kestrel"}),
-            "and one naming itself leads nobody"
-        );
+    }
+
+    #[test]
+    fn the_session_it_would_move_is_idle_longest() {
+        let moved =
+            |sessions: &[Session]| would_move(&read(&osprey_over(), sessions, now()), "osprey");
         assert_eq!(
             moved(&[waiting("B", "osprey", ""), waiting("C", "osprey", "23:30")]),
             json!({"session": "C", "to": "kestrel"}),

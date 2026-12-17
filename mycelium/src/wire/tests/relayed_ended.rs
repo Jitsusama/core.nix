@@ -6,14 +6,14 @@ use serde_json::{Value, json};
 use crate::wire::{Request, Response};
 
 /// `said` read as an ask and written back.
-fn asked_back(said: &Value) -> Value {
+pub(super) fn asked_back(said: &Value) -> Value {
     let read: Request = serde_json::from_value(said.clone())
         .unwrap_or_else(|error| panic!("wanted {said} to read as an ask: {error}"));
     serde_json::to_value(read).expect("an ask is JSON")
 }
 
 /// `said` read as an answer and written back.
-fn answered_back(said: &Value) -> Value {
+pub(super) fn answered_back(said: &Value) -> Value {
     let read: Response = serde_json::from_value(said.clone())
         .unwrap_or_else(|error| panic!("wanted {said} to read as an answer: {error}"));
     serde_json::to_value(read).expect("an answer is JSON")

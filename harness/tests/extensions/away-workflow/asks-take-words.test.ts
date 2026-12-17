@@ -147,6 +147,9 @@ describe("a question said over the one that stands, with no line of theirs betwe
 		const id = wantId("question", since);
 
 		expect(all.answer?.(id, { other: "yes" }, first), "the first").toBe(false);
+		expect(all.answer?.(id, { other: "yes" }), "naming neither").toBe(
+			"unnamed",
+		);
 		expect(all.answer?.(id, { other: "north" }, count()), "the other").toBe(
 			LINE,
 		);
@@ -158,18 +161,20 @@ describe("a question said over the one that stands, with no line of theirs betwe
 	])(
 		"is the asking it was where it is the same ask %s: its count kept",
 		(_how, again) => {
-			const { wants, heard, logged, count } = session();
+			const { wants, all, heard, logged, count } = session();
 			wants.say("question", FIRST, AT);
 			const first = count();
 
 			wants.say("question", again, LATER, undefined, false, false, {
 				parts: { holdsUp: "the release" },
 			});
+			const id = wantId("question", since);
 
 			const parts = { holdsUp: "the release" };
 			expect(heard.at(-1)).toMatchObject({ said: again, since, parts });
 			expect(count(), "the count it says").toBe(first);
 			expect(logged).toEqual([]);
+			expect(all.answer?.(id, { other: "yes" }), "naming none").toBe(LINE);
 		},
 	);
 

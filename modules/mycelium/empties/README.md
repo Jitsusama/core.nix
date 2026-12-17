@@ -20,14 +20,16 @@ ends 78.
 | `ends.sh`       | its part that counts what a run did and says its last    |
 |                 | lines                                                    |
 | `carries.sh`    | its part that asks a carry and looks at those out at     |
-|                 | once, each beside the others, until each came in         |
+|                 | once, each beside the others, until each came in, and at |
+|                 | one refused whose order stands until it went or lapsed   |
 | `a-quest.sh`    | its part that takes the sessions of one quest as the one |
 |                 | carry the node makes of them: those gathered, what is    |
 |                 | said and kept of each, and a carry made in part          |
 | `laid-late.sh`  | its part that, as a run starts, ends the rows kept of a  |
 |                 | scratch its session's own pi laid since                  |
 | `cordons.sh`    | its part that cordons the machine left before anything   |
-|                 | is asked of it, and lifts that where a run is called off |
+|                 | is asked of it, lifts that where a run is called off,    |
+|                 | and takes back an order that stands                      |
 | `checks.nix`    | the check that runs the program's cases                  |
 | `package.nix`   | the program built as a command, with what it runs        |
 
@@ -44,9 +46,11 @@ has out at once, `../tests/empties-a-machine-together.sh` to how it
 moves the sessions of one quest together,
 `../tests/empties-a-machine-refused.sh` to what it says of a carry that
 failed at a step, `../tests/empties-a-machine-laid-late.sh` to what
-it makes of a scratch laid late and
+it makes of a scratch laid late,
 `../tests/empties-a-machine-cordons.sh` to how it cordons the machine
-left, each on
+left, `../tests/empties-a-machine-stands.sh` to what it makes of an
+order that stands and `../tests/empties-a-machine-ended.sh` to what it
+makes of a session whose quest ended, each on
 `../tests/empties-a-machine-kit.sh` with a stand-in `mycelium`,
 `../tests/a-node-an-emptying-asks.sh`, and all run in turn by
 `../tests/empties-a-machine-cases.sh`, and
@@ -58,8 +62,8 @@ No machine's configuration takes the command: whoever runs it builds
 
 For each session: `mycelium share QUEST --to MACHINE
 --for-a-session --wait` gives the quest to the landing machine, `mycelium
-carry QUEST --to MACHINE --why WORDS` asks the carry, which costs the
-session no turn, and `mycelium sessions -o json` is read each second for
+carry QUEST --to MACHINE --why WORDS --stands 1200` asks the carry, which
+costs the session no turn, and `mycelium sessions -o json` is read each second for
 two minutes, then each five seconds, once a look for every carry out,
 until the session stands on the landing machine and on no other. Where a
 folder of arrivals is named, the arrival's file must say it came whole, in a
@@ -109,6 +113,15 @@ standing on the landing machine by then. A carry whose answer names an
 address the run asked no carry of stops the asking, since nothing here
 reads that one back.
 
+A quest that ended is shared no longer by the machine that asks, so its
+giving ends saying so, in its answer's own word (`reason`, `ended`), and
+it is given to no machine. Its session isn't passed over: the carry is
+asked with no gift, which the machine left makes on its own word, and the
+session is read back by the list alone and counted so, since no arrival's
+file comes of a quest shared no longer. One not read on the landing
+machine stops the run at 1 as any carry not read back does. A giving that
+fails for any other reason passes its session over.
+
 ## What Bars a Release
 
 Whether the machine left may be let go is said by what stayed on it, never
@@ -137,6 +150,12 @@ between. A release is decided from that file, runs later.
   scratch is what an older harness writes, and what a session with no
   scratch to bring leaves too, so it is read as neither. A whole scratch
   is no path, and is counted apart from the paths.
+- **A quest that ended keeps no row once its session landed.** Its end
+  takes its scratch away where it ended, so none was there to stay, and a
+  row a person must end would keep the machine from a release for nothing.
+  Until the list has the session on the landing machine its own file on
+  the machine left is the only copy: one not read there is kept whole, as
+  any session not read back.
 - **A why it writes opens with a word of its own.** `stayed:` before what
   an arrival's file or this program says of a path, `not told:` where
   nothing says what stayed. A path's why is a session's words, and so can
@@ -300,6 +319,36 @@ between. A release is decided from that file, runs later.
   time and never reach those after them. A session is asked once a time
   round, and thirty times in thirty minutes at the most by every run of
   one state folder.
+- **It lets a refused order stand.** Each carry is asked with how long
+  its order stands, twenty minutes (`--stands 1200`). Where the node's
+  answer says until when it does (`standsUntil`), a session that refuses
+  keeps the order and goes once nothing holds it, so the run asks it no
+  other while the order stands, by this machine's clock from the asking:
+  the carry is out no longer, another is asked in its place, and the
+  session is said passed over once and looked at beside the carries out,
+  and each five seconds of the minute between two times round, until it
+  stands on the landing machine, read back as any carry is. While it
+  still says it refused, each look judges it again from the list that
+  look read, as it was judged before its asking. One it passes over now
+  is said so, and the order of its quest is taken back then: so is one
+  that put a question to the person since, where the landing machine
+  doesn't say it lays that again. Known wrong: one that took the order
+  up is judged no more and leaves all the same, and no look is made
+  while the run gives a quest, two minutes at the most, so a question
+  put to the person in that time goes unjudged. One whose time passed is
+  said to have refused and is asked anew as the run next goes round. An
+  order that still stands as the run ends is taken back
+  (`mycelium carry QUEST --to MACHINE --withdrawn`), a quest once, so no
+  session leaves for a run that ended; what the node answered is said, and
+  a taking back it refuses ends nothing, since the order lapses at its
+  time. A node whose answer says no time spends its order by a refusal:
+  its session is asked each time round, and nothing is taken back. The
+  program asks the `mycelium` of the machine it runs on, which may be
+  from before these words. One that ends on its own usage at `--stands`
+  is said once to take no such word, and that carry and each after it
+  are asked without it, so a refusal spends the order as the sentence
+  before says. One that takes no `--withdrawn` takes nothing back,
+  which is said.
 - **It has no more carries out than the node keeps turns for.** The node
   keeps a turn of two machines for each carry until it sees that carry's
   session, an hour at the most, as many turns as it says and an older node
@@ -374,7 +423,12 @@ between. A release is decided from that file, runs later.
   and one whose landing machine isn't fit cordon nothing. The cordon stays
   when the run ends, whatever it moved: only `--calls-off`, with `--from`
   and `--cordons` alone, lifts it, by the machine's act `uncordon` and by
-  taking this program's own line away, no other's.
+  taking this program's own line away, no other's. Called off, the machine
+  keeps its sessions, so the run then takes back the order of each quest
+  with a session on it, to each machine its own lines named as emptied
+  onto, read before they are taken away. It says what the node answered of
+  each and ends 0 whatever that was: a list it can't read or a taking back
+  refused leaves an order to lapse at its time.
 - **It stops and ends no machine, and looks at no tree.** A tree
   of no living session may hold work that was never pushed, so a machine it
   emptied of sessions is not thereby safe to delete.

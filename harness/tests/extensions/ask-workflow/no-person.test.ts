@@ -3,9 +3,7 @@
  * recommends, with nothing taken as decided.
  */
 
-import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import ask from "../../../extensions/ask-workflow/index.ts";
 import {
 	comeBack,
 	goAway,
@@ -16,16 +14,7 @@ import {
 	learnNoPerson,
 	NO_PERSON,
 } from "../../../lib/internal/session/no-person.ts";
-
-interface Tool {
-	execute: (
-		id: string,
-		params: unknown,
-		signal: undefined,
-		onUpdate: undefined,
-		ctx: unknown,
-	) => Promise<{ content: { type: string; text: string }[] }>;
-}
+import { askedOf } from "./asked.ts";
 
 const QUESTION = {
 	id: "scope",
@@ -37,24 +26,9 @@ const QUESTION = {
 	],
 };
 
-async function asked(hasUI: boolean): Promise<string> {
-	let tool: Tool | undefined;
-	const pi = {
-		on: () => undefined,
-		registerTool: (definition: Tool) => {
-			tool = definition;
-		},
-	};
-	ask(pi as unknown as ExtensionAPI);
-	const result = await tool?.execute(
-		"t1",
-		{ questions: [QUESTION] },
-		undefined,
-		undefined,
-		{ hasUI },
-	);
-	return result?.content[0]?.text ?? "";
-}
+/** What `ask` answers for the one question, at a window or with none. */
+const asked = (hasUI: boolean): Promise<string> =>
+	askedOf([QUESTION], { hasUI });
 
 beforeEach(async () => {
 	resetAway();

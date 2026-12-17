@@ -609,7 +609,7 @@ pub(crate) mod tests {
             {"ts": "1730300001.500000", "subtype": "thread_broadcast", "user": "U7",
              "thread_ts": "1730200000.000100", "text": "a reply sent to the channel too"},
             {"ts": "1730300000.900000", "subtype": "bot_message", "username": "deploys",
-             "bot_profile": {"name": "Merge Garden"}, "text": "merged"},
+             "bot_profile": {"name": "Wharf Keeper"}, "text": "merged"},
             {"ts": "1730300000.000100", "user": "U7", "text": "read already"},
             {"ts": "1730300000.500000", "user": "U7", "text": "  "}
         ]});
@@ -621,7 +621,7 @@ pub(crate) mod tests {
                 Unread {
                     ts: "1730300000.900000".to_owned(),
                     user: String::new(),
-                    by: "Merge Garden".to_owned(),
+                    by: "Wharf Keeper".to_owned(),
                     text: "merged".to_owned(),
                 },
                 Unread {

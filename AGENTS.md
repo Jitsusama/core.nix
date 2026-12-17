@@ -10,7 +10,7 @@ no framework, and nothing found by scanning the file tree.
 | Path                | Holds                                                     |
 | ------------------- | --------------------------------------------------------- |
 | `flake.nix`         | the index: every module, role and input, by module system |
-| `home-modules.nix`, `darwin-modules.nix`, `nixos-modules.nix` | the lists `flake.nix` reads: a module system's modules, roles and hardware |
+| `home-modules.nix`, `darwin-modules.nix`, `nixos-modules.nix`, `lib-outputs.nix` | what `flake.nix` reads: a module system's modules, roles and hardware, and `lib` |
 | `modules/<tool>/`   | one tool: a module per system, its config files, checks   |
 | `roles/<role>/`     | what a machine is for: imports only, one file per system  |
 | `hardware/<model>/` | one machine model's needs, and the kernel it runs         |
@@ -140,13 +140,12 @@ main, the same checks are built once more there first, under that limit anew
 (`tools/merge-net/src/ready/merged/again.rs`). Where a builder fails at main too, each
 check is built alone there, fifteen minutes at most over all of them, and a head
 that fails only what main fails, and the same way, merges with main's red named:
-main's own red holds no head. Where the merge fails for a held count alone, it builds
-there twice more under that limit, and the count's check once at the main the head's gate
-was joined on where this machine never built it, fifteen minutes at most
-(`tools/merge-net/src/ready/merged/held/fits.rs`). On a Mac it builds none of them, says so,
-and the head passes unweighed. On any machine, a `merge-net` older than the one
-origin's main builds, asked of a head main doesn't hold yet, first builds main's and hands
-it the ask
+main's own red holds no head. Where the merge fails for a held count the head raises, it
+is refused with its rise and that main's room (`tools/merge-net/src/ready/merged/held.rs`),
+the count's check built at main first, fifteen minutes at most, where it never was. On a Mac it
+builds none of them, says so, and the head passes unweighed. On any machine, a
+`merge-net` older than the one origin's main builds, asked of a head main doesn't hold
+yet, first builds main's and hands it the ask
 (`tools/merge-net/src/ready/handed.rs`): one crate, in seconds where the store
 holds it and minutes where it doesn't, stopped at fifteen, again where main moves
 merge-net under the ask, four times at the most, and only in a checkout

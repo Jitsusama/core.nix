@@ -160,12 +160,14 @@ import {
 	rolledFrom,
 } from "../../lib/internal/session/rollover.ts";
 import { onTurnEnd } from "../../lib/internal/session/turn-end.ts";
+import { registerAsItGoes } from "./as-it-goes.ts";
+import { askAtSettle } from "./at-settle.ts";
 import { ceilingTokens } from "./context-ceiling.ts";
 import { conversationProvider } from "./conversation.ts";
 import { registerFirstHead } from "./head.ts";
 import { registerCompactionHost } from "./host.ts";
 import { idleTimer } from "./idle.ts";
-import { lastEndOfKept, registerLastEnd } from "./last-end.ts";
+import { lastEndOfKept } from "./last-end.ts";
 import {
 	compactionFailureNotice,
 	compactionNotice,
@@ -174,7 +176,7 @@ import {
 import { piSummaryProvider } from "./pi-summary.ts";
 import { registerCompactionStatus } from "./status.ts";
 import { registerStillMoments } from "./still.ts";
-import { registerThinkingTrim } from "./trim.ts";
+import { cacheWriteOf, didNotComplete, overheadOf } from "./turn-read.ts";
 import { registerWarming } from "./warming.ts";
 
 /** Modes whose runs continue after a compaction and can be resumed. */
@@ -411,39 +413,6 @@ function pricesOf(ctx: ExtensionContext): CompactionPrices | undefined {
 	};
 }
 
-/** What a turn cost beyond its cache reads, from its usage, if it says. */
-function overheadOf(message: unknown): number | null {
-	const usage = (
-		message as { usage?: { cost?: { total?: unknown; cacheRead?: unknown } } }
-	)?.usage;
-	const cost = usage?.cost;
-	if (typeof cost?.total !== "number") return null;
-	return Math.max(
-		0,
-		cost.total - (typeof cost.cacheRead === "number" ? cost.cacheRead : 0),
-	);
-}
-
-/**
- * Whether a turn ended without completing, by pi's outcome where it
- * gives one and by the assistant message's stop reason where it does
- * not.
- */
-function didNotComplete(event: {
-	readonly message: unknown;
-	readonly outcome?: string;
-}): boolean {
-	if (event.outcome === "error" || event.outcome === "aborted") return true;
-	const stopReason = (event.message as { stopReason?: unknown })?.stopReason;
-	return stopReason === "error" || stopReason === "aborted";
-}
-
-function cacheWriteOf(message: unknown): number | null {
-	const written = (message as { usage?: { cacheWrite?: unknown } })?.usage
-		?.cacheWrite;
-	return typeof written === "number" ? written : null;
-}
-
 /**
  * Carry the session's first prompt into a fresh log, so the trigger
  * there still knows the fixed overhead its first turn paid.
@@ -487,8 +456,7 @@ export default function compactionWorkflow(pi: ExtensionAPI) {
 
 	// First of all, so the summary written from the cached conversation
 	// and a warm both send the request as it went.
-	registerThinkingTrim(pi);
-	registerLastEnd(pi);
+	registerAsItGoes(pi);
 	const conversation = conversationProvider(pi, { taken: lastEndOfKept });
 	const host = registerCompactionHost(pi, {
 		providers: [conversation, piSummaryProvider(pi)],
@@ -917,6 +885,20 @@ export default function compactionWorkflow(pi: ExtensionAPI) {
 		if (enabled() && RESUMABLE_MODES.has(ctx.mode)) idle.start(ctx);
 	});
 
+	// What a run's last turn finds due waits for the run to settle, and
+	// for half a second more, as a run for waiting messages does: a
+	// prompt sent as the run settles isn't busy yet (at-settle.ts).
+	const askDue = askAtSettle(pi, {
+		now: (ctx, tokens, resume) => compactNow(ctx, tokens, resume),
+		rested: (ctx, since, then) => {
+			const look = () => {
+				if (!compacting && runPromptAt < since) then();
+			};
+			const once = { firstLookMs: WAITING_SETTLES_MS, busy: () => {} };
+			whenIdle(ctx, look, once, since);
+		},
+	});
+
 	onTurnEnd(pi, async (event, ctx) => {
 		if (!enabled() || !RESUMABLE_MODES.has(ctx.mode)) return;
 		if (didNotComplete(event)) return;
@@ -958,7 +940,7 @@ export default function compactionWorkflow(pi: ExtensionAPI) {
 		// as a try ahead that failed, and to the spot only once the
 		// shorter one written in its place is outgrown too.
 		if (host.state() === "ready" && !host.failOutgrown(ctx, tokens)) {
-			compactNow(ctx, tokens, resume);
+			askDue(ctx, tokens, resume, event.endsRun);
 			return;
 		}
 
@@ -1011,6 +993,6 @@ export default function compactionWorkflow(pi: ExtensionAPI) {
 				: { ahead: false as const, reason: prepared.reason };
 			ctx.ui.notify(compactionNotice(tokens, decision, timing), "info");
 		}
-		if (!prepared.ok) compactNow(ctx, tokens, resume);
+		if (!prepared.ok) askDue(ctx, tokens, resume, event.endsRun);
 	});
 }

@@ -169,7 +169,7 @@ async function standsDated(
 /**
  * Whether a tree is already cut for this change, cutting nothing.
  *
- * Attaching a change must not build a tree. A World tree costs
+ * Attaching a change must not build a tree. A heavy tree costs
  * minutes, and most of the time only the diff is wanted, so paying
  * for one at attach time bills every reader for what few of them
  * need. What attaching can do is say where things stand and name the

@@ -43,7 +43,7 @@
 }:
 runCommandLocal name { } ''
   ${lib.getExe bash} ${./every-module-says-whose-it-is.sh} ${lib.getExe python3} \
-    ${./every-module-says-whose-it-is.py} ${src} \
+    ${./every-module-says-whose-it-is.py} ${import ./as-stored.nix src} \
     ${writeText "settings.json" (
       builtins.toJSON {
         inherit

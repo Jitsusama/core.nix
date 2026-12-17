@@ -19,6 +19,12 @@
  * may be live on another machine, or back in a moment, and a second
  * cell beside it would split the needs about its work. Nor does an fyi.
  *
+ * A cell a presence lists takes no need where it is parked and sent
+ * nothing in the last day, or its presence says its hypha is sealed
+ * (lib/mesh/need-passes-by.ts): it is passed by as an ended cell is,
+ * said to its asker as at rest, never as ended, and not woken. A need
+ * only such cells work on starts a cell as one no cell works on does.
+ *
  * A need sent says what it is on its message (lib/mesh/need-onward.ts),
  * so the cell found for it by shared words can say it is no work of its
  * own, and its asker's harness sends it on (need-sent-on.ts): routed
@@ -52,6 +58,7 @@
 import { Type } from "@sinclair/typebox";
 import { needNamed } from "../../../lib/mesh/group.ts";
 import { MOST_NOT_MINE, type NeedPut } from "../../../lib/mesh/need-onward.ts";
+import { atRest, restedCells } from "../../../lib/mesh/need-passes-by.ts";
 import {
 	LONGEST_WORD,
 	MOST_WORDS,
@@ -62,6 +69,7 @@ import {
 	saysWord,
 	wordsOf,
 } from "../../../lib/mesh/need-route.ts";
+import type { RestedCell } from "../../../lib/mesh/need-start.ts";
 import { stoppedBy } from "../../../lib/mesh/stop.ts";
 import { type Answer, answer, type Local, peers } from "./local.ts";
 import { type StartSaid, startSaid } from "./need-start.ts";
@@ -134,6 +142,8 @@ export type NeedRead =
 			readonly note?: string;
 			/** The need its message carries to the cell found for it. */
 			readonly need?: NeedPut;
+			/** The cells at rest it passed by on its way to that cell. */
+			readonly atRest?: readonly RestedCell[];
 	  }
 	| { readonly refused: Answer };
 
@@ -200,12 +210,18 @@ export async function needRead(
 		),
 	);
 	const live = new Set(standing.present.flatMap((one) => one.addresses));
+	// A cell there may still take no need: one parked that sent nothing
+	// in the last day, or on a sealed hypha, is passed by as an ended one.
+	const rest = atRest(standing.present);
 	const need = onward?.need ?? needId(asker, now);
 	const turned = onward?.passed ?? [];
 	// A cell for it, where this peer may start one: asked only of a need
 	// said with what it is about, since a text's words may be anything,
 	// and only where no listed cell works on any word of it.
-	const cellFor = async (said: string): Promise<StartSaid | undefined> => {
+	const cellFor = async (
+		said: string,
+		past: readonly RestedCell[] = [],
+	): Promise<StartSaid | undefined> => {
 		if (at.startForNeed === undefined || fromText) return undefined;
 		if (!STARTS_A_CELL.has(params.intent)) return undefined;
 		const came = await at.startForNeed({
@@ -216,6 +232,9 @@ export async function needRead(
 			text: params.text,
 			intent: params.intent,
 			at: now,
+			// The cells at rest it passed by, so the cell started reads their
+			// record first: told by the node's list, never the asker's words.
+			...(past.length > 0 ? { atRest: past } : {}),
 		});
 		return startSaid(came, asker, now);
 	};
@@ -274,6 +293,7 @@ export async function needRead(
 		},
 		(address) => live.has(address),
 		(address) => stopped.has(address),
+		rest,
 	);
 	if (found === undefined) {
 		// On 16 December the one need of 242 lost so on a cloud machine met
@@ -283,6 +303,9 @@ export async function needRead(
 		);
 	}
 	const about = saidAs(found.words, written).join(" ");
+	// A cell named as ended that a presence lists was passed by at rest.
+	const passed = (found.ended ?? []).filter((one) => live.has(one));
+	const past = restedCells(passed, standing.present);
 	// Turned away by every cell that works on it, or by as many as it is
 	// sent on past: the network was asked and it is nobody's, so it
 	// starts a cell where this peer may, and is sent to no cell more.
@@ -297,7 +320,7 @@ export async function needRead(
 		const why = `${said}, ${spent ? "as many as a need is sent on past" : "and no other cell works on a word of it"}.`;
 		const holder = await heldAlready(why);
 		if (holder !== undefined) return holder;
-		const cell = await cellFor(saidAs(words, written).join(" "));
+		const cell = await cellFor(saidAs(words, written).join(" "), past);
 		if (cell?.holds) return held(why, cell);
 		return refused(
 			`${why} It is counted as lost and passed to nobody in its place.${cell?.said ?? ""} Name the peers it is for by address. ${FIND_WHO_OWNS_IT}`,
@@ -323,7 +346,9 @@ export async function needRead(
 			true,
 		);
 	}
-	const ended = endedText(found);
+	const rested = atRestClauses(passed, rest.sealed);
+	const gone = (found.ended ?? []).filter((one) => !live.has(one));
+	const ended = `${rested.map((clause) => ` ${clause}.`).join("")}${endedText(gone)}`;
 	// On 24 November a need about "dates delivery" went by delivery alone,
 	// the dates cell having left the node, and its asker heard nothing of
 	// dates. Only when MOST_WORDS were kept may a word some cell holds
@@ -362,13 +387,28 @@ export async function needRead(
 		);
 	}
 	if (found.fit === null) {
+		// Past a cell at rest a need goes by the list of cells, so one lost
+		// with no holder gone or stopping this peer is one no cell there to
+		// take it works on, a cell that turned it away being there no more,
+		// and starts a cell as such a need does: its asker would else name
+		// the cell at rest, and wake it for what it may not hold.
+		let unstarted = "";
+		const stopping = (found.stopped ?? []).length > 0;
+		if (rested.length > 0 && gone.length === 0 && !stopping) {
+			const why = `${rested.join("; ")}, and no cell there to take it works on ${about}.`;
+			const holder = await heldAlready(why);
+			if (holder !== undefined) return holder;
+			const cell = await cellFor(saidAs(words, written).join(" "), past);
+			if (cell?.holds) return held(why, cell);
+			unstarted = cell?.said ?? "";
+		}
 		// A peer that stopped this one refuses a send, so it isn't offered.
 		const instead =
 			(found.stopped ?? []).length > 0
 				? "Name another peer it is for by address."
 				: "Name the peers it is for by address.";
 		return refused(
-			`no live cell within three ties that hears this peer works on ${about}.${unasked("lost")}${ended}${stoppedText(found)} It is counted as lost and passed to nobody in its place. ${instead} ${FIND_WHO_OWNS_IT}${await recorded()}`,
+			`no live cell within three ties that hears this peer works on ${about}.${unasked("lost")}${ended}${stoppedText(found)} It is counted as lost and passed to nobody in its place.${unstarted} ${instead} ${FIND_WHO_OWNS_IT}${await recorded()}`,
 			true,
 		);
 	}
@@ -403,6 +443,7 @@ export async function needRead(
 			by: found.by ?? [],
 			passed: turned,
 		},
+		...(past.length > 0 ? { atRest: past } : {}),
 	};
 }
 
@@ -474,9 +515,37 @@ function stoppedText(found: NeedRecord): string {
 	return ` ${stopped.join(", ")} ${one ? "works" : "work"} on it but stopped this peer, so ${one ? "it doesn't" : "they don't"} hear it.`;
 }
 
+/**
+ * Who was passed by at rest, each kind as a clause with no full stop:
+ * the cells whose hypha is `sealed`, and the others, which are parked
+ * and sent nothing in the last day (lib/mesh/need-passes-by.ts).
+ */
+function atRestClauses(
+	rested: readonly string[],
+	sealed: ReadonlySet<string>,
+): string[] {
+	const said = (cells: readonly string[], one: string, many: string) =>
+		cells.length === 0
+			? []
+			: [
+					`${cells.join(", ")} ${cells.length === 1 ? `works on it but ${one}` : `work on it but ${many}`}`,
+				];
+	return [
+		...said(
+			rested.filter((cell) => !sealed.has(cell)),
+			"is parked and sent nothing in the last day, so it was passed by and not woken",
+			"are parked and sent nothing in the last day, so they were passed by and not woken",
+		),
+		...said(
+			rested.filter((cell) => sealed.has(cell)),
+			"its hypha is sealed, so it was passed by",
+			"their hyphae are sealed, so they were passed by",
+		),
+	];
+}
+
 /** Who was passed over for having ended, as a sentence, or nothing. */
-function endedText(found: NeedRecord): string {
-	const ended = found.ended ?? [];
+function endedText(ended: readonly string[]): string {
 	if (ended.length === 0) return "";
 	return ` ${ended.join(", ")} ${ended.length === 1 ? "works" : "work"} on it but ${ended.length === 1 ? "has" : "have"} ended, so ${ended.length === 1 ? "it was" : "they were"} passed over.`;
 }

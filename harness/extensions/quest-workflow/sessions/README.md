@@ -30,6 +30,17 @@ of every session is here.
   and, on a machine with no node to ask, on its sprout's seed.
   Also whether the node may say the person asked the start, read
   as a hypha that names nobody closes.
+- `wrote-on-hypha.ts`: whether the person wrote in a session on a
+  hypha, read as it closes: the closing session's own log, then
+  the logs of the sessions its record lists.
+- `held-as-theirs.ts`: the words a held close says of why the hypha
+  is read as the person's.
+- `held-by-id.ts`: a hypha closed by id, from a session that doesn't
+  have it loaded, is held for their word as a close by its own
+  session is, and not closed where another session holds its row.
+- `put-down.ts`: a session that puts a hypha down lowers the row it
+  raised for its close, and keeps their answer where they left it
+  open.
 - `split-at-birth.ts`: the cell the first hypha a started session
   makes says it split from and when its start was counted, on its
   node's word, where a lane was handed no seed; and, where nobody's
@@ -61,7 +72,8 @@ of every session is here.
 - `left-close.ts`: what a close the person left is told, and the
   two roads their word in the session still has to it: a yes as
   their next line, and a press of the row put back for a call
-  inside a run a line of theirs began.
+  inside a run a line of theirs began; and that a yes closes only
+  what they were shown or told.
 - `far-parks-asked.ts`: what a call that seals a hypha says to the
   sessions parked on it that no wake file here reaches, and which
   hyphae a call sealed.

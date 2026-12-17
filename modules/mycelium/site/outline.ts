@@ -16,7 +16,6 @@ import { type MachineFacts, machineFacts, machineHealth, machineTrouble } from "
 import { type Figure, loadsOf } from "./loads.ts";
 import type { Now } from "./model.ts";
 import { saysOf } from "./opened.ts";
-import { described } from "./scene.ts";
 import { bySpend, cellSpendWords, restWords, shownAndRest } from "./spend.ts";
 import type { Drawn, Mark, Web } from "./web.ts";
 import { age } from "./when.ts";
@@ -25,6 +24,7 @@ import {
   builderSays,
   builderWords,
   type Cell,
+  described,
   money,
   plural,
   STANDINGS,

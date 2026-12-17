@@ -1307,18 +1307,65 @@ Provider {
     // a presence still saying it so is left out by. In memory alone, so a shell started
     // again lists such a one until its session lets it go; and by the node's word, so
     // one whose session never acted on his answer is off his list until its session
-    // says it anew.
+    // says it anew, or turns that answer back (lookTurnedBack).
     property var looksAnsweredAs: ({})
+    // The want's look each of those was answered as, by the kept look's id: what a
+    // session turning that answer back lets go of, and nothing answered as another.
+    property var looksAnsweredFor: ({})
     // Lays the looks a presence says that are want's look `one`, just answered, among
     // those kept off his list, and tells the journal each newly kept.
     function twinsAnswered(one) {
         const kept = LookStands.answeredAs(looksAnsweredAs, looksSplit, one);
         const fresh = Object.keys(kept).filter(id => looksAnsweredAs[id] !== kept[id]);
+        const answeredFor = {};
+        for (const id of Object.keys(kept))
+            answeredFor[id] = fresh.includes(id) ? one.id : looksAnsweredFor[id] ?? one.id;
+        looksAnsweredFor = answeredFor;
         looksAnsweredAs = kept;
         if (fresh.length > 0)
             console.info(`Now: answered as look ${Presented.quoted(one.id)}, `
                 + `${fresh.map(id => Presented.quoted(id)).join(", ")} is kept off his `
                 + "list while its session's presence says it as it stood");
+    }
+    // An answer of his to a look its session raised as its want, which the node had put
+    // and this held as taken, was turned back by its session since (Agents.qml's
+    // answerTurnedBack): the look is let go of, so its row stands again unanswered, with
+    // its choices, as one its session refused before the node spoke does (lookAnswered's
+    // heard). Before, it stayed held as taken until its session lowered the want or raised
+    // another under its id, so a press its session turned back read as taken (VV0WMB's
+    // ruling of 2026-12-17: nothing stays held as taken that was not). With it go the
+    // looks its presence says that were kept off his list as answered by that answer
+    // (twinsAnswered): its session lowers the want as it reads his answer, so where it
+    // then took nothing of it and went on saying the look, nothing of the ask stood on
+    // his list at all.
+    function lookTurnedBack(address, want) {
+        const id = LookWants.idOf(address, want);
+        const twins = Object.keys(looksAnsweredAs).filter(twin => looksAnsweredFor[twin] === id);
+        if (twins.length > 0) {
+            const left = Object.assign({}, looksAnsweredAs);
+            for (const twin of twins)
+                delete left[twin];
+            looksAnsweredAs = left;
+            console.info(`Now: ${twins.map(twin => Presented.quoted(twin)).join(", ")}, kept `
+                + `off his list as answered as look ${Presented.quoted(id)}, is on his list `
+                + "again: its session turned that answer back");
+        }
+        if (lookAnswers[id]?.taken !== true)
+            return;
+        const unheld = Object.assign({}, lookAnswers);
+        delete unheld[id];
+        lookAnswers = unheld;
+        console.info(`Now: look ${Presented.quoted(id)}, answered and put, was turned back by`
+            + " its session since: it's on his list again");
+    }
+    Connections {
+        target: provider.source("agents")
+        // A source standing in for Agents where no session answers bears no such signal.
+        ignoreUnknownSignals: true
+
+        function onAnswerTurnedBack(address, want) {
+            provider.lookTurnedBack(address, want);
+        }
     }
     readonly property var looksParsed: ({})
     // The hour the looks were last listed in, which a look that has waited
@@ -1483,23 +1530,10 @@ Provider {
     // session is gone opened nothing, so it stays as it was. Whether it
     // opened, so a caller settling it elsewhere settles only what opened.
     // Nor did one whose session's window can't be raised or opened
-    // (Sessions.goTo), which stays as it was too. One that asks nothing and
-    // would open only its session's window opens none: its side was the
-    // read (LookStands.js's readsWhole), and it's settled as one opened is,
-    // so it leaves his list at this press. Only his own Return reads: a
-    // walk's Open of one shows nobody anything, so it opens and settles
-    // nothing and is told so, Go To a step in still leading to its session.
+    // (Sessions.goTo), which stays as it was too.
     function openLook(one) {
         if (one.kind === "terminal") {
-            const reads = LookStands.readsWhole(one);
-            if (reads && !Sprouting.fromJoel(provider.launcher ?? null)) {
-                const outside = (Words.of("verb:on:look:read").said ?? {}).outside
-                    || "not read from outside the launcher";
-                provider.launcher?.walkRefused?.(outside);
-                console.info(`Now: look ${Presented.quoted(one.id)} wasn't read: ${outside}`);
-                return false;
-            }
-            if (!reads && !goToCell(one))
+            if (!goToCell(one))
                 return false;
         } else if (LookWants.opensCopy(one) || LookStands.opensWhole(one)) {
             // One its session's presence says, naming its whole file here, carries no
@@ -1556,7 +1590,6 @@ Provider {
             }
             return true;
         }
-        const read = LookStands.readsWhole(one);
         // Its file says he opened it, with when, so it's settled only at his
         // own Return: a walk's Open opened it before him by no key of his, and
         // what reads the file takes its settling as seen by him (B619F2B9,
@@ -1567,9 +1600,6 @@ Provider {
         else if (!his)
             console.info(`Now: look ${Presented.quoted(one.id)} was opened by a walk from outside`
                 + " the launcher and is left as it stood: no key of the person's opened it");
-        // Read at its side, it goes whatever settling it came to.
-        if (read)
-            lookLeaves(one);
         return true;
     }
 
@@ -1969,9 +1999,7 @@ Provider {
             return [];
         const talk = [talkTo(cell)].filter(act => act !== null);
         const reachable = agents.windowedOf(cell) || !!Sessions.parkedAs(cell.address);
-        // One that asks nothing opens no window at Return (LookStands.js's readsWhole), so
-        // Go To is offered here for it, for when he wants the window.
-        const leads = one.kind === "terminal" && !LookStands.readsWhole(one);
+        const leads = one.kind === "terminal";
         const acts = leads || !reachable ? talk : talk.concat([thing({
             // Under Go To's own word, so the : line names it as a want's is.
             key: `verb:on:waiting:go:on:look:${one.id}`,
@@ -2013,12 +2041,9 @@ Provider {
     function lookOpenName(one) {
         return LookForm.actOf(one, lookActNames) || Words.name(lookOpens(one));
     }
-    // The launcher's word for what Return does on a look: reads one that asks nothing
-    // and would open only its session's window, which then leaves his list
-    // (LookStands.js's readsWhole); goes to a terminal's session; opens any other.
+    // The launcher's word for what Return does on a look: goes to a terminal's
+    // session, opens any other.
     function lookOpens(one) {
-        if (LookStands.readsWhole(one))
-            return "verb:on:look:read";
         return one.kind === "terminal" ? "verb:on:waiting:go" : "verb:on:look:open";
     }
 
@@ -2406,6 +2431,13 @@ Provider {
                 provider.lookAnswers = left;
                 if (one.want !== undefined)
                     provider.twinsAnswered(one);
+                // One the daemon kept is owed its session, not with it: his press is told
+                // so on the foot in the words its ask's own row says it in, where saying
+                // nothing read as an answer that arrived. One sent at no Return of his
+                // says nothing, as a refusal of one doesn't.
+                if (answer?.kept === true && by === "press")
+                    provider.launcher?.say([[
+                        waitingSaid("answerKept", { label: choice.label }), ""]]);
                 return;
             }
             const failed = provider.answerFailed(reached, answer);
@@ -2466,8 +2498,8 @@ Provider {
                 heard(put === true, null, true, String(why ?? ""));
             else if (held === true)
                 // Kept by the daemon for a session the node couldn't tell just then, and
-                // owed it: heard as one that went.
-                heard(true, null, true);
+                // owed it: heard as one that went, and named kept so his foot says so.
+                heard(true, { kept: true }, true);
             else
                 heard(put, put || unheard ? null : { error: { message: String(why ?? "") } },
                     true);
@@ -2611,9 +2643,9 @@ Provider {
 
     // The names of the launcher's own acts on a look, which neither its act
     // nor a choice may pass for (LookForm.js's actOf and poses).
-    readonly property var lookActNames: ["verb:on:look:open", "verb:on:look:read",
-        "verb:on:look:answer", "verb:on:look:clear", "verb:on:waiting:go",
-        "verb:on:waiting:explain", "verb:agent:talk"].map(id => Words.name(id))
+    readonly property var lookActNames: ["verb:on:look:open", "verb:on:look:answer",
+        "verb:on:look:clear", "verb:on:waiting:go", "verb:on:waiting:explain",
+        "verb:agent:talk"].map(id => Words.name(id))
 
     // The choices a look offers while it waits, but for one named as the
     // launcher's own acts are, which a look's writer could word to pass for
@@ -2650,9 +2682,7 @@ Provider {
     // A look's row: its title, who asks in its note, its kind's mark, and
     // at its side what it asks, else the strongest reason it's there, or,
     // in History, how it went and when. Return opens it, or goes to a
-    // terminal's session, or, where it asks nothing and would open only
-    // its session's window, is the reading of it, the launcher staying up
-    // for the next (lookOpens), and never answers: an answer is one Return only
+    // terminal's session (lookOpens), and never answers: an answer is one Return only
     // once Joel has stepped into what asks (modules/keys/language.toml's
     // answer), and nothing holds a look's writer to putting the safe choice
     // first. One that waits on a pick of his is stepped into at Return
@@ -2671,7 +2701,6 @@ Provider {
         const waits = one.state === "waiting";
         const choices = lookChoices(one, now);
         const opens = lookOpens(one);
-        const reads = LookStands.readsWhole(one);
         // answerLook refuses an answer from outside in its own words and
         // opens nothing, so a walk is left to run it and be told
         // (Reached.js's hisAlone), rather than have it offered.
@@ -2685,8 +2714,7 @@ Provider {
         // that pressed it still holds (`now`), where answerLook refuses an answer from outside;
         // the rest wait for the launcher to be gone.
         const wanted = one.want !== undefined;
-        // A read opens nothing, so it runs at once with the launcher up, as Clear It does.
-        const when = reads ? { stays: true } : { later: !wanted, now: wanted };
+        const when = { later: !wanted, now: wanted };
         // One that waits on a pick he can make now steps in (pickFrom); one that only shows
         // him something, its one choice that he saw it, is answered as it opens. Only one
         // that waits offers any (lookOffers). Its verb is its own, so the row stays an act
@@ -3599,7 +3627,9 @@ Provider {
     // talkTo), then Go To. One parked is woken by any of them, its window
     // showing it come back, as a key typed there would; Deal With It and
     // Talk wake it once what they say is in its inbox, which it reads as
-    // it starts (Sessions.talk).
+    // it starts (Sessions.talk). One that asks a question or a yes and serves no
+    // answers is the one row whose Return goes to its session: its panel stands
+    // until he answers it there, so it can't have moved past it (madeWantRow).
     // Each is kept while Agents' row for it, what it asked, its title,
     // whether it's parked, its answers and its want's kind are the same,
     // the kind deciding Talk (talkTo), as Agents keeps its own row while
@@ -3623,18 +3653,16 @@ Provider {
         const answers = (want?.answers ?? null) === null ? null
             : Object.assign({}, want.answers, { says: TalkAnswers.asksOf(want),
                 goes: Letters.goesWith(want, Words.of("on:waiting:goWith").tells?.yes) });
-        // When he answered this very raising before, where the daemon that held his answer
-        // stopped with it (wants/kept.rs's `answeredAt`), said as For You says every
-        // moment, or "" where the want says none or no time. Nearly every want says
-        // none, and its words are made for no row then.
-        const before = (want?.answeredAt ?? null) === null ? ""
-            : forYouSaid(Date.now()).clock(want.answeredAt);
+        // What became of an answer he gave this very raising before (gaveBefore), or
+        // nothing where the want says none. Nearly every want says none.
+        const before = gaveBefore(want);
         const put = askAnswered(session.address);
         wantsNow[session.address] = session;
         return keptAlike(wantsKept, session.address,
             [made, asked, resting, session.title, JSON.stringify(answers),
                 Sessions.wantKnown(session.address), session.presence?.wants?.kind,
-                Sessions.notReached(session), before, put],
+                Sessions.notReached(session), before.whole, before.words,
+                before.wordsCut, before.sameAsk, put],
             () => madeWantRow(made, session, asked, resting, answers, undefined, before, put));
     }
     // Whether the node has put his answer to what the session at `address` asks in its
@@ -3703,14 +3731,21 @@ Provider {
         if (seconds > 0)
             return notReachedRow(made, madeFrom, seconds, beside);
         if (answers !== null)
-            return answerRow(made, madeFrom, asked, resting, answers, beside, before ?? "",
-                put === true);
+            return answerRow(made, madeFrom, asked, resting, answers, beside,
+                before ?? gaveBefore(null), put === true);
         const key = beside?.key ?? `on:waiting:want:${madeFrom.address}`;
         const address = madeFrom.address;
         // The ask this row shows, which Put It Off names (wantRow remakes
         // the row when it changes).
         const known = beside?.known ?? Sessions.wantKnown(address);
         const session = () => provider.wantsNow[address] ?? madeFrom;
+        // One that asks a question or a yes and serves no answers is settled in its
+        // session's window alone, as a guard's panel is, which takes no answer from
+        // outside it: its row says so and its Return goes to that window, where it
+        // stepped in and said nothing of where it's answered (VV0WMB, 2026-12-17).
+        // Parked, it runs no panel, and one asked beside its session's first says no
+        // kind of its own, so each keeps the row it had.
+        const there = !beside && asking(madeFrom);
         const named = id => ({
             verb: Words.verb(`verb:on:waiting:${id}`),
             name: Words.name(`verb:on:waiting:${id}`),
@@ -3719,8 +3754,18 @@ Provider {
             side: madeFrom.title,
             later: true
         });
+        // One answered in its window alone that no window could be opened for is an ask
+        // he can reach by no road: counted and journalled, its row staying as it is.
+        const goes = () => {
+            const went = Sessions.wakeToGo(resting, session());
+            if (there && !went)
+                provider.askUnreached(address);
+            return went;
+        };
         const inside = () => [
-            thing(Object.assign(named("deal"), {
+            // None on one answered in its window: its line, laid in the prompt
+            // unsubmitted, lay under a panel that can't show it.
+            there ? null : thing(Object.assign(named("deal"), {
                 key: `verb:on:waiting:deal:${key}`,
                 run: () => {
                     // The node wakes one parked once its words are in.
@@ -3731,13 +3776,18 @@ Provider {
                     Sessions.goTo(session());
                 }
             })),
+            // Go To first on one answered in its window, as its Return is.
+            there ? thing(Object.assign(named("go"), {
+                key: `verb:on:waiting:go:${key}`,
+                run: goes
+            })) : null,
             // The page of the cell that asks, after dealing with it and
             // ahead of the ways to reach it (VQWU3R, 2026-12-15).
             ...provider.itsCell(address, madeFrom.title),
             talkTo(session()),
-            thing(Object.assign(named("go"), {
+            there ? null : thing(Object.assign(named("go"), {
                 key: `verb:on:waiting:go:${key}`,
-                run: () => Sessions.wakeToGo(resting, session())
+                run: goes
             })),
             putOffWant(address, key, known)
         ].filter(row => row !== null);
@@ -3753,8 +3803,26 @@ Provider {
             verbs: inside,
             targets: inside,
             run: () => provider.launcher?.enter(row)
-        }, beside ? { note: beside.note } : {}));
+        }, there ? {
+            side: waitingSaid("answerThere", {}),
+            verb: Words.verb("verb:on:waiting:go"),
+            stays: false,
+            run: goes
+        } : {}, beside ? { note: beside.note } : {}));
         return row;
+    }
+    // How many times his Return on an ask answered in its window alone could open no
+    // window for it, an ask before him that he can reach by no road, which the hour's
+    // watch counts from the line said here: by its address and how long it has stood,
+    // where its presence says since when.
+    property int asksUnreached: 0
+    function askUnreached(address) {
+        asksUnreached += 1;
+        const since = Date.parse(String(wantsNow[address]?.presence?.wants?.since ?? ""));
+        console.info(`Now: an ask he could reach by no road: ${Presented.quoted(address)}`
+            + " is answered in its window alone, and no window could be opened for it"
+            + (Number.isFinite(since)
+                ? `; it has stood ${Math.round((Date.now() - since) / 1000)} s` : ""));
     }
 
     // What a session asks Joel while its machine's link is being made again
@@ -3860,10 +3928,10 @@ Provider {
         const address = madeFrom.address;
         const known = beside?.known ?? Sessions.wantKnown(address);
         const said = Words.of("on:waiting").said ?? {};
-        // His answer to this raising went with the daemon that held it: the row says when
-        // he gave it and to answer again, at its side and in its drawer, as an unheard
-        // session's does (madeUnheardRow), since the session is back and asks all the same.
-        const lost = words => (before === "" ? "" : filledIn(words ?? "", { clock: before }));
+        // His answer to this raising went with the daemon that held it, or was let go by
+        // it: the row says which and to answer again, at its side and in its drawer
+        // (`before`, gaveBefore's), as an unheard session's does (madeUnheardRow), since
+        // the session is back and asks all the same.
         const session = () => provider.wantsNow[address] ?? madeFrom;
         // What it asks in full, read as its drawer is drawn, where the want says more than
         // its short line (wants.rs's `whole`), so its drawer says the question as it was put,
@@ -3881,11 +3949,17 @@ Provider {
         const answer = (fields, label) => {
             const agents = provider.source("agents");
             // One nothing said of may have arrived, so the foot says so rather than nothing;
-            // one refused (a second, as answerKept refuses) says why, as it never went.
+            // one refused (a second, as answerKept refuses) says why, as it never went. So
+            // does one that went (`put`) and its session took nothing of before the node
+            // spoke, which is heard after the node's answer, when the launcher may have
+            // shut: it's told as an act's word is, at its next opening then, where said
+            // outright it was lost.
             // One the daemon kept, the node refusing to hand it on just then (Agents.qml's
             // answerKept's held), says it's kept: it's owed its session, not yet heard by it.
             const answered = (put, why, unheard, refused, held) => {
-                if (refused === true)
+                if (refused === true && put)
+                    provider.launcher?.tellOnOpen([[why, ""]], true, address);
+                else if (refused === true)
                     provider.launcher?.say([[why, ""]], true);
                 else if (held === true)
                     provider.launcher?.say([[filledIn(said.answerKept ?? "", { label }), ""]]);
@@ -3908,7 +3982,10 @@ Provider {
         // Its first answer where it lists none and says the one it would choose.
         const agreed = answers.goes ? [goWith(answers.goes, key, of)] : [];
         const count = answers.choices.length;
-        const inside = () => agreed.concat(answers.choices.map(choice), [
+        // His words of an answer let go, first: what became of his own act comes
+        // before what the ask offers.
+        const again = answers.own ? sendAgain(before, key, of) : [];
+        const inside = () => again.concat(agreed, answers.choices.map(choice), [
             thing(Object.assign(named("deal"), {
                 key: `verb:on:waiting:deal:${key}`,
                 // Set apart from the answers over it, where it has any.
@@ -3932,7 +4009,7 @@ Provider {
                     answer({ other: text }, text);
             }
         // Its Cell after the answers and Deal With It, never among them.
-        }))] : [], provider.itsCell(address, madeFrom.title), [talkTo(session()),
+        }, laidBefore(before)))] : [], provider.itsCell(address, madeFrom.title), [talkTo(session()),
             thing(Object.assign(named("go"), {
             key: `verb:on:waiting:go:${key}`,
             side: madeFrom.title,
@@ -3948,7 +4025,7 @@ Provider {
             // One he has answered, the node having put it, says so and that its session
             // is yet to take it, in place of how many answers it has (askAnswered).
             side: put ? said.answeredWaiting ?? ""
-                : lost(said.answerLost) || (count === 0 ? said.answerOwn ?? ""
+                : before.side || (count === 0 ? said.answerOwn ?? ""
                 : count === 1 ? said.answerOne ?? ""
                 : filledIn(said.answer ?? "", { count: String(count) })),
             // Its question whole as its body where the want says more than its short line,
@@ -3964,8 +4041,9 @@ Provider {
                                 `on:waiting:${one.recommended ? "recommended" : "choice"}`),
                             value: one.description ? `${one.label} \u00b7 ${one.description}`
                                 : one.label
-                        })), before === "" ? []
-                            : [fact("answeredBefore", lost(said.answerLostWhole))],
+                        })), before.whole === "" ? []
+                            : [fact("answeredBefore", before.whole)],
+                        answers.own ? typedFact(before) : [],
                         [fact("session", madeFrom.title)])
                 };
             },
@@ -4100,11 +4178,108 @@ Provider {
     // Sessions.qml's unheardAsks marks) says that, in the words a look
     // out of reach is said by, whatever its record reads of its session:
     // no wake is coming, and nothing reaches it until its machine does.
+    //
+    // One the daemon let go, in place of losing it, says why it could not
+    // be given in the daemon's own line (gaveBefore).
     function unheardRow(record) {
         const address = String(record.address).toUpperCase();
-        const before = forYouSaid(Date.now()).clock(record.answeredAt);
-        return keptAlike(unheardKept, address, [JSON.stringify(record), before],
+        const before = gaveBefore(record);
+        return keptAlike(unheardKept, address, [JSON.stringify(record), before.whole],
             () => madeUnheardRow(record, address, before));
+    }
+    // What a row says of an answer he gave to the ask it shows, which never
+    // reached its session: at its `side` and, `whole`, in its drawer, each ""
+    // where the record marks no such answer. The daemon marks when he gave it
+    // (`answeredAt`, wants/kept.rs), and where it let the answer go itself,
+    // why, in one line of its own (`answerRefused`): the ask changed under his
+    // answer, his yes grew old, its session ended, the node refused it. With a
+    // why the row says that his answer could not be given and why; with none
+    // it was lost with the daemon that held it, and to answer again. Read as
+    // though he had said nothing, a press of his came to nothing with not a
+    // word (VV0WMB's rulings, 2026-12-16 and 2026-12-17). A why is followed by
+    // no "answer again": the row standing is the asking, and under a why such
+    // as its session having ended a press comes back the same. The moment is said
+    // as For You says every moment; a mark that is no time says no moment, and
+    // a why with no moment is said in the drawer as at the side.
+    //
+    // Beside a why the daemon says his own `words` of that answer where he gave
+    // it in words (`answerWords`, wants/kept/let_words.rs), as he typed them, and
+    // whether they are all he typed (`answerWordsCut`): false says they are, true
+    // that they are not, and nothing, as a daemon from before that mark says, that
+    // it is not known (`wordsCut`, null). Words beside no why, or that say nothing,
+    // are none. Beside the why the daemon says its kind, one word of its own set
+    // (`answerRefusedBy`), `reworded` where what it asks changed after he answered.
+    // Only a kind said, and not that one, says his words were typed to what it
+    // asks now (`sameAsk`): a daemon from before the mark says none, and an
+    // unknown is held as changed, since a yes is only ever to the same thing asked.
+    function gaveBefore(record) {
+        const said = Words.of("on:waiting").said ?? {};
+        const clock = (record?.answeredAt ?? null) === null ? ""
+            : forYouSaid(Date.now()).clock(record.answeredAt);
+        const why = typeof record?.answerRefused === "string"
+            ? record.answerRefused.replace(/\s+/g, " ").trim() : "";
+        if (why !== "") {
+            const side = filledIn(said.answerRefused ?? "", { why });
+            const typed = typeof record.answerWords === "string"
+                && record.answerWords.trim() !== "" ? record.answerWords : "";
+            return { side, whole: clock === "" ? side
+                : filledIn(said.answerRefusedWhole ?? "", { clock, why }),
+                words: typed, wordsCut: typed === "" ? null
+                    : typeof record.answerWordsCut === "boolean" ? record.answerWordsCut : null,
+                sameAsk: typeof record.answerRefusedBy === "string"
+                    && !["", "reworded"].includes(record.answerRefusedBy.trim()) };
+        }
+        const lost = words => clock === "" ? "" : filledIn(words ?? "", { clock });
+        return { side: lost(said.answerLost), whole: lost(said.answerLostWhole),
+            words: "", wordsCut: null, sameAsk: false };
+    }
+    // His words of an answer let go (gaveBefore's), on one line, as a side and a
+    // drawer's line say them.
+    function typedBefore(before) {
+        return before.words.replace(/\s+/g, " ").trim();
+    }
+    // The row that sends his words of an answer let go again as they are, first
+    // inside the ask they were given to (answerRow's and unheardRow's), under `key`,
+    // that row's; `of` is answerChoice's. None where the ask takes no words of his,
+    // where he gave none, where they are not known to be all he typed and where
+    // nothing says it asks what it asked then, which no one Return sends: those are
+    // laid in his own words' line (laidBefore), to send once he has read it. It's
+    // the answer verb's row, as a choice's is, and as any answer it refuses a walk.
+    function sendAgain(before, key, of) {
+        if (before.words === "" || before.wordsCut !== false || !before.sameAsk)
+            return [];
+        const name = Words.name("on:waiting:sendAgain");
+        return [thing(Object.assign(waitingVerb("answer"), {
+            key: `verb:on:waiting:sendAgain:${key}`,
+            name,
+            side: typedBefore(before),
+            copies: before.words,
+            stays: true,
+            sure: true,
+            refusesWalks: true,
+            drawer: () => ({
+                title: name,
+                body: before.words,
+                facts: [fact("answers", of.title)]
+            }),
+            run: () => of.answer({ other: before.words }, typedBefore(before))
+        }))];
+    }
+    // What his own words' line of an ask bears where words of his were let go: it
+    // opens on them (`offered`, as Launcher.qml's ask reads it), to send or change,
+    // and says at its side that they are laid in and whether they are all he typed.
+    function laidBefore(before) {
+        if (before.words === "")
+            return {};
+        const said = Words.of("on:waiting").said ?? {};
+        return { offered: () => before.words,
+            side: (before.wordsCut === false ? said.wordsLaid
+                : before.wordsCut === true ? said.wordsLaidCut : said.wordsLaidMaybe) ?? "" };
+    }
+    // The line of an ask's drawer that says his words of an answer let go, after
+    // the line saying what became of it; none where he gave none.
+    function typedFact(before) {
+        return before.words === "" ? [] : [fact("answeredWords", typedBefore(before))];
     }
     readonly property var unheardKept: keeper()
     function madeUnheardRow(record, address, before) {
@@ -4115,7 +4290,6 @@ Provider {
         const known = String(record.known ?? "");
         const answers = record.answers ?? null;
         const whole = TalkAnswers.whole(record);
-        const lost = words => before === "" ? "" : filledIn(words ?? "", { clock: before });
         const beyond = record.beyondReach === true;
         const wakes = !beyond && (record.parked === true || record.parked === false);
         const stands = (beyond ? said.outOfReach : record.parked === true ? said.sessionParked
@@ -4140,9 +4314,10 @@ Provider {
             Sessions.answerUnheard(address,
                 Object.assign(TalkAnswers.naming(answers), fields), heard(label));
         };
-        const choice = (one, at) => answerChoice(one, at, key,
-            { title: title, body: () => whole || asked, answer: answer });
-        const inside = () => (answers === null ? [] : answers.choices.map(choice)).concat(
+        const of = { title: title, body: () => whole || asked, answer: answer };
+        const choice = (one, at) => answerChoice(one, at, key, of);
+        const inside = () => (answers?.own ? sendAgain(before, key, of) : []).concat(
+            answers === null ? [] : answers.choices.map(choice),
             answers?.own ? [thing(Object.assign(waitingVerb("own"), {
                 key: `verb:on:waiting:own:${key}`,
                 ask: (wakes ? said.ownWordsWake : said.ownWordsKept) ?? "",
@@ -4153,14 +4328,14 @@ Provider {
                     if (text !== "")
                         answer({ other: text }, text);
                 }
-            }))] : [], [putOffWant(address, key, known)]);
+            }, laidBefore(before)))] : [], [putOffWant(address, key, known)]);
         const row = member({
             key: key,
             name: title,
             glyph: Words.glyph("verb:on:waiting:answer"),
             hue: "muted",
             forYou: { kind: "agent", source: "sessions" },
-            side: lost(said.answerLost) || stands,
+            side: before.side || stands,
             note: asked,
             operands: () => [putOffWant(address, key, known)],
             drawer: () => ({
@@ -4172,9 +4347,8 @@ Provider {
                             `on:waiting:${one.recommended ? "recommended" : "choice"}`),
                         value: one.description ? `${one.label} \u00b7 ${one.description}`
                             : one.label
-                    })), before === "" ? [] : [fact("answeredBefore",
-                        lost(said.answerLostWhole))],
-                    [fact("session", stands)])
+                    })), before.whole === "" ? [] : [fact("answeredBefore", before.whole)],
+                    answers?.own ? typedFact(before) : [], [fact("session", stands)])
             }),
             returns: null,
             verb: "more",

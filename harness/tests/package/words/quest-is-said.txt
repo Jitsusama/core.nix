@@ -11,7 +11,7 @@ extensions/mesh-workflow/tools.ts 1
 extensions/review-integration/roster.ts 1
 extensions/review-integration/tools/ask-tool.ts 1
 extensions/spend-workflow/audit.ts 2
-extensions/spend-workflow/index.ts 3
+extensions/spend-workflow/index.ts 2
 extensions/spend-workflow/resources.ts 4
 host/service/roster.ts 2
 lib/core/observability/ledger/shape.ts 1

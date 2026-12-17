@@ -50,6 +50,7 @@ src/carry/easing.rs room how much more a machine or a day's lines can take
 src/carry/easing/refused.rs refusesRooms a key a harness says, read while any says it
 src/carry/easing/tests/crowded.rs room how much more a machine can take
 src/carry/easing/tests/crowded/saturated.rs room how much more a machine can take
+src/carry/easing/tests/crowded/saturated/stalls.rs room how much more a machine can take
 src/carry/easing/tests/refused.rs refusesRooms a key a harness says, read while any says it
 src/carry/kept.rs room when there is space for a carry's start
 src/carry/kept/untold.rs room when there is space for a carry's start
@@ -75,6 +76,7 @@ src/lib.rs room how much more a machine can take
 src/link/carried/readers.rs room how much more a list can take
 src/link/dial.rs room how much more a buffer can take
 src/link/filed.rs room how much more a list can take
+src/link/lacks_watch.rs room how much more a machine can take
 src/link/messages/sent/have.rs room how much more a list can take
 src/link/messages/sent/held_back.rs room how much more a list can take
 src/link/presence/heard/elsewhere.rs room how much more a list can take
@@ -82,6 +84,7 @@ src/link/presence/heard/kept.rs room how much more a list can take
 src/link/presence/heard/refusals.rs room how much more a list can take
 src/link/presence/heard/unkept.rs room how much more a list can take
 src/link/stubs.rs room how much more a list can take
+src/link/tests/lacks_moved.rs room how much more a machine can take
 src/machines.rs room how much more a machine can take, or the width a row has left
 src/main.rs Room the width a row has, as the terminal kit names it
 src/main.rs room how much more a buffer can take
@@ -162,15 +165,16 @@ src/placement.rs Room how much more a machine can take
 src/placement.rs headroom how far a machine is from full, which placement ranks by
 src/placement.rs room how much more a machine can take
 src/placement.rs roomier of a machine: with more space for more work
-src/placement.rs roomiest of a machine: with the most space for more work
 src/placement.rs rooms how much more a machine can take
 src/placement.rs roomy of a machine: with space for more work
+src/placement/drawn.rs headroom how far a machine is from full, which placement ranks by
 src/placement/fill.rs headroom how far a machine is from full, which placement ranks by
 src/placement/saturation.rs Room how much more a machine can take
 src/placement/saturation.rs room how much more a machine can take
 src/placement/taken.rs ROOM how much more a machine can take
 src/placement/taken.rs Room how much more a machine can take
 src/placement/taken.rs room how much more a machine can take
+src/placement/tests/disk_tier.rs room how much more a machine can take
 src/placement/tests/taken.rs room how much more a machine can take
 src/placement/tests/taken/asked.rs room how much more a machine can take
 src/placements.rs headroom how far a machine is from full, which placement ranks by
