@@ -1,0 +1,10 @@
+# The arm that fixes the tree in two turns, which is all its cap allows.
+model = "alder"
+effort = "high"
+way = "session"
+start = "scripts/session.py"
+
+[caps]
+turns = 2
+usd = 50.0
+minutes = 5.0

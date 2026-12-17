@@ -19,4 +19,6 @@ They are grouped by what they hold the package to:
 
 `hosted-loads-add-no-process-listeners.test.ts` stays here, beside them:
 vitest.config.ts runs it in the process lane by this path, and a change
-there would hold the move to a whole host run.
+there would hold the move to a whole host run. Its load of every
+extension also holds `tools/declared-up-front.ts`, since a second load
+would cost every gate half a minute.

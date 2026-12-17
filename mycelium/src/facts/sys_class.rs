@@ -115,12 +115,13 @@ fn listed(folder: &Path) -> Option<(Vec<linux::Supply>, bool)> {
 }
 
 /// The power supply whose folder is `folder`, and whether it is
-/// whole: its kind said, and each of its files that is there read.
-/// One whose scope says it is a peripheral's own battery is whole
-/// whatever its other files answer: no measure says anything of one
-/// ([`linux::power`]), and a device that sleeps answers its charge
-/// with an error for as long as it does, which would else keep the
-/// machine's own supplies from ever being kept.
+/// whole: its kind said, the last of its files asked, and each of
+/// its files that is there read. One whose scope says it is a
+/// peripheral's own battery is whole whatever its other files
+/// answer: no measure says anything of one ([`linux::power`]), and
+/// a device that sleeps answers its charge with an error for as
+/// long as it does, which would else keep the machine's own
+/// supplies from ever being kept.
 fn supply(folder: &Path) -> (linux::Supply, bool) {
     let read = Cell::new(true);
     // A supply's folder holds the files of its kind alone, mains no
@@ -135,15 +136,27 @@ fn supply(folder: &Path) -> (linux::Supply, bool) {
             String::new()
         }
     };
+    let online = said("online") == "1";
+    let capacity = said("capacity").parse().ok();
+    let scope = said("scope");
+    // Every supply the kernel lists says its kind while its folder
+    // stands, and it is asked last. So one that says none had gone
+    // by then, or was not yet all there: whichever of its other
+    // files read as not there, that is no word of what it is, and
+    // it isn't whole. Asked first, the kind was said by a supply
+    // that went at any moment of the reading after, as long as its
+    // charge takes to answer. The kernel lays a supply's files one
+    // by one as it comes and takes them one by one as it goes, so a
+    // reading made within those moments of its own may find the
+    // kind still beside a file not there, and that is kept for the
+    // span.
+    let kind = said("type");
     let supply = linux::Supply {
-        kind: said("type"),
-        scope: said("scope"),
-        online: said("online") == "1",
-        capacity: said("capacity").parse().ok(),
+        kind,
+        scope,
+        online,
+        capacity,
     };
-    // Every supply the kernel lists says its kind, so one that says
-    // none was caught as it came or went: its other files read as
-    // not there, which is no word of what it is.
     let said_whole = read.get() || supply.scope == "Device";
     let whole = !supply.kind.is_empty() && said_whole;
     (supply, whole)
@@ -192,7 +205,9 @@ fn drivers(class: &Path, prefix: &str, kind: AcceleratorKind) -> (Vec<Accelerato
 #[cfg(test)]
 mod tests {
     use std::fs;
+    use std::io::Write;
     use std::path::Path;
+    use std::sync::{Arc, mpsc};
     use std::time::Duration;
 
     use super::{KEPT, accelerators_by, supplies_by, up};
@@ -202,6 +217,11 @@ mod tests {
 
     /// The least a clock tells apart, for an ask just inside a span.
     const SHORT: Duration = Duration::from_nanos(1);
+
+    /// How long a case waits for a reading on another thread to
+    /// come to the file that holds it: half a minute, so a busy
+    /// machine reds no case.
+    const HELD: Duration = Duration::from_secs(30);
 
     /// A supply's folder `name` under `supplies`, each of `files`
     /// saying its text. A file that stood is written over.
@@ -520,6 +540,10 @@ mod tests {
 
     // The clock a measure reads by is the kernel's of how long the
     // machine has been up: it reads past nought and never goes back.
+    // The case after this one asks both and more. This one stays
+    // since it asks nothing of /proc/uptime: where that file is not
+    // the kernel's own the next is red and this one green, which
+    // lays the red to the place and not to the clock.
     #[test]
     fn the_clock_a_measure_reads_by_goes_on_and_is_past_nought() {
         let first = up();
@@ -539,6 +563,17 @@ mod tests {
     // or one that stood still would not count it, and both readings
     // lie between what /proc/uptime said before them and after, as
     // the wall's clock would not.
+    //
+    // It takes /proc/uptime to be the kernel's own. In a container
+    // under LXC or Incus, lxcfs lays one there that counts from
+    // the container's start, which the kernel's clock doesn't, and
+    // the case is red there with nothing wrong in the clock. Nor
+    // does it tell the clock that goes on through sleep (Boottime)
+    // from the one that stops for it (Monotonic) but on a machine
+    // that has slept since it booted, where /proc/uptime is ahead
+    // of the second by that sleep: on any other the two read
+    // alike, and the machines that build this don't sleep, so that
+    // the span is counted through sleep is asked of none of them.
     #[test]
     fn the_clock_counts_a_wait_and_reads_as_the_kernels_time_since_boot() {
         let uptime = || {
@@ -616,12 +651,16 @@ mod tests {
     // A supply that says no kind, as one whose folder went away
     // between the listing and the reading of its files, was caught
     // as it came or went: it is said as it was found, this once,
-    // and the listing isn't kept.
+    // and the listing isn't kept. One whose scope says it is a
+    // peripheral's own is no other: its scope makes up for a file
+    // past reading, never for no kind, so with it alone left the
+    // listing still isn't kept.
     #[test]
     fn a_supply_that_says_no_kind_is_said_once_and_the_listing_is_not_kept() {
         let sys = tempfile::tempdir().expect("a folder");
         battery(sys.path(), "80");
         supply(sys.path(), "usb-c", &[]);
+        supply(sys.path(), "hid-mouse", &[("scope", "Device")]);
         let kept = KeptFor::new(KEPT);
         let own = |at: Duration| {
             let supplies = supplies_by(&kept, sys.path(), || at)?;
@@ -630,14 +669,81 @@ mod tests {
         };
         assert_eq!(
             own(Duration::ZERO),
-            Some((2, Some(80))),
-            "both are listed, the battery with its charge"
+            Some((3, Some(80))),
+            "all three are listed, the battery with its charge"
         );
         battery(sys.path(), "70");
         assert_eq!(
             own(Duration::ZERO),
-            Some((2, Some(70))),
+            Some((3, Some(70))),
             "a measure at the same instant reads again, since a supply of no kind kept nothing"
+        );
+        fs::remove_dir(sys.path().join("usb-c")).expect("the supply of no scope is taken away");
+        assert_eq!(
+            own(Duration::ZERO),
+            Some((2, Some(70))),
+            "with that one gone the battery and the peripheral's supply of no kind are listed"
+        );
+        battery(sys.path(), "60");
+        assert_eq!(
+            own(Duration::ZERO),
+            Some((2, Some(60))),
+            "a peripheral's supply of no kind, the one left, kept nothing either: its scope \
+             makes up for a file past reading, not for no kind"
+        );
+    }
+
+    // A supply whose files go while its kind is read is not kept as
+    // one that says its kind and nothing else. Here the battery's
+    // kind is a pipe, which holds whoever reads it until the case
+    // writes, and its charge and its scope are taken away while the
+    // reading is held there, as a supply that goes takes them. A
+    // reading that asks the kind before the rest finds a battery
+    // and none of its files, each not there and so no fault, and
+    // keeps a battery of no charge for the span.
+    #[test]
+    fn a_supply_whose_files_go_while_its_kind_is_read_is_not_kept_short_of_them() {
+        let sys = tempfile::tempdir().expect("a folder");
+        let files = [("scope", "System"), ("capacity", "80")];
+        supply(sys.path(), "BAT0", &files);
+        let kind = sys.path().join("BAT0/type");
+        let made = std::process::Command::new("mkfifo").arg(&kind).status();
+        let made = made.expect("mkfifo runs");
+        assert!(made.success(), "a pipe is laid at {}", kind.display());
+        let kept = Arc::new(KeptFor::new(KEPT));
+        let said = {
+            let (kept, supplies) = (Arc::clone(&kept), sys.path().to_owned());
+            move || charge(supplies_by(&kept, &supplies, || Duration::ZERO))
+        };
+        let reading = std::thread::spawn(said.clone());
+        // The pipe opens to write only once the reading has opened
+        // it to read, which is the reading held at the kind.
+        let (opens, opened) = mpsc::channel();
+        let pipe = kind.clone();
+        std::thread::spawn(move || {
+            drop(opens.send(fs::OpenOptions::new().write(true).open(pipe)));
+        });
+        let pipe = opened.recv_timeout(HELD);
+        let mut pipe = pipe
+            .expect("the reading asks the supply's kind")
+            .expect("the pipe opens to write");
+        for file in ["capacity", "scope"] {
+            fs::remove_file(sys.path().join("BAT0").join(file)).expect("a file goes");
+        }
+        pipe.write_all(b"Battery\n").expect("the kind is said");
+        drop(pipe);
+        assert_eq!(
+            reading.join().expect("the reading ends"),
+            Some(80),
+            "a battery whose charge went while its kind was read is said with the charge read \
+             before it went, never as a battery of no charge"
+        );
+        fs::remove_file(&kind).expect("the pipe is taken away");
+        battery(sys.path(), "70");
+        assert_eq!(
+            said(),
+            Some(80),
+            "and what is kept for the span is that whole reading, not a battery short of its files"
         );
     }
 

@@ -1,8 +1,9 @@
 // What becomes of a notice's knock (Knocks.qml's chime), worked out apart
 // from the sound so tests/notice-line.qml holds it in Qt's own engine, as
-// the arrival line's own choosing is. A call being on is the one thing it
-// can't know here: Knocks.qml asks the calls program first, but for an
-// alarm, and the sound plays only when it says none is on.
+// the arrival line's own choosing is. Whether a call is heard on this
+// machine is told it (CallHeard.qml, by Knocks.qml): a knock made in one
+// is held by the call, and one is made as the call ends for what came in
+// it and still lies unread.
 .pragma library
 
 // The least time between two knocks, so a burst knocks once.
@@ -193,9 +194,39 @@ function timeless(moment) {
 // stands. An alarm knocks whatever holds, since it can't wait. Held
 // notices seldom reach here as a hold: the notices daemon says no chime
 // for one it holds by them, so that word is for an urgent message, or a
-// moment the daemon and the shell disagree.
-function knock(alarms, held) {
-    return alarms || held === "rung" ? "knocked" : held;
+// moment the daemon and the shell disagree. While a call is heard on
+// this machine (`calling`) it is "called", held by the call whatever
+// else holds it, as a card is (Joel, 2026-12-15: "silence the bell in
+// calls for sure"): the shell holds it itself, where it asked the calls
+// program and never knew whether its sound was made, so what came in a
+// call can be knocked for once as the call ends (Knocks.qml).
+function knock(alarms, held, calling) {
+    if (alarms) {
+        return "knocked";
+    }
+    if (calling) {
+        return "called";
+    }
+    return held === "rung" ? "knocked" : held;
+}
+
+// What waits for a call's end with `ids` and `needing` come in it:
+// `waited`, then each of them it lacks, once, those that chimed ahead of
+// those of his kind needs that came with them. The second are waited
+// for though none chimes: the notices daemon says no chime for a
+// conversation it knocked for while its letter lies unread, so the
+// lines behind a first one a call held would be knocked for by nothing.
+function waitedWith(waited, ids, needing) {
+    const more = ids.concat(needing)
+        .filter((id, at, all) => !waited.includes(id) && all.indexOf(id) === at);
+    return waited.concat(more);
+}
+
+// Those of `ids`, the notices a call held the knock of, that the shell
+// still holds unread as it ends, `made` being its notices by number: one
+// he read in the call, or that left, is knocked for no more.
+function stillUnread(ids, made) {
+    return ids.filter(id => made[id] !== undefined && made[id].read !== true);
 }
 
 // The journal's line for what became of a knock (`became`, knock's word),

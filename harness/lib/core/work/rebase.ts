@@ -26,12 +26,17 @@
  * itself, and says what it settled and which numbers it moved. A halt on a
  * commit whose change to those files the base already has keeps the base's
  * side of them instead, and says where the commit landed (see `landed.ts`).
+ *
+ * A halt that stands also says what is ahead of it: the commits still to
+ * replay that change a path now in conflict, each of which may halt there
+ * again (see `ahead.ts`).
  */
 
 import { existsSync } from "node:fs";
 import { isAbsolute, join } from "node:path";
 import { isRecord } from "../../internal/record.ts";
 import type { Exec } from "../exec/index.ts";
+import { type Ahead, aheadOf } from "./ahead.ts";
 import {
 	type Move,
 	markedMarkdown,
@@ -117,6 +122,8 @@ export type RebaseOutcome =
 			unjudged?: true;
 			/** Paths that disagree, which is what has to be settled. */
 			conflicted: readonly string[];
+			/** Commits still to replay that change one of those paths too. */
+			ahead?: Ahead;
 			settled?: readonly SettledFile[];
 			recited?: readonly string[];
 			landed?: readonly Landed[];
@@ -151,6 +158,8 @@ export type ResumeOutcome =
 			onto?: string;
 			at?: string;
 			conflicted: readonly string[];
+			/** Commits still to replay that change one of those paths too. */
+			ahead?: Ahead;
 			settled?: readonly SettledFile[];
 			recited?: readonly string[];
 			landed?: readonly Landed[];
@@ -1020,15 +1029,18 @@ export function createGitRebaser(deps: { exec: Exec }): WorkRebaser {
 					"--short",
 					"REBASE_HEAD",
 				]);
+				const left =
+					carried.kind === "halted" ? carried.conflicted : conflicted;
+				const ahead = await aheadOf(exec, treePath, left);
 				return {
 					kind: "halted",
 					branch,
 					onto,
 					...(at === undefined ? {} : { at }),
 					...trunk,
-					...(carried.kind === "halted"
-						? { conflicted: carried.conflicted, ...settlingOf(carried) }
-						: { conflicted }),
+					conflicted: left,
+					...(ahead === undefined ? {} : { ahead }),
+					...(carried.kind === "halted" ? settlingOf(carried) : {}),
 				};
 			}
 
@@ -1050,7 +1062,12 @@ export function createGitRebaser(deps: { exec: Exec }): WorkRebaser {
 			}
 			const carried = await carryOn(exec, treePath, { onlyIfSettled: false });
 			if (carried.kind === "halted") {
-				return { ...carried, ...(await replaying(treePath)) };
+				const ahead = await aheadOf(exec, treePath, carried.conflicted);
+				return {
+					...carried,
+					...(await replaying(treePath)),
+					...(ahead === undefined ? {} : { ahead }),
+				};
 			}
 			if (carried.kind === "refused") return carried;
 			const settling = carried.kind === "replayed" ? settlingOf(carried) : {};

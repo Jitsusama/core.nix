@@ -112,6 +112,30 @@ describe("a session's load", () => {
 		expect(sent[3]?.message.details).not.toHaveProperty("beside");
 	});
 
+	it("lays no presence again for a message heard that crosses nothing", async () => {
+		const { sent, fire } = await startSession({}, { isIdle: () => false });
+		// Its first word of a load is said at once.
+		await news(2, sent);
+		await vi.waitFor(() => expect(ownPresence()?.load).toBeDefined());
+		const laid = ownPresence()?.at;
+
+		for (const from of SENDERS.slice(2)) {
+			const before = sent.length;
+			fromElsewhere({ from, text: `main moved for ${from}` });
+			await vi.waitFor(() => expect(sent).toHaveLength(before + 1));
+		}
+		fromElsewhere({ to: ["@7M6JKG"], text: "the list you need" });
+		await vi.waitFor(() => expect(sent).toHaveLength(5));
+
+		expect(ownPresence()).toMatchObject({
+			at: laid,
+			load: { now: { heard: 1 } },
+		});
+		// Laid for another reason, the record says the count as it stands.
+		await fire("agent_start");
+		expect(ownPresence()?.load?.now.heard).toBe(5);
+	});
+
 	it("glances at news that bears on nothing it holds once its hour has no room", async () => {
 		const { sent, entries } = await startSession({}, { isIdle: () => false });
 		await news(MOST_UNASKED_AN_HOUR, sent);
@@ -138,7 +162,7 @@ describe("a session's load", () => {
 		);
 	});
 
-	it("glances at a landing's note to its repository's network once its hour has no room", async () => {
+	it("glances at news naming only its repository once its hour has no room", async () => {
 		// Its folder is a checkout of widgets, so it owns the name and hears the network.
 		mkdirSync(join(fixture.root, ".git"));
 		writeFileSync(
@@ -152,7 +176,7 @@ describe("a session's load", () => {
 		const landed = fromElsewhere({
 			from: "J6OCG0",
 			to: ["#repo/widgets"],
-			text: "J6OCG0 landed widgets#12, Count the Widgets Twice. https://example.com/acme/widgets/pull/12 Said by the mesh; feedback to J6OCG0.",
+			text: "widgets#12 is on main now, Count the Widgets Twice: rebase over it.",
 		});
 		const mine = fromElsewhere({
 			from: "LUQ49E",

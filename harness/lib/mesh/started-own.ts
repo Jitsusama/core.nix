@@ -186,6 +186,19 @@ function saidBehindIn(answer: unknown): SaidBehind | undefined {
 	return askingHold(started);
 }
 
+/**
+ * Why a node that answered is read as silent: what it said is no
+ * word of a start, as a refusal of the ask is from a node from before
+ * it took one.
+ */
+const NOTHING_OF_START = "its node answered, and said nothing of its start";
+
+/** Whether what a node answered `StartedOwn` says anything of a start. */
+function saysOfStart(answer: unknown): boolean {
+	const done = isRecord(answer) ? answer.Ok : undefined;
+	return isRecord(done) && isRecord(done.StartedOwn);
+}
+
 /** A hash as a node says one: 64 small hex letters. */
 const HASH = /^[0-9a-f]{64}$/u;
 
@@ -237,19 +250,55 @@ export async function personAskedStart(
 }
 
 /**
+ * What a node said of who is behind a start: who, or which way it
+ * named nobody. The ways are told apart because only the first two
+ * are the node's word: a start still `going` and a node `silent`
+ * have said nothing yet, and may say otherwise when asked again.
+ */
+export type BehindSaid =
+	| {
+			/** The person asked it, or its asking session said they were behind it. */
+			readonly who: PersonAsked | SaidBehind;
+	  }
+	| {
+			/** It kept the start's line, which names neither. */
+			readonly none: "nobody";
+	  }
+	| {
+			/** It says the start has no person, whoever asked it. */
+			readonly none: "unattended";
+	  }
+	| {
+			/** It said the start was still going when its time was up. */
+			readonly none: "going";
+	  }
+	| {
+			/** It gave no answer that reads. */
+			readonly none: "silent";
+			/** Why none came, as the ask says it. */
+			readonly why: string;
+	  };
+
+/**
  * Ask the node at `socket` who is behind the start of the hold this
  * process runs in: the person's ask where it says one, as
  * {@link personAskedStart} reads it and waits for it, else its
- * asking session's word that the person is behind it.
+ * asking session's word that the person is behind it, else which way
+ * it named nobody.
  */
 export async function behindStart(
 	socket: string,
 	withinMs: number = STARTED_WITHIN_MS,
 	againMs: number = STARTED_AGAIN_MS,
 	goingMs: number = STARTED_GOING_MS,
-): Promise<PersonAsked | SaidBehind | undefined> {
-	const said = await attended(socket, withinMs, againMs, goingMs);
-	return personAskedIn(said) ?? saidBehindIn(said);
+): Promise<BehindSaid> {
+	const kept = await keptStart(socket, withinMs, againMs, goingMs);
+	if ("silent" in kept) return { none: "silent", why: kept.silent };
+	if ("going" in kept) return { none: "going" };
+	if (!saysOfStart(kept.said)) return { none: "silent", why: NOTHING_OF_START };
+	if (unattendedIn(kept.said)) return { none: "unattended" };
+	const who = personAskedIn(kept.said) ?? saidBehindIn(kept.said);
+	return who === undefined ? { none: "nobody" } : { who };
 }
 
 /**
@@ -336,7 +385,7 @@ export async function cellStartedOwn(
 	goingMs: number = STARTED_GOING_MS,
 ): Promise<CellStarted | undefined> {
 	const kept = await keptStart(socket, withinMs, againMs, goingMs);
-	return typeof kept === "string" ? undefined : cellStartedWholeIn(kept.said);
+	return "said" in kept ? cellStartedWholeIn(kept.said) : undefined;
 }
 
 /**
@@ -355,7 +404,7 @@ export async function cellAloneStarted(
 	goingMs: number = STARTED_GOING_MS,
 ): Promise<string | undefined> {
 	const kept = await keptStart(socket, withinMs, againMs, goingMs);
-	if (typeof kept === "string") return undefined;
+	if (!("said" in kept)) return undefined;
 	const cell = cellStartedIn(kept.said);
 	if (cell === undefined || unattendedIn(kept.said)) return cell;
 	return personAskedIn(kept.said) || saidBehindIn(kept.said) ? undefined : cell;
@@ -401,7 +450,7 @@ export async function cellAskedStart(
 	goingMs: number = STARTED_GOING_MS,
 ): Promise<string | undefined> {
 	const kept = await keptStart(socket, withinMs, againMs, goingMs);
-	if (typeof kept === "string" || mayBePersonsIn(kept.said)) return undefined;
+	if (!("said" in kept) || mayBePersonsIn(kept.said)) return undefined;
 	return cellStartedIn(kept.said);
 }
 
@@ -418,16 +467,19 @@ async function attended(
 	goingMs: number,
 ): Promise<unknown> {
 	const kept = await keptStart(socket, withinMs, againMs, goingMs);
-	const said = typeof kept === "string" ? undefined : kept.said;
+	const said = "said" in kept ? kept.said : undefined;
 	return unattendedIn(said) ? undefined : said;
 }
 
 /**
  * What a node said of a start once its line is kept; or that the
  * start was still `going` when its time was up; or that the node was
- * `silent`, giving no answer that reads.
+ * `silent`, giving no answer that reads, and why none came.
  */
-type Kept = { readonly said: unknown } | "going" | "silent";
+type Kept =
+	| { readonly said: unknown }
+	| { readonly going: true }
+	| { readonly silent: string };
 
 /**
  * What the node at `socket` says of this process's start once its
@@ -445,13 +497,13 @@ async function keptStart(
 	const going = began + Math.min(goingMs, withinMs);
 	for (;;) {
 		const left = began + withinMs - Date.now();
-		if (left <= 0) return "going";
+		if (left <= 0) return { going: true };
 		const answer = await askStarted(socket, left);
-		if (!answer.ok) return "silent";
+		if (!answer.ok) return { silent: answer.why };
 		if (says(answer.said) || !stillGoing(answer.said)) {
 			return { said: answer.said };
 		}
-		if (Date.now() + againMs > going) return "going";
+		if (Date.now() + againMs > going) return { going: true };
 		await delay(againMs);
 	}
 }
@@ -496,6 +548,6 @@ export async function startUnattended(
 		goingMs,
 		unattendedIn,
 	);
-	if (kept === "silent") return undefined;
-	return kept !== "going" && unattendedIn(kept.said);
+	if ("silent" in kept) return undefined;
+	return "said" in kept && unattendedIn(kept.said);
 }

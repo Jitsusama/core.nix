@@ -24,6 +24,7 @@ import {
 	clearDiscoveryCache,
 	discoverQuests,
 } from "../../../../lib/internal/quest/discovery/discovery.ts";
+import { takenUpFrom } from "../../../../lib/internal/quest/discovery/left-behind.ts";
 import { sessionRegistryDir } from "../../../../lib/internal/quest/sessions/loaded.ts";
 import type { LivenessSnapshot } from "../../../../lib/internal/quest/sessions/session-liveness.ts";
 import { settle } from "../../../lib/internal/quest/support/discovery-tree.ts";
@@ -337,6 +338,66 @@ describe("the quests the desktop lists", () => {
 		expect(unnamed).not.toHaveProperty("swarm");
 	});
 
+	describe("say which a worker machine left behind", () => {
+		/** The node's answer of the child, taken up from kestrel. */
+		const taken = (namedBy: readonly string[]) =>
+			takenUpFrom({
+				made: "2026-01-03T12:00:00Z",
+				quests: {
+					[CHILD]: {
+						began_on: "kestrel",
+						taken_up: "2026-01-01T09:00:00Z",
+						last_write: "2026-01-02T11:00:00Z",
+						named_by: namedBy,
+					},
+				},
+			});
+		const listedWith = (answer: ReturnType<typeof takenUpFrom>) => {
+			quest(MISSION, "status: active", "# Began here");
+			quest(CHILD, "status: active", "# Began on kestrel");
+			return questsIn(
+				discoverQuests(root).index,
+				nothingKnown,
+				root,
+				undefined,
+				undefined,
+				undefined,
+				answer,
+			);
+		};
+
+		it("one no living session names, a day past its last write, with its machine and that write", () => {
+			const listed = listedWith(taken([]));
+
+			expect(listed.find((entry) => entry.id === CHILD)?.leftBehind).toEqual({
+				on: "kestrel",
+				written: "2026-01-02T11:00:00Z",
+				takenUp: "2026-01-01T09:00:00Z",
+			});
+			expect(listed.find((entry) => entry.id === MISSION)).not.toHaveProperty(
+				"leftBehind",
+			);
+		});
+
+		it("never one a living session names", () => {
+			const listed = listedWith(taken(["CHILDQ"]));
+
+			expect(listed.find((entry) => entry.id === CHILD)).not.toHaveProperty(
+				"leftBehind",
+			);
+		});
+
+		it("and nothing where the node gave no answer: the list reads as it did", () => {
+			const listed = listedWith(undefined);
+
+			expect(listed).toEqual(
+				questsIn(discoverQuests(root).index, nothingKnown, root),
+			);
+			for (const entry of listed)
+				expect(entry).not.toHaveProperty("leftBehind");
+		});
+	});
+
 	it("leave the ended ones to their own list, by id, each starting in its newest session's folder and naming who held it", () => {
 		const newer = mkdtempSync(join(tmpdir(), "quest-index-newer-"));
 		try {
@@ -592,9 +653,26 @@ describe("the quests the desktop lists", () => {
 				}),
 			);
 
-			await keepDesktopListsCurrent(root);
+			// The node, asked once in the pass, says kestrel left the open one.
+			await keepDesktopListsCurrent(root, async () =>
+				takenUpFrom({
+					made: "2026-01-03T12:00:00Z",
+					quests: {
+						[MISSION]: {
+							began_on: "kestrel",
+							taken_up: "2026-01-01T09:00:00Z",
+							last_write: null,
+							named_by: [],
+						},
+					},
+				}),
+			);
 
 			const read = (path: string) => JSON.parse(readFileSync(path, "utf8"));
+			expect(read(questIndexPath()).quests[0].leftBehind).toEqual({
+				on: "kestrel",
+				takenUp: "2026-01-01T09:00:00Z",
+			});
 			expect(read(orchestratorsPath()).orchestrators).toEqual([
 				{ quest: MISSION, address: "MISSON", title: "Bootstrap osprey" },
 			]);
@@ -626,7 +704,7 @@ describe("the quests the desktop lists", () => {
 			quest(OLD, "status: concluded", "# Old");
 			settle(join(root, OLD, "README.md"));
 
-			await keepDesktopListsCurrent(root);
+			await keepDesktopListsCurrent(root, async () => undefined);
 
 			const ended = JSON.parse(readFileSync(endedQuestsPath(), "utf8"));
 			expect(ended.quests.map((one: { id: string }) => one.id)).toEqual([OLD]);

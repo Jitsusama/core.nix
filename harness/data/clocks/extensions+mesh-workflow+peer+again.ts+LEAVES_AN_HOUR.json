@@ -1,0 +1,7 @@
+{
+	"name": "LEAVES_AN_HOUR",
+	"where": "extensions/mesh-workflow/peer/again.ts",
+	"number": 3,
+	"unit": "leaves an hour",
+	"why": "The most times in an hour a session leaves to begin again for cells' asks. Any cell may ask any session, and each ask that passes ends a process, so without a count a seat could be begun again as often as steers are sent. An ask past it is answered that the session stays, with the time after which it would leave again; the person's own ask is held to no count. It is what a node's regrow allows a session in an hour."
+}
