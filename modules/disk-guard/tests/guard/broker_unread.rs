@@ -59,7 +59,7 @@ fn a_finished_hyphas_tree_keeps_its_build_while_the_brokers_records_wont_read() 
                 a_finished_hyphas_tree_keeps_its_build_while_the_brokers_records_wont_read";
     let said = crate::said_in(case, SAYING, "1");
     let warned = format!(
-        "{}disk-guard: sessions' records won't read (",
+        "{}disk-guard: what says which sessions go on won't read (",
         disk_guard::WARNING_LEVEL
     );
     let of_records: Vec<_> = said

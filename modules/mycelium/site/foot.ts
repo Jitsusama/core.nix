@@ -85,6 +85,20 @@ function machinesOf(now: Now): readonly MachineFacts[] {
  * ran out stays in the node's record, and a day leaves dozens.
  */
 function troublesOf(now: Now): Trouble[] {
+  const read = troublesRead.get(now) ?? troublesIn(now);
+  troublesRead.set(now, read);
+  return read;
+}
+
+/**
+ * What each reading's troubles were read as: the foot is said again at
+ * each key, and reading which machines hold a cell reads every cell, which
+ * at ten thousand took a key 15 ms it had no use for.
+ */
+const troublesRead = new WeakMap<Now, Trouble[]>();
+
+/** The troubles of `now`, read whole. */
+function troublesIn(now: Now): Trouble[] {
   const holds = new Set(cellsOf(now).map((cell) => cell.machine));
   const machines = machinesOf(now).flatMap((machine) => {
     const gone = machine.state !== "ready" && !holds.has(machine.name);

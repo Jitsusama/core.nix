@@ -24,13 +24,22 @@
 # while the machine's own updater built, `pgrep -f 'nix build'` found
 # nothing and `pgrep -u 0 -x nix` found the client, and with no build
 # on both found nothing. So it is the sign of a system's build whoever
-# asked root for it. It is also a root's nix that builds nothing, as
-# one that deletes from the store, which is as good a reason to keep
-# a repack off the disk; the daemon's own name is another and is no
-# sign.
+# asked root for it. It is wider than a build: any `nix` command of
+# root's shows by it, as a `nix store delete`, which is as good a
+# reason to keep a repack off the disk. It is narrower than root's
+# every nix too, since the name is asked whole: a nix-build, a
+# nix-store or a nix-collect-garbage of root's is no sign, and neither
+# is the daemon where it runs as nix-daemon, as it did on that Mac and
+# does on Linux. Where a machine's daemon runs under the name nix, or
+# a nix of root's never ends, this bars every night, with no bound in
+# time as the lock has, since nothing the account can read says when
+# root's nix began; the nights' lines then say what barred them.
+#
+# It never ends 1 but by finding none: a line it can't write is passed
+# over, and a failure it didn't foresee ends 69.
 #
 # It asks once and at once, since git-upkeep asks it before every
-# repository: a build between two of its steps runs none of the three
+# repository: a build between two of its steps runs none of them
 # for a moment, so whoever must not start beside one asks again a few
 # seconds on, as git-upkeep-once-free does before it starts the job.
 #
@@ -63,8 +72,15 @@ HELP
 	exit 0
 fi
 
+# Only finding no sign may end this 1, the one end that lets git
+# start, so what fails unforeseen ends as what can't be told.
+set -E
+trap 'exit 69' ERR
+
+# Says a line, and goes on where it can't be written: what was found
+# is said by how this ends, whoever reads its words or doesn't.
 says() {
-	echo "git-upkeep-a-build-is-on: $*"
+	echo "git-upkeep-a-build-is-on: $*" || true
 }
 if (($# > 1)); then
 	says "give it one LOCK at most; git-upkeep-a-build-is-on --help says more" >&2
