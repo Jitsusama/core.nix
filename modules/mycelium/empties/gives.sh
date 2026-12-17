@@ -81,9 +81,15 @@ gives() {
 # kept in files, how it ended last, and whose end is its wait's.
 # Told to end, it ends the giving it asked too.
 waits_gift() {
-	local kept
+	local kept under=$state
+	# Kept under the login's runtime folder where it has one: the run
+	# believes these files for whether a quest is held, and a fenced
+	# command writes under the state folder and doesn't see that one.
+	if [[ -n "${XDG_RUNTIME_DIR-}" && -d "$XDG_RUNTIME_DIR" && -w "$XDG_RUNTIME_DIR" ]]; then
+		under=$XDG_RUNTIME_DIR
+	fi
 	if [[ -z "$gifts_at" ]]; then
-		gifts_at=$(mktemp -d "$state/gifts.XXXXXX")
+		gifts_at=$(mktemp -d "$under/mycelium-empties-gifts.XXXXXX")
 	fi
 	kept=$(gift_file "$1")
 	(
