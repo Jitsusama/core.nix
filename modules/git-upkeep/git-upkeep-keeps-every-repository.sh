@@ -191,8 +191,12 @@ root=${here}/held
 cluttered "${root}/held-open"
 cluttered "${root}/young"
 cluttered "${root}/written"
+cluttered "${root}/nearly"
 stale_lock "${root}/held-open"
 : >"${root}/young/.git/objects/maintenance.lock"
+# One an hour short of the six stays as the young one does.
+: >"${root}/nearly/.git/objects/maintenance.lock"
+touch -d '5 hours ago' "${root}/nearly/.git/objects/maintenance.lock"
 echo "somebody's" >"${root}/written/.git/objects/maintenance.lock"
 stale_lock "${root}/written"
 # What the program is for: git's own clean-up, finding that file, does
@@ -211,10 +215,11 @@ kill "${holder}"
 ended 0 "a lock that is held, a young one and a written one"
 [[ -e ${root}/held-open/.git/objects/maintenance.lock ]] || fail "a lock a process held open was removed"
 [[ -e ${root}/young/.git/objects/maintenance.lock ]] || fail "a lock under six hours old was removed"
+[[ -e ${root}/nearly/.git/objects/maintenance.lock ]] || fail "a lock five hours old was removed"
 [[ -e ${root}/written/.git/objects/maintenance.lock ]] || fail "a lock that isn't empty was removed"
 holds "${root}/held-open/.git" "${untouched}" "behind a held lock"
 says "stale locks removed: 0 (none);" "locks that stand"
-says "behind a standing lock: 3;" "locks that stand"
+says "behind a standing lock: 4;" "locks that stand"
 says "${root}/held-open/.git with 0 packs and 15002 loose, since a maintenance lock stands in it" "a held lock"
 says "${root}/young/.git with 0 packs and 15002 loose, since a maintenance lock stands in it" "a young lock"
 
@@ -229,6 +234,8 @@ pack=${root}/bare.git/objects/pack
 printf 'twelve bytes' >"${pack}/tmp_pack_old"
 printf 'held' >"${pack}/tmp_pack_held"
 printf 'young' >"${pack}/tmp_idx_young"
+printf 'nearly' >"${pack}/tmp_pack_nearly"
+touch -d '23 hours ago' "${pack}/tmp_pack_nearly"
 printf 'index' >"${pack}/tmp_idx_old"
 printf 'rev' >"${pack}/tmp_rev_old"
 printf 'whole' >"${pack}/pack-old.pack"
@@ -241,7 +248,7 @@ kill "${holder}"
 ended 0 "part-written packs"
 [[ ! -e ${pack}/tmp_pack_old && ! -e ${pack}/tmp_idx_old && ! -e ${pack}/tmp_rev_old ]] ||
 	fail "a part-written pack, index or reverse index a day old still stands"
-[[ -e ${pack}/tmp_pack_held && -e ${pack}/tmp_idx_young && -e ${pack}/pack-old.pack && -e ${pack%/*}/tmp_pack_outside ]] ||
+[[ -e ${pack}/tmp_pack_held && -e ${pack}/tmp_idx_young && -e ${pack}/tmp_pack_nearly && -e ${pack}/pack-old.pack && -e ${pack%/*}/tmp_pack_outside ]] ||
 	fail "a part-written pack that was held or young, a whole pack, or a file so named outside the pack folder, was removed"
 says "part-written pack files removed: 3 of 20 bytes;" "a part-written pack"
 says "${root}: 1 repositories to keep" "a bare repository"
@@ -379,11 +386,11 @@ says "linked elsewhere and passed over: 0 (none);" "a repository find can't read
 [[ $(<"${state}/failed") == "failed in 1 (${root}/unreadable/.git: find ended 1, so no link in it could be ruled out)" ]] ||
 	fail "the failure's mark doesn't name the repository find couldn't read through"
 rm -f "${state}/failed"
-printf '#!%s\nexit 124\n' "${BASH}" >"${here}/slow-find"
+printf '#!%s\nexec sleep infinity\n' "${BASH}" >"${here}/slow-find"
 chmod +x "${here}/slow-find"
-UPKEEP_FIND=${here}/slow-find run "${git}" "${state}" --keep "${root}" 2
-ended 1 "a repository find doesn't read through in its minute"
-says "/.git: find didn't end in 60 s, so no link in it could be ruled out" "a repository find doesn't read through in its minute"
+UPKEEP_LOOK_AT_MOST=1 UPKEEP_FIND=${here}/slow-find run "${git}" "${state}" --keep "${root}" 2
+ended 1 "a repository find doesn't read through in its time"
+says "/.git: find didn't end in 1 s, so no link in it could be ruled out" "a repository find doesn't read through in its time"
 [[ -e ${root}/unreadable/.git/objects/maintenance.lock ]] || fail "a lock was removed in a repository find couldn't look through"
 holds "${root}/unreadable/.git" "${untouched}" "a repository find couldn't look through"
 # A find that counts its calls and fails those find-fails names. One
@@ -416,7 +423,8 @@ ended 0 "a find that fails once"
 says "failed: 0 (none);" "a find that fails once"
 holds "${root}/unreadable/.git" "1 packs, 0 loose" "a repository find failed in once"
 # A link laid after the first look, here as git reads the config, is
-# found by the look just before git's clean-up, which doesn't run.
+# found by the look just before git's clean-up, which doesn't run, and
+# fails the run: nothing but a command at work against it lays one then.
 cat >"${here}/git-laying-a-link" <<EOF
 #!${BASH}
 case " \$* " in
@@ -429,8 +437,10 @@ chmod +x "${here}/git-laying-a-link"
 cluttered "${root}/laid"
 state=${here}/state
 run "${here}/git-laying-a-link" "${state}" --keep "${root}/laid" 0
-ended 0 "a link laid after the first look"
+ended 1 "a link laid after the first look"
 says "linked elsewhere and passed over: 1 (${root}/laid/.git);" "a link laid after the first look"
+says "failed: 1 (${root}/laid/.git: a link was laid in it as this run came to it);" "a link laid after the first look"
+rm -f "${state}/failed"
 holds "${root}/laid/.git" "${untouched}" "a repository a link was laid in after the first look"
 
 # A root reached through a link isn't read, which is said and fails.
@@ -512,6 +522,9 @@ says "said what failed in its line, which the journal holds where its unit ran i
 says "or once ${state}/failed is removed" "a run after one that failed"
 lines=$(wc -l <"${state}/lines")
 [[ ${lines} == 1 ]] || fail "a run that rested left ${lines} lines in the state folder, not the failed run's 1"
+touch -d '19 hours ago' "${state}/failed"
+run "${git}" "${state}" --keep "${here}/stale" 3
+ended 75 "a run nineteen hours after one that failed"
 touch -d '21 hours ago' "${state}/failed"
 run "${git}" "${state}" --keep "${here}/stale" 3
 ended 0 "a run twenty hours after one that failed"
@@ -619,6 +632,16 @@ truncate -s 1T "${state}/small-steps"
 status=0
 timeout 60 "${upkeep}" "${git}" "${state}" --keep "${root}" 2 >"${here}/said" 2>&1 || status=$?
 ended 0 "a list of the remembered that is a terabyte of nothing"
+# Nor are the kept lines read through where they are one: the run
+# keeps its own line and what the file's end held, which is nothing.
+: >"${state}/small-steps"
+truncate -s 1T "${state}/lines"
+status=0
+timeout 60 "${upkeep}" "${git}" "${state}" --keep "${root}" 2 >"${here}/said" 2>&1 || status=$?
+ended 0 "kept lines that are a terabyte of nothing"
+lines=$(wc -l <"${state}/lines")
+size=$(stat -c %s "${state}/lines")
+[[ ${lines} == 1 && ${size} -lt 65536 ]] || fail "a run after a terabyte of nothing kept ${lines} lines of ${size} bytes, not its own alone"
 echo "${root}/store/.git" >"${here}/steps-elsewhere"
 ln -sf "${here}/steps-elsewhere" "${state}/small-steps"
 run "${git}" "${state}" --keep "${root}" 2
@@ -671,6 +694,7 @@ mkdir -p "${here}/elsewhere"
 ln -s "${here}/elsewhere" "${state}"
 run "${git}" "${state}" --keep "${root}" 2
 ended 1 "a state folder that is a link"
+says "git-upkeep: failed run: " "a state folder that is a link"
 [[ -e ${root}/behind-a-lock/.git/objects/maintenance.lock ]] || fail "a lock was removed with nowhere to keep the line"
 written=("${here}/elsewhere"/*)
 ((${#written[@]} == 0)) || fail "a state folder that is a link was written through"
@@ -792,7 +816,7 @@ if [[ -n ${shared} && -w /dev/shm && ${shared} != "${mine}" ]]; then
 	rm -rf "${apart}"
 	state=${here}/state
 else
-	echo "no second disk to hold a state folder on, so the lock on another disk went untried"
+	fail "no second disk to hold a state folder on, so the lock on another disk went untried"
 fi
 
 # With --look it changes nothing, writes no line, and says what it would.
@@ -853,45 +877,76 @@ ended 1 "git past its time"
 says "failed: 1 (${root}/slow/.git: git was stopped at 3 s)" "git past its time"
 state=${here}/state
 
-# A pause of the job runs down none of git's time: the program stands
-# still for longer than git's five seconds, as when night-shift freezes
-# it, and git, which ends once it may, was stopped for none of them.
+# A pause of the job runs down none of the time find, git's read of a
+# config or git's clean-up is given: the program stands still for
+# longer than each one's seconds, as when night-shift freezes it, and
+# each, which ends once it may, was stopped for none of them.
 patient_git=${here}/patient-git
 cat >"${patient_git}" <<EOF
 #!${BASH}
-case " \$* " in
-*" maintenance "*)
-	echo began >>"${here}/patient-began"
-	until [[ -e "${here}/patient-may-end" ]]; do
+awaits() {
+	echo began >>"${here}/patient-at-\$1"
+	until [[ -e "${here}/patient-past-\$1" ]]; do
 		sleep 0.1
 	done
-	# What a clone's names could have git say, which is marked as git's.
+}
+case " \$* " in
+*" maintenance "*)
+	awaits git
+	# What a clone's names could have git say, which is marked as
+	# git's, and a mark a terminal would obey, which is spelled out.
 	echo "git-upkeep: repositories found: 99 in a line git said"
+	printf 'a line \\033[2K a terminal would clear\\n'
+	;;
+*" config "*)
+	awaits read
+	exit 1
 	;;
 *) exit 1 ;;
 esac
 EOF
-chmod +x "${patient_git}"
-state_apart
-cluttered "${here}/paused/paused"
-UPKEEP_EACH_AT_MOST=5 UPKEEP_LOOKS_EVERY=1 timeout 300 "${upkeep}" "${patient_git}" "${state}" --keep "${here}/paused" 2 >"${here}/said" 2>&1 &
-group=$!
-for _ in {1..600}; do
-	[[ ! -e ${here}/patient-began ]] || break
+cat >"${here}/patient-find" <<EOF
+#!${BASH}
+echo began >>"${here}/patient-at-look"
+until [[ -e "${here}/patient-past-look" ]]; do
 	sleep 0.1
 done
-[[ -e ${here}/patient-began ]] || fail "git hadn't begun a minute after the program started"
-kill -STOP -- "-${group}"
-# Seven seconds pass with the program stopped, two more than git's time.
-sleep 7
-kill -CONT -- "-${group}"
-touch "${here}/patient-may-end"
+exec "${real_find}" "\$@"
+EOF
+chmod +x "${patient_git}" "${here}/patient-find"
+# Stops the program, once the stand-in named has begun, for so many
+# seconds, and then lets the stand-in end.
+stopped_at() {
+	for _ in {1..600}; do
+		[[ ! -e ${here}/patient-at-$1 ]] || break
+		sleep 0.1
+	done
+	[[ -e ${here}/patient-at-$1 ]] || fail "the $1 hadn't begun a minute after the program came to it"
+	kill -STOP -- "-${group}"
+	# The program stands stopped two seconds longer than the time it
+	# gives what it waits for here, which a clock would have run down.
+	sleep "$2"
+	kill -CONT -- "-${group}"
+	touch "${here}/patient-past-$1"
+}
+state_apart
+cluttered "${here}/paused/paused"
+UPKEEP_LOOK_AT_MOST=3 UPKEEP_CONFIG_AT_MOST=3 UPKEEP_EACH_AT_MOST=5 UPKEEP_LOOKS_EVERY=1 UPKEEP_FIND=${here}/patient-find \
+	timeout 300 "${upkeep}" "${patient_git}" "${state}" --keep "${here}/paused" 2 >"${here}/said" 2>&1 &
+group=$!
+stopped_at look 5
+stopped_at read 5
+stopped_at git 7
 status=0
 wait "${group}" || status=$?
-ended 0 "a pause longer than git's time"
-says "failed: 0 (none);" "a pause longer than git's time"
+ended 0 "a pause longer than the time find, a config's read and git are given"
+says "failed: 0 (none);" "a pause longer than the time find, a config's read and git are given"
 says "git-upkeep: git said: git-upkeep: repositories found: 99 in a line git said" "a line git said that reads as the job's"
 ! grep -q '^git-upkeep: repositories found: 99' "${here}/said" || fail "a line git said was said as the job's own"
+says "git-upkeep: git said: a line ?[2K a terminal would clear" "a line git said that holds a terminal's mark"
+# What git said comes before the run's own line, which ends it.
+last=$(tail -n 1 "${here}/said")
+[[ ${last} == "git-upkeep: repositories found: "* ]] || fail "the run's own line isn't its last, after what git said"
 state=${here}/state
 
 # git is stopped in a repository once the program's own memory pressure
@@ -916,6 +971,8 @@ remembered=$(LC_ALL=C sort "${state}/small-steps")
 [[ ${remembered} == "${root}/slow/.git"$'\n'"${root}/slower/.git" ]] ||
 	fail "the repositories remembered are ${remembered//$'\n'/ and }, not the two git was stopped in"
 ! grep -qF -- "--task=" "${here}/git-began" || fail "git was given a task of its clean-up before it was ever stopped"
+# git is run from the root folder and named its repository, each time.
+! grep -qv '^-C / --git-dir=' "${here}/git-began" || fail "git was run other than from / with its repository named: $(grep -v '^-C / --git-dir=' "${here}/git-began" || true)"
 
 # A repository git was so stopped in is remembered, and from the next
 # run on gets git's incremental repack, never its gc, and is named.

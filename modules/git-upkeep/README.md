@@ -21,11 +21,17 @@ jitsusama.git-upkeep = {
 - `keep` is for roots where an agent's fenced command can't write a clone's config:
   git reads that config, so git is run only there.
 - `name` is for every other root: its repositories are counted, and named once they
-  are past git's bars, for a hand to clean.
+  are past git's bars, for a hand to clean. A root to name that lies in one to keep is
+  refused, since the kept root's listing would reach it first.
 - `reads` holds the job's reads from each disk it names, and the job starts only
   where each is there. A disk misnamed is a job that never starts and fails nothing:
   `systemctl --user status night-shift-git-upkeep` says it was skipped, and nothing
   else does.
+
+A kept root is held against a clone's config, and against a link among what a fenced
+command may write in one: a repository that holds a link is passed over, and one laid
+as the run comes to it fails the night. A link laid while git is at work in the clone
+is seen by nothing, so a kept root is no place for a session set on that.
 
 An account that names no root gets the `git-upkeep` command and no job. On Linux the
 job is night-shift's, tried three times an hour from 01:00 to 05:59, stopped after forty
@@ -36,8 +42,10 @@ minutes of a night for a later try to go on, and resting twenty hours once it ha
 
 - `journalctl --user -u night-shift-git-upkeep` holds each run's line. A run that
   failed opens it with `failed run:`, and that line and each resting try's are
-  warnings there, which is how health hears of a failed night. What git itself said
-  is marked `git said:`.
+  warnings there, which is how health hears of a failed night. night-shift says each
+  try that ended 75 as an error of its own beside them, one a call held as one that
+  rests, so that line alone tells no failed night. What git itself said is marked
+  `git said:`.
 - `~/.local/state/git-upkeep/lines` keeps the last sixty lines, in a folder an
   agent's fenced command can write, so the journal is the one to go by.
 - `~/.local/state/git-upkeep/failed` is the mark a failed run leaves, with what

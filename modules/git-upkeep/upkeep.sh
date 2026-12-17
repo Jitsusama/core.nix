@@ -167,11 +167,13 @@ whole_at_most=${UPKEEP_WHOLE_AT_MOST:-$((1024 * 1024 * 1024))}
 looks_every=${UPKEEP_LOOKS_EVERY:-5}
 lsof=${UPKEEP_LSOF:-lsof}
 find=${UPKEEP_FIND:-find}
-# The seconds git gets to read one config, and how many reads of the
-# memory pressure a repository waits for it to fall.
+# The seconds git gets to read one config and find to look through
+# one repository for a link, and how many reads of the memory pressure
+# a repository waits for it to fall.
 config_at_most=${UPKEEP_CONFIG_AT_MOST:-10}
+look_at_most=${UPKEEP_LOOK_AT_MOST:-60}
 settles_in=${UPKEEP_SETTLES_IN:-24}
-for setting in free_at_least each_at_most whole_at_most looks_every config_at_most settles_in; do
+for setting in free_at_least each_at_most whole_at_most looks_every config_at_most look_at_most settles_in; do
 	[[ ${!setting} =~ ${whole} ]] || wrongly "UPKEEP_${setting^^} is a whole number, not ${!setting@Q}"
 done
 if [[ ! -x ${git} ]]; then
@@ -210,7 +212,10 @@ say() {
 # Where the journal takes what this says, a failed run's line and a
 # resting try's are said as warnings: the unit reads well again after
 # the next try's 75, so a health check that follows the journal hears
-# of a failed night by these alone. JOURNAL_STREAM names the stream by
+# of a failed night by these. night-shift says each try that ended 75
+# as an error of its own beside them, one held by a call as one that
+# rests, so its line alone tells no failed night from a held one.
+# JOURNAL_STREAM names the stream by
 # its device and inode, and a shell a unit started carries it on to a
 # terminal, so it counts only where this output is that stream.
 warns=
@@ -251,7 +256,7 @@ folder=${state}
 if [[ -z ${look} ]]; then
 	if [[ -L ${state} ]] || ! mkdir -p -- "${state}" 2>/dev/null || [[ ! -w ${state} ]] ||
 		! cd -P -- "${state}" 2>/dev/null || [[ -L ${state} || ! . -ef ${state} ]]; then
-		say "${state@Q} is a link or can't be written, so nothing was kept"
+		warn "failed run: ${state@Q} is a link or can't be written, so nothing was kept"
 		exit 1
 	fi
 	folder=.
@@ -545,6 +550,45 @@ bytes_in() {
 	du -sb -- "$1" 2>/dev/null | cut -f1 || true
 }
 
+# Runs a command for so many seconds at most and ends as it did, or
+# 124 where its time ran out. The seconds are counted in this
+# program's own one-second waits and not by the clock, as git's are
+# and for the reason maintain gives: a job frozen for one Joel waits
+# on counts nothing, where a clock would end the command as it thawed.
+# The command is the worker a stop is passed on to, and the wait is
+# taken up again until bash has its end or no longer knows it.
+in_its_time() {
+	local most=$1 status=0 ended sleeper waited=0 late=''
+	shift
+	"$@" &
+	worker=$!
+	# A stop that came before the worker had a name is passed on now.
+	[[ -z ${stopping} ]] || kill -TERM "${worker}" 2>/dev/null || true
+	while :; do
+		sleep 1 >/dev/null 2>&1 &
+		sleeper=$!
+		ended=
+		status=0
+		wait -n -p ended "${worker}" "${sleeper}" 2>/dev/null || status=$?
+		# A wait a stop broke off leaves no name at all.
+		ended=${ended:-}
+		kill "${sleeper}" 2>/dev/null || true
+		wait "${sleeper}" 2>/dev/null || true
+		[[ ${ended} != "${worker}" ]] || break
+		if [[ -z ${ended} ]] && ! kill -0 "${worker}" 2>/dev/null; then
+			break
+		fi
+		[[ ${ended} != "${sleeper}" ]] || waited=$((waited + 1))
+		if [[ -z ${late} ]] && ((waited >= most)); then
+			late=yes
+			kill -TERM "${worker}" 2>/dev/null || true
+		fi
+	done
+	worker=
+	[[ -z ${late} ]] || status=124
+	return "${status}"
+}
+
 # What the repository's own config says of git's clean-up: own_setting
 # where it turns it off, own_command where it names a command git's gc
 # would run. One git can't read says neither, and git's clean-up then
@@ -573,14 +617,17 @@ reads_its_config() {
 		esac
 	done < <(
 		# Its config, and the one git reads beside it for the main
-		# worktree where the first says so, each given ten seconds.
-		# git is named its repository for both, so an include that
-		# holds only for this repository is read as git's clean-up
-		# would read it, and is run from the root folder, since the
-		# one a run stands in is a fenced command's to write.
-		timeout "${config_at_most}" "${git}" -C / --git-dir="$1" config --local --includes --list -z 2>/dev/null || unread $? || true
+		# worktree where the first says so, each given ten seconds
+		# of this program's own. git is named its repository for
+		# both, so an include that holds only for this repository is
+		# read as git's clean-up would read it, and is run from the
+		# root folder, since the one a run stands in is a fenced
+		# command's to write.
+		in_its_time "${config_at_most}" timeout --kill-after=5 1d \
+			"${git}" -C / --git-dir="$1" config --local --includes --list -z 2>/dev/null || unread $? || true
 		[[ ! -e $1/config.worktree ]] ||
-			timeout "${config_at_most}" "${git}" -C / --git-dir="$1" config --file "$1/config.worktree" --includes --list -z 2>/dev/null || unread $? || true
+			in_its_time "${config_at_most}" timeout --kill-after=5 1d \
+				"${git}" -C / --git-dir="$1" config --file "$1/config.worktree" --includes --list -z 2>/dev/null || unread $? || true
 	)
 	if [[ ${auto} =~ ^0+$ || ${triggered} == false || ${triggered} == no || ${triggered} == off || ${triggered} =~ ^0+$ ]]; then
 		own_setting=yes
@@ -597,8 +644,11 @@ borrows() {
 # them, and the folders git keeps there for its worktrees, since a
 # session writes its own worktree's and git's gc expires the logs in
 # each. git's clean-up writes through one wherever it leads. It is
-# asked just before git runs, since one can be laid after the listing;
-# one laid while git runs is seen by nothing here. Where find can't
+# asked just before git runs, since one can be laid after the listing,
+# and one found only then fails the run, since nothing but a command
+# at work against it lays one there in that time; one laid while git
+# runs is seen by nothing here, so a kept root is no place for a
+# session set on that. Where find can't
 # read through them, or not in a minute, nothing is known of them, and
 # unlooked says which: the repository is passed over as one that holds
 # a link is, but as a failure of the run, since it would otherwise go
@@ -606,9 +656,10 @@ borrows() {
 # failure, and a find that fails short of its minute is tried once
 # more, since a folder git removes under it may end it so, though not
 # once the run is told to stop, which ends find the same way. find is
-# waited for as git is (maintain says how), so a stop of this program
-# reaches it at once, where one read through a pipe would hold the
-# program its whole minute; what it found is said by how its shell
+# waited for as git is (maintain says how), its minute counted in this
+# program's own waits, so a stop of this program reaches it at once,
+# where one read through a pipe would hold the program its whole
+# minute; what it found is said by how its shell
 # ends, 65 for a link, which neither find nor timeout ends with, and
 # that shell outlasts a stop until find has
 # ended, so the wait's end is find's.
@@ -624,23 +675,13 @@ holds_a_link() {
 	((${#where[@]} > 0)) || return 1
 	for _ in 1 2; do
 		status=0
-		timeout --kill-after=10 60 "${BASH}" -c "${looks_for_a_link}" find-a-link \
-			"${find}" "${where[@]}" -ignore_readdir_race -type l -print -quit >/dev/null 2>&1 &
-		worker=$!
-		# A stop that came before the worker had a name is passed on now.
-		[[ -z ${stopping} ]] || kill -TERM "${worker}" 2>/dev/null || true
-		wait "${worker}" 2>/dev/null || status=$?
-		# A wait a stop broke off is taken up again, until bash has the
-		# worker's own end; 127 says it no longer knows it.
-		while ((status != 127)) && kill -0 "${worker}" 2>/dev/null; do
-			status=0
-			wait "${worker}" 2>/dev/null || status=$?
-		done
-		worker=
+		in_its_time "${look_at_most}" timeout --kill-after=10 1d \
+			"${BASH}" -c "${looks_for_a_link}" find-a-link \
+			"${find}" "${where[@]}" -ignore_readdir_race -type l -print -quit >/dev/null 2>&1 || status=$?
 		((status != 0 && status != 65 && status != 124)) && [[ -z ${stopping} ]] || break
 	done
 	if ((status == 124)); then
-		unlooked="find didn't end in 60 s, so no link in it could be ruled out"
+		unlooked="find didn't end in ${look_at_most} s, so no link in it could be ruled out"
 	elif ((status != 0 && status != 65)); then
 		unlooked="find ended ${status}, so no link in it could be ruled out"
 	fi
@@ -867,6 +908,7 @@ keep() {
 				linked=$((linked + 1))
 				linked_said+=("${name}")
 				why="a link was laid in it as this run came to it"
+				failed+=("${name}: ${why}")
 			fi
 		else
 			maintain "${dir}" "${tasks[@]}" || status=$?
@@ -1100,7 +1142,10 @@ if [[ -z ${look} ]]; then
 	if opens_new lines; then
 		{
 			if opens_old "${folder}/lines"; then
-				tail -n 59 <&"${old_fd}" 2>/dev/null || true
+				# No more of it than sixty long lines could fill, so a
+				# file a fenced command made a terabyte is read at
+				# its end alone.
+				tail -c "$((60 * 65536))" <&"${old_fd}" 2>/dev/null | tr -d '\0' | tail -n 59 || true
 				exec {old_fd}<&-
 			fi
 			echo "${now} ${line}"

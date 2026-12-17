@@ -12,29 +12,29 @@
   whose config git doesn't read in its time though half an entry came, leaves one find can't look
   through for a link, at its first look or the one just before git, and fails, tries a find that
   failed once more, though none a stop ended, passes over one a link is laid in after its first
-  look, never opens one whose folders are links, one with a link anywhere among its objects, refs,
-  logs, the stores beside them or its worktrees' folders, or a root reached through a link, leaves
-  one the disk has no room to repack and every repository under a root it is only to name, naming
-  there each past git's bars with the lock it stands behind, where one does, by its name's plain
-  letters alone,
-  finds a bare repository and one named by itself, passes over a worktree, a package folder and
-  what was thrown away, looks no deeper than told, stops a root's listing at 5,000 folders and
-  fails, opens the line of a run that failed, over a root or in a repository, with «failed run:»
-  and no other's, as a warning where its output is the journal's and not where a journal is only
-  named, rests twenty hours after a failure, whose mark says what failed, saying where that run's
-  line is, and behind no mark dated ahead, moves a folder at its mark's name aside whole and
-  fails, so the next run rests, clears no probe or new file of a run's but a day-old one named as
-  a run names its own, and no folder or link, goes on past a repository git fails in and fails,
-  marks what git says as git's so none of it reads as the job's own line, folds a large store's
-  small packs in place of git's gc, removes nothing where lsof can't see, keeps its line and its
-  mark where no link can lead them, into a folder or out of one, nor one laid at its state
-  folder's name as it runs, and reads no more than 5,000 lines of the repositories it remembers,
-  nor more bytes than those could hold, nor any through a link, stops git at its time, of which a
-  pause of the job runs down none, on a TERM, which ends a find at work at once too, lifts no
-  failure's mark and still leaves its line where it ends lsof too, and once its own memory
-  pressure passes 1.00, waiting for that to fall before the next repository and starting git in
-  none where it doesn't, which is remembered for nothing, gives a repository it was so stopped in
-  git's incremental repack from the next run on, changes nothing with --look, which refuses a
-  state folder that is a link as a run does, however it is named, and refuses a wrong call, a git
-  or a state folder that is no whole path among them, on Linux only
+  look and fails, never opens one whose folders are links, one with a link anywhere among its
+  objects, refs, logs, the stores beside them or its worktrees' folders, or a root reached through
+  a link, leaves one the disk has no room to repack and every repository under a root it is only
+  to name, naming there each past git's bars with the lock it stands behind, where one does, by
+  its name's plain letters alone, finds a bare repository and one named by itself, passes over a
+  worktree, a package folder and what was thrown away, looks no deeper than told, stops a root's
+  listing at 5,000 folders and fails, opens the line of a run that failed, over a root or in a
+  repository, with «failed run:» and no other's, as a warning where its output is the journal's
+  and not where a journal is only named, rests twenty hours after a failure, whose mark says what
+  failed, saying where that run's line is, and behind no mark dated ahead, moves a folder at its
+  mark's name aside whole and fails, so the next run rests, clears no probe or new file of a run's
+  but a day-old one named as a run names its own, and no folder or link, goes on past a repository
+  git fails in and fails, marks what git says as git's so none of it reads as the job's own line,
+  folds a large store's small packs in place of git's gc, removes nothing where lsof can't see,
+  keeps its line and its mark where no link can lead them, into a folder or out of one, nor one
+  laid at its state folder's name as it runs, and reads no more than 5,000 lines of the
+  repositories it remembers, nor more bytes than those could hold, nor any through a link, nor
+  more of its kept lines than sixty long ones could fill, stops git at its time, of which a pause
+  of the job runs down none, nor any of find's or a config read's, on a TERM, which ends a find at
+  work at once too, lifts no failure's mark and still leaves its line where it ends lsof too, and
+  once its own memory pressure passes 1.00, waiting for that to fall before the next repository
+  and starting git in none where it doesn't, which is remembered for nothing, gives a repository
+  it was so stopped in git's incremental repack from the next run on, changes nothing with --look,
+  which refuses a state folder that is a link as a run does, however it is named, and refuses a
+  wrong call, a git or a state folder that is no whole path among them, on Linux only
 ''

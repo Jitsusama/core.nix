@@ -78,6 +78,15 @@ let
   upkeep = pkgs.callPackage ./package.nix { };
   mayStart = pkgs.callPackage ./package.nix { program = "may-start"; };
   aCallIsOn = pkgs.callPackage ../calls/package.nix { };
+  # The roots to name that lie in one to keep. The kept root's listing
+  # walks into such a root first and keeps what it holds, so one is
+  # refused; a kept repository under a named root is the use, and stays.
+  keptToo = lib.concatMap (
+    named:
+    lib.optional (lib.any (
+      kept: named.under == kept.under || lib.hasPrefix "${kept.under}/" named.under
+    ) settings.keep) named.under
+  ) settings.name;
   # A folder's name as a pattern: any but none, a dot and two dots.
   folder = "([^/.][^/]*|[.][^/.][^/]*|[.][.][^/]+)";
   # A root under the home folder, with how many folders down it is
@@ -155,7 +164,10 @@ in
           "${config.xdg.stateHome}/git-upkeep"
         ]
         ++ told "keep" settings.keep
-        ++ told "name" settings.name;
+        ++ lib.throwIf (keptToo != [ ]) ''
+          jitsusama.git-upkeep.name: ${lib.concatStringsSep ", " keptToo} lies in a root to keep, whose
+          listing reaches it first, so git would run in what was only to be named.
+        '' (told "name" settings.name);
         # Minutes a machine moves where another of its timers starts on
         # one of them.
         hours = lib.mkDefault "01:00-05:59";
