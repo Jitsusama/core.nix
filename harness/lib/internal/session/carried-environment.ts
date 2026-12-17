@@ -55,6 +55,18 @@ export function carriedEnvironment(
 }
 
 /**
+ * The first carried variable `env` sets to more than a plain word, or
+ * nothing when it sets none so: what a hand-over would leave behind.
+ * One set to nothing says nothing, and is no loss.
+ */
+export function leftBehind(env: NodeJS.ProcessEnv): string | undefined {
+	return CARRIED_VARIABLES.find((name) => {
+		const value = env[name];
+		return value !== undefined && value !== "" && !PLAIN_VALUE.test(value);
+	});
+}
+
+/**
  * `value` as a carried environment, as a record or a file another
  * program wrote may hold one, or nothing when it is anything else.
  */

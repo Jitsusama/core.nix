@@ -439,6 +439,44 @@ def a_quest_kept_as_carried_by_several_cells_is_held_while_every_one_lives(kept:
     assert "[BBBBBB]" in record
 
 
+def a_hypha_whose_own_record_seats_a_live_cell_is_held_while_that_cell_lives(kept: Kept) -> None:
+    one, two, gone = (f"0000000{n}-0000-7000-8000-000000000000" for n in "123")
+    kept.lists(
+        [
+            quest("AAAAAA", 2, seats=[{"id": one, "host": "desk"}]),
+            quest("BBBBBB", 1, seats=[{"id": two, "host": "desk"}]),
+            quest("CCCCCC", 1, seats=[{"id": gone, "host": "desk"}]),
+            quest("DDDDDD", 1, seats=[{"id": two}, {"id": one}]),
+            quest("EEEEEE", 1, seats=[7, {"id": 7}, {"host": "desk"}, {"id": ""}]),
+            quest("FFFFFF", 1, seats="none"),
+        ]
+    )
+    kept.node_says(
+        [
+            {**session("HOLDER", "ZZZZZZ"), "id": one},
+            {**session("ASLEEP", "YYYYYY", "dormant"), "id": two},
+            # One that says no id is no seat's, and one parked runs no longer.
+            session("NAMELESS", "XXXXXX"),
+            {**session("PARKED", "WWWWWW"), "id": gone, "parked": True},
+        ]
+    )
+    record = kept.written()
+    assert counted(record) == ((3, 3), (3, 3))
+    assert record.split("\n")[4] == "OPEN WORK WHOSE CELL IS DORMANT: 1 item in 1 hypha"
+    for shown in ("[CCCCCC]", "[EEEEEE]", "[FFFFFF]", "[BBBBBB]"):
+        assert shown in record, shown
+    assert "[AAAAAA]" not in record
+    assert "[DDDDDD]" not in record
+    by_seat = (
+        "3 items in 2 hyphae are held by no cell on them, only by a live cell kept as carrying "
+        "them: AAAAAA, DDDDDD."
+    )
+    assert by_seat in prose(record)
+    figures = json.loads(kept.figures.read_text())
+    assert figures["held_by_word"] == {"items": 3, "quests": 2}
+    assert figures["open_work_cell_dormant"]["count"] == 1
+
+
 def a_quest_its_owner_put_down_is_listed_apart_and_not_counted(kept: Kept) -> None:
     kept.lists([quest("AAAAAA", 4), quest("BBBBBB", 1)])
     kept.said({"AAAAAA": {"as": "rests", "said": "Its owner put it down until the spring."}})
@@ -1035,6 +1073,7 @@ def main() -> None:
         a_quest_one_live_cell_of_two_is_on_is_held,
         a_quest_a_live_cell_is_kept_as_carrying_is_held_while_that_cell_lives,
         a_quest_kept_as_carried_by_several_cells_is_held_while_every_one_lives,
+        a_hypha_whose_own_record_seats_a_live_cell_is_held_while_that_cell_lives,
         a_quest_its_owner_put_down_is_listed_apart_and_not_counted,
         a_quest_whose_documents_stay_home_is_counted_by_its_id_alone,
         an_ended_quest_s_lines_are_listed_until_someone_speaks_for_them,

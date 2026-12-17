@@ -239,7 +239,7 @@ mod tests {
             source: "pi's logs at list prices".into(),
             rest: None,
             columns: if cut {
-                spend_columns("quest")
+                spend_columns("hypha")
             } else {
                 Vec::new()
             },
@@ -288,10 +288,10 @@ mod tests {
             .unwrap_or_else(|| panic!("the cut's columns weren't headed:\n{said}"));
         assert_eq!(
             head.split_whitespace().collect::<Vec<_>>(),
-            ["QUEST", "SPENT", "SHARE"],
+            ["HYPHA", "SPENT", "SHARE"],
             "the cut was headed otherwise:\n{said}"
         );
-        assert!(head.starts_with("  QUEST"), "the head isn't inset:\n{said}");
+        assert!(head.starts_with("  HYPHA"), "the head isn't inset:\n{said}");
         let ends = |line: &str, word: &str| {
             line.find(word)
                 .map(|at| layout::width(&line[..at + word.len()]))

@@ -43,7 +43,7 @@ let
   };
 in
 runCommandLocal name { } ''
-  ${lib.getExe python3} ${./daemons-agree.py} ${src} \
+  ${lib.getExe python3} ${./daemons-agree.py} ${import ./as-stored.nix src} \
     ${writeText "units.json" (builtins.toJSON units)} \
     ${writeText "waiting.json" (builtins.toJSON waiting)}
   touch $out

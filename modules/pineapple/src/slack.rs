@@ -193,10 +193,10 @@ mod tests {
 
     #[test]
     fn a_thread_root_is_its_first_message() {
-        let said = json!({"ok": true, "messages": [{"text": "review shop/world#12"}]});
+        let said = json!({"ok": true, "messages": [{"text": "review quay/wharf#12"}]});
         assert_eq!(
             root(&said).as_deref(),
-            Some("review shop/world#12"),
+            Some("review quay/wharf#12"),
             "its text"
         );
     }

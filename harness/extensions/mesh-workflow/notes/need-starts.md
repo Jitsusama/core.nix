@@ -17,6 +17,9 @@ starts a cell of its own, with nobody's word
   here: such a cell may be live on another machine or back in a
   moment, and a second cell beside it would split the needs about
   its work. Each of these is refused as before, in the same words.
+  A need only cells at rest work on, parked with nothing sent in a
+  day or on a sealed hypha, does start one
+  ([A Need Passes By a Cell at Rest](need-passes-by.md)).
 - **Where:** from a session at either of a node's doors. A worker
   machine's node itself knows which cell asks and tells the session
   it begins that a cell sprouted it, its words a peer's and never

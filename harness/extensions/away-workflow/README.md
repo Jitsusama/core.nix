@@ -104,7 +104,14 @@ machine.
   `withdraw`), which takes it off what waits on you. The same
   door takes back an act held for your word on a row, away or
   not, by the name its refusal quoted (`take-back.ts`): the row
-  leaves your list and the act stays undone and unasked.
+  leaves your list and the act stays undone and unasked. It
+  takes back a landing the session said by mistake too, by
+  `landing:` and the landing's ref: the session's presence says
+  the landing withdrawn, so it leaves your list of what landed
+  with nothing marked read, and what merged stays merged. Only
+  the session's own landings are in its reach, and never an
+  approval or its posts on a change, which are your record of
+  what went out in your name.
   Approvals that redirect (commits, PRs, the review tools by
   default) go ahead as they always do.
 - **Sign-ins are held too.** If Slack or Google needs signing in,
@@ -419,7 +426,9 @@ to a pick is not listed as answering you):
     launcher knows an asking by that count, so words you wrote to
     the first question, sent with the count you were shown, are
     never taken as answering the second; an answer that names no
-    count still goes to whichever stands. Such words reach the
+    count is taken by neither, and your words in one reach the
+    session as a line that names no ask, for it to judge which
+    you answered. Words sent with a count reach the
     session as a line of yours all the same, and the frame they
     come under says what became of the asking you wrote to
     (mesh-workflow's [Steer](../mesh-workflow/notes/steer.md)).

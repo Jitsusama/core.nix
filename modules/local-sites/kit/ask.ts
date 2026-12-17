@@ -97,12 +97,11 @@ const OPEN = "Open";
 
 /**
  * The names of the launcher's own acts on a look, which neither its act
- * nor a choice may pass for, as Now.qml's lookActNames: Open, Read It, Answer,
- * Clear It, Go To, Explain It and Talk, each as the launcher's words name it.
+ * nor a choice may pass for, as Now.qml's lookActNames: Open, Answer, Clear It,
+ * Go To, Explain It and Talk, each as the launcher's words name it.
  */
 const LAUNCHER_ACTS: readonly string[] = [
   OPEN,
-  "Read It",
   "Answer",
   "Clear It",
   "Go To",

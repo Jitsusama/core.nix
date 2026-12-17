@@ -1541,32 +1541,31 @@ Provider {
             ? { value: answer.value } : { other: answer.other });
         const chose = { label: answer.label, typed: text, answers };
         answerKept(session.address, fields, chose, (put, why, unheard, refused, held) => {
+            // What it heard, each word by its name from here on: what the foot says of it
+            // and whether his words went are TalkReceipts.js's (footOf, went).
+            const heard = { put, why, unheard, refused, held };
+            // His words stay only for the ask they were meant for: once it asks something else,
+            // given back they'd answer the new ask with words for the old one, so they show
+            // only as not delivered, and the foot says why. Words not known to have arrived
+            // go too, as they may have, so a second Return isn't laid out for him. One the
+            // daemon kept (answerKept's held) is owed its session, so his words go as words
+            // that went do, and the foot says it's kept.
+            const stay = () => {
+                const now = answersOf(sessionAt(session.address) ?? session);
+                return TalkAnswers.keepsWords(TalkReceipts.went(heard),
+                    TalkAnswers.asked(now.want, now.asking), answers);
+            };
             // A second Return to an ask he answered goes nowhere, as it takes his first
             // (answerKept), so his words go and the foot says why rather than sent. So
             // with one its session took nothing of before the node said it was put: its
             // Talk reads not delivered, and left in his field they'd answer its next ask.
-            if (refused === true) {
+            if (refused === true || !stay())
                 launcher?.drafts?.settle({ [to]: [{ words: text.trim(), stage: "answered" }] });
-                told = why;
-                return;
-            }
-            // His words stay only for the ask they were meant for: once it asks something else,
-            // given back they'd answer the new ask with words for the old one, so they show
-            // only as not delivered, and the foot says why. Words not known to have arrived
-            // go too, as they may have, so a second Return isn't laid out for him.
-            const now = answersOf(sessionAt(session.address) ?? session);
-            // One the daemon kept (answerKept's held) is owed its session, so his words go
-            // as words that went do, and the foot says it's kept.
-            if (!TalkAnswers.keepsWords(put || unheard === true || held === true,
-                TalkAnswers.asked(now.want, now.asking), answers))
-                launcher?.drafts?.settle({ [to]: [{ words: text.trim(), stage: "answered" }] });
-            if (unheard)
-                told = TalkAnswers.filled(said.unheardWhy ?? "", { name: session.title });
-            else if (held === true)
-                told = TalkAnswers.filled((Words.of("on:waiting").said ?? {}).answerKept ?? "",
-                    { label: answer.label });
-            else if (!put && (why ?? "") !== "")
-                told = why;
+            const foot = TalkReceipts.footOf(heard, { unheardWhy: said.unheardWhy,
+                answerKept: (Words.of("on:waiting").said ?? {}).answerKept },
+            { name: session.title, label: answer.label });
+            if (foot !== null)
+                told = foot;
         }, his);
     }
 
@@ -3612,17 +3611,15 @@ Provider {
     }
     // What For You holds of them, as the daemon serves it (landed.rs's
     // `try`): each waiting in To Try, `read` null, and each read since,
-    // for its History, with when, its landing beside it. For You had sifted
-    // all two thousand for the few at each change.
+    // for its History, with when, its landing beside it (Landed.tries, held
+    // by tests/landed.qml). For You had sifted all two thousand for the few
+    // at each change.
     property int triesMoves: 0
     readonly property var tries: {
         void triesMoves;
         void landedMoves;
-        const held = rowsKind?.held ?? {};
-        const served = Object.values(held).filter(one => one?.kind === "try" && one.try);
-        return Order.sorted(served, Order.smaller(one => one.order))
-            .map(one => ({ one: held[one.try.landing]?.landed ?? null, read: one.try.read }))
-            .filter(tried => tried.one !== null);
+        return Landed.tries(rowsKind?.held ?? {},
+            served => Order.sorted(served, Order.smaller(one => one.order)));
     }
     // The keys of the drawers watched ahead, each landing's served apart
     // and told only to a watch naming it (landed.rs): the one drawn and
@@ -3760,7 +3757,8 @@ Provider {
     }
     // Answers what a session asks, `fields` its `value` or Joel's own words
     // as `other`: the daemon finds the want by the session's address and
-    // steers it there, and `then(put)` hears whether the node put it in
+    // steers it there, and `then` hears what its reply made of it, each word by
+    // its name (TalkReceipts.js's repliedAs): whether the node put it in
     // the session's inbox, which Sessions says as it does any act's. Not
     // `answer`, which the launcher asks of every source for what's typed.
     // Only answerKept sends one, having refused a walk or a second answer first, and
@@ -3769,8 +3767,9 @@ Provider {
         const said = Pressed.sent(
             Object.assign({ ask: "answer", address: String(address) }, fields), his);
         Sessions.visit(address);
+        const steered = answer => Sessions.steered(address, answer);
         if (!rowsKind) {
-            then(Sessions.steered(address, null));
+            then(TalkReceipts.repliedAs(false, null, steered));
             return;
         }
         // No reply where it was sent is the daemon gone while asked (Daemon.qml's gone), the
@@ -3780,21 +3779,16 @@ Provider {
         const sent = rowsKind.wire !== null;
         provider.pressSaid(said);
         rowsKind.ask(said, reply => {
-            const why = String(reply?.error?.message ?? "");
             // One the daemon kept, the node refusing to hand it its session just then, is
-            // neither put nor refused (TalkReceipts.kept): Sessions says nothing of it as
-            // a steer's, and its giver hears it held.
-            if (TalkReceipts.kept(reply)) {
+            // neither put nor refused: Sessions says nothing of it as a steer's, and its
+            // giver hears it held. Which a reply is, and whether Sessions reads it, are
+            // TalkReceipts.js's (repliedAs).
+            const heard = TalkReceipts.repliedAs(sent, reply, steered);
+            if (heard.held)
                 Report.say(`kept answer to ${String(address).toUpperCase()}`);
-                then(false, "", false, true);
-                return;
-            }
-            if (!TalkAnswers.unheard(sent, reply)) {
-                then(Sessions.steered(address, reply), why, false);
-                return;
-            }
-            Report.say(`unheard answer to ${String(address).toUpperCase()}: ${why}`);
-            then(false, why, true);
+            else if (heard.unheard)
+                Report.say(`unheard answer to ${String(address).toUpperCase()}: ${heard.why}`);
+            then(heard);
         });
     }
 
@@ -3859,31 +3853,46 @@ Provider {
             { talk: AnswerIds.minted(Date.now(), answersNamed) });
         keep(sent);
         const named = Object.assign({}, fields, { talk: sent.talk });
-        answerWant(address, named, fromJoel && his === true, (put, why, unheard, held) => {
+        answerWant(address, named, fromJoel && his === true, node => {
             // One the daemon kept for a session the node couldn't tell stands as sent, the
             // node having said nothing of putting it, and `then` hears it held as its
-            // fifth word: kept, and owed its session.
-            if (held === true) {
-                then(false, "", false, false, true);
-                return;
-            }
-            // Its session may have said of it before the node did: what it said stands,
-            // the node's word laid in its place or not, and where it said it took it,
-            // `then` hears it answered, and refused where it said it took nothing of it
-            // (TalkAnswers.js's laid). A refusal of the node's is said on the foot by
+            // fifth word: kept, and owed its session. Any other's session may have said of
+            // it before the node did: what it said stands, the node's word laid in its
+            // place or not, and where it said it took it, `then` hears it answered, and
+            // refused where it said it took nothing of it (TalkAnswers.js's laid). Which,
+            // and what is kept, are TalkReceipts.js's toldOf, read by name from what
+            // answerWant heard (`node`). A refusal of the node's is said on the foot by
             // Sessions.steered before this all the same.
-            const nodes = TalkAnswers.laid(answeredTo[to], sent,
-                { put: put, why: why, unheard: unheard },
-                TalkAnswers.filled(refusals.answerUntaken ?? "",
-                    { name: sessionAt(address)?.title ?? to }));
-            answeredTo = Object.assign({}, answeredTo, { [to]: nodes.kept });
-            then(nodes.told.put, nodes.told.why, nodes.told.unheard,
-                nodes.told.refused === true);
+            const nodes = TalkReceipts.toldOf(answeredTo[to], sent, node,
+                untakenSaid(to, (answeredTo[to] ?? []).find(one => one.talk === sent.talk)));
+            if (nodes.kept !== answeredTo[to])
+                answeredTo = Object.assign({}, answeredTo, { [to]: nodes.kept });
+            const told = nodes.told;
+            then(told.put, told.why, told.unheard, told.refused === true, told.held === true);
         });
+    }
+
+    // The foot's sentence of an answer the session at `to` took nothing of (`one`, as
+    // TalkReceipts.js's receipted keeps it, or its turnedBack tells it): naming the session,
+    // with the why it gave, whole, where it gave one.
+    function untakenSaid(to, one) {
+        const said = Words.of("verb:agent:talk").said ?? {};
+        const name = sessionAt(to)?.title ?? to;
+        const gave = String(one?.gave ?? "");
+        return gave === "" ? TalkAnswers.filled(said.answerUntaken ?? "", { name: name })
+            : TalkAnswers.filled(said.answerUntakenBecause ?? "", { name: name, why: gave });
     }
 
     // How many answers have named a talk, each one's own count, so two of one moment name two.
     property int answersNamed: 0
+    // An answer of his to the want `want` of the session at `address`, which the node had
+    // said it put, was turned back by its session since: what held it as taken lets it go
+    // (Now.qml's lookTurnedBack).
+    signal answerTurnedBack(string address, string want)
+    // How many of his answers a session has turned back since the shell began, and how many
+    // of those the foot said at once, the launcher being open: the journal's count of
+    // them (VV0WMB, 2026-12-17).
+    property var turnedBack: ({ all: 0, shown: 0 })
     // What the session at `address` said came of his answers, as the agents daemon serves it
     // beside its talks (modules/agents/src/receipts.rs): the node says an answer is put as
     // its steer is written, before its session reads it, and a session takes nothing of one
@@ -3896,6 +3905,13 @@ Provider {
     // session's words and the Talk shows none of them. And the words of one the node
     // said it hadn't put, given back to his field then, go from it once its session says
     // it took them (TalkReceipts.js's turned).
+    //
+    // One it took nothing of is said where he pressed whenever its receipt comes (VV0WMB's
+    // ruling of 2026-12-17): heard before the node's word, whoever gave it is told as the
+    // node speaks (answerKept); heard after, which is most of them, nobody was, so the foot
+    // says it from here, in the alert colour and with the session's why whole, now where
+    // the launcher is open and at its next opening where it's shut, and what held the
+    // answer as taken is told to let it go (answerTurnedBack).
     function receiptsHeard(address) {
         const to = String(address).toUpperCase();
         const receipts = (rowsKind?.held ?? {})[`talks:agents:${to}`]?.receipts ?? [];
@@ -3905,6 +3921,16 @@ Provider {
         if (now === before)
             return;
         answeredTo = Object.assign({}, answeredTo, { [to]: now });
+        for (const back of TalkReceipts.turnedBack(before, now)) {
+            const open = launcher?.open === true;
+            turnedBack = { all: turnedBack.all + 1, shown: turnedBack.shown + (open ? 1 : 0) };
+            console.info(`launcher: answers of his a session turned back: ${turnedBack.all};`
+                + ` shown at the foot: ${turnedBack.shown}`);
+            if (!back.late)
+                continue;
+            launcher?.tellOnOpen([[untakenSaid(to, back), ""]], true, to);
+            answerTurnedBack(String(sessionAt(to)?.address ?? to), back.want);
+        }
         for (const one of TalkReceipts.turned(before, now, receipts, to)) {
             console.info(one.line);
             if (one.back !== "")
@@ -4326,14 +4352,15 @@ Provider {
         const kept = (one, fields) => provider.keptOr(forYouKeeping, fields.key,
             JSON.stringify([one, fields.hue, today]), () => row(one, fields));
         provider.keepingBegun(forYouKeeping);
-        const given = tries.filter(tried => tried.read === null).map(tried => tried.one).map(one => ({
+        const sifted = Landed.sifted(tries);
+        const given = sifted.waiting.map(one => ({
             row: kept(one, {
                 key: `on:waiting:try:${one.key}`,
                 hue: "action",
                 forYou: { kind: "try", source: "sessions" }
             }),
             thing: { kind: "try", ready: true, since: one.at }
-        })).concat(tries.filter(tried => typeof tried.read === "number").map(tried => ({
+        })).concat(sifted.read.map(tried => ({
             row: kept(tried.one, { key: `on:waiting:tried:${tried.one.key}`, hue: "muted" }),
             done: { how: String(said.read ?? ""), at: tried.read }
         })));

@@ -20,6 +20,22 @@
  * nothing the same. It lives no longer than the extension that keeps
  * it is loaded: after a reload or a start the askings from before it
  * are unnamed, and read as another.
+ *
+ * Words can also name no asking at all, as a launcher sends them for
+ * an ask of no choices. A want that has said one ask takes them as
+ * written to it. One that has said more can't show which they read
+ * (wants.ts), so they are handed on as `unshown`: the session is told
+ * so and judges by the words, and nothing is marked or ended by them.
+ *
+ * An ask said less than a minute before such words came can't be
+ * shown read at all: a line that would answer the ask before it alike,
+ * as a bare yes would, is then held to neither, once (VV0WMB, 17
+ * December 2026). The memory keeps, by a want's id, each ask it said
+ * with when it was first said and the line it then took the place of,
+ * so the session can be told both; an ask said again, in place or
+ * from beneath another, keeps its time. Like the lines above it is
+ * lost at a reload, and an ask heard first after one has no ask
+ * before it to be held against.
  */
 
 import { sameAsk } from "./same-ask.ts";
@@ -33,6 +49,12 @@ const LINE_KINDS: readonly string[] = ["question", "blocked"];
 /** How many askings are remembered, newest kept. */
 const MOST_ASKINGS = 32;
 
+/** How long after an ask is said nothing shows its person read it. */
+const UNREAD_MS = 60_000;
+
+/** How the log names words that named no asking and came within that time. */
+export const IN_THE_MINUTE = "unshown-in-the-minute";
+
 /** Whether `line` is all of what was asked: a want's line cut short ends on the cut's mark. */
 const whole = (line: string): boolean => !line.endsWith("\u2026");
 
@@ -41,11 +63,12 @@ export interface Earlier {
 	/**
 	 * `again`: the same ask stands, said again under another count.
 	 * `other`: its kind stands and asks something else, or can't be
-	 * shown the same. `none`: nothing of its kind stands.
+	 * shown the same. `none`: nothing of its kind stands. `unshown`:
+	 * they named no asking, and the want has said more than one ask.
 	 */
-	readonly asking: "again" | "other" | "none";
-	/** The kind of want they wrote to. */
-	readonly kind: LineKind;
+	readonly asking: "again" | "other" | "none" | "unshown";
+	/** The kind of want they wrote to: any kind, where they named no asking. */
+	readonly kind: WantKind;
 	/** The line they were shown, where it is remembered and gave way. */
 	readonly was?: string;
 }
@@ -60,6 +83,43 @@ export interface Askings {
 	 * that is no question or block, whose answers a panel takes.
 	 */
 	of(id: string, raised: number | undefined): Earlier | undefined;
+	/**
+	 * The ask the want `id` said last before the one it says now, where
+	 * words naming no asking come for it now, `written` when their
+	 * steer says, and the ask it says was first said less than a
+	 * minute before the earlier of the two: nothing shows they read
+	 * it. Nothing for the words that come next after words handed on
+	 * so, which answer the session asking anew: a line is turned back
+	 * once and not again. A `page`'s words are told the same and
+	 * neither spend that once nor are spared by it, since nothing
+	 * proves whose hand they are.
+	 */
+	unread(id: string, written?: string, page?: boolean): Unread | undefined;
+}
+
+/** An ask its person can't be shown to have read, for words that named none. */
+export interface Unread {
+	/** The line its want said before it. */
+	readonly before: string;
+	/** Say the words were handed on, held to neither ask; answers how the log names them. */
+	handedOn(): typeof IN_THE_MINUTE;
+}
+
+/** One ask a want said: its count, when it was first said, its newest line and the line it first took the place of. */
+interface Said {
+	readonly raised: number;
+	readonly since: number;
+	line: string;
+	readonly before?: string;
+}
+
+/** What a want's id said, oldest first, the ask it said last and whether that stands. */
+interface Told {
+	readonly asks: Said[];
+	last?: Said;
+	asking: boolean;
+	/** Whether words were handed on held, so the next are held to nothing. */
+	turnedBack: boolean;
 }
 
 /** One asking: its want, its count and the line it asked on. */
@@ -92,13 +152,92 @@ function askedBy(
 	return { id, raised: ask.raised, said: event.said };
 }
 
-/** A memory of a session's askings, holding none. */
-export function createAskings(): Askings {
+/** Every kind a want is of, to read one from its id. */
+const KINDS: readonly WantKind[] = [
+	"question",
+	"blocked",
+	"approval",
+	"secret-ask",
+];
+
+/**
+ * What is said of words that named no asking of the want `id`, which
+ * has said more than one ask: its kind, a question's where the id
+ * names none, since such words are never dropped for their id.
+ */
+export function unshown(id: string): Earlier {
+	const kind = KINDS.find((one) => id.startsWith(`${one}@`)) ?? "question";
+	return { asking: "unshown", kind };
+}
+
+/** A memory of a session's askings, holding none, on `clock`'s time. */
+export function createAskings(clock: () => number = Date.now): Askings {
 	/** What stands of each kind: its asking, or that it takes no words. */
 	const now = new Map<string, Asked | "no words">();
 	const was: Asked[] = [];
+	/** What each want's id said, of any kind, the id said newest last. */
+	const says = new Map<string, Told>();
+	/** The id of the want each kind says. */
+	const stands = new Map<string, string>();
+	const saying = (event: WantEvent) => {
+		if (event.said === null) {
+			stands.delete(event.kind);
+			return;
+		}
+		const id = `${event.kind}@${event.since}`;
+		const told = says.get(id) ?? {
+			asks: [],
+			asking: false,
+			turnedBack: false,
+		};
+		says.delete(id);
+		says.set(id, told);
+		for (const old of says.keys()) {
+			if (says.size <= MOST_ASKINGS) break;
+			says.delete(old);
+		}
+		stands.set(event.kind, id);
+		const raised = "ask" in event ? event.ask?.raised : undefined;
+		// Said again, in place or from beneath another, an ask keeps
+		// its time and its place among what its want said.
+		const known = told.asks.find((ask) => ask.raised === raised);
+		told.asking = raised !== undefined;
+		if (known !== undefined) known.line = event.said;
+		if (known !== undefined || raised === undefined) {
+			told.last = known ?? told.last;
+			return;
+		}
+		const before = told.last?.line;
+		told.last = { raised, since: clock(), line: event.said, before };
+		told.asks.push(told.last);
+		if (told.asks.length > MOST_ASKINGS) told.asks.shift();
+	};
 	return {
+		unread(id, written, page = false) {
+			const kind = id.slice(0, Math.max(0, id.indexOf("@")));
+			const told = stands.get(kind) === id ? says.get(id) : undefined;
+			const ask = told?.asking ? told.last : undefined;
+			if (told === undefined || ask === undefined) return undefined;
+			if (told.turnedBack && !page) {
+				told.turnedBack = false;
+				return undefined;
+			}
+			const came = Math.min(
+				clock(),
+				Date.parse(written ?? "") || Number.POSITIVE_INFINITY,
+			);
+			const { before } = ask;
+			if (came - ask.since >= UNREAD_MS || before === undefined) {
+				return undefined;
+			}
+			const handedOn = (): typeof IN_THE_MINUTE => {
+				if (!page) told.turnedBack = true;
+				return IN_THE_MINUTE;
+			};
+			return { before, handedOn };
+		},
 		heard(event) {
+			saying(event);
 			if (!LINE_KINDS.includes(event.kind)) return;
 			if (event.said === null) {
 				now.delete(event.kind);
@@ -169,14 +308,20 @@ export function earlierIn(said: unknown): Earlier | undefined {
 	const { earlier } = said;
 	if (typeof earlier !== "object" || earlier === null) return unread;
 	const { asking, kind, was } = earlier as Record<string, unknown>;
-	const known = asking === "again" || asking === "other" || asking === "none";
-	if (!known || typeof kind !== "string" || !LINE_KINDS.includes(kind)) {
+	const known =
+		asking === "again" ||
+		asking === "other" ||
+		asking === "none" ||
+		asking === "unshown";
+	// Words that named no asking may come for a want of any kind.
+	const kinds: readonly string[] = asking === "unshown" ? KINDS : LINE_KINDS;
+	if (!known || typeof kind !== "string" || !kinds.includes(kind)) {
 		return unread;
 	}
 	const line = typeof was === "string" ? was.slice(0, SAID_CHARS) : undefined;
 	return {
 		asking,
-		kind: kind as LineKind,
+		kind: kind as WantKind,
 		...(line === undefined ? {} : { was: line }),
 	};
 }

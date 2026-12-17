@@ -24,6 +24,9 @@
 # the cause said last, past where a line's first four hundred letters end.
 # The key `cordoned` among them is refused as the node refuses for a machine
 # being emptied: it names no flag, and takes a run that says the key.
+# Where it left `minds.there` beside it, the refusal is the machine's own
+# node's, as one kept for trials of a node's build refuses: in the words of
+# a run refused and of what it minds at once.
 # Where it left `complaint` there, the run fails saying that, as a run does
 # whose last words were the machine's. Where it left `machines.fails` or
 # `sessions.fails` under $STAND_IN, that is answered as a node that isn't
@@ -130,6 +133,14 @@ case "$1" in
             ;;
         esac
       done < "$STAND_IN/far/$machine/minds"
+      if [ -n "$flags" ] && [ -e "$STAND_IN/far/$machine/minds.there" ]; then
+        minds="takes only work that tolerates stepping, since kept for trials of a node's"
+        placed="build, so no session or carry is placed on it; a trial's run asks with"
+        lifts="--tolerate stepping, and whoever keeps this machine lifts it"
+        echo "mycelium: $machine refused the run: nowhere: $machine" \
+          "$minds $placed $lifts: ask again with$flags" >&2
+        exit 1
+      fi
       if [ -n "$flags" ]; then
         sent="the person's run naming a room made for agents is sent there as an agent's,"
         since="since no booking on this node says the room is the person's (each node"

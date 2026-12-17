@@ -53,9 +53,11 @@ a folder.
 | `uid-range.nix`                                  | the build that test asks for a range of user ids with            |
 
 - `carries-beside/`: a session on a made machine carrying itself to the made
-  machine beside it, into that one's agent fence, while the machine both
-  take for their maker is shut down, with its stand-ins for the maker's provider, the
-  program a launcher starts a session by, and pi.
+  machine beside it, into that one's agent fence, while the machine that
+  made both is shut down, and that machine, started again, hearing of it and
+  giving the other the quest, with its stand-ins for the maker's provider,
+  the session that asks it for the two machines, the program a launcher
+  starts a session by, and pi.
 - `joel-first/`: Joel's shell drawing on time while agents' work bursts, with
   its stand-in shell timing each frame and its stand-in work using what it
   holds over and over.

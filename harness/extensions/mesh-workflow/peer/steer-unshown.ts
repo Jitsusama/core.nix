@@ -1,0 +1,87 @@
+/**
+ * The frames over the person's words that answer no ask standing as
+ * they read it: words that named no asking, written to a want that
+ * has said more than one ask, and words written to an asking that
+ * gave way (`../steer.ts` hands them on under each), and how a frame
+ * quotes a session's own line.
+ */
+
+import { plainQuotes } from "../../../lib/mesh/one-line.ts";
+import type { WroteEarlier } from "../steer.ts";
+
+/** A session's own line as the frame quotes it: with no bracket to close the frame early, nor a mark a reader may take to end the quotation. */
+const quoted = (line: string): string =>
+	`"${plainQuotes(line.replaceAll("]", ")"))}"`;
+
+/**
+ * How the frame goes on over words written to an asking that gave way
+ * to another ask, or to none. They are said under the frame itself,
+ * in the one message the words come in, so no road hands a session a
+ * yes to one question with nothing saying it was written to another.
+ * The words are KP0L6A's ruling of 16 December 2026: where the
+ * session still holds the earlier ask's line, their line is their
+ * answer to that ask alone, and only where nothing the session has
+ * learned since they were shown it changes what the ask rested on
+ * (VV0WMB, the same day); where it holds none, it has no ask to take
+ * them as answering, and they are leave for nothing.
+ */
+export function earlierFrame({ to, asks }: WroteEarlier): string {
+	const none = to.asking === "none";
+	const now = asks === undefined ? "" : `: ${quoted(asks)}`;
+	const tell =
+		"Tell them first, in one sentence, that their line came for an earlier ask and what you did with it.";
+	if (to.asking === "over") {
+		return `, in a line written to an ask of yours that was over by the time it came: answered already, or what it asked done, ended or asked anew. Take their line as their word to you and not as the answer to anything you ask now: it is leave for nothing. ${tell}`;
+	}
+	if (to.was === undefined) {
+		const stands = none
+			? "You ask them nothing in its place now"
+			: `What you ask them now may not be that ask${now}`;
+		const kept = none ? "" : ": that ask stands as it is";
+		return `, in a line written to an earlier ask of yours, whose words this session no longer holds. ${stands}. Their line settles nothing you ask now and is leave for nothing${kept}. ${tell}`;
+	}
+	// They said yes to what they were shown, not to what it became: the
+	// session acts only where nothing learned since changes that.
+	const bound =
+		"only where nothing you have learned since they were shown it changes what it rested on; where something has, act on nothing, say so and ask them anew.";
+	const take = none
+		? `You ask them nothing now. Take their line as their answer to that earlier ask ${bound} It is leave for nothing else.`
+		: `What you ask them now is another ask${now}. Take their line as their answer to the earlier ask ${bound} It settles nothing you ask now and is leave for nothing you ask now: that ask stands as it is.`;
+	return `, in a line written to an earlier ask of yours: ${quoted(to.was)}. ${take} ${tell}`;
+}
+
+/**
+ * How the frame goes on over words that named no asking, written to a
+ * want that has said more than one ask. Nothing shows which of them
+ * the person read, so the session judges by the words themselves and
+ * acts on nothing where it can't tell: a yes to one question is no
+ * yes to the next, and their words are never kept from the session.
+ *
+ * Words that plainly answer what stands are taken for it, since
+ * turning every bare yes back would cost the person an act each time.
+ * The one hole in that is closed by the clock (VV0WMB, 17 December
+ * 2026): an ask said less than a minute before their line came can't
+ * be shown read, so there (`before`) a line that would answer the ask
+ * before it alike is held to neither, and asked about anew, once.
+ */
+export function unshownFrame(
+	asks: string | undefined,
+	before?: string,
+): string {
+	const open =
+		", in a line that names no ask of yours. You have asked them more than one thing under the question it came for, and nothing shows which of them they read.";
+	const earlier =
+		"act on them only where nothing you have learned since changes what it rested on.";
+	const unsure =
+		"Where you can't tell, act on nothing, say so and ask them anew.";
+	const tell =
+		"Tell them first, in one sentence, which ask you took their line for.";
+	if (asks === undefined) {
+		return `${open} You ask them nothing that takes an answer now. Judge by their words which earlier ask they answer, and ${earlier} ${unsure} Their line settles no ask by itself. ${tell}`;
+	}
+	const judge =
+		before === undefined
+			? `Judge by their words which ask they answer. Where they plainly answer what you ask now, take them as that answer. Where they answer an earlier ask, ${earlier} ${unsure}`
+			: `You said it less than a minute before their line came, so nothing shows they read it, and the ask before it was: ${quoted(before)}. Judge by their words which of the two they answer. Where their words would answer both alike, as a bare yes would, you can't tell: act on nothing, tell them in one line which two asks they could mean and ask them anew, once. Where they plainly answer one and not the other, take them as that answer, the earlier ask's only where nothing you have learned since changes what it rested on. Where they answer neither, act on nothing, say so and ask them anew.`;
+	return `${open} What you ask them now: ${quoted(asks)}. ${judge} Their line settles no ask by itself: what you ask now stands until your reply takes it back or asks it again. ${tell}`;
+}

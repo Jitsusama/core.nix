@@ -7,6 +7,7 @@ pub(in crate::link) mod going;
 pub(in crate::link) mod held_once;
 pub(in crate::link) mod interest;
 pub(in crate::link) mod left_out;
+pub(in crate::link) mod moved_alone;
 pub(in crate::link) mod parks;
 pub(in crate::link) mod patch;
 pub(in crate::link) mod returns;

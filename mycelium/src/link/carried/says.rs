@@ -5,8 +5,9 @@ use crate::wire::Request;
 
 /// What a link of this build says to its node as it connects: that
 /// it carries its asks of `machine`, each kind added since the first
-/// links among them, and whether its end was started with the word
-/// that `machine` keeps `copies` of the quests shared with it.
+/// links among them, that it reads the line that says its machine
+/// moved, and whether its end was started with the word that
+/// `machine` keeps `copies` of the quests shared with it.
 pub(super) fn carries(machine: &str, copies: bool) -> Request {
     Request::Carry {
         machine: machine.to_owned(),
@@ -32,5 +33,6 @@ pub(super) fn carries(machine: &str, copies: bool) -> Request {
         entries_as: true,
         chemosense: true,
         regrows: true,
+        machine_moved: true,
     }
 }

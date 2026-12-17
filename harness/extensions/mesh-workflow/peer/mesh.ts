@@ -39,6 +39,7 @@ import {
 } from "../../../lib/mesh/load.ts";
 import type { Message } from "../../../lib/mesh/message.ts";
 import type { Unread } from "../../../lib/mesh/message-file.ts";
+import type { NodeWord } from "../../../lib/mesh/node-word.ts";
 import type { createAwaiting, createOwing } from "../../../lib/mesh/owed.ts";
 import type { Peer } from "../../../lib/mesh/peer.ts";
 import type { createPresences } from "../../../lib/mesh/presence.ts";
@@ -319,6 +320,8 @@ export interface MeshState {
 	prompts: number;
 	// What waits for this run's end, heard with the rest of it (runs.ts).
 	readonly atRunEnd: (() => void)[];
+	// What waits for this load's end, heard as the session shuts down.
+	readonly atLoadEnd: (() => void)[];
 	// When a key was last pressed in this window, which a move in place
 	// waits to go quiet.
 	keyedAt: number;
@@ -332,8 +335,15 @@ export interface MeshState {
 	unhearResize: (() => void) | undefined;
 	// The host this conversation runs in, by key, read where hosted() knows.
 	hostKey: string | undefined;
-	// Reads a message under a receptor's name as nothing.
+	// Reads a message under a receptor's name as nothing, and marks one
+	// the machine's node vouched for as its own word.
 	readonly transport: Transport;
+	// What the machine's node said to this process at a socket under its
+	// own name, which alone makes a line its word (lib/mesh/node-word.ts).
+	readonly nodeWord: NodeWord;
+	// The addresses this session was told it goes on signing with, though
+	// a line said a session elsewhere answers to each: said once a load.
+	readonly unmovedSaid: Set<string>;
 	// Reads one as it lies, off the thread, for mesh_read, which asks the
 	// node to vouch.
 	readonly asWrittenOff: (id: string) => Promise<Message | undefined>;

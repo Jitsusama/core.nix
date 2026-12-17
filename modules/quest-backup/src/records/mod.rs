@@ -115,7 +115,7 @@ impl Sources {
     pub fn missing(&self) -> Vec<String> {
         let mut gone = Vec::new();
         if !self.quests.is_dir() {
-            gone.push(format!("quests at {}", self.quests.display()));
+            gone.push(format!("hyphae at {}", self.quests.display()));
         }
         if !self.rules.is_file() {
             gone.push(format!("rules at {}", self.rules.display()));
@@ -204,7 +204,7 @@ pub fn select_records(sources: &Sources) -> Result<Selection> {
         }
         let Some(name) = quest.file_name().and_then(|name| name.to_str()) else {
             return Err(Error::Unexpected(format!(
-                "a quest's name isn't UTF-8: {}",
+                "a hypha's name isn't UTF-8: {}",
                 quest.display()
             )));
         };

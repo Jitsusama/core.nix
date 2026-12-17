@@ -189,6 +189,23 @@ export const record = (over: Partial<Sensed> = {}): Sensed => ({
 	...over,
 });
 
+/**
+ * How the first want's unit stands at `seq`, as a node tells a sense
+ * it took: its checks as said, and nothing named as changed.
+ */
+export const stands = (seq: number, checks = "passing"): Sensed =>
+	record({
+		seq,
+		told: [
+			{
+				unit: UNIT,
+				at: "2026-12-04T23:39:00Z",
+				changed: [],
+				fields: { checks: [checks] },
+			},
+		],
+	});
+
 /** A record of the first want the node took and has told nothing yet. */
 export const taken = (seq: number): Sensed => record({ seq, told: [] });
 

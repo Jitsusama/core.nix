@@ -9,16 +9,8 @@
  * to begin again is weighed on the same seat, at the file's end.
  */
 
-import {
-	mkdirSync,
-	mkdtempSync,
-	realpathSync,
-	rmSync,
-	symlinkSync,
-	writeFileSync,
-} from "node:fs";
-import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { mkdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
 import { createEventBus } from "@earendil-works/pi-coding-agent";
 import { afterEach, describe, expect, it } from "vitest";
 import { WAITING_ENTRY } from "../../../extensions/reload-workflow/follow.ts";
@@ -75,6 +67,7 @@ import { SENSE_WAIT_WORK } from "../../../lib/mesh/sense.ts";
 import { carriedNeverLeft } from "../../support/carry-never-left.ts";
 import { installTestHost } from "../../support/session-host.ts";
 import { quietFor, until } from "../../support/until.ts";
+import { roomStore } from "./room-store.ts";
 
 /** How often a seat under test reads its node's link. */
 const LOOK_MS = 20;
@@ -85,11 +78,6 @@ const SESSION = "01a24583-8364-767f-b626-0b2e14c90f66";
 const SOCKET = "/run/mycelium/work-worker.sock";
 /** This seat's place in a minute's spread, which its id fixes. */
 const PLACE = spreadOf(SESSION, MINUTE);
-const NEEDED = [
-	"extensions/sandbox-file-interceptor/index.ts",
-	"extensions/shell-workflow/index.ts",
-	"extensions/secret-scrub-interceptor/index.ts",
-];
 
 const made: string[] = [];
 const stops: (() => void)[] = [];
@@ -212,16 +200,8 @@ function seat({
 	saysFolder = false,
 	heldIn,
 }: Seat = {}) {
-	const root = realpathSync(mkdtempSync(join(tmpdir(), "room-")));
+	const root = roomStore("room-", laidShort ? ["now"] : []);
 	made.push(root);
-	for (const name of ["was", "now", "next"]) {
-		mkdirSync(join(root, name));
-		if (laidShort && name === "now") continue;
-		for (const file of NEEDED) {
-			mkdirSync(dirname(join(root, name, file)), { recursive: true });
-			writeFileSync(join(root, name, file), "");
-		}
-	}
 	const link = join(root, "node-harness");
 	const lay = (name: string) => {
 		rmSync(link, { force: true });
@@ -1881,8 +1861,8 @@ describe("a room's seat at rest as its node lays another harness", () => {
 		await until("the seat to quit", () => room.quits.length > 0);
 	});
 
-	it("starts again at once for an ordered carry's ask, whatever its rest", async () => {
-		const room = resting();
+	it("starts again at once for an ordered carry's ask past the bar, whatever its rest", async () => {
+		const room = resting({ at: LAID + 16 * MINUTE });
 
 		const answer = await startAgainOf(room.ctx as never)?.now();
 
@@ -1906,7 +1886,7 @@ describe("a room's seat at rest as its node lays another harness", () => {
 });
 
 describe("a room's seat asked to start again now", () => {
-	/** A seat whose place in the spread never comes while the test runs. */
+	/** A seat begun on another harness, whose place in the spread never comes. */
 	const waiting = (given: Seat = {}) => {
 		const room = seat({ spreadMs: MINUTE, at: 1_000, ...given });
 		const now = (before?: () => void) =>

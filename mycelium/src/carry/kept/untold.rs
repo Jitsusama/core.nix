@@ -7,7 +7,8 @@ use std::path::Path;
 
 use serde_json::Value;
 
-use super::{ASKED, FAILED, HELD, Kept, PACED, TOLD, WHY, carries, lines_kept};
+use super::lines::lines_kept;
+use super::{ASKED, FAILED, HELD, Kept, PACED, TOLD, WHY, carries};
 
 /// A carry this machine's node kept as failed, with why, and never
 /// said it told of.

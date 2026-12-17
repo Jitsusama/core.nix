@@ -27,6 +27,7 @@ import {
 } from "../../../lib/guardian/wanted.ts";
 import { fakePi } from "../../support/fake-pi.ts";
 import { aHomeEachCase, rowsHeard } from "../support/held-rows.ts";
+import { runEndedOn } from "../support/run-ended.ts";
 
 aHomeEachCase("typed-run-ends-");
 
@@ -52,14 +53,7 @@ function session() {
 	const runEnds = (stopReason = "stop", text = "It stays open.") =>
 		fires("agent_end", {
 			type: "agent_end",
-			messages: [
-				{ role: "user", content: "carry on" },
-				{
-					role: "assistant",
-					stopReason,
-					content: text === "" ? [] : [{ type: "text", text }],
-				},
-			],
+			messages: runEndedOn(stopReason, text),
 		});
 	return { ctx, types, runEnds };
 }
