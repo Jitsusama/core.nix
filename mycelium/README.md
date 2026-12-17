@@ -585,9 +585,10 @@ The harness mesh's messages and presence, carried between machines:
   `{"kept": [..]}` naming what keeps the machine up (`sessions`,
   `parked`, `unheard`, `holds`, `runs`, `untold`, `leaving`,
   `tells`, `starting`, `handed`, `carries`, `lasting` for a machine
-  that is no worker of the node's, and `old` for a record said too
-  long ago), or `{"not_ours": WHY}`, or `{"refused": WORDS}` with
-  its provider's words. Any doubt leaves the machine up.
+  that is no worker of the node's, `old` for a record said too
+  long ago, and `kept` for a machine kept by its own word), or
+  `{"not_ours": WHY}`, or `{"refused": WORDS}` with its
+  provider's words. Any doubt leaves the machine up.
   An armed node reads the balance past each machine it may
   never stop: its own and each the arming file doesn't name.
   Each is weighed as any machine and is never the one to go,
@@ -653,7 +654,9 @@ The harness mesh's messages and presence, carried between machines:
   machine takes work as any again, where the watch holds one more
   or holds that the machines stay as they are, where the arming
   file names the machine no more or the node is armed no more,
-  and once the machine is stopped; it stays while the watch holds
+  where the node's reading says the machine is kept, whichever
+  machine the watch names then, and once the machine is
+  stopped; it stays while the watch holds
   nothing, as one short of readings does, and while it holds one
   fewer of another machine. No machine is stopped,
   emptied or not, while the program's file of what stayed
