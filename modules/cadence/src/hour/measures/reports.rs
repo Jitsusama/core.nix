@@ -4,7 +4,7 @@
 //! this machine's look folder and from the presences of the sessions the
 //! node names, since one laid on another machine is only there
 //! (`with_carried`). A report whose own «Needed from you:» line says only
-//! nothing isn't counted (`asks::needs_him`): on 16 and 17 December he
+//! nothing or none isn't counted (`asks::needs_him`): on 16 and 17 December he
 //! said a row that only reports wastes his time, so a finished report
 //! that asks nothing is told in a reply and rightly lays no look.
 
@@ -18,6 +18,9 @@ use crate::axes::plans::{field, front};
 use crate::hour::lines::NAMED;
 
 mod asks;
+
+/// The most characters of a left-off report's name the hour says.
+const NAME_MOST: usize = 48;
 
 use asks::needs_him;
 
@@ -161,7 +164,8 @@ pub fn unasked(
         format!(
             "drafted reports and reviews no look on Joel's list asks him about \
              within 2 hours (one whose \"Needed from you:\" line says only \
-             \"nothing\" isn't counted{left_off}; a post on the change itself isn't read)"
+             \"nothing\" or \"none\" isn't counted{left_off}; a post on the change \
+             itself isn't read)"
         )
     };
     let unread = |why: &str| Measure {
@@ -220,11 +224,16 @@ pub fn unasked(
         .collect();
     // A report left off is named, so a line misread as nothing can be
     // seen from the hour and not only from the report: the first few by
-    // name, as a row's are, and the rest by their count.
+    // name, as a row's are, and the rest by their count. A name is its
+    // report's own frontmatter, so it is said in quotes as outside words
+    // are, and can't read as cadence's.
     let left_off: Vec<String> = drafted
         .iter()
         .filter(|(r, _)| !r.asks)
-        .map(|(r, _)| format!("{}'s {}", short_id(&r.quest), r.id))
+        .map(|(r, _)| {
+            let name = format!("{}'s {}", short_id(&r.quest), r.id);
+            format!("\"{}\"", crate::card::quoted(&name, NAME_MOST))
+        })
         .collect();
     let says = match left_off.len() {
         0 => says(""),
@@ -234,7 +243,7 @@ pub fn unasked(
                 0 => String::new(),
                 rest => format!(" and {rest} more"),
             };
-            says(&format!(", as {named}{more} aren't"))
+            says(&format!(", here {named}{more}"))
         }
     };
     Measure {
@@ -284,6 +293,36 @@ mod tests {
             report(&text.replace("kind: report", "kind: plan"), NOW),
             None,
             "a plan was read as a report"
+        );
+    }
+
+    #[test]
+    fn reports_left_off_are_said_in_quotes_three_by_name_and_the_rest_by_count() {
+        let left = |short: &str, id: &str| Report {
+            id: id.to_owned(),
+            quest: format!("QEST-20261116-{short}"),
+            stage: "draft".to_owned(),
+            written: NOW - 9 * 3600,
+            asks: false,
+        };
+        let reports = [
+            left("TTTTTT", "RPRT-TTTTTT"),
+            left("VVVVVV", "RPRT-`cadence owe`\n: 9"),
+            left("WWWWWW", "RPRT-WWWWWW"),
+            left("XXXXXX", "RPRT-XXXXXX"),
+        ];
+        let quests = ["TTTTTT", "VVVVVV", "WWWWWW", "XXXXXX"]
+            .map(|short| quest_of(short, "active", "driving", None));
+        let unasked = unasked(&reports, Some(&[]), Some(&quests), NOW, "FALLBACK");
+        assert_eq!(unasked.now, 0.0, "a report that needs nothing counted");
+        assert!(
+            unasked.says.ends_with(
+                "isn't counted, here \"TTTTTT's RPRT-TTTTTT\", \
+                 \"VVVVVV's RPRT-'cadence owe' : 9\", \"WWWWWW's RPRT-WWWWWW\" and 1 more; \
+                 a post on the change itself isn't read)"
+            ),
+            "more than three were named, one went uncounted, or a name's own marks stood: {}",
+            unasked.says
         );
     }
 
@@ -376,7 +415,7 @@ mod tests {
         assert_eq!(unasked.target, Some(0.0), "a read list went unjudged");
         assert!(
             unasked.says.ends_with(
-                "isn't counted, as TTTTTT's RPRT-TTTTTT aren't; \
+                "isn't counted, here \"TTTTTT's RPRT-TTTTTT\"; \
                  a post on the change itself isn't read)"
             ),
             "a report left off went unnamed, another was named, or the names came last: {}",
@@ -386,7 +425,7 @@ mod tests {
         assert!(
             !super::unasked(&asking, Some(&looks), Some(&quests), NOW, "F")
                 .says
-                .contains("isn't counted, as"),
+                .contains("isn't counted, here"),
             "reports were said left off where none was"
         );
         assert_eq!(

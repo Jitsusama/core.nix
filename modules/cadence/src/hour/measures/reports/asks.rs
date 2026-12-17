@@ -7,9 +7,11 @@
 //! with any word more, one under another heading and a report with no
 //! such line each need him, since a misread the other way hides an ask
 //! and this way costs its writer one plainer line. What this can't see:
-//! a report that words its ask under a label of its own and then says
-//! nothing under this one, in that section, is left off; the hour names
-//! every report it leaves off, so that shows there.
+//! the line is taken at its word, so a report that words its ask
+//! anywhere else in that section (under «Next:», or a label of its
+//! own) and then says nothing on this line is left off. The hour says
+//! which reports it left off, the first few by name and the rest by
+//! their count, so a misread shows there.
 
 /// The label a report's opening section ends on: the words of the line
 /// the harness lays in a new report
@@ -18,8 +20,9 @@
 const LABEL: &str = "needed from you";
 
 /// The heading of the section the harness lays that line in, the one a
-/// report opens with: a line saying nothing under any other heading is a
-/// copy of another report's, or an aside, and leaves no report off.
+/// report opens with: a line saying nothing under any other heading, or
+/// under a later heading of this name, is a copy of another report's,
+/// or an aside, and leaves no report off.
 const OPENING: &str = "for the reader";
 
 /// The words that say nothing is needed, alone on the line.
@@ -105,12 +108,14 @@ fn fence(line: &str) -> Option<(char, usize, bool)> {
 /// more is read, not less, and whatever is read past a nothing makes it
 /// an ask. A fence closes only on its own mark, as long as it opened.
 /// A line straight under a quote's is the quote going on, so it is read
-/// whole, as a label in another shape is.
+/// whole, as a label in another shape is. Only the first heading of the
+/// opening section's name opens it.
 fn said(lower: &str) -> Vec<(bool, String)> {
     let mut found: Vec<(bool, String)> = Vec::new();
     let mut fenced: Option<(char, usize)> = None;
     let mut reading = false;
     let mut opening = false;
+    let mut opened = false;
     let mut quoted = false;
     for line in lower.lines() {
         let under_quote = std::mem::replace(&mut quoted, line.trim_start().starts_with('>'));
@@ -124,7 +129,8 @@ fn said(lower: &str) -> Vec<(bool, String)> {
         }
         if !inside && fenced.is_none() {
             if heading(line) {
-                opening = line.trim_start().trim_start_matches('#').trim() == OPENING;
+                opening = !opened && line.trim_start().trim_start_matches('#').trim() == OPENING;
+                opened |= opening;
                 reading = false;
             }
             opening &= !ruled(line);
@@ -164,13 +170,21 @@ fn nothing(said: &str) -> bool {
 /// copy another's line below its own, and one with none in its opening
 /// section needs him, since a copy further down can't speak for it. One
 /// holding a comment (`<!--`) needs him too: what a comment hides from
-/// its reader this would still read. So only a report whose opening
-/// section holds such a line, and whose every such line says nothing, is
-/// left off.
+/// its reader this would still read. So does one with a fence's mark
+/// set in four spaces or a tab: whether that opens a fence, closes one
+/// or is code itself depends on the list around it, which nothing here
+/// reads, and a fence misread hides every label after it. So only a
+/// report whose opening section holds such a line, and whose every such
+/// line says nothing, is left off.
 pub(super) fn needs_him(text: &str) -> bool {
     let lower = text.to_lowercase();
     let said = said(&lower);
+    let set_in =
+        |line: &str| line.starts_with("    ") || line.trim_start_matches(' ').starts_with('\t');
     lower.contains("<!--")
+        || lower
+            .lines()
+            .any(|line| set_in(line) && fence(line).is_some())
         || !said.iter().any(|(opening, _)| *opening)
         || said.iter().any(|(_, said)| !nothing(said))
 }
@@ -310,6 +324,18 @@ mod tests {
             "<!--\n- **Needed from you:** nothing.\n-->",
             "8. **What I need:** choose one.\n<!--\n- **Needed from you:** nothing.\n-->",
             "8. **Needed from you:** nothing. <!-- but choose one -->",
+            "8. **What I need:** choose one.\n<!--\n- **Needed from you:** nothing.\n## Old\n-->",
+            "<!-- choose one -->\n8. **Needed from you:** nothing.",
+            // A fence of tildes, or of one mark inside another's, holds
+            // a line whatever heading stands in it.
+            "~~~\n**Needed from you:** nothing.\n\n## Old\n~~~",
+            "```\n~~~\n**Needed from you:** nothing.\n\n## Old\n```",
+            // A fence's mark set in may open, close or be code, so it
+            // counts the report; so does a label behind a hash.
+            "**Needed from you:** nothing.\n\n## Detail\n\n```md\n    ```\n```\n\n## More\n\n**Needed from you:** a yes.",
+            "#Needed from you: nothing.",
+            // Only the first heading of the opening's name opens it.
+            "8. **What I need:** choose one.\n\n## Detail\n\n### For the Reader\n\n- **Needed from you:** nothing.",
             // No line says, so it is counted as it was before.
             "7. **Next:** nobody needs you to choose.",
             "**Needs you:** nothing.",

@@ -757,10 +757,11 @@ holding a space, as one broken across two lines does, is counted too.
 
 - Measures: `reports-unasked`
 - Target: 0 finished reports and reviews no look on his list asks him about. One whose
-  own "Needed from you:" line says only "nothing" lays no look and isn't counted: a row
-  that only reports, he said on 16 and 17 Dec, wastes his time. Only the bare word, on
-  that line under "For the Reader", is read so: a line left empty, as the template laid
-  it, or with any word more is counted, and the hour names each report it leaves off.
+  own "Needed from you:" line says only "nothing" or "none" lays no look and isn't
+  counted: a row that only reports, he said on 16 and 17 Dec, wastes his time. Only the
+  bare word, on that line under "For the Reader", is read so: a line left empty, as the
+  template laid it, or with any word more is counted. The hour says which reports it
+  left off, the first three by name and the rest by their count.
 - Joel, 22 Nov 18:10: "don't wait till monday to ask on shit."
 - Over costs him: a decision a finished report waits on that he never hears about.
 
