@@ -30,7 +30,13 @@
 
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
+import { foldLog, openDb } from "../../lib/core/internal/sqlite/db.ts";
 import { openTurnStore } from "../../lib/core/observability/ledger/index.ts";
+import { FOLD_ASKS } from "../../lib/core/observability/ledger/rebuild.ts";
+import {
+	LOG_BYTES,
+	WAITS_MS,
+} from "../../lib/core/observability/ledger/shrink.ts";
 import { writeWhole } from "../../lib/internal/write-whole.ts";
 import { drivesNamed, drivesWrote } from "./drives.ts";
 import { claimLease, LEDGER_NAME, ledgerBytes } from "./keeper.ts";
@@ -124,6 +130,12 @@ export interface AnewDeps {
 	readonly atMostMs?: number;
 	readonly pieceRows?: number;
 	readonly boundBytes?: number;
+	/** How long a step, and an ask of the fold, waits for the ledger; the lib's own unless set. */
+	readonly waitsMs?: number;
+	/** How often at most the log is asked to fold in; the lib's own unless set. */
+	readonly folds?: number;
+	/** The log a folded ledger is cut back to: one past it was left unfolded. */
+	readonly logBytes?: number;
 }
 
 /** What a run says of the terms it was held to. */
@@ -153,6 +165,18 @@ export interface TermsRecord {
 	readonly ms: number;
 	/** How long the ledger was held against writers while the new file went in. */
 	readonly heldMs?: number;
+	/** How often the new file's log was asked to fold into the ledger, where it was put in. */
+	readonly folds?: number;
+	/**
+	 * Said where the new file is in the ledger's place and its log is
+	 * not folded in: the run is then not whole, and the fold is owed.
+	 */
+	readonly unfolded?: string;
+	/**
+	 * The log an earlier run left unfolded, in bytes, and how often
+	 * this run asked before it folded, where this run began by that.
+	 */
+	readonly foldedFirst?: { readonly wal: number; readonly folds: number };
 	/** What putting the new file in took, where the ledger was written anew. */
 	readonly putIn?: PutIn;
 	/** The most memory the run's process held. */
@@ -177,6 +201,8 @@ export type AnewSettled<R> =
 interface Ran {
 	readonly paused?: string;
 	readonly heldMs?: number;
+	readonly folds?: number;
+	readonly folded?: boolean;
 }
 
 /** What the lib's run is asked as it goes. */
@@ -184,6 +210,10 @@ interface Asks {
 	readonly pause: () => Promise<string | undefined>;
 	/** Asked with the new file's bytes, before it is put in. */
 	readonly ahead: (file: number) => string | undefined;
+	/** Asked last, with the ledger held against writers and still as it was. */
+	readonly last: () => string | undefined;
+	readonly waitsMs?: number;
+	readonly folds?: number;
 }
 
 /** The kind of run the terms hold, in the words its sentences say. */
@@ -327,6 +357,7 @@ export async function settleAnew<T extends Ran, R>(
 
 	let lost = false;
 	let changed = false;
+	let putBegun = false;
 	// By the machine's own clock, as the lease's file is stamped, not
 	// the time rows are aged against.
 	const release = claimLease(
@@ -352,6 +383,31 @@ export async function settleAnew<T extends Ran, R>(
 		const rests = { count: 0, ms: 0 };
 		const times = putInTimes(dir);
 		let putting: { file: number; from: number } | undefined;
+		// A log past what a fold cuts it back to is one a run put in and
+		// could not fold. This run folds it first, under its own cap, or
+		// is refused: its own file would only go in behind it.
+		let foldedFirst: { wal: number; folds: number } | undefined;
+		if (bytesBefore.wal > (deps.logBytes ?? LOG_BYTES)) {
+			const wal = bytesBefore.wal;
+			const sofar = took();
+			if (sofar === undefined) return refused(NO_COUNT_NOW);
+			if (sofar + wal > cap) {
+				return refused(
+					`Folding in the ${wal} bytes of log a run left would take the drives past the cap of ${cap}.`,
+				);
+			}
+			const db = await openDb(ledger);
+			const folded = await db
+				.exec(`PRAGMA busy_timeout = ${deps.waitsMs ?? WAITS_MS}`)
+				.then(() => foldLog(db, deps.folds ?? FOLD_ASKS))
+				.finally(() => db.close());
+			if (!folded.folded) {
+				return refused(
+					`The ledger's log holds ${wal} bytes a run left unfolded, and a reader held it through ${folded.folds} asks more.`,
+				);
+			}
+			foldedFirst = { wal, folds: folded.folds };
+		}
 		await deps.held?.("before");
 		const ran = await kind.run(ledger, now, {
 			// Asked with no statement of the run's under way, so a rest
@@ -389,13 +445,29 @@ export async function settleAnew<T extends Ran, R>(
 				if (sofar === undefined) return NO_COUNT_NOW;
 				putting = { file, from: sofar };
 				const drives = sofar + Math.ceil(times * file);
-				return drives > cap
-					? `Putting the new file in the ledger's place would take the drives to ${drives} bytes written, past the cap of ${cap}.`
-					: undefined;
+				if (drives > cap) {
+					return `Putting the new file in the ledger's place would take the drives to ${drives} bytes written, past the cap of ${cap}.`;
+				}
+				// Said before the ledger changes, so that a run that dies
+				// while the file goes in leaves word that a fold may be
+				// owed. A record that still holds it is of a run that did
+				// not end: what else it says is an earlier run's.
+				putBegun = true;
+				noteRecord(dir, kind.recordName, {
+					puttingIn: { at: new Date().toISOString(), file },
+				});
+				return undefined;
 			},
+			last: () =>
+				lost ? "The keepers' lease was lost to another pass." : undefined,
+			...(deps.waitsMs === undefined ? {} : { waitsMs: deps.waitsMs }),
+			...(deps.folds === undefined ? {} : { folds: deps.folds }),
 		});
-		const whole = ran.paused === undefined;
-		changed = whole;
+		// The ledger is changed once the file is in, folded or not; the
+		// run is whole only where its log was folded too, since a fold
+		// left to a session's close is written outside this run's cap.
+		changed = ran.paused === undefined;
+		const whole = changed && ran.folded !== false;
 		await deps.held?.("after");
 		const keptAfter = await keptBytes(dir);
 		const bytesAfter = ledgerBytes(dir);
@@ -426,6 +498,13 @@ export async function settleAnew<T extends Ran, R>(
 			drives: { cap, wrote: drivesAfter, counted },
 			ms: clock() - began,
 			...(ran.heldMs === undefined ? {} : { heldMs: ran.heldMs }),
+			...(ran.folds === undefined ? {} : { folds: ran.folds }),
+			...(changed && !whole
+				? {
+						unfolded: `The new file is in the ledger's place, and its log was not folded in: a reader held it through ${ran.folds} asks. A later run folds it first, under its own cap, where no session's close has by then.`,
+					}
+				: {}),
+			...(foldedFirst === undefined ? {} : { foldedFirst }),
 			...(putIn === undefined ? {} : { putIn }),
 			peakRssBytes: process.resourceUsage().maxRSS * 1024,
 			...(wroteBefore === undefined || wroteAfter === undefined
@@ -454,7 +533,11 @@ export async function settleAnew<T extends Ran, R>(
 			failed: {
 				at: new Date(now).toISOString(),
 				why: error instanceof Error ? error.message : String(error),
-				ledger: changed ? kind.done : "as it was",
+				ledger: changed
+					? kind.done
+					: putBegun
+						? "not known: the new file was being put in"
+						: "as it was",
 			},
 		});
 		throw error;

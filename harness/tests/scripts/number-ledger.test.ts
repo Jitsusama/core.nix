@@ -5,7 +5,14 @@
  * after, the run says how to put it back, and that command does.
  */
 
-import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import {
+	existsSync,
+	mkdtempSync,
+	readdirSync,
+	readFileSync,
+	rmSync,
+	statSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -14,7 +21,9 @@ import {
 	numberHere,
 	settleNumbered,
 } from "../../extensions/spend-workflow/number.ts";
+import { type Db, openDb } from "../../lib/core/internal/sqlite/db.ts";
 import { openTurnStore } from "../../lib/core/observability/ledger/index.ts";
+import { numberLedger } from "../../lib/core/observability/ledger/number.ts";
 import {
 	endsWith,
 	numberAgreeing,
@@ -179,5 +188,144 @@ describe("numbering the ledger with no session", () => {
 		expect(endsWith(held)).toBe(3);
 		expect(endsWith({ ...whole, apart: ["whole"] })).toBe(1);
 		expect(endsWith({ ...whole, apart: [] })).toBe(0);
+	});
+});
+
+describe("folding the new file's log into the ledger", () => {
+	/** How long a step and an ask of the fold wait here, and how often it is asked. */
+	const SOON = { waitsMs: 50, folds: 2 };
+	const ledger = (): string => join(dir, "ledger.db");
+	const logBytes = (): number => statSync(`${ledger()}-wal`).size;
+	let other: Db | undefined;
+
+	/** A session that began a read of the ledger and has not ended it. */
+	const reading = async (): Promise<Db> => {
+		other = await openDb(ledger());
+		await other.exec("BEGIN");
+		await other.all("SELECT count(*) FROM turns");
+		return other;
+	};
+
+	afterEach(async () => {
+		await other?.close().catch(() => undefined);
+		other = undefined;
+	});
+
+	it("says how often it asked the fold where nothing held the log", async () => {
+		const settled = await settleNumbered(dir, { ...UNDER_CAP, ...SOON });
+
+		expect(settled).toMatchObject({
+			kind: "ran",
+			record: { shape: 1, whole: true, folds: 1 },
+		});
+		expect(record()).not.toHaveProperty("unfolded");
+		expect(record()).not.toHaveProperty("puttingIn");
+	});
+
+	it("ends 5 and not whole where a reader held the log through every ask, and keeps no figure of the put-in", async () => {
+		await reading();
+
+		const settled = await settleNumbered(dir, { ...UNDER_CAP, ...SOON });
+
+		expect(settled).toMatchObject({
+			kind: "ran",
+			record: { shape: 1, whole: false, folds: 2 },
+		});
+		expect(record().unfolded).toBe(
+			"The new file is in the ledger's place, and its log was not folded in: a reader held it through 2 asks. A later run folds it first, under its own cap, where no session's close has by then.",
+		);
+		expect(record()).not.toHaveProperty("putIn");
+		expect(readdirSync(dir)).not.toContain("ledger-put-in.json");
+		expect(endsWith({ settled })).toBe(5);
+	});
+
+	it("folds the log a run left before it does anything else, and says so", async () => {
+		const reader = await reading();
+		await settleNumbered(dir, { ...UNDER_CAP, ...SOON });
+		await reader.exec("COMMIT");
+		const left = logBytes();
+
+		const settled = await settleNumbered(dir, {
+			...UNDER_CAP,
+			...SOON,
+			logBytes: 0,
+		});
+
+		expect(left).toBeGreaterThan(0);
+		expect(settled).toMatchObject({
+			kind: "ran",
+			record: {
+				shape: 1,
+				whole: false,
+				foldedFirst: { wal: expect.any(Number), folds: 1 },
+				paused:
+					"The ledger already keeps its sessions as numbers, so it is left as it was.",
+			},
+		});
+		expect(record().foldedFirst.wal).toBeGreaterThanOrEqual(left);
+		expect(logBytes()).toBeLessThan(left);
+	});
+
+	it("is refused where the log a run left is still held, or folding it would pass the cap", async () => {
+		await reading();
+		await settleNumbered(dir, { ...UNDER_CAP, ...SOON });
+		const left = logBytes();
+
+		expect(
+			await settleNumbered(dir, { ...UNDER_CAP, ...SOON, logBytes: 0 }),
+		).toEqual({
+			kind: "refused",
+			why: expect.stringMatching(
+				/^The ledger's log holds \d+ bytes a run left unfolded, and a reader held it through 2 asks more\.$/,
+			),
+		});
+		expect(
+			await settleNumbered(dir, {
+				...SOON,
+				capBytes: 1,
+				drivesWrote: () => 0,
+				logBytes: 0,
+			}),
+		).toEqual({
+			kind: "refused",
+			why: expect.stringMatching(
+				/^Folding in the \d+ bytes of log a run left would take the drives past the cap of 1\.$/,
+			),
+		});
+		expect(logBytes()).toBeGreaterThanOrEqual(left);
+	});
+
+	it("says the new file was being put in where the run died there", async () => {
+		other = await openDb(ledger());
+		const writer = other;
+
+		await expect(
+			settleNumbered(dir, {
+				...UNDER_CAP,
+				...SOON,
+				held: async (when) => {
+					if (when === "before") await writer.exec("BEGIN IMMEDIATE");
+				},
+			}),
+		).rejects.toThrow();
+
+		expect(record()).toMatchObject({
+			puttingIn: { file: expect.any(Number) },
+			failed: { ledger: "not known: the new file was being put in" },
+		});
+		await writer.exec("ROLLBACK");
+		expect(await shape()).toBe(0);
+	});
+
+	it("leaves the ledger as it was where the last ask, with the ledger held, gives a reason", async () => {
+		const numbered = await numberLedger(ledger(), {
+			last: () => "The keepers' lease was lost to another pass.",
+		});
+
+		expect(numbered).toEqual({
+			shape: 0,
+			paused: "The keepers' lease was lost to another pass.",
+		});
+		expect(await shape()).toBe(0);
 	});
 });

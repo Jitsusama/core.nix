@@ -104,6 +104,10 @@ export interface Numbered {
 	readonly paused?: string;
 	/** How long the ledger was held against writers while the new file went in, in milliseconds. */
 	readonly heldMs?: number;
+	/** How often the new file's log was asked to fold into the ledger, where it was put in. */
+	readonly folds?: number;
+	/** Whether it folded: where not, a reader held the log through every ask. */
+	readonly folded?: boolean;
 }
 
 /** One large table's rows written into the new file, a chunk of rowids at a time. */
@@ -442,5 +446,11 @@ export async function numberLedger(
 	);
 	return "paused" in rebuilt
 		? { shape: stood, paused: rebuilt.paused }
-		: { shape: to, rows: rebuilt.built, heldMs: rebuilt.heldMs };
+		: {
+				shape: to,
+				rows: rebuilt.built,
+				heldMs: rebuilt.heldMs,
+				folds: rebuilt.folds,
+				folded: rebuilt.folded,
+			};
 }

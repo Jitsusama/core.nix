@@ -104,6 +104,10 @@ export interface Shed {
 	readonly paused?: string;
 	/** How long the ledger was held against writers while the new file went in, in milliseconds. */
 	readonly heldMs?: number;
+	/** How often the new file's log was asked to fold into the ledger, where it was put in. */
+	readonly folds?: number;
+	/** Whether it folded: where not, a reader held the log through every ask. */
+	readonly folded?: boolean;
 }
 
 /** How one table is shed. */
@@ -485,5 +489,11 @@ export async function shedLedger(
 	);
 	return "paused" in rebuilt
 		? { before, tables: [], paused: rebuilt.paused }
-		: { before, tables: rebuilt.built.tables, heldMs: rebuilt.heldMs };
+		: {
+				before,
+				tables: rebuilt.built.tables,
+				heldMs: rebuilt.heldMs,
+				folds: rebuilt.folds,
+				folded: rebuilt.folded,
+			};
 }
