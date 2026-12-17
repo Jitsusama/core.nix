@@ -107,6 +107,8 @@ onLinux {
   vm-admins-tune-the-work-slices = import ./work-slices.nix { inherit self pkgs; };
   # Whether polkit lets a node's account start the units of the acts its
   # machine names, as root, and no other shows only with polkit and systemd.
+  # So does what an act that reaches a host is joined to and sees, which
+  # takes a kernel's namespaces and a network.
   vm-a-node-does-only-its-machine-s-named-acts = import ./named-acts.nix { inherit self pkgs; };
   # Whether polkit lets an administrator tune the kernel's memory, and
   # only to the values listed, shows only with polkit, systemd and a kernel.

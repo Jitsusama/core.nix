@@ -30,6 +30,7 @@ a folder.
 | `memory-tune-pipes.py`                           | that test's stand-in account, holding pipes open and asking for one more |
 | `named-acts.nix`, `-vm-test.py`                  | a node's account doing its machine's named acts as root, no more, and as itself those that say so |
 | `named-acts-tries.sh`                            | that test's act that says it only reads, trying to write         |
+| `named-acts-reaches.sh`                          | that test's act that reaches one host, trying for more           |
 | `niri-off-cpu.nix`, `-vm-test.py`                | an account in wheel tracing its own niri, and nobody else        |
 | `offload-lines.nix`, `-vm-test.py`               | root's Nix given only the builders nix-offload's lines trust     |
 | `offload-lines-gcloud.sh`                        | that test's stand-in gcloud, saying what it lent                 |
