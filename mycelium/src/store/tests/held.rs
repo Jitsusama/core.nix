@@ -14,11 +14,11 @@ use crate::store::Store;
 use crate::store::folders::Folders;
 
 /// A minute, in milliseconds.
-const MINUTE: i64 = 60 * 1000;
+pub(super) const MINUTE: i64 = 60 * 1000;
 
 /// A store whose folders are this account's alone to write in: it,
 /// its claims and its messages folder.
-fn kept() -> (tempfile::TempDir, Folders, PathBuf, PathBuf) {
+pub(super) fn kept() -> (tempfile::TempDir, Folders, PathBuf, PathBuf) {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let (mesh, claims) = (dir.path().join("mesh"), dir.path().join("claims"));
     let (presence, messages) = (mesh.join("presence"), mesh.join("messages"));
@@ -33,7 +33,7 @@ fn kept() -> (tempfile::TempDir, Folders, PathBuf, PathBuf) {
 }
 
 /// Now, in milliseconds.
-fn now() -> i64 {
+pub(super) fn now() -> i64 {
     let since = SystemTime::now().duration_since(UNIX_EPOCH);
     i64::try_from(since.expect("after the epoch").as_millis()).expect("fits")
 }
@@ -45,7 +45,7 @@ fn sent_at(at: i64, nth: usize) -> String {
 
 /// A message kept in `store`, sent `ago` milliseconds ago, the
 /// `nth`, by its id.
-fn kept_sent(store: &Folders, ago: i64, nth: usize) -> String {
+pub(super) fn kept_sent(store: &Folders, ago: i64, nth: usize) -> String {
     let id = sent_at(now() - ago, nth);
     store
         .put_message(&id, &json!({"id": id}))
