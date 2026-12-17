@@ -22,7 +22,7 @@
 use std::fs;
 use std::io;
 
-use super::{ASKED, Places, is_quest, may_be_machine};
+use super::{ASKED, Places, SESSION, is_quest, may_be_machine};
 
 /// What became of a session a worker's told carry asked for another
 /// ([`Places::give_as_carried_beside`]).
@@ -65,10 +65,11 @@ impl Places {
     /// told. A gift to write or a session that stands is left. A
     /// gift to read becomes a session marked as the person's, as it
     /// does for a carry this node asks
-    /// ([`crate::carry::through::session_for_asked`]). A worker
-    /// given nothing of the quest is marked as the carry's own
-    /// ([`Self::given_a_session_for_a_carry`]), first as beginning
-    /// the quest too where a worker began it
+    /// ([`crate::carry::through::session_for_asked`]), in the one
+    /// write that marks it, so it never reads as the carry's. A
+    /// worker given nothing of the quest is marked as the carry's
+    /// own ([`Self::given_a_session_for_a_carry`]), first as
+    /// beginning the quest too where a worker began it
     /// ([`Self::begun_beside`]), so no gate it asks of a quest that
     /// is here by a worker's word is answered.
     ///
@@ -113,22 +114,19 @@ impl Places {
             self.begun_beside(to, id)?;
         }
         self.keep_above(to, id)?;
-        // Aside and renamed, as a carry's session is marked, so no
-        // look and no stop finds the mark half made.
+        // The read was a person's gift, so the session over it is
+        // marked as theirs, and one given where nothing stood as the
+        // carry's own. Either is written once, aside and renamed, as
+        // a carry's session is marked, so no look and no stop finds
+        // the mark half made, or a person's gift as a carry's, which
+        // a carry of this node's that lands nowhere would take back.
+        let session = if read { SESSION } else { ASKED };
         let aside = self.state.join("given.new");
-        let marked = fs::write(&aside, ASKED).and_then(|()| fs::rename(&aside, mark));
+        let marked = fs::write(&aside, session).and_then(|()| fs::rename(&aside, mark));
         if marked.is_err() {
             let _ = fs::remove_file(&aside);
         }
         marked?;
-        if read {
-            // The read was a person's gift, so the session over it is
-            // kept as theirs, which the log says: no carry of this
-            // node's that lands nowhere takes the read back with it.
-            // A stop between the two leaves the carry's own mark,
-            // which the next telling leaves as it stands.
-            self.session_by_hand(to, id)?;
-        }
         Ok(CarriedBeside::Gave { read })
     }
 }
