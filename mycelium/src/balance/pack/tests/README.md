@@ -61,5 +61,6 @@ none; and the sentence says what the lists are short of.
 want of cores or memory: what each machine counted says is summed,
 weighed or not, since the oldest, with those for memory left out
 where none; a machine stopped or with stale facts counts as none,
-and one out of reach for a look by the last it said; where none
-waits the pack says nothing of it; and no verdict moves by it.
+and one out of reach for a look by the last it said; and where none
+waits the pack says nothing of it. `waited/` holds what a verdict
+makes of them, and its own page says which.
