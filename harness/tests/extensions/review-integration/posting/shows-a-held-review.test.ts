@@ -301,6 +301,37 @@ describe("a review nothing the person said or arranged lets go", () => {
 		expect(again(rows[1]), "and says it went unanswered").toBe("unanswered");
 	});
 
+	it("comes back, a day on from a press to post their node holds none of, saying the press was not matched and never that it went unanswered", async () => {
+		const tick = clock();
+		await nodeHolding({ bidding: [] });
+		const { reviews, publishes, logs, rows, told } = over(4227);
+		await reviews();
+		logs();
+		tick();
+		told("Post It", rows[0]?.file ?? "");
+		vi.setSystemTime(Date.now() + 25 * 60 * MINUTE);
+
+		expect(await publishes()).toMatch(ON_A_ROW);
+		expect(rows).toHaveLength(2);
+		expect(again(rows[1]), "a row they answered").toBe("pressed");
+	});
+
+	it("is laid no row again, a day on from a press not to post it their node holds none of, and says they pressed so", async () => {
+		const tick = clock();
+		await nodeHolding({ bidding: [] });
+		const { reviews, publishes, logs, rows, told } = over(4228);
+		await reviews();
+		logs();
+		tick();
+		told("Don't Post It", rows[0]?.file ?? "");
+		vi.setSystemTime(Date.now() + 25 * 60 * MINUTE);
+
+		expect(await publishes()).toMatch(
+			/The person pressed not to post it on its row, so it is not shown to them again: leave it a draft, and say so in your reply\.$/,
+		);
+		expect(rows, "the row they answered, and no second").toHaveLength(1);
+	});
+
 	it("is laid no second row, a day and more on, while the first still stands on their list, and keeps no second showing", async () => {
 		await nodeHolding({ bidding: [] });
 		const { reviews, publishes, logs, mesh, stub } = over(4226);
