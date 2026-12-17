@@ -67,7 +67,7 @@ describe("a review nothing the person said or arranged lets go", () => {
 		expect(rows).toEqual([
 			{
 				change: link(4201),
-				label: "Harbour/world#4201",
+				label: "Harbour/wharf#4201",
 				author: "morgan",
 				file: expect.stringMatching(/^\/.*\.md$/),
 				verdict: "request-changes",

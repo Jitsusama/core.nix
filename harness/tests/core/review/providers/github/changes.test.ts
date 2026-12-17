@@ -86,13 +86,13 @@ describe("how big the change is", () => {
 		};
 		const { provider: gh } = provider([
 			{
-				when: ["repos/Harbour/world/pulls/123"],
+				when: ["repos/Harbour/wharf/pulls/123"],
 				stdout: JSON.stringify(numbered),
 			},
 		]);
 		const { provider: gone } = provider([
 			{
-				when: ["repos/Harbour/world/pulls/123"],
+				when: ["repos/Harbour/wharf/pulls/123"],
 				stdout: JSON.stringify({ ...numbered, user: null }),
 			},
 		]);

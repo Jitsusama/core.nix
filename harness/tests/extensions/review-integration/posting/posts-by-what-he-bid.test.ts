@@ -42,7 +42,7 @@ const SHOWN_FIRST =
 const DECLINED =
 	/^⊘ The person declined a post in their name on this change at their launcher on /;
 const ARRANGED_SHOWN =
-	/^⊘ What the person arranged at their launcher on \S+ for Morgan's requests in harbour\/world is that each review is shown to them before it is posted/;
+	/^⊘ What the person arranged at their launcher on \S+ for Morgan's requests in harbour\/wharf is that each review is shown to them before it is posted/;
 
 useStandInNode();
 beforeEach(() => rmSync(postedFile(), { force: true }));
@@ -365,7 +365,7 @@ describe("a session nobody is behind, on a change whose author the person arrang
 				.filter((one) => isRecord(one) && one.approval !== undefined),
 		).toEqual([
 			expect.objectContaining({
-				what: "Approved Harbour/world#4127",
+				what: "Approved Harbour/wharf#4127",
 				approval: { change: link(4127), author: "morgan" },
 			}),
 		]);
