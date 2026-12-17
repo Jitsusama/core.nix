@@ -2024,7 +2024,21 @@ A change found while hearing the other end is said at the next look:
   names it, that end takes its own scratch away, as concluding did
   where the quest ended, then stops sharing it and isn't taken up
   again, its record left as it is, but for a quest shared again for
-  a machine that missed its end, below. Where the README that ended
+  a machine that missed its end, below. On a machine whose sessions
+  run as another account than its node, a folder a session made for
+  itself alone is one the node can neither enter nor make writable,
+  and a temporary folder kept apart from the scratches is one it
+  can't see. So once its own taking of the scratch has ended,
+  whatever came of it, the node asks that account to take what is
+  left, with `pi-carry shed`, by the quest's id and never a path.
+  It asks of one quest at a time, and no link waits on the ask,
+  and believes an answer only of its own scratch of the quest. A
+  scratch only
+  listed is asked of again at once; one that stays, or whose
+  removal is unfinished, a minute on; and after five asks the log
+  says that it stays and why, and it is asked of no more. The asks
+  are kept in memory alone, so a node started afresh asks of no
+  quest it stopped sharing before. Where the README that ended
   it is
   one a worker given the quest to write wrote, taken as its writing
   is or merged with the one here, over a README here that didn't say
