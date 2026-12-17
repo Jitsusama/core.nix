@@ -249,6 +249,8 @@ pub enum Response {
     WasStarted(Option<marked::SteerMark>),
     /// The steer that crossed is marked.
     SteerCrossed,
+    /// That keys went to the cell is kept, and when to say it next.
+    Keyed(marked::KeysKept),
     /// Asks follow, one per line, each to be answered on a line back.
     Carrying,
     /// How the lines of a link fared is noted ([`super::Request::Fared`]),

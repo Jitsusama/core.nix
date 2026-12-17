@@ -92,7 +92,8 @@ fn kept(asked: &Request) -> Reply {
         | Request::WasSteered(_)
         | Request::WasStarted(_)
         | Request::SteerCrossed(_)
-        | Request::SteerPassed(_) => Err(marks::ANSWERED_BY.into()),
+        | Request::SteerPassed(_)
+        | Request::Keyed(_) => Err(marks::ANSWERED_BY.into()),
         Request::DialTurn(_) => Err(dial_turn::AT_ITS_OWN.into()),
         Request::StandsOn(_) | Request::SessionsOn(_) => Err(ended::asked_there::BY.into()),
         Request::UsesOn(_) => Err(ended::asked_there::uses::ANSWERED_BY.into()),

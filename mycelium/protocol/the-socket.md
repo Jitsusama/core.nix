@@ -147,6 +147,7 @@ keyed, and costs its ask that word alone.
 | `{"WasStarted": {"session", "sha"}}` | `{"WasStarted": {"surface", "at", "typed"}}` once, to the pi that owns `session`, of the first words its start handed it, then `{"WasStarted": null}` (The Person's Marks) |
 | `{"SteerCrossed": {"from", "address", "name", "sha", "typed"}}` | `"SteerCrossed"`, from the end of the node's link with the machine that made it (The Person's Marks) |
 | `{"SteerPassed": {"from", "address", "steer", "on", "checked", "dialled", "surface"?}}` | `{"Steered": {"machine"}}` once the machine `on` has the pick, from the end of the node's link with `from`, where the node vouches it (The Person's Marks) |
+| `{"Keyed": {"address", "machine"}}` | `{"Keyed": {"again_s"}}`, from the program the machine declares as `proves_keys`, of a cell the node lists (The Person's Marks) |
 | `{"Carry": {"machine", "reopens", "hyphae", "senses", "runs", "takes", "stood", "stays", "held", "beside", "braked", "copies", "unbegun", "stops", "weighs", "stands", "uses", "starts_of", "starts_named", "entries", "feeds", "entries_as", "chemosense", "regrows", "machine_moved", "sessions", "settles"}}` | `"Carrying"`, then what it asks of `machine`, or an `Err` for a process not taken as the end of its link with `machine` |
 | `"Health"` | `{"Health": health}`, then another each time it moves |
 | `{"Turn": {"session"}}` | `"Turn"`, once a holder may resume `session` (A Held Session) |
@@ -3815,6 +3816,19 @@ character a log line writes as an escape (a control character, a
 line or paragraph separator, a format character), it declares none
 and spoils nothing else; a build from before the word reads none and
 says none.
+Where given, `proves_keys` says which program's word this machine's
+node takes that the person's keys went to a cell (`"Keyed"`, The
+Person's Marks), as `{"program":
+"/etc/profiles/per-user/wren/bin/portal"}`. `program` is the
+program that hands their keys on to a cell's terminal, a whole
+path, which may be a link only the system writes: the node reads
+where it leads at each proof. It names no unit, since that program
+runs in the scope of whatever terminal the person opened it in.
+Said in any other shape, or with a program that is no whole path,
+longer than 255 bytes or holding a character a log line writes as
+an escape, it declares none and spoils nothing else, and the node
+then takes that word from nobody; a build from before the word
+reads none and says none.
 Where given, `leaves_by` names the one unit whose asking carries a
 session off this machine to a machine made for agents (Carrying a
 Quest), as `"session-mover.service"`: the unit's own name, the last
@@ -13528,8 +13542,9 @@ name, as one that opens a page on the machine they sit at, and it is
 judged on the machine that declares the act, after the act's hyphae
 and before anything runs, by nothing the ask or the asking node says
 but the address of the session that asks. The node holds a line of
-the person's to a session in two ways and no other, each seen by
-itself. One is a steer it took at its own socket, saw the person's
+the person's to a session in three ways and no other, each seen by
+itself or taken from a program it proved. One is a steer it took at
+its own socket, saw the person's
 own login say, laid `typed` on and proved the surface of (The
 Person's Marks), once that steer was written into an inbox here or
 answered as told by the link that took it to the session's machine:
@@ -13537,7 +13552,11 @@ it holds it for each session the steer was routed to, by the address
 the session is listed under and that machine. The other is a line a
 session's own pi said typed at the node's own socket (`Typed`),
 where the node read that session's commands as fenced away from its
-pi (`fenced`): unfenced, a command could have been the pi. It holds
+pi (`fenced`): unfenced, a command could have been the pi. The
+third is the word of the program that hands the person's keys on
+to a cell's terminal that keys went to that cell (`Keyed`, The
+Person's Marks), taken from the program the machine declares as
+`proves_keys` alone. It holds
 no line on any other word: not a steer told on a link's end's word,
 not a mark another node keeps, and not a line typed at a worker
 socket, which is marked unfenced always. One time is kept for an
@@ -13575,10 +13594,13 @@ from there, and the newest its node saw was <seconds> s ago. Tell
 the person's steward what it would do, or ask again once the person
 writes to <address> from there`. Neither names a command
 for the person: a session can't make them write. What it doesn't
-hold. A line the person types in a window joined to a session on
-another machine passes no program of this node's, so it lets
-nothing run: such a session is vouched only by a line sent it from
-a surface this machine proves. The proof of a surface and of a pi
+hold. A key the person types in a window joined to a session on
+another machine passes one program of this machine's alone, the
+one that hands it on, so it lets an act run only where that program
+says `Keyed` and the machine declares it as `proves_keys`: where
+either lacks, such a session is vouched only by a line sent it from
+a surface this machine proves. The proof of a surface, of a pi and
+of that program
 holds against habit and mistake, not against a process of the
 person's account that no fence holds (The Person's Marks). The
 address of a session on another machine is that machine's node's

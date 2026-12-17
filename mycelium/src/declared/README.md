@@ -46,7 +46,9 @@ What `../declared.rs` keeps apart from itself for its length:
   by itself, each a name of 255 bytes at most that a log line says
   whole. Where the program is a link, its word is that program's
   only while the system alone may write the link, which nothing
-  here checks.
+  here checks. And what a node takes the person's keys as handed
+  to a cell by, the one program whose word of that is taken, read
+  by itself and held to the same.
 - `takes_bulk.rs`: whether a machine's node takes a bulk stream,
   read by itself as said only by `true`, and the one question a node
   asks of the machine it would carry a session to.

@@ -700,6 +700,8 @@ pub enum Request {
     SteerCrossed(marked::Said<marked::SteerCrossed>),
     /// A link's end having its node pass on a pick it heard ([`passed::SteerPassed`]).
     SteerPassed(marked::Said<passed::SteerPassed>),
+    /// The portal's word that keys went to a cell ([`marked::Keyed`]).
+    Keyed(marked::Said<marked::Keyed>),
     /// What this node asks of `machine`, handed to the connection one ask
     /// a line for as long as it stays, each answered on a line of its own:
     /// a link `machine` dialled, which runs outside the node, carries them.

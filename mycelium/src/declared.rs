@@ -54,8 +54,8 @@ use leaves_by::unit_or_none;
 pub use lends::Lends;
 pub(crate) use seal::{sealed, trusted};
 pub use starts_carried::StartsCarried;
-pub use surfaces::ProvesSurfaces;
-use surfaces::proves_or_none;
+pub use surfaces::{ProvesKeys, ProvesSurfaces};
+use surfaces::{keys_or_none, proves_or_none};
 pub use takes_bulk::{TakesBulk, takes_bulk};
 pub use trees::Trees;
 use trees::trees_or_none;
@@ -345,6 +345,15 @@ pub struct Declared {
         deserialize_with = "proves_or_none"
     )]
     pub proves_surfaces: Option<ProvesSurfaces>,
+    /// What a node here takes the person's keys as handed to a cell
+    /// by ([`ProvesKeys`]); none where it declares none, and where it
+    /// says so in a shape this build doesn't read.
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "keys_or_none"
+    )]
+    pub proves_keys: Option<ProvesKeys>,
     /// The one unit whose asking carries a session off this machine
     /// to a machine made for agents, by its own name, the last part
     /// of its path below the person's service manager; none where it
