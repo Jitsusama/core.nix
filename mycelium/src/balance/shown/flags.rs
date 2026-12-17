@@ -5,7 +5,7 @@
 
 use std::fmt::Write as _;
 
-use super::super::{Flag, IMBALANCE, Load, Reading, why_kept};
+use super::super::{Flag, IMBALANCE, Load, Pack, Reading, why_kept};
 use super::{aged, named, percent};
 use crate::swarm::unmarked;
 
@@ -221,6 +221,20 @@ pub(super) fn listed(machines: &[&str]) -> String {
         ([one], 0) => one.clone(),
         ([first @ .., last], 0) => format!("{} and {last}", first.join(", ")),
         (all, more) => format!("{} and {more} more", all.join(", ")),
+    }
+}
+
+/// What the pack's sentence says, after its figures, of the machines
+/// that refuse work and hold runs or sessions still ([`Pack::laden`]):
+/// how many, that no machine is let go, and which, as [`listed`]
+/// names them. Nothing where none does.
+pub(super) fn laden(pack: &Pack) -> String {
+    let names: Vec<&str> = pack.laden.iter().map(String::as_str).collect();
+    let (so, which) = ("so no machine is let go", listed(&names));
+    match names.len() {
+        0 => String::new(),
+        1 => format!("; 1 machine that refuses work holds runs or sessions, {so}: {which}"),
+        many => format!("; {many} machines that refuse work hold runs or sessions, {so}: {which}"),
     }
 }
 

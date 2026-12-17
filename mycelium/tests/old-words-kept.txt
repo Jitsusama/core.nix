@@ -23,6 +23,7 @@ src/balance/pack.rs room how much more a machine can take
 src/balance/pack.rs roomier of a machine: with more space for more work
 src/balance/pack.rs roomless of a machine: with no space for more work
 src/balance/pack.rs roomy of a machine: with space for more work
+src/balance/pack/laden.rs room how much more a machine can take
 src/balance/pack/tests/machines.rs Room how much more a machine can take
 src/balance/pack/tests/machines.rs room how much more a machine can take
 src/balance/shown/mod.rs Room how much more a machine can take
