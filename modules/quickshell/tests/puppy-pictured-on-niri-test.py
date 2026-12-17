@@ -481,10 +481,8 @@ def test_the_pictures_are_cut_and_weighed(shell: Shell) -> None:
                 continue
             puppy = at["ledge"]["puppy"] if at is not None else None
             drawing = (told, puppy["pose"] if puppy is not None else "none")
-            if drawing in whole:
-                taken.unlink()
-            else:
-                whole.add(drawing)
+            whole.add(drawing)
+            taken.unlink()
         weight = sum(each.stat().st_size for each in OUT.rglob("*.png"))
         note(f"{len(list(OUT.rglob('*.png')))} pictures, {weight} bytes, {len(whole)} of moves kept whole")
         if weight > BUDGET:
