@@ -7,6 +7,7 @@
 //! asked of, so both are read.
 
 use std::collections::BTreeMap;
+use std::path::Path;
 
 /// The folder each module, role or hardware lives in, by its module
 /// system and name, as `flake`, the text of `flake.nix`, lists them:
@@ -43,7 +44,8 @@ pub fn folders(
 fn beside(line: &str) -> Option<(&str, &str)> {
     let (name, rest) = line.split_once(" = import ./")?;
     let file = rest.split([' ', ';']).next()?;
-    (name.ends_with("Modules") && file.ends_with(".nix")).then_some((name, file))
+    let nix = Path::new(file).extension().is_some_and(|it| it == "nix");
+    (name.ends_with("Modules") && nix).then_some((name, file))
 }
 
 /// What `line` of the list for `system` lists, by `system` and its name,
