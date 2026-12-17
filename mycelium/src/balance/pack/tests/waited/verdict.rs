@@ -6,9 +6,9 @@
 
 use serde_json::json;
 
-use super::super::{Machine, Session, machine, now, pack, pressed, read, verdict};
+use super::super::unplaced::sentence;
+use super::super::{Machine, machine, now, pack, pressed, verdict};
 use super::{asked_at, osprey, saying, three};
-use crate::balance::said;
 
 /// Heron, where runs are asked, its node saying one run of eight
 /// cores was first turned away `seconds` before now.
@@ -57,14 +57,6 @@ fn busy(beside: Vec<Machine>) -> Vec<Machine> {
         .collect();
     all.extend(beside);
     all
-}
-
-/// The sentence a reading of `machines` says of the pack, on one
-/// line.
-fn sentence(machines: &[Machine]) -> String {
-    let no_sessions: [Session; 0] = [];
-    let drawn = said(&read(machines, &no_sessions, now()), "a realm", 4000, false);
-    drawn.split_whitespace().collect::<Vec<_>>().join(" ")
 }
 
 // A run a node turned away half a minute ago found no machine to
