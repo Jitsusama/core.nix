@@ -19,8 +19,10 @@ import { createTreeMemory } from "../../../../lib/core/work/memory.ts";
 import {
 	arrivedOf,
 	carryOf,
+	grantsOf,
 	holdArrived,
 } from "../../../../lib/internal/carry/arrival-holds.ts";
+import { oneAfterAnother } from "../../../../lib/internal/carry/several-at-once.ts";
 import { standsAs } from "../../../../lib/internal/carry/stands-as.ts";
 import { SESSION } from "./support/arriving.ts";
 import { folder, removeAll } from "./support/machines.ts";
@@ -64,6 +66,49 @@ const saying = (arrived: unknown) =>
 		providerId: "carried",
 		arrived,
 	}) as HeldTree;
+
+describe("what names a session on a folder made for a tree before a fence is laid in it", () => {
+	it("writes the session down at the name it is cloned under, then at its place alone", async () => {
+		const { records, tree, holding } = arrivedAt();
+		const grants = grantsOf(holding, oneAfterAnother());
+		const cloning = `${tree}.cloning-1`;
+		renameSync(tree, cloning);
+
+		const unheld = await grants?.hold(cloning);
+		const first = recordIn(records);
+		renameSync(cloning, tree);
+		const unplaced = await grants?.hold(tree);
+		await grants?.drop(cloning);
+
+		expect([unheld, unplaced], "why either wasn't written").toEqual([
+			undefined,
+			undefined,
+		]);
+		expect(first).toMatchObject({ path: cloning, sessions: [SESSION] });
+		expect(recordIn(records)).toMatchObject({
+			path: tree,
+			providerId: "carried",
+			sessions: [SESSION],
+			arrived: { stood: standsAs(tree) },
+		});
+	});
+
+	it("forgets a folder that is gone, and is nothing where an arrival writes no tree down", async () => {
+		const { records, tree, holding } = arrivedAt();
+		const grants = grantsOf(holding, oneAfterAnother());
+		await grants?.hold(tree);
+		renameSync(tree, `${tree}.was`);
+
+		await grants?.drop(tree);
+		await grants?.drop(tree);
+
+		expect(
+			readdirSync(records).filter((one) => one.endsWith(".json")),
+			"the records left",
+		).toEqual([]);
+		expect(grantsOf(undefined, oneAfterAnother())).toBeUndefined();
+	});
+});
 
 describe("the record of a tree an arrival made", () => {
 	it("says which folder it made and the carry that arrived in it", async () => {

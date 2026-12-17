@@ -8,15 +8,18 @@
  * no fence can be laid the tree is refused: it is never made out
  * here. A tree whose settings are the person's, cut from a checkout
  * the fence guards or standing as a worktree of one, keeps the
- * arrival's own git. The fence here is one a session is already
- * inside, so its commands run as they are and the cases read which
- * side ran what.
+ * arrival's own git. A fence grants a session only what the records
+ * name it on, so a folder made for such a tree is written down for
+ * the session before a fence is laid in it. The fence here is one a
+ * session is already inside, so its commands run as they are and the
+ * cases read which side ran what.
  */
 
 import { existsSync, mkdirSync, readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Exec } from "../../../../lib/core/exec/index.ts";
+import type { Grants } from "../../../../lib/internal/carry/arrival-holds.ts";
 import { arriveTree } from "../../../../lib/internal/carry/arrive-tree.ts";
 import type { FenceAt } from "../../../../lib/internal/carry/fenced-git.ts";
 import { fencedFor } from "../../../../lib/internal/carry/fenced-run.ts";
@@ -46,10 +49,15 @@ const treesOf = (home: string) =>
 /**
  * A machine a tree arrives on for a fenced session, and a tree whose
  * bundle holds what a checkout elsewhere has on `topic-app` that no
- * remote has. `outside` is every command the arrival ran as itself
- * and `stood` each folder a fence was laid standing in.
+ * remote has. `outside` is every command the arrival ran as itself,
+ * `stood` each folder a fence was laid standing in and `order` what
+ * was written down and fenced, in the order it was. A folder is
+ * written down unless `unheld` says why one isn't.
  */
-async function carried(fence?: FenceAt) {
+async function carried(
+	fence?: FenceAt,
+	unheld: (path: string) => string | undefined = () => undefined,
+) {
 	const origin = await bareOrigin(made);
 	const leaving = await cloneAhead(
 		origin,
@@ -82,10 +90,23 @@ async function carried(fence?: FenceAt) {
 		return exec(command, args);
 	};
 	const stood: string[] = [];
+	const placed = join(treesOf(home), "app-topic");
+	const order: string[] = [];
+	const named = (path: string) => (path === placed ? "its place" : "its clone");
+	const grants: Grants = {
+		hold: async (path) => {
+			order.push(`held ${named(path)}`);
+			return unheld(path);
+		},
+		drop: async (path) => {
+			order.push(`dropped ${named(path)}`);
+		},
+	};
 	const inFence: FenceAt =
 		fence ??
 		((cwd) => {
 			stood.push(cwd);
+			order.push(`fenced ${named(cwd)}`);
 			return fencedFor(
 				{ session: "s-arriving", cwd },
 				{ kind: "none", asked: "fence" },
@@ -93,15 +114,15 @@ async function carried(fence?: FenceAt) {
 				async () => SSH_GUARD_OFF,
 			);
 		});
-	const placed = join(treesOf(home), "app-topic");
 	const arrives = (handed: HandedTree = tree) =>
 		arriveTree(asItself, handed, from, {
 			home,
 			trees: treesOf(home),
 			left: () => 600,
 			inFence,
+			grants,
 		});
-	return { origin, home, tree, placed, head, outside, stood, arrives };
+	return { origin, home, tree, placed, head, outside, stood, order, arrives };
 }
 
 describe("a carried tree arriving for a session that runs in a fence", () => {
@@ -117,6 +138,64 @@ describe("a carried tree arriving for a session that runs in a fence", () => {
 			stood.map((cwd) => (cwd === placed ? "its place" : "its clone")),
 			"where each fence stood",
 		).toEqual(["its clone", "its place"]);
+	}, 60_000);
+
+	it("is written down for the session before a fence is laid in the folder made for it, at each name it has", async () => {
+		const { order, arrives } = await carried();
+
+		const came = await arrives();
+
+		expect(came.did, came.why).toBe("cloned");
+		expect([...new Set(order)]).toEqual([
+			"held its clone",
+			"fenced its clone",
+			"held its place",
+			"dropped its clone",
+			"fenced its place",
+		]);
+	}, 60_000);
+
+	it("is refused where it can't be written down, with no fence laid and nothing left", async () => {
+		const { home, order, outside, arrives } = await carried(
+			undefined,
+			() => "The work tool's records couldn't be written.",
+		);
+
+		const came = await arrives();
+
+		expect(came.did).toBe("refused");
+		expect(came.why).toContain("records couldn't be written");
+		expect(order).toEqual(["held its clone", "dropped its clone"]);
+		expect(outside, "what the arrival ran as itself").toEqual([]);
+		expect(
+			readdirSync(treesOf(home)),
+			"what is left where trees are cut",
+		).toEqual([]);
+	}, 60_000);
+
+	it("is refused, and what was written down forgotten, where it is cloned and then can't be settled", async () => {
+		const { home, tree, order, arrives } = await carried();
+
+		const came = await arrives({ ...tree, bundle: "none.bundle" });
+
+		expect(came.did, came.why).toBe("refused");
+		expect(order.at(-1)).toBe("dropped its place");
+		expect(
+			readdirSync(treesOf(home)),
+			"what is left where trees are cut",
+		).toEqual([]);
+	}, 60_000);
+
+	it("is refused in words where its place lies among the checkouts a fence guards", async () => {
+		const { home, tree, order, outside, arrives } = await carried();
+
+		const came = await arrives({ ...tree, path: "~/src/app" });
+
+		expect(came.did).toBe("refused");
+		expect(came.why).toContain("among the checkouts a fence guards");
+		expect(order, "what was written down or fenced").toEqual([]);
+		expect(outside, "what the arrival ran as itself").toEqual([]);
+		expect(existsSync(join(home, "src")), "a folder was made").toBe(false);
 	}, 60_000);
 
 	it("is cloned with no hook of the template the session's settings name", async () => {
@@ -147,6 +226,21 @@ describe("a carried tree arriving for a session that runs in a fence", () => {
 		expect(await git(placed, "rev-parse", "HEAD")).toBe(head);
 		expect(outside, "what the arrival ran as itself").toEqual([]);
 		expect(stood).toEqual([placed]);
+	}, 60_000);
+
+	it("is refused as unread, not as no tree of its own, where it stands and no fence can be laid", async () => {
+		const { origin, placed, outside, arrives } = await carried(
+			async () => undefined,
+		);
+		await cloneAt(origin, placed);
+
+		const came = await arrives();
+
+		expect(came.did).toBe("refused");
+		expect(came.why).toContain("runs only inside this session's fence");
+		expect(came.why).not.toContain("isn't a git tree");
+		expect(outside, "what the arrival ran as itself").toEqual([]);
+		expect(existsSync(placed), "the tree that stood there").toBe(true);
 	}, 60_000);
 
 	it.each<[string, FenceAt, string]>([

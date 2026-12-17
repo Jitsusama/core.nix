@@ -11,6 +11,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import {
 	type FenceAt,
 	fencedExec,
+	unrunInFence,
 } from "../../../../lib/internal/carry/fenced-git.ts";
 import { fencedFor } from "../../../../lib/internal/carry/fenced-run.ts";
 import { shellHere } from "../../../../lib/internal/shell/shell-here.ts";
@@ -112,6 +113,25 @@ describe("a command an arrival runs inside a session's fence", () => {
 			expect(existsSync(join(stood, "ran")), "the command ran").toBe(false);
 		},
 	);
+
+	it("tells a command no fence ran from one that ran and failed with the same exit", async () => {
+		const stood = folder(made, "stood");
+
+		const unrun = await fencedExec(
+			async () => undefined,
+			stood,
+			60,
+		)("true", []);
+		const failed = await fencedExec(
+			inside(),
+			stood,
+			60,
+		)("sh", ["-c", "echo 'fatal: its own' >&2; exit 126"]);
+
+		expect(unrunInFence(unrun)).toContain("no fence can be laid");
+		expect(failed.code).toBe(126);
+		expect(unrunInFence(failed), failed.stderr).toBeUndefined();
+	});
 
 	it("answers a command as failed where its run is stopped before it answers", async () => {
 		const exec = fencedExec(inside(), folder(made, "stood"), 1);
