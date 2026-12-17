@@ -7959,6 +7959,23 @@ refuses it itself from a worker's session. A node from before
 know, naming the field, and begins nothing; its asker asks no
 start in its stead, since the same sprout without it tells its
 session the person asked.
+An agent's process is not the person, so the session of its sprout
+is never told the person sprouted it where the sprout says nothing
+of them. An agent's sprout of words that names no `asker`, says
+none of `behind`, `typed`, `typed_here` and `persons_model`, and
+asks for a session pi draws is asked as a cell's, the node laying
+its `asker` itself. That is the cell of the session it proves asks,
+as it proves one that ends a hold, or else the cell its `from`
+names, where that is a cell's address. Its session is then told
+that cell sprouted it, as above. With neither it is refused
+``an agent's sprout that says nothing of the person is told as a
+cell's ask, and this node proves no cell's session asks this one,
+so nothing was started: say the cell that asks with
+`--asker ADDRESS` ``, and nothing is begun. An agent's sprout of a
+link alone and one that asks for no screen of pi's stand as asked,
+since a cell's ask is of words and for a session pi draws; so does
+the sprout the node asks itself for a desk, whose session is told
+its feeding first.
 `screen` is the screen its session has: `"none"` where pi is to
 draw nothing of it, since what asks draws it itself, and left out
 where pi draws it as it draws any. A sprout that says it has its
