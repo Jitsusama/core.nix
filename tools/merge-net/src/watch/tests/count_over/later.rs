@@ -107,6 +107,10 @@ fn a_main_still_over_whose_bases_log_is_gone_is_read_by_what_was_kept_of_it() {
         state.hold(),
         listed(&world, &state),
     );
+    assert!(
+        !state.log("ccc", CHECK, 2).exists(),
+        "a run at the base wrote its log again, so the base was read by its log"
+    );
     // And with nothing kept of the base either, which is said.
     gone("dddd");
     fs::remove_file(state.root.join("over.json")).unwrap();

@@ -406,15 +406,7 @@ fn give_kept(inputs: &Inputs, node: Option<&Path>, to: &mpsc::Sender<Heard>, ms:
             let now = u128::try_from(ms).unwrap_or(0);
             let gave = match kept_steer(&give, now) {
                 Err(why) => Gave::Refused(why),
-                Ok(steer) => {
-                    let answer = acts::done_by(Ok(steer), &node, give.surface);
-                    let why = || answer["error"]["message"].as_str().unwrap_or("").to_owned();
-                    if node_took(&answer) {
-                        Gave::Took
-                    } else {
-                        Gave::Missed(why())
-                    }
-                }
+                Ok(steer) => unreached::gave(&acts::done_by(Ok(steer), &node, give.surface)),
             };
             let _ = to.send(Heard::WantGiven(give.address, gave));
         });

@@ -66,17 +66,21 @@ fn answered(
 
 /// A row read heard, its machine out of reach at the press: the node
 /// refuses to hand his answer on, and the daemon keeps it and answers
-/// `kept`, by the launcher's road and by the interface's alike. He is
-/// refused nothing, and the loop is told the answer once, with why
+/// `kept`, by the launcher's road and by the interface's alike, the
+/// interface saying a machine out of reach under a code of its own
+/// (`unreached`) and a node from before that code under `refused`. He
+/// is refused nothing, and the loop is told the answer once, with why
 /// the node wouldn't take it. An answer pressed in the seconds before
 /// the daemon had the node's word that a machine went was refused him
 /// and kept nowhere, its row standing on his list.
 #[test]
 fn an_answer_the_node_wont_hand_on_is_kept_and_refuses_him_nothing() {
-    let by_interface = json!({"id": 2, "error": {"code": "refused", "message": OUT}});
+    let by_interface =
+        |code: &str| json!({"id": 2, "error": {"code": code, "message": OUT}}).to_string();
     for (road, surface, reply) in [
         ("pressed", Some("launcher"), json!({"Err": OUT}).to_string()),
-        ("asked", None, by_interface.to_string()),
+        ("asked", None, by_interface("refused")),
+        ("asked-unreached", None, by_interface("unreached")),
     ] {
         let (said, kept) = answered(road, surface, reply);
         assert_eq!(

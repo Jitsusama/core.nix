@@ -1387,8 +1387,11 @@ The lines are:
    sessions shares its quest (the same `quest`, or a
    `#quest/` group at or under one of the other's, each group read
    by the rule a message's group is matched by, in 3 above) or names
-   one of its addresses or its id as its `orchestratedBy` or
-   `stewardedBy`.
+   one of its addresses or its id as its `stewardedBy`. A cell a
+   session names as its `orchestratedBy` is told whole for that to
+   no worker: only a session started on a harness from before it
+   stopped writing that word says it, and the cell it names is told
+   as any other.
    Every other goes as a stub of who it is, keeping only `session`,
    `machine`, `addresses`, `groups`, `stops`, `worksOn`, `subjects`,
    `driven`, `wake`, `state`, `busy`, `since`, `at`, `title`,
@@ -1499,7 +1502,7 @@ The lines are:
    make this one (a machine this one made is a worker by its way
    in): whole only a session that one of the other's own works
    with, as above, or that names one of them, by its id or an
-   address, as its `orchestratedBy` or `stewardedBy`, or that this
+   address, as its `stewardedBy`, or that this
    node's book says one of them started; and every other as a
    stub, with no `fence` of either. Of each session it is told
    of, whole or as a stub, it is told what a worker machine's node acts

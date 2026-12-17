@@ -1173,6 +1173,10 @@ while it waits its turn leaves without running.
   (`lib/guardian/kept-rows.ts`), so it stands through a start of
   that session, as when a new harness is laid on its machine:
   raised again dated and worded as it was, and answered once.
+  Where the session parks, the row is named in its presence and
+  lowered (`heldAsks`, `lib/internal/session/held-asks.ts`), so
+  it stays on their list, and their answer wakes the session,
+  which raises the row before it takes the answer.
   Where the changes it merged that no machine of theirs holds
   are all that is open, no row is raised, with a `reason` or
   without, since no word of theirs puts a change on a machine,
