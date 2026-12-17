@@ -84,11 +84,11 @@ describe("a value the passwords daemon's own code sealed", () => {
 		shown: {
 			item: "op://Private/Release Test/password",
 			given: "NPM_TOKEN",
-			tree: "/world/trees/core.nix",
+			tree: "/home/worker/trees/a-package",
 			argv: ["npm", "publish", "--tag next"],
 		},
 		sealed:
-			"JMjaZWmiZBVQwHtAij0eQrRYcgG7xD5yOQwNmm2BcHL6P4lAWnWHW-nbjhgNwY6gt5efrRp31ZafsxD83Gw8QfCX",
+			"MMF7lDCgzMOttcdPeLwuI2njb4942RTw34oEe79FWVA6KsPr2Ws8I__anHba8kT7M3E2tkOFdWgMfhp2MAguW7z-",
 		value: "tr0ub4dor & v\u00e4lue",
 	};
 
