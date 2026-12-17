@@ -61,9 +61,6 @@ pub(super) fn listed(text: &str) -> Vec<&str> {
         .collect()
 }
 
-/// The tree that holds nothing, which git knows in every repository.
-const NOTHING: &str = "4b825dc642cb6eb9a060e54bf8d69288fbee4904";
-
 /// How a line of the list is asked of git: a glob from the tree's top.
 fn as_glob(path: &str) -> String {
     format!(":(top,glob){path}")
@@ -89,7 +86,7 @@ fn differing(
 
 /// Whether `line`, one of main's list, lies under the harness's
 /// folder, as written.
-fn within(line: &str) -> bool {
+fn in_folder(line: &str) -> bool {
     super::top(line) == super::JUDGED
 }
 
@@ -101,8 +98,9 @@ fn within(line: &str) -> bool {
 fn unnamed<'a>(repo: &Path, main: &str, paths: &[&'a str]) -> Result<Option<&'a str>, String> {
     let mut first = None;
     for path in paths {
-        let held = differing(repo, (NOTHING, main), [as_glob(path)].into_iter())?;
-        if held.is_empty() && !within(path) {
+        let empty = crate::gits::NO_FILE;
+        let held = differing(repo, (empty, main), [as_glob(path)].into_iter())?;
+        if held.is_empty() && !in_folder(path) {
             return Ok(Some(path));
         }
         if held.is_empty() {
@@ -213,7 +211,7 @@ impl Unlisted {
     /// Whether its stale line lies outside the harness's folder, and
     /// so may mean any file.
     pub(super) fn astray(&self) -> bool {
-        matches!(self, Self::Stale(line) if !within(line))
+        matches!(self, Self::Stale(line) if !in_folder(line))
     }
 
     /// Whether it may hide a judge among `moved`, the files main

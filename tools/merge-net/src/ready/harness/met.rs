@@ -422,10 +422,22 @@ mod tests {
             // move is read whole and not by its first file.
             let moved = ["other.md".to_owned(), file.to_owned()];
             let said = by_main(&repo, &head, (&at, &is), &moved, None);
+            // What the weighing made again refuses a pass by: main's
+            // folder, as it was where the head was weighed and as it
+            // is. A head is told that weighing asks something of it
+            // where the two differ.
+            let folder = |main: &str| super::super::folder_at(&repo, main);
+            let refused = folder(&at) != folder(&is);
             let _ = fs::remove_dir_all(&repo);
             assert_eq!(
+                refused,
+                file == inside,
+                "the case's main moved the harness's folder where it was to move a \
+                 page, or left it where it was to move a file of it ({name})"
+            );
+            assert_eq!(
                 said,
-                Ok(why.map(|why| Met::Unlisted(why, file == inside))),
+                Ok(why.map(|why| Met::Unlisted(why, refused))),
                 "a harness head stood past a main that moved {file} under a list of \
                  judges that can't say what it moved ({name}), so a count rule main \
                  moved goes by unread, or was met by a move that list could name no \
