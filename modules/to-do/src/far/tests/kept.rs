@@ -7,10 +7,10 @@ use std::os::unix::fs::PermissionsExt as _;
 
 use super::*;
 
-const KEY: &str = "QEST-1-REEF:sign-in";
+pub(super) const KEY: &str = "QEST-1-REEF:sign-in";
 
 /// What a session's presence reads as it says `items`, or none.
-fn presence(address: &str, items: Option<&Value>) -> Value {
+pub(super) fn presence(address: &str, items: Option<&Value>) -> Value {
     let mut presence =
         json!({"session": format!("s-{address}"), "quest": "QEST-1-REEF", "began": BEGAN});
     if let Some(items) = items {
@@ -25,7 +25,7 @@ fn says(items: Option<&Value>) -> Value {
 }
 
 /// Each to-do listed, by its key and its owner's state.
-fn states(said: &Said) -> Vec<(String, Value)> {
+pub(super) fn states(said: &Said) -> Vec<(String, Value)> {
     let listed = said.todos().iter();
     listed
         .map(|todo| (todo.key.clone(), todo.item["owner"]["state"].clone()))
@@ -33,7 +33,7 @@ fn states(said: &Said) -> Vec<(String, Value)> {
 }
 
 /// SKIFF1's sign-in alone, its owner in `state`.
-fn alone(state: Value) -> Vec<(String, Value)> {
+pub(super) fn alone(state: Value) -> Vec<(String, Value)> {
     vec![(KEY.to_owned(), state)]
 }
 
@@ -42,11 +42,11 @@ const LISTED: &str =
     "the to-do sign-in of QEST-1-REEF, said by the session SKIFF1 on another machine, is listed";
 const UNHEARD: &str = "the to-do sign-in of QEST-1-REEF is kept on the list: the session SKIFF1, \
                        which said it, isn't heard, so nothing says whether it still waits";
-const ENDED: &str = "the to-do sign-in of QEST-1-REEF is kept on the list: the session SKIFF1, \
+pub(super) const ENDED: &str = "the to-do sign-in of QEST-1-REEF is kept on the list: the session SKIFF1, \
                      which said it, has ended";
 const AGAIN: &str =
     "the to-do sign-in of QEST-1-REEF is said again by the session SKIFF1 on another machine";
-const LEFT: &str = "the to-do sign-in of QEST-1-REEF left the list: the session SKIFF1, which \
+pub(super) const LEFT: &str = "the to-do sign-in of QEST-1-REEF left the list: the session SKIFF1, which \
                     said it, runs with its hypha loaded and has twice said its to-dos without it";
 
 #[test]
@@ -239,7 +239,7 @@ fn a_sessions_first_saying_after_its_start_takes_nothing_back() {
     );
 }
 
-const SETTLED: &str = "the to-do sign-in of QEST-1-REEF left the list: the session SKIFF1, which \
+pub(super) const SETTLED: &str = "the to-do sign-in of QEST-1-REEF left the list: the session SKIFF1, which \
                        said it, says which to-dos it still holds, and this is not one of them";
 
 /// SKIFF1's record as the node holds it, its presence naming `held` as
@@ -330,109 +330,6 @@ fn where_its_session_names_what_it_holds_one_is_judged_by_that_alone() {
         states(&said),
         Vec::new(),
         "a daemon started after, over what was kept, lets it go the same"
-    );
-}
-
-const CARRIED: &str = "the to-do sign-in of QEST-1-REEF is kept on the list: the session SKIFF1, \
-                       which said it, runs on another machine than it said it from, so nothing \
-                       says whether it still waits";
-
-/// What the node says changed of SKIFF1 once it runs on `machine`, its
-/// presence saying `items`, or none, and naming `held`, or nothing.
-fn runs_on(machine: &str, items: Option<&Value>, held: Option<&Value>) -> Value {
-    let mut more = presence("SKIFF1", items);
-    more["machine"] = json!(machine);
-    if let Some(held) = held {
-        more["presence"]["toDosHeld"] = held.clone();
-    }
-    more
-}
-
-// A carry brings along only the to-dos of the hypha its session has
-// loaded, sixteen at most: the rest stay in the file of the machine it
-// left. So what a carried session names or says where it arrives says
-// nothing of a to-do it said from the machine before (DM2UB0 5debcf15).
-#[test]
-fn one_whose_session_was_carried_is_taken_back_only_once_said_where_it_runs() {
-    let session = far("SKIFF1", &json!([sign_in()]));
-    let heard = |then: &[Value]| {
-        let mut said = Said::default();
-        let _ = said.heard(&whole(&session));
-        let _ = said.news();
-        for one in then {
-            let _ = said.heard(&change(&session, one));
-        }
-        (states(&said), said.news())
-    };
-    let (none, key) = (json!([]), json!([KEY]));
-    let without = || runs_on("quay", Some(&none), None);
-    let stays = (alone(Value::Null), vec![CARRIED.to_owned()]);
-    assert_eq!(
-        [
-            heard(&[runs_on("quay", None, Some(&none))]),
-            heard(&[without(), without(), without()])
-        ],
-        [stays.clone(), stays.clone()],
-        "carried, it names nothing held, or says its to-dos without it over and over: \
-         the row stays from its first presence there"
-    );
-    let back = || runs_on("harbour", Some(&none), None);
-    assert_eq!(
-        heard(&[without(), back(), back(), back()]),
-        stays,
-        "carried away and back, what it says without it still takes nothing back"
-    );
-    assert_eq!(
-        heard(&[
-            runs_on("quay", None, Some(&none)),
-            runs_on("quay", None, Some(&key)),
-            runs_on("quay", None, Some(&none))
-        ]),
-        (Vec::new(), vec![CARRIED.to_owned(), SETTLED.to_owned()]),
-        "named as held where it runs now, it is that machine's, and is taken back there"
-    );
-    let there = runs_on("quay", Some(&json!([sign_in()])), None);
-    assert_eq!(
-        heard(&[there, without(), without()]),
-        (Vec::new(), vec![LEFT.to_owned()]),
-        "as it is once said there"
-    );
-
-    let mut left = far("SKIFF1", &none);
-    left["presence"]["ended"] = json!("2026-12-17T04:00:00Z");
-    let mut arrived = far("SKIFF1", &none);
-    (arrived["key"], arrived["machine"]) = (json!("session:quay:s-SKIFF1"), json!("quay"));
-    arrived["presence"]["toDosHeld"] = none.clone();
-    let both = |records: Value| {
-        let mut said = Said::default();
-        let _ = said.heard(&whole(&session));
-        let _ = said.news();
-        let _ = said.heard(&json!({"id": 2, "records": records}));
-        (states(&said), said.news())
-    };
-    let ended = (alone(json!("ended")), vec![ENDED.to_owned()]);
-    assert_eq!(
-        [both(json!([left, arrived])), both(json!([arrived, left]))],
-        [ended.clone(), ended],
-        "of two records of its name and address the one on its own machine is its own, \
-         and that one's end takes nothing back"
-    );
-
-    let (_folder, path) = book();
-    let mut said = Said::keeping(path.clone());
-    let _ = said.heard(&whole(&session));
-    let _ = said.heard(&change(&session, &without()));
-    drop(said);
-    let mut said = Said::keeping(path);
-    let _ = said.heard(&whole(&far("SKIFF1", &none)));
-    for _ in 0..3 {
-        let _ = said.heard(&change(&session, &back()));
-    }
-    assert_eq!(
-        states(&said),
-        alone(Value::Null),
-        "that it was carried is kept with it, so a daemon started after it came back \
-         takes nothing back either"
     );
 }
 
@@ -563,7 +460,7 @@ fn one_left_out_for_how_many_are_said_is_not_kept_in_its_place() {
 }
 
 /// The book's file in a folder of its own, kept while the case runs.
-fn book() -> (tempfile::TempDir, PathBuf) {
+pub(super) fn book() -> (tempfile::TempDir, PathBuf) {
     let folder = tempfile::tempdir().expect("a folder");
     let path = folder.path().join("state/far.json");
     (folder, path)
