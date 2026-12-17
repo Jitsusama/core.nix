@@ -2,25 +2,24 @@ import {
 	chmodSync,
 	existsSync,
 	mkdirSync,
-	mkdtempSync,
 	readFileSync,
 	realpathSync,
 	renameSync,
-	rmSync,
 	symlinkSync,
 	utimesSync,
 	writeFileSync,
 } from "node:fs";
-import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 import { OPEN_FILES } from "../../../../lib/internal/carry/held-folder.ts";
+import { removeTree } from "../../../../lib/internal/files/remove-tree.ts";
 import {
 	ageSandboxFolders,
 	type SandboxPassAsk,
 	sandboxCountedMark,
 } from "../../../../lib/internal/sandbox/folders-pass.ts";
 import { processFolderName } from "../../../../lib/internal/sandbox/strict-rules.ts";
+import { scratchFolder } from "../../../support/firings-scratch.ts";
 
 const DAY = 24 * 60 * 60 * 1000;
 
@@ -41,6 +40,7 @@ const FAR = "pid-7-4242";
 const HOLDS = OPEN_FILES !== null && existsSync(OPEN_FILES);
 
 describe.skipIf(!HOLDS)("the pass over the strict sandbox's folders", () => {
+	const scratch = scratchFolder("folders-pass-");
 	let home: string;
 	let stamp: string;
 	/** A moment thirty days on, so what a test makes is thirty days old. */
@@ -86,13 +86,10 @@ describe.skipIf(!HOLDS)("the pass over the strict sandbox's folders", () => {
 	});
 
 	beforeEach(() => {
-		home = realpathSync(mkdtempSync(join(tmpdir(), "folders-pass-")));
+		home = realpathSync(scratch());
 		stamp = join(home, "state", ".passed.json");
 		mkdirSync(join(home, "state"));
 		now = Date.now() + 30 * DAY;
-	});
-	afterEach(() => {
-		rmSync(home, { recursive: true, force: true });
 	});
 
 	it("takes none at a machine's first pass, counting what the next one takes", async () => {
@@ -365,7 +362,7 @@ describe.skipIf(!HOLDS)("the pass over the strict sandbox's folders", () => {
 			ask({
 				// As its session would, resumed once the pass has judged.
 				busy: async () => {
-					rmSync(tmp(GONE), { recursive: true });
+					removeTree(tmp(GONE));
 					left(tmp(GONE), "written since");
 					return new Set();
 				},

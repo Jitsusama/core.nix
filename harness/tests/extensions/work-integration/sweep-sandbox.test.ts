@@ -2,14 +2,11 @@ import {
 	chmodSync,
 	existsSync,
 	mkdirSync,
-	mkdtempSync,
 	realpathSync,
-	rmSync,
 	writeFileSync,
 } from "node:fs";
-import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 import {
 	heldByARoster,
 	type SandboxPassAsking,
@@ -17,6 +14,7 @@ import {
 	sessionsOnTheMesh,
 } from "../../../extensions/work-integration/sweep-sandbox.ts";
 import { OPEN_FILES } from "../../../lib/internal/carry/held-folder.ts";
+import { scratchFolder } from "../../support/firings-scratch.ts";
 
 const DAY = 24 * 60 * 60 * 1000;
 const GONE = "0a1b2c3d-0000-4000-8000-000000000001";
@@ -28,6 +26,7 @@ const HOLDS = OPEN_FILES !== null && existsSync(OPEN_FILES);
 describe.skipIf(!HOLDS)(
 	"the sweeper's line for the strict sandbox's folders",
 	() => {
+		const scratch = scratchFolder("sweep-sandbox-");
 		let home: string;
 		const tmp = (name: string) => join(home, ".cache/pi-sandbox/tmp", name);
 
@@ -54,15 +53,12 @@ describe.skipIf(!HOLDS)(
 		});
 
 		beforeEach(() => {
-			home = realpathSync(mkdtempSync(join(tmpdir(), "sweep-sandbox-")));
+			home = realpathSync(scratch());
 			mkdirSync(join(home, "state"));
 			for (const id of [GONE, HELD]) {
 				mkdirSync(tmp(id), { recursive: true });
 				writeFileSync(join(tmp(id), "left"), "left behind");
 			}
-		});
-		afterEach(() => {
-			rmSync(home, { recursive: true, force: true });
 		});
 
 		it("says what a machine's first count held, then what the next pass took and left", async () => {
@@ -222,15 +218,13 @@ describe.skipIf(!HOLDS)(
 );
 
 describe("what the pass reads of the mesh and the rosters", () => {
+	const scratch = scratchFolder("sweep-sandbox-mesh-");
 	let top: string;
 	const PARSED = "0a1b2c3d-0000-4000-8000-00000000000a";
 	const TORN = "0A1B2C3D-0000-4000-8000-00000000000B";
 
 	beforeEach(() => {
-		top = realpathSync(mkdtempSync(join(tmpdir(), "sweep-sandbox-mesh-")));
-	});
-	afterEach(() => {
-		rmSync(top, { recursive: true, force: true });
+		top = realpathSync(scratch());
 	});
 
 	it("holds a session whose presence stands and can't be read as one, beside those on the mesh", async () => {
