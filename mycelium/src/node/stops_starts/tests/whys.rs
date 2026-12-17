@@ -13,8 +13,9 @@ use super::acts::{line, may};
 use super::{machine, read};
 use crate::balance::{Act, Emptiest, Load, Reading, Verdict};
 use crate::facts::Machine;
+use crate::node::stops_starts::passes::{self, Passes, Why};
 use crate::node::stops_starts::whys::{Said, Weighing};
-use crate::node::stops_starts::{LOOKS_EVERY, Looking};
+use crate::node::stops_starts::{DAY_HOLDS, LOOKS_EVERY, Looking};
 
 /// What skiff's node, armed for `armed`, says of them at the last of
 /// its looks a minute apart, the first at minute nought: `each`
@@ -245,6 +246,38 @@ fn the_machine_that_would_go_first_with_work_in_hand_is_said_at_work() {
         running,
         json!([{"machine": "osprey", "sessions": 0, "in_hand": 1, "why": "at-work"}]),
         "osprey with a heavy run in hand"
+    );
+}
+
+// An armed look's line carries an entry for each machine root
+// names, so a day of them is far more than a day of a node that
+// only looks: forty machines, named at the length a maker of
+// machines names them, a
+// line a minute, each saying eight machines its reading passed
+// and more counted, are held whole in the day's file with as
+// much again to spare, so no line of the day is let go.
+#[test]
+fn a_day_of_an_armed_nodes_lines_fits_its_days_file() {
+    let names = (0..40).map(|one| format!("a-machine-of-a-makers-length-of-name{one:02}"));
+    let names: Vec<String> = names.collect();
+    let armed: Vec<&str> = names.iter().map(String::as_str).collect();
+    let found = line(true, Act::Stop, Some(armed[0]));
+    let machines = Looking::default().whys(&found, &may(&armed), &Weighing::default());
+    let unarmed = (40..51).map(|one| format!("a-machine-of-a-makers-length-of-name{one:02}"));
+    let unarmed: Vec<String> = unarmed.collect();
+    let past: Passes = (unarmed.iter())
+        .map(|one| (one.clone(), Why::Unarmed))
+        .collect();
+    let mut reading = read(Some(Verdict::OneFewer), 0);
+    reading.pack.as_deref_mut().expect("a pack").passed = unarmed;
+    let (passed, more) = passes::said(&past, &reading);
+    let said = Said::of(found, machines).past(passed, more);
+    let said = serde_json::to_string(&said).expect("a line");
+    let day = 24 * 60 * (u64::try_from(said.len()).expect("a length") + 1);
+    assert!(
+        2 * day <= DAY_HOLDS,
+        "a day of lines of {} bytes is {day} bytes of {DAY_HOLDS}",
+        said.len()
     );
 }
 

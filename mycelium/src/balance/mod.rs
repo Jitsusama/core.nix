@@ -47,7 +47,7 @@ use crate::room::Limit;
 
 mod hours;
 pub(crate) mod moves;
-mod pack;
+pub(crate) mod pack;
 mod paid;
 mod part;
 mod shown;
@@ -55,7 +55,7 @@ mod would;
 
 pub use hours::{Busiest, Mean, Needed, Stretch, Waited, Weighed, over, stretch_said, within};
 pub use moves::WouldMove;
-pub use pack::{Emptiest, Lacks, Overhead, Pack, Unsaid, Verdict, VerdictHeld};
+pub use pack::{Emptiest, Lacks, Overhead, Pack, Unsaid, Verdict, VerdictHeld, read_past};
 pub use paid::Paid;
 pub use shown::said;
 pub use would::{Act, Would, at_work};

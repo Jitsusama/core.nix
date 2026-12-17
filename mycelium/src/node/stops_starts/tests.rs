@@ -24,6 +24,8 @@ mod empties;
 mod fills;
 // And how it starts one between its looks, the second need rises.
 mod needs;
+// And which machines its look reads past.
+mod passes;
 // And what its machine's record says of its arming.
 mod says_armed;
 // And how it starts a machine it stopped.
