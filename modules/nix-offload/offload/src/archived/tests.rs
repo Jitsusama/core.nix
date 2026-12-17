@@ -19,17 +19,7 @@ fn repository(folder: &Path, files: &[(&str, &str)]) -> PathBuf {
 }
 
 fn git(top: &Path, arguments: &[&str]) -> String {
-    let output = Command::new("git")
-        .args(["-c", "user.name=Test", "-c", "user.email=test@example.org"])
-        .arg("-C")
-        .arg(top)
-        .args(arguments)
-        .env("GIT_CONFIG_NOSYSTEM", "1")
-        .env("GIT_CONFIG_GLOBAL", "/dev/null")
-        .output()
-        .unwrap();
-    assert!(output.status.success(), "git {arguments:?}: {output:?}");
-    String::from_utf8_lossy(&output.stdout).trim().to_owned()
+    crate::testing::git_in(top, arguments)
 }
 
 /// The files `archive` holds, each by its path and text.
@@ -626,6 +616,33 @@ fn unchanged_runs_nothing_the_repository_says() {
         Ok(false)
     );
     assert!(!ran.exists(), "no command of the repository's ran");
+}
+
+// Told as a setting to read no submodule, the diff was told otherwise by
+// the tree's own `.gitmodules`, and git then asked the submodule's own
+// repository what changed in it, which read a file whose time moved
+// through the filter that one's config and attributes name, as the
+// person, outside the fence of the session that wrote them.
+#[test]
+fn unchanged_asks_no_submodules_repository_whatever_the_tree_says() {
+    let folder = tempfile::tempdir().unwrap();
+    let top = repository(folder.path(), &[("file", "x")]);
+    let (within, _) = crate::testing::planted_tree(&top);
+    git(&top, &["add", "tree"]);
+    git(&top, &["commit", "-q", "-m", "a submodule"]);
+    let head = git(&top, &["rev-parse", "HEAD"]);
+    fs::write(
+        top.join(".gitmodules"),
+        "[submodule \"tree\"]\n\tpath = tree\n\turl = ./tree\n\tignore = none\n",
+    )
+    .unwrap();
+
+    assert_eq!(
+        unchanged(&top, &head, &folder.path().join("scratch")),
+        Ok(true),
+        "a tree whose submodule's file was only touched has changes"
+    );
+    crate::testing::ran_only_in_its_own(&top, &within);
 }
 
 // A gate taking a pass kept from a run of the files the session's own

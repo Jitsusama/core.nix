@@ -19,6 +19,7 @@ mod holds;
 mod leaves;
 mod links;
 mod modes;
+mod notes;
 mod old;
 mod opens;
 mod reads;

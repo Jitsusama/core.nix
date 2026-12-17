@@ -29,6 +29,15 @@ pub const KEPT_DAYS: i64 = crate::placements::KEPT_DAYS;
 /// The folder of a node's state its timings are kept in.
 pub const FOLDER: &str = "timings";
 
+/// The file of a quest's outbox a machine another made lays its
+/// carries' lines in, one a line, for its maker to take home.
+pub const CARRIED: &str = "carried.jsonl";
+
+/// How many of a quest's carries that file keeps, the newest last: a
+/// quest carried from one machine more often than this inside the
+/// time its maker reads loses the oldest.
+pub const CARRIED_KEPT: usize = 8;
+
 /// Where a timed act reads the time, so a fake can say how long each step
 /// took without waiting for it.
 pub type Clock = Box<dyn FnMut() -> Instant>;

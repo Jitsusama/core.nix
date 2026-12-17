@@ -428,7 +428,8 @@ async fn taking(given: &Given, take: &Take, by: Option<Passed>) -> Result<Value,
             // holds is anyone's, the file its revision is said in too.
             floored::of(take.kind).passes(&take.path, linked.as_deref(), floored::now())?;
             let hash = harness::hash_said(&take.path, &described)?;
-            harness::ask(&given.harness.of(profiled), &take.path, &hash).await?;
+            let asked = harness::ask(&given.harness.of(profiled), &take.path, &hash).await;
+            asked.map_err(|untaken| given.untaken(profiled, untaken))?;
             let taken = Taken::now(take, TOOK, None);
             keep(&given.kept, &taken);
             Ok(taken.value())

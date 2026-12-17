@@ -150,7 +150,7 @@ pub fn plain_quest(quest: &str) -> bool {
     let parts: Vec<&str> = quest.split('-').collect();
     match parts.as_slice() {
         [id] => short(id),
-        ["QEST", date, id] => {
+        ["QEST" | "HYPH", date, id] => {
             date.len() == 8 && date.bytes().all(|byte| byte.is_ascii_digit()) && short(id)
         }
         _ => false,

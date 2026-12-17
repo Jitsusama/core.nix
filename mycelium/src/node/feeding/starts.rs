@@ -1,12 +1,14 @@
 //! The cell a node starts for a desk that holds changes and has none:
-//! where the person's table says `starts` of the desk, no cell of
-//! its quest runs in reach and none parked here can be woken, the
-//! node asks itself a sprout, as an agent in the agent fence, charged
-//! to no cell and held by the person's stop of agents' starts as any
-//! agent's is. Its session works the desk's quest, begins with no
-//! repository, is told the desk's feeding as its first words and
-//! that nobody attends it, and what it was fed is kept on its start's
-//! line of the book, which nothing but this asking writes there.
+//! where the person's table says `starts` of the desk, no cell of its
+//! quest runs in reach and none parked here can be woken, the node
+//! asks itself a sprout, as an agent in the agent fence, charged to
+//! no cell and held by the person's stop of agents' starts as any
+//! agent's is; for the desk for the rest, in the strict fence, and
+//! not at all where this machine declares no launcher for it. Its
+//! session works the desk's quest, begins with no repository, is told
+//! the desk's feeding as its first words and that nobody attends it,
+//! and what it was fed is kept on its start's line of the book, which
+//! nothing but this asking writes there.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
@@ -16,12 +18,15 @@ use tokio::task::JoinHandle;
 
 use super::super::{FIRST_TEXT, SPROUT_PRESENT_WITHIN, Shared, Vouched, started_at, starts};
 use crate::declared::Kind;
-use crate::feed::{self, Feeder, Unstaffed};
+use crate::feed::{self, Feeder, Ground, Unstaffed};
 use crate::receptor::Source;
 use crate::sprout;
 use crate::stimuli::{self, Desk};
 use crate::store::Store;
 use crate::wire::{Answer, By, Response, Screen, Sprout, Start, Unattended};
+
+/// The fence a sprout asks for to be begun strictly.
+const STRICT: &str = "strict";
 
 /// What a pass over what was read came to.
 pub(super) struct Pass {
@@ -108,8 +113,9 @@ impl DeskStart {
 
     /// The sprout the node asks itself: the feeding as its words, in
     /// the desk's quest, on the machine `on`, with no repository,
-    /// nobody attending and nothing said of the person.
-    fn sprout(&self, on: String) -> Sprout {
+    /// nobody attending and nothing said of the person, in the strict
+    /// fence where `strictly`.
+    fn sprout(&self, on: String, strictly: bool) -> Sprout {
         Sprout {
             words: vec![self.words.clone()],
             folder: Some(sprout::NONE.into()),
@@ -128,7 +134,7 @@ impl DeskStart {
             once: Some(self.once()),
             surface: None,
             screen: Screen::Pis,
-            fence: None,
+            fence: strictly.then(|| STRICT.to_owned()),
         }
     }
 
@@ -213,10 +219,25 @@ impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
     /// the desk held counts as fed to it. One refused, or whose
     /// session wasn't present in time, is said in the log and counts
     /// nothing as fed, so the desk is asked for again once its ten
-    /// minutes are over.
+    /// minutes are over. The desk for the rest's cell reads a change
+    /// by an author the table names nowhere, so it is begun in the
+    /// strict fence, and nowhere where this machine declares no
+    /// launcher for it, which is said as a refusal is.
     async fn start_for_desk(&self, source: Source, desk: Unstaffed) {
         let start = DeskStart::of(source, &desk);
-        let asked = start.sprout(self.machine.clone());
+        let strictly = desk.feeding.ground == Ground::Unarranged;
+        if strictly && !self.launches(Kind::Strict) {
+            let receptor = stimuli::cell(source, &self.machine);
+            let why = format!(
+                "{} is by an author the table names nowhere, so its cell is begun only in the \
+                 strict fence, and {} declares no launcher for it",
+                start.fed.change, self.machine
+            );
+            self.no_desk_start(&receptor, &desk.quest, &why);
+            self.desk_answered(source, &desk, None);
+            return;
+        }
+        let asked = start.sprout(self.machine.clone(), strictly);
         let mut asking = self.clone();
         asking.client = i32::try_from(std::process::id()).ok();
         asking.client_started = started_at(asking.client, &self.processes);
@@ -259,6 +280,13 @@ impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
                 None
             }
         };
+        self.desk_answered(source, &desk, cell.as_deref());
+    }
+
+    /// Takes the answer to the start asked for `desk`, the address of
+    /// the `cell` it started where one is present, to `source`'s
+    /// feeder, saying the feedings moved where they did.
+    fn desk_answered(&self, source: Source, desk: &Unstaffed, cell: Option<&str>) {
         let moved = {
             let mut feeders = self
                 .feeders
@@ -266,9 +294,9 @@ impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
                 .unwrap_or_else(std::sync::PoisonError::into_inner);
             // Counted as fed at the pass that asked, as its feeding says.
             let at = desk.feeding.fed.at;
-            feeders.get_mut(&source).is_some_and(|feeder| {
-                feeder.desk_answered(&desk.quest, cell.as_deref(), &desk.held, at)
-            })
+            feeders
+                .get_mut(&source)
+                .is_some_and(|feeder| feeder.desk_answered(&desk.quest, cell, &desk.held, at))
         };
         if moved {
             self.said.fed.send_modify(|said| *said += 1);

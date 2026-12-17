@@ -53,6 +53,10 @@ pub struct Profiled {
     pub noun: &'static str,
     /// What a sentence calls it where there is none, after `no`.
     pub thing: &'static str,
+    /// What a build of it the unit refuses is counted as, a thing a
+    /// machine made for the person, which has no such unit, never
+    /// meets ([`crate::unlike`]).
+    pub counted: crate::unlike::Kind,
 }
 
 /// The harness's profile.
@@ -60,6 +64,7 @@ pub static HARNESS: Profiled = Profiled {
     name: NAME,
     noun: "the harness",
     thing: "harness",
+    counted: crate::unlike::Kind::TakeHarness,
 };
 
 /// Pi's profile: the pi a session on the machine starts, over the one
@@ -68,6 +73,7 @@ pub static PI: Profiled = Profiled {
     name: "node-pi",
     noun: "pi",
     thing: "pi",
+    counted: crate::unlike::Kind::TakePi,
 };
 
 /// How long the unit has to read an ask before it is taken as not
@@ -128,28 +134,38 @@ pub fn said_before(places: &Places) -> Option<Written> {
     Some((said.ino(), said.mtime(), said.mtime_nsec()))
 }
 
+/// Why a build the unit was asked to take stays untaken.
+#[derive(Debug, PartialEq, Eq)]
+pub struct Untaken {
+    /// Why, as whoever asked the take is told.
+    pub why: String,
+    /// Whether the unit itself said it refused the build. An ask
+    /// nothing read, and one the unit has said nothing of, is a unit
+    /// that isn't there or is still at work, which refuses nothing.
+    pub refused: bool,
+}
+
 /// Asks the harness's unit to move the profile to `path`, whose hash
 /// nix says is `hash`, and waits until it says it has.
 ///
 /// # Errors
 ///
 /// When the ask can't be written, nothing reads it within
-/// [`READ_WITHIN`], or the unit refuses it, in the unit's words.
-pub async fn ask(places: &Places, path: &Path, hash: &str) -> Result<(), String> {
+/// [`READ_WITHIN`], or the unit refuses it, in the unit's words, and
+/// only then as refused ([`Untaken::refused`]).
+pub async fn ask(places: &Places, path: &Path, hash: &str) -> Result<(), Untaken> {
     // Watched before the ask is written, so what follows at once is heard.
     let (heard, mut moved) = mpsc::unbounded_channel();
     let _watching =
         [&places.asks, &places.said, &places.profiles].map(|folder| watch(folder, heard.clone()));
     drop(heard);
     let before = said_before(places);
-    write(places, path, hash)?;
-    taken(
-        places,
-        (path, before),
-        &mut moved,
-        (READ_WITHIN, SAID_WITHIN),
-    )
-    .await
+    write(places, path, hash).map_err(|why| Untaken {
+        why,
+        refused: false,
+    })?;
+    let within = (READ_WITHIN, SAID_WITHIN);
+    ended(places, (path, before), &mut moved, within).await
 }
 
 /// A watch of `folder` telling `heard` each time something there is
@@ -299,10 +315,26 @@ fn said_of(word: &str, path: &Path) -> Option<Found> {
 /// profile is where it was.
 pub async fn taken(
     places: &Places,
+    asked: (&Path, Option<Written>),
+    moved: &mut mpsc::UnboundedReceiver<()>,
+    within: (Duration, Duration),
+) -> Result<(), String> {
+    let ended = ended(places, asked, moved, within).await;
+    ended.map_err(|untaken| untaken.why)
+}
+
+/// Waits as [`taken`] does, and answers a build left untaken with
+/// whether the unit itself refused it beside why.
+///
+/// # Errors
+///
+/// As [`taken`] refuses.
+pub(super) async fn ended(
+    places: &Places,
     (path, before): (&Path, Option<Written>),
     moved: &mut mpsc::UnboundedReceiver<()>,
     (unread, unsaid): (Duration, Duration),
-) -> Result<(), String> {
+) -> Result<(), Untaken> {
     let mut last = before;
     let first = looked(places, (path, &mut last), moved, unread, &[Found::Nothing]).await;
     let found = match first {
@@ -318,35 +350,41 @@ pub async fn taken(
         || format!("no {}", places.profile.thing),
         |target| target.display().to_string(),
     );
-    match found {
-        Found::Took => Ok(()),
-        Found::Refused(why) => Err(format!(
-            "the harness's unit refused {}: {}",
-            path.display(),
-            super::told::without_secrets(&why)
-        )),
+    let why = match found {
+        Found::Took => return Ok(()),
+        Found::Refused(why) => {
+            let why = format!(
+                "the harness's unit refused {}: {}",
+                path.display(),
+                super::told::without_secrets(&why)
+            );
+            let refused = true;
+            return Err(Untaken { why, refused });
+        }
         Found::Nothing if ask.exists() => {
             // Taken away, so a unit that wakes later moves nothing unasked.
             let _ = std::fs::remove_file(&ask);
-            Err(format!(
+            format!(
                 "nothing read the ask at {} within {unread:?}, so {noun} still names \
                  {names} and the ask is taken away: is the unit that takes asks, \
                  node-harness-take, there?",
                 ask.display()
-            ))
+            )
         }
-        Found::Nothing => Err(format!(
+        Found::Nothing => format!(
             "the harness's unit read the ask and {noun} still names {names} after \
              {unread:?}, so it refused {} or is still checking it: its journal says which, as \
              `node-harness-take`",
             path.display()
-        )),
-        Found::Read => Err(format!(
+        ),
+        Found::Read => format!(
             "the harness's unit read the ask and has said nothing of {} after {unsaid:?}, and \
              {noun} names {names}: its journal says more, as `node-harness-take`",
             path.display()
-        )),
-    }
+        ),
+    };
+    let refused = false;
+    Err(Untaken { why, refused })
 }
 
 /// What is found of the ask for `path` once it is none of `waits`,

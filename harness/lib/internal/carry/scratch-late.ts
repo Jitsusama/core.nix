@@ -49,6 +49,23 @@
  * them: `pi-carry lays --session ID` by hand reads any archive the
  * record says wasn't laid, and what is laid already stays.
  *
+ * An arrival that never looked for the archive is taken the same
+ * way. Machines hold different harnesses for days, and one from
+ * before a scratch was laid starts its session with the archive
+ * lying beside its done file and a record that says it came whole
+ * and nothing of a scratch (17 December: the sessions emptied off
+ * one room onto another each unpacked theirs by hand). So a record
+ * that says nothing of a scratch, beside a done file that names
+ * this session's archive, awaits it as one that says it wasn't
+ * there, where that done file was written no later than the arrival
+ * came, so a carry that has since left again and is coming back is
+ * not laid by the record of the one before it. A file standing in
+ * the scratch stays where it is newer than the one that comes, as at
+ * any laying (scratch-laid.ts). Such an arrival may be days old, so
+ * its scratch has been worked in: a file removed or moved there
+ * since is laid again as it left, and one put back with its old
+ * time kept is written over. The session is told so.
+ *
  * What it doesn't do: look while the session takes no run, so an
  * idle session's archive lies unlaid until its next; lay for a
  * session whose pi runs a harness from before this, or on a machine
@@ -68,7 +85,7 @@ import { join } from "node:path";
 import { count as counted } from "../../ui/count.ts";
 import { isRecord } from "../record.ts";
 import { type Arrived, newestArrival } from "./arrival-from.ts";
-import { sayArrivalHome } from "./arrival-home.ts";
+import { CLOCKS_DIFFER_MS, sayArrivalHome } from "./arrival-home.ts";
 import {
 	type ArrivalRecord,
 	arrivalRecordOf,
@@ -161,10 +178,12 @@ function lacksArchive(
 /**
  * The archive the arrival `newest` of `session` still waits on, by
  * its record and the done file beside it, or nothing: where it
- * didn't come whole, its record holds no lines to write anew, it
- * lacked no archive, or lacked it for another reason unless `any`,
- * or its done file no longer names the archive for this session and
- * the hypha its record lies under.
+ * didn't come whole; its record holds no lines to write anew; it
+ * says of its scratch that it lacked no archive, or lacked it for
+ * another reason unless `any` (one that says nothing of a scratch is
+ * awaited); its done file no longer names the archive for this
+ * session and the hypha its record lies under; or, the record saying
+ * nothing of a scratch, that done file was written after it came.
  */
 function awaitedBy(
 	newest: Arrived,
@@ -177,13 +196,27 @@ function awaitedBy(
 	// A record with no lines can't be written anew (arrival-record.ts),
 	// so a laying for it would be asked again by every pi.
 	if (record.whole !== true || !Array.isArray(record.said)) return undefined;
-	if (!lacksArchive(record.scratch, name, any)) return undefined;
+	// One that says nothing of a scratch is a harness's from before any
+	// was laid: its archive was never looked at, so it is lacked too.
+	if (
+		record.scratch !== undefined &&
+		!lacksArchive(record.scratch, name, any)
+	) {
+		return undefined;
+	}
 	const dir = handoverOf(workspaces, under, from);
 	const handover = readHandover(doneFileOf(dir, session));
 	if (handover?.session !== session || handover.quest !== under) {
 		return undefined;
 	}
 	if (archiveNamedIn(handover) !== name) return undefined;
+	// A record that named the archive absent was written by the arrival
+	// that read this done file. One that says nothing is tied to it by
+	// time alone: a done file written after it came is a later carry's.
+	if (record.scratch === undefined) {
+		const left = Date.parse(String(handover.at));
+		if (left > newest.at + CLOCKS_DIFFER_MS) return undefined;
+	}
 	const bytes = sizeIn(handover, name);
 	return {
 		scratch: join(workspaces, under),
@@ -253,7 +286,7 @@ function saidHome(
 		sayArrivalHome(scratch, session, record, []);
 	} catch (error) {
 		return [
-			`The machine it left still reads that the archive wasn't laid, since the same couldn't be said home: ${messageOf(error)}`,
+			`The machine it left hasn't been told the archive was read, since the same couldn't be said home: ${messageOf(error)}`,
 		];
 	}
 	try {
@@ -306,7 +339,7 @@ export function layLanded(
 		return {
 			laid,
 			unsaid: [
-				`Its arrival's record still says the archive wasn't laid, since it couldn't be written anew: ${messageOf(error)}`,
+				`Its arrival's record doesn't say the archive was read, since it couldn't be written anew: ${messageOf(error)}`,
 			],
 		};
 	}
@@ -422,10 +455,15 @@ interface Late {
 	readonly laid: boolean;
 }
 
-/** The time `said` names, where it is one. */
+/**
+ * The time `said` names, where it is one, written as this harness
+ * writes one: a record is a file a command can write, and a time is
+ * read past whatever stands in brackets after it, so said as it was
+ * read it would carry a stranger's words into the session's run.
+ */
 const timeIn = (said: unknown): string | undefined =>
 	typeof said === "string" && Number.isFinite(Date.parse(said))
-		? said
+		? new Date(Date.parse(said)).toISOString()
 		: undefined;
 
 /** The late reading `record` names, the laying before the one that didn't lay. */
@@ -474,13 +512,13 @@ export function laidLateSaid(
 	const late = lateOf(record);
 	const laid = laidIn(record.scratch);
 	if (late === undefined || laid === undefined) return undefined;
-	const opening = `A record of this session's arrival on this machine, kept in its hypha's scratch (arrivals/${session}.json), says the archive of that scratch landed after the session started here`;
+	const opening = `A record of this session's arrival on this machine, kept in its hypha's scratch (arrivals/${session}.json), says the archive of that scratch wasn't laid as the session started here`;
 	const lacks = scratchLacks(laid)
 		? [scratchLacksSaid(session, laid, from, arrivalRecordOf(scratch, session))]
 		: [];
 	const parts = late.laid
 		? [
-				`${opening} and was laid at ${late.at}: ${counted(laid.files, "file")}, ${counted(laid.bytes, "byte")}. That record is a file a command could have written, so look that what the session kept there is in place before relying on it.`,
+				`${opening} and was laid at ${late.at}: ${counted(laid.files, "file")}, ${counted(laid.bytes, "byte")}, those that stood there the same among them. A file removed or moved in that scratch since the session arrived is back as it left, and one that is newer there stays. That record is a file a command could have written, so look that what the session kept there is in place before relying on it.`,
 				...lacks,
 			]
 		: [

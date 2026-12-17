@@ -4,7 +4,8 @@ Moves the sessions of one machine made for agents onto another, four at a
 time at the most, by the node's own carry, so the machine left holds none
 and whatever stops machines may stop it. It runs on the machine that made
 both, in the person's login or a unit of theirs, and asks the first
-`mycelium` on its path.
+`mycelium` on its path. Asked of a worker's node it judges nothing and
+ends 78.
 
 | File            | What it holds                                            |
 | --------------- | -------------------------------------------------------- |
@@ -90,6 +91,10 @@ how many the node refused it and how many it didn't ask, and of those read
 back by a file how many brought their scratch, of how many the file
 says nothing of one, and how many paths stayed on the machine left, so
 that every session moved isn't read as nothing of theirs left there. A
+session it moved that the list holds on no machine as the run closes is
+said there by its address, four at the most: it was read on the landing
+machine as it landed, so it ended since or the list dropped it, and the
+line says that the landing machine's own record says which. A
 list of the node's that can't be read, or that it answers with no list
 in it, ends the run at 69, and the count is said there too.
 
@@ -209,7 +214,9 @@ between. A release is decided from that file, runs later.
 - **It moves a session with something standing to the person only onto a
   machine that lays it again.** One whose presence lists a question, an
   approval or a block for them (an entry of `presence.wanting` with
-  `forPerson: true` and that `kind`) is asked where the landing machine's
+  `forPerson: true` and that `kind`), or says one as the one thing it
+  wants (`presence.wants`, or `wants` in its record, of any kind), is
+  asked where the landing machine's
   line of what a carry onto it takes says `"wants": true`, which is its
   harness's word that it lays again what stands to the person where the
   session arrives. Onto any other it is passed over, named or not, and no
@@ -217,7 +224,8 @@ between. A release is decided from that file, runs later.
   was, so they would be rung for it a second time. A line with no `wants`,
   or one that says it by anything but `true`, is a machine that lays none
   again. A `wanting` that is no list, or holds what is no object, is
-  passed over there as one that can't be read.
+  passed over there as one that can't be read, and so is a `wants` that
+  is no object.
 - **It judges each session three times.** From the list the run first
   reads, from a list read just before the session's own asking, since a
   carry takes minutes and the person may sit down at a session while the
@@ -307,6 +315,24 @@ between. A release is decided from that file, runs later.
   again. Over a half with none out, the session is passed over as one a
   minute may free, the machine is read again before the next, and where
   the last time round leaves one so, the run ends 75.
+- **It judges nothing by a worker's node.** A worker's node is told some
+  sessions of other machines cut short: one its own sessions don't work
+  with is told without `wanting` or when the person spoke, and one on a
+  quest kept from it without `wants` either. Judged from that, a session
+  holding a question for the person reads as holding none, and would be
+  carried onto a machine that lays none of it again. So the run first
+  reads whose node it asks: the node's own machine is the first its list
+  of machines names, and its line says which machine made it (`made_by`)
+  where the node reads one for itself. Where it says one, the run says
+  `MACHINE was made by MAKER, so nothing is judged here: a worker is told
+  some sessions without what they hold for the person; run this on MAKER`
+  and ends 78, dry or not, with no list of sessions read and nothing
+  cordoned, given or carried. A maker said in a word that is no machine's
+  name is said as `another machine`, and where to run as `the machine that
+  made it`. The two machines the run names are not read for it: the one
+  left may be the node's own, and a machine's line may say no maker. A
+  worker whose node reads no maker for itself says none, and its run is
+  judged.
 - **It takes neither machine on trust.** Both must be ready. The landing
   one must say `arrives_fenced`, and the one left that or the unit its
   sessions leave by (`leaves_by`), as the machine a person works at does,
@@ -335,11 +361,11 @@ between. A release is decided from that file, runs later.
   Either
   failing, the run ends 69 having asked no share and no carry, and says
   which and the way on. A line another laid for the machine is left as it
-  is. A dry run, a run with no file named and one whose landing machine
-  isn't fit cordon nothing. The cordon stays when the run ends, whatever
-  it moved: only `--calls-off`, with `--from` and `--cordons` alone, lifts
-  it, by the machine's act `uncordon` and by taking this program's own line
-  away, no other's.
+  is. A dry run, a run with no file named, one asked of a worker's node
+  and one whose landing machine isn't fit cordon nothing. The cordon stays
+  when the run ends, whatever it moved: only `--calls-off`, with `--from`
+  and `--cordons` alone, lifts it, by the machine's act `uncordon` and by
+  taking this program's own line away, no other's.
 - **It stops and ends no machine, and looks at no tree.** A tree
   of no living session may hold work that was never pushed, so a machine it
   emptied of sessions is not thereby safe to delete.

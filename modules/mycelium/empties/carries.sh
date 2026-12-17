@@ -298,6 +298,7 @@ ends_one() {
 		ended=$(ended_at "$quest" "$id")
 	fi
 	moved=$((moved + 1))
+	landed+=("$id$tab$address")
 	say "moved $address to $to in $took s; its arrival's file: $whole"
 	# When the arrival ended is the landing machine's clock and this
 	# line's own time is this machine's, so the two are said and not

@@ -34,6 +34,9 @@
 //!   which a look that finds it past its length trims first.
 //! - `counted.rs`: how long that record is, said in the node's log
 //!   once as it starts, and the trim of one past its length.
+//! - `told_beside.rs`: a carry a worker this node made told it of,
+//!   made to a worker beside it: the session on its quest the node
+//!   gives the worker it went to, each minute, by the marks.
 
 mod arrival_said;
 mod back;
@@ -50,6 +53,7 @@ pub(super) mod paced;
 mod stopped;
 pub(super) mod together;
 mod told;
+mod told_beside;
 mod whys;
 
 pub(super) use own_failed::OwnFailed;

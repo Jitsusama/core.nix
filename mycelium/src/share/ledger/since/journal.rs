@@ -331,7 +331,7 @@ fn unread(journal: &Path, error: &io::Error) -> io::Error {
 /// When the ledger's path names no quest.
 pub(super) fn line_of(path: &Path, follows: u64, line: u64, moved: &Moved) -> io::Result<Vec<u8>> {
     let quest = path.file_stem().and_then(|quest| quest.to_str());
-    let quest = quest.ok_or_else(|| io::Error::other("a ledger's path names no quest"))?;
+    let quest = quest.ok_or_else(|| io::Error::other("a ledger's path names no hypha"))?;
     let written = Written {
         quest,
         follows,

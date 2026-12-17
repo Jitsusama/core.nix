@@ -972,10 +972,10 @@ const SEED_VARIABLE: &str = "QUEST_WORKFLOW_SPROUT";
 const SEED_VERSION: u8 = 1;
 
 /// The longest link, words or joined `told` the seed carries, in UTF-16
-/// units, as the harness counts a string and the most it reads. Past it
-/// the seed is left out, its id with it, so the first words alone stand
-/// rather than a seed the session would drop whole.
-const SEED_MOST: usize = 4000;
+/// units, as the harness counts a string and the most it reads: twice the
+/// bytes a worker socket takes of words, so no brief said there goes. Past
+/// it the seed is left out, its id with it, and the first words stand.
+const SEED_MOST: usize = 16_384;
 
 /// The hash a node that counts the start of `command` says of its seed
 /// ([`crate::wire::Asked`]): the SHA-256, in lowercase hex, of the

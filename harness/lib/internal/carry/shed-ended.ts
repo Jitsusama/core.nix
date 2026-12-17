@@ -7,7 +7,7 @@
  * machine whose sessions run as another account than its node, a
  * folder a session made for itself alone is one the node can neither
  * enter nor make writable, so the scratch stood for good: 24 such
- * lines on eleven machines by 17 December. Only the node knows the
+ * lines on eleven machines by 17 December 2026. Only the node knows the
  * hypha ended everywhere, so it asks, by the hypha's id and never a
  * path, and this takes what the node's own taking left.
  *
@@ -34,6 +34,15 @@
  * and goes; one this account can't read keeps the scratch whole, its
  * own as another account's, since making it writable empties none.
  *
+ * Where the machine keeps temporary folders apart from its scratches
+ * (workspace-root.ts), as a cloud room does, the hypha's own there is
+ * this account's alone and no node sees it: it is taken first, by the
+ * same terms, and said as a line of its own kind. A process working
+ * in either keeps both, as both stay at the hypha's own end, and a
+ * link where the folder of them or the hypha's own should be is no
+ * temporary folder and is left unsaid. The ask answers for the
+ * scratch alone, which is all its node knows of.
+ *
  * What it costs: the first scratch a machine is asked for stays until
  * it is asked for again, and one too large to look through in five
  * minutes stays for good. Known wrong: a process of another account
@@ -42,8 +51,11 @@
  * process is seen and the folder is held by its name, and a node
  * there runs as the sessions' own account and has no cause to ask; an
  * ask killed part way leaves `going` in the record with no line after
- * it; and a removal the system's `rm` gives up on after ten minutes
- * leaves the rest for an ask after it.
+ * it; a removal the system's `rm` gives up on after ten minutes
+ * leaves the rest for an ask after it; and a temporary folder apart
+ * that was only listed, or that stayed, under an ask whose scratch
+ * went is asked for by no node again, and waits on the machine's own
+ * sweep of such folders.
  */
 
 import {
@@ -66,13 +78,16 @@ import { stateDir } from "../paths.ts";
 import { isHyphaId } from "../quest/creation/id.ts";
 import { sessionRegistryDir } from "../quest/sessions/loaded.ts";
 import { questsRootHere } from "../quest/workspace/record-of.ts";
-import { questWorkspacesRoot } from "../quest/workspace/workspace-root.ts";
+import {
+	questTempsRoot,
+	questWorkspacesRoot,
+} from "../quest/workspace/workspace-root.ts";
 import { isParked } from "../session/park.ts";
 import { heldFolder, NOT_HELD, saidOfHeld } from "./held-folder.ts";
 import { ASKED_WRONGLY } from "./help.ts";
 import { messageOf } from "./message.ts";
 import { runsNow } from "./quest-here.ts";
-import { recorded, type Seats, seatedIn } from "./settle-temp.ts";
+import { recorded, type Seats, seatedIn, tempsFolder } from "./settle-temp.ts";
 
 /** What a copy the machine moved aside beside itself holds in its name. */
 const ASIDE = ".before-share-";
@@ -86,10 +101,11 @@ const HOW = "Say a hypha's id and nothing else: pi-carry shed <hypha>.";
 /** Said where the scratch's own folder is not this account's to read. */
 const UNREAD = "It can't be read by this account, so it stays whole.";
 
-/** One line `pi-carry shed` says of a scratch. */
+/** One line `pi-carry shed` says of a scratch, or of a temporary folder apart. */
 export interface EndedLine {
-	readonly kind: "scratch";
-	/** The scratch, under the root as the ask names it. */
+	/** `temp` of the hypha's temporary folder where it lies apart. */
+	readonly kind: "scratch" | "temp";
+	/** The folder, under the root as the ask names it. */
 	readonly path: string;
 	/**
 	 * `gone` where none lay there, `listed` by a machine's first ask,
@@ -109,6 +125,8 @@ export interface EndedShed {
 	readonly hypha: string;
 	/** The folder this machine's node keeps scratches under. */
 	readonly root: string;
+	/** The folder temporary folders lie apart under, where they do. */
+	readonly temps?: string;
 	/** The folder holding each hypha's record on this machine. */
 	readonly records: string;
 	/** The folder of this machine's record of what its asks said and took. */
@@ -234,13 +252,14 @@ function left(why: string): Went {
  * Removes each of `names` from the scratch at `path` through the
  * folder held open, reads through that hold what stands in it after,
  * and removes the folder where nothing does. `said` is the scratch
- * as the ask names it.
+ * as the ask names it, and `keeps` says which names stay in it.
  */
 function removed(
 	at: EndedShed,
 	path: string,
 	said: string,
 	names: readonly string[],
+	keeps: (name: string) => boolean,
 ): Went {
 	const held = heldFolder(path);
 	if (held === undefined) {
@@ -256,7 +275,7 @@ function removed(
 	try {
 		for (const name of names) remove(held.at, name);
 		const all = readdirSync(held.at);
-		const [first, ...more] = all.filter((name) => !isAside(name)).sort();
+		const [first, ...more] = all.filter((name) => !keeps(name)).sort();
 		if (first !== undefined) {
 			const [second] = more;
 			if (second === undefined) return left(`${first} stands in it still`);
@@ -286,14 +305,98 @@ function unlinked(path: string): Went {
 }
 
 /**
- * Takes the scratch of the ended hypha an ask names, saying one line
- * of it; answers why it stays, or nothing once it is gone or let go.
+ * Where the hypha's folder of `kind` lies under `root`, as the disk
+ * names the way to it; nothing where temporary folders lie under no
+ * folder of their own there. Throws where a root of scratches can't
+ * be followed.
+ */
+function liesAt(
+	root: string,
+	hypha: string,
+	kind: EndedLine["kind"],
+): string | undefined {
+	if (kind === "scratch") return join(realpathSync(root), hypha);
+	const folder = tempsFolder(root);
+	return folder === undefined ? undefined : join(folder, hypha);
+}
+
+/** Why the hypha's other folder, in use, keeps the one of `kind`, or nothing. */
+function usedBeside(
+	at: EndedShed,
+	beside: string | undefined,
+	kind: EndedLine["kind"],
+): string | undefined {
+	if (beside === undefined || at.working(beside).length === 0) return undefined;
+	return kind === "temp"
+		? "Its hypha's scratch is in use, so it stays with it."
+		: "Its hypha's temporary folder is in use, so it stays with it.";
+}
+
+/** One ask as it goes: whether the machine had listed one, and whether this lists. */
+interface Pass {
+	readonly at: EndedShed;
+	/** Whether an ask before this one listed a folder that would go. */
+	readonly before: boolean;
+	/** Whether this ask listed one, and wrote it down. */
+	listed: boolean;
+}
+
+/**
+ * Takes the scratch of the ended hypha an ask names, and before it
+ * the hypha's temporary folder where that lies apart, saying one line
+ * of each; answers why the scratch stays, or nothing once it is gone
+ * or let go. Whether the machine has listed one is read once, before
+ * either is looked at, so the ask that lists its first takes neither.
  */
 export async function shedEnded(at: EndedShed): Promise<string | undefined> {
+	const mark = join(at.state, ".listed");
+	const pass: Pass = { at, before: existsSync(mark), listed: false };
+	const lying = (root: string, kind: EndedLine["kind"]): string | undefined => {
+		try {
+			return liesAt(root, at.hypha, kind);
+		} catch {
+			// Not to be told: the look at that folder itself says why.
+			return undefined;
+		}
+	};
+	const { temps } = at;
+	if (temps !== undefined) {
+		await shedOne(pass, temps, "temp", lying(at.root, "scratch"));
+	}
+	const temp = temps === undefined ? undefined : lying(temps, "temp");
+	const why = await shedOne(pass, at.root, "scratch", temp);
+	if (pass.listed) {
+		try {
+			writeFileSync(mark, "");
+		} catch {
+			// No mark: the ask after this one lists again and takes nothing.
+		}
+	}
+	return why;
+}
+
+/**
+ * Takes the hypha's folder under `root`, its scratch or its temporary
+ * folder apart as `kind` says, or says why it stays; answers that
+ * why. Of a temporary folder apart nothing is said where none lies
+ * there or a link does, and nothing in it is a copy aside. `beside`
+ * is the hypha's other folder, which in use keeps this one, as both
+ * stay at the hypha's own end while a process works in either.
+ */
+async function shedOne(
+	pass: Pass,
+	root: string,
+	kind: EndedLine["kind"],
+	beside: string | undefined,
+): Promise<string | undefined> {
+	const { at } = pass;
 	const now = at.now ?? Date.now;
-	const said = join(at.root, at.hypha);
-	const line = (did: EndedLine["did"], more: object = {}): void =>
-		at.say({ kind: "scratch", path: said, did, ...more });
+	const said = join(root, at.hypha);
+	const keeps = kind === "scratch" ? isAside : () => false;
+	const line = (did: EndedLine["did"], more: object = {}): void => {
+		if (kind === "scratch" || did !== "gone")
+			at.say({ kind, path: said, did, ...more });
+	};
 	const stays = (why: string, did: "stays" | "kept" = "stays"): string => {
 		line(did, { why });
 		return why;
@@ -303,27 +406,30 @@ export async function shedEnded(at: EndedShed): Promise<string | undefined> {
 		return undefined;
 	};
 	// Named under its root as the disk names that, so a folder held open
-	// at it is the one asked for; the scratch's own name is never followed.
-	let path: string;
+	// at it is the one asked for; the folder's own name is never followed.
+	let path: string | undefined;
 	try {
-		path = join(realpathSync(at.root), at.hypha);
+		path = liesAt(root, at.hypha, kind);
 	} catch (error) {
 		// No root is no scratch gone: an ask that reads another account's
 		// folders would else tell its node a scratch that stands is shed.
 		return stays(
 			codeOf(error) === "ENOENT"
-				? `This account's folder of scratches, ${codesShown(at.root)}, isn't there, so whether its scratch stands can't be told.`
+				? `This account's folder of scratches, ${codesShown(root)}, isn't there, so whether its scratch stands can't be told.`
 				: UNREAD,
 		);
 	}
+	if (path === undefined) return undefined;
 	const found = standing(path);
 	if (found === "gone") return gone();
 	if (found === "unread") return stays(UNREAD);
+	// A scratch that is a link is unlinked alone: nothing it leads to is
+	// looked at. A link is no temporary folder: none is made at one.
+	const link = found.isSymbolicLink();
+	if (link && kind === "temp") return undefined;
 	const held = heldBy(at);
 	if (held !== undefined) return stays(held);
 
-	// A link is unlinked alone: nothing it leads to is looked at.
-	const link = found.isSymbolicLink();
 	let names: string[] = [];
 	let bytes = 0;
 	if (!link) {
@@ -335,7 +441,7 @@ export async function shedEnded(at: EndedShed): Promise<string | undefined> {
 		}
 		const looked = await lookedThrough(
 			path,
-			names.filter((name) => !isAside(name)),
+			names.filter((name) => !keeps(name)),
 			now() + ENDED_LOOKED_FOR_MS,
 			now,
 		);
@@ -353,21 +459,15 @@ export async function shedEnded(at: EndedShed): Promise<string | undefined> {
 		// Asked again, and who works in it last, since a look through a
 		// large one takes a while.
 		if (standing(path) === "gone") return gone();
-		const since = heldBy(at) ?? workedIn(at, path);
+		const since =
+			heldBy(at) ?? workedIn(at, path) ?? usedBeside(at, beside, kind);
 		if (since !== undefined) return stays(since);
 	}
-	const aside = names.filter(isAside);
 	const entry = { hypha: at.hypha, path: said };
-	const mark = join(at.state, ".listed");
-	if (!existsSync(mark)) {
+	if (!pass.before) {
 		line("listed", { bytes });
-		if (recorded(at.state, now(), { ...entry, did: "listed", bytes })) {
-			try {
-				writeFileSync(mark, "");
-			} catch {
-				// No mark: the ask after this one lists again and takes nothing.
-			}
-		}
+		if (recorded(at.state, now(), { ...entry, did: "listed", bytes }))
+			pass.listed = true;
 		return "No ask on this machine had named an ended hypha's scratch that would go, so this one lists it and takes nothing: ask again and it goes.";
 	}
 	if (!recorded(at.state, now(), { ...entry, did: "going", bytes })) {
@@ -375,8 +475,8 @@ export async function shedEnded(at: EndedShed): Promise<string | undefined> {
 			"It couldn't be written down in this machine's record before it goes, so it stays.",
 		);
 	}
-	const going = names.filter((name) => !isAside(name));
-	const went = link ? unlinked(path) : removed(at, path, said, going);
+	const going = names.filter((name) => !keeps(name));
+	const went = link ? unlinked(path) : removed(at, path, said, going, keeps);
 	if (went === "gone") {
 		recorded(at.state, now(), { ...entry, did: "gone" });
 		return gone();
@@ -385,8 +485,13 @@ export async function shedEnded(at: EndedShed): Promise<string | undefined> {
 		recorded(at.state, now(), { ...entry, did: "kept", why: went.left });
 		return stays(went.left, "kept");
 	}
-	recorded(at.state, now(), { ...entry, did: "let go", bytes, aside });
-	line("let go", { bytes, aside });
+	// What stays of a scratch is named; a temporary folder keeps nothing.
+	const took = {
+		bytes,
+		...(kind === "scratch" ? { aside: names.filter(keeps) } : {}),
+	};
+	recorded(at.state, now(), { ...entry, did: "let go", ...took });
+	line("let go", took);
 	return undefined;
 }
 
@@ -403,8 +508,10 @@ async function waysHere(): Promise<Omit<EndedShed, "hypha" | "say">> {
 		parked: (id) => isParked(id),
 		away: () => true,
 	};
+	const temps = questTempsRoot();
 	return {
 		root: questWorkspacesRoot(),
+		...(temps === undefined ? {} : { temps }),
 		records: await questsRootHere(),
 		state: stateDir("ended-scratch"),
 		seated: (hypha) => seatedIn(sessionRegistryDir(), hypha, "", seats),

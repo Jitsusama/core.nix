@@ -155,7 +155,7 @@ pub fn look(
                         // A scope's name is only numbers; a service's
                         // says what it is.
                         None if leaf.extension().is_some_and(|kind| kind == "scope") => {
-                            format!("no quest's {part}")
+                            format!("no hypha's {part}")
                         }
                         None => file_name(&leaf),
                     };
@@ -377,7 +377,7 @@ mod tests {
             .collect();
         let expected = [
             ("kitty-1-0.scope", "80ECO2 pi", 5),
-            ("kitty-2-0.scope", "no quest's pi", 6),
+            ("kitty-2-0.scope", "no hypha's pi", 6),
             ("app.slice", "app.slice", 9),
             ("keeps.service", "keeps.service", 4),
             ("a", "OL0ST3 jobs", 7),
