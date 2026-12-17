@@ -126,6 +126,24 @@ pub(super) async fn proved_as_its_pis(dir: &Path, socket: &Path, store: &Memory,
     );
 }
 
+/// A node run at `socket` over `store` as
+/// [`super::typed::at_its_own_socket_given`] runs one, keeping pi's
+/// logs under `dir`, once what [`proved_as_its_pis`] says is said
+/// there: the node, and the file its starter's words are written to.
+#[cfg(target_os = "linux")]
+pub(super) async fn proved_at_its_own_socket(
+    dir: &Path,
+    socket: &Path,
+    store: &Memory,
+) -> (super::typed::Running, PathBuf) {
+    let (mut node_given, given) = sprouting(dir, socket, None);
+    let logs = dir.join("logs");
+    node_given.logs.clone_from(&logs);
+    let running = super::typed::at_its_own_socket_given(dir, socket, store, node_given).await;
+    proved_as_its_pis(dir, socket, store, &logs).await;
+    (running, given)
+}
+
 /// The line a node keeps of a start it counts for a sprout asked at
 /// its own socket by a process the kernel and pi's records prove is
 /// `01b2`'s, said with what was typed; the node is stopped once the
@@ -133,15 +151,11 @@ pub(super) async fn proved_as_its_pis(dir: &Path, socket: &Path, store: &Memory,
 /// so many terminals joined it; with none it counts no terminals.
 #[cfg(target_os = "linux")]
 async fn kept_at_its_own_socket(joined: Option<u32>) -> Value {
-    use super::typed::{at_its_own_socket_given, kept_of, sprout_here};
+    use super::typed::{kept_of, sprout_here};
     let dir = tempfile::tempdir().expect("a temporary folder");
     let socket = dir.path().join("mycelium").join("work.sock");
     let store = Memory::default();
-    let (mut node_given, _given) = sprouting(dir.path(), &socket, None);
-    let logs = dir.path().join("logs");
-    node_given.logs.clone_from(&logs);
-    let (stop, node) = at_its_own_socket_given(dir.path(), &socket, &store, node_given).await;
-    proved_as_its_pis(dir.path(), &socket, &store, &logs).await;
+    let ((stop, node), _given) = proved_at_its_own_socket(dir.path(), &socket, &store).await;
     if let Some(joined) = joined {
         stands(dir.path(), joined, None);
     }
