@@ -486,6 +486,89 @@ describe("the runs a machine's own node refused", () => {
 			"Machines whose node counted that day: 2. Machines that said no count for it: 1,",
 		);
 	});
+
+	// Wednesday's count at home read one refusal where two machines
+	// had each counted one: the other machine was let go before the
+	// measure ran, the node listed it no more, and its refusal was on
+	// no line. A node now says what each machine that left last
+	// counted, under `left` on its own machine's line.
+	describe("of a machine that left before the count ran", () => {
+		const gone = "kestrel-osprey-1796671795";
+		const own = (left: unknown, kinds: unknown = {}) =>
+			machine("skiff", { day: "2026-12-16", bar: 3, kinds, left });
+
+		it("are counted with those of the machines listed, and how many left is said", () => {
+			const said = section(
+				listed(
+					own({
+						// It left on the day counted: its count is that day's.
+						[gone]: { at: 1, day: "2026-12-15", kinds: refused(1) },
+						// Said after midnight: the day counted is its day before.
+						wren: {
+							at: 2,
+							day: "2026-12-16",
+							before: {
+								day: "2026-12-15",
+								kinds: { "link:run": { count: 2 } },
+							},
+						},
+						// It says nothing of the day counted.
+						gull: { at: 3, day: "2026-12-16", kinds: refused(9) },
+					}),
+					machine(MADE, { day: "2026-12-15", kinds: refused(1) }),
+				),
+			);
+
+			expect(said).toContain(
+				[
+					"- 2: a made machine, where a session asked for a run on another machine that a made machine's node may ask none of",
+					"- 2: wren, which wouldn't run what a worker machine asked of it",
+					"",
+					"Machines whose node counted that day: 1. Machines that said no count for it: 1, which is not counted, never none refused. Machines that have left, whose count for that day a node still said: 2, counted above.",
+				].join("\n"),
+			);
+		});
+
+		it("are counted once where two nodes say one, and as listed where it is listed too", () => {
+			const said = section(
+				listed(
+					own({
+						wren: { at: 2, day: "2026-12-15", kinds: refused(4) },
+						tern: { at: 3, day: "2026-12-15", kinds: refused(8) },
+					}),
+					machine("tern", {
+						day: "2026-12-15",
+						kinds: refused(1),
+						left: { wren: { at: 2, day: "2026-12-15", kinds: refused(4) } },
+					}),
+				),
+			);
+
+			expect(said).toContain(
+				[
+					"- 4: wren, where a session asked for a run on another machine that wren's node may ask none of",
+					"- 1: tern, where a session asked for a run on another machine that tern's node may ask none of",
+					"",
+					"Machines whose node counted that day: 1. Machines that said no count for it: 1, which is not counted, never none refused. Machines that have left, whose count for that day a node still said: 1, counted above.",
+				].join("\n"),
+			);
+		});
+
+		it("says nothing of machines that left where a node says none, or none in a shape it says", () => {
+			for (const left of [undefined, {}, ["wren"], { wren: "2026-12-15" }]) {
+				const said = section(listed(own(left, refused(1))));
+
+				expect(said).not.toContain("have left");
+				expect(said).toContain("that day: 0. Machines that said no count");
+			}
+		});
+
+		it("is said to be counted only while a node still holds its count", () => {
+			expect(section(listed(own(undefined)))).toContain(
+				"which says why and nothing of what was asked; a machine that has left is counted only while another machine's node still holds the last count its link carried, and only the 64 that left most recently; a run this machine's own node refused",
+			);
+		});
+	});
 });
 
 describe("a record of runs nothing cuts", () => {

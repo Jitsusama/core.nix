@@ -1186,7 +1186,7 @@ impl Inputs {
         let wants = wants::records(&asking, joel_can, (&self.put_off, now_ms));
         made.with_windows(windows::records(sessions, &self.windows, orchestrating))
             .with_cells(cells::records(&all))
-            .with_wants(self.kept_wants.standing(wants))
+            .with_wants(self.kept_wants.served(wants))
             .with_starts(self.starts.records())
     }
 
