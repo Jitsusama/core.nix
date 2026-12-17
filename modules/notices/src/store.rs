@@ -7,7 +7,11 @@
 //! One that doesn't read all the same is set aside, kept for whoever
 //! wants what it held, and the daemon starts with none: a daemon that
 //! stopped at each start over it would leave nothing to take any notice,
-//! and every one sent would be lost.
+//! and every one sent would be lost. The ids it gave went with it, and
+//! a shell that outlived the daemon may still hold one of its notices
+//! open, so the ids begin again at the second it was set aside, past any
+//! it gave: given an id the shell still holds, a new notice was taken
+//! for that one and never said to have come.
 //!
 //! The first time it starts, with no history of its own, it takes the
 //! shell's (`notices.json` in Quickshell's state), so moving notices out
@@ -38,8 +42,16 @@ pub enum Kept {
     /// Nothing was written yet.
     None,
     /// It didn't read, so it was set aside here, saying why, and nothing
-    /// is kept now.
-    SetAside(PathBuf, String),
+    /// is kept now. The last is the id the next notice gets.
+    SetAside(PathBuf, String, u32),
+}
+
+/// The id the first notice gets once a history was set aside at `now`:
+/// the second that was, which is past every id it gave unless it gave
+/// more than one a second since its ids began or the clock stands before
+/// them. A count from one again was given twice in one shell's life.
+fn past(now: i64) -> u32 {
+    u32::try_from(now / 1000).unwrap_or(1).max(1)
 }
 
 /// Reads what was written. One that doesn't read is moved aside, as
@@ -59,7 +71,7 @@ pub fn read(file: &Path, now: i64) -> Result<Kept, String> {
     let aside = file.with_extension(format!("json.unread-{now}"));
     std::fs::rename(file, &aside)
         .map_err(|moved| format!("{} doesn't read ({why}) nor move: {moved}", file.display()))?;
-    Ok(Kept::SetAside(aside, why))
+    Ok(Kept::SetAside(aside, why, past(now)))
 }
 
 /// Writes what's held, those passing unkept left out.
@@ -219,11 +231,18 @@ mod tests {
         let folder = folder("unread");
         let file = folder.join("notices.json");
         // Torn by a crash, or left empty by a battery running out.
-        for (torn, now) in [("{ not json", 7), ("", 8)] {
+        for (torn, now, second) in [
+            ("{ not json", 1_796_000_007_250, 1_796_000_007),
+            ("", 1_796_000_008_999, 1_796_000_008),
+        ] {
             std::fs::write(&file, torn).expect("written");
-            let Ok(Kept::SetAside(aside, _)) = read(&file, now) else {
+            let Ok(Kept::SetAside(aside, _, next)) = read(&file, now) else {
                 panic!("{torn:?} is set aside");
             };
+            assert_eq!(
+                next, second,
+                "ids begin at the second {torn:?} was set aside"
+            );
             assert_eq!(aside, folder.join(format!("notices.json.unread-{now}")));
             assert_eq!(
                 std::fs::read_to_string(&aside).ok().as_deref(),
@@ -237,6 +256,34 @@ mod tests {
             matches!(read(&file, 9), Ok(Kept::Saved(_))),
             "the history begun again reads"
         );
+        let _ = std::fs::remove_dir_all(&folder);
+    }
+
+    #[test]
+    fn a_history_set_aside_gives_none_of_its_ids_again() {
+        let folder = folder("past");
+        let file = folder.join("notices.json");
+        // The ids a shell that outlived the daemon may still hold open.
+        let mut before = Holding::default();
+        let open = [before.new_id(), before.new_id(), before.new_id()];
+        write(&file, &before).expect("written");
+        std::fs::write(&file, "").expect("torn");
+        let Ok(Kept::SetAside(_, _, next)) = read(&file, 1_796_000_000_500) else {
+            panic!("a torn history is set aside");
+        };
+        let mut anew = Holding::new(Vec::new(), next);
+        let first = anew.new_id();
+        assert_eq!(first, 1_796_000_000, "the second it was set aside");
+        assert!(
+            !open.contains(&first),
+            "the first id after is {first}, one of {open:?} the shell may hold"
+        );
+        assert_eq!(anew.new_id(), first + 1, "and they count on from there");
+        // A clock before ids began, or past what an id holds, counts from
+        // one as it did, since no second says where to begin.
+        for now in [-5_000, 0, 999, 1_000, i64::MAX] {
+            assert_eq!(past(now), 1, "set aside at {now}");
+        }
         let _ = std::fs::remove_dir_all(&folder);
     }
 
