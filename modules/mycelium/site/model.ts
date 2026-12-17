@@ -20,7 +20,9 @@
 // `network` kind) is read only for the one an address opens the map on:
 // its name, its title, its cells and the one that leads it (network.ts).
 // A question one cell put to another and still waiting (its `unanswered`
-// kind) is read for who asked, who owes and since when (waits.ts).
+// kind) is read for who asked, who owes and since when (waits.ts). Work a
+// cell landed (its `landing` kind) is counted for each cell that landed
+// some on the reading's own day, with when the last landed (landed.ts).
 
 import {
   type Fields,
@@ -32,6 +34,7 @@ import {
 } from "../../local-sites/kit/records.ts";
 import { BALANCE_FRESH_MS, type Balance, balanceOf, latestReading, sharesOf } from "./balance.ts";
 import { type Forage, foragesOf } from "./forage.ts";
+import { type Landing, landingsOf } from "./landed.ts";
 import { type Made, madeOf } from "./lineage.ts";
 import { type Look, looksOf } from "./looks.ts";
 import { type Talk, talksOf } from "./talks.ts";
@@ -84,6 +87,7 @@ interface Heard {
   readonly look?: Held | undefined;
   readonly talks?: Held | undefined;
   readonly unanswered?: Held | undefined;
+  readonly landing?: Held | undefined;
 }
 
 /** A receptor feeding a cell: the receptor's address, the cell's, and when it was fed. */
@@ -130,6 +134,8 @@ interface Now {
   readonly talks?: readonly Talk[];
   /** Each question waiting between two cells (waits.ts); none while the node hasn't told them. */
   readonly waits?: readonly Wait[] | null;
+  /** Each cell that landed work today, and how much (landed.ts); none while the node hasn't told. */
+  readonly landed?: readonly Landing[] | null;
 }
 
 /**
@@ -395,8 +401,9 @@ function nowOf(heard: Heard, at: number): Now {
   // The cells it draws, and so the only ones that may name a maker.
   const cells = heard.cell.all().filter(drawn);
   const forages = heard.forage === undefined ? undefined : foragesOf(heard.forage);
+  const iso = new Date(at).toISOString();
   const now: Now = {
-    at: new Date(at).toISOString(),
+    at: iso,
     cells: cells.map((record) => asPrinted(record, "cell")),
     machines: standsOf(
       heard.machine.all().map((record) => ({
@@ -416,6 +423,7 @@ function nowOf(heard: Heard, at: number): Now {
     looks: looksOf(heard.look, at),
     talks: talksOf(heard.talks),
     waits: waitsOf(heard.unanswered),
+    landed: landingsOf(heard.landing, iso),
   };
   // Every field is untyped JSON from the node, and plain keeps its shape.
   return plain(now) as Now;

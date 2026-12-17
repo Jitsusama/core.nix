@@ -6,7 +6,8 @@
 // pair's line is as wide as the pair is strong and as bright as the two
 // heard each other lately; a maker that has ended is still a mark, a husk,
 // so its making has somewhere to start. A question waiting between two
-// cells on the map is kept for its ring (waits.ts).
+// cells on the map is kept for its ring (waits.ts), and a living cell that
+// landed work today for its cap (landed.ts).
 
 import { type Fields, text, texts } from "../../local-sites/kit/records.ts";
 import { cellsOf } from "./cells.ts";
@@ -16,7 +17,7 @@ import type { Look } from "./looks.ts";
 import type { Talk } from "./talks.ts";
 import type { Now, Tie } from "./model.ts";
 import { owingOf, type Wait } from "./waits.ts";
-import type { Audience, Cell, Owing } from "./words.ts";
+import type { Audience, Cell, Landed, Owing } from "./words.ts";
 
 /** How a mark is drawn: at work, waiting, talking with no one, out of reach, ended, or a receptor. */
 type Drawn = "moving" | "idle" | "silent" | "unreached" | "husk" | "receptor";
@@ -33,6 +34,8 @@ interface Mark {
   readonly audience?: Audience;
   /** On a cell's mark alone, where questions wait: how many cells it owes, and waits on. */
   readonly owing?: Owing;
+  /** On a cell's mark alone, where it landed work today: how much, and when the last landed. */
+  readonly landed?: Landed;
 }
 
 /** Two marks that talk: how strong the pair is, from 0 to 1, and how fresh. */
@@ -284,6 +287,13 @@ function webOf(now: Now): Web | undefined {
     const mark = marks.get(id);
     if (mark !== undefined) {
       marks.set(id, { ...mark, owing });
+    }
+  }
+  // A cap stands on a living cell: a husk is gone, and a receptor lands nothing.
+  for (const { address, count, last } of now.landed ?? []) {
+    const mark = marks.get(address);
+    if (asked(address) && mark !== undefined) {
+      marks.set(address, { ...mark, landed: { count, last } });
     }
   }
   return { at: now.at, marks, pairs, makings, wants, hears, forages, looks, talks, waits };

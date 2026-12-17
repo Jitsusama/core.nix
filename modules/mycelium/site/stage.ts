@@ -5,6 +5,7 @@
 // its cell, so nothing under the reader moves unless something of it did.
 // What is drawn where is scene.ts's; this writes it.
 
+import { capOf } from "./landed.ts";
 import type { Box, Frame } from "./layout.ts";
 import type { Box as Plate } from "./lines.ts";
 import { openedOf } from "./opened.ts";
@@ -302,7 +303,10 @@ class Stage {
     // A receptor's square is made at its size, which no view changes: only a window that
     // becomes a phone's, or a desk's again, where it is made anew.
     const square = mark.drawn === "receptor" ? r : "";
-    const key = [mark.drawn, square, asks, stuck, at.here].join(" ");
+    const capped = mark.landed !== undefined;
+    const key = [mark.drawn, square, asks, stuck, at.here, capped].join(" ");
+    // A cap stands clear of every ring a mark may wear, so none comes and goes under it.
+    const cap = (): string => capOf(r, Math.max(at.rings.state, at.rings.here)).d;
     // How far out each part of a mark stands, by the class it is drawn in.
     const out: Readonly<Record<string, number>> = {
       hit: Math.max(r + 4, 9),
@@ -333,6 +337,9 @@ class Stage {
         : element.querySelectorAll("circle")) {
         part.setAttribute("r", String(out[part.classList[0] ?? ""] ?? r));
       }
+      if (capped && element.dataset["size"] !== size) {
+        element.querySelector(".cap")?.setAttribute("d", cap());
+      }
       element.dataset["size"] = size;
       return;
     }
@@ -362,6 +369,9 @@ class Stage {
     }
     if (at.here) {
       parts.push(ring("on-ring"));
+    }
+    if (capped) {
+      parts.push(made("path", { class: "cap", d: cap() }));
     }
     element.replaceChildren(...parts);
   }
