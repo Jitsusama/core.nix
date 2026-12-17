@@ -32,7 +32,7 @@ pub(super) fn line(said: &Value, wants: &[Value], went: &Result<Value, String>) 
             .is_some_and(|own| capitals(own) == address)
     })?;
     let offered = offered(record, &said["want"]);
-    let want = offered["want"].as_str()?;
+    let standing = offered["want"].as_str()?;
     let picks = said["value"]
         .as_str()
         .is_some_and(|value| !value.is_empty());
@@ -41,9 +41,11 @@ pub(super) fn line(said: &Value, wants: &[Value], went: &Result<Value, String>) 
     } else {
         ("his words for", "weren't sent: they name")
     };
-    if said["want"].as_str().is_some_and(|named| named != want) {
+    if said["want"].as_str().is_some_and(|named| named != standing) {
         return refused.then(|| {
-            format!("agents: {what} {address} {they} another want than {want}, which it asks now")
+            format!(
+                "agents: {what} {address} {they} another want than {standing}, which it asks now"
+            )
         });
     }
     let named = raising(&said["raised"])?;
@@ -53,7 +55,7 @@ pub(super) fn line(said: &Value, wants: &[Value], went: &Result<Value, String>) 
     if named == now {
         return None;
     }
-    let raising = format!("raising {named} of {want}, which counts {now} now");
+    let raising = format!("raising {named} of {standing}, which counts {now} now");
     Some(if refused {
         format!("agents: {what} {address} {they} {raising}")
     } else {
@@ -71,7 +73,7 @@ mod tests {
     const WANT: &str = "question@2026-12-16T11:00:00.000Z";
 
     /// SKIFF's question as its record serves it, asked as `ask` says.
-    fn record(ask: Value) -> Value {
+    fn record(ask: &Value) -> Value {
         let wants = json!({"kind": "question", "said": "which trip?",
             "since": "2026-12-16T11:00:00.000Z", "ask": ask});
         let mut record = asks("SKIFF", &wants, (&PutOff::default(), 0));
@@ -80,7 +82,7 @@ mod tests {
     }
 
     /// The line for an answer of `fields` to `record`, as it went.
-    fn told(record: &Value, fields: Value) -> Option<String> {
+    fn told(record: &Value, fields: &Value) -> Option<String> {
         let mut said = json!({"ask": "answer", "address": "SKIFF"});
         for (part, value) in fields.as_object().into_iter().flatten() {
             said[part] = value.clone();
@@ -96,21 +98,21 @@ mod tests {
     /// or chose.
     #[test]
     fn an_answer_naming_a_raising_since_replaced_is_said_once_and_how_it_went() {
-        let alone = record(json!({"choices": [], "allowOther": true, "raised": 3}));
-        let listed = record(json!({"choices": [{"value": "first"}],
+        let alone = record(&json!({"choices": [], "allowOther": true, "raised": 3}));
+        let listed = record(&json!({"choices": [{"value": "first"}],
             "allowOther": true, "raised": 3}));
         let went_on = format!(
             "agents: his words for SKIFF went on naming raising 2 of {WANT}, which counts 3 now"
         );
         for record in [&alone, &listed] {
             assert_eq!(
-                told(record, json!({"other": "the blue key", "raised": 2})),
+                told(record, &json!({"other": "the blue key", "raised": 2})),
                 Some(went_on.clone()),
                 "{record}"
             );
         }
         assert_eq!(
-            told(&listed, json!({"value": "first", "raised": 2})),
+            told(&listed, &json!({"value": "first", "raised": 2})),
             Some(format!(
                 "agents: a choice for SKIFF wasn't sent: it names raising 2 of {WANT}, which \
                  counts 3 now"
@@ -124,7 +126,7 @@ mod tests {
             json!({"value": "first", "raised": "2"}),
             json!({"raised": 2}),
         ] {
-            assert_eq!(told(&listed, said.clone()), None, "{said}");
+            assert_eq!(told(&listed, &said), None, "{said}");
         }
     }
 
@@ -133,11 +135,11 @@ mod tests {
     /// sender's own words are no line of the daemon's.
     #[test]
     fn an_answer_naming_a_want_asked_no_more_is_said_without_the_name_it_gave() {
-        let listed = record(json!({"choices": [{"value": "first"}],
+        let listed = record(&json!({"choices": [{"value": "first"}],
             "allowOther": true, "raised": 3}));
         let earlier = "question@2026-12-15T09:00:00.000Z\nagents: a line of its own";
         assert_eq!(
-            told(&listed, json!({"other": "the blue key", "want": earlier})),
+            told(&listed, &json!({"other": "the blue key", "want": earlier})),
             Some(format!(
                 "agents: his words for SKIFF weren't sent: they name another want than \
                  {WANT}, which it asks now"
@@ -146,13 +148,16 @@ mod tests {
         assert_eq!(
             told(
                 &listed,
-                json!({"value": "first", "want": earlier, "raised": 2})
+                &json!({"value": "first", "want": earlier, "raised": 2})
             ),
             Some(format!(
                 "agents: a choice for SKIFF wasn't sent: it names another want than {WANT}, \
                  which it asks now"
             )),
         );
-        assert_eq!(told(&listed, json!({"value": "first", "want": WANT})), None);
+        assert_eq!(
+            told(&listed, &json!({"value": "first", "want": WANT})),
+            None
+        );
     }
 }
