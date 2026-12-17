@@ -79,7 +79,7 @@ double quotes, where it ends at the closing quote when anything but a
 lower-case letter follows. The first sentence is the purpose, a quote
 in it kept whole, since a quest often opens with its person's own ask.
 A Summary of nothing but guidance gives a `purpose` of null, which
-`mycelium forage` says as "Its quest says no purpose yet." In the
+`mycelium forage` says as "Its hypha says no purpose yet." In the
 front matter, a value left as YAML's null (`null`, `Null`, `NULL` or
 `~`) says nothing, as an empty one does, while a quoted `"null"` is the
 word. A `#` after a space or tab starts a comment, outside quotes.

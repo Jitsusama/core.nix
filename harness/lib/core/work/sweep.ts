@@ -96,7 +96,12 @@ import {
 	UNPUSHED_KEPT,
 } from "./sweep-aside-why.ts";
 import { dropSettledBranches } from "./sweep-branches.ts";
-import { GONE, type GoneAside, setGoneAside } from "./sweep-gone-aside.ts";
+import {
+	GONE,
+	GONE_ASIDE_PER_SWEEP,
+	type GoneAside,
+	setGoneAside,
+} from "./sweep-gone-aside.ts";
 import {
 	checkoutOf,
 	eachIdleSnapshot,
@@ -156,7 +161,8 @@ import {
 	pacing,
 } from "./sweep-paced.ts";
 import { putAside } from "./sweep-put-aside.ts";
-import type { GitRefusal } from "./sweep-refused.ts";
+import { GIT_WONT_RUN, type GitRefusal } from "./sweep-refused.ts";
+import { type RefusedTree, setRefusedAside } from "./sweep-refused-aside.ts";
 import { markEnded, restingSince, STOOD_DOWN_REST_MS } from "./sweep-rest.ts";
 import {
 	keptBeforeOrAsked,
@@ -638,6 +644,11 @@ export interface SweepOutcome {
 	 * removing nothing, and where each stands (sweep-gone-aside.ts).
 	 */
 	goneAside?: GoneAside[];
+	/**
+	 * The ended trees pi won't run git in that it set aside whole,
+	 * removing nothing, and where each stands (sweep-refused-aside.ts).
+	 */
+	gitWouldntRunAside?: GoneAside[];
 	/** Trees whose dev-shell roots went, nobody having entered them. */
 	dropped: DroppedRoots[];
 	/**
@@ -1456,12 +1467,23 @@ export async function sweepEndedTrees(given: SweepDeps): Promise<SweepOutcome> {
 			if (past()) leftForTheNextRun(tree, outcome, left);
 			else await takeOrphan(deps, facts, tree, outcome);
 		}
-		await setGoneAside(
+		const unread = { claimed: [...remembered, ...spendable], past, left };
+		const goneMoved = await setGoneAside(
 			deps,
 			facts,
 			repositories.gone,
-			{ claimed: [...remembered, ...spendable], past, left },
+			unread,
 			outcome,
+		);
+		// One number a run for both kinds: each move is made under a
+		// record's lock on the same thread, whichever kind it is.
+		await setRefusedAside(
+			deps,
+			facts,
+			repositories.refused,
+			unread,
+			outcome,
+			GONE_ASIDE_PER_SWEEP - goneMoved,
 		);
 		stepEnds("orphans");
 		if (deps.treesDir !== undefined) {
@@ -2170,7 +2192,8 @@ async function dropIdleRoots(
 /**
  * Each repository's main checkout, with its ended trees, the trees
  * whose repository went with finished work, and those whose repository
- * went any other way, which the run sets aside whole.
+ * went any other way or that pi won't run git in, which the run sets
+ * aside whole.
  */
 async function byRepository(
 	deps: SweepDeps,
@@ -2180,10 +2203,12 @@ async function byRepository(
 	byMain: Map<string, HeldTree[]>;
 	orphans: HeldTree[];
 	gone: HeldTree[];
+	refused: RefusedTree[];
 }> {
 	const repositories = new Map<string, HeldTree[]>();
 	const orphans: HeldTree[] = [];
 	const gone: HeldTree[] = [];
+	const refused: RefusedTree[] = [];
 	for (const tree of trees) {
 		const found = await checkoutOf(deps.exec, tree.path);
 		if ("unread" in found) {
@@ -2192,26 +2217,22 @@ async function byRepository(
 				orphans.push(tree);
 			} else if (unreadWhy(found.unread, gitDir) === GONE) {
 				gone.push(tree);
+			} else if (found.unread === "refused" && gitDir === undefined) {
+				// Only where the refusal is the reason said: a tree whose
+				// repository is gone is refused too, and is said as gone.
+				refused.push({ tree, said: found.said });
 			} else {
 				outcome.kept.push({
 					path: tree.path,
 					why: unreadWhy(found.unread, gitDir),
 				});
-				// Only where the refusal is the reason said: a tree whose
-				// repository is gone is refused too, and is said as gone.
-				if (found.unread === "refused" && gitDir === undefined) {
-					outcome.gitWouldntRun = [
-						...(outcome.gitWouldntRun ?? []),
-						{ path: tree.path, said: found.said },
-					];
-				}
 			}
 			continue;
 		}
 		const { main } = found;
 		repositories.set(main, [...(repositories.get(main) ?? []), tree]);
 	}
-	return { byMain: repositories, orphans, gone };
+	return { byMain: repositories, orphans, gone, refused };
 }
 
 /**
@@ -2235,7 +2256,7 @@ function unreadWhy(
 			: `git's entry for it in ${repository} is gone, though the repository stands`;
 	}
 	return unread === "refused"
-		? "pi won't run git there, so it can't be judged"
+		? GIT_WONT_RUN
 		: "git couldn't name its repository";
 }
 

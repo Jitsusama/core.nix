@@ -352,7 +352,7 @@ impl<S: Store> End<S> {
                 format!(
                     "{here} runs what a worker it dialled asks only where its own node puts \
                      it, and this names a folder: ask it again naming none, and it begins in \
-                     a scratch {here} keeps for its quest or for {machine}"
+                     a scratch {here} keeps for its hypha or for {machine}"
                 ),
             ))
         } else {
@@ -449,7 +449,7 @@ impl<S: Store> End<S> {
                          that made {here} said it was given: {began}"
                     ),
                     LetBy::MadeAlike => said!(
-                        "run: let {machine}, a sibling room, run for no quest of {here}'s, on its \
+                        "run: let {machine}, a sibling room, run for no hypha of {here}'s, on its \
                          word that the machine that made {here} made it too: {began}"
                     ),
                 }
@@ -554,21 +554,21 @@ impl<S: Store> End<S> {
             ));
         }
         let Some(quest) = run.quest.as_deref() else {
-            let unnamed = format!("that {machine} asked {here} a run under no quest");
-            return Err(Unrun::told("it names no quest", &unnamed));
+            let unnamed = format!("that {machine} asked {here} a run under no hypha");
+            return Err(Unrun::told("it names no hypha", &unnamed));
         };
         if !crate::share::ledger::is_quest(quest) {
-            let unnamed = format!("that {machine} asked {here} a run under what is no quest's id");
-            return Err(Unrun::told("the quest it names is no quest's id", &unnamed));
+            let unnamed = format!("that {machine} asked {here} a run under what is no hypha's id");
+            return Err(Unrun::told("the hypha it names is no hypha's id", &unnamed));
         }
         let shares = self.exchange.as_ref().map(Exchange::places);
         let places = shares.ok_or_else(|| {
             Unrun::told(
                 format!(
-                    "this link shares no quests, so {here} keeps no word of what {machine} was \
+                    "this link shares no hyphae, so {here} keeps no word of what {machine} was \
                      given"
                 ),
-                &format!("that {here} shares no quests over its link with {machine}"),
+                &format!("that {here} shares no hyphae over its link with {machine}"),
             )
         })?;
         match places.sibling_given(machine, quest) {

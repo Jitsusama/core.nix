@@ -1,4 +1,5 @@
 .pragma library
+.import "Presented.js" as Presented
 .import "Sprouting.js" as Sprouting
 
 // Start New Work in the cloud: In the Cloud, beside its In rows, starting
@@ -49,7 +50,8 @@ const NO_ANSWER = "the agents daemon isn't answering";
 // last went unoffered being `unoffered`: `{ offers, unoffered, journal }`,
 // `offers` the shapes offered, each `{ shape, hourly, currency }` with its
 // cost only where both are words, or null to keep the last; `journal` why
-// to journal, said once as each new why comes, or null. A node that can't
+// to journal, said once as each new why comes, the daemon's own words
+// quoted as a text handed and the shell's two bare, or null. A node that can't
 // take the cloud's need (offers.rs's `untaken`) offers none, so what it
 // offered before goes; any other error keeps the last.
 function heard(unoffered, answer) {
@@ -64,7 +66,8 @@ function heard(unoffered, answer) {
     const why = answer === null || answer === undefined ? NO_ANSWER
         : String(answer?.error?.message ?? "").trim() || NO_WHY;
     const offers = answer?.error?.code === "untaken" ? [] : null;
-    return { offers, unoffered: why, journal: why === unoffered ? null : why };
+    const said = why === NO_WHY || why === NO_ANSWER ? why : Presented.quoted(why);
+    return { offers, unoffered: why, journal: why === unoffered ? null : said };
 }
 
 // Whether the cloud, as last `offered` (heard's offers), offers anything to

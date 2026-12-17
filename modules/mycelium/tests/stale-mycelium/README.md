@@ -51,6 +51,14 @@ node told by it holds on either side of the lock taking the flag:
   `--recalls-with`. It names `guards` as mycelium's own is to, so a node
   built from it is told each network a machine names.
 
+And one for the shapes a machine says only where its nodes read them,
+with neither of the two files:
+
+- `reads-no-name/`: a `sense/sources/mod.rs` that holds the arm for a
+  level said as `name` only in a comment, beside an arm for a longer
+  word that opens the same, so `checks.nix` shows a machine whose
+  nodes are built from it says no branch by its name and is warned.
+
 And one for the word a machine declares only where its builds serve a
 link key's `bulk` ask, with neither of the two files:
 

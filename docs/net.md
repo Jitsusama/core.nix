@@ -115,11 +115,15 @@ alone. The yes is then said for the main that was weighed. Left alone is by
 paths: main moved no path the head moves, one it took away or renamed
 counted as moved, no file either moved names a path the other took away,
 and git merges the two with no conflict. A page both moved stops no yes
-where git merges it: a file whose name ends in `.md`, none named `AGENTS.md`
-or `SKILL.md`, which a size's ceiling judges, and none under `harness/`,
-whose suite reads and counts its pages; and not one either side renamed or
-took away. The line of the yes names each such page, and the net's round
-after the merge reads them joined. Until 17 December
+where git merges it and no build or check reads it as data: a file whose
+name ends in `.md`, and none of these. One named `AGENTS.md`,
+`AGENTS.override.md` or `CLAUDE.md` in either case, which a size's ceiling
+judges, or `SKILL.md`. One under `harness/`, whose suite reads and counts
+its pages. One with a `Cargo.toml` in a folder above it, which that crate
+may compile in or its suite read and count, every page under `mycelium/`
+among them. `docs/glossary.md`, which three checks read as data. One either
+side renamed or took away. The line of the yes names each such page, and the
+net's round after the merge reads them joined. Until 17 December
 2026 it was by what reaches the change, and a head of `mycelium/` was weighed
 again at every move of that folder; that night main moved 70 times in an
 hour, a weighing took minutes, and #13662 was weighed whole and green seven
@@ -131,8 +135,11 @@ merge-net's own files, and a main that doesn't come after the one weighed,
 are never read as leaving a head alone. Nor is a move under a weighing one
 of whose gates judged nothing of the head, which the head is told. Any head
 is weighed again where main moved a `Cargo.toml` or `Cargo.lock` in a folder
-above a file the head moves, which that file's crate is built from; a crate
-the head's reads by a path is not asked after. A head
+above a file the head moves, which that file's crate is built from, and
+where the head moves one and main moved a file under its folder; a crate
+the head's reads by a path is not asked after, and a head that moves
+`flake.nix`, `flake.lock` or a file the harness is installed from stands
+past a main that moved another file. A head
 that moves a file under `mycelium/` is weighed again where main moved a
 `Cargo.lock` under `mycelium/`, or a
 file the crate's gate is made of, which ready's gate for the crate reads
@@ -166,7 +173,9 @@ the merge is asked at the main weighed and not of what main moved since.
 For a head of `harness/`, what its suite makes of the two together is said
 of main after the merge. Such a yes is said with both mains and kept as a
 line of `through.jsonl`, a harness head's under a word of its own
-(`yes-harness`), so a red main can be laid beside the heads that stood so
+(`yes-harness`) and one that stood past a page both moved under another
+(`yes-page`, `yes-harness-page`), so a red main can be laid beside the
+heads that stood so
 (`tools/merge-net/src/ready/weighed/apart.rs`). Where main moved otherwise,
 the head is weighed again at the main that is, five times at most, and then
 told to ask again (`tools/merge-net/src/ready/stands.rs`).
@@ -272,6 +281,14 @@ A head
 that adds a line to a note, or whose own lines in a page differ from the
 earlier head's, finds no second step
 (`tools/merge-net/src/ready/writers/lent.rs`).
+
+A head lent a second step takes the lender's `needs` with it: where main
+has moved, of the change's files since the lender's base, only pages and
+notes that step is lent across, `merge-net needs` at the head answers from
+what the lender's run named as moved, evaluates nothing, and says which head
+lent it. The head's change holds no file the lender's doesn't, so no VM test
+moves with it that didn't with the lender's. Where main moved any other file
+of the change, or only a gate was lent, `needs` is asked of the head itself.
 
 changed-checks leaves to that gate the checks
 `tools/merge-net/left-to-the-gate.txt` names at the head's merge base, which

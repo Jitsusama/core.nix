@@ -64,7 +64,7 @@ pub enum Newer {
 /// carry, what renews it, and the way its asker has meanwhile.
 const ENTRIES_AS_A_SESSION: &str = "entries asked as a session; it carries them once this \
      machine's way in starts a newer build and that machine dials again; until then ask the \
-     quest of the session they are of";
+     hypha of the session they are of";
 
 /// What a link said it carries as it connected. A link runs apart from
 /// its node and may be older than it, so one that doesn't say it

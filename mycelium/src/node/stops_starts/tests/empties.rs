@@ -170,9 +170,9 @@ fn a_node_empties_by_roots_program_and_its_own_scratch_or_says_why_not_once() {
     };
     assert_eq!(hands.with(on(), Some(scratch)), (Some(with), None));
     let (with, said) = hands.with(on(), None);
-    assert_eq!(with, None, "a node that shares no quests empties nothing");
+    assert_eq!(with, None, "a node that shares no hyphae empties nothing");
     let said = said.expect("its log is told why");
-    assert!(said.contains("shares no quests"), "{said}");
+    assert!(said.contains("shares no hyphae"), "{said}");
     assert_eq!(hands.with(on(), None), (None, None), "told once");
     let untaken = || Emptying::Untaken("another user owns it".to_owned());
     let (with, said) = hands.with(untaken(), Some(scratch));

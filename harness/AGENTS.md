@@ -182,7 +182,7 @@ pnpm typecheck       # tsc over the whole project, which reports nothing
 pnpm knip            # refuses unused files, dependencies and exports
 pnpm test            # everything, about 94 s
 pnpm test:unit       # the unit project, about 26 s
-pnpm test:changed    # the tests this branch's changes reach, before a merge
+pnpm test:changed    # the tests this branch's changes reach
 pnpm test:host       # the host end to end and its engine, on the host's built pi
 bash scripts/lent-check.sh   # the whole merge gate at the commit checked out, pushed first, judged on a cloud room
 pnpm test:browser    # the browser lane, which needs a Chrome
@@ -201,9 +201,7 @@ a failing type on the spot rather than excluding its file. There
 is no CI: `pnpm check` runs before merging, on a cloud room, and
 runs `tests/package` and the tests the change touches beside
 origin's main; run
-`pnpm test` as well for a change that crosses many modules. The
-load check installs production dependencies only, as pi does from
-git.
+`pnpm test` as well for a change that crosses many modules.
 
 New library code ships with tests of observable behaviour through
 its public API, under `tests/` mirroring `lib/`. Extensions are
@@ -229,6 +227,8 @@ No head here asks this folder's owner for a yes. One on the fence,
 a guard, a token's reach, an ask of the person's, a disk sweep or
 a post in the person's name tells or asks its holder first:
 [`docs/before-the-gate.md`](./docs/before-the-gate.md).
+It says how a head lands too: its writer asks the gate's cell and
+hands the head on, and merges none from a worker machine.
 
 ## Bindings
 
@@ -252,8 +252,9 @@ rules, and where it doesn't yet.
   `skills/*/scripts/*.sh` have no shellcheck, and markdown no
   linter.
 - **Test levels:** the `unit` project, `tests/**/*.test.ts`; the
-  `process` project, the files `PROCESS_TESTS` in
-  `vitest.config.ts` names, one at a time but on a lender;
+  `process` project, each file named `*.process.test.ts` and those
+  `PROCESS_TESTS` in `vitest.config.ts` names, a list now closed,
+  one at a time but on a lender;
   `tests/screen/`, real
   pi on a terminal read back; `tests/core/browser/`, a real
   Chrome; and `tests/package/`, rules read across every file.
@@ -319,8 +320,9 @@ rules, and where it doesn't yet.
 - **After pi upgrades, restart rather than reload.** Subagents are
   pinned to the install the session started from.
 - **A test that spawns node from node goes in the `process`
-  lane**; keep its budget small enough that a starved run says so
-  in seconds.
+  lane by its name, `<name>.process.test.ts`, and in no list**;
+  keep its budget small enough that a starved run says so in
+  seconds.
 
 ## What Not to Do
 
@@ -339,9 +341,6 @@ rules, and where it doesn't yet.
   `package.json`'s `dependencies`, not in extension-local
   package.json files. Library code lives in `lib/` and
   resolves dependencies from the root `node_modules`.
-- Do not create `.md` files directly in the `skills/` root.
-- Do not introduce class hierarchies for guardians or
-  workflows. Use interfaces and composition.
 - Do not merge PR and issue guardians into a shared factory.
   They are independently motivated.
 - Do not add a shared base type for workflows. Their runtime

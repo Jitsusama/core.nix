@@ -25,6 +25,10 @@
  * where the sweep isn't told that folder, is kept as before: a run is
  * told it only where it paces its removals, as the sweeper outside
  * every host does.
+ *
+ * An ended tree pi won't run git in goes the same road, by the same
+ * move and within the same number a run (`sweep-refused-aside.ts`):
+ * what differs between the two kinds is said as an {@link UnreadKind}.
  */
 
 import { dirname } from "node:path";
@@ -76,6 +80,35 @@ export interface GoneRun {
 	left: Set<string>;
 }
 
+/**
+ * One kind of ended tree git can't read, as a run tells it from the
+ * other and says it: its words, and where its trees are written down.
+ */
+export interface UnreadKind {
+	/** Why one is kept where it stands. */
+	kept: string;
+	/** Why one past the run's number of such moves is kept. */
+	boundKept: string;
+	/** Why one was set aside. */
+	setAside: string;
+	/** Whether the tree at `path`, as the disk resolves it, is one a move can part from git. */
+	parts?(path: string): boolean;
+	/** Say one set aside in the run's outcome. */
+	aside(outcome: SweepOutcome, one: GoneAside): void;
+	/** Say one kept, beside its line among the kept. */
+	keeps?(outcome: SweepOutcome, path: string): void;
+}
+
+/** The trees whose repository is gone, as a run says them. */
+const GONE_KIND: UnreadKind = {
+	kept: GONE,
+	boundKept: goneBoundKept(GONE_ASIDE_PER_SWEEP),
+	setAside: GONE_SET_ASIDE,
+	aside: (outcome, one) => {
+		outcome.goneAside = [...(outcome.goneAside ?? []), one];
+	},
+};
+
 /** What a thrown thing says. */
 function messageOf(error: unknown): string {
 	return error instanceof Error ? error.message : String(error);
@@ -92,16 +125,39 @@ function claims(claimed: readonly string[], path: string): boolean {
 /**
  * Set aside whole each of `trees`, ended trees whose repository is
  * gone, at most {@link GONE_ASIDE_PER_SWEEP} of them, and say every one
- * in `outcome`: set aside, kept and why, or refused.
+ * in `outcome`: set aside, kept and why, or refused. Answers how many
+ * it moved, which count against the same number for a run's trees of
+ * the other kind.
  */
-export async function setGoneAside(
+export function setGoneAside(
 	deps: SweepDeps,
 	facts: ProcessFacts,
 	trees: readonly HeldTree[],
 	run: GoneRun,
 	outcome: SweepOutcome,
-): Promise<void> {
-	if (trees.length === 0) return;
+): Promise<number> {
+	return setUnreadAside(deps, facts, trees, run, outcome, GONE_KIND);
+}
+
+/**
+ * Set aside whole each of `trees`, ended trees of one `kind` that git
+ * can't read, at most `most` of them, and say every one in `outcome`
+ * as its kind does. Answers how many it moved.
+ */
+export async function setUnreadAside(
+	deps: SweepDeps,
+	facts: ProcessFacts,
+	trees: readonly HeldTree[],
+	run: GoneRun,
+	outcome: SweepOutcome,
+	kind: UnreadKind,
+	most: number = GONE_ASIDE_PER_SWEEP,
+): Promise<number> {
+	if (trees.length === 0) return 0;
+	const keep = (path: string, why: string): void => {
+		outcome.kept.push({ path, why });
+		kind.keeps?.(outcome, path);
+	};
 	const dir =
 		deps.treesDir === undefined ? undefined : resolvedPath(deps.treesDir);
 	const movable: HeldTree[] = [];
@@ -110,17 +166,18 @@ export async function setGoneAside(
 		if (
 			dir !== undefined &&
 			dirname(path) === dir &&
-			!claims(run.claimed, path)
+			!claims(run.claimed, path) &&
+			kind.parts?.(path) !== false
 		) {
 			movable.push(tree);
 		} else {
-			outcome.kept.push({ path: tree.path, why: GONE });
+			keep(tree.path, kind.kept);
 		}
 	}
-	if (movable.length === 0 || deps.treesDir === undefined) return;
+	if (movable.length === 0 || deps.treesDir === undefined) return 0;
 	// One look for them all, since each walks every process.
 	const split = await splitStranded(
-		movable.map((tree) => ({ path: tree.path, why: GONE })),
+		movable.map((tree) => ({ path: tree.path, why: kind.kept })),
 		{
 			...(deps.busyAmong === undefined
 				? {}
@@ -128,7 +185,7 @@ export async function setGoneAside(
 			...(deps.now === undefined ? {} : { now: deps.now() }),
 		},
 	);
-	outcome.kept.push(...split.kept);
+	for (const one of split.kept) keep(one.path, one.why);
 	const into = strandedDir(deps.treesDir);
 	const records = {
 		recall: () => deps.memory.recall(),
@@ -140,25 +197,24 @@ export async function setGoneAside(
 		const tree = movable.find((one) => one.path === free.path);
 		if (tree !== undefined && run.past()) {
 			leftForTheNextRun(tree, outcome, run.left);
+			kind.keeps?.(outcome, free.path);
 			continue;
 		}
-		if (moved === GONE_ASIDE_PER_SWEEP) {
-			outcome.kept.push({
-				path: free.path,
-				why: goneBoundKept(GONE_ASIDE_PER_SWEEP),
-			});
+		if (moved >= most) {
+			keep(free.path, kind.boundKept);
 			continue;
 		}
 		moved += 1;
 		try {
 			const [done] = await setAside([free], { into, records });
-			said(done, free.path, outcome);
+			said(done, free.path, outcome, kind, keep);
 		} catch (error) {
 			// Its record's lock held past the wait, or its records unreadable,
 			// keeps this tree alone, as it keeps any the sweep takes.
-			outcome.kept.push({ path: free.path, why: messageOf(error) });
+			keep(free.path, messageOf(error));
 		}
 	}
+	return moved;
 }
 
 /** Say what became of one tree in the run's outcome. */
@@ -166,13 +222,12 @@ function said(
 	done: Awaited<ReturnType<typeof setAside>>[number] | undefined,
 	path: string,
 	outcome: SweepOutcome,
+	kind: UnreadKind,
+	keep: (path: string, why: string) => void,
 ): void {
 	switch (done?.kind) {
 		case "set-aside":
-			outcome.goneAside = [
-				...(outcome.goneAside ?? []),
-				{ path, aside: done.aside, why: GONE_SET_ASIDE },
-			];
+			kind.aside(outcome, { path, aside: done.aside, why: kind.setAside });
 			return;
 		case "stuck":
 			outcome.refused.push({
@@ -181,7 +236,7 @@ function said(
 			});
 			return;
 		case "kept":
-			outcome.kept.push({ path, why: done.why });
+			keep(path, done.why);
 			return;
 		case "refused":
 			outcome.refused.push({

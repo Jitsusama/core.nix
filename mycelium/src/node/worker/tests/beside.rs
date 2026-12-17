@@ -731,7 +731,7 @@ async fn a_document_is_read_from_a_machine_beside_as_its_record_is() {
     assert_eq!(
         read.await.expect("the reader's run"),
         json!({"Err": format!(
-            "{}{NOR_BESIDE}tern (tern answered another quest or document than was asked)",
+            "{}{NOR_BESIDE}tern (tern answered another hypha or document than was asked)",
             unlinked(BOTH)
         )}),
         "a record alone is no answer where a document was asked"

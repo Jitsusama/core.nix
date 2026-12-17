@@ -863,7 +863,10 @@ place: its command is `trial`, its guide `modules/trial/README.md`, and the
 | item | one piece of real material every arm is given, such as a session and a line of the person's, saying where it came from | | `items/<item>/item.toml` |
 | scenario | the kind of work an item is, by which items are tabled together | | an item's `scenario` |
 | rung | one of several asks of one context, from a line to a report, by which one context's answers are read side by side | | an item's `rung` |
+| cut | of an item whose piece no model makes: each arm's is taken from its piece of another item, as a reply's first paragraph, and read as a rung of its own | | an item's `cut_from`, `cut` |
 | piece | what an arm made of an item on one repeat, or what was really written at the time | | `records/pieces/` |
+| group | arms read side by side; a trial that names its groups lets an arm stand in several, so an arm added later is read in one of its own | | `[groups]`, an arm's `group` |
+| next turn | of an arm made from another's piece: its instruction put to the call that wrote the piece, which holds everything that call held | | an arm's `next_turn` |
 | repeat | one more piece of an item by the same arm, to see how far an arm differs from itself | | `repeats` |
 | measure | one thing read of every piece: counts, a quiz, a panel, truth or tests | | `[[measure]]` |
 | maker | who made a model, by which a reader is kept from judging its own maker's piece | | a model's `maker` |
@@ -890,6 +893,9 @@ place: its command is `trial`, its guide `modules/trial/README.md`, and the
 | good enough | of a piece that meets the least a trial says will do, by one of its measures, so that what such a piece costs can be said | | `[good_enough]` |
 | publish | to copy out of a trial only its report and its declaration, refusing a run of words copied from its private material | | `trial publish`, `public` |
 | settled | of a lead the items bear out: a panel's by a sign test over items that clears a coin, a share's by intervals that don't meet, and never where the result is thin | | the report's `settled` |
+| warm turn | what a piece made by one call would cost as an ordinary turn of a session under way: all it was sent read from the cache, its answer as output | | the report's `usd_warm` |
+| adopt | to take records another program laid in a trial's folder as the trial's own, each told what it was read from, asking no model | | `trial adopt` |
+| kept trial | a trial held whole in the repository to be run again when a model arrives, its private material outside it | | `modules/trial/kept/` |
 | argued | of a rule a trial left, with its reason in the file, which every report prints | waived | a measure's `[argued]` |
 | thin | of a result resting on too little to act on, said with why: few items, an interval that takes in an even split, readers split | | a table's `thin` |
 

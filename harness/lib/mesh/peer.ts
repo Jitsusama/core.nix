@@ -207,8 +207,7 @@ export interface Peer {
 	readonly stewardClash?: readonly string[];
 	/**
 	 * The address of the orchestration its quest heads, whether this
-	 * session plays the role or another on the quest does; a hub from use
-	 * above it would be a second voice over that work.
+	 * session plays the role or another on the quest does.
 	 */
 	readonly questHeads?: string;
 	/**

@@ -6,8 +6,8 @@
 # passed over, and none goes that nobody named; each is judged
 # again before the giving and before the asking; they count one each
 # toward the carries out at once, and a quest of more than that goes
-# with none other out; those asked after the others wait for the
-# others' carries to come in; a carry the node made in part has those
+# with none other out; those asked after the others wait for no
+# carry of the others to come in; a carry the node made in part has those
 # it took read back and the rest asked as the run next goes round;
 # and a carry whose answer names an address nobody asked stops the
 # asking. How one session is moved is held in empties-a-machine.sh.
@@ -215,8 +215,8 @@ before its asking" "$case"
 says "passes over tern: its quest has other sessions on kestrel than it had, read again \
 before its asking" "$case"
 
-# Those asked after the others, as one of them is, are asked once the
-# others' carries came in.
+# Those asked after the others, as one of them is, are asked while a
+# carry of the others is out, where no more are out than may be.
 case="a quest asked after the others"
 fresh
 lately=$(date -u -d '1 hour ago' +%Y-%m-%dT%H:%M:%SZ)
@@ -228,7 +228,7 @@ ends 0 "$case"
 ordered "share Q-A carry Q-A share Q-ONE carry Q-ONE" "$case"
 closes "asks skiff and tern after the others, as one of them is: the person spoke to it \
 inside a day" "$case"
-before "moved auk to osprey" "gives Q-ONE to osprey for skiff and tern" "$case"
+before "asks the carry of skiff and tern to osprey" "moved auk to osprey" "$case"
 closes "moved 3, 3 $moved_all" "$case"
 
 # Each session counts toward the carries out at once: two of a quest

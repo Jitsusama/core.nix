@@ -59,7 +59,7 @@ For each session: `mycelium share QUEST --to MACHINE
 --for-a-session --wait` gives the quest to the landing machine, `mycelium
 carry QUEST --to MACHINE --why WORDS` asks the carry, which costs the
 session no turn, and `mycelium sessions -o json` is read each second for
-two minutes, then each five seconds,
+two minutes, then each five seconds, once a look for every carry out,
 until the session stands on the landing machine and on no other. Where a
 folder of arrivals is named, the arrival's file must say it came whole, in a
 file written since the carry was asked. The landing machine writes that file
@@ -229,7 +229,8 @@ between. A release is decided from that file, runs later.
   spoke to inside a day, one whose word of when can't be read and, asked
   for every session, one they wrote in that says no time, since only a
   newer build says when, are asked after the others each time round, said
-  once with which it is.
+  once with which it is. One so asked waits for no carry of the others to
+  come in: it is asked as soon as one more carry may be out.
 - **Named a file of whom the person typed to, it reads that alone.**
   `--typed-to FILE` names a file whose first line is the second it was
   read from the person's keys, a time in UTC, and whose every line after

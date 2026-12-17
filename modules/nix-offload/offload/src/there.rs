@@ -3537,7 +3537,9 @@ const ELSEWHERE: [&str; 6] = [
 /// A run sent from a fenced session reads a tree the fence lets it write,
 /// so nothing in it may start a program or reach outside it: no hook,
 /// such as the reference transaction `update-ref` runs, no file system
-/// monitor, which a diff would start, no replaced object and none from a
+/// monitor, which a diff would start, no program to check a signature,
+/// which a `log` or a `show` runs for a signed commit where its config
+/// asks every signature shown, no replaced object and none from a
 /// caller's alternates. Nor is a missing object fetched: a partial clone's
 /// promisor remote, which the tree's config names, would run its transport
 /// as the person.
@@ -3615,6 +3617,8 @@ fn git_asked(
             "core.hooksPath=/dev/null",
             "-c",
             "core.fsmonitor=false",
+            "-c",
+            "log.showSignature=false",
         ])
         .arg("-C")
         .arg(top)

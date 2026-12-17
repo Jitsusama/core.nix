@@ -1,7 +1,8 @@
 """A trial's run: every record it wants, which are made, and the making of the rest.
 
-A trial wants a piece of each item from each arm for each repeat, a key for each item of each
-quiz, and each measure's readings of those pieces. Each is one step with a place under
+A trial wants a piece of each item from each arm that makes its rung, for each repeat, a key
+for each item a quiz reads, and each measure's readings of those pieces: a group is read on
+an item only where every arm of it makes one. Each is one step with a place under
 `records/` and the records it needs first. A record stands when it is there and was read from
 what it needs as that now lies: each keeps the hash of every record it was made from, so a
 reading of a piece or key since made again counts for nothing and is owed anew. A run makes
@@ -33,7 +34,7 @@ import trial_records as records
 import trial_session as session
 from trial_folder import REAL
 from trial_makes import Made, Of
-from trial_says import INTERRUPTED, MARK, TRY_AGAIN, FailedError, note
+from trial_says import FAILED, INTERRUPTED, MARK, TRY_AGAIN, FailedError, note
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -68,6 +69,10 @@ class Step:
     measure: str = ""
     arm: str = ""
     item: str = ""
+    # The group whose pieces it reads side by side, for a panel's reading.
+    group: str = ""
+    # Made by asking no model and running nothing, as a piece cut from another is.
+    free: bool = False
     # A session or a test run, which waits its turn in the queue.
     heavy: bool = False
     # The most dollars it may spend once started, for a session: its own cap.
@@ -112,15 +117,27 @@ def _piece_path(trial: Trial, item: str, arm: str, repeat: int) -> tuple[Path, .
 def _pieces(trial: Trial) -> list[Step]:
     """Give a step for each arm's piece of each item, for each repeat."""
     steps = []
-    for item in trial.items:
+    for item, held in trial.items.items():
         for arm in trial.arms.values():
+            if not trial.makes(arm.name, item):
+                continue
             for repeat in range(1, trial.repeats + 1):
                 of = Of(item, arm.name, repeat)
+                path = records.piece(trial.records, item, arm.name, repeat)
+                label = f"piece {item} {arm.name} {repeat}"
+                if held.cut_from:
+                    # Cut from the arm's own piece of another item, by no model.
+                    needs = _piece_path(trial, held.cut_from, arm.name, repeat)
+                    make = partial(makes.cut, trial, of)
+                    steps.append(
+                        Step("piece", label, path, needs, make, arm=arm.name, item=item, free=True)
+                    )
+                    continue
                 steps.append(
                     Step(
                         "piece",
-                        f"piece {item} {arm.name} {repeat}",
-                        records.piece(trial.records, item, arm.name, repeat),
+                        label,
+                        path,
                         _piece_path(trial, item, arm.source, repeat) if arm.source else (),
                         partial(session.piece if arm.session else makes.piece, trial, of),
                         arm=arm.name,
@@ -136,6 +153,8 @@ def _keys(trial: Trial, measure: Measure) -> list[Step]:
     """Give a quiz's steps for its keys: each model's draft of an item's, then the merged one."""
     steps = []
     for item in trial.items:
+        if not trial.covers(measure, item):
+            continue
         drafts = []
         for name in measure.drafted_by:
             path = records.draft(trial.records, measure.name, item, name)
@@ -173,6 +192,8 @@ def _alone(trial: Trial, measure: Measure) -> list[Step]:
         key = (records.key(trial.records, measure.name, item),) if measure.kind == "quiz" else ()
         arms = [*trial.arms, *([REAL] if trial.items[item].real else [])]
         for arm in arms:
+            if not trial.measured(measure, arm, item):
+                continue
             for repeat in range(1, (1 if arm == REAL else trial.repeats) + 1):
                 for reader in measure.readers:
                     # A reading the report would leave out is never made, so never paid for.
@@ -199,6 +220,8 @@ def _panels(trial: Trial, measure: Measure) -> list[Step]:
     steps = []
     for item in trial.items:
         for group in trial.groups():
+            if not (trial.covers(measure, item, group) and trial.read_on(group, item)):
+                continue
             arms = trial.candidates(group, item)
             for repeat in range(1, trial.repeats + 1):
                 needs = tuple(
@@ -218,6 +241,7 @@ def _panels(trial: Trial, measure: Measure) -> list[Step]:
                                 partial(makes.panel, trial, measure, of),
                                 measure=measure.name,
                                 item=item,
+                                group=group,
                             )
                         )
     return steps
@@ -239,7 +263,7 @@ def _scored(trial: Trial, measure: Measure) -> list[Step]:
         )
         for item in trial.items
         for arm in trial.arms.values()
-        if arm.session
+        if arm.session and trial.measured(measure, arm.name, item)
         for repeat in range(1, trial.repeats + 1)
     ]
 
@@ -261,11 +285,20 @@ def steps(trial: Trial) -> list[Step]:
 
 @dataclass(frozen=True)
 class Only:
-    """What a run is narrowed to: one measure's readings, one arm's pieces, one item."""
+    """What a run is narrowed to: one measure's readings, one arm's pieces, one item, one group.
+
+    A group narrows it to what that group's tables rest on: its arms' pieces of the items
+    it is read on, those items' keys, each reading of one of its arms' pieces alone, and
+    its own panel readings.
+    """
 
     measure: str = ""
     arm: str = ""
     item: str = ""
+    group: str = ""
+    # The arms of the group named, and the items it is read on.
+    arms: frozenset[str] = frozenset()
+    items: frozenset[str] = frozenset()
 
     def takes(self, step: Step) -> bool:
         """Say whether a step is within what the run is narrowed to."""
@@ -273,7 +306,26 @@ class Only:
             return False
         if self.arm and step.stage == "piece" and step.arm != self.arm:
             return False
+        if self.group and not self._of_group(step):
+            return False
         return not (self.measure and step.stage != "piece" and step.measure != self.measure)
+
+    def _of_group(self, step: Step) -> bool:
+        """Say whether a step is one the group's tables rest on."""
+        if step.item not in self.items:
+            return False
+        if step.group:
+            return step.group == self.group
+        return not step.arm or step.arm in self.arms or step.arm == REAL
+
+
+def only(trial: Trial, measure: str = "", arm: str = "", item: str = "", group: str = "") -> Only:
+    """Give what a run is narrowed to, with a group's arms and the items it is read on."""
+    own = trial.groups()[group] if group else []
+    # An arm made from another's piece rests on that arm's, whether or not it is of the group.
+    arms = frozenset({*own, *(trial.arms[name].source for name in own)} - {""})
+    items = frozenset(name for name in trial.items if group and trial.read_on(group, name))
+    return Only(measure, arm, item, group, arms, items)
 
 
 def declared_sha(trial: Trial) -> str:
@@ -545,6 +597,18 @@ def run(trial: Trial, only: Only, usd_most: float) -> Tally:
     every = steps(trial)
     made = stands(every, trial.records)
     left = [step for step in every if only.takes(step) and step.path not in made]
+    takes = _adoptable(every, made)
+    untold = [step for step in left if step.path in takes and _untold(step)]
+    if untold:
+        # Made here, each would be paid for again and written over what was brought in.
+        os.close(lock)
+        raise FailedError(
+            FAILED,
+            f"{len(untold)} records another program laid don't say what they were read from",
+            "a run would pay for each again and write over it",
+            f"trial adopt {trial.folder}",
+        )
+    _waiting_set_aside(trial, [step for step in every if step.path not in made | takes])
     if any(step.heavy for step in left):
         session.owned(trial.heavy.work)
     for sent in (signal.SIGTERM, signal.SIGHUP):
@@ -576,6 +640,93 @@ def run(trial: Trial, only: Only, usd_most: float) -> Tally:
             pool.shutdown(wait=True, cancel_futures=True)
         os.close(lock)
     return going.closed()
+
+
+def _untold(step: Step) -> bool:
+    """Say whether a step's record lies there without saying what it was read from."""
+    return "read" not in (records.read(step.path) or {"read": 0})
+
+
+def _waiting_set_aside(trial: Trial, unmade: list[Step]) -> None:
+    """Set aside each record another program laid that adopt can't take, and say how many.
+
+    What such a record was read from was never brought in. Left where it lies, it would be
+    taken later as a reading of the piece a run makes anew, which it never was.
+    """
+    waiting = [step for step in unmade if _untold(step)]
+    for step in waiting:
+        why = "what it was read from was never brought in"
+        records.set_aside(trial.records, step.path, {**(records.read(step.path) or {}), "why": why})
+        step.path.unlink()
+    if waiting:
+        note(
+            f"{len(waiting)} records another program laid rest on records that were never "
+            "brought in, so each is set aside and made again"
+        )
+
+
+def _adoptable(every: list[Step], made: set[Path]) -> set[Path]:
+    """Give the records adopt would take or cut as the folder lies, each resting on the last."""
+    reach = set(made)
+    moved = True
+    while moved:
+        moved = False
+        for step in every:
+            if step.path in reach or not all(need in reach for need in step.needs):
+                continue
+            held = records.read(step.path)
+            if "read" not in held if held is not None else step.free:
+                reach.add(step.path)
+                moved = True
+    return reach - made
+
+
+def adopt(trial: Trial) -> dict[str, int]:
+    """Take records another program laid in the trial's folder as the trial's own.
+
+    A record made elsewhere, as by the script a trial was first run with, lies where a
+    step wants it and says nothing of what it was read from, so it would count as stale.
+    Each such record whose needs stand is told what it was read from, as they now lie, in
+    the order they rest on each other; a piece that is cut from another is made, since
+    that asks nothing. A record that already says what it was read from is never told
+    again: one read from a piece since remade stays stale. What a record holds is taken
+    on trust, as the folder is.
+    """
+    lock = _alone_here(trial)
+    try:
+        every = steps(trial)
+        made = stands(every, trial.records)
+        hashes: dict[Path, str] = {}
+        told = {"adopted": 0, "cut": 0, "waiting": 0}
+        tried: set[Path] = set()
+        moved = True
+        while moved:
+            moved = False
+            for step in every:
+                ready = all(need in made for need in step.needs)
+                if step.path in made or step.path in tried or not ready:
+                    continue
+                held = records.read(step.path)
+                if held is not None and "read" not in held:
+                    read = _read_from(step.needs, trial.records, hashes)
+                    records.write(step.path, {**held, "read": read, "adopted": records.now()})
+                    told["adopted"] += 1
+                elif held is None and step.free:
+                    tried.add(step.path)
+                    if not _one(trial, step)[0]:
+                        continue
+                    told["cut"] += 1
+                else:
+                    continue
+                made.add(step.path)
+                moved = True
+        if told["adopted"]:
+            _freeze(trial)
+        # What lies there untold because a record it rests on doesn't stand.
+        told["waiting"] = sum(1 for step in every if step.path not in made and _untold(step))
+    finally:
+        os.close(lock)
+    return told
 
 
 def standing(trial: Trial) -> dict[str, dict[str, float]]:

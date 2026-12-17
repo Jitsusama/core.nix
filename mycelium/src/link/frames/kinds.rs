@@ -14,6 +14,7 @@ use crate::link::{before, path_read, ways};
 use crate::record::Returning;
 use crate::run::fed::Feed;
 use crate::share::exchange::Say;
+use crate::wire::relayed_ended::HoldEnded;
 use crate::wire::{Entered, Ran, Reply, Run, Start};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -196,6 +197,15 @@ pub enum Frame {
         /// refuses for itself.
         #[serde(deserialize_with = "crate::heard::word")]
         arrangement: Value,
+    },
+    /// How holds that the other end's machine's relayed starts began
+    /// on this end's machine ended, as this end's node's book of
+    /// starts says them, for the other end's node, which counted the
+    /// starts. It is owed only an end whose hello says `ended_here`
+    /// ([`Hello::ended_here`]).
+    EndedHere {
+        /// How each hold ended, 64 at the most.
+        ended: Vec<HoldEnded>,
     },
     /// Something said about shared quests.
     Share(Say),

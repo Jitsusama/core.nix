@@ -72,6 +72,7 @@ pub(super) fn awaited(frame: &Frame) -> bool {
         | Frame::Replies(_)
         | Frame::Hands(_)
         | Frame::Arrangement { .. }
+        | Frame::EndedHere { .. }
         | Frame::Ways { .. }
         | Frame::Watched { .. }
         | Frame::Follow { .. }
@@ -145,6 +146,7 @@ pub(in crate::link) const fn heard_ahead(frame: &Frame) -> bool {
         | Frame::Replies(_)
         | Frame::Ran { .. }
         | Frame::Arrangement { .. }
+        | Frame::EndedHere { .. }
         | Frame::Taken { .. }
         | Frame::Feed { .. }
         | Frame::FeedTaken { .. }

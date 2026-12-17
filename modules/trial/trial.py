@@ -3,6 +3,7 @@
     trial new DIR       lay down a trial's folder to fill in
     trial check DIR     say what is wrong with it and what a run would make, starting nothing
     trial run DIR       make every piece, key and reading still missing
+    trial adopt DIR     take records another program laid there as the trial's own
     trial status DIR    how much is made, set aside and spent
     trial report DIR    the tables, as text, Markdown or JSON
     trial export DIR    lay a blind set of pairs out for the person to pick from
@@ -11,7 +12,8 @@
 
 README.md beside this file draws the folder and the records; SKILL.md teaches a session to
 design a trial that isn't fooled. The files beside this one are its parts: trial_folder reads
-the declaration and holds it to the rules, with trial_work for what a session needs; trial_ask
+the declaration and holds it to the rules, trial_held holds its files to each other, with
+trial_work for what a session needs; trial_ask
 makes one call to a model, trial_makes says what is asked and reads the answers,
 trial_session runs a whole session in a fresh tree and scores what it left, trial_queue
 gives heavy work its turn on the machine, trial_run works out what is owed and makes it,
@@ -33,6 +35,7 @@ from typing import TYPE_CHECKING
 
 import trial_best as best
 import trial_folder as folder
+import trial_held as held
 import trial_person as person
 import trial_publish as publishing
 import trial_report as report
@@ -83,6 +86,7 @@ ROOT = Command(
                 Option("--measure", "MEASURE", "Make only this measure's keys and readings"),
                 Option("--arm", "ARM", "Make only this arm's pieces"),
                 Option("--item", "ITEM", "Make only what is of this item"),
+                Option("--group", "GROUP", "Make only what this group's tables rest on"),
                 Option("--usd-most", "USD", "Start nothing more once this run has spent it"),
                 Option("--dry-run", "", "Say what would be made, and make nothing"),
             ),
@@ -90,7 +94,15 @@ ROOT = Command(
                 ("trial run replies --dry-run", "What a run would make"),
                 ("trial run replies", "Make it; again fills what failed"),
                 ("trial run replies --measure panel", "One measure's readings"),
+                ("trial run replies --group new-model", "One group's pieces and readings"),
             ),
+        ),
+        Command(
+            "adopt",
+            "Take records another program laid there as the trial's own",
+            arguments=(DIR,),
+            options=(MODELS,),
+            examples=(("trial adopt replies", "After an importer has laid its records"),),
         ),
         Command(
             "status",
@@ -103,9 +115,15 @@ ROOT = Command(
             "report",
             "The tables a trial's records give, each with what it rests on",
             arguments=(DIR,),
-            options=(MODELS,),
+            options=(
+                MODELS,
+                Option("--rung", "RUNG", "Draw only this rung's tables"),
+                Option("--group", "GROUP", "Draw only this group's tables"),
+                Option("--measure", "MEASURE", "Draw only this measure's tables"),
+            ),
             examples=(
                 ("trial report replies", "Tables to read"),
+                ("trial report replies --rung status --group guided", "One cell's"),
                 ("trial report replies --format markdown", "Tables to quote"),
                 ("trial report replies --json", "Rows as facts, for a script"),
             ),
@@ -119,10 +137,14 @@ ROOT = Command(
                 PANEL,
                 Option("--into", "OUT", "The folder to lay the set in, not there yet"),
                 Option("--pairs", "COUNT", f"How many pairs to draw (default {person.PAIRS})"),
+                Option("--group", "GROUP", "Draw only from this group's pieces"),
+                Option("--rung", "RUNG", "Draw only from this rung's items"),
+                Option("--arms", "ARMS", "Draw only from these arms' pieces, comma-separated"),
             ),
             examples=(
                 ("trial export replies --into picks", "A page a pair, a list to fill"),
                 ("trial export replies --into picks --pairs 12", "A shorter sitting"),
+                ("trial export replies --into picks --rung status", "One rung's pairs"),
             ),
         ),
         Command(
@@ -160,7 +182,7 @@ ROOT = Command(
 def _trial(asked: says.Asked) -> folder.Trial:
     """Read the trial a line names."""
     # Named whole, since a script the trial runs is run from another folder than this one.
-    return folder.read(Path(asked.arguments[0]).resolve(), asked.options.get("--models"))
+    return held.read(Path(asked.arguments[0]).resolve(), asked.options.get("--models"))
 
 
 def _answer(asked: says.Asked, held: dict[str, object], lines: list[str]) -> None:
@@ -208,17 +230,34 @@ def _owed_lines(rows: list[dict[str, object]]) -> list[str]:
     ]
 
 
+def _group_lines(trial: folder.Trial) -> list[str]:
+    """Say each group with its arms and the rungs it is read on, where the trial has several."""
+    groups = trial.groups()
+    if len(groups) == 1 and not any(arm.rungs for arm in trial.arms.values()):
+        return []
+    lines = []
+    for group, arms in groups.items():
+        rungs = dict.fromkeys(
+            item.rung or "every item"
+            for item in trial.items.values()
+            if trial.read_on(group, item.name)
+        )
+        read = f"read on {', '.join(rungs)}" if rungs else "read nowhere"
+        lines.append(f"group: {group} is {', '.join(arms)}, {read}")
+    return lines
+
+
 def check(asked: says.Asked) -> int:
     """Say whether a trial's folder is sound, what it argued and what a run would make."""
     try:
         trial = _trial(asked)
-    except folder.UnsoundError as unsound:
-        held: dict[str, object] = {
+    except held.UnsoundError as unsound:
+        found: dict[str, object] = {
             "schema": "trial.check/1",
             "sound": False,
             "problems": unsound.problems,
         }
-        _answer(asked, held, unsound.problems)
+        _answer(asked, found, unsound.problems)
         raise
     rows = _owed(trial, run.Only())
     unset = trial.keys_unset()
@@ -233,13 +272,14 @@ def check(asked: says.Asked) -> int:
     lines = [
         sound,
         *_owed_lines(rows),
+        *_group_lines(trial),
         *(f"asks: {said}" for said in trial.endpoints()),
         *(f"maker: {maker} made {', '.join(names)}" for maker, names in makers.items()),
         *(f"note: {name} holds no key here, so a run would be refused" for name in unset),
         *(f"argued: {where}: {rule}, because {why}" for rule, where, why in trial.argued),
         *(f"note: {said}" for said in trial.notes()),
     ]
-    held = {
+    found = {
         "schema": "trial.check/1",
         "sound": True,
         "problems": [],
@@ -250,7 +290,7 @@ def check(asked: says.Asked) -> int:
         "keys_unset": unset,
         "stages": rows,
     }
-    _answer(asked, held, lines)
+    _answer(asked, found, lines)
     return says.DONE
 
 
@@ -268,22 +308,11 @@ def _usd(said: str) -> float:
 def run_it(asked: says.Asked) -> int:
     """Make what a trial still lacks, saying each record as it's made and summing up."""
     trial = _trial(asked)
-    only = run.Only(
-        asked.options.get("--measure", ""),
-        asked.options.get("--arm", ""),
-        asked.options.get("--item", ""),
-    )
-    for said, known, kind in (
-        (only.measure, trial.measures, "measure"),
-        (only.arm, trial.arms, "arm"),
-        (only.item, trial.items, "item"),
-    ):
-        if said and said not in known:
-            says.fail(
-                says.NOT_FOUND,
-                f"the trial has no {kind} called {said}",
-                f"it has {', '.join(known)}",
-            )
+    named = {
+        kind: asked.options.get(f"--{kind}", "") for kind in ("measure", "arm", "item", "group")
+    }
+    _known(trial, named)
+    only = run.only(trial, **named)
     if "--dry-run" in asked.options:
         rows = _owed(trial, only)
         _answer(
@@ -328,6 +357,22 @@ def run_it(asked: says.Asked) -> int:
     return says.TRY_AGAIN if tally.held else says.DONE
 
 
+def adopt(asked: says.Asked) -> int:
+    """Take records laid by another program as the trial's own, and say how many."""
+    trial = _trial(asked)
+    told = run.adopt(trial)
+    waiting = (
+        f"; {told['waiting']} more lie there untold, since a record each rests on doesn't stand"
+        if told["waiting"]
+        else ""
+    )
+    says.note(
+        f"\n{told['adopted']} records adopted, {told['cut']} pieces cut from another's{waiting}"
+    )
+    _answer(asked, {"schema": "trial.adopt/1", **told}, [str(told["adopted"])])
+    return says.DONE
+
+
 def status(asked: says.Asked) -> int:
     """Say how much of a trial is made and what it has spent."""
     trial = _trial(asked)
@@ -341,19 +386,37 @@ def status(asked: says.Asked) -> int:
     return says.DONE
 
 
-def _reported(trial: folder.Trial, form: str) -> str:
-    """Give a trial's whole report in one form: every measure's tables, then what they add up to.
+def _known(trial: folder.Trial, named: dict[str, str]) -> None:
+    """Refuse a measure, arm, item, group or rung a line names that the trial doesn't have."""
+    have: dict[str, list[str]] = {
+        "measure": list(trial.measures),
+        "arm": list(trial.arms),
+        "item": list(trial.items),
+        "group": list(trial.groups()),
+        "rung": sorted({item.rung for item in trial.items.values()} - {""}),
+    }
+    for kind, said in named.items():
+        if said and said not in have[kind]:
+            says.fail(
+                says.NOT_FOUND,
+                f"the trial has no {kind} called {said}",
+                f"it has {', '.join(have[kind]) or 'none'}",
+            )
+
+
+def _reported(trial: folder.Trial, form: str, only: report.Narrowed) -> str:
+    """Give a trial's report in one form: every measure's tables, then what they add up to.
 
     What good enough costs, who leads and what the person picked go before the spend, which
     closes every report.
     """
-    return _formed(trial, _drawn(trial), form)
+    return _formed(trial, _drawn(trial, only), form)
 
 
-def _drawn(trial: folder.Trial) -> list[report.Drawn]:
-    """Draw every table of a trial's report, once, from the records as they stand."""
-    drawn = report.tables(trial)
-    drawn[-1:-1] = [*best.tables(trial), *person.tables(trial)]
+def _drawn(trial: folder.Trial, only: report.Narrowed | None = None) -> list[report.Drawn]:
+    """Draw the tables of a trial's report, once, from the records as they stand."""
+    drawn = report.tables(trial, only)
+    drawn[-1:-1] = [*best.tables(trial, only), *person.tables(trial, only)]
     return drawn
 
 
@@ -368,8 +431,15 @@ def _formed(trial: folder.Trial, drawn: list[report.Drawn], form: str) -> str:
 
 
 def report_it(asked: says.Asked) -> int:
-    """Draw every table a trial's records give."""
-    print(_reported(_trial(asked), asked.form))
+    """Draw every table a trial's records give, or those of one rung, group or measure."""
+    trial = _trial(asked)
+    named = {
+        "rung": asked.options.get("--rung", ""),
+        "group": asked.options.get("--group", ""),
+        "measure": asked.options.get("--measure", ""),
+    }
+    _known(trial, named)
+    print(_reported(trial, asked.form, report.Narrowed(**named)))
     return says.DONE
 
 
@@ -394,7 +464,13 @@ def export(asked: says.Asked) -> int:
         says.fail(says.USAGE, f"--pairs takes no {said}", "it takes a count of pairs, as 24")
     into = _into(asked)
     measure = person.measure_of(trial, asked.options.get("--measure", ""))
-    laid = person.export(trial, measure, into, int(said))
+    arms = tuple(name for name in asked.options.get("--arms", "").split(",") if name)
+    within = person.Within(asked.options.get("--group", ""), asked.options.get("--rung", ""), arms)
+    _known(trial, {"group": within.group, "rung": within.rung})
+    for arm in arms:
+        # The piece really written at the time may be asked for by the name it is read under.
+        _known(trial, {"arm": "" if arm == folder.REAL else arm})
+    laid = person.export(trial, measure, into, int(said), within)
     for name in laid:
         says.note(f"laid {into / name}")
     says.note(
@@ -455,6 +531,7 @@ LEAVES: dict[str, Callable[[says.Asked], int]] = {
     "new": new,
     "check": check,
     "run": run_it,
+    "adopt": adopt,
     "status": status,
     "report": report_it,
     "export": export,
