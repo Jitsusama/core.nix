@@ -261,8 +261,8 @@ Singleton {
     }
 
     // Joel's word on each to-do a session on another machine says, by its
-    // key: { how, raised, steady, at }, the saying it was given on and
-    // when (WaitingAfar.js), and when the daemon's were first ever heard
+    // key: { how, raised, steady, done, at }, the saying it was given on
+    // and when (WaitingAfar.js), and when the daemon's were first ever heard
     // whole here, null until they are. Both are kept in waiting-afar.json.
     property var afarWords: ({})
     property var afarHeard: null
@@ -365,17 +365,14 @@ Singleton {
         unkept(one.item, one.how);
     }
 
-    // Weighs his words against what the daemon tells now: one whose
-    // to-do is another saying is let go, one told no longer is marked,
-    // each word the daemon doesn't say is asked of it, and the journal
-    // is told what moved.
+    // Weighs his words against what the daemon tells now: one told no
+    // longer is marked, each word the daemon doesn't say is asked of it,
+    // and the journal is told what moved. A word that holds no longer is
+    // kept, since its row says what it is back under.
     function afarTend() {
         if (!afarRemembered)
             return;
         const tended = Afar.tended(afarWords, afar, afarNow, Date.now());
-        for (const one of tended.returned)
-            console.info(`waiting: a to-do of ${Afar.sayer(one.item)} waits again, raised anew`
-                + ` or said in other words than the person's ${afarSaid(one.how)} was given on`);
         for (const one of tended.left.filter(left => left.how === "done"))
             console.info("waiting: a to-do the person said done left the to-do daemon's list "
                 + `${(one.after / 1000).toFixed(1)} s after their word`);

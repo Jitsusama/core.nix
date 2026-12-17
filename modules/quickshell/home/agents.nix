@@ -44,6 +44,7 @@
   "WaitingOnYou.qml"
   "Waiting.js"
   "WaitingAfar.js"
+  "WaitingWord.js"
   "WantRaisings.js"
   "WantSums.js"
   "WantsLeft.js"

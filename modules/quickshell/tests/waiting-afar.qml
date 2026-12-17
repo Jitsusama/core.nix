@@ -144,13 +144,14 @@ QtObject {
             [Afar.stands(done[item.far.key], carried),
                 Afar.weighed(none, [], [carried], done)], [true, none]);
         // It holds to what the to-do asks of him and to nothing else it
-        // says, as the folder's does (Waiting.js's asksOtherwise): its
+        // says, as the folder's does (WaitingWord.js): its
         // session's count moves each time it says the to-do, so only when
         // it was first raised tells one raised anew.
         const otherWords = servedOf([record("sign", { said: 4, why: "Nobody else may.",
             when: "tonight", minutes: 9, detail: "More.", window: "π - Signs" })])[0];
         expect("said again in other words that ask the same, his word stands and the row is away",
-            [Afar.stands(done[item.far.key], otherWords), Afar.stands(put[item.far.key], otherWords),
+            [Afar.stands(done[item.far.key], otherWords),
+                Afar.stands(put[item.far.key], otherWords),
                 Afar.weighed(none, [], [otherWords], done),
                 Afar.weighed(none, [], [otherWords], put).later.map(one => one.putOff)],
             [true, true, none, [true]]);
