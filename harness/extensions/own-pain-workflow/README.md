@@ -178,7 +178,12 @@ whose call is the one that makes it so is told within its run, in a
 message that starts no turn: the count, the newest of the lines behind
 it, and the one thing to do, which is to put the pain to the network
 with `mesh_send` to `need`, as a question, with the pain's signature
-in the text. The session writes the need itself, since it holds the
+in the text and, after it, when the pain was last met, as
+`pain-3f0c9a1b2d met 2026-12-17T14:02Z`. The mesh reads that time
+where a hypha that has ended holds the signature: a pain met on a
+later day than the hypha was last written goes its way as a new
+need, and one this machine still counts from before stays held. The
+session writes the need itself, since it holds the
 refusal whole and a need is routed by words of the work, which no
 rule can choose.
 
@@ -276,7 +281,9 @@ send; on a machine whose mesh is from before that answer, the need
 still reaches the cell that holds it. A held pain is quiet for its
 week whether or not the hypha's mend held, and whether or not a cell
 is on the hypha: one sore again after its hypha ended is said apart
-in the day and told to nobody. A hypha holds a pain by its summary's
+in the day and told to nobody where the mesh can't tell it hurt
+since, as on the day the hypha ended, or where another machine's
+node answers for the hypha. A hypha holds a pain by its summary's
 words alone, so a cell that lists a pain's signature there for any
 reason is answered as its holder to every machine. The mesh reads the first signature of
 a need, so a second pain named in the same need is neither held nor

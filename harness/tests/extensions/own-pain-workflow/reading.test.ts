@@ -82,7 +82,7 @@ describe("the seeded case", () => {
 				"  12:00Z  d  ⊘ This pull request body is",
 				"  12:00Z  e  ⊘ This pull request body is",
 				"",
-				`So that a cell mends the cause rather than each session paying for it again, put it to the network now, once, and then carry on with your own work: mesh_send with \`to\` need, \`intent\` question and \`about\` saying in a few words of the work what refused and what it holds to. In the text say what was asked for, what it answered and how often, as above; ask whether the cell takes it; and keep the line \`${BODY_SIGN}\` in it, by which this count knows the pain was put. If it comes back saying «So a cell was started for it», or that a hypha holds this pain already, that is its answer, which this count keeps: put it to the network no more. If it comes back «Not sent» any other way, ask again when its answer says to, or else once more with other words in \`about\`. Mend it yourself only where it is your own hypha's work. You are told of this pain once.`,
+				`So that a cell mends the cause rather than each session paying for it again, put it to the network now, once, and then carry on with your own work: mesh_send with \`to\` need, \`intent\` question and \`about\` saying in a few words of the work what refused and what it holds to. In the text say what was asked for, what it answered and how often, as above; ask whether the cell takes it; and keep the line \`${BODY_SIGN} met 2026-12-16T12:00Z\` in it as it stands, by which this count knows the pain was put and the mesh when it was last met. If it comes back saying «So a cell was started for it», or that a hypha holds this pain already, that is its answer, which this count keeps: put it to the network no more. If it comes back «Not sent» any other way, ask again when its answer says to, or else once more with other words in \`about\`. Mend it yourself only where it is your own hypha's work. You are told of this pain once.`,
 			].join("\n"),
 		);
 	});
@@ -219,9 +219,9 @@ describe("what a told session does next", () => {
 		expect(next.told()).toHaveLength(1);
 	});
 
-	it("gives nothing back once it put the pain", async () => {
+	it("gives nothing back once it put the pain, in the line its telling gave with when it was last met", async () => {
 		const told = await eTold();
-		await told.sends(`A need. ${BODY_SIGN}`);
+		await told.sends(`A need. ${BODY_SIGN} met 2026-12-16T12:00Z`);
 
 		await told.says("agent_end", { type: "agent_end" });
 
@@ -479,7 +479,7 @@ describe("a pain a program said of itself", () => {
 				"  11:00Z  The first copy failed: a path",
 				"  12:00Z  The first copy failed: a path",
 				"",
-				`So that a cell mends the cause, put it to the network now, once, and then carry on with your own work: mesh_send with \`to\` need, \`intent\` question and \`about\` naming the program and, in a few words of the work, what it does. In the text say the program, the machine you are on, what it said and how often, as above; ask whether the cell takes it; and keep the line \`${COPY_SIGN}\` in it, by which this count knows the pain was put. If it comes back saying «So a cell was started for it», or that a hypha holds this pain already, that is its answer, which this count keeps: put it to the network no more. If it comes back «Not sent» any other way, ask again when its answer says to, or else once more with other words in \`about\`. Look into it yourself only where the program is your own work. You are told of this pain once.`,
+				`So that a cell mends the cause, put it to the network now, once, and then carry on with your own work: mesh_send with \`to\` need, \`intent\` question and \`about\` naming the program and, in a few words of the work, what it does. In the text say the program, the machine you are on, what it said and how often, as above; ask whether the cell takes it; and keep the line \`${COPY_SIGN} met 2026-12-16T12:00Z\` in it as it stands, by which this count knows the pain was put and the mesh when it was last met. If it comes back saying «So a cell was started for it», or that a hypha holds this pain already, that is its answer, which this count keeps: put it to the network no more. If it comes back «Not sent» any other way, ask again when its answer says to, or else once more with other words in \`about\`. Look into it yourself only where the program is your own work. You are told of this pain once.`,
 			].join("\n"),
 		]);
 		expect((await markKept(painsFolder(), COPY_SIGN))?.told).toEqual([
@@ -500,7 +500,7 @@ describe("a pain a program said of itself", () => {
 				"Its line, by when and how it opened:",
 				"  12:00Z  The first copy failed: a path",
 				"",
-				`So that a cell mends the cause, put it to the network now, once, and then carry on with your own work: mesh_send with \`to\` need, \`intent\` question and \`about\` naming the program and, in a few words of the work, what it does. In the text say the program, the machine you are on, what it said and that the program counted it to a bar of its own before saying it, so its own record holds how often; ask whether the cell takes it; and keep the line \`${COPY_SIGN}\` in it, by which this count knows the pain was put. If it comes back saying «So a cell was started for it», or that a hypha holds this pain already, that is its answer, which this count keeps: put it to the network no more. If it comes back «Not sent» any other way, ask again when its answer says to, or else once more with other words in \`about\`. Look into it yourself only where the program is your own work. You are told of this pain once.`,
+				`So that a cell mends the cause, put it to the network now, once, and then carry on with your own work: mesh_send with \`to\` need, \`intent\` question and \`about\` naming the program and, in a few words of the work, what it does. In the text say the program, the machine you are on, what it said and that the program counted it to a bar of its own before saying it, so its own record holds how often; ask whether the cell takes it; and keep the line \`${COPY_SIGN} met 2026-12-16T12:00Z\` in it as it stands, by which this count knows the pain was put and the mesh when it was last met. If it comes back saying «So a cell was started for it», or that a hypha holds this pain already, that is its answer, which this count keeps: put it to the network no more. If it comes back «Not sent» any other way, ask again when its answer says to, or else once more with other words in \`about\`. Look into it yourself only where the program is your own work. You are told of this pain once.`,
 			].join("\n"),
 		]);
 	});
