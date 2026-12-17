@@ -88,7 +88,8 @@ than fewer, longer ones.
   away, and how `mycelium run` ends where none ran it.
 - `sending.rs`: what `mycelium send` takes: who says the line, a
   session by its name or a program that is no session by its label,
-  and what the node is asked to send for either.
+  what the node is asked to send for either, and a session's line
+  asked of the worker socket where the process was told one.
 - `sharing.rs`: what `mycelium share` and `mycelium unshare` take, and
   how a share gives its quest.
 - `sprout_drawn.rs`: how `mycelium sprout` says its lines, each after
