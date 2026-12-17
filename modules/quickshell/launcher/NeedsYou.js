@@ -37,7 +37,35 @@ function whenOf(each) {
     return typeof each.when === "string" ? each.when.trim() : "";
 }
 
-// Its note (VKCF3Z, 2026-11-07): its owner's words for when, unless its
+// The vocabulary's word for each thing a to-do asks (WaitingWord.js's
+// asksOtherwise names them).
+const ASKS = { title: "askTitle", steps: "askSteps", at: "askAt", deadline: "askDeadline",
+    done: "askDone" };
+
+// Why one Joel answered waits again (Waiting.js's `back`), or "" for
+// one that isn't back: its owner raised it anew since his word, or what
+// of its ask reads otherwise than his word was given on, each by name.
+// Before 2026-12-17 such a row came back saying nothing of why, so it
+// read as the one he had answered (0AC8C136's ask).
+function backWhy(back, said) {
+    if ((back ?? null) === null) {
+        return "";
+    }
+    const word = back.how === "done" ? "Done" : "PutOff";
+    if (back.anew) {
+        return said[`backAnew${word}`] ?? "";
+    }
+    if (back.changed.length === 0) {
+        return said[`backUnread${word}`] ?? "";
+    }
+    const names = back.changed.map(one => said[ASKS[one]] ?? one);
+    const changed = names.length === 1 ? names[0]
+        : fill(said.askAnd, { all: names.slice(0, -1).join(", "), last: names[names.length - 1] });
+    return fill(said[`backChanged${word}`], { changed });
+}
+
+// Its note (VKCF3Z, 2026-11-07): that it's back under his word and why,
+// first, so it's the last to give way; its owner's words for when, unless its
 // side already says them or they're "now" for one ready; that nobody's
 // watching it, when only Joel can say it's done and its session has gone;
 // and how long it has waited, last, so it's the first to give way as the
@@ -49,7 +77,9 @@ function whenOf(each) {
 // now, and the time now.
 function note(each, said, told) {
     const when = whenOf(each);
+    const why = backWhy(each.back, said);
     const parts = [
+        why === "" ? "" : fill(said.back, { why }),
         when !== "" && when !== told.side && !(told.ready && when === NOW) ? when : "",
         told.watched ? "" : said.nobody
     ].filter(part => part !== "");
@@ -57,10 +87,4 @@ function note(each, said, told) {
         ? [each.why] : parts;
     const span = waited(each.raisedAt, told.now);
     return words.concat(span === "" ? [] : [fill(said.waitedFor, { span })]).join(" \u00b7 ");
-}
-
-// A stub, so the cases of what a row back under his word says fail by
-// what they assert: the code is the next commit's.
-function backWhy(_back, _said) {
-    return "";
 }

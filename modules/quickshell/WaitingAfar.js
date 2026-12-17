@@ -63,11 +63,6 @@ const ADDRESS = /^[A-Za-z0-9]+$/;
 // work unfinished, as the harness names it.
 const END_HOLD = "ends-unfinished-";
 
-// A key the journal may be told: a quest's id and an item's, of letters,
-// digits and the marks an id is made with. Any other is its session's
-// own words.
-const PLAIN_KEY = /^[A-Za-z0-9._:-]{1,120}$/;
-
 // The ask of one of a record's acts, as the daemon laid it, or null
 // where the record bears no such act: one served without the launcher's
 // words bears none, and one whose session gives no address and name
@@ -283,8 +278,8 @@ function tended(words, afar, whole, now) {
         const word = words[key];
         const item = held[key];
         if (item !== undefined && word.gone !== undefined) {
-            next[key] = Object.assign({}, word);
-            delete next[key].gone;
+            // Unset rather than taken out: written down, it is the same.
+            next[key] = Object.assign({}, word, { gone: undefined });
             moved = true;
         } else if (item !== undefined || !whole) {
             next[key] = word;
@@ -299,6 +294,16 @@ function tended(words, afar, whole, now) {
         }
     }
     return { words: moved ? next : words, left };
+}
+
+// Each of `afar` his word holds on though it is said in other words than
+// it was given on, as Waiting.js's reworded gives the folder's: its key,
+// which word, and what it says now, whether it's ready apart.
+function reworded(afar, words) {
+    return afar.filter(item => stands(words[item.far.key], item)
+        && words[item.far.key].steady !== saying(item).steady)
+        .map(item => ({ id: item.far.key, how: words[item.far.key].how,
+            says: saying(item).steady, item }));
 }
 
 // How many are served and how many of them For You draws, now and later,
@@ -344,8 +349,7 @@ function gone(drawn, afar, words) {
 // is named by its key where that is a plain one, and by its session's
 // address.
 function heldTold(before, held, lists, afar) {
-    const named = item => `a to-do ${PLAIN_KEY.test(item.far.key) ? item.far.key
-        : "whose key is no plain name"} of ${sayer(item)}`;
+    const named = item => Word.named(item.far.key, sayer(item));
     const now = {};
     const lines = [];
     for (const item of held) {
@@ -392,10 +396,4 @@ function sayer(item) {
     const shaped = address.length > 0 && address.length <= ADDRESS_MOST
         && ADDRESS.test(address);
     return shaped ? `the session ${address}` : "a session";
-}
-
-// A stub, so the cases of a word of his said in other words fail by
-// what they assert: the code is the next commit's.
-function reworded(_afar, _words) {
-    return [];
 }

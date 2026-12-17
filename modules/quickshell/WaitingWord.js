@@ -16,6 +16,18 @@
 //   field stands in it, and how it was known done beside it. So a word
 //   kept before holds as it held, and nothing is lost at an update or
 //   by going back.
+// - A to-do back under his word is one of three (VV0WMB, 2026-12-17),
+//   which `letter` tells: (a) raised anew since his word, a new ask
+//   that rings once; (b) asking otherwise than he put it off on, which
+//   is drawn and counted and silent, since he chose Later and its
+//   owner's edit gets no bell out of that; (c) put off, and the time it
+//   is for moved to one that has come, which rings once as (a). The
+//   journal is told each once, by its letter, so they can be counted
+//   (`tended`), and one found the first time this is ever run, at the
+//   update that brought it, rings nothing: a pile of bells then would
+//   be a bell for the update. What turns one that merely waited into
+//   one that holds a session's work would be (c) too, and is not
+//   told: nothing a to-do says tells it.
 // Kept apart from Quickshell's types so its cases run in Qt's own engine
 // (tests/waiting-on-you.qml, tests/waiting-afar.qml).
 .pragma library
@@ -24,6 +36,8 @@
 // Joel stands. The to-do daemon reads the same (modules/to-do's
 // stream.rs, `ASKS`), so a field added here goes there.
 const ASKS = { title: 0, steps: 7, at: 8, deadline: 9 };
+// Where whether he can do it now stands in it.
+const READY = 4;
 
 // How an item is known done, in the one word a presence says it by (the
 // harness's presence-to-dos.ts): person, check, or signal: and the
@@ -50,7 +64,7 @@ function asksOtherwise(word, item) {
     let was = null;
     try {
         was = JSON.parse(word?.said);
-    } catch (error) {
+    } catch (_unread) {
         was = null;
     }
     if (!Array.isArray(was)) {
@@ -89,17 +103,168 @@ function wordOn(item, done, put) {
         back: anew ? { how: "done", at: done, anew: true, changed: [] } : null };
 }
 
-// Stubs, so the cases that hold what is told and rung as a to-do waits
-// again fail by what they assert: the code is the next commit's.
-function named(_key, _who) {
-    return "";
+// A key the journal may be told: a quest's id and an item's, of letters,
+// digits and the marks an id is made with. Any other is its session's
+// own words.
+const PLAIN_KEY = /^[A-Za-z0-9._:-]{1,120}$/;
+
+// A to-do as the journal names it: by its key where that is a plain
+// one, and by who says it (`who`: a session by its address, or this
+// machine's folder).
+function named(key, who) {
+    return `a to-do ${PLAIN_KEY.test(key) ? key : "whose key is no plain name"} of ${who}`;
 }
-function tended(_memory, _heard, now) {
-    return { memory: { since: now, back: {}, same: {} }, lines: [] };
+
+// His word in the journal's words.
+function wordSaid(how) {
+    return how === "done" ? "done" : "put-off";
 }
-function owes(_memory, _id, _item) {
-    return false;
+
+// Each thing a to-do asks, in the journal's words.
+const ASKED = { title: "its title", steps: "its steps", at: "its time",
+    deadline: "its deadline", done: "how it is known done" };
+
+// Which of the three a to-do back under his word is, at `now`: "a",
+// raised anew; "c", put off and the time it is for moved to one that
+// has come; else "b".
+function letter(item, now) {
+    const back = item.back;
+    if (back.anew) {
+        return "a";
+    }
+    const come = Date.parse(item.at ?? "") <= now;
+    return back.how === "notNow" && back.changed.includes("at") && come ? "c" : "b";
 }
-function rung(memory, _id) {
-    return memory;
+
+// What tells one return of a to-do from another: which word of his it
+// is back under, its raising, what of its ask changed and the time it
+// is for.
+function token(item) {
+    const back = item.back;
+    return JSON.stringify([back.how, back.at, item.raisedAt ?? null, back.changed,
+        item.at ?? null]);
+}
+
+// What an item said, whole, without whether he can do it now, which the
+// harness turns both ways under one saying; as given where it can't be
+// read.
+function steady(said) {
+    try {
+        const was = JSON.parse(said);
+        if (Array.isArray(was)) {
+            was[READY] = null;
+            return JSON.stringify(was);
+        }
+    } catch (_unread) {
+        return said;
+    }
+    return said;
+}
+
+// What the journal is told as a to-do comes back, the `which` of the
+// three it is and whether it rings; none does that is found the `first`
+// time ever. One that was back already, and is back otherwise now,
+// `still` waits: it is no return to count.
+function backLine(name, item, told) {
+    const back = item.back;
+    const rings = { a: "a new ask, so it rings once", b: "silent",
+        c: "its time has come, so it rings once" }[told.which];
+    const bell = told.first && told.which !== "b" ? "found at the update, so not rung" : rings;
+    const waits = told.still ? "still waits" : "waits again";
+    if (back.anew) {
+        return `${name} ${waits}, raised anew since the person's ${wordSaid(back.how)} was`
+            + ` given on it (${told.which}), ${bell}`;
+    }
+    const asks = back.changed.length === 0 ? "what it asked then can't be read"
+        : back.changed.map(one => ASKED[one] ?? one).join(", ");
+    return `${name} ${waits}, asking otherwise than the person's ${wordSaid(back.how)} was`
+        + ` given on: ${asks} (${told.which}), ${bell}`;
+}
+
+// Whether two memories by id hold the same, in whatever order.
+function alike(one, other) {
+    const ids = Object.keys(one);
+    return ids.length === Object.keys(other).length
+        && ids.every(id => JSON.stringify(one[id]) === JSON.stringify(other[id]));
+}
+
+// What is remembered of the to-dos back under his word and of those said
+// in other words, once what waits is weighed at `now`, with what the
+// journal is told of it (`lines`), each thing once. `memory` is { since,
+// back, same }: when this was first ever run; each to-do back, by its
+// id, as { token, letter, at, name, far, owed }, the return it is, when
+// it came back and whether a bell is owed it still; and what each to-do
+// his word holds on says now, { says, far }, where that is other words
+// than his word was given on. `heard` is what waits: `rows`, each to-do
+// drawn, { id, name, far, item }; `held`, each of those his word holds
+// on, { id, name, far, how, says }; and `whole`, whether the folder's
+// (`home`) and those said on other machines (`afar`) were each heard
+// whole, so one not among them is gone rather than unread. `memory` is
+// given back itself where nothing moved.
+function tended(memory, heard, now) {
+    const { rows, held, whole } = heard;
+    const first = typeof memory?.since !== "number";
+    const was = { back: memory?.back ?? {}, same: memory?.same ?? {} };
+    const next = { since: first ? now : memory.since, back: {}, same: {} };
+    const unread = one => !(one.far ? whole.afar : whole.home);
+    const lines = [];
+    const drawn = {};
+    for (const row of rows) {
+        drawn[row.id] = true;
+        const before = was.back[row.id];
+        if ((row.item.back ?? null) === null) {
+            continue;
+        }
+        if (before?.token === token(row.item)) {
+            next.back[row.id] = before;
+            continue;
+        }
+        const which = letter(row.item, now);
+        const still = before !== undefined;
+        next.back[row.id] = { token: token(row.item), letter: which,
+            at: still && before.letter === "b" && which === "b" ? before.at : now,
+            name: row.name, far: row.far, owed: !first && which !== "b" };
+        lines.push(backLine(row.name, row.item, { which, first, still }));
+    }
+    for (const id of Object.keys(was.back).filter(one => next.back[one] === undefined)) {
+        const before = was.back[id];
+        if (unread(before) && drawn[id] !== true) {
+            next.back[id] = before;
+        } else if (before.letter === "b") {
+            const stood = ((now - before.at) / 1000).toFixed(1);
+            lines.push(`${before.name}, back silent (b), stood ${stood} s until it was answered`
+                + " or left");
+        }
+    }
+    for (const one of held) {
+        next.same[one.id] = { says: one.says, far: one.far };
+        if (was.same[one.id]?.says === one.says) {
+            continue;
+        }
+        lines.push(first && one.how === "notNow"
+            ? `${one.name} went back under the person's put-off at the update: it asks the`
+                + " same in other words"
+            : `${one.name} was said in other words and asks the same, so the person's`
+                + ` ${wordSaid(one.how)} stands`);
+    }
+    for (const id of Object.keys(was.same)) {
+        if (next.same[id] === undefined && unread(was.same[id]) && drawn[id] !== true) {
+            next.same[id] = was.same[id];
+        }
+    }
+    const same = !first && alike(next.back, was.back) && alike(next.same, was.same);
+    return { memory: same ? memory : next, lines };
+}
+
+// Whether a bell is owed the to-do `id` for the return `item` is.
+function owes(memory, id, item) {
+    const kept = memory?.back?.[id];
+    return (item.back ?? null) !== null && kept?.owed === true && kept.token === token(item);
+}
+
+// What is remembered once the bell owed the to-do `id` has rung.
+function rung(memory, id) {
+    const back = Object.assign({}, memory.back);
+    back[id] = Object.assign({}, back[id], { owed: false });
+    return Object.assign({}, memory, { back });
 }

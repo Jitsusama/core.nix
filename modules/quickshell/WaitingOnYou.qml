@@ -42,12 +42,22 @@ pragma ComponentBehavior: Bound
 // drawn, since it tells that session its to-do is laid here only on that
 // word; and the to-do a session raised as it ended unfinished is held
 // back while that session asks him itself, so one hold shows once.
+//
+// His word on a to-do holds to what it asks of him (WaitingWord.js), so
+// one he answered waits again only when its owner raised it anew or its
+// ask reads otherwise. Each such return is told to the journal once,
+// with which of three it is, and remembered in waiting-back.json, since
+// only some ring: one raised anew, and one put off whose time moved to
+// one that has come, once each; one whose ask changed under his put-off
+// is drawn and counted and rings nothing. None rings that is found the
+// first time this is ever run, at the update that brought it.
 import qs
 import Quickshell
 import Quickshell.Io
 import QtQuick
 import "Waiting.js" as Waiting
 import "WaitingAfar.js" as Afar
+import "WaitingWord.js" as Word
 
 Singleton {
     id: root
@@ -162,8 +172,10 @@ Singleton {
         return Waiting.kept(toldLast, "titles",
             Waiting.titles(questKind?.answered ? questKind.held : null));
     }
-    // What Joel has said of each item: { done, notNow }, by identity.
+    // What Joel has said of each item: { done, notNow }, by identity, and
+    // whether settled.json was read for it, or found missing.
     property var settled: ({})
+    property bool settledRead: false
 
     // What waits on Joel, as Waiting.js weighs it: `now`, what he can do
     // now, and `later`, what he can't yet or has put off, each anything for
@@ -384,7 +396,10 @@ Singleton {
     }
     onAfarChanged: Qt.callLater(afarTend)
     onWantedByChanged: Qt.callLater(afarTend)
-    onWantsHeardChanged: Qt.callLater(afarTend)
+    onWantsHeardChanged: {
+        Qt.callLater(afarTend);
+        Qt.callLater(backTend);
+    }
     onAfarRememberedChanged: {
         Qt.callLater(afarTend);
         Qt.callLater(notice);
@@ -461,7 +476,78 @@ Singleton {
             } catch (error) {
                 root.settled = {};
             }
+            root.settledRead = true;
         }
+        onLoadFailed: root.settledRead = true
+    }
+
+    // What is remembered of the to-dos back under his word, and of those
+    // his word holds on through other words (WaitingWord.js's tended),
+    // kept in waiting-back.json; null until anything was ever remembered.
+    property var backKept: null
+    property bool backRemembered: false
+
+    // Writes what is remembered down, then holds it.
+    function backKeep(kept) {
+        backMemory.setText(JSON.stringify(kept));
+        backKept = kept;
+    }
+
+    // Weighs what waits against what was remembered as back under his
+    // word: the journal is told each return once, and how long one that
+    // came back silent then stood. Nothing is weighed before his words
+    // are read, since every to-do he answered would read as never
+    // answered, and so as gone and come back; and the first time ever
+    // waits until every source is heard whole, since what stands then
+    // rings nothing and what is read after it does.
+    function backTend() {
+        if (!heardAll || !settledRead || !afarRemembered || !backRemembered)
+            return;
+        const whole = { home: heardNow, afar: afarNow && wantsHeard };
+        if (backKept === null && !(whole.home && whole.afar))
+            return;
+        const far = item => item.far !== undefined;
+        const named = item => Word.named(identity(item),
+            far(item) ? Afar.sayer(item) : "this machine's folder");
+        const held = Waiting.reworded(asked, settled)
+            .concat(Afar.reworded(afarParted.stand, afarWords));
+        const tended = Word.tended(backKept, {
+            rows: items.map(item => ({ id: identity(item), name: named(item), far: far(item),
+                item })),
+            held: held.map(one => ({ id: one.id, name: named(one.item), far: far(one.item),
+                how: one.how, says: one.says })),
+            whole
+        }, Date.now());
+        for (const line of tended.lines)
+            console.info(`waiting: ${line}`);
+        if (tended.memory !== backKept)
+            backKeep(tended.memory);
+    }
+    onItemsChanged: Qt.callLater(backTend)
+    onHeardNowChanged: Qt.callLater(backTend)
+    onSettledReadChanged: Qt.callLater(notice)
+    onBackRememberedChanged: Qt.callLater(notice)
+
+    FileView {
+        id: backMemory
+        path: Quickshell.statePath("waiting-back.json")
+        printErrors: false
+        atomicWrites: true
+        // Read before any return is weighed by it, and a bell that rang
+        // is written down before another is weighed.
+        blockLoading: true
+        blockWrites: true
+        onLoaded: {
+            let read = null;
+            try {
+                read = JSON.parse(backMemory.text());
+            } catch (error) {
+                read = null;
+            }
+            root.backKept = typeof read?.since === "number" ? read : null;
+            root.backRemembered = true;
+        }
+        onLoadFailed: root.backRemembered = true
     }
 
     // An item as one line: its title, and how long it takes when it says.
@@ -558,16 +644,24 @@ Singleton {
     // heard whole here (afarHeard): each is remembered as said with no
     // notice, and that first hearing is written down, so every one after
     // it rings. None of them is weighed before waiting-afar.json is read.
+    // One back under his word was said once already, so it rings only
+    // where a bell is owed that return (backTend, weighed first).
     function notice() {
+        backTend();
         if (!remembered || !heardAll)
             return;
         const first = afarRemembered && afarNow && afarHeard === null;
-        const fresh = now.filter(item => !noticed[identity(item)]
+        const unsaid = item => (item.back ?? null) === null ? !noticed[identity(item)]
+            : Word.owes(backKept, identity(item), item);
+        const fresh = now.filter(item => unsaid(item)
             && (item.far === undefined || afarRemembered));
         if (fresh.length > 0) {
             const next = Object.assign({}, noticed);
+            let kept = backKept;
             for (const item of fresh) {
                 next[identity(item)] = Date.now();
+                if ((item.back ?? null) !== null)
+                    kept = Word.rung(kept, identity(item));
                 if (item.far !== undefined && afarHeard === null)
                     continue;
                 asking.createObject(root, { item: item });
@@ -577,6 +671,8 @@ Singleton {
             }
             noticed = next;
             memory.setText(JSON.stringify(noticed));
+            if (kept !== backKept)
+                backKeep(kept);
         }
         if (!first)
             return;

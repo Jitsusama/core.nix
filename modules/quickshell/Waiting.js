@@ -309,6 +309,23 @@ function sorted(items, known, settled, verdicts) {
     return { now: now.sort(before), later: later.sort(before) };
 }
 
+// Each of `asked` Joel's put-off holds on though it is said in other
+// words than it was given on, so the journal can be told his word
+// stands through them: its identity, which word, and what it says now,
+// whether he can do it now apart, since the harness turns that both
+// ways under one saying.
+function reworded(asked, settled) {
+    const done = settled?.done ?? {};
+    const notNow = settled?.notNow ?? {};
+    const held = one => {
+        const put = notNow[identity(one)];
+        return put !== undefined && Word.steady(put.said) !== Word.steady(said(one))
+            && Word.wordOn(one, done[identity(one)], put).putOff;
+    };
+    return asked.filter(held).map(one => ({ id: identity(one), how: "notNow",
+        says: Word.steady(said(one)), item: one }));
+}
+
 // Joel's word on an item, added to what he's said: done, or not now, with
 // what the item says, whole, and how it is known done where it says.
 function settle(settled, item, how, at) {
@@ -440,9 +457,3 @@ function sessionOf(item, known) {
     return parked ? { session: parked, wake: true } : null;
 }
 
-
-// A stub, so the cases of a put-off said in other words fail by what
-// they assert: the code is the next commit's.
-function reworded(_asked, _settled) {
-    return [];
-}
