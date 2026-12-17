@@ -31652,7 +31652,7 @@ esac
             )
             .await,
             Err(
-                "HARBOR doesn't orchestrate QEST-20261108-OSPHT4 by the quests' record, so it \
+                "HARBOR doesn't orchestrate QEST-20261108-OSPHT4 by the harness's list of hyphae, so it \
                  can't order OSPHT4's carry: only a session of WCJQSG could"
                     .to_owned()
             ),
@@ -33255,7 +33255,7 @@ esac
             refused.as_ref().is_err_and(|why| why.contains(
                 "says FORGER orchestrates QEST-20261120-KESTRL, but the harness's list of hyphae says OSPHT4"
             )),
-            "FORGER claimed KESTRL's quest, which the quests' record gives OSPHT4: {refused:?}"
+            "FORGER claimed KESTRL's hypha, which the harness's list of hyphae gives OSPHT4: {refused:?}"
         );
         let unnamed = ends_e0d4_saying(&socket, P7002, Some(hold::end::Tree::Pushed)).await;
         assert!(
@@ -42663,7 +42663,7 @@ esac
         assert_eq!(
             orders_harbour(&socket, P7001).await,
             Err(
-                "the quests' record gives QEST-20261115-HARBOR's chain as OSPHT4 then WCJQSG, \
+                "the harness's list of hyphae gives QEST-20261115-HARBOR's chain as OSPHT4 then WCJQSG, \
                  but this node's record gives it as WCJQSG, so the chain isn't believed"
                     .to_owned()
             ),
@@ -68022,7 +68022,7 @@ esac
         assert_eq!(
             kept.lines().count(),
             1,
-            "no quest's record holds it, so no line of its own: {kept}"
+            "no hypha's record holds it, so no line of its own: {kept}"
         );
         store.start_elsewhere("s-harbour", "wren", json!({"session": "s-harbour"}));
         store
