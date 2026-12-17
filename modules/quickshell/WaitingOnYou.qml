@@ -574,12 +574,12 @@ Singleton {
             return;
         hush();
         const first = afarRemembered && afarNow && afarHeard === null;
-        const fresh = now.filter(item => !noticed[identity(item)]
+        const fresh = now.filter(item => unsaid(item)
             && (item.far === undefined || afarRemembered));
         if (fresh.length > 0) {
             const next = Object.assign({}, noticed);
             for (const item of fresh) {
-                next[identity(item)] = Date.now();
+                next[identity(item)] = saidAt(item);
                 if (item.far !== undefined && afarHeard === null)
                     continue;
                 asking.createObject(root, { item: item });
@@ -600,19 +600,38 @@ Singleton {
     onAfarNowChanged: Qt.callLater(notice)
     onAfarPartedChanged: Qt.callLater(notice)
 
+    // Whether nothing has been said of an item yet: none was, or it is
+    // one said on another machine that its session raised since. A
+    // to-do's id is its session's to choose, and one that ends
+    // unfinished a second time raises its end hold under the id the
+    // first had: a new hold, which rings (DM2UB0, 2026-12-17). Reworded
+    // in place it keeps when it was raised, and stays said.
+    function unsaid(item) {
+        const at = noticed[identity(item)];
+        return !at || (item.far !== undefined && Date.parse(item.raisedAt ?? "") > at);
+    }
+    // When an item is remembered as said: now, and for one said on
+    // another machine no earlier than its session says it raised it, so
+    // a machine whose clock runs ahead of this one's has one raising
+    // said once.
+    function saidAt(item) {
+        const raised = item.far === undefined ? Number.NaN : Date.parse(item.raisedAt ?? "");
+        return Number.isFinite(raised) ? Math.max(Date.now(), raised) : Date.now();
+    }
+
     // Remembers each end hold held back for a served want as said, by
     // its identity, where it isn't yet, and that this shell saw it so.
     function hush() {
         if (!afarRemembered || !afarNow || !wantsHeard)
             return;
-        const fresh = afarParted.held.filter(item => !noticed[identity(item)]);
+        const fresh = afarParted.held.filter(item => unsaid(item));
         for (const item of afarParted.held)
             afarTold.hushed[item.far.key] = true;
         if (fresh.length === 0)
             return;
         const next = Object.assign({}, noticed);
         for (const item of fresh)
-            next[identity(item)] = Date.now();
+            next[identity(item)] = saidAt(item);
         noticed = next;
         memory.setText(JSON.stringify(noticed));
     }
