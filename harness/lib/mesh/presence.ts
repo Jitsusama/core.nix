@@ -21,19 +21,20 @@
  */
 
 import { existsSync, readdirSync, readFileSync } from "node:fs";
-import { readFile as readFileOff } from "node:fs/promises";
 import { homedir } from "node:os";
 import { basename, join } from "node:path";
 import { isOwner } from "../core/process/index.ts";
 import { hosted } from "../core/session/host.ts";
 import {
-	type Feed,
-	type FeedEvents,
 	folderMirrors,
 	folderRead,
 	type Mirrored,
-	type MirroredFiles,
 } from "../internal/files/folder-mirror.ts";
+import type {
+	Feed,
+	FeedEvents,
+	MirroredFiles,
+} from "../internal/files/mirrored-files.ts";
 import {
 	readStamped,
 	type Stamped,
@@ -61,7 +62,7 @@ import { type Doing, isDoing } from "../internal/quest/sessions/doing.ts";
 import { isSealedStatus } from "../internal/quest/status.ts";
 import { readmeFor } from "../internal/quest/workspace/above.ts";
 import { isRecord } from "../internal/record.ts";
-import { rereadsScrubbed } from "../internal/secrets/scrubbed-reread.ts";
+import { scrubbedFiles } from "../internal/secrets/scrubbed-reread.ts";
 import { withSecretsListedOnce } from "../internal/secrets/secrets.ts";
 import { eventsFrom, type SessionEvent } from "../internal/session/events.ts";
 import { isLanding, type Landing } from "../internal/session/landings.ts";
@@ -847,8 +848,8 @@ export function createPresences(
 ): Presences {
 	const file = (session: string) => join(dir, presenceFileName(session));
 	// Each file's parse, kept while the file is the one it was read from: a
-	// publish renames a new file in, so its inode says a change, and mtime and
-	// size say one written in place. Every pi lists every presence at least once
+	// publish renames a new file in, so its inode says a change, and one whose
+	// time alone a node moved is answered unread. Every pi lists every presence at least once
 	// a minute (the minute's look, which the peer refresh, the live count and the
 	// steer wakes share), and a hundred parses each time were most of what an
 	// idle pi allocated. A host holds every conversation on one thread, so there
@@ -935,7 +936,7 @@ export function presenceOf(
 	dir: string,
 	session: string,
 ): Promise<Presence | undefined> {
-	return readOff(join(dir, presenceFileName(session)));
+	return PRESENCE_FILES.readOff(join(dir, presenceFileName(session)));
 }
 
 /**
@@ -952,7 +953,7 @@ export function rewritePresence(
 	change: (presence: Presence) => Presence | undefined,
 ): Presence | undefined {
 	const path = join(dir, presenceFileName(session));
-	const now = read(path);
+	const now = PRESENCE_FILES.read(path);
 	if (now === undefined) return undefined;
 	const next = change(now);
 	if (next === undefined) return undefined;
@@ -960,11 +961,18 @@ export function rewritePresence(
 	return next;
 }
 
+/** A presence as its file's text says it, or nothing. */
+const parsed = (text: string) => presenceFrom(JSON.parse(text));
+
 /** Presence files, as a folder of them is read or mirrored. */
 const PRESENCE_FILES: MirroredFiles<Presence> = {
 	suffix: ".json",
-	read,
-	readOff,
+	// Read weighed against what the file read as, and kept only while the
+	// credentials it was scrubbed by are the ones known (scrubbed-reread.ts).
+	...scrubbedFiles(parsed),
+	// Each writer lays a presence whole: this harness's (write-whole.ts) and
+	// the node's store, by a rename; a node's vouching moves its time alone.
+	laidWhole: true,
 	feed(dir, events) {
 		// `PI_PRESENCE_FEED=off` reads the folder, should the node's word
 		// ever be doubted, without stopping the node.
@@ -1069,32 +1077,6 @@ function holdsNoPresence(text: string): boolean {
 	} catch {
 		// Torn: no reader can parse it.
 		return true;
-	}
-}
-
-/** A presence as its file's text says it, or nothing. */
-const parsed = (text: string) => presenceFrom(JSON.parse(text));
-
-/** A presence file's text read, handed what the file read as before (scrubbed-reread.ts). */
-const reread = rereadsScrubbed(parsed);
-
-function read(path: string, was?: Presence): Presence | undefined {
-	try {
-		return reread(readFileSync(path, "utf8"), was);
-	} catch {
-		return undefined;
-	}
-}
-
-async function readOff(
-	path: string,
-	was?: Presence,
-): Promise<Presence | undefined> {
-	try {
-		return reread(await readFileOff(path, "utf8"), was);
-	} catch {
-		// Gone or torn since it was listed: no presence to read.
-		return undefined;
 	}
 }
 

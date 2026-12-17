@@ -9,8 +9,9 @@
  * its own. They lie outside the handover, under `bulk/<the machine
  * left>/` right in the scratch, which the share never reads: the
  * node takes them by a road of its own, a part at a time, straight
- * to the machine the session lands on, and asks no start there
- * until that machine holds each with the sum its done file says.
+ * to the machine the session lands on, once the session is started
+ * there: each lands with the sum its done file says, and they are
+ * laid once all have (scratch-late-parts.ts).
  *
  * The done file then says `scratch.parts` and no `scratch.file`:
  * each part's name, its bytes and the SHA-256 of them. It crosses

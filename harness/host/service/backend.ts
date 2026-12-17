@@ -1336,6 +1336,10 @@ export function hostBackend(options: {
 				case "watch":
 					// Only a child host, one conversation to a process, is watched.
 					throw hostRefusal("unsupported", "This host has no watch");
+				case "tend":
+					// The server answers it where it keeps tenders (tended.ts): a
+					// child host, which a tender never asks, keeps none.
+					throw hostRefusal("unsupported", "This host tends nothing");
 				case "abort":
 					await startOwes(request.sessionId);
 					if (

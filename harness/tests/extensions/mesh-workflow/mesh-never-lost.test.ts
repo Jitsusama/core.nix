@@ -176,35 +176,29 @@ vi.mock("node:fs/promises", async (importOriginal) => {
 	const fs = await importOriginal<typeof import("node:fs/promises")>();
 	return {
 		...fs,
-		opendir: (async (...args: Parameters<typeof fs.opendir>) => {
-			listing.off?.push(String(args[0]));
-			listing.at?.push(performance.now());
-			if (!holding.dir || String(args[0]) !== holding.dir) {
-				return fs.opendir(...args);
-			}
-			holding.dir = undefined;
-			const closed = holding.closed;
-			holding.listed();
-			await holding.listOpen;
-			const folder = await fs.opendir(...args);
-			const close = folder.close.bind(folder);
-			// Said once the listing let on has ended, as its folder is closed.
-			folder.close = (async () => {
-				try {
-					await close();
-				} finally {
-					closed();
-				}
-			}) as typeof folder.close;
-			return folder;
-		}) as typeof fs.opendir,
 		readdir: (async (...args: Parameters<typeof fs.readdir>) => {
-			if (holding.names && String(args[0]) === holding.names) {
+			const dir = String(args[0]);
+			if (holding.names && dir === holding.names) {
 				holding.names = undefined;
 				holding.named();
 				await holding.namesOpen;
 			}
-			return fs.readdir(...args);
+			// Messages are listed with each entry's kind; who is present, by
+			// name alone.
+			if (typeof args[1] !== "object") return fs.readdir(...args);
+			listing.off?.push(dir);
+			listing.at?.push(performance.now());
+			if (!holding.dir || dir !== holding.dir) return fs.readdir(...args);
+			holding.dir = undefined;
+			const closed = holding.closed;
+			holding.listed();
+			await holding.listOpen;
+			try {
+				return await fs.readdir(...args);
+			} finally {
+				// Said once the listing let on has ended.
+				closed();
+			}
 		}) as typeof fs.readdir,
 		open: (async (...args: Parameters<typeof fs.open>) => {
 			const path = String(args[0]);

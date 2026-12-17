@@ -125,8 +125,12 @@ function switchSays(...lines: string[]): void {
 	writeFileSync(rolloverSwitch(), `${lines.join("\n")}\n`);
 }
 
-async function emit(name: string, event: unknown, ctx: unknown) {
-	for (const handler of handlers.get(name) ?? []) await handler(event, ctx);
+async function emit(name: string, event: object, ctx: unknown) {
+	// Pi says every compaction with the entry it wrote for it, which
+	// the spend extension's standing context reads.
+	const said =
+		name === "session_compact" ? { compactionEntry: {}, ...event } : event;
+	for (const handler of handlers.get(name) ?? []) await handler(said, ctx);
 }
 
 const user = (text: string) => ({

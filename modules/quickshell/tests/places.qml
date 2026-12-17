@@ -2009,6 +2009,35 @@ QtObject {
                 .map(([one, rung]) => WantRaisings.wantCarried(sumsBelled, "nw0krt", one, rung)),
             [`NW0KRT approval@kept raised:${restarted}`,
                 `NW0KRT approval@kept raised:${restarted}`, rangBy, "", rangBeneath, rangBy]);
+        // Once he has been at its session from the launcher, gone to it
+        // or said or answered something to it, he has been brought to
+        // what rang there and it is kept no more: so the ask he
+        // answered, said again by its session, puts no notice up.
+        // Another session's stays, however its address begins.
+        expect("what the ask the bell last rang for is kept by is let go once he has been at "
+            + "its session, by a raising or by the daemon's name for it and whatever case "
+            + "either spells the address in: never one of another session, one whose "
+            + "address only begins the same, one that names none, or at no address",
+            [[rangBy, "nw0krt"], ["NW0KRT question-1", "NW0KRT"], ["nw0krt question-1", "NW0KRT"],
+                [rangBy, "OTHER1"], [rangBy, "NW0KR"], ["NW0KRT", "NW0KRT"], ["", "NW0KRT"],
+                [rangBy, ""], [rangBy, "a/b"], [undefined, "NW0KRT"]]
+                .map(([rung, address]) => WantRaisings.wantVisited(rung, address)),
+            ["", "", "", rangBy, rangBy, "NW0KRT", "", rangBy, rangBy, ""]);
+        // A notice comes up again with the ask it names where that ask
+        // stood no longer as what rings was last weighed, or is named
+        // so only now by a later start: never while it stands on, nor
+        // with another ask, nor where the bell last rang for nothing.
+        const rangNext = `NW0KRT approval@kept raised:${restarted}`;
+        expect("the notice of what the bell last rang for comes up again with that ask once "
+            + "its record left and is back, or as a later start names it anew; never as it "
+            + "stands on, with another ask or with nothing rung for",
+            [[rangBy, rangBy, false, rangBy], [rangBy, rangNext, true, rangNext],
+                [rangBy, rangNext, false, rangNext], [rangBy, rangBy, true, rangBy],
+                [rangBy, rangBy, false, rangNext], [rangBy, rangNext, true, rangBy],
+                ["", "", false, ""], [rangBy, "", false, ""], [undefined, undefined, false, rangBy],
+                ["", rangBy, true, rangBy]]
+                .map(([was, rung, stood, kept]) => WantRaisings.wantBack(was, rung, stood, kept)),
+            [true, true, true, false, false, false, false, false, false, true]);
         // What is kept of asks no record asks now is bounded, the
         // newest staying, and what one asks now is kept whatever its
         // age and put last: an ask whose record leaves for a moment,

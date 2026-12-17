@@ -17,7 +17,9 @@ The socket and who speaks on it:
 - `message.rs`: a session's message, written again by the node before
   it is kept, each field judged, and which refusal of one is a
   difference from a machine made for the person, which the socket
-  counts as it refuses.
+  counts as it refuses. A line a process in a hold says is kept by
+  it as the session present in that hold, judged as that session's
+  own message is.
 - `watch.rs`: the watch a session keeps of the messages within its
   reach.
 - `leases.rs`: the leases a session holds, written by the node as

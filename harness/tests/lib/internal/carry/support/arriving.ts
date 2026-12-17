@@ -225,6 +225,7 @@ export function arrivals(made: string[]) {
 				| "turns"
 				| "scratchLaid"
 				| "treesLeft"
+				| "fenceFor"
 			>
 		> = {},
 		through: Exec = exec,
