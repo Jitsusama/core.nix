@@ -16,9 +16,9 @@
  * session started there with no realm asked lands in the machine's
  * first realm, a session of the person's own among them. So there a
  * line is carried only where its session is shown to be of its realm
- * as well (`shown.ts`), by a starter's word or by its hypha. A room is
- * lent to one realm and holds no session of another, so there the
- * list alone settles it, as before.
+ * as well (`shown.ts`), by a starter's word in its own presence. A
+ * room is lent to one realm and holds no session of another, so
+ * there the list alone settles it, as before.
  *
  * `judge` names the model that reads every line first; left out, it is
  * the cheapest model of the session's provider. `off` set true stops

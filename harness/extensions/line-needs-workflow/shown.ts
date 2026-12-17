@@ -10,50 +10,47 @@
  * be read by two models, kept in its hypha and carried as the first
  * realm's.
  *
- * A session is shown to be of its realm the two ways its machine's
- * node takes it as shown, before the node lets its words leave
- * (mycelium's node/document/leaves.rs, `shown_to_leave`):
+ * A session is shown to be of its realm one way: its own presence on
+ * this machine says a starter chose its realm
+ * (`lib/mesh/presence-realm.ts`), and it extends no hypha, or one
+ * whose README can be read and says no other realm. That is the
+ * second of the two ways its machine's node takes a session as shown
+ * before it lets its words leave (mycelium's node/document/leaves.rs,
+ * `shown_to_leave`).
  *
- * - **By its hypha:** the README of the hypha it extends names that
- *   realm as its own, on the one line of its front matter that begins
- *   so, to the letter.
- * - **By its starter:** its own presence on this machine says a
- *   starter chose its realm (`lib/mesh/presence-realm.ts`), and it
- *   extends no hypha, or one whose README can be read and says no
- *   other realm.
+ * The node's first way, a hypha whose README names the realm, shows
+ * nothing here. A hypha is stamped at its making with the realm of
+ * the session that made it, one that only took the realm its machine
+ * starts in among them, and every hypha open when the stamp came was
+ * stamped by its folder: on a machine in two realms nearly every
+ * hypha names the first, the person's own among them. So a session
+ * that only took its realm is shown by nothing, whatever its hypha
+ * says, until a hypha's stamp says how its realm came.
  *
- * Everything else is shown by neither: a session that only took the
- * realm its machine starts in, on no hypha or on one that names no
- * realm, another, or one that can't be read.
- *
- * Both are read as a line arrives: a hypha's README is rewritten as
- * its work moves, and a presence says its word from the session's
- * first publish on.
+ * Both are read as a line arrives: a presence says its word from the
+ * session's first publish on, and a hypha's README is rewritten as
+ * its work moves.
  *
  * What it can't do. Any starter's word counts here, a session's own
  * start of another among them, where the node counts only a word that
  * says the person chose: a starter hands its word on only from a
  * session whose own realm was chosen, so each is rooted in such a
- * choice, and what leaves the machine is still the node's to judge. A
- * hypha is stamped at its making with the realm of the session that
- * made it, a session that only took its realm among them, so a hypha
- * such a session made names that realm and shows every session on it.
- * A presence and a README are files the session's account can write.
+ * choice, and what leaves the machine is still the node's to judge.
+ * A line typed to a session begun in a plain terminal is read by no
+ * model and goes nowhere, though the work is the realm's own. A
+ * presence and a README are files the session's account can write.
  * And a line read before its session's first presence is on disk
  * reads as one whose realm nobody chose.
  */
 
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import {
-	namesAnotherRealm,
-	realmNamedIn,
-} from "../../lib/internal/carry/above-realm.ts";
+import { namesAnotherRealm } from "../../lib/internal/carry/above-realm.ts";
 import { presenceOf } from "../../lib/mesh/presence.ts";
 
-/** Whether a session is shown to be of its realm, and by what, or why not. */
+/** Whether a session is shown to be of its realm, or why not. */
 export type Shown =
-	| { readonly shown: true; readonly by: "hypha" | "starter" }
+	| { readonly shown: true }
 	| { readonly shown: false; readonly why: string };
 
 /** What a session's machine holds that may show it to be of its realm. */
@@ -62,7 +59,8 @@ export interface Own {
 	readonly chosenBy?: string;
 	/**
 	 * The hypha it extends, where it extends one, with its README as it
-	 * stands on disk, or none where that can't be read.
+	 * stands on disk, or none where that can't be read. Left out of a
+	 * session with no starter's word, which no hypha shows.
 	 */
 	readonly hypha?: { readonly readme?: string };
 }
@@ -75,31 +73,23 @@ export interface Own {
  */
 export function shownOf(realm: string, own: Own): Shown {
 	const { chosenBy, hypha } = own;
-	const readme = hypha?.readme;
-	if (readme !== undefined && realmNamedIn(readme) === realm) {
-		return { shown: true, by: "hypha" };
-	}
 	if (chosenBy === undefined) {
-		const took = `no starter chose the realm ${realm} for this session, which only took the realm its machine starts in`;
 		return {
 			shown: false,
-			why:
-				hypha === undefined
-					? `${took}, and it extends no hypha that names it`
-					: `${took}, and its hypha's README doesn't name it`,
+			why: `no starter chose the realm ${realm} for this session, which only took the realm its machine starts in`,
 		};
 	}
-	if (hypha === undefined) return { shown: true, by: "starter" };
+	if (hypha === undefined) return { shown: true };
 	const chose = `a starter chose the realm ${realm} for this session, but its hypha's README`;
-	if (readme === undefined) {
+	if (hypha.readme === undefined) {
 		return {
 			shown: false,
 			why: `${chose} can't be read to show it names no other realm`,
 		};
 	}
-	return namesAnotherRealm(readme, realm)
+	return namesAnotherRealm(hypha.readme, realm)
 		? { shown: false, why: `${chose} names another realm` }
-		: { shown: true, by: "starter" };
+		: { shown: true };
 }
 
 /** Where a machine keeps what may show a session to be of its realm. */
@@ -114,7 +104,9 @@ export interface Kept {
  * What this machine holds of the session `session`, on the hypha
  * `quest` where it extends one, read from `at` now. The word is its
  * own presence's alone: one its node wrote of the session on another
- * machine names that machine, and says nothing of a start here.
+ * machine names that machine, and says nothing of a start here. Its
+ * hypha's README is read only where it has that word, since without
+ * one nothing the hypha says shows it.
  */
 export async function ownHere(
 	session: string,
@@ -124,8 +116,9 @@ export async function ownHere(
 	const presence = await presenceOf(at.presences, session);
 	const chosenBy =
 		presence?.machine === undefined ? presence?.realmChosenBy : undefined;
+	if (chosenBy === undefined) return {};
 	return {
-		...(chosenBy !== undefined && { chosenBy }),
+		chosenBy,
 		...(quest !== undefined && { hypha: readmeOf(quest, at.quests) }),
 	};
 }

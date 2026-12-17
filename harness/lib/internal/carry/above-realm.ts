@@ -45,8 +45,9 @@
  * starter chose: such a session is shown on any hypha whose README
  * says no other realm ({@link namesAnotherRealm}). No carry asks
  * that; what holds a line the person typed to a session shown to be
- * of its realm does (extensions/line-needs-workflow/shown.ts), from
- * here so the two readings of the line stay beside each other.
+ * of its realm does, and takes no other sign of it
+ * (extensions/line-needs-workflow/shown.ts), from here so the two
+ * readings of the line stay beside each other.
  */
 
 import { realmOf } from "../../mesh/node.ts";

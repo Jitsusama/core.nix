@@ -40,16 +40,13 @@ describe("whether a session's lines are carried", () => {
 		});
 	});
 
-	it.each(["hypha", "starter"] as const)(
-		"carries a person's machine's lines in a realm the config lists, where its %s shows the session to be of it",
-		(by) => {
-			const listed = settled({ realms: ["tern"] });
+	it("carries a person's machine's lines in a realm the config lists, where the session is shown to be of it", () => {
+		const listed = settled({ realms: ["tern"] });
 
-			expect(carriesIn(listed, "tern", false, { shown: true, by })).toEqual({
-				carried: true,
-			});
-		},
-	);
+		expect(carriesIn(listed, "tern", false, { shown: true })).toEqual({
+			carried: true,
+		});
+	});
 
 	it("carries nothing from a person's machine in a realm the config lists, where nothing shows the session to be of it, and counts it with why", () => {
 		const listed = settled({ realms: ["tern"] });
@@ -70,7 +67,7 @@ describe("whether a session's lines are carried", () => {
 	});
 
 	it("leaves a realm the config leaves out on a person's machine, though its session is shown to be of it, and counts nothing", () => {
-		const shown = { shown: true, by: "starter" } as const;
+		const shown = { shown: true } as const;
 
 		expect(
 			carriesIn(settled({ realms: ["tern"] }), "skiff", false, shown),

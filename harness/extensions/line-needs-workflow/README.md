@@ -128,28 +128,33 @@ node's judge of what leaves was never asked.
 
 So where the config lists realms, on a machine that is no room, a
 line is read only where its session is in a listed realm and is
-shown to be of it (`shown.ts`), one of two ways, each read as the
-line arrives and each as the machine's node reads it before it
-lets a session's words leave (mycelium's `shown_to_leave`):
+shown to be of it (`shown.ts`), one way, read as the line arrives:
+the session's own presence on this machine says a starter chose
+its realm, `realmChosenBy` (`lib/mesh/presence-realm.ts`). That is
+the launcher where the person pressed a start that showed the
+realm, and a start a chosen session made of another. It holds on no
+hypha, and on a hypha whose README can be read and says no other
+realm (`lib/internal/carry/above-realm.ts`), as the machine's node
+reads such a session before it lets its words leave (mycelium's
+`shown_to_leave`).
 
-- **By its starter.** The session's own presence on this machine
-  says a starter chose its realm, `realmChosenBy`
-  (`lib/mesh/presence-realm.ts`): the launcher where the person
-  pressed a start that showed the realm, and a start a chosen
-  session made of another. It holds on no hypha, and on a hypha
-  whose README can be read and says no other realm.
-- **By its hypha.** The README of the hypha the session extends
-  names that realm as its own: `realm:` on one line of its front
-  matter, to the letter
-  (`lib/internal/carry/above-realm.ts`).
+A hypha whose README names the realm shows nothing by itself,
+though the node takes it as shown. A hypha is stamped at its making
+with the realm of the session that made it, one that only took the
+realm its machine starts in among them, and every hypha open when
+the stamp came was stamped by its folder. So on a machine in two
+realms nearly every hypha names the first, the person's own among
+them, and the name says nothing of whose a session is until a
+hypha's stamp says how its realm came.
 
-A session shown by neither only took the realm its machine starts
-in. Its line is read by no model, kept in no hypha's record, sent
-nowhere and left out of its session's log; it is counted once,
-`line-judge` fired 0, with why in plain words: that no starter chose
-the realm and its hypha doesn't name it, or that it extends none, or
-that a starter chose the realm and its hypha's README names another
-or can't be read. The session reads the line as it always did.
+A session with no starter's word only took the realm its machine
+starts in, whatever its hypha names. Its line is read by no model,
+kept in no hypha's record, sent nowhere and left out of its
+session's log; it is counted once, `line-judge` fired 0, with why
+in plain words: that no starter chose the realm, or that one did
+and its hypha's README names another or can't be read. The session
+reads the line as it always did, and the person talks to it as
+ever.
 
 The machine's node is still told and asked of such a line, as of
 every line on the road: the mark is the node's own proof of what a
@@ -275,13 +280,16 @@ node, which is told nothing else of a line.
 
 ## Known Wrong
 
-- A hypha is stamped at its making with the realm of the session
-  that made it, one that only took the realm its machine starts in
-  among them. So a hypha such a session made names that realm, and
-  every session on it is shown to be of it: what is held back is a
-  line typed to a session on no hypha, or on a hypha that names no
-  realm or another. The node's judge of what leaves reads the same
-  line the same way.
+- A line typed to a session begun in a plain terminal on a machine
+  a person sits at is read by no model and goes nowhere, whatever
+  its hypha: no starter said a word for it. A hypha's stamp doesn't
+  yet say how its realm came, chosen or taken, so no hypha can
+  show such a session; one stamped before it does will read as
+  taken.
+- The node's judge of what leaves still takes a hypha whose README
+  names its realm as shown, so what a session's own tools send from
+  such a hypha leaves as before. Only the typed line's road is held
+  to the starter's word.
 - Any starter's word in a presence shows a session, where the node
   counts only one that says the person chose. Each word is handed on
   only from a session whose own realm was chosen, so each is rooted
@@ -292,10 +300,10 @@ node, which is told nothing else of a line.
   against a session that means to lie.
 - A line read before its session's first presence is on disk reads
   as one whose realm nobody chose, and is counted and not read.
-- A session that only took a listed realm, doing that realm's work
-  on no hypha or on one that names no realm, has no line of the
-  person's read for a need or kept. Nothing in the count tells such
-  a session from one of the person's own: the reason is the same.
+- A session that only took a listed realm and does that realm's
+  work has no line of the person's read for a need or kept. Nothing
+  in the count tells such a session from one of the person's own:
+  the reason is the same.
 - A row or an entry written before lines were named by a keyed sum
   holds the plain one, and stays until its file moves aside or its
   log is removed. A need such a row counts as sent is not matched by
