@@ -23648,14 +23648,8 @@ impl<S: Store> Shared<S> {
             let named = self.folder_named(by, &asked, temporary.as_deref())?;
             let folder = self.run_begins_in(by, named, temporary.as_deref(), &home, bounds)?;
             let (folder, ground) = self.ground(folder, by, asked.from.as_deref()).await?;
-            if bounds && !run_beside::stands_in(ground.as_ref(), temporary.as_deref()) {
-                // One let on which machine made both rooms has no
-                // quest's scratch, so it is told of its room's.
-                let other = if asked.made_alike {
-                    "the folder it would enter isn't the scratch kept for that room itself"
-                } else {
-                    "the folder it would enter isn't the scratch of its quest itself"
-                };
+            let strays = run_beside::strays(&asked, ground.as_ref(), temporary.as_deref());
+            if let Some(other) = strays.filter(|_| bounds) {
                 return Err(begins_nowhere(&from, Some(other)));
             }
             let launcher = self.launcher(by, ground.as_ref(), &from, bounds, &mut started)?;

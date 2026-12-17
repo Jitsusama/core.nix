@@ -373,7 +373,7 @@ impl<S: Store> End<S> {
         };
         let (does, what) = match run.act.as_deref() {
             Some(act) => ("ask an act", begins(std::slice::from_ref(&act.name))),
-            None => ("run", begins(&run.command)),
+            None => ("run", begins(crate::run::at_commit::command(&run))),
         };
         said!(
             "run: let {machine}, a worker this machine dialled, {does} as a strictly fenced \

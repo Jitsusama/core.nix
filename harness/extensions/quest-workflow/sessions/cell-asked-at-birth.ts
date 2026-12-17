@@ -41,7 +41,10 @@ import { hosted } from "../../../lib/core/session/host.ts";
 import { NoSessionInHost } from "../../../lib/core/session/index.ts";
 import { sproutSeedFrom } from "../../../lib/internal/quest/sessions/sprout-seed.ts";
 import { isAddress } from "../../../lib/mesh/address.ts";
-import { cellAskedStart } from "../../../lib/mesh/started-own.ts";
+import {
+	cellAskedStart,
+	personMayHaveAskedStart,
+} from "../../../lib/mesh/started-own.ts";
 import { workerSocket } from "../../../lib/mesh/worker-socket.ts";
 import { pendingWords } from "../lifecycle.ts";
 
@@ -63,6 +66,21 @@ export async function cellAskedAtBirth(
 	if (socket === undefined) return undefined;
 	const cell = await cellAskedStart(socket);
 	return cell !== undefined && isAddress(cell) ? cell.toUpperCase() : undefined;
+}
+
+/**
+ * Whether this pi's node may say the person asked its start or stood
+ * behind it, asked as a hypha whose record names nobody closes. False
+ * on a machine that names no worker socket and in a conversation a
+ * host runs, where no node speaks of this session's start, and where
+ * the node gives no answer: nothing there shows they asked.
+ */
+export async function personAskedAtSeal(
+	env: NodeJS.ProcessEnv = process.env,
+): Promise<boolean> {
+	const socket = workerSocket(env);
+	if (hosted() || socket === undefined) return false;
+	return personMayHaveAskedStart(socket);
 }
 
 /**
