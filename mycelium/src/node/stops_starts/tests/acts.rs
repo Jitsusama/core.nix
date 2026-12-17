@@ -13,6 +13,7 @@ use serde_json::{Value, json};
 use tokio::time::Instant;
 
 use crate::balance::{Act, Would};
+use crate::declared::Kept;
 use crate::facts::{self, Readiness};
 use crate::made::Book;
 use crate::node::stops_starts::acts::{ASKED_AGAIN_AFTER, Acting, Ended, due};
@@ -43,6 +44,7 @@ pub(super) fn line(acts: bool, act: Act, machine: Option<&str>) -> Line {
             abreast: Vec::new(),
         }),
         turned: false,
+        stays: Vec::new(),
     }
 }
 
@@ -229,6 +231,25 @@ async fn a_machine_with_anything_on_it_or_unknown_of_it_is_left_up() {
         );
         assert_eq!(asked(dir.path()), None, "its provider is asked nothing");
     }
+}
+
+// A machine that says it is kept is left up though nothing is on
+// it, and its provider unasked: an asking is judged as it is made,
+// so one a look chose, or emptied, before the machine said so
+// stops nothing.
+#[tokio::test]
+async fn a_machine_that_says_it_is_kept_is_left_up() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let mut said = osprey(Some(0), 0, 0);
+    said.declared.get_or_insert_default().kept = Kept::Yes;
+    let skiff = skiff_that_made_osprey(dir.path(), &said, "exit 0");
+    let ended = skiff.stop_held_nothing("osprey", None).await;
+    assert_eq!(
+        ended,
+        Ended::Kept(vec!["kept".to_owned()]),
+        "its own word keeps it up, and nothing else does"
+    );
+    assert_eq!(asked(dir.path()), None, "its provider is asked nothing");
 }
 
 // A machine out of reach is left up too, whatever its last record

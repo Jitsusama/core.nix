@@ -3,8 +3,8 @@
 //! that the emptying waits for the machine to say no heavy run in
 //! hand, that one machine is cordoned at a time, what the node's
 //! record says of it, and that the cordon comes off where the
-//! verdict turns, the arming goes or the machine is stopped, and at
-//! nothing else.
+//! verdict turns, the arming goes, the machine says it is kept,
+//! or it is stopped, and at nothing else.
 
 use std::path::Path;
 
@@ -377,6 +377,93 @@ async fn a_machine_cordoned_that_a_look_stops_is_cordoned_no_more() {
         [""; 0],
         "a machine stopped is cordoned still"
     );
+}
+
+// A cordon comes off a machine the look's reading says is kept by
+// its own word, though its watch holds one fewer still and root's
+// file names it: such a machine is none to empty or to stop, and
+// one cordoned before it said so was emptied and asked stopped
+// all the same. It waits for no stop, a line says why, and a
+// cordon on a machine the reading doesn't say it of stays.
+#[tokio::test]
+async fn a_cordon_comes_off_a_machine_that_says_it_is_kept() {
+    let why = "it is kept by its own word";
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let skiff = skiff_that_made_osprey(dir.path(), &says(2, 0), "exit 0");
+    let folder = looks(dir.path());
+    let with = program(dir.path(), "exit 0");
+    let hands = Hands::default();
+    let armed = may(&["osprey"]);
+    let empty = line(true, Act::Empty, Some("osprey"));
+    assert_eq!(
+        looked(&skiff, &empty, (&armed, &with), &hands, &folder).await,
+        None
+    );
+    assert!(cordoned(&skiff), "cordoned first");
+    hands.emptied.add("osprey", Instant::now());
+    let another = Line {
+        stays: vec!["tern".to_owned()],
+        ..nothing(false)
+    };
+    assert_eq!(
+        looked(&skiff, &another, (&armed, &with), &hands, &folder).await,
+        None
+    );
+    assert_eq!(
+        skiff.demand.cordoned(),
+        ["osprey"],
+        "the cordon stays where another machine is the one kept"
+    );
+    let later = Line {
+        stays: vec!["osprey".to_owned()],
+        ..nothing(false)
+    };
+    assert_eq!(
+        looked(&skiff, &later, (&armed, &with), &hands, &folder).await,
+        None
+    );
+    assert_eq!(
+        skiff.demand.cordoned(),
+        [""; 0],
+        "the cordon comes off where {why}"
+    );
+    assert!(
+        !hands.emptied.holds("osprey"),
+        "and it waits for no stop of this node's"
+    );
+    let kept = kept_lines(&folder).pop().expect("a line");
+    assert_eq!(
+        (&kept["cordon"], &kept["ended"], kept.get("began")),
+        (&json!("osprey"), &json!(why), None),
+        "a line says the cordon ended and why: {kept}"
+    );
+    assert_eq!(
+        said_cordoned(&skiff),
+        [""; 0],
+        "its record says none cordoned"
+    );
+}
+
+// A look's line names the machines its reading says are kept, for
+// its own acts to read, and none where the reading holds no pack.
+// One that refuses work is none of them: a machine being emptied
+// may refuse by the cordon's own word, and its cordon stays.
+#[test]
+fn its_line_names_the_machines_its_reading_says_are_kept() {
+    let names =
+        |names: &[&str]| -> Vec<String> { names.iter().map(|one| (*one).to_owned()).collect() };
+    let mut reading = read(Some(Verdict::OneFewer), 0);
+    let pack = reading.pack.as_mut().expect("a pack");
+    pack.kept = names(&["osprey", "tern"]);
+    pack.refusing = names(&["kestrel"]);
+    let (line, _) = Looking::default().look("skiff", &[], reading, Instant::now());
+    assert_eq!(
+        line.stays,
+        ["osprey", "tern"],
+        "each machine kept, and none that only refuses work"
+    );
+    let (line, _) = Looking::default().look("skiff", &[], read(None, 0), Instant::now());
+    assert_eq!(line.stays, [""; 0], "none where no pack is read");
 }
 
 // A cordon comes off where the verdict turns: the line says so at
