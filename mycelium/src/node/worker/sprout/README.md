@@ -17,13 +17,14 @@ What `../sprout.rs` keeps apart from itself for its length:
   later than a hundred seconds after its ask, and as it began where
   none is by then.
 - `beside.rs`: where a sprout begins, here in a folder of its asker's
-  tree or with no repository, or on a room beside this one, and the
-  fence it declares there.
+  tree or with no repository, or on a machine beside this one, and
+  the fence it declares there.
 - `emptied.rs`: where a sprout asked on a cloud machine being
   emptied begins: a lane with no repository that names no machine
   on a cloud machine beside it, the one placement would choose now;
   and nowhere, said in a line that ends on what its asker can do,
-  where it names a folder of its asker's tree or the machine itself.
+  where it names a folder of its asker's tree, a repository this
+  machine would cut a tree of, or the machine itself.
 - `ends_with.rs`: which sprouts end with the hold they came from.
   Only those of a hold whose end was asked for another than its own
   session, which the node keeps beside the held sessions as it is
@@ -42,8 +43,19 @@ What `../sprout.rs` keeps apart from itself for its length:
   no zone begins, from a hold that stands in its sessions' home
   on a cloud machine: where the node places it among this machine
   and the cloud machines beside it that a sprout may name, in a
-  tree cut there for its asker's zone or with no repository; and
-  on its asker's machine, as every other lane does.
+  tree cut there for its asker's zone, or of the repository its
+  asker's tree is cut of, or with no repository; and on its asker's
+  machine, as every other lane does, and as one does whose machine
+  chosen declares no way to cut a tree of that repository.
+- `repository.rs`: a lane sprouted in a tree cut of another
+  repository, named as `<host>:<owner>/<repo>`: on this machine,
+  where its folder spells one and its asker's tree holds nothing so
+  named, or its zone does and it names this machine or none, by
+  the program this machine declares for one; and on a machine
+  beside, where its zone spells one and that machine's record
+  declares one. It is fenced as any lane begun in a tree a machine
+  cuts, and a machine that declares no such program is refused
+  naming those beside that do.
 - `regrow.rs`: a regrow a session asks of another session of its
   machine, refused of a hold the node says runs strictly fenced. It
   is no sprout, and is asked as one is, from a hold the node started.
@@ -51,7 +63,9 @@ What `../sprout.rs` keeps apart from itself for its length:
   the hold's tree or one within it as the disk has it, and the word
   that asks for no repository where that tree holds nothing so named.
   A folder named beyond that tree is counted as it is refused, as
-  one a session on a machine made for the person may name.
+  one a session on a machine made for the person may name. A folder
+  that is none within that tree is refused ending on what `--in` may
+  name, a repository among it.
 - `tests.rs`: a lane sprouted through the worker socket. Its words and
   folder are judged, it starts on this machine within the asking hold's
   tree in the strict fence, it counts toward the asking session, and its

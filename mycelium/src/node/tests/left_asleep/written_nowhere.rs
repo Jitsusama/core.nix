@@ -324,6 +324,38 @@ async fn a_park_is_written_once_one_only_its_park_marker_names_is_in_a_host() {
     );
 }
 
+// A laid asks nothing of its session, so it costs a parked one no
+// turn; but it tells the session what it doesn't hold, that its ask
+// lies at the person's side, so it is kept for its next wake, where
+// a park that asks what is already so is kept nowhere.
+#[tokio::test]
+async fn a_laid_for_a_session_that_rests_parked_is_written_and_wakes_none() {
+    let skiff = Resting::laid(false, &json!({})).await;
+    skiff.parked_to_no_file().await;
+    let laid = json!({"act": "laid", "want": "to-do:a1b2c3", "raised": 3,
+                      "from": "machine", "by": "to-do"});
+    let mut client = Speaking::greeted(&skiff.socket).await;
+    let put = steered(&mut client, 1, &laid).await;
+    assert_eq!(
+        put["steered"]["machine"],
+        json!("skiff"),
+        "a laid for a parked session is answered as put: {put}"
+    );
+    assert!(!skiff.wake.exists(), "a laid wakes no session that rests");
+    let written = [laid];
+    assert_eq!(
+        skiff.waiting("DOZING"),
+        written,
+        "and waits in its inbox as steered"
+    );
+    skiff.parked_again().await;
+    assert_eq!(
+        skiff.waiting("DOZING"),
+        written,
+        "where it wakes nothing, so a park after it is written nowhere"
+    );
+}
+
 #[tokio::test]
 async fn every_other_steer_for_a_session_that_rests_parked_is_written_and_wakes_it() {
     let others = [

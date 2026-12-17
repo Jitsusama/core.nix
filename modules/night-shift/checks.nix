@@ -142,7 +142,7 @@ onLinux {
         && pkgs.lib.hasInfix "--stop-io 5 " (toString waits.ExecStart)
         && !(says "--stop-io")
         && waits.RuntimeMaxSec == "3h"
-        && !(service ? SuccessExitStatus)
+        && service.SuccessExitStatus == 75
         && pkgs.lib.hasInfix "--wait-at-most 1800 " (toString waits.ExecStart)
         && waits.SuccessExitStatus == 75
         && !(none.systemd.user.services ? night-shift-repack)

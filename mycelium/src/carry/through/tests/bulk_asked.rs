@@ -114,3 +114,52 @@ fn hands_say_how_each_part_fares_as_their_node_answers_and_its_refusal_in_its_wo
         "the hands asked otherwise than how the parts fare twice and a send once: {asks:?}"
     );
 }
+
+// A carry asks a send only of a session whose done file names
+// parts, and waits for the machine carried to to hold that file
+// first, so the hands read it of their own handover and ask the
+// node nothing for it.
+#[test]
+fn hands_read_how_many_parts_a_done_file_here_names_and_ask_their_node_nothing_for_it() {
+    let (_dir, mut hands, asked) = hands(|request| Err(format!("asked {request:?}")));
+    let handover = hands.handover.clone();
+    std::fs::create_dir_all(&handover).expect("a handover");
+    let done = |session: &str, scratch: serde_json::Value| {
+        let said = serde_json::json!({"session": session, "scratch": scratch});
+        std::fs::write(
+            handover.join(format!("{session}.done.json")),
+            said.to_string(),
+        )
+        .expect("a done file");
+    };
+    let part = |number: u8| {
+        serde_json::json!({"file": format!("0193-ab.scratch.{number}.tar"), "bytes": 300,
+                           "sha256": "9f2c"})
+    };
+    done("0193-ab", serde_json::json!({"parts": [part(1), part(2)]}));
+    done(
+        "0193-cd",
+        serde_json::json!({"archive": "0193-cd.scratch.tar"}),
+    );
+
+    assert_eq!(
+        hands.parts_named("0193-ab"),
+        2,
+        "the done file names two parts, which the hands say otherwise"
+    );
+    assert_eq!(
+        hands.parts_named("0193-cd"),
+        0,
+        "a done file that names one archive names no part"
+    );
+    assert_eq!(
+        hands.parts_named("0193-ef"),
+        0,
+        "a session with no done file here names none"
+    );
+    let asks = asked.lock().expect("unpoisoned");
+    assert!(
+        asks.is_empty(),
+        "the hands asked their node for what their own handover says: {asks:?}"
+    );
+}

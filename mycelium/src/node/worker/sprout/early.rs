@@ -5,7 +5,7 @@
 //! reading of a hold, and the node's log says a line of it, since no
 //! line after would.
 
-use super::asked::{Named, STRICT, Sprouting, a_quests_id};
+use super::asked::{Named, Sprouting, a_quests_id};
 use crate::sprout::{RefusedAt, keys_refused, made_as, origin_cell};
 
 /// The most bytes of words a sprout takes: a page of what to do, not a
@@ -67,12 +67,7 @@ fn read<'a>(asked: &'a Sprouting, (realm, here): (&str, &str)) -> Result<Said<'a
         return Err((said, None));
     }
     // A word that could loosen a lane is no word a sprout says.
-    if asked.fence.as_deref().is_some_and(|fence| fence != STRICT) {
-        let other = format!(
-            "{here} starts a sprout in the strict fence or in its asker's, never a \
-             looser one, so nothing was started: ask again with --fence strict or without \
-             the option"
-        );
+    if let Some(other) = crate::node::sprouted::looser_refused(asked.fence.as_deref(), here) {
         return Err((other, None));
     }
     // Told to the lane in a command it runs, so held to a cell's name.

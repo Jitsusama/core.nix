@@ -61,13 +61,13 @@ Usage:
   pi-carry takes
   pi-carry left [--session ID]
   pi-carry brings FOLDER
-  pi-carry reads FOLDER
-  pi-carry packs FOLDER
+  pi-carry reads FOLDER [BEGAN]
+  pi-carry packs FOLDER [BEGAN]
   pi-carry lays --session ID
 
 Forms:
   --to     carry the sessions no pi runs and the trees no session
-           holds into the quest's handover, on the machine it leaves
+           holds into the hypha's handover, on the machine it leaves
   arrive   put one session's trees in place and place its file, on
            the machine it goes to; --by and --why tell it who
            carried it and why
@@ -109,7 +109,9 @@ Forms:
   reads    for a session's own carry to run inside that session's
            fence, and nobody else: print as one JSON line what
            the carry would do with the checkout whose top is
-           FOLDER, read with git
+           FOLDER, read with git. BEGAN is when the session
+           began, in milliseconds or as unknown: a file never
+           added that is older stays, counted and not named
   packs    for the same carry, run the same way: print one JSON
            line, then the bytes of the checkout's bundle and of
            its patch, each as long as the line says

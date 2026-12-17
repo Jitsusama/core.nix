@@ -306,6 +306,29 @@ export function entriesNaming(commonDir: string, path: string): string[] {
 	return naming;
 }
 
+/** What a worktree's entry holds checked out: a branch, or a commit on none. */
+export type HeldAt = { branch: string } | { commit: string };
+
+/**
+ * What git's entries for a worktree at `path` hold checked out, read
+ * from each entry's `HEAD`: the first branch one names, else the commit
+ * one stands at on no branch, which is then that commit's only name,
+ * else nothing where no `HEAD` reads as either.
+ */
+export function headHeldAt(
+	commonDir: string,
+	path: string,
+): HeldAt | undefined {
+	const ref = "ref: refs/heads/";
+	let commit: string | undefined;
+	for (const entry of entriesNaming(commonDir, path)) {
+		const head = readPlain(join(entry, "HEAD"))?.trim();
+		if (head?.startsWith(ref)) return { branch: head.slice(ref.length) };
+		if (head !== undefined && /^[0-9a-f]{40,64}$/.test(head)) commit ??= head;
+	}
+	return commit === undefined ? undefined : { commit };
+}
+
 /**
  * Whether git's entry `entry` is locked for a reason of somebody's own
  * rather than the word `worktree add` writes while it fills a tree. Git

@@ -899,7 +899,9 @@ the merge with the gate not run again where a yes stands
   twelve characters of a commit, for a change bound for `main`.
 - That commit is where the base stands on origin now, or an ancestor
   of it with no path moved since that the change moves too. The
-  checkout is asked this of its own objects, nothing fetched.
+  checkout is asked this of its own objects, and fetches the base
+  from origin first (`git fetch origin` of that one branch, whole)
+  where it doesn't hold where the base stands now.
 
 The answer then says the gate was not run again here, with the
 status's own words and the minute it was written, and its details
@@ -907,7 +909,8 @@ carry `mergeGate: "standing"`. The host still judges the merge, and
 the base is read once more after the merge is approved, as for any
 gate. Anything else runs the gate as before: no such status, a
 failure or a pending one, a yes past its minutes, a base that moved
-a path of the change's, a checkout that lacks one of the commits, a
+a path of the change's, a base that couldn't be fetched, a checkout
+that still lacks one of the commits, a
 host that can't be read or reads no statuses, or a file that can't
 be read as one. Where the gate then refuses, the refusal opens with
 why the yes wasn't taken. It reads paths alone, not what a moved
@@ -980,7 +983,10 @@ nothing built. One move of the base goes on to the merge, since a
 busy base moves under nearly every read: a base that still holds
 the commit the gate read it at and has moved no path the change
 moves, asked of the checkout's own objects as a standing yes's base
-is, and the answer says the move. A backend that doesn't report the head can't be
+is, fetched the same way, and the answer says the move. A move that
+couldn't be read, as where that fetch fails, is refused in words of
+its own: merge again as it stands, with no word of a rebase, which
+would cost the head its gate. A backend that doesn't report the head can't be
 gated, and says so before the gate runs. A push during the
 confirmation after the gate is left to the backend's own guard:
 the merge is held to the head the gate was handed. No backend

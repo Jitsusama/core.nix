@@ -317,7 +317,9 @@ export interface MergeGating {
  * landing while the gate ran is refused here whether or not the backend
  * keeps the guard; but a base that still holds the one the gate read and
  * has moved no path the change moves goes on, said as `moved`, since a
- * busy base otherwise moves under every read (offer-yes-stands.ts). A push during the confirmation that follows is left to
+ * busy base otherwise moves under every read (offer-yes-stands.ts), and a
+ * move that couldn't be read says to merge again, not to rebase. A push
+ * during the confirmation that follows is left to
  * the backend's guard, which the head is handed to; the base, which no
  * backend guards, is handed back to be read once more after it. A gate
  * whose base is queued has its head read again alone, as `queuedGate`
@@ -452,12 +454,23 @@ async function gated(
 	if (after.at === before.at) return { passed: head, base: landsOn, ran: gate };
 	const move = `${base} moved on origin from ${before.at.slice(0, 12)} to ${after.at.slice(0, 12)} while the merge gate read ${head.slice(0, 12)}`;
 	const under = await movedUnder(
-		{ cwd: gating.cwd, head, base: landsOn, run: gating.run },
+		{
+			cwd: gating.cwd,
+			head,
+			base: landsOn,
+			run: gating.run,
+			was: "the gate read",
+		},
 		before.at,
 	);
-	if (under !== undefined) {
+	if (under?.kind === "moved") {
 		return {
 			refused: `${move}, so what would merge onto it is a pair nothing built. Not merged; rebase onto it and merge again.`,
+		};
+	}
+	if (under !== undefined) {
+		return {
+			refused: `${move}, and whether it moved a path the change moves couldn't be read: ${under.why}. Not merged; merge again as it stands.`,
 		};
 	}
 	return {

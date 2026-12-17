@@ -19,7 +19,7 @@ describe("owned front matter fields", () => {
 				field: "stage",
 				from: "build",
 				to: "concluded",
-				verb: expect.stringContaining("`conclude`"),
+				verb: expect.stringContaining("`sporulate`"),
 			}),
 		]);
 	});

@@ -227,6 +227,13 @@ export interface QuestState {
 	 * there, which a document's id alone doesn't say.
 	 */
 	shownElsewhere?: Map<string, { quest: string; name: string }>;
+
+	/**
+	 * The long ids of the quests this session was shown through its
+	 * machine's node, and of the one each sits under, by the tag each
+	 * ends in, which alone names no quest to a node.
+	 */
+	taggedElsewhere?: Map<string, string>;
 }
 
 /**

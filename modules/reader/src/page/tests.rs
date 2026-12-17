@@ -728,7 +728,7 @@ fn a_tables_lines_land_on_the_pitch() {
 #[test]
 fn what_follows_a_table_stands_where_it_would_after_words() {
     let markdown = format!(
-        "{OPENING}| Alpha | Beta |\n|---|---|\n| one | two |\n\n## Section\n\nWords.\n\n| Gamma | Delta |\n|---|---|\n| three | four |\n\nOmega.\n"
+        "{OPENING}| Alpha | Beta |\n|---|---|\n| one | two |\n\n## Section\n\nWords.\n\n| Gamma | Theta |\n|---|---|\n| three | four |\n\nOmega.\n"
     );
     let (pitch, lines) = baselines("after-table", &markdown, "opening", "Omega");
     let steps = steps(pitch, &lines);

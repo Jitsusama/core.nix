@@ -90,3 +90,26 @@ pub(in crate::link) fn made_by_tern(kept: &std::path::Path) {
     std::fs::create_dir_all(&state).expect("its state");
     std::fs::write(state.join("made-by"), "tern").expect("its maker kept");
 }
+
+/// Holds two asks refused alike to what refusing them leaves: each
+/// answered `why`, skiff's node asked nothing, and what skiff's log
+/// has said of `why` since it held `before` lines, which is returned.
+pub(in crate::link) fn refused_alike(
+    answers: &[Value],
+    node_asked: &[Value],
+    before: usize,
+    why: &str,
+) -> Vec<String> {
+    let refused = json!({"Err": why});
+    assert_eq!(
+        answers,
+        &[refused.clone(), refused][..],
+        "each is refused: {why}"
+    );
+    assert!(
+        node_asked.is_empty(),
+        "and its node is asked nothing: {node_asked:?}"
+    );
+    let said = crate::lines::said().into_iter().skip(before);
+    said.filter(|line| line.contains(why)).collect()
+}

@@ -11,7 +11,7 @@ use super::tests::{JOINED, heard, met_as, moved};
 use super::*;
 
 #[test]
-fn a_pass_read_at_a_join_is_weighed_again_told_so_and_kept_by_its_word() {
+fn a_pass_read_at_a_join_stands_as_one_at_the_head_and_one_that_names_no_main_is_told() {
     let (repo, at, is, head) = moved("apart-join", &[], &["docs/b.md"], &["harness/b.ts"]);
     let folder = repo.join("gate-out");
     fs::create_dir_all(&folder).unwrap();
@@ -22,6 +22,11 @@ fn a_pass_read_at_a_join_is_weighed_again_told_so_and_kept_by_its_word() {
         ..Past::of_with(&head, &named)
     };
     let bare = heard(&past, &at, &is).0.is_some();
+    // A join of this head with the main weighed, and then a file
+    // that names no main.
+    let whole = format!("main {at}\nhead {head}\ntree {}\n", "0".repeat(40));
+    fs::write(folder.join("join.txt"), whole).unwrap();
+    let stood = heard(&past, &at, &is).0.is_some();
     fs::write(folder.join("join.txt"), "").unwrap();
     let joined = heard(&past, &at, &is);
     // The ask's last weighing is told to ask again by the line
@@ -35,10 +40,11 @@ fn a_pass_read_at_a_join_is_weighed_again_told_so_and_kept_by_its_word() {
     let line = serde_json::from_str::<serde_json::Value>(&line).unwrap_or_default();
     let _ = fs::remove_dir_all(&repo);
     assert_eq!(
-        (bare, joined),
-        (true, (None, met_as(JOINED))),
-        "a harness head whose folder holds no join's file was weighed again, or one \
-         whose pass is read at a join stood or wasn't told so"
+        (bare, stood, joined),
+        (true, true, (None, met_as(JOINED))),
+        "a harness head whose folder holds no join's file, or a join of it with the \
+         main weighed, was weighed again, or one whose join names no main stood or \
+         wasn't told so"
     );
     assert_eq!(
         ending,
@@ -80,35 +86,43 @@ fn an_ask_reads_the_harnesss_pass_from_the_folder_its_gates_word_names_and_no_ot
     );
 }
 
-// Each has the head weighed again by itself: a gate that leant, and
-// a move of the crate's folder under a head of both.
+// Each has the head weighed again by itself: a gate that leant, a
+// lock the crate is built from under a head of both, and a file
+// both moved.
 #[test]
 fn a_harness_head_main_met_is_told_how_whatever_else_has_it_weighed_again() {
-    let folder = "main's harness/ is no longer the tree it was at AT, where the head was weighed";
+    let package = "harness/package.json";
+    let how = format!("main moved {package}, which the harness is installed from");
     for (name, leans, on_main, on_head) in [
         (
             "apart-met-leant",
             true,
-            &["harness/c.ts"][..],
+            &[package][..],
             &["harness/b.ts"][..],
         ),
         (
             "apart-met-crate",
             false,
-            &["harness/c.ts", "mycelium/src/a.rs"][..],
+            &[package, "mycelium/Cargo.lock"][..],
             &["harness/b.ts", "mycelium/src/b.rs"][..],
+        ),
+        (
+            "apart-met-both",
+            false,
+            &[package, "both"][..],
+            &["harness/b.ts", "both"][..],
         ),
     ] {
         let (repo, at, is, head) = moved(name, &[], on_main, on_head);
         if leans {
-            leant();
+            leant("the counts");
         }
         let got = heard(&Past::of_in(&repo, &head), &at, &is);
         begun(false);
         let _ = fs::remove_dir_all(&repo);
         assert_eq!(
             got,
-            (None, met_as(folder)),
+            (None, met_as(&how)),
             "a harness head main met wasn't told how where {name} had it weighed \
              again all the same"
         );

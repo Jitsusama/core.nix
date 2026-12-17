@@ -435,6 +435,8 @@ import ./waiting-checks.nix { inherit pkgs self waitingLists; }
           words = "/usr/bin/find ${../../modules/ripgrep/ignore} /System/Volumes/Data";
         };
         firmware-errors-keep = script "firmware-errors-keep" ../../modules/firmware-errors/keep.sh { };
+        git-upkeep = script "git-upkeep" ../../modules/git-upkeep/upkeep.sh { };
+        git-upkeep-may-start = script "git-upkeep-may-start" ../../modules/git-upkeep/may-start.sh { };
         gnome-keyring-unlock = script "gnome-keyring-unlock" ../../modules/gnome-keyring/unlock.sh { };
         google-opens = script "google-opens" ../../modules/google/opens.sh {
           words = "a-window an-opener";

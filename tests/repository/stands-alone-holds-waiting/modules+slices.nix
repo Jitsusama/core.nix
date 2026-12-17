@@ -1,1 +1,1 @@
-{ "modules/slices" = 7; }
+{ "modules/slices" = 1; }

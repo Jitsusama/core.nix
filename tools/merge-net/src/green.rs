@@ -127,6 +127,9 @@ impl Broke {
 /// keeps it.
 const UNHEARD: &str = "unheard";
 
+/// What a line that says a head green holds after the head.
+const GREEN: &str = " is green: ";
+
 /// The same at a head no later one was compared with: a pass heard
 /// there after the head is let go mends nothing.
 const ASIDE: &str = "aside";
@@ -495,15 +498,25 @@ fn change(state: &State, change: impl FnOnce(&mut Kept) -> Vec<String>) {
             (Kept::begun(state), Vec::new())
         }
     };
+    let was = kept.green.clone();
     let mut said = unsaid;
     said.extend(change(&mut kept));
     said.extend(kept.trim());
+    // A head green but for a count over its figure is never said
+    // green bare (`watch/over.rs`).
+    let moved = |green: &String| was.as_ref() != Some(green);
+    if let Some(green) = kept.green.clone().filter(moved) {
+        let says = |line: &&mut String| line.starts_with(short(&green)) && line.contains(GREEN);
+        for line in said.iter_mut().filter(says) {
+            *line = crate::watch::over::beside(state, &green, std::mem::take(line));
+        }
+    }
     // A green is said only once it is kept: one said and lost would
     // be said again, or stand beside a break the file never held.
     let written = kept.write(state);
     let (greens, rest): (Vec<String>, Vec<String>) = said
         .into_iter()
-        .partition(|line| written.is_err() && line.contains(" is green: "));
+        .partition(|line| written.is_err() && line.contains(GREEN));
     for line in rest {
         state.say(&line);
     }

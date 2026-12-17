@@ -248,7 +248,7 @@ describe("a cell's hypha whose session they wrote in", () => {
 		expect(await deliveryComes(state.questsRoot)).toEqual([id]);
 	});
 
-	it("stays open where its conclude is held on a row with another change open", async () => {
+	it("stays open where its autolyse is held on a row with another change open", async () => {
 		const { state, concludes, proposed, row, open } = await theyWroteIn();
 		proposed("open");
 		expect(await concludes(), "it went on as a cell's").toMatchObject({

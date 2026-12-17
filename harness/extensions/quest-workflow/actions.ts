@@ -28,7 +28,9 @@ import { nearestWord } from "../../lib/internal/nearest.ts";
  * `mission` states what a quest's cell is for and what ends it, in
  * the words a mycelium node will say of the cell. `lines` reads the
  * lines the person typed that a quest holds whole, and sets what
- * stands against one.
+ * stands against one. `tie` and `untie` keep the ties a quest names to
+ * other quests, each by its cause, and `tie` alone reads the web
+ * around one from both ends.
  */
 const LOCAL_ACTIONS = [
 	"retitle",
@@ -43,6 +45,19 @@ const LOCAL_ACTIONS = [
 	"necromass",
 	"mission",
 	"lines",
+	"tie",
+	"untie",
+] as const;
+
+/** The acts that place one quest above or below another in a priority. */
+export const RANK_ACTIONS = [
+	"top",
+	"bottom",
+	"bump",
+	"sink",
+	"before",
+	"after",
+	"renumber",
 ] as const;
 
 /** Every action the quest tool takes. */
@@ -53,7 +68,11 @@ export const QUEST_ACTIONS = [...CORE_ACTIONS, ...LOCAL_ACTIONS] as const;
  * their own: the three spawns that named a layout, which `inoculate`
  * takes in its `layout`, and the three that put a quest straight into
  * a priority, which `feed` and `starve` take in their `priority`. Each
- * is still taken by the word kept (renames.ts).
+ * is still taken by the word kept (wiring/renames.ts). The acts that ranked
+ * one quest above another are offered nowhere either: a hypha keeps a
+ * growth and no place in a queue, since Joel said on 21 November 2026
+ * that a task list "is not a mycelial network". The name the tool had
+ * still takes them, so a rank a record keeps can be put right.
  */
 const UNSAID: ReadonlySet<string> = new Set([
 	"spawn-tab",
@@ -62,6 +81,7 @@ const UNSAID: ReadonlySet<string> = new Set([
 	"drive",
 	"park",
 	"defer",
+	...RANK_ACTIONS,
 ]);
 
 /**

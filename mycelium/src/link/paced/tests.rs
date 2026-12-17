@@ -124,12 +124,13 @@ fn a_session_sent_goes_again_only_once_its_pace_allows() {
     // when those end.
     let mut pacing = Pacing::default();
     let start = Instant::now();
-    assert!(pacing.allows("16V6F4", start, PACE));
+    let paced = &Going::Paced;
+    assert!(pacing.allows("16V6F4", start, paced, false));
     pacing.sent("16V6F4", start);
 
-    assert!(!pacing.allows("16V6F4", start + Duration::from_secs(3), PACE));
+    assert!(!pacing.allows("16V6F4", start + Duration::from_secs(3), paced, false));
     assert_eq!(pacing.due(), Some(start + PACE));
-    assert!(pacing.allows("16V6F4", start + PACE, PACE));
+    assert!(pacing.allows("16V6F4", start + PACE, paced, false));
 }
 
 #[test]

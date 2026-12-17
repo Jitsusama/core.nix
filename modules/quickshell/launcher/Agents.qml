@@ -1813,9 +1813,10 @@ Provider {
     // Where a link to one of Agents' places leads, as `qs ipc call launcher place` asks it
     // (Launcher.qml's showPlace), by what follows the link's scheme (Mycelium.js's linked):
     // `collection`, the place of the launcher's it opens; `rows`, the walk under it, none
-    // for the top, a part's row for Health and Footprint, and Cells then its page for a
-    // cell; and `lands`, the row to rest on there, a quest's in Quests or a budget's in AI
-    // Spend, which are the launcher's own. Null for a link that names no place, a part the
+    // for the top, a part's row for Health and Footprint, Footprint then the node's cost
+    // for that part of it, offered there as a door's row is (Mycelium.js's nodeCost), and
+    // Cells then its page for a cell; and `lands`, the row to rest on there, a quest's in
+    // Quests or a budget's in AI Spend, which are the launcher's own. Null for a link that names no place, a part the
     // daemon doesn't serve, a cell nobody here has, or a quest or a budget not listed.
     function placeWalk(said) {
         const place = Mycelium.linked(said)?.place ?? "";
@@ -1835,8 +1836,15 @@ Provider {
             return lands === null ? null
                 : { collection: ours.collection, rows: [], lands };
         }
-        const part = place === "" ? null : places.partRow(place);
-        return part === null ? null : here([part]);
+        const cost = Mycelium.nodeCost();
+        const part = place === "" ? null : places.partRow(place === cost.to ? cost.page : place);
+        if (part === null || place !== cost.to)
+            return part === null ? null : here([part]);
+        return here([part, places.partWalk(cost.page, cost.to, {
+            key: cost.key,
+            name: Words.name("agents:footprint:node"),
+            glyph: Words.glyph("agents:footprint:node")
+        })]);
     }
 
     // What the foot says when carryTo names a session with no Carry Home a walk could open:
