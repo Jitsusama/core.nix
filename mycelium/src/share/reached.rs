@@ -792,6 +792,7 @@ mod tests {
     use super::*;
 
     mod cut_there;
+    mod kept_no_longer;
 
     const QUEST: &str = "QEST-20261115-5XF89V";
 
@@ -962,9 +963,9 @@ mod tests {
         );
     }
 
-    // A session is served the README of each quest kept above its own as
-    // it was given it, so a wait counts those, and none a README
-    // written since names.
+    // A session is served the README of each quest last kept above its
+    // own, so a wait counts those, and none a README written on this
+    // machine since names.
     #[test]
     fn a_wait_for_a_session_counts_the_readmes_kept_above_as_it_was_given() {
         let dir = tempfile::tempdir().expect("a temporary folder");
@@ -1013,7 +1014,7 @@ mod tests {
 
     /// An end this machine's node holds as no worker, having heard
     /// nothing it declares of itself: withheld the quests above, and
-    /// served none kept at a gift.
+    /// served none kept for a gift.
     struct Undeclared<W: Watching>(W);
 
     impl<W: Watching> Watching for Undeclared<W> {
@@ -1073,7 +1074,7 @@ mod tests {
         );
     }
 
-    // The link serves the READMEs kept at a gift to a worker alone, so
+    // The link serves the READMEs kept for a gift to a worker alone, so
     // a wait for an end it holds as none counts none of them.
     #[test]
     fn a_wait_for_a_session_no_link_holds_as_a_worker_counts_no_readme_above() {
