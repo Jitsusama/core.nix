@@ -663,3 +663,33 @@ async fn a_key_named_stuck_in_a_sessions_own_body_is_never_read_as_its_nodes_wor
         "what each machine reads it stuck on, its node having said nothing"
     );
 }
+
+// A node may say a word as the session's own, for a cause no node
+// finds. An end keeps what it hears whole and unread, so one that
+// knows neither whose word `session` is nor that cause loses
+// nothing: the presence, its body's own key and the word all cross.
+#[tokio::test(start_paused = true)]
+async fn a_word_said_as_the_sessions_own_crosses_a_link_whole_beside_its_presence() {
+    let (skiff, kestrel) = (Memory::default(), Memory::default());
+    let said = json!({"why": "peer-silent", "since": 1_797_000_000_000_i64, "by": "session",
+                      "of": "[a1b2c3d4] to KESTREL"});
+    let mut body = lane("kest01", "waits");
+    body["stuck"] = said.clone();
+    kestrel.start_here("kest01", body, true);
+    kestrel.say_stuck("kest01", Some(&said));
+    let _link = linked(&skiff, &kestrel, 1 << 16);
+    until(&skiff, |store| stuck_read(store, "kest01").is_some()).await;
+
+    assert_eq!(
+        stuck_read(&skiff, "kest01"),
+        Some(said.clone()),
+        "the word skiff reads beside kestrel's session, as kestrel's node said it"
+    );
+    let kept = skiff.presences();
+    let one = (kept.iter().find(|one| one.session == "kest01")).expect("the session stands");
+    assert_eq!(
+        (&one.body["stuck"], &one.body["doing"]),
+        (&said, &json!("waits")),
+        "and the body kept of it, its own key and the rest as the session said them"
+    );
+}

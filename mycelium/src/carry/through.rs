@@ -506,7 +506,7 @@ pub fn session_for_asked(
     if shares.given_a_session(to, quest) || shares.given_to_write(to, quest) {
         return Ok(false);
     }
-    let (read, whole) = (shares.given(to, quest), shares.given_attachments(to, quest));
+    let read = shares.given(to, quest);
     let begun = match shares.begun_read(quest) {
         Ok(false) => false,
         _ if read => false,
@@ -538,11 +538,6 @@ pub fn session_for_asked(
              carry again once it can be: {error}"
         )
     })?;
-    let less = if whole {
-        ", and is sent its attachments whole no more"
-    } else {
-        ""
-    };
     let ungated = if begun {
         ", as one that began it too, a worker having begun it, so no gate it asks of it \
          is answered"
@@ -551,7 +546,7 @@ pub fn session_for_asked(
     };
     said!(
         "mycelium: {to} is given a seat on {quest}{ungated}, for the carry there asked of \
-         {}{less}; it stays so{}, until the quest ends or \
+         {}; it stays so{}, until the quest ends or \
          `mycelium unshare {quest} --from {to}`",
         crate::declared::controls_escaped(from),
         if read {

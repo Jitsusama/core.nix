@@ -247,7 +247,11 @@ The harness mesh's messages and presence, carried between machines:
   taint that says never, named in `refusing`, in order, since
   placement sends it no work that doesn't tolerate its key and its
   free cores carry nothing of another's; one that takes runs still
-  is weighed and is not named there: the `cores` work
+  is weighed and is not named there. Those of `refusing` that hold a
+  run in hand or a session are named in `laden`, in order, left out
+  when none does, and while it names any the pack never reads
+  `one_fewer`, since their work is on no machine weighed. It says
+  of those weighed the `cores` work
   may use on them and the
   `cores_taken`, counted as a run that names its cores is placed (on
   one that says its cores busy, by those and not by what its runs
@@ -772,7 +776,8 @@ The harness mesh's messages and presence, carried between machines:
   and left as it was, so a rule's change isn't read as the weights'.
 - `mycelium vita` says whether the swarm is well, as one count read
   from the node's own records in one ask: its cells alive and how each
-  stands, a cell the node judges stuck counted as stuck; the sessions
+  stands, a cell whose record says it stuck, by its node's word or
+  its own, counted as stuck; the sessions
   that ended in the last day by how the node saw each end; the
   questions unanswered and the oldest; what the cells sent this hour
   and how much of it the busiest five did; the receptors feeding,

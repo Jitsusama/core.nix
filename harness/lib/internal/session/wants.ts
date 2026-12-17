@@ -157,13 +157,13 @@ export interface WantMore {
 	/** When the person wrote to it, where no reply has settled it since. */
 	readonly writtenTo?: string;
 	/**
-	 * The count this ask was raised under before, where it is an ask
-	 * kept and raised again, as through a start of its session: it is
-	 * said under that count, so it is the ask it was. One these wants
-	 * have yet to count to, or that a raising standing has, is not
-	 * read, and the raising counts anew.
+	 * The count this ask was raised under before, where it is kept and
+	 * raised again, as through a start: said under it, it is the ask it
+	 * was. One not yet counted to, or a standing raising's, counts anew.
 	 */
 	readonly raised?: number;
+	/** That it is another ask than the one standing: raised anew, never said in place. */
+	readonly anew?: true;
 }
 
 /** What an ask is known by beside its kind: its want's start and its count. */
@@ -1177,14 +1177,14 @@ export function createOwnWants(wants: Wants): OwnWants {
 			answer = false,
 			more = undefined,
 		) {
-			// Said in place where it still stands, so it keeps its place under
-			// any newer raising; else raised anew before the old is lowered,
-			// so the want never ends between the two and keeps its start. A
-			// raising is held or not, and an answer to be read or not, for as
-			// long as it stands, so one whose answer to either changes is
-			// raised anew too.
+			// Said in place where it still stands, keeping its place under any
+			// newer raising; else raised anew before the old is lowered, so the
+			// want never ends between and keeps its start. A raising is held
+			// or not, an answer to be read or not, and one ask and no other
+			// while it stands: one that changes in any of these is raised anew.
 			const before = raised.get(kind);
 			if (
+				!more?.anew &&
 				before?.held === held &&
 				before.answer === answer &&
 				wants.resay?.(before.lower, said, asked, more)

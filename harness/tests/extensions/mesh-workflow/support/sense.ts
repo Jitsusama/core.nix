@@ -47,6 +47,8 @@ export interface Answers {
 	gone?: TrayAnswer;
 	/** A wait past the last of these finds the time passed. */
 	waits?: (TrayAnswer | Promise<TrayAnswer>)[];
+	/** A tray of the test's own, in place of one that answers in turn. */
+	tray?: Tray;
 }
 
 /** A tray that answers what a test gives it, keeping what it was asked. */
@@ -106,7 +108,9 @@ export function cell(
 	const stewarded = steward
 		? Object.create(peer, { stewardedBy: { value: steward } })
 		: peer;
-	const { tray, asked, signals } = trayOf(answers);
+	const { tray, asked, signals } = answers.tray
+		? { tray: answers.tray, asked: [], signals: [] }
+		: trayOf(answers);
 	const jobs = jobsOf();
 	const labels: string[] = [];
 	const carries: JobCarry[] = [];
