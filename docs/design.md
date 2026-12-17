@@ -2692,7 +2692,7 @@ works the same way everywhere.
   the history alone, counted as waiting but never shown, a card, or, when
   it's critical, a card that stays; a notice asking for less reaches less
   far, and none reaches further than its program is kept to. A chat
-  program the machine says who he is in (`notices.senders.<name>.addressed`)
+  program judged by who he is in it (`notices.senders.<name>.addressed`)
   is shown only for what's for him: a person's direct message or a
   mention, which are to him, and a reply in a thread he follows; its
   every other post, and a bot's message, is counted without a card. A
@@ -3971,6 +3971,50 @@ as an exception with the reason.
 
 What each studio round settled, newest first, with the reason.
 
+- **Nothing about Joel's Slack is typed** (2026-12-17). A machine
+  could still give his names, the bots that write to him and the
+  channels he set to every message, held together with what Slack's
+  daemon reads that he set there. He had asked why any were typed
+  (2026-12-15). The read held on his laptop over a day: eleven
+  starts of the notices daemon, each told what he set within five
+  seconds, none refused, and no notice of Slack's came inside those
+  seconds. It held both names typed and all three bots typed. Of
+  the seven channels typed, none was among the four Slack holds at
+  every message and unmuted, and Slack holds no other word for a
+  channel than every message, mentions, nothing or none at all, so
+  each of the seven is one Slack tells him no plain post of: the
+  list was typed from a guess. It moved one notice of 78 in the
+  day, a post naming nobody that Slack still told him of, from one
+  that knocks to one counted. So the three options are gone, and
+  `addressed` says only whether a program's notices are judged by
+  who he is in it, which a home must name a daemon to ask for
+  (`posted`): one judged so with nobody to ask would knock at its
+  every notice for good, so it's refused as it builds. With no
+  typed names under it, a start that knew nothing would have every
+  thread's reply and bot's message knock, for the seconds until the
+  daemon answered and for as long as it couldn't, as while pi is
+  signed out of Slack. So the notices daemon keeps what Slack's
+  daemon last said in its state folder, beside the history that
+  already holds each notice's words, and judges by it from its
+  start. Known wrong: before the first reading on a machine, or
+  where what was kept doesn't read, nothing is known of him, so a
+  thread's reply and a bot's message knock as a mention and a
+  person's do, and a channel's plain notice that knocks so spends
+  the channel's one knock, leaving a mention there within the half
+  hour silent while it lies unread. After a boot Slack's daemon has
+  forgotten its bots, which it keeps in the runtime folder, and a
+  bot's message knocks until a round names it again and the notices
+  daemon asks next, within a minute while the count still changes
+  and within ten otherwise; three bots were typed before. A mention
+  by a group's handle inside a reply the daemon doesn't find, or
+  with no other word, can no longer be cured by typing the handle.
+  The read is of the one workspace pi is signed in to, and no
+  machine can say what he goes by in another; his laptop's notices
+  are of one. A post naming nobody that Slack tells him of in a
+  channel he didn't set to every message now knocks once its daemon
+  says it was a post, as any other channel's does; and why Slack
+  tells him of such a post is still unread, which its daemon's line
+  for each will say.
 - **A notice that says the machine is about to stop knocks**
   (2026-12-17). Joel was told another program sounds only when the
   machine is about to stop, its battery running out or its disk
