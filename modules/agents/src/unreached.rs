@@ -180,7 +180,7 @@ mod tests {
     /// asked leave it owed without end, a steer the node can't read
     /// ends it, and a refusal that says nothing of reach, under
     /// `refused` or a code this daemon doesn't know, is weighed
-    /// against the listing (wants/kept/let_go.rs).
+    /// against the listing (`wants/kept/let_go.rs`).
     #[test]
     fn what_the_node_says_of_an_answer_handed_again_is_how_its_keep_goes_on() {
         let out = "skiff is out of reach, so SKIFF can't be told now";

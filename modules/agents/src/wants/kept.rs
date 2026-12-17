@@ -59,9 +59,9 @@
 //! he answered and when, never what, so the ask comes back saying
 //! when he answered it, and the journal says the loss once. An answer
 //! let go, never given, while its ask stands leaves the same mark and
-//! why (let_go.rs). A mark laid there by another hand makes a row say
-//! he answered before, and grants nothing. The page an answer in his words was pressed
-//! on is held with it, in memory and in what the manager is handed,
+//! why (`let_go.rs`). A mark laid there by another hand makes a row
+//! say he answered before, and grants nothing. The page an answer in
+//! his words was pressed on is held with it, in memory and in what the manager is handed,
 //! so the answer is handed as a page's past a start too
 //! (`by_page.rs`).
 //!
@@ -221,7 +221,7 @@ struct Stood {
     missed: bool,
     /// When he gave an answer that reached no session: one that went
     /// with the daemon holding it, or one let go, never given
-    /// (let_go.rs). The ask says so until he answers again.
+    /// (`let_go.rs`). The ask says so until he answers again.
     lost_at: Option<i64>,
     /// Why that answer was let go, on one line; none for one that
     /// went with a daemon, and none without `lost_at`.
@@ -1864,7 +1864,7 @@ mod tests {
     }
 
     /// `record` as it stands again once his answer to it, given at
-    /// `at`, was let go for `why` (let_go.rs).
+    /// `at`, was let go for `why` (`let_go.rs`).
     pub(super) fn let_go_at(mut record: Value, at: i64, why: &str) -> Value {
         record["answeredAt"] = json!(at);
         record["answerRefused"] = json!(why);

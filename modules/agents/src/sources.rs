@@ -3857,9 +3857,9 @@ pub(crate) mod tests {
 
     /// A refusal of his kept answer that says nothing of reach ends
     /// the keep only while the listing reads every live session of
-    /// its address running on one machine in reach (wants/kept/
-    /// let_go.rs): the ask then stands again saying when he answered
-    /// and why. Read out of reach, or on two machines as a session
+    /// its address running on one machine in reach
+    /// (`wants/kept/let_go.rs`): the ask then stands again saying
+    /// when he answered and why. Read out of reach, or on two machines as a session
     /// moves, the answer is owed however long the node refuses it.
     #[test]
     fn a_kept_answer_refused_ends_its_keep_only_while_its_session_is_listed_in_reach() {
