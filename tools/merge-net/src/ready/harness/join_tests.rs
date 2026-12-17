@@ -64,7 +64,8 @@ fn tree_of(repo: &Path, main: &str, head: &str) -> String {
 }
 
 /// What `text`, left in a folder of `case`'s, is read as for `head`
-/// on `main` in `repo`.
+/// on `main` in `repo`: where it gives no join, why, of whichever
+/// kind the why is.
 fn asked(
     case: &str,
     repo: &Path,
@@ -72,6 +73,19 @@ fn asked(
     head: &str,
     main: &str,
 ) -> Result<Option<Join>, String> {
+    asked_whole(case, repo, text, head, main).map_err(|why| match why {
+        Unjoined::Word(why) | Unjoined::Here(why) => why,
+    })
+}
+
+/// As [`asked`], with the kind of why kept.
+fn asked_whole(
+    case: &str,
+    repo: &Path,
+    text: Option<&str>,
+    head: &str,
+    main: &str,
+) -> Result<Option<Join>, Unjoined> {
     let folder = folder(case, text);
     let said = left_in(repo, &folder, head, main);
     fs::remove_dir_all(&folder).unwrap();
@@ -333,7 +347,7 @@ fn started_by(
     name: &str,
     (sets, marks): Named<'_>,
     words: fn(&Path) -> std::process::Command,
-) -> (bool, Result<Option<Join>, String>, bool) {
+) -> (bool, Result<Option<Join>, Unjoined>, bool) {
     let (repo, [head, main]) = one_file(name);
     let text = word(&main, &head, &tree_of(&repo, &main, &head));
     let trace = repo.with_extension("started");
@@ -347,7 +361,7 @@ fn started_by(
     let ran = words(&repo).args(merge).output();
     let before = ran.is_ok() && trace.exists();
     let _ = fs::remove_file(&trace);
-    let said = asked(name, &repo, Some(&text), &head, &main);
+    let said = asked_whole(name, &repo, Some(&text), &head, &main);
     let after = trace.exists();
     let _ = fs::remove_file(&trace);
     fs::remove_dir_all(&repo).unwrap();
@@ -361,30 +375,66 @@ fn started_by(
 // it refused. Council 000074, H: the join's own words are shown to
 // start the program, so the refusal is seen to keep something from
 // happening; G: the refusal names the one file to take the line out
-// of, and isn't said as a fault of the join's word.
+// of, and isn't said as a fault of the join's word. Council 000077,
+// A: the pin of `text` has git look that driver up among the
+// repository's own, which the run's words never did, so a driver
+// named `text` is started by the join's own merge and by nothing
+// before it: what keeps it out is asked beside the merge.
 #[test]
-fn a_join_is_made_in_no_repository_whose_own_list_marks_a_file_for_a_program() {
-    let named: Named<'_> = (&[["merge.probe.driver", "PROGRAM"]], "* merge=probe\n");
-    let (before, said, after) = started_by("join-marked", named, evenly);
-    assert!(
-        before,
-        "the join's own words started no program for a file the list marks, so the \
-         case shows nothing of what its refusal keeps from happening"
-    );
-    let unmade = "the join its join.txt names isn't made here: this tree's repository marks";
-    assert_eq!(
+fn a_join_is_made_in_no_repository_whose_own_git_starts_a_program_no_pin_reaches() {
+    let rows: [(&str, Named<'_>, &str); 2] = [
         (
-            after,
-            said.as_ref().is_err_and(|why| {
-                why.starts_with(unmade)
-                    && why.contains("in line 1 of")
-                    && why.contains("info/attributes")
-            }),
+            "join-named",
+            (&[["merge.text.driver", "PROGRAM"]], ""),
+            "this tree's git sets merge.text.driver,",
         ),
-        (false, true),
-        "a join was merged in a repository whose own list marks a file for a program, \
-         so the program was started, or its writer wasn't told the line that names \
-         it: {said:?}"
+        (
+            "join-marked",
+            (&[["merge.probe.driver", "PROGRAM"]], "* merge=probe\n"),
+            "this tree's repository marks how a file merges, or whether it is text, in line 1 ",
+        ),
+    ];
+    for (name, named, opens) in rows {
+        let (before, said, after) = started_by(name, named, evenly);
+        assert!(
+            before,
+            "{name}: the join's own words started no program here, so the case shows \
+             nothing of what its refusal keeps from happening"
+        );
+        assert_eq!(
+            (
+                after,
+                matches!(&said, Err(Unjoined::Here(why)) if why.starts_with(opens)),
+            ),
+            (false, true),
+            "{name}: a join was merged in a repository whose own git starts a program \
+             no pin reaches, so the program was started; or its writer wasn't told, \
+             apart from any fault of the join's word, what names it: {said:?}"
+        );
+    }
+}
+
+// Council 000077, D: a word that names another tree than git makes
+// here is told what could make the two differ, a run laid in a
+// repository whose git merges otherwise, and how that is mended.
+#[test]
+fn a_join_whose_tree_isnt_the_one_git_makes_here_is_told_what_makes_them_differ() {
+    let (repo, [head, main]) = one_file("join-other-tree");
+    let other = git_in(&repo, &["rev-parse", &format!("{main}^{{tree}}")]);
+    let text = word(&main, &head, &other);
+    let said = asked_whole("other-tree", &repo, Some(&text), &head, &main);
+    fs::remove_dir_all(&repo).unwrap();
+    let opens = "its join.txt names the tree ";
+    let ends = "a run whose repository is set otherwise (merge.default, merge.renormalize) \
+                names another tree, and is laid again in one that isn't";
+    let told = |why: &Unjoined| match why {
+        Unjoined::Word(why) => why.starts_with(opens) && why.ends_with(ends),
+        Unjoined::Here(_) => false,
+    };
+    assert!(
+        said.as_ref().is_err_and(told),
+        "a join's word that names another tree than git makes here was taken, or its \
+         writer wasn't told what makes a run name another: {said:?}"
     );
 }
 
