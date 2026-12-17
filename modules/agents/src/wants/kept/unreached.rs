@@ -569,10 +569,12 @@ mod tests {
     /// raises again what it was asking, so heard without the gate it
     /// settled nothing. His yes stands thirty seconds from when that
     /// session was first heard, held or quiet alike, the rows due
-    /// again as they end though an answer was handed since, and is
-    /// then let go, the line saying another session began. Let go at
-    /// once, the gate that session raised seconds on was asked of
-    /// him again (DM2UB0, 2026-12-17).
+    /// again as they end, and is then let go, the line saying
+    /// another session began. Let go at once, the gate that session
+    /// raised seconds on was asked of him again (DM2UB0,
+    /// 2026-12-17). What the node says of a handing made for the
+    /// session that ended is none of the new one's: taken as the
+    /// yes read, it ended the keep with no line.
     #[test]
     fn a_yes_kept_for_reach_stands_thirty_seconds_once_another_session_begins() {
         let (mut kept, gate) = yes_kept_for_reach();
@@ -582,11 +584,11 @@ mod tests {
             Heard::Held,
             NOON + 2_000,
         );
-        let _ = kept.given("SKIFF", &Gave::Missed(OUT.to_owned()));
         let began = NOON + 3_000;
         let mut heard_at = |heard: Heard, now_ms: i64| {
             kept.begun(&under_skiff(&["session:b"]), now_ms);
             let lines = kept.heard(&[], |_| heard, now_ms);
+            let _ = kept.given("SKIFF", &Gave::Took);
             (lines, kept.wait(now_ms), kept.standing(Vec::new()))
         };
         assert_eq!(
