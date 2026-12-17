@@ -10736,9 +10736,9 @@ fn answered_below(
 
 /// What the node at `socket` answers the sprout `asked`. Where it
 /// says what was typed, that the person is behind its asker, which
-/// surface asks or the id its hypha is made under, and that node is
-/// from before a sprout said so, it refuses the ask as one it can't
-/// read, naming that key, so nothing of it began: it is asked once
+/// surface asks, its name or the id its hypha is made under, and that
+/// node is from before a sprout said so, it refuses the ask as one it
+/// can't read, naming that key, so nothing began: it is asked once
 /// more without the key, and that is said ([`sprouting::before_word`]).
 /// No other refusal is asked again, nor this one of an ask that said no such word.
 fn sprout_asked(socket: &Path, mut asked: Sprout) -> io::Result<Answer> {
