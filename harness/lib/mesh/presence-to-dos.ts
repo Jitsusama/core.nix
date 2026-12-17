@@ -34,7 +34,7 @@ import { isSignal, type WaitingItem } from "./waiting.ts";
 import { zonedTimeOf } from "./zoned-time.ts";
 
 /** The most to-dos a presence says: those ready first, where more wait. */
-const MOST_TO_DOS_SAID = 16;
+export const MOST_TO_DOS_SAID = 16;
 
 /** How many entries are read for each to-do said, before any is weighed. */
 const READ_FOR_EACH_SAID = 4;

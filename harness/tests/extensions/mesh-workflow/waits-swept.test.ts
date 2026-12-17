@@ -9,6 +9,7 @@ import {
 	readdirSync,
 	readFileSync,
 	rmSync,
+	symlinkSync,
 	writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
@@ -241,11 +242,32 @@ describe("a sweep of what waits on the person", () => {
 		]);
 	});
 
+	// An item that says again another's, or came with its session's
+	// carry, bears a time from before its session was heard here.
+	it("gives a session the mesh hasn't heard its ten minutes from the item's last saying, not its first raising", async () => {
+		const owner = { session: "S1", address: "S1" };
+		const said = new Date(NOW - 60_000).toISOString();
+		addWaiting(folder, item({ id: "said again", owner, checkedAt: said }));
+		addWaiting(folder, item({ id: "long said", owner, checkedAt: LONG_AGO }));
+
+		await sweepWaits(sweep([presence({ session: "ME", quest: LIVE })]), NOW);
+
+		expect(
+			waitingOf(folder, LIVE).map((one) => [one.id, one.owner?.state]),
+		).toEqual([
+			["said again", undefined],
+			["long said", "ended"],
+		]);
+	});
+
 	// One room hears another's sessions only as stubs a home node
 	// passes on, which say who a session is and nothing of its to-dos:
 	// there an item is never heard said, and its copy stood for good.
 	// This machine can't see that the item stands where it went, so the
 	// copy is moved aside, whole, and never deleted.
+	const CARRIED = NOW - 3_600_000;
+	const since = new Date(CARRIED + 60_000).toISOString();
+
 	it("sets aside an item the done file of its session's carry from here names, once that session is heard living on another machine", async () => {
 		const ended = (session: string) => ({
 			session,
@@ -258,18 +280,40 @@ describe("a sweep of what waits on the person", () => {
 		addWaiting(folder, item({ id: "unnamed", said: 5, owner: ended("S1") }));
 		// Its carry may yet fail: nothing says its session runs elsewhere.
 		addWaiting(folder, item({ id: "in flight", said: 5, owner: ended("S2") }));
+		// Heard from another machine only as it was before its carry: its
+		// earlier stay there, which a node that can't be asked leaves listed.
+		addWaiting(folder, item({ id: "stale", said: 5, owner: ended("S3") }));
+		// Opened here again while a copy of it runs elsewhere.
+		addWaiting(folder, item({ id: "here too", said: 5, owner: ended("S4") }));
+		// The carry named `went` of this hypha, not of that one.
+		addWaiting(
+			folder,
+			item({ id: "went", quest: IDLE, said: 5, owner: ended("S1") }),
+		);
 		const [stood] = waitingOf(folder, LIVE);
 		const heard = [
 			presence({ session: "ME", quest: LIVE }),
 			// A stub: who it is and where it lives, and no to-do of it.
-			presence({ session: "S1", machine: "kestrel", relayedFrom: "osprey" }),
+			presence({
+				session: "S1",
+				machine: "kestrel",
+				relayedFrom: "osprey",
+				at: since,
+			}),
+			presence({
+				session: "S3",
+				machine: "kestrel",
+				at: new Date(CARRIED - 60_000).toISOString(),
+			}),
+			presence({ session: "S4", machine: "kestrel", at: since }),
+			presence({ session: "S4", quest: LIVE }),
 		];
 		const over = {
 			carried: () => true,
 			named: () => ({
-				at: NOW - 3_600_000,
+				at: CARRIED,
 				toDos: toDosToSay(
-					["went", "said since", "in flight"].map((id) =>
+					["went", "said since", "in flight", "stale", "here too"].map((id) =>
 						item({ id, said: 5 }),
 					),
 				),
@@ -282,7 +326,13 @@ describe("a sweep of what waits on the person", () => {
 			"said since",
 			"unnamed",
 			"in flight",
+			"stale",
+			"here too",
 		]);
+		expect(
+			waitingOf(folder, IDLE).map((one) => one.id),
+			"another hypha's item of the same name",
+		).toEqual(["went"]);
 		const aside = join(folder, "..", "waiting-set-aside");
 		expect(readdirSync(aside), "by its hypha's tag and the second").toEqual([
 			"M6HZ8T-20261203T083000Z.json",
@@ -304,18 +354,40 @@ describe("a sweep of what waits on the person", () => {
 		return sweep(
 			[
 				presence({ session: "ME", quest: LIVE }),
-				presence({ session: "S1", machine: "kestrel" }),
+				presence({ session: "S1", machine: "kestrel", at: since }),
 			],
 			[],
 			{
 				named: () => ({
-					at: NOW - 3_600_000,
+					at: CARRIED,
 					toDos: toDosToSay([item({ id: "went", said: 5 })]),
 				}),
 			},
 		);
 	};
 	const aside = () => join(folder, "..", "waiting-set-aside");
+
+	it("keeps what it sets aside in the folder it is given", async () => {
+		const into = join(folder, "..", "state", "set-aside");
+
+		await sweepWaits({ ...wentSweep(), asideInto: into }, NOW);
+
+		expect(readdirSync(into)).toEqual(["M6HZ8T-20261203T083000Z.json"]);
+		expect(waitingOf(folder, LIVE)).toEqual([]);
+	});
+
+	// A link in the folder's place would have the sweep write wherever
+	// it leads, a hypha's own file of what waits among it.
+	it("sets nothing aside into a link laid in its folder's place", async () => {
+		const elsewhere = join(folder, "..", "elsewhere");
+		mkdirSync(elsewhere);
+		symlinkSync(elsewhere, aside());
+
+		await sweepWaits(wentSweep(), NOW);
+
+		expect(readdirSync(elsewhere)).toEqual([]);
+		expect(waitingOf(folder, LIVE).map((one) => one.id)).toEqual(["went"]);
+	});
 
 	it("never writes over a file set aside before it", async () => {
 		mkdirSync(aside());
@@ -333,15 +405,28 @@ describe("a sweep of what waits on the person", () => {
 	});
 
 	// Nothing of the person's ends before what holds it stands.
-	it("leaves the copy where it stands when it can't be set aside, and names why in its mark", async () => {
+	it("leaves the copy where it stands when it can't be set aside, names why in its mark, and sweeps the rest of its file", async () => {
 		writeFileSync(aside(), "no folder");
+		const swept = wentSweep();
+		addWaiting(folder, item({ id: "checked" }));
+		mkdirSync(join(folder, "..", "verdicts"));
+		writeFileSync(
+			join(folder, "..", "verdicts", "verdicts.json"),
+			JSON.stringify({
+				v: 1,
+				items: { [`${LIVE}:checked`]: { state: "done", at: "t" } },
+			}),
+		);
 
-		await sweepWaits(wentSweep(), NOW);
+		await sweepWaits(swept, NOW);
 
 		expect(waitingOf(folder, LIVE).map((one) => one.id)).toEqual(["went"]);
 		const mark = JSON.parse(readFileSync(join(folder, ".swept"), "utf8"));
 		expect(mark.unswept).toHaveLength(1);
 		expect(mark.unswept[0].quest).toBe(LIVE);
+		expect(mark.unswept[0].why).toMatch(
+			/^1 item couldn't be set aside and stays: .*EEXIST/,
+		);
 	});
 
 	it("sweeps once in a while across the machine, whichever session asks", async () => {

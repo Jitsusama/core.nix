@@ -37,20 +37,32 @@
  * An item that stands where it lands under the same name is left as
  * it stands where another running session holds it, or where it was
  * said as late: the copy there may hold a check a done file doesn't.
- * An item's hypha names the file it is kept in, so one whose hypha
- * reads as no hypha's id is passed over; and under a hypha other
- * than the one arrived for, which the done file's place doesn't
- * vouch for, nothing that stands as another session's is written
- * over, ended or not.
+ * An item's hypha names the file it is kept in, by its last six
+ * letters alone, so one whose hypha reads as no hypha's id is passed
+ * over, as is one whose file here stands under another hypha's id:
+ * written, it would turn that hypha's whole file into the named
+ * one's. Under a hypha other than the one arrived for, which the
+ * done file's place doesn't vouch for, nothing that stands as
+ * another session's is written over, ended or not; and a done file
+ * that is of another hypha than the folder it came in keeps none.
+ *
+ * An item of the hypha arrived for reads as an ended session's until
+ * the session's start here says it runs. One of another hypha is
+ * written as a running session's: the start marks only the hypha it
+ * loads, so an ended mark there would stand while the session ran,
+ * and a session on that hypha would take the item for its own within
+ * a minute. Where the session never starts, the sweep here marks it
+ * ended once it has gone unheard ten minutes from the arrival.
  *
  * The copy on the machine left is not taken away by the carry: one
  * that fails after its done file is written leaves the session there
  * with what it raised. That machine's sweep takes the copy away once
  * its own records say the session was carried from it and it hears
- * the item said from another machine, or sets it aside once the
- * carry's done file names it and the session is heard living
- * elsewhere (waiting-went.ts,
- * ../../../extensions/mesh-workflow/peer/waits-swept.ts).
+ * the item said from another machine, or sets aside one of the hypha
+ * the carry was for once the carry's done file names it and the
+ * session is heard from another machine since (waiting-went.ts,
+ * ../../../extensions/mesh-workflow/peer/waits-swept.ts). The copy
+ * of an item of another hypha stays there as it stood.
  */
 
 import { existsSync } from "node:fs";
@@ -66,6 +78,7 @@ import {
 	addWaiting,
 	everyWaiting,
 	type Knowing,
+	standsUnder,
 	type WaitingItem,
 	waitingFolder,
 	waitingOf,
@@ -117,7 +130,8 @@ export const WAITING_ALONG = 128;
 
 /**
  * The items in `from` that `session` owns, under whichever hypha it
- * raised each, those of `quest`, the one it has loaded, first. Each
+ * raised each, those of `quest`, the one it has loaded, first, so
+ * that among items as ready the loaded hypha's are named first. Each
  * is of the hypha whose file holds it. One a sweep put off for want
  * of a session is ready, which it is again once its session runs.
  */
@@ -144,8 +158,10 @@ function ownedIn(
 /**
  * What `session` has waiting on its person in `from`, for its carry
  * to name as its presence says each: the ones it owns under every
- * hypha, those of `quest` first, {@link WAITING_ALONG} at most;
- * nothing where it owns none, so its done file says nothing of them.
+ * hypha, {@link WAITING_ALONG} at most, those ready before the rest
+ * and then those of `quest` first, as a presence orders what it
+ * says; nothing where it owns none, so its done file says nothing
+ * of them.
  */
 export function waitingAlong(
 	session: string,
@@ -169,14 +185,24 @@ const keptWhole = (toDo: SaidToDo): boolean =>
 /**
  * What to tell a session before it leaves of the items in `along`
  * that arrive as the person's to say, or nothing where each arrives
- * known as it was.
+ * known as it was. One of another hypha than `quest`, the one the
+ * session has loaded, is named with its hypha: mesh_wait keeps an
+ * item under the loaded hypha, so said again under another it would
+ * be a second ask.
  */
 export function checksStaying(
 	along: readonly SaidToDo[] | undefined,
+	quest?: string,
 ): string | undefined {
 	const staying = (along ?? []).filter((toDo) => !keptWhole(toDo));
 	if (staying.length === 0) return undefined;
-	return `What this session has waiting on its person goes with it, but how ${staying.length === 1 ? "one item is" : `${staying.length} items are`} known done or ready does not: a check's command, the path of a file and a signal that names no machine stay on this machine, so each arrives as the person's to say. Once this session runs where it lands, say each again with mesh_wait, with how it is known there: ${staying.map((toDo) => toDo.id).join(", ")}.`;
+	const names = staying.map((toDo) =>
+		toDo.quest === quest || quest === undefined
+			? toDo.id
+			: `${toDo.quest}:${toDo.id}`,
+	);
+	const others = names.some((name) => name.includes(":"));
+	return `What this session has waiting on its person goes with it, but how ${staying.length === 1 ? "one item is" : `${staying.length} items are`} known done or ready does not: a check's command, the path of a file and a signal that names no machine stay on this machine, so each arrives as the person's to say. Once this session runs where it lands, say each again with mesh_wait, with how it is known there${others ? ", one named with its hypha only once this session has taken that hypha up" : ""}: ${names.join(", ")}.`;
 }
 
 /**
@@ -195,7 +221,7 @@ export function waitingStays(
 	const along = toDosToSay(owned, WAITING_ALONG);
 	const past = owned.length - along.length;
 	const told = [
-		checksStaying(along),
+		checksStaying(along, quest),
 		past > 0
 			? `Of the ${owned.length} items this session has waiting on its person, ${past} ${past === 1 ? "goes" : "go"} with no carry, which names ${WAITING_ALONG} at most and none that reads as no to-do: ${past === 1 ? "it stays" : "they stay"} on this machine under a session ended here. Settle what is done with mesh_wait before leaving, or say each again where this session lands.`
 			: undefined,
@@ -213,13 +239,15 @@ function knowing(how: string | undefined, toDo: SaidToDo): Knowing {
 /**
  * `toDo` as an item of `quest` that `session`, not yet started, owns,
  * said here at `now`: the time this machine's sweep holds what another
- * machine says of its session against.
+ * machine says of its session against. It reads as an ended session's
+ * where `ended`, as under the hypha the session loads as it starts.
  */
 function arrivedItem(
 	toDo: SaidToDo,
 	quest: string,
 	session: string,
 	now: Date,
+	ended: boolean,
 ): WaitingItem {
 	const { when, at, deadline, machine, steps, raisedAt } = toDo;
 	return {
@@ -240,7 +268,11 @@ function arrivedItem(
 		...(machine === undefined ? {} : { where: { machine } }),
 		...(steps === undefined ? {} : { steps }),
 		// Ended until its start here says it runs (../../mesh/waiting.ts).
-		owner: { session, address: sessionAddress(session), state: "ended" },
+		owner: {
+			session,
+			address: sessionAddress(session),
+			...(ended ? { state: "ended" as const } : {}),
+		},
 		...(raisedAt === undefined ? {} : { raisedAt }),
 		...(toDo.said > 0 ? { said: toDo.said } : {}),
 		checkedAt: now.toISOString(),
@@ -297,12 +329,12 @@ function unkeptSaid(session: string, machine: string, of: Keeping): string {
 			: []),
 		...(rest > 0 && failed === undefined
 			? [
-					`${rest} ${rest === 1 ? "reads" : "read"} as no item of a hypha, or ${rest === 1 ? "lies" : "lie"} past the ${WAITING_ALONG} an arrival keeps.`,
+					`${rest} ${rest === 1 ? "reads" : "read"} as no item of a hypha, ${rest === 1 ? "names" : "name"} a hypha whose file on ${machine} is another hypha's, or ${rest === 1 ? "lies" : "lie"} past the ${WAITING_ALONG} an arrival keeps.`,
 				]
 			: []),
 		...(rest > 0
 			? [
-					`An item neither kept nor standing there is said by no session on ${machine} and stands on the machine it left until its session says it again with mesh_wait.`,
+					`An item neither kept nor standing there is said by no session on ${machine}. The machine it left keeps its copy, and moves one of the hypha this carry was for off the person's list once it hears this session from another machine, so say each again with mesh_wait.`,
 				]
 			: []),
 	].join(" ");
@@ -314,10 +346,12 @@ function unkeptSaid(session: string, machine: string, of: Keeping): string {
  * none, each in the file of its own hypha and under that hypha's
  * lock where the hypha is here. Its caller has held the done file to
  * the session asked to arrive. An item whose hypha reads as no
- * hypha's id is passed over, as is one that reads as no to-do, and
- * one that stands here under the same name stays as it is where
- * {@link leftStanding} says so. What isn't kept is told once, with
- * why; nothing is thrown: the arrival is whole without them.
+ * hypha's id is passed over, as is one whose file here stands under
+ * another hypha's id and one that reads as no to-do, and one that
+ * stands here under the same name stays as it is where
+ * {@link leftStanding} says so. A hypha whose lock or file fails
+ * stops none of the others. What isn't kept is told once, with why;
+ * nothing is thrown: the arrival is whole without them.
  */
 export function keepArrivedWaiting(
 	handover: StandingHandover,
@@ -329,36 +363,49 @@ export function keepArrivedWaiting(
 	const { session } = handover;
 	const arrivedFor = questArrivedFor(handover, arriving.scratch);
 	const read = toDosSaid(named, WAITING_ALONG).toDos ?? [];
-	const hyphae = new Set(
-		read.map((toDo) => toDo.quest).filter((quest) => isHyphaId(quest)),
-	);
 	const folder = arriving.waitingInto ?? waitingFolder();
+	// A file here that says another hypha's id is that hypha's.
+	const hyphae = new Set(
+		read
+			.map((toDo) => toDo.quest)
+			.filter(
+				(quest) =>
+					arrivedFor !== undefined &&
+					isHyphaId(quest) &&
+					(standsUnder(folder, quest) ?? quest) === quest,
+			),
+	);
 	let kept = 0;
 	let stood = 0;
-	let failed: string | undefined;
-	try {
-		for (const quest of hyphae) {
-			const dir = join(arriving.questsAt ?? questsDir(), quest);
-			const keep = (): void => {
-				const here = new Map(
-					waitingOf(folder, quest).map((one) => [one.id, one]),
-				);
-				for (const toDo of read.filter((one) => one.quest === quest)) {
-					const stands = here.get(toDo.id);
-					if (leftStanding(stands, toDo, session, quest === arrivedFor)) {
-						stood += 1;
-						continue;
-					}
-					addWaiting(folder, arrivedItem(toDo, quest, session, now), now);
-					kept += 1;
+	let failed: string | undefined =
+		arrivedFor === undefined
+			? "its done file is of another hypha than the folder it came in"
+			: undefined;
+	for (const quest of hyphae) {
+		const dir = join(arriving.questsAt ?? questsDir(), quest);
+		const keep = (): void => {
+			const here = new Map(
+				waitingOf(folder, quest).map((one) => [one.id, one]),
+			);
+			for (const toDo of read.filter((one) => one.quest === quest)) {
+				const stands = here.get(toDo.id);
+				const own = quest === arrivedFor;
+				if (leftStanding(stands, toDo, session, own)) {
+					stood += 1;
+					continue;
 				}
-			};
+				addWaiting(folder, arrivedItem(toDo, quest, session, now, own), now);
+				kept += 1;
+			}
+		};
+		try {
 			if (existsSync(dir)) withQuestLock(dir, keep);
 			else keep();
+		} catch (error) {
+			// Its work and its log still arrive, and so do the other
+			// hyphae's items; the line says the first that stopped.
+			failed ??= messageOf(error);
 		}
-	} catch (error) {
-		// Its work and its log still arrive; the line says the rest.
-		failed = messageOf(error);
 	}
 	if (kept === named.length) return;
 	arriving.wantsLeft?.(

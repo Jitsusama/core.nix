@@ -97,10 +97,20 @@ being a time that has come, and said back as that. The time only
 ever moves earlier. Known wrong: nothing checks that the two are
 one ask.
 
-An item whose session was carried to another machine and is heard
-living there is taken off this machine's file once the carry's done
-file names it at its saying or a later one (`peer/waits-swept.ts`).
-It is moved, never deleted: each item is written first, exactly as
-it stood, to a file under `waiting-set-aside`, beside the `waiting`
-folder, with why it went, and where that can't be written the item
-stays. Nothing puts a set-aside file back by itself.
+An item whose session was carried to another machine is taken off
+this machine's file once the carry's done file names it at its
+saying or a later one and a presence of that session written since
+the carry is heard from another machine (`peer/waits-swept.ts`).
+Only an item of the hypha the carry was for goes so, among the
+sixteen a presence says: any other is said by no presence where it
+lands, so its copy stays here. It is moved, never deleted: each item
+is written first, exactly as it stood, to a file under
+`waiting-set-aside` in the harness's own state
+(`mesh-workflow/waiting-set-aside`, which a fence keeps read-only),
+with why it went, and where that can't be written the item stays and
+the sweep's mark says why. Nothing puts a set-aside file back by
+itself; its items are put back by adding them to the hypha's file,
+not by copying the file over it, which would drop what was raised
+since. Known wrong: an arrival that kept nothing of an item, as an
+older harness's does, leaves it on no list once its copy is set
+aside, until its session says it again.

@@ -48,7 +48,9 @@ import { lstat, readdir, readFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { isRecord } from "../internal/record.ts";
+import { count } from "../ui/count.ts";
 import { questAddress } from "./address.ts";
+import { type Aside, setAside } from "./waiting-aside.ts";
 
 /** The version of a quest's file this writes. */
 export const WAITING_VERSION = 2;
@@ -388,8 +390,13 @@ function readyAgain(one: WaitingItem): WaitingItem {
 export interface SweepJudge {
 	/** Whether the quest has concluded or been retired. */
 	readonly ended: boolean;
-	/** Whether a session that raised an item is gone from the mesh. */
-	gone(owner: Owner, raisedAt: string | undefined): boolean;
+	/**
+	 * Whether a session that raised an item, last said here at `said`,
+	 * is gone from the mesh. The last saying, not the first raising: an
+	 * item that says again another's, or arrived with its session's
+	 * carry, bears a time from before its session was heard here.
+	 */
+	gone(owner: Owner, said: string | undefined): boolean;
 	/** Whether any session runs on the quest now. */
 	readonly carried: boolean;
 	/**
@@ -402,69 +409,16 @@ export interface SweepJudge {
 	 * Why an item is set aside, where this machine's own record says
 	 * it went with its session's carry; nothing where it stays. Unlike
 	 * one that is `spent`, nothing here hears it stand where it went,
-	 * so it is moved and never deleted ({@link setAside}).
+	 * so it is moved and never deleted (waiting-aside.ts).
 	 */
 	aside?(one: WaitingItem): string | undefined;
+	/**
+	 * The folder items set aside are kept in, which a fence keeps
+	 * read-only and no launcher or presence reads; one beside the
+	 * folder of what waits where this is left out, as a test leaves it.
+	 */
+	readonly asideInto?: string;
 }
-
-/** An item a sweep sets aside, and why. */
-interface Aside {
-	readonly item: WaitingItem;
-	readonly why: string;
-}
-
-/** The folder beside `folder` that items set aside are kept in, which no launcher and no presence reads. */
-function setAsideFolder(folder: string): string {
-	return join(dirname(folder), "waiting-set-aside");
-}
-
-/**
- * Keeps `taken`, items of `quest` a sweep is about to take out of its
- * file, in a file of their own beside `folder`, named by the quest's
- * address and the second: each exactly as it stood, in the shape of a
- * quest's file, so putting one back is a copy, with a line for each
- * saying which it is, whose, and why it went. It is written before
- * the quest's file is, and never over a file that stands, so nothing
- * of the person's ends before what holds it does.
- */
-function setAside(
-	folder: string,
-	quest: string,
-	taken: readonly Aside[],
-	now: Date,
-): void {
-	const into = setAsideFolder(folder);
-	mkdirSync(into, { recursive: true });
-	const second = now.toISOString().replace(/[-:]|\.\d+/g, "");
-	const text = JSON.stringify(
-		{
-			v: WAITING_VERSION,
-			updated: now.toISOString(),
-			quest,
-			items: taken.map((one) => one.item),
-			why: taken.map(
-				({ item, why }) =>
-					`${quest}:${item.id}, of session ${item.owner?.session ?? "none"} (${item.owner?.address ?? "no address"}): ${why}.`,
-			),
-		},
-		null,
-		2,
-	);
-	for (let nth = 1; ; nth += 1) {
-		const name = `${questAddress(quest)}-${second}${nth === 1 ? "" : `-${nth}`}.json`;
-		try {
-			writeFileSync(join(into, name), text, { flag: "wx" });
-			return;
-		} catch (error) {
-			if (!isRecord(error) || error.code !== "EEXIST" || nth >= ASIDE_TRIES) {
-				throw error;
-			}
-		}
-	}
-}
-
-/** How many names a sweep tries for a file set aside in one second, before it leaves the items where they stand. */
-const ASIDE_TRIES = 16;
 
 /**
  * What `held`, a quest's items, becomes once swept, writing nothing: an
@@ -481,9 +435,9 @@ export function sweptItems(
 	held: readonly WaitingItem[],
 	verdicts: ReadonlyMap<string, Verdict>,
 	judge: SweepJudge,
-): { items: WaitingItem[]; changed: boolean; aside: Aside[] } {
+): { items: WaitingItem[]; changed: boolean; aside: Aside<WaitingItem>[] } {
 	if (judge.ended) return { items: [], changed: held.length > 0, aside: [] };
-	const aside: Aside[] = [];
+	const aside: Aside<WaitingItem>[] = [];
 	const items = withVerdicts(quest, held, verdicts)
 		.items.filter((one) => {
 			if (judge.spent?.(one)) return false;
@@ -506,7 +460,8 @@ export function sweptItems(
 function sweptItem(one: WaitingItem, judge: SweepJudge): WaitingItem {
 	let swept = one;
 	const owner = one.owner;
-	if (owner && owner.state !== "ended" && judge.gone(owner, one.raisedAt)) {
+	const said = laterOf(one.raisedAt, one.checkedAt);
+	if (owner && owner.state !== "ended" && judge.gone(owner, said)) {
 		swept = { ...swept, owner: { ...owner, state: "ended" } };
 	}
 	if (judge.carried) return readyAgain(swept);
@@ -518,7 +473,9 @@ function sweptItem(one: WaitingItem, judge: SweepJudge): WaitingItem {
 
 /**
  * Sweep `quest`'s file as {@link sweptItems} says, writing it only when
- * that changes it. Answers whether anything changed.
+ * that changes it. Answers whether anything changed. Where what it
+ * sets aside can't be kept, those items stay, the rest of the sweep
+ * is written, and why is thrown for the sweep's mark to name.
  */
 export function sweepWaiting(
 	folder: string,
@@ -527,11 +484,41 @@ export function sweepWaiting(
 	judge: SweepJudge,
 	now = new Date(),
 ): boolean {
-	const found = sweptItems(quest, waitingOf(folder, quest), verdicts, judge);
-	// First, and thrown where it can't be written: the file then stands.
-	if (found.aside.length > 0) setAside(folder, quest, found.aside, now);
-	if (found.changed) write(folder, quest, found.items, now);
-	return found.changed;
+	const held = waitingOf(folder, quest);
+	const found = sweptItems(quest, held, verdicts, judge);
+	if (found.aside.length === 0) {
+		if (found.changed) write(folder, quest, found.items, now);
+		return found.changed;
+	}
+	const into = judge.asideInto ?? join(dirname(folder), "waiting-set-aside");
+	const head = { v: WAITING_VERSION, updated: now.toISOString() };
+	try {
+		// First: an item leaves its file only once its copy stands.
+		setAside(into, quest, head, found.aside, now);
+	} catch (error) {
+		const { aside: _none, ...staying } = judge;
+		const rest = sweptItems(quest, held, verdicts, staying);
+		if (rest.changed) write(folder, quest, rest.items, now);
+		const why = error instanceof Error ? error.message : String(error);
+		throw new Error(
+			`${count(found.aside.length, "item")} couldn't be set aside and ${found.aside.length === 1 ? "stays" : "stay"}: ${why}`,
+		);
+	}
+	write(folder, quest, found.items, now);
+	return true;
+}
+
+/**
+ * The hypha the file kept for `quest` in `folder` says it is of,
+ * where one stands and can be read: a file is named by its hypha's
+ * last six letters alone, so two ids may name one file.
+ */
+export function standsUnder(folder: string, quest: string): string | undefined {
+	try {
+		return questOf(readFileSync(waitingFile(folder, quest), "utf8"));
+	} catch {
+		return undefined;
+	}
 }
 
 /** One quest's file, as {@link everyWaitingOff} reads it. */
