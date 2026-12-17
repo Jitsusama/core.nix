@@ -326,10 +326,21 @@ as gone, to come in along the tops from that edge. Sat by her row as
 her window rides, she carries it herself (`Letters.reads`), and all
 else the ledge keeps goes with it; wholly off the glass too, two steps
 of the keys at a tap, where the row is gone only once it's out of
-sight, to come as a first time along the tops. Known wrong: a top only cut by the
-glass is no ground to it, so from one it goes by the air; and a column
-opened, closed or resized beside hers as it runs moves the tops by
-more than one vector, which it takes as her mind changed.
+sight, to come as a first time along the tops.
+
+Off for a seat that's said, the seat she left may be nowhere, its
+window scrolled off the glass, and the ground the ledge is drawn on
+stands all the same (a real niri, 2026-12-17: six of six such changes
+lost the puppy, to come anew by the air). Caught by a scroll as she
+walked off, she rides it, the row hers no longer: nothing is settled
+while she rides, so what the puppy was about plays on beside the
+strip, off the glass with it where that goes, and it's set after her
+from there as she walks on. Known wrong: a top only cut by the glass
+is no ground to a way that climbs or to a first coming, which her
+screen tells only of tiles whole on the glass, so there it goes by the
+air; and a column opened, closed or resized beside hers as it runs
+moves the tops by more than one vector, which it takes as her mind
+changed.
 
 Where her way climbs or drops, as to a stack's lower window, the next
 column's or a floating one, it can't climb as she does, and it goes

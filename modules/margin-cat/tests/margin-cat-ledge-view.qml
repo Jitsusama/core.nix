@@ -15,6 +15,8 @@
 // the-ledge-plays-what-her-screen-hands-it runs this through Quickshell
 // itself, over the account's own theme and the margin's own word. It
 // exits 0 once every case holds, and otherwise 1, saying which didn't.
+// Long because its cases play in turn in the one shell, each from where
+// the last left her and the puppy, as her day does.
 import Quickshell
 import QtQuick
 import qs
@@ -151,7 +153,7 @@ ShellRoot {
 
     // A case that never comes to what it waits for says which, and ends.
     Timer {
-        interval: 150000
+        interval: 240000
         running: true
         onTriggered: {
             // With how the ledge stood then, so a stall can be told from a wrong plan.
@@ -442,10 +444,9 @@ ShellRoot {
     // across, and her way anew a report later. All the ledge keeps goes
     // over with the tops in that turn, drawn a lag short of there, and his
     // run stands as planned: not cut, nothing packed and nothing brought
-    // anew. And back before that scroll is done, the two adding up. It
-    // scrolls from her first, she standing where she stood: the other way
-    // he'd be let nearer her meanwhile, rightly, and the cases after count
-    // on where he's held.
+    // anew. And back before that scroll is done, the two adding up, from
+    // her first, so he's let no nearer her for the cases after. The window
+    // she left is off the glass from here on, her seat on it nowhere.
     function scrolls(by: int, then: var): void {
         const [run, drew, at] = [ledge.showing, seen.length, ledge.drawnAt.x];
         const over = one => Object.assign({}, one, { left: one.left + by });
@@ -454,6 +455,7 @@ ShellRoot {
         const way = Object.assign({}, doing.bound, { x: doing.bound.x + by,
             column: over(doing.bound.column), tops: doing.bound.tops.map(over) });
         tile = tile ?? { id: 2, column: 2, row: 1, left: 396, top: 400, width: 344, height: 200 };
+        home = null;
         tile = over(tile);
         after(20, () => {
             expect(`the strip scrolls ${by} under his run, her way not yet said anew: it stands`,
@@ -745,9 +747,68 @@ ShellRoot {
                 until("laid out beside her by the tops again", () => rests(2), () => {
                     expect("he came along the tops again, never from over the screen's",
                         [seen[0].x > 300, seen.every(on => on.up < 50)], [true, true]);
-                    fetches();
+                    tapsOut();
                 });
             });
+        });
+    }
+
+    // Two steps of the keys at a tap (Joel, 2026-12-16 19:24Z: "he jumps
+    // up and down from the top"): she sets off for the next window and he
+    // packs; the second step scrolls the window she left wholly off the
+    // glass, her walk is caught and she rides off over it, as a real niri
+    // had it on 2026-12-17: sat for a report on the window the keys went
+    // to, then held short on the one she walked to, riding, and her ride
+    // done 70 ms before she walks in at the glass's edge. He rides off
+    // with the strip, drawn, and as she walks on to the window after he
+    // runs after her into sight along the tops, never gone or dropped.
+    function tapsOut(): void {
+        const over = one => Object.assign({}, one, { left: one.left - 376 });
+        const [sat, rode] = [home, { x: home.x - 376, y: home.y }];
+        const walks = (place, way) => does({ sitting: false, departing: true, place,
+            tiles: [west, east], bound: Object.assign({ y: 336, left: 2500 }, way) });
+        tile = { id: 1, column: 1, row: 1, left: west.left, top: 400, width: 344, height: 200 };
+        doing = walks(home, { x: 600, column: east, tops: [west, east] });
+        until("his packing as she sets off", () => ledge.showing !== null, () => {
+            seen = [];
+            blank = 0;
+            tile = over(tile);
+            column = over(west);
+            home = null;
+            after(20, () => {
+                [tile, column, home] = [Object.assign({}, tile, { id: 3, left: 396 }), east,
+                    { x: 552, y: 336 }];
+                doing = does({ place: sat, tiles: [west, east] });
+                [tile, column, home] = [Object.assign({}, tile, { id: 2, left: 20 }), west,
+                    { x: 176, y: 336 }];
+                doing = does({ riding: true, place: rode, tiles: [west, east] });
+                after(230, () => {
+                    doing = does({ place: rode, tiles: [west, east] });
+                    after(70, () => tapsIn(rode.x, walks({ x: -32, y: 336 },
+                        { x: 600, column: east, tops: [over(west), west, east] })));
+                });
+            });
+        });
+    }
+
+    function tapsIn(rode: real, walks: var): void {
+        expect("her window rides wholly off the glass as he packs: he rides off with it, "
+            + "drawn yet", [ledge.up, ledge.stands.puppy !== null, ledge.drawnAt?.x ?? null],
+            [true, true, rode]);
+        doing = walks;
+        after(1500, () => {
+            column = east;
+            home = { x: 600, y: 336 };
+            doing = does({ tiles: [west, east] });
+            until("laid out on the east window, run in from off the glass",
+                () => rests(2) && ledge.within.from === 396, () => {
+                    expect("he ran after her into sight along the tops, never gone and "
+                        + "never dropped",
+                        [blank, seen.some(on => on.beat === "follows"),
+                            seen.every(on => !["comes", "goes"].includes(on.beat))],
+                        [0, true, true]);
+                    fetches();
+                });
         });
     }
 
