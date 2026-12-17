@@ -228,7 +228,9 @@ is wrong and names where it belongs instead:
   the hypha should be regressed;
 - anything else in a hypha's folder outside
   `attachments/`, which belongs in the scratch folder;
-- an attachment whose name says raw data.
+- an attachment whose name says raw data, unless the name
+  is one the harness itself keeps there (hypha-format
+  lists them).
 
 A script, a build or a clone can make files no command
 names, so after each call that could touch a hypha's
