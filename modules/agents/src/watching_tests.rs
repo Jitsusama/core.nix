@@ -47,7 +47,6 @@ pub(super) fn places_of(
         asks: crate::asks::tests::asks(case).0,
         typed: Typed::beside(Path::new("")),
         measures: Paced::default(),
-        rested: Rested::default(),
         told: Arc::downgrade(shared),
     }
 }

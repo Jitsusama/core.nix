@@ -39,7 +39,6 @@ use crate::inputs::Inputs;
 use crate::measured::Paced;
 use crate::ready::{MAKERS, Makers, Ready, Watched};
 use crate::realm::Realm;
-use crate::rested::Rested;
 use crate::session::Session;
 use crate::sources::{Heard, Paths};
 use crate::typed::Typed;
@@ -290,8 +289,6 @@ pub struct Places {
     typed: Typed,
     /// What of the machines' measures the places were last made from.
     measures: Paced,
-    /// When what is watched while the launcher is shut was last made.
-    rested: Rested,
     /// The watches, for a watch's thread to tell: held weakly, since
     /// they hold what hears a watch begin, which holds this.
     told: Weak<Shared>,
@@ -498,25 +495,12 @@ impl Places {
     /// he wrote in: by the harness's record of his lines here, and by
     /// what a presence says of when he last spoke. Answers whether it
     /// told a watch anything, which the minute's line counts (turns.rs).
-    ///
-    /// Where all that is watched is watched at a pace, as Home's row is
-    /// while the launcher is shut, the making rests that pace apart
-    /// (rested.rs), unless something only the places read has moved.
     pub fn serve(&mut self, shared: &Shared, inputs: &Inputs) -> bool {
-        self.serve_at(shared, inputs, Instant::now())
-    }
-
-    /// The same at `at`, the loop's moment.
-    fn serve_at(&mut self, shared: &Shared, inputs: &Inputs, at: Instant) -> bool {
         // Whatever moved is made here.
-        let moved = self.watching.moved() | self.asks.moved();
-        self.made_at(shared, inputs, moved, at)
-    }
-
-    /// Makes what is watched at `at` and tells the watches, resting
-    /// only where nothing is `owed` a making now. Answers whether it
-    /// told a watch anything, which a making that rests never does.
-    fn made_at(&mut self, shared: &Shared, inputs: &Inputs, owed: bool, at: Instant) -> bool {
+        self.watching.moved();
+        self.asks.moved();
+        self.measures
+            .made(inputs.measured.tellings(), Instant::now());
         let now = clock::now_ms();
         let ms = i64::try_from(now).unwrap_or(i64::MAX);
         let shown = portals::open(&inputs.portals_open, &inputs.processes);
@@ -533,19 +517,7 @@ impl Places {
         self.asks.wrote(&wrote, ms);
         let holds = |kind: &str, place: &str| shared.watches(kind, place);
         let keys = shared.keys_watched();
-        let watched = self.watching.watched_by(holds, &keys, at);
-        // A record a watch names by its key is told at once, whatever
-        // pace a watch of its kind says.
-        let pace = |key: &str| {
-            let (kind, place) = key.split_once(':')?;
-            let paced = shared.told_every(kind, place);
-            paced.filter(|_| !keys.contains(key))
-        };
-        if !owed && self.rested.rests(&watched, pace, at) {
-            return false;
-        }
-        self.measures.made(inputs.measured.tellings(), at);
-        self.rested.made(at);
+        let watched = self.watching.watched_by(holds, &keys, Instant::now());
         let makers = kept(&self.ready).makers();
         let mut told = false;
         if !(watched.is_empty() && kept(&self.ready).is_empty()) {
@@ -578,36 +550,29 @@ impl Places {
 
     /// The same, only where a watch began or ended, a place's own
     /// keeping moved, or the machines' measures owe a making
-    /// (measured.rs), or a making that rested is due (rested.rs): the
-    /// loop's where nothing the rows read did, since a place's rows are
-    /// owed, or let go, all the same. Answers whether it served.
+    /// (measured.rs): the loop's where nothing the rows read did, since
+    /// a place's rows are owed, or let go, all the same. Answers whether
+    /// it served.
     pub fn serve_moved(&mut self, shared: &Shared, inputs: &Inputs) -> bool {
-        self.serve_moved_at(shared, inputs, Instant::now())
-    }
-
-    /// The same at `at`, the loop's moment.
-    fn serve_moved_at(&mut self, shared: &Shared, inputs: &Inputs, at: Instant) -> bool {
         let heard = inputs.measured.tellings();
-        let measured = self.measures.owes(heard, self.watching.shows(), at);
-        let rested = self.rested.due(at) == Some(Duration::ZERO);
+        let measured = self
+            .measures
+            .owes(heard, self.watching.shows(), Instant::now());
         // Each asked, so none is left saying it moved.
-        let moved = self.watching.moved() | self.asks.moved() | measured | rested;
+        let moved = self.watching.moved() | self.asks.moved() | measured;
         if moved {
-            self.made_at(shared, inputs, true, at);
+            self.serve(shared, inputs);
         }
         moved
     }
 
     /// How long from `now` until machines' measures the places were
-    /// held back from owe them a making, or a making that rested is
-    /// due, and none where neither is: the loop waits no longer, since
-    /// nothing more may be heard by then.
+    /// held back from owe them a making, and none where none do: the
+    /// loop waits no longer, since nothing more may be heard by then.
     #[must_use]
     pub fn due(&self, inputs: &Inputs, now: Instant) -> Option<Duration> {
         let heard = inputs.measured.tellings();
-        let measures = self.measures.due(heard, self.watching.shows(), now);
-        let both = [measures, self.rested.due(now)];
-        both.into_iter().flatten().min()
+        self.measures.due(heard, self.watching.shows(), now)
     }
 }
 
@@ -637,7 +602,6 @@ pub fn follow(shared: &Arc<Shared>, to: Sender<Heard>, asks: Arc<Asks>, steer: &
         asks,
         typed: Typed::beside(steer),
         measures: Paced::default(),
-        rested: Rested::default(),
         told: Arc::downgrade(shared),
     }
 }
@@ -683,7 +647,3 @@ pub(crate) mod tests;
 #[cfg(test)]
 #[path = "watching_first_tests.rs"]
 mod first_tests;
-
-#[cfg(test)]
-#[path = "watching_rest_tests.rs"]
-mod rest_tests;

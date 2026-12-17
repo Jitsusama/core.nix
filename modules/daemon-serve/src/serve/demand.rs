@@ -5,7 +5,6 @@
 //! record over as it changes is answered from what's held alone.
 
 use std::collections::BTreeMap;
-use std::time::Duration;
 
 use serde_json::Value;
 
@@ -59,24 +58,6 @@ impl Shared {
     /// daemon gives is kept.
     pub fn begun(&self, begun: Begun) {
         let _ = self.begun.set(begun);
-    }
-
-    /// The shortest pace a watch of `kind` in `place`, or of every
-    /// place, is told at, and none where one of them is told at once
-    /// or none watches it: a daemon that makes a record only while it's
-    /// watched then makes it no oftener than any watch of it hears. A
-    /// watch by key says no kind, so it is the daemon's to ask of by
-    /// [`Shared::keys_watched`].
-    pub fn told_every(&self, kind: &str, place: &str) -> Option<Duration> {
-        let held = super::lock(self);
-        let named = held.watches.iter().filter(|watch| {
-            let here = |places: &Vec<String>| places.iter().any(|one| one == place);
-            let kinds = watch.keys.is_none() && watch.kinds.iter().any(|one| one == kind);
-            kinds && watch.places.as_ref().is_none_or(here)
-        });
-        // One told at once has no pace, so neither have they together.
-        let paces: Option<Vec<Duration>> = named.map(|watch| watch.every).collect();
-        paces?.into_iter().min()
     }
 
     /// Says the fields `too` gives on health too, from then on, where

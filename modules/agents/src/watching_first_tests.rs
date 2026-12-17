@@ -106,14 +106,14 @@ fn keys_in<'a>(answer: &'a Value, of: &str) -> Vec<&'a str> {
 /// no loop running, its inputs held shared as the loop holds them, a
 /// watch beginning waiting `waits` at the most and counted on the
 /// channel as it wakes the loop.
-pub(super) fn loopless(
+fn loopless(
     case: &str,
     makers: Makers,
     waits: Duration,
 ) -> (Arc<Shared>, Places, mpsc::Receiver<()>, PathBuf) {
     const DOMAIN: Domain = Domain {
         name: "tides",
-        kinds: &["row", "head", "summary"],
+        kinds: &["row", "head"],
         sole: &[],
         named_only: &[],
     };
