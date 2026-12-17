@@ -81,6 +81,7 @@ fn unlinked(path: &Path) -> rustix::io::Result<rustix::fd::OwnedFd> {
 mod tests {
     use super::*;
     use rustix::fs::{FlockOperation, flock};
+    use std::os::unix::ffi::OsStrExt;
 
     fn is(asked: &Result<Under, Busy>) -> &'static str {
         match asked {
@@ -160,8 +161,11 @@ mod tests {
         // A pipe nobody writes: opened to read and waited on, it would
         // never answer.
         let pipe = real.join("pipe");
-        let mode = rustix::fs::Mode::RUSR | rustix::fs::Mode::WUSR;
-        rustix::fs::mkfifoat(rustix::fs::CWD, &pipe, mode).unwrap();
+        let named = std::ffi::CString::new(pipe.as_os_str().as_bytes()).unwrap();
+        // SAFETY: it reads a path that ends in a nought, and makes a
+        // pipe there.
+        let made = unsafe { libc::mkfifo(named.as_ptr(), 0o600) };
+        assert_eq!(made, 0, "the pipe wasn't made");
         assert_eq!(is(&ask(&pipe)), "refused", "a pipe");
     }
 }
