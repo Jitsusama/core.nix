@@ -29,7 +29,10 @@
  * node's outbox, as the arrival's own word did (arrival-home.ts);
  * until it has, the record says `scratchOwed`, and the next asking
  * says it home again, so a word home that failed, or a program
- * killed before it, is not lost for good.
+ * killed before it, is not lost for good. The same asking then takes
+ * away an archive the scratch was laid whole from, once each file it
+ * holds is found standing there (scratch-taken.ts); a run is held
+ * for a laying or a word home, never for a taking.
  *
  * The session is told from the record, once for each time it names,
  * by the run that begins once the laying has ended: a pi that died
@@ -96,6 +99,7 @@ import {
 	arrivalRecordOf,
 	recordArrival,
 	recordRead,
+	scratchSaid,
 } from "./arrival-record.ts";
 import {
 	doneFileOf,
@@ -547,27 +551,6 @@ function lateOf(record: Readonly<Record<string, unknown>>): Late | undefined {
 	return tried === undefined ? undefined : { at: tried, laid: false };
 }
 
-/** A scratch as a record says one was laid, as far as it reads as one. */
-function laidIn(scratch: unknown): ScratchLaid | undefined {
-	if (!isRecord(scratch) || typeof scratch.laid !== "boolean") return undefined;
-	const { laid, files, bytes, stayed, more } = scratch;
-	if (typeof files !== "number" || typeof bytes !== "number") return undefined;
-	if (!Array.isArray(stayed)) return undefined;
-	const named = stayed.flatMap((one: unknown) =>
-		isRecord(one) && typeof one.path === "string" && typeof one.why === "string"
-			? [{ path: one.path, why: one.why, needed: one.needed !== false }]
-			: [],
-	);
-	return {
-		laid,
-		files,
-		bytes,
-		stayed: named,
-		stayedNeeded: named.filter((one) => one.needed).length,
-		...(typeof more === "number" ? { more } : {}),
-	};
-}
-
 /**
  * What `session` is told of the late reading the `record` of its
  * arrival from `from`, under `scratch`, names, as that record's word
@@ -583,7 +566,7 @@ export function laidLateSaid(
 	record: Readonly<Record<string, unknown>>,
 ): { readonly said: string; readonly at: string } | undefined {
 	const late = lateOf(record);
-	const laid = laidIn(record.scratch);
+	const laid = scratchSaid(record.scratch);
 	if (late === undefined || laid === undefined) return undefined;
 	const { what, was, wasnt, unlaid } = lateNamed(record.scratchParts);
 	const opening = `A record of this session's arrival on this machine, kept in its hypha's scratch (arrivals/${session}.json), says ${what} of that scratch ${wasnt} laid as the session started here`;
@@ -621,8 +604,18 @@ interface Watched {
 	stands: boolean;
 	/** The asking under way. */
 	laying: Promise<void> | undefined;
+	/** Whether a run is held for that asking: for one that lays or says home. */
+	held: boolean;
 	/** Whether the record may name a late reading not yet looked at. */
 	fresh: boolean;
+	/** What the record said as it was last looked at, still to be told. */
+	tells: readonly Said[];
+}
+
+/** What a run is told, and the time it is told of. */
+interface Said {
+	readonly said: string;
+	readonly at: string;
 }
 
 /** What `session`'s newest arrival under `workspaces` gives a pi to watch, if anything. */
@@ -640,9 +633,11 @@ function watchedOf(
 		owed: newest.record.scratchOwed === true,
 		stands: standsLaid(newest, workspaces, session, false) !== undefined,
 		laying: undefined,
+		held: false,
 		fresh:
 			lateOf(newest.record) !== undefined ||
 			keptSaid(session, newest.record) !== undefined,
+		tells: [],
 	};
 	const { awaited, owed, stands, fresh } = watched;
 	return awaited !== undefined || owed || stands || fresh ? watched : undefined;
@@ -668,11 +663,15 @@ async function within(asked: Promise<void>, forMs: number): Promise<void> {
  * the pi runs and again as an asking ends; the archive is looked for
  * at each run until it is asked for, which is once; and the run is
  * held {@link HELD_FOR_MS} at the most, `heldMs` where said, for an
- * asking under way. `told` says whether the session's log already
- * holds the telling of a time. An archive the scratch was laid
- * whole from is asked for the same way, to be taken away, and one
- * the record says was kept is told as a late reading is, a run
- * each (scratch-taken.ts). Nothing here fails a run.
+ * asking under way that lays an archive or says a word home. `told`
+ * says whether the session's log already holds the telling of a
+ * time. An archive the scratch was laid whole from is asked for the
+ * same way, to be taken away, which holds no run: it tells one
+ * nothing where it goes well, and a run that begins meanwhile is
+ * told what the record already says. One the record says was kept
+ * is told as a late reading is, a run each, from the one reading of
+ * the record after its asking ended (scratch-taken.ts). Nothing
+ * here fails a run.
  */
 export function lateArchives(at: {
 	readonly workspaces: () => string;
@@ -686,7 +685,7 @@ export function lateArchives(at: {
 }): (
 	session: string,
 	told: (at: string) => boolean,
-) => Promise<{ readonly said: string; readonly at: string } | undefined> {
+) => Promise<Said | undefined> {
 	const lays = at.lays ?? laysByName;
 	let looked: string | undefined;
 	let watched: Watched | undefined;
@@ -701,6 +700,7 @@ export function lateArchives(at: {
 			const lands = watch.awaited !== undefined && landed(watch.awaited);
 			if (watch.laying === undefined && (watch.owed || lands || watch.stands)) {
 				const { parts } = watch.awaited ?? {};
+				watch.held = watch.owed || lands;
 				watch.awaited = undefined;
 				watch.owed = false;
 				watch.stands = false;
@@ -714,22 +714,27 @@ export function lateArchives(at: {
 						: lays(session, LAYS_WITHIN_MS + partsLaidWithin(parts));
 				watch.laying = asked.then(ended, ended);
 			}
-			if (watch.laying !== undefined) {
+			if (watch.laying !== undefined && watch.held) {
 				await within(watch.laying, at.heldMs ?? HELD_FOR_MS);
+				if (watch.laying !== undefined) return undefined;
 			}
-			if (watch.laying !== undefined) return undefined;
-			if (watch.awaited === undefined) watched = undefined;
-			if (!watch.fresh) return undefined;
-			const record = recordRead(watch.scratch, session);
-			const untold = isRecord(record)
-				? [
-						laidLateSaid(session, watch.from, watch.scratch, record),
-						keptSaid(session, record),
-					].filter((said) => said !== undefined && !told(said.at))
-				: [];
-			// One is told a run, so a second keeps this pi looking for the next.
-			watch.fresh = untold.length > 1;
-			if (watch.fresh) watched = watch;
+			if (watch.fresh) {
+				watch.fresh = false;
+				const record = recordRead(watch.scratch, session);
+				watch.tells = isRecord(record)
+					? [
+							laidLateSaid(session, watch.from, watch.scratch, record),
+							keptSaid(session, record),
+						].filter((said) => said !== undefined)
+					: [];
+			}
+			// One is told a run, and the next from the same reading: the
+			// record is a file a command can write, so it isn't read again
+			// for a second telling.
+			const untold = watch.tells.filter((said) => !told(said.at));
+			watch.tells = untold.slice(1);
+			const more = watch.laying !== undefined || watch.tells.length > 0;
+			if (watch.awaited === undefined && !more) watched = undefined;
 			return untold[0];
 		} catch {
 			// A scratch that can't be looked for is no reason to fail a run:

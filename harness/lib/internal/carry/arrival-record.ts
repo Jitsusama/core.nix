@@ -24,7 +24,9 @@ import { join, resolve, sep } from "node:path";
 import { readPlain } from "../../core/work/plain-file.ts";
 import { cutWhole } from "../../mesh/one-line.ts";
 import { errnoOf } from "../files/errno.ts";
+import { syncFolder } from "../files/move-file.ts";
 import { headerId } from "../quest/reopening/carried.ts";
+import { isRecord } from "../record.ts";
 import { writeWhole } from "../write-whole.ts";
 import type { ArrivalLine } from "./arrive.ts";
 import type { Listings } from "./listed-here.ts";
@@ -273,6 +275,27 @@ export function recordRead(scratch: string, session: string): unknown {
 	);
 }
 
+/** A scratch as a record says one was laid, as far as it reads as one. */
+export function scratchSaid(scratch: unknown): ScratchLaid | undefined {
+	if (!isRecord(scratch) || typeof scratch.laid !== "boolean") return undefined;
+	const { laid, files, bytes, stayed, more } = scratch;
+	if (typeof files !== "number" || typeof bytes !== "number") return undefined;
+	if (!Array.isArray(stayed)) return undefined;
+	const named = stayed.flatMap((one: unknown) =>
+		isRecord(one) && typeof one.path === "string" && typeof one.why === "string"
+			? [{ path: one.path, why: one.why, needed: one.needed !== false }]
+			: [],
+	);
+	return {
+		laid,
+		files,
+		bytes,
+		stayed: named,
+		stayedNeeded: named.filter((one) => one.needed).length,
+		...(typeof more === "number" ? { more } : {}),
+	};
+}
+
 /**
  * Writes down at once, as untold, the log an arrival kept first at
  * `kept`, with those `carriedOn` from the record before it, each
@@ -446,7 +469,8 @@ export function leaveArrival(
  * A record whose lines would take it past {@link RECORD_LIMIT} is
  * written without the first of them, saying how many, so that what it
  * carries on is still read by the next arrival. A `durable` one is
- * flushed to the disk before it takes its name.
+ * flushed to the disk before it takes its name, and the folder it
+ * takes that name in after, so the name is on the disk too.
  *
  * What it doesn't do: keep a record from being written where such a
  * link led, where the folder was swapped for one between the first
@@ -469,6 +493,7 @@ export function recordArrival(
 	}
 	folderStill(folder, "so this arrival isn't recorded through it");
 	writeWhole(arrivalRecordOf(scratch, session), fitting(record), { durable });
+	if (durable) syncFolder(folder);
 	folderStill(
 		folder,
 		"by the time this arrival's record was written, so where that record lies isn't known",

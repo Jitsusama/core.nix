@@ -112,6 +112,8 @@ arrival came on, which says they follow and reads none until every
 one has landed,
 `scratch-taken.ts` for the archive taken away once each file it holds
 stands in the scratch, its record written first,
+`scratch-held.ts` for that archive held against the scratch, file by
+file, and each that stands flushed to the disk,
 `scratch-parts-laid.ts` for its parts laid from where the node
 brings them, each counted against its done file's sum before any
 is laid and taken away once it is,

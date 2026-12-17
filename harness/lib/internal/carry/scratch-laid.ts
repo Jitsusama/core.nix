@@ -220,11 +220,11 @@ const WRITE_NEW =
 	constants.O_NOFOLLOW;
 
 /** How a folder is held open: as a folder, through no link. */
-const HOLD_FOLDER =
+export const HOLD_FOLDER =
 	constants.O_RDONLY | constants.O_DIRECTORY | constants.O_NOFOLLOW;
 
 /** Where a system gives each file a program holds open a path. */
-const HELD_PATHS = "/proc/self/fd";
+export const HELD_PATHS = "/proc/self/fd";
 
 /** The most folders held open at once, but for those on the way to one. */
 const HELD_MOST = 64;

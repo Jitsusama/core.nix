@@ -6,130 +6,55 @@
  * record written first, and kept, said why, at any doubt.
  */
 
-import { createHash } from "node:crypto";
 import {
+	appendFileSync,
 	copyFileSync,
 	existsSync,
+	linkSync,
 	mkdirSync,
 	readFileSync,
+	realpathSync,
 	renameSync,
 	rmSync,
 	statSync,
 	symlinkSync,
+	truncateSync,
 	unlinkSync,
-	writeFileSync,
 } from "node:fs";
 import { dirname, join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { newestArrival } from "../../../../lib/internal/carry/arrival-from.ts";
+import { recordArrival } from "../../../../lib/internal/carry/arrival-record.ts";
 import {
-	type ArrivalRecord,
-	recordArrival,
-	recordRead,
-} from "../../../../lib/internal/carry/arrival-record.ts";
-import { doneFileOf } from "../../../../lib/internal/carry/handover.ts";
+	doneFileOf,
+	readHandover,
+} from "../../../../lib/internal/carry/handover.ts";
+import { BOUNDS, WHY } from "../../../../lib/internal/carry/scratch-goes.ts";
 import {
-	lateArchives,
-	laysLate,
-} from "../../../../lib/internal/carry/scratch-late.ts";
-import {
-	keptSaid,
-	standsLaid,
 	takeLaid,
-	takesLaid,
+	takenBefore,
 } from "../../../../lib/internal/carry/scratch-taken.ts";
 import { QUEST, SESSION } from "./support/arriving.ts";
-import { cameWithout } from "./support/came-without.ts";
+import {
+	AFTER,
+	ARCHIVE,
+	CAME,
+	doneAnew,
+	EARLIER,
+	iso,
+	LATER,
+	laidWith,
+	recorded,
+	recordedAnew,
+	WRITTEN,
+} from "./support/laid-from.ts";
 import { folder, removeAll } from "./support/machines.ts";
 import { writtenAt, wrote } from "./support/scratch-archive.ts";
-
-const ARCHIVE = `${SESSION}.scratch.tar`;
-
-/** When the arrival ended, when its archive was laid, and a look after. */
-const CAME = Date.parse("2026-12-16T12:00:00.000Z");
-const LAID = CAME + 5 * 60_000;
-const AFTER = LAID + 60_000;
-const iso = (at: number) => new Date(at).toISOString();
-
-/** A time a file was written that is later than any a carry packed here. */
-const LATER = Math.floor(Date.now() / 1000) + 3600;
-/** One earlier than any. */
-const EARLIER = 1_000_000_000;
-/** When the files a case names were written where they left: before it came. */
-const WRITTEN = CAME / 1000 - 3600;
 
 const made: string[] = [];
 afterEach(() => removeAll(made));
 
-/**
- * A session whose scratch was laid from its archive after it came:
- * the scratch it left held `files` beside `labs/out.txt`, and
- * `before` is done to the scratch here before the archive is laid.
- */
-async function laidFrom(
-	files: Readonly<Record<string, string>> = {},
-	before: (scratch: string) => void = () => {},
-) {
-	const left = folder(made, "left");
-	for (const [path, holds] of Object.entries(files)) {
-		writtenAt(wrote(left, path, holds), WRITTEN);
-	}
-	const one = await cameWithout({
-		workspaces: folder(made, "workspaces"),
-		left,
-		held: folder(made, "held"),
-		session: SESSION,
-		quest: QUEST,
-		came: CAME,
-	});
-	before(one.scratch);
-	one.lands();
-	const { workspaces } = one;
-	laysLate({ workspaces, session: SESSION, now: LAID, room: false });
-	const standing = (again = false) => {
-		const newest = newestArrival(SESSION, workspaces, AFTER);
-		if (newest === undefined) throw new Error("no arrival is recorded");
-		return standsLaid(newest, workspaces, SESSION, again);
-	};
-	return {
-		...one,
-		bytes: statSync(one.archive).size,
-		sha256: createHash("sha256")
-			.update(readFileSync(one.archive))
-			.digest("hex"),
-		standing,
-		/** Takes what stands, which a case that takes is owed. */
-		take: (at: Partial<Parameters<typeof takeLaid>[2]> = {}) => {
-			const stands = standing(true);
-			if (stands === undefined) throw new Error("no archive stands");
-			return takeLaid(stands, SESSION, { now: AFTER, ...at });
-		},
-		takes: (now = AFTER) => takesLaid({ workspaces, session: SESSION, now }),
-	};
-}
-
-/** The session's arrival as its record under `scratch` says it now. */
-const recorded = (scratch: string) =>
-	recordRead(scratch, SESSION) as Record<string, unknown>;
-
-/** The record under `scratch` written anew as `change` makes it. */
-function recordedAnew(
-	scratch: string,
-	change: (record: Record<string, unknown>) => Record<string, unknown>,
-): void {
-	const anew = change(recorded(scratch)) as unknown as ArrivalRecord;
-	recordArrival(scratch, SESSION, anew);
-}
-
-/** The done file beside `archive`, written anew as `change` makes it. */
-function doneAnew(
-	archive: string,
-	change: (done: Record<string, unknown>) => Record<string, unknown>,
-): void {
-	const file = doneFileOf(dirname(archive), SESSION);
-	const done = JSON.parse(readFileSync(file, "utf8"));
-	writeFileSync(file, JSON.stringify(change(done)));
-}
+/** A session whose scratch was laid from its archive, in this file's folders. */
+const laidFrom = laidWith(made);
 
 describe("the archive a scratch was laid from", () => {
 	it("is taken away once each file it holds stands in the scratch, its record saying first which archive was held and that it went", async () => {
@@ -164,6 +89,43 @@ describe("the archive a scratch was laid from", () => {
 		expect(one.takes(), "asked again").toBeUndefined();
 	});
 
+	it("is held again and taken where it stands again after it went, as one a share brought anew does", async () => {
+		const one = await laidFrom();
+		const aside = join(folder(made, "aside"), ARCHIVE);
+		copyFileSync(one.archive, aside);
+		one.take();
+
+		renameSync(aside, one.archive);
+		const stands = one.standing();
+		const again = one.takes(AFTER + 60_000);
+
+		expect(stands?.archive, "to a pi").toBe(one.archive);
+		expect(again?.taken, "taken again").toBe(true);
+		expect(existsSync(one.archive), "the archive").toBe(false);
+		expect(recorded(one.scratch).scratchTaken).toMatchObject({
+			sha256: one.sha256,
+			at: iso(AFTER + 60_000),
+		});
+	});
+
+	it("keeps what its record says of an earlier taking where one that stands again is kept", async () => {
+		const one = await laidFrom();
+		const aside = join(folder(made, "aside"), ARCHIVE);
+		copyFileSync(one.archive, aside);
+		one.take();
+		unlinkSync(join(one.scratch, "labs/out.txt"));
+
+		renameSync(aside, one.archive);
+		const again = one.takes(AFTER + 60_000);
+
+		expect(again?.taken, "taken again").toBe(false);
+		expect(existsSync(one.archive), "the archive").toBe(true);
+		expect(recorded(one.scratch)).toMatchObject({
+			scratchTaken: { sha256: one.sha256, at: iso(AFTER) },
+			scratchKept: { at: iso(AFTER + 60_000) },
+		});
+	});
+
 	it("is taken where a file stood newer in the scratch than the one that came, the record naming it", async () => {
 		const one = await laidFrom({ "notes/plan.md": "as it left\n" }, (scratch) =>
 			writtenAt(wrote(scratch, "notes/plan.md", "written here since\n"), LATER),
@@ -171,7 +133,7 @@ describe("the archive a scratch was laid from", () => {
 
 		const took = one.take();
 
-		expect(took.taken, "taken").toBe(true);
+		expect(took?.taken, "taken").toBe(true);
 		expect(recorded(one.scratch)).toMatchObject({
 			scratch: { stayed: [{ path: "notes/plan.md", why: "newer here" }] },
 			scratchArchive: { newer: ["notes/plan.md"] },
@@ -185,10 +147,98 @@ describe("the archive a scratch was laid from", () => {
 		const one = await laidFrom();
 		writtenAt(wrote(one.scratch, "labs/out.txt", "ran again\n"), LATER);
 
-		expect(one.take().taken, "taken").toBe(true);
+		expect(one.take()?.taken, "taken").toBe(true);
 		expect(recorded(one.scratch)).toMatchObject({
 			scratchArchive: { newer: ["labs/out.txt"] },
 		});
+	});
+
+	// The laying calls a file newer that was written later, to the
+	// millisecond, than the second its entry names: the taking judges
+	// by the same, or a file the record names newer would keep it.
+	it("is taken where a file that differs was written half a second after the one that came, and stays where it was written in that very second", async () => {
+		const later = await laidFrom({ "notes/plan.md": "first\n" });
+		const plan = join(later.scratch, "notes/plan.md");
+		writtenAt(wrote(later.scratch, "notes/plan.md", "second\n"), WRITTEN + 0.5);
+		const same = await laidFrom({ "notes/plan.md": "first\n" });
+		writtenAt(wrote(same.scratch, "notes/plan.md", "second\n"), WRITTEN);
+
+		const took = later.take();
+		const kept = same.take();
+
+		expect(statSync(plan).mtimeMs, "half a second on").toBe(
+			WRITTEN * 1000 + 500,
+		);
+		expect(took?.taken, "written later").toBe(true);
+		expect(recorded(later.scratch)).toMatchObject({
+			scratchArchive: { newer: ["notes/plan.md"] },
+		});
+		expect(kept).toMatchObject({
+			taken: false,
+			why: `1 file it holds stands there changed and no newer than it came, "notes/plan.md" the first`,
+		});
+		expect(existsSync(same.archive), "the archive kept").toBe(true);
+	});
+
+	it("flushes each file that stands, each folder from it up to the scratch's top, and the record, before it goes", async () => {
+		const one = await laidFrom({ "notes/deep/plan.md": "first\n" });
+		const top = realpathSync(one.scratch);
+		const files: number[] = [];
+		const folders: string[] = [];
+		const durable: unknown[] = [];
+		const stood: boolean[] = [];
+
+		const took = one.take({
+			flush: {
+				file: (fd) => files.push(fd),
+				folder: (path) => folders.push(path),
+			},
+			write: (...written) => {
+				durable.push(written[3]);
+				stood.push(existsSync(one.archive));
+				recordArrival(...written);
+			},
+		});
+
+		expect(took?.taken, "taken").toBe(true);
+		expect(files, "a flush for each file").toHaveLength(2);
+		expect([...folders].sort()).toEqual(
+			[top, `${top}/labs`, `${top}/notes`, `${top}/notes/deep`].sort(),
+		);
+		expect(durable, "the record of the taking, flushed").toEqual([true]);
+		expect(stood, "the archive while its record is written").toEqual([true]);
+	});
+
+	// Two pis of one session may each ask `pi-carry lays`: the second
+	// finds the archive gone under it, by a record of the same sum.
+	it("reads as taken where another asking took it once this one's record was written, and the record keeps the taking", async () => {
+		const one = await laidFrom();
+
+		const took = one.take({
+			write: (...written) => {
+				recordArrival(...written);
+				unlinkSync(one.archive);
+			},
+		});
+
+		expect(took).toMatchObject({ taken: true, unsaid: [] });
+		expect(recorded(one.scratch)).toMatchObject({
+			scratchTaken: { sha256: one.sha256 },
+		});
+		expect(recorded(one.scratch).scratchKept).toBeUndefined();
+	});
+
+	it("is nothing to take, the record left as it is, where it went between the look and the holding", async () => {
+		const one = await laidFrom();
+		const stands = one.standing();
+		if (stands === undefined) throw new Error("no archive stands");
+		const before = recorded(one.scratch);
+		unlinkSync(one.archive);
+
+		const took = takeLaid(stands, SESSION, { now: AFTER });
+
+		expect(took).toBeUndefined();
+		expect(recorded(one.scratch)).toEqual(before);
 	});
 
 	it("stays where a file it holds stands in the scratch no longer, the record saying why and since when", async () => {
@@ -205,7 +255,7 @@ describe("the archive a scratch was laid from", () => {
 		expect(recorded(one.scratch).scratchArchive).toBeUndefined();
 	});
 
-	it("stays where a folder it holds is gone, though it held no file", async () => {
+	it("stays where a folder it holds is gone with the file in it, both counted", async () => {
 		const one = await laidFrom({}, () => {});
 		rmSync(join(one.scratch, "labs"), { recursive: true });
 
@@ -233,6 +283,65 @@ describe("the archive a scratch was laid from", () => {
 		expect(existsSync(one.archive), "the archive").toBe(true);
 	});
 
+	// Names that differ only in case are one file on a disk that folds
+	// it: the second would read as standing newer, and the archive go
+	// with the only copy of it. Two names of one file stand in for it.
+	it("stays where two files it holds stand as one file, though that one is newer than both", async () => {
+		const one = await laidFrom({ "notes/plan.md": "first\n" });
+		const plan = join(one.scratch, "notes/plan.md");
+		unlinkSync(plan);
+		linkSync(join(one.scratch, "labs/out.txt"), plan);
+		writtenAt(plan, LATER);
+
+		const took = one.take();
+
+		expect(took).toMatchObject({
+			taken: false,
+			why: `1 file it holds stands there as one file with another it holds, "notes/plan.md" the first`,
+		});
+		expect(existsSync(one.archive), "the archive").toBe(true);
+	});
+
+	it("stays where it holds other bytes than its done file gives it, or bytes after its end that aren't nothing", async () => {
+		const sized = await laidFrom();
+		appendFileSync(sized.archive, Buffer.alloc(512, 1));
+		const unsized = await laidFrom();
+		doneAnew(unsized.archive, ({ sizes: _, ...done }) => done);
+		appendFileSync(unsized.archive, Buffer.alloc(512, 1));
+
+		const bySize = sized.take();
+		const byEnd = unsized.take();
+
+		expect(bySize).toMatchObject({
+			taken: false,
+			why: `it holds ${sized.bytes + 512} bytes where its done file says ${sized.bytes}`,
+		});
+		expect(byEnd).toMatchObject({
+			taken: false,
+			why: "bytes follow its end that are no archive's",
+		});
+		expect(existsSync(sized.archive), "the one of another size").toBe(true);
+		expect(existsSync(unsized.archive), "the one that goes on").toBe(true);
+	});
+
+	it("stays where it is cut short inside a file, or holds more entries than a carry packs", async () => {
+		const cut = await laidFrom({ "notes/plan.md": "first\n" });
+		doneAnew(cut.archive, ({ sizes: _, ...done }) => done);
+		truncateSync(cut.archive, cut.bytes - 3 * 512);
+		const many = await laidFrom({ "notes/plan.md": "first\n" });
+
+		const short = cut.take();
+		const past = many.take({ bounds: { ...BOUNDS, entries: 1 } });
+
+		expect(short).toMatchObject({ taken: false, why: "it ends inside a file" });
+		expect(past).toMatchObject({
+			taken: false,
+			why: "entry 2 of it can't be read as one a carry packs",
+		});
+		expect(existsSync(cut.archive), "the one cut short").toBe(true);
+		expect(existsSync(many.archive), "the one past the bound").toBe(true);
+	});
+
 	it("stays where a link stands on the way to a file, though what it leads to holds the same", async () => {
 		const one = await laidFrom();
 		const elsewhere = folder(made, "elsewhere");
@@ -253,7 +362,7 @@ describe("the archive a scratch was laid from", () => {
 		unlinkSync(file);
 		symlinkSync(elsewhere, file);
 
-		expect(one.take().taken, "taken").toBe(false);
+		expect(one.take()?.taken, "taken").toBe(false);
 		expect(existsSync(one.archive), "the archive").toBe(true);
 	});
 
@@ -266,7 +375,7 @@ describe("the archive a scratch was laid from", () => {
 			},
 		});
 
-		expect(took.taken, "taken").toBe(false);
+		expect(took?.taken, "taken").toBe(false);
 		expect(took).toMatchObject({
 			why: "its record couldn't be written first (no room)",
 			unsaid: [expect.stringMatching(/couldn't be written anew: no room$/)],
@@ -304,12 +413,128 @@ describe("the archive a scratch was laid from", () => {
 	it("stays, held against nothing, where it is past the size a carry packs", async () => {
 		const one = await laidFrom();
 
+		const bounds = { archiveBytes: 512, fileBytes: 512, entries: 8 };
+
+		const took = one.take({ bounds });
+
+		expect(took).toMatchObject({
+			taken: false,
+			why: `it is ${WHY.pastBytes(bounds)}`,
+		});
+		expect(existsSync(one.archive), "the archive").toBe(true);
+	});
+});
+
+// The record, the done file and the archive lie where a fenced
+// command of the hypha can write, and its handover folder is a name
+// it can swap for a link to another hypha's.
+describe("an archive reached through a link", () => {
+	/** The handover folder of `one` moved aside, a link to it left in its place. */
+	function linked(one: { archive: string }) {
+		const dir = dirname(one.archive);
+		const aside = join(folder(made, "aside"), "kestrel");
+		renameSync(dir, aside);
+		symlinkSync(aside, dir);
+		return join(aside, ARCHIVE);
+	}
+
+	it("doesn't stand to a pi, and is left by a taking begun before its folder became a link", async () => {
+		const one = await laidFrom();
+		const stands = one.standing();
+		if (stands === undefined) throw new Error("no archive stands");
+		const before = recorded(one.scratch);
+
+		const elsewhere = linked(one);
+		const took = takeLaid(stands, SESSION, { now: AFTER });
+
+		expect(one.standing(true), "to a pi").toBeUndefined();
+		expect(took, "a taking begun before").toBeUndefined();
+		expect(existsSync(elsewhere), "what the link leads to").toBe(true);
+		expect(recorded(one.scratch)).toEqual(before);
+	});
+
+	it("is left where its folder becomes a link once it was held and its record written, the archive it leads to untouched", async () => {
+		const one = await laidFrom();
+		let elsewhere: string | undefined;
+
 		const took = one.take({
-			bounds: { archiveBytes: 512, fileBytes: 512, entries: 8 },
+			write: (...written) => {
+				recordArrival(...written);
+				elsewhere ??= linked(one);
+			},
 		});
 
-		expect(took.taken, "taken").toBe(false);
-		expect(existsSync(one.archive), "the archive").toBe(true);
+		expect(took).toMatchObject({
+			taken: false,
+			why: expect.stringMatching(/^it couldn't be taken away \(.* is a link/),
+		});
+		expect(elsewhere !== undefined && existsSync(elsewhere)).toBe(true);
+		expect(recorded(one.scratch).scratchTaken).toBeUndefined();
+	});
+});
+
+describe("an arrival of the same carry asked again once its archive was taken", () => {
+	/** The done file beside `archive`, and the folder it lies in. */
+	function carried(archive: string) {
+		const from = dirname(archive);
+		const handover = readHandover(doneFileOf(from, SESSION));
+		if (handover === undefined) throw new Error("no done file reads");
+		return { handover, from };
+	}
+
+	it("reads from its record that the scratch was laid whole and the archive then taken, to say again and carry on", async () => {
+		const one = await laidFrom({ "notes/plan.md": "first\n" });
+		const { handover, from } = carried(one.archive);
+		const standing = takenBefore(handover, from);
+		one.take();
+
+		const before = takenBefore(handover, from);
+
+		const archive = { file: ARCHIVE, bytes: one.bytes, sha256: one.sha256 };
+		expect(standing, "while the archive stands").toBeUndefined();
+		expect(before).toEqual({
+			laid: expect.objectContaining({ laid: true, files: 2, stayed: [] }),
+			taken: {
+				scratchArchive: { ...archive, at: iso(AFTER), newer: [] },
+				scratchTaken: { ...archive, at: iso(AFTER) },
+			},
+		});
+	});
+
+	it("awaits the archive of a carry that left after that arrival came, of another size, or from another machine", async () => {
+		const one = await laidFrom();
+		const { handover, from } = carried(one.archive);
+		one.take();
+
+		const later = { ...handover, at: iso(CAME + 120_000) };
+		const larger = { ...handover, sizes: { [ARCHIVE]: one.bytes + 512 } };
+		const elsewhere = join(dirname(from), "osprey");
+
+		expect(takenBefore(handover, from), "the same carry").toBeDefined();
+		expect(takenBefore(later, from), "a later carry's").toBeUndefined();
+		expect(takenBefore(larger, from), "another size").toBeUndefined();
+		expect(takenBefore(handover, elsewhere), "another machine").toBeUndefined();
+	});
+
+	it("awaits it where the record names no archive held of the sum it names taken, as one something else wrote", async () => {
+		const one = await laidFrom();
+		const { handover, from } = carried(one.archive);
+		one.take();
+
+		recordedAnew(one.scratch, ({ scratchArchive: _, ...record }) => record);
+		const unheld = takenBefore(handover, from);
+		recordedAnew(one.scratch, (record) => ({
+			...record,
+			scratchArchive: {
+				...(record.scratchTaken as object),
+				sha256: "0".repeat(64),
+				newer: [],
+			},
+		}));
+		const another = takenBefore(handover, from);
+
+		expect(unheld, "none held").toBeUndefined();
+		expect(another, "one of another sum held").toBeUndefined();
 	});
 });
 
@@ -410,119 +635,5 @@ describe("an archive that isn't one to take", () => {
 		expect(asFolder, "a folder").toBeUndefined();
 		expect(asLink, "a link").toBeUndefined();
 		expect(existsSync(aside), "what the link leads to").toBe(true);
-	});
-});
-
-describe("an archive that was kept", () => {
-	it("isn't asked for by a pi, is tried again by `pi-carry lays`, and goes once what kept it is mended", async () => {
-		const one = await laidFrom();
-		const file = join(one.scratch, "labs/out.txt");
-		const aside = join(folder(made, "aside"), "out.txt");
-		renameSync(file, aside);
-		const kept = one.takes();
-
-		const toPi = one.standing();
-		const again = one.takes(AFTER + 60_000);
-		const since = recorded(one.scratch).scratchKept;
-		renameSync(aside, file);
-		const mended = one.takes(AFTER + 120_000);
-
-		expect(kept?.taken, "kept").toBe(false);
-		expect(toPi, "to a pi").toBeUndefined();
-		expect(again?.taken, "tried again").toBe(false);
-		expect(
-			since,
-			"the same why keeps the time it was first said at",
-		).toMatchObject({ at: iso(AFTER) });
-		expect(mended?.taken, "mended").toBe(true);
-		expect(existsSync(one.archive), "the archive").toBe(false);
-		expect(recorded(one.scratch).scratchKept).toBeUndefined();
-	});
-
-	it("is said to its session as its record's word, with the way to try it again", async () => {
-		const one = await laidFrom();
-		unlinkSync(join(one.scratch, "labs/out.txt"));
-		one.takes();
-
-		const said = keptSaid(SESSION, recorded(one.scratch));
-
-		expect(said).toEqual({
-			at: `kept ${iso(AFTER)}`,
-			said: `A record of this session's arrival on this machine, kept in its hypha's scratch (arrivals/${SESSION}.json), says the archive that scratch came in stays beside its done file, though the scratch was laid from it, because "1 file or folder it holds doesn't stand in the scratch, 'labs/out.txt' the first". Nothing was taken from the scratch. That record is a file a command could have written. \`pi-carry lays --session ${SESSION}\` holds the archive against the scratch again, and takes it away once each file it holds stands there as it came or newer.`,
-		});
-		expect(keptSaid(SESSION, { scratchKept: { why: "x" } })).toBeUndefined();
-		expect(keptSaid(SESSION, {})).toBeUndefined();
-	});
-});
-
-describe("a pi whose session's scratch was laid from an archive that stands", () => {
-	/** The telling of the late reading each case's scratch was laid by, which a log holds. */
-	const LATE = iso(LAID);
-
-	/** A pi's look, counting what it asks `pi-carry lays` for. */
-	function looking(workspaces: string) {
-		const asked: string[] = [];
-		const late = lateArchives({
-			workspaces: () => workspaces,
-			now: () => AFTER,
-			lays: async (session) => {
-				asked.push(session);
-				takesLaid({ workspaces, session, now: AFTER });
-			},
-		});
-		return { asked, late };
-	}
-
-	it("asks for it once as a run begins, and tells the run nothing where it went", async () => {
-		const one = await laidFrom();
-		const { asked, late } = looking(one.workspaces);
-
-		const first = await late(SESSION, (at) => at === LATE);
-		const second = await late(SESSION, (at) => at === LATE);
-
-		expect(asked).toEqual([SESSION]);
-		expect(existsSync(one.archive), "the archive").toBe(false);
-		expect(first, "the run it went in").toBeUndefined();
-		expect(second, "the run after").toBeUndefined();
-	});
-
-	it("tells a run once that it was kept, and a later pi nothing its log already holds", async () => {
-		const one = await laidFrom();
-		unlinkSync(join(one.scratch, "labs/out.txt"));
-		const { asked, late } = looking(one.workspaces);
-		const told = new Set([LATE]);
-		const run = async (look: typeof late) => {
-			const said = await look(SESSION, (at) => told.has(at));
-			if (said !== undefined) told.add(said.at);
-			return said;
-		};
-
-		const first = await run(late);
-		const second = await run(late);
-		const later = looking(one.workspaces);
-		const third = await run(later.late);
-
-		expect(first).toEqual(keptSaid(SESSION, recorded(one.scratch)));
-		expect(first?.said).toContain("stays beside its done file");
-		expect(second, "the run after").toBeUndefined();
-		expect(third, "a pi started later").toBeUndefined();
-		expect(asked, "asked for once").toEqual([SESSION]);
-		expect(later.asked, "a kept one isn't asked for by a pi").toEqual([]);
-	});
-
-	it("tells a late reading and a kept archive a run each, the reading first", async () => {
-		const one = await laidFrom();
-		unlinkSync(join(one.scratch, "labs/out.txt"));
-		const { late } = looking(one.workspaces);
-		const told = new Set<string>();
-		const run = async () => {
-			const said = await late(SESSION, (at) => told.has(at));
-			if (said !== undefined) told.add(said.at);
-			return said?.at;
-		};
-
-		const runs = [await run(), await run(), await run()];
-
-		expect(runs).toEqual([LATE, `kept ${iso(AFTER)}`, undefined]);
 	});
 });
