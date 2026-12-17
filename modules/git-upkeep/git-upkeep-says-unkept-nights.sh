@@ -3,9 +3,9 @@
 # starter (once-free.sh) and the job (upkeep.sh) write a night, and a
 # stand-in for the program that says its line.
 #
-# It says nothing while a night of the last three the job tried
-# finished, or fewer than three were tried; says its one line, and
-# hands it to the program as one word, where three tried nights ended
+# It says nothing while a night of the last three the job ran
+# finished, or it has run fewer than three; says its one line, and
+# hands their count to the program as one word, where three such ended
 # failed, barred at every try, barred or stopped part way, resting or
 # with no last line; counts for nothing a night the starter passed by
 # after a sleep or before it was due, and one opened under four hours
@@ -104,9 +104,9 @@ ended() {
 says() {
 	grep -qF -- "$1" "${here}/said" || fail "$2: it didn't say '$1'"
 }
-the_line='git upkeep: no finished run in 3 nights it tried'
+the_line='git upkeep: no finished run in the last 3 nights it ran'
 tells() {
-	[[ -e ${here}/told && $(<"${here}/told") == "1"$'\n'"${the_line}" ]] || fail "$1: the program wasn't given the line as its one word, once"
+	[[ -e ${here}/told && $(<"${here}/told") == "1"$'\n'"3" ]] || fail "$1: the program wasn't given the count of nights as its one word, once"
 }
 tells_nothing() {
 	[[ ! -e ${here}/told ]] || fail "$1: the program was given '$(<"${here}/told")'"
@@ -127,7 +127,7 @@ finishes 56
 finishes 32
 reads
 ended 0 "three finished nights"
-says "3 of the last 3 nights tried finished" "three finished nights"
+says "3 of the last 3 nights it ran finished" "three finished nights"
 tells_nothing "three finished nights"
 
 # Three that didn't, each another way, the first of them the log's
@@ -156,7 +156,7 @@ tells "a finished night four nights back"
 finishes 8
 reads
 ended 0 "a finished night after three that weren't"
-says "1 of the last 3 nights tried finished" "a finished night after three that weren't"
+says "1 of the last 3 nights it ran finished" "a finished night after three that weren't"
 tells_nothing "a finished night after three that weren't"
 
 # Barred or stopped part way, and a night that rested behind a failure.
@@ -169,7 +169,7 @@ ended 1 "a night barred part way, one stopped and one resting"
 tells "a night barred part way, one stopped and one resting"
 
 # A night passed by after a sleep, or started before it was due,
-# counts for nothing: three tried nights among them are still three,
+# counts for nothing: three nights it ran among them are still three,
 # and two are too few.
 fresh
 fails 128
@@ -187,7 +187,7 @@ is_slept_through 56
 is_slept_through 32
 reads
 ended 0 "two failed nights and two slept through"
-says "2 nights tried so far, 0 of them finished" "two failed nights and two slept through"
+says "it has run 2 nights so far, 0 of them finished" "two failed nights and two slept through"
 tells_nothing "two failed nights and two slept through"
 
 # A night opened an hour ago with no end yet is under way and not
@@ -230,7 +230,7 @@ tells "a failure with a good line after it"
 
 # A long log is read at its end alone: a night whose opening lies
 # before what is read isn't judged, though its good last line is read,
-# so the two failed nights after it are two tried and no more.
+# so the two failed nights after it are two it ran and no more.
 fresh
 opens 104
 for filler in {1..12000}; do
@@ -241,7 +241,7 @@ fails 80
 fails 56
 reads
 ended 0 "a log past a mebibyte"
-says "2 nights tried so far, 0 of them finished" "a log past a mebibyte"
+says "it has run 2 nights so far, 0 of them finished" "a log past a mebibyte"
 fails 32
 reads
 ended 1 "a log past a mebibyte with a third failed night"

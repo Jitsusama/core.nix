@@ -1,6 +1,6 @@
-# The program a Mac's job says an error into the Mac's own log by
-# (says-an-error.c), built under the name health is to file its lines
-# by. A Mac's alone: the call is its system's, and Linux says a failed
+# The program a Mac says its unkept nights into its own log by
+# (says-unkept.c), built under the name health is to file the line by.
+# A Mac's alone: the call is its system's, and Linux says a failed
 # night to the journal.
 {
   lib,
@@ -8,11 +8,11 @@
   name ? "git-upkeep",
 }:
 stdenv.mkDerivation {
-  pname = "${name}-says-an-error";
+  pname = "${name}-says-unkept";
   version = "1";
   dontUnpack = true;
   buildPhase = ''
-    $CC -Wall -Wextra -Werror -o ${name} ${./says-an-error.c}
+    $CC -Wall -Wextra -Werror -o ${name} ${./says-unkept.c}
   '';
   # In libexec and off every path: it is for the job's own agent, and
   # is no command of the account's.

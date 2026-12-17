@@ -40,7 +40,7 @@ in
       '';
 
   # A Mac's nights are read for ones that went unfinished, and three
-  # the job tried with none finished are said in one line
+  # the job ran with none finished are said in one line
   # (git-upkeep-says-unkept-nights.sh), on a Mac as on Linux, since
   # the reader asks GNU's date of a night's opening.
   git-upkeep-says-unkept-nights = pkgs.runCommandLocal "git-upkeep-says-unkept-nights" { } ''
@@ -53,7 +53,9 @@ in
   # morning, after the night's last try can have ended, and says three
   # unfinished nights through the program built to say an error into
   # the Mac's own log under the job's name; one that names none, and a
-  # Linux account, gets no such agent.
+  # Linux account, gets no such agent. That program and the reader say
+  # the same words, the first with the count it is handed, which is
+  # held here since no Linux check builds the program.
   a-mac-says-its-unkept-nights =
     let
       alone = settings: {
@@ -76,14 +78,20 @@ in
       night = mac.launchd.agents.git-upkeep.config;
     in
     holds "a-mac-says-its-unkept-nights"
-      "a Mac's account that names roots doesn't read its night's log each morning at 07:39 with git-upkeep-unkept, at the lowest priority, or reads another log than the night's agent writes, or isn't given the program that says an error under the name git-upkeep, or logs elsewhere than ~/Library/Logs/git-upkeep-unkept.log; or an account that names no root, or a Linux one, gets the agent"
+      "a Mac's account that names roots doesn't read its night's log each morning at 07:39 with git-upkeep-unkept, at the lowest priority, or reads another log than the night's agent writes, or isn't given the program that says an error under the name git-upkeep, or logs elsewhere than ~/Library/Logs/git-upkeep-unkept.log; or that program and the reader no longer say the same words; or an account that names no root, or a Linux one, gets the agent"
       (
         agent.enable
         && lib.length reads == 3
         && lib.hasSuffix "/bin/git-upkeep-unkept" (lib.head reads)
         && lib.elemAt reads 1 == night.StandardOutPath
         && lib.elemAt reads 1 == "/Users/someone/Library/Logs/git-upkeep.log"
-        && lib.hasSuffix "-git-upkeep-says-an-error-1/libexec/git-upkeep" (lib.elemAt reads 2)
+        && lib.hasSuffix "-git-upkeep-says-unkept-1/libexec/git-upkeep" (lib.elemAt reads 2)
+        && lib.hasInfix "\"git upkeep: no finished run in the last %ld nights it ran\"" (
+          builtins.readFile ./says-unkept.c
+        )
+        && lib.hasInfix ": git upkeep: no finished run in the last \${nights} nights it ran\"" (
+          builtins.readFile ./unkept.sh
+        )
         && lib.length agent.config.StartCalendarInterval == 1
         && (lib.head agent.config.StartCalendarInterval).Hour == 7
         && (lib.head agent.config.StartCalendarInterval).Minute == 39

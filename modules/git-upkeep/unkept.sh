@@ -4,7 +4,7 @@
 # what the night's agent says in LOG and nothing reads it, so a job
 # that failed, was barred or was cut short every night would go on
 # unkept and unsaid. This reads the log once a day, after the night,
-# and says one line where the last three nights the job tried all ended
+# and says one line where the last three nights the job ran all ended
 # without a finished run.
 #
 # A night is what the log holds from one «asks whether it may start»,
@@ -14,7 +14,7 @@
 # starter says it came after a sleep or before it was due: a Mac asleep
 # or off through its nights has gone unkept by nobody's fault, and says
 # so itself. A night opened under four hours ago may still be under
-# way and isn't counted yet. Every other night was tried and didn't
+# way and isn't counted yet. Every other night the job ran and didn't
 # finish: barred at each try, failed, stopped, or ended with no line.
 #
 # What it says is a count and nothing the log holds: an agent's fenced
@@ -23,10 +23,12 @@
 # log's last mebibyte, several nights of it, and no more.
 #
 # Usage: git-upkeep-unkept LOG [SAYS]
-# SAYS is a program given the line as its one word, as the one that
-# says an error into a Mac's own log, which health follows there.
-# Exits 0 where a night of the last three tried finished, or fewer than
-# three were tried, 1 where none did, having said so, 64 when called
+# SAYS is a program given the count of those nights as its one word,
+# as the one that says the same line as an error into a Mac's own log
+# (says-unkept.c), which health follows there: it is handed no line,
+# so that it can say none but its own.
+# Exits 0 where a night of the last three it ran finished, or it has
+# run fewer than three, 1 where none did, having said so, 64 when called
 # wrongly, 66 where SAYS isn't a program and 69 where the log can't be
 # read or SAYS failed. Only its test sets UPKEEP_DATE, the date it
 # reads the clock by.
@@ -39,13 +41,13 @@ Usage: git-upkeep-unkept LOG [SAYS]
 
 It reads LOG, which a machine's starter keeps of each
 night's git-upkeep, and counts the last three nights the
-job tried. A night passed by after a sleep counts for
+job ran. A night passed by after a sleep counts for
 nothing. Where none of the three finished it says so in
-one line, and hands that line to SAYS, a program, as its
-one word.
+one line, and hands their count to SAYS, a program, as
+its one word.
 
 Exits:
-  0   a night finished, or fewer than three were tried
+  0   a night finished, or fewer than three were run
   1   none of the last three finished, and it said so
   64  it was called wrongly
   66  SAYS isn't a program
@@ -123,31 +125,31 @@ while IFS= read -r line; do
 done < <(tail -c "${reads}" -- "${log}" | tr -d '\0' || true)
 closes
 
-# The last nights it tried, newest first, as many as it judges by.
-tried=0
+# The last nights it ran, newest first, as many as it judges by.
+ran=0
 kept=0
-for ((night = ${#ends[@]} - 1; night >= 0 && tried < nights; night--)); do
+for ((night = ${#ends[@]} - 1; night >= 0 && ran < nights; night--)); do
 	case ${ends[night]} in
 	finished)
-		tried=$((tried + 1))
+		ran=$((ran + 1))
 		kept=$((kept + 1))
 		;;
-	unfinished) tried=$((tried + 1)) ;;
+	unfinished) ran=$((ran + 1)) ;;
 	*) ;;
 	esac
 done
-if ((tried < nights)); then
-	echo "${today}: ${tried} nights tried so far, ${kept} of them finished"
+if ((ran < nights)); then
+	echo "${today}: it has run ${ran} nights so far, ${kept} of them finished"
 	exit 0
 fi
 if ((kept > 0)); then
-	echo "${today}: ${kept} of the last ${nights} nights tried finished"
+	echo "${today}: ${kept} of the last ${nights} nights it ran finished"
 	exit 0
 fi
-said="git upkeep: no finished run in ${nights} nights it tried"
-echo "${today}: ${said}"
+# The words says-unkept.c says too, which a check holds the two to.
+echo "${today}: git upkeep: no finished run in the last ${nights} nights it ran"
 if [[ -n ${says} ]]; then
-	"${says}" "${said}" || {
+	"${says}" "${nights}" || {
 		echo "git-upkeep-unkept: the program that says it failed, so only this log holds it" >&2
 		exit 69
 	}

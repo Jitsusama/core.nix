@@ -98,7 +98,7 @@ let
   unkept = pkgs.callPackage ./package.nix { program = "unkept"; };
   # What says a Mac's unkept nights into its own log, under the job's
   # name, where health follows a Mac's day.
-  saysAnError = pkgs.callPackage ./says-an-error.nix { };
+  saysUnkept = pkgs.callPackage ./says-unkept.nix { };
   aCallIsOn = pkgs.callPackage ../calls/package.nix { };
   inherit (pkgs.stdenv.hostPlatform) isDarwin isLinux;
   named = settings.keep ++ settings.name != [ ];
@@ -251,9 +251,9 @@ in
       # Nothing else reads that log, so a job that failed or was barred
       # night after night would go unsaid: each morning, once the night
       # is over (its last try starts at 05:49 and runs an hour at most),
-      # the log is read, and three nights tried with none finished are
-      # said as an error in the Mac's own log, where health keeps the
-      # day. unkept.sh says what counts as a night and why one a sleep
+      # the log is read, and the last three nights the job ran with
+      # none finished are said as an error in the Mac's own log, where
+      # health keeps the day. unkept.sh says what counts as a night and why one a sleep
       # passed by counts for nothing.
       launchd.agents.git-upkeep-unkept = {
         enable = true;
@@ -261,7 +261,7 @@ in
           ProgramArguments = [
             (lib.getExe unkept)
             "${config.home.homeDirectory}/Library/Logs/git-upkeep.log"
-            "${saysAnError}/libexec/git-upkeep"
+            "${saysUnkept}/libexec/git-upkeep"
           ];
           StartCalendarInterval = [
             {
