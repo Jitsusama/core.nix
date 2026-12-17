@@ -24,6 +24,7 @@ import { isRecord } from "../../../lib/internal/record.ts";
 import {
 	answerShown,
 	type HeldReview,
+	type Shown,
 } from "../../../lib/internal/session/held-review.ts";
 import { WORKER_SOCKET_VARIABLE } from "../../../lib/mesh/worker-socket.ts";
 import { dir, node } from "../../support/worker-node.ts";
@@ -141,11 +142,17 @@ export const nodeHolding = async (
 	return heard;
 };
 
+/** The entry a press told to a session that their node kept none of is kept as. */
+const UNKEPT = "review-press-unkept";
+
+/** What the review tools append that their own later reads go by. */
+const KEPT_IN_THE_LOG = [SHOWN_ENTRY, WENT_ENTRY, UNKEPT];
+
 /**
  * A session over morgan's change `pull`, driven from the window `ctx`,
  * its host answering `more` beside the change, with the mesh stood in
  * for: each held review it is asked to show is
- * kept in `rows` and answered as laid.
+ * kept in `rows` and answered as `mesh.answers` says, laid at first.
  */
 export const over = (
 	pull: number,
@@ -154,19 +161,20 @@ export const over = (
 ) => {
 	const session = drivenOver(pull, ctx, more);
 	const rows: HeldReview[] = [];
+	// Laid, until a case has the mesh answer otherwise.
+	const mesh: { answers: Shown } = { answers: { laid: true } };
 	answerShown(session.stub.pi.events, async (review) => {
 		rows.push(review);
-		return { laid: true };
+		return mesh.answers;
 	});
 	// pi writes what an extension appends into the session's log; the
-	// stand-in keeps it apart, so each showing, and what each publish
-	// a press let go left, is carried over as pi would write it.
+	// stand-in keeps it apart, so each showing, what each publish a
+	// press let go left, and each press told that their node kept none
+	// of, is carried over as pi would write it.
 	let carried = 0;
 	const logs = () => {
 		for (const one of session.stub.entries.slice(carried)) {
-			if (one.customType !== SHOWN_ENTRY && one.customType !== WENT_ENTRY) {
-				continue;
-			}
+			if (!KEPT_IN_THE_LOG.includes(one.customType)) continue;
 			ctx.sessionManager.appendCustomEntry(one.customType, one.data);
 		}
 		carried = session.stub.entries.length;
@@ -174,7 +182,23 @@ export const over = (
 	return {
 		...session,
 		rows,
+		mesh,
 		logs,
+		/**
+		 * The session is told the person picked `label` on the row that
+		 * opens `file`, in the words the mesh tells a pick in.
+		 */
+		told: (label: string, file: string) =>
+			ctx.sessionManager.appendCustomMessageEntry(
+				"mesh-look-picked",
+				`The person picked "${label}" on the look "Review of Harbour/wharf#${pull}" (${file}).`,
+				true,
+			),
+		/** Each press told to the session that their node kept none of. */
+		unkept: () =>
+			session.stub.entries
+				.filter((one) => one.customType === UNKEPT)
+				.map((one) => one.data),
 		/** The person types `line` to the session, as its log keeps it. */
 		types: (line: string) =>
 			ctx.sessionManager.appendMessage({

@@ -15,7 +15,7 @@
 //! end of a link another machine dialled runs apart from its node.
 //! A ledger held back unwritten tells nothing until it is written,
 //! so a look asks of those apart
-//! ([`super::ledger::Ledgers::any_unwritten`]). A lock's file tells
+//! ([`super::ledger::Ledgers::unwritten_here`]). A lock's file tells
 //! nothing, being taken by every look. The journal a node keeps of
 //! every ledger's lines names no quest by moving, so the quests
 //! its lines added since name are told, and any quest where those

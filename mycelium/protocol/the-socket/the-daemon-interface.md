@@ -1050,7 +1050,14 @@ another account than the node's, a carry's order, a done file and the
 mark of a start each count only where written no earlier than the
 hold kept as the session's began. An older one is of a leaving the
 session came back from, into that hold, so the session's end there is
-an end. What the node saw of a
+an end. Where sessions run as the node's own account no hold is kept
+as a session's. There, where a look finds standing here a session the
+node kept as having left, those three count only where written no
+earlier than the look before it that read who stands here: an older
+one is of the leaving the session came back from. Known wrong: the
+node keeps the time of that look in memory alone, so for a node
+started again since each of the three counts as it is. What the node
+saw of a
 leaving is kept with the ends, so a handover cleared away later makes
 no end of it. A node holds one presence a session, so one kept as
 ended that another machine then says anything of, by its own word or
@@ -1249,10 +1256,11 @@ quests notes, which reads no handover. An end that says `own` alone
 was noted by a node older than `seen`, which took the hold's end as
 the session's last word, and is kept and told as it was noted: whoever
 purges by `own` asks for `seen` and `leaving` after it. An end a node
-older than these noted says no `by`. An `ended` says besides `how`
-and `asked_by`, each as the `end` kind's record of that end says it
-and left out where that says none, so one may be said at a later
-ask that an earlier left out; whoever purges judges by neither.
+older than these noted says no `by`. An `ended` says besides `how`,
+`asked_by` and, of one that `exited`, `code`, each as the `end`
+kind's record of that end says it and left out where that says none,
+so one may be said at a later ask that an earlier left out; whoever
+purges judges by none of them.
 `{"is": "unknown"}` is everything
 else: an id of no session here, another machine's session, one that
 left with no start marked, one that ended before the record began or

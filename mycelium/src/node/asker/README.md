@@ -22,7 +22,9 @@ What `../asker.rs` keeps apart from itself:
   what the machine tells of the process that asks, and the words
   each such ask is refused in; with the one asker refused though
   its forebears tell it as the person's, a service a command had
-  the person's manager start.
+  the person's manager start; and whether an asker runs in a
+  session signed in to at the machine's own screen and keys, which
+  no process of the account arranges.
 - `surface.rs`: which of the person's surfaces asks, as a sprout
   says it by one word: kept only of an asker proved to be the
   program its machine declares as proving its surfaces, in the unit
@@ -32,6 +34,8 @@ What `../asker.rs` keeps apart from itself:
   one in a service a command started.
 - `unit.rs`: the unit of the person's service manager a process
   runs in, as the kernel's control group of that process names it,
-  and whether a command had that manager start it.
+  and whether a command had that manager start it; and the login a
+  process runs in outside that manager's tree, with what the
+  machine keeps of how that login was made.
 - `tests/spoken.rs`: why a pi host's word for its spawner isn't
   taken, each reason held whole.

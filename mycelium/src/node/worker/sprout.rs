@@ -54,7 +54,7 @@ use crate::record::Session;
 use crate::store::Store;
 use crate::wire::{By, Maker, Response, Start, Started};
 pub(super) use asked::{Lane, Sprouting, Told, told};
-use asked::{lane, stood};
+use asked::{lane, stood, told_apart};
 pub(super) use beside::{Asks, EndStarted, Ended, ended, lacking, said_looser};
 use beside::{Begins, fenced_as};
 pub(crate) use ends_with::{end_asked, end_with_its_sprouts};
@@ -74,8 +74,8 @@ use within::{asks_none, folder_within};
 /// its answer must leave ([`below::present`]). Its start says how
 /// the asking hold stood and what was said typed ([`stood`]), and
 /// its seed holds the models its asker said the person named. One
-/// that names the id its quest is made under runs a sprout's own
-/// command here too, that id in its seed ([`lane`]). One that names a
+/// that names the id its quest is made under, or whose asker's realm
+/// a starter chose, runs a sprout's own command ([`lane`]). One that names a
 /// machine beside this one ([`beside::begins`]) is placed there by the
 /// same start, which asks it of that room through the link reaching
 /// it, saying which cell asked and declaring the agent fence, under
@@ -115,7 +115,8 @@ pub(super) async fn sprout<S: Store>(
     let who = (hold.as_str(), session.address.as_str());
     let stood = stood(shared, (&record, who.1), client, asked.says());
     let told = (asked.model.as_ref(), stood.models());
-    let (command, hashed) = lane(who, names, words, (own, beside), told);
+    let apart = told_apart(shared, &session.id, beside);
+    let (command, hashed) = lane(who, names, words, (own, apart), told);
     let needs = std::iter::once(Need::Machine(on));
     let mut start = Start {
         work: Work {

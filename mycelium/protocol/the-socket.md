@@ -7356,24 +7356,46 @@ told of, and only where a link reaches that machine or rests from
 it, which the ask dials again; a lane on a machine no link reaches
 is asked nothing of and told at that look, as it was before there
 was an ask. A lane is asked of once while this node runs and the
-lane is due, whatever came of the ask, and it is held back only
-while its ask is out: thirty seconds at the most, then told at the
-next look. What the other node answers decides what is told:
+lane is due, and once more only where the answer was `unknown`,
+never a third time whatever came of either ask. It is held back
+while an ask of it is out, thirty seconds at the most, and from an
+`unknown` until the ask put once more, at the first look ten
+minutes or more on. What the other node answers decides what is
+told:
 
 - `runs`, `parked` or `carried`: told to nobody, for as long as
   this node runs. The log says once `MACHINE's node says the
   session ID runs there, so its lane, held HELD, is told as ended
   to nobody`, or `is parked there`, or `was carried on to OTHER`.
-- `ended`: told as a loss that machine confirms, the line saying
+- `ended` whose `how` is `asked`, or `exited` with `code` 0: told
+  to nobody, as a lane held here that ended so is. The log says
+  once, in the place of `runs there` in the line above, `was ended
+  there as asked, by WHO`, the asker left out where that node says
+  none, or `ended there as its program exited 0`.
+- any other `ended`, one that says `exited` and no `code` among
+  them: told as a loss that machine confirms, the line saying
   `it ended, as MACHINE's node confirms: its session is` `` `ended`
   `` `there since TIME`, the time left out where what that node
   said reads as none.
-- `unknown`: told as before, the line saying after `not said to
+- `unknown`, the first time: told to nobody yet. A node answers
+  so of an end it saw less than ten minutes ago, and a node sees
+  an end later than the lane's presence goes. So the lane is asked
+  of once more at the first look ten minutes or more past the one
+  that read the answer, where a cell is yet to be told of it and a
+  link reaches its machine or rests, and is told as that answer
+  says, whatever it is. The log says once `MACHINE's node couldn't
+  say how the session ID stands there, as a node can't of an end
+  it saw less than ten minutes ago, so its lane, held HELD, is
+  asked of once more ten minutes on and told as that answer says`.
+  A lane that a presence naming this machine shuts out is not
+  asked so, and is told as ended to nobody.
+- `unknown` a second time, or where the lane can't be asked of
+  once more: told as before, the line saying after `not said to
   this node` that `its node, asked how its session stands, couldn't
   say (` `` `unknown` `` `)`. A worker machine's node answers `unknown`
-  of an end it has yet to settle and of every end while its park
-  markers can't be read, so a hush on it would tell such a loss to
-  nobody.
+  of every end while its park markers can't be read and of one
+  from before its record began, so a hush on it would tell such a
+  loss to nobody.
 - no answer in time, a link that took the ask and dropped before
   it answered, a refusal, an answer of another kind, or an answer
   that names no word for the session: told as before, saying `its
@@ -7842,7 +7864,9 @@ leave `typed_here` out ``; one an agent asks is refused
 `` `typed_here` says the person typed a sprout's words where it was
 asked, which only the person's own login says, and an agent asks
 this one, so nothing was started: leave `typed_here` out ``; and one
-whose asker the node can't see as the person's own login is refused
+whose asker the node can't see as the person's own login, asking
+from a session signed in to at the machine's own screen and keys
+(The Person's Marks), is refused
 `` `typed_here` says the person typed a sprout's words where it was
 asked, which only the person's own login says, and the node can't
 see that login ask this one, so nothing was started: leave
@@ -7906,17 +7930,20 @@ can't starts nothing. A command that sets
 `PI_REALM_CHOSEN_BY=sprout` last before `pi`, after `PI_SCREEN=none`
 where it has that, is a sprout's own still, once, there, with that
 value, by which its session's presence says a sprout chose its
-realm. A node has a sprout's command say it where the sprout is
-asked at its own socket by a session it proved, begins on that
-machine, and that session's own presence there says under
-`realmChosenBy` a starter's word in shape: a small letter, then
-small letters, digits and dashes, 32 in all at most. So a lane
-takes the realm of the session that sprouts it and says so, and one
-it sprouts in turn says it too. No other command says it: not a
-sprout that begins on another machine, not one asked below a
-worker's hold, and not one whose asker says no word, or one out of
-shape. A session begun again as its machine starts is told the word
-no second time.
+realm. A node has a sprout's command say it where three things
+hold: the sprout is asked at its own socket by a session it proved,
+or at a worker socket by the session of the hold it is asked below
+(The Worker Socket); it begins on that node's machine; and that
+session's own presence there says under `realmChosenBy` a starter's
+word in shape: a small letter, then small letters, digits and
+dashes, 32 in all at most. So a lane takes the realm of the session
+that sprouts it and says so, and one it sprouts in turn says it
+too. A lane below a worker's hold that would run a bare `pi` runs a
+sprout's own command in its place, handed no seed, since only that
+command says the word. No other command says it: not a sprout that
+begins on another machine, and not one whose asker says no word, or
+one out of shape. A session
+begun again as its machine starts is told the word no second time.
 `quest_as` is the id its session's quest is made under, where its
 asker names one: an id the asker minted for a quest no session has
 made, so it can say the new cell's address, the id's last part,
@@ -8037,15 +8064,7 @@ person's session starts within the agent fence's launcher as that
 machine's own account, and can work in a repository as an agent's here
 does; anywhere else it starts strict, as before. With no `on`, a
 sprout with `needs` is placed
-by them, wherever its folder is, and is never placed again here.
-With no `on` or `needs`, a sprout asked on one of the person's own
-machines outside the cloud is asked as one needing `cloud`, unless a
-rule that machine declares gives its work a need: the sprout begins on
-that machine only where it names the machine with `on`. Such a machine
-is one that declares neither that it costs money nor when it leaves, and
-reaches no network the node guards; one that declares nothing is such a
-machine, and so is one whose file gave no answer as the sprout was
-judged. On any other machine, with
+by them, wherever its folder is, and is never placed again here. With
 no `on` or `needs`, a sprout whose folder is in a repository's own
 checkout where the person keeps them, `~/src/<repo>` or
 `~/src/<host>/<owner>/<repo>`, or in the trunk's tree of a bare
@@ -8212,13 +8231,7 @@ left out:
 `sprout ID on MACHINE, held as HELD: what HERE declares wasn't known
 as this was judged, the reading of its file having given no answer,
 so no rule it declares moved this work`, HERE the node's own machine;
-one whose start began nowhere says none of it.
-A sprout the node asked as needing `cloud`, nothing having named a
-machine for it, says one line more then too, after those:
-`sprout ID on MACHINE, held as HELD: nothing named a machine for this
-work, so HERE, one of the person's own machines, asked it of the
-cloud`,
-HERE the node's own machine again. A sprout asked at a
+one whose start began nowhere says none of it. A sprout asked at a
 worker's socket is said by none of them. One a worker socket refuses
 before it reads who asks, for its words, the cell its work comes from,
 the quest it names or its taints, is said by
@@ -8365,20 +8378,7 @@ machine of the realm takes it and none is made for it, `why` opening
 offers a machine`, `; and no offer would do:` with each offer's, or
 `; <program> couldn't say what it offers:` with why, so a program
 that asked for the cloud tells it from any other refusal and may ask
-again without that need.
-A sprout the node itself asked as needing `cloud` ends whatever refuses
-it, as it is judged or as its start is asked, after the refusal's own
-words and under its code:
-`. No machine was named for this work, which HERE, one of the person's
-own machines, asks of the cloud alone: name that machine to begin it
-there.`
-Its asker is answered no more than 240 letters of it: the refusal's own
-words give way where it would run past, cut at the last of their clauses
-that fits, and the log's line of a start begun nowhere keeps them whole.
-So on one of the person's own machines outside the cloud a program that
-asks again without the need begins nothing: to begin there it names the
-machine. Only
-the person's sprout that needs the
+again without that need. Only the person's sprout that needs the
 cloud and names no machine is refused so: an agent's, refused
 `nowhere:` with no word of a provider, stays `{"Err": why}`, as
 does whatever else a start refuses, and a node from before this

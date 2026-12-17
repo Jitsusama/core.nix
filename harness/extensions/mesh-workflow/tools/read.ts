@@ -12,6 +12,7 @@ import {
 	senderIdentity,
 	shortId,
 } from "../../../lib/mesh/message.ts";
+import { vouchedNow } from "../../../lib/mesh/node-word.ts";
 import type { Presence } from "../../../lib/mesh/presence.ts";
 import {
 	RECEPTOR_SIGNAL,
@@ -199,9 +200,15 @@ async function openText(at: Local, now = Date.now()): Promise<string> {
 	const recent = (await at.transport.listAllIds()).filter(
 		(id) => !(Number.parseInt(id, 10) < since),
 	);
-	const messages = (await readEachOff(at.transport, recent)).filter(
+	const read = (await readEachOff(at.transport, recent)).filter(
 		(one): one is Message => one !== undefined,
 	);
+	// A node's question waits on nobody, and is the node's only where it
+	// vouches: one this session wasn't told is asked of it now, once.
+	const messages =
+		at.nodeWord && at.nodeWordServed
+			? await vouchedNow(read, at.nodeWord, at.nodeWordServed)
+			: read;
 	const everyone = at.presences.all();
 	const aliases = aliasesIn(everyone);
 	const present = new Set(

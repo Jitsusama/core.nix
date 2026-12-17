@@ -9,16 +9,8 @@
  * to begin again is weighed on the same seat, at the file's end.
  */
 
-import {
-	mkdirSync,
-	mkdtempSync,
-	realpathSync,
-	rmSync,
-	symlinkSync,
-	writeFileSync,
-} from "node:fs";
-import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { mkdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
 import { createEventBus } from "@earendil-works/pi-coding-agent";
 import { afterEach, describe, expect, it } from "vitest";
 import { WAITING_ENTRY } from "../../../extensions/reload-workflow/follow.ts";
@@ -75,6 +67,7 @@ import { SENSE_WAIT_WORK } from "../../../lib/mesh/sense.ts";
 import { carriedNeverLeft } from "../../support/carry-never-left.ts";
 import { installTestHost } from "../../support/session-host.ts";
 import { quietFor, until } from "../../support/until.ts";
+import { roomStore } from "./room-store.ts";
 
 /** How often a seat under test reads its node's link. */
 const LOOK_MS = 20;
@@ -85,11 +78,6 @@ const SESSION = "01a24583-8364-767f-b626-0b2e14c90f66";
 const SOCKET = "/run/mycelium/work-worker.sock";
 /** This seat's place in a minute's spread, which its id fixes. */
 const PLACE = spreadOf(SESSION, MINUTE);
-const NEEDED = [
-	"extensions/sandbox-file-interceptor/index.ts",
-	"extensions/shell-workflow/index.ts",
-	"extensions/secret-scrub-interceptor/index.ts",
-];
 
 const made: string[] = [];
 const stops: (() => void)[] = [];
@@ -212,16 +200,8 @@ function seat({
 	saysFolder = false,
 	heldIn,
 }: Seat = {}) {
-	const root = realpathSync(mkdtempSync(join(tmpdir(), "room-")));
+	const root = roomStore("room-", laidShort ? ["now"] : []);
 	made.push(root);
-	for (const name of ["was", "now", "next"]) {
-		mkdirSync(join(root, name));
-		if (laidShort && name === "now") continue;
-		for (const file of NEEDED) {
-			mkdirSync(dirname(join(root, name, file)), { recursive: true });
-			writeFileSync(join(root, name, file), "");
-		}
-	}
 	const link = join(root, "node-harness");
 	const lay = (name: string) => {
 		rmSync(link, { force: true });

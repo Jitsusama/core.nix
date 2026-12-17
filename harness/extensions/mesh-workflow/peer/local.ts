@@ -22,6 +22,7 @@ import { goneElsewhere } from "../../../lib/mesh/gone-elsewhere.ts";
 import { machineStandsAt } from "../../../lib/mesh/known-cell.ts";
 import { isCurrent, ownerOf } from "../../../lib/mesh/lease.ts";
 import { answeredByName } from "../../../lib/mesh/named-answer.ts";
+import { passingBy } from "../../../lib/mesh/need-passes-by.ts";
 import { keepNeedOnce, needAt } from "../../../lib/mesh/need-route.ts";
 import { nodeSocket, servedAt, tiesAmong } from "../../../lib/mesh/node.ts";
 import { wakeParked } from "../../../lib/mesh/parked.ts";
@@ -44,6 +45,7 @@ import { type Local, registerTools } from "../tools.ts";
 import type { Hearing } from "./hearing.ts";
 import type { MeshState } from "./mesh.ts";
 import { openNeedRoad } from "./need-road.ts";
+import { nodeWordServed } from "./vouched.ts";
 import type { Waits } from "./waits.ts";
 
 /** How long a send waits before it reads the folder again for an address no presence names. */
@@ -93,10 +95,11 @@ export function registerLocal(m: MeshState, f: Waits & Hearing) {
 							m.peer?.addresses ?? [],
 						),
 					onARoom: workerSocket(m.env) !== undefined,
-					need: (asked, live, stopped) =>
+					need: (asked, live, stopped, rest) =>
 						needAt(nodeSocket(m.env), asked, {
 							live,
 							stopped,
+							over: (reach, ties) => passingBy(asked, reach, ties, rest),
 							keep: m.paths.mesh,
 							worker: workerSocket(m.env),
 						}),
@@ -116,6 +119,8 @@ export function registerLocal(m: MeshState, f: Waits & Hearing) {
 							}
 						: {}),
 					served: (ids) => servedAt(nodeSocket(m.env), ids),
+					nodeWord: m.nodeWord,
+					nodeWordServed: nodeWordServed(m),
 					goneElsewhere: (address) => {
 						const claims = m.paths.claims;
 						return claims ? goneElsewhere(address, claims) : undefined;

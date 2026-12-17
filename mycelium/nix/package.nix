@@ -54,6 +54,9 @@ rustPlatform.buildRustPackage {
       [
         ../Cargo.toml
         ../Cargo.lock
+        # What cargo is told as it builds from this folder: how the
+        # command's own allocator is built, where it has one.
+        ../.cargo/config.toml
         # Cargo.toml names the benches, so they must be there to build.
         ../benches
       ]

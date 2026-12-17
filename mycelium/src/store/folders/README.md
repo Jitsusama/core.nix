@@ -52,7 +52,8 @@ What `../folders.rs` keeps apart from itself, each a module of it:
   judged where it lies kept, by the node's word that its machine
   left as that word stands, so only a row that is answered is copied
   and marked: the rows of machines that left are copied for nobody
-  who asks for those that stay.
+  who asks for those that stay. An asker that names the machines it
+  asks of has those rows alone read.
 - `measured.rs`: a machine's record written, and taken away. A
   store that writes what moved in its claims together writes it
   whole only where something moved that hadn't when it was last
@@ -85,8 +86,10 @@ What `../folders.rs` keeps apart from itself, each a module of it:
 - `rows.rs`: the machine rows of the claims folder, kept between asks.
   The names are listed again only where the folder's stamp moved, and
   a row is opened again only where its file's did; either is read
-  again where it was read too soon after a change to be sure of. The
-  node's marks are laid on what is answered, never on what is kept.
+  again where it was read too soon after a change to be sure of. Rows
+  asked for by their files' names are read with no listing and
+  nothing asked of the rest. The node's marks are laid on what is
+  answered, never on what is kept.
   The files of another ending are kept by the same reading, each
   ending by a keeping of its own: the sessions gone are kept so.
   Its cases are in `rows/tests.rs`.

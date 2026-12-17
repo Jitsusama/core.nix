@@ -44,7 +44,7 @@ mod persons;
 pub(super) mod surface;
 mod unit;
 
-pub use persons::{agents_own, persons_own, persons_own_or_agents, unnamed};
+pub use persons::{agents_own, persons_own, persons_own_or_agents, signed_in, unnamed};
 use unit::agents_unit;
 
 /// The name pi's own process goes by.

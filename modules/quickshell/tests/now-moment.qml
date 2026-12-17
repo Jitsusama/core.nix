@@ -2226,6 +2226,33 @@ ShellRoot {
         expect("an answer his own Return sends is said a key of his",
             JSON.stringify(agents.answeredHis.slice(-1)) === "[true]",
             JSON.stringify(agents.answeredHis.slice(-1)));
+        // One the daemon kept, the node refusing to hand it its session just then (Agents'
+        // answerKept's held): owed its session, so the look reads as one that went, taken,
+        // and a second press on its row sends nothing. Read as one the node didn't take,
+        // its choices came back and each press laid another answer beside the one kept.
+        fresh();
+        Sessions.wanting = [room("ROOMC1", "Room C")];
+        const keptLook = reads()[0];
+        agents.keeps = true;
+        const fromKept = agents.answered.length;
+        now.answerLook(keptLook, seen);
+        const keptOnce = [sends(fromKept).length, now.lookAnswers[keptLook.id]?.taken === true,
+            now.lookAnswers[keptLook.id]?.failed ?? null];
+        now.answerLook(keptLook, seen);
+        expect("a look's answer the daemon kept for a session the node couldn't tell reads"
+            + " taken, and a second press on its row sends nothing",
+            JSON.stringify(keptOnce) === "[1,true,null]" && sends(fromKept).length === 1,
+            JSON.stringify([keptOnce, sends(fromKept), now.lookAnswers]));
+        // And one read while its machine was away, sent as its session is heard again and
+        // kept by the daemon then, the node not yet reaching it: owed no other try.
+        const keptBack = readAway();
+        const fromBack = agents.answered.length;
+        Sessions.wanting = [room("ROOMC1", "Room C")];
+        expect("and one sent back that the daemon kept is taken, and owed no other try",
+            JSON.stringify(sends(fromBack)) === once && now.looksBackOwed === false
+                && now.lookAnswers[keptBack.id]?.taken === true,
+            JSON.stringify([sends(fromBack), now.looksBackOwed, now.lookAnswers]));
+        agents.keeps = false;
         fresh();
         Sessions.wanting = [room("ROOMC1", "Room C")];
         const staleHere = reads()[0];

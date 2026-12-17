@@ -94,6 +94,11 @@ A `wait` that names no `seconds` has no end: it asks its node an
 hour at a time under the one job, an hour passing starts no turn,
 and a move carries it as `still`. One that names `seconds` ends
 then and says so, for a session with something to do at that time.
+It lasts 55 minutes at most: one asked for longer, up to the hour
+its node allows, is cut to that and its answer says so, since a
+wait that ended at the hour woke its session a moment after the
+model's cache of it had gone, to write its whole context again
+([`extensions/mesh-workflow/tools/sense-words.ts`](../tools/sense-words.ts)).
 A wait keeps, for each want it has read, what each unit held in the
 fields the want asks of, as a digest, and a move or a start again
 carries that with it. A node that takes a want anew, as after its

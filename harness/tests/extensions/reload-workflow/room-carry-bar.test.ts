@@ -11,16 +11,8 @@
  * when a timer fired.
  */
 
-import {
-	mkdirSync,
-	mkdtempSync,
-	realpathSync,
-	rmSync,
-	symlinkSync,
-	writeFileSync,
-} from "node:fs";
-import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { mkdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
 import { createEventBus } from "@earendil-works/pi-coding-agent";
 import { afterEach, describe, expect, it } from "vitest";
 import {
@@ -31,6 +23,7 @@ import { RESTARTING_ENTRY } from "../../../extensions/reload-workflow/start-over
 import { BEHIND_FOR_MS } from "../../../lib/internal/carry/current-code.ts";
 import { REST_MS } from "../../../lib/internal/reload/rest.ts";
 import { startAgainOf } from "../../../lib/internal/reload/start-again.ts";
+import { roomStore } from "./room-store.ts";
 
 const MINUTE = 60_000;
 /** Longer than any case runs, so a seat looks only when it is had to. */
@@ -42,11 +35,6 @@ const BEGAN = 1_000_000;
 /** When its node laid the harness it lacks, a minute on. */
 const LAID = BEGAN + MINUTE;
 const SESSION = "01a24583-8364-767f-b626-0b2e14c90f66";
-const NEEDED = [
-	"extensions/sandbox-file-interceptor/index.ts",
-	"extensions/shell-workflow/index.ts",
-	"extensions/secret-scrub-interceptor/index.ts",
-];
 
 const made: string[] = [];
 const stops: (() => void)[] = [];
@@ -65,14 +53,8 @@ afterEach(() => {
  * node's link led to as its follower was made.
  */
 function seat(began: "on the harness laid" | "on another") {
-	const root = realpathSync(mkdtempSync(join(tmpdir(), "room-bar-")));
+	const root = roomStore("room-bar-");
 	made.push(root);
-	for (const name of ["was", "now", "next"]) {
-		for (const file of NEEDED) {
-			mkdirSync(dirname(join(root, name, file)), { recursive: true });
-			writeFileSync(join(root, name, file), "");
-		}
-	}
 	// Less than a harness: none of what its launcher needs.
 	mkdirSync(join(root, "short"));
 	const link = join(root, "node-harness");
