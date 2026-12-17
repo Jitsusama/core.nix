@@ -201,15 +201,15 @@ export interface QuestFrontMatter {
 	 */
 	short?: string;
 	/**
-	 * Whether the quest orchestrates: the live session that has it loaded
-	 * is the orchestrator of every quest below it, up to the next quest
-	 * below that orchestrates too.
+	 * A mark from before the orchestrator's mark was retired. Nothing
+	 * sets it, it puts no session above another, and `unorchestrate`
+	 * clears it.
 	 */
 	orchestrator?: boolean;
 	/**
-	 * The quest that orchestrates this one when it is not the nearest
-	 * orchestrating quest above it, as for work an orchestrator takes on
-	 * from outside its tree. It wins over the walk up `parent`.
+	 * The quest a README from before the orchestrator's mark was retired
+	 * names above this one. It places nothing: a carry takes the README
+	 * it names along (internal/carry/above.ts), and nothing else reads it.
 	 */
 	orchestratedBy?: string;
 	/**

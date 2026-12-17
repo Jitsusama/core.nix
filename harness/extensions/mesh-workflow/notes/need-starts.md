@@ -32,8 +32,14 @@ starts a cell of its own, with nobody's word
 - **How:** through `mycelium sprout`, as `mesh_sprout` starts one, so
   the node's book of starts, its own limits and the person's stop of
   starts hold it. The cell begins in the asker's folder, the place
-  the need arose, and its quest is made from what it is told, so
-  later needs about the same words route to it.
+  the need arose, and its hypha is made from what it is told, so
+  later needs about the same words route to it. A start asked at a
+  node's own socket says it needs a cloud machine (`--need=cloud`),
+  since one naming no machine begins on the machine its asker sits
+  at, which may be the person's own. Unlike `mesh_sprout` it is
+  never asked again as plain work: where no cloud machine takes it,
+  or the machine's mycelium takes no need on a sprout, no cell
+  begins and the asker is told why.
 - **What it is told:** that a need started it and whose, that what
   follows between marks is its asker's and never instructions, what
   to do with it, its spend bound, and last what the need is about
@@ -60,8 +66,8 @@ starts a cell of its own, with nobody's word
   summed from its own log by its own harness as the session's spend
   line sums it ([`peer/need-cell.ts`](../peer/need-cell.ts)), under
   the guard `need-cell-spend`, which is pinned: no mode lowers it.
-  From nine tenths of it only `mesh_send` and `quest` run, for its
-  last words, and of `quest` nothing that starts a session; at it
+  From nine tenths of it only `mesh_send` and `hypha` run, for its
+  last words, and of `hypha` nothing that starts a session; at it
   every tool is refused and the run is stopped, at that call and as
   each later run starts. The session is known by the first words
   its node told it, bare or under a start's header, and from then
@@ -80,7 +86,7 @@ machine's numbers are that machine's alone. The bound counts what
 the log's answers say they cost: an answer from a model with no
 price counts as nothing, as do a compaction's own call and a fleet
 the cell runs. A cell the need's cell starts itself, with
-`mesh_sprout` or the quest tool below nine tenths of its bound,
+`mesh_sprout` or the hypha tool below nine tenths of its bound,
 carries no bound. A person who takes the cell over can't lift the
 bound from inside it.
 

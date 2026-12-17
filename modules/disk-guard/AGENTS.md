@@ -16,8 +16,8 @@ it. What a session must hold to is under «Working on It», below.
 
 ## Where Things Live
 
-Where the guard's larger parts live is a table in [the README][6], under
-this heading.
+Each source file's opening comment says what it holds. Where a guard's
+own files lie on a machine is in [the README][6], under this heading.
 
 ## The Command Line
 

@@ -39,6 +39,7 @@ afterEach(() => {
 interface Carries {
 	readonly order: (ordered: { to: string; why: string; by: string }) => unknown;
 	readonly carry: (to: string) => unknown;
+	readonly withdrawn?: (off: { by: string; refused?: string }) => unknown;
 }
 
 /** An idle session's state with what the steerer reaches, and what reached it. */
@@ -58,7 +59,10 @@ function sessionTaking(carries?: Carries) {
 			paused: false,
 			carry: (to: string) => carries?.carry(to),
 		},
-		ordering: { order: carries?.order ?? (() => undefined) },
+		ordering: {
+			order: carries?.order ?? (() => undefined),
+			withdrawn: carries?.withdrawn ?? (() => undefined),
+		},
 		moving: { cancel: () => undefined },
 		talks: {
 			opened: () => undefined,
@@ -217,6 +221,33 @@ function orderedHere() {
 	});
 	return { ordering, did, told };
 }
+
+// The ordering lets go only an order of the same node's for the same
+// machine, so the steerer judges none: one it held back while this
+// machine's record couldn't be read left its own node's order standing.
+describe("a withdrawal of an ordered carry steered in", () => {
+	it("is handed to the ordering though it was turned down as it was taken", async () => {
+		const off: { by: string; refused?: string }[] = [];
+		const one = sessionTaking({
+			order: () => undefined,
+			carry: () => undefined,
+			withdrawn: (one) => off.push(one),
+		});
+		const other = "node@no-machine-of-these-tests";
+
+		await steeredWith(one, {
+			act: "ordered-carry-withdrawn",
+			to: "skiff",
+			by: other,
+			from: other,
+		});
+
+		expect(off.map((one) => one.by)).toEqual([other]);
+		expect(off[0]?.refused, "turned down, as no node here wrote it").toEqual(
+			expect.any(String),
+		);
+	});
+});
 
 // A carry is judged by what the last one latched: an ordered one leaves
 // every order after it, and a person's is left to the one under way.

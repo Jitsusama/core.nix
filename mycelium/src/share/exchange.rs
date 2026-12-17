@@ -52,8 +52,10 @@ mod asked_given;
 mod begun_listed;
 mod beside_marks;
 mod beside_record;
+mod carried_beside;
 mod carry_named;
 mod emptied;
+mod ended_given;
 mod ended_here;
 mod ended_owed;
 mod failed_named;
@@ -64,6 +66,7 @@ mod known_there;
 mod made_here;
 mod marking;
 mod on_its_word;
+mod own_word_record;
 mod passed_by;
 mod quest_looked;
 mod removed;
@@ -75,14 +78,13 @@ mod taken_up;
 mod took_said;
 
 use above_kept::ABOVE;
-pub use asked_given::AskedGiven;
-pub use begun_listed::BegunListed;
+pub use begun_listed::{BegunListed, TookUp};
 use carry_named::names_read;
-pub use marking::Marking;
 pub use on_its_word::{HELD_ON_ONE_WORD, HELD_ON_WORDS, OnNoWord};
 use quest_looked::shares_said;
 pub use session_shared::{How, SessionShared};
 use taken_up::{here_now, waits};
+pub use {asked_given::AskedGiven, carried_beside::CarriedBeside, marking::Marking};
 
 /// Where this machine keeps quests, and mycelium's own folder.
 #[derive(Debug, Clone)]
@@ -316,7 +318,7 @@ impl Places {
         if !is_quest(id) {
             return Err(io::Error::new(
                 io::ErrorKind::InvalidInput,
-                format!("{id} isn't a quest's id, so it can't be given"),
+                format!("{id} isn't a hypha's id, so it can't be given"),
             ));
         }
         if !may_be_machine(worker) {
@@ -348,7 +350,7 @@ impl Places {
     pub fn given_by_a_person(&self, worker: &str, id: &str) -> bool {
         let mark = || self.mark_of(worker, id);
         let theirs =
-            |mark: Vec<u8>| mark.is_empty() || [SEATED, WRITES, ATTACHED].contains(&&mark[..]);
+            |mark: Vec<u8>| mark.is_empty() || [SESSION, WRITES, ATTACHED].contains(&&mark[..]);
         may_be_machine(worker) && is_quest(id) && mark().is_ok_and(theirs)
     }
 
@@ -446,7 +448,7 @@ impl Places {
         if !is_quest(id) || !may_be_machine(worker) {
             return Err(io::Error::new(
                 io::ErrorKind::InvalidInput,
-                format!("{id:?} can't be taken back from {worker:?}: name a quest and a machine"),
+                format!("{id:?} can't be taken back from {worker:?}: name a hypha and a machine"),
             ));
         }
         // A person's word that gave it again
@@ -513,7 +515,7 @@ impl Places {
             return Err(io::Error::new(
                 io::ErrorKind::InvalidInput,
                 format!(
-                    "{id:?} can't be taken from {from:?} for a carry: name a quest and a machine"
+                    "{id:?} can't be taken from {from:?} for a carry: name a hypha and a machine"
                 ),
             ));
         }
@@ -774,7 +776,7 @@ impl Places {
                 io::ErrorKind::InvalidInput,
                 format!(
                     "what a carry of {id:?} asked back of {from:?} listed is kept nowhere: \
-                     name a quest and a machine"
+                     name a hypha and a machine"
                 ),
             ));
         }
@@ -863,7 +865,7 @@ impl Places {
         let held = |at: jiff::Timestamp, when: &str| {
             io::Error::other(format!(
                 "{id} was taken back from {from} here at {at}, {when} (mycelium unshare \
-                 --from), and no person has given {from} that quest here since (mycelium \
+                 --from), and no person has given {from} that hypha here since (mycelium \
                  share {id} --to {from}), so it is refused"
             ))
         };
@@ -1197,8 +1199,8 @@ impl Places {
             fs::write(self.given_to(worker).join(id), WRITES)?;
             said!(
                 "{id} is given to {worker} whole from now, where it was given a seat on \
-                 it: it is sent the quest's scratch, its handover among it, and each \
-                 attachment, as a worker given a quest to write is"
+                 it: it is sent the hypha's scratch, its handover among it, and each \
+                 attachment, as a worker given a hypha to write is"
             );
             return Ok(());
         }
@@ -1418,7 +1420,7 @@ impl Places {
         }
         self.keep_above(worker, id)?;
         self.give_held(worker, id)?;
-        fs::write(self.given_to(worker).join(id), SEATED)
+        fs::write(self.given_to(worker).join(id), SESSION)
     }
 
     /// Whether worker `worker` was given a session on quest `id`, by hand
@@ -1429,7 +1431,7 @@ impl Places {
     #[must_use]
     pub fn given_a_session(&self, worker: &str, id: &str) -> bool {
         let mark = || self.mark_of(worker, id);
-        let marks_one = |mark: Vec<u8>| mark == SEATED || mark == ASKED;
+        let marks_one = |mark: Vec<u8>| mark == SESSION || mark == ASKED;
         may_be_machine(worker) && is_quest(id) && mark().is_ok_and(marks_one)
     }
 
@@ -1483,10 +1485,10 @@ impl Places {
         if !self.given_a_session_for_a_carry(worker, id) {
             return Ok(());
         }
-        fs::write(self.given_to(worker).join(id), SEATED)?;
+        fs::write(self.given_to(worker).join(id), SESSION)?;
         said!(
             "{worker}'s seat on {id} is a person's gift from now, where it was seated \
-             for a carry: it stands whatever comes of that carry, until the quest \
+             for a carry: it stands whatever comes of that carry, until the hypha \
              ends or it is taken back by hand"
         );
         Ok(())
@@ -1512,7 +1514,7 @@ impl Places {
         if !is_quest(id) || !may_be_machine(to) {
             return Err(io::Error::new(
                 io::ErrorKind::InvalidInput,
-                format!("{id:?} can't be marked as asked to {to:?}: name a quest and a machine"),
+                format!("{id:?} can't be marked as asked to {to:?}: name a hypha and a machine"),
             ));
         }
         let asking = self.state.join("asking").join(to);
@@ -1688,7 +1690,7 @@ impl Places {
         if !is_quest(id) || !may_be_machine(worker) {
             return Err(io::Error::new(
                 io::ErrorKind::InvalidInput,
-                format!("{id:?} can't be begun by {worker:?}: name a quest and a machine"),
+                format!("{id:?} can't be begun by {worker:?}: name a hypha and a machine"),
             ));
         }
         let ledgers = self.ledgers();
@@ -1750,7 +1752,7 @@ impl Places {
             return Err(io::Error::new(
                 io::ErrorKind::InvalidInput,
                 format!(
-                    "{id:?} can't be marked as begun by {worker:?}: name a quest and a machine"
+                    "{id:?} can't be marked as begun by {worker:?}: name a hypha and a machine"
                 ),
             ));
         }
@@ -2293,7 +2295,7 @@ impl Places {
             .unwrap_or_else(std::sync::PoisonError::into_inner);
         if !is_quest(id) {
             return Ok(Err(format!(
-                "{} is no quest's id, so nothing is shared",
+                "{} is no hypha's id, so nothing is shared",
                 crate::sprout::said_back(id)
             )));
         }
@@ -2302,8 +2304,8 @@ impl Places {
         let folder = fs::symlink_metadata(self.record(id)).is_ok_and(|held| held.is_dir());
         if !folder {
             return Ok(Err(format!(
-                "{id} is no folder of this room's quests, so its node shares nothing of it. \
-                 A seat's share takes the id of a quest whose record is a folder here, never \
+                "{id} is no folder of this room's hyphae, so its node shares nothing of it. \
+                 A seat's share takes the id of a hypha whose record is a folder here, never \
                  a link or a file; where {id} is right and nothing is kept under it here, no \
                  ask of a seat's shares it, nor is it the person's to do by hand: tell your \
                  orchestrator, as a finding, that {id} has no record on this room"
@@ -2331,7 +2333,7 @@ impl Places {
         // machine that made it would hear no more of them.
         if ledgers.quests()?.len() >= MOST_NAMED {
             return Ok(Err(format!(
-                "this room shares {MOST_NAMED} quests already, the most a link names of \
+                "this room shares {MOST_NAMED} hyphae already, the most a link names of \
                  them to the machine that made it, so {id} isn't shared"
             )));
         }
@@ -2344,8 +2346,8 @@ impl Places {
         // The topmost first, as they are to be asked for.
         if let Some(first) = above.iter().rev().find(|one| !ledgers.shares(one)) {
             return Ok(Err(format!(
-                "{first}, a quest above {id} here, isn't shared here, and a seat's ask \
-                 shares one quest: ask for {first} first"
+                "{first}, a hypha above {id} here, isn't shared here, and a seat's ask \
+                 shares one hypha: ask for {first} first"
             )));
         }
         if let Err(why) = self.handover_for_a_session(id) {
@@ -2703,7 +2705,7 @@ const ATTACHED: &[u8] = b"attachments\n";
 
 /// What a quest's mark under `given` holds when its worker was given
 /// a session on it ([`Places::give_a_session`]).
-const SEATED: &[u8] = b"seat\n";
+const SESSION: &[u8] = b"seat\n";
 
 /// What a quest's mark under `given` holds when its worker was given
 /// a session on it for a carry this node asked another to make there
@@ -3352,14 +3354,14 @@ impl SaysNothing {
         match self {
             Self::Open => format!(
                 "its README not taken, since its front matter would land here open past \
-                 {WORKER_FRONT_MOST} bytes and this machine holds no README of the quest: \
+                 {WORKER_FRONT_MOST} bytes and this machine holds no README of the hypha: \
                  the seat that wrote it ends this by closing its front matter within its \
                  first {WORKER_FRONT_MOST} bytes as it lands here"
             ),
             Self::Long => format!(
                 "its README not taken, since its first line would land here past the \
                  {README_MOST} bytes a look reads and this machine holds no README of the \
-                 quest: the seat that wrote it ends this by ending that line sooner"
+                 hypha: the seat that wrote it ends this by ending that line sooner"
             ),
         }
     }
@@ -4794,7 +4796,7 @@ impl Exchange {
                  telling it changes nothing: nothing of {id}'s record comes to {here} \
                  from {other} while it is served so, its own journal of a day there not \
                  either. Whether {other} should write anything of {id} is the person's \
-                 or the quest's owner's to say."
+                 or the hypha's owner's to say."
             ),
         );
         // Told to the log alone, the sessions are told of at the next
@@ -4827,11 +4829,10 @@ impl Exchange {
             self.untaken.above.clear();
             return;
         }
-        // What can't be listed leaves what the last look found, as a
-        // fault of the disk leaves served what it did.
-        if let Ok(above) = self.places.above_kept_for(&self.other) {
-            self.untaken.above = above;
-        }
+        // What can't be listed serves none: one the last look found
+        // may say no longer that it is the realm's.
+        let kept = self.places.above_kept_for(&self.other);
+        self.untaken.above = kept.unwrap_or_default();
     }
 
     /// Whether quest `id`, which this end shares, is withheld from the
@@ -5035,7 +5036,7 @@ impl Exchange {
                 said!(
                     "{} says it made this machine, and no machine is kept as the one that \
                      did: its word isn't kept, nor its word of the machines given its \
-                     quests, since no key pinned to its name let its link in, which the \
+                     hyphae, since no key pinned to its name let its link in, which the \
                      first word of that asks: it is kept from the next link of its that \
                      such a key lets in, unless the record names another by then; \
                      PROTOCOL.md says how a machine's making writes it",
@@ -5048,7 +5049,7 @@ impl Exchange {
                     "{} says it made this machine, and the record of which machine did \
                      names it, but no key pinned to its name let its link in, so the name \
                      is its own word alone: its word isn't kept, nor its word of the \
-                     machines given its quests, until a link of its is let in by such a \
+                     machines given its hyphae, until a link of its is let in by such a \
                      key",
                     self.other
                 );
@@ -5057,7 +5058,7 @@ impl Exchange {
             Ok(Maker::Another(_)) => {
                 said!(
                     "{} says it made this machine, which keeps another machine's word alone \
-                     of the machines given its quests, as its record of which machine made \
+                     of the machines given its hyphae, as its record of which machine made \
                      it names that one",
                     self.other
                 );
@@ -5068,7 +5069,7 @@ impl Exchange {
                 said!(
                     "{} says it made this machine, and which machine is kept as the one \
                      that did can't be read or kept, so its word of the machines given its \
-                     quests is no record here: {error}",
+                     hyphae is no record here: {error}",
                     self.other
                 );
                 self.made = Made::Neither;
@@ -5236,7 +5237,7 @@ impl Exchange {
         if let Some(from) = from {
             self.reaches_said.3 = true;
             said!(
-                "whether a machine reaches a quest is held to judge {MOST_WANTED} times for \
+                "whether a machine reaches a hypha is held to judge {MOST_WANTED} times for \
                  {}, and {past} more are never judged, from {from}'s on in the order of the \
                  machines' names: those read as reaching nothing",
                 self.other
@@ -5267,7 +5268,7 @@ impl Exchange {
             if reached.len() == MOST_REACHED {
                 if !std::mem::replace(&mut self.reaches_said.1, true) {
                     said!(
-                        "{} reaches more than {MOST_REACHED} quests it isn't served that \
+                        "{} reaches more than {MOST_REACHED} hyphae it isn't served that \
                          machines beside it were given, and is told who was given the \
                          first {MOST_REACHED} by id",
                         self.other
@@ -5315,7 +5316,7 @@ impl Exchange {
             self.judged_to = None;
         } else if !std::mem::replace(&mut self.reaches_said.2, true) {
             said!(
-                "whether a machine reaches a quest is to judge {} times for {}, and \
+                "whether a machine reaches a hypha is to judge {} times for {}, and \
                  {MOST_JUDGED} are judged a look, so {} wait for the next: one that waits \
                  reads as it was last judged, and as reaching nothing where it never was",
                 wanted.len(),
@@ -5353,7 +5354,7 @@ impl Exchange {
             let said = given.len().max(reaches.len());
             if said > 0 && !std::mem::replace(&mut self.given_said.0, true) {
                 said!(
-                    "{} said which machines were given or reach {said} of its quests, and \
+                    "{} said which machines were given or reach {said} of its hyphae, and \
                      didn't make this machine, so that word is no record here",
                     self.other
                 );
@@ -5404,14 +5405,14 @@ impl Exchange {
                 said!(
                     "what {} said of the machines {which} {quest} isn't kept whole: {unfit} \
                      are no machine's mesh name, or are this machine or the one that said \
-                     so, and {past} are past the {MOST_SIBLINGS} a quest",
+                     so, and {past} are past the {MOST_SIBLINGS} a hypha",
                     self.other
                 );
             }
         }
         if over > 0 && !std::mem::replace(&mut self.reaches_said.1, true) {
             said!(
-                "{} said which machines were given {} quests this machine reaches and \
+                "{} said which machines were given {} hyphae this machine reaches and \
                  isn't served, and {over} are past the {MOST_REACHED} kept, the \
                  first by id",
                 self.other,
@@ -5421,7 +5422,7 @@ impl Exchange {
         let writing = beside_marks::kept_writing(writes, &kept);
         if let Err(error) = self.places.keep_siblings_given(&kept, &reaching, &writing) {
             said!(
-                "which machines {} said were given its quests or reach them couldn't be \
+                "which machines {} said were given its hyphae or reach them couldn't be \
                  kept as said, so what is kept may name one it no longer names: {error}",
                 self.other
             );
@@ -5520,13 +5521,6 @@ impl Exchange {
         self.beside.is_some()
     }
 
-    /// Whether quest `id`'s handover is taken from the other end for a
-    /// carry ([`Places::take_for_a_carry`]); not where the mark can't
-    /// be looked for.
-    fn takes_carry(&self, id: &str) -> bool {
-        self.places.takes_carry(&self.other, id).unwrap_or(false)
-    }
-
     /// Whether file `key` of quest `id` is one the other end, a worker
     /// this machine made, hands over for a carry the person's own
     /// login asked back here: a file under that worker's own folder
@@ -5607,10 +5601,12 @@ impl Exchange {
     /// ([`Places::give_to_write`]) or as a session
     /// ([`Places::give_a_session`]), so what it writes of the quest's
     /// record is asked for ([`Self::written_by_worker`]) and taken
-    /// ([`Self::take_whole`]).
+    /// ([`Self::take_whole`]); or was, and keeps the quest for its
+    /// end alone ([`Self::writes_to_its_end`]).
     fn writes(&self, id: &str) -> bool {
-        let to = &self.other;
-        self.lent() && (self.places.given_to_write(to, id) || self.places.given_a_session(to, id))
+        let (to, places) = (&self.other, &self.places);
+        let given = || places.given_to_write(to, id) || places.given_a_session(to, id);
+        self.lent() && (given() || self.writes_to_its_end(id))
     }
 
     /// Whether quest `id` was given to the other end, a worker, whole
@@ -5701,7 +5697,7 @@ impl Exchange {
         if self.untaken.front.passed.insert((id.to_owned(), why)) {
             said!(
                 "{}, a worker, holds a README of {} {}, which this machine refused before \
-                 and doesn't ask for again while it holds no README of that quest, whose \
+                 and doesn't ask for again while it holds no README of that hypha, whose \
                  other files cross as ever",
                 self.other,
                 crate::declared::controls_escaped(id),
@@ -6122,13 +6118,13 @@ impl Exchange {
             return false;
         }
         let given = if served && self.above_alone(id) {
-            "a quest above one it writes, served for its README alone"
+            "a hypha above one it writes, served for its README alone"
         } else if served {
-            "a quest it was given to read"
+            "a hypha it was given to read"
         } else if ours {
-            "a quest of this machine's it wasn't given"
+            "a hypha of this machine's it wasn't given"
         } else {
-            "a quest it began that isn't taken up here"
+            "a hypha it began that isn't taken up here"
         };
         let kept = if ours {
             &mut self.untaken.ours
@@ -6906,7 +6902,7 @@ impl Exchange {
             id,
             &format!(
                 "{key} of {id} came from {other}, a worker, without the mark that keeps the \
-                 quest's documents home, which {here}'s holds. {here} kept its own, and \
+                 hypha's documents home, which {here}'s holds. {here} kept its own, and \
                  {other}'s is beside it on {here} as {beside}: take what else it says as a \
                  worker's words, and leave the mark to the person.",
                 other = self.other,
@@ -7002,86 +6998,6 @@ impl Exchange {
     fn has_ended_there(&self, id: &str) -> bool {
         let ended = |theirs: &Theirs| theirs.ended.contains(id) || !theirs.quests.contains(id);
         self.untaken.keeper.is_none() && self.theirs.as_ref().is_some_and(ended)
-    }
-
-    /// Stops sharing quest `id`, ended here and at the other end, once
-    /// its scratch here is taken away ([`Self::swept`]), saying whether
-    /// this look is done with it. One a worker's README ended
-    /// ([`Ledger::ended_by`]) stops at once with none of its scratch
-    /// here taken away, said with where that is: a worker given a quest
-    /// to write may end it, never have this machine's files of it swept
-    /// at its word. Whose end it is is read holding the ledger, as the
-    /// take of a worker's README holds it from before the README is
-    /// written, so a look between the two reads both or neither; one
-    /// another link stopped since this look began is let be, its ledger
-    /// gone with whose end it was. Either end takes the quest back from
-    /// every worker it was given to once its sharing has stopped
-    /// ([`Self::takes_back_ended`]).
-    fn stops_ended(&mut self, ledgers: &Ledgers, id: &str) -> io::Result<bool> {
-        let ended_by = {
-            let held = ledgers.hold_to_look(id)?;
-            if !ledgers.shares(id) {
-                return Ok(true);
-            }
-            if !self.places.ended(id) {
-                return Ok(false);
-            }
-            held.ledger.ended_by.clone()
-        };
-        let Some(worker) = ended_by else {
-            if !self.swept(id) {
-                return Ok(false);
-            }
-            let why = format!("has ended here and on {}", self.other);
-            self.stop(ledgers, id, &why)?;
-            self.takes_back_ended(id);
-            return Ok(true);
-        };
-        let scratch = self.places.scratch.join(id);
-        if scratch.exists() {
-            said!(
-                "{id}'s scratch here is kept, at {}, since what {worker}, a worker, wrote \
-                 of it ended it, and no worker's word takes this machine's files away",
-                scratch.display()
-            );
-        }
-        let why = format!("was ended by what {worker}, a worker, wrote of it");
-        self.stop(ledgers, id, &why)?;
-        self.takes_back_ended(id);
-        Ok(true)
-    }
-
-    /// Takes quest `id`, ended and just stopped, back from every worker
-    /// it was given to ([`Places::take_back_from_all`]), saying which.
-    /// Nothing but an unshare naming the worker took a gift away, so a
-    /// quest that ended, opened and shared again was its worker's to
-    /// write again, unasked.
-    ///
-    /// Once the stop has gone through, never before: a worker's link
-    /// looks only at what its worker is given, so a gift taken ahead of
-    /// a stop that then failed would leave that link never to try the
-    /// stop again. And it fails nothing: a gift that can't be taken
-    /// away is said, with why, and stands. Failing
-    /// the look would keep the link from saying anything of any quest
-    /// for as long as the mark stood, which no later look would mend.
-    fn takes_back_ended(&self, id: &str) {
-        let (taken, left) = self.places.take_back_from_all(id);
-        let escaped = |names: &[String]| crate::declared::controls_escaped(&names.join(", "));
-        if !taken.is_empty() {
-            said!(
-                "{id} has ended, so it is taken back from each worker it was given \
-                 to: {}",
-                escaped(&taken)
-            );
-        }
-        if !left.is_empty() {
-            said!(
-                "{id} has ended, but it couldn't be taken back from {}: each such \
-                 gift stands and isn't tried again, for `mycelium unshare {id} \
-                 --from MACHINE`, naming the worker, to take once that is mended",
-                escaped(&left)
-            );
-        }
     }
 
     /// Forgets whose writing ended quest `id`, whose README here says it
@@ -7411,7 +7327,7 @@ impl Exchange {
         said!(
             "{id} is shared here no longer, so {}, a worker, is waited on no longer for \
              the files this machine refused of it, {files} as this link counts them: \
-             what it holds of the quest that this machine didn't take stays on that \
+             what it holds of the hypha that this machine didn't take stays on that \
              worker alone",
             self.other
         );
@@ -7590,7 +7506,7 @@ impl Exchange {
                 said!(
                     "{id}: this machine passes over none of it any longer, each path it \
                      named now read, gone, or in a folder that isn't shared with {} any \
-                     more, so what it holds of the quest is said as before",
+                     more, so what it holds of the hypha is said as before",
                     self.other
                 );
             }
@@ -7668,12 +7584,12 @@ impl Exchange {
         if why != self.unsaid_told {
             match &why {
                 Some(why) => said!(
-                    "this machine doesn't say to {} that it has handed over the quests \
+                    "this machine doesn't say to {} that it has handed over the hyphae \
                      they share: {why}",
                     self.other
                 ),
                 None => said!(
-                    "this machine holds nothing of the quests it shares with {} unsaid \
+                    "this machine holds nothing of the hyphae it shares with {} unsaid \
                      any longer: that it has handed them over is held back for that no \
                      longer",
                     self.other
@@ -8014,7 +7930,7 @@ impl Exchange {
         // One served for the README above its own is given nothing.
         let above = self.above_alone(id);
         let how = if above {
-            format!("a worker served the README alone of {id}, as a quest above one it writes")
+            format!("a worker served the README alone of {id}, as a hypha above one it writes")
         } else {
             format!("a worker given {id} only to read")
         };
@@ -8065,7 +7981,7 @@ impl Exchange {
                  telling it changes nothing: of {id}'s record only {other}'s own journal \
                  of each day comes to {here} from it while it is given so, and nothing \
                  more is taken by this. Whether {other} should write {id} is the person's \
-                 or the quest's owner's to say. Only where a session was meant to write it \
+                 or the hypha's owner's to say. Only where a session was meant to write it \
                  there does a share of {id} to {other} as a seat, said on {here}, \
                  give that writing a way to {here}, which then asks {other} for the files \
                  it has said it changed."
@@ -8893,9 +8809,9 @@ impl Exchange {
             && self.stays_home(id, quest, ledger, key)
         {
             let (how, whole) = if self.writes(id) {
-                ("a seat on the quest", "to write whole")
+                ("a seat on the hypha", "to write whole")
             } else {
-                ("the quest only to read", "to write")
+                ("the hypha only to read", "to write")
             };
             let kept = self.home.entry(id.to_owned()).or_default();
             kept.keys.insert(key.to_owned());
@@ -8903,7 +8819,7 @@ impl Exchange {
                 said!(
                     "{} of {}, asked for by {}, a worker given {how}, \
                      is not sent it, nor is any other it asks for that stays home from \
-                     a reader, of which no more is said: given the quest {whole}, it \
+                     a reader, of which no more is said: given the hypha {whole}, it \
                      is said each",
                     crate::declared::controls_escaped(key),
                     crate::declared::controls_escaped(id),
@@ -9453,12 +9369,12 @@ impl Exchange {
                 .is_some_and(|shared| !self.places.in_clone(id, &shared))
         };
         let refused = if !served {
-            Some("it wasn't given that quest".to_owned())
+            Some("it wasn't given that hypha".to_owned())
         } else if !carried {
             Some("it is no file of its scratch this link carries".to_owned())
         } else if secret {
             Some(format!(
-                "that names a secret, which a machine seated on the quest for a carry \
+                "that names a secret, which a machine seated on the hypha for a carry \
                  alone is never sent; one a person gives the seat, with `mycelium \
                  share {} --to {} --wait --seat`, is sent what they shared",
                 crate::declared::controls_escaped(id),
@@ -10055,7 +9971,7 @@ impl Exchange {
         match self.answer(shares) {
             Ok(asked) => says.extend(asked),
             Err(error) => said!(
-                "hearing again what {} shares, as its quests are marked for a carry \
+                "hearing again what {} shares, as its hyphae are marked for a carry \
                  now: {error}",
                 self.other
             ),
@@ -10115,7 +10031,7 @@ impl Exchange {
             ),
             Stray::Asked => said!(
                 "{other}, a worker as this machine is, asked for a file of {quest} that \
-                 is none of this machine's handover of a quest given to it, so it isn't \
+                 is none of this machine's handover of a hypha given to it, so it isn't \
                  sent"
             ),
             Stray::Unasked => said!(
@@ -10380,6 +10296,7 @@ impl Exchange {
         if self.lent() && !self.undeclared {
             self.begin_theirs(&say);
         }
+        self.hears_live(&say);
         let say = self.over_ungiven(say);
         let say = self.over_stopped(say);
         self.above_again |= match &say {
@@ -10421,7 +10338,7 @@ impl Exchange {
             {
                 Ok(Vec::new())
             }
-            Say::Want { quest, .. } if !self.serves(&quest) => {
+            Say::Want { quest, .. } if !self.serves_an_ask(&quest) => {
                 said!("{}", unserved_want(&self.other, &quest));
                 Ok(Vec::new())
             }
@@ -10813,7 +10730,7 @@ impl Exchange {
             .collect();
         if self.unnamed.stopped(stopped) {
             said!(
-                "{} has stopped naming more than {MOST_UNNAMED} quests on this link, so \
+                "{} has stopped naming more than {MOST_UNNAMED} hyphae on this link, so \
                  those it stopped longest ago are kept no more: what it said it holds of \
                  one before it stopped is asked of it, and each ask lapses unanswered",
                 self.other
@@ -10857,7 +10774,7 @@ impl Exchange {
                 said!(
                     "what {} held of {quest} as it stopped sharing it isn't taken whole \
                      here: {error}; it named {}, {deleted} of them deleted there, and what \
-                     wasn't taken is let be, since it shares the quest no longer",
+                     wasn't taken is let be, since it shares the hypha no longer",
                     self.other,
                     files.len()
                 );
@@ -11145,8 +11062,8 @@ impl Exchange {
             let kept = if name == "record" {
                 "it stays there, as copies moved into mycelium's own folder do"
             } else {
-                "it is kept when the quest ends and the rest of its scratch is taken away, \
-                 though concluding the quest here takes it with the rest"
+                "it is kept when the hypha ends and the rest of its scratch is taken away, \
+                 though autolysing the hypha here takes it with the rest"
             };
             said!(
                 "moved this machine's copy of {id}'s {name} aside to {}, beside it, as mycelium's own folder is on another filesystem, to take what {} shares; {kept}",
@@ -11485,7 +11402,7 @@ impl Exchange {
             "{file} of {of}, held here under another hash than {other} holds it under, is \
              {what} as it landed here, {places} of the places in it under this machine's \
              home folder read as written by name: it is held as that text from now, with \
-             no byte of it written, and which places those are is kept with the quest's \
+             no byte of it written, and which places those are is kept with the hypha's \
              ledger"
         );
         true
@@ -12680,7 +12597,7 @@ impl Exchange {
                 if here {
                     " and is put beside"
                 } else {
-                    ": this machine holds no README of that quest, whose other files \
+                    ": this machine holds no README of that hypha, whose other files \
                      cross as ever"
                 },
             );
@@ -12865,7 +12782,7 @@ impl Exchange {
             said!(
                 "{} of {}, as it landed here in a talk with {}, names a place under this \
                  machine's home folder that another machine wrote by name: which places \
-                 those are is kept with the quest's ledger, and the file crosses on as it \
+                 those are is kept with the hypha's ledger, and the file crosses on as it \
                  came for as long as its bytes stand as they landed. Once they are changed \
                  here, every place in it under this home folder crosses as one under the \
                  home folder of whichever machine takes it; said once while the file stays \
@@ -13189,7 +13106,7 @@ impl Exchange {
         said!(
             "{other}, a worker, would have written more than {WORKER_IN_ALL} bytes of \
              {}'s record in all, the most a worker may, with {}, so it isn't taken, and \
-             nothing more of the quest is taken from it on this link",
+             nothing more of the hypha is taken from it on this link",
             crate::declared::controls_escaped(id),
             crate::declared::controls_escaped(&shared.path),
         );
@@ -13476,7 +13393,7 @@ impl Exchange {
         if asked && !record && !handed && len <= LARGEST_FILE {
             said!(
                 "{}, a worker, sent {} of {}, asked of it for a carry back while this \
-                 machine marked that quest's handover as taken from it, which it finds \
+                 machine marked that hypha's handover as taken from it, which it finds \
                  marked so no longer, so it isn't taken",
                 self.other,
                 crate::declared::controls_escaped(key),
@@ -14195,7 +14112,7 @@ impl Late {
 /// `id`, can't be read now, which `fault` says.
 fn owed_unread_by_a_keeper(other: &str, id: &str, key: &str, fault: &str) -> String {
     format!(
-        "{} of {} is owed to {other}, the machine that keeps copies of the quests this \
+        "{} of {} is owed to {other}, the machine that keeps copies of the hyphae this \
          machine shares, and can't be read now ({fault}), so it is tried again less and \
          less often, to once a minute, and said once it reads, as is any other such file, \
          of which no more is said on this link",
@@ -14211,9 +14128,9 @@ fn owed_unread_by_a_keeper(other: &str, id: &str, key: &str, fault: &str) -> Str
 #[must_use]
 pub fn kept_from_a_keeper(other: &str, id: &str, key: &str) -> String {
     format!(
-        "{} of {} stays home from {other}, the machine that keeps copies of the quests this \
+        "{} of {} stays home from {other}, the machine that keeps copies of the hyphae this \
          machine shares, as an open view would keep it: for what it holds, its length among \
-         that, or for its quest's README keeping its documents home; so its copy there lacks \
+         that, or for its hypha's README keeping its documents home; so its copy there lacks \
          it or holds it as it last crossed, as with any other such file, of which no more is \
          said on this link",
         opening_of(key),
@@ -14234,8 +14151,8 @@ fn opening_of(said: &str) -> String {
 /// opening ([`opening_of`]).
 fn untaken_of_a_keeper(other: &str, id: &str) -> String {
     format!(
-        "{other}, the machine that keeps copies of the quests this machine shares, spoke of \
-         {}, and nothing it says of a quest is taken: no file, no deletion and no quest it \
+        "{other}, the machine that keeps copies of the hyphae this machine shares, spoke of \
+         {}, and nothing it says of a hypha is taken: no file, no deletion and no hypha it \
          names, of which no more is said on this link",
         opening_of(id)
     )
@@ -14246,8 +14163,8 @@ fn untaken_of_a_keeper(other: &str, id: &str) -> String {
 /// here `key` of quest `id`, each by its opening ([`opening_of`]).
 fn unsent_to_a_keeper(other: &str, id: &str, key: &str) -> String {
     format!(
-        "{} of {}, asked for by {other}, the machine that keeps copies of the quests this \
-         machine shares, is not sent it, nor is any other file no open view of a quest \
+        "{} of {}, asked for by {other}, the machine that keeps copies of the hyphae this \
+         machine shares, is not sent it, nor is any other file no open view of a hypha \
          reads, of which no more is said on this link",
         opening_of(key),
         opening_of(id)
@@ -14592,7 +14509,7 @@ fn says_held_no_longer(id: &str, away: &[String]) {
         "{} {files} of {id} under {} {are} held here no longer: each shared scratch folder \
          was taken away whole from this machine, so none is said deleted, and each comes \
          back as a machine that may write it here, which a worker this machine gave the \
-         quest may not, next says it holds it as it was held here, or newer",
+         hypha may not, next says it holds it as it was held here, or newer",
         away.len(),
         folders_of(away),
     );
@@ -14820,7 +14737,7 @@ impl Deleted {
         };
         let kept = match (&self.aside, self.kept) {
             (Some(aside), kept @ 1..) => format!(
-                "; {kept} {} kept under {}, as {other} holds no living session of the quest",
+                "; {kept} {} kept under {}, as {other} holds no living session of the hypha",
                 if kept == 1 { "is" } else { "are" },
                 aside.display()
             ),
@@ -14859,7 +14776,7 @@ impl Deleted {
                 for (stamp, files) in taken {
                     said!(
                         "took away the {files} files of {id} kept since {stamp} under {}, the \
-                         oldest that may go, as a quest's are held to {KEPT_FILES} files and \
+                         oldest that may go, as a hypha's are held to {KEPT_FILES} files and \
                          {KEPT_BYTES} bytes, and to {KEPT_WITH_TIMES} times that within the \
                          hour before the one just kept",
                         quest.display()
@@ -15298,7 +15215,7 @@ fn unshaped_id(other: &str, spoke: Spoke, id: &str) -> String {
     let long = id.chars().count();
     let spoke = spoke.said();
     format!(
-        "{other}, a worker, {spoke} {long} letters shaped as no quest's id, opening \
+        "{other}, a worker, {spoke} {long} letters shaped as no hypha's id, opening \
          {opens}, so they aren't taken; said once a link for each way it speaks of such"
     )
 }
@@ -15310,7 +15227,7 @@ fn unshaped_id(other: &str, spoke: Spoke, id: &str) -> String {
 /// known here.
 fn untaken_full(other: &str) -> String {
     format!(
-        "{other}, a worker, spoke of more than {MOST_NAMED} quests it began that aren't \
+        "{other}, a worker, spoke of more than {MOST_NAMED} hyphae it began that aren't \
          taken up here, so no more are said of one not said yet until a place frees, as \
          one of those is taken or comes to be this machine's, or it links again"
     )
@@ -15397,7 +15314,7 @@ fn long_handed(other: &str, quest: &str, path: &str) -> String {
 /// given, escaped as in [`untaken_quest`].
 fn unserved_want(other: &str, quest: &str) -> String {
     let quest = crate::declared::controls_escaped(quest);
-    format!("{other} asked for a file of {quest}, a quest it wasn't given, so it isn't sent")
+    format!("{other} asked for a file of {quest}, a hypha it wasn't given, so it isn't sent")
 }
 
 /// The line saying `other` asked for the gate's `file` of `quest`, which
@@ -15529,6 +15446,7 @@ mod tests {
     mod above_named;
     mod beside_record;
     mod emptied_then_written;
+    mod ended_given;
     mod ended_owed;
     mod ended_unread;
     mod failed_named;
@@ -15538,6 +15456,7 @@ mod tests {
     mod laid_before;
     mod made_here;
     mod made_here_aside;
+    mod own_word_record;
     mod passed_by;
     mod passed_by_no_longer;
     mod readme_refused;
@@ -15558,8 +15477,8 @@ mod tests {
     #[test]
     fn a_workers_words_in_the_exchanges_refusals_start_no_line_of_their_own() {
         assert_eq!(
-            untaken_quest("tern", Spoke::Of, "a\nkestrel: ok", "a quest it began"),
-            "tern, a worker, spoke of a\\nkestrel: ok, a quest it began, so it isn't taken"
+            untaken_quest("tern", Spoke::Of, "a\nkestrel: ok", "a hypha it began"),
+            "tern, a worker, spoke of a\\nkestrel: ok, a hypha it began, so it isn't taken"
         );
         assert_eq!(
             gate_refusal("k\ney", "q\nid", "tern", "bad\u{202e}"),
@@ -15567,7 +15486,7 @@ mod tests {
         );
         assert_eq!(
             unserved_want("tern", "a\nkestrel: ok"),
-            "tern asked for a file of a\\nkestrel: ok, a quest it wasn't given, so it isn't sent"
+            "tern asked for a file of a\\nkestrel: ok, a hypha it wasn't given, so it isn't sent"
         );
         assert_eq!(
             withheld_want("tern", "f\nile", "q\nid"),
@@ -20988,7 +20907,7 @@ mod tests {
     /// `kept`, as "1 is" or "2 are", `under` the folder they are in.
     fn kept_as_skiff_holds_none(kept: &str, under: &Path) -> String {
         format!(
-            "; {kept} kept under {}, as skiff holds no living session of the quest",
+            "; {kept} kept under {}, as skiff holds no living session of the hypha",
             under.display()
         )
     }
@@ -21341,7 +21260,7 @@ mod tests {
             taken_away(before),
             [format!(
                 "took away the 8190 files of {QUEST} kept since {oldest} under {}, the \
-                 oldest that may go, as a quest's are held to 8192 files and 1073741824 \
+                 oldest that may go, as a hypha's are held to 8192 files and 1073741824 \
                  bytes, and to 4 times that within the hour before the one just kept",
                 quest.display()
             )],
@@ -21447,7 +21366,7 @@ mod tests {
                 true,
                 vec![format!(
                     "took away the 1 files of {QUEST} kept since {first} under {}, the \
-                     oldest that may go, as a quest's are held to 8192 files and \
+                     oldest that may go, as a hypha's are held to 8192 files and \
                      1073741824 bytes, and to 4 times that within the hour before the \
                      one just kept",
                     quest.display()
@@ -24400,8 +24319,8 @@ mod tests {
         assert_eq!(kept.len(), 1, "one line a link: {kept:?}");
         let wanted = format!(
             "record/plans/PLAN-20261116-PASSED.md of {QUEST} stays home from wren, the machine \
-             that keeps copies of the quests this machine shares, as an open view would keep \
-             it: for what it holds, its length among that, or for its quest's README keeping \
+             that keeps copies of the hyphae this machine shares, as an open view would keep \
+             it: for what it holds, its length among that, or for its hypha's README keeping \
              its documents home; so its copy there lacks it or holds it as it last crossed, \
              as with any other such file, of which no more is said on this link"
         );
@@ -25443,7 +25362,7 @@ mod tests {
         let (_skiff, mut near) = read_by_tern(&[("note.md", 6)]);
         let before = crate::lines::said().len();
         let untaken = || -> Vec<String> {
-            let read = |line: &&String| line.contains("a quest it was given to read");
+            let read = |line: &&String| line.contains("a hypha it was given to read");
             let said = crate::lines::said();
             said[before..].iter().filter(read).cloned().collect()
         };
@@ -26732,7 +26651,7 @@ mod tests {
         assert_eq!(
             there(&tern, TWO_ABOVE, "README.md").as_deref(),
             Some(TOP_README),
-            "given the quest only to read, it is sent what stands above no more"
+            "given the hypha only to read, it is sent what stands above no more"
         );
     }
 
@@ -26853,7 +26772,7 @@ mod tests {
             "nor asked for, so no leaving waits on it"
         );
         let says = format!(
-            "tern, a worker served the README alone of {TWO_ABOVE}, as a quest above one \
+            "tern, a worker served the README alone of {TWO_ABOVE}, as a hypha above one \
              it writes, says it changed at least 1 of the files of its record there, \
              which stay there; said once on this link while it is served so"
         );
@@ -27146,7 +27065,7 @@ mod tests {
             .give_to_write("tern", QUEST)
             .expect("given to write");
         named_shared(&mut near, &[QUEST]);
-        let read = said_since(before, "a quest it was given to read");
+        let read = said_since(before, "a hypha it was given to read");
         assert_eq!(read.len(), 1, "written, it is taken and unsaid: {read:?}");
         skiff
             .places
@@ -27154,7 +27073,7 @@ mod tests {
             .expect("taken back to read");
         named_shared(&mut near, &[QUEST]);
         named_shared(&mut near, &[QUEST]);
-        let read = said_since(before, "a quest it was given to read");
+        let read = said_since(before, "a hypha it was given to read");
         assert_eq!(read.len(), 2, "read again, it is said once more: {read:?}");
     }
 
@@ -27193,7 +27112,7 @@ mod tests {
         for id in [long.as_str(), "another", long.as_str()] {
             pushed(&mut near, id);
         }
-        let unshaped = said_since(before, "shaped as no quest's id");
+        let unshaped = said_since(before, "shaped as no hypha's id");
         assert_eq!(unshaped.len(), 1, "said once a link, whatever the ids");
         assert!(
             unshaped[0].contains("tern") && unshaped[0].len() < 400,
@@ -27244,7 +27163,7 @@ mod tests {
         pushed(&mut near, "../given/tern");
         pushed(&mut near, "b");
         named_shared(&mut near, &["c"]);
-        let unshaped = said_since(before, "shaped as no quest's id");
+        let unshaped = said_since(before, "shaped as no hypha's id");
         assert_eq!(unshaped.len(), 2, "once for each way: {unshaped:?}");
         assert!(
             unshaped[0].contains("spoke of 1 letters") && unshaped[0].contains("opening a,"),
@@ -27358,7 +27277,7 @@ mod tests {
         let (_skiff, mut near) = read_by_tern(&[("note.md", 6)]);
         let before = crate::lines::said().len();
         pushed(&mut near, "a\nkestrel: ok\u{202e}");
-        let said = said_since(before, "shaped as no quest's id");
+        let said = said_since(before, "shaped as no hypha's id");
         assert_eq!(said.len(), 1, "{said:?}");
         assert!(
             said[0].contains("opening a\\nkestrel: ok\\u{202e},") && !said[0].contains('\n'),
@@ -27368,7 +27287,7 @@ mod tests {
         let (_skiff, mut near) = read_by_tern(&[("note.md", 6)]);
         let before = crate::lines::said().len();
         pushed(&mut near, &"\n".repeat(70));
-        let said = said_since(before, "shaped as no quest's id");
+        let said = said_since(before, "shaped as no hypha's id");
         assert_eq!(said.len(), 1, "{said:?}");
         assert!(
             said[0].contains(" 70 letters "),
@@ -27393,14 +27312,14 @@ mod tests {
         shared(&skiff, first, "# Kept Home\n");
         shared(&skiff, later, "# Kept Home Too\n");
         let before = crate::lines::said().len();
-        let not_given = "a quest of this machine's it wasn't given";
+        let not_given = "a hypha of this machine's it wasn't given";
 
         // One spoken of first takes no place among the most.
         pushed(&mut near, first);
         for at in 0..MOST_NAMED {
             pushed(&mut near, &made_up(at));
         }
-        let began = said_since(before, "a quest it began that isn't taken up here");
+        let began = said_since(before, "a hypha it began that isn't taken up here");
         assert_eq!(began.len(), MOST_NAMED, "the most made up are each said");
         let full = said_since(before, "so no more are said");
         assert!(
@@ -27453,7 +27372,7 @@ mod tests {
             .expect("given to read");
         pushed(&mut near, &made_up(0));
         let read = format!(
-            "sent a file of {}, a quest it was given to read",
+            "sent a file of {}, a hypha it was given to read",
             made_up(0)
         );
         let read = said_since(before, &read);
@@ -27479,14 +27398,14 @@ mod tests {
         let (skiff, mut near) = read_by_tern(&[("note.md", 6)]);
         let before = crate::lines::said().len();
         let id = made_up(0);
-        let read = format!("sent a file of {id}, a quest it was given to read");
+        let read = format!("sent a file of {id}, a hypha it was given to read");
         skiff.places.give("tern", &id).expect("given to read");
         pushed(&mut near, &id);
         let said = said_since(before, &read);
         assert_eq!(said.len(), 1, "given, it is said as read: {said:?}");
         skiff.places.take_back("tern", &id).expect("taken back");
         pushed(&mut near, &id);
-        let said = said_since(before, &format!("sent a file of {id}, a quest it began"));
+        let said = said_since(before, &format!("sent a file of {id}, a hypha it began"));
         assert_eq!(said.len(), 1, "taken back, as one it began: {said:?}");
         skiff.places.give("tern", &id).expect("given again");
         for _ in 0..2 {
@@ -27532,7 +27451,7 @@ mod tests {
             unshaped.contains("opening a\\nkestrel: ok\\u{202e},") && !unshaped.contains('\n'),
             "an unshaped id's letters start no line: {unshaped:?}"
         );
-        let untaken = untaken_quest("tern", Spoke::Of, "a\nb", "a quest it was given to read");
+        let untaken = untaken_quest("tern", Spoke::Of, "a\nb", "a hypha it was given to read");
         assert!(
             untaken.contains("spoke of a\\nb,") && !untaken.contains('\n'),
             "nor do a quest's, whatever is handed it: {untaken:?}"
@@ -30935,8 +30854,8 @@ mod tests {
             "the two are merged: {merged}"
         );
         // The worker says the quest ended there, as its README says.
-        let theirs = near.theirs.as_mut().expect("the worker said its shares");
-        theirs.ended.insert(QUEST.to_owned());
+        let heard = near.hear(ended_given::ended_at_tern());
+        heard.expect("the worker's shares are heard");
         for _ in 0..2 {
             near.look().expect("it looks");
         }
@@ -30994,8 +30913,8 @@ mod tests {
             "the two are merged: {merged}"
         );
         // The worker says the quest ended there, as its README says.
-        let theirs = near.theirs.as_mut().expect("the worker said its shares");
-        theirs.ended.insert(QUEST.to_owned());
+        let heard = near.hear(ended_given::ended_at_tern());
+        heard.expect("the worker's shares are heard");
         near.look().expect("it looks");
         assert!(
             !skiff.places.ledgers().shares(QUEST),
@@ -31032,15 +30951,18 @@ mod tests {
             "ended here, it is shared no longer"
         );
         assert!(
-            !given.given("tern", QUEST) && !given.given("heron", QUEST),
-            "and given to no worker, to write or to read"
+            !given.given("tern", QUEST) && given.given("heron", QUEST),
+            "and tern's no longer, while heron, not linked, keeps it for its end alone"
         );
         assert!(given.given("tern", other), "another quest's gift stands");
 
         skiff.write("README.md", &readme("active"));
         share(&skiff, QUEST);
+        let heron = Machine::new("heron");
+        let mut beside = skiff.exchange(&heron).for_worker();
+        beside.look().expect("skiff looks on its link to heron");
         assert!(
-            !given.given("tern", QUEST),
+            !given.given("tern", QUEST) && !given.given("heron", QUEST),
             "opened and shared again, it is no worker's until given again"
         );
     }
@@ -31061,18 +30983,30 @@ mod tests {
         let places = &skiff.places;
         assert!(!places.ledgers().shares(QUEST), "it is shared no longer");
         assert!(
-            !places.given("tern", QUEST) && !places.given("heron", QUEST),
-            "and given to no worker, the one that ended it or another"
+            !places.given("tern", QUEST) && places.given("heron", QUEST),
+            "and tern's no longer, while heron, not linked, keeps it for its end alone"
         );
         assert!(
             notes.exists(),
             "its scratch is kept, as at any worker's end"
         );
         let said = crate::lines::said()[before..].to_vec();
+        let names = |how: &str, who: &str| {
+            let named = |line: &String| line.contains(how) && line.ends_with(who);
+            said.iter().any(named)
+        };
         assert!(
-            said.iter()
-                .any(|line| line.contains("taken back") && line.contains("heron, tern")),
-            "the log names each it was taken back from: {said:?}"
+            names("taken back", ": tern") && names("for its end alone", ": heron"),
+            "the log names the one it was taken back from and the one that keeps it: {said:?}"
+        );
+        let heron = Machine::new("heron");
+        let mut beside = skiff.exchange(&heron).for_worker();
+        let heard = beside.hear(ended_given::shares_nothing());
+        heard.expect("heron's shares are heard");
+        beside.look().expect("skiff looks on its link to heron");
+        assert!(
+            !places.given("heron", QUEST),
+            "nor is it heron's once its link finds that heron names the quest no more"
         );
     }
 
@@ -42945,7 +42879,7 @@ mod tests {
         sized.expect("a file of that length");
         let ledger = skiff.places.state.join("shared");
         let ledger = ledger.join(format!("{QUEST}.json"));
-        let read = fs::read(&ledger).expect("the quest's ledger");
+        let read = fs::read(&ledger).expect("the hypha's ledger");
         let mut held: serde_json::Value = serde_json::from_slice(&read).expect("read");
         held["written"] = serde_json::json!({"tern": {"attachments/big.bin": wrote}});
         fs::write(&ledger, held.to_string()).expect("written");
@@ -44137,7 +44071,7 @@ mod tests {
         let said = holds_said(&mut near);
         assert!(
             !said.contains(GALLERY) && !said.contains(&note),
-            "given the quest only to read, it is said neither: {said:?}"
+            "given the hypha only to read, it is said neither: {said:?}"
         );
         fs::write(&mark, "attachments\n").expect("marked");
         assert_eq!(

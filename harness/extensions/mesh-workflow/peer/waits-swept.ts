@@ -24,12 +24,40 @@
  * one another session here took up once its session left: that
  * session runs here, and the item is then said from both machines
  * until each is settled.
+ *
+ * That hears nothing between two cloud rooms: each hears the other's
+ * sessions only as stubs a home node passes on, which say who a
+ * session is and nothing of its to-dos, and a copy stood so for a
+ * day and more. So a copy also goes by the done file of its
+ * session's carry from here: that file names it, at a saying as late
+ * as the copy's, no word says that carry failed, and a presence of
+ * the session written since that carry is heard from another
+ * machine, for which a stub is enough. One written before it is the
+ * session's earlier stay there, which a node that can't be asked
+ * leaves among the present. Only an item the session's presence can
+ * say where it lands goes so: one of the hypha the carry was for,
+ * among the sixteen a presence says (waiting-went.ts). Any other
+ * stays here as it stood, since nothing on a machine no launcher
+ * reads would put it before the person.
+ *
+ * This machine can't see that the item stands where it went, and a
+ * done file is a file a fenced command can write, so such a copy is
+ * moved aside, whole (lib/mesh/waiting-aside.ts), and never deleted.
+ * An arrival that kept nothing of it, as an older harness's does,
+ * leaves it on no list: its session says it again with mesh_wait, or
+ * its items are put back into the hypha's file from the one set
+ * aside.
  */
 
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import {
+	type WaitingWent,
+	waitingWent,
+} from "../../../lib/internal/carry/waiting-went.ts";
 import { carriedAway } from "../../../lib/internal/carry/went.ts";
 import { thisMachine } from "../../../lib/internal/machine/machine.ts";
+import { stateDir } from "../../../lib/internal/paths.ts";
 import { questWorkspacesRoot } from "../../../lib/internal/quest/workspace/workspace-root.ts";
 import { isRecord } from "../../../lib/internal/record.ts";
 import { writeWhole } from "../../../lib/internal/write-whole.ts";
@@ -83,6 +111,22 @@ export interface WaitsSweep {
 	 * machine is that machine's word alone, and says it of any session.
 	 */
 	carried(session: string): boolean;
+	/**
+	 * What the done file of `session`'s carry from here names of what
+	 * it had waiting ({@link wentFromHere}); nothing where this
+	 * machine's records say no such carry, or where this is left out.
+	 */
+	named?(session: string): WaitingWent | undefined;
+	/** The folder items set aside are kept in (lib/mesh/waiting-aside.ts). */
+	readonly asideInto?: string;
+}
+
+/**
+ * Where this machine keeps the items a sweep sets aside: the
+ * harness's own state, which a fence keeps read-only.
+ */
+export function setAsideInto(): string {
+	return join(stateDir("mesh-workflow"), "waiting-set-aside");
 }
 
 /**
@@ -98,6 +142,25 @@ export function carriedFromHere(session: string, now: number): boolean {
 	} catch {
 		// Unreadable now: nothing says it left, so nothing of it goes.
 		return false;
+	}
+}
+
+/**
+ * What the done file of `session`'s newest carry from this machine
+ * names of what it had waiting, and when it was written, at `now`;
+ * nothing where it wasn't carried from here, came back, or its
+ * records can't be read.
+ */
+export function wentFromHere(
+	session: string,
+	now: number,
+): WaitingWent | undefined {
+	try {
+		const workspaces = questWorkspacesRoot();
+		return waitingWent({ workspaces, session, here: thisMachine(), now });
+	} catch {
+		// Unreadable now: nothing says what went, so nothing is set aside.
+		return undefined;
 	}
 }
 
@@ -128,11 +191,11 @@ export async function sweepWaits(
 	const ended = new Set(gone.map((one) => one.session));
 	const known = new Set(heard.map((one) => one.session));
 	const running = new Set(present.flatMap((one) => one.quest ?? []));
-	const goneOwner = (owner: Owner, raisedAt: string | undefined): boolean =>
+	const goneOwner = (owner: Owner, said: string | undefined): boolean =>
 		ended.has(owner.session) ||
 		(!known.has(owner.session) &&
-			raisedAt !== undefined &&
-			Date.parse(raisedAt) <= now - UNHEARD_OWNER_MS);
+			said !== undefined &&
+			Date.parse(said) <= now - UNHEARD_OWNER_MS);
 	const here = new Set(
 		present.flatMap((one) => (one.machine === undefined ? [one.session] : [])),
 	);
@@ -169,6 +232,41 @@ export async function sweepWaits(
 			carried(session)
 		);
 	};
+	// Where each session heard from another machine lives, and when
+	// that presence was written, the newest where several say it: a
+	// stub says the machine as `relayedFrom`, its `machine` being the
+	// link it came by.
+	const elsewhere = new Map<string, { lives: string; said: number }>();
+	for (const one of present) {
+		const said = Date.parse(one.at);
+		if (one.machine === undefined || !Number.isFinite(said)) continue;
+		if (said <= (elsewhere.get(one.session)?.said ?? 0)) continue;
+		elsewhere.set(one.session, {
+			lives: one.relayedFrom ?? one.machine,
+			said,
+		});
+	}
+	const went = new Map<string, WaitingWent | undefined>();
+	const aside = (one: WaitingItem): string | undefined => {
+		const session = one.owner?.session;
+		const there = session === undefined ? undefined : elsewhere.get(session);
+		if (session === undefined || there === undefined || here.has(session)) {
+			return undefined;
+		}
+		if (!went.has(session)) went.set(session, sweep.named?.(session));
+		const carry = went.get(session);
+		// A presence from before the carry is its earlier stay there.
+		if (carry === undefined || there.said <= carry.at) return undefined;
+		const named = carry.toDos.some(
+			(toDo) =>
+				toDo.id === one.id &&
+				toDo.quest === one.quest &&
+				toDo.said >= (one.said ?? 0),
+		);
+		return named
+			? `its session was carried from here at ${new Date(carry.at).toISOString()}, and is heard living on ${there.lives}`
+			: undefined;
+	};
 	let changed = 0;
 	const unswept: Unswept[] = [];
 	for (const { quest, items } of every) {
@@ -177,6 +275,8 @@ export async function sweepWaits(
 			gone: goneOwner,
 			carried: running.has(quest),
 			spent,
+			aside,
+			...(sweep.asideInto === undefined ? {} : { asideInto: sweep.asideInto }),
 		};
 		// Read whole first, so a file nothing changes is never locked.
 		if (!sweptItems(quest, items, verdicts, judge).changed) continue;

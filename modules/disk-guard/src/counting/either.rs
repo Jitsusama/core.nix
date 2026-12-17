@@ -28,7 +28,9 @@ const WHO: &str = "the machine's guard";
 /// at a Btrfs disk since would have that disk walked, and its trees'
 /// count replaced by the walk's. A Btrfs disk whose trees can't be
 /// reached, as where its sysfs isn't mounted, is answered as one no
-/// count reads (`said::unreached`).
+/// count reads (`said::unreached`). A path on a mount served from
+/// elsewhere is refused before anything is asked of it, as
+/// `crate::pool::unserved` has it.
 #[cfg(target_os = "linux")]
 pub fn of_any_kind(
     path: &Path,
@@ -37,6 +39,7 @@ pub fn of_any_kind(
     state: &Path,
     stop: &dyn Fn() -> bool,
 ) -> io::Result<Option<Counted>> {
+    crate::pool::unserved(path)?;
     let counted = super::disk(path, declared, swaps, state, stop);
     let Err(error) = &counted else {
         return counted;
@@ -63,7 +66,8 @@ pub fn of_any_kind(
 /// says where it leads first. It is opened to be asked about and never
 /// read, so without waiting, where a pipe's open would wait for a
 /// writer; what is neither a file nor a folder is none to count a disk
-/// through.
+/// through. The thread that asks is left fetching nothing for good, as
+/// `crate::walked::disk` leaves it.
 #[cfg(target_os = "macos")]
 pub fn of_any_kind(
     path: &Path,
@@ -101,8 +105,9 @@ mod tests {
         let counted = count(root).unwrap().unwrap();
         assert_eq!(
             (counted.walked_of.as_deref(), counted.subvolumes),
-            (Some(root), 1),
-            "the disk wasn't walked through the root it was asked of: {:?}",
+            (Some(Path::new("/proc")), 1),
+            "the disk wasn't walked through the root it was asked of, or its count \
+             isn't kept under the topmost folder of that disk: {:?}",
             counted.notes
         );
         let stopped = of_any_kind(root, &declared, &[], state.path(), &|| true);

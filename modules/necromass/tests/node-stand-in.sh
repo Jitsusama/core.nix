@@ -22,10 +22,15 @@
 # `--tolerate` for each, after `run`, is refused in the node's words for a
 # machine that takes only work tolerating them, as one being emptied does,
 # the cause said last, past where a line's first four hundred letters end.
+# The key `cordoned` among them is refused as the node refuses for a machine
+# being emptied: it names no flag, and takes a run that says the key.
 # Where it left `complaint` there, the run fails saying that, as a run does
 # whose last words were the machine's. Where it left `machines.fails` or
 # `sessions.fails` under $STAND_IN, that is answered as a node that isn't
 # there answers, as many times as the file says, and then taken away.
+# Where it left files in a folder `machines.then` there, the first of them
+# becomes what `machines` answers, one at each ask until none is left, as a
+# node's list changes between asks.
 # `stands --on <name> <session>... -o json` is answered as the node asked how
 # sessions stand on another machine answers: with what the test left as
 # `stands.says` in that machine's folder, and where it left none refused, in
@@ -46,6 +51,12 @@ case "$1" in
       echo "mycelium: no node answers" >&2
       exit 1
     fi
+    for next in "$STAND_IN/$1.then"/*; do
+      if [ -e "$next" ]; then
+        mv "$next" "$STAND_IN/$1.json"
+      fi
+      break
+    done
     cat "$STAND_IN/$1.json"
     ;;
   stands)
@@ -108,7 +119,15 @@ case "$1" in
       while read -r key; do
         case "$tolerated" in
           *" $key "*) ;;
-          *) flags="$flags --tolerate $key" ;;
+          *)
+            if [ "$key" = cordoned ]; then
+              emptied="refuses: being emptied on its keeper's ruling; taken out only if"
+              meanwhile="work that names no machine goes wherever one takes it"
+              echo "mycelium: $machine $emptied the emptying is called off; $meanwhile" >&2
+              exit 1
+            fi
+            flags="$flags --tolerate $key"
+            ;;
         esac
       done < "$STAND_IN/far/$machine/minds"
       if [ -n "$flags" ]; then

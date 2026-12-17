@@ -47,7 +47,7 @@ use tokio::time::Instant;
 use super::super::{Shared, rests, still_asked};
 use super::armed::{ARMED, May, Outside};
 use super::{Line, keep_as, starts, timed};
-use crate::balance::Act;
+use crate::balance::{self, Act};
 use crate::facts::{self, Readiness};
 use crate::link;
 use crate::made;
@@ -71,10 +71,14 @@ const AHEAD_MOST: i64 = 60;
 
 /// What a record gone old, or said by a machine out of reach, is
 /// named among what keeps a machine up.
-const OLD: &str = "old";
+pub(super) const OLD: &str = "old";
+
+/// What a machine that says it is kept is named among what keeps
+/// it up: by its own word it is never software's to stop.
+pub(super) const SAYS_KEPT: &str = "kept";
 
 /// Why a line isn't kept in a day's file that holds all it may.
-const FULL: &str = "its day's file is full";
+pub(super) const FULL: &str = "its day's file is full";
 
 /// What an armed node keeps of its askings, in memory alone: a node
 /// that starts again asks of nothing until its watch has held one
@@ -110,11 +114,31 @@ impl Acting {
         asked.asking.as_deref() == Some(machine)
     }
 
+    /// The machine whose asking is under way, and those whose last
+    /// asking ended inside [`ASKED_AGAIN_AFTER`] of `now`: what a
+    /// look reads to say what holds a start ([`super::unstarted`]).
+    pub(super) fn held(&self, now: Instant) -> (Option<String>, Vec<String>) {
+        let asked = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        let lately = |ended: &Instant| now.saturating_duration_since(*ended) < ASKED_AGAIN_AFTER;
+        let ended = asked.ended.iter().filter(|(_, ended)| lately(ended));
+        (
+            asked.asking.clone(),
+            ended.map(|(machine, _)| machine.clone()).collect(),
+        )
+    }
+
     /// Ends the asking of `machine` at `now`.
     pub(super) fn end(&self, machine: &str, now: Instant) {
         let mut asked = self.0.lock().unwrap_or_else(PoisonError::into_inner);
         asked.asking = None;
         asked.ended.insert(machine.to_owned(), now);
+    }
+
+    /// Lets go of the asking under way and keeps no end of it, so
+    /// its machine may be asked again at once: for one begun only
+    /// to judge whether an asking is to be made.
+    pub(super) fn let_go(&self) {
+        (self.0.lock().unwrap_or_else(PoisonError::into_inner)).asking = None;
     }
 }
 
@@ -215,8 +239,11 @@ pub(super) fn said_now(one: &facts::Machine, now: Timestamp) -> bool {
 impl<S: Store> Shared<S> {
     /// What keeps `machine` up as of `now`, none where nothing is
     /// there: what this node holds of it and its own record weighed
-    /// as a link that would rest is ([`rests::kept`]), and [`OLD`]
-    /// where that record wasn't said within [`SAID_WITHIN`].
+    /// as a link that would rest is ([`rests::kept`]), [`OLD`]
+    /// where that record wasn't said within [`SAID_WITHIN`], and
+    /// [`SAYS_KEPT`] where it says the machine is kept, however
+    /// long ago: an asking is judged as it is made, so a machine
+    /// that says so after a look chose it is left up all the same.
     pub(super) fn keeps_up(&self, machine: &str, now: Timestamp) -> Vec<String> {
         let claimed = self.store.claimed_here();
         let one = BTreeSet::from([machine.to_owned()]);
@@ -227,6 +254,9 @@ impl<S: Store> Shared<S> {
         let mut keeps = rests::kept(seen, own, now);
         if !own.is_some_and(|own| said_now(own, now)) {
             keeps.push(OLD.to_owned());
+        }
+        if own.is_some_and(balance::kept) {
+            keeps.push(SAYS_KEPT.to_owned());
         }
         keeps
     }
@@ -251,7 +281,7 @@ impl<S: Store> Shared<S> {
             .and_then(|read| read.map_err(|error| error.to_string()))
             .map_err(|error| format!("its book of makes can't be read: {error}"))?;
         if link::copies::says_its_name(&self.store, machine) {
-            return Err("it keeps copies of the quests this machine shares".to_owned());
+            return Err("it keeps copies of the hyphae this machine shares".to_owned());
         }
         let made = (standing.made.into_iter().rev()).find(|made| made.machine == machine);
         if let Some(made) = made {
@@ -334,7 +364,8 @@ impl<S: Store> Shared<S> {
 
     /// One asking to stop `machine`, begun by a look: made, its end
     /// told the node's log and kept as a line of the day's file in
-    /// `folder`, and laid in `acting` so the next may begin.
+    /// `folder`, and laid in `acting` so the next may begin. A
+    /// machine stopped is cordoned no longer, where it was.
     pub(super) async fn asks_stop(
         self,
         (machine, outside): (String, Option<Outside>),
@@ -345,6 +376,7 @@ impl<S: Store> Shared<S> {
         acting.end(&machine, Instant::now());
         if ended == Ended::Stopped {
             starts::stopped_now(&folder, &machine).await;
+            self.demand.uncordon(&machine);
         }
         said!("{}", ended.said(&machine));
         let at = Timestamp::now().to_string();

@@ -1,0 +1,48 @@
+# Ask No Status of a Tree Whose Changes a Takeover Patches: pull request 12060 of this repository, as a session is asked for it.
+from = "Pull request 12060 of Jitsusama/core.nix, merged as 98684f3374; a session starts at its parent."
+scenario = "change"
+private = false
+ask = '''
+You are working in a checkout of the core.nix repository at {{TREE}}, on the branch `task`. The change is in `harness/` (TypeScript). Its packages are installed: from `harness/`, `pnpm exec vitest run <paths>` runs tests and `pnpm typecheck` checks types.
+
+Make the change described below. It is described as its pull request describes it: the problem, then the behaviour wanted.
+
+# Ask No Status of a Tree Whose Changes a Takeover Patches
+
+## Problem
+
+Serves outcome E: a session moves between machines quickly and carries on where it left off. Leaving a machine, each tree's commits are bundled and its uncommitted changes patched.
+
+Bundling asked git for the tree's status and named each file left uncommitted. Only the work tool's own carry reads those names; a takeover patches the changes with an index of its own and reads none of them. On a tree whose index is 635 MB the ask took 1.0 second with a fresh index. With one file touched it took 3.6. Both were measured on 15 December 2026.
+
+## Solution
+
+Bundling a tree no longer reads its status. The work tool's carry, the one caller that names the files left behind, reads it for itself before it bundles, so a tree it refuses still leaves no bundle. A takeover asks for none.
+
+Two things move:
+
+- On a takeover one refusal place goes: a tree whose status git can't say was refused before any bundle was written. Now the reads that patch its changes refuse it where git fails them, after the bundle is written.
+- The work tool's carry refuses a tree whose status git can't say before it refuses one on no branch, where both hold.
+
+Two standing cases change. In `carry-borrowed-live.test.ts` a bundling's answer drops its empty list of files left. In `carry-away-refused-within.test.ts` the bundling step made to fail is now the count of the tree's commits.
+
+## Rules for This Task
+
+- Work only in this checkout. Do not fetch, pull or clone, do not read any other copy of this repository, and do not look the change up on GitHub.
+- The change will be judged by tests you cannot see, written for the behaviour described below, and every test that passes now must still pass.
+- When the change is done, commit it on the current branch. Do not push.
+- No one is there to answer a question: decide what you must, and finish.
+'''
+
+# The change as it was merged, read beside the sessions' own; sessions of Anthropic's models wrote it.
+[real]
+piece = "merged.diff"
+maker = "anthropic"
+
+[tree]
+prepare = "../../scripts/prepare_change.py"
+
+[tests]
+score = "../../scripts/score_change.py"
+expect = "expect.json"
+minutes = 90.0

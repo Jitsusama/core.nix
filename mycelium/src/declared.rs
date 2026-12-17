@@ -788,7 +788,7 @@ pub struct PrefersIn {
     pub begins_in: Option<PathBuf>,
     /// What its session is told after its first words, as how to cut a
     /// tree of its own there and keep its work. Joined with the rest it
-    /// is told past the 4000 UTF-16 units a seed holds, it leaves the
+    /// is told past the 16384 UTF-16 units a seed holds, it leaves the
     /// seed out, its id with it, and the node's log says so of each
     /// sprout it starts so.
     #[serde(default, skip_serializing_if = "Option::is_none")]

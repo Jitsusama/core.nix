@@ -328,7 +328,7 @@ fn found_first() -> std::ffi::OsString {
 fn no_hold() -> String {
     format!(
         "{HERE} refused the entries: session {ASKER} reads none of session {STARTED}'s \
-         entries: {HERE}'s node saw it begin in no hold; ask its quest for them"
+         entries: {HERE}'s node saw it begin in no hold; ask its hypha for them"
     )
 }
 

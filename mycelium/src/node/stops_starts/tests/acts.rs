@@ -13,6 +13,7 @@ use serde_json::{Value, json};
 use tokio::time::Instant;
 
 use crate::balance::{Act, Would};
+use crate::declared::Kept;
 use crate::facts::{self, Readiness};
 use crate::made::Book;
 use crate::node::stops_starts::acts::{ASKED_AGAIN_AFTER, Acting, Ended, due};
@@ -42,6 +43,8 @@ pub(super) fn line(acts: bool, act: Act, machine: Option<&str>) -> Line {
             since: "2026-12-16T08:40:00Z".to_owned(),
             abreast: Vec::new(),
         }),
+        turned: false,
+        stays: Vec::new(),
     }
 }
 
@@ -128,6 +131,12 @@ pub(super) fn osprey(holds: Option<u32>, running: u32, ago: i64) -> facts::Machi
     under_its_limits(machine, 0, running, false)
 }
 
+/// `said`, saying too that it is kept.
+fn says_kept(mut said: facts::Machine) -> facts::Machine {
+    said.declared.get_or_insert_default().kept = Kept::Yes;
+    said
+}
+
 /// Skiff's node holding the book of one machine it made for TERN01,
 /// osprey, a worker of its own that says itself as `said`; its
 /// provider is a stand-in under `dir` that keeps what it was asked
@@ -206,8 +215,10 @@ async fn a_make_that_says_nothing_is_on_it_is_stopped_by_its_provider() {
 
 // What is there, or unknown, leaves a machine up and its provider
 // unasked: a program its node holds, a count its node doesn't say, a
-// heavy run in hand, a record said too long ago, and a machine that
-// is no worker of this node's.
+// heavy run in hand, a record said too long ago, a machine that is
+// no worker of this node's, and a machine that says it is kept: an
+// asking is judged as it is made, so one a look chose, or emptied,
+// before the machine said so stops nothing.
 #[tokio::test]
 async fn a_machine_with_anything_on_it_or_unknown_of_it_is_left_up() {
     for (said, keeps, worker) in [
@@ -217,6 +228,7 @@ async fn a_machine_with_anything_on_it_or_unknown_of_it_is_left_up() {
         (osprey(Some(0), 0, 120), "old", true),
         (osprey(Some(0), 0, 600), "unheard", true),
         (osprey(Some(0), 0, 0), "lasting", false),
+        (says_kept(osprey(Some(0), 0, 0)), "kept", true),
     ] {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let skiff = skiff_that_made_osprey(dir.path(), &said, "exit 0");

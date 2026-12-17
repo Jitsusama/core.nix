@@ -58,6 +58,7 @@ import { ownTreeOf } from "./own-tree.ts";
 import { sealedNow, withFarParksAsked } from "./sessions/far-parks-asked.ts";
 import { lookAtHyphaState } from "./sessions/hypha-state.ts";
 import type { QuestState } from "./state.ts";
+import { tie, untie } from "./ties/tie.ts";
 import { addressOf } from "./verbs/address.ts";
 import { aliasAdd, aliasRemove } from "./verbs/alias.ts";
 import { budget } from "./verbs/budget.ts";
@@ -72,7 +73,7 @@ import {
 	section,
 	tick,
 } from "./verbs/document.ts";
-import { asksNode, loadFar, showFar } from "./verbs/far.ts";
+import { asksNode, loadFar, locateFar, readFar, showFar } from "./verbs/far.ts";
 import {
 	create,
 	focus,
@@ -481,7 +482,9 @@ function idsNamed(id: string | undefined): string[] {
 /**
  * What `here` came to, or, where it was refused for an id this
  * machine's files hold nothing by and the machine has a node to ask,
- * what the node's answer comes to (verbs/far.ts).
+ * what the node's answer comes to (verbs/far.ts), for the verbs that
+ * only read. `locate` answers that no hypha owns an id rather than
+ * refusing it, so it is asked for then.
  */
 async function orOfNode(
 	state: QuestState,
@@ -489,6 +492,11 @@ async function orOfNode(
 	here: QuestResult,
 	signal?: AbortSignal,
 ): Promise<QuestResult> {
+	if (params.action === "locate") {
+		return asksNode(state, params.id ?? params.query)
+			? locateFar(state, params, here, undefined, signal)
+			: here;
+	}
 	if (here.ok || !asksNode(state, params.id)) return here;
 	switch (params.action) {
 		case "load":
@@ -496,6 +504,10 @@ async function orOfNode(
 		case "show":
 		case "status":
 			return showFar(state, params, here, undefined, signal);
+		case "sessions":
+		case "expand":
+		case "ancestors":
+			return readFar(state, params, here, undefined, signal);
 		default:
 			return here;
 	}
@@ -571,6 +583,10 @@ async function dispatch(
 			return queueOrder(state, params, false);
 		case "need-add":
 			return needAdd(state, params);
+		case "tie":
+			return tie(state, params);
+		case "untie":
+			return untie(state, params);
 		case "need-remove":
 			return needRemove(state, params);
 		case "budget":

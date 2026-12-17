@@ -375,6 +375,24 @@ impl Store {
         asking
     }
 
+    /// Asks the guard over `asking` to collect this store, as a user
+    /// daemon whose disk reads `band` asks, and steps the guard once.
+    /// Answers the end of the socket its reply comes to, which a case
+    /// keeps to its end so the guard's answer finds a reader.
+    fn asked(
+        &self,
+        guard: &mut Guard,
+        asking: &mpsc::Sender<(PathBuf, Band, Responder)>,
+        band: Band,
+    ) -> UnixStream {
+        let (ours, theirs) = UnixStream::pair().unwrap();
+        asking
+            .send((self.root.join("store"), band, Responder::new(theirs)))
+            .unwrap();
+        guard.step(&tick(), &CALM).unwrap();
+        ours
+    }
+
     /// What linking the store's files logged, each run with its policy.
     fn linked(&self) -> Vec<String> {
         let log = fs::read_to_string(self.root.join("linked")).unwrap_or_default();
@@ -503,11 +521,7 @@ fn garbage_a_running_build_holds_is_left_for_a_later_pass() {
     .unwrap();
     let mut guard = store.guard(store.config("0%", "0%"));
     store.step_until(&mut guard, |_| !free.exists());
-    let deletes: Vec<String> = store
-        .log()
-        .into_iter()
-        .filter(|line| line.starts_with("delete"))
-        .collect();
+    let deletes = deletes_asked(&store);
     assert_eq!(deletes, [format!("delete {}", free.display())]);
     assert!(held.exists(), "a temporary root holds it");
 }
@@ -523,11 +537,7 @@ fn garbage_a_running_process_has_open_is_left_for_a_later_pass() {
     std::os::unix::fs::symlink(open.join("meta"), store.root.join("proc/4242/fd/7")).unwrap();
     let mut guard = store.guard(store.config("0%", "0%"));
     store.step_until(&mut guard, |_| !free.exists());
-    let deletes: Vec<String> = store
-        .log()
-        .into_iter()
-        .filter(|line| line.starts_with("delete"))
-        .collect();
+    let deletes = deletes_asked(&store);
     assert_eq!(deletes, [format!("delete {}", free.display())]);
     assert!(open.exists(), "a process has it open");
 }
@@ -557,11 +567,7 @@ fn garbage_a_process_holds_by_a_hard_link_is_left_for_a_later_pass() {
     .unwrap();
     let mut guard = store.guard(store.config("0%", "0%"));
     store.step_until(&mut guard, |_| !free.exists());
-    let deletes: Vec<String> = store
-        .log()
-        .into_iter()
-        .filter(|line| line.starts_with("delete"))
-        .collect();
+    let deletes = deletes_asked(&store);
     assert_eq!(
         deletes,
         [format!("delete {}", free.display())],
@@ -1699,14 +1705,7 @@ fn answer_to_a_collect_that_gave_way(nearly_full: &str) -> (String, String) {
         kept(store).is_some()
     });
     hold_begins(&store);
-    let (mut ours, theirs) = UnixStream::pair().unwrap();
-    let asked = (
-        store.root.join("store"),
-        Band::Filling,
-        Responder::new(theirs),
-    );
-    asking.send(asked).unwrap();
-    guard.step(&tick(), &CALM).unwrap();
+    let mut ours = store.asked(&mut guard, &asking, Band::Filling);
     let mut reply = String::new();
     ours.read_to_string(&mut reply).unwrap();
     let row = last_pass(&store, "collect");
@@ -1728,15 +1727,7 @@ fn a_collect_asked_under_a_writers_hold_waits_rather_than_failing() {
     let mark = marked(&store);
     let mut guard = store.guard(store.config_keeping("100%", "0%", &writer_holds(&mark)));
     let asking = store.spoken_for(&mut guard, Duration::ZERO);
-    let (mut ours, theirs) = UnixStream::pair().unwrap();
-    asking
-        .send((
-            store.root.join("store"),
-            Band::Filling,
-            Responder::new(theirs),
-        ))
-        .unwrap();
-    guard.step(&tick(), &CALM).unwrap();
+    let mut ours = store.asked(&mut guard, &asking, Band::Filling);
     let mut reply = String::new();
     ours.read_to_string(&mut reply).unwrap();
     assert!(
@@ -1785,15 +1776,7 @@ fn a_filesystem_a_user_daemon_speaks_for_is_collected_when_it_asks() {
         store.log()
     );
     assert!(!store.gc_ran());
-    let (mut ours, theirs) = UnixStream::pair().unwrap();
-    asking
-        .send((
-            store.root.join("store"),
-            Band::NearlyFull,
-            Responder::new(theirs),
-        ))
-        .unwrap();
-    guard.step(&tick(), &CALM).unwrap();
+    let mut ours = store.asked(&mut guard, &asking, Band::NearlyFull);
     assert!(!old.exists(), "{:?}", store.log());
     let mut reply = String::new();
     ours.read_to_string(&mut reply).unwrap();
@@ -2174,15 +2157,7 @@ fn a_collect_asked_expires_young_generations_ahead_of_the_garbage() {
         "the user daemon drives the order: {:?}",
         store.log()
     );
-    let (mut ours, theirs) = UnixStream::pair().unwrap();
-    asking
-        .send((
-            store.root.join("store"),
-            Band::Filling,
-            Responder::new(theirs),
-        ))
-        .unwrap();
-    guard.step(&tick(), &CALM).unwrap();
+    let mut ours = store.asked(&mut guard, &asking, Band::Filling);
     let mut reply = String::new();
     ours.read_to_string(&mut reply).unwrap();
     let mut expired = store.expired();
@@ -3339,15 +3314,7 @@ fn nearly_full_a_pass_deletes_back_to_back_while_another_process_writes() {
         store.root.join("state/garbage.json").exists()
     });
     assert!(older.exists() && newer.exists(), "{:?}", store.log());
-    let (_ours, theirs) = UnixStream::pair().unwrap();
-    asking
-        .send((
-            store.root.join("store"),
-            Band::NearlyFull,
-            Responder::new(theirs),
-        ))
-        .unwrap();
-    guard.step(&tick(), &CALM).unwrap();
+    let _ours = store.asked(&mut guard, &asking, Band::NearlyFull);
     assert!(
         !older.exists() && !newer.exists(),
         "a pass nearly full rested or waited between its deletes: {:?}",
@@ -3373,15 +3340,7 @@ fn an_ask_naming_a_fuller_band_than_the_disk_reads_still_waits_for_writers() {
     store.step_until(&mut guard, |store| {
         store.root.join("state/garbage.json").exists()
     });
-    let (_ours, theirs) = UnixStream::pair().unwrap();
-    asking
-        .send((
-            store.root.join("store"),
-            Band::NearlyFull,
-            Responder::new(theirs),
-        ))
-        .unwrap();
-    guard.step(&tick(), &CALM).unwrap();
+    let _ours = store.asked(&mut guard, &asking, Band::NearlyFull);
     assert!(
         older.exists() && newer.exists(),
         "deleted under a writer for an ask's word: {:?}",
@@ -3427,15 +3386,7 @@ fn a_pass_ending_waiting_teaches_nothing_of_how_long_a_pass_takes() {
             .pass_seconds
     };
     let before = learned();
-    let (_ours, theirs) = UnixStream::pair().unwrap();
-    asking
-        .send((
-            store.root.join("store"),
-            Band::NearlyFull,
-            Responder::new(theirs),
-        ))
-        .unwrap();
-    guard.step(&tick(), &CALM).unwrap();
+    let _ours = store.asked(&mut guard, &asking, Band::NearlyFull);
     let passes = store.passes();
     assert_eq!(
         passes.last().map(|pass| pass["end"].clone()),
@@ -3566,6 +3517,15 @@ fn kept_for(store: &Store) -> Vec<String> {
         .filter_map(|line| serde_json::from_str::<serde_json::Value>(line).ok())
         .filter(|line| line["kind"] == "garbage" && line["outcome"] == "kept")
         .filter_map(|line| line["reason"].as_str().map(str::to_owned))
+        .collect()
+}
+
+/// Each delete Nix was asked for, as the store's log says it.
+fn deletes_asked(store: &Store) -> Vec<String> {
+    store
+        .log()
+        .into_iter()
+        .filter(|line| line.starts_with("delete"))
         .collect()
 }
 

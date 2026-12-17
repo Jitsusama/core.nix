@@ -320,15 +320,16 @@ describe("a look at what a quest's other machines keep", () => {
 		expect(again).toEqual(first);
 	});
 
-	it("judges a note two machines keep once in a look", async () => {
+	it("judges a note two machines keep once in a look, and shows it once", async () => {
 		plant("osprey", ["shared", "one"]);
 		plant("room-9", ["shared", "two"]);
 
 		// Time for two judgings: the note both keep takes one of them.
 		const first = await look(undefined, ticking(100));
 
-		expect(first.shown.filter((text) => text === "shared")).toHaveLength(2);
-		expect(first.shown).toHaveLength(3);
+		expect(first.shown, "judged a second time, `two` had no time left").toEqual(
+			["shared", "one"],
+		);
 		expect(first.more).toEqual([UNREAD(1)]);
 	});
 });

@@ -1,24 +1,24 @@
 //! What moved of a ledger since it was last written whole, kept as
-//! lines in a file beside it.
+//! lines in the journal its node keeps of every ledger's.
 //!
 //! A large quest's ledger runs to megabytes, and a file taken moves a
 //! few hundred bytes of it: written whole at each change, a ledger of
 //! 15 MB costs its disk 15 MB for each mark set in it. So a keep
-//! writes what moved, as one line added to `<QUEST>.since` beside
-//! `<QUEST>.json`, under the quest's lock, and the ledger is written
+//! writes what moved, as one line added to the node's journal
+//! ([`journal`]), under the quest's lock, and the ledger is written
 //! whole only where a line can't hold the change.
 //!
 //! A whole names itself by its first key, `whole`, a number made anew
-//! at each whole write. The file of lines opens with the number of
-//! the whole it follows, `{"follows":N}`, and each line after holds,
-//! for each of the ledger's maps, each key that moved with what it
-//! now holds, or `null` where it went ([`Moved`]). A read takes the
-//! whole and then each line of a file that follows it, and a process
-//! that read the ledger before reads only the lines added since
-//! ([`read_on`]).
+//! at each whole write. A line names its quest, the number of the
+//! whole it follows and its count among the lines that follow it,
+//! and holds, for each of the ledger's maps, each key that moved
+//! with what it now holds, or `null` where it went ([`Moved`]). A
+//! read takes the whole and then each line that follows it, and a
+//! process that read the ledger before reads only the lines added
+//! since ([`read_on`]).
 //!
-//! The ledger is written whole, under a new number, and its lines
-//! taken away ([`written_whole`]): where it has no whole yet, or one
+//! The ledger is written whole, under a new number its lines follow
+//! no longer ([`written_whole`]): where it has no whole yet, or one
 //! that names no number, or one that names a file its journey and
 //! forgotten deletions stand in, so that the whole written names
 //! none; where the folders of its scratch that are shared moved,
@@ -28,17 +28,25 @@
 //! holding some of the quest or as having changed a file of its
 //! record or of its scratch, which such a program tells machines by
 //! ([`names_anew`]); where the lines would pass the larger of half
-//! the whole's bytes and [`LINES_AT_LEAST`]; where the file of lines
-//! follows another whole or ends short of a line's end, as a machine
-//! that stopped mid-write leaves it; and where the disk holds
-//! anything but what this process last found there. So a write is
-//! whole wherever a line is in doubt.
+//! the whole's bytes and [`LINES_AT_LEAST`]; where a line that
+//! follows it was passed over; where a file of lines stands beside
+//! it; and where the disk holds anything but what this process last
+//! found there. So a write is whole wherever a line is in doubt.
 //!
-//! Lines that follow another whole are passed over. Where the whole
-//! that stands names a number, it was written after them and holds
-//! what they held. Where it names none, a mycelium that reads no
-//! lines wrote it, from the whole before without them: what they
-//! held is lost, and the log says so once a whole ([`passed::over`]).
+//! A build from before the journal kept a ledger's lines in a file
+//! beside it, `<QUEST>.since`, which opens with the number of the
+//! whole it follows, `{"follows":N}`, and holds a line a keep after.
+//! Such a file is read as that build read it, and the next keep
+//! writes the whole and takes it away. No build keeps lines of one
+//! whole both there and in the journal, so beside such a file the
+//! journal's lines that follow the whole are passed over.
+//!
+//! Lines of such a file that follow another whole are passed over.
+//! Where the whole that stands names a number, it was written after
+//! them and holds what they held. Where it names none, a mycelium
+//! that reads no lines wrote it, from the whole before without
+//! them: what they held is lost, and the log says so once a whole
+//! ([`passed::over`]).
 //! A last line with no end is passed over too: it was never whole on
 //! the disk, so nothing counted on it. And a whole line that doesn't
 //! read as what moved is passed over with every line after it, since
@@ -46,25 +54,16 @@
 //! the next keep writes the whole, and the file they stand in is
 //! kept, one a quest, for a hand to read ([`passed::set_aside`]).
 //!
-//! A reader holds no lock. It reads no further into the file of lines
-//! than its length as the read began, and takes nothing from it once
-//! the whole it read has been written again ([`standing`]), so what
-//! it hands back is the ledger as one write left it.
-//!
-//! A build may add every ledger's lines to one journal a node, in
-//! place of the file beside each ([`journal`]). This build writes
-//! none and reads one: a read lays the journal's lines that follow
-//! the whole, and a keep of a ledger with any such line writes it
-//! whole. No build keeps lines of one whole both beside it and in
-//! the journal, so where a file of lines stands beside a ledger
-//! the journal's lines that follow its whole are passed over. A
-//! link under the name of a ledger's lines, as such a build may
-//! lay there, is no lines, and the keep that would begin lines
-//! there writes the whole, which takes it away.
+//! A reader holds no lock. It reads no further into the journal, or
+//! a file of lines, than its length as the read began, and takes
+//! nothing from either once the whole it read has been written
+//! again ([`standing`]), so what it hands back is the ledger as one
+//! write left it. The link a keep lays under the name of a ledger's
+//! file of lines ([`journal`]) is no lines.
 
 use std::collections::{BTreeMap, HashMap};
 use std::fs;
-use std::io::{self, Read as _, Seek as _, SeekFrom, Write as _};
+use std::io::{self, Read as _, Seek as _, SeekFrom};
 use std::os::unix::fs::MetadataExt as _;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, LazyLock, Mutex, MutexGuard, PoisonError};
@@ -78,13 +77,18 @@ use super::super::version::Version;
 use super::stamp::Stamp;
 use super::{Entry, Ledger};
 
+mod heard;
 mod journal;
 mod keys;
 mod number;
 mod passed;
+mod turn;
 
+pub(in crate::share) use heard::{Heard, is_journal};
 use journal::Laid;
-use keys::{Deep, Keys, lay_deep, lay_part, moved, moved_deep};
+#[cfg(test)]
+pub(super) use keys::compared_here;
+use keys::{Deep, Keys, lay_deep, lay_part, moved_deep, moved_part};
 pub(super) use number::number_of;
 use number::{Numbered, number_anew};
 
@@ -94,7 +98,7 @@ const LINES_AT_LEAST: u64 = 64 * 1024;
 
 /// The first line of a file of lines: the number of the whole they
 /// follow.
-#[derive(Serialize, Deserialize)]
+#[derive(Deserialize)]
 struct Opens {
     follows: u64,
 }
@@ -193,19 +197,19 @@ impl Moved {
     /// hold it ([`rest_stands`]).
     fn between(was: &Ledger, is: &Ledger) -> Option<Self> {
         rest_stands(was, is).then(|| Self {
-            files: moved(&was.files, &is.files),
-            clones: moved(&was.clones, &is.clones),
+            files: moved_part(&was.files, &is.files),
+            clones: moved_part(&was.clones, &is.clones),
             theirs: moved_deep(&was.theirs, &is.theirs),
-            forgotten: moved(&was.forgotten, &is.forgotten),
-            away: moved(&was.away, &is.away),
+            forgotten: moved_part(&was.forgotten, &is.forgotten),
+            away: moved_part(&was.away, &is.away),
             read: moved_deep(&was.read, &is.read),
             held_by: moved_deep(&was.held_by, &is.held_by),
             cut_by: moved_deep(&was.cut_by, &is.cut_by),
             sent: moved_deep(&was.sent, &is.sent),
             written: moved_deep(&was.written, &is.written),
-            landed: moved(&was.landed, &is.landed),
-            weighed: moved(&was.weighed, &is.weighed),
-            by_workers: moved(&was.by_workers, &is.by_workers),
+            landed: moved_part(&was.landed, &is.landed),
+            weighed: moved_part(&was.weighed, &is.weighed),
+            by_workers: moved_part(&was.by_workers, &is.by_workers),
         })
     }
 
@@ -603,23 +607,21 @@ pub(super) fn keep(path: &Path, ledger: Arc<Ledger>) -> io::Result<()> {
     Ok(())
 }
 
-/// Adds to the lines of the ledger at `path`, whose lock its caller
-/// holds, what moved from the ledger the disk holds to `ledger`, and
-/// answers whether the disk now holds `ledger`: not where the ledger
-/// is to be written whole (this file's own note says each such).
-/// Where nothing moved, nothing is written.
+/// Adds to the node's journal, as a line of the ledger at `path`,
+/// whose lock its caller holds, what moved from the ledger the disk
+/// holds to `ledger`, and answers whether the disk now holds
+/// `ledger`: not where the ledger is to be written whole (this
+/// file's own note says each such). Where nothing moved, nothing is
+/// written.
 fn kept_as_line(path: &Path, ledger: &Arc<Ledger>) -> io::Result<bool> {
     let mut stood = stood();
     let (Some(known), Ok(whole)) = (stood.get_mut(path), fs::metadata(path)) else {
         return Ok(false);
     };
-    let found = known.lines.map(|lines| (lines.inode, lines.len));
     let as_found = Stamp::of(&whole) == known.json
-        && lines_at(path)? == found
+        && (known.lines, lines_at(path)?) == (None, None)
         && !journal::more(path, known.number, known.journal)?;
-    let sound = !known.parted
-        && known.journal == Laid::default()
-        && (known.lines).is_none_or(|lines| lines.follows && lines.whole_to == lines.len);
+    let sound = !known.parted && !known.journal.doubt;
     let (Some(number), true) = (known.number, as_found && sound) else {
         return Ok(false);
     };
@@ -630,37 +632,20 @@ fn kept_as_line(path: &Path, ledger: &Arc<Ledger>) -> io::Result<bool> {
         return Ok(false);
     }
     if moved != Moved::default() {
-        let mut text = Vec::new();
-        if known.lines.is_none() {
-            serde_json::to_writer(&mut text, &Opens { follows: number })?;
-            text.push(b'\n');
-        }
-        serde_json::to_writer(&mut text, &moved)?;
-        text.push(b'\n');
-        let held = known.lines.map_or(0, |lines| lines.len);
-        let added = u64::try_from(text.len()).unwrap_or(u64::MAX);
-        if held.saturating_add(added) > (whole.len() / 2).max(LINES_AT_LEAST) {
+        let laid = known.journal;
+        let line = journal::line_of(path, number, laid.lines + 1, &moved)?;
+        let bytes = laid
+            .bytes
+            .saturating_add(u64::try_from(line.len()).unwrap_or(u64::MAX));
+        if bytes > (whole.len() / 2).max(LINES_AT_LEAST) {
             return Ok(false);
         }
-        let file = fs::OpenOptions::new()
-            .append(true)
-            .create_new(known.lines.is_none())
-            .open(beside(path));
-        let mut file = match file {
-            // A link under the lines' name is taken away as the
-            // whole is written.
-            Err(error) if error.kind() == io::ErrorKind::AlreadyExists => return Ok(false),
-            file => file?,
+        journal::add(path, laid.lines == 0, &line)?;
+        known.journal = Laid {
+            lines: laid.lines + 1,
+            bytes,
+            ..laid
         };
-        file.write_all(&text)?;
-        let after = file.metadata()?;
-        known.lines = Some(Lines {
-            inode: after.ino(),
-            len: after.len(),
-            whole_to: after.len(),
-            follows: true,
-            aside: 0,
-        });
     }
     known.ledger = Arc::clone(ledger);
     Ok(true)
@@ -668,10 +653,12 @@ fn kept_as_line(path: &Path, ledger: &Arc<Ledger>) -> io::Result<bool> {
 
 /// Writes `ledger` whole to `path`, whose lock its caller holds,
 /// under a number no whole before it had, by rename so no reader
-/// sees half of it, and takes its lines away: the whole holds what
-/// they held, and the journal's lines follow it no longer. Lines
-/// that can't be taken away follow another whole from then on, and
-/// are passed over.
+/// sees half of it, which the journal's lines follow no longer:
+/// the whole holds what they held. What stands under the name of a
+/// file of lines is taken away, the link a line laid there or a
+/// file a build from before the journal kept; such a file that
+/// can't be taken away follows another whole from then on, and is
+/// passed over. Lines a read passed over are kept for a hand.
 fn written_whole(path: &Path, ledger: &Arc<Ledger>) -> io::Result<()> {
     let known = (stood().get(path)).map(|known| (known.number, known.lines, known.journal));
     let (before, lines, journal) = known.unwrap_or_default();
@@ -685,7 +672,7 @@ fn written_whole(path: &Path, ledger: &Arc<Ledger>) -> io::Result<()> {
     fs::write(&staged, text)?;
     fs::rename(staged, path)?;
     if journal.doubt {
-        passed::in_journal(path, &journal::beside(path));
+        passed::from_journal(path, journal::passed_over(path, before, journal));
     }
     match passed {
         Some(lines) => passed::set_aside(path, lines),

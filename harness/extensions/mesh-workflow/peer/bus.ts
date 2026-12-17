@@ -11,6 +11,7 @@ import { askingsOf } from "../../../lib/internal/session/askings.ts";
 import { onCode } from "../../../lib/internal/session/code.ts";
 import { onDid } from "../../../lib/internal/session/events.ts";
 import { onFooter } from "../../../lib/internal/session/footer.ts";
+import { onHeldAsks } from "../../../lib/internal/session/held-asks.ts";
 import {
 	onClosed,
 	onLanded,
@@ -44,6 +45,7 @@ import {
 	readParked,
 	SESSION_WOKEN,
 } from "../../../lib/internal/session/park.ts";
+import { onPastBar } from "../../../lib/internal/session/past-bar.ts";
 import { onPersonWord } from "../../../lib/internal/session/person-word.ts";
 import {
 	isSealedParksAsk,
@@ -87,6 +89,7 @@ import {
 } from "../../../lib/mesh/own-flow.ts";
 import { putHereUnanswered, waitsNamed } from "../../../lib/mesh/own-record.ts";
 import { holderSteers } from "../../../lib/mesh/parked.ts";
+import { tellQuestWeb } from "../../../lib/mesh/past-the-bar.ts";
 import type { Peer } from "../../../lib/mesh/peer.ts";
 import { takenBy } from "../../../lib/mesh/remains.ts";
 import { soughtOf } from "../../../lib/mesh/strain.ts";
@@ -107,7 +110,7 @@ import { waitsInPresence } from "./carry-tells.ts";
 import { offerFooter } from "./footer-tones.ts";
 import type { Handing } from "./handing.ts";
 import { endLooksOfQuests, resolveLooksAt } from "./looks.ts";
-import { ledBy, type MeshState } from "./mesh.ts";
+import type { MeshState } from "./mesh.ts";
 import {
 	askAboutThisQuests,
 	keepFaultRoad,
@@ -258,6 +261,14 @@ export function onBus(m: MeshState, f: Handing) {
 				if (m.peer) askAboutThisQuests(m, m.peer.session, true);
 			}
 		});
+		// A quest past a bar with nothing live is told to its own web, once
+		// a bar. A session with no peer yet tells nobody: the line is kept
+		// for the quest, and its sessions hear it as they next work.
+		onPastBar(m.pi.events, (past) => {
+			if (!m.peer) return;
+			const told = tellQuestWeb(m.peer, m.transport, past);
+			if (told) m.seen.add(told.id);
+		});
 		// A merge let through in the shell after the tool's failed is said
 		// untold by the net, and marked so it counts as the tool's fault.
 		onFaultRoadTaken(m.pi.events, (fault) => keepFaultRoad(m, fault));
@@ -346,6 +357,19 @@ export function onBus(m: MeshState, f: Handing) {
 		});
 	}
 
+	// The asks it holds for its person's word and says no more, as
+	// whoever keeps its held rows says them: named in its presence, so
+	// a row lowered for a park stays on their list and their answer
+	// wakes the session. Kept for each session until the peer is made,
+	// as what it runs is.
+	if (m.pi.events) {
+		onHeldAsks(m.pi.events, (said) => {
+			m.heldAsks ??= new Map();
+			m.heldAsks.set(said.session, said.held);
+			if (said.session === m.peer?.session) m.peer.holds(said.held);
+		});
+	}
+
 	// The jobs it has running, as its job host notes them, said in its
 	// presence for a node judging whether it is idle. Before the peer is
 	// made nothing is kept: its start asks for them (start-kept.ts).
@@ -357,8 +381,8 @@ export function onBus(m: MeshState, f: Handing) {
 		});
 	}
 
-	// A session on no model answers nothing it is sent, so its
-	// orchestrator hears it from the mesh rather than from its window.
+	// A session on no model answers nothing it is sent, so the person's
+	// steward hears it from the mesh rather than from its window.
 	if (m.pi.events) onNoModel(m.pi.events, f.tellNoModel);
 	// A review round owed to another session failed to start or is past
 	// its promised time: the start line says so once, and the asker hears
@@ -371,8 +395,8 @@ export function onBus(m: MeshState, f: Handing) {
 			if (message) m.seen.add(message.id);
 		});
 	}
-	// A model chosen since: a finding still kept for want of a hub to
-	// hear it would now be false, so it is dropped rather than told late.
+	// A model chosen since: a finding still kept for want of a peer to
+	// say it would now be false, so it is dropped rather than told late.
 	m.pi.on("model_select", async () => {
 		m.onNoModelUntold = undefined;
 	});
@@ -382,12 +406,11 @@ export function onBus(m: MeshState, f: Handing) {
 	// word said on it.
 	if (m.pi.events) onSessionQuest(m.pi.events, () => m.peer?.refresh());
 
-	// A quest or document ended: its orchestrator hears it from the mesh,
-	// not from whether the session remembers to say so.
+	// A hypha or document ended: the mesh tells no cell above, since its
+	// record says so to any that reads it.
 	if (m.pi.events) {
 		onConcluded(m.pi.events, (event) => {
-			f.tellConcluded(event);
-			// And the talk that asked for it hears what came of it.
+			// The talk that asked for it hears what came of it.
 			for (const ref of event.ids) m.talks.came(ended(ref, event.how), ref);
 			// What the quest asked of the person ends with it.
 			endLooksOfQuests(m.paths.looks, (quest) => event.ids.includes(quest));
@@ -503,10 +526,6 @@ export function onBus(m: MeshState, f: Handing) {
 				`it holds a sense (${sensed.said}), and parked on a worker machine each move of what it senses would wake it for a turn`,
 			);
 		}
-		// An orchestrator with sessions at work under it has their findings
-		// coming, and passing them on is its work.
-		const working = ledAtWork(m.peer);
-		if (working) data.refusals.push(working);
 		const self = { addresses: m.peer.addresses, ...senderIdentity() };
 		const held = m.board
 			.all()
@@ -532,10 +551,8 @@ export function onBus(m: MeshState, f: Handing) {
 	m.pi.events?.on(WAKERS_ASK, (data: unknown) => {
 		if (!isWakersAsk(data) || !m.peer || data.session !== m.peer.session)
 			return;
-		const working = ledAtWork(m.peer);
 		const named = namedInLine(m.peer, data.line);
 		data.wakers.push(
-			...(working ? [working] : []),
 			...(named ? [named] : []),
 			...meshWakers(ownOnMesh(m.peer)),
 		);
@@ -625,30 +642,6 @@ export function onBus(m: MeshState, f: Handing) {
 		if (named.length === 0) return undefined;
 		const names = new Set(named.map((other) => other.addresses[0]));
 		return `a word from ${[...names].join(", ")}, named in the line it rests on`;
-	};
-
-	/**
-	 * The sessions an orchestrator leads that are at work, said as a
-	 * phrase, or nothing for any other peer or when none is.
-	 */
-	const ledAtWork = (one: Peer): string | undefined => {
-		if (one.orchestrates === undefined) return undefined;
-		// Only sessions still there, as last counted: a presence outlives
-		// a pi that crashed or a boot, and on 11 November one of a quest's
-		// two and a quest concluded the day before were named at work.
-		const working = m.presences
-			.all()
-			.filter(
-				(other) =>
-					other.session !== one.session &&
-					(m.live?.has(other.session) ?? true) &&
-					ledBy(other, one.addresses) &&
-					other.state !== "parked" &&
-					other.state !== "paused",
-			);
-		if (working.length === 0) return undefined;
-		const names = new Set(working.map((other) => other.addresses[0]));
-		return `sessions it leads are at work (${[...names].join(", ")})`;
 	};
 
 	// A message's file never changes once it is written, so each is read

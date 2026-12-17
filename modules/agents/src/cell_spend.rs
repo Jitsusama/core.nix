@@ -215,7 +215,11 @@ const HOUR_MS: i64 = 60 * 60 * 1000;
 #[must_use]
 pub fn resumed(session: Session) -> Option<i64> {
     let at = clock::stamped(session.id())?;
-    let (day, address) = session.quest().strip_prefix("QEST-")?.split_once('-')?;
+    let quest = session.quest();
+    let rest = quest
+        .strip_prefix("QEST-")
+        .or_else(|| quest.strip_prefix("HYPH-"))?;
+    let (day, address) = rest.split_once('-')?;
     let dated = day.len() == 8 && day.bytes().all(|digit| digit.is_ascii_digit());
     if !dated || !address.eq_ignore_ascii_case(session.address()) {
         return None;

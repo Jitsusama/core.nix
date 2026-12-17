@@ -19,6 +19,12 @@ before a lay what it costs each running session's cache.
 - **`head-hidden.ts`**: the declarations a session's requests leave
   out, kept in its log as its head first left them out, so a restart
   onto code that hides other names moves no tool the provider cached.
+- **`kept-warm.ts`**: until when each session in this process keeps
+  its own entry warm, as its warming says, which the idle clock reads
+  so it ends no process whose cache nothing else would keep.
+- **`neighbours.ts`**: which live sessions here warm their parked
+  neighbours' caches, each saying so every look under its budget, so
+  the idle clock parks a session whose carry another will warm on.
 - **`lay-cost.ts`**: what a restart cost a running session's cache,
   read from the last request it sent before and the first after: each
   reason the provider writes again, in the sentence a writer reads.
@@ -30,5 +36,6 @@ before a lay what it costs each running session's cache.
   its environment names none, which `compaction-workflow` sets as it
   loads.
 - **`warming-carry.ts`**: an idle session's warming as kept on disk
-  while no pi runs it, which a pi host warms on while the session is
-  parked, and the warms it sent for the session's next start to record.
+  while no pi runs it, which a pi host or a live neighbour warms on
+  while the session is parked, and the warms sent for the session's
+  next start to record.

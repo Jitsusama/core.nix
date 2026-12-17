@@ -1,0 +1,47 @@
+# Find No Watcher on a Bus Pi Has Replaced: pull request 12032 of this repository, as a session is asked for it.
+from = "Pull request 12032 of Jitsusama/core.nix, merged as 3195f9f8a8; a session starts at its parent."
+scenario = "change"
+private = false
+ask = '''
+You are working in a checkout of the core.nix repository at {{TREE}}, on the branch `task`. The change is in `harness/` (TypeScript). Its packages are installed: from `harness/`, `pnpm exec vitest run <paths>` runs tests and `pnpm typecheck` checks types.
+
+Make the change described below. It is described as its pull request describes it: the problem, then the behaviour wanted.
+
+# Find No Watcher on a Bus Pi Has Replaced
+
+## Problem
+
+Serves outcome E: a session keeps running when the harness under it is updated. On 15 December 2026 a session ended as it reloaded onto a new harness and stood dead for 40 minutes; of 17 sessions reloaded then, it alone held a promised word of a Slack channel it had read twice.
+
+It looks like the long wait on senses it was inside; it is actually that watch's timer. With its watcher gone, the watch looks for another every five seconds through the bus of the load that began it, and pi makes that bus throw once the load is replaced. Thrown from a timer, the error had nothing above it and ended the process.
+
+## Solution
+
+When a watcher is asked for on a bus pi has replaced, `findSenseWatcher` now answers none, as it does where no cell answers, and throws any other fault as before. The watch then looks again five seconds on, and the next load's start hands it that load's watcher, so it watches on under the job it promised.
+
+It is fixed in the one function both the Slack watch and the change watch ask through, rather than in each extension, because any caller that asks from a timer met the same throw.
+
+It does not hold for the rest of a replaced load: a timer of an old load that reads its `pi` any other way still throws where nothing catches. `findJobHost` asks the same bus unguarded; a watch reaches it only while it holds no job, and such a watch ends as its load does. A watch whose reload waits its turn for more than a minute still says that nothing tells of its unit, as before.
+
+The reload that brings this change runs the old load's code in its timers, so it is the last one that can still end such a session.
+
+## Rules for This Task
+
+- Work only in this checkout. Do not fetch, pull or clone, do not read any other copy of this repository, and do not look the change up on GitHub.
+- The change will be judged by tests you cannot see, written for the behaviour described below, and every test that passes now must still pass.
+- When the change is done, commit it on the current branch. Do not push.
+- No one is there to answer a question: decide what you must, and finish.
+'''
+
+# The change as it was merged, read beside the sessions' own; sessions of Anthropic's models wrote it.
+[real]
+piece = "merged.diff"
+maker = "anthropic"
+
+[tree]
+prepare = "../../scripts/prepare_change.py"
+
+[tests]
+score = "../../scripts/score_change.py"
+expect = "expect.json"
+minutes = 90.0

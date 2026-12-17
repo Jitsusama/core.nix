@@ -6,10 +6,18 @@
  * reads of it.
  */
 
-import { existsSync, readFileSync, rmSync, symlinkSync } from "node:fs";
+import {
+	appendFileSync,
+	existsSync,
+	readFileSync,
+	rmSync,
+	statSync,
+	symlinkSync,
+} from "node:fs";
 import { dirname, join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { arrivalHomeOf } from "../../lib/internal/carry/arrival-home.ts";
+import { recordRead } from "../../lib/internal/carry/arrival-record.ts";
 import { cameWithout } from "../lib/internal/carry/support/came-without.ts";
 import { folder, removeAll } from "../lib/internal/carry/support/machines.ts";
 import { linesOf, machineIn, piCarrySaid } from "./support/carry-machines.ts";
@@ -45,6 +53,7 @@ describe("pi-carry lays", () => {
 
 		const before = await one.lays();
 		one.lands();
+		const bytes = statSync(one.archive).size;
 		const laid = await one.lays();
 		const again = await one.lays();
 
@@ -56,6 +65,7 @@ describe("pi-carry lays", () => {
 		expect(laid.code, laid.stderr).toBe(0);
 		expect(linesOf(laid.stdout)).toEqual([
 			{ kind: "scratch", session: SESSION, laid: true, files: 1, bytes: 4 },
+			{ kind: "archive", session: SESSION, taken: true, bytes },
 		]);
 		expect(readFileSync(join(one.scratch, "labs/out.txt"), "utf8")).toBe(
 			"ran\n",
@@ -67,13 +77,49 @@ describe("pi-carry lays", () => {
 		).toBe(false);
 	});
 
+	it("writes down which archive it held and took, and says of one it keeps why it stays, on a line and in the record", async () => {
+		const took = await cameOn();
+		took.lands();
+		const bytes = statSync(took.archive).size;
+		const kept = await cameOn();
+		kept.lands();
+		appendFileSync(kept.archive, Buffer.alloc(512));
+
+		const taken = await took.lays();
+		const stays = await kept.lays();
+
+		const archive = {
+			file: `${SESSION}.scratch.tar`,
+			bytes,
+			sha256: expect.stringMatching(/^[0-9a-f]{64}$/),
+		};
+		const why = `it holds ${bytes + 512} bytes where its done file says ${bytes}`;
+		expect(taken.code, taken.stderr).toBe(0);
+		expect(recordRead(took.scratch, SESSION)).toMatchObject({
+			scratch: { laid: true, files: 1, bytes: 4 },
+			scratchArchive: archive,
+			scratchTaken: archive,
+		});
+		expect(stays.code, stays.stderr).toBe(0);
+		expect(linesOf(stays.stdout)).toEqual([
+			{ kind: "scratch", session: SESSION, laid: true, files: 1, bytes: 4 },
+			{ kind: "archive", session: SESSION, taken: false, why },
+		]);
+		expect(existsSync(kept.archive), "the archive it keeps").toBe(true);
+		expect(recordRead(kept.scratch, SESSION)).toMatchObject({
+			scratchKept: { why },
+		});
+	});
+
 	it("exits 1 on a room where the word home failed, saying so aside, and says it home once it can", async () => {
 		const one = await cameOn();
 		const home = arrivalHomeOf(one.scratch, SESSION);
 		symlinkSync(folder(made, "elsewhere"), dirname(home));
 		one.lands();
+		const bytes = statSync(one.archive).size;
 
 		const laid = await one.lays(true);
+		const owed = existsSync(one.archive);
 		rmSync(dirname(home));
 		const said = await one.lays(true);
 
@@ -82,11 +128,13 @@ describe("pi-carry lays", () => {
 			{ kind: "scratch", session: SESSION, laid: true, files: 1, bytes: 4 },
 		]);
 		expect(laid.stderr).toMatch(
-			/^pi-carry: .*The machine it left still reads that the archive wasn't laid/,
+			/^pi-carry: .*The machine it left hasn't been told the archive was read/,
 		);
 		expect(said.code, said.stderr).toBe(0);
+		expect(owed, "the archive, while the word home is owed").toBe(true);
 		expect(linesOf(said.stdout)).toEqual([
 			{ kind: "said-home", session: SESSION },
+			{ kind: "archive", session: SESSION, taken: true, bytes },
 		]);
 		expect(JSON.parse(readFileSync(home, "utf8"))).toMatchObject({
 			session: SESSION,

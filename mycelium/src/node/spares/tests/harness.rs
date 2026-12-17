@@ -70,7 +70,7 @@ pub(super) fn unshared(tree: &Path) -> Result<Ground, String> {
 fn unquested(tree: &Path) -> Result<Ground, String> {
     Err(format!(
         "tern asked to run in {}, which lies in a work tree held by s-apart, where pi keeps \
-         no quest for s-apart",
+         no hypha for s-apart",
         tree.join("src").display()
     ))
 }
@@ -364,7 +364,7 @@ fn a_run_asked_at_the_nodes_own_socket_is_named_no_quest_by_a_record_under_a_fol
     let (harness, _) = a_workers_harness(&machine);
     works_apart(&harness, SHARED);
     let unnamed = "pi's record of \"s-apart\" is another account's to write, where skiff's node \
-                   is told its sessions' harness keeps its state, so it names the run no quest";
+                   is told its sessions' harness keeps its state, so it names the run no hypha";
     assert_eq!(quest_here(&found(&harness)), Err(unnamed.to_owned()));
 }
 

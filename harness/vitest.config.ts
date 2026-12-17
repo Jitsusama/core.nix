@@ -55,6 +55,17 @@ const HOST_ENTRIES = [
 const MAX_WORKERS = Math.max(1, Math.min(4, Math.floor(cpus().length / 2)));
 
 /**
+ * A process test names its lane in its own file name,
+ * `<what it shows>.process.test.ts`, anywhere under tests/, and is
+ * added to no list. The list below took each new test at its one last
+ * line, so two changes that each added one there could not merge, and
+ * the second to land joined main and ran its whole gate again for a
+ * line that was not its work. A file still names itself one by one,
+ * and no folder is a rule.
+ */
+const SELF_NAMED_PROCESS_TESTS = "tests/**/*.process.test.ts";
+
+/**
  * Everything that spawns a real operating system process.
  *
  * Their own lane because they cannot share the unit lane's
@@ -67,12 +78,13 @@ const MAX_WORKERS = Math.max(1, Math.min(4, Math.floor(cpus().length / 2)));
  * whenever anybody ran them alone, which is the signature.
  *
  * Run one file at a time, but for a lent builder's host run and a
- * lent check's first run (PROCESS_WORKERS). Named individually rather
- * than matched by
- * a pattern, because what belongs here is not a directory: it is the
- * handful of suites that spawn node from node, and a rule broad
- * enough to catch them by shape would catch every test that shells
- * out to git.
+ * lent check's first run (PROCESS_WORKERS). Named individually, here
+ * or by its own file name (SELF_NAMED_PROCESS_TESTS), rather than
+ * matched by its folder or by what it does, because what belongs
+ * here is not a directory: it is the handful of suites that spawn
+ * node from node, and a rule broad enough to catch them by shape
+ * would catch every test that shells out to git. This list is
+ * closed: a test new to the lane names itself.
  */
 const PROCESS_TESTS = [
 	"tests/lib/internal/session/stays-running.test.ts",
@@ -301,7 +313,11 @@ export default defineConfig({
 					include: ["tests/**/*.test.ts"],
 					// The browser tests have a lane of their own,
 					// vitest.browser.config.ts, since they need a real Chrome.
-					exclude: [...PROCESS_TESTS, "tests/core/browser/**"],
+					exclude: [
+						...PROCESS_TESTS,
+						SELF_NAMED_PROCESS_TESTS,
+						"tests/core/browser/**",
+					],
 					// Says which pi install this process belongs to before
 					// anything asks, so an upgrade of the pi running the
 					// session cannot fail tests that never spawn anything.
@@ -331,7 +347,7 @@ export default defineConfig({
 				resolve: { alias: ALIAS },
 				test: {
 					name: "process",
-					include: PROCESS_TESTS,
+					include: [...PROCESS_TESTS, SELF_NAMED_PROCESS_TESTS],
 					setupFiles: [
 						"./tests/setup/pi-install.ts",
 						"./tests/setup/xdg-sandbox.ts",

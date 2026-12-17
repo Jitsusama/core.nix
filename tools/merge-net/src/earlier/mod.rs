@@ -6,11 +6,13 @@
 //! say they read (`seen`), and which
 //! heads only pin repos those rounds already review (`pins`), and
 //! whether one left a critical finding nobody decided (`critical`),
-//! and the lines a change's patch adds that set a pin (`patch`).
+//! and the lines a change's patch adds that set a pin (`patch`), and
+//! what `needs` reads of one's run for a head (`reads`).
 
 pub mod critical;
 mod patch;
 mod pins;
+pub mod reads;
 pub mod same;
 mod seen;
 mod under;
@@ -24,21 +26,6 @@ use crate_reach::Crates;
 
 use crate::gits::{patch_id, same_tree};
 use crate::{git_at, ready, stands, touched_in};
-
-/// The record of the run that passed at an earlier commit of `commit`'s
-/// change and speaks for it on `main` as `ready` takes one, since main
-/// hasn't moved its files or the crates beside them, so `needs` at a
-/// rebased head reads what that run named rather than evaluating again.
-pub fn pass(commit: &str, main: &str) -> Option<String> {
-    let on_main = |base: &str| {
-        crate::gits::git()
-            .args(["merge-base", "--is-ancestor", base, main])
-            .status()
-            .is_ok_and(|status| status.success())
-    };
-    let before = judged(commit, main, &on_main).ok()?.before;
-    Some(ready::record(before.speaker()?))
-}
 
 /// What `ready` knows of a head's change from its earlier commits: where
 /// the head stands, whether it's behind main, its files, and which earlier
@@ -223,14 +210,12 @@ fn judged_too(mut shared: Vec<String>, change: &[String], since: &[String]) -> V
 
 /// The tree merging `commit` into `main` in the repository at `folder`
 /// makes, which a head behind main lands as; none where they conflict.
-/// A file one side added in a folder the other renamed is a conflict
-/// whatever the asker's git is set to: told to follow such a rename,
-/// git would carry the file into a folder whose gate never read it.
+/// The merge is the plain one the host makes (`gits.rs`): a page
+/// marked to merge by union would else read as merged here where
+/// the host's merge clashes, and a yes stands past a page both
+/// moved on this answer alone.
 pub(crate) fn merged_tree(folder: &Path, main: &str, commit: &str) -> Option<String> {
-    let merged = crate::gits::git()
-        .args(["-c", "merge.directoryRenames=conflict"])
-        .arg("-C")
-        .arg(folder)
+    let merged = crate::gits::plain(folder)
         .args(["merge-tree", "--write-tree", main, commit])
         .output()
         .ok()?;

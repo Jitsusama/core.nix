@@ -127,8 +127,8 @@ function timeOf(value: unknown): string | undefined {
 
 /**
  * Whether a want is said in presence for the person to see: every
- * want but a secret ask, whoever orchestrates the session or stewards
- * its quest. Until 10 December a session with either above it kept
+ * want but a secret ask, whoever stewards its quest. Until
+ * 10 December a session with a steward or an orchestrator above it kept
  * the question its run ends on for that cell, which passed on what it
  * chose to, so the person heard a session only through another; they
  * asked that each speak for itself. A secret ask sent home is never

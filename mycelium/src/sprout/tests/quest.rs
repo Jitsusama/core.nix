@@ -9,12 +9,12 @@ use super::*;
 /// What a session that makes a quest of the words `tidy the rows`
 /// is told first, where no cell is named as the one it came from.
 const MAKES_A_QUEST: &str = "The person sprouted this session from their words: \"tidy the \
-    rows\". Make them a quest of its own now: call quest create with kind quest, priority \
-    driving, a title of your own drawn from them, and note set to their words as they said \
-    them. No quest is loaded here, so it is made at the top of the tree and loaded. The \
-    whole quest is yours: plan it, build it, merge what passes its checks, and tell the \
+    rows\". Make them a hypha of its own now: call hypha germinate with kind hypha, priority \
+    apical, a title of your own drawn from them, and note set to their words as they said \
+    them. This session extends no hypha, so it is made at the top of the tree and extended. \
+    The whole hypha is yours: plan it, build it, merge what passes its checks, and tell the \
     person what it needs from them as it comes, each line saying the work, why it exists, \
-    where it stands and what you ask. Nobody else loads it.";
+    where it stands and what you ask. Nobody else extends it.";
 
 // The lead's ruling of 11 December 2026 on a sprout that names the
 // quest its session works: one that names none is as it was, word
@@ -123,7 +123,7 @@ fn a_sprout_naming_a_quest_tells_its_session_to_load_it_and_make_none() {
     for told in [&words, &from, &linked] {
         let told = first_text(told);
         assert!(
-            !told.contains("quest create") && !told.contains("mycelium web"),
+            !told.contains("hypha germinate") && !told.contains("mycelium web"),
             "none is told to make a quest or to tie one: {told}"
         );
     }
@@ -182,7 +182,7 @@ fn a_sprout_naming_a_quest_seeds_its_session_in_a_shape_of_its_own_that_names_it
         unseeded.left_out.reasons,
         [format!(
             "its seed is left out, its id with it: {} UTF-16 units of words, past the \
-             {SEED_MOST} a session reads, so its first words alone name the quest it works",
+             {SEED_MOST} a session reads, so its first words alone name the hypha it works",
             SEED_MOST + 1
         )],
         "and its first words are left the quest's naming, not its making"
@@ -237,8 +237,8 @@ fn a_seed_of_the_shape_that_names_a_quest_hashes_as_the_first_shape_does() {
 // megabytes, and the refusal is answered whole and may be kept.
 #[test]
 fn a_quest_that_is_no_id_is_refused_by_its_key_showing_no_more_than_its_first_letters() {
-    let takes = "isn't a quest's id, so nothing was started: the key quest takes one to 40 \
-                 letters, digits and dashes with no dash first, as a quest's id is written: \
+    let takes = "isn't a hypha's id, so nothing was started: the key quest takes one to 40 \
+                 letters, digits and dashes with no dash first, as a hypha's id is written: \
                  `mycelium hyphae list` lists them";
     let wide = "x".repeat(200);
     for (quest, shown) in [
@@ -273,7 +273,7 @@ fn a_seed_naming_a_quest_left_out_for_what_it_was_told_leaves_its_naming_to_firs
         gone,
         Some(format!(
             "its seed is left out, its id with it: {} UTF-16 units it was told, past the \
-             {SEED_MOST} a session reads, so its first words alone name the quest it works",
+             {SEED_MOST} a session reads, so its first words alone name the hypha it works",
             SEED_MOST + 1
         )),
         "why it went, said of a quest named"
@@ -302,7 +302,7 @@ fn a_sprout_naming_a_quest_that_a_rule_moves_with_its_zone_names_it_still() {
     let mut moved = starting(&asked, home, home, "osprey", &disk).expect("it starts");
     let _ = as_declared(&mut moved, &asked, home, (&[], &rules), &disk);
 
-    let zone = Some(PathBuf::from("areas/tools/wren"));
+    let zone = Some(PathBuf::from("banks/tools/wren"));
     assert_eq!(moved.start.zone, zone, "the rule moved it, zone and all");
     let told = first_text(&moved.start);
     let loads =
@@ -312,7 +312,7 @@ fn a_sprout_naming_a_quest_that_a_rule_moves_with_its_zone_names_it_still() {
         "the command it is moved with tells its session to load the quest: {told}"
     );
     assert!(
-        !told.contains("quest create"),
+        !told.contains("hypha germinate"),
         "and tells it to make none: {told}"
     );
     let seed = seed_given(&moved.start).expect("a seed");
@@ -345,7 +345,7 @@ fn a_quest_holding_backticks_is_said_back_with_none_but_those_of_the_call_that_w
     assert!(
         refused
             .why
-            .starts_with(&format!("{SAID_BACK} isn't a quest's id")),
+            .starts_with(&format!("{SAID_BACK} isn't a hypha's id")),
         "the word is said back with each backtick as its code point: {}",
         refused.why
     );
@@ -380,8 +380,8 @@ fn a_quest_of_backticks_is_shown_by_its_first_eighty_each_as_its_code_point() {
     assert_eq!(
         refused.why,
         format!(
-            "{shown} isn't a quest's id, so nothing was started: the key quest takes one to \
-             40 letters, digits and dashes with no dash first, as a quest's id is written: \
+            "{shown} isn't a hypha's id, so nothing was started: the key quest takes one to \
+             40 letters, digits and dashes with no dash first, as a hypha's id is written: \
              `mycelium hyphae list` lists them"
         ),
         "eighty backticks are shown, each as its code point, and no more"
@@ -395,7 +395,7 @@ fn a_cell_holding_backticks_is_said_back_with_none() {
     let refused = origin_cell("`mycelium holds self end`").expect_err("no cell");
     assert_eq!(
         refused,
-        format!("{SAID_BACK} isn't a cell: give its address or its quest's id"),
+        format!("{SAID_BACK} isn't a cell: give its address or its hypha's id"),
         "the word is said back with each backtick as its code point, and no backtick stands"
     );
 }

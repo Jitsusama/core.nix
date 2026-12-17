@@ -48,11 +48,11 @@ says what crosses between machines and how clients speak to a node.
 - A head merges when its checks pass and is read where it landed; a
   finding is a row for its writer's next head and holds nothing.
   Asked of the lead before a push: a new name on the wire that the
-  node reads or says, a refusal taken away, a new line of
-  `tests/old-words-kept.txt`, and a new sentence a model or the
-  person reads. A line that says a push, a merge, a run's end or a
-  green names the lead never, and by address only a cell whose work
-  it changes.
+  node reads or says, a refusal taken away and a new line of
+  `tests/old-words-kept.txt`. Asked of the words desk before a push:
+  a new sentence a model or the person reads. A line that says a
+  push, a merge, a run's end or a green names the lead never, and by
+  address only a cell whose work it changes.
 - No row is put off to a day the person did not pass in. A known
   wrong in a landing line says «mended now in HEAD», «waits on X»,
   a need's id or «dropped».
@@ -118,9 +118,8 @@ How this repository keeps Joel's repository standard:
   so in its change, and that holds only the Macs. A Mac takes a main
   once the aarch64-darwin build is made on that Mac and its tests pass
   there.
-  `scripts/merge-gate.sh` stands before no merge here: the road a head
-  lands by is told below, where this binding says each writer merges
-  its own change. The script names the checks of this folder a merge
+  `scripts/merge-gate.sh` stands before no merge here. The script
+  names the checks of this folder a merge
   waits for (`--asks`), every Linux check but the four left for main,
   which are the release builds and their tests (`mycelium`,
   `mycelium-as-shipped`, `mycelium-needs-no-libraries`) and the tests
@@ -192,10 +191,9 @@ How this repository keeps Joel's repository standard:
   origin, which is no branch, is the newest main `--after` said yes
   at, moved by whoever builds the checks left for main, who builds
   them at each main whose merge changed a path under `mycelium/`.
-  Each writer merges its own change the moment its checks pass. No
-  train waits to fill, nobody's go is asked, and no review round runs
-  before a merge: one runs after, and what it finds is the next
-  change. Only a change to a word on the wire, or to who may do what,
+  Each writer merges its own change the moment its checks pass, and
+  nobody's go is asked. Only a change to a word on the wire, or to
+  who may do what,
   waits before it merges, for a reading of those words alone. A
   change to what the gate judges by is such a move where it could let
   more through: a looser `nix/counts.sh` or counts check, a check
@@ -324,8 +322,9 @@ How this repository keeps Joel's repository standard:
   this folder, is in a line main added under it since, a name being
   looked for in no page and counted as taken out only where no Rust
   here defines it still; and
-  `cargo check --all-targets` from this folder ends 0 on the newer
-  merge's tree.
+  `lints-as-mycelium-passes-clippy --locked`, clippy as main's
+  check asks it, ends 0 in this folder's shell on the newer merge's
+  tree.
   `MERGED_RUN_MAIN=SHA merge-net ready HEAD`, SHA the whole id of the
   main the run was made with, a commit of main's own line, reads the
   three between the first and the last and says each passed or
@@ -445,17 +444,6 @@ How this repository keeps Joel's repository standard:
   forward at once, ahead of its next change, and names the test to
   whoever builds the checks left for main, so a red there is known
   when it comes.
-  Of the tests, in `src/` or of the command as its own process, a
-  merge waits for those in `src/main.rs` and under `src/main/`,
-  `tests/sources/`,
-  `tests/written.rs`, `tests/mission_written.rs` and
-  `tests/idle_written.rs` alone, which
-  clippy's check and the pages' check run, and on 7
-  December 2026 eight
-  mains stood red on two that held a refusal's old words. Main is
-  grepped since a test it gained after the head was cut is the join
-  no head's own run shows; short runs since a test may fill in its
-  `{id}`.
 - **Linters:** clippy with pedantic and rustc's own lints, as
   `Cargo.toml` sets them; rustfmt; nixfmt, deadnix and statix; taplo;
   rumdl, as `.rumdl.toml` sets it; shellcheck with every optional check.
@@ -465,10 +453,10 @@ How this repository keeps Joel's repository standard:
   `src/store/memory.rs`; tests of the command as its own process go in
   `tests/`. A test that reads the source alone lives in
   `tests/sources/`, and one that reads the protocol's pages against
-  the crate in `tests/written.rs`, or, the first being full, in
-  `tests/mission_written.rs` where it is of a mission and in
-  `tests/idle_written.rs` where it is of the page of ending an idle
-  cell: every merge's checks run all four.
+  the crate in `tests/written.rs`, or, that being full, in
+  `tests/mission_written.rs` where it is of the socket's pages and
+  in `tests/idle_written.rs` where it is of the page of ending an
+  idle cell: every merge's checks run all four.
   A change lands its tests in `test` commits before its fix,
   and `scripts/red-first.sh origin/main HEAD`, run in the dev shell on a
   lent builder, shows each added test fails on main's code alone, or

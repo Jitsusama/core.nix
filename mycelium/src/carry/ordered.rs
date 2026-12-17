@@ -106,7 +106,7 @@ pub fn agreed(
         }
         if sessions.iter().any(|groups| !groups.contains(&group)) {
             return Err(format!(
-                "the mesh doesn't put {}'s session in {group}, as the quests' record says {}'s \
+                "the mesh doesn't put {}'s session in {group}, as the harness's list of hyphae says {}'s \
                  orchestrator is {}, so the chain isn't believed",
                 record.and_then(address_of).unwrap_or(&link.quest),
                 link.quest,
@@ -178,17 +178,17 @@ pub fn ordered_by(asker: Known, session: Known, quests: &[Value]) -> Result<Orde
     }
     if chain.is_empty() && missing.is_none() {
         return Err(format!(
-            "{quest} has no orchestrator by the quests' record, so only the person carries {}",
+            "{quest} has no orchestrator by the harness's list of hyphae, so only the person carries {}",
             session.address
         ));
     }
     let refused = format!(
-        "{} doesn't orchestrate {quest} by the quests' record, so it can't order {}'s carry",
+        "{} doesn't orchestrate {quest} by the harness's list of hyphae, so it can't order {}'s carry",
         asker.address, session.address
     );
     let could =
         (!chain.is_empty()).then(|| format!("only a session of {} could", chain.join(" or ")));
-    let unrecorded = missing.map(|address| format!("{address} has no quest's record"));
+    let unrecorded = missing.map(|address| format!("{address} has no hypha's record"));
     let said: Vec<String> = could.into_iter().chain(unrecorded).collect();
     Err(format!("{refused}: {}", said.join(", and ")))
 }
@@ -259,8 +259,8 @@ pub fn open(quest: &Value) -> bool {
 pub fn going_by<'a>(address: &str, quests: &'a [Value]) -> Result<&'a Value, String> {
     match all_going_by(address, quests).as_slice() {
         [one] => Ok(*one),
-        [] => Err(format!("no open quest goes by {address}")),
-        _ => Err(format!("more than one open quest goes by {address}")),
+        [] => Err(format!("no open hypha goes by {address}")),
+        _ => Err(format!("more than one open hypha goes by {address}")),
     }
 }
 
@@ -303,7 +303,7 @@ fn holding<'a>(session: Known, quests: &'a [Value]) -> Result<&'a Value, String>
     match holding.as_slice() {
         [one] => Ok(*one),
         [] => Err(format!(
-            "no quest's record holds {}'s session, so who orchestrates it can't be told",
+            "no hypha's record holds {}'s session, so who orchestrates it can't be told",
             session.address
         )),
         many => {
@@ -435,8 +435,8 @@ mod tests {
         assert_eq!(
             agreed(&order, known("s-weigh", "OSPHT4"), &forged, &running()),
             Err(
-                "the mesh doesn't put HARBOR's session in #orchestration/ospht4, as the quests' \
-                 record says QEST-20261115-HARBOR's orchestrator is OSPHT4, so the chain isn't \
+                "the mesh doesn't put HARBOR's session in #orchestration/ospht4, as the harness's list \
+                 of hyphae says QEST-20261115-HARBOR's orchestrator is OSPHT4, so the chain isn't \
                  believed"
                     .to_owned()
             ),
@@ -613,7 +613,7 @@ mod tests {
                 &quests()
             ),
             Err(
-                "OSPHT4 doesn't orchestrate QEST-20261109-THREAD by the quests' record, so it \
+                "OSPHT4 doesn't orchestrate QEST-20261109-THREAD by the harness's list of hyphae, so it \
                  can't order THREAD's carry: only a session of WM4KSZ could"
                     .to_owned()
             ),
@@ -626,7 +626,7 @@ mod tests {
                 &quests()
             ),
             Err(
-                "MYCELI doesn't orchestrate QEST-20261115-HARBOR by the quests' record, so it \
+                "MYCELI doesn't orchestrate QEST-20261115-HARBOR by the harness's list of hyphae, so it \
                  can't order HARBOR's carry: only a session of WCJQSG could"
                     .to_owned()
             ),
@@ -654,7 +654,7 @@ mod tests {
                 &quests()
             ),
             Err(
-                "no quest's record holds STRAY1's session, so who orchestrates it can't be told"
+                "no hypha's record holds STRAY1's session, so who orchestrates it can't be told"
                     .to_owned()
             ),
             "nor is a session no record holds carried on its own say"
@@ -685,7 +685,7 @@ mod tests {
                 &quests()
             ),
             Err(
-                "QEST-20261109-WM4KSZ has no orchestrator by the quests' record, so only the \
+                "QEST-20261109-WM4KSZ has no orchestrator by the harness's list of hyphae, so only the \
                  person carries WM4KSZ"
                     .to_owned()
             ),
@@ -715,7 +715,7 @@ mod tests {
                 known("s-threads", "THREAD"),
                 &missing
             )
-            .is_err_and(|why| why.contains("WM4KSZ has no quest's record")),
+            .is_err_and(|why| why.contains("WM4KSZ has no hypha's record")),
             "an orchestrator with no record of its own attaches nobody"
         );
     }
@@ -756,13 +756,13 @@ mod tests {
         );
         assert_eq!(
             going_by("NOBODY", &open),
-            Err("no open quest goes by NOBODY".to_owned())
+            Err("no open hypha goes by NOBODY".to_owned())
         );
         let mut twice = quests();
         twice.push(json!({"id": "QEST-20261118-WCJQSG", "sessions": []}));
         assert_eq!(
             going_by("WCJQSG", &twice),
-            Err("more than one open quest goes by WCJQSG".to_owned()),
+            Err("more than one open hypha goes by WCJQSG".to_owned()),
             "an address two open quests go by heads neither"
         );
         let mut renamed = quests();

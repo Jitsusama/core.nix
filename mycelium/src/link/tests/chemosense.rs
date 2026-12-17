@@ -6,7 +6,9 @@
 //! one asked meanwhile waiting its turn, and leaves a quest its turn,
 //! and says no word asked in its log, and why it refused one. A
 //! worker beside this one whose link proved its name is answered as
-//! a worker of its own is, since their maker may be asleep.
+//! a worker of its own is, since their maker may be asleep. Any
+//! other machine a link proves is answered too, of the quests whose
+//! README names this machine's realm and of no other.
 
 // The session that asks, its hold, and what skiff's node says of that
 // hold are those a quest is asked for, since one judge reads both.
@@ -271,8 +273,8 @@ async fn who_asks_a_chemosense_is_judged_before_this_machines_node_hears_of_it()
                   ask names no hold";
     let untaken = "skiff takes no word of tern's of the hold a session runs in over this link, \
                    so it answers it no chemosense";
-    let not_made = "skiff answers a chemosense only for its workers, the machines it made and \
-                    the workers beside it, and tern is none of them";
+    let not_made = "skiff answers tern a chemosense only over a link it proves, for a hold the \
+                    ask names: ask from a session its node holds";
     let longest = not_made.len() + 2 * 63 - "skiff".len() - "tern".len();
     assert!(
         longest < 240,
@@ -307,6 +309,88 @@ async fn who_asks_a_chemosense_is_judged_before_this_machines_node_hears_of_it()
         (Err(unheld.to_owned()), Vec::new()),
         "a worker beside it whose ask names no hold proves no session either"
     );
+    let mut skiff = keyed(LASTING, YES).await;
+    assert_eq!(
+        skiff.answers(1, sought(1, &words, 5, &json!({}))).await,
+        (Err(unheld.to_owned()), Vec::new()),
+        "a machine its link proved alone whose ask names no hold proves no session either"
+    );
+}
+
+/// Skiff as a lasting machine, which tern, linked by its own key, is
+/// no worker beside: an end skiff's link proves alone.
+const LASTING: Stood = Stood {
+    declares: Some(false),
+    ..A_MADE
+};
+
+// A session at home or on a laptop lacks context a worker alone
+// keeps, and a worker's session what a lasting machine keeps. Only
+// machines of one realm link, and the realm bounds a read: an end a
+// link proves alone is answered for a hold its ask names. Skiff gave
+// it nothing, so no word shows a quest to be the realm's but the
+// quest's own, and skiff's node is asked of those alone.
+#[tokio::test]
+async fn a_machine_its_link_proves_alone_is_answered_of_the_quests_that_name_this_realm() {
+    let mut skiff = keyed(LASTING, YES).await;
+    let before = crate::lines::said().len();
+
+    let asked = sought(1, &["night", "repack"], 5, &runs());
+    let (answer, heard) = skiff.answers(1, asked).await;
+
+    assert_eq!(
+        answer,
+        skiff_said(&of_its_records()),
+        "the node's own answer, under the name the link knows skiff by"
+    );
+    assert_eq!(
+        heard,
+        [
+            json!({"ReadsAsHere": {"machine": "tern", "held": HELD, "session": SESSION}}),
+            json!({"Chemosense": {"words": ["night", "repack"], "most": 5, "of_realm": true}}),
+        ],
+        "the node is asked of the hold, and then of the quests that name its realm alone"
+    );
+    let line = format!(
+        "mycelium: tern asked skiff a chemosense of 2 words, for {BY:?}, which its node \
+         answered, naming {OURS}"
+    );
+    assert_eq!(
+        said_since(before),
+        [line],
+        "the log says it as any answered"
+    );
+}
+
+// Which quests an end is answered of is skiff's to say by how that
+// end stands, and no word of the ask's: a worker of skiff's whose
+// frame says the key is asked for as any worker, and a machine
+// proved alone whose frame says it false is held to the realm's.
+#[tokio::test]
+async fn what_a_frame_says_of_the_realm_changes_nothing_of_which_quests_its_end_is_answered() {
+    let said = |of_realm: bool| {
+        let asked = json!({"words": ["night"], "most": 5, "of_realm": of_realm});
+        let frame = json!({"ask": 1, "asked": asked, "by": BY, "held": HELD, "session": SESSION});
+        serde_json::from_value::<Frame>(json!({"Chemosense": frame}))
+    };
+    let (narrowed, widened) = (said(true), said(false));
+    assert!(
+        narrowed.is_ok() && widened.is_ok(),
+        "a frame that says the key is one this end reads: {narrowed:?}, {widened:?}"
+    );
+    let plain = json!({"Chemosense": {"words": ["night"], "most": 5}});
+    let bounded = json!({"Chemosense": {"words": ["night"], "most": 5, "of_realm": true}});
+
+    let mut worker = Home::linked().await;
+    let (_, of_a_worker) = worker.answers(1, narrowed.expect("a frame")).await;
+    let mut proved = keyed(LASTING, YES).await;
+    let (_, of_one_proved) = proved.answers(1, widened.expect("a frame")).await;
+
+    assert_eq!(
+        (of_a_worker.last(), of_one_proved.last()),
+        (Some(&plain), Some(&bounded)),
+        "a worker is asked for of every quest, an end proved alone of the realm's"
+    );
 }
 
 #[tokio::test]
@@ -317,7 +401,8 @@ async fn a_hold_this_machines_book_doesnt_read_as_here_is_answered_no_chemosense
         waits: None,
     };
     let booked = Home::over(Tern::Booked, node, true).await;
-    for mut home in [booked, beside(STRICT).await] {
+    let proved = keyed(LASTING, STRICT).await;
+    for mut home in [booked, beside(STRICT).await, proved] {
         let before = crate::lines::said().len();
 
         let asked = sought(1, &["night", "repack"], 5, &runs());
@@ -345,6 +430,11 @@ async fn a_hold_this_machines_book_doesnt_read_as_here_is_answered_no_chemosense
 /// of its own and reads a chemosense's answer: skiff's node says
 /// `reads` of any hold and [`of_its_records`] to a chemosense.
 async fn beside(reads: &'static str) -> Home {
+    keyed(A_MADE, reads).await
+}
+
+/// Skiff as `stood`, linked by tern as [`beside`] says.
+async fn keyed(stood: Stood, reads: &'static str) -> Home {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let kept = dir.path().join("skiff");
     let here = quests_given_to_tern(&kept, &[OURS]);
@@ -352,7 +442,7 @@ async fn beside(reads: &'static str) -> Home {
     let mut hello = serde_json::to_value(&opening[0]).expect("tern's hello");
     hello["Hello"]["chemosense"] = json!(true);
     opening[0] = serde_json::from_value(hello).expect("a hello");
-    let (_, lines, writing, _) = skiff_linked_by_tern(&kept, here, A_MADE, &opening).await;
+    let (_, lines, writing, _) = skiff_linked_by_tern(&kept, here, stood, &opening).await;
     // Skiff's node answers as it is told to here, and tells of each
     // ask: it listens where the node that link was made with did.
     std::fs::remove_file(kept.join("node.sock")).expect("the first node's socket gone");

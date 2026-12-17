@@ -1,0 +1,47 @@
+# Bring the Margin Puppy From Pose to Pose on His Visit: pull request 12362 of this repository, as a session is asked for it.
+from = "Pull request 12362 of Jitsusama/core.nix, merged as 04736204f9; a session starts at its parent."
+scenario = "change"
+private = false
+ask = '''
+You are working in a checkout of the core.nix repository at {{TREE}}, on the branch `task`. The change is in `modules/margin-cat/` (the cat that lives in the desktop's margin: JavaScript read by QML, her drawings in `modules/theme/`). Her cases run as one flake check: from the checkout, `ROOM_PLACE=here nix build --no-link -L "path:$PWD#checks.x86_64-linux.<check>"` builds it in about two minutes and sees uncommitted files. The check that runs this change's cases is: `the-margin-cat-sits-above-its-column`.
+
+Make the change described below. It is described as its pull request describes it: the problem, then the behaviour wanted.
+
+# Bring the Margin Puppy From Pose to Pose on His Visit
+
+## Problem
+
+Joel asked on 15 December for "more attention on the dog", and on 14 December that things "don't ever just pop into view, I want them to be brought in". When the puppy visits the cat, each of his poses was one drawing held and then swapped for the next. He stood, held one bow for most of a second, was sitting one frame later, sat frozen for over a second while she hopped and looked at him, then faced the other way in mid-trot.
+
+## Solution
+
+Each of the cat's beats now gives the puppy a short run of drawings rather than one, so he is carried from each pose into the next. The cat's own beats keep their names and lengths, except her last, which is 240 ms longer while he stands and turns.
+
+- As she eyes him, he goes down through two crouching drawings into the play bow and wags in it, the tail swinging about four times a second.
+- As she crouches to hop, he comes up through a stand and sits side on.
+- While she is in the air he looks up after her, and sits again as she lands.
+- As she flicks an ear, he wags where he sits.
+- As she watches him go, he stands, turns about in a drawing of its own shown facing each way, and only then trots off, not moving a cell until he trots.
+
+By her no drawing of his is held a third of a second, and none under two frames at 60 Hz. Wags share their beat's time evenly among whole swings, so none is cut short.
+
+## Rules for This Task
+
+- Work only in this checkout. Do not fetch, pull or clone, do not read any other copy of this repository, and do not look the change up on GitHub.
+- The change's tests are already written and lie in this checkout, uncommitted: `modules/margin-cat/tests/margin-cat-puppy.qml`. They fail or do not build now. Make them pass without changing them, and keep every test that passes now passing.
+- When the change is done, commit it on the current branch. Do not push.
+- No one is there to answer a question: decide what you must, and finish.
+'''
+
+# The change as it was merged, read beside the sessions' own; sessions of Anthropic's models wrote it.
+[real]
+piece = "merged.diff"
+maker = "anthropic"
+
+[tree]
+prepare = "../../scripts/prepare_change.py"
+
+[tests]
+score = "../../scripts/score_change.py"
+expect = "expect.json"
+minutes = 90.0

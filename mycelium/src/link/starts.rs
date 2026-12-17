@@ -24,7 +24,7 @@ use crate::hold::end::Asker;
 use crate::lend::{Lend, Lent};
 use crate::link::at_rest::AtRest;
 use crate::link::dial::{Dial, Ssh};
-pub use crate::link::hyphae::reader::{AskedFor, Reader};
+pub use crate::link::hyphae::reader::{AskedFor, NONE_HELD, Reader};
 use crate::link::node_away::no_node_there;
 use crate::placement::Need;
 use crate::run::fed::Pieces;
@@ -38,6 +38,7 @@ use crate::wire::{
 
 pub mod chemosense;
 mod run_asked;
+mod steer_asked;
 
 /// How long a run, a lend, a steer or a session's entries asked of
 /// another machine have to be answered.
@@ -817,13 +818,6 @@ impl Asks {
         Ok(said)
     }
 
-    /// Asks `machine` to put `steer` into its session's inbox, through the
-    /// link reaching it, answering as that end does, or why no answer came.
-    pub async fn steer(&self, machine: &str, steer: Steer) -> Reply {
-        self.send(machine, Asked::Steer(steer), Some(ANSWERED_WITHIN))
-            .await?
-    }
-
     /// Asks `machine` to update itself to its configuration's main,
     /// through the link reaching it, answering how that ended. An update
     /// takes minutes, so the answer is waited on for as long as the link
@@ -1223,14 +1217,14 @@ const NO_ONE_COPY: &str = "no link that alone says its machine keeps copies of t
 fn hypha_said(machine: &str, (quest, document): (&str, Option<&str>), said: Reply) -> Reply {
     match said {
         Ok(Response::Hypha(answer)) => {
-            let named = answer.record.get("id").and_then(|id| id.as_str());
+            let named = crate::link::hyphae::tagged::id_answered(quest, &answer.record).is_some();
             // A cell's view is of no quest, so it is its own
             // answer only beside no record.
             let of_cells = match document.and_then(View::named) {
                 Some(view @ (View::Cell | View::Cells)) => Some(view.answers(&answer)),
                 Some(View::Open) | None => None,
             };
-            let asked = named == Some(quest) && document.is_some() == answer.document.is_some();
+            let asked = named && document.is_some() == answer.document.is_some();
             match of_cells {
                 Some(true) => Ok(Response::Hypha(answer)),
                 Some(false) => Err(format!(
@@ -1238,12 +1232,12 @@ fn hypha_said(machine: &str, (quest, document): (&str, Option<&str>), said: Repl
                 )),
                 None if asked => Ok(Response::Hypha(answer)),
                 None => Err(format!(
-                    "{machine} answered another quest or document than was asked"
+                    "{machine} answered another hypha or document than was asked"
                 )),
             }
         }
         Ok(_) => Err(format!(
-            "{machine} answered a quest's ask as no quest is answered"
+            "{machine} answered a hypha's ask as no hypha is answered"
         )),
         Err(why) => Err(why),
     }
