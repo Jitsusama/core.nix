@@ -15538,6 +15538,7 @@ mod tests {
     mod laid_before;
     mod made_here;
     mod made_here_aside;
+    mod own_word_record;
     mod passed_by;
     mod passed_by_no_longer;
     mod readme_refused;
