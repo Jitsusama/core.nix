@@ -63,6 +63,99 @@ fn gives(asked: &Arc<Mutex<Vec<Start>>>) -> Value {
     said["asked"]["gives"].clone()
 }
 
+#[tokio::test]
+async fn a_lane_of_its_askers_quest_on_a_machine_beside_gives_that_machine_the_quest_first() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (skiff, _given, _book) = skiff_beside_machines(dir.path());
+    quest_reads(&skiff, WORKED);
+    let tern = skiff.asks.starting_as("tern", "7e7e7e7e");
+    let before = crate::lines::said().len();
+    let sprouted = sprouts(&skiff, lane_on("tern", Some(WORKED))).await;
+    let sprouted = sprouted.expect("it sprouts on tern");
+    assert_eq!(sprouted.machine, "tern", "where tern says it began");
+    assert_eq!(
+        gives(&tern),
+        json!(WORKED),
+        "the start says which quest skiff gives tern on its own word"
+    );
+    assert!(
+        places_of(&skiff).given_to_write("tern", WORKED),
+        "and tern is given it to write, so what the lane writes of it comes back"
+    );
+    let gave = "sprout: skiff gives tern QEST-20261106-KP0L6A to write on its own word, for the \
+                lane 4UHC5Q sprouts there";
+    let said = crate::lines::said();
+    assert!(
+        said[before..].iter().any(|line| line == gave),
+        "the log says on whose word it was given: {:?}",
+        &said[before..]
+    );
+}
+
+// Tern's end refuses before it hands its node anything, in the words
+// that promise nothing started. A gift this sprout made is then
+// nobody's to write under, so it is taken back; one that stood
+// before, a person's or a carry's, is left as it stood.
+#[tokio::test]
+async fn a_lane_the_machine_beside_starts_nothing_of_is_refused_and_its_own_gift_taken_back() {
+    let refused = "nothing started: tern starts no lane of QEST-20261106-KP0L6A for skiff, \
+                   since it keeps no word of the machine that made it that skiff was given it";
+    let told = "skiff began no lane: tern didn't take QEST-20261106-KP0L6A on this machine's \
+                word, so no session there could load it; sprout it on skiff by name";
+    for stood in [false, true] {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (skiff, _given, _book) = skiff_beside_machines(dir.path());
+        quest_reads(&skiff, WORKED);
+        let places = places_of(&skiff);
+        if stood {
+            places.offer(WORKED, &[]).expect("shared with its links");
+            (places.give_to_write("tern", WORKED)).expect("given by a person");
+        }
+        let tern = skiff.asks.refusing_starts_as("tern", refused);
+        let came = sprouts(&skiff, lane_on("tern", Some(WORKED))).await;
+        assert_eq!(
+            came.expect_err("tern started nothing"),
+            told,
+            "its asker is told a lane that works, a gift standing before: {stood}"
+        );
+        assert_eq!(gives(&tern), json!(WORKED), "tern was asked, told the gift");
+        assert_eq!(
+            places.given_to_write("tern", WORKED),
+            stood,
+            "only the gift this sprout made is taken back: {stood}"
+        );
+    }
+    // As long as a worker machine's name runs: 34 characters.
+    let longest = "m".repeat(34);
+    let real = told.replace("skiff", &longest).replace("tern", &longest);
+    assert!(
+        real.chars().count() < 240,
+        "in under 240 characters between machines named as these are"
+    );
+}
+
+// A refusal that doesn't say nothing started may be of a lane that
+// began, and a session there writes the quest: the gift stands.
+#[tokio::test]
+async fn a_lane_refused_in_other_words_leaves_what_its_sprout_gave() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (skiff, _given, _book) = skiff_beside_machines(dir.path());
+    quest_reads(&skiff, WORKED);
+    let refused = "tern's node answered: it holds as many sessions as it may";
+    let tern = skiff.asks.refusing_starts_as("tern", refused);
+    let came = sprouts(&skiff, lane_on("tern", Some(WORKED))).await;
+    assert_eq!(
+        came.expect_err("tern began nothing it says"),
+        refused,
+        "its asker is told tern's words"
+    );
+    assert_eq!(gives(&tern), json!(WORKED), "tern was asked, told the gift");
+    assert!(
+        places_of(&skiff).given_to_write("tern", WORKED),
+        "and what the sprout gave stands"
+    );
+}
+
 /// What stands on skiff before its session sprouts.
 type Laid<'a> = &'a dyn Fn(&Shared<Memory>);
 

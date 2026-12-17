@@ -139,6 +139,28 @@ fn a_start_that_says_who_asked_alone_is_not_kept_by_the_node_that_counted_it() {
 /// A quest's id, as a node says the one it gives.
 const GIVEN: &str = "QEST-20261124-SKIFF1";
 
+// A worker machine's node that gives the machine beside it the quest
+// a lane works says which among who asked the start, so the end of
+// the link there can keep that it holds the quest on that word.
+#[test]
+fn a_start_says_which_quest_its_node_gives_and_writes_it_back() {
+    let said = format!(r#","asker":"s-osprey-01","gives":"{GIVEN}""#);
+    let written = written_of(&asked_by_osprey(&said));
+    assert_eq!(
+        written.get("gives"),
+        Some(&json!(GIVEN)),
+        "wanted the quest given written back as it was read: {written}"
+    );
+    assert_eq!(
+        (written.get("by"), written.get("asker")),
+        (
+            Some(&json!({"cell": "OSPREY"})),
+            Some(&json!("s-osprey-01"))
+        ),
+        "wanted who asked and which session to stand beside it: {written}"
+    );
+}
+
 // A quest given that is no quest's id, or said twice, costs a start
 // that word alone, and the person's own ask gives none: only a
 // machine's node says it, of a cell's lane.

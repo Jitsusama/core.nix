@@ -24,6 +24,11 @@ use super::*;
 /// [`CARRIED`].
 const UNHELD: SessionOwn<'static> = SessionOwn::UNSAID;
 
+/// What skiff answers tern of a lane of [`CARRIED`] it starts none
+/// of, whatever it keeps.
+const UNGIVEN: &str = "nothing started: skiff starts no lane of QEST-20261124-SKIFF1 for tern, \
+                       since it keeps no word of the machine that made it that tern was given it";
+
 /// The lane a session on tern sprouts on skiff, asked started under
 /// `ask`, as tern's node sends it: asked by a cell, and saying the
 /// quest tern gives skiff on its own word where `gives` names one.
@@ -66,6 +71,133 @@ fn held_on_terns_word(skiff: &Places) {
     let mark = word_of(skiff, "tern", CARRIED);
     std::fs::create_dir_all(mark.parent().expect("the pair's folder")).expect("made");
     std::fs::write(mark, "").expect("its mark");
+}
+
+#[tokio::test]
+async fn a_lane_that_says_its_quest_given_is_let_on_the_asking_machines_word_and_marked_so() {
+    let before = crate::lines::said().len();
+    let asked = vec![lane(1, Some(CARRIED))];
+    let (answers, handed, (_dir, skiff)) = asked_by_tern(UNHELD, |_| {}, asked).await;
+    assert!(
+        answers.len() == 1 && answers.iter().all(began),
+        "skiff's node starts it, kestrel having said nothing of tern: {answers:?}"
+    );
+    assert!(handed_once(&handed), "handed on once: {handed:?}");
+    assert!(
+        word_of(&skiff, "tern", CARRIED).is_file(),
+        "skiff keeps, in a mark of its own, that it holds the quest on tern's word, so its \
+         record crosses"
+    );
+    assert!(
+        !skiff.takes_carry("tern", CARRIED).expect("its mark"),
+        "and marks no handover as taken from tern, since a lane brings none"
+    );
+    let let_in = "sprout: let tern, a worker machine beside this one, ask a lane of \
+                  QEST-20261124-SKIFF1, which this machine holds on tern's own word";
+    let said = crate::lines::said();
+    assert!(
+        said[before..].iter().any(|line| line == let_in),
+        "the log says whose word let it: {:?}",
+        &said[before..]
+    );
+}
+
+#[tokio::test]
+async fn a_lane_given_past_the_counts_a_machine_holds_on_words_starts_nothing() {
+    let one = "this machine holds 32 hyphae on tern's own word, as many as it holds on one \
+               machine's";
+    let all = "this machine holds 64 hyphae on the words of machines beside it, as many as it \
+               holds so";
+    for (tern, wren, heron, full) in [
+        (31, 0, 0, None),
+        (32, 0, 0, Some(one)),
+        (31, 32, 0, None),
+        (31, 32, 1, Some(all)),
+    ] {
+        let laid = |skiff: &Places| {
+            holds_on_word(skiff, "tern", tern);
+            holds_on_word(skiff, "wren", wren);
+            holds_on_word(skiff, "heron", heron);
+        };
+        let before = crate::lines::said().len();
+        let asked = vec![lane(1, Some(CARRIED))];
+        let (answers, handed, (_dir, skiff)) = asked_by_tern(UNHELD, laid, asked).await;
+        let marked = word_of(&skiff, "tern", CARRIED).is_file();
+        let Some(full) = full else {
+            assert!(
+                answers.iter().all(began) && handed.len() == 1 && marked,
+                "under both counts it is let: {tern} {wren} {heron} {answers:?}"
+            );
+            continue;
+        };
+        assert_eq!(
+            answers,
+            vec![Err(UNGIVEN.to_owned())],
+            "at a count it is refused, in the words tern is told whatever skiff keeps"
+        );
+        assert!(
+            handed.is_empty() && !marked,
+            "with nothing started or marked: {handed:?}"
+        );
+        let refuses = |line: &String| {
+            line.starts_with("sprout: refused a lane of QEST-20261124-SKIFF1 that tern, ")
+                && line.ends_with(&format!(": {full}"))
+        };
+        let said = crate::lines::said();
+        assert!(
+            said[before..].iter().any(refuses),
+            "and the log alone says which count: {:?}",
+            &said[before..]
+        );
+    }
+    assert!(UNGIVEN.chars().count() < 240, "in under 240 characters");
+}
+
+/// What lays some of a quest on skiff before tern asks.
+type Laid<'a> = &'a dyn Fn(&Places);
+
+// Only a quest skiff holds nothing of comes on tern's own word: one
+// it holds any of without sharing it in its own right, one a person
+// took back from tern here, and any quest where skiff keeps no
+// machine as having made it, start no lane, and tern is told the
+// same words for each.
+#[tokio::test]
+async fn a_lane_given_of_a_quest_a_machine_holds_some_of_or_took_back_starts_nothing() {
+    let held = |own: Own| SessionOwn { own, ..UNHELD };
+    let took = |took: Took| SessionOwn { took, ..UNHELD };
+    let folder = |path: PathBuf| std::fs::create_dir_all(path).expect("a folder laid");
+    let nothing = |_: &Places| {};
+    let record = |skiff: &Places| folder(skiff.quests.join(CARRIED));
+    let scratch = |skiff: &Places| folder(skiff.scratch.join(CARRIED));
+    let beside = |skiff: &Places| folder(skiff.state.join("siblings/wren").join(CARRIED));
+    let unmade = |skiff: &Places| {
+        std::fs::remove_file(skiff.state.join("made-by")).expect("no maker kept");
+    };
+    let cases: [(SessionOwn<'_>, Laid<'_>); 10] = [
+        (held(Own::Stopped), &nothing),
+        (held(Own::Marked), &nothing),
+        (held(Own::Above), &nothing),
+        (held(Own::Spoilt), &nothing),
+        (UNHELD, &record),
+        (UNHELD, &scratch),
+        (UNHELD, &beside),
+        (took(Took::Unmarked), &nothing),
+        (took(Took::Back), &nothing),
+        (UNHELD, &unmade),
+    ];
+    for (nth, (own, laid)) in cases.into_iter().enumerate() {
+        let asked = vec![lane(1, Some(CARRIED))];
+        let (answers, handed, (_dir, skiff)) = asked_by_tern(own, laid, asked).await;
+        assert_eq!(
+            answers,
+            vec![Err(UNGIVEN.to_owned())],
+            "case {nth} is refused in the one sentence: {own:?}"
+        );
+        assert!(
+            handed.is_empty() && !word_of(&skiff, "tern", CARRIED).exists(),
+            "case {nth} starts nothing and marks nothing: {handed:?}"
+        );
+    }
 }
 
 // A quest held on tern's word already is let on it again, whatever
