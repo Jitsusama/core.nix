@@ -331,16 +331,15 @@ impl Said {
     }
 
     /// Keeps `dones`, each done of his that stands on one of these
-    /// to-dos, beside its to-do. None is kept yet.
+    /// to-dos, beside its to-do, so it holds through the daemon starting
+    /// again (kept.rs).
     pub fn answered(&mut self, dones: &[Answered]) {
-        let _ = (&self.kept.news, dones);
+        self.kept.answered(dones);
     }
 
-    /// Each done of his kept from before the daemon started. None is
-    /// kept yet.
+    /// Each done of his kept from before the daemon started.
     pub fn dones(&self) -> Vec<Answered> {
-        let _ = &self.kept.news;
-        Vec::new()
+        self.kept.dones()
     }
 
     /// What there is to tell the journal since this was last asked: a

@@ -85,14 +85,17 @@ onLinux {
   # says, a key the folder says left the folder's, one said twice heard
   # from the session that still runs, each kept in a file of this
   # account's alone while no session is heard saying it, its owner told
-  # as ended or unheard, gone only once its own session, running with
-  # its hypha loaded, has twice said its to-dos without it, told still
-  # by a daemon started where its session is gone, with his done on it
-  # resting until that session says it again, nothing read back from
-  # that file naming a check or a file to look for, no more than 256
-  # kept that no session says, and the journal told of each that is
-  # listed, kept, said again and gone by its id, quest and address
-  # alone.
+  # as ended, as unheard, or as it was where its session is heard in no
+  # state to say it, gone only once its own session, running with its
+  # hypha loaded, has twice said its to-dos without it, or said them
+  # without it once and then ended, parked or was heard no more, told
+  # still by a daemon started where its session is gone, his done on
+  # it kept beside it and told from the first by a daemon started
+  # after, resting only for a session that has ended and handed to one
+  # that says that saying as its own, nothing read back from that file
+  # naming a check or a file to look for, no more than 256 kept that no
+  # session says, and the journal told of each that is listed, kept,
+  # said again and gone by its id, its hypha's and its address alone.
   to-do-clears-each-to-do-by-itself = pkgs.callPackage ./package.nix { };
   # clippy finds nothing in the to-do daemon, its tests included.
   to-do-passes-clippy = passesClippy "to-do-passes-clippy" (pkgs.callPackage ./package.nix { });

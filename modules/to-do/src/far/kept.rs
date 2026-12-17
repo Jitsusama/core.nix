@@ -10,18 +10,33 @@
 //! left his list the moment its session went, with nothing said and
 //! nothing done about it. So each one laid is written here as it was
 //! last said, and one no session says now is laid from here, its owner
-//! marked `ended` where its session's record reads so and `unheard`
-//! otherwise.
+//! marked `ended` where its session's record reads so, `unheard` where
+//! the node holds no record of that session or says it out of reach,
+//! and not at all where that session is heard and in reach but in no
+//! state to say it (parked, another hypha loaded, as many said as a
+//! presence holds).
 //!
 //! Only the session that said a to-do takes it back: the one of its
 //! owner's name and address, heard running and in reach with that
 //! to-do's hypha loaded, saying fewer than a presence holds, that says
-//! its to-dos without it in two changes running. One change is not
-//! enough: a session says none in the moment it starts, before it has
-//! read what it keeps. An answer that says the records whole is what
-//! the node holds, heard lately or not, and counts for nothing. One a
-//! session says that is left out for the many said in all is said
-//! still: it is kept, unlisted, and nothing is made of its absence.
+//! its to-dos without it. While it goes on running, one such saying is
+//! not enough: a session says none in the moment it starts, before it
+//! has read what it keeps, so the to-do leaves at the second running.
+//! But a session that settles its to-do and then ends, parks or is
+//! heard no more says nothing twice: one saying without the to-do,
+//! followed by anything but that to-do said again, is its taking back
+//! (DM2UB0 74f5e5e7), or the row of every session that closes behind
+//! its last to-do would stand for good. An answer that says the
+//! records whole is what the node holds, heard lately or not, and is
+//! no saying. One a session says that is left out for the many said in
+//! all is said still: it is kept, unlisted, and nothing is made of its
+//! absence.
+//!
+//! His done on one is kept beside it ([`Book::answered`]) and given
+//! back to acts.rs as the daemon starts ([`Book::dones`]), so a row he
+//! answered stays answered through every start, whether or not its
+//! session is ever heard again: the to-do then stands in the file as
+//! answered, and owed its session where it hasn't been handed over.
 //!
 //! What is kept is this machine's alone, in a file only its account
 //! reads, outside the folders a session's sandbox is given. It is held
@@ -51,6 +66,7 @@ use std::path::{Path, PathBuf};
 use serde_json::{Map, Value, json};
 
 use super::{MOST, MOST_IN_ALL, NAME_MOST, Sayer, ended, laid, loaded, names, shaped, text_at};
+use crate::acts::{Answered, sayer};
 use crate::todo::ToDo;
 
 /// The most to-dos kept that no session says.
@@ -68,6 +84,10 @@ const LINES_MOST: usize = 512;
 /// The most letters of an id or a quest the journal is told.
 const PLAIN_MOST: usize = 64;
 
+/// The most bytes of the words a done kept was given on, well past
+/// what a to-do within far.rs's bounds says.
+const SAID_MOST: usize = 16 << 10;
+
 /// The most bytes read of the file, well past what the most kept hold.
 const FILE_MOST: u64 = 8 << 20;
 
@@ -81,6 +101,19 @@ struct Kept {
     /// How many changes running its own session has said its to-dos
     /// without it.
     without: u8,
+    /// His done on it, where he gave one that still stands.
+    done: Option<Answered>,
+}
+
+/// Why a to-do kept leaves the list.
+enum Left {
+    /// Its own session said its to-dos without it twice running.
+    Twice,
+    /// Its own session said its to-dos without it and then ended.
+    ThenEnded,
+    /// Its own session said its to-dos without it and says them no
+    /// more.
+    ThenQuiet,
 }
 
 /// What the sessions' watch holds as the to-dos are weighed.
@@ -103,8 +136,22 @@ enum Stands<'a> {
     Without(&'a str),
     /// Its own session has ended.
     Ended,
-    /// Its own session isn't heard in a state to say whether it waits.
+    /// Its own session is heard and in reach, but in no state to say
+    /// whether it waits, and why.
+    Silent(Quiet),
+    /// The node holds no record of its own session, or says it out of
+    /// reach.
     Unheard,
+}
+
+/// Why a session heard and in reach says nothing of a to-do of its own.
+enum Quiet {
+    /// It is parked.
+    Parked,
+    /// It has another hypha loaded than the to-do's.
+    Elsewhere,
+    /// It says as many to-dos as a presence holds, and may hold more.
+    Full,
 }
 
 /// Every to-do kept, by key.
@@ -179,9 +226,117 @@ impl Book {
     /// by key. One whose own session says its to-dos without it twice
     /// running leaves.
     pub fn weighed(&mut self, said: Vec<ToDo>, heard: &Heard<'_>) -> Vec<ToDo> {
-        let mut news = Vec::new();
+        let mut news = self.taken(&said);
         let now: BTreeSet<String> = said.iter().map(|todo| todo.key.clone()).collect();
-        for todo in &said {
+        let mut listed = said;
+        let mut left = Vec::new();
+        self.awaited.clear();
+        for (key, kept) in &mut self.kept {
+            if now.contains(key) {
+                continue;
+            }
+            // One left out for how many are said is said still.
+            if heard.unlisted.contains(key) {
+                kept.without = 0;
+                continue;
+            }
+            // Until the node has said its sessions, nothing is known of
+            // any: each stands as kept, and nothing is made of it.
+            if !heard.whole {
+                listed.extend(relaid(&kept.item, Some("unheard")));
+                continue;
+            }
+            let stands = stands(&kept.item, heard.sessions);
+            let (state, why) = match stands {
+                Stands::Without(session) => {
+                    if heard.spoke.contains(session) {
+                        kept.without = kept.without.saturating_add(1);
+                    }
+                    if kept.without >= SAID_WITHOUT {
+                        left.push((key.clone(), Left::Twice));
+                        continue;
+                    }
+                    self.awaited.insert(session.to_owned());
+                    listed.extend(relaid(&kept.item, None));
+                    continue;
+                }
+                // One saying without it, and then no more of its
+                // to-dos: that saying was its taking back.
+                Stands::Ended if kept.without > 0 => {
+                    left.push((key.clone(), Left::ThenEnded));
+                    continue;
+                }
+                Stands::Silent(_) | Stands::Unheard if kept.without > 0 => {
+                    left.push((key.clone(), Left::ThenQuiet));
+                    continue;
+                }
+                Stands::Ended => (Some("ended"), "has ended"),
+                Stands::Silent(Quiet::Parked) => {
+                    (None, "is parked, so nothing says whether it still waits")
+                }
+                Stands::Silent(Quiet::Elsewhere) => (
+                    None,
+                    "extends another hypha now, so nothing says whether it still waits",
+                ),
+                Stands::Silent(Quiet::Full) => (
+                    None,
+                    "says as many to-dos as one saying holds, 16, so nothing says whether it \
+                     still waits",
+                ),
+                Stands::Unheard => (
+                    Some("unheard"),
+                    "isn't heard, so nothing says whether it still waits",
+                ),
+            };
+            if kept.unsaid.is_none() {
+                self.turn += 1;
+                kept.unsaid = Some(self.turn);
+                news.push(format!(
+                    "{} is kept on the list: {}, which said it, {why}",
+                    to_do(&kept.item),
+                    session(&kept.item),
+                ));
+            }
+            listed.extend(relaid(&kept.item, state));
+        }
+        news.extend(self.gone(left));
+        let over = self.over();
+        listed.retain(|todo| !over.contains(&todo.key));
+        listed.sort_by(|one, other| one.key.cmp(&other.key));
+        self.tell(news);
+        self.write();
+        listed
+    }
+
+    /// Takes out each to-do that `left`, and gives what the journal is
+    /// told of each: which it was, whose, and why it went.
+    fn gone(&mut self, left: Vec<(String, Left)>) -> Vec<String> {
+        let mut news = Vec::new();
+        for (key, why) in left {
+            let Some(kept) = self.kept.remove(&key) else {
+                continue;
+            };
+            let why = match why {
+                Left::Twice => {
+                    "runs with its hypha loaded and has twice said its to-dos without it"
+                }
+                Left::ThenEnded => "said its to-dos without it and has ended since",
+                Left::ThenQuiet => "said its to-dos without it and isn't heard saying them since",
+            };
+            news.push(format!(
+                "{} left the list: {}, which said it, {why}",
+                to_do(&kept.item),
+                session(&kept.item),
+            ));
+        }
+        news
+    }
+
+    /// Keeps each to-do `said` now as it is said, and gives what the
+    /// journal is told of each first listed and each said again.
+    fn taken(&mut self, said: &[ToDo]) -> Vec<String> {
+        let mut news = Vec::new();
+        for todo in said {
             let mut item = todo.item.clone();
             if let Some(owner) = item.get_mut("owner").and_then(Value::as_object_mut) {
                 owner.remove("state");
@@ -206,79 +361,12 @@ impl Book {
                     item,
                     unsaid: None,
                     without: 0,
+                    done: None,
                 };
                 self.kept.insert(todo.key.clone(), kept);
             }
         }
-        let mut listed = said;
-        let mut left = Vec::new();
-        self.awaited.clear();
-        for (key, kept) in &mut self.kept {
-            if now.contains(key) {
-                continue;
-            }
-            // One left out for how many are said is said still.
-            if heard.unlisted.contains(key) {
-                kept.without = 0;
-                continue;
-            }
-            // Until the node has said its sessions, nothing is known of
-            // any: each stands as kept, and nothing is made of it.
-            if !heard.whole {
-                listed.extend(relaid(&kept.item, Some("unheard")));
-                continue;
-            }
-            let stands = stands(&kept.item, heard.sessions);
-            let state = match stands {
-                Stands::Without(session) => {
-                    if heard.spoke.contains(session) {
-                        kept.without = kept.without.saturating_add(1);
-                    }
-                    if kept.without >= SAID_WITHOUT {
-                        left.push(key.clone());
-                        continue;
-                    }
-                    self.awaited.insert(session.to_owned());
-                    kept.unsaid.map(|_| "unheard")
-                }
-                Stands::Ended | Stands::Unheard => {
-                    kept.without = 0;
-                    let ended = matches!(stands, Stands::Ended);
-                    if kept.unsaid.is_none() {
-                        self.turn += 1;
-                        kept.unsaid = Some(self.turn);
-                        news.push(format!(
-                            "{} is kept on the list: {}, which said it, {}",
-                            to_do(&kept.item),
-                            session(&kept.item),
-                            if ended {
-                                "has ended"
-                            } else {
-                                "isn't heard, so nothing says whether it still waits"
-                            }
-                        ));
-                    }
-                    Some(if ended { "ended" } else { "unheard" })
-                }
-            };
-            listed.extend(relaid(&kept.item, state));
-        }
-        for key in left {
-            if let Some(kept) = self.kept.remove(&key) {
-                news.push(format!(
-                    "{} left the list: {}, which said it, runs with its hypha loaded and has \
-                     twice said its to-dos without it",
-                    to_do(&kept.item),
-                    session(&kept.item)
-                ));
-            }
-        }
-        let over = self.over();
-        listed.retain(|todo| !over.contains(&todo.key));
-        listed.sort_by(|one, other| one.key.cmp(&other.key));
-        self.tell(news);
-        self.write();
-        listed
+        news
     }
 
     /// Lets go the longest unsaid of those no session says past
@@ -331,6 +419,31 @@ impl Book {
         gone
     }
 
+    /// Keeps `dones`, each done of his that stands on a to-do a session
+    /// elsewhere said, beside the to-do it is on: the one under its key
+    /// that its session said. One kept before that is his word no more
+    /// is kept no longer.
+    pub fn answered(&mut self, dones: &[Answered]) {
+        let mut moved = false;
+        for (key, kept) in &mut self.kept {
+            let of = sayer(&kept.item).of;
+            let its = |done: &&Answered| &done.key == key && done.of == of;
+            let done = dones.iter().find(its).cloned();
+            moved |= done != kept.done;
+            kept.done = done;
+        }
+        if moved {
+            self.write();
+        }
+    }
+
+    /// Each done of his kept beside a to-do, to be his word again as
+    /// the daemon starts.
+    pub fn dones(&self) -> Vec<Answered> {
+        let dones = self.kept.values().filter_map(|kept| kept.done.clone());
+        dones.collect()
+    }
+
     /// Tells the journal `news`, up to [`LINES_MOST`] lines a run, and
     /// then once that no more are told.
     fn tell(&mut self, news: Vec<String>) {
@@ -356,7 +469,12 @@ impl Book {
         };
         let kept: Map<String, Value> = (self.kept.iter())
             .map(|(key, kept)| {
-                let one = json!({"item": kept.item, "unsaid": kept.unsaid});
+                let mut one = json!({"item": kept.item, "unsaid": kept.unsaid});
+                if let Some(done) = &kept.done {
+                    one["done"] = json!({"of": done.of, "raised": done.raised,
+                        "said": done.said, "at": done.at, "owed": done.owed,
+                        "rests": done.rests});
+                }
                 (key.clone(), one)
             })
             .collect();
@@ -402,12 +520,18 @@ fn stands<'a>(item: &Value, sessions: &[(&'a str, &Value)]) -> Stands<'a> {
     if ended(session) {
         return Stands::Ended;
     }
-    let resting = matches!(text_at(session, "/state"), "ended" | "unreachable")
-        || text_at(session, "/presence/state") == "parked";
-    let says = session.pointer("/presence/toDos").and_then(Value::as_array);
-    let full = says.is_some_and(|says| says.len() >= MOST);
-    if resting || full || Some(loaded(session)) != item["quest"].as_str() {
+    if text_at(session, "/state") == "unreachable" {
         return Stands::Unheard;
+    }
+    if text_at(session, "/state") == "ended" || text_at(session, "/presence/state") == "parked" {
+        return Stands::Silent(Quiet::Parked);
+    }
+    if Some(loaded(session)) != item["quest"].as_str() {
+        return Stands::Silent(Quiet::Elsewhere);
+    }
+    let says = session.pointer("/presence/toDos").and_then(Value::as_array);
+    if says.is_some_and(|says| says.len() >= MOST) {
+        return Stands::Silent(Quiet::Full);
     }
     Stands::Without(key)
 }
@@ -531,14 +655,39 @@ fn kept_in(text: &str) -> Option<(u64, BTreeMap<String, Kept>)> {
             continue;
         }
         let unsaid = one.get("unsaid").and_then(Value::as_u64);
+        let done = one
+            .get("done")
+            .and_then(|done| done_in(done, key, &todo.item));
         let one = Kept {
             item: todo.item,
             unsaid: unsaid.map(|unsaid| unsaid.min(turn)),
             without: 0,
+            done,
         };
         kept.insert(key.clone(), one);
     }
     Some((turn, kept))
+}
+
+/// His done as the book kept it beside the to-do `item` under `key`:
+/// none where it isn't one, where it names another sayer than the
+/// item's own, or where its words are longer than any a to-do says.
+fn done_in(done: &Value, key: &str, item: &Value) -> Option<Answered> {
+    let of = done.get("of")?.as_str()?;
+    let said = done.get("said")?.as_str()?;
+    if of != sayer(item).of || said.len() > SAID_MOST {
+        return None;
+    }
+    let flag = |name: &str| done.get(name).and_then(Value::as_bool).unwrap_or(false);
+    Some(Answered {
+        key: key.to_owned(),
+        of: of.to_owned(),
+        raised: done.get("raised")?.as_u64()?,
+        said: said.to_owned(),
+        at: done.get("at")?.as_u64()?,
+        owed: flag("owed"),
+        rests: flag("rests"),
+    })
 }
 
 /// Writes `text` to `path` for this account alone, through a file made

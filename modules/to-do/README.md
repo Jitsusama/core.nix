@@ -17,26 +17,51 @@ its to-dos no more, and nothing in that says one of them no longer waits
 on Joel. So each one listed is kept, in the file `--far` names
 ([`src/far/kept.rs`][kept]), until its own session takes it back: that
 session, running with the to-do's hypha loaded and saying fewer to-dos
-than a presence holds, says them without it in two changes running. A
-session says only its own, so no other session's silence takes one
-back. The file is this account's alone (mode 0600), holds each item as
-the daemon laid it, and is laid again as it is read, so nothing written
-into it names a check to run or a file to look for.
+than a presence holds, says them without it. While it goes on running
+the to-do leaves at the second such saying running, since a session
+says none in the moment it starts. Where it says them without it once
+and then ends, parks or is heard no more, that one saying was its
+taking back, as of every session that settles its last to-do and
+closes. A session says only its own, so no other session's silence
+takes one back. The file is this account's alone (mode 0600), holds
+each item as the daemon laid it, and is laid again as it is read, so
+nothing written into it names a check to run or a file to look for.
 
-While no session is heard saying a kept to-do its record's
-`item.owner.state` is `ended`, where its session's record reads ended,
-and else `unheard`. His done on either rests, as below, and is sent
-once that session says that saying again.
+While no session says a kept to-do its record's `item.owner.state` is
+`ended` where its session's record reads ended, `unheard` where the
+node holds no record of that session or says it out of reach, and
+absent where that session is heard and in reach but in no state to say
+it: parked, with another hypha loaded, or saying sixteen others.
+
+His done on a to-do a session elsewhere said is kept beside it in that
+file, as `done`: `of`, who said the to-do; `raised` and `said`, the
+saying he answered; `at`, when he gave it, in milliseconds; `owed`,
+whether it is still to be handed to its session; and `rests`, whether
+it waits for a session that has ended. It is his word again as the
+daemon starts, so a row he answered stays answered through every start.
+Those answered and still owed are one line to read:
+
+```sh
+jq '.kept | to_entries[] | select(.value.done.owed)
+  | {key, of: .value.done.of, at: .value.done.at, rests: .value.done.rests}' \
+  ~/.local/state/to-do/far.json
+```
 
 What it does not do:
 
 - A session carried to another machine without its waiting file, which
   then runs with the hypha loaded and twice says no to-dos, is believed:
   its to-dos leave.
-- At most 256 are kept that no session says. One more lets go the one
-  unsaid longest, and the journal is told how many went. Nothing else
-  ends one whose session never comes back but his own done or put-off,
-  which hides its row and is forgotten as the daemon starts again.
+- A session that settles its to-do and ends inside one writing of its
+  presence is never heard to say its to-dos without it: its to-do
+  stands, its owner `ended`, until he answers it.
+- A done that rests for a session that has ended is handed to a session
+  that says that saying of the to-do as its own, the same count and the
+  same words. One that only loads the to-do's hypha is not handed it.
+- At most 256 are kept that no session says, his answered ones among
+  them. One more lets go the one unsaid longest, and the journal is
+  told how many went.
+- His put-off on one is still kept in memory alone.
 - A kept to-do whose key the folder comes to say is let go once no
   session says it, and doesn't come back when the folder's settles.
 - The journal is told of each to-do listed, kept, said again and gone,
@@ -93,9 +118,10 @@ error ([`src/acts.rs`][acts]).
   Where a session on another machine says that key just then, the
   journal is told, once a run.
 - With `of` and `said`, as the record's ask gives both, the act is on
-  the to-do that one says, as it says it now. It is kept in the daemon's
-  memory alone, never in a file, until the daemon starts again, and told
-  only of that one's to-do and only of that saying of it: its session
+  the to-do that one says, as it says it now. A put-off is kept in the
+  daemon's memory alone until the daemon starts again, and a done
+  beside the to-do in the file `--far` names, where one is given. Each
+  is told only of that one's to-do and only of that saying of it: its session
   counts each time it says the to-do anew (`item.said`), and one said
   anew waits on him again. A session that gives no count says 0 each
   time, so one it says anew in the same words reads as the saying
@@ -160,12 +186,14 @@ the daemon sends again by itself:
   longest ago: his done on it is forgotten and its to-do waits again.
 
 It ends once handed over, once he puts the to-do off, once that session
-says that saying of the to-do no longer or words it otherwise, or as the
-daemon starts again, which forgets every done. One that ends by what its
+says that saying of the to-do no longer or words it otherwise, or, where
+no file is given to keep it in (`--far`), as the daemon starts again.
+One that ends by what its
 session says is his word no longer, and the journal is told: where its
 session says that to-do again, its row waits on him. While its session
-has ended or isn't heard saying it a done rests: it is sent nowhere and stays his word. Once that
-session runs again under the saying he answered it is sent as before,
+has ended a done rests: it is sent nowhere and stays his word. Once that
+session runs again under the saying he answered, or another session
+says that saying as its own, it is sent as before,
 its waits and its 60 s counted from when he gave it, so a session that
 ends and runs over and over is sent to no oftener than one the node
 says again. The journal is also told of the first send of a done that
@@ -175,7 +203,7 @@ keep to the 64.
 What it does not do:
 
 - A done handed over is sent no more. A session that loses it goes on
-  saying its to-do, which stays done here until the daemon starts again.
+  saying its to-do, which stays done here.
 - A send the node never answered may have been put, and is sent again:
   the node may first wait on a rested link, past the 35 s it is given.
 - A done let go while its send is under way may still reach its

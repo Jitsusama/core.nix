@@ -46,14 +46,15 @@
 # sandbox may read) while no session is heard saying it, so it waits on
 # him through its session ending, parking or leaving the node, and
 # through the daemon and the node starting again, until its own session
-# takes it back (src/far/kept.rs).
+# takes it back (src/far/kept.rs). His done on one is kept there beside
+# it, so a row he answered stays answered through every start.
 # His done on one is handed to its session through the node, and sent
 # again while it stays unsent (src/sends.rs). What it doesn't do yet:
 # the session that said one is told nothing of what is found of it here
-# nor of his put-off, and his word on one is kept in memory alone, apart
-# from settled.json, until the daemon starts again (src/acts.rs); only
-# the home realm's node is followed, and none of a realm the machine
-# also joins.
+# nor of his put-off, and his put-off on one is kept in memory alone,
+# apart from settled.json, until the daemon starts again (src/acts.rs);
+# only the home realm's node is followed, and none of a realm the
+# machine also joins.
 #
 # It reads Linux's inotify, /proc and sysfs, so it runs only there.
 {

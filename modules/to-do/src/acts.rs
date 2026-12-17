@@ -75,8 +75,11 @@ impl Far {
     }
 }
 
-/// His done on a to-do a session on another machine said, as it is to
-/// be kept beside that to-do on this machine's disk (far/kept.rs).
+/// His done on a to-do a session on another machine said, as it is kept
+/// beside that to-do on this machine's disk (far/kept.rs), so it holds
+/// through the daemon starting again: which saying it was given on, in
+/// what words, when, and whether it is still `owed` its session and
+/// `rests`, that session having ended.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Answered {
     pub key: String,
@@ -132,8 +135,7 @@ pub struct Acts {
 /// it this is, the count that session gives (far.rs's `said`), 0 where
 /// it gives none; whether that session is `named`: it gives both an
 /// address and a name, so his done on its to-do has somewhere to be
-/// told; whether it is `gone`, ended as the node says it or not heard
-/// saying the to-do, which is kept for it (far/kept.rs), so nothing
+/// told; whether it is `gone`, ended as the node says it, so nothing
 /// reaches it; and what the to-do says (stream.rs's `said`).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Sayer {
@@ -172,7 +174,7 @@ pub fn sayer(item: &Value) -> Sayer {
         of: format!("{address}/{session}"),
         raised: item["said"].as_u64().unwrap_or(0),
         named: !address.is_empty() && !session.is_empty(),
-        gone: matches!(word("state"), "ended" | "unheard"),
+        gone: word("state") == "ended",
         said: said(item),
     }
 }
@@ -255,24 +257,84 @@ impl Acts {
         }
     }
 
-    /// Each done of his on a to-do a session elsewhere said. None is
-    /// said yet.
+    /// Each done of his on a to-do a session elsewhere said, as it
+    /// stands now, for far/kept.rs to keep beside its to-do.
     pub fn answered(&self) -> Vec<Answered> {
-        let _ = &self.far;
-        Vec::new()
+        let owed = self.sends.get().map(|sends| sends.owed());
+        let owed = owed.unwrap_or_default();
+        let far = self.far.lock().unwrap_or_else(PoisonError::into_inner);
+        let dones = far.iter().filter(|(_, word)| word.field == "done");
+        let answered = dones.map(|((key, of), word)| {
+            let its = |(done, _): &&(Done, bool)| (&done.key, &done.of) == (key, of);
+            let rests = owed.iter().find(its).map(|(_, rests)| *rests);
+            Answered {
+                key: key.clone(),
+                of: of.clone(),
+                raised: word.raised,
+                said: word.said.clone(),
+                at: word.at,
+                owed: rests.is_some(),
+                rests: rests.unwrap_or(false),
+            }
+        });
+        answered.collect()
     }
 
-    /// Takes his dones kept from before the daemon started. None is
-    /// taken yet.
+    /// Takes his dones kept from before the daemon started: each is his
+    /// word again, and one that was still owed its session is owed it
+    /// again, resting until the to-dos are next told, which says whose
+    /// session has ended and whose is sent to.
     pub fn restore(&self, answered: &[Answered]) {
-        let _ = (&self.far, answered);
+        let mut far = self.far.lock().unwrap_or_else(PoisonError::into_inner);
+        for one in answered {
+            let word = Far {
+                raised: one.raised,
+                field: "done",
+                said: one.said.clone(),
+                at: one.at,
+            };
+            let done = word.done(&one.key, &one.of);
+            far.insert((one.key.clone(), one.of.clone()), word);
+            if let Some(sends) = self.sends.get().filter(|_| one.owed) {
+                owe(&mut far, sends, done, true);
+            }
+        }
     }
 
-    /// Hands a done resting for a session that has ended to the one
-    /// that says that saying as its own in `afar`. None changes hands
-    /// yet.
+    /// Hands each done that rests for a session that has ended to the
+    /// session that says that saying of its to-do as its own in `afar`:
+    /// the same key, the same count and the same words, by a session
+    /// with a name and an address that hasn't ended. His answer was to
+    /// those words, and the session they were first said by takes
+    /// nothing any more. No other done changes hands: one handed over,
+    /// or owed a session that runs, is that session's alone.
     pub fn inherit(&self, afar: &Afar) {
-        let _ = (&self.far, afar);
+        let Some(sends) = self.sends.get() else {
+            return;
+        };
+        let mut far = self.far.lock().unwrap_or_else(PoisonError::into_inner);
+        for (done, _) in sends.owed().into_iter().filter(|(_, rests)| *rests) {
+            let says = |says: &&Sayer| {
+                says.of != done.of && says.named && !says.gone && says.raised == done.raised
+            };
+            let Some(heir) = afar.get(&done.key).filter(says) else {
+                continue;
+            };
+            let at = (done.key.clone(), done.of.clone());
+            let same =
+                |word: &Far| word.field == "done" && steady(&word.said) == steady(&heir.said);
+            if far.get(&at).is_none_or(|word| !same(word)) {
+                continue;
+            }
+            let Some(word) = far.remove(&at) else {
+                continue;
+            };
+            sends.keep(|one| one != &done);
+            let owed = word.done(&done.key, &heir.of);
+            sends.say(&sends::inherited(&done, &owed.address));
+            far.insert((done.key.clone(), heir.of.clone()), word);
+            owe(&mut far, sends, owed, false);
+        }
     }
 
     /// Which dones are owed their sessions for so long that their rows
