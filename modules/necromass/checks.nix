@@ -60,7 +60,8 @@ onLinux {
   # that necromass is the one it has, ends as its unit expects when asked
   # to stop, asks about many sessions a few at a time, asks machines one
   # at a time and a pause apart, says each machine as it is done where it
-  # watches, gathers from that machine alone, once its log has settled,
+  # watches and a log it left alone again only once what became of it
+  # changes, gathers from that machine alone, once its log has settled,
   # when the node says a session on it ended, one the node alone vouches
   # for included, tries an end it couldn't read and a machine a pass
   # wasn't done with so often and says each it gives up, says an end on a
