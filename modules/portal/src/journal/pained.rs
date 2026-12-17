@@ -6,11 +6,13 @@
 //! whatever follows the journal for the first counts like pains
 //! together and a rewording of a message moves no count.
 //!
-//! Three entries are pains: a session waited for that never began
-//! again, a join lost that was never made again, and something the
-//! portal keeps of him that couldn't be read or written. The window
-//! writes them itself, as it lives, so the journal can say where
-//! each came from.
+//! Four entries are pains: a session waited for that never began
+//! again, a join lost that was never made again, something the
+//! portal keeps of him that couldn't be read or written, and a
+//! session's record its node didn't give. The window writes the
+//! first three itself, as it lives, and the program that writes a
+//! record the fourth, which asks its node again for as long as its
+//! page stands, so the journal can say where each came from.
 
 /// The field that says an entry is a pain, by how it went wrong,
 /// and the one that says it in words that never vary.
@@ -43,6 +45,12 @@ pub(super) fn of_a_wait(how: &str) -> Vec<(&'static str, String)> {
 /// couldn't be read or written.
 pub(super) fn of_a_failure() -> Vec<(&'static str, String)> {
     fields("Something the ostiole keeps couldn't be read or written")
+}
+
+/// The fields of the pain that a node didn't give a session's
+/// record.
+pub(super) fn of_a_refusal() -> Vec<(&'static str, String)> {
+    fields("A session's record wasn't given by its node")
 }
 
 #[cfg(test)]
