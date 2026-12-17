@@ -45,13 +45,13 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, ExitCode, Stdio};
 use std::sync::mpsc;
 use std::thread;
-use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
+use std::time::{Duration, Instant};
 use terminal_kit::{Exit, Failure, Help};
 use update_to_main::config::Config;
 use update_to_main::follow::{self, Answer, Follower, Look};
 use update_to_main::follows::Followed;
 use update_to_main::line::Line;
-use update_to_main::{ask, busy, serve, session};
+use update_to_main::{ask, busy, paused, serve, session};
 
 /// Where the daemon listens unless the config says otherwise, so an asker
 /// needn't be told.
@@ -405,7 +405,7 @@ fn followed(file: &Path, every: Duration) -> Result<(), Failure> {
                         }
                     }
                     Some(look @ Look::Ahead) => {
-                        if !paused_ahead(&config, &mut follower, &heads) {
+                        if !paused::before_ahead(&config, &mut follower, &heads) {
                             built_elsewhere.ahead(&config, &mut follower, &heads, look);
                         }
                         None
@@ -637,33 +637,10 @@ fn answered(
     let ended = fs::read_to_string(&config.ended).unwrap_or_default();
     let system = follow::system(&config.profile);
     if let Some(why) =
-        follower.answered_at(heads, at, ending, &ended, system, Instant::now(), wall())
+        follower.answered_at(heads, at, ending, &ended, system, Instant::now(), follow::wall())
     {
         println!("stopped until someone asks by hand: {why}");
     }
-}
-
-/// Whether the daemon says updates are paused for the follower, asked
-/// before it looks ahead at `heads`, so a paused follower has nothing
-/// built elsewhere for an ask the pause would refuse. A daemon that
-/// can't be asked leaves it looking ahead, as before it asked.
-fn paused_ahead(config: &Config, follower: &mut Follower, heads: &Followed) -> bool {
-    let Ok(said) = ask::holds(&config.socket) else {
-        return false;
-    };
-    let ended = fs::read_to_string(&config.ended).unwrap_or_default();
-    let paused = follower.paused_ahead(heads, &said, &ended, Instant::now(), wall());
-    if paused && let Line::Refused { why, .. } = &said {
-        println!("looking ahead at nothing: {why}");
-    }
-    paused
-}
-
-/// Now, in seconds since 1970, as what is told by its age counts it.
-fn wall() -> u64 {
-    SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map_or(0, |since| since.as_secs())
 }
 
 /// Says what the follower asks at, stamped, since a Mac's log has no time
@@ -734,10 +711,7 @@ fn heard(config: &Config, heads: &Followed, asking: Asking) -> std::io::Result<L
 /// Tells the person anything the follower has to tell, counting whether
 /// it could be.
 fn tell_any(config: &Config, follower: &mut Follower) {
-    let wall = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map_or(0, |since| since.as_secs());
-    follower.tell(wall, |why| told(config, why));
+    follower.tell(follow::wall(), |why| told(config, why));
 }
 
 /// Tells the person why the machine can't update, with the command the

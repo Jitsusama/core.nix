@@ -186,6 +186,14 @@ pub fn keep_runs(file: &Path, runs: &Runs) -> Result<(), String> {
         .map_err(named)
 }
 
+/// Now, in seconds since 1970, as what the follower tells counts its age.
+/// A clock before 1970 reads as 1970 itself.
+pub fn wall() -> u64 {
+    SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |since| since.as_secs())
+}
+
 /// The system the machine runs, as its profile leads to it; none when the
 /// profile can't be followed.
 pub fn system(profile: &Path) -> Option<PathBuf> {

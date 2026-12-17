@@ -34,10 +34,10 @@ pub const LIFT: &str = "lift";
 
 /// The ask that only says what holds now, changing nothing. The follower
 /// asks it before it looks ahead, since the state a pause is kept in is
-/// root's alone and a switch starts it again knowing none: on optimus,
-/// paused while each switch went by a person's ask, every switch started
-/// a follower that had a whole system built elsewhere, at main's heads,
-/// for an ask the pause would refuse.
+/// root's alone and a switch starts it again knowing none: on a machine
+/// that builds elsewhere, paused while each switch went by a person's
+/// ask, every switch started a follower that had a whole system built
+/// elsewhere, at main's heads, for an ask the pause would refuse.
 pub const HOLDS: &str = "holds";
 
 /// What holds updates back.
