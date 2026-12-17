@@ -10,7 +10,9 @@ harness was built with; and runs `made-ahead.mjs` to keep
 what pi's loader would otherwise turn at every start. The flake offers it as
 `packages.x86_64-linux.harness`, of the flake's own commit, and as
 `lib.harnessAt`, of a commit and a time given. `checks.nix` builds it for no
-commit, so a change that would stop it building fails before it merges.
+commit, so a change that would stop it building fails before it merges, and
+runs `carry-reads-with-gitleaks.mjs` on it: a carry's read of files never
+added for a credential, against the gitleaks an account with pi is given.
 
 ## Holding a Path to a Main
 
