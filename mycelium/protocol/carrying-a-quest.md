@@ -716,15 +716,17 @@ its key and can swear its lines; a made machine that was said no
 key, as one made by a node from before the key, swears nothing; a
 machine that lost its secret takes no line sworn under the old one;
 a line a made machine swore gives nothing once its name is made
-again, and where two makes of one name stand only the newer's lines
-give; a machine made again under a name by the same program at the
-same place is said the key of the one before it; a make whose line
-the book cut short is read past, so a sworn line gives under the key
-of the make of that name before it; a line sworn under a key of a
-name alone, as a node from before this said one, gives nothing; and
-a made machine beside another, which a pinned key proved, can fill
-32 of the 64 lines that other keeps for as long as it says them
-again, and two can fill all 64, so the lines of a third are dropped.
+again by another program or at another place, and where two makes of
+one name stand only the newer's lines give; a machine made again
+under a name by the same program at the same place is said the key
+of the one before it, so what that one swore gives still; a make
+whose line the book cut short is read past, so a sworn line gives
+under the key of the make of that name before it; a line sworn under
+a key of a name alone, as a node from before this said one, gives
+nothing; and a made machine beside another, which a pinned key
+proved, can fill 32 of the 64 lines that other keeps for as long as
+it says them again, and two can fill all 64, so the lines of a third
+are dropped.
 
 A step that fails says why, the
 command exits non-zero, and nothing after it runs; what was done stays

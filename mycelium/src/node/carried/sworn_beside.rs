@@ -20,10 +20,10 @@
 //! the worker that tells it. That key is of the worker's name and
 //! of the way its make booked it over, and the make is the newest
 //! this node's book keeps of the name, released or not: so a
-//! machine made again under a name is told for by nothing the one
-//! before it swore. A line read again gives nothing more:
-//! a gift that stands is left, and one a person took back stays
-//! taken back.
+//! machine made again under a name over another way is told for by
+//! nothing the one before it swore. A line read again gives nothing
+//! more: a gift that stands is left, and one a person took back
+//! stays taken back.
 
 use std::collections::BTreeSet;
 
