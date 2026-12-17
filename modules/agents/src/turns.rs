@@ -13,14 +13,17 @@
 //! that made the rows being one.
 
 use std::collections::{BTreeMap, BTreeSet};
-use std::fmt::Write as _;
 use std::time::{Duration, Instant};
 
 use daemon_serve::watch::Held;
 use serde_json::{Map, Value};
 
 use crate::makings::Makings;
-use crate::served::Moved;
+use crate::served::{Moved, Tier};
+use crate::weighed::doing;
+
+#[path = "turns_line.rs"]
+mod line;
 
 /// How long is counted before it's said.
 pub const SAID_EVERY: Duration = Duration::from_secs(60);
@@ -48,6 +51,12 @@ const NAME_MOST: usize = 24;
 /// nothing heard in its turn lifted it: Joel's last ask, which lifts
 /// the floor for a while after it (floor.rs's `HIS_FOR`).
 const HIS_LAST: &str = "his last ask";
+
+/// What a making is said to be called for by where the sessions moved
+/// the rows by more than their fields ([`Weighing::beside`]), beside
+/// the sessions themselves: it is made whole, and nothing else says
+/// how often.
+const BESIDE: &str = "sessions beside their fields";
 
 /// How deep a session's record is read for what moved in it: its
 /// presence's fields, and the fields of each of those.
@@ -77,6 +86,9 @@ pub struct Weighing {
     /// Whether the sessions moved the rows by more than their fields:
     /// a landing seen, a shut session placed or their list read.
     pub beside: bool,
+    /// Whether the sessions moved only by what no record told at once
+    /// reads, so that no making was let run for it (floor.rs).
+    pub left: bool,
 }
 
 /// A part of a turn, timed apart: the wall's time from the part before
@@ -212,7 +224,7 @@ fn reads_otherwise(
             differs(&spelt(name), (held, said), out, (1, whole));
             // Whether it is in reach decides which sessions are offered
             // to reopen, and so what Recent holds: more than how one
-            // does (served.rs's `doing`), so it is named apart.
+            // does (weighed.rs's `doing`), so it is named apart.
             let away = |one: Option<&Value>| one.and_then(Value::as_str) == Some("unreachable");
             if name == "state" && (away(held) || away(said)) {
                 out.push("reach".to_owned());
@@ -272,17 +284,22 @@ pub struct Turns {
     mark: Instant,
     /// What the part last timed took.
     lapped: Duration,
-    /// Whether the turn's making moved a record served, and whether it
-    /// ran ahead of the floor and was whole, for the hour's count once
-    /// it ends.
-    making: (bool, (bool, bool)),
+    /// Whether the turn's making moved a record served, whether it ran
+    /// ahead of the floor and how much it made, for the hour's count
+    /// once it ends.
+    making: (bool, (bool, Tier)),
     count: u32,
-    /// Those in which nothing was heard: a wait that ended.
+    /// Those in which nothing was heard: a wait that ended. And those
+    /// left to a watch's pace ([`Weighing::left`]).
     waits: u32,
+    left: u32,
     /// Each source heard: how often, and how often it moved something
     /// the rows read.
     heard: BTreeMap<&'static str, (u32, u32)>,
     fields: Counts<String>,
+    /// Those of them that say more than how a session does (weighed.rs's
+    /// `doing`), which the rows are made for.
+    beyond: Counts<String>,
     files: Counts<String>,
     stepped: Counts<String>,
     /// What moved since the last making, which the next is called for
@@ -296,9 +313,12 @@ pub struct Turns {
     lifted: Option<&'static str>,
     lifts: Counts<&'static str>,
     makings: u32,
-    /// Those that made every record (floor.rs), and what making them
-    /// took: the rest made only what a watch is told of at once.
+    /// Those that made every record (floor.rs) and those that made the
+    /// rows alone, with what making them took: the rest made only what
+    /// a watch is told of at once. And what the whole ones were for.
     whole: (u32, Duration),
+    rows: (u32, Duration),
+    whole_for: Counts<&'static str>,
     /// Those after which no record served read otherwise.
     idle: u32,
     ahead: u32,
@@ -320,11 +340,13 @@ impl Turns {
             began: now,
             mark: now,
             lapped: Duration::ZERO,
-            making: (false, (false, false)),
+            making: (false, (false, Tier::Light)),
             count: 0,
             waits: 0,
+            left: 0,
             heard: BTreeMap::new(),
             fields: Counts::new(),
+            beyond: Counts::new(),
             files: Counts::new(),
             stepped: Counts::new(),
             owing: BTreeSet::new(),
@@ -333,6 +355,8 @@ impl Turns {
             lifts: Counts::new(),
             makings: 0,
             whole: (0, Duration::ZERO),
+            rows: (0, Duration::ZERO),
+            whole_for: Counts::new(),
             idle: 0,
             ahead: 0,
             records: Counts::new(),
@@ -372,6 +396,7 @@ impl Turns {
         self.lap(Part::Weighing, now);
         self.lifted = found.lifted;
         self.waits += u32::from(found.heard.is_empty());
+        self.left += u32::from(found.left);
         for (source, moved) in &found.heard {
             let (heard, moving) = self.heard.entry(source).or_default();
             *heard += 1;
@@ -380,6 +405,7 @@ impl Turns {
         let moved = found.heard.iter().filter(|(_, moved)| *moved);
         self.owing.extend(moved.map(|(source, _)| *source));
         self.owing.extend(found.came.iter().copied());
+        self.owing.extend(found.beside.then_some(BESIDE));
         let named = |counts: &mut Counts<String>, names: &[String]| {
             for name in names {
                 let held = counts.len() < NAMES_HELD || counts.contains_key(name);
@@ -388,6 +414,8 @@ impl Turns {
             }
         };
         named(&mut self.fields, &found.fields);
+        let beyond = found.fields.iter().filter(|one| !doing(one));
+        named(&mut self.beyond, &beyond.cloned().collect::<Vec<_>>());
         named(&mut self.files, &found.files);
         named(&mut self.stepped, &found.stepped);
     }
@@ -410,16 +438,28 @@ impl Turns {
 
     /// Counts a making whose records were held against those served by
     /// `now`, which `moved` so much of them, whether it ran `ahead` of
-    /// the floor and whether it was `whole`, for each source that moved
-    /// since the last. One ahead is counted for what lifted the floor
-    /// in its turn, or for Joel's last ask where nothing heard in it
-    /// did; a whole one for what its making, the part timed last, took.
-    pub fn made(&mut self, moved: &Moved, (ahead, whole): (bool, bool), now: Instant) {
-        if whole {
-            self.whole = (self.whole.0 + 1, self.whole.1 + self.lapped);
+    /// the floor and how much it made (floor.rs's `last`), for each
+    /// source that moved since the last. One ahead is counted for what
+    /// lifted the floor in its turn, or for Joel's last ask where
+    /// nothing heard in it did; a whole one, or one of the rows, for
+    /// what its making, the part timed last, took, and a whole one for
+    /// what it was made for.
+    pub fn made(
+        &mut self,
+        moved: &Moved,
+        (ahead, (tier, why)): (bool, (Tier, Option<&'static str>)),
+        now: Instant,
+    ) {
+        match tier {
+            Tier::Whole => self.whole = (self.whole.0 + 1, self.whole.1 + self.lapped),
+            Tier::Rows => self.rows = (self.rows.0 + 1, self.rows.1 + self.lapped),
+            Tier::Light => {}
+        }
+        if let Some(why) = why {
+            *self.whole_for.entry(why).or_default() += 1;
         }
         self.lap(Part::Taking, now);
-        self.making = (!moved.is_empty(), (ahead, whole));
+        self.making = (!moved.is_empty(), (ahead, tier));
         self.makings += 1;
         self.idle += u32::from(moved.is_empty());
         self.ahead += u32::from(ahead);
@@ -465,15 +505,8 @@ impl Turns {
 
     /// What the journal hears at `now`, once [`SAID_EVERY`] has passed
     /// since the last was weighed and the turns took a hundredth of the
-    /// thread or more, counting afresh from then either way: how many
-    /// turns and what share of the thread they took; the makings, those
-    /// that were whole and what making them took, those
-    /// that moved no record, those ahead of the floor, which source
-    /// called for how many and what lifted the floor for those ahead of
-    /// it; what was heard of each source and how often
-    /// it moved; which fields of the sessions moved, which files landed
-    /// and what watches asked of the places; the records that moved by
-    /// kind; and what each part took.
+    /// thread or more, counting afresh from then either way: what the
+    /// line says of them (`turns_line.rs`).
     pub fn said(&mut self, now: Instant) -> Option<String> {
         let over = now.saturating_duration_since(self.since);
         if over < SAID_EVERY {
@@ -485,71 +518,6 @@ impl Turns {
         let was = std::mem::replace(self, fresh);
         let took: Duration = was.took.iter().sum();
         (took * 100 >= over * SAID_FROM_HUNDREDTHS).then(|| was.line(over, took))
-    }
-
-    /// The minute's line, the turns having taken `took` of `over`.
-    fn line(&self, over: Duration, took: Duration) -> String {
-        let mut line = format!(
-            "agents: {} turns in {} s took {:.1}% of its thread; {} makings, {} whole in \
-             {} ms, {} moved no record, {} ahead of the floor",
-            self.count,
-            over.as_secs(),
-            100.0 * took.as_secs_f64() / over.as_secs_f64(),
-            self.makings,
-            self.whole.0,
-            self.whole.1.as_millis(),
-            self.idle,
-            self.ahead,
-        );
-        let pairs = |counts: &BTreeMap<&'static str, (u32, u32)>, word: &str| {
-            let mut most: Vec<_> = counts.iter().collect();
-            most.sort_by(|one, other| other.1.0.cmp(&one.1.0).then_with(|| one.0.cmp(other.0)));
-            let each = most
-                .iter()
-                .map(|(name, (count, of_them))| format!("{name} {count} ({of_them} {word})"));
-            each.collect::<Vec<_>>().join(", ")
-        };
-        let singles = |counts: Vec<(&str, u32)>, at_most: usize| {
-            let mut most = counts;
-            most.sort_by(|one, other| other.1.cmp(&one.1).then_with(|| one.0.cmp(other.0)));
-            let each = most.iter().take(at_most);
-            let each = each.map(|(name, count)| format!("{name} {count}"));
-            each.collect::<Vec<_>>().join(", ")
-        };
-        let mut part = |named: &str, said: String| {
-            if !said.is_empty() {
-                let _ = write!(line, "; {named} {said}");
-            }
-        };
-        part("called for by", pairs(&self.called, "ahead"));
-        let lifts = self.lifts.iter().map(|(name, count)| (*name, *count));
-        part("ahead by", singles(lifts.collect(), usize::MAX));
-        part("heard", pairs(&self.heard, "moved"));
-        let waits = if self.waits > 0 {
-            format!("{}", self.waits)
-        } else {
-            String::new()
-        };
-        part("waits ended", waits);
-        part(
-            "sessions moved by",
-            singles(named(&self.fields), FIELDS_SAID),
-        );
-        part("files", singles(named(&self.files), FIELDS_SAID));
-        part(
-            "watches asked of",
-            singles(named(&self.stepped), FIELDS_SAID),
-        );
-        part("records moved", singles(named(&self.records), usize::MAX));
-        let parts = PARTS.iter().zip(&self.took);
-        let parts = parts.map(|((_, word), took)| format!("{word} {}", took.as_millis()));
-        part("ms", parts.collect::<Vec<_>>().join(", "));
-        let (after, told, alone) = self.places;
-        part(
-            "places made",
-            format!("{after} after a making ({told} told), {alone} alone"),
-        );
-        line
     }
 }
 
@@ -571,13 +539,14 @@ mod tests {
         let mut turns = Turns::from(start);
         let sessions = Weighing {
             heard: vec![("sessions", true), ("sessions", false), ("measured", false)],
-            fields: ["presence.step", "at", "presence.step"]
+            fields: ["presence.step", "new", "presence.step"]
                 .map(str::to_owned)
                 .to_vec(),
+            beside: true,
             ..Weighing::default()
         };
-        // A turn the floor held: the sessions moved and no rows were
-        // made, though a place's own were.
+        // A turn the floor held: the sessions moved, a landing seen
+        // beside them, and no rows were made, though a place's own were.
         turns.turned(start);
         turns.weighed(&sessions, start + ms(10));
         turns.places_alone(true, start + ms(10));
@@ -596,7 +565,8 @@ mod tests {
             changed: vec![json!({"kind": "row"}), json!({"kind": "drawer"}), json!({})],
             gone: vec!["row:agents:a".to_owned()],
         };
-        turns.made(&moved, (true, true), start + ms(820));
+        let whole = (Tier::Whole, Some("more moved"));
+        turns.made(&moved, (true, whole), start + ms(820));
         turns.lap(Part::Telling, start + ms(830));
         turns.lap(Part::Routes, start + ms(850));
         turns.places(true, start + ms(1050));
@@ -609,8 +579,27 @@ mod tests {
         };
         turns.weighed(&due, start + ms(2000));
         turns.lap(Part::Making, start + ms(2080));
-        turns.made(&Moved::default(), (false, false), start + ms(2080));
+        turns.made(
+            &Moved::default(),
+            (false, (Tier::Light, None)),
+            start + ms(2080),
+        );
         turns.places(false, start + ms(2080));
+        // A session gone made the rows alone.
+        let gone = Weighing {
+            heard: vec![("sessions", true)],
+            fields: vec!["gone".to_owned()],
+            ..Weighing::default()
+        };
+        turns.turned(start + ms(3000));
+        turns.weighed(&gone, start + ms(3002));
+        turns.lap(Part::Making, start + ms(3010));
+        turns.made(
+            &Moved::default(),
+            (false, (Tier::Rows, None)),
+            start + ms(3012),
+        );
+        turns.places(false, start + ms(3012));
         let early = turns.said(start + SAID_EVERY / 2);
         let minute = turns.said(start + SAID_EVERY);
         assert_eq!(
@@ -618,15 +607,17 @@ mod tests {
             (
                 None,
                 Some(
-                    "agents: 3 turns in 60 s took 1.4% of its thread; 2 makings, 1 whole in \
-                     400 ms, 1 moved no record, 1 ahead of the floor; called for by due 1 \
-                     (0 ahead), sessions 1 (1 ahead), windows 1 (1 ahead); ahead by windows \
-                     1; heard sessions 2 (1 moved), measured 1 (0 moved), windows 1 \
-                     (1 moved); waits ended 1; sessions moved by presence.step 2, at 1; \
-                     files budgets.json 1; watches asked of summary mycelium 1; records \
-                     moved drawer 1, gone 1, row 1, unkinded 1; ms weighing 30, making 480, \
-                     taking 100, telling 10, routes 20, places 200, places alone 0; places \
-                     made 2 after a making (1 told), 1 alone"
+                    "agents: 4 turns in 60 s took 1.4% of its thread; 3 makings, 1 whole in \
+                     400 ms, 1 of the rows in 8 ms, 2 moved no record, 1 ahead of the floor; \
+                     called for by sessions 2 (1 ahead), due 1 (0 ahead), sessions beside \
+                     their fields 1 (1 ahead), windows 1 (1 ahead); ahead by windows 1; \
+                     whole for more moved 1; heard sessions 3 (2 moved), measured 1 \
+                     (0 moved), windows 1 (1 moved); waits ended 1; sessions moved by \
+                     presence.step 2, gone 1, new 1; by more than how they do gone 1, new \
+                     1; files budgets.json 1; watches asked of summary mycelium 1; records \
+                     moved drawer 1, gone 1, row 1, unkinded 1; ms weighing 32, making 488, \
+                     taking 102, telling 10, routes 20, places 200, places alone 0; places \
+                     made 3 after a making (1 told), 1 alone"
                         .to_owned()
                 )
             ),
@@ -648,8 +639,12 @@ mod tests {
             turns.turned(now);
             turns.weighed(&Weighing::default(), now);
             turns.lap(Part::Making, now + ms(90));
-            let how = (minute == 0, minute % 10 == 0);
-            turns.made(&Moved::default(), how, now + ms(90));
+            let tier = match minute % 10 {
+                0 => Tier::Whole,
+                5 => Tier::Rows,
+                _ => Tier::Light,
+            };
+            turns.made(&Moved::default(), (minute == 0, (tier, None)), now + ms(90));
             turns.places(false, now + ms(100));
         }
         let hour = turns.lines(start + SAID_EVERY * 60);
@@ -660,12 +655,13 @@ mod tests {
                 vec![
                     "agents: 60 makings of the rows in 60 min took 0.2% of its thread, the \
                      longest 100 ms; 60 moved no record, 1 ran ahead of the floor, 6 made \
-                     every record"
+                     every record, 6 the rows alone"
                         .to_owned()
                 ]
             ),
             "each minute under a hundredth unsaid, and the hour's line counts the making \
-             of each, from its turn's start to its places' end, and those that were whole"
+             of each, from its turn's start to its places' end, those that were whole \
+             and those of the rows alone"
         );
     }
 
@@ -684,13 +680,17 @@ mod tests {
         turns.turned(start);
         turns.weighed(&found, start + ms(700));
         // Ahead of the floor with nothing heard that lifted it.
-        turns.made(&Moved::default(), (true, true), start + ms(700));
+        let whole = (Tier::Whole, Some("his ask"));
+        turns.made(&Moved::default(), (true, whole), start + ms(700));
         let line = turns.said(start + SAID_EVERY).unwrap_or_default();
-        let ahead = "; ahead by his last ask 1; ";
-        let moved_by = "; sessions moved by others 7, f63 3, f00 1, f01 1, f02 1, f03 1, f04 1, \
-                        f05 1, f06 1, f07 1, f08 1, f09 1; ms weighing 700, ";
+        let ahead = "; ahead by his last ask 1; whole for his ask 1; ";
+        let most = "others 7, f63 3, f00 1, f01 1, f02 1, f03 1, f04 1, f05 1, f06 1, f07 1, \
+                    f08 1, f09 1";
+        let moved_by = format!(
+            "; sessions moved by {most}; by more than how they do {most}; ms weighing 700, "
+        );
         assert_eq!(
-            (line.contains(ahead), line.contains(moved_by)),
+            (line.contains(ahead), line.contains(&moved_by)),
             (true, true),
             "the names past sixty-four counted as others, the twelve most moved said, \
              and a making ahead with no lift heard laid to his last ask: {line}"
@@ -714,11 +714,12 @@ mod tests {
         turns.turned(next);
         turns.weighed(&Weighing::default(), next);
         turns.lap(Part::Making, next + ms(600));
-        turns.made(&Moved::default(), (false, true), next + ms(600));
+        let whole = (Tier::Whole, Some("the pace"));
+        turns.made(&Moved::default(), (false, whole), next + ms(600));
         let said = turns.said(next + SAID_EVERY);
         let begins = "agents: 1 turns in 60 s took 1.0% of its thread; 1 makings, 1 whole in \
-                      600 ms, 1 moved no record, 0 ahead of the floor; called for by jobs 1 \
-                      (0 ahead); waits ended 1; ms ";
+                      600 ms, 0 of the rows in 0 ms, 1 moved no record, 0 ahead of the floor; \
+                      called for by jobs 1 (0 ahead); whole for the pace 1; waits ended 1; ms ";
         assert_eq!(
             (quiet, said.is_some_and(|line| line.starts_with(begins))),
             (None, true),

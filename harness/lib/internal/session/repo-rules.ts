@@ -110,7 +110,7 @@ function rulesIn(dir: string): ContextFile | undefined {
 }
 
 /**
- * The one folder below a tree holding a `.git`, as a World tree keeps
+ * The one folder below a tree holding a `.git`, as a heavy tree keeps
  * its checkout in `src/`, or nothing when there are none or several.
  */
 function checkoutBelow(tree: string): string | undefined {

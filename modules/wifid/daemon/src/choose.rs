@@ -22,11 +22,15 @@
 //! middle or a busy channel, and is tried from 2.4 GHz while the card moves enough to
 //! use its room, or when one heard well enough is known to answer no
 //! slower: 2.4 GHz can be quicker to the gateway but carries far less.
-//! wpa_supplicant still roams on its own when the signal fades; this
-//! moves the card only between access points it can already hear, and
-//! has it look for what it doesn't, as often as it moves: another of its
-//! network when it carries badly, or one on a wider band from 2.4 GHz
-//! while the card moves enough to use its room.
+//! A card wifid has moved is held to its point until it comes off its
+//! network, so wpa_supplicant no longer roams it as the signal fades: a
+//! card heard fainter than `FAINTEST` on its own point and at `STRONG` or
+//! louder on another was carried to another room, and goes to the loud
+//! one first, carrying well or not, ahead of one known quick only from as
+//! far off. This moves the card only between access points it can
+//! already hear, and has it look for what it doesn't, as often as it
+//! moves: another of its network when it carries badly, or one on a
+//! wider band from 2.4 GHz while the card moves enough to use its room.
 //!
 //! The figures to beat are a desk's on 14 Nov 2026, one access point's
 //! two radios at 4 dB apart: the gateway's p95 was 15 ms on one and
@@ -808,6 +812,7 @@ impl Chooser {
                     || !wide(frequency)
                     || (may_narrow && other.measured.is_some()))
         });
+        let louder = for_the_room(untried.clone(), on);
         // Carrying well on a narrower band, the card weighs a wider one
         // against what its own point usually carries too: on 18 Nov 2026 it
         // left a 2.4 GHz radio three times for the 5 GHz one's learned 14.5
@@ -816,10 +821,7 @@ impl Chooser {
         // quicker rule goes by the span alone, so a point slow now is left
         // however well it usually carries, unless its own download's queue
         // slowed it, below.
-        let usual = others
-            .iter()
-            .find(|other| other.point == point)
-            .and_then(|other| other.measured.as_ref());
+        let usual = own(point, others).and_then(|other| other.measured.as_ref());
         let narrow = frequency != 0 && !wide(frequency);
         let banded = if narrow && !bad {
             let ours = quickest(measured, usual);
@@ -839,7 +841,7 @@ impl Chooser {
         let near = reached.filter(|other| {
             bad && other.measured.is_none() && other.busy.is_none_or(|busy| busy <= BUSIEST)
         });
-        let chosen = banded.or_else(|| {
+        let chosen = louder.or(banded).or_else(|| {
             faster
                 .min_by_key(|(slowness, _)| *slowness)
                 .map(|(_, other)| other)
@@ -2057,8 +2059,7 @@ pub fn quieter(theirs: u8, busy: u8) -> bool {
 /// last heard, which may be some minutes old: on 16 Nov 2026 the card's
 /// own was last heard 997 s before, so a look refreshes it too.
 fn crowding((point, frequency): (&str, u32), others: &[Other]) -> Option<u8> {
-    let itself = others.iter().find(|other| other.point == point)?;
-    let busy = itself.busy?;
+    let busy = own(point, others)?.busy?;
     (wide(frequency) && busy > BUSIEST).then_some(busy)
 }
 
@@ -2150,6 +2151,48 @@ fn siblings(one: &str, other: &str) -> bool {
     let (one, other) = (one.rsplit_once(':'), other.rsplit_once(':'));
     one.zip(other)
         .is_some_and(|((one, _), (other, _))| one == other)
+}
+
+/// The card's own access point among the others, as it was last heard.
+fn own<'a>(point: &str, others: &'a [Other]) -> Option<&'a Other> {
+    others.iter().find(|other| other.point == point)
+}
+
+/// The access point to go to first from `card`, where it was carried to
+/// another room: heard fainter than `FAINTEST` on its own point, and at
+/// `STRONG` or louder on another of its network (`strayed_to`). The loud
+/// one goes first, before one known quick only from as far off as the
+/// card is now, and while the card still carries well, since
+/// wpa_supplicant would roam there by itself but for the point wifid
+/// holds the card to. On 17 Dec 2026 a card carried at 14:47 to beside
+/// another access point, heard at -27 to -38 dBm, its own at -76 to -82,
+/// tried the faint radio learned quick at that hour, went back, and tried
+/// it again, 21 minutes carrying 20 to 522 ms at p95 and losing up to
+/// 11.7%, before that hour's learning let it try the loud one.
+fn for_the_room<'a>(
+    untried: impl Iterator<Item = &'a Other>,
+    (point, measured, signal, frequency): (&str, &Measured, i16, u32),
+) -> Option<&'a Other> {
+    let heard = heard(measured, signal);
+    let loud = untried.filter(|other| strayed_to((heard, frequency), other));
+    nearest(loud, point, measured.lost)
+}
+
+/// Whether another access point is heard loud enough to be gone to by a
+/// card carried to another room: at `STRONG` or louder, not saying its
+/// channel is past `BUSIEST`, and not known to carry badly.
+fn loud(other: &Other) -> bool {
+    other.signal >= STRONG
+        && other.busy.is_none_or(|busy| busy <= BUSIEST)
+        && other.measured.as_ref().is_none_or(|known| !badly(known))
+}
+
+/// Whether a card heard this faintly on its own access point, on this
+/// channel, tries another as carried to another room: one `loud`, and on
+/// a band no narrower than its own, as a narrower one is heard louder
+/// from the same room and is weighed by the band's rules.
+pub fn strayed_to((heard, frequency): (i32, u32), other: &Other) -> bool {
+    heard < i32::from(FAINTEST) && !wider(frequency, other.frequency) && loud(other)
 }
 
 /// Whether a channel is on 5 or 6 GHz.
@@ -2449,6 +2492,138 @@ pub(crate) mod tests {
         let choice = chooser.choose(Instant::now(), (DESK, &failing, -50, CH52), &[near], false);
 
         assert_eq!(choice, Choice::Try(HALL.into()), "15% lost is left at once");
+    }
+
+    /// The access point a card was carried away from at 14:47 on 17 Dec
+    /// 2026, its two 5 GHz radios and the 5.8 GHz one's 2.4 GHz sibling, and
+    /// the one it was carried to, whose three radios it then heard at -27
+    /// to -38 dBm, minutes after hearing them at -45 to -56.
+    const LEFT_LOW: &str = "02:00:00:00:b4:26";
+    const LEFT_HIGH: &str = "02:00:00:00:b4:28";
+    const LEFT_NARROW: &str = "02:00:00:00:b4:27";
+    const TO_LOW: &str = "02:00:00:00:b5:86";
+    const TO_NARROW: &str = "02:00:00:00:b5:87";
+    const TO_HIGH: &str = "02:00:00:00:b5:88";
+
+    /// What the card heard at 14:48:55 on 17 Dec 2026 on the radio it was
+    /// carried away from, the other 5 GHz radio there known by this hour's
+    /// minutes at `known` ms at p95 and heard at `faint` dBm.
+    fn carried_to_another_room(known: u64, faint: i16) -> [Other; 5] {
+        let heard = |point: &str, signal, frequency, measured| Other {
+            point: point.into(),
+            signal,
+            busy: None,
+            frequency,
+            measured,
+        };
+        [
+            heard(TO_HIGH, -34, CH149, None),
+            heard(TO_LOW, -38, CH52, None),
+            heard(TO_NARROW, -27, CH6, None),
+            heard(LEFT_NARROW, -67, CH6, None),
+            heard(LEFT_HIGH, faint, CH149, Some(idle(carried(known, 0.0)))),
+        ]
+    }
+
+    /// What a card resting on a radio heard at -78 dBm carried, as on the
+    /// radio it was carried away from.
+    fn faintly(p95: u64, lost: f64) -> Measured {
+        Measured {
+            signal: Some(-78),
+            ..resting(carried(p95, lost))
+        }
+    }
+
+    #[test]
+    fn a_card_carried_to_another_room_tries_the_loud_one_over_one_known_quick_faintly() {
+        let mut chooser = Chooser::default();
+        let slow = faintly(117, 0.8);
+        let heard = carried_to_another_room(9, -76);
+
+        let choice = chooser.choose(Instant::now(), (LEFT_LOW, &slow, -78, CH52), &heard, false);
+
+        // On 17 Dec 2026 it tried the radio known quick heard at -76 dBm,
+        // which carried 20 to 47 ms, went back to the one it left, which
+        // carried 90 to 522 ms losing up to 11.7%, then tried the faint
+        // one again, carrying 26 to 79 ms, 21 minutes in all.
+        assert_eq!(
+            choice,
+            Choice::Try(TO_HIGH.into()),
+            "it tried a radio heard at -76 dBm, 42 dB fainter than one untried"
+        );
+    }
+
+    #[test]
+    fn a_card_failing_in_another_room_tries_the_loud_one_over_one_known_quick_faintly() {
+        let mut chooser = Chooser::default();
+        let failing = faintly(437, 11.7);
+        let heard = carried_to_another_room(13, -77);
+
+        let choice = chooser.choose(
+            Instant::now(),
+            (LEFT_LOW, &failing, -78, CH52),
+            &heard,
+            false,
+        );
+
+        assert_eq!(
+            choice,
+            Choice::Try(TO_HIGH.into()),
+            "a failing link went to a radio heard at -77 dBm for its quick hour"
+        );
+    }
+
+    #[test]
+    fn a_card_carried_to_another_room_tries_the_loud_one_while_it_carries_well() {
+        let mut chooser = Chooser::default();
+        let well = faintly(6, 0.0);
+        let heard = carried_to_another_room(9, -76);
+
+        let choice = chooser.choose(Instant::now(), (LEFT_LOW, &well, -78, CH52), &heard, false);
+
+        // wpa_supplicant would roam to it by itself, but the card is held
+        // to the point wifid last moved it to, so only wifid moves it.
+        assert_eq!(
+            choice,
+            Choice::Try(TO_HIGH.into()),
+            "a card heard at -78 dBm stayed beside a radio heard at -34"
+        );
+    }
+
+    #[test]
+    fn a_card_heard_well_stays_however_loud_another() {
+        let mut chooser = Chooser::default();
+        let well = Measured {
+            signal: Some(-62),
+            ..faintly(6, 0.0)
+        };
+        let heard = carried_to_another_room(9, -76);
+
+        let choice = chooser.choose(Instant::now(), (LEFT_LOW, &well, -62, CH52), &heard, false);
+
+        assert_eq!(
+            choice,
+            Choice::Stay,
+            "a card heard at -62 dBm and carrying well was moved for loudness"
+        );
+    }
+
+    #[test]
+    fn a_card_carried_to_another_room_keeps_off_a_loud_one_known_to_carry_badly() {
+        let mut chooser = Chooser::default();
+        let well = faintly(6, 0.0);
+        let mut heard = carried_to_another_room(9, -76);
+        for loud in heard.iter_mut().filter(|other| other.signal >= STRONG) {
+            loud.measured = Some(idle(carried(120, 0.0)));
+        }
+
+        let choice = chooser.choose(Instant::now(), (LEFT_LOW, &well, -78, CH52), &heard, false);
+
+        assert_eq!(
+            choice,
+            Choice::Stay,
+            "a card carrying well left for loud radios known to carry 120 ms"
+        );
     }
 
     /// What the card carried over the span to 12:50 on 9 Dec 2026, on a

@@ -141,7 +141,7 @@
 #
 # The names reach the daemon and the door through NIX_CONFIG in their units,
 # never nix.conf, which every client reads too. A Nix other than this one,
-# such as the one tec puts first on the path, doesn't know the setting and
+# such as one a place's own tools put first on the path, doesn't know the setting and
 # warned "unknown setting 'untrusted-impure-env-names'" on every command.
 # Both need them: the door filters what a sandbox hands it, and the daemon
 # filters again what the door, as an account it doesn't trust, passes on.

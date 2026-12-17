@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
 	asCarriedEnvironment,
 	carriedEnvironment,
+	leftBehind,
 } from "../../../../lib/internal/session/carried-environment.ts";
 import { holderCommand } from "../../../../lib/internal/session/park.ts";
 import { asksNoScreen } from "../../../../lib/internal/session/screen-variable.ts";
@@ -42,6 +43,14 @@ describe("the environment a session carries back", () => {
 		expect(
 			carriedEnvironment({ PI_SANDBOX: "fence; rm -rf ~", PI_SPAWNER: "on" }),
 		).toEqual({ PI_SPAWNER: "on" });
+	});
+
+	it("names the variable a hand-over would leave behind, and none set to nothing", () => {
+		expect(
+			leftBehind({ PI_SPAWNER: "on", PI_SANDBOX: "fence; rm -rf ~" }),
+		).toBe("PI_SANDBOX");
+		expect(leftBehind({ PI_SANDBOX: "", PI_SPAWNER: "on" })).toBeUndefined();
+		expect(leftBehind({ HOME: "/home/a b" })).toBeUndefined();
 	});
 
 	it("reads back only the carried variables, each a plain word", () => {

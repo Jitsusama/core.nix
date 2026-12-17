@@ -25,6 +25,7 @@ import { appendFileSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { stateDir } from "../../../internal/paths.ts";
 import { sessionAddress } from "../../../mesh/address.ts";
+import type { BiddenOn } from "./bidden.ts";
 
 /** What a post went on, as the record says it. */
 export type PostedOn =
@@ -34,6 +35,8 @@ export type PostedOn =
 	| { readonly by: "list" }
 	/** A line of theirs in the session's log. */
 	| { readonly by: "line" }
+	/** Their arrangement with the change's author, kept by their node. */
+	| BiddenOn
 	/** Their ask of the session's start, as a node says it. */
 	| {
 			readonly by: "start";

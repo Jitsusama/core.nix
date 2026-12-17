@@ -1,0 +1,22 @@
+# How many sentences of each file may say «quest», as
+# tests/sources/quest_said.rs counts them: a path under the crate and
+# a count, in the paths' order. A sentence is a string that holds a
+# space, read in the sources that run and outside their tests; a key,
+# a flag, a field and a subject named so are not counted. A file that
+# says it in more sentences than its line is refused, and so is a file
+# with no line. A file with fewer passes, and the case says the line
+# to write; a line goes at 0. Each sentence here stays because another
+# build, or a search of a log, matches it by its words: it turns once
+# its readers take both wordings. A line is lowered by whoever turns a
+# sentence, and is raised or added only with the yes of mycelium's
+# lead.
+src/hyphae/attached.rs 2
+src/link/asks/older.rs 1
+src/link/asks/quests.rs 1
+src/link/carried/said.rs 1
+src/link/mod.rs 2
+src/link/sending/share.rs 4
+src/node/worker/hyphae/machines.rs 3
+src/share/exchange.rs 2
+src/share/exchange/failed_named.rs 1
+src/sprout/quest.rs 1

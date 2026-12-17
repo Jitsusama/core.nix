@@ -18,7 +18,8 @@ The harness mesh's messages and presence, carried between machines:
 - A quest shared with `mycelium share` keeps the same record on every
   linked machine, with a journal written on both keeping both entries,
   and the same folders of its scratch, those named with `--scratch`.
-- A quest carried with `mycelium carry --to` goes to another machine with
+- A quest carried with `mycelium carry --to`
+  goes to another machine with
   its sessions: each carries its work into the quest's handover and ends
   here, and starts again there once its trees have arrived.
 - `mycelium fork <SESSION> [-- words]` starts a new session from one of
@@ -69,7 +70,8 @@ The harness mesh's messages and presence, carried between machines:
   A machine reached through a provider's program is joined the same,
   the program's own words run again each time they end as SSH does
   when its link drops, though how soon a dead way ends a try there is
-  the program's own to say. A join that fails otherwise, on a session the
+  the program's own to say. A join that
+  fails otherwise, on a session the
   node still lists running, keeps its window where somebody is at it:
   it says which session it was and the code its join ended with,
   joins again at Return, and closes at Ctrl+C or Ctrl+D, with 130
@@ -89,8 +91,8 @@ The harness mesh's messages and presence, carried between machines:
   placed by. To a terminal they are drawn as a row each, with a line
   beneath for an update that failed, a disk nearly full or a queue at
   its limit; through a pipe they stay the node's JSON lines, and `-o`
-  chooses either. Beside them it says the builders this machine sends Nix
-  builds to, read from Nix machines files given as `--builders` and
+  chooses either. Beside them it says the builders this machine sends
+  Nix builds to, read from Nix machines files given as `--builders` and
   `--lent-builders`: what each builds and whether it answers, a lent one
   never dialled so as not to wake what costs to run. Given its machine's
   own health daemon's socket as `--health-socket`, it carries in its
@@ -104,7 +106,8 @@ The harness mesh's messages and presence, carried between machines:
   can write, such as the Nix store; one an account but root could
   change is put on the path of nothing it starts, and the node says
   why. A client that opens
-  with `hello` is answered in the daemon interface every daemon on the machine
+  with `hello` is answered in the daemon
+  interface every daemon on the machine
   speaks, and watches the realm's sessions, machines, messages, teams
   and networks change, each network made as `mycelium networks` makes
   it.
@@ -156,10 +159,12 @@ The harness mesh's messages and presence, carried between machines:
   cores are busy, on how many of them where not all say now how busy
   theirs are. A machine's sessions are the more of what its node holds
   and what the mesh knows running there, so where it has both kinds
-  the count can be short, by the fewer at most. Each figure is the machine's own
+  the count can be short, by the fewer at
+  most. Each figure is the machine's own
   word, and it is no count of what is rented: it counts the machines
   the node answers `machines` with that declare they cost money, so
-  one that declares nothing, one rented that never linked, one past the end it
+  one that declares nothing, one rented
+  that never linked, one past the end it
   was made to, or, while the node's book of what it made is in doubt,
   one with no end known, is its provider's to say, and with none left
   it says nothing of them, which is not none rented. In a terminal its
@@ -177,7 +182,8 @@ The harness mesh's messages and presence, carried between machines:
   how many do where one fewer is said of those, and the machines
   that don't with what they lack: those lacking the same
   counted together, three of them named, and each way runs in hand
-  stay unsaid where a machine doesn't say them. It ends with the machines
+  stay unsaid where a machine doesn't
+  say them. It ends with the machines
   that cost money and refuse work, which aren't weighed. Where each
   of them refuses it says that alone; where none costs money it says
   nothing. A machine that takes no work stands
@@ -359,8 +365,8 @@ The harness mesh's messages and presence, carried between machines:
   themselves, and is said in no other line. Nor is anything said of
   a part beside a machine that lacks `fresh_facts` or `room`: it
   may be down, with its work about to land on the rest. `roomy` and
-  `machines` stay of every machine weighed, a silent one among them. What
-  it `lacks` is each of these that holds, in this order:
+  `machines` stay of every machine weighed, a silent one among them.
+  What it `lacks` is each of these that holds, in this order:
   `fresh_facts`, where its facts are dated more than 150 seconds from
   now, before or after, or at no time it says; `busy_share`, where it
   says no share of its cores busy and declares no cores; `cores`,
@@ -491,7 +497,8 @@ The harness mesh's messages and presence, carried between machines:
   stood down to, the first by name among those that look. It judges
   one record of each name, and of another machine only one a link
   spoke of since the node began; of its own it judges nothing. By
-  that word it asks no machine and no provider anything. No folder, no file and
+  that word it asks no machine and no
+  provider anything. No folder, no file and
   any other word are off, and so is a file or a folder another user
   owns or that its group or anyone may write, and a link where
   either goes; the word taken away ends its looks
@@ -568,9 +575,17 @@ The harness mesh's messages and presence, carried between machines:
   how it went. An entry says no `start` where the node's file of the
   machines it stopped can't be read. A file that names no machine
   adds no `machines`. Where such a node is the one to act
-  and its watch would stop a machine the file names, it asks that
-  machine stopped, one machine at a time and none again inside
-  twenty minutes of its last asking's end. The asking judges anew:
+  and its watch would stop a machine the file names, it cordons
+  that machine first, as one it would empty is cordoned below,
+  says in a line of the day's file that the cordon began, and
+  asks nothing at that look. Its stop is asked no sooner than
+  three minutes on, at a look where its watch would stop it
+  still: a placer that reads the cordon sends new work there
+  last meanwhile, and the record the stop is judged by is
+  measured once the cordon stands. It asks one machine stopped
+  at a time and none again
+  inside twenty minutes of its last asking's end. The asking
+  judges anew:
   the machine is a make the node's own book holds standing, its
   time not up, whose provider the node still asks, or else one
   the file says the place and asker of, which itself says this
@@ -585,9 +600,10 @@ The harness mesh's messages and presence, carried between machines:
   `{"kept": [..]}` naming what keeps the machine up (`sessions`,
   `parked`, `unheard`, `holds`, `runs`, `untold`, `leaving`,
   `tells`, `starting`, `handed`, `carries`, `lasting` for a machine
-  that is no worker of the node's, and `old` for a record said too
-  long ago), or `{"not_ours": WHY}`, or `{"refused": WORDS}` with
-  its provider's words. Any doubt leaves the machine up.
+  that is no worker of the node's, `old` for a record said too
+  long ago, and `kept` for a machine kept by its own word), or
+  `{"not_ours": WHY}`, or `{"refused": WORDS}` with its
+  provider's words. Any doubt leaves the machine up.
   An armed node reads the balance past each machine it may
   never stop: its own and each the arming file doesn't name.
   Each is weighed as any machine and is never the one to go,
@@ -598,7 +614,8 @@ The harness mesh's messages and presence, carried between machines:
   `unarmed`, eight at the most and the rest counted as
   `passed_more`. A look whose reading names no machine, or a
   machine that none it read past stood before, says neither,
-  and a node that isn't armed reads past none. Where every machine that could go is one the node
+  and a node that isn't armed reads past none.
+  Where every machine that could go is one the node
   reads past, its reading names none and says they stay as
   they are, as where every one is kept. A machine the node
   asked to stop, and whose stop was refused, is not read past:
@@ -619,8 +636,9 @@ The harness mesh's messages and presence, carried between machines:
   own placing sends new work there last, and it says the machine
   under `cordons` in its own machine's record, so every node that
   hears that record does the same for a machine that names this
-  node as its maker. One machine is cordoned at a time: while one
-  is, the node cordons no other, whichever its watch names. A line
+  node as its maker. One machine is cordoned to be emptied at a
+  time: while one is, the node cordons no other so, whichever its
+  watch names. A line
   of the day's file says the cordon began, as `{"at":
   "2026-12-16T09:00:00Z", "machine": "skiff", "word": "armed",
   "cordon": "osprey", "began": true}`, and one says it ended and
@@ -653,7 +671,9 @@ The harness mesh's messages and presence, carried between machines:
   machine takes work as any again, where the watch holds one more
   or holds that the machines stay as they are, where the arming
   file names the machine no more or the node is armed no more,
-  and once the machine is stopped; it stays while the watch holds
+  where the node's reading says the machine is kept, whichever
+  machine the watch names then, and once the machine is
+  stopped; it stays while the watch holds
   nothing, as one short of readings does, and while it holds one
   fewer of another machine. No machine is stopped,
   emptied or not, while the program's file of what stayed
@@ -774,7 +794,8 @@ The harness mesh's messages and presence, carried between machines:
   waited for, and what its maker lays on a machine once it
   answers is the maker's to lay; and the file is the node's own
   state, so who writes there chooses among the machines root
-  armed it for, and no others. Known of it: the machine is judged by the record it
+  armed it for, and no others. Known of it:
+  the machine is judged by the record it
   last said and by no ask it answers in the act, so work another
   machine lands on it in the minutes between is cut by a stop that
   keeps its disk, as is a session the node carries on off its own
@@ -920,11 +941,13 @@ The harness mesh's messages and presence, carried between machines:
   herds. Another machine could have taken a start only where it met
   the work's preferences as well as the one chosen, earliest most. A
   start onto a rented machine being filled tightest first passed
-  the roomier ones on purpose, so it is neither: those are counted apart,
+  the roomier ones on purpose, so it
+  is neither: those are counted apart,
   with each whose room was over a minute on and a flag past a tenth of
   them. `--replay WEIGHTS.json` places each kept start again under
   other weights, any left out taking the starting ones and any it
-  doesn't know, or that isn't a number, refused by name, keeping the kept
+  doesn't know, or that isn't a number,
+  refused by name, keeping the kept
   choice wherever those weights would have drawn it too, and says which
   starts they would have placed elsewhere and hindsight on both. The
   readings carry the work where it was kept, so a set that changes much
@@ -984,7 +1007,8 @@ The harness mesh's messages and presence, carried between machines:
   reads it, and `mycelium vita --day 2026-12-16` says how that day's
   counts went from the lines alone (`"schema":
   "mycelium.vita.day/1"`): the minutes read, how often the swarm was
-  well and how often the node gave no answer, the slowest count and the slowest answer against two
+  well and how often the node gave no answer, the
+  slowest count and the slowest answer against two
   seconds, how often the node served a count that wasn't the last
   kept, and which numbers no record said all day.
 - `mycelium unanswered` shows what holds the mesh up, oldest first:
@@ -1042,9 +1066,11 @@ The harness mesh's messages and presence, carried between machines:
   repository, the folder it works in as `cwd`, its plan's next line and
   last choice as `plan`, its usage today and the orchestrations it
   leads, and each `event` line says a cell's commit, push, change
-  proposed or merged, or stage moved, newest first. `mycelium networks -o json --counts`
+  proposed or merged, or stage moved, newest
+  first. `mycelium networks -o json --counts`
   prints the networks alone, a summary for an agent to read. On a
-  worker machine, where a session has no node's socket, both read through the
+  worker machine, where a session has no
+  node's socket, both read through the
   worker socket it is told: the realm's where its hold may read the
   realm, and its own machine's alone, saying so, where it may not.
   A read that prints only JSON lines, as `sessions`, `holds`,
@@ -1074,7 +1100,8 @@ The harness mesh's messages and presence, carried between machines:
   `mycelium sensed --cell ADDRESS` prints what a cell was told, to
   that cell and to the person's own login alone, so no cell reads the
   source itself, and with `--wait SECONDS` waits for something of the
-  cell's to move. On a worker machine, where the reader and every lane run as
+  cell's to move. On a worker machine,
+  where the reader and every lane run as
   one account with no node's socket, each of the three asks the worker
   socket it is told (`MYCELIUM_WORKER_SOCKET`, where `MYCELIUM_REALM`
   names the realm asked of), which answers them only where the node
@@ -1083,8 +1110,8 @@ The harness mesh's messages and presence, carried between machines:
   them waits on a node without end, however little at a time it
   answers, nor reads an answer without end, and what the asker's own
   account put where the node's socket would stand is passed over for
-  another account's worker socket, since no node on a worker machine is a
-  lane's.
+  another account's worker socket, since no node on a worker machine is
+  a lane's.
 - `mycelium forage` says what each cell is for: its purpose, the first
   sentence of its quest's Summary, and each of its plans, research and
   reports with its stage and how many steps are ticked. The cells
@@ -1096,11 +1123,12 @@ The harness mesh's messages and presence, carried between machines:
   Each node serves its own cells' forages as the `forage` kind, read
   from its quest store as it changes.
 - `mycelium hyphae list` says the quests this machine's node holds, a
-  row each with its id, status, priority and title: on a worker machine a page
+  row each with its id, status, priority
+  and title: on a worker machine a page
   at a time, with how many more there are and the `--after` that asks
-  on, and on any other machine every quest in one. Such a machine's node that is
-  still at its first look at its store lists none, where a worker machine's
-  says to ask again.
+  on, and on any other machine every quest in one. Such a machine's node
+  that is still at its first look at its store lists none, where a
+  worker machine's says to ask again.
   `mycelium hyphae show ID` says one quest's record and each document
   it names with its size, and `mycelium hyphae show ID DOCUMENT`
   prints one of them whole. `mycelium hyphae show ID --open` says
@@ -1121,11 +1149,13 @@ The harness mesh's messages and presence, carried between machines:
   never a quest store, so a document its node keeps isn't read, and
   why is said: its hypha is marked to keep its documents home, it
   holds something shaped like a token, or it is longer than an answer
-  may be. On a worker machine, where a session has no node's socket, each asks
+  may be. On a worker machine, where a
+  session has no node's socket, each asks
   the worker socket it is told (`MYCELIUM_WORKER_SOCKET`). A node has
   30 seconds to answer, each piece of a machine's list within that,
-  and a worker machine's 110 for one quest or a document of one, since it may
-  ask the machine it hangs from. A quest a worker machine's node read from
+  and a worker machine's 110 for one quest or a document of one, since
+  it may ask the machine it hangs from. A
+  quest a worker machine's node read from
   another machine says which: `list` prints those under the quests
   the node holds, each row opening with the machine it was last read
   from, `show ID` says `read from` and the machine on its first
@@ -1135,8 +1165,8 @@ The harness mesh's messages and presence, carried between machines:
   prints the node's answer in one line, each field as it gave it:
   `{"records", "more"}` for a list and `{"record", "document"}` for a
   quest, with `document` only where one was asked for, a kept one
-  among them and no failure; on a worker machine a list's first page says
-  `elsewhere` too where its node read any, each quest read from
+  among them and no failure; on a worker machine a list's first page
+  says `elsewhere` too where its node read any, each quest read from
   another machine as `{"from", "record"}`, and a quest read so says
   `from`. To a
   terminal a document is shown with what would steer it escaped;
@@ -1159,7 +1189,8 @@ The harness mesh's messages and presence, carried between machines:
   halves every two hours, and one for each cell's own talk. They are
   made from who sent each message, when and where, never its words.
 
-[PROTOCOL.md](PROTOCOL.md) says how, and what comes next: shared scratch,
+[PROTOCOL.md](PROTOCOL.md) says how,
+and what comes next: shared scratch,
 the node's own log, connections of its own and providers for machines
 such as hosted sandboxes.
 

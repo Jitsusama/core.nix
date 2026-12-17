@@ -20,6 +20,7 @@ use std::path::{Path, PathBuf};
 
 use super::clones::Clone;
 use super::ledger::part::Part;
+use super::ledger::stretches::Stretches;
 
 /// The folders a quest's documents sit in, one per kind.
 const DOCUMENT_FOLDERS: [&str; 4] = ["plans", "research", "briefs", "reports"];
@@ -90,7 +91,7 @@ pub struct Quest {
     pub record_waits: bool,
     /// What each file of its record landed as that names a place under
     /// `home` by name ([`super::landed`]), by its path in the record.
-    pub landed: Part<BTreeMap<String, super::landed::Landed>>,
+    pub landed: Part<Stretches<super::landed::Landed>>,
 }
 
 impl Quest {

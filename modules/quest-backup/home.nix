@@ -220,7 +220,7 @@ let
   # succeed replaces that notice with when it backed up again (notice.sh),
   # as a Mac's notifications can't be replaced. A run that waits for him
   # to be away says so there too, once nothing has landed for two hours.
-  failed = "The quest backup failed";
+  failed = "The hypha backup failed";
   notice = pkgs.writeShellApplication {
     name = "quest-backup-notice";
     runtimeInputs = [
@@ -354,7 +354,7 @@ in
 
     systemd.user.services.quest-backup = lib.mkIf isLinux {
       Unit = {
-        Description = "Back up the quest records";
+        Description = "Back up the hyphae's records";
         OnFailure = [ "quest-backup-failed.service" ];
         # A switch leaves a run going, and the next hour's starts on the new
         # program: one restarted part way drops the piece it was sending and
@@ -410,7 +410,7 @@ in
     };
 
     systemd.user.services.quest-backup-failed = lib.mkIf isLinux {
-      Unit.Description = "Say that the quest backup failed";
+      Unit.Description = "Say that the hypha backup failed";
       Service = {
         Type = "oneshot";
         Slice = "background.slice";
@@ -424,7 +424,7 @@ in
     # push when its wait ends, so either can still meet another timer's
     # start, whatever minute the calendar names.
     systemd.user.timers.quest-backup = lib.mkIf isLinux {
-      Unit.Description = "Back up the quest records every hour";
+      Unit.Description = "Back up the hyphae's records every hour";
       Timer = {
         OnCalendar = cfg.calendar;
         Persistent = true;

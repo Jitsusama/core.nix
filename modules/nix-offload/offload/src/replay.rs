@@ -56,8 +56,13 @@ const LOOKS_BACK: &str = "300";
 /// too, and then its lines are read apart (`APART`). Going back, the
 /// change is so checked on a main from before the module was listed,
 /// as one cut from that main would be; one that names the module is
-/// not (`names_a_listing`).
-const EVERYWHERE: [&str; 3] = ["flake.nix", "flake.lock", "checks.nix"];
+/// not (`names_a_listing`). The `lib` outputs, lines of flake.nix
+/// until that day too, are read from lib-outputs.nix beside it and are
+/// still one of these: the checks' names are read through `lib`, so
+/// every check reads that file, and an output may be given by a name
+/// on its line, by an `inherit` or as a set's member, which no line
+/// read apart would tell.
+const EVERYWHERE: [&str; 4] = ["flake.nix", "flake.lock", "checks.nix", "lib-outputs.nix"];
 
 /// Files `merge-net ready` reads line by line, besides each folder's
 /// `checks.nix`, so a change to one stands apart from main's: the lists

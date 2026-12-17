@@ -320,6 +320,8 @@ export interface MeshState {
 	prompts: number;
 	// What waits for this run's end, heard with the rest of it (runs.ts).
 	readonly atRunEnd: (() => void)[];
+	// What waits for this load's end, heard as the session shuts down.
+	readonly atLoadEnd: (() => void)[];
 	// When a key was last pressed in this window, which a move in place
 	// waits to go quiet.
 	keyedAt: number;

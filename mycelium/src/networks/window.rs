@@ -25,7 +25,7 @@ pub const TEXT_MOST: usize = 80;
 /// What a session's cell says of its window. The two are held as one
 /// field in the room the title alone took, a boxed slice and a box,
 /// since ten thousand cells are held at once and most say neither.
-#[derive(Debug, Clone, Default, Serialize)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize)]
 pub struct Window {
     /// Its window's title, where it is not the cell's `title`.
     #[serde(rename = "window", skip_serializing_if = "Option::is_none")]

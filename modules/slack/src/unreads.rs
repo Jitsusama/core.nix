@@ -368,7 +368,8 @@ const REFUSED: &str = "Slack refused: ";
 /// not call, which asking again won't change; none where the failure
 /// may pass: the sign-in refused, Slack busy, out of reach or at fault
 /// itself.
-pub(crate) fn lasting(why: &Refused) -> Option<&str> {
+#[must_use]
+pub fn lasting(why: &Refused) -> Option<&str> {
     let Refused::Unreachable(why) = why else {
         return None;
     };

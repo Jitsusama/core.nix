@@ -12,6 +12,9 @@ use super::every_end::{
 use super::told_lost::{ended_here, started};
 use super::*;
 
+// Of one carried from a worker machine and brought back there.
+mod carried_back;
+
 /// A quest a session here works on.
 const QUEST: &str = "QEST-20261115-HARBOR";
 

@@ -15,12 +15,10 @@
 //! ([`crate::wake::gives_turn`]): a pivot that reaches the seat, a
 //! question or hold to its own address, an answer to a question it
 //! asked, or a question answering a line it sent. A question to a
-//! named group it is in asks it only from the session its own
-//! presence says leads it, by any name that session goes by
-//! ([`SessionJudged::asks`]), where at home it asks each member: a seat
-//! here may ask a group, and the count below paces wakes and denies
-//! no sender. That difference is known, kept until a link marks a
-//! worker's line, and no surer than a line's sender is
+//! named group it is in wakes no parked session here, where at home
+//! it asks each member: a session here may ask a group, and the
+//! count below paces wakes and denies no sender. That difference is
+//! known, kept until a link marks a worker's line
 //! (`PROTOCOL.md`). The hold woken is the one the
 //! node's own mark names for that session
 //! ([`stands::kept_for`]), its wake file the one the node makes for
@@ -181,18 +179,11 @@ pub(in crate::node) struct Landed {
     reached: i64,
     /// The addresses it went to, lower case.
     to: Vec<String>,
-    /// Whether it may reach a seat it names by no address: a pivot
-    /// or a question put to a group.
+    /// Whether it may reach a session it names by no address: a
+    /// pivot put to a group. A question put to a group asks none
+    /// it names by no address.
     wide: bool,
-    /// Who sent it, where it is a question put to a group: it asks
-    /// a seat it names by no address only where that seat says its
-    /// sender leads it.
-    asked_by: Option<String>,
     re: Option<String>,
-    /// Who sent it, where it is news or a finding put to an
-    /// address: such a line gives a turn only to a seat its sender
-    /// says leads it ([`crate::wake::led_gives_turn`]).
-    word_of: Option<String>,
     /// The seats it was judged against, each as it stood then
     /// ([`SessionJudged::key`]), so a look that judges it again, against a
     /// seat the one before didn't hold, judges it against none twice.
@@ -491,23 +482,18 @@ impl<S: Store> Shared<S> {
     /// judged against this machine's sessions: none where this
     /// node's sessions run as its own account, since it wakes none
     /// then, or the line could give no session a turn as its sender
-    /// would judge at home, being no pivot, question, hold or answer,
-    /// nor news or a finding put to an address, which a seat its
-    /// sender says leads it is woken for.
+    /// would judge at home, being no pivot, question, hold or answer.
     pub(in crate::node) fn landed(&self, line: &Message, now: Instant) -> Option<Landed> {
         let to: Vec<String> = (line.groups.iter())
             .filter_map(|group| group.as_str().strip_prefix("peer."))
             .map(str::to_owned)
             .collect();
-        let word = matches!(line.intent, Some(Intent::Fyi | Intent::Finding)) && !to.is_empty();
-        let wide = matches!(line.intent, Some(Intent::Pivot | Intent::Question))
+        let wide = matches!(line.intent, Some(Intent::Pivot))
             && (line.groups.iter()).any(|group| !group.as_str().starts_with("peer."));
-        let asked = wide && matches!(line.intent, Some(Intent::Question));
         let shaped = matches!(
             line.intent,
             Some(Intent::Question | Intent::Hold | Intent::Pivot)
-        ) || line.re.is_some()
-            || word;
+        ) || line.re.is_some();
         let reached = now_ms();
         (self.starts_apart && shaped).then(|| Landed {
             id: line.id.clone(),
@@ -516,9 +502,7 @@ impl<S: Store> Shared<S> {
             reached,
             to,
             wide,
-            asked_by: asked.then(|| line.from.clone()),
             re: line.re.clone(),
-            word_of: word.then(|| line.from.clone()),
             judged: Vec::new(),
         })
     }
@@ -636,14 +620,11 @@ impl<S: Store> Shared<S> {
         // The word of the judgement that last ended and the
         // sessions it set, under one hold of them: a judgement
         // says its word before it lets them go.
-        // Asked before the sessions are held: a Mac runs a program for it.
-        let boot = crate::store::folders::boot_id();
-        let (judged, ours, leaders) = {
+        let (judged, ours) = {
             let inner = self.lock();
             let judged = held(&self.rousing.judged).take();
-            let here = (&*self.machine, boot.as_deref());
-            let (ours, leaders) = session_judged::read(inner.state.each_session(), here);
-            (judged, ours, leaders)
+            let ours = session_judged::read(inner.state.each_session(), &self.machine);
+            (judged, ours)
         };
         if let Some((began, whole)) = judged {
             kept.judged = if whole { Judged::Whole } else { Judged::Short };
@@ -654,7 +635,7 @@ impl<S: Store> Shared<S> {
         }
         let mut landed = std::mem::take(&mut kept.pending);
         landed.append(&mut held(&self.rousing.landed));
-        self.owe(kept, &mut landed, (&ours, &leaders), early.then_some(now));
+        self.owe(kept, &mut landed, &ours, early.then_some(now));
         // Judged again at a later look: each that a short reading
         // may have left a seat out for, each that landed since
         // the last judgement began, which a session written since
@@ -709,19 +690,17 @@ impl<S: Store> Shared<S> {
     /// seat from one here all along that a short reading left out,
     /// so in that time each seat first judged against a line is
     /// owed it from the look, and one that took the line before may
-    /// be started once for nothing. News or a finding put to a
-    /// seat's address gives it a turn only where its sender says, by
-    /// `leaders`, that the seat leads it. A question put to a group
-    /// asks a seat it names by no address only where the seat says
-    /// its sender leads it.
+    /// be started once for nothing. News or a finding gives none a
+    /// turn but as an answer, and a question put to a group asks
+    /// none it names by no address, whoever a presence says leads
+    /// its session.
     fn owe(
         &self,
         kept: &mut Kept,
         landed: &mut [Landed],
-        (sessions, leaders): (&[SessionJudged], &session_judged::Leads),
+        sessions: &[SessionJudged],
         early: Option<Instant>,
     ) {
-        let now = jiff::Timestamp::now();
         for line in landed {
             let (re, answered, body) = (line.re.clone(), OnceCell::new(), OnceCell::new());
             let earlier = |id: &str| {
@@ -741,17 +720,7 @@ impl<S: Store> Shared<S> {
                     Some(each.goes_by(answered.get("from")?.as_str()?))
                 };
                 let named = line.to.iter().any(|to| each.goes_by(to));
-                let asks = || (line.asked_by.as_deref()).is_none_or(|from| each.asks(from));
-                let wide = line.wide && asks();
-                if !named && !wide && answers() != Some(true) {
-                    continue;
-                }
-                let leader = (line.word_of.as_deref())
-                    .and_then(|from| leaders.leader_of(from))
-                    .filter(|leader| named && each.goes_by(leader));
-                // Most lines put to a seat are news of a session it
-                // doesn't lead, which gives no turn: no body is read.
-                if line.word_of.is_some() && line.re.is_none() && leader.is_none() {
+                if !named && !line.wide && answers() != Some(true) {
                     continue;
                 }
                 let Some(body) = body.get_or_init(|| self.store.message(&line.id)) else {
@@ -762,9 +731,7 @@ impl<S: Store> Shared<S> {
                     addresses: each.addresses.clone(),
                     wake: std::path::PathBuf::new(),
                 };
-                let leader = leader.map(String::as_str);
-                let gives = crate::wake::gives_turn(body, &as_parked, &each.groups, earlier)
-                    || crate::wake::led_gives_turn(body, &as_parked, leader, now);
+                let gives = crate::wake::gives_turn(body, &as_parked, &each.groups, earlier);
                 if gives && !kept.record(&self.held).knows(&each.session, &line.id) {
                     let at = early.unwrap_or(line.at);
                     kept.owe(&self.held, &each.session, line, at);

@@ -76,7 +76,7 @@ const USUAL_LIMIT_MS = 120_000;
  * bash exits, not when every holder of its output lets go: wl-copy, for
  * one, stays behind to serve what it copied and keeps the output open.
  * The script travels in a variable rather than as bash's argument, since
- * a fence's text can hold Delta's token, which `/proc` would show every
+ * a fence's text can hold a host's token, which `/proc` would show every
  * user.
  */
 function bash(

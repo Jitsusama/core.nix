@@ -91,9 +91,23 @@
  * repository's name: so none was beside a cell's work, none was cut
  * for a cell with no room left (load.ts), and a cell heard 124 in an
  * hour.
+ *
+ * So news that went to repositories' groups and no other, and names
+ * nothing the peer holds, is a glance from the first, room or no room
+ * ({@link REPOSITORY_NEWS}): nobody chose that group's members, and
+ * its sender chose none of them. Marked beside and cut only once an
+ * hour was full, it was still most of what cells read: on 17 December,
+ * from 00:00Z to 15:00Z on one machine, 7,791 of the 15,137 messages
+ * cells were handed whole bore on nothing they held, 3,563 of them
+ * news a cell wrote to a repository's group alone, 9.0 million
+ * characters of it. A finding there is still noted, as is news that
+ * also went to a group the peer joined, and news put to the peer by
+ * address is read whole as ever, which is how a sender has a cell
+ * read it.
  */
 
 import type { ClassifierContext } from "@earendil-works/pi-ai";
+import { isRepositoryGroup } from "./group.ts";
 import { MOST_HOLD_MS } from "./lease.ts";
 import {
 	BEARS_TYPED_LINE,
@@ -193,7 +207,9 @@ export interface Heed {
 	 * noting what did not matter costs a little context, which holds only
 	 * while the peer has context to spare: news so marked is the first a
 	 * peer past what its hour takes is spared (damping.ts), and the count
-	 * of it is what the mesh hands over that it need not (load.ts).
+	 * of it is what the mesh hands over that it need not (load.ts). News
+	 * to a repository's group alone is never so marked: it is a glance
+	 * from the first ({@link REPOSITORY_NEWS}).
 	 */
 	readonly beside?: boolean;
 	/**
@@ -224,6 +240,25 @@ export const FYI_MS = 60 * 60 * 1000;
  * this why.
  */
 const CARRIED_LINE = "a line the person typed, carried as a need";
+
+/**
+ * Why news to a repository's group is a glance: every peer working in
+ * the repository hears that group, so what names nothing of this
+ * peer's was sent to nobody in particular.
+ */
+export const REPOSITORY_NEWS =
+	"news to a repository's group, naming nothing this peer holds";
+
+/**
+ * Whether a message went to repositories' groups and no other group,
+ * whatever addresses it names: such news reaches a peer for working in
+ * the repository alone, where a group it joined or a hypha's would say
+ * more of whom it is for.
+ */
+export function toRepositoriesAlone(message: Pick<Message, "to">): boolean {
+	const groups = message.to.filter((group) => group.startsWith("#"));
+	return groups.length > 0 && groups.every(isRepositoryGroup);
+}
 
 /** The attention one message gets from a peer standing like this. */
 export function attend(message: Message, at: Standing): Heed {
@@ -343,6 +378,13 @@ function judged(message: Message, at: Standing, put: boolean): Heed {
 	// missed is the one mistake here that costs someone else.
 	if (concern === "other" && message.intent !== "hold") {
 		return { attention: "glance", why: "about another peer's own work" };
+	}
+	if (
+		concern === undefined &&
+		message.intent === "fyi" &&
+		toRepositoriesAlone(message)
+	) {
+		return { attention: "glance", why: REPOSITORY_NEWS };
 	}
 	const acts =
 		at.idle && concern === "receiver" && message.intent === "question";

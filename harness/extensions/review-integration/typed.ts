@@ -58,6 +58,7 @@ import {
 	yesTo,
 } from "../../lib/guardian/wanted.ts";
 import { isPersonsOwnText } from "../../lib/internal/session/driven.ts";
+import { endedOnReply } from "../../lib/internal/session/ended-on-reply.ts";
 import { startPrompts } from "../../lib/internal/session/first-prompt.ts";
 import { firstPromptSlot } from "../../lib/internal/session/first-prompt-slot.ts";
 import {
@@ -140,32 +141,12 @@ function isStartPrompt(state: Heard, text: string): boolean {
 }
 
 /**
- * Whether a run whose `messages` these are ended on a reply of the
- * session's: words it finished, not a run stopped, failed or cut
- * short. Only such a run has told the person anything, so a yes
- * they type after another ("go ahead") is for something else.
- */
-function endedOnReply(messages: readonly unknown[]): boolean {
-	const last = messages.at(-1);
-	if (typeof last !== "object" || last === null) return false;
-	const { role, stopReason, content } = last as Record<string, unknown>;
-	if (role !== "assistant" || stopReason !== "stop") return false;
-	return (
-		Array.isArray(content) &&
-		content.some(
-			(part) =>
-				part?.type === "text" &&
-				typeof part.text === "string" &&
-				part.text.trim() !== "",
-		)
-	);
-}
-
-/**
  * Keep the last thing the person types to a session, and for how
  * long the run under way is on a line of theirs: until it ends.
  */
 export function hearTypedWords(pi: ExtensionAPI): void {
+	// Only a run that ended on a reply has told the person anything, so
+	// a yes they type after another ("go ahead") is for something else.
 	pi.on("agent_end", (event, ctx) =>
 		theirRunEnded(ctx, endedOnReply(event.messages)),
 	);
@@ -190,8 +171,10 @@ export function hearTypedWords(pi: ExtensionAPI): void {
 		const text = event.text.trim();
 		// A command is said to pi, not to the session.
 		if (text.startsWith("/") || text.startsWith("!")) return;
-		// Kept for the guards that take a typed line as the person's yes.
-		keepTypedLine(ctx, text, Date.now());
+		// Kept for the guards that take a typed line as the person's yes,
+		// and told to what takes one as it comes: a line typed into a run
+		// under way answers nothing that run has yet said.
+		keepTypedLine(ctx, text, Date.now(), event.streamingBehavior !== undefined);
 		const lines = linesOf(state);
 		lines.push({ text, at: Date.now() });
 		if (lines.length > LINES_MOST) lines.shift();

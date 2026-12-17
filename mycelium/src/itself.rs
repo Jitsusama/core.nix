@@ -139,6 +139,11 @@ pub async fn keep<S: Store + Send + 'static>(given: Given<S>) {
     every.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
     loop {
         every.tick().await;
+        // What its watches held back since its last count, taken as
+        // its first begins and said from then, the minute's own.
+        if let Some(line) = crate::daemon::held_back_said().filter(|_| keeper.round > 0) {
+            said!("{line}");
+        }
         // Away from the node's own threads: a reading of presences
         // another is making is waited on, and a sizing looks at
         // every entry of a folder.

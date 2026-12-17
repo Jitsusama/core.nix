@@ -16,6 +16,7 @@ use crate::wire::{Document, Kept};
 
 mod attached;
 mod below;
+mod by_tag;
 mod closed;
 mod open;
 mod pieces;

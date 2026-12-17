@@ -13,6 +13,11 @@ import { onDid } from "../../../lib/internal/session/events.ts";
 import { onFooter } from "../../../lib/internal/session/footer.ts";
 import { onHeldAsks } from "../../../lib/internal/session/held-asks.ts";
 import {
+	isLandingWithdrawAsk,
+	LANDING_WITHDRAW_ASK,
+	leftToTakeBack,
+} from "../../../lib/internal/session/landing-withdrawn.ts";
+import {
 	onClosed,
 	onLanded,
 	onProposed,
@@ -558,6 +563,21 @@ export function onBus(m: MeshState, f: Handing) {
 			...(named ? [named] : []),
 			...meshWakers(ownOnMesh(m.peer)),
 		);
+	});
+
+	// A session asks a landing of its own back from its person's list:
+	// its presence says it withdrawn, and what it can still take back is
+	// named. Asked before the peer is made, it is left unfilled, which
+	// its asker reads as nothing taken back.
+	m.pi.events?.on(LANDING_WITHDRAW_ASK, (data: unknown) => {
+		if (
+			!isLandingWithdrawAsk(data) ||
+			!m.peer ||
+			data.session !== m.peer.session
+		)
+			return;
+		data.took = m.peer.withdrawLanding(data.ref);
+		data.holds = leftToTakeBack(m.peer.landings, m.peer.landingsWithdrawn);
 	});
 
 	// A session's own reading asks what the mesh holds of the session

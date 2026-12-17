@@ -27,7 +27,7 @@ let
   codeHealth = callPackage ../../modules/code-health/package.nix { };
 in
 runCommandLocal name { nativeBuildInputs = [ codeHealth ]; } ''
-  HOME=$TMPDIR ${lib.getExe bash} ${./comments-name-what-exists.sh} ${src} \
+  HOME=$TMPDIR ${lib.getExe bash} ${./comments-name-what-exists.sh} ${import ./as-stored.nix src} \
     ${writeText "waiting" (lib.concatLines waiting)}
   touch $out
 ''

@@ -68,10 +68,11 @@ use crate::state::short;
 /// what a path asked of it says of its own kind, too: an asker whose
 /// shell has git read every path as written would have it find no
 /// file by a pattern, and refuse one named as written.
+/// `GIT_CONFIG` goes too, by which `git config` reads one file for the tree's config.
 pub fn git() -> Command {
     let mut git = Command::new("git");
     git.args(["-c", "diff.relative=false"]);
-    git.env_remove("GIT_DIFF_OPTS");
+    git.env_remove("GIT_DIFF_OPTS").env_remove("GIT_CONFIG");
     git.env("GIT_LITERAL_PATHSPECS", "0");
     git
 }
@@ -81,27 +82,26 @@ pub fn git() -> Command {
 /// watches is: git knows it there with nothing written.
 pub const NO_FILE: &str = "4b825dc642cb6eb9a060e54bf8d69288fbee4904";
 
-/// Git set to merge two commits in the repository at `repo` by the
-/// plain merge, the one the host is taken to make. Each merge
-/// `ready` weighs a head by starts here, but the harness's join,
-/// made by its run's own words (`ready/harness/join.rs`): read by
-/// one call as a clash and by another as a tree, a pair would be
-/// weighed at a tree the host never makes.
+/// Git set to merge two commits in the repository at `repo` by the plain merge, the one the
+/// host is taken to make, or why none is made there. Each merge `ready` weighs a head by
+/// starts here, but the harness's join, made by its run's own words
+/// (`ready/harness/join.rs`): read by one call as a clash and by another as a tree, a pair
+/// would be weighed at a tree the host never makes.
 ///
-/// Pinned, whatever a tree, its asker's config or the machine says:
-/// attributes are read from a tree with no file in it, and neither
-/// the asker's list of them, its default driver nor the machine's
-/// list is heeded, so a file marked to merge by union clashes as on
-/// the host, and one marked `-merge` or `binary` merges by lines,
-/// which is what that gives up; renames are followed and line ends
-/// left as they are; and a file one side adds in a folder the other
-/// renamed is a clash, since git told to follow such a rename
-/// carries the file into a folder whose gate never read it.
+/// Pinned, whatever a tree, its asker's config or the machine says: attributes are read from
+/// a tree with no file in it, and neither the asker's list of them, its default driver nor
+/// the machine's list is heeded, so a file marked to merge by union clashes as on the host,
+/// and one marked `-merge` or `binary` merges by lines, which is what that gives up; renames
+/// are followed and line ends left as they are; and a file one side adds in a folder the
+/// other renamed is a clash, since git told to follow such a rename carries the file into a
+/// folder whose gate never read it.
 ///
-/// Not pinned, and the asker's still: how many renames git looks
-/// for, a driver its config names `text`, the repository's own
-/// `info/attributes` and its replace refs. No head writes those.
-pub fn plain(repo: &Path) -> Command {
+/// No pin reaches a driver the asker's config names `text` or the repository's own
+/// `info/attributes`, so where either stands no merge is made (`earlier/unpinned.rs`). Not
+/// pinned, and the asker's still: how many renames git looks for and the repository's
+/// replace refs. No head writes those.
+pub fn plain(repo: &Path) -> Result<Command, String> {
+    crate::earlier::unpinned::refused(repo)?;
     let mut git = git();
     git.env("GIT_ATTR_NOSYSTEM", "1")
         .args(["-c", "merge.renames=true", "-c", "merge.renormalize=false"])
@@ -110,7 +110,7 @@ pub fn plain(repo: &Path) -> Command {
         .arg("-C")
         .arg(repo)
         .arg(format!("--attr-source={NO_FILE}"));
-    git
+    Ok(git)
 }
 
 /// What names the folder a repository's config, hooks, refs and
@@ -262,7 +262,7 @@ pub fn asked_tree(
         return Ok(true);
     }
     let from = format!("--merge-base={base}");
-    let merged = plain(repo)
+    let merged = plain(repo)?
         .args(["merge-tree", "--write-tree", &from, candidate, branched])
         .output()
         .map_err(|error| format!("running git: {error}"))?;
@@ -691,7 +691,7 @@ mod tests {
     // the plain merge of the change and its new base makes the
     // head's tree. Each head here is the tree the asker's own git
     // makes or refuses of the two, so each row turns on one word of
-    // [`plain`].
+    // [`plain`]; its word on line ends is held where a tree is weighed.
     #[test]
     fn a_pass_is_carried_by_the_plain_merge_whatever_the_tree_or_its_asker_says() {
         let repo = scratch("plain-merge");
@@ -767,6 +767,7 @@ mod tests {
         // F10: the machine's list is read from a path built into
         // git, so no row can show it unheeded: the word is held.
         let unlisted = plain(&repo)
+            .unwrap()
             .get_envs()
             .any(|(name, set)| name == "GIT_ATTR_NOSYSTEM" && set == Some("1".as_ref()));
         fs::remove_dir_all(&repo).unwrap();

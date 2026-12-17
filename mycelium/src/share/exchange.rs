@@ -27,11 +27,11 @@ use super::aside::{
 };
 use super::clones::{Clone, Cloning};
 use super::disk::{BESIDE_AT_MOST, Locked, Put, local};
-use super::ended::{Processes, Removal, Users, take_away_keeping_aside};
+use super::ended::{Processes, Users};
 use super::landed::{WEIGHED_BYTES, WEIGHED_PLACES, Weighed};
 use super::ledger::{
     Entry, Held, Ledger, Ledgers, Scan, Sight, Unseen, clock, is_quest, key_of, lasting,
-    lies_under, shared_of,
+    lies_under, part::Column, shared_of,
 };
 use super::pieces::{PIECE, Pieces, Staged, is_hash};
 use super::settle::{Merge, Settled, State, settle};
@@ -52,7 +52,7 @@ mod asked_given;
 mod begun_listed;
 mod beside_marks;
 mod beside_record;
-mod carried_beside;
+pub mod carried_beside;
 mod carry_named;
 mod emptied;
 mod ended_given;
@@ -61,6 +61,7 @@ mod ended_owed;
 mod failed_named;
 mod gifts_moved;
 mod given_kept;
+mod kept_beside;
 mod kept_word;
 mod known_there;
 mod made_here;
@@ -71,6 +72,7 @@ mod passed_by;
 mod quest_looked;
 mod removed;
 mod rests;
+mod scratch_swept;
 mod session_sent;
 mod session_shared;
 mod spent;
@@ -350,7 +352,7 @@ impl Places {
     pub fn given_by_a_person(&self, worker: &str, id: &str) -> bool {
         let mark = || self.mark_of(worker, id);
         let theirs =
-            |mark: Vec<u8>| mark.is_empty() || [SEATED, WRITES, ATTACHED].contains(&&mark[..]);
+            |mark: Vec<u8>| mark.is_empty() || [SESSION, WRITES, ATTACHED].contains(&&mark[..]);
         may_be_machine(worker) && is_quest(id) && mark().is_ok_and(theirs)
     }
 
@@ -1420,7 +1422,7 @@ impl Places {
         }
         self.keep_above(worker, id)?;
         self.give_held(worker, id)?;
-        fs::write(self.given_to(worker).join(id), SEATED)
+        fs::write(self.given_to(worker).join(id), SESSION)
     }
 
     /// Whether worker `worker` was given a session on quest `id`, by hand
@@ -1431,7 +1433,7 @@ impl Places {
     #[must_use]
     pub fn given_a_session(&self, worker: &str, id: &str) -> bool {
         let mark = || self.mark_of(worker, id);
-        let marks_one = |mark: Vec<u8>| mark == SEATED || mark == ASKED;
+        let marks_one = |mark: Vec<u8>| mark == SESSION || mark == ASKED;
         may_be_machine(worker) && is_quest(id) && mark().is_ok_and(marks_one)
     }
 
@@ -1485,7 +1487,7 @@ impl Places {
         if !self.given_a_session_for_a_carry(worker, id) {
             return Ok(());
         }
-        fs::write(self.given_to(worker).join(id), SEATED)?;
+        fs::write(self.given_to(worker).join(id), SESSION)?;
         said!(
             "{worker}'s seat on {id} is a person's gift from now, where it was seated \
              for a carry: it stands whatever comes of that carry, until the hypha \
@@ -2705,7 +2707,7 @@ const ATTACHED: &[u8] = b"attachments\n";
 
 /// What a quest's mark under `given` holds when its worker was given
 /// a session on it ([`Places::give_a_session`]).
-const SEATED: &[u8] = b"seat\n";
+const SESSION: &[u8] = b"seat\n";
 
 /// What a quest's mark under `given` holds when its worker was given
 /// a session on it for a carry this node asked another to make there
@@ -4435,6 +4437,10 @@ struct Beside {
     /// What it said it holds of the handover of each it shares that
     /// wasn't marked then, [`MOST_FILES`] of each at most.
     holds: BTreeMap<String, BTreeMap<String, State>>,
+    /// What it said it holds of the record of each it shares while
+    /// this end took none of it from it, [`MOST_FILES`] in all at
+    /// most ([`Exchange::keep_record`]).
+    record: BTreeMap<String, BTreeMap<String, State>>,
     /// The quests it spoke of that this end takes from it for no
     /// carry, and those it asked a file of that it wasn't given, each
     /// said once, [`MOST_NAMED`] at most ([`Exchange::refuse_stray`]).
@@ -4550,7 +4556,7 @@ fn told_of(ledger: &Ledger, (readme_alone, reads): (bool, bool), ended: bool) ->
     let clones = if readme_alone || reads {
         BTreeMap::new()
     } else {
-        (*ledger.clones).clone()
+        BTreeMap::from(&*ledger.clones)
     };
     Told {
         folders,
@@ -7061,51 +7067,6 @@ impl Exchange {
         Ok(())
     }
 
-    /// Takes ended quest `id`'s scratch away on this machine, as
-    /// concluding it did where it ended, saying whether it is gone, but
-    /// for this machine's own copies moved aside in it before it was
-    /// shared, which are kept ([`take_away_keeping_aside`]). One a
-    /// process works inside is let be, and tried again a minute on, with
-    /// the quest still shared meanwhile; one that can't be removed is left
-    /// and said, since trying again won't help.
-    fn swept(&mut self, id: &str) -> bool {
-        if self
-            .sweep_again
-            .get(id)
-            .is_some_and(|again| Instant::now() < *again)
-        {
-            return false;
-        }
-        let scratch = self.places.scratch.join(id);
-        match take_away_keeping_aside(&scratch, self.users.as_ref()) {
-            Removal::Removed => {
-                said!("{id} has ended, so its scratch here is taken away");
-            }
-            Removal::Kept(kept) => {
-                let kept: Vec<String> =
-                    kept.iter().map(|path| path.display().to_string()).collect();
-                said!(
-                    "{id} has ended, so its scratch here is taken away, but for this machine's own copies moved aside before it was shared, kept at {}",
-                    kept.join(", ")
-                );
-            }
-            Removal::Absent => {}
-            Removal::InUse => {
-                self.sweep_again
-                    .insert(id.to_owned(), Instant::now() + SWEEP_AGAIN);
-                return false;
-            }
-            Removal::Stuck(error) => {
-                said!(
-                    "{id} has ended, but its scratch at {} couldn't be taken away: {error}",
-                    scratch.display()
-                );
-            }
-        }
-        self.sweep_again.remove(id);
-        true
-    }
-
     /// Whether this end leaves a copy of file `key` written apart to
     /// the other end to settle: where it doesn't settle them itself
     /// ([`Self::settles`]), but for a file `held` holds no longer, of
@@ -7240,6 +7201,7 @@ impl Exchange {
         self.says_let_go();
         self.read_beside();
         turns.extend(self.hear_marked_since());
+        turns.extend(self.hear_record_kept());
         self.tells_anew();
         // A quest made here that nothing shared is shared before
         // the look, which then says it with the rest.
@@ -7379,7 +7341,7 @@ impl Exchange {
                 clones.entry(path.clone()).or_insert_with(|| clone.clone());
             }
         }
-        let clones_changed = clones != *held.ledger.clones;
+        let clones_changed = *held.ledger.clones != clones;
         held.ledger.clones = clones.into();
         // A file deleted here drops out of what the other end holds.
         let dropped = scan.is_new && held.ledger.bound_theirs();
@@ -8517,7 +8479,7 @@ impl Exchange {
             })
             .map(|(key, entry)| (key.clone(), entry.state()))
             .collect();
-        let none = BTreeMap::new();
+        let none = Column::new();
         let held = ledger
             .theirs
             .get(&self.other)
@@ -9780,6 +9742,7 @@ impl Exchange {
                     .collect();
                 if let Some(beside) = self.beside.as_mut() {
                     beside.holds.retain(|id, _| quests.contains(id));
+                    beside.record.retain(|id, _| quests.contains(id));
                     beside.shares = Some((quests, handed));
                 }
                 Some(self.shares_of_sibling(true))
@@ -9894,33 +9857,6 @@ impl Exchange {
             beside.taken = quests.iter().cloned().collect();
         }
         handovers_named(quests, scratch)
-    }
-
-    /// Keeps `files`, what the other end, a worker beside this one,
-    /// says it holds of the handover of quest `id`, which isn't marked
-    /// as taken from it for a carry, for a mark made after
-    /// ([`Self::hear_marked_since`]): only of a quest its shares name,
-    /// and [`MOST_FILES`] at most of all the quests it names, since
-    /// the names are its own to choose and this end's memory isn't.
-    fn keep_of_sibling(&mut self, id: String, files: BTreeMap<String, State>) {
-        let Some(beside) = self.beside.as_mut() else {
-            return;
-        };
-        let named = |(quests, _): &(Vec<String>, BTreeSet<String>)| quests.contains(&id);
-        if !beside.shares.as_ref().is_some_and(named) {
-            return;
-        }
-        let mut in_all: usize = beside.holds.values().map(BTreeMap::len).sum();
-        let kept = beside.holds.entry(id).or_default();
-        for (file, state) in files {
-            let full = u64::try_from(in_all).map_or(true, |len| len >= MOST_FILES);
-            if full && !kept.contains_key(&file) {
-                continue;
-            }
-            if kept.insert(file, state).is_none() {
-                in_all += 1;
-            }
-        }
     }
 
     /// Hears again, at a look, what the other end, a worker beside
@@ -10496,11 +10432,12 @@ impl Exchange {
             // Stopped since it was taken up, as another link may stop
             // it: what was heard is kept nowhere.
             let Some(mut held) = held else {
-                return Ok(());
+                return Ok(Vec::new());
             };
             // A link carrying the README alone never says it holds another
             // file, so no deletion of one waits on it.
             let alone = self.quest(id, &held.ledger).readme_alone;
+            let back = self.holds_back(&held.ledger, files);
             // A worker beside this one is no machine a deletion waits
             // on: its word is kept apart, as a worker's is.
             let heard = if self.sibling() {
@@ -10512,11 +10449,10 @@ impl Exchange {
             if heard {
                 held.keep()?;
             }
-            Ok(())
+            Ok(self.let_go(&held.ledger, back))
         });
-        if let Err(error) = heard {
-            self.unask(id, &wants);
-            return Err(error);
+        for key in heard.inspect_err(|_| self.unask(id, &wants))? {
+            self.unsay(id, &key);
         }
         Ok(wants)
     }
@@ -15467,6 +15403,7 @@ mod tests {
     mod rests;
     mod scratch_named;
     mod session_sent;
+    mod shed_asked;
     mod took_said;
     mod watcher_asked;
     mod watcher_failed;
@@ -17467,7 +17404,7 @@ mod tests {
         let kept = ledger(&kestrel);
         assert_eq!(
             kept.theirs.get("skiff"),
-            Some(&BTreeMap::from([
+            Some(&Column::from([
                 (
                     "record/README.md".to_owned(),
                     own(&kept, "record/README.md")
@@ -35049,7 +34986,7 @@ mod tests {
 
         // Taken back, then its link comes up again before the gift does.
         skiff.places.take_back("tern", QUEST).expect("taken back");
-        let held = || -> BTreeMap<String, State> {
+        let held = || -> Column<State> {
             let mut ledger = skiff.places.ledgers().hold(QUEST).expect("held").ledger;
             ledger.read.remove("tern").unwrap_or_default()
         };
@@ -39231,7 +39168,7 @@ mod tests {
             "the text lands on tern as skiff wrote it"
         );
         let ledger = skiff.places.ledgers().read(QUEST).expect("skiff's ledger");
-        let held = |read: &BTreeMap<String, State>| read.contains_key(JOURNEY);
+        let held = |read: &Column<State>| read.contains_key(JOURNEY);
         assert!(
             ledger.read.get("tern").is_some_and(held),
             "and skiff reads it held there, so no wait for it reads behind"
@@ -39650,7 +39587,7 @@ mod tests {
             "the text lands on tern as skiff wrote it"
         );
         let ledger = skiff.places.ledgers().read(QUEST).expect("skiff's ledger");
-        let held = |read: &BTreeMap<String, State>| read.contains_key(JOURNEY);
+        let held = |read: &Column<State>| read.contains_key(JOURNEY);
         assert!(
             ledger.read.get("tern").is_some_and(held),
             "and skiff reads it held there"
@@ -39730,7 +39667,7 @@ mod tests {
             "tern's bytes stand as they landed"
         );
         let ledger = skiff.places.ledgers().read(QUEST).expect("skiff's ledger");
-        let held = |read: &BTreeMap<String, State>| read.contains_key(JOURNEY);
+        let held = |read: &Column<State>| read.contains_key(JOURNEY);
         assert!(
             ledger.read.get("tern").is_some_and(held),
             "and skiff reads the file held there"
@@ -39769,7 +39706,7 @@ mod tests {
             "tern's bytes stand as they landed"
         );
         let ledger = skiff.places.ledgers().read(QUEST).expect("skiff's ledger");
-        let held = |read: &BTreeMap<String, State>| read.contains_key(README);
+        let held = |read: &Column<State>| read.contains_key(README);
         assert!(
             ledger.read.get("tern").is_some_and(held),
             "and skiff reads the page held there"
@@ -39952,7 +39889,7 @@ mod tests {
             "tern takes what skiff wrote since, whole"
         );
         let ledger = skiff.places.ledgers().read(QUEST).expect("skiff's ledger");
-        let held = |read: &BTreeMap<String, State>| read.contains_key(JOURNEY);
+        let held = |read: &Column<State>| read.contains_key(JOURNEY);
         assert!(
             ledger.read.get("tern").is_some_and(held),
             "and skiff reads the file held there"
@@ -40026,7 +39963,7 @@ mod tests {
         }
         assert_eq!(tern.read("README.md"), landed, "tern's bytes stand");
         let ledger = skiff.places.ledgers().read(QUEST).expect("skiff's ledger");
-        let held = |read: &BTreeMap<String, State>| read.contains_key(README);
+        let held = |read: &Column<State>| read.contains_key(README);
         assert!(
             ledger.read.get("tern").is_some_and(held),
             "and skiff reads the page held there"

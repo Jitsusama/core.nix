@@ -29,3 +29,7 @@ case gives it, what a node answers a start, and who asks. The tests
 of a carry a machine's node chose share `viewed.ts`: a session a
 window views, the inbox its steers are written into, and why it
 refused.
+
+The tests of clashing heads, here and under `tests/lib/mesh`, share
+`remote-heads.ts`: a remote with a trunk, and cells' checkouts whose
+pushed branches git can or can't join.

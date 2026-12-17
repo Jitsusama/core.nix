@@ -265,6 +265,8 @@ export function registerLocal(m: MeshState, f: Waits & Hearing) {
 				? { folder, ended: (quest: string) => questEnded(quests, quest) }
 				: undefined;
 		},
+		// Heard in the session's one end handler, as a run's end is in its.
+		(end) => m.atLoadEnd.push(end),
 	);
 	openNeedRoad(m.pi, local);
 }

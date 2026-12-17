@@ -205,8 +205,9 @@ holding a space, as one broken across two lines does, is counted too.
   back, so a session that never leaves one file has another piece for every fifteen, the
   oldest holding what is left over.
   The files unlike changes move join none: a lock file, `Cargo.toml`, `package.json`,
-  `checks.nix`, `AGENTS.md`, a `README.md`, `flake.nix` and the three lists of modules it
-  reads (`home-modules.nix`, `darwin-modules.nix`, `nixos-modules.nix`), a program's
+  `checks.nix`, `AGENTS.md`, a `README.md`, `flake.nix`, the three lists of modules it
+  reads (`home-modules.nix`, `darwin-modules.nix`, `nixos-modules.nix`) and its `lib`
+  outputs (`lib-outputs.nix`), a program's
   `good.md`, and anything
   in a `docs` or `check-descriptions` folder. A file many unlike changes move that is none
   of those still joins them, which is why the line says each piece's landings and how long

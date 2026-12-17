@@ -452,7 +452,7 @@ fn test_a_dry_run_changes_nothing() {
     assert!(rows.is_empty(), "{rows:?}");
     assert!(!fixture.snapshot.exists(), "a dry run took a snapshot");
     assert!(
-        describe_restore(&restored, true).contains("would restore 1 new quests"),
+        describe_restore(&restored, true).contains("would restore 1 new hyphae"),
         "{}",
         describe_restore(&restored, true)
     );

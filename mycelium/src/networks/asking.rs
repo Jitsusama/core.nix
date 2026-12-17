@@ -43,7 +43,7 @@ const SEEN: &str = "seen";
 /// as a box, the two in less than one string, since ten thousand cells
 /// are held at once and few ask: a cell that asks nothing pays for no
 /// word it might have said.
-#[derive(Debug, Clone, Default, Serialize)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize)]
 pub struct Asking {
     /// What it asks, in its own words, and since when.
     #[serde(flatten)]
