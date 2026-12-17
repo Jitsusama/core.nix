@@ -29,9 +29,11 @@ from typing import TYPE_CHECKING, Any
 
 import desktop_session
 from desktop_session import (
+    INBOX,
     PI_PRESENCE,
     PI_WINDOW,
     SHELL_STARTS,
+    STARTING,
     focus_given,
     watch_the_focus,
     window_box,
@@ -57,6 +59,8 @@ HOLDS = "$XDG_RUNTIME_DIR/mycelium/harbour.held"
 STEP = dt.timedelta(seconds=60)
 # The words Joel types on past the window's last start, so keys typed into it are seen too.
 TYPED_PAST = 20
+# Where the agents daemon listens, as the shell asks it.
+AGENTS = "$XDG_RUNTIME_DIR/daemons/agents.sock"
 
 
 def test_a_session_moving_into_its_host_keeps_its_window_and_every_key(
@@ -231,6 +235,92 @@ def test_go_to_the_session_under_a_landing_raises_its_cells_own_window(desktop: 
     finally:
         # The cell's record as every other test finds it, with no landing.
         desktop.pi_session()
+
+
+def test_an_answer_given_a_session_while_it_moves_outlasts_a_start_of_the_agents_daemon(
+    desktop: Desktop,
+) -> None:
+    """An answer he gave a session nothing hears is kept past a start of the agents daemon.
+
+    A session moving is unheard for as long as the move takes, and what he answers it then
+    is owed it once it is back. The daemon hands his answers to its service manager as a
+    sealed memory file, and is handed them back when started again
+    (modules/agents/src/wants/kept/owed.rs), which only a real manager shows. Held in the
+    daemon's memory alone, each start lost them, and the ask came back to his list saying he
+    had answered before. The answer is said over the daemon's socket, as the shell says a
+    pick: what is held here is the daemon's keep and its unit, the launcher's keys being the
+    rows' cases'.
+    """
+    desktop.pi_session()
+    desktop.as_account(f"mkdir -p {INBOX} && find {INBOX} -name '*.json' -delete")
+    since = desktop.machine.succeed("date -u +%Y-%m-%dT%H:%M:%SZ").strip()
+    choices = [
+        {"value": "north", "label": "The North Berth"},
+        {"value": "south", "label": "The South Berth"},
+    ]
+    ask = {"question": "Which berth?", "choices": choices, "allowOther": False}
+    wants = {"kind": "question", "since": since, "said": "Which berth?", "ask": ask}
+    asking = {"addresses": ["TESTQA"], "busy": False, "wants": wants}
+    stored = "systemctl --user show agents.service --property=NFileDescriptorStore --value"
+    try:
+        desktop.presence_says(asking)
+        desktop_session.retry(lambda _: bool(wants_of(desktop, "TESTQA")), timeout=STEP)
+        # The want's name is the daemon's to say: its kind and since when, as it writes a time.
+        served = wants_of(desktop, "TESTQA")[0]
+        want = (served.get("answers") or {}).get("want")
+        assert want, f"the daemon names no want of its ask to answer: {served}"
+        # Its session goes unheard: nothing says a presence under its address.
+        desktop.as_account(f"rm {PI_PRESENCE}/testqa.json")
+        desktop_session.retry(
+            lambda _: [one.get("unheard") for one in wants_of(desktop, "TESTQA")] == [True],
+            timeout=STEP,
+        )
+        pick = {"ask": "answer", "address": "TESTQA", "want": want}
+        answered = agents_answer(desktop, {**pick, "value": "north"})
+        assert answered.get("kept") == "TESTQA", f"his answer wasn't kept: {answered}"
+        desktop_session.retry(lambda _: not wants_of(desktop, "TESTQA"), timeout=STEP)
+        desktop_session.retry(lambda _: desktop.as_account(stored).strip() == "1", timeout=STEP)
+        before = desktop.as_account("date '+%Y-%m-%d %H:%M:%S'").strip()
+        desktop.as_account("systemctl --user restart agents.service")
+        # The daemon reads what it kept before it listens, so any answer of it comes after.
+        again = wants_of(desktop, "TESTQA")
+        journal = desktop.as_account(
+            f"journalctl --user --unit=agents --since {shlex.quote(before)} --no-pager --output=cat"
+        )
+        said = [line for line in journal.splitlines() if "his answer" in line]
+        assert not said, f"the daemon started again said of his answers: {said}"
+        assert not again, f"the ask he answered stood on his list again past the start: {again}"
+        held = desktop.as_account(stored).strip()
+        assert held == "1", f"the manager holds {held} descriptors of the daemon's, not his answers"
+        # Its session back, saying the ask again, is given the answer he gave before the start.
+        desktop.presence_says(asking)
+        desktop.machine.wait_until_succeeds(
+            desktop.in_session(f'cat {INBOX}/*.json | grep -q \'"value":"north"\''),
+            timeout=STARTING,
+        )
+        steer = json.loads(desktop.as_account(f"cat {INBOX}/*.json"))
+        given = (steer.get("act"), steer.get("value"), steer.get("want"))
+        assert given == ("answer", "north", want), f"it was given {steer}"
+    finally:
+        desktop.as_account(f"find {INBOX} -name '*.json' -delete")
+        desktop.pi_session()
+
+
+def agents_answer(desktop: Desktop, ask: Json) -> Json:
+    """Ask the agents daemon one thing over its socket, as the shell does, and give its answer."""
+    lines = [json.dumps({"id": 1, "ask": "hello"}), json.dumps({**ask, "id": 2})]
+    said = desktop.as_account(
+        f"printf '%s\\n' {' '.join(shlex.quote(line) for line in lines)}"
+        f" | nc -U -N -w 30 {AGENTS} | grep -m 1 -F '\"id\":2'"
+    )
+    answer: Json = json.loads(said)
+    return answer
+
+
+def wants_of(desktop: Desktop, address: str) -> list[Json]:
+    """Give the want records the agents daemon serves of one address."""
+    records = agents_answer(desktop, {"ask": "list", "kind": "want"}).get("records") or []
+    return [one for one in records if str(one.get("address", "")).upper() == address]
 
 
 def opened_held(desktop: Desktop, session: str) -> Json:

@@ -649,7 +649,7 @@ fn plain_classes(account: &Counting) -> Result<(), String> {
     Ok(())
 }
 
-fn plain_absolute(path: &Path) -> bool {
+pub(crate) fn plain_absolute(path: &Path) -> bool {
     path.is_absolute()
         && path
             .components()
@@ -878,6 +878,9 @@ pub struct Config {
     pub calls_heard: Option<PathBuf>,
     /// What the machine's guard divides its disks' account by.
     pub account: Counting,
+    /// What the account's guard says a disk past its bound by, into the
+    /// count of the machine's own pains (`pain.rs`); with none, nothing.
+    pub pain: Option<crate::pain::By>,
 }
 
 /// One class of what a disk stores, as its machine declares it.
@@ -1080,6 +1083,8 @@ struct Rendered {
     calls_heard: Option<PathBuf>,
     #[serde(default)]
     account: Counting,
+    #[serde(default)]
+    pain: Option<crate::pain::By>,
 }
 
 fn yes() -> bool {
@@ -1211,6 +1216,7 @@ impl Config {
             }
         }
         plain_classes(&rendered.account)?;
+        crate::pain::told(rendered.pain.as_ref(), rendered.scope)?;
         for (path, reason) in &rendered.keep {
             if !plain_absolute(path) {
                 return Err(format!("{} is not a plain absolute path", path.display()));
@@ -1235,6 +1241,7 @@ impl Config {
             writer_holds: rendered.writer_holds,
             calls_heard: rendered.calls_heard,
             account: rendered.account,
+            pain: rendered.pain,
         })
     }
 }

@@ -63,8 +63,5 @@ export function hintsFor(
 		...(request.op === "open" && request.sprout !== undefined
 			? { sprout: request.sprout }
 			: {}),
-		...(request.op === "open" && request.orchestrate === true
-			? { orchestrate: true }
-			: {}),
 	};
 }

@@ -129,7 +129,7 @@ describe("the session records that keep a quest's tree from being pruned", () =>
 		const held = refused(await act({ action: "tree-release", cwd: path }));
 		// No record of it is left to take off, so the road names none.
 		expect(held.guidance).toContain(
-			"is kept by the session that left the quest and may still run within it: sess-sealer, since a pi here runs it. Once it has ended, run `tree-release` on the tree from a session outside it. Passing force:true",
+			"is kept by the session that left the hypha and may still run within it: sess-sealer, since a pi here runs it. Once it has ended, run `tree-release` on the tree from a session outside it. Passing force:true",
 		);
 
 		// Ended.
@@ -189,7 +189,7 @@ describe("the session records that keep a quest's tree from being pruned", () =>
 				{
 					path,
 					reason:
-						"session that left the quest and may still run within it: sess-moved, since a pi here runs it. Once it has ended, run `tree-release` on the tree from a session outside it",
+						"session that left the hypha and may still run within it: sess-moved, since a pi here runs it. Once it has ended, run `tree-release` on the tree from a session outside it",
 				},
 			],
 		});
@@ -235,7 +235,7 @@ describe("the session records that keep a quest's tree from being pruned", () =>
 			blockedTrees: [
 				{
 					path,
-					reason: `It holds work. Its provider wasn't told that the tree's work has ended, so it kept nothing of it aside: another live quest, ${other.questId}, tracks the tree.`,
+					reason: `It holds work. Its provider wasn't told that the tree's work has ended, so it kept nothing of it aside: another live hypha, ${other.questId}, tracks the tree.`,
 				},
 			],
 		});
@@ -287,7 +287,7 @@ describe("the session records that keep a quest's tree from being pruned", () =>
 		const held = refused(await act({ action: "tree-release", cwd: path }));
 
 		expect(held.guidance).toContain(
-			"is kept by the session attached within it: the builder (sess-inside); sessions that left the quest and may still run within it: sess-moved, since a pi here runs it; sess-parked, since a pi here runs it. Once each has ended, run `tree-release` on the tree from a session outside it; `session-detach` with its id takes off the record of an attached one that is already gone. Passing force:true",
+			"is kept by the session attached within it: the builder (sess-inside); sessions that left the hypha and may still run within it: sess-moved, since a pi here runs it; sess-parked, since a pi here runs it. Once each has ended, run `tree-release` on the tree from a session outside it; `session-detach` with its id takes off the record of an attached one that is already gone. Passing force:true",
 		);
 	});
 

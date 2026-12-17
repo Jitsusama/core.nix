@@ -274,12 +274,13 @@ pub(super) enum Said {
     /// The hold it runs in is marked as begun with no tree.
     Stood,
     /// Who started the hold it runs in, as this node's book says.
-    StartedOwn(own::Started),
+    StartedOwn(Box<own::Started>),
     /// The lanes its cell sprouted from the hold it runs in, as this
     /// node's book says, those that ended left out.
     SproutedOwn { lanes: Vec<sprout::Sprouted> },
-    /// The record of the hold it runs in, as its holder keeps it.
-    HeldOwn(crate::hold::Held),
+    /// The record of the hold it runs in, as its holder keeps it, and
+    /// the session this node holds as that hold's own.
+    HeldOwn(own::ItsHold),
     /// The lane it sprouted started: where it is held, and the address
     /// a session of it is present as where the node waited for one.
     Sprouted(sprout::Lane),

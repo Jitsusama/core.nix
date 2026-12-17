@@ -108,6 +108,50 @@ describe("reading a carried line back", () => {
 	});
 });
 
+describe("a line said into the void", () => {
+	const SAID: CarriedLine = {
+		at: "2026-12-16T04:25:10.000Z",
+		machine: "kestrel",
+		how: "void",
+		words: "why does the void always go to one cell?",
+	};
+
+	it("names no session and no quest, having been typed to none", () => {
+		const text = lineNeedText(SAID);
+
+		expect(text).toContain("\ntyped-to: none\n");
+		expect(text).toContain("\nquest: none\n");
+		expect(text).toContain("\nhow: void\n");
+	});
+
+	it("reads back as it was sent, with its sum and no session", () => {
+		const read = lineNeedIn(lineNeedText(SAID));
+
+		expect(read).toEqual({ ...SAID, sha: lineSha(SAID.words) });
+		expect(read).not.toHaveProperty("session");
+		expect(read).not.toHaveProperty("address");
+	});
+
+	it("takes no line whose words were changed on the way", () => {
+		const text = lineNeedText(SAID).replace("one cell", "two cells");
+
+		expect(lineNeedIn(text)).toBeUndefined();
+	});
+
+	it.each([
+		["typed-to: none", "typed-to: K3STRL (session 019b2f1e)"],
+		["quest: none", "quest: QEST-20261216-OSPREY"],
+	])("takes no line that says void beside %s read otherwise", (was, now) => {
+		expect(lineNeedIn(lineNeedText(SAID).replace(was, now))).toBeUndefined();
+	});
+
+	it("takes no line typed to a session that names none", () => {
+		const text = lineNeedText(LINE).replace(/typed-to: .*/u, "typed-to: none");
+
+		expect(lineNeedIn(text)).toBeUndefined();
+	});
+});
+
 describe("telling a carried line from a typed one", () => {
 	it("knows a text that holds a carried line, wherever it stands", () => {
 		expect(

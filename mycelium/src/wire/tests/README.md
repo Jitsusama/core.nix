@@ -32,7 +32,13 @@ What `../../wire.rs`'s cases keep apart from themselves for its length:
   field left out, with its person or its instant named, or in a mode
   or a state this node doesn't know. And the arrangement the node
   answers: what the ask said by the same names, its person and its
-  instant with it, written as read.
+  instant with it, written as read. In its `arrange/bearing.rs`,
+  the realm's bearing laid: read as asked and written back the
+  same, and no ask with its text left out or with its sum, its
+  instant, a machine or who lays it named. And the bearing a node
+  answers: written as read, with the machine a link brought it from
+  where it names one, and no answer with a field left out or one
+  more said.
 - `bid.rs`: what a surface asks as the person bids on a change:
   read as asked and written back the same; no ask with a field left
   out, with its person or its instant named, or in a mode this node
@@ -97,7 +103,9 @@ What `../../wire.rs`'s cases keep apart from themselves for its length:
   a node that recast it says asked it is written as read, and a run
   no node recast says nothing of it. Where the machine that passes
   it on says it was asked is written as it was read, and a run no
-  node passed on says nothing of it.
+  node passed on says nothing of it. A run at a commit names its
+  command beside the commit and none of its own, and one whose
+  commit says a word no commit holds is no run.
 - `senses.rs`: what a machine asks to be told of what its cells
   sense, and what a place that is no cell asks to sense of the node,
   as the socket writes each ask and reads it back.

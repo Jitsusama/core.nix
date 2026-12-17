@@ -174,9 +174,12 @@ mod tests {
     // a mark is told as the message's own change is, once for each
     // time it is news, to every reader of the store it was opened
     // as; and the store reads what any copy of it marked. Both
-    // stores keep it so, the folders' in no file.
-    #[test]
-    fn each_store_tells_a_mark_as_its_messages_change_and_shares_it_with_its_copies() {
+    // stores keep it so, the folders' in no file. Run in a runtime:
+    // a Mac, where no process can be watched, judges the sessions
+    // from a task as a store's changes are read, and refuses the
+    // read where no runtime stands.
+    #[tokio::test]
+    async fn each_store_tells_a_mark_as_its_messages_change_and_shares_it_with_its_copies() {
         let message = || Change::Message("m".to_owned());
         let wanted = (vec![message(), message()], Some(true));
         assert_eq!(told_of_marks(&Memory::default()), wanted, "in memory");

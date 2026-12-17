@@ -21,6 +21,15 @@ module of it that shares its helpers:
   cell claims and no desk naming authors holds, paced as any desk is,
   and each feeding's first line says its ground: claimed by a quest,
   arranged by a desk's author, or unarranged.
+- `starts.rs`: a desk the table says `starts` of, holding changes
+  with no cell running in reach, is started one cell by the node, as
+  an agent in the agent fence: told the feeding first, every change
+  held named in it; what it was fed kept on its start's line of the
+  book; all of it counted as fed once a session of the start is
+  present; a start refused asked again only after ten minutes; and
+  none started for a desk that says no `starts`, whose cell runs or
+  parked where the node can wake it, or while a running cell's
+  quest is unread.
 - `woken.rs`: a desk whose cells all parked. The one parked last that
   the node can wake by its own mark is fed and woken for the question
   that starts its turn, at most once in ten minutes for all that was
@@ -29,4 +38,4 @@ module of it that shares its helpers:
   question said to a cell that couldn't be woken isn't said again.
 - `words.rs`: the words each case wants a cell fed, a claiming
   cell's and a desk's, under the line saying the ground each is fed
-  on.
+  on, and the lines of a case that wants none said.

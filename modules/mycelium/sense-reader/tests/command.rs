@@ -139,6 +139,34 @@ fn a_host_read_nothing_of_ends_the_round_short() {
     }
 }
 
+// A reader that says nothing of itself is told how far apart its
+// rounds come by a word of its own, and gives a daemon and a node
+// that may be starting their time by it, still saying nothing.
+#[test]
+fn told_only_how_far_apart_its_rounds_come_it_waits_out_a_start_and_says_nothing() {
+    for away in [69, 75] {
+        let machine = Machine::new(0, away);
+        let (code, said) = ends(machine.command().args(["--apart", "60"]));
+        assert_eq!(code, Some(0), "a program ending {away}: {said}");
+        assert!(
+            said.contains("nothing was read of open.example")
+                && said.contains("as one whose daemon is starting does"),
+            "the round still says what it met: {said}"
+        );
+        assert!(
+            !machine.at("mycelium.said").exists(),
+            "it said itself a receptor, though told only how far apart its rounds come"
+        );
+    }
+    let machine = Machine::new(0, 0);
+    fs::remove_file(machine.at("answers")).expect("the node stops answering");
+    let (code, said) = ends(machine.command().args(["--apart", "60"]));
+    assert_eq!(code, Some(0), "a node newly silent: {said}");
+    let both = ["--apart", "60", "--every", "60"];
+    let (code, said) = ends(machine.command().args(both));
+    assert_eq!(code, Some(64), "told both ways: {said}");
+}
+
 #[test]
 fn no_node_answering_ends_it_well_while_each_may_be_starting_and_as_unavailable_otherwise() {
     let machine = Machine::new(0, 0);
@@ -313,5 +341,7 @@ fn a_count_of_seconds_that_is_none_ends_it_as_misused() {
     for every in ["0", "-5", "often"] {
         let (code, said) = ends(machine.command().args(["--every", every]));
         assert_eq!(code, Some(64), "--every {every}: {said}");
+        let (code, said) = ends(machine.command().args(["--apart", every]));
+        assert_eq!(code, Some(64), "--apart {every}: {said}");
     }
 }

@@ -152,7 +152,7 @@ export function unrecordedSaid(
 	const trees = [...new Set(found.flatMap((one) => one.trees))];
 	const more = trees.length - MOST_TOLD;
 	const rest = more > 0 ? ` And ${more} more, which that record names.` : "";
-	return `A record of this session's arrival on this machine, kept in its quest's scratch (arrivals/${session}.json), says it arrived with ${count(trees.length, "tree")} the work tool's records don't name it on, and said nothing of that: a pi-carry older than this harness writes no such record, or the record went since. A carry of it onward from here leaves each such tree behind, with what is committed in it since. ${trees.slice(0, MOST_TOLD).map(checkoutSaid).join(" ")}${rest} That record is a file a command could have written, so check that each is a tree of this session's own before pushing from it. Nothing here writes the work tool's records, so push what is committed in such a tree before this session is carried on.`;
+	return `A record of this session's arrival on this machine, kept in its hypha's scratch (arrivals/${session}.json), says it arrived with ${count(trees.length, "tree")} the work tool's records don't name it on, and said nothing of that: a pi-carry older than this harness writes no such record, or the record went since. A carry of it onward from here leaves each such tree behind, with what is committed in it since. ${trees.slice(0, MOST_TOLD).map(checkoutSaid).join(" ")}${rest} That record is a file a command could have written, so check that each is a tree of this session's own before pushing from it. Nothing here writes the work tool's records, so push what is committed in such a tree before this session is carried on.`;
 }
 
 /** The names under `workspaces`, in order, or none where it can't be listed. */

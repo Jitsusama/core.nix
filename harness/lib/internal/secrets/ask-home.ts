@@ -4,8 +4,8 @@
  *
  * The ask is said as a want of the kind `secret-ask`, which crosses to
  * the person's own machine in the session's presence as any want does.
- * The want's whole ask is the body `pi-room-ask file` reads there
- * (room-ask.ts): the node on that machine hands it over, the ask is put
+ * The want's whole ask is the body `pi-machine-ask file` reads there
+ * (machine-ask.ts): the node on that machine hands it over, the ask is put
  * to Joel marked with this machine's name, and its command runs there,
  * in an empty folder with nothing of this machine's in reach. The one
  * line that program prints comes back the way an answer in the person's
@@ -29,11 +29,11 @@ import {
 	wholeAsk,
 } from "../session/wants.ts";
 import {
-	ROOM_ASK_KIND,
-	type RoomAnswer,
-	type RoomAsk,
-	roomAskOf,
-} from "./room-ask.ts";
+	MACHINE_ASK_KIND,
+	type MachineAnswer,
+	type MachineAsk,
+	machineAskOf,
+} from "./machine-ask.ts";
 import { refusalAtHome } from "./secret-ask.ts";
 import { scrubSecrets } from "./secrets.ts";
 
@@ -66,13 +66,13 @@ const STATES: ReadonlySet<string> = new Set([
  * through, so what is run at home is what was asked here.
  */
 export function homeAskBody(
-	ask: RoomAsk,
+	ask: MachineAsk,
 ): { readonly body: string } | { readonly refused: string } {
 	// What the daemon at home would refuse is said here, not a crossing later.
 	const refused = refusalAtHome(ask);
 	if (refused !== undefined) return { refused };
 	const body = JSON.stringify({
-		kind: ROOM_ASK_KIND,
+		kind: MACHINE_ASK_KIND,
 		item: ask.item,
 		argv: ask.argv,
 		why: ask.why,
@@ -100,7 +100,7 @@ export function homeAskBody(
 		return { refused: "the ask's words wouldn't reach home as they are" };
 	}
 	// What home's filing would refuse of the body itself, said here too.
-	const read = roomAskOf(body);
+	const read = machineAskOf(body);
 	if ("refused" in read) return { refused: read.refused };
 	return { body };
 }
@@ -111,7 +111,7 @@ export function homeAskBody(
  * names and a why, with the exit, output and cut of their own types
  * where they are there. Anything else in it is left out.
  */
-export function homeAnswerOf(line: string): RoomAnswer | undefined {
+export function homeAnswerOf(line: string): MachineAnswer | undefined {
 	let said: unknown;
 	try {
 		said = JSON.parse(line);
@@ -134,7 +134,7 @@ export function homeAnswerOf(line: string): RoomAnswer | undefined {
 
 /** How a wait on an ask sent home ended. */
 export type HomeWaited =
-	| { readonly kind: "answered"; readonly answer: RoomAnswer }
+	| { readonly kind: "answered"; readonly answer: MachineAnswer }
 	| { readonly kind: "garbled" }
 	| { readonly kind: "stopped" }
 	| { readonly kind: "unanswered" }

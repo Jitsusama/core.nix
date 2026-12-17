@@ -26,6 +26,7 @@ import {
 	keptAction,
 	keptKind,
 	keptPriority,
+	keptStatus,
 	OLD_TOOL,
 } from "../../../lib/core/quest/said.ts";
 import { boundedByDetails } from "../../../lib/core/result/details.ts";
@@ -92,6 +93,7 @@ export function keptCall(said: SaidCall): QuestToolParams {
 		...(scope ? { scope } : {}),
 		...(kind ? { kind } : {}),
 		...(priority ? { priority } : {}),
+		...(said.status ? { status: keptStatus(said.status) } : {}),
 	};
 }
 

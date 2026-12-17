@@ -78,7 +78,7 @@ const record = (over: Partial<HyphaRecord> = {}): HyphaRecord => ({
 });
 
 /** The room's own refusal of an id its files hold nothing by. */
-const NONE = refuse(`No quest with id "${QUEST}".`);
+const NONE = refuse(`No hypha with id "${QUEST}".`);
 
 /** A node that answers each ask from `answers`, and what it was asked. */
 function node(answers: (quest: string, document?: string) => Hypha) {
@@ -199,7 +199,7 @@ describe("showing a quest kept on another machine", () => {
 			await showFar(here(), { action: "show", id: plan(1, 0) }, NONE, ask),
 		);
 
-		expect(oldest.guidance).toContain("show that quest by its id first");
+		expect(oldest.guidance).toContain("show that hypha by its id first");
 		expect(asked).toEqual([[quests[1], `plans/${plan(1, 0)}.md`]]);
 	});
 
@@ -233,7 +233,7 @@ describe("showing a quest kept on another machine", () => {
 			await showFar(here(), { action: "show", id: plan(1, 0) }, NONE, ask),
 		);
 
-		expect(oldest.guidance).toContain("show that quest by its id first");
+		expect(oldest.guidance).toContain("show that hypha by its id first");
 	});
 
 	it("says to show its quest first for a document's id no shown quest named", async () => {
@@ -250,7 +250,7 @@ describe("showing a quest kept on another machine", () => {
 
 		expect(asked).toEqual([]);
 		expect(answer.guidance).toContain(
-			"show that quest by its id first: its record names its documents",
+			"show that hypha by its id first: its record names its documents",
 		);
 	});
 
@@ -275,7 +275,7 @@ describe("showing a quest kept on another machine", () => {
 		expect(shown.message).toContain(`- research/${PLAN}.md (10)`);
 		expect(shown.message).not.toContain("show it with id");
 		expect(refused(after).guidance).toContain(
-			"show that quest by its id first",
+			"show that hypha by its id first",
 		);
 	});
 
@@ -291,7 +291,7 @@ describe("showing a quest kept on another machine", () => {
 
 		expect(shown.message).toContain("3 documents");
 		expect(shown.message).toContain(
-			"Its README's text stays on the machine that keeps it: its quest keeps its documents at home.",
+			"Its README's text stays on the machine that keeps it: its hypha keeps its documents at home.",
 		);
 	});
 
@@ -432,7 +432,7 @@ describe("loading a quest this room's files don't hold", () => {
 		const answer = refused(loadFar(NONE, QUEST, "room-7"));
 
 		expect(answer.guidance).toBe(
-			`⊘ No quest with id "${QUEST}". If another machine keeps it, \`quest show\` reads it through this room's node. Working on it here takes a share of it given to this room for its seat: a session on the machine that keeps it gives one with \`quest spawn\`, or by hand with \`mycelium share ${QUEST} --to room-7 --seat\`. Shared without \`--seat\`, the quest is here to read only.`,
+			`⊘ No hypha with id "${QUEST}". If another machine keeps it, \`hypha show\` reads it through this room's node. Working on it here takes a share of it given to this room for its seat: a session on the machine that keeps it gives one with \`hypha inoculate\`, or by hand with \`mycelium share ${QUEST} --to room-7 --seat\`. Shared without \`--seat\`, the hypha is here to read only.`,
 		);
 	});
 
@@ -575,9 +575,9 @@ describe("the quest tool on a machine with a node to ask", () => {
 
 		const answer = refused(await run({ action: "load", id: QUEST }));
 
-		expect(answer.guidance).toMatch(/^⊘ No quest with id /u);
+		expect(answer.guidance).toMatch(/^⊘ No hypha with id /u);
 		expect(answer.guidance).toContain(
-			"If another machine keeps it, `quest show` reads it through this room's node",
+			"If another machine keeps it, `hypha show` reads it through this room's node",
 		);
 		expect(asked).toEqual([]);
 		expect(state.questId).toBeNull();

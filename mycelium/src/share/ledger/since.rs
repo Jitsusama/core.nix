@@ -230,13 +230,14 @@ fn rest_stands(was: &Ledger, is: &Ledger) -> bool {
         aside,
         waits_for,
         ended_by,
+        ends_for,
         landed: _,
         weighed: _,
     } = is;
     let folders = (&was.scratch, &was.readme_alone) == (scratch, readme_alone);
     let marks = (was.above, was.aside, &was.apart) == (*above, *aside, apart);
     let named = (&was.journey, &was.waits_for, &was.ended_by) == (journey, waits_for, ended_by);
-    folders && marks && named
+    folders && marks && named && was.ends_for == *ends_for
 }
 
 /// Whether `moved` names a machine that the ledger `was` names

@@ -160,6 +160,7 @@ pub mod receptor;
 pub mod record;
 pub mod rejoin;
 pub mod replay;
+pub mod repositories;
 pub mod room;
 pub mod run;
 pub mod sense;

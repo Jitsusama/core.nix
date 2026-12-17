@@ -18,7 +18,10 @@ sandbox its hour-long tokens.
   the fence they hold it to, so the host's record says what really
   runs under it.
 - **`strict-rules.ts`**: what the strict profile lets a command reach,
-  as landrun's rules, and how far pi's own file tools reach under it.
+  as landrun's rules, and how far pi's own file tools reach under it;
+  and whether a process is itself a strict command, as a pi started
+  inside pi-fence's strict run is, which fences each command it runs
+  once more without the machine's hidden rows, closed to it there.
   Of pi's state it reads the day's counts alone
   (`../counts-folder.ts`).
 - **`sandbox-folders.ts`**: makes the strict profile's own folders

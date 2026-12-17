@@ -34,6 +34,8 @@ import {
 	SWITCH_LINKS,
 	whyNoEnginePass,
 } from "../../lib/core/session/engine-pass-when.ts";
+import { agedBundlesStamp } from "../../lib/core/web/aging.ts";
+import { BUNDLE_ROOT } from "../../lib/core/web/envelope/sink.ts";
 import { armedAct } from "../../lib/core/work/sweep-armed.ts";
 import { readMachineWord } from "../../lib/internal/away/machine.ts";
 import { agedCompiledStamp } from "../../lib/internal/fence/compile-cache-aging.ts";
@@ -72,6 +74,16 @@ export function storePasses(): StampedPass[] {
 			counts: [
 				["folders", "folders read"],
 				["payloads", "payloads removed"],
+			],
+		},
+		{
+			what: "page captures",
+			stamp: agedBundlesStamp(BUNDLE_ROOT),
+			counts: [
+				["folders", "folders read"],
+				["captures", "captures removed"],
+				["stuck", "captures that wouldn't go"],
+				["listed", "captures a first pass counted and left"],
 			],
 		},
 		{
