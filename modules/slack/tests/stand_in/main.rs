@@ -519,6 +519,8 @@ fn a_socket_named_before_anything_listens_on_it_is_reached_once_something_does()
     let listening = thread::spawn({
         let name = name.clone();
         move || {
+            // Long enough that the case asks while the name still
+            // refuses, several times over at its twenty milliseconds.
             thread::sleep(Duration::from_millis(100));
             std::fs::remove_file(&name).unwrap();
             let listener = std::os::unix::net::UnixListener::bind(&name).unwrap();
