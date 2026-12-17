@@ -123,7 +123,7 @@ pub(super) fn loopless(
     let shared = Shared::new(DOMAIN, Box::new(|_| None));
     let watching = Arc::new(Watching::of(makers));
     let (wake, woken) = mpsc::channel();
-    let his = move || {
+    let his = move |_: &[String]| {
         let _ = wake.send(());
     };
     heard_by(&shared, &watching, waits, his, || {});

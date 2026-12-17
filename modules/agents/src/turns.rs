@@ -69,6 +69,8 @@ pub struct Weighing {
     pub fields: Vec<String>,
     /// The files that landed, by name.
     pub files: Vec<String>,
+    /// What each watch asked of the places named (watching.rs).
+    pub stepped: Vec<String>,
     /// The source whose word lifted the most of the floor between
     /// makings (floor.rs), where any did.
     pub lifted: Option<&'static str>,
@@ -282,6 +284,7 @@ pub struct Turns {
     heard: BTreeMap<&'static str, (u32, u32)>,
     fields: Counts<String>,
     files: Counts<String>,
+    stepped: Counts<String>,
     /// What moved since the last making, which the next is called for
     /// by; kept across the minute, as a making the floor holds is.
     owing: BTreeSet<&'static str>,
@@ -323,6 +326,7 @@ impl Turns {
             heard: BTreeMap::new(),
             fields: Counts::new(),
             files: Counts::new(),
+            stepped: Counts::new(),
             owing: BTreeSet::new(),
             called: BTreeMap::new(),
             lifted: None,
@@ -376,19 +380,16 @@ impl Turns {
         let moved = found.heard.iter().filter(|(_, moved)| *moved);
         self.owing.extend(moved.map(|(source, _)| *source));
         self.owing.extend(found.came.iter().copied());
-        let named = |counts: &mut Counts<String>, name: &String| {
-            let held = counts.len() < NAMES_HELD || counts.contains_key(name);
-            let name = if held { name.as_str() } else { OTHERS };
-            *counts.entry(name.to_owned()).or_default() += 1;
+        let named = |counts: &mut Counts<String>, names: &[String]| {
+            for name in names {
+                let held = counts.len() < NAMES_HELD || counts.contains_key(name);
+                let name = if held { name.as_str() } else { OTHERS };
+                *counts.entry(name.to_owned()).or_default() += 1;
+            }
         };
-        found
-            .fields
-            .iter()
-            .for_each(|field| named(&mut self.fields, field));
-        found
-            .files
-            .iter()
-            .for_each(|file| named(&mut self.files, file));
+        named(&mut self.fields, &found.fields);
+        named(&mut self.files, &found.files);
+        named(&mut self.stepped, &found.stepped);
     }
 
     /// Counts the time since the last part ended as `part`'s, ended at
@@ -470,8 +471,9 @@ impl Turns {
     /// that moved no record, those ahead of the floor, which source
     /// called for how many and what lifted the floor for those ahead of
     /// it; what was heard of each source and how often
-    /// it moved; which fields of the sessions moved and which files
-    /// landed; the records that moved by kind; and what each part took.
+    /// it moved; which fields of the sessions moved, which files landed
+    /// and what watches asked of the places; the records that moved by
+    /// kind; and what each part took.
     pub fn said(&mut self, now: Instant) -> Option<String> {
         let over = now.saturating_duration_since(self.since);
         if over < SAID_EVERY {
@@ -534,6 +536,10 @@ impl Turns {
             singles(named(&self.fields), FIELDS_SAID),
         );
         part("files", singles(named(&self.files), FIELDS_SAID));
+        part(
+            "watches asked of",
+            singles(named(&self.stepped), FIELDS_SAID),
+        );
         part("records moved", singles(named(&self.records), usize::MAX));
         let parts = PARTS.iter().zip(&self.took);
         let parts = parts.map(|((_, word), took)| format!("{word} {}", took.as_millis()));
@@ -579,6 +585,7 @@ mod tests {
         let window = Weighing {
             heard: vec![("windows", true)],
             files: vec!["budgets.json".to_owned()],
+            stepped: vec!["summary mycelium".to_owned()],
             lifted: Some("windows"),
             ..Weighing::default()
         };
@@ -616,10 +623,10 @@ mod tests {
                      (0 ahead), sessions 1 (1 ahead), windows 1 (1 ahead); ahead by windows \
                      1; heard sessions 2 (1 moved), measured 1 (0 moved), windows 1 \
                      (1 moved); waits ended 1; sessions moved by presence.step 2, at 1; \
-                     files budgets.json 1; records moved drawer 1, gone 1, row 1, unkinded \
-                     1; ms weighing 30, making 480, taking 100, telling 10, routes 20, \
-                     places 200, places alone 0; places made 2 after a making (1 told), 1 \
-                     alone"
+                     files budgets.json 1; watches asked of summary mycelium 1; records \
+                     moved drawer 1, gone 1, row 1, unkinded 1; ms weighing 30, making 480, \
+                     taking 100, telling 10, routes 20, places 200, places alone 0; places \
+                     made 2 after a making (1 told), 1 alone"
                         .to_owned()
                 )
             ),
