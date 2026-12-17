@@ -1,6 +1,6 @@
 //! How a session stands on the machine asked, as its node says it of
 //! an id, with the bounds of an ask for it and how it is said in a
-//! terminal.
+//! terminal; and the ask a node takes to ask it of another machine.
 
 use serde::{Deserialize, Serialize};
 
@@ -75,6 +75,23 @@ impl Stands {
     pub fn named_within(sessions: &[String]) -> bool {
         sessions.len() <= Self::MOST && sessions.iter().all(|id| id.len() <= Self::ID_MOST)
     }
+}
+
+/// An ask of a node how sessions stand on a machine it names: the
+/// node asks that machine over the link reaching it now, dialling
+/// none, one ask of a machine at a time, and passes on what came
+/// back of the sessions named alone, or says why not in words that
+/// open with the machine's name. What it passes on is the word of
+/// the machine a link here reaches under that name, which chose
+/// each word of it, so nothing is judged by it. Named its own
+/// machine, the node answers as of its own sessions.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct StandsOn {
+    /// The machine asked, by its name.
+    pub machine: String,
+    /// Each session's id, within the bounds an ask over a link is
+    /// held to ([`Stands::named_within`]).
+    pub sessions: Vec<String>,
 }
 
 /// How it is said in a terminal, after its session's id; what the

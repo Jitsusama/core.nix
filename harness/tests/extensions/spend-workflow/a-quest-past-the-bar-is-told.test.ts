@@ -81,13 +81,17 @@ function turn(dollars: number): TurnRecord {
 
 /**
  * Where a machine keeps the quest's bar, with a ledger in which the
- * quest spent `dollars` in the hour, and the machine kestrel built
- * from a commit that holds the widgets' trunk as of `made`.
+ * quest spent `dollars` in the hour, or holds no turn of its where
+ * none is given, and the machine kestrel built from a commit that
+ * holds the widgets' trunk as of `made`.
  */
-async function places(dollars: number, heldAt = NOON): Promise<BarPlaces> {
+async function places(
+	dollars: number | undefined,
+	heldAt = NOON,
+): Promise<BarPlaces> {
 	const path = join(mkdtempSync(join(dir, "ledger-")), "ledger.db");
 	const store = await openTurnStore(path);
-	await store.recordTurns([turn(dollars)]);
+	await store.recordTurns(dollars === undefined ? [] : [turn(dollars)]);
 	await store.close();
 	keepOfCommit(
 		join(dir, "trunk-held"),
@@ -210,6 +214,13 @@ describe("a session that is told nothing", () => {
 
 	it("is one whose quest spent under the first bar", async () => {
 		const at = await places(99);
+
+		expect(await barRead(at, SESSION)).toBeUndefined();
+		expect(barKeptIn(at.bars, QUEST)).toBeUndefined();
+	});
+
+	it("is one whose ledger has read no turn of its yet", async () => {
+		const at = await places(undefined);
 
 		expect(await barRead(at, SESSION)).toBeUndefined();
 		expect(barKeptIn(at.bars, QUEST)).toBeUndefined();

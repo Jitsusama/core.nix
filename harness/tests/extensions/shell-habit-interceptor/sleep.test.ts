@@ -2,13 +2,17 @@
  * The sleep guard as the interceptor applies it: a long sleep that
  * would hold the session is sent to the background, its result saying
  * so in one line, and one already in the background goes as it is.
- * Where nothing would hand it off (no job host, a print or JSON run, a
- * call under a script's) it is refused as before. Set to block, a long
- * sleep is refused. A pause that spins a core is turned back wherever
+ * Under a script's call the script is sent to the background in its
+ * place. Where nothing would hand it off (no job host, a print or
+ * JSON run, a call under one that can't move) it is refused, in words
+ * that name no background. Set to block, a long sleep is refused. A pause that spins a core is turned back wherever
  * it runs.
  */
 
-import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
+import {
+	createEventBus,
+	type ExtensionAPI,
+} from "@earendil-works/pi-coding-agent";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import shellHabitInterceptor from "../../../extensions/shell-habit-interceptor/index.ts";
 import { forgetRedirects } from "../../../lib/guardian/apply.ts";
@@ -21,6 +25,7 @@ import {
 	setGuardReportSink,
 } from "../../../lib/guardian/report.ts";
 import { JOBS_ASK } from "../../../lib/jobs/index.ts";
+import { onMoveAsked } from "../../../lib/jobs/move-above.ts";
 
 type Verdict = { block?: boolean; reason?: string } | undefined;
 type Context = { cwd: string; mode?: string };
@@ -28,10 +33,20 @@ type Handler = (event: unknown, ctx: Context) => Promise<unknown>;
 
 /**
  * The interceptor's handlers, by the event each hears, in a session
- * whose job host answers unless `hosted` is false.
+ * whose job host answers unless `hosted` is false. With `above`, the
+ * call `t1` hears what a call under it asks, as a script's call that
+ * can move does.
  */
-function interceptor({ hosted = true } = {}): Map<string, Handler> {
+function interceptor({
+	hosted = true,
+	above,
+}: {
+	hosted?: boolean;
+	above?: (why: string) => void;
+} = {}): Map<string, Handler> {
 	const handlers = new Map<string, Handler>();
+	const bus = createEventBus();
+	if (above) onMoveAsked(bus, "t1", above);
 	const pi = {
 		on: (name: string, fn: Handler) => {
 			handlers.set(name, fn);
@@ -41,6 +56,7 @@ function interceptor({ hosted = true } = {}): Map<string, Handler> {
 				if (hosted && channel === JOBS_ASK && typeof answer === "function") {
 					answer({});
 				}
+				bus.emit(channel, answer);
 			},
 		},
 	} as unknown as ExtensionAPI;
@@ -136,13 +152,31 @@ describe("the sleep guard", () => {
 		expect(await finish(handlers), "its result untouched").toBeUndefined();
 	});
 
+	it("sends the script to the background for a long sleep in a call under it", async () => {
+		const moved: string[] = [];
+		const handlers = interceptor({ above: (why) => moved.push(why) });
+		const input: Record<string, unknown> = {
+			command: "sleep 20; mycelium node list",
+		};
+
+		const verdict = await call(handlers, input, { toolCallId: "t1/2" });
+
+		expect(verdict, "nothing refused").toBeUndefined();
+		expect(moved, "the script was asked to move, and told why").toEqual([
+			"A call it made sleeps ten seconds or more",
+		]);
+		expect(input.background, "the call itself runs as written").toBeUndefined();
+		expect(reports).toMatchObject([{ guard: "sleep", kind: "fixed" }]);
+		expect(await finish(handlers), "its result untouched").toBeUndefined();
+	});
+
 	it.each([
 		["with no job host", { hosted: false }, {}],
 		["in a JSON run", {}, { mode: "json" }],
 		["in a print run", {}, { mode: "print" }],
-		["under a script's call", {}, { toolCallId: "t1/2" }],
+		["under a call that can't move", {}, { toolCallId: "t1/2" }],
 	])(
-		"refuses a long sleep as before %s, where nothing would hand it off",
+		"refuses a long sleep %s, where nothing would hand it off, naming no background to send it to",
 		async (_, session, where) => {
 			const handlers = interceptor(session);
 			const input: Record<string, unknown> = {
@@ -153,6 +187,9 @@ describe("the sleep guard", () => {
 
 			expect(verdict).toMatchObject({ block: true });
 			expect(verdict?.reason).toContain("A sleep of 120 s holds this session");
+			expect(verdict?.reason).toContain("no call goes to the background here");
+			expect(verdict?.reason).toContain("each sleeping under 10 s");
+			expect(verdict?.reason).not.toContain("Run what you are waiting on");
 			expect(input.background, "left as it was").toBeUndefined();
 			expect(reports).toMatchObject([{ guard: "sleep", kind: "refused" }]);
 			expect(await finish(handlers), "its result untouched").toBeUndefined();
@@ -193,6 +230,7 @@ describe("the sleep guard", () => {
 
 		expect(verdict).toMatchObject({ block: true });
 		expect(verdict?.reason).toContain("A sleep of 120 s holds this session");
+		expect(verdict?.reason).toContain("Run what you are waiting on");
 		expect(input.background).toBeUndefined();
 	});
 

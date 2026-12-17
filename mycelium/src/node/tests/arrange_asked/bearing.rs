@@ -388,7 +388,7 @@ async fn what_roots_list_declares_is_handed_to_the_links_with_the_bearing_kept()
 // whoever said it first, a machine beside as easily as the maker,
 // and a bearing is words in every session's prompt: so none is taken
 // by such a record until a hand that knows the maker takes the mark
-// away.
+// away, and the refusal names the mark and how it is taken.
 #[tokio::test]
 async fn a_bearing_is_taken_by_no_record_of_a_maker_kept_on_an_ends_own_first_word() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -400,9 +400,9 @@ async fn a_bearing_is_taken_by_no_record_of_a_maker_kept_on_an_ends_own_first_wo
     assert_eq!(
         handed(&skiff, MAKER, &said).await,
         Err(
-            "skiff keeps no bearing \"tern\" told: its record of the machine that made it was \
-             kept on an end's own first word, which a machine beside it may have said; it is \
-             kept once a hand that knows the maker takes that mark away"
+            "skiff keeps no bearing \"tern\" told: its record of its maker was kept on an \
+             end's own first word, which a machine beside may have said; it is kept once the \
+             mark `said-made-by` is taken from its state, the node stopped"
                 .to_owned()
         ),
         "the maker's own end is refused while the mark stands"

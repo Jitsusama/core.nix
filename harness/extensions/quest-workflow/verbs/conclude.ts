@@ -7,6 +7,7 @@
 import { readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { saidId } from "../../../lib/core/quest/said.ts";
+import type { SessionPlace } from "../../../lib/core/quest/state.ts";
 import { appendJourneyByPath } from "../../../lib/internal/quest/documents/append-journey.ts";
 import { parseDocumentFrontMatter } from "../../../lib/internal/quest/documents/frontmatter.ts";
 import { mutateQuestFrontMatter } from "../../../lib/internal/quest/fields/mutate.ts";
@@ -139,7 +140,9 @@ function concludeElsewhere(
  * document and no explicit scope, delegates to
  * stageTransition. Otherwise concludes or retires the
  * whole quest and auto-prunes its trees. A seal of the loaded
- * quest says how many items of its plan were `reworded`.
+ * quest says how many items of its plan were `reworded`, and runs
+ * what it runs of a carried tree where the commands of the session
+ * at `place` run.
  */
 export async function concludeOrRetire(
 	state: QuestState,
@@ -147,6 +150,7 @@ export async function concludeOrRetire(
 	params: QuestToolParams,
 	signal?: AbortSignal,
 	reworded = 0,
+	place?: SessionPlace,
 ): Promise<QuestResult> {
 	// An explicit id targets that id rather than the loaded quest, so
 	// naming an id never silently falls through to the loaded quest.
@@ -171,7 +175,7 @@ export async function concludeOrRetire(
 				params,
 				action,
 				`the hypha this session extends ${targetId}`,
-			) ?? sealLoadedQuest(state, action, params, signal, reworded)
+			) ?? sealLoadedQuest(state, action, params, signal, reworded, place)
 		);
 	}
 	if (targetId.length > 0) {

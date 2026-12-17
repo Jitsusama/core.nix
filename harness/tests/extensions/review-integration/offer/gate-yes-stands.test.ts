@@ -11,6 +11,12 @@
  * the gate: a fresh success on the exact head, said with a base that
  * origin's base still holds and has moved no path of the change's
  * since, goes to the merge with the gate not run again.
+ *
+ * The same day a head was refused three times in nine minutes because
+ * main took another merge while the gate read it, as it did every
+ * minute. Such a move is now weighed as a yes's base is: a main that
+ * holds the one the gate read and has moved no path of the change's
+ * goes on to the merge, and any other is refused as before.
  */
 
 import { execFileSync } from "node:child_process";
@@ -104,6 +110,18 @@ function mainMovesTo(branch: string): void {
 	]);
 }
 
+/**
+ * What a gate runs to have `branch` land on origin's main while it
+ * reads, as another merge does; the checkout fetches it, as a gate
+ * that weighs the head against main does, unless `fetched` is false.
+ */
+function landing(branch: string, fetched = true): string {
+	const lands = `git --git-dir ${JSON.stringify(origin)} update-ref refs/heads/main refs/heads/${branch}`;
+	return fetched
+		? `${lands} && git -C ${JSON.stringify(checkout)} fetch -q origin main`
+		: lands;
+}
+
 /** Each head the gate was run with, in order. */
 function gateRan(): string[] {
 	return readFileSync(join(root, "ran"), "utf8").split("\n").filter(Boolean);
@@ -113,19 +131,22 @@ function gateRan(): string[] {
  * A repository at origin whose main names a gate that keeps each head
  * it is run with and exits `exit`, and says of its yes what `yes`
  * holds (nothing where that is null); a `topic` that adds topic.txt
- * to main, a `quiet` that adds another file to it and a `clash` that
- * adds topic.txt too; and a checkout cloned from it.
+ * to main, a `quiet` that adds another file to it, a `clash` that
+ * adds topic.txt too and an `apart` that holds no commit of main's;
+ * and a checkout cloned from it. The gate runs `during` as it reads.
  */
 function repository({
 	yes = YES,
 	exit = 0,
+	during = "",
 }: {
 	yes?: unknown;
 	exit?: number;
+	during?: string;
 } = {}): void {
 	writeFileSync(
 		join(root, "gate.sh"),
-		`echo "$1" >> ${JSON.stringify(join(root, "ran"))}\necho "the gate's own word" >&2\nexit ${exit}\n`,
+		`echo "$1" >> ${JSON.stringify(join(root, "ran"))}\n${during}\necho "the gate's own word" >&2\nexit ${exit}\n`,
 	);
 	const gate = { command: `sh ${join(root, "gate.sh")}`, minutes: 1 };
 	execFileSync("git", [
@@ -148,6 +169,7 @@ function repository({
 			commit("topic", "main", file("topic.txt", "the change's\n")),
 			commit("quiet", "main", file("other.txt", "another's\n")),
 			commit("clash", "main", file("topic.txt", "another's\n")),
+			commit("apart", undefined, file("other.txt", "from nowhere\n")),
 			"",
 		].join("\n"),
 	);
@@ -542,6 +564,69 @@ describe("a gate that refuses a head whose yes was looked for and not taken", ()
 		expect(text.split("\n")[0]).toBe(
 			`⊘ The merge gate \`sh ${join(root, "gate.sh")}\` refused ${at("topic").slice(0, 12)} (exit 1), so it was not merged.`,
 		);
+	});
+});
+
+describe("a merge whose base moved on origin while its gate read the head", () => {
+	/**
+	 * What the merge said, main having moved as `during` says. With
+	 * `late`, origin holds a `late` on main that adds another file and
+	 * that the checkout, cloned before it, doesn't hold.
+	 */
+	async function movedWhileRead(during: string, late = false) {
+		repository({ yes: null, during });
+		const added = commit("late", "main", file("late.txt", "another's\n"));
+		if (late) imported(origin, `${added}\n`);
+		const was = at("main").slice(0, 12);
+		const { merges } = host();
+		const { text, details } = await merged();
+		expect(gateRan(), "the gate ran once").toEqual([at("topic")]);
+		const moved = `main moved on origin from ${was} to ${at("main").slice(0, 12)} while the merge gate read ${at("topic").slice(0, 12)}`;
+		return { merges, text, details, moved };
+	}
+
+	/** That the merge was refused for the move, in the words it always was. */
+	function refusedAsBefore(merges: unknown[], text: string, moved: string) {
+		expect(text).toBe(
+			`⊘ ${moved}, so what would merge onto it is a pair nothing built. Not merged; rebase onto it and merge again.`,
+		);
+		expect(merges, "nothing merged").toEqual([]);
+	}
+
+	it("goes on to the merge where main holds the one the gate read and moved no path the change moves", async () => {
+		const { merges, text, details, moved } = await movedWhileRead(
+			landing("quiet"),
+		);
+
+		expect(merges, text).toEqual([{ expectedHead: at("topic") }]);
+		expect(text).toContain(
+			`merged at deadbeefcafe. ${moved}, and moved no path the change moves, so the gate's read stands.`,
+		);
+		expect(
+			details,
+			"the gate ran, so no yes is said to stand",
+		).not.toHaveProperty("mergeGate");
+	});
+
+	it("refuses as before where main moved a path the change moves", async () => {
+		const { merges, text, moved } = await movedWhileRead(landing("clash"));
+
+		refusedAsBefore(merges, text, moved);
+	});
+
+	it("refuses as before where main no longer holds the one the gate read", async () => {
+		const { merges, text, moved } = await movedWhileRead(landing("apart"));
+
+		refusedAsBefore(merges, text, moved);
+	});
+
+	it("refuses as before where the checkout doesn't hold where main moved to", async () => {
+		const { merges, text, moved } = await movedWhileRead(
+			landing("late", false),
+			true,
+		);
+
+		refusedAsBefore(merges, text, moved);
 	});
 });
 

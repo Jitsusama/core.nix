@@ -97,6 +97,14 @@ pub struct Presence {
     /// `Presence::spoke`).
     #[serde(default)]
     pub spoken_at: serde_json::Value,
+    /// The background work it has out, as its harness lists it: each
+    /// entry's `job` is the id the harness counts up for a job its pi
+    /// starts, the one its running note names it by.
+    #[serde(default)]
+    pub waits: serde_json::Value,
+    /// When its pi began, as its harness says.
+    #[serde(default)]
+    pub began: serde_json::Value,
 }
 
 /// When `strip`, a presence's, last named what its session waits on, in
@@ -1338,6 +1346,8 @@ mod tests {
             machine: None,
             driven: serde_json::Value::Null,
             spoken_at: serde_json::Value::Null,
+            waits: serde_json::Value::Null,
+            began: serde_json::Value::Null,
         };
         assert!(alive(Some(&parked), |_| false));
         let gone = Presence {

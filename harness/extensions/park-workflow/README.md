@@ -119,6 +119,14 @@ It is off until one of these turns it on:
   job or a draft that holds it says itself. An answer picked in the
   launcher to a question it asked is not yet counted as a line.
 - **`PI_PARK=on`,** read at start, as the line `on` does.
+- **A line `awake` and a session's id** in the switch keeps that
+  session from the clock whatever else the switch says, for one that
+  acts in its person's name or watches the machine and must answer
+  at once. A line that opens `awake` and names no session, or more
+  than one, keeps every session from the clock, since whoever wrote
+  it meant one to stay awake. Its awake note says `the switch keeps
+  it awake`, and the line holds no park its person asks for
+  ([`idle-wait.ts`](../../lib/internal/session/idle-wait.ts)).
 - **An ask to ease,** `ease/<session>` beside the switch, which the
   node writes for an idle session of its machine while the machine
   reads over, and takes back once it reads calm. An ask written in
@@ -527,12 +535,20 @@ not left waiting for the person to type something (on 2026-11-07
 Joel had to type "." into three woken orchestrators). A first prompt
 to come, a run under way or a turn already asked reads them instead.
 
-A marker written before the machine booted is no park: its holder
+A marker made before the machine booted is no park: its holder
 went with that boot, so nothing would start its session on a wake.
+A marker names the boot it was made in, as `boot`, by the token the
+machine mints as it boots, which no clock moves, and is
+judged by that alone; one that names none, as each made before
+16 December 2026, is judged by its file's time against the boot's
+(`lib/internal/session/park-marker.ts`, and
+`lib/internal/machine/README.md` for every reader and what a
+stepped clock still reaches).
 Each session's start clears every such marker
 ([`outlived.ts`](outlived.ts)). A marker's going is not undone, and
 the first start after a boot takes them all, so the line naming the
-boot it judged by and each session whose marker went is kept in
+boot it judged by and each session whose marker went, with the other
+boot's token its marker named where it named one, is kept in
 `cleared.log` beside the markers, whichever session cleared them. It
 is written to standard error too where that is a log, a host's or a
 session's with no screen, and a session with a screen is told the

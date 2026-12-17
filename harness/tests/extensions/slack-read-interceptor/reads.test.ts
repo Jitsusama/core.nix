@@ -313,7 +313,7 @@ describe("a unit a move carried", () => {
 	);
 
 	it.each([
-		"changes/delta/quay/world/12",
+		"changes/delta/quay/wharf/12",
 		"slack/acme/channels/D0123ABCD",
 		"slack/acme/channels/C0123ABCD/yesterday",
 		"slack/acme/channels/C0123ABCD/1744741123.450239/more",

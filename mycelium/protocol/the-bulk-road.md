@@ -10,10 +10,11 @@ scratch into parts, names them in its done file, and the parts cross
 here as raw bytes over a stream that carries nothing else, while the
 link goes on carrying messages.
 
-What is built is the ask and its two ends: the one that lands, and
-the one that sends over one stream after another. What a carry asks
-of its node to send is [coming next](coming-next.md#coming-next):
-until it stands, no node sends.
+What is built is the ask, its two ends, the one that lands and the
+one that sends over one stream after another, and the node that
+sends as it is asked at its socket. The step of a carry that asks it
+is [coming next](coming-next.md#coming-next): until it stands,
+nothing asks a node to send.
 
 ### The Ask
 
@@ -183,11 +184,12 @@ A stream that ends with parts still to land is dialled again: 5
 seconds after the first, and after each that follows twice as long
 as the last, 60 seconds at the most. Each dial waits its turn among
 its node's dials, and gives the turn on as the stream's first line
-is answered. A stream on which the landing end held more staged than
-on the one before begins the count again; five running that staged
-no more end the send. It ends at once where no stream can be: the
-node keeps no way to the machine, the way it keeps carries none, or
-the machine's node is from before the ask.
+is answered, or once the landing end has said nothing for 3 seconds,
+as a link's dial does. A stream on which the landing end held more
+staged than on the one before begins the count again; five running
+that staged no more end the send. It ends at once where no stream
+can be: the node keeps no way to the machine, the way it keeps
+carries none, or the machine's node is from before the ask.
 
 Only a line of a file of SSH links carries a stream, asked by the
 words its link is dialled with but for the one that names the ask.
@@ -196,6 +198,79 @@ stream sent to a machine by name reaches the machine a key proved
 under that name. The way a node's own start names pins none, a
 provider's program has no word for a stream, and the machine that
 keeps copies of the hyphae runs no session to take parts for.
+
+### A Send Asked of a Node
+
+A node sends a session's parts as it is asked at its socket, by two
+asks that say the same three names and no key more:
+
+| Asked | Answered |
+|---|---|
+| `{"BulkSend": {"quest", "session", "to"}}` | `{"BulkFared": {"parts": [{"file", "bytes", "sent", "landed"?, "refused"?}]}}`, the send taken: each part the session's done file names, in its order, `sent` 0 |
+| `{"BulkFared": {"quest", "session", "to"}}` | the same answer, each part as it fares now |
+
+`quest`, `session` and `to` are each a plain name: letters, digits,
+dashes, underscores and dots, beginning with a letter or a digit, 64
+bytes at the most. An ask that says another key, lacks one of the
+three, or names what is no plain name is refused whole. An answer
+says 9999 parts at the most, a part's `file` in 81 bytes at the most,
+and a `refused` in under 240 characters. A node from before the two
+asks answers each `not a request: unknown variant`, naming it.
+
+A send taken is answered at once and sent apart from whoever asked.
+The node reads the done file in its own machine's handover of the
+hypha and answers the parts it names, so the answer's count is how
+many parts the node read, and whoever asked holds it against what it
+knows the done file to name. `BulkFared` then says how far each has
+come: `sent` is how many of its bytes the landing end has said it
+holds, `landed` the sum the landing end hashed of the part once it
+lay whole, there only once it does, and `refused` the words the part
+was given up in, there only where it was. A send is over once every
+part landed or one was given up; no part after one given up is sent.
+
+A node sends a session's parts only where the carry is marked as
+going there: the mark the carry's share step lays beside the done
+file names the session, the machine, and the hash of the done file as
+it stands, and is no older than that file. That is the word the share
+sends the machine the handover's files on, so an ask reaches no
+machine the done file was not bound for already, whatever asks it.
+The landing end still takes a part only where it holds that done
+file.
+
+One stream at a time goes to a machine, since its landing end takes
+one from a machine. A second session's send to the same machine is
+taken all the same, answered with its parts each `sent` 0, and begins
+once the sends asked before it to that machine are over, in the order
+asked. A send to another machine waits behind neither. Each stream is
+asked over a way in the node keeps whose machine said that name over
+it this run, and takes its turn among the node's dials as a link's
+does.
+
+A send asked again while it is in hand, or once every part landed,
+starts nothing and is answered as it stands. One that was given up
+is begun again, and goes on from what is staged. The node keeps its
+sends in memory alone: 64 in hand at the most, and how the last 256
+that ended fared, the one that ended first forgotten first. A node
+started again holds none, answers `BulkFared` that it holds no such
+send, and is asked `BulkSend` again, which lands nothing twice.
+
+A send in hand is one of the `holds` its machine's record says, from
+the moment it is taken until it is over, a send that waits behind
+another included: a machine that sends is not read as holding
+nothing, so no node rests its links or stops it under a send, and it
+is placed on as a machine with that much in hand. The record says
+the count as the machine is next measured: within the minute, or
+sooner as a session there is held or let go. Each send is a locked
+mark in the node's folder of holds that goes with its process, so a
+node that died leaves none counted. A send that can't be counted is
+refused rather than sent uncounted.
+
+A node takes away nothing it sent: the parts in its machine's own
+bulk folder are its session's harness's to take away. On the machine
+sent to, what a stream staged or laid and nothing wrote to for a day
+goes as the next stream from the sender opens (Staging and Going On),
+and a part laid is the arriving session's harness's from the moment
+it unpacks it.
 
 ### The Refusals
 
@@ -234,3 +309,17 @@ file's cut to 28.
 | A part's file can't be read | `HERE couldn't read FILE (WHY); carry again, so its session packs it again` |
 | Five streams running ended with no more staged | `the bulk stream to TO ended 5 times with no more of FILE staged; see that TO is in reach and carry again, which goes on from what is staged` |
 | A chunk left out by its sum three times running | `TO refused a chunk of FILE 3 times by its sum; carry again, which goes on from what is staged` |
+
+### The Node's Words
+
+What a node asked at its socket refuses a bulk ask in. Each opens
+with its machine and stays under the same 240 characters.
+
+| Refused | Its words |
+|---|---|
+| An ask that names what is no plain name | ``HERE's node reads no send in that: `quest`, `session` and `to` are each a plain name of 64 bytes at most; ask again with the three as the carry names them`` |
+| A send no carry's mark names the machine for | `HERE sends no part of SESSION to TO: no carry of it here is marked as going there; carry it there, which marks it, and ask again` |
+| A send past the most in hand | `HERE's node has 64 sends in hand, the most it takes at once; ask again once one of them is over` |
+| A send that can't be counted among the machine's holds | `HERE couldn't count a send among what it holds (WHY), so it sends nothing that could be stopped under; see that folder's owner, group and mode on HERE and ask again` |
+| How a send fared that this run of the node never took | `HERE's node holds no send of SESSION to TO: none was asked since it started; ask the send again, which goes on from what is staged` |
+| A send asked of a node that shares no hyphae | `HERE's node shares no hyphae, so it keeps no scratch to send parts of; carry from a machine whose node shares them` |
