@@ -454,14 +454,20 @@ pub mod ledgers {
     use crate::share::ledger::{Ledger, Ledgers};
 
     /// A folder of state holding a copy of each file the ledgers under
-    /// `state` stand in.
+    /// `state` stand in, and each link there as a link to the same.
     pub fn copied(state: &Path) -> tempfile::TempDir {
         let other = tempfile::tempdir().expect("a temporary folder");
         let shared = other.path().join("shared");
         fs::create_dir_all(&shared).expect("its folder made");
         for entry in fs::read_dir(state.join("shared")).expect("the ledgers listed") {
             let entry = entry.expect("an entry of the folder");
-            fs::copy(entry.path(), shared.join(entry.file_name())).expect("copied");
+            let copy = shared.join(entry.file_name());
+            match fs::read_link(entry.path()) {
+                Ok(to) => std::os::unix::fs::symlink(to, copy).expect("linked"),
+                Err(_) => {
+                    fs::copy(entry.path(), copy).expect("copied");
+                }
+            }
         }
         other
     }
@@ -485,10 +491,19 @@ pub mod ledgers {
         change(&mut held.ledger);
         held.keep().expect("kept by another");
         drop(held);
-        for ending in ["json", "since"] {
-            let name = format!("{quest}.{ending}");
-            let ours = state.join("shared").join(&name);
-            match fs::read(other.path().join("shared").join(&name)) {
+        let json = format!("{quest}.json");
+        let since = format!("{quest}.since");
+        for name in [json.as_str(), since.as_str(), "ledgers.since"] {
+            let ours = state.join("shared").join(name);
+            let theirs = other.path().join("shared").join(name);
+            if let Ok(to) = fs::read_link(&theirs) {
+                if fs::read_link(&ours).ok().as_ref() != Some(&to) {
+                    let _ = fs::remove_file(&ours);
+                    std::os::unix::fs::symlink(to, &ours).expect("linked by another");
+                }
+                continue;
+            }
+            match fs::read(theirs) {
                 Ok(text) if fs::read(&ours).ok().as_ref() != Some(&text) => {
                     let staged = ours.with_extension("another");
                     fs::write(&staged, text).expect("written by another");
