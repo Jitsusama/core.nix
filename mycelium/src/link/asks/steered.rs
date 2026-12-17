@@ -56,6 +56,27 @@ pub(in crate::link) fn stays_because(steer: &Steer, said: &Hello, other: &str) -
     })
 }
 
+/// The person's bare words `said`, which a page asked on `other`,
+/// as that machine's page's: `page@other`, beside `node@other` of a
+/// node's own carry. An end writes them so where its node laid no
+/// mark of them as the person's, since `other` didn't make this
+/// machine: a session reads them as asked by that page and not by
+/// the person, so it answers them and nothing is done in the
+/// person's name on them. `other` is the name this end holds for
+/// the machine it is linked with, never one the words carry. A
+/// machine beside could say any such writer itself, so this lets
+/// it say nothing it couldn't. Nothing where `said` does an act,
+/// says the person typed it, or names another writer.
+fn as_its_pages(said: &Value, other: &str) -> Option<Value> {
+    let words = said.as_object()?;
+    let bare = !words.contains_key("act") && !words.contains_key("typed");
+    (bare && steer::claims_the_person(said)).then(|| {
+        let mut words = words.clone();
+        words.insert("from".to_owned(), format!("page@{other}").into());
+        Value::Object(words)
+    })
+}
+
 /// What an end holds of its node laying no mark of a steer.
 #[derive(Debug, Default)]
 pub(in crate::link) struct Unmarked {
@@ -185,7 +206,11 @@ impl<S: Store> End<S> {
     /// One surface is held closer: a steer a page asked ([`PAGE`]) of
     /// which no mark was laid is refused and nothing of it written,
     /// since unmarked its session would read a page's words as the
-    /// person's own line.
+    /// person's own line. So the person's bare words that a page
+    /// asked on a proved machine that didn't make this one, its node
+    /// having `checked` who asked, are written as that machine's
+    /// page's ([`as_its_pages`]) and no mark is asked of them: a
+    /// page's words between two machines then need no third.
     async fn steered(
         &mut self,
         address: &str,
@@ -198,6 +223,9 @@ impl<S: Store> End<S> {
         if self.following.is_none() {
             return Err(format!("{here} carries no steers over this link"));
         }
+        let beside = checked && !makers && self.proved() && surface.as_deref() == Some(PAGE);
+        let its_pages = (beside.then_some(said)).and_then(|said| as_its_pages(said, &self.other));
+        let said = its_pages.as_ref().unwrap_or(said);
         let (steer, named) = taken(address, said, Crossed { checked, makers })?;
         let persons = steer::claims_the_person(said);
         let surface = surface.filter(|word| persons && Sprout::is_a_surface(word));
