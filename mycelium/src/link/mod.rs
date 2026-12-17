@@ -4490,8 +4490,8 @@ impl<S: Store> End<S> {
     /// which aims at no word, is counted past the first few in a
     /// while ([`other_words`]): counted whatever they said, a worker
     /// had a try that mattered go unnamed behind sixteen that didn't
-    /// (council 000020: F2, F12). Nothing that steers this
-    /// machine's sessions is taken ([`mesh::steers`]), and only a session
+    /// (council 000020: F2, F12). Nothing a worker may say to no
+    /// other machine is taken ([`mesh::steers`]), and only a session
     /// the worker holds a presence for now speaks through it, so it can put
     /// no words in the mouth of a session another machine holds, nor say
     /// what no session said. One from a session of the worker's own

@@ -4,9 +4,9 @@
 //! anything as anyone. The node answers only that account, keeps each
 //! presence under its own process, and judges every message before it is
 //! kept, so a worker says to a peer by address or to a group of the
-//! mesh's, never the machine's, a whole kind named alone or the
-//! receptors' network, hears the groups its presence lists and what
-//! the machine's says, and steers nothing. It sprouts a lane below its
+//! mesh's, never the receptors' network and to the machine's only a
+//! hold or its end, hears the groups its presence lists and what
+//! the machine's says, and pivots nothing. It sprouts a lane below its
 //! hold ([`sprout`]), borrows a builder of the machine that made it
 //! ([`lend`]) and runs a command on a room beside it ([`run`]), each for
 //! the session the kernel's word names, and reads its machine's cells
