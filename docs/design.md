@@ -3979,18 +3979,26 @@ What each studio round settled, newest first, with the reason.
   the new one was laid, it took the new notice for the one it held:
   no knock, no letter, nothing said to have come, which a test of
   the desktop met as a notice the shell never reported. The ids now
-  begin at the second the history was set aside, which is past any
-  it gave, and the journal's line of the setting aside says the
-  number. The second rather than a count kept in a file of its own,
-  since that file is one more thing to tear, and rather than what
-  can be read out of the torn one, since an empty file says
-  nothing. The shell's own mend, a notice whose arrival time
-  differs under an id it holds is one that came, stands beside
-  this. Known wrong: a history that gave more than a notice a
-  second since its ids began, or one set aside while the clock
-  stands before them, can still give an id twice; a history taken
-  away by a hand, with none set aside, counts from one as it did;
-  and the ids after are ten digits long in the journal.
+  begin at the seconds since 2026 began as the history was set
+  aside, which is past any it gave, and the journal's line of the
+  setting aside says the number. The second rather than a count
+  kept in a file of its own, since that file is one more thing to
+  tear, and rather than what can be read out of the torn one, since
+  an empty file says nothing. Counted from 2026, before which the
+  daemon gave no id, and no further than a signed number holds,
+  since the shell's arrival line keeps an id as one and a sender's
+  library may. A history torn into bytes that are no text is set
+  aside as any other, where the daemon refused to start over it.
+  The shell is to be mended too, so that a notice whose arrival
+  time differs under an id it holds is one that came; that is not
+  in the tree yet. Known wrong: a history that gave more than a
+  notice a second since 2026 began, or one set aside while the
+  clock stands before then, can still give an id twice; so can a
+  daemon killed between setting a history aside and writing the
+  one begun again, a moment at its start, and a history taken away
+  by a hand, each counting from one as it did; from 2094 a setting
+  aside counts from one again; and the ids after are eight digits
+  long in the journal.
 - **What came in a call knocks once as the call ends** (2026-12-16,
   at Joel's word the day before, "silence the bell in calls for
   sure"). A message that came while he was in a call made no sound
