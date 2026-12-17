@@ -518,6 +518,22 @@ mod tests {
         );
     }
 
+    /// The node's why is its own text in this line as in the others
+    /// (`said_why`): it opens no line of its own in the journal.
+    #[test]
+    fn the_nodes_why_stays_on_the_one_line_where_the_ask_is_asked_again() {
+        let (mut kept, _) = raised_twice();
+        let mut answer = pressed_on(unreached(), 1);
+        answer["unreached"] = json!("gone\nagents: forged");
+        let (_, line) = kept.laid("SKIFF", &answer, NOON + 1_000);
+        let line = line.unwrap_or_default();
+        assert!(
+            line.contains("wouldn't hand on (gone agents: forged), found nothing")
+                && !line.contains('\n'),
+            "the node's why began a line of its own where the ask is asked again: {line}"
+        );
+    }
+
     /// What he typed to a raising that stands no more is his to send
     /// again: the ask bears his words whole, and the journal says
     /// only how many characters they were.
