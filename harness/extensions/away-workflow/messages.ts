@@ -5,7 +5,7 @@
  * person's voice, and refers to them as "the user".
  */
 
-import { titleSaid } from "../../lib/guardian/unanswered.ts";
+import { type StandingAsk, titleSaid } from "../../lib/guardian/unanswered.ts";
 import type { HeldAct, TakenBack } from "../../lib/guardian/wanted.ts";
 import type { HeldCall, Return } from "../../lib/internal/away/state.ts";
 import type { LandingWithdrawSaid } from "../../lib/internal/session/landing-withdrawn.ts";
@@ -13,19 +13,38 @@ import type { LandingWithdrawSaid } from "../../lib/internal/session/landing-wit
 /**
  * What the model is told of a held call it asked to take back: that it
  * waits on the person no longer, or, where none went by the number,
- * which are still held.
+ * which are still held and which panels are `asked` of them now.
  */
 export function takenBackSaid(
 	id: number,
 	taken: HeldCall | undefined,
 	held: readonly HeldCall[],
+	asked: readonly StandingAsk[] = [],
 ): string {
 	if (!taken) {
 		const still =
 			held.length > 0 ? `Held: ${callsSaid(held)}.` : "Nothing is held.";
-		return `⊘ No held call goes by #${id}. ${still}`;
+		return `⊘ No held call goes by #${id}. ${still}${panelsSaid(asked)}`;
 	}
 	return `Took back #${taken.id} (${titleSaid(taken.title)}): it waits on the user no longer, and the call was not made. They are still told of it when they are back.`;
+}
+
+/**
+ * The approval panels standing in the session, each by its place and
+ * its title, and how one is taken back; nothing where none stands.
+ */
+const panelsSaid = (asked: readonly StandingAsk[]): string =>
+	asked.length > 0
+		? ` Asked of them on a panel now, each taken back by its title or by its number here where no held call goes by it: ${asked.map((one, at) => `#${at + 1} (${titleSaid(one.title)})`).join(", ")}.`
+		: "";
+
+/**
+ * What the model is told of an approval panel standing in its session
+ * that it took back: the panel is down, its row gone and its call
+ * refused.
+ */
+export function panelTakenBackSaid(taken: StandingAsk): string {
+	return `Took back the panel that asked the user (${titleSaid(taken.title)}): it is down and its row leaves their list, so nothing asks them for it. The call that asked was refused and not made. If it is wanted again, make the call again and they are asked anew.`;
 }
 
 /** The held calls of an absence, each by its number, as a list says them. */
@@ -37,14 +56,16 @@ const callsSaid = (held: readonly HeldCall[]): string =>
  * asked to take back by `name`: that its row is gone and the act
  * stays undone and unasked; that they left it, where they did, and
  * nothing changed; or, where none went by the name, what is `held`,
- * and which `calls` an absence holds, since those go by number. One
- * whose file still holds it is said so: a start would raise it again.
+ * which `calls` an absence holds, since those go by number, and
+ * which panels are `asked` of them now. One whose file still holds
+ * it is said so: a start would raise it again.
  */
 export function actTakenBackSaid(
 	name: string,
 	taken: TakenBack | undefined,
 	held: readonly HeldAct[],
 	calls: readonly HeldCall[],
+	asked: readonly StandingAsk[] = [],
 ): string {
 	if (!taken) {
 		const acts = held.filter((one) => !one.left);
@@ -56,7 +77,7 @@ export function actTakenBackSaid(
 			calls.length > 0
 				? ` Calls held while they are away go by number: ${callsSaid(calls)}.`
 				: "";
-		return `⊘ Nothing this session holds for the user's word goes by "${name}", and nothing was changed. ${still}${numbered}`;
+		return `⊘ Nothing this session holds for the user's word goes by "${name}", and nothing was changed. ${still}${numbered}${panelsSaid(asked)}`;
 	}
 	if (taken.left) {
 		return `⊘ The user left ${taken.what} undone on its row: no row stands, nothing asks them and nothing was changed. Don't try it again or ask them another way.`;

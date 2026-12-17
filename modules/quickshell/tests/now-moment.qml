@@ -2315,6 +2315,18 @@ ShellRoot {
         expect("and neither send back, made at no Return of his, is said a key of his",
             JSON.stringify(agents.answeredHis.slice(-2)) === "[false,false]",
             JSON.stringify(agents.answeredHis.slice(-2)));
+        // One the daemon kept, sent back so at no Return of his, says nothing on his foot:
+        // kept is said where he pressed, never over what he reads at another time.
+        readAway();
+        const [fromAwayKept, footAway] = [agents.answered.length, theLauncher.said];
+        theLauncher.said = [];
+        agents.keeps = true;
+        Sessions.wanting = [room("ROOMC1", "Room C")];
+        agents.keeps = false;
+        const keptAway = [sends(fromAwayKept).length, theLauncher.said];
+        theLauncher.said = footAway;
+        root.same("one sent back at no Return of his that the daemon kept says nothing on "
+            + "his foot", keptAway, [1, []]);
 
         // Sent with nothing heard of it, it may have arrived, so Agents takes no second
         // answer for a while (answerKept), as its stand-in here does: a try inside that sent
@@ -5296,6 +5308,25 @@ ShellRoot {
             [twinTaken, twinAnew, twinRefused.slice(1), twinUntaken.slice(2)],
             [[["want"], 1, [], ["stood:ROOMC1:r4"]], ["stood"], [0, ["stood"], []],
                 [["stood"], []]]);
+        // One the daemon kept for a session the node couldn't tell just then says so on his
+        // foot, in the words the want's own row says it in: it's owed its session, not yet
+        // with it, where the look said nothing and read as one that went (VV0WMB's ruling
+        // of 2026-12-17). Nothing else of the look moves: it reads taken.
+        const footUnkept = [theLauncher.said, theLauncher.saidLoose];
+        theLauncher.said = [];
+        agents.keeps = true;
+        const twinKept = twinAnsweredAs();
+        agents.keeps = false;
+        const footKept = [theLauncher.said, theLauncher.saidLoose];
+        [theLauncher.said, theLauncher.saidLoose] = footUnkept;
+        root.same("a look's answer the daemon kept for a session the node couldn't tell says "
+            + "kept on his foot, and the look reads taken as one that went",
+            [footKept, twinKept.slice(1)],
+            [[[["Yes kept \u00b7 it's given once its session is heard again", ""]], false],
+                [1, [], ["stood:ROOMC1:r4"]]]);
+        // What it kept off his list is let go here, so the next case finds its look listed.
+        now.lookAnswers = {};
+        now.looksAnsweredAs = {};
         // One the node took that its session turned back after, having lowered the want
         // as it read it: what was kept off his list as answered by that answer stands
         // again, his to answer, where nothing of the ask stood at all. Another session's
