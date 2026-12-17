@@ -1,0 +1,236 @@
+//! A seen is not a yes: what the keep reads as a gate.
+//!
+//! A look that only shows the person something is served as an
+//! approval so that it reaches the launcher at all, and the one
+//! answer it takes is that it was seen. Kept for a session that was
+//! unheard or out of reach, that seen read as a yes to a gate: it
+//! aged at twelve hours and was let go as a yes kept for reach is,
+//! so a look the person had ended came back to the list saying «your
+//! yes was more than twelve hours old», or the seen was dropped with
+//! a line calling it a yes never given. The twelve hours are there
+//! because a yes opens a gate, and one that old may open what is no
+//! longer what was judged. A seen opens nothing, so it does not age
+//! and is to no raising alone: it is kept until its session takes
+//! it, says the thing otherwise, or ends (DM2UB0, 2026-12-17).
+
+use super::Stood;
+
+impl Stood {
+    /// Whether what it asks is a gate, an approval that asks the
+    /// person for a yes: what a yes ages for and is to one raising
+    /// of.
+    pub(super) fn gate(&self) -> bool {
+        self.record["wants"] == "approval"
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use serde_json::{Value, json};
+
+    use super::super::tests::{AT, NOON, asks, let_go_at, served};
+    use super::super::{Heard, Kept, YES_STANDS_MS, let_go};
+
+    /// A look as SKIFF's session shows it at its `raised`th raising.
+    fn look(raised: u64) -> Value {
+        let mut look = asks("SKIFF", AT, "aa");
+        look["wants"] = json!("approval");
+        look["rings"] = json!(false);
+        look["title"] = json!("Charts");
+        look["said"] = json!("Look: the chart");
+        look["known"] = json!(format!("SKIFF approval@{AT} raised:{raised}"));
+        look["answers"] = json!({"want": format!("approval@{AT}"), "raised": raised,
+            "choices": [{"value": "seen", "label": "Seen"}], "own": false});
+        look
+    }
+
+    /// A gate that asks, under the look's id: two answers and a bell.
+    fn gate() -> Value {
+        let mut gate = look(1);
+        gate["rings"] = json!(true);
+        gate["answers"]["choices"] = json!([{"value": "yes", "label": "Yes"},
+            {"value": "no", "label": "No"}]);
+        gate
+    }
+
+    /// The person's answer `value` to what SKIFF asks under that id.
+    fn answer(value: &str) -> Value {
+        json!({"want": format!("approval@{AT}"), "value": value})
+    }
+
+    /// `thing` answered `value` at two past noon while its session
+    /// was unheard.
+    fn kept_unheard(thing: &Value, value: &str) -> Kept {
+        let mut kept = Kept::default();
+        let _ = served(&mut kept, std::slice::from_ref(thing), Heard::Unheard, NOON);
+        let _ = served(&mut kept, &[], Heard::Unheard, NOON + 1);
+        assert!(
+            kept.answered("SKIFF", &answer(value), NOON + 2),
+            "the answer wasn't kept"
+        );
+        kept
+    }
+
+    /// `thing` answered `value` at two past noon, the node refusing
+    /// to hand it on: its machine is out of reach.
+    fn kept_for_reach(thing: &Value, value: &str) -> Kept {
+        let mut kept = Kept::default();
+        let _ = served(&mut kept, std::slice::from_ref(thing), Heard::Held, NOON);
+        let mut refused = answer(value);
+        refused["unreached"] = json!("skiff is out of reach");
+        let (laid, _) = kept.laid("SKIFF", &refused, NOON + 2);
+        assert!(laid, "the answer wasn't kept for reach");
+        kept
+    }
+
+    /// Whether `kept` hands the node a seen for SKIFF at `now_ms`.
+    fn hands_seen(kept: &Kept, now_ms: i64) -> bool {
+        let give = kept.to_give(now_ms);
+        give.len() == 1 && give[0].address == "SKIFF" && give[0].ask["value"] == "seen"
+    }
+
+    /// A seen kept while its session was unheard goes to that session
+    /// when it shows the look again, however long after: half a day on
+    /// it was let go as an old yes, and the look the person had ended
+    /// stood on the list again saying their yes was too old.
+    #[test]
+    fn a_seen_goes_to_its_look_shown_again_however_old() {
+        let mut kept = kept_unheard(&look(1), "seen");
+        let late = NOON + 2 + YES_STANDS_MS;
+        let lines = kept.heard(&[look(1)], |_| Heard::Held, late);
+        assert!(
+            lines.is_empty(),
+            "a seen half a day old was let go, or said: {lines:?}"
+        );
+        assert!(
+            hands_seen(&kept, late),
+            "a seen half a day old wasn't handed the node for its look shown again"
+        );
+        let stands = kept.standing(vec![look(1)]);
+        assert!(
+            stands.iter().all(|one| one.get("answerRefused").is_none()),
+            "a look the person had seen stands on the list again: {stands:?}"
+        );
+    }
+
+    /// A seen whose session is heard without its look is kept, with no
+    /// line, however old, and goes to the look when it is shown again:
+    /// half a day on it was let go with a line saying a yes of the
+    /// person's was never given.
+    #[test]
+    fn a_seen_whose_session_shows_its_look_no_more_is_kept_however_old() {
+        let mut kept = kept_unheard(&look(1), "seen");
+        let late = NOON + 2 + YES_STANDS_MS;
+        let lines = kept.heard(&[], |_| Heard::Without, late);
+        assert!(
+            lines.is_empty(),
+            "a seen half a day old was let go: {lines:?}"
+        );
+        let lines = kept.heard(&[look(1)], |_| Heard::Held, late + 1_000);
+        assert!(
+            lines.is_empty() && hands_seen(&kept, late + 1_000),
+            "a seen kept past half a day didn't go to its look shown again: {lines:?}"
+        );
+    }
+
+    /// A seen kept for reach is to no raising alone: its look raised
+    /// anew, saying and showing the same, takes it. It was let go as a
+    /// yes kept for reach is, the look standing again saying it was
+    /// raised again after the person's yes.
+    #[test]
+    fn a_seen_kept_for_reach_goes_to_its_look_raised_anew() {
+        let mut kept = kept_for_reach(&look(1), "seen");
+        let lines = kept.heard(&[look(2)], |_| Heard::Held, NOON + 10_000);
+        assert!(
+            lines.is_empty(),
+            "a seen kept for reach was let go, or said: {lines:?}"
+        );
+        assert!(
+            hands_seen(&kept, NOON + 10_000),
+            "a seen kept for reach wasn't handed the node for its look raised anew"
+        );
+        let stands = kept.standing(vec![look(2)]);
+        assert!(
+            stands.iter().all(|one| one.get("answerRefused").is_none()),
+            "a look the person had seen stands on the list again: {stands:?}"
+        );
+    }
+
+    /// A seen kept for reach is kept where its session is heard again
+    /// without the look, and where it asks something else, and no
+    /// line calls it a yes: each let it go as a yes never given.
+    #[test]
+    fn a_seen_kept_for_reach_is_kept_where_its_session_shows_its_look_no_more() {
+        let mut gone = kept_for_reach(&look(1), "seen");
+        let lines = gone.heard(&[], |_| Heard::Without, NOON + 10_000);
+        assert!(
+            lines.is_empty(),
+            "a seen kept for reach was let go where its session shows the look no more: {lines:?}"
+        );
+        let mut other = kept_for_reach(&look(1), "seen");
+        let else_now = asks("SKIFF", "2026-12-15T12:00:09.000Z", "bb");
+        let lines = other.heard(&[else_now], |_| Heard::Held, NOON + 10_000);
+        assert!(
+            lines.is_empty(),
+            "a seen kept for reach was let go where its session asks something else: {lines:?}"
+        );
+        for (kept, how) in [(&mut gone, "no more"), (&mut other, "something else")] {
+            let lines = kept.heard(&[look(1)], |_| Heard::Held, NOON + 20_000);
+            assert!(
+                lines.is_empty() && hands_seen(kept, NOON + 20_000),
+                "a seen kept for reach ({how}) didn't go to its look shown again: {lines:?}"
+            );
+        }
+    }
+
+    /// A seen is let go where its look says otherwise now, as any
+    /// answer is, and the look stands again saying so.
+    #[test]
+    fn a_seen_is_let_go_where_its_look_says_otherwise() {
+        let mut kept = kept_unheard(&look(1), "seen");
+        let mut reworded = look(1);
+        reworded["sum"] = json!("bb");
+        let lines = kept.heard(
+            std::slice::from_ref(&reworded),
+            |_| Heard::Held,
+            NOON + 10_000,
+        );
+        assert!(
+            lines.len() == 1 && lines[0].contains("is let go, never given"),
+            "a seen to a look that says otherwise now wasn't let go in one line: {lines:?}"
+        );
+        assert_eq!(
+            kept.standing(vec![reworded.clone()]),
+            vec![let_go_at(reworded, NOON + 2, let_go::REWORDED)],
+            "the look that says otherwise now doesn't stand again saying so"
+        );
+    }
+
+    /// A yes to a gate that asks ages and is to one raising as it
+    /// was: only what shows alone is no gate.
+    #[test]
+    fn a_yes_to_a_gate_that_asks_ages_and_is_to_one_raising_still() {
+        let mut old = kept_unheard(&gate(), "yes");
+        let late = NOON + 2 + YES_STANDS_MS;
+        let lines = old.heard(&[gate()], |_| Heard::Held, late);
+        assert!(
+            lines.len() == 1 && lines[0].contains("twelve hours old"),
+            "a yes half a day old to a gate that asks wasn't let go for its age: {lines:?}"
+        );
+        let mut anew = gate();
+        anew["answers"]["raised"] = json!(2);
+        anew["known"] = json!(format!("SKIFF approval@{AT} raised:2"));
+        let mut reach = kept_for_reach(&gate(), "yes");
+        let lines = reach.heard(&[anew], |_| Heard::Held, NOON + 10_000);
+        assert!(
+            lines.len() == 1 && lines[0].contains("the person's yes kept for SKIFF"),
+            "a yes kept for reach wasn't let go where its gate is raised anew: {lines:?}"
+        );
+        let mut gone = kept_for_reach(&gate(), "yes");
+        let lines = gone.heard(&[], |_| Heard::Without, NOON + 10_000);
+        assert!(
+            lines.len() == 1 && lines[0].contains("the person's yes kept for SKIFF"),
+            "a yes kept for reach wasn't let go where its gate is raised no more: {lines:?}"
+        );
+    }
+}

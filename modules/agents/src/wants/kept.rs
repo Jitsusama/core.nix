@@ -87,6 +87,7 @@ mod let_by;
 mod let_go;
 mod let_words;
 mod owed;
+mod seen;
 mod unborne;
 mod unreached;
 
@@ -784,7 +785,7 @@ impl Stood {
             .answer
             .as_ref()
             .and_then(|answer| answer["at"].as_i64());
-        self.record["wants"] == "approval" && at.is_some_and(|at| now_ms - at >= YES_STANDS_MS)
+        self.gate() && at.is_some_and(|at| now_ms - at >= YES_STANDS_MS)
     }
 }
 

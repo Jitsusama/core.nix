@@ -52,7 +52,7 @@ impl Stood {
     /// Whether it holds his yes to a gate, kept for reach and owed
     /// still: the answer that is to one raising alone.
     pub(super) fn yes_for_reach(&self) -> bool {
-        self.reach == Reach::Beyond && self.owed() && self.record["wants"] == "approval"
+        self.reach == Reach::Beyond && self.owed() && self.gate()
     }
 
     /// The journal's line as that yes is let go at `now_ms`, `how`
