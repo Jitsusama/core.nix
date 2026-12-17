@@ -2075,6 +2075,21 @@ where the machine can't say who works where. Its line says them in
 room: it goes by the rule for every tree set aside whole, once its
 quiet days have passed.
 
+An ended tree pi won't run git in goes the same road
+(`sweep-refused-aside.ts`): a worktree of a repository the fence
+doesn't keep read-only, as a snapshot cut from a clone in a quest's
+scratch folder, which nothing could judge and which was kept for
+good once its sessions had ended. It is set aside whole by the same
+guards, where its `.git` is a file of its own, and the two kinds
+share the 20 moves of a run, those whose repository is gone first.
+The line says these in `gitWouldntRunAside`, apart from `goneAside`,
+and `keptForGit` still counts each one kept. Its repository stands,
+so the rule that later takes it back asks that repository's objects
+which files are its checkout's: a read that runs no git and writes
+nothing, though a fenced command could have written what it reads.
+A snapshot of a session still open that pi's git refuses is no tree
+of these, and stays kept by the idle rules.
+
 A tree another provider cut, such as a World dev tree, goes through
 that provider's own release, and only once the provider says nothing
 would be lost. While it is removed, its record names the sweeping

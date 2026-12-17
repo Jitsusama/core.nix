@@ -16,7 +16,10 @@
 //! A ledger held back unwritten tells nothing until it is written,
 //! so a look asks of those apart
 //! ([`super::ledger::Ledgers::any_unwritten`]). A lock's file tells
-//! nothing, being taken by every look. What the watch hears outside
+//! nothing, being taken by every look. The journal a node keeps of
+//! every ledger's lines names no quest by moving, so the quests
+//! its lines added since name are told, and any quest where those
+//! can't be read ([`Heard`]). What the watch hears outside
 //! the ledgers, the marks and the files a look reads beside them is
 //! passed over, a node keeping much else in its state, and a path
 //! it can't place counts as anything having moved.
@@ -30,6 +33,7 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError, Weak};
 
 use notify::{RecursiveMode, Watcher};
 
+use super::ledger::since::{Heard, is_journal};
 use super::watch::alters;
 use crate::watching::{self, Answer};
 
@@ -75,6 +79,8 @@ struct Told {
     state: [PathBuf; 2],
     /// What moved, and where it stands.
     kept: Mutex<Kept>,
+    /// How far into the node's journal the watch has heard.
+    journal: Mutex<Heard>,
 }
 
 #[derive(Default)]
@@ -153,6 +159,7 @@ impl Moved {
         let told = Arc::new(Told {
             state: [state.to_owned(), named],
             kept: Mutex::new(Kept::default()),
+            journal: Mutex::default(),
         });
         let made = watching.then(|| watching::watcher(Hears(Arc::clone(&told))));
         let watcher = made.and_then(|made| {
@@ -277,6 +284,18 @@ impl Told {
         let Some((what, again)) = placed(&self.state, path) else {
             return;
         };
+        if matches!(what, What::Ledger(_)) && is_journal(path) {
+            let mut journal = self.journal.lock().unwrap_or_else(PoisonError::into_inner);
+            let named = journal.named(path);
+            drop(journal);
+            match named {
+                Some(quests) => quests
+                    .into_iter()
+                    .for_each(|quest| self.tell(What::Ledger(quest))),
+                None => self.tell(What::Anything),
+            }
+            return;
+        }
         self.tell(what);
         if again {
             self.kept().again = true;

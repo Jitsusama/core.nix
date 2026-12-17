@@ -6,7 +6,8 @@ in its own `tests`, under `tests/`, and:
 - `above_kept.rs`: the quests kept above a quest a worker is given
   to write or as a session, whose README alone it is served: the
   READMEs here walked up, whoever wrote each, as far as the first
-  quest that doesn't say it is the realm's; the line kept of them
+  quest that doesn't say it is the realm's, asked at each look and
+  again at a worker's ask for one; the line kept of them
   as the gift is made and again as the worker writes the quest's
   README; and those of them shared for that README alone.
 - `asked_given.rs`: one machine kept as given one quest on the
@@ -20,6 +21,8 @@ in its own `tests`, under `tests/`, and:
   quest alone, and every worker's marks listed once, for a reader
   that asks of many quests and answers each by the one listing, one
   worker's listed again where that reader read its gifts since.
+  And the hyphae those marks say were taken up whole, each with the
+  worker that began it, when, and when its ledger here last moved.
 - `beside_marks.rs`: what a worker keeps of the word of the machine
   that made it, of the other machines that one made: which were
   given each quest, which reach one without being given it and
@@ -72,6 +75,13 @@ in its own `tests`, under `tests/`, and:
   nothing of it: the mark that says so, read as that maker's word by
   nothing; what holds a quest to that word (nothing of it held here
   before); and how many are held on one machine's word and on all.
+- `own_word_record.rs`: a quest's record crossing with a session
+  that a worker carries to a worker beside it on its own word,
+  their maker having said nothing of the two: when the machine left
+  says it (it gave that worker the quest to write), when the
+  machine landed on takes it (it holds the quest on that machine's
+  word), and the quest's README as a first copy, never over one
+  that stands.
 - `passed_by.rs`: a quest whose ledger is there and can't be read,
   passed by at each look of a link and said as the last look that
   stood said it, or by its id alone as a quest above others, until

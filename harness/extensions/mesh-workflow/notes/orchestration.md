@@ -3,45 +3,36 @@
 **Orchestration:** a hypha marked `orchestrator: true` (the
 hypha tool's `orchestrate`) is played by the session with it
 loaded, which orchestrates every hypha below it up to the
-next marked one. The presence of those sessions names it as
-`orchestratedBy`, and they are put in no group for it; `to: orchestrator` reaches it without its
-address. On a hypha with no orchestrator above it,
-`orchestrator` reaches its hub from use instead: the live
-cell on a hypha above its own that it talks with most, each
-tie counted for its own share of today's messages on it
-(`lib/mesh/hub-from-use.ts`). That is an address only, and
-grants nothing the mark does: it passes on no yes of the
-person's, since any cell above can grow its ties. The ties
-it talks on adding up to less than one message six hours
-old, from either side, make no hub, however the share
-falls. With no such cell the send is refused, but for a
-node too slow to answer it in time, when it reaches the hub
-last found if that hub still checks out. A session on a
-hypha heading an orchestration is refused too, and told the
-head's address. What the mesh says by itself, and the
-delivery note, read the hub each session keeps, and the
-note names it by role, since a send finds it afresh. The
-kept hub rides out a node that does not answer rather than
-reading as no hub, since the node going quiet says nothing
-about who is above and every unmarked session would
-otherwise send its questions to the person at once; it
-still goes once either it or the session stops the other,
-it ends, its address is listed by a second live cell or by
-an ended one on another hypha, or it leaves the hyphae
-above, and after 30 minutes with no find coming to it,
-since a node quiet that long is down rather than slow. A
-question by address to a peer no cell above holds waits on
-no find, as no hub is found anywhere else. The tree is
-walked on the hypha side; the mesh reads only presence.
-Within a mission, an unaddressed message now usually goes
-to the orchestration's group, since another peer is nearly
-always in it: the same reach `#quest/<root>` had. When a
-hypha or document is concluded or retired, the mesh tells
-the session's orchestrator itself, one fyi line quoting
-what the hypha tool answered, heard over pi's bus
-(`lib/internal/quest/fields/concluded.ts`). With nobody
-above to tell yet, as while no hub is found, the newest
-ten wait to be told once one is. A session left on no
-model, which answers nothing it is sent, has the mesh tell
-its orchestrator once, as a finding naming the model and
-why it can't be set back (`lib/internal/session/no-model.ts`).
+next marked one. The presence of those sessions names it
+as `orchestratedBy`, and they are put in no group for it.
+The mark reaches nobody by itself: until
+16 December `to: orchestrator` reached the marked session
+without its address, and on a hypha with no mark above it
+the live cell above that the sender talked with most, its
+hub from use, found over the node at each session's start,
+every five minutes after and for each such send. No session
+answers to one above it, so the word names nobody. A send
+to it alone is refused, saying what stands in its place: a
+question about work goes to the cell that holds it, by
+address, or to `need`; what needs the person goes to
+`person`, or is said in the reply. Beside other groups the
+word is left out and said. `person` reaches the person's
+steward ([Steward](steward.md)) and nobody where none is
+live: it is never read as a cell above. The tree is walked
+on the hypha side; the mesh reads only presence. Within a
+mission, an unaddressed message goes to the narrowest
+group of the sender's own hypha that another peer is in,
+`#quest/<root>` at the widest. The mesh tells
+no cell above anything by itself. Until 16 December it
+told the marked session, or the hub from use, each hypha
+or document that was concluded or retired; that is on the
+hypha's own record, which any cell reads, so it is told to
+nobody. A session left on no model, which answers nothing
+it is sent, has the mesh tell the person's steward once,
+as a finding naming the model and why it can't be set back
+(`lib/internal/session/no-model.ts`), since only the
+person can choose it one; where no steward is live it is
+told to nobody. A question for the person's hands counts
+their acts first only on the road that takes it to them,
+the steward by the word or by its address: a question to
+a marked session is a question to a peer.

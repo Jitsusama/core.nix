@@ -6,7 +6,8 @@ reparents with their undo journal, the fields the workflow owns and the
 verb for each, the event said when a hypha is concluded or retired, and
 what a hypha takes from the hyphae above it (its budget and its
 orchestrator), the hypha whose Context it names as the one it works to
-(`works-to`), the needs its cell took from other cells (`serves`) and
+(`works-to`), the hyphae it is tied to and why (`ties`), the needs its
+cell took from other cells (`serves`) and
 the cell its work split from (`split-from`), which presence says as
 mycelium's node reads them. A hypha whose session a cell started also
 says when the start was counted (`split-at`) and the telling it came

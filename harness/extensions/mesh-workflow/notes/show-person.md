@@ -363,7 +363,7 @@ new enough says how the share stands in a word, and the answer
 acts on one word alone: a hypha shared only as one above another
 is its README alone, so the answer says the file will not open on
 the person's machine, that asking again changes nothing, and to
-say so to the session's orchestrator as a finding. The word says
+send that as a finding to `need`, about the share. The word says
 when a share was made, never with whom, so under any other word
 the sentence still decides, and a word not known here gets no
 verdict. An ask

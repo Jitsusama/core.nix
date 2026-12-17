@@ -30,6 +30,13 @@
 //! node just started waits on each record it has met and not yet
 //! judged, [`HEARD_WITHIN`] at the most, and one that hears no other
 //! acts at its first look.
+//!
+//! A node that is armed says beside it the machines it cordons, each
+//! one it means to empty ([`StopsAndStarts::cordons`]), so that every
+//! node that hears it turns new work from them as it does: its word
+//! is advice to placement, as the mark `cordoned` is, and a node
+//! believes it only of a machine whose own record names the sayer as
+//! its maker.
 
 use std::collections::BTreeMap;
 use std::time::Duration;
@@ -39,10 +46,15 @@ use serde::Serialize;
 use tokio::time::Instant;
 
 use super::Machine;
+use crate::node::demand::names_a_machine;
 
 /// How long a node's word of when it last looked may stand unchanged
 /// before the node that judges takes it as silent.
 pub const HEARD_WITHIN: Duration = Duration::from_secs(180);
+
+/// How many machines a node's word says it cordons at the most, and
+/// how many of them a reader takes.
+const CORDONS_MOST: usize = 8;
 
 /// What tells the log of the word said in a way that isn't read.
 const WHAT: &str = "a machine's word that it stops and starts machines";
@@ -56,7 +68,7 @@ const WHETHER: &str = "whether a machine's node that looks is armed";
 /// provider's sign-in and has the stopping and starting of machines
 /// on. The node lays it as it measures its own machine, and
 /// measuring says none otherwise.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct StopsAndStarts {
     /// When it last looked, by its own clock: a reader's to show,
     /// and held against no clock by any node.
@@ -66,11 +78,46 @@ pub struct StopsAndStarts {
     /// from before the word, which may be armed.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub armed: Option<bool>,
+    /// The machines it cordons, each one it means to empty and then
+    /// stop, by name: left out where there is none. Said only by a
+    /// node root armed.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub cordons: Vec<String>,
 }
 
-/// The word as its record says it: when it looked under one key
-/// and whether it is armed under another, left out by the record
-/// where there is none.
+impl StopsAndStarts {
+    /// The word of a node that last looked at `looked` and cordons
+    /// `cordons`, the first [`CORDONS_MOST`] of them, saying nothing
+    /// of whether it is armed.
+    #[must_use]
+    pub fn cordoning(looked: Timestamp, mut cordons: Vec<String>) -> Self {
+        cordons.truncate(CORDONS_MOST);
+        Self {
+            looked,
+            armed: None,
+            cordons,
+        }
+    }
+}
+
+/// The machines `said`, another node's word, names under `cordons`:
+/// each that is text and could be a machine's name, the first
+/// [`CORDONS_MOST`] of them, and none where it says no list. What
+/// could be no name is passed over, so a record passes on no words
+/// a machine chose but a name.
+fn cordons_said(said: &serde_json::Value) -> Vec<String> {
+    let named = said.get("cordons").and_then(serde_json::Value::as_array);
+    (named.into_iter().flatten())
+        .filter_map(serde_json::Value::as_str)
+        .filter(|name| names_a_machine(name))
+        .take(CORDONS_MOST)
+        .map(str::to_owned)
+        .collect()
+}
+
+/// The word as its record says it: when it looked under one key,
+/// whether it is armed under another and the machines it cordons
+/// under a third, each left out by the record where there is none.
 pub(super) fn serialize<S: serde::Serializer>(
     word: &impl Serialize,
     to: S,
@@ -83,10 +130,11 @@ pub(super) fn serialize<S: serde::Serializer>(
 /// costs its record only this, never the whole machine, and the log
 /// is told ([`super::known_here::misshapen`]). The instant is kept as
 /// the instant it is, never as the text that said it, so a record
-/// passes on no words a machine chose. A word that can't be read at
-/// all is none said too, where [`crate::heard::word`] reads it apart.
-/// Whether it is armed is kept where it is a yes or a no, and is
-/// unsaid otherwise, of which the log is told too.
+/// passes on no words a machine chose. The machines it says it
+/// cordons are kept beside it ([`cordons_said`]). A word that can't
+/// be read at all is none said too, where [`crate::heard::word`]
+/// reads it apart. Whether it is armed is kept where it is a yes or
+/// a no, and is unsaid otherwise, of which the log is told too.
 pub(super) fn deserialize<'de, D: serde::Deserializer<'de>>(
     said: D,
 ) -> Result<Option<StopsAndStarts>, D::Error> {
@@ -98,9 +146,11 @@ pub(super) fn deserialize<'de, D: serde::Deserializer<'de>>(
         crate::heard::misread::lost("stops_and_starts", &said);
         super::known_here::misshapen(WHAT, &said, "reads as none said");
     }
+    let cordons = cordons_said(&said);
     Ok(looked.map(|looked| StopsAndStarts {
         looked,
         armed: armed(&said),
+        cordons,
     }))
 }
 
@@ -189,14 +239,15 @@ impl Looks {
         self.began.get_or_insert(now);
         let mut before = std::mem::take(&mut self.met);
         for machine in machines {
-            let met = match (machine.stops_and_starts, before.remove(&machine.name)) {
-                (Some(said), Some(met)) if met.looked == said.looked => Met {
-                    armed: said.armed,
+            let said = (machine.stops_and_starts.as_ref()).map(|said| (said.looked, said.armed));
+            let met = match (said, before.remove(&machine.name)) {
+                (Some((looked, armed)), Some(met)) if met.looked == looked => Met {
+                    armed,
                     says: true,
                     held: now,
                     ..met
                 },
-                (Some(StopsAndStarts { looked, armed }), Some(met)) => Met {
+                (Some((looked, armed)), Some(met)) => Met {
                     looked,
                     armed,
                     changed: Some(now),
@@ -204,7 +255,7 @@ impl Looks {
                     held: now,
                     ..met
                 },
-                (Some(StopsAndStarts { looked, armed }), None) => Met {
+                (Some((looked, armed)), None) => Met {
                     looked,
                     armed,
                     first: now,

@@ -36,7 +36,10 @@ import {
 	wantId,
 } from "../../../lib/internal/session/wants.ts";
 import { inboxOf } from "../../../lib/mesh/steer.ts";
-import { isOthersSteerText } from "../../../lib/mesh/steer-whose.ts";
+import {
+	isOthersSteerText,
+	isPageLine,
+} from "../../../lib/mesh/steer-whose.ts";
 import { talkFile } from "../../../lib/mesh/talk.ts";
 
 const ADDRESS = "A1B2C3";
@@ -118,7 +121,7 @@ function answered(
 	one: ReturnType<typeof session>,
 	want: string,
 	given: GivenAnswer,
-	over: { from?: string; raised?: number } = {},
+	over: { from?: string; raised?: number; page?: true } = {},
 ): { stage: string; text?: string; why?: string }[] {
 	const root = mkdtempSync(join(tmpdir(), "steerer-own-words-"));
 	roots.push(root);
@@ -131,6 +134,7 @@ function answered(
 			want,
 			given,
 			...(over.raised === undefined ? {} : { raised: over.raised }),
+			...(over.page === undefined ? {} : { page: over.page }),
 			at: ANSWERED,
 			file: "f",
 			id: TALK,
@@ -175,6 +179,26 @@ describe("the person's own words, answered from away to an ask that offers no an
 		expect(isOthersSteerText(text), "read as the person's own").toBe(false);
 		expect(one.sent[0]?.how, "idle, they start its turn").toBeUndefined();
 		expect(one.told, "nothing said lost").toEqual([]);
+	});
+
+	// Their words answered from a page end what the session asked,
+	// and are known for a page's by whatever reads who is behind it.
+	it("reach it as a page's line where a page said them, and as no page's otherwise", () => {
+		const pages = session();
+		answered(pages, closingAsk(), { other: WORDS }, { page: true });
+		withSession(SESSION, () => forgetWants());
+		const launchers = session();
+		answered(launchers, closingAsk(), { other: WORDS });
+
+		const [page, launcher] = [pages, launchers].map(
+			(one) => one.sent[0]?.text ?? "",
+		);
+		expect(page?.endsWith(`\n\n${WORDS}`), page).toBe(true);
+		expect([page, launcher].map((text) => isPageLine(text ?? ""))).toEqual([
+			true,
+			false,
+		]);
+		expect(said(pages, PERSON_TALKED), "still their talk").toHaveLength(1);
 	});
 
 	it("are said on the bus as their talk, with when they answered, and as no pick", () => {

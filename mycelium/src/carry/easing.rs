@@ -29,6 +29,7 @@ use crate::record::{Session, State};
 use crate::room::Room;
 
 mod refused;
+mod said;
 mod unkept;
 pub use unkept::{Unkept, keep};
 
@@ -861,8 +862,8 @@ pub struct Easing {
     /// couldn't, as [`Easing::on_way`] was last told.
     on_way_unread: Option<String>,
     /// The reason of the last line kept for doing nothing, with the doubt
-    /// it said and whether it said its machine is told to empty.
-    said: Option<(String, Option<String>, bool)>,
+    /// it said, whether it said its machine is told to empty, and when.
+    said: said::Said,
     /// Why who orchestrates can't be told, while it can't.
     doubt: Option<String>,
     /// Whether who orchestrates is told by [`BY_CLAIMS`].
@@ -919,7 +920,7 @@ impl Easing {
             carries: false,
             refused: BTreeMap::new(),
             on_way_unread: None,
-            said: None,
+            said: said::Said::default(),
             doubt: None,
             by_claims: false,
         }
@@ -1116,8 +1117,8 @@ impl Easing {
     }
 
     /// What `here` would do now of its `cells`, by `reading`, as the line
-    /// to keep for it; none where it would do nothing for the same reason
-    /// as last. A carry's line says what the session `holds` of the
+    /// to keep for it; none where it would do nothing for a reason
+    /// [`said::Said`] kept lately. A carry's line says what `holds` of the
     /// machine, where that can be told. `kept_eases` is how many carries
     /// the record of carries says `here`'s node made within the day, as
     /// [`eased`] counts them, or why that can't be told; the larger of
@@ -1182,23 +1183,22 @@ impl Easing {
         let choice = ease::choose(here, &cells, &reading, &self.history, now);
         match &choice {
             Choice::Nothing { why } => {
-                let said = (why.clone(), self.doubt.clone(), emptying);
-                if self.said.as_ref() == Some(&said) {
+                if self.said.lately(why, self.doubt.as_deref(), emptying, now) {
                     return emptying.then_some(line);
                 }
-                self.said = Some(said);
             }
             Choice::Sleep { sessions, why } => {
                 // A sleep that says why no carry went has said it, as a
                 // line doing nothing for that reason would have.
-                self.said = why.clone().map(|why| (why, self.doubt.clone(), emptying));
+                self.said
+                    .slept(why.as_deref(), self.doubt.as_deref(), emptying, now);
                 self.asleep.extend(sessions.iter().cloned());
                 if !self.acts_on_sleep {
                     self.history.slept(sessions.len(), now);
                 }
             }
             Choice::Carry { session, to, .. } => {
-                self.said = None;
+                self.said = said::Said::default();
                 self.gone.insert(session.clone(), now);
                 self.history.moved(Moved {
                     session: session.clone(),
@@ -3732,7 +3732,7 @@ mod tests {
     // names as leading others would be put to sleep there as any
     // seat, and sleep through a line that wakes it at home. So a look
     // told who orchestrates that way chooses no session for a sleep,
-    // and says once why.
+    // and says why, again ten minutes on while it is so.
     #[test]
     fn a_look_told_who_orchestrates_by_claims_alone_puts_none_to_sleep() {
         let waiting = Cell {
@@ -3762,8 +3762,8 @@ mod tests {
                 .count();
             assert_eq!(
                 said,
-                usize::from(by_claims),
-                "said once where it is so, {by_claims}: {lines:?}"
+                usize::from(by_claims) * 2,
+                "said, and ten minutes on, where it is so, {by_claims}: {lines:?}"
             );
         }
     }

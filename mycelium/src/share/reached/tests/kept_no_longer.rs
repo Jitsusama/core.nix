@@ -18,6 +18,30 @@ fn under(parent: &str, more: &str) -> String {
 // until its bound.
 #[test]
 fn a_wait_for_a_session_counts_no_readme_from_a_quest_above_marked_home_since() {
+    let [_, top] = ABOVE;
+    let reached = waited_once_the_nearer_says(&under(top, "documents: home\n"));
+    assert!(
+        reached.held,
+        "held by the quest's own files, with no README from the marked quest up: {reached:?}"
+    );
+}
+
+// The wait asks what the look asks, not the mark alone: a line kept
+// before a quest left off naming the realm ends before it for both.
+#[test]
+fn a_wait_for_a_session_counts_no_readme_from_a_quest_above_left_naming_no_realm_since() {
+    let [_, top] = ABOVE;
+    let reached = waited_once_the_nearer_says(&format!("---\nparent: {top}\n---\n# Under\n"));
+    assert!(
+        reached.held,
+        "held by the quest's own files, with no README from the quest naming none up: {reached:?}"
+    );
+}
+
+/// What a wait for a worker given a session on [`QUEST`], under both
+/// of [`ABOVE`], finds once the nearer one's README is `since`, the
+/// worker holding what the quest's own record holds.
+fn waited_once_the_nearer_says(since: &str) -> Reached {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let places = places(dir.path());
     let [near, top] = ABOVE;
@@ -33,10 +57,7 @@ fn a_wait_for_a_session_counts_no_readme_from_a_quest_above_marked_home_since() 
         ABOVE,
         "both quests above are kept for the worker"
     );
-    put(
-        places.record(near).join("README.md"),
-        &under(top, "documents: home\n"),
-    );
+    put(places.record(near).join("README.md"), since);
     says_skiff_holds(
         &places,
         holds_here(&places, QUEST, "kestrel").expect("read"),
@@ -46,9 +67,5 @@ fn a_wait_for_a_session_counts_no_readme_from_a_quest_above_marked_home_since() 
         ..clock(true)
     };
     let within = Duration::from_secs(3);
-    let reached = reach(&places, QUEST, ("kestrel", "skiff"), within, &mut worker).expect("waited");
-    assert!(
-        reached.held,
-        "held by the quest's own files, with no README from the marked quest up: {reached:?}"
-    );
+    reach(&places, QUEST, ("kestrel", "skiff"), within, &mut worker).expect("waited")
 }

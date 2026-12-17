@@ -69,6 +69,8 @@ carry, which whoever would stop the machine asks,
 `start-folder.ts` for whether a carry would bring the checkout a
 session was started in, read by the carry's own git only where the
 fence keeps its git settings from a sandboxed command,
+`older-files.ts` for the files never added in it that stay for
+their age, there before its session began and unchanged since,
 `start-fenced.ts` for one whose settings such a command can write,
 read and packed by pi-carry run inside the session's fence and
 taken off a pipe as a stranger's, `fenced-forms.ts` for the two

@@ -64,6 +64,7 @@ mod known_there;
 mod made_here;
 mod marking;
 mod on_its_word;
+mod own_word_record;
 mod passed_by;
 mod quest_looked;
 mod removed;
@@ -76,7 +77,7 @@ mod took_said;
 
 use above_kept::ABOVE;
 pub use asked_given::AskedGiven;
-pub use begun_listed::BegunListed;
+pub use begun_listed::{BegunListed, TookUp};
 use carry_named::names_read;
 pub use marking::Marking;
 pub use on_its_word::{HELD_ON_ONE_WORD, HELD_ON_WORDS, OnNoWord};
@@ -4827,11 +4828,10 @@ impl Exchange {
             self.untaken.above.clear();
             return;
         }
-        // What can't be listed leaves what the last look found, as a
-        // fault of the disk leaves served what it did.
-        if let Ok(above) = self.places.above_kept_for(&self.other) {
-            self.untaken.above = above;
-        }
+        // What can't be listed serves none: one the last look found
+        // may say no longer that it is the realm's.
+        let kept = self.places.above_kept_for(&self.other);
+        self.untaken.above = kept.unwrap_or_default();
     }
 
     /// Whether quest `id`, which this end shares, is withheld from the
@@ -5518,13 +5518,6 @@ impl Exchange {
     /// having made the other ([`Self::for_sibling`]).
     fn sibling(&self) -> bool {
         self.beside.is_some()
-    }
-
-    /// Whether quest `id`'s handover is taken from the other end for a
-    /// carry ([`Places::take_for_a_carry`]); not where the mark can't
-    /// be looked for.
-    fn takes_carry(&self, id: &str) -> bool {
-        self.places.takes_carry(&self.other, id).unwrap_or(false)
     }
 
     /// Whether file `key` of quest `id` is one the other end, a worker
@@ -10421,7 +10414,7 @@ impl Exchange {
             {
                 Ok(Vec::new())
             }
-            Say::Want { quest, .. } if !self.serves(&quest) => {
+            Say::Want { quest, .. } if !self.serves_an_ask(&quest) => {
                 said!("{}", unserved_want(&self.other, &quest));
                 Ok(Vec::new())
             }
@@ -15538,6 +15531,7 @@ mod tests {
     mod laid_before;
     mod made_here;
     mod made_here_aside;
+    mod own_word_record;
     mod passed_by;
     mod passed_by_no_longer;
     mod readme_refused;

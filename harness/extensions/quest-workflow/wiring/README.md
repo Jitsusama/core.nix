@@ -8,6 +8,9 @@ each in turn, so it reads as the extension's table of contents.
   each action.
 - `tool.ts`: the hypha tool as pi sees it: its guidelines, how a call
   runs and answers, and how its call and result are drawn.
+- `renames.ts`: what a call that says an older word is taken as: an
+  action, an argument or a hypha's long-kept name, each given the word
+  the tool says now.
 - `commands.ts`: the `/quest` and `/quest-resume` slash commands.
 - `calls.ts`: the guards each tool call is held to, and the hypha
   records, pointers and desktop lists it leaves behind.

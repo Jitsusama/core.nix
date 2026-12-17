@@ -14,16 +14,44 @@
  * So a line of the switch, `awake` and the session's id, keeps that
  * one from the clock whatever else the switch says. It does not hold
  * its person's own Park, which is their choice at that moment.
+ *
+ * The clock also waits for a session that keeps its own cache warm
+ * (lib/internal/cache/kept-warm.ts) where parking would end that: a
+ * plain pi, whose parked carry no host warms on. Parked half an hour
+ * idle, its next wake past the hour wrote its whole conversation to
+ * the cache again, about three dollars where staying awake cost
+ * cents. It parks once its warming is done and the entry has lapsed,
+ * when holding the process buys nothing more. A session the switch
+ * names still parks at its two minutes, and one its node asked to
+ * ease parks at the usual wait: memory short outranks the cache.
  */
 
 import { readFileSync } from "node:fs";
-import { parkAfterMs, parkSwitch } from "./park.ts";
+import { hosted } from "../../core/session/index.ts";
+import { keptWarmUntil } from "../cache/kept-warm.ts";
+import { isEased, PARK_AFTER_MS, parkAfterMs, parkSwitch } from "./park.ts";
 
 /** The word that opens a line of the switch keeping one session awake. */
 export const AWAKE = "awake";
 
 /** Why the clock parks no session the switch keeps awake by name. */
 export const KEPT_AWAKE = "the switch keeps it awake";
+
+/** Why the clock parks no plain pi whose own warming keeps its cache. */
+export const KEPT_WARM = "it keeps its prompt cache warm";
+
+/** What an idle wait is read from; each is the machine's own unless given. */
+export interface IdleWaitFrom {
+	readonly env?: NodeJS.ProcessEnv;
+	readonly switchPath?: string;
+	/** The park workflow's folder, where an ask to ease lies. */
+	readonly folder?: string;
+	readonly now?: () => number;
+	/** Until when the session keeps its cache warm, if it does. */
+	readonly warmUntil?: (now: number) => number | undefined;
+	/** Whether a pi host runs the session, and so warms its parked carry on. */
+	readonly hosted?: () => boolean;
+}
 
 /**
  * Whether the switch at `path` keeps `session` awake: a line `awake`
@@ -66,15 +94,23 @@ export interface IdleWait {
  * `from`'s, read whenever it is asked, so a line written in the switch
  * keeps a running session awake from its next look.
  */
-export function idleWait(
-	session: string,
-	from: { readonly env?: NodeJS.ProcessEnv; readonly switchPath?: string },
-): IdleWait {
+export function idleWait(session: string, from: IdleWaitFrom): IdleWait {
 	const usual = () => parkAfterMs(session, from.env, from.switchPath);
-	const kept = () =>
-		usual() !== undefined && keptAwake(session, from.switchPath ?? parkSwitch())
-			? KEPT_AWAKE
-			: undefined;
+	const now = from.now ?? Date.now;
+	const inHost = from.hosted ?? (() => hosted() !== undefined);
+	const warmUntil = from.warmUntil ?? keptWarmUntil;
+	// Only the clock's own wait is held for the cache: a session the
+	// switch names parks at its two minutes, as whoever named it asked.
+	const warm = () =>
+		usual() === PARK_AFTER_MS &&
+		!inHost() &&
+		warmUntil(now()) !== undefined &&
+		!isEased(session, from.folder, now());
+	const kept = () => {
+		if (usual() === undefined) return undefined;
+		if (keptAwake(session, from.switchPath ?? parkSwitch())) return KEPT_AWAKE;
+		return warm() ? KEPT_WARM : undefined;
+	};
 	return {
 		due: (asked = false) =>
 			asked || kept() === undefined ? usual() : undefined,

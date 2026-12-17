@@ -155,8 +155,8 @@ they spoke in the log it left. A start its node says has no person
 is nobody's ask. Where a node can be asked of the start, a log
 from before starts were kept has its first line left out, and a
 roll from before says nothing. A session nobody is behind is held
-to the list; its refusal tells it to say what it would post to its
-orchestrator or to the session that started it, and never to have
+to the list; its refusal tells it to say what it would post to the cell
+that asked for its work or to the session that started it, and never to have
 the person type; where they read the session themselves it posts
 once they have said anything there. Each review and
 remark that lands is written to `<state>/review/posted.jsonl`
