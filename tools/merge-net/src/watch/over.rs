@@ -40,7 +40,7 @@ use std::sync::{Mutex, MutexGuard, PoisonError};
 
 use serde_json::{Value, json};
 
-use super::Bad;
+use super::{Bad, World};
 use crate::ready::merged::held::{CHECK, over_alone};
 use crate::state::{State, now, short};
 
@@ -283,18 +283,39 @@ fn declined(state: &State, found: &Bad, head: &str, why: &str) -> bool {
 
 /// Whether `found`, the merge a search from `base` blames for its
 /// test failing at `head`, crossed a held figure and broke nothing
+/// else, as [`told_by`] reads it in `world`.
+pub(super) fn told(
+    world: &dyn World,
+    state: &State,
+    found: &Bad,
+    (base, head): (&str, &str),
+) -> Result<bool, String> {
+    let (commit, test) = (&found.commit, &found.test);
+    let same = || super::same_drv(world, commit, head, test);
+    let since = || world.merges(commit, head).unwrap_or_default();
+    told_by(state, found, (base, head), (&same, &since))
+}
+
+/// Keep the byte the log of a check's run at a commit was written
+/// from: nothing, as a log is read today, a stand-in for what reads
+/// the newest run from where it began.
+pub(super) fn began(_state: &State, _commit: &str, _run: (&str, usize), _from: u64) {}
+
+/// Whether `found`, the merge a search from `base` blames for its
+/// test failing at `head`, crossed a held figure and broke nothing
 /// else: the check fails at both for a count over alone. Its pull's
 /// writer is then told by a finding, and the figure's keeper by a
 /// line, once for the merge, of each count main wasn't over at
 /// `base`, and nothing is held. A search runs nothing at the last
 /// merge to move its check, which it counts as failing, so the head's
 /// run is read as that merge's where `same` says the check builds the
-/// same at both.
-pub(super) fn told(
+/// same at both. Main's merges since that one are read for nothing,
+/// a stand-in for what names the merge for each of them.
+pub(super) fn told_by(
     state: &State,
     found: &Bad,
     (base, head): (&str, &str),
-    same: &dyn Fn() -> bool,
+    (same, _): (&dyn Fn() -> bool, &dyn Fn() -> Vec<String>),
 ) -> Result<bool, String> {
     let test = &found.test;
     let Some(at_head) = at(state, head, test) else {
