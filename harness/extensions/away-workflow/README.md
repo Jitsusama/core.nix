@@ -668,7 +668,8 @@ leaves your list, a session that rests, has no command under way and
 has ended no reply since lists it as a question of its own, since
 then, which rings. A reply ended since lets it go, and so does a run
 or a command under way, whose reply says what the session needs by
-then. It is held in memory, so a host that restarts loses it. Each
+then. It is held in the session's file too, listed nowhere, so a
+session that starts after its host ended lists it then. Each
 line left so is written to the session's log (`away-ask-folded`, with
 `go` saying since when the approval stood; `go-asked.ts`). Listed as
 before: a line while a question already stands by itself, a reply

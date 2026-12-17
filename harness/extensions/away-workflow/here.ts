@@ -630,11 +630,10 @@ export function hereWants(
 			};
 			if (go !== undefined && go <= now) {
 				wanting.leftToGo(asked, new Date(go));
-				const session = ctx.sessionManager.getSessionId();
 				// Held, not dropped: said as the go leaves, a new asking, where
 				// nothing of the session is to run and so to close on a line.
-				gate.holds(() => {
-					if (rests(ctx) && !gate.underWay(session)) raise(new Date());
+				gate.holds(ctx, { said: asked, asked: text }, () => {
+					if (rests(ctx)) raise(new Date());
 				});
 				return;
 			}
@@ -783,8 +782,12 @@ export function hereWants(
 		present() {
 			if (wanting.standing("question")?.answered) wanting.settle("question");
 		},
-		restore(_ctx) {
+		restore(ctx) {
 			wanting.restore((kind) => sessionWants().stands?.(kind) ?? false);
+			if (ctx)
+				gate.restored(ctx, (line) =>
+					wanting.say("question", line.said, new Date(), line.asked),
+				);
 			// A start that raised its looks before this file was read: a
 			// question whose look is not among them is said now.
 			if (looksStood(sessionWants())) unasked();

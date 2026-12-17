@@ -26,10 +26,24 @@
  * go, and so does a command under way, whose end is a run of the
  * session: on 17 December the gated script still ran as they
  * answered, and the line would have rung just after their yes. It is
- * held in memory alone, so a host that restarts loses it.
+ * held in the session's file too, as no want, so nothing lists it:
+ * a host that ends takes the approval with it, and before the line
+ * was held it was a question in that file, said again at a start.
+ * So a start says what the file holds, a new asking, or holds it
+ * again where an approval stands. A session with no window and no
+ * host keeps no file, as for its wants.
  */
 
-import type { EventBus } from "@earendil-works/pi-coding-agent";
+import type {
+	EventBus,
+	ExtensionContext,
+} from "@earendil-works/pi-coding-agent";
+import { hosted } from "../../lib/core/session/index.ts";
+import {
+	type HeldLine,
+	readHeld,
+	writeHeld,
+} from "../../lib/internal/session/kept-wants.ts";
 import { onWants, type WantEvent } from "../../lib/internal/session/wants.ts";
 import { waitsOf } from "../../lib/jobs/waits.ts";
 
@@ -39,12 +53,29 @@ export interface GoAsked {
 	hears(bus: EventBus): () => void;
 	/** When the approval that asks a go began to stand; none where none asks. */
 	since(): number | undefined;
-	/** Hold a line left to the go: `rise` is called once, as the go leaves. */
-	holds(rise: () => void): void;
+	/**
+	 * Hold `line`, left to the go, for `ctx`'s session. `rise` is
+	 * called once, as the go leaves with no command of it under way.
+	 */
+	holds(ctx: ExtensionContext, line: HeldLine, rise: () => void): void;
 	/** A run of the session ended, however it did: a line held is let go. */
 	passed(): void;
-	/** Whether `session` has a command under way, as the bus heard answers. */
-	underWay(session: string): boolean;
+	/**
+	 * Take up the line the file of `ctx`'s session holds at its start:
+	 * `say` is called with it now, or as a go that stands again leaves.
+	 */
+	restored(ctx: ExtensionContext, say: (line: HeldLine) => void): void;
+}
+
+/** A line held, and the session whose command under way lets it go. */
+interface Held {
+	readonly session: string;
+	readonly rise: () => void;
+}
+
+/** Whether `ctx`'s session keeps a file, as it does for its wants. */
+function keeps(ctx: ExtensionContext): boolean {
+	return ctx.hasUI === true || hosted() !== undefined;
 }
 
 /** Since when `want`, an approval, asks a go of the person; none where it asks none. */
@@ -57,8 +88,16 @@ function goSince(want: WantEvent): number | undefined {
 /** Nothing heard yet, so no go asked. */
 export function goAsked(): GoAsked {
 	let since: number | undefined;
-	let held: (() => void) | undefined;
+	let held: Held | undefined;
 	let heard: EventBus | undefined;
+	/** The session whose file holds a line now. */
+	let kept: string | undefined;
+	const unkeep = () => {
+		if (kept !== undefined) writeHeld(kept, undefined);
+		kept = undefined;
+	};
+	const underWay = (session: string) =>
+		heard !== undefined && (waitsOf(heard, session)?.length ?? 0) > 0;
 	return {
 		hears(bus) {
 			heard = bus;
@@ -66,9 +105,11 @@ export function goAsked(): GoAsked {
 				if (want.kind !== "approval") return;
 				since = goSince(want);
 				if (since !== undefined) return;
-				const rise = held;
+				const left = held;
 				held = undefined;
-				rise?.();
+				// Out of the file first: a line that rises is kept as a want.
+				unkeep();
+				if (left !== undefined && !underWay(left.session)) left.rise();
 			});
 			return () => {
 				deaf();
@@ -77,13 +118,29 @@ export function goAsked(): GoAsked {
 			};
 		},
 		since: () => since,
-		holds(rise) {
-			held = rise;
+		holds(ctx, line, rise) {
+			const session = ctx.sessionManager.getSessionId();
+			held = { session, rise };
+			if (!keeps(ctx)) return;
+			writeHeld(session, line);
+			kept = session;
 		},
 		passed() {
 			held = undefined;
+			unkeep();
 		},
-		underWay: (session) =>
-			heard !== undefined && (waitsOf(heard, session)?.length ?? 0) > 0,
+		restored(ctx, say) {
+			if (!keeps(ctx)) return;
+			const session = ctx.sessionManager.getSessionId();
+			const line = readHeld(session);
+			if (line === undefined) return;
+			kept = session;
+			if (since !== undefined) {
+				held = { session, rise: () => say(line) };
+				return;
+			}
+			unkeep();
+			say(line);
+		},
 	};
 }

@@ -111,6 +111,7 @@ function session<T>(name: string, body: (at: Session) => T): T {
 		let commands = false;
 		const ctx = {
 			sessionManager: { getSessionId: () => key },
+			hasUI: true,
 			isIdle: () => !running,
 		};
 		const unanswer = answerWaits(bus, () =>
