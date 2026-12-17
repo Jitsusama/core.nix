@@ -66,7 +66,8 @@ reader finds the file before reading any.
   that name, and how far apart the runs of one are held.
 - `repositories.rs`: the repositories a machine declares by name,
   each with the words that lay one of its commits in a folder.
-- `timings.rs`: how long each act on a session took.
+- `timings.rs`: how long each act on a session took, and each
+  start and stop of a machine a node asked.
 
 ## Sessions
 

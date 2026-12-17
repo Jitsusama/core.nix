@@ -1084,12 +1084,15 @@ whole carry took here as `ms` and each step's as `steps`, each
 
 ### How Long Each Act Took
 
-Each carry, resume and fork finished on a machine, or failed, is kept
+Each carry, resume and fork finished on a machine, or failed, and
+each start or stop of a machine an armed node asked of its provider,
+is kept
 as a JSON line in `timings/<date>.jsonl` in mycelium's folder, a file
 for each day of the machine's calendar: `{"at", "act", "subject",
 "from", "to", "failed", "ms", "steps"}`, with `act` one of `carry`,
-`resume`, `fork`, `handover` and `arrive`, `subject` the quest's or
-the session's id and never words of its own, `to` only where the act
+`resume`, `fork`, `handover`, `arrive`, `start` and `stop`, `subject`
+the quest's or the session's id, or the machine's name, and never
+words of its own, `to` only where the act
 went to another machine, `failed` only where it failed, naming the step
 it went no further than, and `steps` each `{"step", "ms"}` in the order
 they finished. Each line is appended in one write, so lines kept at
@@ -1115,6 +1118,25 @@ once never interleave.
   session's id.
 - `handover` and `arrive`: kept by `pi-carry` as it packs a session's
   work and lays it down again, in the same form.
+- `start`: kept by the armed node that asked a stopped machine
+  started, once, as the start ends; `from` is that node's machine and
+  `to` and its subject the machine started. Its steps are `provider`
+  (from the asking to its provider's call returning), `heard` (until
+  the node holds the machine's own record, said now, of a boot it
+  hadn't before), `ready` (until that record's room lacks nothing a
+  session there would want), and `run` or `session` (until its queue
+  first holds a run, or its node a session); `ms` is their sum. The
+  node reads what it holds of the machine each second meanwhile, in one
+  watch with an end: a machine that took no work ten minutes after it
+  was ready is kept with the steps it reached, a step that didn't
+  happen left out, and one not ready twenty minutes after its asking
+  is kept as failed at `heard` or `ready`, the step it never reached.
+  A start its provider refused is kept at once, failed at `provider`.
+  A node that restarts meanwhile keeps no line of that start.
+- `stop`: kept by the armed node that asked a machine stopped, as its
+  provider's call returns, as the one step `provider`, failed there
+  where its provider refused. A machine left up, whose provider was
+  asked nothing, keeps none.
 
 When a day's file is first written by mycelium, the files of days more
 than 14 before it are let go. `mycelium timings`

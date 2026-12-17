@@ -589,7 +589,10 @@ The harness mesh's messages and presence, carried between machines:
   and is weighed. Its end is a line of the day's file, as
   `{"at": "2026-12-16T09:00:00Z", "machine": "skiff", "word":
   "armed", "start": "osprey", "ended": "started"}`: `ended` is
-  `started`, `{"not_ours": WHY}` or `{"refused": WORDS}`. A
+  `started`, `{"not_ours": WHY}` or `{"refused": WORDS}`. How
+  long each stop and each start it asked took, a start's through
+  to the machine's first run or session, is a line of its
+  timings, which `mycelium timings` reads. A
   machine it stopped that says itself now was started by another
   and is kept as stopped no longer. It makes no machine: where
   none the arming file names is stopped, a watch that would
@@ -678,7 +681,8 @@ The harness mesh's messages and presence, carried between machines:
   each choice a line in the state folder's `eases`, one file a day. It
   does none of it yet; PROTOCOL.md says how it chooses.
 - `mycelium timings` says how long the carries, resumes and forks this
-  machine kept over the last day took (`--hours` for more), as one JSON
+  machine kept over the last day took, and each start and stop of a
+  machine its node asked (`--hours` for more), as one JSON
   line: for each act, how many there were and how many failed, the
   middle, the ninetieth and the worst of the whole and of each step, and
   the slowest step. PROTOCOL.md says what each line in its `timings`
