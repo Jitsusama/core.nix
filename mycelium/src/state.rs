@@ -11,6 +11,7 @@ use crate::unanswered::{Open, Unanswered};
 use crate::wire::Event;
 
 pub mod kept;
+mod named;
 mod sessions;
 mod taken;
 pub use kept::KEPT_MESSAGES;
@@ -26,6 +27,8 @@ pub struct State {
     sessions: BTreeMap<String, Arc<Session>>,
     /// How many times the sessions have been set.
     sessions_set: u64,
+    /// How many times a name moved among them ([`Self::named`]).
+    named: u64,
     /// Each shared, so a reader takes them all while the node is locked
     /// by counting each once more, and reads them once it is let go.
     messages: VecDeque<Arc<Message>>,
@@ -122,11 +125,13 @@ impl State {
         self.sessions_set += 1;
         let mut events = Vec::new();
         for id in gone {
-            self.sessions.remove(&id);
+            self.named += u64::from(self.sessions.remove(&id).is_some());
             events.push(Event::SessionForgotten { id });
         }
         for session in sessions {
-            if self.sessions.get(&session.id).map(AsRef::as_ref) != Some(&session) {
+            let held = self.sessions.get(&session.id).map(AsRef::as_ref);
+            if held != Some(&session) {
+                self.named += u64::from(named::moved(held, &session));
                 (self.sessions).insert(session.id.clone(), Arc::new(session.clone()));
                 events.push(Event::SessionChanged {
                     session: Box::new(session),

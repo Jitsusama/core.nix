@@ -119,7 +119,7 @@ pub struct Weave {
     /// still serves the readers who waited on it.
     until: i64,
     /// The names each cell went by when it was woven.
-    who: Who,
+    who: Arc<Who>,
     /// The networks of ties, the largest first.
     pub networks: Vec<Woven>,
     /// When each cell's latest tie was heard, by the cell.
@@ -140,15 +140,15 @@ impl Weaving {
     /// the very names it did and the time is within it; a clock stepped
     /// back weaves anew at the time it says. Two asking at once take
     /// turns, so the second takes the first's.
-    pub fn woven(
+    pub fn woven<W: Into<Arc<Who>>>(
         &self,
         clock: impl Fn() -> i64,
-        who: impl FnOnce() -> Who,
+        who: impl FnOnce() -> W,
         ties: impl FnOnce(&Who, i64) -> BTreeMap<String, daemon::Record>,
     ) -> Arc<Weave> {
         let mut last = self.turn.lock().unwrap_or_else(PoisonError::into_inner);
         let now = clock();
-        let who = who();
+        let who: Arc<Who> = who().into();
         if let Some(weave) = last
             .as_ref()
             .filter(|weave| weave.who == who && (weave.at..weave.until).contains(&now))
