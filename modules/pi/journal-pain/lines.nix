@@ -33,9 +33,12 @@
 # only quoted its words would be sore too. A row marked `named` is a
 # line that says, right after its opening, one word naming what it is
 # about, which the source fills in: that word is told before the row's
-# words, so each thing named is a pain of its own, and the row's first
-# words to look for must follow it. Its opening and its words may be
-# written on two lines of the source, the words kept under a name.
+# words, so each thing named is a pain of its own. Such a line is held
+# whole: after the name come the words the source keeps under the name
+# the row gives as `under`, which open as the row's one `holds` says
+# and close as its `ends` says, with nothing after. The node says many
+# lines that open as its own and go on in another's words, a file's
+# name among them, and none of those ends so.
 #
 # Known wrong: a row with no opening trusts every line of its process.
 # The node quotes what other machines and workers sent it, so a line of
@@ -79,7 +82,9 @@
     said = ../../../mycelium/src/unlike.rs;
     opens = "mycelium: ";
     named = true;
+    under = "AT_ITS_BAR";
     holds = [ "was refused 3 times this UTC day on this machine" ];
+    ends = "refusal counts as a pain of the machine";
     kind = "refused";
     words = "was refused at its bar";
     counted = true;

@@ -26,19 +26,32 @@ let
   # words as the row says, where it says, and holds every word the row
   # looks for, none of them part of the line's pattern. Where it says
   # its program counted it, or that its line names what it is about, it
-  # says so as yes or no and says how the line opens; and a line that
-  # names what it is about opens, in its source, with a word filled in
-  # after the opening, its words written on that line or another.
+  # says so as yes or no and says how the line opens. A line that names
+  # what it is about is held whole, as its reading holds it: one line of
+  # the source opens as the row says, fills in one word and then says
+  # the words it keeps under the name the row gives, and nothing more;
+  # the line that keeps them opens them as the row's one `holds` says;
+  # and a line closes them as its `ends` says.
   sound =
     row:
     let
       counted = row.counted or false;
       named = row.named or false;
-      opened = "\"${row.opens or ""}${lib.optionalString (named == true) "{} "}";
+      under = row.under or "";
+      ends = row.ends or "";
       worded = line: lib.all (held: lib.hasInfix held line) row.holds;
-      written = line: lib.hasInfix opened line && worded line;
+      written = line: lib.hasInfix "\"${row.opens or ""}" line && worded line;
       printed = words: builtins.match "[^{}\\]*" words != null;
       source = lib.splitString "\n" (builtins.readFile row.said);
+      says = words: lib.any (lib.hasInfix words) source;
+      whole =
+        builtins.match "[A-Z][A-Z_]*" under != null
+        && ends != ""
+        && printed ends
+        && lib.length row.holds == 1
+        && says "\"${row.opens}{} {${under}}\""
+        && says "${under}: &str = \"${lib.head row.holds}"
+        && says "${ends}\";";
     in
     builtins.match "[A-Za-z0-9_.][A-Za-z0-9_.-]{0,59}" row.program != null
     && builtins.match "[A-Za-z0-9_.-]{1,15}" row.comm != null
@@ -55,12 +68,7 @@ let
     && builtins.match "[^0-9\n]{1,160}" row.words != null
     && row.holds != [ ]
     && lib.all (held: held != "") row.holds
-    && (
-      if named then
-        lib.any (lib.hasInfix opened) source && lib.any worded source
-      else
-        lib.any written source
-    );
+    && (if named then whole else lib.any written source);
   # The words of each row whose program counted its line, said here a
   # second time: `counted` makes one line sore, so a row that gains or
   # loses the word fails until this says so too.
@@ -98,7 +106,7 @@ onLinux {
   # source fails here rather than being read by nothing from then on.
   pi-reads-words-their-programs-still-write =
     holds "pi-reads-words-their-programs-still-write"
-      "A row of modules/pi/journal-pain/lines.nix names a program or a kind the count doesn't take, or a process, unit or slice the journal couldn't, tells it words that are empty, too long or hold a digit, looks for no words or for a brace or backslash, says other than yes or no whether its program counted it or its line names what it is about, says either of a line with no opening, is counted and not among the words checks.nix lists as counted, or looks for an opening and words that no one line of the source file it names writes any more; or a row whose words no source says, or whose opening none does, is read as sound."
+      "A row of modules/pi/journal-pain/lines.nix names a program or a kind the count doesn't take, or a process, unit or slice the journal couldn't, tells it words that are empty, too long or hold a digit, looks for no words or for a brace or backslash, says other than yes or no whether its program counted it or its line names what it is about, says either of a line with no opening, names what its line is about without its source saying the line whole so, is counted and not among the words checks.nix lists as counted, or looks for an opening and words that no one line of the source file it names writes any more; or a row whose words no source says, or whose opening none does, is read as sound."
       (
         lib.all sound rows
         && map (row: row.words) (lib.filter (row: row.counted or false) rows) == countedWords
@@ -111,6 +119,24 @@ onLinux {
           && !sound (row // { named = "yes"; })
           && !sound (removeAttrs row [ "opens" ] // { counted = true; })
           && !sound (removeAttrs row [ "opens" ] // { named = true; })
+          && !sound (
+            row
+            // {
+              opens = row.opens or "so ";
+              named = true;
+              under = "NO_SUCH_WORDS";
+              ends = row.ends or "so";
+            }
+          )
+          && !sound (
+            row
+            // {
+              opens = row.opens or "so ";
+              named = true;
+              under = row.under or "WORDS";
+              ends = "never ends so";
+            }
+          )
         ) rows
       );
 

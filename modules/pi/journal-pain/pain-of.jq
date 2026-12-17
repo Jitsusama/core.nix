@@ -15,8 +15,8 @@
 # that unit's own place in the row's slice, and whose opening and every
 # word its MESSAGE holds, or of kind `none`. A row that says its line
 # names what it is about takes the one word after its opening, where it
-# is a name's letters and the row's first words follow it, and tells it
-# before its own words. A plain line is asked its
+# is a name's letters, the row's words follow it and the line ends as the
+# row says, and tells it before its own words. A plain line is asked its
 # place as well as its unit, since a unit an agent's command starts under
 # the node's name lands among the agents' and not where the node runs. A
 # field that is no text, as one journald gave as bytes, reads as empty,
@@ -70,6 +70,7 @@ def among($parts): . as $place | any($parts[]; . as $part | $place | contains("/
           | select(
               ($name | test("^[a-z0-9:._-]{1,64}$"))
               and ($said | startswith($opens + $name + " " + $next))
+              and ((.ends // "") as $ends | $ends != "" and ($said | endswith($ends)))
             )
           | .words = $name + " " + .words
         else
