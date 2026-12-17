@@ -149,7 +149,7 @@ async fn a_dialled_workers_run_fed_input_or_naming_a_folder_is_refused_saying_wh
                ask it again with no input, its command reading what it needs itself";
     let folder = "skiff runs what a worker it dialled asks only where its own node puts it, and \
                   this names a folder: ask it again naming none, and it begins in a scratch \
-                  skiff keeps for its quest or for tern";
+                  skiff keeps for its hypha or for tern";
     let asked = vec![
         asked_saying(json!({"command": [], "fed": {"command": ["cat"], "bytes": 3}})),
         asked_saying(json!({"folder": "/srv/rows"})),

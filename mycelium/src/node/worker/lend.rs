@@ -63,10 +63,10 @@ pub(super) async fn lend<S: Store>(
     if session.quest.as_deref() != Some(asked.quest.as_str()) {
         return Err(format!(
             "{} in {hold} works on {}, so it borrows nothing for {}: a builder is lent only for \
-             the quest its session is present on, and no call here lends one for another: tell \
+             the hypha its session is present on, and no call here lends one for another: tell \
              your orchestrator, as a finding",
             session.address,
-            session.quest.as_deref().unwrap_or("no quest"),
+            session.quest.as_deref().unwrap_or("no hypha"),
             asked.quest
         ));
     }

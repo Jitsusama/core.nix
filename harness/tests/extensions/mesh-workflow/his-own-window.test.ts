@@ -8,7 +8,6 @@
  * takes its turn as before.
  */
 
-import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { NOTED } from "../../../extensions/mesh-workflow/delivery.ts";
@@ -47,15 +46,6 @@ const window = { hasUI: true, ui, isIdle: () => true };
 /** A window the person opened and has typed in. */
 const hisOwn = () => startSession({}, window, [user("fix the lock")]);
 
-/** The fixture's quest `id` made one that orchestrates those below it. */
-function orchestrating(id: string) {
-	onQuest();
-	writeFileSync(
-		join(fixture.paths.quests, id, "README.md"),
-		`---\nid: ${id}\nkind: quest\nparent: null\nstatus: active\npriority: active\nrank: 1\nstarted: 2026-10-21\nupdated: 2026-10-21\norchestrator: true\n---\n# ${id}\n`,
-	);
-}
-
 /** What the session was handed in full holding `text`. */
 const handed = (sent: readonly Sent[], text: string) =>
 	sent.filter(
@@ -87,9 +77,9 @@ describe("the person's own window", () => {
 		},
 	);
 
-	it("keeps its orchestrator's pivot and starts no turn", async () => {
-		orchestrating("QEST-20261021-5GV2AH");
-		peer("session-o", ["5GV2AH"], ["#orchestration/5gv2ah"]);
+	it("keeps a pivot an older harness sent and starts no turn", async () => {
+		onQuest();
+		peer("session-o", ["5GV2AH"], []);
 		const { sent } = await hisOwn();
 		const text = "drop the lock and take the queue";
 
@@ -183,17 +173,6 @@ describe("a seat that is not the person's own window", () => {
 			user(automatedText(START_WORDS_REASON, "mend the queue")),
 			user("how far along is it?", "e2"),
 		]);
-
-		fromElsewhere({ intent: "question", to: ["@7M6JKG"], text });
-
-		await until("it is handed over", () => handed(sent, text).length === 1);
-		expect(handed(sent, text)[0]?.options).toEqual({ triggerTurn: true });
-		expect(ownPresence()?.ownWindow, "its presence").toBeUndefined();
-	});
-
-	it("takes its turn where it orchestrates, since it is there to be asked", async () => {
-		orchestrating("QEST-20261021-7M6JKG");
-		const { sent } = await hisOwn();
 
 		fromElsewhere({ intent: "question", to: ["@7M6JKG"], text });
 

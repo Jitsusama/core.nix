@@ -22,7 +22,8 @@ rg --line-number --no-heading --hidden --glob '!modules/theme/**' \
   --glob '!modules/terminal-kit/tests/osaka-jade.json' \
   --glob '!modules/quickshell/in-a-terminal/tests/theme.json' \
   --glob '!tests/repository/checks.nix' \
-  -e "${pattern}" modules roles hardware tests examples flake.nix ||
+  -e "${pattern}" modules roles hardware tests examples flake.nix \
+  darwin-modules.nix home-modules.nix nixos-modules.nix ||
   status=$?
 if [[ ${status} = 0 ]]; then
   echo "The lines above name a colour or a face; name the theme's role or font instead."

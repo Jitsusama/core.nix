@@ -120,7 +120,7 @@ impl Drop for AtEnd {
 /// make's to move.
 fn keeps_copies(machine: &str) -> String {
     format!(
-        "{machine} is the name of the machine that keeps copies of the quests this machine \
+        "{machine} is the name of the machine that keeps copies of the hyphae this machine \
          shares"
     )
 }

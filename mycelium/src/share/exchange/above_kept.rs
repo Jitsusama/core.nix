@@ -288,14 +288,14 @@ impl Exchange {
         }
         match self.places.keep_above_anew(&self.other, id) {
             Ok(true) if self.untaken.named_above.insert(id.to_owned()) => said!(
-                "{}, a worker, wrote the README of {id}, so the quests it names above are \
+                "{}, a worker, wrote the README of {id}, so the hyphae it names above are \
                  kept anew, and the README alone of each is served it from the next look; \
-                 said once on this link of that quest",
+                 said once on this link of that hypha",
                 self.other
             ),
             Ok(_) => {}
             Err(error) => said!(
-                "the quests above {id} couldn't be kept anew for {}, a worker that wrote \
+                "the hyphae above {id} couldn't be kept anew for {}, a worker that wrote \
                  its README, so it is served those kept before: {error}",
                 self.other
             ),

@@ -24,6 +24,10 @@ import type { AgentToolResult } from "@earendil-works/pi-coding-agent";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createHeavyCalls } from "../../../../extensions/mesh-workflow/leases.ts";
 import {
+	waitsAmong,
+	worksAmong,
+} from "../../../../extensions/mesh-workflow/peer/carry-stops.ts";
+import {
 	takeUpTimer,
 	timerWorkOf,
 } from "../../../../extensions/shell-workflow/timer-again.ts";
@@ -90,6 +94,20 @@ function handedOff(command: string) {
 	);
 	calls.called("1", command);
 	calls.answered("1", [{ type: "text", text: BACKGROUND }]);
+	return { events, waiting: [...waiting] };
+}
+
+/** What a command taken up after a restart, known by `label`, claims. */
+function takenUp(label: string) {
+	const events: LeaseEvent[] = [];
+	const waiting = new Map<string, string>();
+	const calls = createHeavyCalls(
+		(event) => events.push(event),
+		(said) => `why: ${said}`,
+		[],
+		waiting,
+	);
+	calls.takenUp("1", "j7", label);
 	return { events, waiting: [...waiting] };
 }
 
@@ -178,6 +196,51 @@ describe("a wait on a program the machine's setting names", () => {
 		);
 		expect(handedOff(command).waiting).toEqual([]);
 		expect(timerWorkOf(command, 1000, 300)).toBeUndefined();
+	});
+
+	// The shape sessions wrote on the machine emptied on 17 December: a
+	// name for the run, the wait, then what the run left read back.
+	it("claims no heavy work with reads after it, though it is no timer", () => {
+		named();
+		const command = `T=c199-8c7f; bash ${program} skiff-build-$T 300; tail -5 ${root}/out.log | cut -c1-170`;
+
+		expect(handedOff(command)).toEqual({ events: [], waiting: [["1", "j7"]] });
+		expect(timerOfCarried(carried(command))).toBeUndefined();
+	});
+
+	it("claims heavy work with reads after it where the setting names none", () => {
+		const command = `T=c199-8c7f; bash ${program} skiff-build-$T 300; tail -5 ${root}/out.log`;
+
+		const { events, waiting } = handedOff(command);
+
+		expect(waiting).toEqual([]);
+		expect(events.length, "a lease taken for it").toBeGreaterThan(0);
+	});
+
+	it("claims no heavy work taken up after a restart, by its label", () => {
+		named();
+
+		expect(
+			takenUp(`bash ${program} skiff-build-1 300; tail -5 out.log`),
+		).toEqual({ events: [], waiting: [["1", "j7"]] });
+	});
+
+	it("claims heavy work taken up after a restart where the setting names none", () => {
+		const { events, waiting } = takenUp(`bash ${program} skiff-build-1 300`);
+
+		expect(waiting).toEqual([]);
+		expect(events.length, "a lease taken for it").toBeGreaterThan(0);
+	});
+
+	// A job no call of this runtime was judged for is known by its label.
+	it("is named a wait where a carry's close stops it, by its label", () => {
+		const job = { label: `bash ${program} skiff-build-1 300; tail -5 out.log` };
+		expect(worksAmong([job]), "the setting names none yet").toEqual([job]);
+
+		named();
+
+		expect(waitsAmong([job])).toEqual([job]);
+		expect(worksAmong([job])).toEqual([]);
 	});
 
 	it("leaves its call as work any machine may take up", () => {

@@ -17,6 +17,8 @@ import { describe, expect, it } from "vitest";
 import { bundleTree } from "../../../lib/core/work/carry.ts";
 import { git } from "../../support/git-fixture.ts";
 import {
+	asksWhatNames,
+	asksWhatStandsAt,
 	borrowing,
 	commit,
 	exec,
@@ -39,22 +41,40 @@ const OWN = /^refs\/(heads|remotes\/[^/]+)\/main$/;
 
 /**
  * Those of `asks` that walk branches other than the store's own: each
- * but one of what stands at a commit, which git answers by reading
- * where each ref points, and one of the store's own branch alone. An
- * ask that names no ref is of every ref the store holds.
+ * but one of the store's own branch alone. What stands at a commit is
+ * asked with no word of what holds it, so it is none of them. An ask
+ * that names no ref is of every ref the store holds.
  */
 const walks = (asks: readonly (readonly string[])[]): (readonly string[])[] =>
 	asks.filter((args) => {
 		const refs = args.filter((arg) => arg.startsWith("refs/"));
-		return (
-			!args.some((arg) => arg.startsWith("--points-at=")) &&
-			(refs.length === 0 || !refs.every((ref) => OWN.test(ref)))
-		);
+		return refs.length === 0 || !refs.every((ref) => OWN.test(ref));
 	});
 
 /** The tree at `tree` bundled through `through`, told its store. */
 const bundled = (through: typeof exec, tree: string, store: string) =>
 	bundleTree(through, tree, folder("handover"), "topic-tree", store);
+
+/**
+ * A tree with work of its own on the commit before its store's main,
+ * whose view of main is older and whose view of another stands at
+ * that commit: by its own views the need would be named by that one,
+ * and by its store the store's own branch names it.
+ */
+async function viewingAnOldMain() {
+	const { store, tree, main } = await borrowing();
+	const second = await git(tree, "rev-parse", `${main}~1`);
+	const first = await git(tree, "rev-parse", `${main}~2`);
+	await git(tree, "reset", "-q", "--hard", second);
+	await git(tree, "update-ref", "refs/remotes/origin/main", first);
+	await git(tree, "update-ref", "refs/remotes/origin/other", second);
+	await commit(tree, "work");
+	const named = {
+		kind: "bundled",
+		carried: { commits: 1, needs: [{ commit: second, on: "origin/main" }] },
+	};
+	return { store, tree, named };
+}
 
 describe("naming what a bundle needs by its machine's store", () => {
 	it("asks of the store's own branch, and of what stands at the need, where that branch holds it", async () => {
@@ -141,18 +161,11 @@ describe("naming what a bundle needs by its machine's store", () => {
 	});
 
 	// A ref of the store's that no tree views and nobody asked of, left
-	// naming no object by a fetch that stopped, fails git's reading of
-	// what stands at a commit and none of its walks. The tree's view of
-	// main is old and another stands at the need, so by its own views
-	// the need would be named by that one.
-	it("asks of every branch, as before, where git can't say what stands at the need", async () => {
-		const { store, tree, main } = await borrowing();
-		const second = await git(tree, "rev-parse", `${main}~1`);
-		const first = await git(tree, "rev-parse", `${main}~2`);
-		await git(tree, "reset", "-q", "--hard", second);
-		await git(tree, "update-ref", "refs/remotes/origin/main", first);
-		await git(tree, "update-ref", "refs/remotes/origin/other", second);
-		await commit(tree, "work");
+	// naming no object by a fetch that stopped, fails any reading that
+	// opens what each ref names. What stands at a commit is read from
+	// the names alone, so it is answered there too.
+	it("asks no more where a ref nobody asked of names no object", async () => {
+		const { store, tree, named } = await viewingAnOldMain();
 		mkdirSync(join(store, "refs", "remotes", "fork"), { recursive: true });
 		writeFileSync(
 			join(store, "refs", "remotes", "fork", "gone"),
@@ -162,10 +175,28 @@ describe("naming what a bundle needs by its machine's store", () => {
 
 		const outcome = await bundled(through, tree, store);
 
-		expect(outcome, "the store's own branch names the need").toMatchObject({
-			kind: "bundled",
-			carried: { commits: 1, needs: [{ commit: second, on: "origin/main" }] },
-		});
+		expect(outcome, "the store's own branch names the need").toMatchObject(
+			named,
+		);
+		expect(walks(asks), "no ask walks every branch its tree views").toEqual([]);
+	});
+
+	// A pin. A git stopped at what stands at the need said nothing of
+	// it, though the store's own branch answered: every branch is then
+	// walked once, since one standing there may be the one to name.
+	it("asks of every branch, as before, where git can't say what stands at the need", async () => {
+		const { store, tree, named } = await viewingAnOldMain();
+		const { asks, through } = kept();
+		const stopped = (command: string, args: readonly string[]) =>
+			asksWhatStandsAt(args)
+				? Promise.resolve(STOPPED)
+				: through(command, args);
+
+		const outcome = await bundled(stopped, tree, store);
+
+		expect(outcome, "the store's own branch names the need").toMatchObject(
+			named,
+		);
 		expect(walks(asks), "every branch is walked once").toHaveLength(1);
 	});
 
@@ -177,7 +208,7 @@ describe("naming what a bundle needs by its machine's store", () => {
 		const { store, tree, main } = await borrowing();
 		const through = (command: string, args: readonly string[]) => {
 			const ofStore = args.some((arg) => arg.startsWith("--git-dir="));
-			if (ofStore && args.some((arg) => arg.startsWith("--points-at="))) {
+			if (ofStore && asksWhatStandsAt(args)) {
 				const stdout = `${main} refs/remotes/fork/main\n`;
 				return Promise.resolve({ code: 0, stdout, stderr: "" });
 			}
@@ -203,13 +234,9 @@ describe("naming what a bundle needs by its machine's store", () => {
 		const { store, tree, main } = await borrowing();
 		const walked: (readonly string[])[] = [];
 		const through = (command: string, args: readonly string[]) => {
-			if (!args.some((arg) => arg.startsWith("--contains="))) {
-				return exec(command, args);
-			}
+			if (!asksWhatNames(args)) return exec(command, args);
 			const none = { code: 0, stdout: "", stderr: "" };
-			if (args.some((arg) => arg.startsWith("--points-at="))) {
-				return Promise.resolve(none);
-			}
+			if (asksWhatStandsAt(args)) return Promise.resolve(none);
 			walked.push(args);
 			return Promise.resolve(walked.length === 1 ? none : STOPPED);
 		};

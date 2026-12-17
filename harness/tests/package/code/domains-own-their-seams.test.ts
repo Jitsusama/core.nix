@@ -140,6 +140,7 @@ describe("bus names are declared by a library, not an extension", () => {
 			"session:park-out-of-sight:v1",
 			"session:park-undone:v1",
 			"session:parking:v1",
+			"session:past-bar:v1",
 			"session:person-word:v1",
 			"session:quest-spent-ask:v1",
 			"session:restart-ask:v1",

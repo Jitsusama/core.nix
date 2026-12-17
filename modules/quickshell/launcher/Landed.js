@@ -225,8 +225,10 @@ function unheard(answer) {
 // and its node gave no answer, in the daemon's words, with the way on ([unheard]);
 // that nothing is known, where its answer says neither that it was sent nor why not
 // ([unsentOf] null); and none of one sent or refused, which the row or the foot says.
+// The name and the daemon's words are quoted as JSON, so a backslash [quoted] left in
+// either can't carry the string past its closing quote.
 function journalled(name, wrote, answer, said) {
-    const opening = `launcher: a Withdraw on "${name}" `;
+    const opening = `launcher: a Withdraw on ${JSON.stringify(name)} `;
     const row = "its row in Landed says how it stands once its session answers";
     if (wrote !== true) {
         return `${opening}wasn't sent, the agents daemon not being connected: Withdraw on `
@@ -235,8 +237,8 @@ function journalled(name, wrote, answer, said) {
     const words = unheard(answer);
     if (words !== null) {
         return `${opening}was sent to its node, which gave the agents daemon no answer `
-            + `("${words}"), so whether the review was taken back isn't known: ${row}, `
-            + "and Withdraw there, while its row offers it, sends it again";
+            + `(${JSON.stringify(words)}), so whether the review was taken back isn't known: `
+            + `${row}, and Withdraw there, while its row offers it, sends it again`;
     }
     if (unsentOf(answer, said) !== null) {
         return "";

@@ -5,6 +5,13 @@
   waits for, keeps gone what he or the to do daemon found done, says when nothing watches one,
   keeps nothing of a quest gone from the index and drops nothing by its age, and counts a
   session's want as his only while its quest has something ready or the question is his;
+  and a to-do a session on another machine says stands among them by the to-do daemon's
+  record alone, never by the index of quests, once for a key and the folder's where the
+  folder holds it, done or put off by his word for as long as it is the saying he gave it
+  on, whoever says it then, his word asked of the daemon wherever its record doesn't say it,
+  let go once the to-do is raised anew or says other words and a week after it is told no
+  longer, each one drawn said to the daemon once a saying by its record's own ask, and an
+  end hold held back while a want of its session is served, or until the wants are heard;
   and an ask he put off stays put off while its session stands on it or raises one of its
   kind anew within twelve hours of his putting it off, one of no kind held to its name, is
   let go once it asks something of another kind or one raised later, is from his being at its

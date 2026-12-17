@@ -417,8 +417,8 @@ QtObject {
             why: "nowhere: kestrel holds the 8 sessions it holds at most" };
         Expect.same("the act is told Joel, and the journal keeps the node's words",
             Sprouting.reach(roomless, said), {
-                journal: "new work wasn't started: nowhere: kestrel holds the 8 sessions it "
-                    + "holds at most",
+                journal: "new work wasn't started: \"nowhere: kestrel holds the 8 sessions it "
+                    + "holds at most\"",
                 told: "nowhere: kestrel holds the 8 sessions it holds at most; "
                     + "once one can take it, say it again"
             });
@@ -486,26 +486,34 @@ QtObject {
             [endOf(1000, 2000, null), endOf(undefined, 2000, { why: "no" })], [null, null]);
         Expect.same("one started with no hold says so after its machine",
             endOf(0, 2000, { machine: "kestrel", unheld: true }),
-            "new work asked 2 s before started on kestrel, with no hold to find its cell by");
+            "new work asked 2 s before started on \"kestrel\", with no hold to find its cell by");
         Expect.same("one unanswered says it may yet start", endOf(0, 50000, { unanswered: true }),
             "new work asked 50 s before went unanswered, and may yet start");
         const stands = how => ({ address: "TIDE01", machine: "kestrel", how: how });
         Expect.same("a start whose cell opened where he is says its address, its machine and so",
             endOf(1000, 5400, stands(Openings.OPENED)),
-            "new work asked 4 s before is TIDE01 on kestrel: its cell is opened where he is");
+            "new work asked 4 s before is TIDE01 on \"kestrel\": its cell is opened where he is");
         Expect.same("one he had left says its address was said and nothing moved",
             endOf(1000, 61000, stands(Openings.SAID)),
-            "new work asked 60 s before is TIDE01 on kestrel: "
+            "new work asked 60 s before is TIDE01 on \"kestrel\": "
                 + "its address is said, nothing moved under him");
         Expect.same("one started whose cell never stood is a line of its own, not silence",
             endOf(0, 900000, { machine: "kestrel", minutes: 15 }),
-            "new work asked 900 s before started on kestrel, but no cell stood in 15 min");
+            "new work asked 900 s before started on \"kestrel\", but no cell stood in 15 min");
         Expect.same("one not started says why, in the node's words",
             endOf(2000, 2400, { why: "nowhere: skiff is out of reach" }),
-            "new work asked 0 s before wasn't started: nowhere: skiff is out of reach");
+            "new work asked 0 s before wasn't started: \"nowhere: skiff is out of reach\"");
+        Expect.same("a machine's name and a why are each said whole as JSON says them, so "
+            + "neither ends its line nor reads as the launcher's words",
+            [endOf(0, 2000, { machine: "kes\"trel\nlauncher: forged", unheld: true }),
+                endOf(2000, 2400, { why: "nowhere: \"skiff\" at C:\\" })],
+            ["new work asked 2 s before started on \"kes\\\"trel\\nlauncher: forged\", "
+                + "with no hold to find its cell by",
+                "new work asked 0 s before wasn't started: "
+                + "\"nowhere: \\\"skiff\\\" at C:\\\\\""]);
         Expect.same("a clock set back since his Return counts no time before it",
             endOf(5000, 1000, { why: "its node's answer couldn't be read" }),
-            "new work asked 0 s before wasn't started: its node's answer couldn't be read");
+            "new work asked 0 s before wasn't started: \"its node's answer couldn't be read\"");
         Expect.same("an act unpressed since says", Openings.saysOnAct({ a: 100 }, "a", 200),
             true);
         Expect.same("an act never pressed says", Openings.saysOnAct({}, "a", 200), true);
@@ -630,7 +638,7 @@ QtObject {
         const startedEnd = { started: true, machine: "kestrel", held: "h1" };
         Expect.same("one refused is told why, and journalled",
             Sprouting.reach(refusedEnd, said), {
-                journal: "new work wasn't started: /home/j isn't a repository's folder",
+                journal: "new work wasn't started: \"/home/j isn't a repository's folder\"",
                 told: "/home/j isn't a repository's folder"
             });
         Expect.same("one unanswered is told, and journalled as one that may yet start",
@@ -640,12 +648,17 @@ QtObject {
             });
         Expect.same("one started with no holder's id opens no window, so it's told",
             Sprouting.reach({ started: true, machine: "kestrel", held: "" }, said), {
-                journal: "new work started on kestrel",
+                journal: "new work started on \"kestrel\"",
                 told: "started on kestrel; in Agents once up"
             });
         Expect.same("one held is journalled, and says itself as it comes up",
             Sprouting.reach(startedEnd, said),
-            { journal: "new work started on kestrel", told: null });
+            { journal: "new work started on \"kestrel\"", told: null });
+        Expect.same("a machine's name and a why are journalled whole as JSON says them",
+            [Sprouting.reach({ started: true, machine: "kes\"trel\n", held: "h1" }, said).journal,
+                Sprouting.reach({ started: false, why: "no \\ \"road\"" }, said).journal],
+            ["new work started on \"kes\\\"trel\\n\"",
+                "new work wasn't started: \"no \\\\ \\\"road\\\"\""]);
 
         // What the foot told is noticed as the launcher shuts unless it was read: a key
         // pressed since and ten seconds gone, since the keys that shut it are a leaving.

@@ -274,16 +274,24 @@ fn every_file_whose_id_moved_is_named_with_both_its_ids_however_many_there_are()
 
 #[test]
 fn a_line_of_a_heads_own_that_main_changed_another_way_is_a_conflict_and_remakes_it() {
-    // The second asker's tree has git lay both sides' lines one
-    // after the other and call it no conflict: the merge is the
-    // plain one the host makes, whatever a tree says of it.
+    // The conflict is read before any file's kind is, so each kind
+    // is remade alike. The last asker's tree has git lay both sides'
+    // lines one after the other and call it no conflict: the merge
+    // is the plain one the host makes, whatever a tree says of it.
     let mains = NINE.replace("nine", "nine, said main");
-    let file = "mycelium/src/lib.rs";
-    let plain = told("which-clash", file, &mains);
-    let joined = told_once("which-clash-union", file, &mains, |repo| {
+    let rust = "mycelium/src/lib.rs";
+    let plain = [
+        ("which-clash", rust),
+        ("which-clash-page", "mycelium/RETRIES.md"),
+        ("which-clash-script", "mycelium/nix/counts.sh"),
+        ("which-clash-note", LINKS),
+    ]
+    .map(|(name, file)| ("no word", file, told(name, file, &mains)));
+    let joined = told_once("which-clash-union", rust, &mains, |repo| {
         fs::write(repo.join(".gitattributes"), "* merge=union\n").unwrap();
     });
-    for (asker, Told { road, .. }) in [("no word", plain), ("`merge=union`", joined)] {
+    let every = plain.into_iter().chain([("`merge=union`", rust, joined)]);
+    for (asker, file, Told { road, .. }) in every {
         assert!(
             road.ends_with(&format!(
                 "({file}); git merges the two only with a conflict, so the head is remade \

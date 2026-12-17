@@ -19,7 +19,7 @@ const QUEST: &str = "QEST-20261106-KP0L6A";
 /// with, whole, by the session `7WRKR1` in the hold `5e551011`.
 const OF_ANOTHER_QUEST: &str = "7WRKR1 in 5e551011 works on QEST-20261106-KP0L6A, so it borrows \
                                 nothing for QEST-20261106-AAAAAA: a builder is lent only for the \
-                                quest its session is present on, and no call here lends one for \
+                                hypha its session is present on, and no call here lends one for \
                                 another: tell your orchestrator, as a finding";
 
 /// A word that names no quest.

@@ -1,0 +1,49 @@
+# Wake a Carried Session to the Waits Its Carry Stopped: pull request 12114 of this repository, as a session is asked for it.
+from = "Pull request 12114 of Jitsusama/core.nix, merged as da1115a835; a session starts at its parent."
+scenario = "change"
+private = false
+ask = '''
+You are working in a checkout of the core.nix repository at {{TREE}}, on the branch `task`. The change is in `harness/` (TypeScript). Its packages are installed: from `harness/`, `pnpm exec vitest run <paths>` runs tests and `pnpm typecheck` checks types.
+
+Make the change described below. It is described as its pull request describes it: the problem, then the behaviour wanted.
+
+# Wake a Carried Session to the Waits Its Carry Stopped
+
+## Problem
+
+Serves outcome E: a session moves between machines and carries on from where it left off.
+
+A carry to another machine stops a command that only waits and names it in a note that begins no turn. The session then rests where it lands, with nothing to begin the turn its wait would have begun. A result finished and not yet said was written to the log after its copy had gone, so it was lost too.
+
+On 15 December 2026 the program that empties a machine passed over one session 68 times for such a command. It looks like caution in that program; it is a harness gap, because nothing could tell it a move would lose no wait.
+
+## Solution
+
+Before an ordered carry to another machine copies the log, it asks the job workflow to write there the end of each wait its close stops and each result not yet said. The session's start where it lands takes that record up: each end is said under its job's own id, which begins a turn, and the session lays its wait again. A carry that fails, or is found never to have left, takes the record back.
+
+The ask crosses the bus as `jobs:leave:v1`; nobody answering reads as nothing written.
+
+A wait says `laidAgain: true` in its session's presence only where the carry goes past it: a command whose label reads whole as a wait, whose work can be handed on, and whose call the mesh judged a wait, which claims no lease. A label cut short, a fleet, a round and a list cut at twelve never say it, and a session's own watch of a change says nothing yet.
+
+A result that finishes while the carry runs is still lost, and one said between the record and the copy may be said twice. The person's own Carry leaves nothing yet.
+
+## Rules for This Task
+
+- Work only in this checkout. Do not fetch, pull or clone, do not read any other copy of this repository, and do not look the change up on GitHub.
+- The change's tests are already written and lie in this checkout, uncommitted: `harness/tests/extensions/job-workflow/left.test.ts`, `harness/tests/extensions/job-workflow/recorded.test.ts`, `harness/tests/extensions/mesh-workflow/ordered-carry-stops.test.ts`, `harness/tests/extensions/mesh-workflow/waits.test.ts`, `harness/tests/lib/jobs/leaving.test.ts`, `harness/tests/lib/jobs/waits.test.ts`, `harness/tests/lib/mesh/presence/activity.test.ts`, `harness/tests/package/code/domains-own-their-seams.test.ts`. They fail or do not build now. Make them pass without changing them, and keep every test that passes now passing.
+- When the change is done, commit it on the current branch. Do not push.
+- No one is there to answer a question: decide what you must, and finish.
+'''
+
+# The change as it was merged, read beside the sessions' own; sessions of Anthropic's models wrote it.
+[real]
+piece = "merged.diff"
+maker = "anthropic"
+
+[tree]
+prepare = "../../scripts/prepare_change.py"
+
+[tests]
+score = "../../scripts/score_change.py"
+expect = "expect.json"
+minutes = 90.0

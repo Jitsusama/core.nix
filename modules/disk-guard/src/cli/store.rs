@@ -294,13 +294,13 @@ impl Ends {
         let mut said = Vec::new();
         if let Some(why) = &self.config_unread {
             said.push(format!(
-                "This account's quests couldn't be read, so no owner is said to have ended \
+                "This account's hyphae couldn't be read, so no owner is said to have ended \
                  or not: {why}."
             ));
         }
         for folder in &self.unlisted {
             said.push(format!(
-                "A folder of this account's quests couldn't be listed, so no owner is said \
+                "A folder of this account's hyphae couldn't be listed, so no owner is said \
                  to have ended: {}.",
                 folder.why
             ));
@@ -320,11 +320,11 @@ impl Ends {
         match (ends.len(), unread.iter().min()) {
             (_, None) => {}
             (1, Some((_, why))) => said.push(format!(
-                "One of this account's quests couldn't be read, so it isn't said to have \
+                "One of this account's hyphae couldn't be read, so it isn't said to have \
                  ended, nor is any tree: {why}."
             )),
             (many, Some((_, why))) => said.push(format!(
-                "{many} of this account's quests couldn't be read, so none of them is said \
+                "{many} of this account's hyphae couldn't be read, so none of them is said \
                  to have ended, nor is any tree: the first, {why}."
             )),
         }
@@ -370,14 +370,14 @@ impl Ends {
         }
         let quest = |(_, since, why): &(&str, String, &String)| {
             format!(
-                "A quest has been unread since {since}, and until it reads no tree's builds \
+                "A hypha has been unread since {since}, and until it reads no tree's builds \
                  are cleared as nobody's or as idle: {why}."
             )
         };
         let folder = |unread: &Unread| {
             let since = self.long_since(unread)?;
             Some(format!(
-                "A folder of quests hasn't listed since {since}, and until it lists no \
+                "A folder of hyphae hasn't listed since {since}, and until it lists no \
                  tree's builds are cleared as nobody's or as idle: {}.",
                 unread.why
             ))
@@ -654,9 +654,9 @@ pub(super) fn blocks(kept: Option<&Kept>, ends: &Ends, context: &Context) -> Vec
     blocks.extend(long);
     if !kept.owners.is_empty() {
         let owned = format!(
-            "Of the {OTHER}, each owner as its links' paths alone tell it: the quest one \
+            "Of the {OTHER}, each owner as its links' paths alone tell it: the hypha one \
              names, else the tree it lies under, else its folder. Alone is what no kind and \
-             no other owner keeps, and an owner has ended where this account's quests say \
+             no other owner keeps, and an owner has ended where this account's hyphae say \
              they are over, a tree only where no session holds it, which isn't to say \
              nobody works there:"
         );

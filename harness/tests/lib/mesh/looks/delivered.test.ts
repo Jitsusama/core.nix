@@ -12,6 +12,7 @@ import type { BuiltFrom } from "../../../../lib/mesh/built-from.ts";
 import {
 	buildsSaid,
 	concludeAwaits,
+	deliveredLine,
 	deliveryOf,
 	forgetConcludeAwaits,
 	heldAgainst,
@@ -39,6 +40,7 @@ const MINUTE = 60_000;
 const BUILD = "d3049eb44b15c83bcf8d2f46f63d9f7ec8d368a3";
 const OTHER_BUILD = "0123456789abcdef0123456789abcdef01234567";
 const MERGED_AS = "fedcba9876543210fedcba9876543210fedcba98";
+const CODE = "89abcdef0123456789abcdef0123456789abcdef";
 const WIDGETS = "github.com/acme/widgets";
 const HYPHA = "QEST-20261215-ABC123";
 const PULL = "https://github.com/acme/widgets/pull/51";
@@ -169,6 +171,112 @@ describe("holding what a hypha merged against their machines", () => {
 		expect(await held(merged(""), machines(NOON))).toEqual({
 			found: "unanswered",
 		});
+	});
+});
+
+describe("holding a change to the harness against the code their sessions run", () => {
+	/** The hypha's one change, merged a minute before noon, having moved `moves`. */
+	function mergedMoving(moves: "code" | "both") {
+		keepStanding(dir, HYPHA, PULL, {
+			state: "merged",
+			readAt: NOON,
+			mergedAt: NOON - MINUTE,
+			onTrunk: true,
+			base: "main",
+			commit: MERGED_AS,
+			moves,
+		});
+		return ownChanges(dir, HYPHA);
+	}
+
+	/**
+	 * Kestrel, its system holding the widgets' trunk as of `system` and
+	 * its living sessions running code that holds it as of `code`, or
+	 * saying no code where that is left out.
+	 */
+	function kestrel(system: number, code?: number): BuiltFrom[] {
+		keepOfCommit(trunkHeld, BUILD, WIDGETS, system, NOON);
+		if (code === undefined) {
+			return [{ machine: "kestrel", commit: BUILD, since: NOON }];
+		}
+		keepOfCommit(trunkHeld, CODE, WIDGETS, code, NOON);
+		return [
+			{
+				machine: "kestrel",
+				commit: BUILD,
+				since: NOON,
+				code: [{ commit: CODE, loaded: NOON }],
+			},
+		];
+	}
+
+	it("is delivered once a living session runs it, though the system's build is older, naming the code", async () => {
+		const delivery = await held(
+			mergedMoving("code"),
+			kestrel(NOON - 5 * MINUTE, NOON),
+		);
+
+		expect(
+			delivery,
+			"a change to the harness alone waited on the system's build",
+		).toEqual({
+			found: "delivered",
+			to: [{ machine: "kestrel", commit: BUILD, code: CODE }],
+			changes: [PULL],
+		});
+		if (delivery.found !== "delivered") throw new Error("it was delivered");
+		expect(
+			deliveredLine(delivery),
+			"the line of a hypha concluded so names no code",
+		).toBe(
+			"Autolysed by delivery, on no session's word: widgets#51 is on kestrel, built from d3049eb44b15 and running a harness built from 89abcdef0123. No session was on this hypha and nothing else of it was open; `reopen` opens it again.",
+		);
+	});
+
+	it("waits while the system's build holds it and no living session's code does", async () => {
+		expect(
+			await held(mergedMoving("code"), kestrel(NOON, NOON - 5 * MINUTE)),
+			"a change to the harness alone was delivered by the system's build",
+		).toEqual({ found: "waits" });
+	});
+
+	it("waits where no living session there says the code it runs", async () => {
+		expect(
+			await held(mergedMoving("code"), kestrel(NOON)),
+			"a change to the harness was delivered with no code said",
+		).toEqual({ found: "waits" });
+	});
+
+	it("holds one that moved both against both", async () => {
+		expect(
+			await held(mergedMoving("both"), kestrel(NOON - 5 * MINUTE, NOON)),
+			"a change that moved both was delivered by the code alone",
+		).toEqual({ found: "waits" });
+		expect(
+			await held(mergedMoving("both"), kestrel(NOON, NOON)),
+			"a change both hold is not delivered",
+		).toEqual({
+			found: "delivered",
+			to: [{ machine: "kestrel", commit: BUILD, code: CODE }],
+			changes: [PULL],
+		});
+	});
+
+	it("is unanswered where the host said nothing of what the code holds", async () => {
+		keepOfCommit(trunkHeld, BUILD, WIDGETS, NOON, NOON);
+		const built = [
+			{
+				machine: "kestrel",
+				commit: BUILD,
+				since: NOON,
+				code: [{ commit: CODE, loaded: NOON }],
+			},
+		];
+
+		expect(
+			await held(mergedMoving("code"), built, null),
+			"a code nothing is known of was read as holding or lacking it",
+		).toEqual({ found: "unanswered" });
 	});
 });
 
@@ -341,6 +449,31 @@ describe("what a hypha's record keeps of delivery", () => {
 		expect(
 			heldAgainst(dir, HYPHA, buildsSaid([kestrel])),
 			"other builds read as the ones it was held against",
+		).toBe(false);
+	});
+
+	it("is held anew once a living session there runs other code", () => {
+		merged();
+		const [kestrel] = machines(NOON);
+		if (!kestrel) throw new Error("a machine was made");
+		const running = (commit: string) => ({
+			...kestrel,
+			code: [{ commit, loaded: NOON }],
+		});
+
+		keepHeldAgainst(dir, HYPHA, buildsSaid([running(CODE)]));
+
+		expect(
+			heldAgainst(dir, HYPHA, buildsSaid([running(CODE)])),
+			"the same build and code read as others",
+		).toBe(true);
+		expect(
+			heldAgainst(dir, HYPHA, buildsSaid([running(OTHER_BUILD)])),
+			"other code on the same build reads as what it was held against",
+		).toBe(false);
+		expect(
+			heldAgainst(dir, HYPHA, buildsSaid([kestrel])),
+			"a build that says no code reads as one that says some",
 		).toBe(false);
 	});
 

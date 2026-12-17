@@ -496,9 +496,8 @@ fn a_session_that_ends_at_once_under_a_lone_buffer_ends_the_window_as_it_did() {
     opened.until("ready");
     let gate = turned("GATE01", "Gate on a Room", "moving", 10);
     node_says(&mut opened, &[gate]);
-    // By the test's own word and not by how long it took to get
-    // here, the join has run no while at all.
-    opened.window.rejoins.made(Instant::now());
+    // By the rig's word and not by how long it took to get here,
+    // the join has run no while at all.
     opened.window.joined.write(b"\n".to_vec());
     let ended = loop {
         let told = opened.told.recv_timeout(PATIENCE);

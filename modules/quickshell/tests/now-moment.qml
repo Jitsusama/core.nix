@@ -198,6 +198,9 @@ ShellRoot {
         property bool puts: true
         // Whether an answer not put went unheard: sent, with nothing said of it.
         property bool unheard: false
+        // Whether the daemon kept an answer, the node refusing to hand it its session just
+        // then, which Agents' answerKept tells as held: neither put nor refused.
+        property bool keeps: false
         // What it gives For You, as a source's `forYou` (ForYou.js's given).
         property var forYou: []
 
@@ -253,6 +256,10 @@ ShellRoot {
             chose.answers.says === undefined ? {} : { says: chose.answers.says },
             chose.beside === undefined ? {} : { beside: chose.beside })]);
             answeredHis = answeredHis.concat([his === true]);
+            if (keeps) {
+                then(false, "", false, false, true);
+                return;
+            }
             if (!puts && unheard)
                 unheardAt = Object.assign({}, unheardAt, { [address]: Date.now() });
             if (untakes !== "") {
@@ -6559,6 +6566,7 @@ ShellRoot {
         now.lookTexts = {};
         cellsHeaded(forYou, toDo, lookAt);
         ownToDoLeads(forYou);
+        farToDoStands(forYou);
         answersInPlace(forYou);
         nextLetterOpens(toDo);
         answeredLetterGoes();
@@ -6579,6 +6587,55 @@ ShellRoot {
         historyAddsUp(toDo);
         shut(piece, toDo);
         remakesWhatChanged(toDo);
+    }
+
+    // A to-do a session on another machine says (WaitingOnYou.qml's afar)
+    // is a row as one of this machine's is, and differs in three things.
+    // It offers Mark It Done only where the to-do daemon gave it a done
+    // to ask, since a session that gives no address and name has nobody a
+    // done could be told to, and keeps Put It Off either way. It blocks
+    // no session here, its quest and owner being its session's own words.
+    // And a word of his the daemon refused, which no press mends, is said
+    // on the launcher's next opening, its row standing again.
+    function farToDoStands(forYou) {
+        const ask = act => ({ ask: "act", act, item: "QEST-E:sign-afar", of: "FARAWY/Far",
+            said: "1 x" });
+        const afar = done => ({ v: 2, title: "Sign Afar", quest: "QEST-E", from: "ACTED",
+            ready: true, raisedAt: Date.now(), far: { key: "to-do:QEST-E:sign-afar",
+                of: "FARAWY/Far", done: false, putOff: false, owed: null,
+                asks: { done: done ? ask("done") : null, notNow: ask("notNow") } } });
+        const wanting = { address: "ACTED", title: "Session E", presence: { session: "s-e",
+            owns: ["QEST-E"], quest: "QEST-E", addresses: ["ACTED"],
+            wants: { kind: "action", said: "Sign it" } } };
+        const stood = [WaitingOnYou.now, Sessions.running, Sessions.wanting,
+            WaitingOnYou.sessionOf];
+        Sessions.running = [wanting];
+        Sessions.wanting = [wanting];
+        WaitingOnYou.sessionOf = {};
+        const settles = () => forYou().find(row => row.key === "on:waiting:item:Sign Afar")
+            ?.verbs().map(act => act.name)
+            .filter(name => name === "Mark It Done" || name === "Put It Off") ?? null;
+        WaitingOnYou.now = [afar(true)];
+        const named = settles();
+        WaitingOnYou.now = [afar(false)];
+        const unnamed = settles();
+        expect("a to-do said on another machine offers Done only where the daemon gave one",
+            JSON.stringify([named, unnamed])
+                === JSON.stringify([["Mark It Done", "Put It Off"], ["Put It Off"]]),
+            JSON.stringify([named, unnamed]));
+        const home = Object.assign({}, afar(true));
+        delete home.far;
+        const blocks = [now.itemThing(home).blocks, now.itemThing(afar(true)).blocks];
+        expect("it blocks no session here, where this machine's own of that quest blocks one",
+            JSON.stringify(blocks) === "[1,0]", JSON.stringify(blocks));
+        const toldBefore = theLauncher.toldShut.length;
+        WaitingOnYou.unkept(afar(true), "done");
+        const told = theLauncher.toldShut.slice(toldBefore).map(one => one[0][0][1]);
+        expect("his word the to-do daemon refused is said on the launcher's next opening",
+            JSON.stringify(told) === JSON.stringify([now.waitingSaid("unkept", {})])
+                && told[0] !== "",
+            JSON.stringify(told));
+        [WaitingOnYou.now, Sessions.running, Sessions.wanting, WaitingOnYou.sessionOf] = stood;
     }
 
     // What needs Joel now stands under the cell behind each (What Needs Me,
@@ -7558,6 +7615,18 @@ ShellRoot {
                     "Session E may not have your answer: nothing said whether it arrived", ""]]),
             JSON.stringify([agents.answered, theLauncher.said, theLauncher.saidLoose]));
         agents.unheard = false;
+        theLauncher.said = [];
+        // One the daemon kept, the node refusing to hand it on while its machine was out of
+        // reach, says kept on the foot: not answered, which its session hasn't heard, and
+        // not refused, which sent him to answer again a row that had left his list.
+        agents.keeps = true;
+        inside[0].run();
+        expect("an answer the daemon kept for a session the node couldn't tell says kept",
+            agents.answered.length === 3 && !theLauncher.saidLoose
+                && JSON.stringify(theLauncher.said) === JSON.stringify([[
+                    "Yes, push it kept \u00b7 it's given once its session is heard again", ""]]),
+            JSON.stringify([agents.answered, theLauncher.said, theLauncher.saidLoose]));
+        agents.keeps = false;
         agents.answered = agents.answered.slice(0, 1);
         theLauncher.said = [];
         // Refused by answerKept, a second to an ask he answered, it says why on the foot.

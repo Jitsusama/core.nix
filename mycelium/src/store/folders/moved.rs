@@ -37,7 +37,12 @@
 //! what a look read of a file is kept only where no look numbered
 //! after it has kept that file: what moves after a look took its
 //! names is named for the next, so the later look's word is never
-//! the older. The names a look took are told to no look after it and
+//! the older. What a look left unread of a file is its word of that
+//! file as much as what it read, so a file waits to be tried again,
+//! or stops waiting, only by the look whose word of it is kept. Every
+//! look answers what stands kept, whichever look kept it: its answer
+//! is whole only where no file waits unread that isn't given up. The
+//! names a look took are told to no look after it and
 //! stand unkept until it ends, so a look by name that begins beside
 //! it looks at those files too, and never answers the folder as it
 //! stood before a write of the store's own.
@@ -254,13 +259,16 @@ impl Folders {
         // where it lies, not copied.
         drop(kept);
         let short = looked.short.clone();
-        let (kept, again) = self.keeps_looked(&look, looked, &waited);
+        let (kept, again, waits) = self.keeps_looked(&look, looked, &waited);
         if let Some(why) = &short {
             self.says_short(now, format_args!("{why}"));
         }
         Records {
             read: read_of(&kept),
-            whole: short.is_none(),
+            // What stands kept is answered, so a file a look beside this
+            // one left unread is as much missing from it as one this
+            // look couldn't read.
+            whole: short.is_none() && !waits,
             again,
             bodiless: kept.values().any(|one| one.body.is_none()),
         }
@@ -420,52 +428,71 @@ impl Folders {
         looked
     }
 
+    /// Mends the files the looks wait on unread by what `look` made of
+    /// those it `looked` at, each only where `keeps` says its word of
+    /// the file is kept: a whole listing's in the place of all that
+    /// waited, and a look by name's where each lay. A file whose word
+    /// yields to a later look's waits, or doesn't, as that look left
+    /// it: mended whatever the later look kept, a file that one found
+    /// unread, and this one read, was neither kept nor waited on nor
+    /// named, and its session read as gone until the minute's listing.
+    /// Answers when a file read as none is next tried, and whether one
+    /// waits that isn't given up, by whichever look.
+    fn keeps_unread(
+        &self,
+        look: &Look,
+        looked: &Looked,
+        keeps: impl Fn(&str) -> bool,
+    ) -> (Option<Instant>, bool) {
+        let mut patience = self.patience();
+        if look.whole.is_some() {
+            patience.unread.retain(|name, _| !keeps(name));
+        } else {
+            let (gone, unseen) = (looked.gone.iter(), looked.unseen.iter());
+            for name in gone.chain(unseen).chain(looked.read.keys()) {
+                if keeps(name) {
+                    patience.unread.remove(name);
+                }
+            }
+        }
+        let unread = looked.unread.iter().filter(|(name, _)| keeps(name));
+        patience
+            .unread
+            .extend(unread.map(|(name, one)| (name.clone(), *one)));
+        let given_up = patience.unread.values().filter(|one| one.given_up);
+        let again = given_up.map(|one| one.tried + TRIED_EACH).min();
+        let waits = patience.unread.values().any(|one| !one.given_up);
+        (again, waits)
+    }
+
     /// Keeps what `look` made of the files it `looked` at, and answers
     /// every presence kept after it, with when a file read as none is
-    /// next tried. A whole listing is kept in the place of all that
+    /// next tried and whether a file waits unread that isn't given up.
+    /// A whole listing is kept in the place of all that
     /// was, and a look by name mends what was kept where it lies, each
     /// only where no look numbered after it has kept the same; a file
     /// that couldn't be looked at is named again for the next look. An
     /// `at` held of a file gone is let go, and the files left unread
-    /// are kept for the next look, which `waited` on those before.
+    /// are kept for the next look, which `waited` on those before, by
+    /// the same rule as what was read ([`Self::keeps_unread`]).
     fn keeps_looked(
         &self,
         look: &Look,
         looked: Looked,
         waited: &BTreeMap<String, Unread>,
-    ) -> (Arc<BTreeMap<String, Kept>>, Option<Instant>) {
-        let Looked {
-            mut read,
-            gone,
-            unread,
-            unseen,
-            short: _,
-        } = looked;
+    ) -> (Arc<BTreeMap<String, Kept>>, Option<Instant>, bool) {
         if look.whole.is_some() {
             let mut said = self.said();
-            said.retain(|name, _| read.contains_key(name) || unread.contains_key(name));
+            said.retain(|name, _| {
+                looked.read.contains_key(name) || looked.unread.contains_key(name)
+            });
         } else {
             let mut said = self.said();
-            for name in &gone {
+            for name in &looked.gone {
                 said.remove(name);
             }
         }
-        let mut patience = self.patience();
-        if look.whole.is_some() {
-            patience.unread.clear();
-        } else {
-            for name in gone.iter().chain(&unseen).chain(read.keys()) {
-                patience.unread.remove(name);
-            }
-        }
-        patience
-            .unread
-            .extend(unread.iter().map(|(name, one)| (name.clone(), *one)));
-        let given_up = patience.unread.values().filter(|one| one.given_up);
-        let again = given_up.map(|one| one.tried + TRIED_EACH).min();
-        drop(patience);
         let mut held = self.looks.held();
-        let mut kept = self.kept.lock().unwrap_or_else(PoisonError::into_inner);
         let beside = held.under_way > 1;
         held.whole_under_way -= usize::from(look.whole.is_some());
         held.taken.remove(&look.at);
@@ -475,6 +502,19 @@ impl Folders {
         let later = |newer: &BTreeMap<String, u64>, name: &str| {
             newer.get(name).is_some_and(|at| *at > look.at)
         };
+        // Mended once the looks are held, so by the word that is kept:
+        // none of this look's where a later listing covers it, and none
+        // of a file a later look kept.
+        let keeps = |name: &str| !covered && !later(&held.newer, name);
+        let (again, waits) = self.keeps_unread(look, &looked, keeps);
+        let Looked {
+            mut read,
+            gone,
+            unread,
+            unseen,
+            short: _,
+        } = looked;
+        let mut kept = self.kept.lock().unwrap_or_else(PoisonError::into_inner);
         match look.whole {
             _ if covered => {}
             Some(minute) => {
@@ -527,6 +567,6 @@ impl Folders {
         for name in &unseen {
             self.reading.name(name);
         }
-        (stands, again)
+        (stands, again, waits)
     }
 }

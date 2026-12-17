@@ -617,9 +617,13 @@ fn carries_home(session: Session, home: Option<&str>) -> Option<(String, String)
 
 /// Whether `id` is shaped as a quest's id, whole or bare, as the shell
 /// holds one to (modules/quickshell/QuestId.js's shaped): six capitals
-/// or digits, after `QEST-`, eight digits and a hyphen or after nothing.
+/// or digits, after `QEST-` or `HYPH-`, eight digits and a hyphen, or after
+/// nothing.
 fn quest_shaped(id: &str) -> bool {
-    let short = id.strip_prefix("QEST-").map_or(Some(id), |dated| {
+    let long = id
+        .strip_prefix("QEST-")
+        .or_else(|| id.strip_prefix("HYPH-"));
+    let short = long.map_or(Some(id), |dated| {
         let (date, short) = dated.split_at_checked(9)?;
         let dated = date.ends_with('-') && date.bytes().take(8).all(|one| one.is_ascii_digit());
         dated.then_some(short)

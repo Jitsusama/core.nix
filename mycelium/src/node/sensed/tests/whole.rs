@@ -3,8 +3,12 @@
 //! machine's ask is of that very unit, and told only to a sense of
 //! that very unit, on the helpers of `machines.rs`. So the only name
 //! a cell is ever told is one it said itself, and neither a reader
-//! that lied nor another cell puts words of its own before it.
+//! that lied nor another cell puts words of its own before it. Nor
+//! does a worker machine that asks from above hear a name another
+//! said, a file planted where the tray rests tell one, or a named
+//! unit's move count as a move beneath a sense above it.
 
+use super::again::{resting_tray, started_again};
 use super::machines::{asked_under, asks_as, opening};
 use super::*;
 
@@ -13,6 +17,20 @@ const MAIN: &str = "refs/library/main";
 const JSAMA: &str = "refs/library/heads/jsama";
 const BRANCH: &str = "refs/library/heads/jsama/tern";
 const HEAD: &str = "0bc687f08f4940df609ab8bb4776c364fc4bae7e";
+const LATER: &str = "89abcdef0123456789abcdef0123456789abcdef";
+
+/// The repository's sense and the branch's, each a cell's own.
+fn above_and_whole() -> BTreeMap<String, Cell> {
+    cells(&[
+        ("aaaaaa", cell("AAAAAA", &[LIBRARY])),
+        ("bbbbbb", cell("BBBBBB", &[BRANCH])),
+    ])
+}
+
+/// The cell that named the branch, alone.
+fn whole_alone() -> BTreeMap<String, Cell> {
+    cells(&[("bbbbbb", cell("BBBBBB", &[BRANCH]))])
+}
 
 /// A table opening the library's refs to every cell and saying the
 /// source: its main, and a branch by its name of one part to three.
@@ -195,5 +213,95 @@ async fn a_named_unit_is_kept_for_a_worker_machine_that_asks_of_that_very_unit()
         (found.moved, found.unwanted),
         (1, 1),
         "one a worker machine asks of whole is kept for it, and nothing beneath it"
+    );
+}
+
+/// The units of the lines `shared` answers `machine` asking of `unit`
+/// of refs from nought.
+fn answered(shared: &Shared<Memory>, machine: &str, unit: &str) -> Vec<String> {
+    let unit_of = |line: &Value| line["unit"].as_str().expect("a unit").to_owned();
+    match asks_as(shared, machine, "refs", &[unit], 0) {
+        Ok(Response::MachineSensed { lines, .. }) => lines.iter().map(unit_of).collect(),
+        other => panic!("a worker machine's ask is answered what it senses: {other:?}"),
+    }
+}
+
+#[tokio::test]
+async fn a_worker_machine_that_asks_from_above_is_told_no_named_unit_another_asked_of_whole() {
+    let dir = tempfile::tempdir().expect("a folder");
+    let shared = asked_under(dir.path(), &table());
+    for (machine, unit) in [("heron", BRANCH), ("wren", LIBRARY)] {
+        let asked = asks_as(&shared, machine, "refs", &[unit], 0);
+        assert!(asked.is_ok(), "{machine} may ask of {unit}: {asked:?}");
+    }
+    let found = found_refs(&shared.sensing.tray, &[head_of(BRANCH), head_of(MAIN)], 61);
+    assert_eq!((found.moved, found.unwanted), (2, 0), "both are kept");
+    assert_eq!(
+        answered(&shared, "heron", BRANCH),
+        [BRANCH],
+        "the machine that asked of the branch whole is told it"
+    );
+    assert_eq!(
+        answered(&shared, "wren", LIBRARY),
+        [MAIN],
+        "one that asks of the repository is told its main, and no name another machine \
+         said: what leaves this node isn't left to the far node to drop"
+    );
+}
+
+#[test]
+fn a_named_unit_that_moved_leaves_a_sense_above_it_set_aside_to_stand_as_it_stood() {
+    let dir = tempfile::tempdir().expect("a folder");
+    let tray = tray_of_refs(dir.path());
+    tray.stand(&above_and_whole(), 1_000);
+    found_refs(&tray, &[head_of(MAIN), head_of(BRANCH)], 61);
+    let before = read(&tray, 0);
+    assert_eq!(before.len(), 1, "its cell read its one record");
+    // A look sets the repository's sense aside, and the other cell's
+    // branch moves meanwhile.
+    let asked = BTreeSet::from([("aaaaaa".to_owned(), "sense@1".to_owned())]);
+    tray.stand_asked(&whole_alone(), &asked, 62_000);
+    let moved = json!({"unit": BRANCH, "fields": {"head": LATER}});
+    assert_eq!(
+        found_refs(&tray, &[moved], 121).moved,
+        1,
+        "the branch moved"
+    );
+    tray.stand(&above_and_whole(), 122_000);
+    assert_eq!(
+        read(&tray, 0),
+        before,
+        "a branch another cell named is nothing beneath the repository's sense, so its \
+         move is no reason to take that sense anew"
+    );
+}
+
+#[test]
+fn a_named_unit_planted_where_the_tray_rests_is_told_to_no_sense_above_it() {
+    let (dir, tray) = resting_tray();
+    tray.opened(&opening(dir.path(), &table()));
+    tray.stand(&above_and_whole(), 1_000);
+    found_refs(&tray, &[head_of(MAIN), head_of(BRANCH)], 61);
+    // The file is given the branch among what the repository's sense
+    // was told, as its main is told there.
+    let again = started_again(&dir, &tray, |rested| {
+        let records = rested["records"].as_array_mut().expect("its records");
+        let above = records
+            .iter_mut()
+            .find(|record| record["session"] == "aaaaaa");
+        let told = above.expect("the repository's sense rests")["told"].as_array_mut();
+        let told = told.expect("what it was told");
+        let mut planted = told.first().expect("its main").clone();
+        planted["unit"] = json!(BRANCH);
+        told.push(planted);
+    });
+    let other = tempfile::tempdir().expect("a folder");
+    again.opened(&opening(other.path(), &table()));
+    again.stand(&above_and_whole(), 122_000);
+    let told = told_to(&again, "aaaaaa", "AAAAAA");
+    let named = |(_, units): &(String, Vec<String>)| units.iter().any(|unit| unit == BRANCH);
+    assert!(
+        !told.iter().any(named),
+        "a name its cell never said is put before it by no file: {told:?}"
     );
 }

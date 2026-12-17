@@ -466,7 +466,7 @@
         "sessionEnded": "its session ended: dismiss the review on the change, which Return opens",
         "sent": "sent to {to}",
         "sentAway": "sent to whoever landed it",
-        "toNoOne": "no one to tell: the landing names no quest or session",
+        "toNoOne": "no one to tell: the landing names no hypha or session",
         "today": "{count} today",
         "unanswered": "no answer came: its row says how it stands once its session answers",
         "unsent": "not sent: {why}",
@@ -688,8 +688,8 @@
         "dropped": "the link to this machine's node went, so it may still be carried",
         "unread": "its refusal couldn't be read",
         "unasked": "its row named no carry to send",
-        "already": "its quest is already being carried home",
-        "outside": "the launcher carries a quest only at your own Return · from outside, `mycelium carry QUEST --to MACHINE --why REASON` carries it for its orchestrator's session, and with `--itself` a session carries itself"
+        "already": "its hypha is already being carried home",
+        "outside": "the launcher carries a hypha only at your own Return · from outside, `mycelium carry QUEST --to MACHINE --why REASON` carries it for its orchestrator's session, and with `--itself` a session carries itself"
       }
     },
     {
@@ -809,6 +809,16 @@
       "said": {
         "eyebrow": "on {realm} · cells",
         "lastAsked": "last asked: {ask}",
+        "stuckCallHeld": "a call of its is held for you",
+        "stuckCallsRefused": "its calls keep being refused",
+        "stuckCarry": "its carry neither arrived nor came back",
+        "stuckGone": "its process went without saying it ended",
+        "stuckJobLate": "a job it waits on is past its time",
+        "stuckNotPresenting": "its program still runs, but its session stopped answering",
+        "stuckPeerSilent": "a question of its goes unanswered",
+        "stuckStepSilent": "its step has gone silent",
+        "stuckTurnFailed": "its turn ended on a failed call",
+        "stuckUnread": "why is said in a word that isn't read here",
         "toFind": "{count} more · type to find",
         "toReopen": "{count} to reopen",
         "writtenTo": "written to {time} · waiting for its reply"
@@ -950,6 +960,7 @@
         "nodeSpan": "the last {count} seconds",
         "nodeWritten": "{size} written a minute",
         "nodesOver": "{count} over the bar",
+        "nodesOverOf": "{count} of {all} over their bar",
         "nodesRead": "{read} of {all} machines read",
         "noneShort": "none short",
         "notCounted": "not counted",
@@ -1140,10 +1151,10 @@
         "noMeasure": "no daily measure of today or yesterday was read",
         "noneLive": "none live",
         "notCounted": "not counted",
-        "notOwn": "counted only for a cell on its own quest",
+        "notOwn": "counted only for a cell on its own hypha",
         "open": "{count} open",
         "unknown": "{count} merged where no machine's build could be read",
-        "unnamed": "the daily measure says nothing of this quest",
+        "unnamed": "the daily measure says nothing of this hypha",
         "unread": "{count} proposed and not read from their host yet"
       }
     },
