@@ -153,7 +153,8 @@ impl Told {
 fn cut_line(all: usize) -> String {
     format!(
         "agents: the launcher shows {all} sessions and a node takes 256 at once, so those \
-         on this machine and the lowest rows are left out of what it is told"
+         on this machine, those that ended and the rows farthest from the drawer out are left \
+         out of what it is told"
     )
 }
 
@@ -265,6 +266,75 @@ fn past_what_a_node_takes_fewer_are_said_this_machines_and_the_lowest_rows_left_
     assert_eq!(
         keys, sorted,
         "the keys are said sorted, so rows trading places say nothing anew"
+    );
+}
+
+#[test]
+fn past_what_a_node_takes_the_rows_about_the_one_whose_drawer_is_out_are_the_ones_kept() {
+    // Six hundred rows, each a session on another machine, and the
+    // drawer out on the five hundred and first: far down the place,
+    // where the rows on screen are.
+    let ids: Vec<String> = (0..600).map(|at| format!("s-{at:03}")).collect();
+    let sessions: Vec<Value> = (ids.iter().enumerate())
+        .map(|(at, id)| session(id, &format!("CELL{at:03}"), false))
+        .collect();
+    let listed: Vec<(i64, &str)> = (1..).zip(ids.iter().map(String::as_str)).collect();
+    let said = shown(Some("lens/all"), Some("drawer:cell:CELL500"));
+    let (keys, all) = named(&said, &listed, &sessions);
+    assert_eq!(
+        (keys.len(), all),
+        (MOST, 600),
+        "no more keys than a node takes are said, of all that are shown"
+    );
+    let has = |at: usize| keys.contains(&format!("session:{}", ids[at]));
+    assert!(
+        has(500),
+        "the cell whose drawer is out is kept, however far down its row is"
+    );
+    let left: Vec<usize> = (440..=560).filter(|at| !has(*at)).collect();
+    assert_eq!(
+        left, [0_usize; 0],
+        "and so is every row within sixty of it, which holds the rows on screen about it"
+    );
+    assert!(
+        !has(0) && !has(599 - MOST),
+        "so the rows left out are those farthest from it, the top of the place among them"
+    );
+}
+
+#[test]
+fn past_what_a_node_takes_a_session_that_ended_is_left_out_before_one_that_lives() {
+    // Four hundred rows, every other one a session that ended, whose
+    // presence no longer ticks.
+    let ids: Vec<String> = (0..400).map(|at| format!("s-{at:03}")).collect();
+    let ended = |at: &usize| at.is_multiple_of(2);
+    let sessions: Vec<Value> = (ids.iter().enumerate())
+        .map(|(at, id)| {
+            let mut one = session(id, &format!("CELL{at:03}"), false);
+            if ended(&at) {
+                one["standing"] = json!("closed");
+            }
+            one
+        })
+        .collect();
+    let listed: Vec<(i64, &str)> = (1..).zip(ids.iter().map(String::as_str)).collect();
+    let (keys, all) = named(&shown(Some("lens/all"), None), &listed, &sessions);
+    assert_eq!(
+        (keys.len(), all),
+        (MOST, 400),
+        "no more keys than a node takes are said, of all that are shown"
+    );
+    let has = |at: &usize| keys.contains(&format!("session:{}", ids[*at]));
+    let left: Vec<usize> = (0..400).filter(|at| !ended(at) && !has(at)).collect();
+    assert_eq!(
+        left, [0_usize; 0],
+        "every session that lives is kept, down to the last row, while one that ended can go"
+    );
+    let kept: Vec<usize> = (0..400).filter(|at| ended(at) && has(at)).collect();
+    let first: Vec<usize> = (0..400).filter(ended).take(MOST - 200).collect();
+    assert_eq!(
+        kept, first,
+        "and of those that ended the rows nearest the top are the ones kept"
     );
 }
 
