@@ -201,9 +201,11 @@ at a stop is kept for its hail beside her and for its waits; the
 fixed times of its round, a wait's sit-down and wags, a landing and a
 squat, are spread by a roll for each showing, a fifth either way or a
 frame; and a long shove of the pile is slower in its first drawing and
-over its last two pixels. Known wrong: holding a letter out its head
-doesn't go after her; sat with its bag on it has no blink or breath;
-and called from lying it gets to its feet through its old crouch.
+over its last two pixels. Called from lying it gets up as a dog does,
+back through its slide and on to its feet (`Mail.rises`): its chest
+up, its rump up, 26 frames. Known wrong: holding a letter out its head
+doesn't go after her; sat with its bag on it blinks as it waits
+(`Waits.blinks`) and has no breath.
 
 With somebody waiting it comes in with that letter in its jaws already,
 its bag on, shrugs the bag off its back with its jaws never letting go,

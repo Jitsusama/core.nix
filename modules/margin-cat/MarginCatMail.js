@@ -63,9 +63,10 @@ const DRAWN = {
     // itself: its head right down at the bag's lip and then drawn back
     // over planted legs, a letter coming with it; a forepaw reached out
     // and drawn back, a letter kept in its jaws; its breath after a
-    // shove of its nose; and its forelegs down before the rest of it lies.
+    // shove of its nose; and its slide between its sit and lying, its fore
+    // paws out under its head and then its chest nearly down.
     tugs: ["puppyTuggingA", "puppyTuggingB"], sweeps: ["puppySweepingA", "puppySweepingB"],
-    eases: "puppyNosingEasing", downs: "puppyDowning",
+    eases: "puppyNosingEasing", sinks: ["puppySlidingA", "puppySlidingB"],
     veers: { none: "puppyVeering", letter: "puppyCarryingVeering", bag: "puppyPostingVeering",
         both: "puppyBearingVeering" },
     halts: { none: "puppyStandingWag", bag: "puppyPostingWag", both: "puppyBearingWag" },
@@ -89,6 +90,10 @@ const SETTLES = Letters.SEAT + 1;
 // paw as it scratches and its rump as it lies, since her top may end where its sit does.
 const LIES = Letters.SEAT + 4;
 const OUT = { scratches: 28, lies: 31 };
+// How far out each drawing of its slide is, between its seat and where
+// it lies: its fore paws stay off the bag as its rump goes back, never
+// over two pixels a drawing.
+const SINKS = [Letters.SEAT + 1, Letters.SEAT + 3];
 // A letter in its jaws: the drawing of the letter begins JAWS short of the
 // puppy's, so the last ink of the letter's top edge is at its mouth, column
 // 10 of its square; and how many rows off the ground line that edge is in
@@ -144,11 +149,13 @@ const TUG = 10;
 // at her, and its hind paw raised to its ear and then each stroke of the
 // scratch, five a second. Its head down at the lip before each tug, a
 // forepaw's wind-up before each sweep, and its breath after a shove.
+// Each drawing of its slide down, the second longer as its weight
+// settles, and back up the other way about.
 const HELD = {
     lowers: [6, 8], lets: 8, stands: 6, crouches: 4, gathers: [10, 12], pushes: 4, shoves: 3,
     rests: 10, settles: 10, sits: 30, wags: 6, glances: 24, slides: 2,
     shoulders: [8, 6], turns: 5, veers: 4, squats: 4, halts: 6, looks: 72, scratches: [10, 6],
-    tugs: 5, sweeps: 4, eases: 6
+    tugs: 5, sweeps: 4, eases: 6, sinks: [5, 7]
 };
 
 // The ledge with nothing on it: the `side` of her it's on, 0 for neither;
@@ -308,17 +315,16 @@ function walks(to, x, beat) {
 // It gets to its feet from however it's set: up off its seat, the letter
 // it held out back in its jaws as it trots; up from its nose-push,
 // through its crouch backwards, its nose keeping its place; or up from
-// where it lay, through its crouch backwards to where it stands to sit.
+// where it lay as a dog gets up, back through its slide (Rests.lies),
+// its chest first and then its rump, a drawing each on to its feet.
 function rises(to, beat) {
     const { set, x } = to.now.puppy;
-    if (set === "lying") {
-        show(to, HELD.crouches, beat, { puppy: posed(DRAWN.downs, LIES) });
-        DRAWN.crouches.slice().reverse().forEach((pose, down) => {
-            show(to, HELD.crouches, beat, { puppy: posed(pose, STANDS + 2 - down) });
-        });
-        show(to, HELD.stands, beat, { puppy: posed(DRAWN.stands, STANDS) });
-    } else if (set === "sat") {
-        show(to, HELD.settles, beat, { puppy: posed(DRAWN.settles, SETTLES) });
+    if (set === "lying" || set === "sat") {
+        for (const nth of set === "lying" ? [1, 0] : []) {
+            show(to, HELD.sinks[0], beat, { puppy: posed(DRAWN.sinks[nth], SINKS[nth]) });
+        }
+        show(to, set === "sat" ? HELD.settles : HELD.stands, beat,
+            { puppy: posed(DRAWN.settles, SETTLES) });
         show(to, HELD.squats, beat, { puppy: posed(DRAWN.squats, STANDS) });
         show(to, HELD.stands, beat, { puppy: posed(DRAWN.stands, STANDS) });
     } else if (set === "offering") {
