@@ -121,16 +121,23 @@ async fn a_sprout_nothing_names_a_machine_for_begins_here_with_no_cloud_in_reach
 // and naming no machine: the person's and an agent's, on a machine
 // that declares nothing or no cost, and the person's where what the
 // machine declares isn't known, a cloud machine being in its reach.
+// The agent's is held to Linux: off it a node reads no asker's view
+// of the disk, so an agent's sprout into a folder is refused there
+// always and none is judged one that starts.
 #[test]
 fn a_sprout_nothing_names_a_machine_for_needs_the_cloud_on_the_persons_own_machine() {
-    let agent = By::Agent(crate::declared::Kind::Fence);
     for (by, known, whose) in [
         (
             By::Person,
             Ok(None),
             "the person's, osprey declaring nothing",
         ),
-        (agent, Ok(None), "an agent's, osprey declaring nothing"),
+        #[cfg(target_os = "linux")]
+        (
+            By::Agent(crate::declared::Kind::Fence),
+            Ok(None),
+            "an agent's, osprey declaring nothing",
+        ),
         (
             By::Person,
             Ok(Some(Declared::default())),
