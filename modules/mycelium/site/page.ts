@@ -31,6 +31,7 @@ function mapParts(map: HTMLElement, hung: HTMLElement): Parts {
       talk: element(".ink-talk", HTMLElement),
       tint: element(".ink-tint", HTMLElement),
       gold: element(".ink-gold", HTMLElement),
+      wait: element(".ink-wait", HTMLElement),
     },
   };
 }

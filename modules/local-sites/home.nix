@@ -604,6 +604,16 @@ in
             "cells"
             "lead"
           ];
+          # A question one cell put to another that waits on its answer: the
+          # map rings its line (modules/mycelium/site/waits.ts). Only its ends,
+          # its intent and since when: what the question says is a cell's
+          # words to another, and no page is fed them.
+          unanswered.fields = [
+            "from"
+            "waiting_on"
+            "since"
+            "intent"
+          ];
         };
       };
       # His look list, as the to-do daemon keeps it

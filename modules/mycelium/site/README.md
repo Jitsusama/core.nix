@@ -21,6 +21,7 @@ that day, in the look he took for Code (the web-design skill's
 | `forage.ts`    | a cell's forage: what it is for, and the documents it keeps |
 | `looks.ts`     | his looks that wait, each under the cell that pointed him   |
 | `talks.ts`     | the newest thing he said to each session, and how it stands |
+| `waits.ts`     | each question waiting between two cells, and its ring       |
 | `names.ts`     | what each cell is called, and its repository and tree       |
 | `web.ts`       | the web of a reading: marks, pairs, makings, receptors      |
 | `layout.ts`    | the web laid out whole once, by pushes and pulls            |
@@ -152,6 +153,17 @@ thing that has stopped.
   and never that it talks with a cell that only listens.
 - Rings: a cell that needs him, a cell that is stuck, and where the keys
   are, once they hold a cell.
+- A small ember ring on a line for each question waiting between two
+  cells (`waits.ts`), as the node's `unanswered` kind tells it: who
+  asked, who owes, since when and its intent, and never what it says.
+  Several questions between one pair are one ring. It is painted on the
+  canvas over the lines, the line cleared inside it, just past the edge
+  of the cell that owes, clear of that cell's own ring; none where the
+  two marks crowd. It steps back with its line while another cell is
+  open. A hold, a husk and a receptor have none. To a screen reader a
+  cell says "owes 2 cells an answer" and "waits on 1 cell for one";
+  opened, it says whom, two by name, and how long the oldest waited. The
+  canvas says how many rings it drew (`data-rings`).
 - Names only beside the cell the keys or the pointer are on, each cell
   that needs him or is stuck, and the eight busiest others; a phone names
   two and the one he is on. Marks
