@@ -58,10 +58,13 @@ fn answer(base: &str, touched: bool) -> Result<ExitCode, String> {
     let named = kept.as_ref().map(|(said, _)| said.as_str());
     let wide = rules::first(&areas, &files, named, known.as_deref());
     if nothing_asked(&owning, &wide, named, lock_moved) {
+        // A no reads the run kept, so one that rested on a lender's
+        // names it, as an answer does.
+        let asked = (gated::Asked::Nothing, lender);
+        say_asked(asked, &head);
         println!("no: nothing here needs its VM tests before merging; the net runs them after");
         let none = the_heads(&git, clean, base, gated::Named::default());
         say_unkept(none.is_some(), base);
-        let asked = (gated::Asked::Nothing, None);
         gated::keep(&head, began, asked, none.as_ref(), &[]);
         return Ok(ExitCode::SUCCESS);
     }
@@ -79,11 +82,7 @@ fn answer(base: &str, touched: bool) -> Result<ExitCode, String> {
     let asking = (read.as_ref(), head.as_str(), gated::asked_by_ready());
     let say = |said: &str| eprintln!("{said}");
     let (said, asked) = learned(kept, asking, say, || moved_from(base))?;
-    // A lender whose run wasn't the one read lent this answer nothing.
-    let lent_by = lender.filter(|_| asked == gated::Asked::Earlier);
-    if let Some(said) = asked_said(asked, &head, lent_by) {
-        println!("{said}");
-    }
+    say_asked((asked, lender), &head);
     if said.is_none() {
         println!("(changed-checks couldn't say which VM tests moved, so every one named runs)");
     }
@@ -99,7 +98,7 @@ fn answer(base: &str, touched: bool) -> Result<ExitCode, String> {
     let owed = found.by_subtests(&owners);
     let named = the_heads(&git, clean, base, named_to_run(&found.tests, &owed));
     say_unkept(named.is_some(), base);
-    gated::keep(&head, began, (asked, lent_by), named.as_ref(), &found.there);
+    gated::keep(&head, began, (asked, lender), named.as_ref(), &found.there);
     // The list is read from the base, main, so a branch can't quarantine
     // its own failure.
     let list = crate::quarantine::at(&git, base).unwrap_or_else(|why| {
@@ -191,36 +190,53 @@ fn already_named(
 }
 
 /// The head that lent an answer the run it read: the one `read` says
-/// lends the head its second step.
-fn lent_by(_how: Option<gated::Asked>, read: Option<&Pass>) -> Option<&str> {
-    match read {
-        Some(Pass::Lends(lender)) => Some(lender),
+/// lends the head its second step, where its run is the one kept, read
+/// `how`. A lender whose record names nothing from this base lent the
+/// answer nothing: it is then evaluated, and its line names no lender.
+fn lent_by(how: Option<gated::Asked>, read: Option<&Pass>) -> Option<&str> {
+    match (how, read) {
+        (Some(gated::Asked::Earlier), Some(Pass::Lends(lender))) => Some(lender),
         _ => None,
     }
 }
 
 /// What moved from the base at the head, and how it was learned
-/// (`gated::moved`), for an `asker` that read this of an earlier commit,
-/// at this head, asked by `ready` or not.
+/// (`gated::moved`), for an ask that `read` this of an earlier commit,
+/// at `head`, asked `by_ready` or not. A head lent a second step and not
+/// its `needs` is told first, through `say`, which file sent it past the
+/// lend: here alone, where the ask goes on to evaluate or to be refused,
+/// so that no ask that answers without either is told of an evaluation.
 fn learned(
     kept: Option<(String, gated::Asked)>,
-    (_read, _head, by_ready): (Option<&Pass>, &str, bool),
-    _say: impl FnOnce(&str),
+    (read, head, by_ready): (Option<&Pass>, &str, bool),
+    say: impl FnOnce(&str),
     asking: impl FnOnce() -> Option<String>,
 ) -> Result<(Option<String>, gated::Asked), String> {
+    if let Some(said) = read.and_then(|read| read.withheld(head, by_ready)) {
+        say(&said);
+    }
     gated::moved(kept, by_ready, asking)
+}
+
+/// Say [`asked_said`] where it speaks.
+fn say_asked((asked, lent_by): (gated::Asked, Option<&str>), head: &str) {
+    if let Some(said) = asked_said(asked, head, lent_by) {
+        println!("{said}");
+    }
 }
 
 /// Say where what moved was read from, when no evaluation said it: a
 /// run that passed at `head`, or at an earlier commit of its change,
-/// named where the head is `lent_by` it (`ready/writers/lent.rs`).
+/// named where the head is `lent_by` it (`ready/writers/lent.rs`). An
+/// answer that asked nothing names a lender too: its no rested on that
+/// head's run, which is the one thing it says of what it read.
 fn asked_said(asked: gated::Asked, head: &str, lent_by: Option<&str>) -> Option<String> {
     match (asked, lent_by) {
         (gated::Asked::Gate, _) => Some(format!(
             "(a run that passed at {} named what moved, so none was evaluated)",
             short(head)
         )),
-        (gated::Asked::Earlier, Some(lender)) => Some(format!(
+        (gated::Asked::Earlier | gated::Asked::Nothing, Some(lender)) => Some(format!(
             "(a run that passed at {}, an earlier head of this change that lends it its \
              second step, named what moved; of the change's files origin's main has since \
              moved only mycelium's pages, notes that step is lent across and files main and \
@@ -232,7 +248,7 @@ fn asked_said(asked: gated::Asked, head: &str, lent_by: Option<&str>) -> Option<
              hasn't moved since, named what moved, so none was evaluated)"
                 .to_owned(),
         ),
-        (gated::Asked::Changed | gated::Asked::Nothing, _) => None,
+        (gated::Asked::Changed, _) | (gated::Asked::Nothing, None) => None,
     }
 }
 

@@ -1,5 +1,20 @@
 //! What a second step lent to a head carries of the lender's `needs`:
-//! which of the files main has moved since the step is lent across.
+//! which of the files main's moves since reach the step is lent
+//! across.
+//!
+//! On 17 December 2026 a head of 136 notes, 29 of them moved by
+//! main, was lent its gate and its step and then refused for want of
+//! a `needs`, which asked at it evaluated the tree for 448 seconds
+//! to name none. So a head lent its second step takes the lender's
+//! `needs` with it where main's moves since the lender's base reach,
+//! of its change's files, only those the step is lent across
+//! ([`beyond`]): its change holds no file the lender's doesn't, so
+//! no VM test moves with it that didn't with the lender's, but one
+//! main has since added or turned to read a file of the change,
+//! which no earlier run names for a head main moved nothing of
+//! either. Where they reach any other file of the change, or code of
+//! a crate it has a file in, `needs` is asked of the head and says
+//! which file (`earlier/reads.rs`).
 
 use super::{LENT, Lent};
 use crate::ready::which;
@@ -12,8 +27,13 @@ use crate::ready::which;
 /// second as that merge, byte for byte; and across a note that is
 /// apart or left out of both. A note git merged is not one: Rust
 /// that takes it in makes it code, which is read only for a note
-/// apart. Where none of `shared` is left, what `lender`'s run named
-/// as moved is the head's to be read (`earlier/reads.rs`).
+/// apart. A page is across by its name alone, which holds while no
+/// machine's build reads one: mycelium's package is built from the
+/// code alone, as `mycelium/nix/checks.nix` asserts. Of two steps
+/// one head lent, the one that leaves the fewest files speaks, each
+/// being a lend that stands. Where none of `shared` is left, what
+/// `lender`'s run named as moved is the head's to be read
+/// (`earlier/reads.rs`).
 pub fn beyond(lender: &str, shared: &[String]) -> Option<Vec<String>> {
     LENT.with_borrow(|kept| {
         let steps = kept

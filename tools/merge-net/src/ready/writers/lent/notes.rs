@@ -132,16 +132,29 @@ pub(super) fn dropped(
 
 /// What a head that keeps its own side of the notes is told where it
 /// has no word of its writer's: `head` is `lender` made again, and how
-/// the word is given.
-pub(super) fn unworded(lender: &str, head: &str, _builds: bool) -> String {
+/// the word is given. Each command is said whole with the word before
+/// it, so the word is given to one ask and vouches for no later head
+/// in the same shell. Where this machine `builds` none of the checks
+/// that read a note, a word lends nothing, so none is asked for: a
+/// session sent to build the crate for one would ask again and be
+/// lent nothing, with no reason said.
+pub(super) fn unworded(lender: &str, head: &str, builds: bool) -> String {
+    let (lender, head) = (short(lender), short(head));
+    let made = format!(
+        "merge-net: {head} is {lender} made again with its own side of the notes kept, and \
+         is lent that head's second step, and its `needs` with it,"
+    );
+    if !builds {
+        return format!(
+            "{made} only where the checks that read its notes are built, and this machine \
+             builds none of them: ask where they are built"
+        );
+    }
     format!(
-        "merge-net: {head} is {} made again with its own side of the notes kept, and is \
-         lent that head's second step, and its `needs` with it, only on its writer's \
-         word of the tests that read the source: run `cargo test --test sources` at it, \
-         then ask again with `{WORD}='N passed; 0 failed'` before `merge-net ready \
-         {head}`, and before `merge-net needs` asked at it",
-        short(lender),
-        head = short(head)
+        "{made} only on its writer's word of the tests that read the source: run `cargo \
+         test --test sources` at it, then ask again as `{WORD}='N passed; 0 failed' \
+         merge-net ready {head}`, whose own `needs` takes the word with it, or as \
+         `{WORD}='N passed; 0 failed' merge-net needs` at it"
     )
 }
 

@@ -28,8 +28,15 @@ impl Pass {
     /// step and not its `needs`: which file main's moves reach that
     /// the step isn't lent across, the first of them and how many
     /// more, so whoever reads a `needs` that evaluates at a head lent
-    /// a step knows which file sent it there.
-    pub fn withheld(&self, head: &str, _by_ready: bool) -> Option<String> {
+    /// a step knows which file sent it there. The file is one main's
+    /// moves reach, not one main moved: the list holds a file of the
+    /// change alone that names a path main took away, and code of a
+    /// crate the change has a file in. It ends on what its asker can
+    /// do: `ready`'s own ask is refused the evaluation, so `needs` is
+    /// asked at the head; any other ask goes on to evaluate, and is
+    /// told to let it, since an ask stopped to be asked again
+    /// evaluates twice.
+    pub fn withheld(&self, head: &str, by_ready: bool) -> Option<String> {
         let Self::Withholds(lender, beyond) = self else {
             return None;
         };
@@ -38,12 +45,19 @@ impl Pass {
             0 => String::new(),
             count => format!(" and {count} more"),
         };
+        let head = short(head);
+        let next = if by_ready {
+            format!(
+                "what moved is evaluated at {head}, which `ready` never starts: ask \
+                 `merge-net needs` at the head, then `ready` again"
+            )
+        } else {
+            format!("this ask evaluates what moved at {head}: let it answer, then ask `ready`")
+        };
         Some(format!(
-            "merge-net: {head} is lent {lender}'s second step and not its `needs`: since that \
-             head's base origin's main has moved {first}{more}, which the step isn't lent \
-             across, so what moved is evaluated at {head}, which `ready` never starts: ask \
-             `merge-net needs` at the head, then `ready` again",
-            head = short(head),
+            "merge-net: {head} is lent {lender}'s second step and not its `needs`: what \
+             origin's main moved since that head's base reaches {first}{more}, which the \
+             step isn't lent across, so {next}",
             lender = short(lender),
             first = ready::plainly(first)
         ))
@@ -52,7 +66,9 @@ impl Pass {
 
 /// What `needs` at `commit` reads of an earlier commit of its change
 /// on `main` ([`read`]), so that a rebased head reads what a run that
-/// passed already named rather than evaluating again.
+/// passed already named rather than evaluating again. It says
+/// nothing: what is withheld is said by `needs`, and only where it
+/// goes on to evaluate or to refuse (`needs.rs`).
 pub fn pass(commit: &str, main: &str) -> Option<Pass> {
     let on_main = |base: &str| {
         crate::gits::git()
@@ -60,12 +76,7 @@ pub fn pass(commit: &str, main: &str) -> Option<Pass> {
             .status()
             .is_ok_and(|status| status.success())
     };
-    let before = judged(commit, main, &on_main).ok()?.before;
-    let read = read(&before)?;
-    if let Some(said) = read.withheld(commit, true) {
-        eprintln!("{said}");
-    }
-    Some(read)
+    read(&judged(commit, main, &on_main).ok()?.before)
 }
 
 /// What `needs` reads for a head judged `before`. The commit whose

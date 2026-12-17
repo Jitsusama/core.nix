@@ -83,16 +83,10 @@
 //! says they were not run, and which run they run in.
 //!
 //! A head lent its second step takes the lender's `needs` with it
-//! where main has moved, of its change's files since the lender's
-//! base, only those the step is lent across ([`beyond`]): its
-//! change holds no file the lender's doesn't, so no VM test moves
-//! with it that didn't with the lender's, but one main has since
-//! added or turned to read a file of the change, which no earlier
-//! run names for a head main moved nothing of either. Where main
-//! moved any other file of the change, or code of a crate it has a
-//! file in, `needs` is asked of the head and says which file. A
-//! head that keeps its own side of the notes is lent neither
-//! without its writer's word, by `needs` as by `ready`.
+//! across what the step is lent across, and no further
+//! (`lent/carried.rs`). A head that keeps its own side of the notes
+//! is lent neither without its writer's word, by `needs` as by
+//! `ready`.
 //!
 //! Not lent: a head whose own lines in a page differ from the earlier
 //! head's finds no second step, since its id is another, and nor
@@ -543,30 +537,29 @@ fn step(
 /// keeps its own side of the notes is lent it only on its writer's
 /// word of the tests that read the source ([`WORD`]), and told so.
 pub fn unnoted(repo: &Path, main: &str, lender: &str, head: &str) -> Option<String> {
-    let base_of = |at: &str| crate::git_at(repo, &["merge-base", main, at]).ok();
-    let (base, branched) = (base_of(lender)?, base_of(head)?);
-    let (_, own) = left_out(repo, (&base, lender), (&branched, head))?;
     let word = std::env::var(WORD).ok().and_then(|said| worded(&said));
     let builds = super::super::merged::builds_here();
-    if own && word.is_none() {
-        eprintln!("{}", unworded(lender, head, builds));
-        return None;
-    }
     let say = |said: String| eprintln!("{said}");
     noted_on(repo, (main, lender, head), (word, builds), say)
 }
 
 /// [`unnoted`], on the writer's `word` and whether this machine
 /// `builds` the checks that read a page, each given as it was read.
+/// A head that keeps its own side of the notes and has no word is
+/// lent nothing and told why through `say` ([`unworded`]).
 fn noted_on(
     repo: &Path,
     (main, lender, head): (&str, &str, &str),
     (word, builds): (Option<String>, bool),
-    _say: impl FnOnce(String),
+    say: impl FnOnce(String),
 ) -> Option<String> {
     let base_of = |at: &str| crate::git_at(repo, &["merge-base", main, at]).ok();
     let (base, branched) = (base_of(lender)?, base_of(head)?);
     let (notes, own) = left_out(repo, (&base, lender), (&branched, head))?;
+    if own && word.is_none() {
+        say(unworded(lender, head, builds));
+        return None;
+    }
     let left = (notes, word.filter(|_| own));
     step(repo, (main, lender, head), left, builds)
 }
