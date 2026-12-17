@@ -10,21 +10,10 @@ import { dropFailedCarries } from "../../../../lib/internal/carry/set-aside.ts";
 import { waitingAlong } from "../../../../lib/internal/carry/waiting-along.ts";
 import { waitingWent } from "../../../../lib/internal/carry/waiting-went.ts";
 import { addWaiting, type WaitingItem } from "../../../../lib/mesh/waiting.ts";
-import {
-	arrived,
-	asked,
-	done,
-	failed,
-	LEFT,
-	OTHER,
-	QUEST,
-	SESSION,
-	saidHome,
-	stampOf,
-	writtenAt,
-} from "./support/failed-carry.ts";
+import * as laid from "./support/failed-carry.ts";
 import { folder, removeAll } from "./support/machines.ts";
 
+const { LEFT, OTHER, QUEST, SESSION } = laid;
 const made: string[] = [];
 afterEach(() => removeAll(made));
 
@@ -41,21 +30,21 @@ const toDo = (id: string, quest = QUEST) => ({
 
 /** The done file a carry of the session from here wrote at `at`, naming `waiting`. */
 function named(workspaces: string, at: number, waiting: unknown): string {
-	return writtenAt(
-		done(workspaces, at),
+	return laid.writtenAt(
+		laid.done(workspaces, at),
 		at,
 		JSON.stringify({
 			session: SESSION,
 			quest: QUEST,
 			cwd: "~",
 			trees: [],
-			at: stampOf(at),
+			at: laid.stampOf(at),
 			waiting,
 		}),
 	);
 }
 
-const went = (workspaces: string) => waitingWent(asked(workspaces));
+const went = (workspaces: string) => waitingWent(laid.asked(workspaces));
 
 describe("what a carry from this machine named of what its session had waiting", () => {
 	// Only the hypha the carry was for is loaded where the session
@@ -126,7 +115,7 @@ describe("what a carry from this machine named of what its session had waiting",
 	it("is nothing once an arrival here since brought it back", () => {
 		const workspaces = folder(made, "workspaces");
 		named(workspaces, LEFT, [toDo("first")]);
-		arrived(workspaces, LEFT + 60_000);
+		laid.arrived(workspaces, LEFT + 60_000);
 
 		expect(went(workspaces)).toBeUndefined();
 	});
@@ -135,7 +124,7 @@ describe("what a carry from this machine named of what its session had waiting",
 	it("is nothing where the word beside its done file says its carry failed", () => {
 		const workspaces = folder(made, "workspaces");
 		named(workspaces, LEFT, [toDo("first")]);
-		failed(workspaces, LEFT);
+		laid.failed(workspaces, LEFT);
 
 		expect(went(workspaces)).toBeUndefined();
 	});
@@ -147,9 +136,9 @@ describe("what a carry from this machine named of what its session had waiting",
 	it("names none of a done file a start here set aside, though its carry then went", () => {
 		const workspaces = folder(made, "workspaces");
 		named(workspaces, LEFT, [toDo("first")]);
-		failed(workspaces, LEFT);
-		dropFailedCarries(asked(workspaces));
-		saidHome(workspaces, LEFT + 90_000, { arriving: true });
+		laid.failed(workspaces, LEFT);
+		dropFailedCarries(laid.asked(workspaces));
+		laid.saidHome(workspaces, LEFT + 90_000, { arriving: true });
 
 		expect(went(workspaces)).toEqual({ at: LEFT, toDos: [] });
 	});

@@ -444,7 +444,7 @@ describe("a carried session's waiting items, where it lands", () => {
 
 		keepArrivedWaiting(handover(named([item("first")]), OTHER), arriving, NOW);
 
-		expect(existsSync(here)).toBe(false);
+		expect(existsSync(here), "no file is written for it").toBe(false);
 		expect(left[0]).toMatch(
 			/0 are kept on kestrel and the keeping stopped \(its done file is of another hypha than the folder it came in\)/,
 		);

@@ -223,7 +223,7 @@ describe("an item that says again one another session raised", () => {
 			NOW,
 		);
 
-		expect(said.written).toBe(true);
+		expect(said.written, said.text).toBe(true);
 		expect(kept()?.raisedAt).toBe(FIRST);
 	});
 
@@ -240,7 +240,7 @@ describe("an item that says again one another session raised", () => {
 			NOW,
 		);
 
-		expect(said.written).toBe(false);
+		expect(said.written, "refused, so nothing is written").toBe(false);
 		expect(said.text).toBe(
 			`Nothing was kept: this machine's file of what ${OTHER} has waiting can't be read now, so the time ${OTHER}:rule-on-it was first raised isn't known. Say it again.`,
 		);
