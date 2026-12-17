@@ -14640,7 +14640,7 @@ impl<S: Store> Shared<S> {
         #[cfg(test)]
         ANSWERED_HERE.set(ANSWERED_HERE.get() + 1);
         match request {
-            Request::Sessions => Ok(Response::Sessions(self.lock().state.sessions())),
+            Request::Sessions => Ok(Response::Sessions(self.sessions_listed())),
             Request::Shown => Ok(Response::Shown(self.shown_beside())),
             Request::Business => Ok(Response::Business(self.business())),
             Request::Rests => Ok(Response::Rests(self.rests())),

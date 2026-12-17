@@ -2062,6 +2062,10 @@ areas sharing one would hide one from a reader:
   cells' forages, the book's word of who started a hold, whether
   this machine holds work and where each session runs are each read
   of the sessions the node holds, with no session copied.
+  `held_shared/uses_said.rs` holds what a list of the sessions says
+  each held session's hold uses, as the kernel counts its scope:
+  laid on the list as it is answered, of this machine's sessions in
+  holds of their own alone, and on no session the node holds.
 - `forages_made.rs`: the cells a node makes for its forages, asked
   for again and again. They are the very cells made before while
   nothing they are made of moved. Each thing they are made of,
