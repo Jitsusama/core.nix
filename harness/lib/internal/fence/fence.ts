@@ -331,7 +331,7 @@ export const NEVER_THROUGH = [
 	"secret-asks",
 	// Joel's refusals of another machine's asks, kept beside the asks: a
 	// fenced command that could write there could lift his no, or hold a
-	// machine to one he never gave (../secrets/room-ask-bounds.ts).
+	// machine to one he never gave (../secrets/machine-ask-bounds.ts).
 	"secret-asks-from",
 	// The agents daemon's socket, which serves every session's row to the
 	// launcher, and whose sprouts the node takes as asked at the surface
