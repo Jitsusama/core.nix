@@ -83,6 +83,14 @@ pub(super) const BACK_WITHOUT: &str = "its session is back and no longer asks th
 /// As `BACK_WITHOUT`, its session asking him something else.
 pub(super) const BACK_ASKING_ELSE: &str = "its session is back and asks something else now";
 
+/// As `BACK_WITHOUT`, where another session began under its
+/// address: its own is not back, so the why says a new one took its
+/// place (`Stood::back_why`; VV0WMB, 2026-12-17).
+pub(super) const NEW_WITHOUT: &str = "a new session took its place and no longer asks that";
+
+/// As `NEW_WITHOUT`, that session asking him something else.
+pub(super) const NEW_ASKING_ELSE: &str = "a new session took its place and asks something else now";
+
 /// Why an answer is let go where it may have gone
 /// (`Stood::may_have_gone`), in place of every other why here: only
 /// what is known, so never that its session began again or that it
