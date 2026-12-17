@@ -78,3 +78,52 @@ fn a_strict_session_is_eased_to_a_machine_of_another_system_that_says_it() {
         "wanted the Mac to take it where it alone is beside"
     );
 }
+
+// A node that can't say its system is a node from before this, and
+// what can't be told can't be judged: the look leaves such a
+// machine out, and where the machine it eases can't say its own it
+// says so once, of that machine, whatever another says.
+#[test]
+fn a_strict_session_is_eased_nowhere_a_system_cant_be_told() {
+    let mut realm = with_a_mac();
+    realm.pop();
+    realm[1].system = None;
+    assert_eq!(
+        why_not(&chosen(&realm, &strict())),
+        "S1: \"tern doesn't say its system, so only the person carries a strict session \
+         there\"",
+        "a machine that holds the fence and can't say its system takes none"
+    );
+    let unsaid = "S1: \"skiff can't say its own system, so only the person carries a \
+                  strict session from it\"";
+    realm[0].system = None;
+    assert_eq!(
+        why_not(&chosen(&realm, &strict())),
+        unsaid,
+        "where neither can say, it is said of the machine eased"
+    );
+    realm[1].system = Some("linux".to_owned());
+    assert_eq!(
+        why_not(&chosen(&realm, &strict())),
+        unsaid,
+        "where this machine can't say its system, none is judged"
+    );
+}
+
+// Only a strict session is held to what each machine says of its
+// system, and one goes within one system as it did.
+#[test]
+fn a_fenced_session_is_eased_to_a_mac_and_a_strict_one_within_its_system() {
+    let mut realm = with_a_mac();
+    assert_eq!(
+        carries(&chosen(&realm, &cell("s2"))),
+        Some(("s2", "tern")),
+        "a fenced session goes to the Mac that holds its fence"
+    );
+    realm.remove(1);
+    assert_eq!(
+        carries(&chosen(&realm, &strict())),
+        Some(("s1", "osprey")),
+        "a strict session goes to the Linux machine beside"
+    );
+}

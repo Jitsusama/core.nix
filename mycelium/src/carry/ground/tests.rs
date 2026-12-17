@@ -72,6 +72,39 @@ fn a_strict_session_is_carried_by_a_node_between_systems_that_each_say_theirs() 
     );
 }
 
+// A node that can't say its system is a node from before this, and
+// what can't be told can't be judged.
+#[test]
+fn a_strict_session_is_carried_by_no_node_where_a_system_cant_be_told() {
+    let strict = Some(Kind::Strict);
+    let linux = Some("linux");
+    assert_eq!(alike(strict, ("skiff", linux), ("osprey", linux)), None);
+    assert_eq!(
+        alike(strict, ("skiff", linux), ("tern", None)).as_deref(),
+        Some("tern doesn't say its system, so only the person carries a strict session there"),
+        "a node too old to say its system can't be judged"
+    );
+    for theirs in [None, linux, Some(MAC)] {
+        assert_eq!(
+            alike(strict, ("skiff", None), ("tern", theirs)).as_deref(),
+            Some(
+                "skiff can't say its own system, so only the person carries a strict \
+                     session from it"
+            ),
+            "where this machine can't say, none is judged, whatever tern says"
+        );
+    }
+    for kind in [None, Some(Kind::None), Some(Kind::Fence)] {
+        for theirs in [None, Some(MAC)] {
+            assert_eq!(
+                alike(kind, ("skiff", linux), ("tern", theirs)),
+                None,
+                "only a strict session is held to what is told, so {kind:?} isn't"
+            );
+        }
+    }
+}
+
 #[test]
 fn a_look_judges_a_fence_as_a_carry_would() {
     for (claimed, shown, judged) in [
