@@ -85,6 +85,7 @@ use crate::store::Store;
 mod acts;
 mod armed;
 mod cordons;
+mod emptied_by;
 mod empties;
 mod fills;
 mod fills_too;
@@ -274,6 +275,9 @@ pub(super) struct Line {
     /// hears looking and that is before its own.
     #[serde(skip_serializing_if = "Option::is_none")]
     yields_to: Option<String>,
+    /// What it read of who empties machines.
+    #[serde(flatten)]
+    to_empty: ToEmpty,
     /// The machines that kept it from acting, unknown still:
     /// [`NAMED_AT_MOST`] of them at the most.
     #[serde(skip_serializing_if = "Vec::is_empty")]
@@ -297,6 +301,22 @@ pub(super) struct Line {
     /// kept in no line.
     #[serde(skip)]
     stays: Vec<String>,
+}
+
+/// What one look read of who empties machines, which is judged
+/// apart from who stops and starts them
+/// ([`facts::JudgedToEmpty`]), as its kept line says it.
+#[derive(Debug, Default, PartialEq, Eq, Serialize)]
+pub(super) struct ToEmpty {
+    /// Whether this node was the one to empty machines.
+    #[serde(skip_serializing_if = "is_none")]
+    empties: bool,
+    /// The machine it stood down to for emptyings.
+    #[serde(
+        rename = "yields_emptying_to",
+        skip_serializing_if = "Option::is_none"
+    )]
+    yields_to: Option<String>,
 }
 
 /// Whether `count` is none of its kind, which a kept line leaves
@@ -372,6 +392,7 @@ impl Looking {
             acts: read.acts,
             listening: read.listens,
             yields_to: read.yields_to,
+            to_empty: ToEmpty::default(),
             unknown,
             unknown_more,
             would: reading.pack.and_then(|pack| pack.would),

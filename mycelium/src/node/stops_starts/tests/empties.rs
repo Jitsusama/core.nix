@@ -613,3 +613,41 @@ async fn a_machine_a_needed_path_stayed_on_is_left_up() {
         "its provider is asked nothing"
     );
 }
+
+// A node that empties a machine it holds no way to stop leaves the
+// stop to the node that does. Its own asking ends as not its to
+// stop, and the machine waits on, cordoned: let go, its cordon
+// came off and it took work again before the other node's look
+// stopped it.
+#[tokio::test]
+async fn a_machine_emptied_that_another_node_stops_waits_cordoned_for_that_stop() {
+    let said = facts::Machine {
+        declared: Some(crate::declared::Declared::default()),
+        ..osprey(Some(0), 0, 0)
+    };
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let skiff = skiff_beside_osprey(dir.path(), &said, "exit 0");
+    let folder = looks(dir.path());
+    let (acting, emptied) = (Acting::default(), Emptied::default());
+    emptied.add("osprey", Instant::now());
+    skiff.demand.cordon("osprey", "emptied in a test");
+    (skiff.clone())
+        .stops_emptied(
+            ("osprey".to_owned(), None),
+            (acting, emptied.clone()),
+            folder.clone(),
+        )
+        .await;
+    let line = only_kept_line(&folder);
+    assert!(
+        line["ended"]["not_ours"].is_string(),
+        "the control: its book holds no make of osprey, so the stop isn't its to ask: {line}"
+    );
+    let may: May = [("osprey".to_owned(), None)].into();
+    assert_eq!(
+        emptied.waiting(&may, Instant::now() + SETTLED_AFTER),
+        ["osprey"],
+        "wanted osprey to wait on for the stop another node asks"
+    );
+    assert!(cordoned(&skiff), "wanted its cordon to stay meanwhile");
+}

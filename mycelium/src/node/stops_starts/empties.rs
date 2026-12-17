@@ -446,6 +446,9 @@ pub(super) struct Hands {
     /// Why it empties nothing though root's file stands, as its log
     /// was last told, so it is told once as that changes.
     untaken: Option<String>,
+    /// How it empties a machine, as root's file said at its last
+    /// look: none where it empties nothing.
+    pub(super) how: Option<With>,
 }
 
 impl Hands {

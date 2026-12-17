@@ -54,6 +54,7 @@ pub use own_node::{Bar, Builds, Count, Counted, OwnNode};
 pub use runs_beside::RunsBeside;
 pub use sources::Sources;
 pub use stopped::Stopped;
+pub use stops_and_starts::JudgedToEmpty;
 pub use stops_and_starts::{HEARD_WITHIN, Judged, Looks, Seen, StopsAndStarts, acts};
 pub use takes::TakesHyph;
 pub use talked::MOST_TALKED;
@@ -594,6 +595,11 @@ pub struct Machine {
         deserialize_with = "made_by::heard"
     )]
     pub made_by: Option<String>,
+    /// The machine whose node it takes as the one that empties it:
+    /// its own node's word alone, none otherwise. No record keeps
+    /// it yet.
+    #[serde(skip)]
+    pub emptied_by: Option<String>,
     /// How much each of its own cells that holds a subject talked
     /// lately, by the address a session is reached at, in capitals:
     /// the count its node orders a subject's fits by
@@ -1182,6 +1188,7 @@ pub fn measure(name: &str, sources: &Sources) -> Machine {
         waited: None,
         // Only a node says it, of the record it reads for itself.
         made_by: None,
+        emptied_by: None,
         talked: None,
         // Only a node says it, of the file it is told of.
         here_mark: None,

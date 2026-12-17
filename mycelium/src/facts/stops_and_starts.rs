@@ -83,6 +83,10 @@ pub struct StopsAndStarts {
     /// node root armed.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub cordons: Vec<String>,
+    /// The machines it asks to empty or is emptying, by name. No
+    /// record keeps it yet.
+    #[serde(skip)]
+    pub empties: Option<Vec<String>>,
 }
 
 impl StopsAndStarts {
@@ -96,7 +100,14 @@ impl StopsAndStarts {
             looked,
             armed: None,
             cordons,
+            empties: None,
         }
+    }
+
+    /// The same word, which says nothing of emptying yet.
+    #[must_use]
+    pub fn emptying(self, _empties: Option<Vec<String>>) -> Self {
+        self
     }
 }
 
@@ -151,6 +162,7 @@ pub(super) fn deserialize<'de, D: serde::Deserializer<'de>>(
         looked,
         armed: armed(&said),
         cordons,
+        empties: None,
     }))
 }
 
@@ -324,6 +336,23 @@ impl Looks {
             yields_to: may_act.or(before).map(|(name, _)| name.clone()),
         }
     }
+
+    /// What the node on `own` reads at `now` of whether it is the
+    /// one to empty machines: not read yet.
+    #[must_use]
+    pub fn judged_to_empty(&self, _own: &str, _now: Instant) -> JudgedToEmpty {
+        todo!()
+    }
+}
+
+/// What a node reads, at one look, of whether it is the one to
+/// empty machines ([`Looks::judged_to_empty`]).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct JudgedToEmpty {
+    /// Whether it is the one to empty machines.
+    pub empties: bool,
+    /// The machine it stands down to for emptyings.
+    pub yields_to: Option<String>,
 }
 
 /// What a node that stops and starts machines reads, at one look,
