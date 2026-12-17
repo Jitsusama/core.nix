@@ -96,7 +96,7 @@ impl<S: Store> End<S> {
     /// the end is one that says its node's going: it runs apart
     /// from the node, asks it, and the far end's hello says it
     /// reads the word.
-    fn says_going(&self) -> Option<Node> {
+    pub(in crate::link) fn says_going(&self) -> Option<Node> {
         let apart = self.housed == Housed::ApartFromItsNode && self.said.away;
         self.away.node().filter(|_| apart)
     }
