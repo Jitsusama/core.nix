@@ -119,7 +119,11 @@
   # `core.lib.piNotes ""` is the text, the standards core keeps for
   # writing to Joel and for what a change is held to, and
   # `core.lib.piNotes own` has that machine's own notes first
-  # (modules/pi/notes.nix). pi reads it at `~/.pi/agent/AGENTS.md`.
+  # (modules/pi/notes.nix). pi reads it at `~/.pi/agent/AGENTS.md`, in
+  # the home of the account that runs it, from whatever that repository
+  # lays it with: core lays it nowhere but in homeModules.pi. Notes
+  # said as `own` end in the Nix store, which every account of the
+  # machine reads, so they hold nothing secret.
   piNotes = import ./modules/pi/notes.nix { inherit (nixpkgs) lib; };
 
   # How a repository built on core gives the machines its provider makes

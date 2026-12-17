@@ -642,6 +642,12 @@ The harness mesh's messages and presence, carried between machines:
   file at `/etc/mycelium/fills`, held and read the same way,
   reads `fills` and then the whole path of the program that
   fills a machine as its link is let in; no file fills nothing.
+  A fourth file at `/etc/mycelium/fills-too`, held the same way,
+  reads `fills-too` and then a machine's name a line: the node
+  fills each as it fills those it may stop, and does nothing
+  else to it. It is never stopped, cordoned, emptied or started
+  by that file's word. No file names none, and so does one not
+  taken, which the log says once.
   Where
   the node is the one to act
   and its watch would empty a machine the arming file names, which
@@ -787,8 +793,10 @@ The harness mesh's messages and presence, carried between machines:
   and the one thing every boot ends in is its link let in
   again. The node whose look is the one to act reads its own
   store, at each look and each reading between two, for the
-  machines the arming file names and the makes of its own book,
-  and for no other, whatever name a link says. A let-in counts
+  machines the arming file names, the makes of its own book and
+  the machines the fourth file names, as that file reads at each
+  look, and for no other, whatever name a link says. A let-in
+  counts
   where the store says a link with that name was let in since
   this node began, by a key or a dial that proved the name: a
   link let in on its hello's word alone runs nothing. The node
@@ -818,7 +826,12 @@ The harness mesh's messages and presence, carried between machines:
   minutes pass; a machine whose node says nothing of what a
   session there would lack is out the whole ten minutes; and
   a machine is filled only where root laid the third
-  file. Known of the start: its
+  file. Known of the fourth file: a name in it hands what the
+  program lays, sign-ins among it, to whatever proves that name
+  at a let-in, so whoever lays the file holds its names to
+  machines that run; and a file taken away and laid again
+  across a look has each machine it names filled once more.
+  Known of the start: its
   watch names no machine to start, so the last stopped is
   started whatever its size; a machine a person stopped by hand
   and means to keep stopped is started all the same while the

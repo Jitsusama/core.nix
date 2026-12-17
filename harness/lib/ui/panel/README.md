@@ -13,7 +13,10 @@ A guard's gate drawn on a screen says its row there the same way,
 so its person may answer it from their list.
 And whose a panel is: it comes down once the call that asked is
 stopped, and an approval stands in its session's list until then,
-for its session to take back (`panel-standing.ts`).
+for its session to take back (`panel-standing.ts`). And what an
+approval leaves behind it: one entry in its session's file as it
+settles, saying which gate, how long it stood and by which road it
+was answered (`panel-answered.ts`).
 
 The panels themselves, and what callers mount them through, are
 `../panel.ts` and `../mount.ts`.

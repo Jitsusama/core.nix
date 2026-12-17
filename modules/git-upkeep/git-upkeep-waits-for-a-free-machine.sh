@@ -67,6 +67,21 @@ asks() {
 	status=0
 	timeout 60 "${a_build_is_on}" "${lock}" >"${here}/said" 2>&1 || status=$?
 }
+# Waits until the machine's own pgrep finds the process numbered $2
+# under the whole name $1, keeping what it last said in `named`: a
+# stand-in bears its name only once it has become the copy, a moment
+# after it is started. It asks every tenth of a second, and gives up
+# after three hundred asks, long enough for a builder under load,
+# leaving whoever asked to say what wasn't found.
+named=
+shows_as() {
+	local name=${1//./\\.}
+	for _ in {1..300}; do
+		named=$(PATH=${PATH}:/usr/bin pgrep -x "${name}" 2>&1) || true
+		[[ $'\n'${named}$'\n' != *$'\n'"$2"$'\n'* ]] || return 0
+		sleep 0.1
+	done
+}
 # Asks the same with nowhere for it to say anything.
 asks_unheard() {
 	rm -f "${here}/pgrep-asked"
@@ -138,6 +153,7 @@ for name in cargo .cargo-wrapped; do
 	cp "${BASH}" "${here}/${name}"
 	"${here}/${name}" -c 'while :; do sleep 1; done' &
 	stands_in=$!
+	shows_as "${name}" "${stands_in}"
 	status=0
 	PATH=${PATH}:/usr/bin UPKEEP_PGREP='' timeout 60 "${a_build_is_on}" "${lock}" >"${here}/said" 2>&1 || status=$?
 	kill "${stands_in}" 2>/dev/null || true
@@ -155,20 +171,15 @@ done
 cp "${BASH}" "${here}/nix"
 "${here}/nix" -c 'while :; do sleep 1; done' &
 stands_in=$!
-named=
-# It is a nix only once it has become the copy, a moment after it is
-# started, so the name is asked for until it shows, five seconds at
-# most.
-for _ in {1..50}; do
-	named=$(PATH=${PATH}:/usr/bin pgrep -x nix) || true
-	[[ $'\n'${named}$'\n' != *$'\n'"${stands_in}"$'\n'* ]] || break
-	sleep 0.1
-done
+shows_as nix "${stands_in}"
 status=0
 roots=$(PATH=${PATH}:/usr/bin pgrep -u 0 -x nix 2>&1) || status=$?
 kill "${stands_in}" 2>/dev/null || true
 wait "${stands_in}" 2>/dev/null || true
-echo "${roots}" >"${here}/said"
+{
+	echo "asked for a nix by its name, looking for ${stands_in}: ${named}"
+	echo "asked for root's nix: ${roots}"
+} >"${here}/said"
 [[ $'\n'${named}$'\n' == *$'\n'"${stands_in}"$'\n'* ]] || fail "the machine's own pgrep didn't find a process named nix by its name"
 [[ ${status} == [01] ]] || fail "the machine's own pgrep ended ${status} asked for root's nix, not 0 or 1"
 account=$(id -u)

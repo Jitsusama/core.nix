@@ -13,6 +13,10 @@ import {
 } from "@earendil-works/pi-coding-agent";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
+	type GuardReport,
+	setGuardReportSink,
+} from "../../../lib/guardian/report.ts";
+import {
 	goAway,
 	resetAway,
 	sawTyping,
@@ -173,6 +177,30 @@ describe("a prompt waited on", () => {
 			said: null,
 		});
 		expect(answerWant(id, { value: "keep" }), "answered once").toBe(false);
+	});
+
+	it("enters an approval picked from away under the list's road", async () => {
+		const entries: GuardReport[] = [];
+		setGuardReportSink((report) => entries.push(report));
+		const answer = promptSingle(ctx, {
+			title: "Run send_message",
+			content,
+			options: CHOICES,
+			want: { kind: "approval", said: "Run send_message", ask: ASK },
+		});
+		vi.advanceTimersByTime(WANT_AFTER_MS);
+
+		answerWant(firstWant(), { value: "back" });
+		await answer;
+		setGuardReportSink(undefined);
+
+		expect(entries).toMatchObject([
+			{
+				kind: "answered",
+				title: "Run send_message",
+				answered: { road: "list", choice: "back" },
+			},
+		]);
 	});
 
 	it("takes words given from away as typed into the option that opens an editor", async () => {

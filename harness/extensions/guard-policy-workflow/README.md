@@ -59,6 +59,11 @@ row can't show all the panel does, a panel longer than a row carries
 or one holding what is said only scrubbed, it offers no choice and
 says to answer in the session's window.
 
+Where pi draws the panel, its answer is counted and not said again,
+since the panel's own record stands in the transcript: one entry in
+the session's file says which gate asked, how long its panel stood
+and how it was answered, and `/guards` counts it.
+
 ## Defaults
 
 The rule behind the defaults is that a guard blocks only where a

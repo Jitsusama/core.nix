@@ -109,7 +109,7 @@ impl<S: Store> Shared<S> {
         let Some(handover) = self
             .scratch
             .as_ref()
-            .map(|scratch| through::handover(scratch, quest, &self.hostname))
+            .map(|scratch| through::handover(scratch, quest, &self.machine))
         else {
             return here;
         };

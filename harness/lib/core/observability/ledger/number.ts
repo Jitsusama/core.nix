@@ -53,7 +53,7 @@ import {
 import { firstGuardsAndViews, firstTables, NUMBERED_AS } from "./shape.ts";
 
 /** What the new file is named after the ledger, until it is put in its place. */
-const NEXT_SUFFIX = ".numbered";
+export const NUMBERED_SUFFIX = ".numbered";
 
 /** Why a run ends where the ledger changed under it. */
 const WRITTEN =
@@ -215,16 +215,23 @@ async function counted(
 	return row ?? {};
 }
 
-/** Throw unless the new file holds as many rows of each kind as the ledger, and sums as it does. */
+/**
+ * Throw unless the new file holds as many rows of each kind as the
+ * ledger, and sums as it does; `pause`'s reason where it ends the
+ * check before it is made.
+ */
 async function agreeWhole(
 	db: Db,
 	numbering: boolean,
-): Promise<Record<string, number>> {
-	await agree(
+	pause: () => Promise<string | undefined>,
+): Promise<Record<string, number> | string> {
+	const paused = await agree(
 		db,
 		numbering ? ROWS.turns : "turns",
 		numbering ? "turns" : ROWS.turns,
+		pause,
 	);
+	if (paused !== undefined) return paused;
 	const was = await counted(db, "old", !numbering);
 	const is = await counted(db, "main", numbering);
 	for (const [what, rows] of Object.entries(was)) {
@@ -317,7 +324,8 @@ async function number(
 		(await indexed(db, NUMBERED_INDEXES, pause)) ??
 		(await since());
 	if (paused !== undefined) return paused;
-	const rows = await agreeWhole(db, true);
+	const rows = await agreeWhole(db, true, pause);
+	if (typeof rows === "string") return rows;
 	// Last, so that what a session wrote there meanwhile, as its own
 	// row is, comes too.
 	for (const table of kept) await copyWhole(db, table);
@@ -381,7 +389,8 @@ async function unnumber(
 		)) ??
 		(await since());
 	if (paused !== undefined) return paused;
-	const written = await agreeWhole(db, false);
+	const written = await agreeWhole(db, false, pause);
+	if (typeof written === "string") return written;
 	for (const table of kept) await copyWhole(db, table);
 	await sessionsCopied(db);
 	await firstGuardsAndViews(db);
@@ -405,7 +414,7 @@ export async function numberLedger(
 	let stood = from;
 	const rebuilt = await rebuildLedger(
 		dbPath,
-		NEXT_SUFFIX,
+		NUMBERED_SUFFIX,
 		options,
 		async (db, pause) => {
 			stood = await shapeOf(db, "old");
