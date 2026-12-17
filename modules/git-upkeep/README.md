@@ -47,7 +47,8 @@ priority. It starts once no call is on and no build is, asking every twenty minu
 until 05:49, asks both again before git starts in each repository, and is stopped an
 hour after it started. A night the bars held is passed by and says so, as is one
 launchd starts over twenty minutes late, which it does at the waking of a Mac that
-slept through 03:09.
+slept through 03:09. One it starts before 03:09:00, as a clock stepped back a second
+can make it, is passed by too, which is a night lost and not yet mended.
 
 ## Reading a Night
 

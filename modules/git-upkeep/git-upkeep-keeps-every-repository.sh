@@ -139,7 +139,9 @@ for number in {1..15000}; do
 done
 "${git}" -C "${template}" add .
 "${git}" -C "${template}" -c maintenance.auto=false -c gc.auto=0 commit -q -m "Fifteen thousand files"
-rm -f "${template}"/file-*
+# find and not rm with their names: fifteen thousand paths are more
+# than a Mac hands one program.
+find "${template}" -maxdepth 1 -name 'file-*' -delete
 cluttered() {
 	mkdir -p "${1%/*}"
 	cp -r "${template}" "$1"
