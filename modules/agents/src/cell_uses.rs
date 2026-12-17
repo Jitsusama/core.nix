@@ -113,6 +113,8 @@ fn read(words: &Words, used: &Use) -> Worded {
         .collect();
     let pending = |rate: &Figure<u64>| matches!(rate, Figure::Pending);
     let waits = pending(&used.read) || pending(&used.written);
+    // What its rates are measured over is said where it says one.
+    let measured = used.cores.said().is_some() || !moved.is_empty();
     let disk = match (moved.is_empty(), waits) {
         (false, _) => Some(moved),
         (true, true) => None,
@@ -130,18 +132,16 @@ fn read(words: &Words, used: &Use) -> Worded {
         let why = used.span.map_or("usesOnce", |_| "usesAnew");
         footprint.word(why).to_owned()
     });
-    // What its rates are measured over, where it says one.
-    let rated = used.cores.said().is_some() || !moved.is_empty();
-    let span = used.span.filter(|_| rated).map(|span| {
+    let span = used.span.filter(|_| measured).map(|span| {
         let seconds = (span.as_millis() + 500) / 1000;
         let count = grouped(spoken, u64::try_from(seconds).unwrap_or(u64::MAX));
         footprint.fill("nodeSpan", &[("count", &count)])
     });
     // Two that say the same words say them once.
-    let mut side = vec![first(&processor), first(&memory)];
-    side.dedup();
+    let mut beside = vec![first(&processor), first(&memory)];
+    beside.dedup();
     Worded {
-        side,
+        side: beside,
         figures: [processor, memory, disk, processes],
         cause,
         processes: counted,
