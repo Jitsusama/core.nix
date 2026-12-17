@@ -238,6 +238,69 @@ async fn a_steer_that_crossed_is_marked_for_the_end_of_the_makers_link_and_told_
     assert_eq!(second, &none_of("WasSteered"), "wanted it told once");
 }
 
+// Which of the person's surfaces asked a steer is proved by the
+// node of the machine it was asked on, and crosses the link with
+// it: the end says the word on, and the mark bears it, so a session
+// on a machine the person's own made reads which surface steered
+// it. Said as `null` it is none, as a mark says none. A word that
+// is no surface is refused in the page's words and lays no mark,
+// since an end says on only a word that is one.
+#[tokio::test]
+async fn a_steer_that_crossed_is_marked_by_the_surface_its_end_says_and_by_no_other_word() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let machine = skiff_worker_machine(dir.path(), &Memory::default());
+    let sha = sum_of(b"carry on");
+    let crossed = |name: &str, surface: &Value| {
+        json!({"SteerCrossed": {"from": "kestrel", "address": "7wrkr1", "name": name,
+                                "sha": sha, "typed": false, "surface": surface}})
+    };
+    let was_steered =
+        |name: &str| json!({"WasSteered": {"address": SESSION.1, "name": name, "sha": sha}});
+    let own = i32::try_from(std::process::id()).expect("a pid");
+    let mut makers = ends_link(&machine, "kestrel");
+    (makers.client, makers.client_started) = (Some(own), Some(4242));
+    let no_surface = [
+        json!(7),
+        json!(["launcher"]),
+        json!(""),
+        json!("Launcher"),
+        json!("the launcher"),
+        json!("a".repeat(33)),
+    ];
+    let surfaces = [json!("launcher"), json!(null)];
+    let said_by = no_surface.iter().chain(&surfaces);
+    let mut asks = Vec::new();
+    for (nth, word) in said_by.clone().enumerate() {
+        let name = format!("{nth}-a.json");
+        let answer = said(&makers, &crossed(&name, word)).await;
+        if surfaces.contains(word) {
+            let marked = json!({"Ok": "SteerCrossed"});
+            assert_eq!(answer, marked, "wanted a steer by {word} marked");
+        } else {
+            let refusal = words::naming(words::SURFACE, 0, "skiff");
+            refused_as(&answer, &refusal, &format!("the surface {word}"));
+        }
+        asks.push(was_steered(&name));
+    }
+    let answers = asked_present(&machine, asks).await;
+    assert_eq!(answers.len(), 8, "wanted each steer answered: {answers:?}");
+    for (word, answer) in said_by.zip(&answers) {
+        if surfaces.contains(word) {
+            assert_eq!(
+                answer.pointer("/Ok/WasSteered/surface"),
+                Some(word),
+                "wanted the mark to bear the surface {word}, as its end said it: {answer}"
+            );
+        } else {
+            assert_eq!(
+                answer,
+                &none_of("WasSteered"),
+                "wanted no mark laid of a steer said crossed by the surface {word}"
+            );
+        }
+    }
+}
+
 /// How many marks a node keeps in all, as the page says.
 const ALL_MOST: usize = 4096;
 

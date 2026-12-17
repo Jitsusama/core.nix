@@ -33,6 +33,15 @@
 # or a key that got out, it is for a source whose every writer's work
 # may run so on this machine. And declare only a source that is
 # fetched with no name or password: the program is given none.
+#
+# What a commit holds is the person's own code only where nobody else
+# pushes to its source. Unsaid, others do (`othersPush`), and the
+# declaration says so of the repository: its node then runs every
+# command at a commit of it as a stranger's, through the words the
+# machine's strict fence declares for one, and refuses it where it
+# declares none, as a node from before the word refuses the whole
+# row. Say `othersPush = false` only of a source the person's own
+# account and sessions alone push to.
 {
   config,
   lib,
@@ -92,6 +101,20 @@ in
                 head of a change a stranger proposes.
               '';
             };
+            othersPush = lib.mkOption {
+              type = lib.types.bool;
+              default = true;
+              description = ''
+                Whether anyone but the person's own account and sessions
+                pushes to the source. Where they do, as when this says
+                nothing, a commit of it holds a stranger's code: this
+                machine runs a command there only through the words its
+                strict fence declares for a stranger's run, and refuses it
+                where it declares none. Say `false` only of a source the
+                person alone writes, whose commits then run as their own
+                code does.
+              '';
+            };
             says = lib.mkOption {
               type = lib.types.str;
               example = "the work this machine builds and tests";
@@ -106,7 +129,8 @@ in
         a run at a commit asks for it by. Any session of the realm may
         have a command run here, strictly fenced, in any commit a source
         named here holds where its `held` says: on its trunk, unless
-        `held` says any branch.
+        `held` says any branch. It runs as a stranger's code unless
+        the repository's `othersPush` says false.
       '';
     };
 
@@ -143,14 +167,20 @@ in
 
     jitsusama.mycelium = {
       laysACommit = program;
-      repositoriesDeclared = lib.mapAttrs (_: repository: {
-        lays = [
-          linked
-          repository.held
-          repository.source
-        ];
-        inherit (repository) says;
-      }) cfg.repositories;
+      # A repository only the person pushes to says no `others_push`,
+      # so a node from before the word still reads its row.
+      repositoriesDeclared = lib.mapAttrs (
+        _: repository:
+        {
+          lays = [
+            linked
+            repository.held
+            repository.source
+          ];
+          inherit (repository) says;
+        }
+        // lib.optionalAttrs repository.othersPush { others_push = true; }
+      ) cfg.repositories;
     };
 
     # Where the declared words find the program.

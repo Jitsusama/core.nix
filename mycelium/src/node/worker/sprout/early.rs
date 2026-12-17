@@ -1,38 +1,35 @@
 //! What a worker socket holds a sprout to before it reads who asks:
-//! its words, the cell its work comes from, the quest it names and
+//! its words, the cell its work comes from, the quest it names, the
+//! id it names for its quest to be made under and
 //! the taints it says its work tolerates. One refused here costs no
 //! reading of a hold, and the node's log says a line of it, since no
 //! line after would.
 
-use super::asked::{STRICT, Sprouting, a_quests_id};
-use crate::sprout::{RefusedAt, keys_refused, origin_cell};
+use super::asked::{Named, STRICT, Sprouting, a_quests_id};
+use crate::sprout::{RefusedAt, keys_refused, made_as, origin_cell};
 
 /// The most bytes of words a sprout takes: a page of what to do, not a
 /// file sent as one.
 const WORDS_MOST: usize = 8192;
 
-/// What a sprout says that its lane is told: its words, the cell its
-/// work comes from and the quest it names.
-type Said<'a> = (String, Option<&'a str>, Option<&'a str>);
+/// What a sprout says that its lane is told: its words, and what it
+/// names beside them ([`Named`]).
+type Said<'a> = (String, Named<'a>);
 
 /// What `asked` says that its lane is told, its words joined and
 /// trimmed, each held to what a sprout may say at a socket of the
-/// node of `realm` on `machine`.
+/// node of the realm and the machine `at` names.
 ///
 /// # Errors
 ///
 /// When it says no words, more than [`WORDS_MOST`] bytes of them, an
 /// asker, a fence other than the strict one, a cell that is none, a
-/// quest that is no id, or more taints or a
-/// longer one than a sprout may name ([`keys_refused`]): in the
-/// words its asker hears, of which the log says its line
-/// ([`RefusedAt::said`]).
-pub(super) fn judged<'a>(
-    asked: &'a Sprouting,
-    realm: &str,
-    machine: &str,
-) -> Result<Said<'a>, String> {
-    read(asked, realm, machine).map_err(|(why, in_its_place)| {
+/// quest that is no id, an id for its quest to be made under that it
+/// may not name ([`made_as`]), or more taints or a longer one than a
+/// sprout may name ([`keys_refused`]): in the words its asker hears,
+/// of which the log says its line ([`RefusedAt::said`]).
+pub(super) fn judged<'a>(asked: &'a Sprouting, at: (&str, &str)) -> Result<Said<'a>, String> {
+    read(asked, at).map_err(|(why, in_its_place)| {
         RefusedAt::Worker.say(in_its_place.unwrap_or(&why));
         why
     })
@@ -43,7 +40,7 @@ pub(super) fn judged<'a>(
 type Refused = (String, Option<&'static str>);
 
 /// As [`judged`] reads it, or what refuses it.
-fn read<'a>(asked: &'a Sprouting, realm: &str, machine: &str) -> Result<Said<'a>, Refused> {
+fn read<'a>(asked: &'a Sprouting, (realm, here): (&str, &str)) -> Result<Said<'a>, Refused> {
     let words = asked.words.join(" ");
     let words = words.trim();
     if words.is_empty() {
@@ -72,7 +69,7 @@ fn read<'a>(asked: &'a Sprouting, realm: &str, machine: &str) -> Result<Said<'a>
     // A word that could loosen a lane is no word a sprout says.
     if asked.fence.as_deref().is_some_and(|fence| fence != STRICT) {
         let other = format!(
-            "{machine} starts a sprout in the strict fence or in its asker's, never a \
+            "{here} starts a sprout in the strict fence or in its asker's, never a \
              looser one, so nothing was started: ask again with --fence strict or without \
              the option"
         );
@@ -84,6 +81,10 @@ fn read<'a>(asked: &'a Sprouting, realm: &str, machine: &str) -> Result<Said<'a>
     let quest = asked.quest.as_deref();
     let quest = quest.map(|quest| a_quests_id(quest, realm)).transpose();
     let quest = quest.map_err(|why| (why, Some(RefusedAt::NO_QUEST)))?;
+    // Laid in the seed its lane is handed, so held as the node's own
+    // socket holds it, and refused in that socket's words.
+    let under = made_as(quest, asked.quest_as.as_deref(), here);
+    let under = under.map_err(|why| (why, Some(RefusedAt::NOT_MADE_AS)))?;
     keys_refused(&asked.tolerates, realm).map_or(Ok(()), |why| Err((why, None)))?;
-    Ok((words.to_owned(), from, quest))
+    Ok((words.to_owned(), (from, quest, under)))
 }

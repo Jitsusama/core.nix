@@ -8,7 +8,7 @@ use super::super::{
     CARRIED_ON_WITHIN, CarryStarts, FailedHere, ForWhom, Shared, Vouched, answered, asks_in,
     carries_whole,
 };
-use super::paced;
+use super::{moved, paced};
 use crate::carry::{ease, easing, through};
 use crate::record::Session;
 use crate::share::exchange::Places;
@@ -241,6 +241,8 @@ impl<S: Store> Shared<S> {
         });
         tokio::task::spawn_blocking(move || {
             let _going = going;
+            let by_when = (ordered.by.as_str(), began);
+            let mut moves = moved::Moves::of(&places, (&quest, &to), &sessions, by_when);
             let mut hands =
                 through::Through::new(socket, (*places).clone(), &quest, CARRIED_ON_WITHIN)
                     .asking(asking)
@@ -262,6 +264,12 @@ impl<S: Store> Shared<S> {
                 &ordered,
                 &mut |line| {
                     heard.hear(line);
+                    moves.heard(line, || {
+                        let now = jiff::Timestamp::now();
+                        let took = now.duration_since(began).unsigned_abs();
+                        let carry = (crate::timings::Act::Carry, quest.as_str());
+                        (heard.clone()).record(carry, (&here, Some(&to)), (now, took))
+                    });
                     let last = crate::carry::failed_at(line);
                     // Where its failure arose is kept as the line
                     // says it, in its own word, never from its prose.
@@ -293,11 +301,11 @@ impl<S: Store> Shared<S> {
             // task, never the node's own thread.
             let now = jiff::Timestamp::now();
             let took = now.duration_since(began).unsigned_abs();
-            timings.keep_today(&heard.record(
-                (crate::timings::Act::Carry, &quest),
-                (&here, Some(&to)),
-                (now, took),
-            ));
+            let carry = (crate::timings::Act::Carry, quest.as_str());
+            moves.ended(
+                &timings,
+                heard.record(carry, (&here, Some(&to)), (now, took)),
+            );
         });
     }
 

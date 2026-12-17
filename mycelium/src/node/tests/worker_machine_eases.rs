@@ -158,7 +158,7 @@ async fn a_machines_look_keeps_a_session_that_claimed_to_orchestrate_a_quest() {
 
 /// Has the kernel of the node at `socket` say it is short of memory,
 /// its processor idle.
-fn short_of_its_memory(socket: &Path) {
+pub(super) fn short_of_its_memory(socket: &Path) {
     let procs = procs_of(socket);
     for (name, avg10) in [("cpu", "0.00"), ("memory", "40.00"), ("io", "1.00")] {
         fs::write(

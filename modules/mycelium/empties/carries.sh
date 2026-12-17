@@ -181,7 +181,7 @@ looks_at() {
 # wasn't laid there or says in a way that doesn't read, stops the
 # run's asking. Any other moved.
 ends_one() {
-	local id=$1 stood=$2 its=$3 said took asked whole scratch kept
+	local id=$1 stood=$2 its=$3 said took asked whole scratch kept ended=""
 	local address=${out_address[$id]} quest=${out_quest[$id]}
 	local began=${out_began[$id]} under=${out_under[$id]} brought=()
 	comes_in "$id"
@@ -264,9 +264,16 @@ ends_one() {
 			;;
 		esac
 		by_file=$((by_file + 1))
+		ended=$(ended_at "$quest" "$id")
 	fi
 	moved=$((moved + 1))
 	say "moved $address to $to in $took s; its arrival's file: $whole"
+	# When the arrival ended is the landing machine's clock and this
+	# line's own time is this machine's, so the two are said and not
+	# taken from one another.
+	if [[ -n "$ended" ]]; then
+		say "$address's arrival ended $ended by its file"
+	fi
 	# What came of its scratch, and each path that stayed on the
 	# machine left with its why, so that whatever stops that machine
 	# reads here what it would take with it. A scratch no file says

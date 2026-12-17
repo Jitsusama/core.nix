@@ -50,8 +50,13 @@ export type ResolveKey = () => Promise<string>;
 export interface GatewayKey {
 	/** The key every provider request uses now, resolving it when due. */
 	current(): Promise<string>;
-	/** Say the gateway refused the key, so the next request resolves again. */
-	refused(): void;
+	/**
+	 * Say the gateway refused `key`, the one a request went with, so
+	 * the next request resolves again. A key no longer held is passed
+	 * over: its refusal says nothing of the one resolved since. None
+	 * named is taken as the one held.
+	 */
+	refused(key?: string): void;
 	/** Whether the key came from the host's environment and never renews. */
 	readonly inherited: boolean;
 }
@@ -210,7 +215,11 @@ function renewingKey(
 			});
 			return pending;
 		},
-		refused() {
+		refused(key) {
+			// A request still out on the key before is refused late: the
+			// gateway never saw the one held, so it stands, and so does
+			// the command that printed it.
+			if (key !== undefined && held !== undefined && key !== held.key) return;
 			refusals += 1;
 			toldRefused?.();
 		},
@@ -299,10 +308,12 @@ export const NO_TOKEN_COMMAND =
  * once. A command that isn't kept and gives no key, told as the
  * host started or told late, tells `gaveNone` the first time, so
  * the host's journal holds that its requests fail, and how the
- * command ended. A refusal says no key, so one that
- * comes late, of a key an earlier command printed, lets the command
- * kept since go too, at the cost of one more run. A command told as
- * the host started is the host's until it restarts, refused or not.
+ * command ended. A refusal that names its key and comes late, of a
+ * key an earlier command printed, never reaches here: the key held
+ * passes it over. One that names no key is taken as the held key's,
+ * and lets the command kept since go, at the cost of one more run.
+ * A command told as the host started is the host's until it
+ * restarts, refused or not.
  */
 function resolverOf(
 	started: ToldCommand,
