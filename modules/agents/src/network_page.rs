@@ -221,15 +221,29 @@ impl<'s, 'a> Page<'s, 'a> {
         // mark in one's place, and a collection that read no day says
         // none whatever figures it holds, as the spans under it.
         let sum = sum.filter(|_| seen == SpendSeen::Read);
-        let side = match sum.map(|sum| (sum.amount(), sum.whole())) {
-            Some((Some(spent), _)) => {
-                vec![said(self.spoken.say("agents/today", &[("spent", &spent)]))]
+        let spoken = self.spoken;
+        let no_reading = || spoken.word("agents:spend/noReading");
+        // A mark says why in the part's drawer, as the spans under it.
+        let (side, why) = match sum.map(|sum| (sum.amount(), sum.whole(), sum.why(spoken))) {
+            Some((Some(spent), ..)) => {
+                let today = spoken.say("agents/today", &[("spent", &spent)]);
+                (vec![said(today)], None)
             }
             // Short of a cell, with no amount to say as a floor.
-            Some((None, false)) => page::unspent(self.spoken, SpendSeen::Unread),
-            _ => page::unspent(self.spoken, seen),
+            Some((None, false, why)) => {
+                let side = page::unspent(spoken, SpendSeen::Unread);
+                (side, Some(why.unwrap_or_else(no_reading)))
+            }
+            _ => {
+                let why = (seen == SpendSeen::Unread).then(no_reading);
+                (page::unspent(spoken, seen), why)
+            }
         };
-        self.part("spend").side(side)
+        let part = self.part("spend").side(side);
+        match why {
+            Some(why) => part.caused(&why),
+            None => part,
+        }
     }
 
     /// Spend's figures: its costliest cells, each by what it spent today.
@@ -443,6 +457,19 @@ mod tests {
         &found.unwrap_or_else(|| panic!("the page holds {key}"))["side"]
     }
 
+    /// What the drawer of the row `id` of `place` says first, where an
+    /// act of its opens it.
+    fn cause(place: &Made, id: &str) -> Option<String> {
+        let key = format!(
+            "row:{}:{id}",
+            place.rows[0]["place"].as_str().unwrap_or_default()
+        );
+        let row = place.rows.iter().find(|row| row["key"] == key.as_str())?;
+        let opens = row["acts"].as_array().and_then(|acts| acts.last()) == Some(&page::peek());
+        let said = row["drawer"]["facts"][0]["said"].as_str();
+        said.filter(|_| opens).map(str::to_owned)
+    }
+
     // A day's sum and the spans under it read how the collection
     // stands by one rule.
     #[test]
@@ -458,6 +485,12 @@ mod tests {
             json!([[{"said": "\u{2026}"}], [{"said": "\u{2026}"}]]),
             "a collection that read no day says each unread, whatever figures it holds"
         );
+        assert_eq!(
+            cause(&spent, "spend").as_deref(),
+            Some("the spend watch has no reading now"),
+            "and the part says why, a peek away, as each span under it does"
+        );
+        crate::contract::marks_caused(&spent.rows);
         let bookless = Survey {
             spans: spend_spans::Book::bare(None),
             ..read.survey()
@@ -599,6 +632,7 @@ mod tests {
             let acts = row["acts"].as_array().expect("its acts");
             assert_eq!(acts.last(), Some(&page::peek()), "and {id} opens it");
         }
+        crate::contract::marks_caused(&made.rows);
     }
 
     // A network's Health judges the node's list of sessions, as Health's
@@ -638,6 +672,33 @@ mod tests {
             "the sessions' list not counted read, what the network names is not ruled \
              out stuck; counted read, it names a receptor and no cell, so none is. What \
              counts it read through a node away is surveyed.rs's to hold"
+        );
+    }
+
+    // The node's silence of its machines is said, and ahead of its
+    // cells' watch's where both are so: the first leaves more unruled.
+    #[test]
+    fn a_health_that_waits_on_the_nodes_machines_says_so_ahead_of_its_cells_watch() {
+        let read = Read::new();
+        let health = |cells_read: bool| {
+            let signs = crate::health::Signs {
+                cells_read,
+                ..Default::default()
+            };
+            let survey = Survey {
+                machines: Vec::new(),
+                signs: &signs,
+                ..read.survey()
+            };
+            let charts = place(&survey, "repo.charts").expect("charts is listed");
+            crate::contract::marks_caused(&charts.rows);
+            cause(&charts, "health")
+        };
+        let no_machine = Some("the node has said no machine yet".to_owned());
+        assert_eq!(
+            [health(true), health(false)],
+            [no_machine.clone(), no_machine],
+            "it says the node has said no machine, whether or not its cells are listed"
         );
     }
 
@@ -687,6 +748,7 @@ mod tests {
             &json!([{"said": "\u{2026}"}]),
             "with spend-watch unread what its cells spent is unread, never none"
         );
+        crate::contract::marks_caused(&charts.rows);
         let shared = Survey {
             spend_seen: SpendSeen::Hidden,
             ..read.survey()

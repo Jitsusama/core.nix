@@ -254,10 +254,13 @@ impl<'a> Page<'_, 'a> {
     }
 
     /// Why a span the watch gives no words of waits: the watch has no
-    /// reading that may be shown, or its reading doesn't name the cell.
+    /// reading that may be shown, or its reading says no such figure of
+    /// the cell, which is all that can be told of one it names for
+    /// another span, one it leaves out and one whose logs it wasn't
+    /// brought.
     fn unspent(&self) -> String {
         let read = cell_spend::read(self.realm.inputs).is_some();
-        let why = if read { "cellUnnamed" } else { "noReading" };
+        let why = if read { "spanUnsaid" } else { "noReading" };
         self.words().spend.word(why).to_owned()
     }
 
@@ -610,7 +613,15 @@ impl<'a> Page<'_, 'a> {
         if side.is_empty() {
             side.push(json!({"said": words.agents.word("none")}));
         }
-        let mut rows = vec![self.part(PART, PART, side)];
+        let mut part = self.part(PART, PART, side);
+        // None known and one that may be is a mark, which says why.
+        if led.cells.is_empty() && led.short {
+            let name = part["name"].clone();
+            let why = words.cells.word("startedUnread");
+            part["drawer"] = json!({"title": name, "facts": [{"name": name, "said": why}]});
+            part["acts"] = json!([{"key": "verb:more", "step": "rows"}, page::peek()]);
+        }
+        let mut rows = vec![part];
         if !with.is_empty() {
             rows.push(json!({
                 "key": self.key("heading:talks"),
@@ -812,8 +823,15 @@ impl<'a> Page<'_, 'a> {
         });
         let figure = |id: &str, word: &str, says: Says| self.figure(Some(PART), id, word, says);
         let mut part = self.part(PART, PART, side);
-        // The part says the mark its Today does, and why with it.
-        if let Says::Waits(cause) = &today {
+        // The part says the mark its Today does, and why with it: what
+        // it waits on, or that a floor of nothing leaves out what an
+        // earlier id spent.
+        let cause = match &today {
+            Says::Waits(cause) => Some(cause.clone()),
+            Says::Floor(said) if said.is_empty() => Some(words.places.word(cell_spend::EARLIER)),
+            _ => None,
+        };
+        if let Some(cause) = cause {
             let name = part["name"].clone();
             part["drawer"] = json!({"title": name, "facts": [{"name": name, "said": cause}]});
             part["acts"] = json!([{"key": "verb:more", "step": "rows"}, page::peek()]);

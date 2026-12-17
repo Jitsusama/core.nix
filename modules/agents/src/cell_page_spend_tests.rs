@@ -412,6 +412,19 @@ fn a_floor_of_nothing_is_unread_and_an_id_of_its_quests_own_day_says_each_whole(
         "a Today that is a floor of nothing is unread on the row and the figure, and no \
          amount on its row in a list or in its drawer"
     );
+    let part = page(&under, "REEF02")("spend");
+    assert_eq!(
+        (
+            &part["drawer"]["facts"][0]["said"],
+            part["acts"].as_array().and_then(|acts| acts.last())
+        ),
+        (
+            &json!(WHY),
+            Some(&json!({"key": "verb:details", "step": "drawer"}))
+        ),
+        "and the part over it says why, a peek away, as its Today does"
+    );
+    contract::page_caused(&under, "cell/REEF02");
     let hour = page(&under, "REEF02")("spend:hour");
     assert_eq!(
         (
@@ -620,6 +633,43 @@ fn each_mark_of_a_cells_page_says_what_it_waits_on_in_its_drawer() {
         said("its machine's node was asked a moment ago, and its answer follows"),
         "a figure of what it uses says what its part's drawer does"
     );
+    // The rule itself, of every part and figure of each page as made.
+    for (inputs, cell) in [
+        (&stuck, "NETS01"),
+        (&runless, "TIDE01"),
+        (&held, "TIDE01"),
+        (&silent, "TIDE01"),
+    ] {
+        contract::page_caused(inputs, &format!("cell/{cell}"));
+    }
+}
+
+// One of the live cells may be one more a cell started, where its
+// record names its starter in no word read: a cell that started none
+// known says the mark for how many, and said nothing of why.
+#[test]
+fn a_cell_that_may_have_started_one_more_says_why_it_counts_none() {
+    let said = |said: &str| Some(said.to_owned());
+    let unnamed = contract::inputs_but(|realm| {
+        realm["session"]["s-tide01"]["started_by"] = json!(7);
+        realm["session"]["s-tide01"]["asked_by"] = Value::Null;
+    });
+    let cells = ["NETS01", "REEF02"];
+    let started = cells.map(|cell| {
+        let part = page(&unnamed, cell)("cells");
+        part["drawer"]["facts"][0]["said"]
+            .as_str()
+            .map(str::to_owned)
+    });
+    let may_be = "a live cell's record names who started it in a word that isn't read here, so \
+                  it may be one of these";
+    assert!(
+        started.contains(&said(may_be)),
+        "a cell that started none known says one may be, and why: {started:?}"
+    );
+    for cell in cells {
+        contract::page_caused(&unnamed, &format!("cell/{cell}"));
+    }
 }
 
 /// What `cell`'s drawer says rebuilding its context cost, then what
@@ -672,11 +722,8 @@ fn a_cells_page_and_its_drawer_say_one_reading_of_what_rebuilding_cost() {
     );
     assert_eq!(
         why(&inputs, "NETS01"),
-        json!(
-            "the spend watch's reading doesn't name this cell, as of one that spent \
-             nothing or whose logs it wasn't brought"
-        ),
-        "a mark of a day the watch read says its reading doesn't name the cell"
+        json!("the spend watch's reading says no such figure of this cell"),
+        "a mark of a day the watch read says its reading gives no such figure of the cell"
     );
     let spanless = contract::inputs_but(|realm| realm["spend"]["sessionsOver"] = Value::Null);
     let held = contract::inputs_but(|realm| {

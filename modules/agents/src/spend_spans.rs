@@ -39,7 +39,7 @@
 use std::collections::HashSet;
 
 use ready_rows::money::{dollars, maybe_about};
-use serde_json::json;
+use serde_json::{Value, json};
 
 use crate::cell_spend::{self, Untrusted};
 use crate::page::{self, Row};
@@ -203,7 +203,12 @@ pub fn rows(survey: &Survey, place: &str, cells: &[&Cell], seen: SpendSeen) -> V
         };
         // A figure short of a cell is else a dead end: its drawer says
         // what stands between it and the whole.
-        let mut acts = vec![json!({"key": "verb:copy", "copy": said})];
+        // A mark copies nothing: its one act opens why.
+        let copy = json!({"key": "verb:copy", "copy": said});
+        let mut acts: Vec<Value> = Some(copy)
+            .filter(|_| said != spoken.unread())
+            .into_iter()
+            .collect();
         let drawer = why.map(|why| {
             acts.push(page::peek());
             json!({"title": name, "facts": [{"name": name, "said": why}]})

@@ -49,7 +49,8 @@ pub fn a_day(machine: &Value) -> Option<u64> {
 /// Why Traffic says no figure of `machine` (`a_day` is none), as the
 /// word of `agents:footprint` that says it: its node doesn't reach it,
 /// says no count of what it carried, says it up under the day a rate
-/// is said by, or says no boot that can be read.
+/// is said by, says no boot that can be read, or its record's own
+/// time doesn't say how long it has been up.
 #[must_use]
 pub fn why(machine: &Value) -> &'static str {
     let booted = &machine["booted"];
@@ -57,13 +58,30 @@ pub fn why(machine: &Value) -> &'static str {
     let at = booted["at"].as_str().map(Value::from);
     let at = at.and_then(|at| clock::ms_of(&at));
     let up = at.and_then(|at| survey::measured(machine)?.checked_sub(at));
-    match up {
+    match (at, up) {
         _ if !survey::reached(machine) => "unreached",
         _ if !counted => "trafficUncounted",
-        Some(up) if (0..UP_LEAST_MS).contains(&up) => "trafficYoung",
+        (None, _) => "bootUnread",
+        (_, Some(up)) if (0..UP_LEAST_MS).contains(&up) => "trafficYoung",
         // Counts past what a sum holds are no count to say.
-        Some(up) if up >= UP_LEAST_MS => "trafficUncounted",
-        _ => "bootUnread",
+        (_, Some(up)) if up >= UP_LEAST_MS => "trafficUncounted",
+        // A record with no time of its own, or one from before the
+        // boot it says: the boot is read, and how long ago isn't.
+        _ => "measureUnsaid",
+    }
+}
+
+/// Why Up Since says no time of `machine` (`booted` is none), as the
+/// word of `agents:footprint` that says it: its node doesn't reach it,
+/// says no boot that can be read, or says one after its record's own
+/// time.
+#[must_use]
+pub fn unbooted(machine: &Value) -> &'static str {
+    let at = machine["booted"]["at"].as_str().map(Value::from);
+    match at.and_then(|at| clock::ms_of(&at)) {
+        _ if !survey::reached(machine) => "unreached",
+        None => "bootUnread",
+        Some(_) => "measureUnsaid",
     }
 }
 
@@ -225,7 +243,7 @@ mod tests {
 
     #[test]
     fn a_machine_with_no_days_traffic_says_which_word_it_waits_on() {
-        let cases: [(&str, Change); 6] = [
+        let cases: [(&str, Change); 7] = [
             ("unreached", |machine| {
                 machine["state"] = json!("unreachable");
             }),
@@ -241,8 +259,11 @@ mod tests {
             ("bootUnread", |machine| {
                 machine["booted"]["at"] = json!("lately");
             }),
-            ("bootUnread", |machine| {
+            ("measureUnsaid", |machine| {
                 machine["booted"]["at"] = json!("2026-12-15T12:00:00Z");
+            }),
+            ("measureUnsaid", |machine| {
+                machine["measured_at"] = Value::Null;
             }),
         ];
         for (word, change) in cases {

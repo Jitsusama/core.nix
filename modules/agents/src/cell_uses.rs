@@ -17,7 +17,7 @@ use serde_json::{Value, json};
 use crate::realm::{Cell, Realm};
 use crate::row::Words;
 use crate::spoken::Spoken;
-use crate::uses::{Absent, Figure, Unread, Use, Uses};
+use crate::uses::{Absent, Failed, Figure, Unread, Use, Uses};
 
 /// The figures a cell's page says of it, by the id of each.
 pub const FIGURES: [&str; 4] = ["processor", "memory", "disk", "processes"];
@@ -67,14 +67,15 @@ pub fn worded(realm: &Realm, cell: &Cell) -> Worded {
                 Unread::Far => "usesFar",
                 Unread::Asked => "usesAsked",
                 Unread::Unnamed => "usesUnnamed",
-                Unread::Unanswered => "usesUnanswered",
+                Unread::Failed(Failed::Unreached) => "usesUnreached",
+                Unread::Failed(Failed::Silent) => "usesSilent",
+                Unread::Failed(Failed::Misshapen) => "usesMisshapen",
                 Unread::Older => "usesOlder",
                 Unread::Misread => "usesMisread",
             })),
             ..Worded::default()
         },
-        // The node's own words, which open with the machine's name,
-        // or the reader's of why this machine's node gave no list.
+        // The node's own words, which open with the machine's name.
         Uses::Refused(why) => Worded {
             side: vec![words.places.unread()],
             cause: Some(why),
@@ -401,8 +402,9 @@ mod tests {
         let far = "its machine's node is asked only while its page is open";
         let awaited = "its machine's node was asked a moment ago, and its answer follows";
         let unnamed = "its machine's node lists no such session yet, as of one begun since";
-        let unanswered = "its machine's node gave no answer when last asked";
-        let unreached = "the node didn't answer in time";
+        let unreached = "this machine's node couldn't be reached when last asked";
+        let late = "this machine's node didn't answer in time when last asked";
+        let misshapen = "the last ask's answer came in a shape that isn't read here";
         let older = "its machine's node says no cell's, as one from before it counted them does";
         let misread = "its machine's node says it in a shape that isn't read here";
         // Held here, with a node that has said nothing at all yet.
@@ -429,23 +431,32 @@ mod tests {
         refused.measured.uses.asked(&shown, Instant::now(), pace);
         let answer = crate::uses_far::answer(&machine, &asked, Some(&reply), Instant::now());
         refused.measured.uses.hear(answer);
-        // Held here, by a node that gave no answer, with and without
-        // the reader's why.
+        // Held here, by a node whose last ask brought no list.
         let held_here = || but(&json!({"held": "h-tide01", "here": true}), 0);
-        let unheard = |why: Option<&str>| {
+        let unheard = |failed: Failed| {
             let mut inputs = held_here();
             let mut answer = crate::uses::Answer::of(None, Instant::now());
-            answer.refused = why.map(str::to_owned);
+            answer.failed = Some(failed);
             inputs.measured.uses.hear(answer);
             inputs
         };
+        // Held elsewhere and asked of, as its machine's node answers of
+        // another cell there.
+        let mut other = but(&json!({"held": "h-tide01"}), 0);
+        other.measured.uses.asked(&shown, Instant::now(), pace);
+        let reply = json!({"Ok": {"Uses": {"s-elsewhere": null}}});
+        let of_other = ["s-elsewhere".to_owned()];
+        let answer = crate::uses_far::answer(&machine, &of_other, Some(&reply), Instant::now());
+        other.measured.uses.hear(answer);
         let cases = vec![
             (but(&json!({"held": "h-tide01"}), 0), far),
             (refused, refusal.as_str()),
             (silent, awaited),
             (held_here(), unnamed),
-            (unheard(None), unanswered),
-            (unheard(Some(unreached)), unreached),
+            (other, awaited),
+            (unheard(Failed::Unreached), unreached),
+            (unheard(Failed::Silent), late),
+            (unheard(Failed::Misshapen), misshapen),
             (here_but(bare), older),
             (
                 here_but(|answer| answer["s-tide01"] = json!({"at": 5})),

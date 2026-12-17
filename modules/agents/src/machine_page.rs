@@ -286,6 +286,19 @@ impl<'s, 'a> Page<'s, 'a> {
         said
     }
 
+    /// The word for why its rent says the unread mark, where it does
+    /// (`rent_said`, `Rented::an_hour`): the node and rent disagree on
+    /// whether it runs, rent lists a rate too small to say, or rent
+    /// says nothing of a lent machine.
+    fn rent_waits(&self) -> &'static str {
+        let runs = rent::node_runs(self.survey, self.machine);
+        match self.rent() {
+            Some(rent) if rent.withheld(runs) => "agents:spend/rentWithheld",
+            Some(rent) if rent.unsaid() => "agents:spend/rentSmall",
+            _ => "agents:spend/rentUnsaid",
+        }
+    }
+
     /// Whether rent counted `span` short of some of its minutes, so
     /// what this machine cost over it is said as a floor.
     fn short(&self, span: &str) -> bool {
@@ -314,8 +327,13 @@ impl<'s, 'a> Page<'s, 'a> {
             page::moment(&self.place, id, &name("rented-since"), &since)
                 .under(&ready::key(&self.place, "spend"))
         });
+        // A rate that says the mark says why, and copies nothing.
+        let rate = rent.an_hour(spoken, runs).map(|rate| {
+            let waits = rent.marked(runs).then(|| self.rent_waits().to_owned());
+            self.read_or("spend", "rent", &name("rent"), waits.map_or(Ok(rate), Err))
+        });
         let figures = [
-            figure("rent", rent.an_hour(spoken, runs)),
+            rate,
             // Why its rate wears a plus, where spend-watch marks it and
             // the rate is said, or is too small to say, where the note
             // is all that says why: one withheld wears none to explain.
@@ -369,11 +387,12 @@ impl<'s, 'a> Page<'s, 'a> {
         };
         let unread = spoken.unread();
         let marks = |side: &[Value]| side.iter().all(|item| item["said"] == unread.as_str());
-        // Why each mark waits, for the part's drawer: rent unread of a
-        // lent machine, then what stands between its cells and a sum.
+        // Why each mark waits, for the part's drawer: rent's, alone or
+        // beside a day that is said, then what stands between its
+        // cells and a sum.
         let no_reading = || spoken.word("agents:spend/noReading");
-        let rent =
-            (!side.is_empty() && marks(&side)).then(|| spoken.word("agents:spend/rentUnsaid"));
+        let marked = side.iter().any(|item| item["said"] == unread.as_str());
+        let rent = marked.then(|| spoken.word(self.rent_waits()));
         let short = || match seen {
             SpendSeen::Read => spend_spans::summed(&self.survey.spans, &self.cells, "today")
                 .and_then(|sum| sum.why(spoken))
@@ -559,7 +578,7 @@ impl<'s, 'a> Page<'s, 'a> {
                 page::moment(&self.place, "footprint:up-since", &name("up-since"), &time)
                     .under(&ready::key(&self.place, PART))
             }
-            None => figure("up-since", "up-since", Err(unreached("bootUnread"))),
+            None => figure("up-since", "up-since", Err(traffic::unbooted(machine))),
         });
         rows
     }
@@ -1270,6 +1289,14 @@ mod tests {
             json!({"said": "\u{2026}", "keep": 3}),
             "a lent machine listed at nothing sayable is unread, never none"
         );
+        let small = "the spend watch lists a rate too small to say, of a machine that costs \
+                     something";
+        assert_eq!(
+            [why(&made, "spend:rent"), drawn(&made, "spend")],
+            [Some(small), Some(small)],
+            "its rate says why and copies no mark, and the part over it says the same"
+        );
+        crate::contract::marks_caused(&made.rows);
         let said = |made: &Made| -> Vec<(String, Value)> {
             let said = |(id, row): (&str, &Value)| (id.to_owned(), row["side"][0]["said"].clone());
             rent_rows(made).into_iter().map(said).collect()
@@ -1301,11 +1328,20 @@ mod tests {
             rent: Rent::read(Some(&spend), NOW),
             ..read.survey()
         };
+        let withheld = place(&survey, "heron").expect("heron is listed");
         assert_eq!(
-            row(&place(&survey, "heron").expect("heron is listed"), "spend")["side"][0],
+            row(&withheld, "spend")["side"][0],
             json!({"said": "\u{2026}", "keep": 3}),
             "a rate withheld with no day to say is the part unread, kept as any is"
         );
+        let disagree = "its node and the spend watch disagree on whether it runs, so no rate \
+                        is said of it";
+        assert_eq!(
+            [why(&withheld, "spend:rent"), drawn(&withheld, "spend")],
+            [Some(disagree), Some(disagree)],
+            "and says the node and rent disagree, never that rent lists nothing of it"
+        );
+        crate::contract::marks_caused(&withheld.rows);
     }
 
     /// Skiff is out of reach and stopped by rent's word, so no running
@@ -1321,6 +1357,8 @@ mod tests {
                 ..read.survey()
             };
             let made = place(&survey, "skiff").expect("skiff is listed");
+            // A mark beside a day that is said says why all the same.
+            crate::contract::marks_caused(&made.rows);
             let ids = rent_rows(&made).into_iter().map(|(id, _)| id.to_owned());
             (ids.collect(), row(&made, "spend")["side"][0].clone())
         };
@@ -1514,6 +1552,14 @@ mod tests {
         said.filter(|_| marks && opens)
     }
 
+    /// What the drawer of the row `id` of `made` says first, where an
+    /// act of its opens it.
+    fn drawn<'a>(made: &'a Made, id: &str) -> Option<&'a str> {
+        let row = row(made, id);
+        let opens = row["acts"].as_array().and_then(|acts| acts.last()) == Some(&page::peek());
+        row["drawer"]["facts"][0]["said"].as_str().filter(|_| opens)
+    }
+
     #[test]
     fn each_mark_of_a_machines_page_says_what_it_waits_on() {
         let read = Read::new();
@@ -1574,7 +1620,12 @@ mod tests {
         assert_eq!(
             said(&young, &["footprint:slice", "footprint:traffic"]),
             [
-                Some("it is read while a place shows it, and a rate takes two readings".to_owned()),
+                Some(
+                    "its reader has said none yet: it reads while a place shows it, a rate \
+                     takes two readings, and a machine that keeps no such slice has none to \
+                     read"
+                        .to_owned()
+                ),
                 Some("it has been up under a day, and traffic is said as a day's".to_owned()),
             ],
             "this machine's slice waits on its own reader, and a day's traffic on a day up"
@@ -1586,6 +1637,10 @@ mod tests {
             Some("the node keeps no moment of the refusal"),
             "a refusal with no moment kept says so"
         );
+        // The rule itself, of every part and figure of each page.
+        for made in [&bare, &lost, &young, &untimed] {
+            crate::contract::marks_caused(&made.rows);
+        }
     }
 
     #[test]
@@ -1593,6 +1648,7 @@ mod tests {
         let read = Read::new();
         let cause = |survey: &Survey, machine: &str| {
             let made = place(survey, machine).expect("the machine is listed");
+            crate::contract::marks_caused(&made.rows);
             let row = row(&made, "spend");
             let opens = row["acts"].as_array().and_then(|acts| acts.last()) == Some(&page::peek());
             assert!(opens, "{machine}'s AI Spend opens why it says a mark");

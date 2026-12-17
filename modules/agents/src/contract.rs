@@ -212,6 +212,7 @@ pub fn uses(realm: &Value) -> uses::Told {
             heard: Instant::now(),
             said: Some(said.collect()),
             refused: None,
+            failed: None,
         });
     }
     told
@@ -314,36 +315,60 @@ fn sound(place: &str, written: &BTreeMap<String, Value>) {
                     .is_some_and(|mark| !mark.is_empty()),
             "{key} is a part with no mark"
         );
-        // A part or a figure of a cell's, a network's or a machine's
-        // page never says the unread mark alone: its drawer says what
-        // it waits on, and an act of its opens that.
-        let row = &record["row"];
-        let paged = ["cell/", "network/", "machine/"]
-            .iter()
-            .any(|page| place.starts_with(page));
-        let marks = |item: &Value| {
-            item["said"]
-                .as_str()
-                .is_some_and(|said| said.contains('\u{2026}'))
-        };
-        let waits = row["side"].as_array().into_iter().flatten().any(marks);
-        if paged && waits && (part || row["kind"] == "figure") {
-            let why = row["drawer"]["facts"][0]["said"].as_str();
-            assert!(
-                why.is_some_and(|why| !why.is_empty() && !why.contains('\u{2026}')),
-                "{key} says the unread mark with no cause in its drawer"
-            );
-            let acts = row["acts"].as_array().into_iter().flatten();
-            assert!(
-                acts.into_iter().any(|act| act["step"] == "drawer"),
-                "{key} says the unread mark, and no act of its opens why"
-            );
-        }
         if let Some(order) = record["row"]["order"].as_i64() {
             let before = orders.insert(order, key);
             assert_eq!(before, None, "{key} shares its order in {place}");
         }
     }
+    let paged = ["cell/", "network/", "machine/"]
+        .iter()
+        .any(|page| place.starts_with(page));
+    if paged {
+        marks_caused(written.values().map(|record| &record["row"]));
+    }
+}
+
+/// Fails unless each part and figure among `rows` that says the unread
+/// mark says what it waits on in a fact of its drawer under the row's
+/// own name, opens that by an act and copies no mark: the rule of a
+/// cell's, a network's and a machine's page. It is asked of the rows
+/// the contract writes and, by each page's own cases, of the rows made
+/// of a watch on hold, a silent node and the like, which no written
+/// page holds.
+pub(crate) fn marks_caused<'a>(rows: impl IntoIterator<Item = &'a Value>) {
+    let marks = |said: &Value| said.as_str().is_some_and(|said| said.contains('\u{2026}'));
+    for row in rows {
+        if row["kind"] != "part" && row["kind"] != "figure" {
+            continue;
+        }
+        let key = &row["key"];
+        let acts = || row["acts"].as_array().into_iter().flatten();
+        assert!(
+            !acts().any(|act| act["copy"] == "\u{2026}"),
+            "{key} copies the unread mark"
+        );
+        let side = row["side"].as_array().into_iter().flatten();
+        if !side.into_iter().any(|item| marks(&item["said"])) {
+            continue;
+        }
+        let facts = row["drawer"]["facts"].as_array().into_iter().flatten();
+        let why = facts.into_iter().find(|fact| fact["name"] == row["name"]);
+        let why = why.and_then(|fact| fact["said"].as_str());
+        assert!(
+            why.is_some_and(|why| !why.is_empty() && !why.contains('\u{2026}')),
+            "{key} says the unread mark with no cause under its own name in its drawer"
+        );
+        assert!(
+            acts().any(|act| act["step"] == "drawer"),
+            "{key} says the unread mark, and no act of its opens why"
+        );
+    }
+}
+
+/// The same of the whole page at `place` as made of `inputs`.
+pub(crate) fn page_caused(inputs: &Inputs, place: &str) {
+    let page = made_of(inputs, place, &[]);
+    marks_caused(page.values().map(|record| &record["row"]));
 }
 
 /// Fails, saying which records differ and how, unless the daemon makes

@@ -741,10 +741,12 @@ are rows under it by `parent`, each with a steady id; then the names as
 A figure with no source yet is served with the side "…", so its row holds
 its place until the source lands. The mark never stands alone: its row
 holds a `drawer` under its own name, `{"title", "facts": [{"name",
-"said"}]}`, whose one fact says what the figure waits on in words (which
-source, and how far it is read), and its act is the peek that opens it,
-since a mark copies nothing. A part that says the mark holds the same
-drawer, the peek after its own acts. One with nothing to say says "none".
+"said"}]}`, whose fact under the row's name says what the figure waits
+on in words (which source, and how far it is read), and its act is the
+peek that opens it, since a mark copies nothing. A part that says the
+mark, alone or beside what it does say, holds the same drawer, the peek
+after its own acts, and a row whose drawer lists its figures says the
+cause ahead of them. One with nothing to say says "none".
 A figure of a time is served as the time (`{"as": "lasted", "at": …}`)
 and copies the same, which the shell words. A page's headline
 (`head:cell/TIDE01`, `head:network/<name>`, `head:machine/<name>`) is

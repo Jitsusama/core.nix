@@ -270,16 +270,22 @@ fn a_cell_with_no_reading_says_why_it_has_none() {
     silent.hear(Answer::of(None, now));
     assert_eq!(
         of(&silent, &here, false),
-        Uses::Unread(Unread::Unanswered),
-        "a node that didn't answer has said nothing yet"
+        Uses::Unread(Unread::Failed(Failed::Silent)),
+        "no reply is a node that didn't answer in time"
     );
     let mut failed = Answer::of(None, now);
-    failed.refused = Some("the node didn't answer in time".to_owned());
+    failed.failed = Some(Failed::Unreached);
     silent.hear(failed);
     assert_eq!(
         of(&silent, &here, false),
-        Uses::Refused("the node didn't answer in time".to_owned()),
-        "and one the reader says why of says that why"
+        Uses::Unread(Unread::Failed(Failed::Unreached)),
+        "and one the reader couldn't reach says that"
+    );
+    silent.hear(Answer::of(Some(&json!({"Ok": "Noted"})), now));
+    assert_eq!(
+        of(&silent, &here, false),
+        Uses::Unread(Unread::Failed(Failed::Misshapen)),
+        "a reply that is no list is one in no shape read here"
     );
     silent.hear(listing(&[]));
     assert_eq!(
@@ -490,8 +496,24 @@ fn a_cell_elsewhere_says_its_node_is_unanswered_only_while_it_is_asked_of() {
     told.hear(crate::uses_far::answer("heron", &asked, None, now));
     assert_eq!(
         of(&told, &far),
-        Uses::Unread(Unread::Unanswered),
-        "an ask nothing answered says its node hasn't said yet"
+        Uses::Unread(Unread::Failed(Failed::Silent)),
+        "an ask nothing answered in time says so"
+    );
+    // This machine's node answers of another cell there: nothing was
+    // asked of this one in that answer, so its own is still to come.
+    let other = ["s-9".to_owned()];
+    let of_other = json!({"Ok": {"Uses": {"s-9": uses(0, [1, 2, 3])}}});
+    let mut stepped = asked_of(&["s-3", "s-9"], now);
+    stepped.hear(crate::uses_far::answer(
+        "heron",
+        &other,
+        Some(&of_other),
+        now,
+    ));
+    assert_eq!(
+        of(&stepped, &far),
+        Uses::Unread(Unread::Asked),
+        "a cell its machine's last answer wasn't asked of is asked, never one it lists no more"
     );
     let counted = json!({"Ok": {"Uses": {"s-3": uses(0, [1, 2, 3])}}});
     told.hear(crate::uses_far::answer(
@@ -649,5 +671,9 @@ fn a_node_that_cant_be_reached_answers_nothing() {
         false
     });
     let answer = hears.try_recv().expect("an answer is told all the same");
-    assert_eq!(answer.said, None, "so its cells say the node is unread");
+    assert_eq!(
+        (answer.said, answer.failed),
+        (None, Some(Failed::Unreached)),
+        "so its cells say this machine's node couldn't be reached"
+    );
 }
