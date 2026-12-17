@@ -15467,6 +15467,7 @@ mod tests {
     mod rests;
     mod scratch_named;
     mod session_sent;
+    mod shed_asked;
     mod took_said;
     mod watcher_asked;
     mod watcher_failed;
