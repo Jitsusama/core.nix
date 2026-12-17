@@ -5,8 +5,9 @@
 # says so is waited for an hour from its asking, one whose file then
 # says it didn't come whole is waited for no longer, and a session
 # that stands where it went is held to the file its arrival ends
-# with. How a session is moved is held in empties-a-machine.sh, and
-# what a carry brought in empties-a-machine-brings.sh.
+# with; and one moved that is on no machine's list as the run closes
+# is said so. How a session is moved is held in empties-a-machine.sh,
+# and what a carry brought in empties-a-machine-brings.sh.
 #
 # Usage: tests/empties-a-machine-arrives.sh EMPTIES [NODE [KIT]]
 #
@@ -198,5 +199,52 @@ ended=$(jq -r .at "$WORK/arrivals/Q-ONE/outbox.from-osprey/id-skiff.arrival.json
 [[ -n "$ended" && "$ended" != null ]] || fail "$case: the arrival's file says no time"
 closes "skiff's arrival ended $ended by its file" "$case"
 before "moved skiff to osprey in" "skiff's arrival ended" "$case"
+
+# A session that landed and is on no machine's list as the run closes
+# is said so at the close, with what read it there; one that stands
+# where it landed is not.
+case="one moved that left the list since"
+fresh
+one=$(session skiff kestrel Q-ONE)
+other=$(session tern kestrel Q-TWO)
+listing "$one" "$other"
+echo '.Ok.Sessions |= map(select(.id != "id-skiff"))' >"$WORK/after-carry.Q-TWO"
+run --all
+ends 0 "$case"
+closes "moved 2, 2 read back whole by an arrival's file and 0 by the list alone; passed over 0" \
+	"$case"
+closes "of those moved, the list now holds skiff on no machine: it was read on osprey as it \
+landed, so it ended since or the list dropped it; osprey's own record of the session says which" \
+	"$case"
+before "moved tern to osprey in" "of those moved, the list now holds" "$case"
+# Two are said with «and» and each; of more than four, four by their
+# addresses in order and how many more.
+case="two moved that left the list since"
+fresh
+third=$(session wren kestrel Q-THREE)
+listing "$one" "$other" "$third"
+echo '.Ok.Sessions |= map(select(.id == "id-wren"))' >"$WORK/after-carry.Q-THREE"
+run --all
+ends 0 "$case"
+says "of those moved, the list now holds skiff and tern on no machine: each was read on osprey \
+as it landed, so it ended since" "$case"
+case="five moved that left the list since"
+fresh
+six=()
+for name in auk bittern crane dunlin egret fulmar; do
+	six+=("$(session "$name" kestrel "Q-$name")")
+done
+listing "${six[@]}"
+echo '.Ok.Sessions |= map(select(.id == "id-fulmar"))' >"$WORK/after-carry.Q-fulmar"
+run --all
+ends 0 "$case"
+says "of those moved, the list now holds auk, bittern, crane, dunlin and 1 more on no machine: \
+each was read on osprey" "$case"
+case="each moved still on the list"
+fresh
+listing "$one" "$other"
+run --all
+ends 0 "$case"
+never_says "of those moved, the list now holds" "$case"
 
 echo "empties-a-machine-arrives: every case held"

@@ -8,6 +8,7 @@
  * separate from any other structured store an adapter keeps.
  */
 
+import { createHash } from "node:crypto";
 import { openDb } from "../core/internal/sqlite/db.ts";
 import { sqlFile } from "../core/internal/sqlite/sql-file.ts";
 import { serializeScope } from "./scope.ts";
@@ -50,6 +51,11 @@ function rowToFact(row: FactRow): Fact {
 			? { lastRecalledAt: row.last_recalled_at }
 			: {}),
 	};
+}
+
+/** What tells a fact's words from any others, with nothing to read them from. */
+function wordsHash(text: string): string {
+	return createHash("sha256").update(text).digest("hex");
 }
 
 /** The facts table, made when missing. */
@@ -171,6 +177,17 @@ export async function openMemoryStore(dbPath: string): Promise<MemoryStore> {
 				params.push(JSON.stringify(patch.tags));
 			}
 			if (sets.length === 0) return factById(id);
+			if (patch.text !== undefined) {
+				// Before the words go: were the amendment then to fail, the
+				// fact still says them, and `forgotten` answers by that.
+				const before = await factById(id);
+				if (before !== null && before.text !== patch.text) {
+					await db.run(
+						"INSERT OR IGNORE INTO forgotten (scope, hash) VALUES (?, ?)",
+						[before.scope, wordsHash(before.text)],
+					);
+				}
+			}
 			params.push(id);
 			await db.run(`UPDATE facts SET ${sets.join(", ")} WHERE id = ?`, params);
 			return factById(id);
@@ -180,6 +197,31 @@ export async function openMemoryStore(dbPath: string): Promise<MemoryStore> {
 			await db.run("UPDATE facts SET status = 'invalidated' WHERE id = ?", [
 				id,
 			]);
+		},
+
+		async forgotten(scope, texts): Promise<string[]> {
+			const key = serializeScope(scope);
+			const said = await db.all<{ text: string; status: FactStatus }>(
+				"SELECT text, status FROM facts WHERE scope = ? AND status IN ('active', 'invalidated')",
+				[key],
+			);
+			const amended = await db.all<{ hash: string }>(
+				"SELECT hash FROM forgotten WHERE scope = ?",
+				[key],
+			);
+			const active = new Set<string>();
+			const invalidated = new Set<string>();
+			for (const { text, status } of said) {
+				(status === "active" ? active : invalidated).add(text);
+			}
+			const away = new Set(amended.map((row) => row.hash));
+			return texts.filter(
+				(text) =>
+					!active.has(text) &&
+					(invalidated.has(text) ||
+						// Hashed only where some words were amended away.
+						(away.size > 0 && away.has(wordsHash(text)))),
+			);
 		},
 
 		async hold(holds): Promise<number[]> {

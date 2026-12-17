@@ -429,7 +429,17 @@ def test_a_disk_that_isnt_btrfs_is_counted_by_walking_the_roots_declared_on_it(
         "mkdir -p /run/walked/inner && head -c 1M /dev/urandom > /run/walked/inner/file"
         " && ln -f /run/walked/inner/file /run/walked/name"
         " && head -c 1M /dev/urandom > /run/walked/inner/lone"
-        " && touch /run/walked/mounted && mkdir -p /run/walked/again"
+        " && touch /run/walked/mounted && mkdir -p /run/walked/again /run/walked/waits"
+    )
+    # A folder that mounts when first opened, as a share named in fstab to mount on demand
+    # is: the walk asks after it by name, and must leave it unmounted.
+    waits = "run-walked-waits"
+    units = "/run/systemd/system"
+    laid_out.succeed(
+        "printf '[Mount]\\nWhat=tmpfs\\nWhere=/run/walked/waits\\nType=tmpfs\\n'"
+        f" > {units}/{waits}.mount"
+        f" && printf '[Automount]\\nWhere=/run/walked/waits\\n' > {units}/{waits}.automount"
+        f" && systemctl daemon-reload && systemctl start {waits}.automount"
     )
     try:
         laid_out.succeed(
@@ -440,9 +450,18 @@ def test_a_disk_that_isnt_btrfs_is_counted_by_walking_the_roots_declared_on_it(
             " && mount --bind /run/walked/inner /run/walked/again"
         )
         said = json.loads(laid_out.succeed(f"{GUARD} account --count --json /run/walked"))
+        # The walk mounted nothing there, and the folder was one that mounts when opened:
+        # listing it does.
+        laid_out.fail(f"systemctl is-active {waits}.mount")
+        laid_out.succeed(f"ls /run/walked/waits && systemctl is-active {waits}.mount")
     finally:
         # For whichever test runs next: a file of /home's held here would fail its balance.
         laid_out.execute("umount /run/walked/mounted /run/walked/again")
+        laid_out.execute(
+            f"systemctl stop {waits}.automount {waits}.mount"
+            f"; rm -f {units}/{waits}.mount {units}/{waits}.automount"
+            "; systemctl daemon-reload"
+        )
     walked = held(said, "on another kind of disk")
     # Each file once, the one of two names under its first and the folder mounted twice where
     # it is first met, and nothing of /home's: its classes or its file.
@@ -454,6 +473,10 @@ def test_a_disk_that_isnt_btrfs_is_counted_by_walking_the_roots_declared_on_it(
     # lies on /home, and is no root of this one.
     status, why = laid_out.execute(f"{GUARD} account --count /dev/shm 2>&1")
     assert (status, "no class declares a root" in why) == (FAILED, True), why
+    # Nor is a path on a share opened: the folder the test's host shares with this machine
+    # is served to it, as the kernel's own list of mounts says.
+    status, why = laid_out.execute(f"{GUARD} account --count /tmp/shared 2>&1")
+    assert (status, "which is served from elsewhere" in why) == (FAILED, True), why
     # Nor is a Btrfs disk walked where its trees can't be reached, as with no sysfs to read.
     masked = "mount -t tmpfs none /sys/fs"
     hidden = f"unshare -m sh -c '{masked} && {GUARD} account --count /home' 2>&1"
@@ -464,7 +487,7 @@ def test_a_disk_that_isnt_btrfs_is_counted_by_walking_the_roots_declared_on_it(
     # note of its last count, and the folder that is written through, the one folder that
     # holds more than a lock is /home's.
     kept = json.loads(laid_out.succeed(f"cat {KEPT}"))
-    assert {None, "/run/walked"} <= {count.get("walked_of") for count in kept}, kept
+    assert {None, "/run"} <= {count.get("walked_of") for count in kept}, kept
     # A disk asked of this way is held by a lock in a folder of its own, all that folder
     # holds.
     assert len(laid_out.succeed(MORE).split()) == 1, laid_out.succeed(f"{FOLDERS} -ls")
@@ -473,10 +496,10 @@ def test_a_disk_that_isnt_btrfs_is_counted_by_walking_the_roots_declared_on_it(
     # a guard started again is due at once, and keeps a count of /run made after the one by
     # hand, told by that count's own time and no clock's. Its note written again says every
     # disk was tried, so no case after this meets a count under way.
-    by_hand = max(count["at"] for count in kept if count.get("walked_of") == "/run/walked")
+    by_hand = max(count["at"] for count in kept if count.get("walked_of") == "/run")
     laid_out.succeed(f"rm -f {LAST}", "systemctl restart disk-guard.service")
     laid_out.wait_until_succeeds(f"jq -e '. > 0' {LAST}", timeout=SOON)
-    renewed = f'any(.[]; .walked_of == "/run/walked" and .at > {by_hand!r})'
+    renewed = f'any(.[]; .walked_of == "/run" and .at > {by_hand!r})'
     laid_out.succeed(f"jq -e '{renewed}' {KEPT}")
 
 

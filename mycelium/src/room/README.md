@@ -8,4 +8,5 @@ Each file here is a module of `../room.rs`.
   pressure counts a run held to its share of the cores beside idle
   ones; and that one whose load of the last minute is at its cores
   is over them, its processors saturated, whatever its pressure.
+- `felt/`: that module's own parts, with a note of their own.
 - `tests/`: the room's cases kept apart, with a note of their own.

@@ -1,29 +1,41 @@
 //! The journal a node keeps of what moved of its ledgers: one file,
-//! `ledgers.since`, in the folder of its ledgers, that a build may
-//! add each ledger's lines to in place of a file of lines a quest.
-//! Lines added to a file a quest touch as many files as quests
-//! moved; added to one journal they touch one.
+//! `ledgers.since`, in the folder of its ledgers, that each keep
+//! adds its ledger's line to. Lines added to a file a quest touch
+//! as many files as quests moved; added to one journal they touch
+//! one.
 //!
 //! Each line of it stands alone, as
 //! `{"quest":"QEST-…","follows":N,"line":K,"moved":{…}}`: the quest
 //! whose ledger it is of, the number of the whole it follows, its
 //! count among the lines that follow that whole, from 1, and what
-//! moved, as a line of the file beside a ledger holds it. A line is
-//! written with a newline before it and after, so what a machine's
-//! stop cut short joins no line added later; and a line that names
-//! no quest, no whole or no count is no ledger's.
+//! moved, as a line of the file a build from before the journal
+//! kept beside a ledger holds it. A line is written in one write,
+//! with a newline before it and after, so what a machine's stop cut
+//! short joins no line added later; and a line that names no quest,
+//! no whole or no count is no ledger's.
 //!
-//! This build writes no journal and reads one, so it may run beside
-//! a build that writes one, and such a build may be taken back to
-//! this. A read of a ledger with no file of lines beside it lays
-//! the journal's lines that name its quest and its whole's number,
-//! each one past the count laid before it. A line whose
-//! count is more than one past the last laid, or whose `moved`
-//! doesn't read, is passed over with each line after it
-//! ([`Laid::doubt`]); one whose count was laid already is no line.
-//! A keep of a ledger with any line in the journal writes it whole,
-//! which those lines follow no longer, and says what it passed over
-//! ([`super::passed::in_journal`]).
+//! A keep adds its line under its quest's lock ([`add`]), holding
+//! the journal's lock, `ledgers.lock`, with every other keep that
+//! adds one; the keep that turns the journal holds that lock alone
+//! ([`super::turn`]). Before a ledger's first line after a whole, a
+//! link is laid under the name of its file of lines, to a place
+//! nothing can stand at ([`linked`]). A build from before this one
+//! could read a journal takes a ledger from its whole and that
+//! file alone, so without the journal's lines, and tells every
+//! machine what it then finds: that a file a line moved away was
+//! deleted. At the link its read of that ledger fails by the
+//! system's error, and it tells nothing. The whole written next
+//! takes the link away.
+//!
+//! A read of a ledger with no file of lines beside it lays the
+//! journal's lines that name its quest and its whole's number,
+//! each one past the count laid before it. A line whose count is
+//! more than one past the last laid, or whose `moved` doesn't read,
+//! is passed over with each line after it ([`Laid::doubt`]), as
+//! each is where a file of lines stands beside the ledger; one
+//! whose count was laid already is no line. The next keep of that
+//! ledger writes it whole, and keeps what was passed over for a
+//! hand to read ([`super::passed::from_journal`]).
 //!
 //! A process reads the journal once for every ledger and then only
 //! what was added to it ([`Read`]), no further than its length as
@@ -33,25 +45,41 @@
 
 use std::collections::HashMap;
 use std::fs;
-use std::io;
+use std::io::{self, Write as _};
 use std::os::unix::fs::{FileExt as _, MetadataExt as _};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, LazyLock, Mutex, MutexGuard, PoisonError};
 
-use serde::Deserialize;
+use rustix::fs::FlockOperation;
+use serde::{Deserialize, Serialize};
 
 use super::super::Ledger;
-use super::Moved;
+use super::{Moved, turn};
 
 /// The journal's name, in the folder of a node's ledgers.
-const NAME: &str = "ledgers.since";
+pub(super) const NAME: &str = "ledgers.since";
+
+/// Where the link under the name of a ledger's file of lines
+/// points: beneath the journal, which is a file, so nothing stands
+/// there and what opens the link is told so, not that nothing is
+/// there.
+const NOWHERE: &str = "ledgers.since/lines-stand-here";
 
 /// What a line says it is: whose, after which whole, and which.
 #[derive(Deserialize)]
-struct Named<'a> {
+pub(super) struct Named<'a> {
+    pub(super) quest: &'a str,
+    pub(super) follows: u64,
+    line: u64,
+}
+
+/// A line as a keep writes it.
+#[derive(Serialize)]
+struct Written<'a> {
     quest: &'a str,
     follows: u64,
     line: u64,
+    moved: &'a Moved,
 }
 
 /// What a line says moved.
@@ -100,6 +128,8 @@ pub(super) struct Laid {
     /// Whether the line after it is passed over, with each after
     /// that: no whole is known to hold them.
     pub(super) doubt: bool,
+    /// The bytes the lines laid take, each without its newlines.
+    pub(super) bytes: u64,
 }
 
 impl Read {
@@ -277,6 +307,7 @@ pub(super) fn laid_on(lines: Vec<(u64, Vec<u8>)>, laid: &mut Laid, ledger: &mut 
         };
         held.moved.laid_on(ledger);
         laid.lines = count;
+        laid.bytes += u64::try_from(text.len()).unwrap_or(u64::MAX);
     }
 }
 
@@ -289,6 +320,99 @@ fn unread(journal: &Path, error: &io::Error) -> io::Error {
         journal.display()
     );
     io::Error::new(error.kind(), said)
+}
+
+/// The line that says `moved` moved in the ledger at `path` after
+/// its whole numbered `follows`, the `line`th to follow it, without
+/// its newlines.
+///
+/// # Errors
+///
+/// When the ledger's path names no quest.
+pub(super) fn line_of(path: &Path, follows: u64, line: u64, moved: &Moved) -> io::Result<Vec<u8>> {
+    let quest = path.file_stem().and_then(|quest| quest.to_str());
+    let quest = quest.ok_or_else(|| io::Error::other("a ledger's path names no hypha"))?;
+    let written = Written {
+        quest,
+        follows,
+        line,
+        moved,
+    };
+    Ok(serde_json::to_vec(&written)?)
+}
+
+/// The lock of the journal at `journal`, held as `how` until it is
+/// dropped.
+///
+/// # Errors
+///
+/// When the lock's file can't be opened or made, or held.
+pub(super) fn locked(journal: &Path, how: FlockOperation) -> io::Result<fs::File> {
+    let at = journal.with_extension("lock");
+    let lock = (fs::OpenOptions::new().append(true).create(true)).open(at)?;
+    rustix::fs::flock(&lock, how)?;
+    Ok(lock)
+}
+
+/// Lays the link under the name of the file of lines of the ledger
+/// at `path`, where nothing stands there.
+fn linked(path: &Path) -> io::Result<()> {
+    match std::os::unix::fs::symlink(NOWHERE, super::beside(path)) {
+        Err(error) if error.kind() != io::ErrorKind::AlreadyExists => Err(error),
+        _ => Ok(()),
+    }
+}
+
+/// Adds `line`, made by [`line_of`], to the journal of the ledger
+/// at `path`, whose quest's lock its caller holds, the first to
+/// follow its whole where `first`; and turns the journal where that
+/// took it past its bound.
+///
+/// # Errors
+///
+/// When the link can't be laid, the journal or its lock opened or
+/// held, or the line written whole.
+pub(super) fn add(path: &Path, first: bool, line: &[u8]) -> io::Result<()> {
+    if first {
+        linked(path)?;
+    }
+    let journal = beside(path);
+    let mut text = Vec::with_capacity(line.len() + 2);
+    text.push(b'\n');
+    text.extend_from_slice(line);
+    text.push(b'\n');
+    let lock = locked(&journal, FlockOperation::LockShared)?;
+    let mut file = (fs::OpenOptions::new().append(true).create(true)).open(&journal)?;
+    // One write, which the system adds whole at the journal's end
+    // or cuts short: never in two parts with another's between.
+    if file.write(&text)? != text.len() {
+        let cut = "a line was cut short as it was added to the journal";
+        return Err(io::Error::new(io::ErrorKind::WriteZero, cut));
+    }
+    let len = file.metadata()?.len();
+    drop(lock);
+    // The line is kept by now. A turn that fails leaves the journal
+    // as it stood, for the next keep that finds it past its bound.
+    let _ = turn::turned_where_due(&journal, len);
+    Ok(())
+}
+
+/// The journal's lines of the ledger at `path` that follow the
+/// whole numbered `number` and that a read which `laid` so far
+/// passed over, each with a newline after it.
+///
+/// # Errors
+///
+/// When the journal can't be read.
+pub(super) fn passed_over(path: &Path, number: Option<u64>, laid: Laid) -> io::Result<Vec<u8>> {
+    let unlaid = Laid {
+        doubt: false,
+        ..laid
+    };
+    let lines = after(path, number, unlaid)?.into_iter();
+    Ok(lines
+        .flat_map(|(_, text)| [text, vec![b'\n']].concat())
+        .collect())
 }
 
 /// Where the journal of the ledger at `path` stands, there or not.

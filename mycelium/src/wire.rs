@@ -18,9 +18,8 @@ use crate::declared::Kind;
 use crate::facts::Machine;
 use crate::flow::{Crossing, Refusal};
 use crate::group::Pattern;
-use crate::offer::Offer;
-use crate::placement::{Need, Placement, Work};
-use crate::record::{Begins, Cause, Message, Session};
+use crate::placement::{Placement, Work};
+use crate::record::{Message, Session};
 
 mod acts;
 pub use acts::{Act, Acting};
@@ -42,6 +41,8 @@ mod business;
 pub use business::{Business, Linked};
 mod chemosense;
 pub use chemosense::{Chemosense, Chemosensed, OneMachine, OneSaid, Row};
+mod dial_turn;
+pub use dial_turn::DialTurn;
 mod draft;
 pub use draft::Draft;
 mod entries;
@@ -51,9 +52,16 @@ pub use event::Event;
 mod fork;
 pub use fork::{Fork, Forked};
 mod hypha;
-pub use hypha::{AskedBy, Document, FROM_ITS_START, Hypha, HyphaPiece, Kept, Piece};
+pub use hypha::{
+    AskedBy, Document, FROM_ITS_START, Hypha, HyphaFrom, HyphaPiece, Kept, Piece, Shares, Taken,
+    TakenUp,
+};
 mod joined;
 pub use joined::{Afar, Joined};
+mod kept_hold;
+pub use kept_hold::KeptHold;
+mod laid;
+pub use laid::{Laid, LaidAs, LaidStands, OfLaid};
 mod made_said;
 pub use made_said::{BY_LONGEST, MadeKept, MadeSaid, MadeWord};
 pub mod marked;
@@ -61,25 +69,35 @@ mod model;
 pub use model::Model;
 mod none_joined;
 pub use none_joined::NoneJoined;
+mod offers;
+pub use offers::Offers;
+mod open;
+pub use open::{CELL, CELLS, Cell, Cells, Holder, OPEN, Open, OpenItem, Opened, View};
+mod or_none;
+use or_none::{Keys, OrNone, once, text};
 mod ran;
 pub use ran::Ran;
 mod reads_as;
 pub use reads_as::{ReadsAs, ReadsAsHere};
 mod regrow;
-pub use regrow::{Regrew, Regrow};
+pub use regrow::{Regrew, Regrow, RegrowFor};
 pub mod relayed_ended;
 mod rests;
 pub use rests::{Rest, Rests};
 mod returned;
 pub use returned::{Returned, Unread};
+mod run;
+pub use run::Run;
 mod saying;
 pub use saying::Saying;
 mod sprout;
 pub use sprout::{Screen, Sprout};
 mod stands;
 pub use stands::{Stands, StandsOn};
+mod start;
+pub use start::{Start, TITLE_LONGEST, title_refused};
 mod started;
-pub use started::{CutTree, Started};
+pub use started::{CutTree, NOTHING_STARTED, Started, nothing_started};
 mod stay;
 pub use stay::Stay;
 mod starts_act;
@@ -247,6 +265,12 @@ pub enum Request {
     /// session of this machine not strictly fenced or the node asks
     /// it. Answered once it is present, with [`Response::Regrew`].
     Regrow(Regrow),
+    /// As [`Request::Regrow`], asked of another machine's node and
+    /// handed to this one by the end of its link with that machine
+    /// alone ([`RegrowFor`]). A variant of its own: no asker's
+    /// `Regrow` says where it came from, and a node too old to know
+    /// this refuses it whole.
+    RegrowFor(RegrowFor),
     /// The places work can begin in on this machine, as the asker sees
     /// its disk: answered with [`Response::Places`].
     Places {},
@@ -259,6 +283,9 @@ pub enum Request {
     /// from it ([`crate::guarded`]): answered with
     /// [`Response::Guarded`].
     Guarded {},
+    /// The hyphae this node took up from the workers that began
+    /// them: answered with [`Response::TakenUp`].
+    TakenUp {},
     /// Whether a session in a hold on another machine reads a quest
     /// here as it would here, as an end of a link asks before it
     /// hands on that machine's ask for a quest it was not given:
@@ -807,6 +834,12 @@ pub enum Request {
         /// can't read; a link that doesn't say is handed none.
         #[serde(default)]
         chemosense: bool,
+        /// Whether the link carries a node's ask to regrow a session
+        /// of the machine it reaches ([`RegrowFor`]), which one
+        /// older than that can't read; a link that doesn't say is
+        /// handed none.
+        #[serde(default)]
+        regrows: bool,
     },
     /// This machine's own health as its health daemon says it, now and
     /// then each time a word moves, for as long as the connection stays:
@@ -978,257 +1011,6 @@ pub enum Request {
     },
 }
 
-/// A program to start held, and where.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct Start {
-    /// What the machine it starts on must be.
-    pub work: Work,
-    /// The folder it starts in on that machine: a full path, or a path
-    /// within its home, since only that machine knows where its home is.
-    /// It starts in its home when this names none. Naming a folder that
-    /// machine hasn't, it is refused where `strict`, and where it came
-    /// in a fence to a machine that begins it under another account's
-    /// home; any other still starts in that machine's home, until the
-    /// callers that lean on that name none.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub folder: Option<PathBuf>,
-    /// Whether a `folder` named that the machine hasn't refuses the start
-    /// rather than beginning it at home, as a sprout's must, its folder
-    /// being the work's. Left out when not, so an older node still reads
-    /// the start, and begins it at home.
-    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
-    pub strict: bool,
-    /// The program and its arguments, run through the login shell there.
-    pub command: Vec<String>,
-    /// Whether a machine may be made for it from a provider's offer, which
-    /// may cost money, where no machine of the realm takes it.
-    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
-    pub may_cost: bool,
-    /// Whether it brings in a session the person carried: set by the node
-    /// first asked, which judged who asked, only for the person's start
-    /// of a carry's command, and passed on as it relays it. What an asker
-    /// says of it is never taken, so no agent's start is taken for a carry.
-    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
-    pub carries: bool,
-    /// Whether no terminal ever joined the session it brings in, where
-    /// it is a carry's arrival: set by the node first asked, of a
-    /// session that leaves its own machine for another, where the
-    /// hold that session is seen in there says none ever joined it,
-    /// and passed on as it relays it. What an asker says of it is
-    /// never taken, and the node it is relayed to keeps it only of a
-    /// carry's arrival from the machine that relayed it, asked by the
-    /// end of a link whose key proved that machine, where no hold it
-    /// kept of that session says otherwise; so kept, the arrival's
-    /// holder is told none ever joined, and the session isn't listed
-    /// as having lost a terminal it never had. Left out when not, so an older
-    /// node still reads the start; one that drops the word starts the
-    /// arrival as it did before it, its session listed from its
-    /// arrival on, never hidden.
-    #[serde(default, skip_serializing_if = "NoneJoined::unsaid")]
-    pub none_joined: NoneJoined,
-    /// The asker's own name for this one start, which it asks again
-    /// under when no answer came: an ask under a name the same asker
-    /// already asked joins that start, landing or landed, rather than
-    /// starting and counting another. A node that knows no such name
-    /// passes over it and starts each ask.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub once: Option<String>,
-    /// What its cell is called on the map in place of its window's name,
-    /// kept in the book with the start and carried with it as it is
-    /// relayed. A node that knows no title passes over it, and its cell
-    /// goes by its window's name as before.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub title: Option<String>,
-    /// The cell that owns the work, by its address, as the asker names it:
-    /// kept in the book with the start and carried with it as it is
-    /// relayed, so a map says whose work a session does. Its word alone,
-    /// so it proves nothing, unlike the starter the node finds itself.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub owner: Option<String>,
-    /// The zone its work is in, within the checkout it was asked from,
-    /// as `home/someone/harbour`, where a rule moved it out of that
-    /// checkout ([`crate::sprout::Sprouted::cut`]): a machine declaring
-    /// how to cut a tree ([`crate::declared::Trees`]) cuts one with that
-    /// zone and begins it there. A node that knows no zone passes over
-    /// it, and begins it where it would have.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub zone: Option<PathBuf>,
-    /// Who asked for its cell, as the asker says: kept in the book with
-    /// the start for as long as the book holds its line, so a map says
-    /// which cell made which. The starter the node finds itself is the
-    /// hand the start came by, which for a cell started through another
-    /// is that other, whoever asked it. This is the asker's word alone,
-    /// so it proves nothing and nothing weighs it: it is drawn, never
-    /// judged by. One left out names none, an end that knows no maker
-    /// passes over it, and one this build can't read, or whose cell
-    /// could be no address, is read as none: a start that didn't read
-    /// would end the link it came over, for a word nothing rests on.
-    #[serde(
-        default,
-        skip_serializing_if = "Option::is_none",
-        deserialize_with = "Maker::or_none"
-    )]
-    pub made_by: Option<Maker>,
-    /// Who asked it and when, with a hash of its seed's words, as the
-    /// node that counted it at its own socket says to the machine it
-    /// relays it to ([`Asked`]). Never the asker's word: a node drops
-    /// whatever a client or a worker's session hands it here and says
-    /// its own, and a node it is relayed to keeps it whole only from the
-    /// machine that made it, over a link whose key proved that one, and
-    /// of any other proven relay only which session asked. One left out
-    /// says nothing, as a node from before it says nothing, and one this
-    /// build can't read is read as none, costing the start this word alone.
-    #[serde(
-        default,
-        skip_serializing_if = "Option::is_none",
-        deserialize_with = "Asked::or_none"
-    )]
-    pub asked: Option<Asked>,
-    /// The cell the book of the machine it left names the starter of
-    /// the session this start carries in, where it is a carry's
-    /// arrival: `{"cell": ADDRESS}`, as the node that carries the
-    /// session read its own book of the hold the session left, which
-    /// of a session carried to it is the word it kept of the node
-    /// before. Never the asker's word: a node drops whatever a client
-    /// or a worker's session hands it here and says its own, or none,
-    /// and a node it is relayed to keeps it only of a carry's arrival
-    /// from the machine that relayed it, asked by the end holding its
-    /// claim on that machine over a link whose key proved that one, or
-    /// where its own carry of that session there kept the same cell.
-    /// One left out says nothing, and anything but a cell that could
-    /// be an address is read as none, costing the start this word alone.
-    #[serde(
-        default,
-        skip_serializing_if = "Option::is_none",
-        deserialize_with = "Maker::a_cell_or_none"
-    )]
-    pub starter: Option<Maker>,
-    /// Whether the node relaying it kept a carry it is the arrival of, held as `starter` is.
-    #[serde(default, skip_serializing_if = "ArrivalKept::unsaid")]
-    pub arrival_kept: ArrivalKept,
-    /// Asked of the node that keeps the session, not of the machine
-    /// it starts on: that nobody attends the session this starts, so
-    /// whatever it would put to the person it holds back. The node
-    /// that starts it keeps the word on its book's line, and that
-    /// line alone answers a session that asks who started its hold.
-    /// It only makes a start stricter, so it is kept on any asker's
-    /// word and any relay's, with no proof of who said it, and a
-    /// node says it itself of every start asked from a hold its book
-    /// keeps so, whatever that ask said or left out. Left out where
-    /// false. A node from before it passes over the word, so a start
-    /// that says it crosses a link only to an end whose hello says
-    /// `unattended`, and is refused of any other.
-    #[serde(default, skip_serializing_if = "Unattended::unsaid")]
-    pub unattended: Unattended,
-    /// Asked of a node at its own socket by a cell's session: that
-    /// the person is behind that session, its word alone. That node
-    /// takes the word off the start and keeps it in what it says
-    /// asked the start ([`Asked`]), beside how the asking hold stood
-    /// as it read it, only where the process that asks is the very
-    /// one that session's presence names its owner. Said on any
-    /// other road it is nobody's word and nothing reads it. Left
-    /// out where false. A node from before it passes over the
-    /// word, and the start begins as one that said nothing of who
-    /// is behind it. A word of any shape but a boolean is no start
-    /// at all.
-    #[serde(default, skip_serializing_if = "Behind::nobody")]
-    pub behind: Behind,
-}
-
-/// The words of one thing said key by key, each kept as often as it
-/// was said, and what they make once all are read ([`OrNone`]).
-trait Keys: Default {
-    /// What the words make.
-    type Made;
-    /// What it is, for a reader told it was looked for.
-    const WHAT: &'static str;
-
-    /// Keeps the value said under `key`, or reads past one it doesn't
-    /// know.
-    fn key<'de, A: serde::de::MapAccess<'de>>(
-        &mut self,
-        key: &str,
-        said: &mut A,
-    ) -> Result<(), A::Error>;
-
-    /// What was said, where each word it needs was said once and as
-    /// what it is.
-    fn made(self) -> Option<Self::Made>;
-}
-
-/// Reads what is said of one thing, whatever its shape: a map key by
-/// key ([`Keys`]), and anything else as none.
-struct OrNone<S>(std::marker::PhantomData<S>);
-
-impl<S> Default for OrNone<S> {
-    fn default() -> Self {
-        Self(std::marker::PhantomData)
-    }
-}
-
-impl<'de, S: Keys> serde::de::Visitor<'de> for OrNone<S> {
-    type Value = Option<S::Made>;
-
-    fn expecting(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        formatter.write_str(S::WHAT)
-    }
-
-    fn visit_unit<E>(self) -> Result<Self::Value, E> {
-        Ok(None)
-    }
-
-    fn visit_bool<E>(self, _: bool) -> Result<Self::Value, E> {
-        Ok(None)
-    }
-
-    fn visit_i64<E>(self, _: i64) -> Result<Self::Value, E> {
-        Ok(None)
-    }
-
-    fn visit_u64<E>(self, _: u64) -> Result<Self::Value, E> {
-        Ok(None)
-    }
-
-    fn visit_f64<E>(self, _: f64) -> Result<Self::Value, E> {
-        Ok(None)
-    }
-
-    fn visit_str<E>(self, _: &str) -> Result<Self::Value, E> {
-        Ok(None)
-    }
-
-    /// A list says none, and is read to its end as a value is.
-    fn visit_seq<A: serde::de::SeqAccess<'de>>(self, mut said: A) -> Result<Self::Value, A::Error> {
-        while said.next_element::<words::Word>()?.is_some() {}
-        Ok(None)
-    }
-
-    fn visit_map<A: serde::de::MapAccess<'de>>(self, mut said: A) -> Result<Self::Value, A::Error> {
-        let mut words = S::default();
-        while let Some(key) = said.next_key::<String>()? {
-            words.key(&key, &mut said)?;
-        }
-        Ok(words.made())
-    }
-}
-
-/// One word, where it was said once and as what it is.
-fn once<T>(said: Vec<Option<T>>) -> Option<T> {
-    let mut said = said.into_iter();
-    match (said.next(), said.next()) {
-        (Some(one), None) => one,
-        _ => None,
-    }
-}
-
-/// Text, where a value is text.
-fn text(said: serde_json::Value) -> Option<String> {
-    match said {
-        serde_json::Value::String(text) => Some(text),
-        _ => None,
-    }
-}
-
 /// Who asked for a cell, as a [`Start`] says it: `{"cell": ADDRESS}` or
 /// `"person"`. Apart from the person rather than an address left out,
 /// so a start that says the person asked is told from one that says
@@ -1341,26 +1123,6 @@ impl<'de> serde::de::Visitor<'de> for Said {
             }
         }
         Ok(cell.filter(|_| keys == 1).map(Maker::Cell))
-    }
-}
-
-/// The longest title a start may name, in characters, so a cell's name
-/// fits a line of the map.
-pub const TITLE_LONGEST: usize = 120;
-
-/// Why `title` can't name a start's cell, if it can't: it is empty, longer
-/// than [`TITLE_LONGEST`] characters, or holds a control character, a line
-/// break among them, which would break the map's one line per cell.
-#[must_use]
-pub fn title_refused(title: &str) -> Option<String> {
-    if title.trim().is_empty() {
-        Some("a title says something".to_owned())
-    } else if title.chars().count() > TITLE_LONGEST {
-        Some(format!("a title is at most {TITLE_LONGEST} characters"))
-    } else if title.chars().any(char::is_control) {
-        Some("a title is one line, with no control characters".to_owned())
-    } else {
-        None
     }
 }
 
@@ -1480,361 +1242,6 @@ impl Secret {
     }
 }
 
-/// A command to run, and where. It never makes a machine, since a run
-/// is over long before one would link.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct Run {
-    /// What the machine it runs on must be.
-    pub work: Work,
-    /// The folder it runs in there, as for [`Start`]. An agent's run
-    /// that machine's launcher runs as another account is refused one
-    /// that machine hasn't; any other begins in its home then, until
-    /// its caller names none.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub folder: Option<PathBuf>,
-    /// The command and its arguments, run through the login shell there,
-    /// or the plain one where `asked_by` says so, with nothing on its
-    /// standard input.
-    pub command: Vec<String>,
-    /// Who asks it, as the machine it was asked of judged them. A node
-    /// takes what is said here only as stricter than what it judges, and
-    /// a run from another machine that says nothing as a strictly fenced
-    /// agent's.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub by: Option<By>,
-    /// The machine it was asked of, for the record of runs, and so that a
-    /// run asked elsewhere is told no session here (`PI_SESSION_ID`).
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub from: Option<String>,
-    /// The person, where they asked it and their node sent it to a room
-    /// made for agents as an agent's (`by`). It runs there through a
-    /// shell that reads no profile, since the home it runs in is the
-    /// agent's to write, and the record of runs there keeps who asked.
-    /// Only a node says it: one asking here has it cleared.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub asked_by: Option<By>,
-    /// The quest of the session the node it was asked of proved asks it,
-    /// so an agent's run is told that quest's scratch there as its
-    /// temporary folder, which is how pi-fence knows the one quest whose
-    /// scratch it may write. Only a node says it: one asking here has it
-    /// cleared, and set from the session it proves.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub quest: Option<String>,
-    /// Whether a link's end, handing this run to its own node, let it
-    /// as one a room beside this machine asked: a pinned key proved
-    /// that room, and the machine that made this one said the room
-    /// was given the run's quest. Left out where false, so a node
-    /// from before it reads a run as it did. Only a link's end says
-    /// it: what a far end says of it is dropped as the run is heard.
-    /// A node that keeps which machine made it believes it only of
-    /// a link's end, and runs what is so marked strictly fenced in
-    /// the scratch of its quest, counted apart and bounded.
-    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
-    pub proven: bool,
-    /// Whether a link's end, handing this run to its own node, says
-    /// the machine that made this one asked it: the link's key proved
-    /// that machine, and this machine's record of its maker names it,
-    /// as for a start it relays ([`Request::Relayed`]). Left out where
-    /// false, so a node from before it reads a run as it did. Only a
-    /// link's end says it: what a far end says of it is dropped as the
-    /// run is heard. A worker's node that keeps which machine made it
-    /// believes it, of the askers it believes a relayed start's word of, and
-    /// runs it as that machine's node judged it; a run any other
-    /// machine asks it runs strictly fenced where a person works,
-    /// and where none does only one its end marked a room beside's
-    /// ([`Self::proven`]).
-    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
-    pub made: bool,
-    /// Whether a link's end, handing this run to its own node, let it
-    /// as one a room beside this machine asked on no word of the
-    /// quest it names: that room was proved as a sibling is, by a
-    /// pinned key or by this node's dial of its line, the machine
-    /// that made this one gave the room no part in that quest, or
-    /// one in a quest this machine doesn't share itself, and the
-    /// room said on that link that the same machine made it too.
-    /// Never said with [`Self::proven`]: a node from before it reads
-    /// a run so marked as one no end marked, and where no person
-    /// works refuses it, where one it read as `proven` would begin in
-    /// the scratch of the quest named, which the asking room was
-    /// given no part in. Left out where false. Only a link's end says
-    /// it: what a far end says of it is dropped as the run is heard.
-    /// A node believes it as it believes [`Self::proven`], and only
-    /// where it reads for itself which machine made it; what is so
-    /// marked runs strictly fenced in a scratch kept for the asking
-    /// room alone, for no quest, counted apart and bounded.
-    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
-    pub made_alike: bool,
-    /// The act this run is, where it is one ([`Act`]): it names no
-    /// command then, and the machine it names runs the words it
-    /// declares for the act, as its node's own account, through no
-    /// launcher and no shell. Left out where none, so a run is read as
-    /// it was. A node or a link's end from before the word reads past
-    /// it and is left a run that names no command, which every node
-    /// refuses before anything runs: an act asked of an older machine
-    /// runs nothing. A node that knows the word refuses a run saying
-    /// it beside any command, whole.
-    /// Boxed, so a frame that carries a run is no larger for the word.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub act: Option<Box<Acting>>,
-    /// The command this run is fed its asker's input for, and how many
-    /// bytes follow the ask ([`crate::run::fed`]): it names none of its
-    /// own then. Left out where none, so an older node or end reads a
-    /// run that names no command, as for [`Self::act`], and runs nothing.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub fed: Option<Box<crate::run::fed::Fed>>,
-    /// The worker the node that hands this run on took it from, where
-    /// it hands on one a worker it dialled asked: that node's own
-    /// word, which the link that carries it proves nothing of. The
-    /// machine that hears it keeps it beside `from` in its record of
-    /// runs, only in a machine's name's shape, and steers nothing by
-    /// it. Left out where none, so a run is read as it was, and a
-    /// node or an end from before the word reads past it. Only a node
-    /// handing on its worker's run says it: one asked here keeps none.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub asked_on: Option<String>,
-    /// The commit this run runs at, where it runs at one, and the
-    /// command it runs there ([`crate::run::at_commit`]): it names
-    /// none of its own then. Left out where none, so an older node
-    /// or end reads a run that names no command, as for
-    /// [`Self::act`], and runs nothing with no commit laid.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub commit: Option<Box<crate::run::at_commit::Commit>>,
-    /// Whether the code it runs is not the person's own
-    /// ([`crate::run::stranger`]). Written only where it is, and a
-    /// node from before the word reads past it, so it is asked only
-    /// of a machine that says the words such a run goes through.
-    #[serde(default, skip_serializing_if = "crate::run::stranger::Whose::is_own")]
-    pub stranger: crate::run::stranger::Whose,
-}
-
-/// The word that asks for a quest's open view ([`Open`]), standing
-/// where a document's name would.
-pub const OPEN: &str = "open";
-
-/// The word that asks for the open view of one cell ([`Cells`]),
-/// standing where a document's name would, with the cell's id or an
-/// address of its where a quest's id would.
-pub const CELL: &str = "cell";
-
-/// The word that asks for the open view of each cell of one machine
-/// ([`Cells`]), standing where a document's name would, with the
-/// machine's name where a quest's id would.
-pub const CELLS: &str = "cells";
-
-/// What an ask names with a word of the wire's own where a document's
-/// name would stand: something the answering node says of the subject
-/// in its own bounded words, which is no document of it. Each word is
-/// one no document is ever named, having no `.md` and no folder, and
-/// every view's word stands here, so none is taken twice.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum View {
-    /// What a quest leaves open ([`Open`]), asked by [`OPEN`].
-    Open,
-    /// How one cell stands ([`Cells`]), asked by [`CELL`].
-    Cell,
-    /// How each cell of one machine stands ([`Cells`]), asked by
-    /// [`CELLS`].
-    Cells,
-}
-
-impl View {
-    /// The view `name` asks for, where it is a view's word whole and
-    /// as written: any other name, one that differs by a letter's case
-    /// or holds the word in a path among them, names a document and is
-    /// held to every rule a document is.
-    #[must_use]
-    pub fn named(name: &str) -> Option<Self> {
-        match name {
-            OPEN => Some(Self::Open),
-            CELL => Some(Self::Cell),
-            CELLS => Some(Self::Cells),
-            _ => None,
-        }
-    }
-
-    /// The word that asks for this view.
-    #[must_use]
-    pub const fn word(self) -> &'static str {
-        match self {
-            Self::Open => OPEN,
-            Self::Cell => CELL,
-            Self::Cells => CELLS,
-        }
-    }
-
-    /// Whether `answer` is this view's own and nothing else: a quest's
-    /// open view beside its record, or a cell's view beside no record
-    /// at all, since it is of no quest. Nothing else crosses a link
-    /// for a view's word, nor is taken for one.
-    #[must_use]
-    pub fn answers(self, answer: &Hypha) -> bool {
-        match (self, &answer.document) {
-            (Self::Open, Some(Document::Open(_))) => true,
-            (Self::Cell | Self::Cells, Some(Document::Cells(_))) => answer.record.is_null(),
-            _ => false,
-        }
-    }
-}
-
-/// What a quest leaves open, as the node whose store holds it says to
-/// a cell that has none of its files: of each document its record
-/// names but its journey, the stage and the first line of each item
-/// left unticked; its README's Summary; and the sessions working on
-/// it. Each is cut short and none shaped like a token is said, and a
-/// quest that keeps its documents home says only that it does.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
-pub struct Open {
-    /// The first paragraph of its README's Summary, cut; none where it
-    /// has none, or it holds something shaped like a token.
-    #[serde(default)]
-    pub summary: Option<String>,
-    /// Each document its record names, but its journey.
-    #[serde(default)]
-    pub documents: Vec<Opened>,
-    /// The sessions the answering node knows work on it.
-    #[serde(default)]
-    pub holders: Vec<Holder>,
-    /// Whether it keeps its documents home, so that none is said.
-    #[serde(default)]
-    pub home: bool,
-    /// Whether more stood open than one answer says.
-    #[serde(default)]
-    pub more: bool,
-}
-
-impl Open {
-    /// Cuts this view, where it says its quest keeps its documents
-    /// home, and `record`, the record beside it, to what is said of
-    /// such a quest to an end it wasn't given: that it is kept home,
-    /// and which quest it is, by its id and the key and kind that
-    /// say no more than the id does. No title, status, priority or
-    /// parent, each a word its README says and the title maybe the
-    /// matter itself; no document's name; and nobody who works on
-    /// it, since a session's own row says its quest's title. The
-    /// node that answers cuts it so, and so does each link's end it
-    /// crosses, whatever its node said.
-    pub fn keeps_home(&mut self, record: &mut serde_json::Value) {
-        if !self.home {
-            return;
-        }
-        *self = Self {
-            home: true,
-            ..Self::default()
-        };
-        let mut alone = serde_json::Map::new();
-        for field in ["id", "key", "kind"] {
-            if let Some(said) = record.get_mut(field) {
-                alone.insert(field.to_owned(), said.take());
-            }
-        }
-        alone.insert("documents".to_owned(), serde_json::Value::Array(Vec::new()));
-        *record = serde_json::Value::Object(alone);
-    }
-}
-
-/// What one document of a quest leaves open.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
-pub struct Opened {
-    /// The name its quest's record lists it under.
-    pub name: String,
-    /// The stage its front matter says, where that is one plain word.
-    #[serde(default)]
-    pub stage: Option<String>,
-    /// Each item it leaves unticked, in the order it holds them.
-    #[serde(default)]
-    pub items: Vec<OpenItem>,
-    /// Why nothing of it is said, where nothing is.
-    #[serde(default)]
-    pub kept: Option<Kept>,
-    /// How many unticked items it holds that aren't said: each shaped
-    /// like a token, and each past what one answer says.
-    #[serde(default)]
-    pub dropped: u64,
-}
-
-/// One item a document leaves unticked.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
-pub struct OpenItem {
-    /// The line of the document it stands on, counted from one.
-    pub line: u64,
-    /// The heading it stands under, cut; none where it stands under
-    /// none that is said.
-    #[serde(default)]
-    pub heading: Option<String>,
-    /// Its first line, cut.
-    pub text: String,
-    /// Whether its first line was longer than is said.
-    #[serde(default)]
-    pub cut: bool,
-}
-
-/// A session that works on a quest, as the answering node knows it.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
-pub struct Holder {
-    /// Its address.
-    pub address: String,
-    /// The machine it runs on.
-    pub machine: String,
-    /// How it stands: busy, idle, ended or unreachable.
-    pub state: String,
-    /// Since when it has stood so, where it says a time.
-    #[serde(default)]
-    pub since: Option<String>,
-    /// When its last turn ended, where the answering node holds that;
-    /// never when it was last heard.
-    #[serde(default)]
-    pub last_turn: Option<String>,
-}
-
-/// How cells stand, as the node that holds a whole presence of each
-/// says to a cell that can't read them: the open view of one cell or
-/// of each of one machine's. It names no quest and says nothing a
-/// cell's own files hold.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
-pub struct Cells {
-    /// The machine whose node answered.
-    pub machine: String,
-    /// Each cell asked for that the answering node holds.
-    #[serde(default)]
-    pub cells: Vec<Cell>,
-    /// Whether it holds more of them than one answer says.
-    #[serde(default)]
-    pub more: bool,
-}
-
-/// One cell, as the answering node knows it.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
-pub struct Cell {
-    /// Its session's id.
-    pub id: String,
-    /// The addresses it goes by.
-    #[serde(default)]
-    pub addresses: Vec<String>,
-    /// The machine it runs on.
-    pub machine: String,
-    /// How it stands: busy, idle, ended or unreachable.
-    pub state: String,
-    /// Since when it has stood so, where it says a time.
-    #[serde(default)]
-    pub since: Option<String>,
-    /// When its last turn ended, where the answering node holds that;
-    /// never when it was last heard.
-    #[serde(default)]
-    pub last_turn: Option<String>,
-    /// Its title on one line, cut as a stub's is; none where it has
-    /// none, or it holds something shaped like a token.
-    #[serde(default)]
-    pub title: Option<String>,
-    /// Whether its hold still runs a program, said only by the node of
-    /// the machine it runs on, of a hold that node keeps.
-    #[serde(default)]
-    pub process: Option<bool>,
-    /// The memory that program and all below it hold resident, in
-    /// bytes, where that node could add it up.
-    #[serde(default)]
-    pub memory: Option<u64>,
-}
-
 /// The folders a node was started with, as it reads and writes them,
 /// each a whole path from the root, and with them the name it is told
 /// the machine that keeps copies says. A later node may say more, and
@@ -1883,17 +1290,6 @@ pub struct Keeps {
     pub copies_in: Option<String>,
 }
 
-/// Where a node keeps the quests it shares.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct Shares {
-    /// The quest store: a folder a quest.
-    pub quests: PathBuf,
-    /// The quests' scratch folders: one a quest, by its id.
-    pub scratch: PathBuf,
-    /// The account's home folder.
-    pub home: PathBuf,
-}
-
 /// How lines fared on a link with `machine`, as its end on this
 /// machine says to its node ([`Request::Fared`]). An end with nothing
 /// to say of any line still says so, naming none, so its node knows
@@ -1937,32 +1333,6 @@ pub type Reply = Result<Response, String>;
 /// follows, after `: `. An asker of a later build knows an older node
 /// by these words, so they stay as they are.
 pub const NO_SUCH_ASK: &str = "not an ask of the worker socket";
-
-/// What a link's end opens its refusal of a carried session's arrival
-/// with, to an end that said it reads this (`seats` in its hello):
-/// that ask started nothing and never will, since the end refused it
-/// before it handed anything to its machine's node. Why follows. No
-/// other failure of an end that says `seats` opens so: what its node
-/// answers of a start handed on is never worded this way by the end
-/// that sends it back, to any end, and an end older than these words
-/// refuses in others and sends its node's words back as they came.
-/// The words speak for the one ask they answer: a start asked before
-/// under the same name, with no answer heard, may have been handed
-/// on then. So the asker may start its session again where it was
-/// only where every ask it made of that start was answered in these
-/// words by an end that said `seats`, and on no other failure, after
-/// which the session may have started there.
-pub const NOTHING_STARTED: &str = "nothing started: ";
-
-/// Whether `why`, a start's failure as another machine's end of a
-/// link answered it, says that the ask started nothing there
-/// ([`NOTHING_STARTED`]). It reads the words alone: that the end
-/// which answered said `seats`, and that no earlier ask of that start
-/// went unanswered, are the caller's to hold before it goes by them.
-#[must_use]
-pub fn nothing_started(why: &str) -> bool {
-    why.starts_with(NOTHING_STARTED)
-}
 
 /// The node's answer to a request that may be refused by a flow: a
 /// [`Reply`]'s `Ok` or `Err`, or `Refused`, with a code a sender tells
@@ -2032,12 +1402,19 @@ pub enum Response {
     /// The networks the node was started to guard, in the order given;
     /// none where it was started with none ([`Request::Guarded`]).
     Guarded(Vec<String>),
+    /// The hyphae the node took up from the workers that began them;
+    /// none where it shares none ([`Request::TakenUp`]).
+    TakenUp(TakenUp),
     /// Whether the hold asked of reads a quest here as it would here
     /// ([`Request::ReadsAsHere`]).
     ReadsAsHere(ReadsAs),
     /// The quest's record asked for, with the document asked for of it if
     /// one was, boxed since a document is larger than any other answer.
     Hypha(Box<Hypha>),
+    /// The same as a machine beside the node answered it, written under
+    /// the same name and never read back ([`HyphaFrom`]).
+    #[serde(rename = "Hypha", skip_deserializing)]
+    HyphaFrom(Box<HyphaFrom>),
     /// What each machine asked said of its own quests' words
     /// ([`Request::Chemosense`]).
     Chemosense(Chemosensed),
@@ -2282,130 +1659,6 @@ pub enum Response {
     Weighed,
 }
 
-/// A node's answer to what asks its turn to dial a machine
-/// ([`Request::DialTurn`]).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-pub enum DialTurn {
-    /// Dial once this long has passed.
-    In {
-        /// How long from the answer, in milliseconds.
-        millis: u64,
-    },
-    /// No dial yet. Either the node's own link to the machine is
-    /// down, so a dial now would reach nothing the node could carry;
-    /// or as many dials of the machine as may are not known to have
-    /// reached their login, seven in fifteen seconds and five of
-    /// them turns asked, so one more could shut its sshd to the
-    /// address they come from. Ask again, held (`within`), to be
-    /// told as the link stands and the count clears.
-    NotYet,
-}
-
-/// A session a node keeps a line of, so that it comes back after a
-/// boot, and how it stands now ([`Request::HoldsKept`]): what a hand
-/// or a shell reads to know what a boot would bring back, and what
-/// the boot before this one ended that is not back yet.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct KeptHold {
-    /// The session, by its own id.
-    pub session: String,
-    /// The address it goes by. Left out where it is `unkept` and
-    /// stands in no hold, so none is known.
-    #[serde(default, skip_serializing_if = "String::is_empty")]
-    pub address: String,
-    /// The quest it said it is on, if any.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub quest: Option<String>,
-    /// The hold it is in now, by the id `holds ID attach` takes: its
-    /// line's own where it `stands`, the hold that holds it where it
-    /// is `unkept`, and of one a boot ended the one hold here that
-    /// names it and is no view, asked by its node or begun by
-    /// another. Left out where none lies here, or more than one
-    /// names it.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub hold: Option<String>,
-    /// The hold a boot before this one ended it in. Left out where
-    /// it `stands`.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub was: Option<String>,
-    /// The folder its hold's program started in.
-    pub folder: PathBuf,
-    /// Whether its hold was parked. Left out where it wasn't.
-    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
-    pub parked: bool,
-    /// The boot its line was kept in. Left out where it is `unkept`.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub boot: Option<String>,
-    /// What its line keeps of the node's last ask to begin it again,
-    /// whole and as the line says it, with why it began nothing where
-    /// it didn't. Left out where it was never asked.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[serde(deserialize_with = "words::or_none")]
-    pub again: Option<serde_json::Value>,
-    /// How it stands, in one of five words: [`Self::STANDS`],
-    /// [`Self::ASKED`], [`Self::WAITS`], [`Self::FAILED`] or
-    /// [`Self::UNKEPT`]. A reader leaves alone one that says any
-    /// other word, as a later build may.
-    pub state: String,
-    /// Who begins it again, of one a boot ended, as its row says
-    /// it ([`crate::record::Returning::begins`]). Left out of any
-    /// other.
-    #[serde(
-        default,
-        skip_serializing_if = "Option::is_none",
-        deserialize_with = "crate::record::word_or_none"
-    )]
-    pub begins: Option<Begins>,
-    /// Why no look of its node begins it, where a hand does.
-    #[serde(
-        default,
-        skip_serializing_if = "Option::is_none",
-        deserialize_with = "crate::record::word_or_none"
-    )]
-    pub cause: Option<Cause>,
-    /// The fence it ran in, said wherever `begins` is
-    /// ([`crate::record::Returning::ran`]).
-    #[serde(
-        default,
-        skip_serializing_if = "Option::is_none",
-        deserialize_with = "crate::record::word_or_none"
-    )]
-    pub ran: Option<Kind>,
-}
-
-impl KeptHold {
-    /// It stands in its hold, in this boot.
-    pub const STANDS: &'static str = "stands";
-    /// A boot ended it and the node began it again in this one.
-    pub const ASKED: &'static str = "asked";
-    /// A boot ended it and the node has yet to begin it again: it
-    /// isn't asked yet, or was refused for a cause that may pass and
-    /// is asked again while this boot lasts.
-    pub const WAITS: &'static str = "waits";
-    /// A boot ended it and its start was refused for good in this
-    /// boot, so nothing begins it again before the machine next
-    /// boots.
-    pub const FAILED: &'static str = "failed";
-    /// A hold here holds it and the node keeps no line of that hold,
-    /// so a boot would end it and nothing would begin it again.
-    pub const UNKEPT: &'static str = "unkept";
-}
-
-/// What a node's providers' programs offer, and why any couldn't say.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
-pub struct Offers {
-    /// Every shape offered, by each program in the order it was given.
-    pub offers: Vec<Offer>,
-    /// Why a program couldn't say what it offers, by the program, so
-    /// none of them is taken as offering nothing.
-    pub unanswered: BTreeMap<String, String>,
-    /// The needs without a value a sprout may name that this node places
-    /// by, such as [`Need::Cloud`], so a client offers work needing one
-    /// only where it is placed by it. A node from before says none.
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub needs: Vec<Need>,
-}
-
 #[cfg(test)]
 mod tests {
     mod arrange;
@@ -2434,6 +1687,7 @@ mod tests {
     mod sprouts;
     mod starts;
     mod steer;
+    mod taken_up;
     mod takes;
     mod watch;
 }

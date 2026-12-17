@@ -152,6 +152,10 @@ Item {
     // from then, and with a letter out it wags no more for a while.
     property bool calm: false
     property real largeAt: 0
+    // When it last set off from its seat to fetch what came as it held
+    // one out, and how long until it may again (Posts.fetches).
+    property real fetchedAt: 0
+    property real fetchEvery: Posts.FETCHES
 
     // Whether anything is on the ledge, and whether the puppy is about on
     // it, which her screen holds its visit at play off for, since there
@@ -304,7 +308,7 @@ Item {
         const inward = next.puppy.x < puppyAt && next.puppy.x < her + Mail.OVER;
         if (up === 0)
             return inward;
-        if (perch === null || landed(doing.place, one))
+        if (perch === null || Letters.landed(doing.place, one, wide))
             return false;
         const way = Math.sign(next.puppy.x - puppyAt);
         if (next.puppy.set !== "afoot" || way !== (trail.way * lies.side > 0 ? 1 : -1)
@@ -325,17 +329,9 @@ Item {
         const one = doing.bound ?? null;
         const runs = next.beat === "follows" && !next.done && drawnAt !== null
             && (next.puppy.lifted ?? 0) === 0;
-        const off = runs && !Letters.there(drawnAt, one ?? home);
+        const off = runs && !blink.running && !Letters.there(drawnAt, one ?? home);
         strayed = off ? strayed + 1 : 0;
         return strayed > 2;
-    }
-
-    // Whether her square at `place` is whole on the top of her seat to
-    // be, `one`: at its height and within its tile.
-    function landed(place: var, one: var): bool {
-        return Boolean(place) && Math.abs(place.y - one.y) < 0.5
-            && place.x >= one.column.left - 0.5
-            && place.x + wide <= one.column.left + one.column.width + 0.5;
     }
 
     // Lays the ledge where she sits and sets the puppy about what's wanted,
@@ -347,7 +343,7 @@ Item {
     // the slide done it's settled from what she's `read` as doing
     // (slides()).
     function settle(read: var): void {
-        if (rode.on)
+        if (rode.on || (blink.running && !read))
             return;
         const now = read ?? Object.assign({ home }, doing);
         trail = Letters.trails(trail, now);
@@ -365,7 +361,7 @@ Item {
         // Her seat only moved along the top the puppy stands on: it waits
         // there with its bag on, the ledge is drawn at her new seat once
         // she sits and it stands there packed, with no step of its own,
-        // and it walks to her along the top (Rounds.follows).
+        // and it walks to her along the top (Comes.follows).
         // Stood on another top than hers, where her way climbed, it has
         // no way along hers: only a hop to it, or the air.
         const apart = stands.puppy?.set === "laden" && (stands.puppy.lifted ?? 0) !== 0;
@@ -459,7 +455,7 @@ Item {
             perch = null;
         }
         const to = behind !== null ? said : hops === null ? next : bent;
-        const lands = hops !== null && (set.here || landed(now.place, bent));
+        const lands = hops !== null && (set.here || Letters.landed(now.place, bent, wide));
         const along = behind !== null ? `${tailed} trails` : heads === null && hops === null ? null
             : drawnAt === null || !Letters.there(drawnAt, to) ? "sets"
             : [to.x, to.y].join() + (hops === null || lands ? "" : " waits");
@@ -489,6 +485,12 @@ Item {
                 gazes(now);
             return;
         }
+        const fetches = !(carded || wanted.gone) && Posts.fetches(stands, wanted);
+        if (showing === null && fetches && Date.now() < fetchedAt + fetchEvery) {
+            fetch.interval = fetchedAt + fetchEvery - Date.now();
+            fetch.restart();
+            return;
+        }
         // Turned after her, it turns back to the pile first, and what's
         // wanted is planned from there once it has.
         if (showing === null && stands.puppy?.minds && !(carded || wanted.gone)) {
@@ -501,6 +503,8 @@ Item {
             return;
         }
         wantedFor = wants;
+        if (fetches)
+            fetchedAt = Date.now();
         // Not there yet as she sits, with new mail or gone with a
         // workspace, it comes as a first time: told its way in along
         // the tops where her own top's end is out in the screen (Joel,
@@ -621,6 +625,22 @@ Item {
         }
     }
 
+    Timer {
+        id: fetch
+
+        onTriggered: ledge.later()
+    }
+
+    // Her screen saying no seat for her is taken as said only once it has
+    // said so for a blink, and nothing is settled until then (Letters.BLINKS).
+    Timer {
+        id: blink
+
+        interval: Letters.BLINKS
+        running: ledge.home === null
+        onTriggered: ledge.later()
+    }
+
     // Sat with nothing to do, it's never still for long: a rest, then an
     // idle, at the theme's pace, and none under the launcher's card,
     // while it's at play with her, while the ground slides under it, or
@@ -661,8 +681,7 @@ Item {
         return ledge.lies ? ledge.snapped(Letters.put(ledge.lies, out) - ledge.reach.from) : 0;
     }
 
-    // The letters and the bag, drawn no further than her top goes either
-    // way.
+    // The letters and the bag, drawn no further than her top goes.
     Item {
         x: ledge.snapped(ledge.within.from)
         y: ledge.lies ? ledge.snapped(ledge.lies.y) : 0
@@ -746,8 +765,7 @@ Item {
             x: ledge.reached(ledge.puppyAt)
             y: his.ground - ledge.lifted * ledge.pixel
             z: 2
-            rows: MarginCat.turned(Theme.pixels[ledge.pose] ?? [],
-                ledge.faces * ledge.side)
+            rows: MarginCat.turned(Theme.pixels[ledge.pose] ?? [], ledge.faces * ledge.side)
             tones: Theme.tone
         }
     }

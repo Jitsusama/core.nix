@@ -116,6 +116,9 @@ ShellRoot {
             carded: false
             visited: false
             unwatched: false
+            // Twice his trip to his bag, so the wait shows on any builder
+            // that isn't stalled, and the case is done in good time.
+            fetchEvery: 6000
             onStandsChanged: {
                 if (ledge.pose !== "")
                     root.seen.push({ beat: ledge.beat, past: ledge.past, from: ledge.reach.from,
@@ -190,7 +193,37 @@ ShellRoot {
             until("his head down again", () => rests(2) && turned() === "", () => {
                 expect("she lands: his head comes down to the pile again",
                     [ledge.pose, ledge.lie.length], ["puppyOffering", 2]);
-                leaves();
+                blinks();
+            });
+        });
+    }
+
+    // What's on the glass of the row: whether it's drawn at all, how many
+    // letters lie, whether he's about, and how often he has been nowhere.
+    function shown(): var {
+        return [ledge.lies !== null, ledge.lie.length, ledge.about, blank];
+    }
+
+    // Her screen says no seat for her for a report, she sat where she
+    // sat, as the keys go to another window (a real niri, 2026-12-17):
+    // nothing leaves the glass for it, and nothing is brought anew (Joel,
+    // 2026-12-16 19:24Z: "he jumps up and down from the top"). An idle of
+    // his own may begin meanwhile, so no drawing is held, only that he
+    // and the pile are there throughout and he never comes again.
+    function blinks(): void {
+        const [sat, was, drew] = [home, shown(), seen.length];
+        doing = does({});
+        home = null;
+        column = null;
+        after(20, () => {
+            expect("her seat unsaid for a moment: the pile and the puppy stay on the glass",
+                shown(), was);
+            home = sat;
+            column = wide;
+            after(300, () => {
+                expect("her seat said again: nothing went meanwhile and he came by no way in",
+                    [shown(), seen.slice(drew).some(on => on.beat === "comes")], [was, false]);
+                until("at rest by his pile again", () => rests(2), leaves);
             });
         });
     }
@@ -532,9 +565,56 @@ ShellRoot {
                 until("laid out beside her by the tops", () => rests(2), () => {
                     expect("he came along the tops, never from over the screen's",
                         [seen[0].x > 300, seen.every(on => on.up < 50)], [true, true]);
-                    ends();
+                    fetches();
                 });
             });
+        });
+    }
+
+    // Somebody waits, he holds one out, and letters come in a burst: they
+    // slid out of his bag by themselves as he sat (Joel, 2026-12-14: "I
+    // want them to be brought in"). He fetches them, what came on his way
+    // to his bag under the one sweep, and from his seat no more than once
+    // in a while, so a burst is one trip and never a puppy shuttling.
+    function fetches(): void {
+        const offers = () => ledge.showing === null && ledge.stands.offers === true;
+        const trips = () => ledge.showing !== null && beats(ledge.showing).startsWith("unpacks");
+        MarginSays.letters = 1;
+        MarginSays.waited = true;
+        until("holding one out", offers, () => {
+            MarginSays.letters = 2;
+            until("his trip to his bag planned", trips, () => {
+                const first = ledge.fetchedAt;
+                expect("one more as he holds one out: the view has him fetch it",
+                    beats(ledge.showing), "unpacks sweeps sits offers");
+                MarginSays.letters = 3;
+                until("sat holding it out again", offers, () => {
+                    expect("one more on his way to his bag: both go out under the one sweep",
+                        [ledge.lie.length, ledge.fetchedAt === first], [2, true]);
+                    MarginSays.letters = 4;
+                    until("his next trip planned", trips, () => {
+                        expect("one more as he has sat: he fetches it only once a while has "
+                            + "passed since his last trip began",
+                            [ledge.fetchedAt - first >= ledge.fetchEvery, ledge.lie.length],
+                            [true, 2]);
+                        until("the last one fetched", () => offers() && ledge.lie.length === 3,
+                            empties);
+                    });
+                });
+            });
+        });
+    }
+
+    // Her seat unsaid for longer than a blink is a seat gone, her last
+    // window closed or the overview up: the ground is gone from under the
+    // row, and so is the row, as ever (Letters.BLINKS).
+    function empties(): void {
+        home = null;
+        column = null;
+        after(400, () => {
+            expect("her seat unsaid for longer than a blink: the row is gone with its ground",
+                [ledge.about, ledge.lie.length], [false, 0]);
+            ends();
         });
     }
 }

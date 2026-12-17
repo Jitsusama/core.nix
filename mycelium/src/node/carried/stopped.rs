@@ -65,7 +65,7 @@ impl<S: Store> Shared<S> {
         let here = &self.machine;
         let why = if !named {
             format!(
-                "the line {here}'s node keeps of its carry names no quest or no session it can \
+                "the line {here}'s node keeps of its carry names no hypha or no session it can \
                  look for"
             )
         } else if carry.said("by") == ease::by(&self.machine) {

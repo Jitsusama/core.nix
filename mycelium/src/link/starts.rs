@@ -24,7 +24,7 @@ use crate::hold::end::Asker;
 use crate::lend::{Lend, Lent};
 use crate::link::at_rest::AtRest;
 use crate::link::dial::{Dial, Ssh};
-pub use crate::link::hyphae::reader::{AskedFor, Reader};
+pub use crate::link::hyphae::reader::{AskedFor, NONE_HELD, Reader};
 use crate::link::node_away::no_node_there;
 use crate::placement::Need;
 use crate::run::fed::Pieces;
@@ -33,11 +33,12 @@ use crate::steer::Steer;
 use crate::take::{Kind, RESTARTING, Take, Taken};
 use crate::wire::{
     CarryAsked, Entered, Entries, Ran, Reply, Request, Response, Run, Secret, Start, Started, Stay,
-    Unbegun, View,
+    View,
 };
 
 pub mod chemosense;
 mod run_asked;
+mod steer_asked;
 
 /// How long a run, a lend, a steer or a session's entries asked of
 /// another machine have to be answered.
@@ -230,6 +231,14 @@ pub(super) enum Asked {
     Unbegun {
         session: String,
         held: Option<String>,
+    },
+    /// Regrow `session`, which that machine's node keeps the line
+    /// of, for `by` and the cell `asker` as this machine's node
+    /// judged who asks ([`super::asks::regrows`]).
+    Regrow {
+        session: String,
+        by: crate::wire::By,
+        asker: Option<String>,
     },
     /// Say whether the arrival `start` asks would be let there as
     /// it is asked, marking, handing on and starting nothing.
@@ -809,13 +818,6 @@ impl Asks {
         Ok(said)
     }
 
-    /// Asks `machine` to put `steer` into its session's inbox, through the
-    /// link reaching it, answering as that end does, or why no answer came.
-    pub async fn steer(&self, machine: &str, steer: Steer) -> Reply {
-        self.send(machine, Asked::Steer(steer), Some(ANSWERED_WITHIN))
-            .await?
-    }
-
     /// Asks `machine` to update itself to its configuration's main,
     /// through the link reaching it, answering how that ended. An update
     /// takes minutes, so the answer is waited on for as long as the link
@@ -1230,12 +1232,12 @@ fn hypha_said(machine: &str, (quest, document): (&str, Option<&str>), said: Repl
                 )),
                 None if asked => Ok(Response::Hypha(answer)),
                 None => Err(format!(
-                    "{machine} answered another quest or document than was asked"
+                    "{machine} answered another hypha or document than was asked"
                 )),
             }
         }
         Ok(_) => Err(format!(
-            "{machine} answered a quest's ask as no quest is answered"
+            "{machine} answered a hypha's ask as no hypha is answered"
         )),
         Err(why) => Err(why),
     }
@@ -1367,7 +1369,7 @@ impl Asks {
     /// nothing begun, and so places the start elsewhere or runs a
     /// carried session again where it left, reads none here, where
     /// until 9 December 2026 it could have run one session twice.
-    async fn send(
+    pub(super) async fn send(
         &self,
         machine: &str,
         asked: Asked,
@@ -2240,39 +2242,6 @@ pub(super) async fn stands(node: PathBuf, sessions: Vec<String>) -> Reply {
         Err(error) => Err(format!(
             "the ask of its node stopped, so nothing is known of how the sessions stand: \
              {error}"
-        )),
-    }
-}
-
-/// Hands the ask of the machine `from`, whether the arrival of
-/// `session` held here as `held` began no session here, to this
-/// machine's node at `node`, which judges for itself who hands it and
-/// answers from its own holds and sessions. A node that couldn't be
-/// reached, or went before it answered, is said so: neither is a yes,
-/// and it may be asked again.
-pub(super) async fn unbegun(
-    node: PathBuf,
-    from: String,
-    session: String,
-    held: Option<String>,
-) -> Reply {
-    let asked = tokio::task::spawn_blocking(move || {
-        let mut client = Client::connect(&node)?;
-        client.ask(&Request::Unbegun(Unbegun {
-            session,
-            held,
-            from: Some(from),
-        }))
-    })
-    .await;
-    match asked {
-        Ok(Ok(reply)) => reply,
-        Ok(Err(error)) => Err(format!(
-            "its node couldn't be asked, or went before it answered, so nothing is known of \
-             the arrival: {error}"
-        )),
-        Err(error) => Err(format!(
-            "the ask of its node stopped, so nothing is known of the arrival: {error}"
         )),
     }
 }

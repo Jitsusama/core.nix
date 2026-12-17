@@ -180,32 +180,49 @@ describe("the id a sprout names for its session's hypha", () => {
 	});
 
 	// A start names no id for words whose seed never reaches its
-	// session, so this and the session's reader must agree.
+	// session: a node leaves out the seed of words past the most it
+	// hands on, which a session's reader would take, and the reader
+	// drops a link past the longest it reads. Each row says whether
+	// the start names an id, then whether the reader keeps one, and
+	// no row names one the reader drops.
 	it.each([
-		["words to the most a seed holds", "w".repeat(4000), true],
-		["words past it", "w".repeat(4001), false],
-		["words to the most once trimmed", ` ${"w".repeat(4000)} `, true],
+		["words to the most a node hands on", "w".repeat(4000), true, true],
+		[
+			"words past it, which its reader would take",
+			"w".repeat(4001),
+			false,
+			true,
+		],
+		["words to the most once trimmed", ` ${"w".repeat(4000)} `, true, true],
 		[
 			"a link to the longest read",
 			`https://tern.example/${"a".repeat(1979)}`,
 			true,
+			true,
 		],
-		["a link past it", `https://tern.example/${"a".repeat(1980)}`, false],
+		[
+			"a link past it",
+			`https://tern.example/${"a".repeat(1980)}`,
+			false,
+			false,
+		],
 		[
 			"a link that grows past it as it is read",
 			`https://tern.example/${"\u00e9".repeat(400)}`,
 			false,
+			false,
 		],
 	])(
 		"reaches its session in a seed of %s, or names none",
-		(_what, words, reaches) => {
+		(_what, words, reaches, read) => {
 			const key = /^https?:\/\/\S+$/u.test(words.trim()) ? "link" : "words";
 			const seed = sproutSeedFrom(
 				JSON.stringify({ v: 1, [key]: words, quest_as: ID }),
 			);
 
 			expect(seedReaches(words)).toBe(reaches);
-			expect(seed?.under).toBe(reaches ? ID : undefined);
+			expect(seed?.under).toBe(read ? ID : undefined);
+			expect(reaches && !read, "names an id its reader drops").toBe(false);
 		},
 	);
 

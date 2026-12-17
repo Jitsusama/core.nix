@@ -48,6 +48,7 @@ import "SessionWindows.js" as SessionWindows
 import "SessionStarts.js" as SessionStarts
 import "Viewers.js" as Viewers
 import "Waiting.js" as Waiting
+import "WantMoves.js" as WantMoves
 import "WantRaisings.js" as WantRaisings
 import "WantsLeft.js" as WantsLeft
 import "launcher/Order.js" as Order
@@ -7988,10 +7989,15 @@ Singleton {
     // no line (a council, 2026-12-12).
     property var raisings: ({})
     // The newest want the bell rang for, while it stands and Joel hasn't
-    // gone to its window: by its raising, which it keeps whatever the
+    // gone to its window or been at its session from the launcher
+    // (visit): by its raising, which it keeps whatever the
     // daemon names it next, and by the daemon's name where it counts
     // none (WantRaisings.js's wantKeptBy).
     property string rung: ""
+    // Whether that want stood as the shell last weighed what rings
+    // (onStoppedChanged): its notice was up then, so one that stands
+    // on is told from one coming up again (WantRaisings.js's wantBack).
+    property bool rungStood: false
     // The wants that ring, as the daemon serves them, by their session's
     // address, each session's oldest first: none while it doesn't answer,
     // so the shell judges none.
@@ -8238,6 +8244,7 @@ Singleton {
         // What the window with the keys shows, read once a pass and only
         // for a want that is new: a file's read, so never in a binding.
         let cell = null;
+        const stood = rungStood;
         for (const session of stopped) {
             for (const thing of things(session)) {
                 const known = String(thing.known ?? "");
@@ -8252,11 +8259,31 @@ Singleton {
                 const went = WantRaisings.wantWent(raisings, session.address, thing);
                 // Or as an ask its session's harness, started again, says
                 // under a new count (WantRaisings.js's wantAgain), which
-                // the one it last rang for is then kept by.
+                // the one it last rang for is then kept by: by its want
+                // and that count, so a bell held for his absence, the
+                // lock, held notices or a call is spent as one rung is,
+                // and sounds at no later start.
                 const again = WantRaisings.wantAgain(raisings, session.address, thing);
-                rung = WantRaisings.wantCarried(raisings, session.address, thing, rung);
+                const carried = WantRaisings.wantCarried(raisings, session.address, thing, rung);
+                // A notice is for what rang where he wasn't. One coming
+                // up again, its ask back after its record left or said
+                // again by a later start, for a session the window with
+                // his keys shows, its own or a portal on its cell, is
+                // let go, as a bell rings for nothing there: an ask he
+                // answered in that window, said again by its session,
+                // named the raising that rang and put its notice up a
+                // second time. Not in a handler of `ringing`, which the
+                // binding it would change cannot hear.
+                const back = WantRaisings.wantBack(rung, carried, stood,
+                    WantRaisings.wantKeptBy(session.address, thing));
+                if (back)
+                    cell = cell ?? focusCell();
+                rung = back && focusShows(session, cell) ? "" : carried;
                 // Gone by the bell, whatever comes of it below: what
-                // comes up from beneath this one is asked of that.
+                // comes up from beneath this one is asked of that. What
+                // the journal is told of this one is asked of what was
+                // kept before it went by.
+                const before = raisings;
                 raisings = WantRaisings.wantBelled(raisings, session.address, thing);
                 const was = told[known] || (raising !== "" && told[raising]) || went;
                 told[known] = true;
@@ -8264,6 +8291,14 @@ Singleton {
                     told[raising] = true;
                 if (was)
                     continue;
+                // Its want never went by the bell and its sum did, under
+                // another want of its session and kind: said with both
+                // wants, whatever comes of its bell, since a start that
+                // says an ask again under another start comes so, and is
+                // judged as a new ask is (WantMoves.js's wantElsewhere).
+                const under = WantMoves.wantElsewhere(before, session.address, thing);
+                if (under !== "")
+                    console.info(WantMoves.wantMoved(session.address, thing, wordsShown, under));
                 // One that stood before the shell began rings for nothing,
                 // but not one raised over a want that did: it bears that
                 // want's stamp and came since (WantRaisings.js's wantOver).
@@ -8272,6 +8307,14 @@ Singleton {
                 if (beneath || again) {
                     console.info(SessionLines.wantBellUnrung(session.address, thing.wants,
                         wordsShown, again ? "again" : "beneath"));
+                    // One a start said again under another sum than the
+                    // one that went by says both, so how often a start
+                    // moves a sum is counted (WantMoves.js's sumWent).
+                    const summed = again
+                        ? WantMoves.sumWent(before, session.address, thing) : "";
+                    if (summed !== "")
+                        console.info(WantMoves.sumMoved(session.address, thing, wordsShown,
+                            summed));
                     continue;
                 }
                 // He's looking at it: in its own window, or in a portal that
@@ -8290,6 +8333,7 @@ Singleton {
                 root.sounds(session, thing);
             }
         }
+        rungStood = rung !== "" && stopped.some(session => key(session) === rung);
     }
     // The sound of one thing a session asks him, new and not before him, and its line.
     // Never while notices are held, and Arrivals holds its card; nor while his desktop marks
@@ -9174,12 +9218,14 @@ Singleton {
     // or answered something to it. What he took out of For You for it is
     // held to the ask that stood then, and no longer to any it raises
     // (Now.qml's cellVisited), and so is an ask of its he put off
-    // (wantSeen).
+    // (wantSeen). And he has been brought to what rang there, so its
+    // notice is let go (WantRaisings.js's wantVisited).
     signal visited(string address)
     function visit(address) {
         const upper = PiSource.capitals(address);
         if (upper === "")
             return;
+        rung = WantRaisings.wantVisited(rung, upper);
         wantSeen(upper);
         visited(upper);
     }

@@ -81,7 +81,14 @@ import {
 	tiesText,
 } from "./tools/groups.ts";
 import { type Answer, answer, type Local, peers } from "./tools/local.ts";
-import { carryingBy, onlyWindowRefusal } from "./tools/look-only-window.ts";
+import {
+	asRead,
+	carryingBy,
+	NO_REAL_CHOICE,
+	offersNoChoice,
+	onlyWindowRefusal,
+	WENT_AS_READ,
+} from "./tools/look-only-window.ts";
 import { NO_LIST, NOT_TAKEN, refusalsMet } from "./tools/look-refused.ts";
 import {
 	NOTICE_KIND_LEFT_OFF,
@@ -123,6 +130,7 @@ import {
 	sproutTool,
 } from "./tools/sprout.ts";
 import { stop } from "./tools/stop.ts";
+import { SAID_AGAIN } from "./tools/wait-first-raised.ts";
 import { sayToDos, waitAsked } from "./wait.ts";
 
 export type { Local } from "./tools/local.ts";
@@ -204,7 +212,7 @@ export function registerTools(
 			to: Type.Optional(
 				Type.String({
 					description:
-						"Comma-separated groups: peer addresses such as P9R1KI, groups such as #harness, need for the live cell that works on what it is about, person for the person's steward, which carries only what needs the person (where no steward is set, it reads as orchestrator), orchestrator for the orchestrator above this peer's hypha (or, where its hypha has none, its hub from use: the live cell above it is most tied to, an address only), or machine. Leave it out and the mesh picks, saying where and why",
+						"Comma-separated groups: peer addresses such as P9R1KI, groups such as #harness, need for the live cell that works on what it is about, person for the person's steward, which carries only what needs the person, or machine. Leave it out and the mesh picks, saying where and why",
 				}),
 			),
 			intent: StringEnum(SENT_INTENTS, {
@@ -441,6 +449,7 @@ export function registerTools(
 						"What they do, step by step, a few words each; required for a new item",
 				}),
 			),
+			...SAID_AGAIN,
 			done: Type.Optional(
 				Type.Boolean({ description: "It no longer waits: settles the item" }),
 			),
@@ -519,7 +528,7 @@ export function registerTools(
 			choices: Type.Optional(
 				Type.Array(Type.String(), {
 					description:
-						"When it wants a word back, its answers as labels in Title Case (at most 4, at most 4 words each, no two alike), e.g. ['Keep It', 'Roll It Back']: the person picks one where they are, and it comes back to this session, or the one on its hypha, as a message",
+						"When it wants a word back, its answers as labels in Title Case (at most 4, at most 4 words each, no two alike), e.g. ['Keep It', 'Roll It Back']: the person picks one where they are, and it comes back to this session, or the one on its hypha, as a message. One choice alone, or choices whose `follows` all say the same, gives them nothing to choose: the look then goes as a read, or is refused where a read would be. Where one press would grant something, name the no beside it",
 				}),
 			),
 			follows: Type.Optional(
@@ -568,11 +577,15 @@ export function registerTools(
 					{ withdrawn: took },
 				);
 			}
-			const pointing = pointingSaid(params, target);
+			const said = pointingSaid(params, target);
 			const refused =
-				refusalOf(pointing) ??
-				(looksCross() ? crossingRefusal(pointing, at.peer.session) : undefined);
+				refusalOf(said) ??
+				(looksCross() ? crossingRefusal(said, at.peer.session) : undefined);
 			if (refused) return refusals.answer(refused, at.quests, quest);
+			// Choices that give him nothing to choose ask nothing back, so the
+			// look is judged, and laid, as the read it is.
+			const hollow = offersNoChoice(said);
+			const pointing = hollow ? asRead(said) : said;
 			// Whatever kind it is said as: a page look at the change opens it
 			// all the same.
 			const proposed = [
@@ -603,7 +616,10 @@ export function registerTools(
 				quest,
 				carryingBy(pointing, ctx, quest),
 			);
-			if (windowed) return refusals.answer(windowed, at.quests, quest);
+			if (windowed) {
+				const why = hollow ? `${windowed} ${NO_REAL_CHOICE}` : windowed;
+				return refusals.answer(why, at.quests, quest);
+			}
 			const now = new Date();
 			const pointer = {
 				session: at.peer.session,
@@ -625,7 +641,7 @@ export function registerTools(
 					)
 				: listedSaid(look);
 			return answer(
-				`${where} ${leavingOf(look)}${look.choices ? " What they pick comes back as a message." : ""}${noticeKindLeftOff(params) ? ` ${NOTICE_KIND_LEFT_OFF}` : ""}${told.note ? ` ${told.note}` : ""}`,
+				`${where} ${leavingOf(look)}${look.choices ? " What they pick comes back as a message." : ""}${hollow ? ` ${NO_REAL_CHOICE} ${WENT_AS_READ}` : ""}${noticeKindLeftOff(params) ? ` ${NOTICE_KIND_LEFT_OFF}` : ""}${told.note ? ` ${told.note}` : ""}`,
 				{ look, ...(told.record ? { ask: told.record } : {}) },
 			);
 		}, "shown"),
@@ -744,7 +760,7 @@ export function registerTools(
 		exposure: "deferred",
 		label: "Mesh",
 		description:
-			"Read what waits on the person across the machine: every cell that needs them (asked, held at an approval or blocked), longest waiting first, with what it asks; their look list, newest first; what they said to sessions from outside their windows in the last day, with whether each was taken up, is being worked on or was answered; and what the hyphae have waiting on them in Needs You, ready first. It only reads: the person acts on these with /needs or in the launcher, and no tool answers, opens or clears anything in their name. Use it when asked what needs them, what is waiting or what is on their list.",
+			"Read what waits on the person across the machine: every cell that needs them (asked, held at an approval or blocked), oldest session first, with what it asks; their look list, newest first; what they said to sessions from outside their windows in the last day, with whether each was taken up, is being worked on or was answered; and what the hyphae have waiting on them in Needs You, ready first. It only reads: the person acts on these with /needs or in the launcher, and no tool answers, opens or clears anything in their name. Use it when asked what needs them, what is waiting or what is on their list.",
 		parameters: Type.Object({}),
 		execute: async (_id, _params, signal, _onUpdate, ctx) => {
 			const now = Date.now();

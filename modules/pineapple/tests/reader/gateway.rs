@@ -25,6 +25,7 @@ use super::{
 };
 
 mod cut;
+mod hidden;
 mod live;
 mod pages;
 mod unread;

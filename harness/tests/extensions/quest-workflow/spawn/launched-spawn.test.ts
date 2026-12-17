@@ -14,7 +14,7 @@ import {
 	SPAWN_STAYS,
 	STAYED_VARIABLE,
 	settleLaunchedSpawn,
-} from "../../../../extensions/quest-workflow/launched-spawn.ts";
+} from "../../../../extensions/quest-workflow/starts/launched-spawn.ts";
 import {
 	type ControlCall,
 	OPEN_PATIENCE_MS,

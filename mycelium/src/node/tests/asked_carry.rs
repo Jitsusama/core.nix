@@ -300,7 +300,7 @@ async fn a_makers_ask_keeps_no_more_machines_a_quest_than_its_word_of_them_does(
         }
         let most = format!(
             "7WRKR1 isn't carried: skiff keeps 32 machines as given {QUEST}, the most it keeps \
-             of one quest, and \"tern\" is none of them, so its session is carried to one of \
+             of one hypha, and \"tern\" is none of them, so its session is carried to one of \
              those or not at all"
         );
         assert_eq!(refused(&told), most, "a 33rd machine is kept by no asking");

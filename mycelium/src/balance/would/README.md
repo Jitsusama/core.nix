@@ -12,8 +12,9 @@ What `../would.rs` keeps in a file of its own:
   was held over, in the order the last line says them, and none
   beside a start or where one alone may go.
 - `tests/in_hand.rs`: the cases of what a watch makes of the heavy
-  runs the machine it names says it has in hand: no emptying and no
-  stop while it says one, and no emptying where it says no count.
+  runs the machine it names says it has in hand: no stop while one
+  with no session says a run, and an emptying whatever one that
+  holds sessions says of them.
 - `tests/passed_over.rs`: the cases of which lines a watch passes
   over without beginning its count again, a machine of those
   weighed having read stale for a look, and which it doesn't.

@@ -43,10 +43,12 @@ pub(super) fn declares_a_machine(socket: &Path) {
 }
 
 /// Where the room at `socket` keeps what it shares, kestrel kept as
-/// the machine that made it, which said `beside` was given [`QUEST`].
+/// the machine that made it, which said `beside` was given [`QUEST`]
+/// and whose share of it laid its folder here.
 pub(super) fn shares_of_a_machine(socket: &Path, beside: &str) -> Places {
     let folder = socket.with_file_name("places");
     let state = folder.join("state");
+    fs::create_dir_all(folder.join("quests").join(QUEST)).expect("the quest's folder");
     let mark = state.join("siblings").join(beside).join(QUEST);
     fs::create_dir_all(&mark).expect("the mark's folder");
     fs::write(mark.join("given"), "").expect("the mark");

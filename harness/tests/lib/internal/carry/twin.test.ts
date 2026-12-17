@@ -5,7 +5,7 @@
  */
 
 import { execFile } from "node:child_process";
-import { mkdirSync } from "node:fs";
+import { mkdirSync, utimesSync } from "node:fs";
 import { join } from "node:path";
 import { promisify } from "node:util";
 import { afterEach, describe, expect, it } from "vitest";
@@ -28,6 +28,21 @@ const run = promisify(execFile);
 
 const made: string[] = [];
 afterEach(() => removeAll(made));
+
+/** The folder at `path`, made if it isn't there, as last changed `days` ago. */
+function changedAgo(path: string, days: number): string {
+	mkdirSync(path, { recursive: true });
+	const at = new Date(Date.now() - days * 24 * 60 * 60 * 1000);
+	utimesSync(path, at, at);
+	return path;
+}
+
+/** A hundred folders in `trees`, more than are looked at, named `tree-<of>-<n>`. */
+function crowd(trees: string, of: string, days: number): void {
+	for (let n = 100; n < 200; n++) {
+		changedAgo(join(trees, `tree-${of}-${n}`), days);
+	}
+}
 
 describe("the name an arrival clones a tree under", () => {
 	it("says when the clone was begun, and nothing of any other name", () => {
@@ -71,6 +86,43 @@ describe("a carried tree's twin", () => {
 
 		expect(await twinOf(exec, join(home, "src", "app"), origin)).toBe(
 			join(own, ".git"),
+		);
+	});
+
+	it("is the tree made a moment before, past more folders than are looked at by name", async () => {
+		const origin = await bareOrigin(made);
+		const trees = join(folder(made, "home"), "trees");
+		// Another repository's, each before the sibling by name and older.
+		crowd(trees, "app", 2);
+		const sibling = await cloneAt(origin, join(trees, "tree-notes-first"));
+
+		expect(await twinOf(exec, join(trees, "tree-notes-second"), origin)).toBe(
+			join(sibling, ".git"),
+		);
+	});
+
+	it("is the sibling changed last where several are its twin", async () => {
+		const origin = await bareOrigin(made);
+		const trees = join(folder(made, "home"), "trees");
+		changedAgo(await cloneAt(origin, join(trees, "tree-notes-a")), 2);
+		const last = await cloneAt(origin, join(trees, "tree-notes-b"));
+		changedAgo(await cloneAt(origin, join(trees, "tree-notes-c")), 1);
+
+		expect(await twinOf(exec, join(trees, "tree-notes-d"), origin)).toBe(
+			join(last, ".git"),
+		);
+	});
+
+	it("is still an old sibling among the first by name, past more folders changed since", async () => {
+		const origin = await bareOrigin(made);
+		const trees = join(folder(made, "home"), "trees");
+		const old = await cloneAt(origin, join(trees, "snapshot-notes"));
+		changedAgo(old, 2);
+		// As a room's worktrees stand after its snapshots by name.
+		crowd(trees, "app", 1);
+
+		expect(await twinOf(exec, join(trees, "tree-notes"), origin)).toBe(
+			join(old, ".git"),
 		);
 	});
 

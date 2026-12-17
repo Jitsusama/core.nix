@@ -9,6 +9,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use serde_json::{Value, json};
 
 use super::source::{shown, told_of};
+use super::whole::Beneath;
 use super::{Kept, MOST_TOLD};
 use crate::node::asker::Proof;
 use crate::sense::changes::Fields;
@@ -540,15 +541,16 @@ impl Record {
     /// The record of `sense`, a sense of the cell at `cell`, taken up
     /// again as `rested` says it stood before this node started,
     /// where the node has counted to `count`: at the count it moved
-    /// at, told of each unit it was told of that `units` still holds,
+    /// at, told of each unit it was told of that `held` still holds,
     /// at the count and time it was, with what the unit holds now,
     /// which is what it was told but for a field that moved since
     /// that the sense takes no word of. It is told of no unit it
     /// wasn't told of before, and awaits each it awaited that
     /// `units` still holds. None where `rested` is of another cell
     /// or sense, counts past the node, or says of a unit what no
-    /// record is told; and none where a unit of `units` beneath the
-    /// sense moved after the count the record last rested live at,
+    /// record is told, as of one that holds a name and isn't the
+    /// sense's own; and none where a unit `held` that the sense
+    /// takes moved after the count the record last rested live at,
     /// as one does that another sense or a room held while this one
     /// waited its turn: the record was told nothing of that move, so
     /// taking it up would keep the move from its cell for good. The
@@ -556,15 +558,15 @@ impl Record {
     pub(super) fn taken_again(
         cell: &str,
         sense: &Sense,
-        units: &BTreeMap<Unit, Kept>,
+        held: Beneath<'_>,
         rested: &Value,
         count: u64,
     ) -> Option<Self> {
         let (seq, reached) = counted(rested, cell, &[sense.said()], count)?;
-        let since = |(unit, kept): (&Unit, &Kept)| sense.unit().holds(unit) && kept.moved > reached;
-        if units.iter().any(since) {
+        if held.moved(sense, reached) {
             return None;
         }
+        let units = held.units;
         let mut told = BTreeMap::new();
         for said in rested.get("told")?.as_array()?.iter().take(MOST_TOLD + 1) {
             let unit = Unit::parse(said.get("unit")?.as_str()?).ok()?;
@@ -584,7 +586,7 @@ impl Record {
                 changed: changed?,
                 fields: Fields::new(),
             };
-            if !whole || !sense.unit().holds(&unit) || told.len() >= MOST_TOLD {
+            if !whole || !held.tells(sense, &unit) || told.len() >= MOST_TOLD {
                 return None;
             }
             // One let go since is told no longer, as nothing says it.

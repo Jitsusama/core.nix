@@ -37,8 +37,8 @@ async fn regrow<S: Store>(
     asked: &Regrow,
 ) -> Result<Regrew, String> {
     let hold = own::asker_hold(&shared.held, client, &shared.processes)?;
-    match reads::nodes_word(shared, &hold) {
-        Ok(Some(Kind::None | Kind::Fence)) => {}
+    let fence = match reads::nodes_word(shared, &hold) {
+        Ok(Some(fence @ (Kind::None | Kind::Fence))) => fence,
         Ok(Some(Kind::Strict) | None) => return Err(STRICT.to_owned()),
         Err(why) => {
             said!("the fence this node started {hold} in can't be read as it asks a regrow: {why}");
@@ -47,9 +47,9 @@ async fn regrow<S: Store>(
                  log says why, so it regrows none"
             ));
         }
-    }
+    };
     let cell = super::listed_in(shared, &hold).ok();
-    let by = Asks::Cell(cell.map(|session| session.address));
+    let by = Asks::Cell(fence, cell.map(|session| session.address));
     shared.regrow(&asked.session, None, by).await
 }
 

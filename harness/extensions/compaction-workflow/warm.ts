@@ -1,6 +1,6 @@
 /**
  * Idle warming: keep an idle session's hour-long cache entry alive by
- * sending its last request again, a token at a time, for up to four
+ * sending its last request again, a token at a time, for up to twelve
  * hours, so coming back reads the conversation from the cache rather
  * than writing all of it again.
  *
@@ -20,7 +20,7 @@
  *
  * When: once the run settles, at 54 minutes after the last real
  * request (nine tenths of the hour, `warmingDelayMs`), then 54 minutes
- * after each warm, at most four times (`MAX_IDLE_WARMS`). A timer that
+ * after each warm, at most twelve times (`MAX_IDLE_WARMS`). A timer that
  * runs so late that the entry has probably expired gives up rather
  * than paying for a full write (`warmDeadline`); a failed warm is tried
  * once more if its deadline allows. No warm goes while a call is on
@@ -41,7 +41,7 @@
  * the whole conversation to the cache again. The warming, or its end,
  * is carried in memory across the reload, keyed by the session, and the
  * reloaded extension takes it up when `resume` is called, with its
- * warms so far counted toward the four. If the reload changed what the
+ * warms so far counted toward the twelve. If the reload changed what the
  * next request will send, the old entry is still warm, so a carried warm
  * reads it for a few cents rather than writing anything.
  *
@@ -90,6 +90,7 @@ import {
 	warmingPayload,
 } from "../../lib/internal/cache/cache-warming.ts";
 import { CALL_LOOK_MS, callIsOn } from "../../lib/internal/cache/calls.ts";
+import { keepsWarm } from "../../lib/internal/cache/kept-warm.ts";
 import {
 	pendingWarmsDir,
 	sweepPendingWarms,
@@ -304,6 +305,7 @@ export function registerIdleWarming(
 		if (!failed) {
 			current.warms += 1;
 			current.refreshedAt = sentAt;
+			saysKept(current);
 			record(pi, WARM_ENTRY, warmRecord(reply.message, current, sentAt));
 			current.heldSince = undefined;
 			options.onWarmed?.(current.held.payload, sentAt);
@@ -361,6 +363,7 @@ export function registerIdleWarming(
 			dueAt: 0,
 		};
 		run = current;
+		saysKept(current);
 		if (current.warms >= MAX_IDLE_WARMS) {
 			end(current, `all ${MAX_IDLE_WARMS} warms done`, false);
 			return;
@@ -576,6 +579,16 @@ function recordParkedWarms(pi: ExtensionAPI, sessionId: string): void {
 	for (const warm of takePendingWarms(dir, sessionId))
 		record(pi, WARM_ENTRY, warm);
 	sweepPendingWarms(dir);
+}
+
+/**
+ * Say how long the entry lives by this warming, for the idle clock,
+ * which ends no process that still keeps its cache
+ * (lib/internal/cache/kept-warm.ts). Nothing unsays it: a warming that
+ * stops leaves the entry to lapse at the time last said.
+ */
+function saysKept(run: Run): void {
+	keepsWarm(run.refreshedAt + run.lifetimeMs);
 }
 
 /** The session's id, or nothing from a context that can no longer say. */

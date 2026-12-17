@@ -42,7 +42,7 @@ pub(super) struct Sharing {
 /// What a seat is answered where a file of the node's own can't be
 /// read or kept: the log alone says why, as it may name them.
 const FAULT: &str =
-    "this node couldn't share that quest now, as its log says why, so nothing is known shared";
+    "this node couldn't share that hypha now, as its log says why, so nothing is known shared";
 
 /// What the node answers a share it made, or found made.
 #[derive(Debug, Serialize)]
@@ -103,18 +103,18 @@ async fn judged<S: Store>(
     let no_worker_machine = || {
         format!(
             "{machine} keeps no machine as having made it, so its node takes it for no \
-             room, and no ask through its worker socket shares a quest here: its node's own \
+             room, and no ask through its worker socket shares a hypha here: its node's own \
              account shares one by name. That isn't the person's to do by hand: tell your \
              orchestrator, as a finding, that {machine} keeps no machine as having made it, \
-             so its node takes no seat's share of a quest",
+             so its node takes no seat's share of a hypha",
             machine = shared.machine
         )
     };
     let Some(places) = shared.shares.as_ref() else {
         return Err(format!(
-            "{machine}'s node shares no quests, so no ask through its worker socket shares \
+            "{machine}'s node shares no hyphae, so no ask through its worker socket shares \
              one here: tell your orchestrator, as a finding, that {machine}'s node shares no \
-             quests",
+             hyphae",
             machine = shared.machine
         ));
     };
@@ -122,7 +122,7 @@ async fn judged<S: Store>(
         Ok(maker) => maker.ok_or_else(no_worker_machine)?,
         Err(error) => {
             said!(
-                "a share of a quest that a seat in {hold} asked of this node failed: which \
+                "a share of a hypha that a seat in {hold} asked of this node failed: which \
                  machine made this one can't be read: {error}"
             );
             return Err(FAULT.to_owned());
@@ -138,7 +138,7 @@ async fn judged<S: Store>(
         }
         Err(_) => {
             return Err(
-                "this node's share of that quest ended before it answered, so \
+                "this node's share of that hypha ended before it answered, so \
                         nothing is known shared"
                     .to_owned(),
             );
@@ -146,7 +146,7 @@ async fn judged<S: Store>(
     };
     let said = stands.said(&quest, &maker);
     if matches!(stands, SessionShared::Now(_)) {
-        said!("a seat in {hold} asked this node to share a quest made here: {said}");
+        said!("a seat in {hold} asked this node to share a hypha made here: {said}");
     }
     let how = stands.how();
     Ok(Said::Shared { quest, said, how })

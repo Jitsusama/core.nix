@@ -132,6 +132,31 @@ fn of_the_cells_that_need_him_tab_offers_first_the_one_that_has_waited_longest()
 }
 
 #[test]
+fn tab_offers_a_cell_that_only_shows_him_a_look_after_those_that_need_him() {
+    // The gate has waited longest, and only for him to have seen a
+    // file on its own machine: the key that goes to the next cell
+    // that needs him passes it, so Tab's first offer isn't it.
+    let look = json!({"title": "What changed", "kind": "file",
+        "target": "/work/notes/changed.md"});
+    let stand_in = start(
+        json!([
+            cell("GATE01", "π - Gate on a Room - core.nix", "needs-you"),
+            cell("MIRROR", "π - The Mirror Builds - core.nix", "needs-you"),
+        ]),
+        json!([
+            {"key": "session:id-GATE01", "here": false, "wants": {"kind": "look",
+                "since": "2026-12-08T08:00:00Z", "said": "Look: What changed",
+                "ask": {"look": look, "choices": [{"value": "seen"}], "raised": 1}}},
+            {"key": "session:id-MIRROR", "here": false, "wants": {"kind": "question",
+                "since": "2026-12-08T10:00:00Z", "said": "Which?"}},
+        ]),
+    );
+    let socket = stand_in.socket.to_str().expect("a path in words");
+    let cells = "MIRROR\tThe Mirror Builds\nGATE01\tGate on a Room\n";
+    offers(&[], &["--socket", socket, ""], cells);
+}
+
+#[test]
 fn a_line_that_names_no_node_is_offered_the_cells_of_its_environment_s() {
     let stand_in = start(
         json!([cell(

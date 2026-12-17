@@ -830,7 +830,8 @@ impl Daemon {
 
     /// Tells the shell every record as it stands, where a socket is
     /// served; only those that changed reach a watch. History's rows are
-    /// told only where the launcher's words are, which say them.
+    /// told only where the launcher's words are, which say them, and the
+    /// journal of each look that left what waits either way (left.rs).
     fn tell_shell(&mut self) {
         let Some((shared, acts)) = &self.shared else {
             return;
@@ -863,8 +864,10 @@ impl Daemon {
             &settled,
             self.words.as_ref(),
         );
-        if let Some(words) = &self.words {
-            records.extend(self.history.records(&self.beside.looks, words, now_ms()));
+        let (looks, words) = (&self.beside.looks, self.words.as_ref());
+        records.extend(self.history.records(looks, words, now_ms()));
+        for line in self.history.left() {
+            eprintln!("{line}");
         }
         records.extend(self.caught.records(jiff::Timestamp::now()));
         acts.tell(&mut records, &afar);

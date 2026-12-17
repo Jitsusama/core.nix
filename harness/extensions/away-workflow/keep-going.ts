@@ -35,6 +35,7 @@
  * an ask no list held. So the ask is kept ({@link KeepGoingMemory})
  * until a reply ends it, named in each send-back, and handed on in
  * the verdict once the session rests on it, to be listed (here.ts).
+ * A start of the session takes it up from the log (forgotten-ask.ts).
  */
 
 import type { PlanProgress } from "../../lib/internal/away/state.ts";
@@ -75,6 +76,12 @@ export interface RunSummary {
 	readonly lastText: string;
 	/** Tool calls made across the run. */
 	readonly toolCalls: number;
+	/**
+	 * How many of those may have changed something: every call but one
+	 * to a tool that only reads ({@link READS}). Unsaid where nobody
+	 * counted, which is read as some.
+	 */
+	readonly changes?: number;
 	/** Whether its last assistant message was stopped by the person. */
 	readonly aborted: boolean;
 	/**
@@ -106,8 +113,36 @@ export interface RunSummary {
 export const NOTHING_RUN: RunSummary = {
 	lastText: "",
 	toolCalls: 0,
+	changes: 0,
 	aborted: false,
 };
+
+/**
+ * The tools a call to which changes nothing a question could rest
+ * on: every act of theirs reads, or says where the session is on its
+ * own strip. Any other call may have, a shell command, a tool with
+ * one act that writes and a tool nobody listed among them: a
+ * question kept quiet rests on the run having changed nothing, and a
+ * new choice left unrung costs its person more than a bell for
+ * nothing.
+ */
+const READS: ReadonlySet<string> = new Set([
+	"read",
+	"grep",
+	"find",
+	"ls",
+	"web_search",
+	"web_read",
+	"result_query",
+	"review_see",
+	"session_recall",
+	"memory_recall",
+	"mesh_read",
+	"mesh_recall",
+	"mesh_groups",
+	"tool_search",
+	"standing",
+]);
 
 /** The absence the decision is made in. */
 export interface Absence {
@@ -386,11 +421,16 @@ function said(message: unknown, now: number): RunSummary | undefined {
 	)
 		return undefined;
 	let toolCalls = 0;
+	let changes = 0;
 	const texts: string[] = [];
 	for (const part of message.content) {
 		if (typeof part !== "object" || part === null || !("type" in part))
 			continue;
-		if (part.type === "toolCall") toolCalls += 1;
+		if (part.type === "toolCall") {
+			toolCalls += 1;
+			const reads = "name" in part && READS.has(String(part.name));
+			if (!reads) changes += 1;
+		}
 		if (part.type === "text" && "text" in part && typeof part.text === "string")
 			texts.push(part.text);
 	}
@@ -401,6 +441,7 @@ function said(message: unknown, now: number): RunSummary | undefined {
 	return {
 		lastText: texts.join("\n"),
 		toolCalls,
+		changes,
 		aborted: stopped === "aborted",
 		...(ended ? { repliedAt: endOf(message, now) } : {}),
 	};
@@ -473,6 +514,7 @@ function blockedAfter(run: RunSummary): { ask?: EarlierAsk; cleared: boolean } {
  * that ask back or asked anew. A `Blocked:` is kept the same way.
  */
 export function combine(earlier: RunSummary, later: RunSummary): RunSummary {
+	const counted = earlier.changes !== undefined && later.changes !== undefined;
 	const before = askAfter(earlier);
 	const carried = later.askCleared === true ? undefined : before.ask;
 	const earlierAsk = later.earlierAsk ?? carried;
@@ -484,6 +526,7 @@ export function combine(earlier: RunSummary, later: RunSummary): RunSummary {
 	return {
 		lastText: later.lastText,
 		toolCalls: earlier.toolCalls + later.toolCalls,
+		...(counted ? { changes: earlier.changes + later.changes } : {}),
 		aborted: later.aborted,
 		...(later.repliedAt === undefined ? {} : { repliedAt: later.repliedAt }),
 		...(earlierAsk === undefined ? {} : { earlierAsk }),

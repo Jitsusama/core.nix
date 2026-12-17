@@ -30,5 +30,6 @@ pub(super) fn carries(machine: &str, copies: bool) -> Request {
         feeds: true,
         entries_as: true,
         chemosense: true,
+        regrows: true,
     }
 }

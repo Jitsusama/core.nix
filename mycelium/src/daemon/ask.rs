@@ -91,6 +91,10 @@ pub enum Refusal {
     /// it however often it is asked, where one that is
     /// [`Self::Refused`] may be told once it is asked again.
     NotASteer(String),
+    /// A steer handed nowhere because the machine its session runs
+    /// on is out of reach, and why: nothing of it was written, so
+    /// it may be kept and asked again as it stands.
+    Unreached(String),
     /// An ask understood, which the daemon couldn't do, and why.
     Refused(String),
 }
@@ -104,6 +108,7 @@ impl Refusal {
             Self::UnknownKind(_) => "unknown-kind",
             Self::NotAnAsk(_) => "not-an-ask",
             Self::NotASteer(_) => "not-a-steer",
+            Self::Unreached(_) => "unreached",
             Self::Refused(_) => "refused",
         }
     }
@@ -115,7 +120,7 @@ impl Refusal {
             Self::UnknownAsk(ask) => format!("this node doesn't answer {ask:?}"),
             Self::UnknownKind(kind) => format!("this node holds no {kind:?}"),
             Self::NotAnAsk(why) => format!("not an ask: {why}"),
-            Self::NotASteer(why) | Self::Refused(why) => why.clone(),
+            Self::NotASteer(why) | Self::Unreached(why) | Self::Refused(why) => why.clone(),
         }
     }
 }

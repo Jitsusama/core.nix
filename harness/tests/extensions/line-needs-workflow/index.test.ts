@@ -315,6 +315,70 @@ describe("a quest's record of the lines that are its own", () => {
 		expect(asked, "a carried line judged again").toEqual([]);
 	});
 
+	/** The need as the mesh keeps it, sent by `from`. */
+	const need = (from = "0SPR3Y") => ({
+		v: 1,
+		id: "1797492734081-0SPR3Y-1-77aa01bc",
+		at: "2026-12-16T04:00:02.000Z",
+		from,
+		to: ["@K3STRL"],
+		intent: "finding" as const,
+		text: frame(),
+		pid: 1,
+		bears: "typed-line" as const,
+	});
+
+	// On 17 December a rig's taker was handed two needs at rest: pi put
+	// each in its log and told no extension, and its hypha kept neither.
+	it("holds a carried line the mesh hands its session at rest, which pi tells no extension of", async () => {
+		const { hands, starts } = session();
+		await starts();
+
+		hands([need()]);
+
+		expect(held()).toMatchObject([
+			{
+				words: WORDS,
+				sentBy: "0SPR3Y",
+				came: { need: "77aa01bc" },
+				typedTo: { session: "session-b", address: "T3RN01" },
+			},
+		]);
+		expect(asked, "a carried line judged again").toEqual([]);
+	});
+
+	it("holds one the mesh handed before pi said the session had started, once it has", async () => {
+		const { hands, starts } = session();
+
+		hands([need()]);
+		const before = held().length;
+		await starts();
+
+		expect(before, "lines held before the session's start").toBe(0);
+		expect(held()).toMatchObject([{ words: WORDS, sentBy: "0SPR3Y" }]);
+	});
+
+	it("holds it once where pi tells of its message as well, as it does of one a run reads", async () => {
+		const { hands, reads, starts, ends } = session();
+		await starts();
+
+		hands([need()]);
+		await reads(carried(), "custom", { messages: [need()] });
+		await ends();
+
+		expect(held()).toHaveLength(1);
+	});
+
+	it("holds nothing of what the mesh hands that carries no line", async () => {
+		const { hands, starts, ends } = session();
+		await starts();
+
+		hands([{ ...need(), text: "the tide table is posted" }]);
+		await ends();
+
+		expect(held()).toEqual([]);
+	});
+
 	it("holds a line said into the void, as typed to no session", async () => {
 		const { reads } = session();
 		const said = lineNeedText({

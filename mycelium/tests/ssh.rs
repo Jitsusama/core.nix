@@ -44,6 +44,11 @@ fn the_acts_a_pinned_key_reaches_are_listed_a_line_each() {
         ],
         "the asks first: {said}"
     );
+    assert_eq!(
+        lines[5..8],
+        ["bulk part", "bulk chunk", "bulk fetch"],
+        "then what a key says on a bulk stream: {said}"
+    );
     assert!(
         lines.contains(&"frame Run") && lines.contains(&"share Piece"),
         "then the frames and the words of a share: {said}"

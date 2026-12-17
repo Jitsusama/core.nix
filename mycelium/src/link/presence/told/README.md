@@ -35,7 +35,9 @@ its own machine, a file for each part of it.
   session's return after a boot and of the holds it stood in
   before, asked of the node and said beside the presences.
 - `started.rs`: who started each of this machine's held sessions,
-  as the node's book of starts says, asked of the node the same way.
+  as the node's book of starts says, asked of the node the same way,
+  and the asking of both as an end says its presences and at each
+  keep.
 - `stuck.rs`: what a node says a session is stuck on, told beside
   its presence: read from the store's reading for a session of this
   machine and for a stub of one it relays, due at once as it moves,

@@ -83,10 +83,21 @@ files. A base
 the branch already holds answers that there is nothing to replay.
 A base git doesn't know is named before anything else is asked.
 When git can't say which commits are trunk's, the rebase is
-refused and nothing is replayed. With no remote trunk to judge
-by, every commit the base lacks is replayed, and the answer says
-so. `restack` still replays each branch as git does; it isn't
-judged by trunk.
+refused and nothing is replayed.
+
+Trunk is origin's, or else the trunk of the one other remote the
+tree has one of, where the branch shares its history, and `trunk`
+names it in their place, judged by as it stands in the tree. A tree cut
+with two remotes and only the other one's trunk had none of
+origin's to judge by: a branch there with one commit of its own,
+asked onto a sibling cut from an older trunk, was replayed with
+all 1,610 commits the sibling lacked, and halted on files it
+never touched. With no remote trunk to judge by, or more than
+one, and none named, the commits the base lacks are counted
+before any moves: up to 50 are replayed, and the answer says so,
+and past 50 the rebase is refused, saying to name trunk.
+`restack` still replays each branch as git does; it isn't judged
+by trunk.
 
 A replay that halts counts the commits still to replay that
 change a file now in conflict, and names them, since git replays
@@ -1175,19 +1186,34 @@ every folder: one no record names is in no line and no row. So
 `node scripts/pi-sweep.ts --folders` sweeps nothing and lists, on
 stdout, every folder where the broker cuts its trees
 (`sweep-folders.ts`, `lib/core/work/folders-listed.ts`), a line
-each, its fields parted by tabs: its path; who holds it by kind (a
-live session, a parked record, a hypha's claim with the ids of
-those that list it, nothing, or two of those); whether it is spent or why it
-stays; and its bytes as `du` counts them. It judges nothing: why a
-folder stays is the last run's word in `sweep-kept.json`, spent is
-said only of a folder a sweep moved aside to remove or made again
-where it took a tree, and every other folder reads `unjudged`, an
-idle tree the idle rules kept among them. On a Mac each size says
-it is at most that, since a cloned file counts whole each time.
+each, the largest first, its fields parted by tabs: its path; who
+holds it by kind (a live session, a parked record, a hypha's claim
+with the ids of those that list it, nothing, or two of those);
+whether it is spent or why it stays; its bytes as `du` counts
+them, and how many of them are build output, a `target` folder
+that holds a `CACHEDIR.TAG`; when it was made and its record last
+used, or `no record`; and the newest write under it, where it was
+sized whole. A claim is a living hypha's: an ended one's is read
+as no claim. A folder written over an hour after its record's last
+use, which no session seen running holds, says how long after:
+something no record names works in it. It judges nothing: why a folder stays is
+the last run's word in `sweep-kept.json`, or else the rule whose
+memory holds it as kept (`idle-kept.json`, `provided-kept.json`,
+`others-kept.json`, `ended-kept.json`) with when that rule judged
+it, as a verdict may have lapsed since and only git in the tree
+says so. Spent is said only of a folder a sweep moved aside to
+remove or made again where it took a tree, and a folder no rule
+named reads `unjudged`, the last line saying once how many do and
+why. A parked record is one whose holders
+aren't seen running, and a session that cut its tree in an
+earlier process may read as one: its record's last use, minutes
+old, is what tells it from one left behind. On a Mac each size says it is at most that, since a cloned
+file counts whole each time.
 The sizes are walked for a minute, or the seconds `--within=`
 gives, the folders nothing holds first, so a bound that stops them
-still leaves every folder its line; the last line says what was
-not reached, a reading it couldn't make among it. It takes no turn
+still leaves every folder its line; the last line says the bytes
+counted by kind of holder and what was not reached, a reading it
+couldn't make among it. It takes no turn
 at the lock, loads no provider, and changes no tree and no record:
 the records are read with none dropped, where the broker's own
 recall drops one whose tree is gone. Redirect it to a file, as a
@@ -2044,7 +2070,36 @@ A tree cut from a clone in a quest's scratch folder outlives the
 clone, which goes when the quest concludes or retires, and git can
 no longer read it. Once that quest has finished and the tree's
 sessions have ended, its folder goes too. A tree whose repository
-went any other way is kept.
+went any other way was kept for good, said as «its repository is
+gone» run after run: on 16 December one cloud machine kept 141 of
+them and a desktop 12. Nothing can say whether one holds work nobody
+saved, so the sweep removes none where it stands: a run that paces
+its removals, the only one told where the broker cuts trees, sets
+each aside whole in `work/stranded/`, as `reclaim` does by hand, under its
+record's lock, its `.git` kept as `.git-was` and its record
+forgotten, at most 20 a run (`sweep-gone-aside.ts`). Never one a
+process works in or holds a file open in, one git's entry marks
+locked, one cut in the last ten minutes, one a quest claims or one
+standing outside the folder the broker cuts trees in; and none
+where the machine can't say who works where. Its line says them in
+`goneAside`, apart from `taken`, since a tree set aside frees no
+room: it goes by the rule for every tree set aside whole, once its
+quiet days have passed.
+
+An ended tree pi won't run git in goes the same road
+(`sweep-refused-aside.ts`): a worktree of a repository the fence
+doesn't keep read-only, as a snapshot cut from a clone in a quest's
+scratch folder, which nothing could judge and which was kept for
+good once its sessions had ended. It is set aside whole by the same
+guards, where its `.git` is a file of its own, and the two kinds
+share the 20 moves of a run, those whose repository is gone first.
+The line says these in `gitWouldntRunAside`, apart from `goneAside`,
+and `keptForGit` still counts each one kept. Its repository stands,
+so the rule that later takes it back asks that repository's objects
+which files are its checkout's: a read that runs no git and writes
+nothing, though a fenced command could have written what it reads.
+A snapshot of a session still open that pi's git refuses is no tree
+of these, and stays kept by the idle rules.
 
 A tree another provider cut, such as a World dev tree, goes through
 that provider's own release, and only once the provider says nothing
@@ -2176,6 +2231,35 @@ host that held the conversation between two sightings and wrote
 nothing. So a read that makes those files, as a read-only open of
 a store with neither does, still reads as a write: read such a
 store immutable. The count below reads it the same way.
+
+At the same moments, and under a look for a call of its own, made
+as it comes to take, it passes
+over the strict sandbox's folders (`sweep-sandbox.ts`,
+`lib/internal/sandbox/folders-pass.ts`): each strict session's
+temporary folder and its folder of gcloud's settings, under
+`~/.cache/pi-sandbox`, and the temporary folder of a process with
+no session. One goes once nothing in it changed for seven days, no
+roster holds its session, no session of its name is on the mesh
+and no process stands in it; what that costs is the temporary
+files of a session resumed after a week it changed none of them
+in. The pass removes through the folder held open, since fenced
+commands may write `~/.cache` and could turn a removal by path. A
+machine takes none until a pass of it has counted a folder that
+may go: that pass says how many and the bytes they hold, and the
+pass a day on takes them, two gibibytes or two hundred thousand
+files at most and for five minutes at most, the longest unchanged
+first; one that stopped there is taken up an hour on. A pass that
+can't stamp its start only counts, since nothing would hold the
+next one off. A session's folder stays where the mesh can't be
+read whole, which is where a realm may be left out, a folder of
+presences can't be listed, or its own presence stands and can't be
+read as one; on a machine no host ever kept a roster on, no roster
+holds it. Its line says what it took and counts what stayed, each
+under why: `sandbox folders: took 3, holding 1048576 bytes; left:
+held by a roster or on the mesh 4;` and so on, naming the first
+folder that wouldn't go, or `sandbox folders: none taken this
+run:` with the reason, as where what the pass asked the machine
+failed.
 
 Then it says two things and removes nothing by them. One is what
 the host engine's folders hold, counted. The other is what each

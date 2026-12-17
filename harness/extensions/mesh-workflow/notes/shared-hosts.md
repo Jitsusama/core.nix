@@ -48,7 +48,17 @@ restore.json offers any it didn't take until plain pi opens it. A
 reload leaves the note its own move left as it ends. Which host a session goes to rests on its
 presence's `driven`: true once a person's words reach it, typed, said
 through the launcher or sent by a client, and read at start from the log
-pi holds, so the cutover need read no log. It stays true for that session
+pi holds, so the cutover need read no log. The first words a start
+handed it, a host's open's `first` or what a pi of its own was
+started with, are a start's and not a person's until the machine's
+node, asked `WasStarted` of them by their sha256 once the session's
+presence is said, answers with a mark that says they typed them
+([`start-kept.ts`](../peer/start-kept.ts)); no answer, null, a refusal
+and a node from before the word leave them a start's, and what the
+node said is kept in the log. An open's unvouched words still count
+as written by the person where their writing holds something back
+for their word, as a hypha's seal and a session's own end are held.
+It stays true for that session
 in any process, and a new session starts without it, but for
 the one a log rolls over into: the same conversation goes on
 there, so the roll's record says it across, beside `started`.

@@ -11,7 +11,6 @@ import {
 	type FoundClassifier,
 	PROSE_CLASSIFIER_ENV,
 } from "../../../lib/classifier/jev.ts";
-import type { ConcludedEvent } from "../../../lib/internal/quest/fields/concluded.ts";
 import type { SaidCode } from "../../../lib/internal/session/code.ts";
 import type { SessionEvent } from "../../../lib/internal/session/events.ts";
 import type { SaidFooter } from "../../../lib/internal/session/footer.ts";
@@ -41,7 +40,7 @@ import type { Message } from "../../../lib/mesh/message.ts";
 import type { Unread } from "../../../lib/mesh/message-file.ts";
 import type { createAwaiting, createOwing } from "../../../lib/mesh/owed.ts";
 import type { Peer } from "../../../lib/mesh/peer.ts";
-import type { createPresences, Presence } from "../../../lib/mesh/presence.ts";
+import type { createPresences } from "../../../lib/mesh/presence.ts";
 import type { createReadFront } from "../../../lib/mesh/reading.ts";
 import type { sweeper } from "../../../lib/mesh/retention.ts";
 import type { Transport } from "../../../lib/mesh/transport.ts";
@@ -58,7 +57,6 @@ import type { createPausing } from "../pausing.ts";
 import type { ScreenSaying } from "../screen.ts";
 import type { Steering } from "../steer.ts";
 import type { createTalks } from "../talks.ts";
-import type { HubTiming, KeptHub } from "../tools/above.ts";
 import type { Waiting, watchSettling } from "../wait.ts";
 import type { createStuckSaying } from "./stuck.ts";
 
@@ -76,17 +74,6 @@ export const MESH_CLASSIFIER_ENV = PROSE_CLASSIFIER_ENV;
  * start a turn on that plan's allowance.
  */
 export const MESH_ENV = "PI_MESH";
-
-/** Whether `sender` is a session `addresses` orchestrate, as its presence says. */
-export function ledBy(
-	sender: Pick<Presence, "orchestratedBy"> | undefined,
-	addresses: readonly string[],
-): boolean {
-	return (
-		sender?.orchestratedBy !== undefined &&
-		addresses.includes(sender.orchestratedBy)
-	);
-}
 
 /**
  * How often a peer waiting on another's hold asks whether its holder is
@@ -229,8 +216,6 @@ export interface MeshState {
 	readonly settling: Settling;
 	readonly waitCheckMs: number;
 	readonly lookAgainMs: number;
-	// How often the hub from use is found again (tools/above.ts).
-	readonly hubTiming: HubTiming;
 	own: OwnLeases | undefined;
 	// The sessions last counted still there, so a quest's address is
 	// left only to a peer that is (see address.ts).
@@ -282,13 +267,6 @@ export interface MeshState {
 	// told once.
 	onNoModelUntold: NoModelEvent | undefined;
 	toldOnNoModel: boolean;
-	// Quests and documents that ended while nobody was above to hear it,
-	// the newest, each with the quest the session was on, told once a hub
-	// is kept if the session is on that quest still.
-	endingsUntold: readonly {
-		readonly event: ConcludedEvent;
-		readonly quest: string | undefined;
-	}[];
 	classifier: Promise<FoundClassifier> | undefined;
 	stopWatching: (() => void) | undefined;
 	// Where this peer's catch-up began: a message stamped at or before it
@@ -298,9 +276,6 @@ export interface MeshState {
 	// How far the read marker may move: only past what was handed over.
 	front: ReturnType<typeof createReadFront>;
 	lookClock: ReturnType<typeof setInterval> | undefined;
-	// This peer's hub from use, kept for what the mesh says by itself on
-	// a quest with no mark (tools/above.ts).
-	hub: KeptHub | undefined;
 	// Asking GitHub about the person's looks at pull requests, a turn
 	// across every session (lib/mesh/looks/github.ts).
 	looksClock: ReturnType<typeof setInterval> | undefined;

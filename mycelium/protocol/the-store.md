@@ -671,7 +671,12 @@ answers to the sender's address; news sent more than an hour before
 wakes nothing, and a finding keeps. The parked sessions are
 those whose markers in
 `~/.local/state/pi/agentic-harness.pi/park-workflow/parked/` were
-written this boot, beside the steer inboxes; each is woken by writing
+made this boot, beside the steer inboxes. A marker that names its
+boot, as `boot`, was made this boot where that is this boot's id,
+whatever its file's time, so a clock that steps ends no park; one
+that names none, or any while this boot's id can't be read, where
+its file was written since the machine started. Each is woken by
+writing
 `{"session", "messageId", "at"}` whole as the file its marker names as
 `wake`, as the harness does. Only a marker this account wrote, in a
 folder no other account may write, is read, and a wake is written only
@@ -1049,6 +1054,59 @@ node's first `Have` left out for 60 seconds, two turns of those 30,
 before it carries its end out. A node from before this holds one 20
 seconds. How long a session whose end
 its node said before it went is held is said in A Link, below.
+
+What a link keeps of its machine each minute in the claims folder is
+five records: its mark, `MACHINE.linked`; its tally, `MACHINE.sent`;
+the machine's record, `MACHINE.machine`; and what it holds back,
+`MACHINE.held` with `MACHINE.heldlong` beside it. Every store but a
+node's own writes each whole at each keep. A node's own store holds
+what each now says in memory and writes all that moved out together,
+in one file of the claims folder, `moved.together`: at its next call
+once the oldest word it holds unwritten is 30 seconds old, and as
+each link's claim is let go. Where nothing moved it writes nothing,
+and where no record has moved since its whole the file is not there.
+The file names each record by its file's name and says the record it
+follows, by the hash of that record's bytes, how many of those bytes
+stand, and the text read after them; of what is held back it says
+which messages came to be named and which are named no more. The node
+reads its own memory and is never behind. Any other process reads
+each record with what the file says of it laid over, where the file
+follows that record, and so reads these five late by up to 30 seconds
+and the wait for the node's next call of its store.
+
+What is said of a machine's records is said only while the node holds
+that machine's claim: of any other machine it writes each record
+whole at each keep, as every other store does. As the claim is taken
+and as it is let go the node writes each of the machine's five
+records whole as it now says, what is older than a record's hour
+first, and says nothing of them after; a claim let go that nothing
+was said under writes nothing. So a link in a process apart that
+claims the machine next
+reads records that say everything, and so does a build that knows no
+such file, started after a node that stopped in order, since a node
+that stops ends every link. A node killed leaves the five as the file
+last said them: a message let go in the time lost is held back again
+and judged again by its link, one that came to be held back in that
+time reads as not held where the record spoke of it before, and a
+machine is measured again at its link's next minute. A build that
+knows no such file, started after a node that was killed, reads the
+records alone, each as old as its last whole, which may be as old as
+its link. A node that starts holds what the file says as its own word
+and writes nothing until a machine's claim is taken, so one started
+beside a node that stands, and refused, leaves that node's records
+and file as they lie. It holds the file to naming the five records of
+machines alone, and reads a file that can't be read, or is longer
+than 64 MiB, as saying nothing, which it says in its log.
+
+The node's own store writes a machine's record whole where something
+moved in it that hadn't when it was last written whole, with the keys
+that moved written last, and a mark or a tally whole only where none
+stands that it can read. It writes what is held back whole where it
+wrote no whole of it, where the record changes between naming what is
+held and what isn't, and where what moved since passes 16 KiB: what
+is older first, and with the hour's record whenever that is written
+whole and it moved, so a node killed between the two leaves a message
+named in both and never one named in neither.
 
 One link at a time carries a machine's sessions into a store: it claims
 that machine first, by a lock in `~/.local/state/mycelium/claims/`. A

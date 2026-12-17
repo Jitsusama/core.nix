@@ -93,6 +93,16 @@ describe("a hypha open with nobody alive", () => {
 		expect(named(put)).toEqual([]);
 	});
 
+	it("is not one rested by a word, at a growth below the working ones", () => {
+		const rested = ["queued", "bench", "someday"].map((priority) =>
+			hypha({ priority }),
+		);
+
+		expect(named(rested)).toEqual([]);
+		expect(named([hypha({ priority: "driving" })])).toEqual([LEFT]);
+		expect(named([hypha({ priority: "active" })])).toEqual([LEFT]);
+	});
+
 	it("is not one made today, which has had no session yet", () => {
 		expect(named([hypha({ started: "2026-12-16" })])).toEqual([]);
 	});

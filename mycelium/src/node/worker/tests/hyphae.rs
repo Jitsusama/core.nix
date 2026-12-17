@@ -16,9 +16,12 @@ use super::presence;
 use super::reads::{client_of, worker_below, worker_machine};
 use crate::store::memory::Memory;
 
+mod any_machine;
 mod cell_view;
 mod chemosense;
+mod held_none;
 pub(super) mod older;
+mod own_socket;
 mod viewed;
 
 const KESTRL: &str = "QEST-20261116-KESTRL";

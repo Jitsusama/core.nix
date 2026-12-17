@@ -191,9 +191,10 @@ export interface NeedRecord
 	 */
 	readonly door?: "worker";
 	/**
-	 * Set where no hub or tie reached its fit and it went by the list of
-	 * cells, as {@link Reach.far} lets it, so the measure tells a need
-	 * the list placed from one the web did.
+	 * Set where it went by the list of cells, no hub or tie reaching its
+	 * fit where {@link Reach.far} is set, or a listed cell working on
+	 * more of it than any they reach once a cell turned it away, so the
+	 * measure tells a need the list placed from one the web did.
 	 */
 	readonly byList?: true;
 	/**
@@ -246,8 +247,7 @@ export const MOST_HOPS = 3;
 
 /**
  * How long after the last message along any of its ties an ended cell
- * may still own a need: six hours, the age a tie may reach and still
- * make a hub (hub-from-use.ts). It is an age, not a faded strength, so
+ * may still own a need: six hours. It is an age, not a faded strength, so
  * a crashed cell's busy tie to its orchestrator holds it no longer than
  * a quiet one. Ties never fade to nothing, so without it a cell that
  * crashed a week ago would own its words for as long as the node kept
@@ -1028,9 +1028,13 @@ function routeAs(
 			finds.push({ word, path, fit });
 	}
 	// A session a need started on a worker machine has no tie there, so
-	// its own needs found nobody though the list held their cells.
-	const byList = finds.length === 0 && reach.far === true;
-	if (byList) {
+	// its own needs found nobody though the list held their cells. And a
+	// need a cell turned away has shown the nearest cell is not its
+	// holder: three near cells sharing a word or two each turned one
+	// away, and a cell was started for it, while a listed cell working
+	// on five of its words was never asked.
+	const reached = finds.length;
+	if ((reached === 0 && reach.far === true) || turned.length > 0) {
 		for (const { word } of within) {
 			const fit = best(holders(word).map(({ address }) => address));
 			if (fit !== undefined) finds.push({ word, path: [fit], fit });
@@ -1041,6 +1045,7 @@ function routeAs(
 	const foundFit = best(finds.map(({ fit }) => fit));
 	const found = finds.find(({ fit }) => fit === foundFit);
 	if (found === undefined) return lost();
+	const byList = finds.indexOf(found) >= reached;
 	if (back !== undefined) return record(found.path, found.fit, new Set());
 	// Routed again as if each cell heard from lately that works on more of
 	// what the asker lacks than the fit found were back, one at a time,

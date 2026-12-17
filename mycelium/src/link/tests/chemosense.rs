@@ -307,6 +307,19 @@ async fn who_asks_a_chemosense_is_judged_before_this_machines_node_hears_of_it()
         (Err(unheld.to_owned()), Vec::new()),
         "a worker beside it whose ask names no hold proves no session either"
     );
+    // A machine a link proves that is no worker beside is read a
+    // hypha whose README names the realm. What a chemosense matches
+    // is bounded by no README, so it is answered none.
+    let lasting = Stood {
+        declares: Some(false),
+        ..A_MADE
+    };
+    let mut skiff = keyed(lasting, YES).await;
+    assert_eq!(
+        skiff.answers(1, sought(1, &words, 5, &runs())).await,
+        (Err(not_made.to_owned()), Vec::new()),
+        "a lasting machine answers none to a machine its link proved alone"
+    );
 }
 
 #[tokio::test]
@@ -345,6 +358,11 @@ async fn a_hold_this_machines_book_doesnt_read_as_here_is_answered_no_chemosense
 /// of its own and reads a chemosense's answer: skiff's node says
 /// `reads` of any hold and [`of_its_records`] to a chemosense.
 async fn beside(reads: &'static str) -> Home {
+    keyed(A_MADE, reads).await
+}
+
+/// Skiff as `stood`, linked by tern as [`beside`] says.
+async fn keyed(stood: Stood, reads: &'static str) -> Home {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let kept = dir.path().join("skiff");
     let here = quests_given_to_tern(&kept, &[OURS]);
@@ -352,7 +370,7 @@ async fn beside(reads: &'static str) -> Home {
     let mut hello = serde_json::to_value(&opening[0]).expect("tern's hello");
     hello["Hello"]["chemosense"] = json!(true);
     opening[0] = serde_json::from_value(hello).expect("a hello");
-    let (_, lines, writing, _) = skiff_linked_by_tern(&kept, here, A_MADE, &opening).await;
+    let (_, lines, writing, _) = skiff_linked_by_tern(&kept, here, stood, &opening).await;
     // Skiff's node answers as it is told to here, and tells of each
     // ask: it listens where the node that link was made with did.
     std::fs::remove_file(kept.join("node.sock")).expect("the first node's socket gone");

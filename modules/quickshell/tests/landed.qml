@@ -358,6 +358,15 @@ QtObject {
             failures.push(`the journal gets one line of a Withdraw never written, of one ${
                 ""}its node didn't answer and of one not known, and none of one sent or ${
                 ""}refused: ${lines.join("; ")}`);
+        // A backslash is plain, so `named` and `unheard` leave it: said between quotes as it
+        // came, one at a name's end read as escaping the quote that closes it.
+        const slashed = Landed.journalled("tide\\", true,
+            { error: { code: "unanswered", message: "gone\\" } }, words);
+        if (!slashed.startsWith("launcher: a Withdraw on \"tide\\\\\" was sent")
+            || !slashed.includes("(\"gone\\\\\"), so whether"))
+            failures.push(`a backslash in a landing's name or in the daemon's words is ${
+                ""}escaped, so neither string runs past the quote that closes it: ${
+                shown(slashed)}`);
         const unheard = [[{ error: { code: "unanswered", message: silent } }, silent],
             [{ error: { code: "unanswered", message: "it \"hung\"\nup" } }, "it 'hung' up"],
             [{ error: { code: "unanswered", message: "y".repeat(300) } },

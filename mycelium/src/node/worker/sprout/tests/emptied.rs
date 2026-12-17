@@ -154,7 +154,7 @@ async fn a_lane_that_names_the_machine_being_emptied_is_refused_and_never_moved(
         refused,
         "skiff is being emptied, so 5e551011 sprouts nothing on it by name: name no machine \
          and no repository (--in none), or a machine beside it with a zone (--on MACHINE \
-         --zone ZONE)",
+         --in ZONE)",
         "it says the machine named takes nothing, and what to do"
     );
     assert!(
