@@ -59,15 +59,15 @@ describe("reading a node's answer for a quest", () => {
 	});
 
 	it("says whose record it is, and which machine was asked and said nothing", () => {
-		const far = { record: record(), from: "optimus" };
-		const copied = { ...far, from: "beside-1", asked: "optimus" };
+		const far = { record: record(), from: "home-1" };
+		const copied = { ...far, from: "beside-1", asked: "home-1" };
 		const unshaped = { ...far, from: "a machine\nnamed so", asked: 4 };
 
-		expect(hyphaFrom(answered(far), QUEST)).toMatchObject({ from: "optimus" });
+		expect(hyphaFrom(answered(far), QUEST)).toMatchObject({ from: "home-1" });
 		expect(hyphaFrom(answered(far), QUEST)).not.toHaveProperty("asked");
 		expect(hyphaFrom(answered(copied), QUEST)).toMatchObject({
 			from: "beside-1",
-			asked: "optimus",
+			asked: "home-1",
 		});
 		expect(hyphaFrom(answered(unshaped), QUEST)).not.toHaveProperty("from");
 		expect(hyphaFrom(answered(unshaped), QUEST)).not.toHaveProperty("asked");
