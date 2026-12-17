@@ -59,6 +59,7 @@ let
         takeKey = "made-up-key";
         taints = "/var/lib/mycelium-taints/vias-taints";
         lend.budget = "made";
+        lend.port = 7429;
         lend.gateway = {
           address = "192.0.2.7";
           port = 7428;
@@ -76,6 +77,9 @@ let
           from = "192.0.2.0/24";
         };
       };
+      # A line of the machine's repository's own for sshd, which no
+      # block the module lays may take in.
+      services.openssh.extraConfig = "LogLevel VERBOSE";
     }
   ];
   # The same machine naming nothing it may leave unnamed.

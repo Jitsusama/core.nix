@@ -63,7 +63,7 @@ printf 'exec %q %q "$@"\n' "${BASH}" "${stopper}" >bin/stop
 cat >bin/say <<EOF
 printf '%s\\n' "\$*" >>"${here}/said"
 EOF
-# The launcher as run-as-worker.nix lays it, naming the stand-ins (sudo, or $2),
+# The launcher as nixos.nix, beside this, lays it, naming the stand-ins (sudo, or $2),
 # and one that became sudo at its end, as it did before.
 laid() {
   printf '%s\n' \

@@ -25,21 +25,26 @@ in
     };
     builders = {
       keys = lib.mkOption {
-        type = lib.types.listOf lib.types.str;
+        # One line each, since a key holding a line's end would lay a
+        # second line that nothing holds to the daemon or the range.
+        type = lib.types.listOf lib.types.singleLineStr;
         default = [ ];
         example = [ "ssh-ed25519 AAAA... builds-here" ];
         description = ''
           The public keys that may build on the machine, as the
-          account builder: each reaches the Nix daemon alone, with no
-          terminal or forwarding. With none, there is no such account.
+          account builder, a line each: each reaches the Nix daemon
+          alone, with no terminal or forwarding. With none, there is
+          no such account.
         '';
       };
       from = lib.mkOption {
-        type = lib.types.str;
+        # No quote or space, either of which would end the range early
+        # in the line sshd reads.
+        type = lib.types.strMatching "[^\"[:space:]]+";
         example = "192.0.2.0/24";
         description = ''
-          The range of addresses sshd takes a builder's key from. Read
-          only where a key is named.
+          The range of addresses sshd takes a builder's key from, as
+          sshd's own `from` reads one. Read only where a key is named.
         '';
       };
     };
@@ -57,7 +62,9 @@ in
         TrustedUserCAKeys = "${cfg.signer}";
         AuthorizedPrincipalsFile = "/etc/ssh/no-principals";
       };
-      services.openssh.extraConfig = ''
+      # After every line the machine's repository adds, since sshd
+      # reads each line under a Match as part of it until the next.
+      services.openssh.extraConfig = lib.mkAfter ''
         Match User worker
           AuthorizedPrincipalsFile ${cfg.said}/name
       '';
@@ -76,10 +83,18 @@ in
         shell = pkgs.bashInteractive;
       };
       # Each key runs the daemon alone, and only from the range named.
-      environment.etc."ssh/builder-keys".text = lib.concatMapStrings (key: ''
-        restrict,command="${config.nix.package}/bin/nix-daemon --stdio",from="${cfg.builders.from}" ${key}
-      '') cfg.builders.keys;
-      services.openssh.extraConfig = ''
+      # A file of its own rather than a link into the store, as
+      # nixpkgs lays each account's keys: sshd's StrictModes refuses a
+      # keys file under a folder its group may write, which the store
+      # is.
+      environment.etc."ssh/builder-keys" = {
+        mode = "0444";
+        text = lib.concatMapStrings (key: ''
+          restrict,command="${config.nix.package}/bin/nix-daemon --stdio",from="${cfg.builders.from}" ${key}
+        '') cfg.builders.keys;
+      };
+      # After every line the machine's repository adds, as above.
+      services.openssh.extraConfig = lib.mkAfter ''
         Match User builder
           AuthorizedKeysFile /etc/ssh/builder-keys
       '';

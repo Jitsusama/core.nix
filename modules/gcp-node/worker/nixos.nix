@@ -59,12 +59,12 @@ let
     # run-as-worker.sh.
     pkgs.writeShellScript "run-as-worker-${name}" ''
       sudo=/run/wrappers/bin/sudo
-      level=${level}
-      cut=${cut}
-      treeCut=${treeCut}
-      treeOwn=${treeOwn}
-      session=${session}
-      sessionLevel=${sessionLevel}
+      level=${lib.escapeShellArg level}
+      cut=${lib.escapeShellArg cut}
+      treeCut=${lib.escapeShellArg treeCut}
+      treeOwn=${lib.escapeShellArg treeOwn}
+      session=${lib.escapeShellArg session}
+      sessionLevel=${lib.escapeShellArg sessionLevel}
       besideOnly=${if besideOnly then "1" else "0"}
       stops=${lib.escapeShellArg cfg.worker.stops}
       trees=${lib.escapeShellArg cfg.worker.trees}
@@ -90,14 +90,18 @@ in
 {
   options.jitsusama.gcp-node.worker = {
     trees = lib.mkOption {
-      type = lib.types.str;
+      # From the root and with no slash at its end, since the launcher
+      # tells a start standing in it by the kernel's own name for
+      # where the start stands, letter for letter.
+      type = lib.types.strMatching "(/[^/]+)+";
       example = "/srv/trees";
       description = ''
-        The folder every tree a session works in is cut in. A session
-        asked for no tree that would begin in this folder itself is
-        refused by its launcher, as its tree never came. Read only
-        where a launcher is built, so a machine that builds none sets
-        nothing.
+        The folder every tree a session works in is cut in, as the
+        kernel names it: from the root, through no link, with no slash
+        at its end. A session asked for no tree that would begin in
+        this folder itself is refused by its launcher, as its tree
+        never came. Read only where a launcher is built, so a machine
+        that builds none sets nothing.
       '';
     };
     stops = lib.mkOption {
@@ -123,6 +127,12 @@ in
         `sessionLevel`, or `besideOnly` for the launcher of runs sent
         from another machine: that level's launcher, which the node's
         declaration names.
+
+        The machine's repository lays the sudo rules a launcher runs
+        by, each for the node's account and with no password: as
+        worker, the `level` and `cut` programs; as root, the
+        `session` program. A launcher with no rule for one fails only
+        when it first needs it, at a run, a stop or a session's start.
       '';
     };
     entered = lib.mkOption {

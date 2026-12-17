@@ -3,7 +3,7 @@
 # declares: mycelium puts a run's shell and command after
 # the launcher's own words, which end with `--`, so this takes that `--`
 # and hands the rest to worker, through the one program sudo's rule lets
-# mycelium run as worker for this level (run-as-worker.nix). So no run, at any
+# mycelium run as worker for this level (nixos.nix, beside this). So no run, at any
 # level, runs as the node's account, which holds the node's socket, its
 # lend and its record of runs (ISXEG8 ad8869cf). A strict run's fence is
 # laid after sudo, since pi-fence's landrun sets no_new_privs, which sudo
@@ -80,17 +80,20 @@
 # one, so no run reaches that door by `runs` and a room beside's run is
 # never unfenced (HBZALA 66c6771a).
 #
-# Given by run-as-worker.nix: sudo, the setuid wrapper; level, the program run as
-# worker; cut, the unfenced run, for a zone's cut; treeCut, the one
-# program that cut may run; treeOwn, the one program that makes a
-# sprout's own folder by it; session and sessionLevel, pi-as-worker and
-# its level, empty for the unfenced level, whose pi runs as any command,
-# and for the beside launcher; besideOnly, 1 for the beside launcher;
+# Given by nixos.nix, beside this: sudo, the setuid wrapper; level, the
+# program run as worker; cut, the unfenced run, for a zone's cut;
+# treeCut, the one program that cut may run; treeOwn, the one program
+# that makes a sprout's own folder by it; session and sessionLevel,
+# pi-as-worker and its level, empty for the unfenced level, whose pi
+# runs as any command, and for the beside launcher; besideOnly, 1 for
+# the beside launcher; stops, the folder the person's stops are kept
+# in; trees, the folder every tree is cut in; jq, mv and rm, which a
+# stop's give and take are read and kept by; stopRuns, the stopper;
 # systemdRun, which makes a run's scope; cgroups, where the kernel's
 # control groups are mounted; runtimes, which holds each account's
-# runtime folder, its user manager's socket in it; trees, the folder
-# every tree is cut in; and mycelium, the node's own, which marks a
-# hold begun with no tree.
+# runtime folder, its user manager's socket in it; sleep, which waits
+# out a stop's grace; say, which writes a line to the journal; and
+# mycelium, the node's own, which marks a hold begun with no tree.
 #
 # A hold marked as begun with no tree comes with MYCELIUM_STOOD set by
 # its holder, and mycelium's words that cut its tree then cut none

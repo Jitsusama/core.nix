@@ -50,8 +50,11 @@ in
         lib.types.submodule {
           options = {
             address = lib.mkOption {
-              type = lib.types.str;
-              description = "The gateway's IPv4 address.";
+              # Dotted, since the bridge dials it as written and is
+              # held to it alone as a range of one.
+              type = lib.types.strMatching "([0-9]{1,3}\\.){3}[0-9]{1,3}";
+              example = "192.0.2.7";
+              description = "The gateway's IPv4 address, in dotted form.";
             };
             port = lib.mkOption {
               type = lib.types.port;
@@ -65,7 +68,11 @@ in
         Where each of worker's model calls is carried: a gateway that
         adds the model key itself, the one address the bridge may then
         reach. With none, each is carried to the node's lend, at
-        `lend.listen`.
+        `lend.listen`. Only the port on the machine's own address is
+        kept to worker: nothing here keeps another account from
+        calling a gateway at its own address, so a gateway that trusts
+        a call by where it comes from needs a rule of the machine's
+        repository's.
       '';
     };
   };

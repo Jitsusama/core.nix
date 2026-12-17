@@ -14,6 +14,8 @@ let
   shared = import ../checks-machines.nix { inherit bareNixos self; };
   inherit (shared.node) config pkgs;
   socket = config.systemd.sockets.pi-lend;
+  kept = config.networking.nftables.tables.lend-to-worker;
+  gateway = shared.node.options.jitsusama.gcp-node.lend.gateway.type.getSubOptions [ ];
   # The machine that names every setting names a gateway; the one that
   # names nothing it may leave unnamed carries each call to its lend.
   toGateway = (bridged shared.node).serviceConfig;
@@ -50,23 +52,34 @@ in
 onLinux {
   # The machine carries worker's model calls on, and no other
   # account's: systemd listens on the machine's own address at the
-  # lend's port, only once the rule that keeps the port to worker is
-  # loaded, and hands each connection to a bridge run as the node's
+  # port the machine names, only once the one rule of its table, which
+  # keeps that port to worker, is loaded, and hands each connection to
+  # a bridge run as the node's
   # account, which runs socat alone, reaches the one place it carries
   # a call to and nothing else, and is let go when it fails. A machine
   # that names a gateway carries each call to it; one that names none
-  # carries each to its own lend's socket.
+  # carries each to its own lend's socket, and a gateway's address
+  # that isn't a dotted one is refused as the machine is built.
   a-made-machine-carries-its-sessions-model-calls-on =
     holds "a-made-machine-carries-its-sessions-model-calls-on"
       "A machine given gcp-node no longer carries worker's model calls, and worker's alone, to the gateway it names or else to its own lend, by a bridge held to that one place, so a session's calls would go nowhere, another account could borrow them, or the bridge could reach more than it carries to."
       (
-        lib.hasInfix "ip daddr 127.0.0.0/8 tcp dport 7427 meta skuid != 1001 reject with tcp reset" config.networking.nftables.tables.lend-to-worker.content
+        kept.family == "inet"
+        &&
+          kept.content == ''
+            chain output {
+              type filter hook output priority 0; policy accept;
+              ip daddr 127.0.0.0/8 tcp dport 7429 meta skuid != 1001 reject with tcp reset
+            }
+          ''
+        && gateway.address.type.check "192.0.2.7"
+        && !gateway.address.type.check "gateway.example"
         && socket.wantedBy == [ "sockets.target" ]
         && socket.requires == [ "nftables.service" ]
         && socket.after == [ "nftables.service" ]
         &&
           socket.socketConfig == {
-            ListenStream = "127.0.0.1:7427";
+            ListenStream = "127.0.0.1:7429";
             Accept = true;
             MaxConnections = 256;
             TriggerLimitIntervalSec = 0;

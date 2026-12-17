@@ -32,6 +32,16 @@ let
         // given
       )).text;
   says = words: line: lib.hasInfix "\n${line}\n" words;
+  body = builtins.readFile ./run-as-worker.sh;
+  # What a launcher says before run-as-worker.sh, which a shell
+  # script built in the store ends with two lines' ends of its own.
+  before = words: lib.removeSuffix "${body}\n\n" words;
+  # The stopper a launcher's opening names, by its place in the store.
+  stopper = words: builtins.head (builtins.match ".*\nstopRuns=([^\n]*)\n.*" (before words));
+  # Each word run-as-worker.sh reads as one it must be given.
+  reads = lib.unique (
+    lib.concatLists (builtins.filter builtins.isList (builtins.split "\\$\\{([A-Za-z]+):[?]}" body))
+  );
 in
 onLinux {
   # A machine's launcher (run-as-worker.sh) stays beside its sudo, which
@@ -55,12 +65,27 @@ onLinux {
         touch $out
       '';
 
+  # A launcher starts a session only at a level that names one, as root
+  # by the level's own program, and hands any other run to worker; a
+  # sprout asked for no tree that stands in the folder every tree is
+  # cut in starts nothing and says why, and one standing elsewhere
+  # starts; and a launcher never told that folder starts no session
+  # (a-launcher-starts-a-session-at-its-level.sh).
+  a-launcher-starts-a-session-at-its-level =
+    pkgs.runCommandLocal "a-launcher-starts-a-session-at-its-level" { }
+      ''
+        ${lib.getExe pkgs.bash} ${./a-launcher-starts-a-session-at-its-level.sh} ${./run-as-worker.sh}
+        touch $out
+      '';
+
   # The launcher the module builds for a machine's repository says each
   # program it was given, the machine's trees and stops, the system's
-  # mycelium and the stopper, then run-as-worker.sh whole: a level that
-  # starts no session names none, one that does names its program and
-  # level, and the beside launcher alone says it is one. And each
-  # level's opening asks where it is by coreutils' own pwd.
+  # mycelium, the stopper and each program a stop is kept by, and no
+  # more, then run-as-worker.sh whole, which reads no word it wasn't
+  # given: a level that starts no session names none, one that does
+  # names its program and level, and the beside launcher alone says it
+  # is one. And each level's opening asks where it is by coreutils'
+  # own pwd.
   a-made-machines-launcher-says-what-its-level-was-given =
     let
       bare = laid { };
@@ -73,21 +98,34 @@ onLinux {
     holds "a-made-machines-launcher-says-what-its-level-was-given"
       "The launcher gcp-node builds for a level no longer says what the level was given, the machine's trees or stops, the system's mycelium or the stopper, so a run would go to another program than sudo's rule names, or start a session where none may."
       (
-        lib.all (says bare) [
-          "sudo=/run/wrappers/bin/sudo"
-          "level=/made/level"
-          "cut=/made/cut"
-          "treeCut=/made/tree-cut"
-          "treeOwn=/made/tree-own"
-          "session="
-          "sessionLevel="
-          "besideOnly=0"
-          "stops=/var/lib/pineapple/stops"
-          "trees=/srv/trees"
-          "mycelium=${plain (lib.getExe shared.asTaken)}"
-        ]
-        && lib.hasInfix "-stop-worker-runs\nsystemdRun=" bare
-        && lib.hasInfix "\nmycelium=${plain (lib.getExe shared.asTaken)}\n${builtins.readFile ./run-as-worker.sh}" bare
+        lib.hasSuffix "${body}\n\n" bare
+        && lib.all (word: lib.hasInfix "\n${word}=" (before bare)) reads
+        && lib.length reads > 12
+        &&
+          builtins.replaceStrings [ (stopper bare) ] [ "/made/stopper" ] (before bare) == lib.concatLines [
+            "#!${plain pkgs.runtimeShell}"
+            "sudo=/run/wrappers/bin/sudo"
+            "level=/made/level"
+            "cut=/made/cut"
+            "treeCut=/made/tree-cut"
+            "treeOwn=/made/tree-own"
+            "session=''"
+            "sessionLevel=''"
+            "besideOnly=0"
+            "stops=/var/lib/pineapple/stops"
+            "trees=/srv/trees"
+            "jq=${plain (lib.getExe pkgs.jq)}"
+            "mv=${plain "${pkgs.coreutils}"}/bin/mv"
+            "rm=${plain "${pkgs.coreutils}"}/bin/rm"
+            "stopRuns=/made/stopper"
+            "systemdRun=${plain "${shared.node.config.systemd.package}"}/bin/systemd-run"
+            "cgroups=/sys/fs/cgroup"
+            "runtimes=/run/user"
+            "sleep=${plain "${pkgs.coreutils}"}/bin/sleep"
+            "say=${plain "${pkgs.util-linux}"}/bin/logger"
+            "mycelium=${plain (lib.getExe shared.asTaken)}"
+          ]
+        && lib.hasSuffix "-stop-worker-runs" (stopper bare)
         && says starts "session=/made/session"
         && says starts "sessionLevel=strict"
         && says beside "besideOnly=1"
