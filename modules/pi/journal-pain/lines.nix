@@ -20,12 +20,22 @@
 # backslash, since the source's line is a pattern and the program prints
 # what fills it. A line is counted only where its happening is a pain by
 # itself: a link that failed to dial is not, since every move between
-# networks fails some.
+# networks fails some. Nor, yet, is the node's line for a way that has
+# stayed down: it says one for every way it dials, so a machine awake
+# with no network for five minutes would say five alike by being
+# offline. It is read once the line can tell that from a way down while
+# another stands.
 #
 # A row marked `counted` is a line its program writes only once it has
 # counted the thing to a bar of its own, so the one line is the pain and
 # the count is told so: it is sore at that line, where five would never
-# come.
+# come. Such a row must say how its line opens, since one line that
+# only quoted its words would be sore too. A row marked `named` is a
+# line that says, right after its opening, one word naming what it is
+# about, which the source fills in: that word is told before the row's
+# words, so each thing named is a pain of its own, and the row's first
+# words to look for must follow it. Its opening and its words may be
+# written on two lines of the source, the words kept under a name.
 #
 # Known wrong: a row with no opening trusts every line of its process.
 # The node quotes what other machines and workers sent it, so a line of
@@ -57,34 +67,21 @@
     words = "Lanes ended with no end asked";
   }
   {
-    # A way the node keeps dialling has had no link for five minutes or
-    # more: the node says so once a stretch, by a clock that stands
-    # still while the machine sleeps. Only the side that dials says it,
-    # and the way's name is left out of the words told, so every way is
-    # one pain here.
-    program = "mycelium";
-    comm = "mycelium";
-    unit = "mycelium";
-    slice = "agents";
-    said = ../../../mycelium/src/node/stayed_down.rs;
-    opens = "the link over ";
-    holds = [ " has stayed down " ];
-    kind = "failed";
-    words = "A link's way stayed down";
-  }
-  {
     # A kind of refusal reached the machine's bar for a day: the node
-    # counts each and says this once a kind a day. The line opens with
-    # the kind's name, which the words told leave out, so every kind is
-    # one pain here and the node's log says which.
+    # counts each and says this once a kind a day, naming the kind
+    # first, so each kind is a pain of its own. A line another machine
+    # said comes into this node's log behind where it came from, and
+    # so opens otherwise.
     program = "mycelium";
     comm = "mycelium";
     unit = "mycelium";
     slice = "agents";
     said = ../../../mycelium/src/unlike.rs;
+    opens = "mycelium: ";
+    named = true;
     holds = [ "was refused 3 times this UTC day on this machine" ];
     kind = "refused";
-    words = "A kind of refusal reached its bar for the day";
+    words = "was refused at its bar";
     counted = true;
   }
 ]
