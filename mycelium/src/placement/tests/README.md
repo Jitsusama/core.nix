@@ -37,6 +37,20 @@ its length, each a module of it:
   that needs a machine of the person's own by name goes nowhere, but
   for the machine that made its worker, which it goes to; one that
   would only rather that machine stays on the worker.
+- `disks.rs`: a machine's work disk 63 hundredths used, or with
+  under 150 GiB free, would rather not take work, by the key a home's
+  disk filling goes by and at its whole weight, so the machine goes
+  after one that reads under and takes the work still where it is
+  alone; at 70 hundredths used it takes no new work, by the key a
+  home's disk critically full goes by, which work that frees it
+  tolerates; and where every machine's work disk is so, work that may
+  wait is refused at once, each refusal saying the disk, and a
+  machine is made of an offer that takes it.
+- `disks_as_before.rs`: a work disk that reads under both of its
+  lines lays nothing on its machine, to the byte; a machine that says
+  no work disk is ranked as it was; and where a machine's disk guard
+  lays a key, each key is laid once, in the guard's words, whatever
+  its work disk reads.
 - `judged.rs`: what the placements log keeps of how each machine was
   judged: no list of preferences met where the work prefers nothing,
   a line kept before the list was reads by its count, and work

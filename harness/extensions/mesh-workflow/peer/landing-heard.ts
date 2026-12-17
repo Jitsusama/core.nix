@@ -26,13 +26,14 @@
 import { stat } from "node:fs/promises";
 import { messageOf } from "../../../lib/internal/carry/message.ts";
 import { loadedQuest } from "../../../lib/mesh/address.ts";
+import type { Concern } from "../../../lib/mesh/attention.ts";
 import {
 	ownChangesBeside,
 	proposedFileOf,
 } from "../../../lib/mesh/looks/own-changes.ts";
 import { keepJudged } from "../../../lib/mesh/looks/untold.ts";
 import type { Message } from "../../../lib/mesh/message.ts";
-import { landingNoted } from "../landing-notes.ts";
+import { landingNoted, saidByMesh } from "../landing-notes.ts";
 import type { MeshState } from "./mesh.ts";
 
 /**
@@ -43,6 +44,66 @@ export const LANDING_UNKEPT = "mesh-landing-heard-unkept";
 
 /** What of a peer hearing a landing reads. */
 type Hearer = Pick<MeshState, "pi" | "paths" | "peer">;
+
+/**
+ * The file the record of this session's quest keeps the change
+ * `message` says landed in, where it is a landing's note of a change
+ * the quest proposed here; none for any other message, a session on
+ * no quest, or a change the quest never proposed.
+ */
+async function keptFor(
+	m: Pick<Hearer, "paths" | "peer">,
+	message: Message,
+): Promise<string | undefined> {
+	if (!m.peer || !m.paths.looks) return undefined;
+	const noted = landingNoted(message);
+	if (!noted) return undefined;
+	const quest = m.peer.quest ?? loadedQuest(m.peer.session, m.paths.sessions);
+	if (!quest) return undefined;
+	const file = proposedFileOf(
+		ownChangesBeside(m.paths.looks),
+		quest,
+		noted.url,
+	);
+	if (!file) return undefined;
+	try {
+		await stat(file);
+	} catch (error) {
+		// No such change in this quest's record: the note is another's news.
+		if (error instanceof Error && "code" in error && error.code === "ENOENT") {
+			return undefined;
+		}
+		throw error;
+	}
+	return file;
+}
+
+/**
+ * Whose business `message` is, where it is a merge the mesh told a
+ * repository's network by itself (landing-notes.ts): this peer's, of a
+ * change its quest's record keeps, and another's of any other, so a
+ * cell reads its own change landing whole and every other as one
+ * line, from the first and with no classifier asked. Nothing for any
+ * other message, and nothing where the record can't be asked, which
+ * leaves the note read whole.
+ *
+ * A repository's every cell heard every such note in full until its
+ * hour had no room: on 16 December, 2,898 of 4,625 messages handed
+ * whole in two hours on one machine. The line still names the change,
+ * which is what a cell rebasing over it reads, and the whole note is
+ * there to read.
+ */
+export async function landingConcern(
+	m: Pick<Hearer, "paths" | "peer">,
+	message: Message,
+): Promise<Concern | undefined> {
+	if (!saidByMesh(message)) return undefined;
+	try {
+		return (await keptFor(m, message)) ? "receiver" : "other";
+	} catch {
+		return undefined;
+	}
+}
 
 /** The sessions that said a failure, by their pi, so each says it once. */
 const SAID_FAILED = new WeakSet<object>();
@@ -59,27 +120,8 @@ export async function keepLandingHeard(
 	message: Message,
 	now = Date.now(),
 ): Promise<boolean> {
-	if (!m.peer || !m.paths.looks) return false;
-	const noted = landingNoted(message);
-	if (!noted) return false;
-	const quest = m.peer.quest ?? loadedQuest(m.peer.session, m.paths.sessions);
-	if (!quest) return false;
-	const file = proposedFileOf(
-		ownChangesBeside(m.paths.looks),
-		quest,
-		noted.url,
-	);
-	if (!file) return false;
-	try {
-		await stat(file);
-	} catch (error) {
-		// No such change in this quest's record: the note is another's news.
-		if (error instanceof Error && "code" in error && error.code === "ENOENT") {
-			return false;
-		}
-		throw error;
-	}
-	return keepJudged(file, "said", now);
+	const file = await keptFor(m, message);
+	return file ? keepJudged(file, "said", now) : false;
 }
 
 /**

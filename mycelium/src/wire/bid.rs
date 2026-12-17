@@ -71,5 +71,6 @@ pub struct Bidden {
     /// The machine at the other end of the link that heard it.
     pub from: String,
     /// The bidding as that machine told it.
+    #[serde(deserialize_with = "super::words::word")]
     pub bidding: serde_json::Value,
 }

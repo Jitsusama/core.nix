@@ -221,9 +221,9 @@ reader.
   journal say a reading of its link wasn't done in time, a case that
   judged nothing run anew until it judges or failed once its runs
   and its wait are out, an asking of a node ended where the node
-  doesn't answer or as its case lets it go, its end of the socket
-  seen to hang up, and that socket telling half a line from a whole
-  one.
+  doesn't answer or as its case lets it go, told to stop and waited
+  for and its end of the socket seen to hang up, and that socket
+  telling half a line from a whole one.
 - `harness_told.rs`: a node told where its sessions' harness keeps
   its state, by `--harness-state` or its unit's
   `MYCELIUM_HARNESS_STATE`, saying once in its journal that it takes
@@ -745,7 +745,11 @@ reader.
   to begin with none only where no checkout here fetches from it;
   and a place nothing here names refused by the command itself, its
   node asked nothing, in words that end on the name to pick or on
-  there being none near, and that name no call
+  there being none near, and that name no call; and a name for its
+  start sent to the node's own socket, none where it names none, a
+  node from before the name asked once more under none with the
+  command saying so, and one refusing for anything else, or
+  answering nothing, asked once
 - `sprouted_quest.rs`: `mycelium sprout --quest`, which names the
   quest a sprouted session works. Said to the node's own socket and
   to a worker socket, below its hold and on a room beside, and by a

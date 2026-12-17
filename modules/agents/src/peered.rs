@@ -334,11 +334,7 @@ pub fn sprouts_for_the_shell(
                 };
                 // A page's words first, whatever they say of a key: the
                 // sites' server is never the shell.
-                let paged = by_page::on(
-                    said,
-                    || (presses.sites)(stream),
-                    |which, why| journal(by_page::unmarked(which, why), why),
-                );
+                let paged = by_page::on(said, || (presses.sites)(stream), journal);
                 let surface = paged.or_else(|| {
                     pressed_on(
                         said,

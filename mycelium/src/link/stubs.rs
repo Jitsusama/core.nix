@@ -50,12 +50,14 @@ use serde_json::{Map, Value, json};
 use tokio::time::Instant;
 
 pub use self::choice::{Chosen, chosen_for, tells};
+pub use self::reach::reach;
 use super::interest::quest_of;
 use crate::facts::Machine;
 use crate::store::folders::safe;
 use crate::store::{Presence, Reading};
 
 mod choice;
+mod reach;
 
 /// The field naming the machine a stub's session lives on, which only a
 /// home node writes.
@@ -467,7 +469,7 @@ fn make(
 /// with its machine.
 #[derive(Debug, Default)]
 pub struct Linked {
-    /// Those this end says: each it found last ([`linked`]), and each
+    /// Those this end says: each it found last ([`reach::Reach::linked`]), and each
     /// it said before whose leaving waits ([`Self::saying`]).
     pub here: Vec<String>,
     /// Each machine said still though found no longer, with when it
@@ -689,7 +691,7 @@ pub enum More {
 
 impl Linked {
     /// The machines to say this end links, `found` among its presences
-    /// now ([`linked`]): each of them, and each it said last that is
+    /// now ([`reach::Reach::linked`]): each of them, and each it said last that is
     /// found no longer, while this machine's own link with it `stands`
     /// and it has stayed out for less than `held`; [`MOST`] at most,
     /// those found first, in the order of their names.
@@ -784,7 +786,7 @@ pub fn links_said(other: &str, said: &Machine) -> Option<BTreeSet<String>> {
 
 /// The machine a link is with, as its stubs are chosen: its name,
 /// whether the link is one to a worker, and the machines it says tell
-/// it their sessions themselves ([`linked`]).
+/// it their sessions themselves ([`reach::Reach::linked`]).
 #[derive(Clone, Copy)]
 pub struct There<'a> {
     /// Its name.
@@ -799,24 +801,6 @@ pub struct There<'a> {
     pub links: &'a BTreeSet<String>,
     /// Those held as ones it links itself still ([`Spared::held`]).
     pub held: &'a BTreeSet<String>,
-}
-
-/// The machines whose own word of a living session is among
-/// `presences`, in reach now, but `there`: those this machine links
-/// itself, which an end whose node tells no stubs says to `there` with
-/// its machine, [`MOST`] at most, in the order of their names.
-pub fn linked(presences: &[Presence], there: &str) -> Vec<String> {
-    let names: BTreeSet<&str> = presences
-        .iter()
-        .filter(|presence| {
-            presence.lives
-                && presence.unreachable_since.is_none()
-                && presence.body.get(RELAYED_FROM).is_none()
-        })
-        .filter_map(|presence| presence.elsewhere.as_deref())
-        .filter(|machine| *machine != there)
-        .collect();
-    names.into_iter().take(MOST).map(str::to_owned).collect()
 }
 
 /// What a room tells the machine that made it, `maker`, of who lives
@@ -865,18 +849,6 @@ pub fn beside(
         }
     }
     (stubs, left)
-}
-
-/// The machines a session of which is among `presences` marked out of
-/// reach: a link that ends, or a node that stops with its links, marks
-/// each session held through it, and so does a link that stands for
-/// each its other end names as its node goes (`Away`), heard no more.
-pub fn out_of_reach(presences: &[Presence]) -> BTreeSet<&str> {
-    presences
-        .iter()
-        .filter(|presence| presence.unreachable_since.is_some())
-        .filter_map(|presence| presence.elsewhere.as_deref())
-        .collect()
 }
 
 /// What `there` is told of `reading`, as [`chosen_for`] says, chosen

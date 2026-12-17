@@ -69,13 +69,17 @@ export function withHandedBlock(body: string, block: string): string {
 	return `${withoutHandedBlock(body).join("\n").trimEnd()}\n\n${block}\n`;
 }
 
-/** Leave `line` on a change another merges, merging nothing. */
+/**
+ * Leave `line` on a change another merges, merging nothing. It is
+ * noted with `checkout`, where its branch is ended once it lands.
+ */
 export async function handOver(
 	ctx: Parameters<Parameters<ExtensionAPI["registerTool"]>[0]["execute"]>[4],
 	bound: BoundTarget,
 	change: NonNullable<ReturnType<typeof hostedChange>>,
 	authoring: NonNullable<BoundTarget["provider"]["authoring"]>,
 	line: HandedLine,
+	checkout?: string,
 ): Promise<Answer> {
 	const current = await bound.provider.changes?.fetch(change);
 	if (current === undefined) {
@@ -109,7 +113,10 @@ export async function handOver(
 	// note that can't be written fails the call, saying the line is on
 	// the change all the same: asking again tries the note once more.
 	try {
-		noteQueued(change, line);
+		noteQueued(change, {
+			...line,
+			...(checkout === undefined ? {} : { checkout }),
+		});
 	} catch (cause) {
 		throw new Error(
 			`${change.label} carries your line under its description, but it couldn't be noted here, so this session won't say its landing: whoever finds it merged says it with your line.`,
