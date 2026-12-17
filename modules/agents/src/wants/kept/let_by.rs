@@ -15,9 +15,10 @@
 //! - `ended`: its session ended.
 //! - `node`: the node refused it, in the node's own sentence or with
 //!   none.
-//! - `turned`: his answer reached its session and the session took
-//!   nothing of it (`turned.rs`). The ask is as he answered it, so
-//!   this is no `reworded` and takes the key.
+//! - `turned`: his answer reached its session, or one begun in its
+//!   place, and that session took nothing of it (`turned.rs`). The
+//!   ask is as he answered it, so this is no `reworded` and takes
+//!   the key.
 //! - `sent`: the node was handed it and nothing says it arrived.
 //!
 //! `sent` is the only one of the seven where nothing says whether
@@ -47,7 +48,7 @@
 //! bears no kind, but where the node gave none: that reads as the
 //! daemon's own «no reason was given».
 
-use super::{ended, let_go, ungiven};
+use super::{ended, let_go, turned, ungiven};
 
 /// The word for a why the node gave, known as the node's only where
 /// its refusal was taken.
@@ -67,7 +68,7 @@ pub(super) fn by(why: &str) -> Option<&'static str> {
         let_go::RAISED_ANEW => Some("raised"),
         ended::ENDED => Some("ended"),
         let_go::NO_REASON => Some(NODE),
-        let_go::TURNED => Some("turned"),
+        let_go::TURNED | turned::BY_NEW => Some("turned"),
         ungiven::MAY_HAVE_GONE => Some(SENT),
         _ => None,
     }

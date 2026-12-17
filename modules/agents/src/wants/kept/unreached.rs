@@ -221,6 +221,18 @@ impl Stood {
         }
     }
 
+    /// The why its row shows him where that answer was turned back:
+    /// that its session did, or, where another began under its
+    /// address (`waits_another`), that a new session took its place
+    /// and did, which of the two wrote the receipt not being known
+    /// (VV0WMB, 2026-12-17).
+    pub(super) fn turned_why(&self) -> &'static str {
+        match self.waits_another() {
+            Some(_) => super::turned::BY_NEW,
+            None => super::let_go::TURNED,
+        }
+    }
+
     /// Since when that yes waits on another session that began
     /// under its address; none where it waits on none. The wait is
     /// marked as it starts (`awaits_another`) and is that one for as

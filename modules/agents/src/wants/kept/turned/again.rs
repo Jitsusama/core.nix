@@ -79,7 +79,10 @@ impl Stood {
     /// of the answer that was let go as turned back: the handings
     /// kept are of the answer let go, and no other is kept since.
     pub(super) fn taken_after(&self) -> Option<String> {
-        let turned = self.lost_why.as_deref() == Some(let_go::TURNED);
+        let turned = matches!(
+            self.lost_why.as_deref(),
+            Some(let_go::TURNED | super::BY_NEW)
+        );
         let of_it = self.turned.of.is_some() && self.turned.of == self.lost_at;
         (turned && of_it && self.answer.is_none()).then(|| {
             format!(

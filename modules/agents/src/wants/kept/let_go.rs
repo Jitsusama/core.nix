@@ -17,7 +17,7 @@
 //!
 //! A fifth thing ends a keep the same way and is no «never given»:
 //! the node took his answer and its session then turned it back
-//! (`turned.rs`). Its ask stands again as these do, saying `TURNED`;
+//! (`turned.rs`). Its ask stands again as these do, saying who did;
 //! its line says it was given, and it is not among those counted.
 //!
 //! What the node says of a machine out of reach never ends a keep
@@ -257,12 +257,12 @@ impl Stood {
 
     /// Lets go his answer that the node took and its session then
     /// turned back (`turned.rs`), and gives the journal's line of it.
-    /// The ask stands again as `let_go` leaves it, saying `TURNED`.
+    /// The ask stands again as `let_go` leaves it, saying who did.
     /// The line says it was given, which `let_go`'s does not, and
     /// quotes no why: the session's is its own, counted in the line
     /// before this one.
     pub(super) fn let_go_turned(&mut self, now_ms: i64) -> String {
-        let _ = self.let_go(TURNED, now_ms);
+        let _ = self.let_go(self.turned_why(), now_ms);
         format!(
             "agents: the person's answer kept for {} is let go, turned back by its session, \
              and what it asks stands again saying so",

@@ -56,6 +56,13 @@ const HANDED_AT_MOST: usize = 8;
 /// answer back.
 const WHY_AT_MOST: usize = 600;
 
+/// Why an answer is let go where it was turned back and another
+/// session had begun under its address, as its row says it to him
+/// in place of `let_go::TURNED`: the session that asked may have
+/// ended, so nothing says it turned anything back (`turned_why`;
+/// VV0WMB, 2026-12-17).
+pub(super) const BY_NEW: &str = "a new session took its place and turned the answer back";
+
 /// What ties an ask kept to the answers handed for it, and the mark
 /// of one turned back.
 #[derive(Clone, Debug, Default, PartialEq)]
