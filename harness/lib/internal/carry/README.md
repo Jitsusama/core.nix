@@ -69,6 +69,8 @@ carry, which whoever would stop the machine asks,
 `start-folder.ts` for whether a carry would bring the checkout a
 session was started in, read by the carry's own git only where the
 fence keeps its git settings from a sandboxed command,
+`older-files.ts` for the files never added in it that stay for
+their age, there before its session began and unchanged since,
 `start-fenced.ts` for one whose settings such a command can write,
 read and packed by pi-carry run inside the session's fence and
 taken off a pipe as a stranger's, `fenced-forms.ts` for the two
@@ -86,6 +88,9 @@ for the two forms of pi-carry that only read), arriving
 `room-store.ts`, `room-takes.ts`, `earlier-tree.ts`,
 `earlier-kept.ts` for the trees put aside listed as kept work, which
 a sweep takes thirty days on, `held-folder.ts`, `stands-as.ts`,
+`tree-mark.ts` for the mark a room's tree bears in its folder, naming
+the hypha it was made for, `tree-top.ts` for that tree's top laid so
+the node's account may stand in it,
 `arriving-here.ts`, `clone-aside.ts`, `older-logs.ts`, `log-in-use.ts`,
 `tree-turns.ts` for the turns every arrival on a machine takes to
 make a tree, so their sum is bounded,
@@ -114,7 +119,10 @@ folder there, `proposed-along.ts` for the record of the changes its
 quest put up, kept beside that folder),
 where a start made again begins what arrived, or why no one folder is
 told (`begins.ts`), settling (`settle.ts`,
-`settle-tree.ts`), the notes and runs that go along (`notes.ts`,
+`settle-tree.ts`, `settle-room-tree.ts` for a tree a hypha cut on a
+cloud room, which git calls a checkout of its own, `settle-temp.ts`
+for the hypha's temporary folder, shed once its trees are settled),
+the notes and runs that go along (`notes.ts`,
 `judged-notes.ts`, `same-notes.ts`, `shared-*.ts`, `runs-outbox.ts`,
 `above.ts`)
 and what is said of it (`message.ts`, `help.ts`, `git-english.ts`,

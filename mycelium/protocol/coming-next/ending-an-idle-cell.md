@@ -48,8 +48,10 @@ which is no beginning.
 #### The Stretch
 
 A node already looks each minute for sessions idle half an hour and
-tells the cells that started and own each. Of a session of its own
-machine it reads at each look:
+tells the cells that started and own each, once it has held its
+process five minutes past that: one its harness parks at the half
+hour holds none, and its cells are told nothing. Of a session of its
+own machine it reads at each look:
 
 - whether the session stands idle at all: whether its presence still
   lives, judged from its process, and the presence's `busy` and

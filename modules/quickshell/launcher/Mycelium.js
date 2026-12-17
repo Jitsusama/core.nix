@@ -27,6 +27,12 @@ function networkCells(name) {
     return { page, key: `row:${page}:cells`, to: `lens/${page}` };
 }
 
+// The node's own cost, the one part of Footprint a link from outside walks to,
+// said as networkCells says a network's Cells: its key is the seam's row's.
+function nodeCost() {
+    return { page: "footprint", key: "row:footprint:node", to: "footprint/node" };
+}
+
 // The name one part of a place was written from. The escape of "%" is read
 // last, so a name that held "%3A" itself comes back as it was.
 function unpart(written) {
@@ -451,6 +457,15 @@ function within(rows, maker) {
     return (rows ?? []).some(row => own(row) || rested(row) !== "");
 }
 
+// What the launcher shows, as the daemon is told it whole (the seam's
+// `shown`): the place the last step holds while a step holds Agents
+// (`inside`), its top where none names one, and the key of the `drawer`
+// out, each left out where there is none.
+function shownOf(inside, wanted, drawer) {
+    const place = inside ? { place: wanted[wanted.length - 1] ?? "mycelium" } : {};
+    return Object.assign({ ask: "shown" }, place, drawer === "" ? {} : { drawer });
+}
+
 // The places watched: those the steps hold, in the order held, then the one
 // rested on where no step holds it.
 function watchedWith(wanted, ahead) {
@@ -458,8 +473,9 @@ function watchedWith(wanted, ahead) {
 }
 
 // What a `mycelium:` link asks Agents to open, from what follows its
-// scheme: the top for nothing, a part of the top by its name, a cell's
-// page, or a quest or a budget of the launcher's own. `{ place }` as a
+// scheme: the top for nothing, a part of the top by its name, the node's
+// cost under Footprint, a cell's page, or a quest or a budget of the
+// launcher's own, as mycelium-link's places.txt lists them. `{ place }` as a
 // step would name it, or null for a link that names none of them. A
 // cell's address is said in capitals, as the daemon keys it.
 function linked(said) {
@@ -468,8 +484,9 @@ function linked(said) {
         return { place: "mycelium" };
     }
     const [first, second, third] = parts;
-    if (parts.length === 1 && (first === "health" || first === "footprint")) {
-        return { place: first };
+    const whole = parts.join("/");
+    if (whole === "health" || whole === "footprint" || whole === nodeCost().to) {
+        return { place: whole };
     }
     if (first === "cell" && parts.length === PAGE_LINK_PARTS && third === "page"
         && second !== "") {

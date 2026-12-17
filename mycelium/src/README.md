@@ -66,7 +66,8 @@ reader finds the file before reading any.
   that name, and how far apart the runs of one are held.
 - `repositories.rs`: the repositories a machine declares by name,
   each with the words that lay one of its commits in a folder.
-- `timings.rs`: how long each act on a session took.
+- `timings.rs`: how long each act on a session took, and each
+  start and stop of a machine a node asked.
 
 ## Sessions
 
@@ -76,7 +77,8 @@ reader finds the file before reading any.
   again.
 - `viewed.rs`: a join of a pi host's conversation told to its node.
 - `carry/`: a quest and its sessions carried to another machine.
-- `fork.rs`, `wake.rs`: a session forked, and a parked one woken.
+- `fork.rs`, `wake.rs`, `wake/`: a session forked, and a parked one
+  woken.
 - `steer.rs`, `steer/`, `words.rs`: what the person says to a session.
 - `starts_of.rs`, `stop_kept.rs`: agents' starts and the person's
   stops on a worker machine.

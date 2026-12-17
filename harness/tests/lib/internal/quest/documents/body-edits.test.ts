@@ -144,6 +144,24 @@ describe("replacing a section", () => {
 		expect(result).toMatchObject({ ok: false });
 	});
 
+	it("finds a section by the mycelium's word for it or the one it had", () => {
+		const kept = "## \u{1F9ED} Purpose\n\nWhy.\n\n## \u{1F3AD} Cast\n\n- one\n";
+		const said = "## \u{1F9ED} Tropism\n\nWhy.\n\n## Symbionts\n\n- one\n";
+
+		expect(replaceSection(kept, "Tropism", "Toward what.")).toMatchObject({
+			ok: true,
+			body: "## \u{1F9ED} Purpose\n\nToward what.\n\n## \u{1F3AD} Cast\n\n- one\n",
+		});
+		expect(replaceSection(said, "Purpose", "Toward what.")).toMatchObject({
+			ok: true,
+			body: "## \u{1F9ED} Tropism\n\nToward what.\n\n## Symbionts\n\n- one\n",
+		});
+		expect(replaceSection(said, "cast", "- two")).toMatchObject({
+			ok: true,
+			body: "## \u{1F9ED} Tropism\n\nWhy.\n\n## Symbionts\n\n- two\n",
+		});
+	});
+
 	describe("in a README", () => {
 		const README = [
 			"# A Quest",

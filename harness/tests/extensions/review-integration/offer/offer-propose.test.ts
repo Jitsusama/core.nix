@@ -38,7 +38,7 @@ import {
 } from "../../support/review-extension.ts";
 
 /** The hosted repo the checkout maps onto, as a provider would claim it. */
-const world: RepoLocator = { key: "meteorite:quay/world" };
+const world: RepoLocator = { key: "elsewhere:quay/world" };
 
 /** A body that satisfies the PR section conventions. */
 const BODY = composePrBody({
@@ -100,7 +100,7 @@ function recordingProvider(
 ) {
 	const asked: ProposeRequest[] = [];
 	const provider = stubProvider({
-		id: "meteorite",
+		id: "elsewhere",
 		priority: 50,
 		claimRepo: () => world,
 		capabilities: { authoring: { ...CAN_ONLY_PROPOSE, ...can } },
@@ -121,7 +121,7 @@ function recordingProvider(
 					asked.push(request);
 					return {
 						ref: {
-							provider: "meteorite",
+							provider: "elsewhere",
 							repo: request.repo,
 							id: "1",
 							label: "quay/world#1",
@@ -192,7 +192,7 @@ describe("asking what can be done here", () => {
 		const answer = await review({ action: "capabilities" });
 		const text = JSON.stringify(answer);
 
-		expect(text).toContain("meteorite");
+		expect(text).toContain("elsewhere");
 		expect(text).toContain("serves");
 		expect(text).not.toContain("Name a change");
 	});
@@ -361,7 +361,7 @@ describe("proposing through the tool", () => {
 		registerReviewProvider(provider);
 
 		expect(JSON.stringify(await offer(proposal))).toContain(
-			"\\n   size not read: the meteorite provider gives no diff of a change",
+			"\\n   size not read: the elsewhere provider gives no diff of a change",
 		);
 	});
 
@@ -416,7 +416,7 @@ describe("proposing through the tool", () => {
 		let claims = 0;
 		registerReviewProvider(
 			stubProvider({
-				id: "meteorite",
+				id: "elsewhere",
 				priority: 50,
 				claimRepo: () => {
 					claims += 1;
@@ -509,7 +509,20 @@ describe("proposing before our own council has read it", () => {
 
 		expect(asked.map((request) => request.draft)).toEqual([true]);
 		expect(JSON.stringify(answer)).toContain(
-			"Marking it ready waits on a council of ours over main..topic: run review_ask start on it at its head before you mark it ready; it counts once started.",
+			"Marking it ready waits on a council of ours over main..topic: run review_ask start on it at its head before you mark it ready.",
+		);
+	});
+
+	// Five more put a draft up, ran its checks, and only then asked ready:
+	// the council could have run while the checks did.
+	it("tells a draft to start the council beside its checks, not after them", async () => {
+		const { provider } = recordingProvider();
+		registerReviewProvider(provider);
+
+		const answer = await offerJudged(proposal, false);
+
+		expect(JSON.stringify(answer)).toContain(
+			"It counts once started, so start it beside the head's checks rather than after them.",
 		);
 	});
 

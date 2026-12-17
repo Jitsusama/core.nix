@@ -71,6 +71,7 @@ use crate::record::{Session, State};
 
 mod emptiest_first;
 mod held;
+mod laden;
 mod reached;
 pub(super) mod unplaced;
 mod waited;
@@ -94,17 +95,14 @@ pub struct Pack {
     /// never the one to go.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub kept: Vec<String>,
-    /// The machines that cost money and are ready but refuse work, in
-    /// order: by a taint that says never, as their rows say
-    /// ([`Load::refuses`]). Placement sends them no work that doesn't
-    /// tolerate the key, so none is weighed: it isn't counted among
-    /// the machines, lends no room or cores, lacks nothing that
-    /// stops a verdict, and is never the one to go. One that takes
-    /// runs still ([`Load::takes_runs`]) is weighed and not named
-    /// here: it may go as any may, and nothing a machine that takes
-    /// sessions holds is weighed as landing on it.
+    /// The machines that cost money and are ready but refuse work and
+    /// take no runs, in order: named, never weighed ([`laden`]).
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub refusing: Vec<String>,
+    /// Those of them that hold a run in hand or a session, in order:
+    /// while any does, one fewer isn't said ([`laden`]).
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub laden: Vec<String>,
     /// How many of them have room by the reading's own lines.
     pub roomy: usize,
     /// The cores kept free between them, none where one of them shows
@@ -148,7 +146,7 @@ pub struct Pack {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub unplaced: Option<unplaced::Unplaced>,
     /// The runs nodes say they turned away for want of cores or
-    /// memory, summed ([`waited`]): no verdict reads it.
+    /// memory, summed: while any is, one fewer isn't ([`waited`]).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub waited: Option<crate::facts::Waited>,
     /// How many machines' worth is short, said beside one more.
@@ -417,6 +415,7 @@ pub(super) fn read(
                 .filter(|one| emptiest_first::kept(one)),
         ),
         refusing: names(&mut apart.iter()),
+        laden: laden::read(&apart, sessions),
         roomy: counted.iter().filter(|one| roomy(one)).count(),
         overhead_cores: shown.as_deref().and_then(emptiest_first::two_largest),
         unplaced: unplaced::read(machines, now),
@@ -447,7 +446,7 @@ pub(super) fn read(
     if let Some(overhead) = pack.overhead_cores.filter(|_| !unheard) {
         judge(&mut pack, &weighed, overhead, silent);
     }
-    Some(pack)
+    Some(waited::asking(pack.roomy == 0, pack, now))
 }
 
 /// Says in `pack` the sums, the emptiest and the verdict of the
@@ -482,7 +481,7 @@ fn judge(pack: &mut Pack, weighed: &[Weighed], overhead: u32, silent: u32) {
     let wants_more = short || full;
     let verdict = if wants_more {
         Verdict::OneMore
-    } else if !holds_off && emptiest.is_some_and(fits) {
+    } else if !holds_off && pack.lets_go() && emptiest.is_some_and(fits) {
         Verdict::OneFewer
     } else {
         Verdict::AsIs

@@ -9,6 +9,9 @@
 
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { steerText } from "../../../extensions/mesh-workflow/steer.ts";
+import { steerFrom } from "../../../lib/mesh/steer.ts";
+import { steerJudged } from "../../../lib/mesh/steer-vouch.ts";
 import { WORKER_SOCKET_VARIABLE } from "../../../lib/mesh/worker-socket.ts";
 import { TYPED_IN } from "../../support/fake-pi.ts";
 import {
@@ -172,6 +175,35 @@ describe("what mesh_groups lists last, of who is behind its session", () => {
 
 		expect(last).toBe(
 			`${NONE} Whether a person is behind this session is not read yet: its log holds no line of theirs, and its node says its start is still going, so it has not said who asked it. A later call may read otherwise.`,
+		);
+		expect(asked, "asks of its node").toBe(1);
+	});
+
+	// A page's line starts the session's turn as their words, and is
+	// no line of theirs for an act in their name.
+	it("says no person is, where all its log holds of theirs is a line a page said", async () => {
+		const talk = steerFrom(
+			JSON.stringify({ text: "review morgan's change", from: "joel" }),
+			"1-a.json",
+		);
+		if (talk === undefined) throw new Error("not a steer");
+		const page = steerJudged(talk, {
+			kind: "vouched",
+			vouch: { surface: "page", at: AT, typed: false },
+		});
+		const log = [
+			TYPED_IN[0],
+			{
+				type: "message",
+				timestamp: "2026-12-16T04:19:46.000Z",
+				message: { role: "user", content: steerText(page, { busy: false }) },
+			},
+		];
+
+		const { last, asked } = await listed(log, kept());
+
+		expect(last).toBe(
+			`${NONE} Nobody is behind this session: its log holds no line of the person's, and its node says neither that they asked its start nor that the session that asked it said they were behind it.`,
 		);
 		expect(asked, "asks of its node").toBe(1);
 	});

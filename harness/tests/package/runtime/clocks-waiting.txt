@@ -96,7 +96,6 @@ extensions/mesh-workflow/tools/send.ts SPOKE_AHEAD_MS
 extensions/mesh-workflow/tools/send.ts SPOKE_LATELY_MS
 extensions/mesh-workflow/tools/sense-carried.ts FIRST_AGAIN_MS
 extensions/mesh-workflow/tools/sense-judged.ts READ_AGAIN_MS
-extensions/mesh-workflow/tools/sense.ts AWAY_MS
 extensions/mesh-workflow/tools/strain-need.ts AHEAD_MS
 extensions/mesh-workflow/tools/strain-need.ts JUDGED_AGAIN_MS
 extensions/mesh-workflow/tools/strain-need.ts RESTED_AGAIN_MS

@@ -220,6 +220,7 @@
         ghostty = moduleFrom ./modules/ghostty/home.nix { inherit wallpapers; };
         gimp = moduleFrom ./modules/gimp/home.nix { inherit (self.homeModules) niri quickshell; };
         git = ./modules/git/home.nix;
+        git-upkeep = ./modules/git-upkeep/home.nix;
         github-broker = ./modules/github-broker/home.nix;
         gnupg = ./modules/gnupg/home.nix;
         google = moduleFrom ./modules/google/home.nix {
@@ -692,6 +693,12 @@
         pkgs: settings: import ./modules/gcp-node/node-starts.nix ({ inherit pkgs; } // settings);
       lib.nodeStartsWrittenIn = ./modules/gcp-node/node-starts.sh;
 
+      # When the kit such a machine's node is given says it was made:
+      # `core.lib.kitMade [ input ... ]` is the newest date among the
+      # locked sources its programs are built from, in seconds, refused
+      # where none says a date (modules/gcp-node/kit-made.nix).
+      lib.kitMade = sources: import ./modules/gcp-node/kit-made.nix { inherit sources; };
+
       # How a repository built on core reads what the provider of cloud
       # machines is written to make, to hold it to a table of its own, as
       # a price for each machine type and kind of disk: the files
@@ -710,6 +717,32 @@
       # (modules/calls/src/main.rs says what a call is, and what `--here`
       # leaves out).
       lib.aCallIsOn = pkgs: pkgs.callPackage ./modules/calls/package.nix { };
+
+      # How a repository built on core runs git's own clean-up from a unit
+      # of its own, on a machine the night's job doesn't fit
+      # (homeModules.git-upkeep), as one a provider made:
+      # `lib.getExe (core.lib.gitUpkeep pkgs)` is git-upkeep, built with the
+      # pkgs the machine is. The command alone comes with it: the unit
+      # that runs it gives the bounds the home module gave its own, on
+      # its time, its memory and what it runs beside, and names as roots
+      # to keep only those where no fenced command can write a clone's
+      # config, which git reads, and no root to name inside one of them,
+      # which the module refuses and the command doesn't.
+      # modules/git-upkeep/README.md says which roots those are.
+      lib.gitUpkeep = pkgs: pkgs.callPackage ./modules/git-upkeep/package.nix { };
+
+      # What `pi-carry brings` says of a folder, for a repository built on
+      # core whose unit believes that command by the harness's own line and
+      # end: the text of the three files that word it. `says` words each
+      # line (harness/lib/internal/carry/brings.ts), `ends` names each end
+      # (help.ts) and `folder` reads the folder asked of (start-folder.ts).
+      # A check there holds the lines its unit believes to these, so core
+      # wording one anew fails there rather than keeping every session.
+      lib.carryBrings = {
+        says = builtins.readFile ./harness/lib/internal/carry/brings.ts;
+        ends = builtins.readFile ./harness/lib/internal/carry/help.ts;
+        folder = builtins.readFile ./harness/lib/internal/carry/start-folder.ts;
+      };
 
       # The terminal kit's crate, for a repository built on core whose
       # commands take their shape from it: its Rust package lays this folder

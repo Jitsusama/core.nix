@@ -397,7 +397,9 @@ def shell() -> Iterator[Shell]:
     with (logs / "agents.log").open("w") as log:
         # The agents daemon makes Agents' rows from the node, the store's own as the check
         # names it, as the account's unit runs it, and the sessions to reopen from what
-        # the harness kept; this sandbox has no to-do daemon, nor any windows daemon.
+        # the harness kept; this sandbox has no to-do daemon, nor any windows daemon. One
+        # flag the unit never gives: the shell here runs outside the unit the daemon proves
+        # the launcher by, so a read of a landing is taken from any program (read.rs).
         rows = subprocess.Popen(
             [os.environ["AGENTS"], "--vocabulary", os.environ["WORDS"], "--node", str(NODE),
              "--to-do", str(ROWS.parent / "to-do.sock"),
@@ -407,7 +409,7 @@ def shell() -> Iterator[Shell]:
              "--kept", str(STATE / "agents/reopen.json"),
              "--landed", str(STATE / "agents/landed.json"), "--steer", str(STEER),
              "--shells", str(STATE / "quickshell/by-shell"), "--map", MAP,
-             "--socket", str(ROWS)],
+             "--reads-from-any", "--socket", str(ROWS)],
             stdout=log, stderr=log,
         )  # fmt: skip
     while not ROWS.exists():
@@ -3319,22 +3321,23 @@ def test_place_opens_the_place_of_agents_a_link_names_and_nothing_for_none(
 ) -> None:
     """Place and what a link says after its scheme opens that place of Agents, stepped into.
 
-    A page points at where a thing is read whole: Agents itself, Health or Footprint, and a
-    cell's page, which Talk's link to the cell never opened (the seam's What the Shell Does;
-    mycelium-link's own cases hold what a link may say). A place nothing here has is said as
-    one the launcher hasn't, and opens nothing.
+    A page points at where a thing is read whole: Agents itself, Health or Footprint, the
+    node's own cost under Footprint, and a cell's page, which Talk's link to the cell never
+    opened (the seam's What the Shell Does; mycelium-link's own cases hold what a link may
+    say). A place nothing here has is said as one the launcher hasn't, and opens nothing.
     """
     for said, held in (
         ("/", ["agents"]),
         ("health", ["agents", "Health"]),
         ("footprint", ["agents", "Footprint"]),
+        ("footprint/node", ["agents", "Footprint", "The Node Itself"]),
         ("cell/LISTEN/page", ["agents", "Cells", "Listening Quest"]),
     ):
         did = followed(shell, "place", said)
         assert did["done"], did
         shell.launcher_until(at_place(held))
         shell.close_launcher()
-    for said in ("cell/GONE01/page", "spend", "cell/LISTEN"):
+    for said in ("cell/GONE01/page", "spend", "cell/LISTEN", "footprint/disk"):
         did = followed(shell, "place", said, quiet=False)
         assert did == {"error": f"the launcher has nothing called {said}"}, did
         assert not shell.showing()["open"], shell.showing()
@@ -5244,42 +5247,34 @@ def made_by_agents(shell: Shell) -> int:
     return shell.rows_made("agents")
 
 
-def read_at_return(shell: Shell, address: str, title: str, since: str) -> None:
-    """Press Return on a To Read row that only shows him its session's terminal: read, and gone.
+def listed_nowhere(shell: Shell, address: str, title: str, since: str) -> None:
+    """Find no row for a look that asks nothing and would only show him its session's terminal.
 
-    No window is gone to, so nothing says it wasn't opened; its session is told once that
-    he saw it; and its row leaves To Read at that press, the launcher still up, while its
-    session wants him still, as one slow or deaf to the word does for good.
+    Such a row opened nothing it reported, only a window that said nothing of why he was
+    there, so it is no row (LookStands.js's openable): it stands in neither Needs You nor
+    To Read, and the shell tells its session nothing. The shell holds its session wanting
+    him since the look was laid, so the look was heard and left off, not still on its way.
     """
     told = steers(address)
-    in_interest(shell)
-    shell.launcher_until(lambda shown: "To Read" in shown["rows"])
-    shell.down_to("To Read")
-    shell.step_in()
-    shell.launcher_until(lambda shown: title in shown["rows"])
-    shell.down_to(title)
-    shell.send_key("ret")
-    shell.launcher_until(lambda shown: title not in shown["rows"])
-    shown = shell.showing()
-    assert shown["open"], f"the launcher shut on a Return that read a look: {shown}"
-    assert "not opened" not in foot(shown), f"a look read in place was said unopened: {shown}"
-    shell.launcher_until(lambda _: len(steers(address) - told) > 0)
-    answered = [json.loads(one.read_text()) for one in steers(address) - told]
-    assert len(answered) == 1, f"one Return that read a look told its session: {answered}"
     assert wanting_since(shell, address) == since, (
-        f"{address}'s want was lowered, so its row left by that and not by his press"
+        f"{address}'s want isn't held as laid, so its look's absence shows nothing"
     )
+    in_needs(shell)
+    rows = shell.showing()["rows"]
+    assert title not in rows, f"a look that only shows a terminal stands in Needs You: {rows}"
     shell.close_launcher()
-    # Stepped into, Might Interest You lists what it holds, and it may hold nothing by
-    # now: the looks that ask stand in Needs You, so no other row is waited for here.
+    # Stepped into, Might Interest You lists what it holds, and it may hold nothing: the
+    # looks that ask stand in Needs You, so no row is waited for here.
     in_interest(shell)
     if "To Read" in shell.showing()["rows"]:
         shell.down_to("To Read")
         shell.step_in()
     rows = shell.showing()["rows"]
-    assert title not in rows, (
-        f"a look read at Return is listed again while its session wants him still: {rows}"
+    assert title not in rows, f"a look that only shows a terminal is listed to read: {rows}"
+    assert steers(address) == told, (
+        f"a look left off the list told its session: {steers(address) - told}"
     )
+    shell.close_launcher()
 
 
 def picked_by_a_return_of_its_own(shell: Shell, address: str, title: str) -> None:
@@ -5323,8 +5318,7 @@ def test_return_on_a_look_that_asks_rests_on_its_answers_its_go_to_keeping_the_l
     round, mended over a stand-in by #9452, whose round asked for the press itself).
     The foot names the session pressed, so no word an earlier case left passes for it,
     and neither the step in nor a look that opened nothing answers. One that only shows
-    him its session's terminal asks nothing, so Return is the reading of it
-    (read_at_return).
+    him its session's terminal and asks nothing is listed nowhere (listed_nowhere).
     """
     since = datetime.now(UTC).isoformat(timespec="milliseconds").replace("+00:00", "Z")
     just_see = [{"value": "seen", "label": "Just See"}]
@@ -5376,7 +5370,7 @@ def test_return_on_a_look_that_asks_rests_on_its_answers_its_go_to_keeping_the_l
         )
         shell.close_launcher()
         picked_by_a_return_of_its_own(shell, "ROOMR3", "Third Terminal")
-        read_at_return(shell, "ROOMR2", "Read Terminal", since)
+        listed_nowhere(shell, "ROOMR2", "Read Terminal", since)
     finally:
         for address, _ in laid:
             (PRESENCE / f"{address.lower()}.json").unlink(missing_ok=True)

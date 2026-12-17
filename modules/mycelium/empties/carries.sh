@@ -1,7 +1,8 @@
 # shellcheck shell=bash # a-machine.sh, which reads it, runs under bash.
 # The carries the program that empties a machine has out at once: how
-# each is looked at beside the others, and what comes of one once it
-# is read back, its session refused it or its bound ran out. A part
+# each is looked at beside the others, what comes of one once it
+# is read back, its session refused it or its bound ran out, and how
+# the landing machine stands for one more. A part
 # of a-machine.sh, which reads it from its own folder once it knows
 # what it was asked.
 
@@ -16,7 +17,7 @@ shopt -s inherit_errexit
 : "${within:?a-machine.sh reads this once it knows how long a carry may take}"
 : "${asks[0]:?a-machine.sh reads this once it knows whom it asks}"
 : "${at_once:?a-machine.sh reads this once it knows how many it asks at once}"
-: "${arrivals?}" "${tab?}" "${why?}"
+: "${arrivals?}" "${tab?}" "${why?}" "${nl?}" "${to_wants?}" "${stands?}"
 # What a run counts as it goes, which ends.sh sets before this is read.
 : "${needed?}" "${stopped?}" "${#asked_of[@]}"
 
@@ -32,10 +33,6 @@ arriving_within=3600
 out=()
 declare -A out_address=() out_quest=() out_began=() out_before=()
 declare -A out_waited=() out_bound=() out_under=()
-# Those of them asked before the others, which one asked after the
-# others waits for, and how many of those are out (`counts_early`).
-declare -A out_early=()
-early=0
 
 # Asks the node the carry of a quest, whose session an address names,
 # and keeps how that ended (`carried`), what was said (`answer`) and
@@ -63,13 +60,12 @@ asks_carry() {
 }
 
 # A carry is out: of the session of an id, with its address, its
-# quest, what it said of its carry before the asking, the second it
-# was asked and whether it was asked before the others (0).
+# quest, what it said of its carry before the asking and the second
+# it was asked.
 goes_out() {
 	out+=("$1")
 	out_address[$1]=$2 out_quest[$1]=$3 out_before[$1]=$4 out_began[$1]=$5
 	out_waited[$1]=0 out_bound[$1]=$within out_under[$1]=""
-	out_early[$1]=$(($6 == 0))
 }
 
 # Waits until one of the carries out came in, where the node refused
@@ -88,20 +84,50 @@ comes_one() {
 	waits_one
 }
 
-# Counts the carries out of sessions asked before the others.
-counts_early() {
-	local id
-	early=0
-	for id in "${out[@]+"${out[@]}"}"; do
-		early=$((early + out_early[$id]))
-	done
-}
-
 # Looks at the carries out until one of them came in.
 waits_one() {
 	local had=${#out[@]}
 	while ((${#out[@]} >= had)); do
 		looks
+	done
+}
+
+# What the landing machine says now (judges.sh): why it takes no
+# arrival, or `unlisted` (`taken`); whether a carry onto it lays again
+# what a session has standing to the person (`to_wants`); and how busy
+# it is, where that bars a landing for now (`busy`).
+lands_now() {
+	local said
+	said=$(unfit)
+	taken=${said%%"$nl"*} to_wants=0 busy=""
+	if [[ "$said" == *"${nl}wants${nl}"* ]]; then
+		to_wants=1
+	fi
+	if [[ "$said" == *"$nl"* && "$said" != *"${nl}calm" ]]; then
+		busy=${said##*"$nl"}
+	fi
+}
+# How the landing machine stands for one more landing (`stands`):
+# `fit`, `unlisted`, `unfit` or `busy`. Busy while carries of this run
+# are out, their arrivals may be the work it is at: one is waited in,
+# said each time, and the machine read again.
+landing() {
+	while :; do
+		lands_now 2>/dev/null
+		if [[ "$taken" == unlisted ]]; then
+			stands=unlisted
+		elif [[ -n "$taken" ]]; then
+			stands=unfit
+		elif [[ -z "$busy" ]]; then
+			stands=fit
+		elif ((${#out[@]} == 0 || stopped == 1)); then
+			stands=busy
+		else
+			say "asks $1 once a carry of this run came in: $to is $busy"
+			waits_one
+			continue
+		fi
+		return
 	done
 }
 
@@ -113,23 +139,28 @@ comes_in() {
 	done
 	out=("${kept[@]+"${kept[@]}"}")
 	unset "out_address[$1]" "out_quest[$1]" "out_began[$1]" "out_before[$1]"
-	unset "out_waited[$1]" "out_bound[$1]" "out_under[$1]" "out_early[$1]"
+	unset "out_waited[$1]" "out_bound[$1]" "out_under[$1]"
 }
 
 # One look at each carry out: after a second while one of them has
-# been looked at for under two minutes, and after five else.
+# been looked at for under two minutes, and after five else. The
+# node is asked its list once a look, however many carries are out,
+# and each is read from that one list: none where it can't be read
+# this once, which the next look may mend.
 looks() {
-	local id pace=5
+	local id pace=5 listed
 	for id in "${out[@]}"; do
 		((out_waited[$id] >= 120)) || pace=1
 	done
 	sleep "$pace"
+	listed=$("${asks[@]}" sessions -o json </dev/null) || listed=""
 	for id in "${out[@]}"; do
-		looks_at "$id" "$pace"
+		looks_at "$id" "$pace" "$listed"
 	done
 }
 
-# One look at the carry of an id, a pace of seconds after its last.
+# One look at the carry of an id, a pace of seconds after its last,
+# in the list this look read.
 # What the session says of this carry is read from the same list as
 # where it stands: one that says it refused it moved nothing and is
 # waited for no longer. Where a folder of arrivals is named its
@@ -140,7 +171,7 @@ looks() {
 # no longer.
 looks_at() {
 	local id=$1 look stood its whole
-	look=$(stands_on "$id")
+	look=$(stands_on "$id" "$3")
 	stood=${look%%"$tab"*}
 	its=$(of_this_carry "${out_before[$id]}" "${look#*"$tab"}")
 	if [[ "$stood" == "$to" || "$its" == refused"$tab"* ]]; then

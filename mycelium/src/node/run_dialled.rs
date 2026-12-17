@@ -42,9 +42,10 @@ use crate::wire::{By, Run};
 pub(super) fn where_asked(asked: &mut Run, dialled: bool, started: &mut serde_json::Value) {
     let heard = asked.asked_on.take().filter(|_| asked.from.is_some());
     if let Some(heard) = heard.filter(|said| names_a_machine(said)) {
-        started["asked_on"] = serde_json::Value::from(heard);
+        started["asked_on"] = serde_json::Value::from(&**heard);
     }
-    asked.asked_on = asked.from.clone().filter(|_| dialled);
+    let from = asked.from.clone().filter(|_| dialled);
+    asked.asked_on = from.map(|from| Box::new(from.into()));
 }
 
 /// Keeps in `started`, this node's record of the run `asked`, who

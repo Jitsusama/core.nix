@@ -53,6 +53,11 @@
 //! it here, over another link than the one this room would ask on,
 //! so an ask made here could come before that word and be refused
 //! for want of it.
+//!
+//! A session's own carry to a worker machine the maker of both named
+//! no machine beside this one is asked the same two things
+//! ([`Shared::carries_on_its_word`]): it goes on this machine's own
+//! word, and only that machine's yes says it takes it so.
 
 use super::Shared;
 use crate::carry::{Done, Ordered, easing};
@@ -112,6 +117,19 @@ impl Ask {
 pub(super) struct Owing {
     owed: Vec<Ask>,
     let_by: Vec<Ask>,
+    /// The machine its carry goes to on this machine's own word,
+    /// where it does: asked first as a machine beside is.
+    on_its_word: Option<String>,
+}
+
+impl Owing {
+    /// Says the carry this is of goes to `to` on this machine's own
+    /// word ([`Shared::carries_on_its_word`]), so `to` is asked first
+    /// though the machine that made this one named it no machine
+    /// beside.
+    pub(super) fn goes_on_its_word(&mut self, to: &str) {
+        self.on_its_word = Some(to.to_owned());
+    }
 }
 
 impl<S: Store> Shared<S> {
@@ -146,6 +164,44 @@ impl<S: Store> Shared<S> {
         // With no maker kept this names no machine, having said
         // first where the maker's record is one it can't read.
         (shares.sibling_named(to)).map_err(|error| error.to_string())
+    }
+
+    /// Whether the session's own carry of the session standing here
+    /// by `address`, `held` by its id and the quest it is carried
+    /// in, may go to `to` on this machine's own word, the machine
+    /// that made this one having said nothing of `to` and that
+    /// quest: `to` is a worker machine this node hears beside it,
+    /// neither this machine nor the one that made it, and the quest
+    /// is shown to be of this node's realm, with its documents sent
+    /// ([`Self::carried_on_its_word`]). Whether `to` takes it so is
+    /// its own to answer, asked first ([`Self::let_first`]).
+    ///
+    /// # Errors
+    ///
+    /// Why the carry isn't made, before `to` is asked anything.
+    pub(super) fn carries_on_its_word(
+        &self,
+        to: &str,
+        address: &str,
+        held: (&str, &str),
+    ) -> Result<(), String> {
+        let here = &self.machine;
+        let maker = (self.shares.as_ref()).and_then(|shares| shares.maker().ok().flatten());
+        let works = |one: &crate::facts::Machine| {
+            let said = one.declared.as_ref();
+            one.name == to && said.is_some_and(|said| said.is_worker(&self.guarded))
+        };
+        let beside = to != here
+            && maker.as_deref() != Some(to)
+            && self.as_carried(self.others()).iter().any(works);
+        if !beside {
+            let to = crate::sprout::said_back(to);
+            return Err(format!(
+                "{here} hears no worker machine {to} beside it, so {address} isn't carried \
+                 there: ask the same carry to one beside {here}"
+            ));
+        }
+        self.carried_on_its_word(address, held, to)
     }
 
     /// What refuses a carry of the session by `address` to `to`
@@ -263,7 +319,8 @@ impl<S: Store> Shared<S> {
     /// and said yes to this same carry (`first`). Nothing is asked
     /// here, since whoever judges a carry holds the lock carries are
     /// made under: where the room hasn't been asked, `first` is left
-    /// owing the ask.
+    /// owing the ask. A carry that goes on this machine's own word
+    /// (`first`) is asked as one to a machine beside is.
     ///
     /// # Errors
     ///
@@ -278,7 +335,7 @@ impl<S: Store> Shared<S> {
             let opening = format!("{address} isn't carried to {to}, and still runs on {here}: ");
             self.beside_unread(&opening, (&ask.address, &ask.to), &unread)
         })?;
-        if !beside {
+        if !beside && first.on_its_word.as_deref() != Some(ask.to.as_str()) {
             return Ok(());
         }
         self.arrives_beside(&ask.to, &ask.address)?;

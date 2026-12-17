@@ -124,11 +124,18 @@ up:
 
 - **rivus**: a channel drawn off a stream, for one reader's filtered view
   of the flumen, such as the launcher's or Joel's asks.
-- **tie**: what joins two cells, by its cause: talk between them, a tree
-  or a file they share, one starting the other, a need one answers or a
-  change one reviews; a link joins machines. A network then becomes the
-  cells working with each other now, across hyphae, joined by their ties
-  and named by what most of them share.
+- **tie**: what joins two cells, counted from their talk, or two hyphae,
+  declared on one's record, by its cause. Between cells the cause is talk
+  between them, a tree or a file they share, one starting the other, a
+  need one answers or a change one reviews; a link joins machines. A
+  network then becomes the cells working with each other now, across
+  hyphae, joined by their ties and named by what most of them share.
+  Between hyphae the cause is one of three the hypha tool's `tie` takes:
+  it `fuses` with another it came up beside, as hyphae that meet do, it
+  `nourishes` one its landings go to, or it `draws` from one whose
+  landings it lives on; the hypha a ramus came off is said as «branched
+  from». A hypha's tie is kept on one record, the other end read from it,
+  and reaches no hypha on another machine yet.
 - **spore**: what a cell germinates from, as a new cell's brief or the
   bundle a moved cell travels as and regrows from; today's carry bundle
   and a spawned session's first words.
@@ -177,10 +184,10 @@ trees, checkouts and changes agents work in are [Code](#code)'s words.
 | report | a hypha's document on what happened, its outcomes and lessons | | |
 | landing | what a session finished and handed Joel: a merged change, a built plan or a hand-off, at its ref, with a line saying what to try | fruiting body | presence `landings` |
 | Landed | the group of landings in Agents, named for its state as Unread and Recent are | | `agents:landed` |
-| read | a landing Joel has seen, by its drawer or Return, which leaves For You for its History, as mail he has opened is read | | `agents:landed`'s mark |
+| read | a landing Joel has seen, by its drawer or Return, which leaves For You for its History, as mail he has opened is read; only the launcher says it of one | | `agents:landed`'s mark |
 | approval | a review a session approved on a change for Joel, said as a landing of its own so he sees it was made and can take it back | | a landing's `approval` |
 | bidding | what Joel bids of a post in his name on a change: post, it goes; show, the review is done whole and held for one press of his; decline, not this one, which takes an earlier one back too. The node keeps one for each change, and only of a press at a surface it proves | permission, consent | `"Bid"`, the `bidding` kind |
-| withdraw | taking back an approval: asked of the session that made it, which dismisses the review on its host and says how that went; the launcher takes the session's word for it and says so | | `agents:landed`'s act, `:withdraw` |
+| withdraw | taking back what a session did for Joel. An approval: asked of the session that made it, which dismisses the review on its host and says how that went; the launcher takes the session's word for it and says so. A landing: said by the session that landed it, of its own alone, which takes it out of to try with nothing marked read and leaves it in Landed, kept apart from what he read | | `agents:landed`'s act, `:withdraw`; presence `landingsWithdrawn`, `agents:landed`'s `withdrawn` |
 | Journey | a hypha's dated log of what happened | | `hypha journal` |
 | open-quests list | what every hypha that hasn't ended leaves open, written each hour into a folder another machine is sent, for a record of open work kept there: each hypha's id, title, active sessions and unticked lines, and no other word of its documents; beside them, each hypha that ended in the last three weeks with when it ended and the lines it left unticked; with it, what the person said these last three days to sessions on open hyphae listed with their lines, as the harness records it, and when and to which session he said a line where no hypha was loaded, with none of its words | | `open-quests write`, `jitsusama.open-quests.into` |
 | open-work record | what of the open-quests list no live cell holds, written after each list and again at forty past the hour by a machine that runs a node, from that list and what each of its realms' nodes says of its cells: open hyphae with lines left and no cell on them, up to take a turn or dormant, by how they are marked; those whose cell is dormant, which its node wakes for a message meant for it, counted and listed apart; what ended hyphae left that no word settles; what the person said these last days to a hypha nobody holds now; hyphae their owner put down, apart; and hyphae still marked open with nothing left and nobody on or under them; what a cell or the person said of a hypha is read from a file of words beside it, and a cell kept as carrying a hypha holds it only while that cell is live, such a hypha being named; a cell out of reach holds its hypha for half an hour; a pass that can't read the list whole or ask a node, or finds the list over two hours old or the words unreadable, writes nothing, so the last record stands | the open-quests list, which says what is open and not who holds it | `open-work-record write`, `open-work.txt`, `open-work-counts.json`, `open-work-words.json` |
@@ -361,6 +368,7 @@ be read, marked unread and archived.
 | call | a talk with others over Meet or Tuple, with sound and sometimes pictures | | Meet, Tuple |
 | transcript | what was said on a call, Joel's words and the others' in the order they were said, written on the machine as the call goes | | `call-transcripts` |
 | summary | a call's transcript summed up once it ends, on the machine: the lines a model picked as worth reading, each quoted word for word with who said it to whom and when, kept under the Summary heading of the call's `transcript.md`, over the transcript | | `## Summary` |
+| kept voice | how a person sounded on an earlier call, kept under their name to name their voice on a later one: a sum over the pieces heard of them and how many there were, never a piece of what they said | voiceprint, voice print | `kept::Kept`, `call-transcripts kept` |
 | noise cancelled | a microphone's voice with the sounds around it taken out on the machine, offered as a microphone of its own named for it | noise suppression, denoised | `noise-cancelled` |
 | noise cancelling | which cleaner the microphones' noise is cancelled by now, an input's part, or none | | the trial daemon's `running` |
 | cleaner | one way of cancelling noise, DeepFilterNet full or gentle or RNNoise, or none, the microphone as calls hear it | denoiser | `raw`, `deepfilternet`, `deepfilternet-gentle`, `rnnoise` |
@@ -473,7 +481,7 @@ screens themselves are the machine's, in Machine.
 | to propose | to offer an answer to an ask for Joel to confirm with his Return, which leaves the ask open where a plain reply, as omni's message new sends, would close it | answer for Joel | `omni ask answer`, mycelium's `send --proposes` |
 | if you do nothing | what happens if Joel leaves a look as it is: what its session writes, else that it expires into History at its time where it has one, or goes quiet into History three days after it came | | a look's `ifNothing` |
 | to look at | a look For You holds in its row of them, one that neither blocks a session nor is due | | `for-you:kind:look` |
-| to try | a landing whose line asks Joel to try something, kept in For You until he opens or clears it, or a day from when it landed | | |
+| to try | a landing whose line asks Joel to try something, kept in For You until he opens or clears it, its session withdraws it, or a day from when it landed | | |
 | to read | a look that asks nothing of Joel, only to be seen, kept in For You's last row 24 hours and then put in History as expired | | `for-you:kind:read` |
 | Lately | what came for Joel that asks nothing of him, one row for each place it came from, among Now's own rows after the moment's; a row stands in For You while one of its own notices is critical, unread and off the screen, so Mail's never does, and stays there until the launcher next opens unless it comes to hold nothing | | |
 | What Moved | Now's row, after the location, for each workstream that moved since Joel last looked, one row each named by its hypha: what landed, else that a date moved, else what it took on, and the next date it owes; it asks nothing of him, so it's never in For You, and leaving the launcher after stepping in counts what it showed as he stepped in looked at | what's new | `on:moved`, the quests daemon's `moved:quests` |

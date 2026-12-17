@@ -283,11 +283,8 @@ export function followSessionLife(
 		const sprouting = withDiscoveryHeld(() => {
 			const source = begin();
 			if (source !== "sprout") {
-				hushReplayedSprout(
-					state,
-					ctx,
-					(type, data) => pi.appendEntry(type, data),
-					event.reason,
+				hushReplayedSprout(state, ctx, (type, data) =>
+					pi.appendEntry(type, data),
 				);
 				finish();
 				// A quest made on a room before a create asked for it is

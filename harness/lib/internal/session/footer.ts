@@ -42,12 +42,16 @@ export function isTone(value: unknown): value is SaidTone {
  * part of the greatest rank gives way first as a line narrows; of two
  * alike, the later, a right side's after a left's. A part that warns
  * says its tone, as pi's own line colours it; a quiet part says none,
- * never a null one.
+ * never a null one. A part its person sets by hand, as the model,
+ * says so: a presence tells that part's words at once and holds the
+ * others to a pace (lib/mesh/presence-pace.ts), and says nothing of
+ * the mark itself, which no reader of a presence knows.
  */
 export interface SaidPart {
 	readonly text: string;
 	readonly rank: number;
 	readonly tone?: SaidTone;
+	readonly byHand?: true;
 }
 
 /** The footer as said: whether pi draws it itself, and each side's parts in order. */
@@ -87,6 +91,7 @@ function partsFrom(data: unknown): SaidPart[] | undefined {
 				text: part.text,
 				rank: part.rank,
 				...(isTone(part.tone) ? { tone: part.tone } : {}),
+				...(part.byHand === true ? { byHand: true as const } : {}),
 			});
 		}
 	}

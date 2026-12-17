@@ -17,9 +17,9 @@
  * machine by a road of its own. The stand-ins under `scripts/ssh-guard/`
  * are named for the programs they stand before and are passed by.
  *
- * It runs under a full `pnpm test` and the merge gate, which run
- * tests/package whole; `pnpm check` runs it only when a change reaches
- * it, as one to the named script does, imported for that.
+ * It runs under `pnpm check`, a full `pnpm test` and the merge gate,
+ * which run tests/package whole. The named script is imported so that
+ * a change to it reaches this file among its own tests too.
  */
 
 import { readFileSync } from "node:fs";

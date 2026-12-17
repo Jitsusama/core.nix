@@ -3,7 +3,7 @@
 //! reads beside the other. It is the kernel's `flock`, which goes with
 //! the count's thread however that ends, a guard that died included.
 
-use rustix::fs::{Mode, OFlags, ResolveFlags};
+use rustix::fs::{Mode, OFlags};
 use std::fs::File;
 use std::io;
 use std::path::Path;
@@ -35,6 +35,11 @@ impl Drop for Under {
 #[derive(Debug, PartialEq, Eq)]
 pub(super) struct Busy;
 
+/// Why a lock whose path is a link, or passes through one, isn't
+/// held: said in the guard's words, since the kernel's own name only
+/// a count of links, and a Mac's `/tmp` and `/var` are links.
+const LINKED: &str = "it is a link or is reached through one: name the file by its real path";
+
 /// Asks for the lock on the file at `path`, without waiting for it.
 /// The file is opened to read, never made, through no link anywhere
 /// along its path and never waited on: its folder is its account's to
@@ -43,12 +48,10 @@ pub(super) struct Busy;
 /// the machine's guard would then hold against them. The guard makes
 /// nothing in an account's folder.
 pub(super) fn ask(path: &Path) -> Result<Under, Busy> {
-    let flags = OFlags::RDONLY | OFlags::NONBLOCK | OFlags::CLOEXEC;
-    let no_link = ResolveFlags::NO_SYMLINKS;
-    let opened = rustix::fs::openat2(rustix::fs::CWD, path, flags, Mode::empty(), no_link);
-    let file = match opened {
+    let file = match unlinked(path) {
         Ok(file) => File::from(file),
         Err(rustix::io::Errno::NOENT) => return Ok(Under::Absent),
+        Err(rustix::io::Errno::LOOP) => return Ok(Under::Refused(io::Error::other(LINKED))),
         Err(error) => return Ok(Under::Refused(error.into())),
     };
     match file.metadata() {
@@ -63,10 +66,28 @@ pub(super) fn ask(path: &Path) -> Result<Under, Busy> {
     }
 }
 
+/// Opens the file at `path` to read, through no link anywhere along
+/// its path and without waiting on it, as Linux refuses a link.
+#[cfg(target_os = "linux")]
+fn unlinked(path: &Path) -> rustix::io::Result<rustix::fd::OwnedFd> {
+    let flags = OFlags::RDONLY | OFlags::NONBLOCK | OFlags::CLOEXEC;
+    let no_link = rustix::fs::ResolveFlags::NO_SYMLINKS;
+    rustix::fs::openat2(rustix::fs::CWD, path, flags, Mode::empty(), no_link)
+}
+
+/// Opens the file at `path` to read, through no link anywhere along
+/// its path and without waiting on it, as macOS refuses a link.
+#[cfg(target_os = "macos")]
+fn unlinked(path: &Path) -> rustix::io::Result<rustix::fd::OwnedFd> {
+    let flags = OFlags::RDONLY | OFlags::NONBLOCK | OFlags::CLOEXEC | OFlags::NOFOLLOW_ANY;
+    rustix::fs::open(path, flags, Mode::empty())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use rustix::fs::{FlockOperation, flock};
+    use std::os::unix::ffi::OsStrExt;
 
     fn is(asked: &Result<Under, Busy>) -> &'static str {
         match asked {
@@ -143,11 +164,23 @@ mod tests {
             "refused",
             "nothing, through one"
         );
+        let said = |asked: &Result<Under, Busy>| match asked {
+            Ok(Under::Refused(error)) => error.to_string(),
+            other => is(other).to_owned(),
+        };
+        assert_eq!(
+            (said(&ask(&link)), said(&ask(&aside.join("file")))),
+            (LINKED.to_owned(), LINKED.to_owned()),
+            "a link and a path through one weren't said as that, in the guard's words"
+        );
         // A pipe nobody writes: opened to read and waited on, it would
         // never answer.
         let pipe = real.join("pipe");
-        let mode = rustix::fs::Mode::RUSR | rustix::fs::Mode::WUSR;
-        rustix::fs::mkfifoat(rustix::fs::CWD, &pipe, mode).unwrap();
+        let named = std::ffi::CString::new(pipe.as_os_str().as_bytes()).unwrap();
+        // SAFETY: it reads a path that ends in a nought, and makes a
+        // pipe there.
+        let made = unsafe { libc::mkfifo(named.as_ptr(), 0o600) };
+        assert_eq!(made, 0, "the pipe wasn't made");
         assert_eq!(is(&ask(&pipe)), "refused", "a pipe");
     }
 }

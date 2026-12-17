@@ -121,7 +121,10 @@ describe("a session carried back to a room where the tree it left stands", () =>
 		expect(printOf(aside), "everything in the tree put aside").toBe(stood);
 		expect(printOf(room.store), "everything in the store").toBe(before);
 		expect(visibleIn(room.trees)).toEqual(["app"]);
-		expect(readdirSync(join(room.trees, "app"))).toEqual(["src"]);
+		expect(
+			readdirSync(join(room.trees, "app")).sort(),
+			"the tree and its hypha's mark",
+		).toEqual([".quest", "src"]);
 		expect(readdirSync(room.making), "left where it was made").toEqual([]);
 	});
 

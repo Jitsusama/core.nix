@@ -549,11 +549,11 @@ fn a_walk_that_cant_tell_what_was_never_shared_shares_nothing_and_says_so_once_a
         walked(&mut far);
     }
     let unlisted = format!(
-        "this node can't list its quests' folder, {}, so a quest made here that nothing \
+        "this node can't list its hyphae's folder, {}, so a hypha made here that nothing \
          shared stays unshared until it can: ",
         gull.places.quests.display()
     );
-    let said = crate::lines::said_holding("this node can't list its quests' folder");
+    let said = crate::lines::said_holding("this node can't list its hyphae's folder");
     assert_eq!(said.len(), 1, "said once over six walks: {said:?}");
     assert!(
         said[0].starts_with(&unlisted),
@@ -562,7 +562,7 @@ fn a_walk_that_cant_tell_what_was_never_shared_shares_nothing_and_says_so_once_a
     );
     walked(&mut far);
     assert_eq!(
-        crate::lines::said_holding("this node can't list its quests' folder").len(),
+        crate::lines::said_holding("this node can't list its hyphae's folder").len(),
         2,
         "and again at the seventh, an hour on at the least, while it holds"
     );

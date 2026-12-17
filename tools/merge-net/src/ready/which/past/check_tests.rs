@@ -3,6 +3,7 @@
 //! failure is said, and a folder another ask holds.
 
 use std::cell::RefCell;
+use std::os::unix::fs::PermissionsExt;
 use std::path::PathBuf;
 
 use super::super::super::tests::laid;
@@ -225,6 +226,27 @@ fn a_damaged_line_of_the_kept_passes_hides_no_good_one_after_it() {
 }
 
 #[test]
+fn a_pass_kept_of_the_compile_alone_is_no_pass_of_the_lint() {
+    let laid = lay_out("fourth-compiled");
+    let first = once(&laid.root, &laid.merge(), &|_| Checked::Passed(3));
+    // What `cargo check` passed on was kept in `passed`, before
+    // clippy took its place: a tree that compiles may hold a line
+    // clippy refuses.
+    let moved = fs::rename(laid.root.join(PASSED), laid.root.join("passed"));
+    let again = once(&laid.root, &laid.merge(), &|_| {
+        Checked::Unrun("it was run".to_owned())
+    });
+    laid.remove();
+    assert!(moved.is_ok(), "the case's file wasn't moved: {moved:?}");
+    assert_eq!(
+        (first, again),
+        (Checked::Passed(3), Checked::Unrun("it was run".to_owned())),
+        "a tree `cargo check` passed on, kept before clippy took its place, was read as \
+         one clippy passed on"
+    );
+}
+
+#[test]
 fn each_end_is_read_as_what_it_is() {
     let said = "warning: unused\nerror: no such crate\n\n";
     let stopped = || Checked::Unrun("it wasn't done within 900 seconds and was stopped".to_owned());
@@ -294,6 +316,46 @@ fn a_failed_check_says_cargos_last_error_lines_bounded_in_count_and_bytes() {
 }
 
 #[test]
+fn a_shell_with_no_lint_of_the_checks_is_told_as_one_and_is_no_failure() {
+    let said = "sh: line 1: lints-as-mycelium-passes-clippy: command not found\n";
+    assert_eq!(
+        read(Some(127), 4, said),
+        Checked::Unrun(
+            "what ran it ended 127 in 4 s, as a shell ends it that has no \
+             `lints-as-mycelium-passes-clippy` on its path, which the crate's shell has \
+             from the commit main's check first carried that program: sh: line 1: \
+             lints-as-mycelium-passes-clippy: command not found"
+                .to_owned()
+        ),
+        "a shell that holds no lint of the check's wasn't told as one, with what it said"
+    );
+}
+
+#[test]
+fn a_line_clippy_refuses_is_a_failure_said_in_the_lints_own_lines() {
+    // As clippy said it of main on 17 December 2026, where two heads
+    // each passed it alone.
+    let said = "    Checking mycelium v0.1.0 (/t/mycelium)\n\
+         error: large future with a size of 16408 bytes\n   \
+         --> src/node/tests/ended_reopens.rs:196:33\n    |\n\
+         196 |     let ended = reopened(&node).await;\n    \
+         |                 ^^^^^^^^^^^^^^^ help: consider `Box::pin` on it\n    |\n    \
+         = note: `-D clippy::large-futures` implied by `-D warnings`\n\n\
+         error: could not compile `mycelium` (lib test) due to 1 previous error\n";
+    assert_eq!(
+        read(Some(101), 212, said),
+        Checked::Failed {
+            seconds: 212,
+            said: "error: large future with a size of 16408 bytes; --> \
+                   src/node/tests/ended_reopens.rs:196:33"
+                .to_owned(),
+        },
+        "a line clippy refuses wasn't read as a failure of the tree's, said by the lint's \
+         own line and where it lies"
+    );
+}
+
+#[test]
 fn only_an_error_of_the_trees_own_is_a_failure() {
     let placed = "error[E0425]: cannot find value `gone`\n --> src/a.rs:3:5\n";
     let stale = "error: the lock file /t/Cargo.lock needs to be updated but --locked was \
@@ -351,32 +413,61 @@ fn the_shell_is_bounded_as_a_group_and_checks_whatever_the_fetch_said() {
         "the check isn't stopped at its bound as a group, in the shell of the flake it \
          is handed, running the fetch and the check"
     );
-    // A cargo that ends its fetch and its check as the case says, and
-    // says what it was asked to check.
+    // A cargo that ends its fetch as the case says and is asked
+    // nothing else, and the shell's own lint, a program on its path
+    // as the crate's shell has it, since a shell may refuse a
+    // function a name with a hyphen: it ends as the case says and
+    // says what it was handed.
+    let bin = std::env::temp_dir().join(format!("merge-net-check-lint-{}", std::process::id()));
+    let lint = bin.join("lints-as-mycelium-passes-clippy");
+    fs::create_dir_all(&bin).unwrap();
+    fs::write(&lint, "#!/bin/sh\necho \"handed $*\"\nexit \"$ENDS\"\n").unwrap();
+    fs::set_permissions(&lint, fs::Permissions::from_mode(0o755)).unwrap();
+    let path = std::env::var("PATH").unwrap_or_default();
     let ends = |fetch: u8, check: u8| {
         let cargo = format!(
-            "cargo() {{ test \"$1\" = fetch && return {fetch}; echo \"$*\"; return {check}; }}"
+            "cargo() {{ test \"$1\" = fetch && return {fetch}; echo \"cargo $*\"; return 9; }}"
         );
         let ran = Command::new("sh")
             .args(["-c", &format!("{cargo}; {SCRIPT}")])
+            .env("PATH", format!("{}:{path}", bin.display()))
+            .env("ENDS", check.to_string())
             .output()
             .expect("sh didn't run");
         let asked = String::from_utf8_lossy(&ran.stdout).trim().to_owned();
         (ran.status.code(), asked)
     };
-    let asked = || "check --all-targets --locked --offline".to_owned();
+    let ended = [
+        ends(0, 0),
+        ends(7, 0),
+        ends(0, 101),
+        ends(7, 101),
+        ends(7, 2),
+    ];
+    fs::remove_dir_all(&bin).unwrap();
+    let asked = || "handed --locked".to_owned();
     assert_eq!(
-        [
-            ends(0, 0),
-            ends(7, 0),
-            ends(0, 101),
-            ends(7, 101),
-            ends(7, 2)
-        ],
+        ended,
         [0, 0, 101, 90, 2].map(|code| (Some(code), asked())),
-        "the check wasn't made whatever the fetch said, or its end wasn't its own but \
-         where it failed behind a fetch that failed"
+        "the shell's own lint wasn't run, handed `--locked` alone, whatever the fetch \
+         said, or its end wasn't its own but where it failed behind a fetch that failed"
     );
+    // The flags are main's check's, which the shell's program holds
+    // (mycelium/nix/checks.nix): a word of them here is a copy that
+    // parts from the check the day the check moves.
+    for word in [
+        "cargo clippy",
+        "--all-targets",
+        "-D",
+        "warnings",
+        "cargo check",
+    ] {
+        assert!(
+            !SCRIPT.contains(word),
+            "what the shell runs holds `{word}`, a word of the lint's own or of the \
+             compile it took the place of: {SCRIPT}"
+        );
+    }
 }
 
 #[test]

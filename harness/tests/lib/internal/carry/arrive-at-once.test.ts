@@ -23,6 +23,7 @@ import {
 	folder,
 	removeAll,
 } from "./support/machines.ts";
+import { ANOTHERS, plantMark } from "./support/marks.ts";
 import { arriveOn, roomOf, type TestRoom, TREES } from "./support/room.ts";
 
 const made: string[] = [];
@@ -285,6 +286,23 @@ describe("whether a tree arrives as a repository of its own", () => {
 				ownInRoom(shared, { ...here, room: undefined }),
 			],
 			"in the shared trees, in the work tool's, and on a machine with none",
+		).toEqual([true, false, false]);
+	});
+
+	it("is so in a folder marked as its hypha's only for a carry of that hypha", async () => {
+		const room = await roomOf(made, await bareOrigin(made));
+		const here = { home: room.home, trees: join(room.home, TREES), room };
+		const shared = { path: join(room.home, "world", "trees", "app", "src") };
+		plantMark(join(room.trees, "app"), `${QUEST.toLowerCase()}\n`);
+		const scratch = folder(made, "scratch");
+
+		expect(
+			[
+				ownInRoom(shared, here, join(scratch, QUEST, "handover", "kestrel")),
+				ownInRoom(shared, here, join(scratch, ANOTHERS, "handover", "kestrel")),
+				ownInRoom(shared, here),
+			],
+			"for its hypha's carry, for another's, and for a carry of none",
 		).toEqual([true, false, false]);
 	});
 });

@@ -119,7 +119,7 @@ import {
 	saidOnScreen,
 	saidUnseen,
 } from "../../lib/internal/carry/stayed-said.ts";
-import { scratchOf } from "../../lib/internal/carry/stays-scratch.ts";
+import { scratchHere } from "../../lib/internal/carry/stays-scratch.ts";
 import { tellOfUnnamedBy } from "../../lib/internal/carry/stays-unnamed.ts";
 import { toldWhatStays } from "../../lib/internal/carry/stays-unsaid.ts";
 import {
@@ -345,7 +345,7 @@ async function carryOut(
 	// nothing: what the room takes, and the checkout it was started in.
 	const untaken = await untakenBy(id, going, from);
 	if (untaken !== undefined) throw new Error(`${untaken}.`);
-	await startGoesFor(id, sessions.getCwd(), leavingFrom(places));
+	await startGoesFor(id, sessions, leavingFrom(places));
 	// Its run is ended from here, so it takes nothing until the carry
 	// fails or its hold lapses; once it has carried, nothing for as long
 	// as it stays open, unless its node says it never left.
@@ -616,7 +616,7 @@ async function carriedOut(
 			here: thisMachine(),
 			folder: ctx.sessionManager.getCwd(),
 			loose: places.loose,
-			scratch: scratchOf(questWorkspacesRoot(), quest),
+			scratch: scratchHere(quest),
 		},
 		places.note,
 		async (didntGo) => ({
@@ -702,7 +702,7 @@ async function gatheredFor(
 				quest,
 				places.home ?? homedir(),
 				handoverOf(questWorkspacesRoot(), quest, thisMachine()),
-				{ cwd: ctx.sessionManager.getCwd(), trees: leavingFrom(places).trees },
+				{ by: ctx.sessionManager, trees: leavingFrom(places).trees },
 			);
 			const along = await alongTaken(taken.along, refuses);
 			const above = (places.above ?? aboveOnThisMachine)(quest);
@@ -770,7 +770,7 @@ async function carryWatched(
 		into: handoverOf(questWorkspacesRoot(), quest, thisMachine()),
 		home: places.home ?? homedir(),
 		quest,
-		scratch: scratchOf(questWorkspacesRoot(), quest).folder,
+		scratch: scratchHere(quest).folder,
 		session: {
 			id,
 			cwd: sessions.getCwd(),

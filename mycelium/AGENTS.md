@@ -299,7 +299,8 @@ How this repository keeps Joel's repository standard:
   as a known wrong that red-first and the rest of the gate did not
   run on that tree: the checks left for main judge it there, and a
   red is the lander's to mend or take back ahead of its other work.
-  A file's id that moves, a conflict, or a red on that tree, and
+  A file's id that moves, but as below by lines beside its change
+  alone, a conflict, or a red on that tree, and
   the head is remade on main and gated again. Where main moves once
   more before the merge, the ids are remade once more, and the run
   is asked again only where main moved a file the head touches, or
@@ -311,7 +312,8 @@ How this repository keeps Joel's repository standard:
   whole, green, its build's log holding `Compiling mycelium v`, on
   a merge of the head as it stands; git merges the head with the
   newer main with no conflict and each file's id over that merge is
-  its id at the head; in each file both moved since the run that is
+  its id at the head, or its second id as below; in each file both
+  moved since the run that is
   no page, no line main changed lies ten lines or fewer from one the
   head changed; a page under this folder is set aside from that
   reading, and where both moved one a case reads (`PROTOCOL.md`,
@@ -322,8 +324,9 @@ How this repository keeps Joel's repository standard:
   this folder, is in a line main added under it since, a name being
   looked for in no page and counted as taken out only where no Rust
   here defines it still; and
-  `cargo check --all-targets` from this folder ends 0 on the newer
-  merge's tree.
+  `lints-as-mycelium-passes-clippy --locked`, clippy as main's
+  check asks it, ends 0 in this folder's shell on the newer merge's
+  tree.
   `MERGED_RUN_MAIN=SHA merge-net ready HEAD`, SHA the whole id of the
   main the run was made with, a commit of main's own line, reads the
   three between the first and the last and says each passed or
@@ -353,9 +356,7 @@ How this repository keeps Joel's repository standard:
   merge by `merge-net ready` itself. Where main moved such a note and
   another file of the head, the other file says the runs as above and
   those two go with them. Where such a note's id moves, `ready` reads
-  it once more with no lines around its change (`--unified=0`), which
-  it does only where main took no line out of the note: the same both
-  ways then, the head keeps its road, and otherwise it is remade. The
+  it once more by its own lines, as below. The
   landing line says the trees' ids, the mains and what `ready` said
   of the note.
   Where main moved `tests/old-words.txt` and the head moves it too,
@@ -379,18 +380,19 @@ How this repository keeps Joel's repository standard:
   one made since main last moved the list or one of those files, and
   nothing more where main moved no file of the head's. The landing line
   says that tree's id, its main and the program's counts.
-  Where a code file's id moves over the merge with no conflict and
-  its id made with `--unified=0` is the same both ways, lines around
-  the change moved and none of the change's own. The gate and step
-  two then stand where each owner of that file has read the merge's
-  hunk and says yes again by the merge's tree, the writer's own read
-  where the file is its own, and the run on that tree is as above
-  for a code file main moved. It is a remake where a moved line is
-  one the change's own lines read or are read by, as a condition, a
-  signature, a `match` head or a type the added lines name, and a
-  doubt is a remake. `merge-net ready` reads no hunk and hears no
-  yes: those are people's. The landing line says both ids both ways
-  and quotes the lines that moved.
+  Where a file's id moves over the merge with no conflict, `ready`
+  makes it once more with `--unified=0`, of the change's own lines
+  alone, for Rust under `src/` or `tests/`, the old-words list and
+  prose: a page, a folder's note no Rust takes in, this file and
+  other Markdown outside `scripts/`, `nix/`, `src/` and `tests/`.
+  The same both ways, lines beside the change moved and none of
+  its own: the gate and step two stand, no owner's read is asked,
+  and the run on that tree is as above for a file main moved, with
+  the pages' script where this file is one. No run reads prose for
+  its sense, so `ready` names each such file and the landing line
+  names it for mycelium's lead. Any other file's moved id, or a
+  second id that moves, is a remake. The landing line says both
+  ids both ways, and `docs/net.md` says why.
   Each commit of a head bears the one address main's commits do,
   author's and committer's alike. The writers' gate holds a head to
   that before its first step, and the landing line says what

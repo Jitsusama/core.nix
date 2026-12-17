@@ -6,12 +6,20 @@
 //! way names any more ([`Unnamed`]): one that would read out of reach
 //! for good, since nothing is left to dial it and nothing ran to say
 //! it left.
+//!
+//! A way in kept is also what a bulk stream to its machine is asked
+//! over ([`Ways::bulk_to`]): the node sends a carried session's
+//! scratch parts to a machine by name, and only a way whose machine
+//! said that name over it this run, a key having proved it, is
+//! asked for one.
 
+use std::any::Any;
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError};
 
-use crate::link::dial::Dial;
+use crate::link::dial::bulk::{Asked, Unborne};
+use crate::link::dial::{self, Dial};
 use crate::link::discovery;
 use crate::store::{self, Store};
 
@@ -32,16 +40,53 @@ pub(super) struct Line {
     /// The name its machine said over it this run, once one has
     /// ([`Dial::machine`]).
     pub(super) pinned: Box<dyn Fn() -> Option<String> + Send + Sync>,
+    /// The bulk stream into a realm to ask over it, or why it
+    /// carries none ([`dial::Way::bulk`]). None for a way of no
+    /// kind a node dials, as a case's stand-in is.
+    pub(super) bulk: Option<Bulk>,
 }
 
+/// What says the bulk stream into a realm to ask over a way, or why
+/// the way carries none.
+pub(super) type Bulk = Box<dyn Fn(&str) -> Result<Asked, Unborne> + Send + Sync>;
+
 impl Line {
-    /// The way in `dial`, named by a file where `by_file`.
+    /// The way in `dial`, named by a file where `by_file`: asked for
+    /// a bulk stream as the way it is where it is one of the kinds a
+    /// node dials ([`Self::of_way`]), and as a provider's program,
+    /// which carries none, where it is that alone.
     pub(super) fn of<D: Dial>(dial: &Arc<D>, by_file: bool) -> Self {
+        let any: Arc<dyn Any + Send + Sync> = Arc::clone(dial) as _;
+        let any = match any.downcast::<dial::Way>() {
+            Ok(way) => return Self::of_way(&way, by_file),
+            Err(any) => any,
+        };
+        let by_program = || -> Bulk { Box::new(|_| Err(Unborne::ByProgram)) };
+        Self {
+            bulk: any.is::<dial::Program>().then(by_program),
+            ..Self::plain(dial, by_file)
+        }
+    }
+
+    /// The way in `way`, one of the kinds a node dials, named by a
+    /// file where `by_file`: a bulk stream over it is asked as that
+    /// way says ([`dial::Way::bulk`]).
+    pub(super) fn of_way(way: &Arc<dial::Way>, by_file: bool) -> Self {
+        let asking = Arc::clone(way);
+        Self {
+            bulk: Some(Box::new(move |realm| asking.bulk(realm))),
+            ..Self::plain(way, by_file)
+        }
+    }
+
+    /// The way in `dial`, asked for no bulk stream.
+    fn plain<D: Dial>(dial: &Arc<D>, by_file: bool) -> Self {
         let pinning = Arc::clone(dial);
         Self {
             words: dial.lasting(),
             by_file,
             pinned: Box::new(move || pinning.machine()),
+            bulk: None,
         }
     }
 }
@@ -78,12 +123,17 @@ pub(super) struct Way {
     line: u64,
 }
 
-/// One run of a node: when it began, and the ways in it keeps.
+/// One run of a node: when it began, the ways in it keeps, and the
+/// sends it has in hand over them.
 #[derive(Clone)]
 pub(super) struct Run {
     /// When it began, in milliseconds since the epoch.
     pub(super) began: i64,
     pub(super) ways: Arc<Ways>,
+    /// The sessions' scratch parts it sends by the bulk road
+    /// ([`super::bulk_sent`]): kept in its memory alone, so a node
+    /// started again holds none and is asked each again.
+    pub(super) sends: Arc<crate::bulk::sends::Sends>,
 }
 
 impl Run {
@@ -92,6 +142,7 @@ impl Run {
         Self {
             began: jiff::Timestamp::now().as_millisecond(),
             ways: Arc::default(),
+            sends: Arc::default(),
         }
     }
 }
@@ -118,6 +169,32 @@ impl Ways {
 
     fn kept(&self) -> MutexGuard<'_, Kept> {
         self.kept.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// The bulk stream into `realm` to ask of `machine`: the words
+    /// of the first way kept now that carries one, among those whose
+    /// machine said that name over them this run, or why the first
+    /// of them carries none where none does. None where no way kept
+    /// says the name, which refuses nothing: whoever asks says what
+    /// that comes to. The name a way kept under its words in an
+    /// earlier run, or that its file gives it, proves nothing of
+    /// where a stream over it would land, so neither is read. It
+    /// dials nothing and gives words alone, so no way is held while
+    /// a stream is dialled, and a way dropped since is asked no more.
+    pub(super) fn bulk_to(&self, machine: &str, realm: &str) -> Option<Result<Asked, Unborne>> {
+        let kept = self.kept();
+        let said = |line: &&Line| (line.pinned)().as_deref() == Some(machine);
+        let asked = (kept.lines.values().filter(said))
+            .filter_map(|line| line.bulk.as_ref())
+            .map(|bulk| bulk(realm));
+        let mut unborne = None;
+        for asked in asked {
+            match asked {
+                Ok(asked) => return Some(Ok(asked)),
+                Err(why) => unborne = unborne.or(Some(why)),
+            }
+        }
+        unborne.map(Err)
     }
 
     /// The machines the ways kept now name: each by the names it kept
@@ -280,5 +357,150 @@ impl<S: Store> Unnamed<'_, S> {
 impl Drop for Way {
     fn drop(&mut self) {
         self.ways.kept().lines.remove(&self.line);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::path::PathBuf;
+    use std::sync::{Arc, OnceLock};
+
+    use super::{Line, Ways};
+    use crate::link::dial::bulk::Unborne;
+    use crate::link::dial::{Dial, Held, Program, Ssh, Way};
+
+    /// A line of a file of SSH links to `machine`, which its machine
+    /// has said its name over where `said`.
+    fn line(machine: &str, said: bool) -> Ssh {
+        let named = Arc::new(OnceLock::new());
+        if said {
+            named.set(machine.to_owned()).expect("a name said once");
+        }
+        Ssh {
+            destination: format!("worker@{machine}.example"),
+            options: vec!["IdentityFile=/keys/kestrel".to_owned()],
+            command: "/run/current-system/sw/bin/mycelium".to_owned(),
+            named: Some(named),
+            held: None,
+            lined: None,
+        }
+    }
+
+    /// A provider's way whose machine said it is `machine`.
+    fn program(machine: &str) -> Program {
+        let way = Program::parse(&format!("moorage-link:{machine}")).expect("a provider's way");
+        way.named.set(machine.to_owned()).expect("a name said once");
+        way
+    }
+
+    #[test]
+    fn a_bulk_stream_is_asked_over_the_way_whose_machine_said_the_name_this_run() {
+        let ways = Arc::new(Ways::default());
+        let _osprey = ways.keeping(Line::of(&Arc::new(Way::Ssh(line("osprey", true))), true));
+        let _tern = ways.keeping(Line::of(&Arc::new(Way::Ssh(line("tern", true))), true));
+
+        let asked = ways.bulk_to("tern", "work");
+
+        let asked = asked
+            .expect("a way says tern's name")
+            .expect("a line of an SSH file carries a stream");
+        assert_eq!(
+            asked.destination, "worker@tern.example",
+            "the stream to tern is asked of another way's machine"
+        );
+        assert_eq!(
+            asked.words[asked.words.len() - 3..],
+            ["bulk", "--realm", "work"],
+            "the words asked over tern's way ask no bulk stream into the realm"
+        );
+        // Nothing of the ways is held once it has answered: one more
+        // is kept and asked.
+        let _skiff = ways.keeping(Line::of_way(
+            &Arc::new(Way::Ssh(line("skiff", true))),
+            false,
+        ));
+        assert!(
+            matches!(ways.bulk_to("skiff", "work"), Some(Ok(_))),
+            "a way kept after a stream was asked for isn't asked for one"
+        );
+    }
+
+    // A stream goes to a machine by name, and only a key proves a
+    // name: the one its machine said over the way this run. A line
+    // nobody has answered over yet, whatever its file calls it, and
+    // a name no way says, answer none and refuse nothing.
+    #[test]
+    fn no_way_whose_machine_said_the_name_answers_none_and_refuses_nothing() {
+        let ways = Arc::new(Ways::default());
+        let unsaid = Arc::new(Way::Ssh(line("tern", false)));
+        let _unsaid = ways.keeping(Line::of(&unsaid, true));
+        let _osprey = ways.keeping(Line::of(&Arc::new(Way::Ssh(line("osprey", true))), true));
+
+        assert_eq!(
+            ways.bulk_to("tern", "work"),
+            None,
+            "a line tern has said no name over is asked for a stream to tern"
+        );
+        assert_eq!(
+            ways.bulk_to("heron", "work"),
+            None,
+            "a machine no way names is answered otherwise than none"
+        );
+        assert_eq!(unsaid.machine(), None, "the case's line holds a name");
+    }
+
+    #[test]
+    fn a_way_that_carries_no_stream_says_why_unless_another_to_its_machine_does() {
+        let ways = Arc::new(Ways::default());
+        let _made = ways.keeping(Line::of(&Arc::new(program("tern")), false));
+        let copies = Ssh {
+            held: Some(Held {
+                keys: PathBuf::from("/keys/known"),
+                name: "skiff".to_owned(),
+            }),
+            ..line("skiff", true)
+        };
+        let _copies = ways.keeping(Line::of(&Arc::new(Way::Ssh(copies)), false));
+        let _by_way = ways.keeping(Line::of(&Arc::new(Way::Program(program("heron"))), false));
+
+        assert_eq!(
+            ways.bulk_to("tern", "work"),
+            Some(Err(Unborne::ByProgram)),
+            "the way a node made a machine by is asked otherwise than as a program"
+        );
+        assert_eq!(
+            ways.bulk_to("heron", "work"),
+            Some(Err(Unborne::ByProgram)),
+            "a provider's way a file names is asked otherwise than as a program"
+        );
+        assert_eq!(
+            ways.bulk_to("skiff", "work"),
+            Some(Err(Unborne::KeepsCopies)),
+            "the dial of the machine that keeps copies is asked for a stream"
+        );
+
+        let _linked = ways.keeping(Line::of(&Arc::new(Way::Ssh(line("tern", true))), true));
+        assert!(
+            matches!(ways.bulk_to("tern", "work"), Some(Ok(_))),
+            "a line to tern that carries a stream is passed over for a program that doesn't"
+        );
+    }
+
+    #[test]
+    fn a_way_dropped_is_asked_for_no_stream() {
+        let ways = Arc::new(Ways::default());
+        let tern = ways.keeping(Line::of(&Arc::new(Way::Ssh(line("tern", true))), true));
+        assert!(
+            matches!(ways.bulk_to("tern", "work"), Some(Ok(_))),
+            "the case's way carries no stream while it is kept"
+        );
+
+        drop(tern);
+
+        assert_eq!(
+            ways.bulk_to("tern", "work"),
+            None,
+            "a way no longer kept is still asked for a stream"
+        );
     }
 }

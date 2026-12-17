@@ -22,6 +22,7 @@ import {
 	unlessLaidKey,
 } from "./fence-gateway-key.ts";
 import {
+	GITHUB_DOOR_SETS,
 	type GitHubDoor,
 	openedOutside,
 	pointedInside,
@@ -63,6 +64,47 @@ const UNSET = [
 	// (`fence-worker-socket.ts`), so a path it refused never goes in.
 	"MYCELIUM_WORKER_SOCKET",
 ] as const;
+
+/** The variables the fence's line sets of itself, beside its doors'. */
+const SET = [
+	"PATH",
+	"NIX_REMOTE",
+	"GIT_OPTIONAL_LOCKS",
+	"SSH_AUTH_SOCK",
+	"WAYLAND_DISPLAY",
+	SANDBOXED_COMMAND,
+] as const;
+
+/**
+ * Whether the fence itself goes by `name` for a command: one it leaves
+ * out ({@link UNSET}, a name ending `*` standing for every name that
+ * opens so), one the gateway's key goes under, the harness's own or
+ * any of `withheld`, one of `homes`, or one its line or its GitHub
+ * door sets. What a machine's config has the fence hand a command
+ * (`../sandbox/host-token.ts`) is handed under no such name: a token
+ * under a name the fence keeps out would reach the tool that name is
+ * kept from, and one under a name it sets would stand in for what the
+ * fence meant there.
+ */
+export function fenceGoesBy(
+	name: string,
+	fence: {
+		readonly homes?: readonly (readonly [string, string])[];
+		readonly withheld?: readonly string[];
+	} = {},
+): boolean {
+	const left = UNSET.some((each) =>
+		each.endsWith("*") ? name.startsWith(each.slice(0, -1)) : name === each,
+	);
+	return (
+		left ||
+		OWN_KEY_VARIABLES.includes(name) ||
+		(fence.withheld ?? []).includes(name) ||
+		(fence.homes ?? []).some(([home]) => home === name) ||
+		SET.some((each) => each === name) ||
+		GITHUB_DOOR_SETS.includes(name)
+	);
+}
 
 /**
  * The descriptor bubblewrap reads its arguments file on. bubblewrap

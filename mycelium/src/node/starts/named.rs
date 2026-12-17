@@ -62,6 +62,25 @@ impl Starts {
         }
         lanes
     }
+
+    /// The session this node itself brought back in the hold `held`
+    /// on `here`, as the newest start the book keeps landed so says:
+    /// one it let go ahead that is its own return of a session
+    /// ([`Kept::returns_by_the_node`]), a mark the node sets of the
+    /// start it asks itself, after a boot or as a regrow asks, and
+    /// never on an asker's word, with the session that start resumed.
+    /// None for a hold any other start began, whatever session its
+    /// words name.
+    ///
+    /// What it gives: which session stands in a hold is said by the
+    /// node's own book, where a presence would say it of itself.
+    #[must_use]
+    pub fn returned_in(&self, held: &str, here: &str) -> Option<String> {
+        let book = self.lock();
+        let own = |one: &&Kept| one.refused.is_none() && one.returns_by_the_node();
+        let start = book.newest_on(here, held).filter(own)?;
+        start.resumes.clone()
+    }
 }
 
 /// Each hold on `machine` that `book` keeps as sprouted below another,
@@ -328,6 +347,24 @@ impl Kept {
 }
 
 impl Starts {
+    /// The machine other than `here` that the newest start the book
+    /// keeps of the session `named` landed on, where it keeps one:
+    /// `named` is the id of a session that named the start's hold,
+    /// or the address the first of them went by. Each is that
+    /// session's own word of itself, so it says where to ask after
+    /// it and proves nothing of who is there.
+    #[must_use]
+    pub fn session_elsewhere(&self, named: &str, here: &str) -> Option<String> {
+        let its = |one: &&Kept| {
+            let first = one.first_session.as_ref();
+            one.session.iter().any(|id| id == named)
+                || first.is_some_and(|first| first.address.eq_ignore_ascii_case(named))
+        };
+        let book = self.lock();
+        let newest = book.lines().filter(its).max_by_key(|one| one.at)?;
+        newest.machine.clone().filter(|machine| machine != here)
+    }
+
     /// The strictest fence of the starts the book holds that began as
     /// `held` on `machine`, and of those that began anywhere and say
     /// they brought `session` in or back, or keep it as one that
