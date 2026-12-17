@@ -3,6 +3,7 @@
 
 use std::fs;
 use std::process::{Command, Output};
+use std::time::Duration;
 
 use super::{BASE, KEEPING, StandIn, WORKING, text};
 
@@ -308,16 +309,20 @@ fn the_keeper_tells_the_git_it_starts_its_own_clones_git_folder() {
         fs::set_permissions(&git, fs::Permissions::from_mode(0o755)).expect("it runs");
     }
     let mut keeper = stand_in.started(&["keep-main"], &[]);
-    let mut said = std::io::BufReader::new(keeper.stderr.take().expect("its stderr"));
-    let mut line = String::new();
-    while !line.contains("couldn't read main's head") {
-        line.clear();
-        let read = std::io::BufRead::read_line(&mut said, &mut line).expect("read");
-        assert_ne!(read, 0, "the keeper ended before it asked git anything");
-    }
-    keeper.kill().expect("the keeper killed");
+    // What git wrote down, once it has a whole line, for as long as a
+    // keeper on a busy machine may take to ask: one that asks git
+    // nothing, or ends, fails the case rather than holding it.
+    let timed = test_pace::Timed::start();
+    let told = loop {
+        let told = fs::read_to_string(stand_in.path("told")).unwrap_or_default();
+        let ended = keeper.try_wait().expect("the keeper says whether it ended");
+        if told.ends_with('\n') || ended.is_some() || !timed.within(Duration::from_secs(10)) {
+            break told;
+        }
+        std::thread::sleep(Duration::from_millis(20));
+    };
+    let _ = keeper.kill();
     let _ = keeper.wait();
-    let told = fs::read_to_string(stand_in.path("told")).expect("what git was told");
     assert_eq!(
         told.lines().next(),
         Some(
