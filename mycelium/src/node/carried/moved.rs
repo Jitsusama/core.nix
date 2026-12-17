@@ -218,15 +218,16 @@ impl Moves {
         self.laid(&self.carry(so_far()));
     }
 
-    /// Keeps the carry `record` records in `log`, with what it says of
-    /// each session, and lays it for the maker of a machine another
-    /// made.
+    /// Lays the carry `record` records for the maker of a machine
+    /// another made, with what it says of each session, then keeps it
+    /// in `log`: laid first, so whoever reads the kept line finds the
+    /// laid one there.
     pub(in crate::node) fn ended(&self, log: &Log, record: Record) {
         let carry = self.carry(record);
-        log.keep_carry_today(&carry);
         if self.made {
             self.laid(&carry);
         }
+        log.keep_carry_today(&carry);
     }
 
     /// Lays `carry` in the quest's outbox, saying in the log where it
