@@ -660,16 +660,19 @@ The asks Cells answers, each on the daemon's socket:
   place doesn't list. Whole each time, in place of what it said before,
   either left out where there is none and both while the launcher is
   shut; said as the pair changes and once on each new connection, never
-  for a scroll. Answered `{"shown": {"place": "cells", "drawer":
-  "drawer:cell:TIDE01"}}` as taken; a place that reads as a key, or a
-  drawer that reads as none, is `not-an-ask` and changes nothing. It
+  for a scroll. Answered `{"shown": {…}}`, the place and the drawer as
+  taken, null where none; a place that reads as a key, or a drawer that
+  reads as none, is `not-an-ask` and changes nothing. It
   makes no row and wakes no loop. The daemon tells its node the sessions
   it names (`shows`, in mycelium's daemon interface): those the shown
   place's rows hold as `held.session`, the cell of a `cell/…` page and
   the cell of a `drawer:cell:…` out, each only while a watch still holds
   that place or that key, so a shell that hung up shows nothing. The
   node tells a session on another machine that no viewer shows home
-  far more seldom.
+  far more seldom. It takes 256 at once: past that, those on this
+  machine are left out first, then those that ended, then the rows
+  farthest from the one whose drawer is out, or from the top where the
+  place lists no such row, and the journal says so once.
 
 ## A Page
 

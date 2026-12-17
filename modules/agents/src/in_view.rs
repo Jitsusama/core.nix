@@ -120,9 +120,11 @@ impl Said {
 /// own address and hasn't ended, or that a row of `listed` names by
 /// pi's id for it, beside that row's order. A cell's ended sessions
 /// went by its address too, and none of them is the one its page or
-/// drawer says. Past [`MOST`] fewer are said, never more:
-/// those on this machine go first, whose words cross no link, and then
-/// the rows from the bottom of the place.
+/// drawer says. Past [`MOST`] fewer are said, never more: those on
+/// this machine go first, whose words cross no link, then those that
+/// ended, whose presence ticks no more, and then the rows farthest
+/// from the one whose drawer is out, about which the rows on screen
+/// are, or from the top of the place where it lists no such row.
 fn keys<'a>(
     cells: &[String],
     listed: &[(i64, String)],
@@ -132,28 +134,33 @@ fn keys<'a>(
         .iter()
         .map(|(order, session)| (session.as_str(), *order))
         .collect();
-    let mut shown: Vec<(bool, i64, &str)> = sessions
+    let named: Vec<(bool, Option<i64>, Session, &str)> = sessions
         .filter_map(|(key, record)| {
             let session = Session(record);
             let address = session.address();
             let own = !address.is_empty()
                 && session.lives() != Lives::Closed
                 && cells.contains(&capitals(address));
-            let order = if own {
-                Some(i64::MIN)
-            } else {
-                orders.get(session.id()).copied()
-            };
-            Some((session.here(), order?, key))
+            let order = orders.get(session.id()).copied();
+            (own || order.is_some()).then_some((own, order, session, key))
+        })
+        .collect();
+    let own = named.iter().filter(|(own, ..)| *own);
+    let about = own.filter_map(|(_, order, ..)| *order).min();
+    let about = about.unwrap_or(i64::MIN);
+    let mut shown: Vec<(bool, bool, u64, i64, &str)> = named
+        .into_iter()
+        .map(|(own, order, session, key)| {
+            let order = order.unwrap_or(about);
+            let away = if own { 0 } else { order.abs_diff(about) };
+            let ended = session.lives() == Lives::Closed;
+            (session.here(), ended, away, order, key)
         })
         .collect();
     let all = shown.len();
     shown.sort_unstable();
     shown.truncate(MOST);
-    let mut keys: Vec<String> = shown
-        .into_iter()
-        .map(|(_, _, key)| key.to_owned())
-        .collect();
+    let mut keys: Vec<String> = shown.into_iter().map(|(.., key)| key.to_owned()).collect();
     keys.sort_unstable();
     (keys, all)
 }
@@ -491,7 +498,8 @@ impl Teller<'_> {
         if cut && !self.cut {
             say(&format!(
                 "agents: the launcher shows {all} sessions and a node takes {MOST} at once, so \
-                 those on this machine and the lowest rows are left out of what it is told"
+                 those on this machine, those that ended and the rows farthest from the \
+                 drawer out are left out of what it is told"
             ));
         }
         self.cut = cut;
