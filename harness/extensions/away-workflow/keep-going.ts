@@ -80,6 +80,13 @@ export interface RunSummary {
 	 * of, whatever ask stood before this run began.
 	 */
 	readonly askCleared?: boolean;
+	/**
+	 * The newest reply before its last that ended `Blocked:`, where no
+	 * reply since ended `Done:`, `Waiting:` or on another `Blocked:`.
+	 */
+	readonly earlierBlocked?: EarlierAsk;
+	/** As {@link RunSummary.askCleared}, of a `Blocked:` that stood. */
+	readonly blockedCleared?: boolean;
 }
 
 /** A run in which nothing was said or done. */
@@ -345,18 +352,37 @@ function askAfter(run: RunSummary): { ask?: EarlierAsk; cleared: boolean } {
 }
 
 /**
+ * As {@link askAfter}, of a `Blocked:`: the one `run`'s last reply
+ * ended on; none where it ended `Done:` or `Waiting:`, which say
+ * nothing is left for its person; and else the one before it, which
+ * no ask and no `Needs you: nothing` ends.
+ */
+function blockedAfter(run: RunSummary): { ask?: EarlierAsk; cleared: boolean } {
+	const { lastText, repliedAt: endedAt } = run;
+	const ending = endedAt === undefined ? undefined : endingOf(lastText);
+	if (endedAt !== undefined && ending === "blocked")
+		return { ask: { lastText, endedAt }, cleared: true };
+	if (ending !== undefined) return { cleared: true };
+	return { ask: run.earlierBlocked, cleared: run.blockedCleared === true };
+}
+
+/**
  * Two runs' worth, as one: a run can end more than once before it
  * settles. The ask `earlier` left standing is kept beside `later`'s
  * last text, which is all that was judged before 17 December 2026: a
  * reply that ended `Needs you:` with a reply to a peer after it was
  * read by nothing. Not where a reply of `later` before its last took
- * that ask back or asked anew.
+ * that ask back or asked anew. A `Blocked:` is kept the same way.
  */
 export function combine(earlier: RunSummary, later: RunSummary): RunSummary {
 	const before = askAfter(earlier);
 	const carried = later.askCleared === true ? undefined : before.ask;
 	const earlierAsk = later.earlierAsk ?? carried;
 	const askCleared = later.askCleared === true || before.cleared;
+	const block = blockedAfter(earlier);
+	const blockedCleared = later.blockedCleared === true || block.cleared;
+	const earlierBlocked =
+		later.earlierBlocked ?? (later.blockedCleared ? undefined : block.ask);
 	return {
 		lastText: later.lastText,
 		toolCalls: earlier.toolCalls + later.toolCalls,
@@ -364,6 +390,8 @@ export function combine(earlier: RunSummary, later: RunSummary): RunSummary {
 		...(later.repliedAt === undefined ? {} : { repliedAt: later.repliedAt }),
 		...(earlierAsk === undefined ? {} : { earlierAsk }),
 		...(askCleared ? { askCleared } : {}),
+		...(earlierBlocked === undefined ? {} : { earlierBlocked }),
+		...(blockedCleared ? { blockedCleared } : {}),
 	};
 }
 
@@ -379,6 +407,15 @@ export function earlierAskOf(run: RunSummary): EarlierAsk | undefined {
 		askIn(last) !== undefined ||
 		needsNothing(last);
 	return governs ? undefined : run.earlierAsk;
+}
+
+/**
+ * The `Blocked:` of an earlier reply that is still to be said as
+ * `run` settles: nothing where its last reply ends `Done:` or
+ * `Waiting:`, which end it, or `Blocked:`, which stands in its place.
+ */
+export function earlierBlockedOf(run: RunSummary): EarlierAsk | undefined {
+	return endingOf(run.lastText) === undefined ? run.earlierBlocked : undefined;
 }
 
 /**

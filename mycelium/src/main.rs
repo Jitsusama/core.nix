@@ -1192,14 +1192,14 @@ enum Action {
     /// an `id` to open a talk whose replies come back. Or it does something,
     /// as its `act`: pause, resume, stop or close; fill, putting its `text`
     /// in the prompt; park, saying when it was asked as `at` and nothing but
-    /// who it is `from`; again, said as a park is, asking it to begin again on
-    /// its own conversation; wake, saying nothing; answer, naming its `want` or
-    /// `look` and a choice's `value`, or a want's words as `other`; move, `to`
-    /// attended, background or pi; or carry, `to` a machine. An ordered-carry,
-    /// an orchestrator's, says `why` and may name sessions going `with` it; the
-    /// node names who it is `by` from its own record, and takes it only from
-    /// the orchestrating session, on the machine both run on. A self-carry is
-    /// a session's own, `to` a machine and saying `why`, taken only from it.
+    /// who it is `from`; again, said as a park is, asking it to begin again on its own
+    /// conversation; wake, saying nothing; answer, naming its `want` or `look` and a
+    /// choice's `value`, or a want's words as `other`; laid, naming the `want` now at the
+    /// person's side; move, `to` attended, background or pi; or carry, `to` a machine. An
+    /// ordered-carry, an orchestrator's, says `why` and may name sessions going `with` it;
+    /// the node names who it is `by` from its own record, and takes it only from the
+    /// orchestrating session, on the machine both run on. A self-carry is a session's
+    /// own, `to` a machine and saying `why`, taken only from it.
     #[command(after_help = "Example:\n  echo '{\"text\": \"ship it\"}' | mycelium steer HARBOR")]
     Steer {
         /// The session's address.
@@ -10621,9 +10621,9 @@ fn print_reply(socket: &Path, request: &Request) -> io::Result<()> {
 /// an ask that fails or hears no answer says it, so asking again under
 /// it joins the lane that began rather than beginning a second; one
 /// below its own hold goes under a name only where `--once` gives one.
-/// What `--typed` and `--behind` say goes with it, and where the node
-/// is from before it took one and refuses the ask for it, the ask goes
-/// once more without ([`sprouting::below_before_word`]). The quest `--quest` names
+/// What `--typed`, `--behind` and `--quest-as` say goes with it, and where
+/// the node is from before it took one and refuses the ask for it, the ask
+/// goes once more without ([`sprouting::below_before_word`]). The quest `--quest` names
 /// goes with it too, and a node from before it took one is asked
 /// nothing more ([`before_quest`]): the command refuses, saying so,
 /// as it does of one from before `--unattended`, whose word goes
@@ -10735,12 +10735,12 @@ fn answered_below(
 }
 
 /// What the node at `socket` answers the sprout `asked`. Where it
-/// says what was typed, that the person is behind its asker or which
-/// surface asks, and that node is from before a sprout said so, it
-/// refuses the ask as one it can't read, naming that key, so nothing
-/// of it began: it is asked once more without the key, and that is
-/// said ([`sprouting::before_word`]). No other refusal is asked
-/// again, nor this one of an ask that said no such word.
+/// says what was typed, that the person is behind its asker, which
+/// surface asks or the id its hypha is made under, and that node is
+/// from before a sprout said so, it refuses the ask as one it can't
+/// read, naming that key, so nothing of it began: it is asked once
+/// more without the key, and that is said ([`sprouting::before_word`]).
+/// No other refusal is asked again, nor this one of an ask that said no such word.
 fn sprout_asked(socket: &Path, mut asked: Sprout) -> io::Result<Answer> {
     let mut answer = Client::connect(socket)?.answer(&Request::Sprout(asked.clone()))?;
     while let Some(without) = sprouting::before_word(&mut asked, &answer) {

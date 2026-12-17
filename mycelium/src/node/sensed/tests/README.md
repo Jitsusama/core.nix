@@ -21,6 +21,13 @@ a module of `tests.rs` that shares its helpers:
   is passed over and keeps none after it from resting. What the
   node's log says of how they went, and a wait open across the
   start, are tested in `../../sensing.rs`.
+- `again_moved.rs`: a record that rested and is newly taken, a unit
+  beneath its sense having moved or been first said while it waited
+  its turn, marks each field it tells of that unit as moved, so a
+  cell waiting for a word is told the move as one; a unit that never
+  moved is marked as nothing. On the helpers of `again.rs`. Not held
+  here: a record let go after its ten minutes, whose sense is told
+  afresh with nothing marked.
 - `asked.rs`: what a place that is no cell senses of the cells and
   machines the node lists, asked at its socket: how they stand, then
   each move of what it senses and nothing else, from the count it

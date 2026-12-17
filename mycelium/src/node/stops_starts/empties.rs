@@ -143,18 +143,19 @@ pub(super) fn emptying(file: &Path) -> Emptying {
 pub(super) fn emptying_as(file: &Path, owner: u32) -> Emptying {
     match armed::text_of(file, owner) {
         Ok(None) => Emptying::Off,
-        Ok(Some(text)) => program_of(&text).map_or_else(Emptying::Untaken, Emptying::On),
+        Ok(Some(text)) => program_of(&text, EMPTIES).map_or_else(Emptying::Untaken, Emptying::On),
         Err(why) => Emptying::Untaken(why),
     }
 }
 
-/// The program `text` names, or why it isn't taken: [`EMPTIES`] on
-/// its first line, then the program on the next, a whole path from
-/// the root, and no line more, the last line ended or not.
-fn program_of(text: &str) -> Result<PathBuf, String> {
+/// The program `text` names, or why it isn't taken: `word` on its
+/// first line, [`EMPTIES`] for this file, then the program on the
+/// next, a whole path from the root, and no line more, the last
+/// line ended or not.
+pub(super) fn program_of(text: &str, word: &str) -> Result<PathBuf, String> {
     let mut lines = text.strip_suffix('\n').unwrap_or(text).split('\n');
-    if lines.next() != Some(EMPTIES) {
-        return Err(format!("its first line reads another word than {EMPTIES}"));
+    if lines.next() != Some(word) {
+        return Err(format!("its first line reads another word than {word}"));
     }
     let (Some(program), None) = (lines.next(), lines.next()) else {
         return Err("it says other than the word and then a program, a line each".to_owned());
@@ -341,7 +342,7 @@ impl Moved {
 }
 
 /// The last [`SAID_MOST`] bytes of `said`, from a character's start.
-fn last_words(said: &str) -> String {
+pub(super) fn last_words(said: &str) -> String {
     let said = said.trim_end();
     let mut from = said.len().saturating_sub(SAID_MOST);
     while !said.is_char_boundary(from) {

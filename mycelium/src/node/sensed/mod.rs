@@ -45,7 +45,10 @@
 //! gives no count sooner than it did. That holds only where no
 //! unit beneath the sense moved since the record rested and the
 //! record waited no longer than ten minutes ([`again`]); any other is
-//! newly taken and told afresh how things stand. A sense lowered
+//! newly taken and told afresh how things stand, each field of a unit
+//! that moved after the count the record rested at marked as moved,
+//! since what rested names the fields it was told and not what they
+//! held. A sense lowered
 //! while its node still judges its cell to want it, as while a look
 //! leaves the cell out, keeps its record too, set aside and read by
 //! nobody, and stands again as one that rested does ([`aside`]); where
@@ -388,17 +391,17 @@ impl Tray {
                 {
                     records.insert(key.clone(), moved);
                 } else if !stands {
+                    let mut reached = None;
                     let stood = again.taken(&key, |rested| {
+                        reached = Record::reached_as_rested(cell, sense, rested, *seq);
                         let stood = || Record::taken_again(cell, sense, units, rested, *seq);
                         judged(sense).then(stood).flatten()
                     });
                     *seq += 1;
                     let newly = || {
                         let record = Record::taken(cell, sense, units, *seq, &at, &named);
-                        match &before {
-                            Some(was) => record.marked_since(was),
-                            None => record,
-                        }
+                        let since = record.marked_since(before.as_ref());
+                        since.marked_past(units, reached)
                     };
                     let record = stood.map_or_else(newly, |stood| stood.standing_again(*seq));
                     records.insert(key.clone(), record);

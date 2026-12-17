@@ -267,8 +267,8 @@ named() {
 # A machine root keeps for one purpose says `kept`, so the fleet's
 # reading never names it the one to go: by root's own mark on the boot
 # disk, in the folder that holds ${said}, which is /var/lib: room-kept,
-# laid by hand or at its making, or the room's no-seats marker
-# (room-kept.sh), whatever lies there, a link that names nothing too.
+# laid by hand or at its making, or the room's no-seats marker,
+# whatever lies there, a link that names nothing too.
 # What such a machine refuses sessions by doesn't last: the bar's taint
 # is dropped each time the declaration is laid anew here, and a
 # builder's seats word lies under /run, so only this word holds through
@@ -529,7 +529,7 @@ carries=$(<"${taking}/carries")
 # dropped unread. The strict and fenced levels' launchers make a
 # carried arrival a session; the unfenced level's reads no arrival, so
 # one placed there runs as worker like any of its commands, unfenced
-# (run-as-worker.sh; 1OGSE7 e07071b4).
+# (worker/run-as-worker.sh; 1OGSE7 e07071b4).
 takes_said >"${taking}/takes"
 declares "${taking}" >"${taking}/declared.json"
 chmod 444 "${taking}"/*

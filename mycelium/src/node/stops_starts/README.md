@@ -24,7 +24,22 @@ What `../stops_starts.rs` keeps in files of their own:
   machine another stopped it starts where it has none of its
   own to ask, and the asking itself, by the book's make or the
   arming file's line.
-- `tests/`: the cases of those four.
+- `timed.rs`: how long a start or a stop the node asked took,
+  step by step, as a line of the node's timings: a stop's is its
+  provider's call, and a start's goes on, by a watch of the
+  machine, to its first run or session.
+- `fills.rs`: how an armed node fills a machine it started: the
+  third file of root's that says which program lays on a machine
+  what a session there needs, which link of the machine's counts
+  as its coming up, and the program's run with the machine's name
+  alone.
+- `needs.rs`: how an armed node starts machines between its
+  looks, the second need rises: how often it reads the realm's
+  balance, how many readings together have it ask, how many
+  machines at once, how long a start it asked counts against
+  the next reading, and that only a stop still under way holds
+  a start of its machine back.
+- `tests/`: the cases of those seven.
 - `tests.rs`: the cases of a node's dry look at the machines that
   cost money: when it is the one to act and how long it listens
   first, what its line says, how its log is told that it stood back

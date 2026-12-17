@@ -40,6 +40,7 @@ import {
 	readParked,
 } from "../../../lib/internal/session/park.ts";
 import type { Desk } from "../../../lib/internal/session/park-desktop.ts";
+import { holdsAWindow, windowInSight } from "./support/park-watched.ts";
 
 const SESSION = "01a1af3c-26bc-7b80-990f-37848859ff67";
 /** The process the holder's record says it runs. */
@@ -512,46 +513,14 @@ describe("parking now, as the person asked", () => {
 	});
 
 	it("parks with its window on a workspace in sight, leaving that window open", () => {
-		writeFileSync(
-			join(folder, "held.json"),
-			JSON.stringify({
-				pid: HELD_PID,
-				windows: [
-					{
-						terminal: "kitty",
-						id: "33",
-						within: SOCKET,
-						app_id: "pi-session.1",
-					},
-				],
-			}),
-		);
+		holdsAWindow(folder, HELD_PID, SOCKET);
 		const calls: string[] = [];
-		const run = (program: string, args: readonly string[]) => {
-			const call = [program, ...args].join(" ");
-			calls.push(call);
-			if (call === "niri msg --json windows") {
-				return JSON.stringify([
-					{ id: 7, app_id: "pi-session.1", workspace_id: 1, is_focused: false },
-				]);
-			}
-			if (call === "niri msg --json focused-window") return "null";
-			if (call === "niri msg --json workspaces") {
-				return JSON.stringify([
-					{ id: 1, is_active: true, is_focused: true, output: "eDP-1" },
-				]);
-			}
-			if (program === "qs") return "kept";
-			if (call.startsWith(`kitten @ --to ${SOCKET} ls --match id:`)) {
-				return JSON.stringify([
-					{ wm_class: "pi-session.1", tabs: [{ windows: [{ id: 33 }] }] },
-				]);
-			}
-			return "";
-		};
 		watching(
 			{ ...holder(), NIRI_SOCKET: "/run/niri.sock" },
-			{ run, memory: join(folder, "screen.json") },
+			{
+				run: windowInSight(SOCKET, calls),
+				memory: join(folder, "screen.json"),
+			},
 		);
 
 		expect(ask().parked, "only the rule waits for it out of sight").toBe(true);

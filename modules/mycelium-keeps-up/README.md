@@ -129,9 +129,25 @@ line of its read, ends the look only once the node is read and a
 silent one told: so the ask is made once, and the read's line is
 written before its telling, which may take a minute. Such an ask's
 line is never written later either, and the looks after it say
-nothing, the commit being asked for already. An ask that can't itself
-be kept is said, its node read all the same, and the next look asks
-again. And a log that
+nothing, the commit being asked for already. A look does nothing
+whose ending it can't keep, read before it builds or asks without
+making or changing a file: it builds nothing where it can't write
+what it keeps of a pass or of a red, and asks for nothing where it
+can't write what it keeps of an ask that went through or of one that
+failed, since each would else be built or asked for again at every
+look, the ask a switch of the system each time. It says which file,
+writes one line of the record for it and ends the look, 69, at each
+look until the file can be written. A file that could be written as
+the look read it and can't be once the build or the ask has ended is
+said, and ends the look the same way once the node a switch started
+is read: an ask that went through has its line written, and the look
+after asks for nothing while the file stays so; a failure is taken at
+the next look as if none had been; a giving up is told to nobody,
+since every look after would tell it again. What is kept of an ask
+put off is not read so, since one put off switches nothing: where it
+can't be written its refusals count no further, which is said and
+ends the look the same way. A wait that can't be remembered is a line
+of the record at each look, and ends its look so too. And a log that
 can't be written ends no look, which then builds, asks and tells with
 nothing said of it but in the record's lines. What is held so
 is a record or a log that fails by itself, as where a folder lies at
@@ -145,8 +161,9 @@ read's words that can't be written are kept nowhere the same way, the
 read made all the same. A build's or an ask's end the look before
 either is run, saying which file: the shell runs no command whose
 words it can't open a file for, and its ending would be kept as a red
-check or a switch that failed. Such a look is told to nobody and keeps
-no line, at every look until the file can be written, and an ask so
+check or a switch that failed. Such a look is told to nobody, at every
+look until the file can be written, and is one line of the record,
+which alone shows it where the log can't be written either; an ask so
 held holds every newer green behind it. Whether a node that answers the read
 can yet deliver a telling is unread: the telling's own ending says. A
 telling that ends 124 or 137, as one
@@ -302,7 +319,7 @@ switched to. It doesn't keep the Mac awake: one that sleeps under a
 build goes on with it as it wakes. It holds no build for a call:
 update-to-main refuses the ask during one, and the build runs beside it,
 its pass asked for at each look after. It never asks again
-for a green it asked for, so a node a person moved back by hand stays
+for a green whose ask it kept, so a node a person moved back by hand stays
 until the green moves. Its ask is a person's as update-to-main reads it,
 so the switch itself doesn't wait for quiet a second time: the two
 minutes are read as the ask is made, and a switch that takes ten minutes

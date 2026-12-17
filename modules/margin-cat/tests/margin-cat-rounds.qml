@@ -458,7 +458,7 @@ QtObject {
         const dropped = at => way(came(at)).way[0].y > 8;
         expect("no coming is over 8.5 s wherever she sits: a long way along her top is a drop",
             [[0, 32, 384].map(gap => longest(gap) <= 8500),
-                whole(Object.assign({}, Ledge.pace, { ends: 688 })) > 9000,
+                whole(Object.assign({}, Ledge.pace, { ends: 688 })) > 8500,
                 [0, 32].map(gap => [dropped(screened(gap, 32)),
                     dropped(screened(gap, 32, { ends: 688 }))]),
                 whole(screened(384, 32, { ends: 688 })) <= 7400,

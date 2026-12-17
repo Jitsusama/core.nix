@@ -24,9 +24,9 @@ import { personSpokeIn } from "../../../lib/internal/session/person-behind.ts";
 import { OWN_END_OTHERWISE, selfEndTarget } from "../../../lib/mesh/end.ts";
 import { groupNamed } from "../../../lib/mesh/group.ts";
 import { closeThroughHost, hostedHere } from "../../../lib/mesh/host-close.ts";
+import { endingOf } from "./end-own.ts";
 import {
 	carriedOn,
-	endingOf,
 	type OwnEnding,
 	type OwnEndParams,
 	ownEnd,

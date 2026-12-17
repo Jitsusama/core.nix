@@ -1,0 +1,7 @@
+{
+	"name": "SAID_AGAIN_MS",
+	"where": "extensions/quest-workflow/sessions/hypha-state.ts",
+	"number": 1,
+	"unit": "d",
+	"why": "How long a hypha said as open with nobody alive, or as held by a second live session, goes before it is said again. A pain goes sore at five alike in a day on one machine, so once a day a hypha makes that mean five hyphae there in a day; shorter, and one hypha left open would go sore by itself within hours; longer, and a hypha that stays wrong for a week would be counted once."
+}

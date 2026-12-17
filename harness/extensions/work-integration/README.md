@@ -1164,6 +1164,30 @@ says them all the same. The claims go through the same handle: a
 sweep whose first ask of them throws fails with nothing taken, and
 its second, before the idle phase, lets none of the holders' let-go
 trees go.
+
+`sweep-kept.json` names the trees a run kept, and nothing named
+every folder: one no record names is in no line and no row. So
+`node scripts/pi-sweep.ts --folders` sweeps nothing and lists, on
+stdout, every folder where the broker cuts its trees
+(`sweep-folders.ts`, `lib/core/work/folders-listed.ts`), a line
+each, its fields parted by tabs: its path; who holds it by kind (a
+live session, a parked record, a hypha's claim with the ids of
+those that list it, nothing, or two of those); whether it is spent or why it
+stays; and its bytes as `du` counts them. It judges nothing: why a
+folder stays is the last run's word in `sweep-kept.json`, spent is
+said only of a folder a sweep moved aside to remove or made again
+where it took a tree, and every other folder reads `unjudged`, an
+idle tree the idle rules kept among them. On a Mac each size says
+it is at most that, since a cloned file counts whole each time.
+The sizes are walked for a minute, or the seconds `--within=`
+gives, the folders nothing holds first, so a bound that stops them
+still leaves every folder its line; the last line says what was
+not reached, a reading it couldn't make among it. It takes no turn
+at the lock, loads no provider, and changes no tree and no record:
+the records are read with none dropped, where the broker's own
+recall drops one whose tree is gone. Redirect it to a file, as a
+machine's listing runs to thousands of lines.
+
 A sweep that failed, or left trees unjudged, says so into the
 machine's count of its own pains too, once a run (`sweep-pain.ts`):
 its log and its runner's journal are read by nobody until a disk

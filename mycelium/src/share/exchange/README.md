@@ -33,6 +33,9 @@ in its own `tests`, under `tests/`, and:
   the other end names live: what its word brings back, and, where it
   missed the end, the quest shared again as ended until that end has
   taken the README that ended it, eight such quests a link at once.
+- `failed_named.rs`: a look's or a take's failure said with what it
+  failed at, since the system's own error names no file, and what
+  an act that failed still says where it has more to say.
 - `gifts_moved.rs`: when this machine's gifts last moved, said in
   the time of the file they are held by, and which of a link's looks
   read the marks of who was given what: the first after a gift among
@@ -51,6 +54,14 @@ in its own `tests`, under `tests/`, and:
 - `made_here.rs`: the quests a worker machine keeps that nothing
   ever shared, which its node shares itself as its link to the
   machine that made it looks.
+- `marking.rs`: the mark an arrival judged let is made on, kept to
+  be made away from where it was judged, and what it keeps first
+  for one let on the asking machine's own word.
+- `on_its_word.rs`: a quest this machine holds on the word of a
+  worker machine beside it, the machine that made both having said
+  nothing of it: the mark that says so, read as that maker's word by
+  nothing; what holds a quest to that word (nothing of it held here
+  before); and how many are held on one machine's word and on all.
 - `passed_by.rs`: a quest whose ledger is there and can't be read,
   passed by at each look of a link and said as the last look that
   stood said it, or by its id alone as a quest above others, until
@@ -58,6 +69,11 @@ in its own `tests`, under `tests/`, and:
 - `quest_looked.rs`: a look's walk of one shared quest, what the
   look gathers of each as it goes, and how it says the quests it
   shares.
+- `removed.rs`: a file of a record that a worker given its quest to
+  write removes: taken away here, kept first, where a session of the
+  quest lives on that worker, only workers ever changed the file and
+  the worker removed the copy this end holds; and otherwise left,
+  which the log says once a link a quest.
 - `rests.rs`: a look that rests: one that finds nothing moved
   since its link's last whole look, and nothing waiting on it,
   asks nothing of the disk and says nothing; a whole look comes
