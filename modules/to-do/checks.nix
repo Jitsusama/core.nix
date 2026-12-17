@@ -90,7 +90,9 @@ onLinux {
   # hypha loaded, has twice said its to-dos without it, or said them
   # without it once and then ended, parked or was heard no more, its
   # first saying after a start counting for nothing, and judged by what
-  # its session names as held wherever its presence names that, told
+  # its session names as held wherever its presence names that, kept
+  # whatever its session names or says once carried to another machine
+  # until it says or names it there, told
   # still by a daemon started where its session is gone, his done on
   # it kept beside it and told from the first by a daemon started
   # after, resting only for a session that has ended and handed to one

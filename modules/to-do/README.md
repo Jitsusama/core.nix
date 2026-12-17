@@ -34,6 +34,14 @@ of its process (its presence's `began`) counts for nothing, since a
 session says none in the moment it starts. A session says only its own,
 so no other session's silence takes one back.
 
+A session carried to another machine keeps its name and address, but
+brings only the to-dos of the hypha it has loaded. So once its record
+sits on another machine than a to-do was last said from, nothing it
+names or says takes that to-do back, there or back on the first machine,
+until it says the to-do or names it as held where it runs
+([`src/far/kept/stands.rs`][stands]). The file keeps that it was
+carried, as `carried`.
+
 The file is this account's alone (mode 0600), holds
 each item as the daemon laid it, and is laid again as it is read, so
 nothing written into it names a check to run or a file to look for.
@@ -60,9 +68,9 @@ jq '.kept | to_entries[] | select(.value.done.owed)
 
 What it does not do:
 
-- A session carried to another machine without its waiting file, which
-  then runs with the hypha loaded and twice says no to-dos, is believed:
-  its to-dos leave.
+- A session carried to another machine that did bring a to-do, and
+  settles it before this machine hears it say or name the to-do there,
+  leaves it standing until he answers it.
 - A session whose presence names none it holds, as one on a harness
   from before that naming, that settles its to-do and ends inside one
   writing of its presence is never heard to say its to-dos without it:
@@ -243,6 +251,7 @@ What it does not do:
 [afar]: ../quickshell/WaitingAfar.js
 [far]: src/far.rs
 [kept]: src/far/kept.rs
+[stands]: src/far/kept/stands.rs
 [acts]: src/acts.rs
 [sends]: src/sends.rs
 [owed]: src/owed.rs
