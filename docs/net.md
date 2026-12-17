@@ -1148,7 +1148,10 @@ between the two isn't seen. Where the derivations differ, or nix
 refuses to say or gives fewer derivations than it was asked for, the
 test is owed at the head. Where nix was stopped, killed or never ran,
 each test still owed is named with the way to its pass, then `ready`
-says to ask again, and that no is written over no yes the head holds.
+says to ask again. That no is written over no yes the head holds where
+nix's silence is all it stands on; where a test is owed besides, one no
+earlier commit keeps a pass of or one whose pass doesn't stand, the no
+judges the head as any other does.
 
 What nix said is kept in `built-before/HEAD` under the net's state
 folder for a week, a line for each test with the earlier commit and
@@ -1158,7 +1161,7 @@ pass, which the head's own record doesn't hold. It is unsigned, as the
 records are. Nix is asked only on a machine that builds the checks'
 system and its own checks (`nix-offload/builds-itself`); any other
 says that it asks nothing, and where to ask, and counts no earlier
-pass.
+pass, whatever is kept there of what nix said.
 
 A test named to run whole is passed by
 its whole check alone, built at a clean tree with `nix-offload there --here`;

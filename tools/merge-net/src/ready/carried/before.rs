@@ -16,9 +16,12 @@
 //! test is owed at the head, as it is where nix refuses to say or
 //! gives fewer derivations than it was asked for. A nix that was
 //! stopped, killed or never ran says nothing of the tests: each it
-//! was asked of stays owed, no commit is asked of after it, and what
-//! it left to do is said last, after the refusal that names every
-//! test still owed.
+//! was asked of stays owed, nix is asked of no commit after it, and
+//! what it left to do is said last, after the refusal that names
+//! every test still owed. The no that ends on learnt nothing of the
+//! head only where nix's silence is all it stands on: a test no
+//! earlier commit keeps a pass of, or one whose pass doesn't stand,
+//! is owed whatever nix says next, and that no judges the head.
 //!
 //! A kept line is a pass by more than the derivation. A whole check's
 //! line may be a failure main's quarantine list excused when it was
@@ -113,7 +116,7 @@ pub(super) struct Left {
 /// less each whose pass at an earlier commit stands, saying which way
 /// each asked of went. Where nix said nothing of some, those stay
 /// owed with each not yet asked of, and what it left to do is given
-/// beside them.
+/// beside them, with whether a test is owed besides.
 pub(super) fn left(
     head: &str,
     named: &Named,
@@ -131,6 +134,7 @@ pub(super) fn left(
     if whole.is_empty() && subtests.is_empty() {
         return left;
     }
+    let mut debt = false;
     for earlier in (asks.earlier)() {
         if whole.is_empty() && subtests.is_empty() {
             break;
@@ -152,22 +156,26 @@ pub(super) fn left(
         let mut tests: Vec<&str> = passed.map(String::as_str).collect();
         tests.sort_unstable();
         tests.dedup();
-        if tests.is_empty() {
+        // Once nix said nothing, a commit's tests are only taken from
+        // those no commit keeps a pass of.
+        if tests.is_empty() || left.unsaid.is_some() {
             continue;
         }
         let standing = match stands((head, &earlier), &tests, list, asks) {
             Ok(standing) => standing,
             Err(unsaid) => {
                 left.unsaid = Some(unsaid);
-                break;
+                continue;
             }
         };
+        debt |= standing.len() < tests.len();
         let stood = |kept: &[String], test: &String| {
             kept.contains(test) && standing.contains(&test.as_str())
         };
         left.named.whole.retain(|test| !stood(&as_whole, test));
         left.named.subtests.retain(|test| !stood(&by_part, test));
     }
+    left.debt = left.unsaid.is_some() && (debt || !whole.is_empty() || !subtests.is_empty());
     left
 }
 

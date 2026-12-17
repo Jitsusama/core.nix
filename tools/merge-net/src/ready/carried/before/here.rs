@@ -23,7 +23,8 @@
 //! less than the refusal said at once, and the no was a judged one,
 //! written over a yes the host held on the head. The refusal is said
 //! first, then what nix left to do, and the no is marked as one that
-//! learnt nothing (`stands.rs`).
+//! learnt nothing (`stands.rs`), unless a test is owed that nix's
+//! silence doesn't explain: that debt is judged.
 
 use std::path::Path;
 
@@ -101,7 +102,7 @@ pub fn each_passed(of: (&str, &str, &[String]), heard: &Heard) -> Tests {
 /// of the same change, whose names stand; a pass there ran another
 /// tree, and counts only for a test [`left`] takes from those named.
 /// Where nix said nothing of such a pass, that is said after the
-/// refusal, and the no judges nothing.
+/// refusal, and the no judges nothing unless a test is owed besides.
 pub(in crate::ready::carried) fn passed_by(
     here: &Here,
     of: (&str, &str, &[String]),
@@ -122,9 +123,13 @@ pub(in crate::ready::carried) fn passed_by(
         (here.say)(&said);
         Tests::Owed
     });
-    if let Some(unsaid) = left.and_then(|left| left.unsaid) {
+    if let Some(left) = left
+        && let Some(unsaid) = left.unsaid
+    {
         (here.say)(&unsaid);
-        (here.unjudged)();
+        if !left.debt {
+            (here.unjudged)();
+        }
     }
     tests
 }
@@ -166,15 +171,16 @@ fn left_by(
 }
 
 /// How nix builds `tests` at the earlier commit `revs.0` and at the
-/// head `revs.1`: as it said when asked before, where that is kept
-/// (`kept.rs`), and else as it says now, which is kept, on a machine
-/// that asks it.
+/// head `revs.1`, on a machine that asks it: as it said when asked
+/// before, where that is kept (`kept.rs`), and else as it says now,
+/// which is kept. A machine that asks it nothing reads nothing kept
+/// either, so it counts no earlier pass.
 fn built_here(here: &Here, revs: (&str, &str), tests: &[&str]) -> Result<Built, Uncarried> {
-    if let Some(built) = kept::read(here.root, revs, tests) {
-        return Ok(built);
-    }
     if let Some(why) = here.unasked {
         return Err(Cause::BuildsNone.turns(why.to_owned()));
+    }
+    if let Some(built) = kept::read(here.root, revs, tests) {
+        return Ok(built);
     }
     let (earlier, head) = revs;
     let names = tests.join(", ");
