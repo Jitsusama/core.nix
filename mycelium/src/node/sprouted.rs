@@ -39,6 +39,23 @@ pub(super) fn fenced_for_the_cloud(by: By, mut start: Start) -> Start {
     start
 }
 
+/// The one fence a sprout may ask for.
+const STRICT: &str = "strict";
+
+/// What refuses a sprout that says `fence`, at either socket of the
+/// node on `machine`, where it is a fence other than the strict one
+/// ([`STRICT`]): a word that could loosen a lane is no word a sprout
+/// says, so it is told the one fence it may ask for.
+pub(in crate::node) fn looser_refused(fence: Option<&str>, machine: &str) -> Option<String> {
+    fence.is_some_and(|fence| fence != STRICT).then(|| {
+        format!(
+            "{machine} starts a sprout in the strict fence or in its asker's, never a \
+             looser one, so nothing was started: ask again with --fence strict or without \
+             the option"
+        )
+    })
+}
+
 /// The start a sprout makes on `here`, judged as [`sprouted`] judges
 /// it, by what this machine declares where that is `known`. While
 /// it isn't known, its file having given no answer, no rule it
