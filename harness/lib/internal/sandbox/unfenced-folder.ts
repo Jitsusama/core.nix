@@ -33,6 +33,7 @@ import {
 	keptHomeAbove,
 	readOnlyPaths,
 } from "../fence/fence-home.ts";
+import { byHomeName, otherHomeNames } from "../fence/fence-home-names.ts";
 import { NPMRC } from "../fence/fence-npmrc.ts";
 import { namedRepositoryHomes } from "../fence/fence-repository-homes.ts";
 import { fenceRuntimeDir } from "../fence/fence-runtime-dir.ts";
@@ -154,6 +155,35 @@ function closedElsewhere(hidden: boolean): string[] {
 		...lenderFolders(DISK),
 		...[...(runtime ? [runtime] : []), ...sockets].filter(isThere),
 	];
+}
+
+/** The other names this machine's mount table gives the home folder. */
+const homeNamesHere = (home: string) => otherHomeNames(home, DISK);
+
+/**
+ * A working folder as the home's own name says it. A machine's mount
+ * table may give the home another name, and a folder by that name is
+ * the same folder: strict judged it by name alone, so it started in the
+ * home by the other name and its commands wrote the home's files (the
+ * risk desk, 17 December 2026). `folder` is `asked` by the home's name
+ * where it lies in the home by another, as named or as its links lead,
+ * and `asked` itself anywhere else; `holdsHome` says `asked` is or
+ * holds one of those names, as a folder that holds the home does.
+ */
+function byHomesName(
+	asked: string,
+	home: string,
+	place: FolderPlace,
+): { readonly folder: string; readonly holdsHome: boolean } {
+	const others = (place.homeNames ?? homeNamesHere)(home);
+	if (others.length === 0) return { folder: asked, holdsHome: false };
+	const named = [resolve(asked), landsAt(asked)]
+		.map((at) => ({ at, as: byHomeName(at, home, others) }))
+		.find(({ at, as }) => as !== at);
+	return {
+		folder: named?.as ?? asked,
+		holdsHome: others.some((other) => within(other, asked)),
+	};
 }
 
 function unique(paths: string[]): string[] {
@@ -306,8 +336,11 @@ export function strictReadsNothingIn(
 	place: FolderPlace = {},
 ): boolean {
 	if (unfencedFolder(cwd, home, undefined, place) === undefined) return false;
+	const { folder, holdsHome } = byHomesName(cwd, home, place);
 	return (
-		within(home, cwd) || hiddenFolder(cwd, home, undefined, place) !== undefined
+		holdsHome ||
+		within(home, folder) ||
+		hiddenFolder(cwd, home, undefined, place) !== undefined
 	);
 }
 
@@ -346,7 +379,8 @@ export function hiddenFolder(
 	asker = ASKED,
 	place: FolderPlace = {},
 ): string | undefined {
-	const closed = closedHere(cwd, home, place, true);
+	const { folder } = byHomesName(cwd, home, place);
+	const closed = closedHere(folder, home, place, true);
 	if (!closed) return undefined;
 	return `${asker} won't let pi's file tools read in ${cwd}, which ${closed.within ? "lies in" : "holds"} ${closed.path}, a path the fence hides. Start it in the folder it works on.`;
 }
@@ -443,13 +477,15 @@ export interface FolderPlace {
  * writes would reach what runs outside the sandbox later, as `asker` says.
  */
 export function unfencedFolder(
-	cwd: string,
+	asked: string,
 	home: string,
 	asker = ASKED,
 	place: FolderPlace = {},
 ) {
 	const refusing = (holds: string) =>
-		`${asker} won't let commands write ${cwd}, which holds ${holds}, so no command runs. Start it in the folder it works on.`;
+		`${asker} won't let commands write ${asked}, which holds ${holds}, so no command runs. Start it in the folder it works on.`;
+	// Judged by the home's own name, and refused in the name it was asked by.
+	const { folder: cwd, holdsHome } = byHomesName(asked, home, place);
 	// On a Mac, each also folded, as its volumes fold names.
 	const mac = place.mac ?? process.platform === "darwin";
 	const folded = (path: string) => reallyAt(path, mac).toLowerCase();
@@ -467,7 +503,11 @@ export function unfencedFolder(
 		(mac &&
 			(spelledWithin(folded(cwd), folded(folder)) ||
 				spelledWithin(folded(folder), folded(cwd))));
-	if (within(home, cwd) || (mac && spelledWithin(folded(home), folded(cwd)))) {
+	if (
+		holdsHome ||
+		within(home, cwd) ||
+		(mac && spelledWithin(folded(home), folded(cwd)))
+	) {
 		return refusing(
 			"the home folder and the startup files that run outside the sandbox",
 		);
@@ -510,8 +550,8 @@ export function unfencedFolder(
 	const closed = closedHere(cwd, home, place);
 	if (closed) {
 		return closed.within
-			? `${asker} won't let commands write ${cwd}, which lies in ${closed.path}, a path the fence hides or keeps read-only, so no command runs. Start it in the folder it works on, or in a tree the work tool cuts.`
-			: `${asker} won't let commands write ${cwd}, which holds ${closed.path}, a path the fence hides or keeps read-only, so no command runs. Start it in a folder within, beside none of them, or in a tree the work tool cuts.`;
+			? `${asker} won't let commands write ${asked}, which lies in ${closed.path}, a path the fence hides or keeps read-only, so no command runs. Start it in the folder it works on, or in a tree the work tool cuts.`
+			: `${asker} won't let commands write ${asked}, which holds ${closed.path}, a path the fence hides or keeps read-only, so no command runs. Start it in a folder within, beside none of them, or in a tree the work tool cuts.`;
 	}
 	// Folded on a Mac too, whose volumes would reach ~/src spelled ~/SRC,
 	// but only to compare: the disk is asked as the folders are spelled,
@@ -523,7 +563,7 @@ export function unfencedFolder(
 	// read-only. A folder further above one is judged as any other.
 	const git = gitFolderOf(cwd, really, fold);
 	if (git) {
-		return `${asker} won't let commands write ${cwd}, which lies in ${git}, a repository's git folder, whose hooks and settings git runs outside the sandbox, so no command runs. Work in the repository's tree the work tool cuts (\`work tree\`) or a snapshot.`;
+		return `${asker} won't let commands write ${asked}, which lies in ${git}, a repository's git folder, whose hooks and settings git runs outside the sandbox, so no command runs. Work in the repository's tree the work tool cuts (\`work tree\`) or a snapshot.`;
 	}
 	// pi-fence's bubblewrap keeps the repository homes read-only itself.
 	const above =
@@ -533,7 +573,7 @@ export function unfencedFolder(
 					.map((from) => keptHomeAbove(really, from, holdsGit, fold))
 					.find((top) => top !== undefined);
 	if (above) {
-		return `${asker} won't let commands write ${cwd}, which lies in ${above} outside any repository's work, where a command could write the hooks and settings git runs outside the sandbox, so no command runs. Work in a repository's tree the work tool cuts (\`work tree\`) or a snapshot.`;
+		return `${asker} won't let commands write ${asked}, which lies in ${above} outside any repository's work, where a command could write the hooks and settings git runs outside the sandbox, so no command runs. Work in a repository's tree the work tool cuts (\`work tree\`) or a snapshot.`;
 	}
 	// Its own git folder, or one its .git file names inside it, as where a
 	// bare repository's worktrees sit beside it (`gitdir: ./.bare`).
@@ -543,7 +583,7 @@ export function unfencedFolder(
 			statSync(join(cwd, ".git")).isDirectory() ||
 			(named !== undefined && within(named, cwd))
 		) {
-			return `${asker} won't let commands write ${cwd}, which holds its repository's git folder, whose hooks and settings git runs outside the sandbox, so no command runs. Work in a tree the work tool cuts (\`work tree\`) or a snapshot, whose git folder lies elsewhere; a plain clone won't do.`;
+			return `${asker} won't let commands write ${asked}, which holds its repository's git folder, whose hooks and settings git runs outside the sandbox, so no command runs. Work in a tree the work tool cuts (\`work tree\`) or a snapshot, whose git folder lies elsewhere; a plain clone won't do.`;
 		}
 	} catch {
 		// No git folder here, or a worktree's .git file pointing elsewhere.
