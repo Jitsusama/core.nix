@@ -30,14 +30,11 @@ fn readme_under(skiff: &Machine, sessions: &[&str]) -> String {
     readme_of(&sessions.iter().map(session).collect::<Vec<_>>())
 }
 
-/// Skiff and tern, a worker given [`QUEST`] only to read, their two
-/// ends, and the README skiff wrote last. Tern holds skiff's README
-/// under a count of its own that skiff's ledger never takes: its
-/// copy went there, and what skiff wrote next landed in its place.
-/// Skiff then wrote the README twice more, the second time as the
-/// first copy crossed, so tern's word that it holds the first comes
-/// once skiff holds the second.
-fn written_again_as_a_copy_crosses() -> (Machine, Machine, Exchange, Exchange, String) {
+/// Skiff and tern, a worker given [`QUEST`] only to read, and their
+/// two ends. Tern holds skiff's README under a count of its own that
+/// skiff's ledger never takes: its copy went there, and what skiff
+/// wrote next landed in its place.
+fn held_under_a_count_of_its_own() -> (Machine, Machine, Exchange, Exchange) {
     let skiff = Machine::new("skiff");
     let tern = Machine::new("tern");
     shared(&skiff, QUEST, &readme_under(&skiff, &["one"]));
@@ -59,6 +56,14 @@ fn written_again_as_a_copy_crosses() -> (Machine, Machine, Exchange, Exchange, S
     );
     let told = told_since(&mut near);
     assert!(told.is_empty(), "of which nobody is told: {told:?}");
+    (skiff, tern, near, far)
+}
+
+/// Skiff and tern as [`held_under_a_count_of_its_own`] leaves them,
+/// their two ends, and what skiff says to tern next, unheard yet:
+/// the README skiff wrote a third time among it.
+fn sent_a_third_copy() -> (Machine, Machine, Exchange, Exchange, Vec<Say>) {
+    let (skiff, tern, mut near, mut far) = held_under_a_count_of_its_own();
     skiff.write("README.md", &readme_under(&skiff, &["one", "two", "three"]));
     let mut to_tern = says_at_a_look(&mut near);
     for _ in 0..20 {
@@ -75,6 +80,16 @@ fn written_again_as_a_copy_crosses() -> (Machine, Machine, Exchange, Exchange, S
         to_tern.iter().any(sends_readme),
         "skiff sends tern the README it wrote"
     );
+    (skiff, tern, near, far, to_tern)
+}
+
+/// Skiff and tern, a worker given [`QUEST`] only to read, their two
+/// ends, and the README skiff wrote last. Skiff wrote the README a
+/// fourth time as the third copy crossed ([`sent_a_third_copy`]), so
+/// tern's word that it holds the third comes once skiff holds the
+/// fourth.
+fn written_again_as_a_copy_crosses() -> (Machine, Machine, Exchange, Exchange, String) {
+    let (skiff, tern, mut near, mut far, mut to_tern) = sent_a_third_copy();
     let last = readme_under(&skiff, &["one", "two", "three", "four"]);
     skiff.write("README.md", &last);
     to_tern.extend(says_at_a_look(&mut near));
@@ -121,5 +136,25 @@ fn a_reader_behind_a_copy_sent_it_takes_what_is_written_next() {
         tern.read("README.md"),
         Some(last.replace(&skiffs, &terns)),
         "tern holds the README skiff wrote last, each place under its own home"
+    );
+}
+
+// What a reader wrote itself is no copy of home's: it stands as its
+// link begins again, whatever home wrote meanwhile.
+#[test]
+fn a_readers_own_writing_stands_as_its_link_begins_again() {
+    let (skiff, tern, near, far) = held_under_a_count_of_its_own();
+    drop((near, far));
+    let held = tern.read("README.md").expect("tern holds a README");
+    let own = format!("{held}a line of tern's own\n");
+    tern.write("README.md", &own);
+    skiff.write("README.md", &readme_under(&skiff, &["one", "two", "three"]));
+    let mut near = skiff.exchange(&tern).for_worker();
+    let mut far = tern.exchange(&skiff);
+    talked_out(&mut near, &mut far);
+    assert_eq!(
+        tern.read("README.md"),
+        Some(own),
+        "tern holds the README it wrote, which skiff never sent it"
     );
 }
