@@ -1161,6 +1161,8 @@ fn stalled_on(pressure: &str, kind: &str, average: &str) -> Option<f64> {
 mod tests {
     use super::*;
 
+    mod idle_cores;
+
     const KEPT_AT: i64 = 1_793_248_698;
 
     fn record(v: u64, heartbeat: i64) -> Vec<u8> {

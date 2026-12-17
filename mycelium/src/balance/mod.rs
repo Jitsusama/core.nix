@@ -663,6 +663,8 @@ mod tests {
     use serde_json::json;
     use std::fs;
 
+    mod own_word;
+
     const NOW: &str = "2026-11-15T23:39:00Z";
 
     fn now() -> jiff::Timestamp {
