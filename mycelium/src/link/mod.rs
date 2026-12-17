@@ -4253,7 +4253,7 @@ impl<S: Store> End<S> {
             // were given. One from an end yet to say what it declares
             // is no worker's.
             Frame::Hypha { .. } if self.hears_a_worker() => None,
-            Frame::Hypha { ask, .. } => Some(self.refused(*ask, "answers no quest for")),
+            Frame::Hypha { ask, .. } => Some(self.refused(*ask, "answers no hypha for")),
             // A sibling room's run is judged as it's answered
             // ([`Self::run_for_a_sibling`]), by the word of the end
             // that made this machine, and one a worker this machine
@@ -35212,7 +35212,7 @@ mod tests {
         let (pace, mut asking, answer) = pace_asking_after();
         let home = top_and_child(dir.path(), None);
         let attachments = home.quests.join(CHILD).join("attachments");
-        std::fs::create_dir_all(&attachments).expect("the quest's attachments made");
+        std::fs::create_dir_all(&attachments).expect("the hypha's attachments made");
         let notes = attachments.join("notes.md");
         std::fs::write(&notes, "as first written\n").expect("the notes written");
         let (mut lines, mut far_writing) = skiff_pacing(Memory::default(), home, pace);
@@ -44092,8 +44092,8 @@ mod tests {
         assert_eq!(
             answers.get(&1),
             Some(&Err(
-                "skiff answers tern for a quest it was given that is shared still, and for \
-                 one under such a quest, and this is neither. Nothing above a quest is \
+                "skiff answers tern for a hypha it was given that is shared still, and for \
+                 one under such a hypha, and this is neither. Nothing above a hypha is \
                  answered yet. Ask for a share of it"
                     .to_owned()
             )),
@@ -44195,7 +44195,7 @@ mod tests {
         assert_eq!(
             answer,
             Some(Err(
-                "tern's link is too old to read a quest's view".to_owned()
+                "tern's link is too old to read a hypha's view".to_owned()
             )),
             "an end that never said it reads a view is refused one, in words"
         );
@@ -44316,9 +44316,9 @@ mod tests {
         assert_eq!(
             started_for(&mut lines, &[1]).await.remove(&1),
             Some(Err(
-                "skiff answers no quest for tern until it says what it declares".to_owned()
+                "skiff answers no hypha for tern until it says what it declares".to_owned()
             )),
-            "an end yet to say what it declares is answered no quest"
+            "an end yet to say what it declares is answered no hypha"
         );
         let declared = [tern_declaring(Some(declares(false))), quest_asked(2, given)];
         says(&mut far_writing, &declared).await;
@@ -44349,7 +44349,7 @@ mod tests {
         assert_eq!(
             started_for(&mut lines, &[1]).await.remove(&1),
             Some(Err("skiff answers no quest over this link".to_owned())),
-            "a link whose end holds no node's socket answers no quest"
+            "a link whose end holds no node's socket answers no hypha"
         );
     }
 
@@ -44527,7 +44527,7 @@ mod tests {
     }
 
     /// What skiff tells a room beside it of a quest it doesn't reach.
-    const BESIDE: &str = "skiff answers tern, a machine beside it, for a quest skiff shares \
+    const BESIDE: &str = "skiff answers tern, a machine beside it, for a hypha skiff shares \
                           still that the machine that made skiff said tern was given too or \
                           reaches, and this is none. Ask the machine that gave it";
 

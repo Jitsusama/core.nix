@@ -214,7 +214,7 @@ impl Answering {
         let quests = super::AT_ONCE;
         let turn = Arc::clone(&self.turns).try_acquire_owned().map_err(|_| {
             refused(format!(
-                "{here} answers {other} {quests} quests at a time, a chemosense among them; ask \
+                "{here} answers {other} {quests} hyphae at a time, a chemosense among them; ask \
                  again"
             ))
         })?;
@@ -401,8 +401,8 @@ fn naming(answer: &Reply) -> String {
         .take(most)
         .collect();
     match (named.len(), rows().count().saturating_sub(named.len())) {
-        (0, 0) => ", naming no quest".to_owned(),
-        (0, more) => format!(", naming no quest by an id in its {more} rows"),
+        (0, 0) => ", naming no hypha".to_owned(),
+        (0, more) => format!(", naming no hypha by an id in its {more} rows"),
         (_, 0) => format!(", naming {}", named.join(", ")),
         (_, more) => format!(", naming {} and {more} rows more", named.join(", ")),
     }

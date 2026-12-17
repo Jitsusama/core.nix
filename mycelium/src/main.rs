@@ -5512,7 +5512,7 @@ const FROM_A_WAY: &str = "MYCELIUM_FROM_A_WAY";
 /// shared with it and that its key came from a way passed on
 /// ([`Keyed::pinned`]): which of the two it read, and why, so a line
 /// written wrongly is found in the log.
-const WAY_KEEPS_NO_COPIES: &str = " keeps copies of the quests shared with it and that its key \
+const WAY_KEEPS_NO_COPIES: &str = " keeps copies of the hyphae shared with it and that its key \
                                    came from a way passed on: a way's key is never read as that \
                                    of a machine that keeps copies";
 
@@ -6518,7 +6518,7 @@ fn copies_dialling_in<'told>(
     if name.eq_ignore_ascii_case(here) {
         tell!(
             "mycelium: --copies-link-in {name} is not taken: it is this machine's own \
-             name, and the machine that keeps copies of the quests shared with this \
+             name, and the machine that keeps copies of the hyphae shared with this \
              machine is another"
         );
         return None;
@@ -6527,7 +6527,7 @@ fn copies_dialling_in<'told>(
         Ok(false) => {}
         Ok(true) => tell!(
             "mycelium: the record an earlier link left of {name} is taken away: this node \
-             is told {name} is the machine that keeps copies of the quests shared with \
+             is told {name} is the machine that keeps copies of the hyphae shared with \
              this machine, of which no record is kept, so no work is placed on it and no \
              session is carried to it; a link of {name} that stands from before this start \
              keeps what {name} says of its machine as ready until that link ends, so it is \
