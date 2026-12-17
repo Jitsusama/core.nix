@@ -32,10 +32,10 @@
 //! - Where the record of an ended session's answer can't be written
 //!   its ask stands as it did before, and one already taken back is
 //!   said in the journal alone.
-//! - A yes let go while the node held it says it may have gone
+//! - An answer let go while the node held it says it may have gone
 //!   (`MAY_HAVE_GONE`) and stays so: the node's later word of that
 //!   handing settles no record, and the journal's line of the
-//!   let-go says «never given» all the same.
+//!   let-go says as it did, «never given» of a yes among them.
 
 use std::fs;
 use std::io;
@@ -83,8 +83,8 @@ pub(super) const BACK_WITHOUT: &str = "its session is back and no longer asks th
 /// As `BACK_WITHOUT`, its session asking him something else.
 pub(super) const BACK_ASKING_ELSE: &str = "its session is back and asks something else now";
 
-/// Why a yes kept for reach is let go where it may have gone
-/// (`Stood::may_have_gone`), in place of either why above: only
+/// Why an answer is let go where it may have gone
+/// (`Stood::may_have_gone`), in place of every other why here: only
 /// what is known, so never that its session began again or that it
 /// reached nobody (VV0WMB, 2026-12-17).
 pub(super) const MAY_HAVE_GONE: &str = "it was on its way, and nothing says it arrived";
@@ -263,8 +263,16 @@ impl Stood {
     /// His answer to it as one that reached nobody for `why`, let go
     /// at `now_ms`: answered when the answer says, else then, and
     /// saying what he typed or the label of what he chose, else its
-    /// value.
+    /// value. Where it may have gone (`Stood::may_have_gone`) the
+    /// record says that in place of `why`, whichever let-go asks:
+    /// every record of a kept answer is made here, so none can say
+    /// of one the node was handed that it reached nobody.
     fn ungiven(&self, why: &str, now_ms: i64) -> One {
+        let why = if self.may_have_gone() {
+            MAY_HAVE_GONE
+        } else {
+            why
+        };
         let answer = self.answer.as_ref();
         let choices = self.record["answers"]["choices"].as_array();
         let mut ask = self.record.clone();
