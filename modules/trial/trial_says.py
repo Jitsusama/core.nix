@@ -10,6 +10,7 @@ a pipe and a terminal read alike.
 
 from __future__ import annotations
 
+import contextlib
 import difflib
 import json
 import sys
@@ -44,7 +45,7 @@ EXITS = (
     (UNAVAILABLE, "a model's key isn't set, so it couldn't be asked"),
     (BUG, "it broke in a way it shouldn't"),
     (TRY_AGAIN, "the machine stayed too loaded, or another run holds the trial; run it again"),
-    (INTERRUPTED, "stopped by Ctrl+C; what was under way was let end and kept"),
+    (INTERRUPTED, "stopped by Ctrl+C; calls under way were kept, sessions set aside"),
 )
 FORMS = ("text", "json", "markdown")
 # The mark every failure wears, the kit's own.
@@ -89,8 +90,13 @@ def say_failure(failure: FailedError, form: str) -> None:
 
 
 def note(line: str) -> None:
-    """Say one line of a run on stderr, as it happens."""
-    print(line, file=sys.stderr, flush=True)
+    """Say one line of a run on stderr, as it happens.
+
+    Where nobody reads it any more, as when its reader was `head`, the run goes on unsaid:
+    what it is making is paid for either way.
+    """
+    with contextlib.suppress(OSError):
+        print(line, file=sys.stderr, flush=True)
 
 
 @dataclass(frozen=True)
