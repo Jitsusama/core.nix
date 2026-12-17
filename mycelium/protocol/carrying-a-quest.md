@@ -6,7 +6,8 @@ laptop to another. The harness does what only it knows; the node puts it
 in order and says each step:
 
 1. `find`: the quest's sessions on this machine that can carry their own
-   work, those running and those parked this boot. A machine not in reach
+   work, those running and those parked
+   this boot. A machine not in reach
    is refused. So is this one, saying where the quest's sessions run:
    here already, with nothing to carry; on one other machine, which
    the person's own carry to this machine asks back where the person
@@ -100,9 +101,11 @@ in order and says each step:
    carry's to write one for that session, though not always the one
    that wrote the done file. Anything there under a cell's name that
    is a folder is passed over, though one at the name of a session it
-   will carry stops the carry, saying so. Then it writes `<session>.cell.json`
+   will carry stops the carry, saying so.
+   Then it writes `<session>.cell.json`
    there for each it will carry, replacing whole any an earlier carry
-   put there: `{"session", "cell", "ties", "talk", "formed"}`, where `cell` is
+   put there: `{"session", "cell", "ties", "talk", "formed"}`,
+   where `cell` is
    the session's address, uppercase; `ties` every `tie` record it
    holds with the cell at an end and a name a cell could go by at the
    other, whole and unfaded, so none a receptor made; and `talk` its
@@ -402,8 +405,9 @@ in order and says each step:
    running `pi-carry arrive QEST-... --from
    <this machine> --session <id>`, which waits for the handover, fetches
    or clones each tree at its path and places the session's file, and
-   then `pi --session <id>` in the folder `pi-carry where QEST-... --from
-   <this machine> --session <id>` prints: its own where a tree it brought
+   then `pi --session <id>` in the folder `pi-carry where QEST-...
+   --from <this machine> --session <id>`
+   prints: its own where a tree it brought
    holds it, else its quest's scratch, so it never starts in a folder of
    the person's that no tree brought. That folder is entered as it
    stands, never made. Pi starts with `PI_SANDBOX` set to what
@@ -1331,7 +1335,8 @@ session says of itself:
   from being taken for another by confusion, not by a helper set on
   it: the fence is the boundary against that. One filed
   under another session's id owns nothing, and two presences claiming
-  one session refuse the carry outright. Where one pi hosts several sessions,
+  one session refuse the carry outright.
+  Where one pi hosts several sessions,
   the asker's own `PI_SESSION_ID`, read from its process, says which,
   and it must be one of them. Where the kernel counts no ticks, as on
   a Mac, the node asks the machine's own tools instead. An `owner` no
@@ -1466,8 +1471,8 @@ session says of itself:
   judged a strictly fenced agent and claimed by no session`, and
   why. A start relayed from another node, and a fork, say no such
   line. A start nothing refuses is started strictly fenced, and
-  only the log says why. A process whose parent ended hangs off the first
-  process, on no holder's line, and is judged by what its session
+  only the log says why. A process whose parent ended hangs off the
+  first process, on no holder's line, and is judged by what its session
   says, or as the person where none claims it. Where a Mac's pi
   lays its own profile round each command, the fence told is the
   one pi was told to keep, not one that holds pi. A hold is
@@ -1515,8 +1520,8 @@ session says of itself:
   quests' record the node serves as `quest`, and the asker must hold
   that quest, or the quest the one holding it heads, and so on up. A
   quest no orchestrator told the node of is the person's alone to carry.
-  A presence's `quest`, `orchestratedBy` and a pi's `PI_QUEST` are claims
-  and count for nothing.
+  A presence's `quest`, `orchestratedBy` and a pi's `PI_QUEST` are
+  claims and count for nothing.
 - The chain is believed only where the quests' record gives the same
   one, by each quest's `orchestrator` address, and the mesh agrees:
   every running or parked session of each quest in it has its
@@ -1725,7 +1730,8 @@ kept as a JSON line in `carries.jsonl` in mycelium's folder: `at`, `by`,
 the `asker`'s session, the carried `session`, its `address` and
 `quest`, the machine it goes `from` and `to`, `why`, and the `chain` it
 was taken on, each quest with its `orchestrator`, nearest first, with
-the `source` that chain came from, so a forged one is traced. It is proved
+the `source` that chain came from, so
+a forged one is traced. It is proved
 only where both sessions run: one on another machine is refused, and a
 node never takes one a link carries. As the person's own steers, this
 keeps an agent from ordering a carry by habit or mistake, not one set
@@ -1819,7 +1825,8 @@ on none of them, and the command carries the rest. A node too old to
 answer `carries_with` means by `carries_on` the last session alone. A
 carry naming itself `with` is refused. `with` never reaches the
 session's inbox. A blank reason is refused, by
-the command and by the node. A parked session its quest's record doesn't hold alone,
+the command and by the node. A parked session
+its quest's record doesn't hold alone,
 as one no record holds, two hold, or another quest's does, is passed
 over, never told, since the node would refuse its steer and so stop the
 carry over a session asleep: it stays here, and `find` and the last
@@ -1966,8 +1973,8 @@ a third machine, as settling takes it, until it is seen back. An
 carry kept half an hour ago or more stands `stuck` instead, with
 `stuck` saying why: still running here, running on a machine other
 than `to`, ended on `to`, its quest running on `to` under another
-session, or neither it nor its quest seen on `to`. Stuck is for the person
-alone: settling, and a session's end, judge a carry as it stands
+session, or neither it nor its quest seen on `to`. Stuck is for the
+person alone: settling, and a session's end, judge a carry as it stands
 however long it has taken. A session whose carry stands `failed` at
 its `push` or `share` step is held as on its way no longer, so it may
 be reopened here at once. Its `state`, `refused`, `stuck` and `failed`
@@ -2001,7 +2008,8 @@ change and each minute, at the newest carry of each session kept
 within the week; never at one standing `refused`, `ordered`,
 `carrying` or `back`. Settling goes by the carried session
 alone, never its quest, since another session of the quest on `to`
-doesn't show the trees this one left were taken. Settling lets go of each tree holding
+doesn't show the trees this one left were
+taken. Settling lets go of each tree holding
 nothing the carry didn't take, and otherwise keeps every one, saying
 why. `pi-carry` itself settles nothing of a session its own session
 record says runs here again, and keeps each tree the work broker's
@@ -2736,7 +2744,8 @@ rest among them. With the yes the carry is judged again from its
 beginning, as any carry asked then would be, and the yes lets that
 one carry alone: where the carry judged again is of another
 session, made machine, quest, asker or reason it is refused, `ADDRESS
-isn't carried to ROOM, and still runs on NAME: ROOM was asked first whether
+isn't carried to ROOM, and still runs
+on NAME: ROOM was asked first whether
 it would let its arrival, and by its answer the carry that would be
 made was another than the one it was asked of, so its yes isn't
 taken for this one; a carry asked anew asks it anew`. A yes
@@ -3115,7 +3124,8 @@ before the word wrote it too, counts as one made. It still puts no
 session to sleep, so the sleep it would have made only delays a
 carry by the minutes it waits to see whether sleeping eased it.
 An orchestrator's order after the node's carry still stands, as
-one order after another does. A session's harness takes such a carry only from
+one order after another does. A session's
+harness takes such a carry only from
 its own machine's node, and lands it saying which node chose it.
 
 The node then carries on the carry it made, as it does a session's
@@ -3142,7 +3152,8 @@ gives a made machine or a worker the quest to write, as any carry does,
 and what a person took back from a machine stays back until a person
 gives it; a carry a person or a cell orders shares as it did. That
 is asked as the carry is chosen, and of the stop and the taking back
-`mycelium unshare` keeps alone: a quest taken back once its carry is kept is
+`mycelium unshare` keeps alone: a quest
+taken back once its carry is kept is
 still given by it, and one a person narrowed to read there is given
 to write, as by any carry. The look leaves out, for an unfenced
 session, a machine that would refuse its start in the agent fence,
