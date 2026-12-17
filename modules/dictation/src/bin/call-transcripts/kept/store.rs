@@ -15,7 +15,8 @@
 //! machine that drops the module, or goes back to a program from before
 //! voices were kept, leaves the file for Joel to remove. The folder is
 //! never removed, so that what hides it has it to hide. Nothing kept
-//! grows old: a voice is let go only by a newer one, or by all of them.
+//! grows old: a voice is let go only by a newer one, by its call's
+//! transcribing being stopped, or by all of them.
 //!
 //! What's kept of a voice is its name, when the call it was heard on
 //! started, and its sound (mod.rs): 192 numbers summed over the pieces
@@ -36,6 +37,12 @@
 //! that costs is time: a person is named on a call of several only once
 //! two calls with them alone have agreed. Two calls under a name that
 //! both aren't theirs, and sound alike, are still kept as them.
+//!
+//! The two must be two sittings. A Meet with no calendar event is a new
+//! call each time it's rejoined, so one conversation that dropped once,
+//! or someone who hung up and called back, would be both calls and
+//! agree with itself. Calls that start within `SITTING` of one another
+//! are therefore one: the later takes the earlier's place.
 
 use std::path::{Path, PathBuf};
 
@@ -56,6 +63,11 @@ pub const MOST_PEOPLE: usize = 500;
 /// from them: the second agreed with the first, which one call alone
 /// has nothing to do.
 pub const LEAST_CALLS: usize = 2;
+
+/// How far apart two calls start, in milliseconds, for the second to be
+/// another call and not the first rejoined: half a day, which one
+/// conversation doesn't outlast and the next day's is always past.
+pub const SITTING: u64 = 12 * 60 * 60 * 1000;
 
 /// The most of the file that's read, in bytes: three times what
 /// `MOST_PEOPLE` of `MOST_OF_ONE` calls each come to.
@@ -142,7 +154,10 @@ impl Keeps {
     /// The voices kept. There are none where none were written yet,
     /// where the file holds another speaker model's, whose sounds say
     /// nothing of this one's, and where it isn't what the daemon writes;
-    /// the last two are said, and the next call kept writes over them.
+    /// the last two are said. The next call kept writes over another
+    /// model's; a file that isn't what the daemon writes is set aside
+    /// beside itself, so a slip in an edit made by hand doesn't cost
+    /// every voice.
     /// Nothing is given back where the file is there and couldn't be
     /// read, which is said too, so that a call neither names from what
     /// it couldn't read nor writes over it.
@@ -171,6 +186,9 @@ impl Keeps {
             }
             Err(why) => {
                 eprintln!("call-transcripts: {}", misread(&why));
+                if let Err(why) = std::fs::rename(&self.file, aside(&self.file)) {
+                    eprintln!("call-transcripts: they couldn't be set aside: {why}");
+                }
                 Some(fresh())
             }
         }
@@ -191,7 +209,7 @@ impl Keeps {
 fn misread(why: &serde_json::Error) -> String {
     format!(
         "the voices kept aren't as the daemon writes them ({:?} at line {}, column {}), and \
-         are let go",
+         are set aside beside where they were",
         why.classify(),
         why.line(),
         why.column()
@@ -203,9 +221,11 @@ impl KeptVoices {
     /// it's within `NEAR` of what other calls kept of them together, or
     /// none did. Unlike what several calls kept, it isn't kept; unlike
     /// the one call kept, neither is. What this call kept of them
-    /// before, as when it's rejoined, is no other call's: it's replaced
-    /// where the voice is kept, stays where it's unlike several, and
-    /// goes with the rest where both are let go. Their oldest past
+    /// before, as when it's rejoined, is no other call's, and nor is
+    /// what a call that started within `SITTING` of it kept: it's
+    /// replaced where the voice is kept, stays where it's unlike
+    /// several, and goes with the rest where both are let go. Their
+    /// oldest past
     /// `MOST_OF_ONE` are let go, and the people heard longest ago past
     /// `MOST_PEOPLE`.
     pub fn keep(&mut self, name: &str, at: u64, sound: Sound) -> Keeping {
@@ -218,7 +238,8 @@ impl KeptVoices {
             self.people.len() - 1
         });
         let person = &mut self.people[index];
-        let others = person.voices.iter().filter(|voice| voice.at != at);
+        let own = move |voice: &Voice| voice.at.abs_diff(at) < SITTING;
+        let others = person.voices.iter().filter(|voice| !own(voice));
         let calls = others.clone().count();
         let mut rest = Sound::default();
         for voice in others {
@@ -232,7 +253,7 @@ impl KeptVoices {
         };
         match keeping {
             Keeping::Kept => {
-                person.voices.retain(|voice| voice.at != at);
+                person.voices.retain(|voice| !own(voice));
                 person.voices.push(Voice { at, sound });
             }
             Keeping::LetGo => person.voices.clear(),
@@ -249,6 +270,22 @@ impl KeptVoices {
             .sort_by_key(|person| std::cmp::Reverse(last(person)));
         self.people.truncate(MOST_PEOPLE);
         keeping
+    }
+
+    /// Lets go what the call that started `at`, or one within `SITTING`
+    /// of it, kept of `name`, as when its transcribing is stopped after
+    /// an earlier leg of it kept their voice: whether there was any.
+    pub fn let_go(&mut self, name: &str, at: u64) -> bool {
+        let Some(person) = self.people.iter_mut().find(|person| person.name == name) else {
+            return false;
+        };
+        let before = person.voices.len();
+        person
+            .voices
+            .retain(|voice| voice.at.abs_diff(at) >= SITTING);
+        let gone = person.voices.len() < before;
+        self.people.retain(|person| !person.voices.is_empty());
+        gone
     }
 
     /// How many people have a voice kept.
@@ -279,8 +316,17 @@ fn beside(owed: &Path) -> PathBuf {
     owed.with_file_name("voices/kept.json")
 }
 
-/// Removes the voices kept in `file`, and a part of it a write left:
-/// whether there was either, or why one of them is still there.
+/// Where voices that weren't as the daemon writes them are set aside:
+/// beside `file`, in the folder a hide names, under a name no write
+/// uses.
+fn aside(file: &Path) -> PathBuf {
+    let name = file.file_name().unwrap_or_default().to_string_lossy();
+    file.with_file_name(format!("{name}.misread"))
+}
+
+/// Removes the voices kept in `file`, a part of it a write left and
+/// what a misread set aside: whether there was any, or why one of them
+/// is still there.
 fn forget(file: &Path) -> std::io::Result<bool> {
     let gone = |file: &Path| match std::fs::remove_file(file) {
         Ok(()) => Ok(true),
@@ -288,10 +334,11 @@ fn forget(file: &Path) -> std::io::Result<bool> {
         Err(why) => Err(why),
     };
     let name = file.file_name().unwrap_or_default().to_string_lossy();
-    // Both are tried before either's failure is said.
+    // Each is tried before any one's failure is said.
     let part = gone(&file.with_file_name(format!(".{name}.part")));
+    let misread = gone(&aside(file));
     let whole = gone(file)?;
-    Ok(part? || whole)
+    Ok(part? || misread? || whole)
 }
 
 /// The store's cases, whose `keeps` call.rs's cases share.
@@ -302,6 +349,8 @@ pub(crate) mod tests {
 
     const A: [f32; 3] = [1.0, 0.0, 0.0];
     const B: [f32; 3] = [0.0, 1.0, 0.0];
+    /// A day, which calls here start apart by so each is its own sitting.
+    const DAY: u64 = 24 * 60 * 60 * 1000;
 
     /// Voices kept in `folder`, of one speaker model.
     pub(crate) fn keeps(folder: &Path) -> Keeps {
@@ -377,11 +426,18 @@ pub(crate) mod tests {
         let folder = tempfile::tempdir().unwrap();
         let keeps = keeps(folder.path());
         keeps.write(&KeptVoices::default()).unwrap();
-        std::fs::write(&keeps.file, r#"{"model":"Ada Lovelace","people":7}"#).unwrap();
+        let odd = r#"{"model":"Ada Lovelace","people":7}"#;
+        std::fs::write(&keeps.file, odd).unwrap();
         assert_eq!(
             keeps.read().map(|kept| kept.people()),
             Some(0),
             "a file of another shape wasn't taken as holding no voices"
+        );
+        let set_aside = std::fs::read_to_string(aside(&keeps.file)).unwrap();
+        assert_eq!(
+            (keeps.file.exists(), set_aside.as_str()),
+            (false, odd),
+            "a file of another shape wasn't set aside whole for Joel to mend"
         );
         // serde says of this one: invalid type: string "Ada Lovelace".
         let why = serde_json::from_str::<KeptVoices>(r#"{"model":"m","people":"Ada Lovelace"}"#);
@@ -395,37 +451,107 @@ pub(crate) mod tests {
     #[test]
     fn a_call_rejoined_keeps_one_voice_and_the_oldest_calls_are_let_go() {
         let mut kept = KeptVoices::default();
-        kept.keep("Ada", 10, sound(&A, 12));
-        kept.keep("Ada", 10, sound(&B, 12));
+        kept.keep("Ada", 10 * DAY, sound(&A, 12));
+        kept.keep("Ada", 10 * DAY, sound(&B, 12));
         assert_eq!(
             kept.people[0].voices,
             [Voice {
-                at: 10,
+                at: 10 * DAY,
                 sound: sound(&B, 12)
             }],
             "a call rejoined kept its voice twice, or kept the first"
         );
         // The call that started first is kept last, and is still the
         // first let go.
-        for at in (11..20).chain([9]) {
-            kept.keep("Ada", at, sound(&B, 12));
+        for day in (11..20).chain([9]) {
+            kept.keep("Ada", day * DAY, sound(&B, 12));
         }
-        let ats: Vec<u64> = kept.people[0].voices.iter().map(|voice| voice.at).collect();
+        let days: Vec<u64> = kept.people[0]
+            .voices
+            .iter()
+            .map(|voice| voice.at / DAY)
+            .collect();
         assert_eq!(
-            ats,
+            days,
             [12, 13, 14, 15, 16, 17, 18, 19],
             "more than MOST_OF_ONE calls were kept of one person, or not the newest"
         );
     }
 
     #[test]
-    fn a_call_rejoined_that_sounds_unlike_leaves_what_it_kept_before() {
+    fn a_call_begun_again_within_a_sitting_is_the_same_call() {
+        // A Meet with no calendar event starts anew at each rejoin, so
+        // a drop a minute in would be a second call that agrees.
         let mut kept = KeptVoices::default();
-        for at in [10, 11, 12] {
-            kept.keep("Ada", at, sound(&A, 12));
+        kept.keep("Ada", 10 * DAY, sound(&A, 12));
+        let again = 10 * DAY + SITTING - 1;
+        assert_eq!(
+            (kept.keep("Ada", again, sound(&A, 20)), kept.naming()),
+            (Keeping::Kept, Vec::new()),
+            "one sitting begun twice was the two calls that agree, and named Ada"
+        );
+        assert_eq!(
+            kept.people[0].voices,
+            [Voice {
+                at: again,
+                sound: sound(&A, 20)
+            }],
+            "a sitting begun again didn't take the place of what it kept before"
+        );
+        kept.keep("Ada", again + SITTING, sound(&A, 12));
+        assert_eq!(
+            sounds(&kept.naming(), "Ada").len(),
+            2,
+            "a call a sitting after the last wasn't another call"
+        );
+        // Unlike the one other call, a sitting begun again lets all go.
+        assert_eq!(
+            kept.keep("Ada", again + SITTING + 1, sound(&B, 12)),
+            Keeping::LetGo,
+            "a sitting begun again was held against what it kept itself"
+        );
+    }
+
+    #[test]
+    fn a_calls_voice_is_let_go_alone_and_its_person_with_their_last() {
+        let mut kept = KeptVoices::default();
+        for day in [10, 11] {
+            kept.keep("Ada", day * DAY, sound(&A, 12));
+            kept.keep("Bo", day * DAY, sound(&B, 12));
         }
         assert_eq!(
-            kept.keep("Ada", 12, sound(&B, 12)),
+            [
+                kept.let_go("Ada", 11 * DAY + 60_000),
+                kept.let_go("Ada", 11 * DAY),
+                kept.let_go("Cy", 11 * DAY),
+            ],
+            [true, false, false],
+            "a call's voice wasn't let go by a later leg of it, or one not kept was"
+        );
+        let naming = kept.naming();
+        assert_eq!(
+            (
+                kept.people(),
+                sounds(&naming, "Ada").len(),
+                sounds(&naming, "Bo").len()
+            ),
+            (2, 0, 2),
+            "letting one call's voice go took another call's, or another person's"
+        );
+        assert!(
+            kept.let_go("Ada", 10 * DAY) && kept.people() == 1,
+            "someone with no voice left was still kept"
+        );
+    }
+
+    #[test]
+    fn a_call_rejoined_that_sounds_unlike_leaves_what_it_kept_before() {
+        let mut kept = KeptVoices::default();
+        for day in [10, 11, 12] {
+            kept.keep("Ada", day * DAY, sound(&A, 12));
+        }
+        assert_eq!(
+            kept.keep("Ada", 12 * DAY, sound(&B, 12)),
             Keeping::Unlike,
             "a call rejoined sounding unlike the others kept wasn't said unlike them"
         );
@@ -455,7 +581,7 @@ pub(crate) mod tests {
     #[test]
     fn one_call_names_nobody_and_a_second_that_agrees_does() {
         let mut kept = KeptVoices::default();
-        kept.keep("Ada", 10, sound(&A, 12));
+        kept.keep("Ada", 10 * DAY, sound(&A, 12));
         assert_eq!(
             (kept.people(), kept.naming()),
             (1, Vec::new()),
@@ -463,7 +589,7 @@ pub(crate) mod tests {
         );
         // 0.3 from the first is within NEAR of it, and 0.4 isn't.
         assert_eq!(
-            kept.keep("Ada", 11, sound(&from_a(0.3), 12)),
+            kept.keep("Ada", 11 * DAY, sound(&from_a(0.3), 12)),
             Keeping::Kept,
             "a second call's voice 0.3 from the first wasn't kept"
         );
@@ -473,9 +599,9 @@ pub(crate) mod tests {
             "two calls that agreed didn't give Ada's voices to name from"
         );
         let mut kept = KeptVoices::default();
-        kept.keep("Ada", 10, sound(&A, 12));
+        kept.keep("Ada", 10 * DAY, sound(&A, 12));
         assert_eq!(
-            kept.keep("Ada", 11, sound(&from_a(0.4), 12)),
+            kept.keep("Ada", 11 * DAY, sound(&from_a(0.4), 12)),
             Keeping::LetGo,
             "a second call's voice 0.4 from the first was kept as like it"
         );
@@ -484,11 +610,11 @@ pub(crate) mod tests {
     #[test]
     fn a_voice_unlike_the_one_call_kept_of_a_person_lets_both_go() {
         let mut kept = KeptVoices::default();
-        kept.keep("Ada", 10, sound(&A, 12));
-        kept.keep("Bo", 10, sound(&B, 12));
-        kept.keep("Bo", 11, sound(&B, 12));
+        kept.keep("Ada", 10 * DAY, sound(&A, 12));
+        kept.keep("Bo", 10 * DAY, sound(&B, 12));
+        kept.keep("Bo", 11 * DAY, sound(&B, 12));
         assert_eq!(
-            kept.keep("Ada", 11, sound(&B, 12)),
+            kept.keep("Ada", 11 * DAY, sound(&B, 12)),
             Keeping::LetGo,
             "a voice unlike the one call kept of Ada wasn't said to let both go"
         );
@@ -509,9 +635,9 @@ pub(crate) mod tests {
         let mut kept = KeptVoices::default();
         assert_eq!(
             [
-                kept.keep("Ada", 10, sound(&A, 12)),
-                kept.keep("Ada", 11, sound(&A, 20)),
-                kept.keep("Ada", 12, sound(&B, 12)),
+                kept.keep("Ada", 10 * DAY, sound(&A, 12)),
+                kept.keep("Ada", 11 * DAY, sound(&A, 20)),
+                kept.keep("Ada", 12 * DAY, sound(&B, 12)),
             ],
             [Keeping::Kept, Keeping::Kept, Keeping::Unlike],
             "a second call's like voice wasn't kept, or a third's unlike one was"
@@ -538,8 +664,10 @@ pub(crate) mod tests {
         let keeps = keeps(folder.path());
         let model = Path::new("/models/titanet");
         let part = keeps.file.with_file_name(".kept.json.part");
+        let misread = aside(&keeps.file);
         keeps.write(&KeptVoices::default()).unwrap();
         std::fs::write(&part, "{").unwrap();
+        std::fs::write(&misread, "{").unwrap();
         assert_eq!(
             Keeps::settled(keeps.file.clone(), Some("1"), Some(model)),
             Some(keeps.clone()),
@@ -560,8 +688,8 @@ pub(crate) mod tests {
             "voices were kept where the machine says none are"
         );
         assert!(
-            !keeps.file.exists() && !part.exists(),
-            "the voices kept before, or a part of them, stayed once none are kept"
+            !keeps.file.exists() && !part.exists() && !misread.exists(),
+            "the voices kept, a part of them or those set aside stayed once none are kept"
         );
     }
 

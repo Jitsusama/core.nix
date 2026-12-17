@@ -27,9 +27,10 @@
 # numbers under their name and never as sound, in the state folder's
 # call-transcripts/voices/kept.json, which only Joel can read and no
 # program here copies anywhere; never from a call he stopped the transcribing
-# of. Once two such calls with someone have sounded alike, a voice
-# clearly like theirs on a later call of several is written under their
-# name, and any other stays a numbered voice
+# of. Once two such calls with someone, begun half a day apart or more,
+# have sounded alike, a voice clearly like theirs on a later call of
+# several is written under their name, and any other stays a numbered
+# voice
 # (../dictation/src/bin/call-transcripts/kept/mod.rs says the rule and
 # kept/store.rs what's kept). Unsaid again, the service removes the file
 # as it next starts, so the one setting forgets every voice, and nothing

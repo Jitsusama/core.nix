@@ -744,7 +744,8 @@ fn speakers_loaded(took: Duration, kept: Option<bool>) -> String {
 /// says so, and then, where this machine `keeps` voices, where a voice
 /// kept from an earlier call does. A call whose side is named keeps its
 /// voice there instead, for the calls after it (kept/call.rs), unless
-/// Joel stopped its transcribing.
+/// Joel stopped its transcribing, which lets go what a leg of it that
+/// ended before he did kept.
 fn tell_apart(book: &Shared, key: &str, writing: &mut Writing, me: &str, keeps: Option<&Keeps>) {
     let (record, seen, stopped) = {
         let book = book.lock();
@@ -753,6 +754,9 @@ fn tell_apart(book: &Shared, key: &str, writing: &mut Writing, me: &str, keeps: 
         };
         (record, book.attendance(key), book.stopped(key))
     };
+    if let Some(keeps) = keeps.filter(|_| stopped) {
+        call::let_go(keeps, &record);
+    }
     let TheirSide::Unnamed { people } = their_side(&record, me) else {
         if let Some(keeps) = keeps.filter(|_| !stopped) {
             call::keep(keeps, &record, me, by_last_look(writing, &record, &seen));
@@ -789,18 +793,27 @@ fn tell_apart(book: &Shared, key: &str, writing: &mut Writing, me: &str, keeps: 
     );
 }
 
+/// How much older than a look what it saw of a Meet may be, in
+/// milliseconds: the google daemon asks Meet every half minute, and
+/// Meet's clock and this one's may be `DRIFT` apart.
+const BEHIND: u64 = 30_000 + crate::presence::DRIFT;
+
 /// The pieces of theirs heard by the time the call's Meet was last
-/// looked at, for keeping a voice from: someone may have joined since,
-/// as `by_presence` leaves out what was said after it for the same
-/// cause. None for a Meet never looked at.
+/// looked at, less `BEHIND`, for keeping a voice from: someone may have
+/// joined since, as `by_presence` leaves out what was said after it for
+/// the same cause. None for a Meet never looked at. A look is when the
+/// google daemon was asked, not when Meet answered it: while Meet can't
+/// be reached the daemon says again what it last heard, for minutes,
+/// and someone who joined meanwhile is kept from as the one before.
 fn by_last_look<'a>(writing: &'a Writing, record: &Record, seen: &Attendance) -> &'a [Heard] {
+    let cut = seen.looked.saturating_sub(BEHIND);
     let ended = |piece: &Piece, heard: &Heard| {
         let since = (piece.start + heard.samples) * 1000 / RATE;
         let since = u64::try_from(since).unwrap_or(u64::MAX);
         record.started.saturating_add(since)
     };
     let pieces = writing.pieces.iter().zip(&writing.heard);
-    let by = pieces.take_while(|(piece, heard)| ended(piece, heard) <= seen.looked);
+    let by = pieces.take_while(|(piece, heard)| ended(piece, heard) <= cut);
     &writing.heard[..by.count()]
 }
 

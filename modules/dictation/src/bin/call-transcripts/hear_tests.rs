@@ -1304,11 +1304,11 @@ fn a_kept_voice_names_no_voice_the_meet_says_cant_be_them() {
 }
 
 /// A book holding one call of the Meet `people` were in from its start,
-/// which began `after` seconds past `STARTED` and was last looked at
-/// `looked` seconds into it, its folder beside where `keeps` keeps
-/// voices.
+/// which began `after` days past `STARTED`, so each is a sitting of its
+/// own, and was last looked at `looked` seconds into it, its folder
+/// beside where `keeps` keeps voices.
 fn book_of(people: &[&str], keeps: &Keeps, after: u64, looked: u64) -> Shared {
-    let started = STARTED + after * 1000;
+    let started = STARTED + after * 24 * 60 * 60 * 1000;
     let book = Shared::new(Book::default());
     book.lock().put(Record {
         started,
@@ -1390,17 +1390,56 @@ fn a_call_joel_stopped_the_transcribing_of_keeps_no_voice() {
 }
 
 #[test]
+fn a_call_stopped_after_a_leg_of_it_kept_a_voice_lets_that_voice_go() {
+    let folder = tempfile::tempdir().unwrap();
+    let keeps = keeps(folder.path());
+    let people = || keeps.read().map(|kept| kept.people());
+    let book = book_of(&["Ada"], &keeps, 0, 3600);
+    told_apart(&book, &[(ADA, true); 12], &keeps);
+    assert_eq!(
+        people(),
+        Some(1),
+        "a Meet with only Ada in it kept no voice"
+    );
+    // He's asked not to write it down once the call is rejoined.
+    book.lock().stop("call:e1");
+    told_apart(&book, &[(ADA, true); 12], &keeps);
+    assert_eq!(
+        people(),
+        Some(0),
+        "a call stopped on a later leg left the voice an earlier leg of it kept"
+    );
+}
+
+#[test]
 fn what_was_said_after_the_meet_was_last_looked_at_keeps_no_voice() {
     let folder = tempfile::tempdir().unwrap();
     let keeps = keeps(folder.path());
-    // Ada's one take ends 25 s in, and the Meet was last looked at 27 s
-    // in, with only her in it; Bo's twelve come after.
+    let people = || keeps.read().map(|kept| kept.people());
+    // Ada's one take ends 25 s in, and the Meet was last looked at 87 s
+    // in, a minute behind which is 27 s, with only her in it; Bo's
+    // twelve come after.
     let late = [&[(ADA, true)][..], &[(BO, true); 12][..]].concat();
-    told_apart(&book_of(&["Ada"], &keeps, 0, 27), &late, &keeps);
+    told_apart(&book_of(&["Ada"], &keeps, 0, 87), &late, &keeps);
     assert_eq!(
-        keeps.read().map(|kept| kept.people()),
+        people(),
         Some(0),
         "a voice heard after the Meet's last look was kept as whoever was in it by then"
+    );
+    // Ada's tenth take ends 70 s in, which a look 130 s in is a minute
+    // past and one a second sooner isn't; nine are too few to keep.
+    let ten = [(ADA, true); 10];
+    told_apart(&book_of(&["Ada"], &keeps, 0, 129), &ten, &keeps);
+    assert_eq!(
+        people(),
+        Some(0),
+        "what was said in the minute before the last look was kept from"
+    );
+    told_apart(&book_of(&["Ada"], &keeps, 0, 130), &ten, &keeps);
+    assert_eq!(
+        people(),
+        Some(1),
+        "what was said a minute before the last look wasn't kept from"
     );
 }
 

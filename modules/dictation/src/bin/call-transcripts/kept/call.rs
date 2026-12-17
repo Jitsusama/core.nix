@@ -15,12 +15,17 @@
 //! A call keeps a voice only where it's a Meet with one other person in
 //! it, whose far end is then theirs, which is what the measure keeps
 //! from, and only from what was heard by the Meet's last look, since
-//! someone may have joined after it. A voice named among several isn't
+//! someone may have joined after it. The Meet's people are those it
+//! gave a name for: someone in it under no name, or one of asterisks
+//! alone, isn't among them (the google daemon and meet.rs each pass such a one
+//! by), so a Meet of three can read as one of two and its far end be
+//! kept as the named one's. A voice named among several isn't
 //! kept, since voices told apart each hold a little of the others; nor
 //! is a Tuple call's, nor that of someone only invited, who may not be
 //! who came; nor any of a call Joel stopped the transcribing of, which
 //! is how he honours someone asking not to be written down (hear.rs
-//! keeps those from here).
+//! keeps those from here). A call stopped after an earlier leg of it
+//! kept a voice lets that voice go (`let_go`).
 //!
 //! Someone in a Meet twice, as from a second device, is on its record
 //! twice, and can't be told from two people of one name, so on that
@@ -172,6 +177,31 @@ pub fn keep(keeps: &Keeps, record: &Record, me: &str, heard: &[Heard]) {
             kept.people()
         ),
         Err(why) => eprintln!("call-transcripts: keeping their side's voice: {why}"),
+    }
+}
+
+/// Lets go what the call `record` is of kept of the people on it, or a
+/// call begun within a sitting of it did, once Joel stopped its
+/// transcribing: a leg of it that ended before he did may have kept
+/// their voice. What went is said in the journal, as a count.
+pub fn let_go(keeps: &Keeps, record: &Record) {
+    let Some(mut kept) = keeps.read() else {
+        return;
+    };
+    let theirs = record.people.iter();
+    let gone = theirs
+        .filter(|name| kept.let_go(name, record.started))
+        .count();
+    if gone == 0 {
+        return;
+    }
+    let key = &record.key;
+    match keeps.write(&kept) {
+        Ok(()) => eprintln!(
+            "call-transcripts: {gone} voices this call kept before its transcribing was \
+             stopped are let go, {key}"
+        ),
+        Err(why) => eprintln!("call-transcripts: letting go a stopped call's voice: {why}"),
     }
 }
 
@@ -445,8 +475,9 @@ mod tests {
             (1, Vec::new()),
             "the far end of a Meet with only Ada in it wasn't kept, or one call named from"
         );
+        // A sitting later, so it's another call and not this one rejoined.
         let again = Record {
-            started: STARTED + 1,
+            started: STARTED + crate::kept::store::SITTING,
             ..ada
         };
         keep(&keeps, &again, "Joel", &far_end(&[(&ADA, 14)]));
@@ -463,6 +494,27 @@ mod tests {
                 }
             ],
             "a second Meet with only Ada in it, sounding as the first, didn't give her voice"
+        );
+    }
+
+    #[test]
+    fn a_call_stopped_lets_go_what_it_kept_of_everyone_on_it_and_nothing_else() {
+        let folder = tempfile::tempdir().unwrap();
+        let keeps = keeps(folder.path());
+        let ada = call(&["Ada"], Known::Meet);
+        let earlier = Record {
+            started: STARTED - crate::kept::store::SITTING,
+            ..ada.clone()
+        };
+        keep(&keeps, &earlier, "Joel", &far_end(&[(&ADA, 12)]));
+        keep(&keeps, &ada, "Joel", &far_end(&[(&ADA, 14)]));
+        // Bo joined the leg he stopped, so the record has both by then.
+        let_go(&keeps, &call(&["Ada", "Bo"], Known::Meet));
+        let left = keeps.read().unwrap();
+        assert_eq!(
+            (left.people(), left.naming()),
+            (1, Vec::new()),
+            "a stopped call's voice stayed, or it took what an earlier call kept"
         );
     }
 
