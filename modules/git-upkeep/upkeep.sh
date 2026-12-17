@@ -75,15 +75,26 @@
 # A run that failed opens its line with «failed run:», so a machine
 # with no unit to read as failed says it where its nights are read.
 #
-# Usage: git-upkeep [--look] GIT STATE (--keep|--name) ROOT DEPTH...
+# A machine with something git mustn't start beside, as a call or a
+# build, names a program for each with --unless, which is asked just
+# before git starts in a repository and lets it only by ending 1, as
+# a-call-is-on does where no call is on. One that ends otherwise, or
+# not in a minute, bars that repository and the rest of the run, which
+# says so in its line and ends 75 for a later try, laying no mark and
+# lifting none, as a run stopped from outside does.
+#
+# Usage: git-upkeep [--look] [--unless PROGRAM]... GIT STATE
+#                   (--keep|--name) ROOT DEPTH...
 # Exits 0 once every repository was kept, needed nothing or was left
 # and named, 1 when git failed in one or find couldn't look through
 # it, a root was cut short or reached through a link, a lock or pack
 # couldn't be removed or lies on another disk than STATE, STATE can't
 # be written or lsof can't say what is held, 64 when called wrongly, 66
-# when GIT isn't a program and 75 while it rests after a failure;
+# when GIT or a PROGRAM isn't a program and 75 while it rests after a
+# failure or once a PROGRAM barred it;
 # --help says so, as the command convention asks, before it reads
-# anything. GIT and STATE are whole paths, since a run goes into STATE.
+# anything. GIT, STATE and each PROGRAM are whole paths, since a run
+# goes into STATE.
 # Only its test sets the UPKEEP_ variables, each said where it is read.
 # may-start.sh says what a night's run waits for first.
 
@@ -91,7 +102,8 @@ if (($# >= 1)) && [[ $1 == --help || $1 == -h ]]; then
 	cat <<'HELP'
 git-upkeep keeps the git repositories under the roots named.
 
-Usage: git-upkeep [--look] GIT STATE
+Usage: git-upkeep [--look] [--unless PROGRAM]...
+                  GIT STATE
                   (--keep|--name) ROOT DEPTH...
 
 Under each ROOT, to DEPTH folders down, it finds every
@@ -103,8 +115,11 @@ borrows another's objects. One under --name is counted
 with its bytes and left alone. It ends on one line of
 what it found and did, kept in STATE, which opens with
 "failed run:" where it failed. With --look it changes
-nothing and says what it would do. GIT and STATE are
-whole paths.
+nothing and says what it would do. Each PROGRAM is asked
+before git starts in a repository, and lets it only by
+ending 1: otherwise that repository and the rest wait
+for a later run. GIT, STATE and each PROGRAM are whole
+paths.
 
 Exits:
   0   every repository was kept, needed nothing or was
@@ -113,8 +128,9 @@ Exits:
       folders, a lock or pack lies on another disk
       than STATE, or lsof couldn't say what is held
   64  it was called wrongly
-  66  GIT isn't a program
-  75  the last run failed under twenty hours ago
+  66  GIT or a PROGRAM isn't a program
+  75  the last run failed under twenty hours ago, or
+      a PROGRAM barred git from starting
 HELP
 	exit 0
 fi
@@ -129,6 +145,14 @@ if (($# >= 1)) && [[ $1 == --look ]]; then
 	look=yes
 	shift
 fi
+# The programs asked before git starts in a repository.
+unless=()
+while (($# >= 1)) && [[ $1 == --unless ]]; do
+	(($# >= 2)) || wrongly "--unless takes a PROGRAM"
+	[[ $2 == /* ]] || wrongly "a PROGRAM is a whole path, not ${2@Q}"
+	unless+=("$2")
+	shift 2
+done
 (($# >= 2)) || wrongly "give it GIT, STATE and the roots"
 git=$1
 state=$2
@@ -168,19 +192,26 @@ looks_every=${UPKEEP_LOOKS_EVERY:-5}
 lsof=${UPKEEP_LSOF:-lsof}
 find=${UPKEEP_FIND:-find}
 # The seconds git gets to read one config, find to look through one
-# repository for a link and lsof to say who holds a file, and how many
-# reads of the memory pressure a repository waits for it to fall.
+# repository for a link, lsof to say who holds a file and a program
+# given to --unless to answer, and how many reads of the memory
+# pressure a repository waits for it to fall.
 config_at_most=${UPKEEP_CONFIG_AT_MOST:-10}
 look_at_most=${UPKEEP_LOOK_AT_MOST:-60}
 lsof_at_most=${UPKEEP_LSOF_AT_MOST:-60}
+bar_at_most=${UPKEEP_BAR_AT_MOST:-60}
 settles_in=${UPKEEP_SETTLES_IN:-24}
-for setting in free_at_least each_at_most whole_at_most looks_every config_at_most look_at_most lsof_at_most settles_in; do
+for setting in free_at_least each_at_most whole_at_most looks_every config_at_most look_at_most lsof_at_most bar_at_most settles_in; do
 	[[ ${!setting} =~ ${whole} ]] || wrongly "UPKEEP_${setting^^} is a whole number, not ${!setting@Q}"
 done
 if [[ ! -x ${git} ]]; then
 	echo "git-upkeep: ${git} isn't a program, so nothing was kept" >&2
 	exit 66
 fi
+for bar in "${unless[@]}"; do
+	[[ ! -x ${bar} ]] || continue
+	echo "git-upkeep: ${bar} isn't a program, so nothing was kept" >&2
+	exit 66
+done
 
 # A lock git's maintenance may still hold is younger than this, since no
 # run of it lasts six hours; a part-written pack a fetch may still be
@@ -216,10 +247,14 @@ say() {
 # of a failed night by these alone: night-shift says a try that ended
 # 75 as a wait. JOURNAL_STREAM names the stream by its device and
 # inode, and a shell a unit started carries it on to a terminal, so it
-# counts only where this output is that stream.
+# counts only where this output is that stream. The output is asked
+# about by a second number for it, since the first is the asking's own
+# inside it, and by /dev/fd, which a Mac has as Linux does.
 warns=
 if [[ -n ${JOURNAL_STREAM:-} ]]; then
-	out=$(stat -L -c '%d:%i' "/proc/$$/fd/1" 2>/dev/null) || out=
+	exec {out_fd}>&1
+	out=$(stat -L -c '%d:%i' "/dev/fd/${out_fd}" 2>/dev/null) || out=
+	exec {out_fd}>&-
 	[[ ${out} != "${JOURNAL_STREAM}" ]] || warns='<4>'
 fi
 warn() {
@@ -738,6 +773,33 @@ under_pressure() {
 	return 1
 }
 
+# Whether git may not start in a repository now: each program given to
+# --unless is asked, in the order given, and the first that doesn't end
+# 1 bars it, whether it says so by ending 0, can't tell or doesn't
+# answer in its minute, counted as lsof's is. barred says which, and
+# the run starts git nowhere after it. What a program says goes out as
+# it says it, beside this run's lines. A stop ends the program asked
+# too, and what it then says bars nothing: the stop is said instead.
+barred=
+asks_the_bars() {
+	local bar name status
+	for bar in "${unless[@]}"; do
+		name=${bar##*/}
+		name=${name//${not_plain}/?}
+		status=0
+		in_its_time "${bar_at_most}" timeout --foreground --kill-after=5 1d "${bar}" || status=$?
+		[[ -z ${stopping} ]] || return 0
+		case ${status} in
+		1) continue ;;
+		0) barred=${name} ;;
+		124) barred="${name}, which didn't answer in ${bar_at_most} s" ;;
+		*) barred="${name}, which ended ${status}" ;;
+		esac
+		return 0
+	done
+	return 1
+}
+
 # Waits so many seconds, or less where a stop comes.
 pause() {
 	sleep "$1" >/dev/null 2>&1 &
@@ -915,6 +977,9 @@ keep() {
 			# the small step for pressure that was never its own.
 			held_back=$((held_back + 1))
 			why="this job's memory pressure hadn't fallen after ${waited} reads"
+		elif asks_the_bars; then
+			# A stop while a bar was asked bars nothing, and is said below.
+			[[ -z ${barred} ]] || why="${barred} barred git from starting"
 		elif holds_a_link "${dir}"; then
 			# Looked for again, since the reads and waits above took
 			# time in which one could be laid.
@@ -1065,6 +1130,9 @@ done_with=0
 for dir in "${kept[@]}"; do
 	[[ -z ${stopping} ]] || break
 	keep "${dir}"
+	# A bar holds for the rest of the run too: what barred git here
+	# is asked again by the next try, not at each repository left.
+	[[ -z ${barred} ]] || break
 	done_with=$((done_with + 1))
 done
 reads_used "${roots[0]}"
@@ -1097,6 +1165,7 @@ done
 would=${look:+only looked: }
 ((${#failed[@]} == 0 && problems == 0)) || would="failed run: ${would}"
 stopped=${stopping:+stopped by ${stopping} after ${done_with} of them; }
+stopped+=${barred:+barred by ${barred} after ${done_with} of them; }
 line="${would}repositories found: ${#kept[@]} in ${finding} s under ${#roots[@]} roots; ${stopped}"
 lists "${repacked[@]}"
 line+="repacked: ${#repacked[@]} (${listed}); needed nothing: ${quiet}; "
@@ -1182,8 +1251,10 @@ if [[ -z ${look} ]]; then
 	# The mark a failed run rests behind, which holds what failed in
 	# a line, for a health check to say a failed night by until a
 	# good one lifts it; a run stopped from outside neither lays it
-	# nor lifts it.
-	if [[ -z ${stopping} ]]; then
+	# nor lifts it, and nor does one a bar ended that failed in
+	# nothing, since it kept too little to say the last failure is
+	# over.
+	if [[ -z ${stopping} ]] && { [[ -z ${barred} ]] || ((ended != 0)); }; then
 		rm -f -- "${folder}/failed" 2>/dev/null || true
 		if [[ -e ${folder}/failed || -L ${folder}/failed ]]; then
 			# A folder there, or a file that won't go: no mark can be
@@ -1223,3 +1294,4 @@ if [[ -n ${stopping} ]]; then
 	kill "-${stopping}" "$$"
 fi
 ((ended == 0)) || exit 1
+[[ -z ${barred} ]] || exit 75

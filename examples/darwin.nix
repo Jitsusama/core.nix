@@ -60,8 +60,8 @@ nix-darwin.lib.darwinSystem {
             core.homeModules.nix-offload
           ];
 
-          # The root whose repositories git's clean-up would be run in, as
-          # a machine names its own; a Mac gets the command and no job.
+          # The root whose repositories git's clean-up is run in each night,
+          # as a machine names its own.
           jitsusama.git-upkeep.keep = [
             {
               under = "src";
