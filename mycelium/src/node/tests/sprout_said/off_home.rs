@@ -4,12 +4,14 @@
 //! asks and whether or not what the machine declares is known, says
 //! so in the log once it starts, and where no cloud machine takes it
 //! ends its refusal on the way to begin it on that machine, its own
-//! words giving way where the whole would run long. One that names
-//! the machine or a need, any on a machine that costs money, and
-//! any on a machine with no cloud machine in its reach, stands as
-//! asked. Each is judged on osprey from a checkout that fetches from
-//! nowhere, which osprey alone has; the refusal is skiff's own, at
-//! its socket, and so is the start with no cloud in reach.
+//! words giving way where the whole would run long. A cell's keeps
+//! that refusal; the person's own is asked again naming the machine
+//! and begins there. One that names the machine or a need, any on a
+//! machine that costs money, and any on a machine with no cloud
+//! machine in its reach, stands as asked. Each is judged on osprey
+//! from a checkout that fetches from nowhere, which osprey alone
+//! has; the refusal is skiff's own, at its socket, and so is each
+//! start on skiff.
 
 use super::*;
 use crate::declared::{Declared, NotKnown};
@@ -197,12 +199,18 @@ fn wren_out_of_reach() -> facts::Machine {
     wren
 }
 
-/// What skiff, asking `providers` for a machine and holding the
-/// record of each machine `beside` it, answers the person's sprout
-/// that names no machine and no need, as the socket writes it, and
-/// what its log says of it. The sprout is waited on a second for a
-/// session, so one that began on skiff answers too.
-async fn answered_unnamed(providers: &[&Path], beside: &[facts::Machine]) -> (Value, String) {
+/// What skiff's log says where it asks the person's sprout again.
+const AGAIN: &str = "the person's own sprout, which no cloud machine took, is asked again naming \
+                     skiff, where it was asked";
+
+/// The first line of skiff's log of the person's sprout that names no
+/// machine and no need, where skiff asks `providers` for a machine,
+/// holds the record of each machine `beside` it, and no cloud machine
+/// takes the sprout: how the cloud refused it. Fails unless the next
+/// line says it is asked again naming skiff, the one after that it
+/// began there, and its asker hears so once no session of it was
+/// present within a second.
+async fn refused_then_begun_on_skiff(providers: &[&Path], beside: &[facts::Machine]) -> String {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let named = providers
         .iter()
@@ -213,81 +221,80 @@ async fn answered_unnamed(providers: &[&Path], beside: &[facts::Machine]) -> (Va
     for one in beside {
         skiff.store.put_machine(one).expect("its record is kept");
     }
-    let sprout = Sprout {
+    let unnamed = Sprout {
         on: None,
         ..sprout_on_skiff(dir.path())
     };
-    let sprouting = skiff.sprouted_within(sprout, Duration::from_secs(1));
-    let answer = tokio::time::timeout(PATIENCE, sprouting)
-        .await
-        .expect("a sprout is answered within the case's patience");
-    (serde_json::to_value(answer).expect("its answer"), logged())
+    let (held, _started, answered) = never_present_of(&skiff, dir.path(), unnamed).await;
+    let said = logged();
+    let mut lines = said.lines();
+    let refused = lines.next().unwrap_or_default().to_owned();
+    assert_eq!(
+        lines.next(),
+        Some(AGAIN),
+        "the line after the cloud's refusal says it is asked again naming skiff: {said}"
+    );
+    let began = lines.next().unwrap_or_default();
+    assert!(
+        began.starts_with("sprout sprout-")
+            && began.ends_with(&format!(" on skiff, held as {held}")),
+        "the line after that says it began on skiff: {said}"
+    );
+    let Answer::Err(why) = answered else {
+        panic!("it is refused nothing, and none of it was present: {answered:?}");
+    };
+    assert!(
+        why.starts_with(&format!("it started on skiff as {held}, ")),
+        "its asker hears that it started on skiff: {why}"
+    );
+    refused
 }
 
-// Asked so, a sprout no cloud machine takes was refused in words
-// that spoke only of the cloud, which its asker never asked for.
-// Skiff has a provider to ask, which offers nothing.
-// The refusal keeps those words and its code, and ends on why the
-// cloud was asked and how to begin the work on skiff all the same;
-// the log's one line says it began nowhere in the same words.
+// No rule that keeps work off the machine the person asked at turns
+// a start of their own away. Skiff has a provider to ask, which
+// offers nothing, so no cloud machine takes the person's sprout: the
+// log's first line says it began nowhere in the refusal's own words
+// and the way, and the sprout begins on skiff all the same.
 #[tokio::test]
-async fn a_sprout_asked_of_the_cloud_that_none_takes_is_told_how_to_begin_it_there() {
+async fn the_persons_sprout_no_cloud_machine_takes_begins_where_it_was_asked() {
     let place = tempfile::tempdir().expect("a place for the provider");
     let offers_none = place.path().join("offers-none");
     crate::stand_in::program(&offers_none, "#!/bin/sh\nexit 0\n");
-    let (refused, said) = answered_unnamed(&[&offers_none], &[]).await;
+    let refused = refused_then_begun_on_skiff(&[&offers_none], &[]).await;
     let why = "nowhere: skiff hasn't said a cloud machine; and no provider offers a machine";
-    assert_eq!(
-        refused["Refused"],
-        json!({"code": "no_machine", "why": format!("{why}{WAY}")}),
-        "the refusal keeps its code and its own words, and ends on the way to begin it on skiff"
-    );
     assert!(
-        said.lines().count() == 1 && said.ends_with(&format!(" began nowhere: {why}{WAY}\n")),
-        "the log's one line says it began nowhere in the same words: {said}"
+        refused.ends_with(&format!(" began nowhere: {why}{WAY}")),
+        "the log's first line says it began nowhere, in the refusal's words and the way: {refused}"
     );
 }
 
 // A node that asks no provider has a cloud machine in its reach all
 // the same where it holds the record of one: wren declares that it
-// costs money, and no link reaches it now. Skiff's sprout is asked
-// as one needing the cloud there too, so it is refused under the
-// same code and told the way, and nothing of it begins on skiff.
+// costs money, and no link reaches it now. The person's sprout is
+// asked as one needing the cloud there too, which the log's first
+// line says, and then begins on skiff.
 #[tokio::test]
 async fn a_cloud_machine_on_record_is_in_reach_where_no_provider_is_asked() {
-    let (refused, said) = answered_unnamed(&[], &[wren_out_of_reach()]).await;
-    let why = refused["Refused"]["why"].as_str().unwrap_or_default();
+    let refused = refused_then_begun_on_skiff(&[], &[wren_out_of_reach()]).await;
     assert!(
-        refused["Refused"]["code"] == json!("no_machine") && why.ends_with(WAY),
-        "it is refused as work no cloud machine takes, and told the way: {refused}"
-    );
-    assert!(
-        said.lines().count() == 1
-            && said.contains(" began nowhere: ")
-            && said.ends_with(&format!("{WAY}\n")),
-        "the log's one line says it began nowhere, and the way: {said}"
+        refused.contains(" began nowhere: ") && refused.ends_with(WAY),
+        "the log's first line says it began nowhere, and the way: {refused}"
     );
 }
 
-// A refusal whose own words run long would bury the way past what
-// an asker reads at a glance. Told its asker it runs to 240 letters
-// at most, its own words cut at the last of their clauses that fits
-// and the way whole; the log keeps every word. The provider's name
-// alone is past what fits.
+// A refusal whose own words run long ends on the way all the same,
+// so the person's sprout so refused is told from any other and
+// begins on skiff; the log's first line keeps every word. The
+// provider's name alone is past what an asker would be told.
 #[tokio::test]
-async fn a_long_refusal_gives_way_to_the_way_for_its_asker_and_is_whole_in_the_log() {
+async fn a_long_refusal_is_whole_in_the_log_and_its_sprout_begins_where_it_was_asked() {
     let place = tempfile::tempdir().expect("a place for the provider");
     let absent = place.path().join("a-provider".repeat(12));
-    let (refused, said) = answered_unnamed(&[&absent], &[]).await;
-    assert_eq!(
-        refused["Refused"]["why"],
-        json!(format!("nowhere: skiff hasn't said a cloud machine{WAY}")),
-        "its asker is told the clause that fits, then the way whole: {refused}"
-    );
+    let refused = refused_then_begun_on_skiff(&[&absent], &[]).await;
     let whole = format!("; {} couldn't say what it offers: ", absent.display());
     assert!(
-        said.lines().count() == 1 && said.contains(&whole) && said.ends_with(&format!("{WAY}\n")),
-        "the log's one line keeps the refusal's own words whole, then the way: {said}"
+        refused.contains(&whole) && refused.ends_with(WAY),
+        "the log's first line keeps the refusal's own words whole, then the way: {refused}"
     );
 }
 
