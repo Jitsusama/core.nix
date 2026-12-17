@@ -117,8 +117,12 @@ keep_place() {
       --maintenance-policy=MIGRATE --restart-on-failure --quiet --format=none ||
       fail "${name}'s scheduling wasn't changed; it's stopped, and keep asked again goes on"
   fi
+  # Its own room-keep attribute says yes with the end, over any no its
+  # maker set there: a machine whose image reads that word over root's
+  # mark would otherwise find the person's keep laid under it, and
+  # declare a machine he keeps one to empty.
   gcloud compute instances add-metadata "${name}" --project="${project}" --zone="${zone}" \
-    "--metadata=mycelium-leaves-at=${kept_said}" --quiet --format=none ||
+    "--metadata=mycelium-leaves-at=${kept_said},room-keep=yes" --quiet --format=none ||
     fail "${name}'s end wasn't put off; keep asked again goes on"
   gcloud compute instances add-labels "${name}" --project="${project}" --zone="${zone}" \
     --labels=mycelium-machine=joel --quiet --format=none ||

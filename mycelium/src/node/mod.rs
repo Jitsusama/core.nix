@@ -10043,7 +10043,7 @@ impl<S: Store> Shared<S> {
             through::asked_as_stopped(places);
         }
         let quests = sharing.as_ref().map(|places| places.quests.clone());
-        let hyphae = Arc::new(hyphae::Hyphae::at(quests.clone()));
+        let hyphae = Arc::new(hyphae::Hyphae::at(quests.clone()).on(&hello.machine));
         // Told its realm, so it builds the words that join what another
         // machine starts for it itself and takes none from that machine.
         let asks = Asks::in_realm(&hello.realm).resting(refusals.at_rest.clone());
@@ -14493,9 +14493,7 @@ impl<S: Store> Shared<S> {
             Request::Start(_) => Err("a start is answered by `start`".to_owned()),
             Request::Takes(_) => Err("answered by `would_take`".into()),
             Request::Relayed { .. } => Err("a relayed start is answered by `relayed`".to_owned()),
-            Request::Recall(_) => {
-                Err("a recall asked over a link is answered by `recall_for`".to_owned())
-            }
+            Request::Recall(_) => Err(recall::ANSWERED_BY.into()),
             Request::Entries(_) => Err("entries are answered by `entries::hand_on`".to_owned()),
             Request::EntriesFor(_) | Request::EntriesAs(_) => Err(
                 "a session's entries asked over a link are answered by `entries::Asked`".to_owned(),
@@ -14532,6 +14530,7 @@ impl<S: Store> Shared<S> {
             Request::Typed(_)
             | Request::WasTyped(_)
             | Request::WasSteered(_)
+            | Request::WasStarted(_)
             | Request::SteerCrossed(_) => Err(marks::ANSWERED_BY.into()),
             Request::Update { .. } => Err("an update is answered by `update`".to_owned()),
             Request::Stood { .. } => Err("how a take went is answered by `stood`".to_owned()),

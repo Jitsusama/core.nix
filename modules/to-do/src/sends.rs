@@ -253,6 +253,18 @@ pub fn inherited(done: &Done, heir: &str) -> String {
     )
 }
 
+/// What the journal is told of `done`, given for a session that has
+/// ended, as it is owed the session going by `holder` instead, which
+/// has that to-do's hypha loaded and says no such to-do.
+pub fn passed_on(done: &Done, holder: &str) -> String {
+    format!(
+        "<6>the done given on {:?} for the session {}, which has ended, is owed the session \
+         {holder} now, which has that to-do's hypha loaded",
+        done.key,
+        done.of.split('/').next().unwrap_or_default()
+    )
+}
+
 /// What the journal is told of `done` let go to keep to [`MOST`].
 pub fn let_go(done: &Done) -> String {
     format!(

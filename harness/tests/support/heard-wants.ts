@@ -15,6 +15,7 @@ import {
 	boundWithNoScreen,
 	forgetNoScreen,
 } from "../../lib/internal/session/no-screen.ts";
+import type { Took } from "../../lib/internal/session/took.ts";
 import {
 	answerWant,
 	createWants,
@@ -91,13 +92,13 @@ export function standingWant(heard: readonly WantEvent[]): StandingWant {
 
 /**
  * Answer the want standing among `heard` as its reader would, naming
- * the raising it read: whether the session took the answer, or took
- * it as a line of the person's.
+ * the raising it read: what became of the answer, as the want's ask
+ * says it.
  */
 export function answerStanding(
 	heard: readonly WantEvent[],
 	given: GivenAnswer,
-): boolean | "line" {
+): Took {
 	const want = standingWant(heard);
 	return answerWant(
 		wantId(want.kind, want.since),

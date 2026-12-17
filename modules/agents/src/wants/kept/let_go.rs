@@ -21,7 +21,7 @@
 
 use serde_json::{Value, json};
 
-use super::{GIVEN_AGAIN_MS, Kept, MISSED_AGAIN_MS, Out, Stood, capitals, quoted};
+use super::{GIVEN_AGAIN_MS, Kept, MISSED_AGAIN_MS, Out, Stood, capitals, let_words, quoted};
 use crate::session::{Lives, Session};
 
 /// Why an answer is let go where the ask under its id shows him
@@ -208,7 +208,9 @@ impl Stood {
     /// answer lost before it, else `now_ms`.
     pub(super) fn let_go(&mut self, why: &str, now_ms: i64) -> String {
         let why = said_why(why);
-        let gave = self.answer.take().and_then(|answer| answer["at"].as_i64());
+        let answer = self.answer.take();
+        self.lost_words = let_words::Words::of(answer.as_ref());
+        let gave = answer.and_then(|answer| answer["at"].as_i64());
         self.lost_at = Some(gave.or(self.lost_at).unwrap_or(now_ms));
         self.taken = false;
         self.tried_at = None;
@@ -227,7 +229,9 @@ impl Stood {
     /// Says on `record`, the one served of this ask, when he gave an
     /// answer to it that reached no session (`answeredAt`) and, where
     /// that answer was let go and not lost with a daemon, why it could
-    /// not be given (`answerRefused`).
+    /// not be given (`answerRefused`) and, where he gave it in words
+    /// that stand still, those words and whether they are cut
+    /// (`answerWords`, `answerWordsCut`; `let_words.rs`).
     pub(super) fn says_lost(&self, record: &mut Value) {
         let Some(at) = self.lost_at else {
             return;
@@ -235,6 +239,9 @@ impl Stood {
         record["answeredAt"] = json!(at);
         if let Some(why) = &self.lost_why {
             record["answerRefused"] = json!(why);
+            if let Some(words) = &self.lost_words {
+                words.say(record);
+            }
         }
     }
 }

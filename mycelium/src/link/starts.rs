@@ -1217,14 +1217,14 @@ const NO_ONE_COPY: &str = "no link that alone says its machine keeps copies of t
 fn hypha_said(machine: &str, (quest, document): (&str, Option<&str>), said: Reply) -> Reply {
     match said {
         Ok(Response::Hypha(answer)) => {
-            let named = answer.record.get("id").and_then(|id| id.as_str());
+            let named = crate::link::hyphae::tagged::id_answered(quest, &answer.record).is_some();
             // A cell's view is of no quest, so it is its own
             // answer only beside no record.
             let of_cells = match document.and_then(View::named) {
                 Some(view @ (View::Cell | View::Cells)) => Some(view.answers(&answer)),
                 Some(View::Open) | None => None,
             };
-            let asked = named == Some(quest) && document.is_some() == answer.document.is_some();
+            let asked = named && document.is_some() == answer.document.is_some();
             match of_cells {
                 Some(true) => Ok(Response::Hypha(answer)),
                 Some(false) => Err(format!(

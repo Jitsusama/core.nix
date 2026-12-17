@@ -59,11 +59,12 @@
 //! he answered and when, never what, so the ask comes back saying
 //! when he answered it, and the journal says the loss once. An answer
 //! let go, never given, while its ask stands leaves the same mark and
-//! why (`let_go.rs`). A mark laid there by another hand makes a row
-//! say he answered before, and grants nothing. The page an answer in
-//! his words was pressed on is held with it, in memory and in what the manager is handed,
-//! so the answer is handed as a page's past a start too
-//! (`by_page.rs`).
+//! why (`let_go.rs`), and where he gave it in words the ask bears
+//! them back, from memory alone (`let_words.rs`). A mark laid there
+//! by another hand makes a row say he answered before, and grants
+//! nothing. The page an answer in his words was pressed on is held
+//! with it, in memory and in what the manager is handed, so the
+//! answer is handed as a page's past a start too (`by_page.rs`).
 //!
 //! Long because near half of it is its cases, which reach the fields
 //! no other file may: when an ask stands and when it is let go are one
@@ -82,6 +83,7 @@ use crate::clock;
 
 mod ended;
 mod let_go;
+mod let_words;
 mod owed;
 mod unborne;
 mod unreached;
@@ -229,6 +231,9 @@ struct Stood {
     /// Why that answer was let go, on one line; none for one that
     /// went with a daemon, and none without `lost_at`.
     lost_why: Option<String>,
+    /// His own words of that answer, for the ask to lay before him
+    /// again (`let_words.rs`); none where he answered by a choice.
+    lost_words: Option<let_words::Words>,
     /// How handing his answer again stands.
     handing: let_go::Handing,
     /// Which way that answer is in the node's hands, how it went not
@@ -586,6 +591,7 @@ impl Stood {
             missed: false,
             lost_at: None,
             lost_why: None,
+            lost_words: None,
             handing: let_go::Handing::default(),
             out: Out::No,
             words: 0,
@@ -1359,6 +1365,7 @@ impl Kept {
         one.taken = false;
         one.lost_at = None;
         one.lost_why = None;
+        one.lost_words = None;
         one.unheard = true;
         self.unwritten = true;
         true
@@ -4040,10 +4047,14 @@ mod tests {
         );
         let [line] = said.clone();
         let on = served(&mut kept, &said, Heard::Without, NOON + 2_000);
+        let mut back = let_go_at(line, NOON + 2, "no session takes it");
+        back["answerWords"] = json!("the blue key");
+        back["answerWordsCut"] = json!(false);
         assert_eq!(
             on,
-            vec![let_go_at(line, NOON + 2, "no session takes it")],
-            "the line doesn't stand again, saying his words reached nobody"
+            vec![back],
+            "the line doesn't stand again, saying his words reached nobody and bearing \
+             them for him to send again"
         );
     }
 
@@ -4124,9 +4135,14 @@ mod tests {
         let lines = kept.heard(&said, |_| Heard::Without, NOON + 1_000);
         let back = kept.standing(said.to_vec());
         let [real] = said;
+        // His words come back on his own list alone (`let_words.rs`),
+        // under what its session really asks, his to send or not.
+        let mut marked = let_go_at(real, NOON + 2, let_go::REWORDED);
+        marked["answerWords"] = json!("the blue key");
+        marked["answerWordsCut"] = json!(false);
         assert_eq!(
             (kept.to_give(NOON + 1_000).len(), back),
-            (0, vec![let_go_at(real, NOON + 2, let_go::REWORDED)]),
+            (0, vec![marked]),
             "words he gave to other words than its session says were handed, or its line \
              hidden, or bare"
         );
