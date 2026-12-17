@@ -1171,7 +1171,9 @@ areas sharing one would hide one from a reader:
   and a key of 64 characters said whole, whatever bytes it takes, one
   of 65 refused, the one line of a sprout refused so saying the
   socket and why and no key; one refused for a quest that is no
-  id said in one line, a clause in place of the word it named; and
+  id said in one line, a clause in place of the word it named, as
+  is one refused for the id its quest is made under, which is none
+  or is said beside a quest that stands; and
   one refused once who asks is read said in one line too: by its
   code's clause where it says no work, comes from what is no cell,
   or names a folder that isn't here, a home folder or a forge
