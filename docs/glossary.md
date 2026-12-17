@@ -215,7 +215,7 @@ trees, checkouts and changes agents work in are [Code](#code)'s words.
 | mesh | how sessions on one machine message each other | | `mesh_send` |
 | node | mycelium's program on a machine, carrying its mesh to the machines it links with | | `mycelium node` |
 | link | two machines' nodes joined, carrying the mesh's messages and sessions between them | | `mycelium link`, `jitsusama.mycelium.links` |
-| named act | one thing a machine lets its node do as root: a fixed command a session asks for by its name, passing nothing | root command | `jitsusama.mycelium.acts`, `mycelium act` |
+| named act | one thing a machine lets its node do as root, or as its own account where the act says so: a fixed command a session asks for by its name, passing nothing | root command | `jitsusama.mycelium.acts`, `mycelium act` |
 | realm | a set of machines whose nodes link, such as Joel's work or personal ones, with nothing crossing between realms | | `jitsusama.mycelium.realm` |
 | link key | the key a realm's node signs in to the realm's other machines with, held apart from every other realm's | | `jitsusama.linkKeys`, `<realm>-link` |
 | mycelium | every cell on Joel's machines and the networks they share, seen and steered as one living thing | | `mycelium`, `jitsusama.mycelium` |
@@ -876,6 +876,11 @@ place: its command is `trial`, its guide `modules/trial/README.md`, and the
 | solved | of a session's run whose tree passes every test it had to make pass and breaks none that passed before | | a tests reading's `solved` |
 | habit | a pattern counted over the shell commands a session ran, declared by the trial | | `[measure.habits]` |
 | heavy | of a session or a scoring, which waits its turn on the machine and is left unmade while it stays loaded | | `[heavy]` |
+| blind set | a few pairs of a trial's pieces laid out under letters for the person to pick from, half drawn evenly and half from pairs the readers split on | | `trial export`, `records/person/` |
+| pick | the person's choice between the two pieces of a pair, or neither, by which each model reader is checked | | `trial pick`, `picks.json` |
+| good enough | of a piece that meets the least a trial says will do, by one of its measures, so that what such a piece costs can be said | | `[good_enough]` |
+| publish | to copy out of a trial only its report and its declaration, refusing a run of words copied from its private material | | `trial publish`, `public` |
+| settled | of a lead the items bear out: a panel's by a sign test over items that clears a coin, a share's by intervals that don't meet, and never where the result is thin | | the report's `settled` |
 | argued | of a rule a trial left, with its reason in the file, which every report prints | waived | a measure's `[argued]` |
 | thin | of a result resting on too little to act on, said with why: few items, an interval that takes in an even split, readers split | | a table's `thin` |
 

@@ -416,8 +416,8 @@ function indentOf(line: string): number {
 const PROTECTED_SECTIONS: ReadonlySet<string> = new Set(["journey"]);
 
 /**
- * A README's sections, in the quest format's order and with its
- * glyphs (quest-format's Body Sections); the optional ones are added
+ * A README's sections, in the hypha format's order and with its
+ * glyphs (hypha-format's Body Sections); the optional ones are added
  * when there is something to say.
  */
 const README_SECTIONS: readonly {

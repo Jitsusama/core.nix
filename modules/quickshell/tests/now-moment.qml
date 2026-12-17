@@ -5987,9 +5987,14 @@ ShellRoot {
                 actsOf(parkedGone ?? { verbs: () => [] })]));
         Sessions.unheardAsks = [Object.assign({}, goneAsk, { parked: false })];
         const wakingGone = goneRow();
-        expect("one held by a session on its way back says it is waking, his answer taken there",
+        // Its side says what an answer meets, and nothing of one given: it read
+        // "your answer waits for it" on a row he had not answered (DM2UB0's
+        // reading, 2026-12-16).
+        expect("one held by a session on its way back says it is waking and what an answer "
+            + "meets there, with no word of one given",
             wakingGone !== parkedGone
-                && wakingGone?.side === "its session is waking \u00b7 your answer waits for it"
+                && wakingGone?.side
+                    === "its session is waking \u00b7 an answer now reaches it as it wakes"
                 && wakingGone?.verbs()[2]?.ask
                     === "your answer \u00b7 its session wakes to take it",
             JSON.stringify([wakingGone?.side, wakingGone?.verbs()[2]?.ask]));
@@ -6018,23 +6023,30 @@ ShellRoot {
         expect("an ask kept of a session unheard is a thing of the pile's, with no session",
             keptLetter !== undefined, JSON.stringify(pile.things().map(thing => thing.is)));
         const goneSays = pile.saysOf(keptLetter);
-        same("its letter says its session's title, its line, what led to it and since when",
-            [goneSays.triggered, goneSays.is, goneSays.led, goneSays.holds, goneSays.since],
-            ["Session Gone", "Which way?", "The road forks past the mill.", "Session Gone",
-                goneAt]);
+        // Each compared as what it says whole: `same` in this function is
+        // the comparer of two runs of rows above, which asserts nothing.
+        const goneSaid = JSON.stringify([goneSays.triggered, goneSays.is, goneSays.led,
+            goneSays.holds, goneSays.since]);
+        expect("its letter says its session's title, its line, what led to it and since when",
+            goneSaid === JSON.stringify(["Session Gone", "Which way?",
+                "The road forks past the mill.", "Session Gone", Date.parse(goneAt)]),
+            goneSaid);
         const pileWasOn = pile.on;
         pile.on = keptLetter.is;
         const keptRows = pile.rows();
-        same("its place is named for that session, and what it is stands still, saying "
+        const keptPlace = JSON.stringify([pile.named(), keptRows[0].name, keptRows[0].still,
+            keptRows[0].stillWhy]);
+        expect("its place is named for that session, and what it is stands still, saying "
             + "what he can do is below",
-            [pile.named(), keptRows[0].name, keptRows[0].still, keptRows[0].stillWhy],
-            ["Session Gone", "Which way?", true,
-                "nowhere to go for this \u00b7 what you can do is below"]);
-        same("under it stand the answers its record offers, the first saying what follows "
+            keptPlace === JSON.stringify(["Session Gone", "Which way?", true,
+                "nowhere to go for this \u00b7 what you can do is below"]),
+            keptPlace);
+        const keptUnder = JSON.stringify(keptRows.slice(1).map(row => [row.name, row.note ?? ""]));
+        expect("under it stand the answers its record offers, the first saying what follows "
             + "it, then his own words and Put It Off",
-            keptRows.slice(1).map(row => [row.name, row.note ?? ""]),
-            [["North", "it takes the ridge"], ["South", ""], ["In Your Own Words", ""],
-                ["Put It Off", ""]]);
+            keptUnder === JSON.stringify([["North", "it takes the ridge"], ["South", ""],
+                ["In Your Own Words", ""], ["Put It Off", ""]]),
+            keptUnder);
         pile.on = pileWasOn;
         Sessions.unheardAsks = [];
         expect("kept no longer, as once the daemon holds his answer, its row and count are gone",

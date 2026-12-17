@@ -384,6 +384,9 @@
 //! on 8 November free memory sat at 70 MB for hours, and an ask every
 //! 5 s, 599 in six hours, kept the sorter reclaiming at a whole core and
 //! pushed agents' work into swap without clearing anything.
+//!
+//! A give-up is said besides into the count the agents' harness keeps of
+//! the machine's own pains, once and late, as `src/revive/watch.rs` says.
 
 mod asked;
 mod asks;

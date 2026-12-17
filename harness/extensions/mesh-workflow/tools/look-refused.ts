@@ -57,7 +57,7 @@ export const NO_LIST =
  * the call that takes back one put up another way.
  */
 export const NOT_TAKEN =
-	"Nothing to take back: neither this session nor its quest has a look standing at that. One already taken back or answered owes nothing more, and one another quest put up isn't this session's to take back: tell the cell on that quest, by address, as a finding, which look should go. One of this quest's put up under another kind or target is taken back by those: call show_person again with withdraw set to true and that kind and target.";
+	"Nothing to take back: neither this session nor its hypha has a look standing at that. One already taken back or answered owes nothing more, and one another hypha put up isn't this session's to take back: tell the cell on that hypha, by address, as a finding, which look should go. One of this hypha's put up under another kind or target is taken back by those: call show_person again with withdraw set to true and that kind and target.";
 
 /**
  * Where a refusal's first clause ends. What a refusal says of the look

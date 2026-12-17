@@ -275,7 +275,7 @@ describe("taking the worktrees a live session left clean and pushed", () => {
 		expect(existsSync(older.tree), "the quest's one tree left").toBe(true);
 		expect(outcome.kept).toContainEqual({
 			path: older.tree,
-			why: "a tree its holders kept went during this sweep, so this one may be its quest's only one now",
+			why: "a tree its holders kept went during this sweep, so this one may be its hypha's only one now",
 		});
 		expect(outcome.idleLetGoNone, "why none went, when one stayed let go").toBe(
 			undefined,

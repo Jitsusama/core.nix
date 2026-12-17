@@ -158,6 +158,83 @@ describe("the first hypha made by a session a cell started", () => {
 		expect(askerIn(readme)).toBe("CELL42");
 	});
 
+	/**
+	 * What a node answers of a start it took over a relay and counted
+	 * toward nobody: the ask it was handed, `asked`, and the machine
+	 * that `relayed` it, where it names one.
+	 */
+	const relayed = (asked: unknown, relayedFrom?: unknown) =>
+		JSON.stringify({
+			Ok: {
+				StartedOwn: {
+					held: "hold-7",
+					by: "unknown",
+					at: AT + 40,
+					asked,
+					...(relayedFrom === undefined ? {} : { relayed_from: relayedFrom }),
+				},
+			},
+		});
+
+	/** An ask a cell made on osprey, as the node that took it says it. */
+	const OVER = { by: { cell: "CELL42" }, at: AT, words: HASH, from: "osprey" };
+
+	it("names the cell that asked on another machine, where the machine that relayed the start is the one its ask came from", async () => {
+		await node(() => [relayed(OVER, "osprey")]);
+
+		const readme = await session().makes("Calm Water");
+
+		expect(askerIn(readme)).toBe("CELL42");
+	});
+
+	// As a start the person's own machine relays for a cell says it.
+	it("names the cell that asked on another machine also where it said the person was behind it", async () => {
+		const of = { address: "CELL42", at: AT, words: HASH, joined: 0 };
+		const said = JSON.parse(relayed(OVER, "osprey"));
+		Object.assign(said.Ok.StartedOwn, { asked_of: of, behind: true });
+		await node(() => [JSON.stringify(said)]);
+
+		const readme = await session().makes("Calm Water");
+
+		expect(askerIn(readme)).toBe("CELL42");
+	});
+
+	it("names the cell the start was counted toward before one a relayed ask names", async () => {
+		const asked = { ...OVER, by: { cell: "CELL77" } };
+		await node(() => [cellAsked("CELL42", { asked, relayed_from: "osprey" })]);
+
+		const readme = await session().makes("Calm Water");
+
+		expect(askerIn(readme)).toBe("CELL42");
+	});
+
+	it.each([
+		["names no machine that relayed the start", relayed(OVER)],
+		["names another machine as the one that relayed it", relayed(OVER, "tern")],
+		[
+			"names no machine its ask came from",
+			relayed({ ...OVER, from: undefined }, "osprey"),
+		],
+		["names its machines by what is no name", relayed({ ...OVER, from: 7 }, 7)],
+		[
+			"names the asking cell by what is no session's address",
+			relayed({ ...OVER, by: { cell: "ABC" } }, "osprey"),
+		],
+		[
+			"says the person asked over that relay",
+			relayed({ ...OVER, by: "person" }, "osprey"),
+		],
+	])(
+		"names no asker where a node that counted the start toward nobody %s",
+		async (_why, answer) => {
+			await node(() => [answer]);
+
+			const readme = await session().makes("Calm Water");
+
+			expect(askerIn(readme)).toBeUndefined();
+		},
+	);
+
 	it("concludes on the session's word with an item of its plan unchecked, and raises no row", async () => {
 		await node(() => [cellAsked()]);
 		const { state, act, row, makes } = session();

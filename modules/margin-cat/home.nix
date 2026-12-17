@@ -104,6 +104,7 @@
     xdg.configFile."quickshell/surfaces/MarginCat.js".source = ./MarginCat.js;
     xdg.configFile."quickshell/surfaces/MarginCatCarried.js".source = ./MarginCatCarried.js;
     xdg.configFile."quickshell/surfaces/MarginCatChases.js".source = ./MarginCatChases.js;
+    xdg.configFile."quickshell/surfaces/MarginCatComes.js".source = ./MarginCatComes.js;
     xdg.configFile."quickshell/surfaces/MarginCatFollows.js".source = ./MarginCatFollows.js;
     xdg.configFile."quickshell/surfaces/MarginCatGames.js".source = ./MarginCatGames.js;
     xdg.configFile."quickshell/surfaces/MarginCatHops.js".source = ./MarginCatHops.js;
@@ -124,6 +125,7 @@
     xdg.configFile."quickshell/surfaces/MarginCatStacked.js".source = ./MarginCatStacked.js;
     xdg.configFile."quickshell/surfaces/MarginCatTiles.js".source = ./MarginCatTiles.js;
     xdg.configFile."quickshell/surfaces/MarginCatTrots.js".source = ./MarginCatTrots.js;
+    xdg.configFile."quickshell/surfaces/MarginCatWaits.js".source = ./MarginCatWaits.js;
     xdg.configFile."quickshell/surfaces/MarginCatWays.js".source = ./MarginCatWays.js;
     xdg.configFile."quickshell/surfaces/MarginCatYarn.js".source = ./MarginCatYarn.js;
     xdg.configFile."quickshell/surfaces/MarginCatFalls.js".source = ./MarginCatFalls.js;

@@ -15,10 +15,12 @@ is kept by its hash, so a report can say when its question changed after work on
 
 from __future__ import annotations
 
+import contextlib
 import fcntl
 import hashlib
 import os
 import signal
+import threading
 import time
 from concurrent.futures import FIRST_COMPLETED, Future, ThreadPoolExecutor, wait
 from dataclasses import dataclass, field
@@ -358,15 +360,45 @@ def _one(trial: Trial, step: Step) -> tuple[bool | None, float]:
         made = Made({"schema": "trial.unmade/1"}, f"{type(why).__name__}: {why}")
         read = {}
     spent = records.number_in(made.record, "usd") or 0.0
+    return _kept(trial, step, made, read), spent
+
+
+# Set once a record couldn't be written: the run starts nothing more.
+UNWRITTEN = threading.Event()
+
+
+def _kept(trial: Trial, step: Step, made: Made, read: dict[str, str]) -> bool:
+    """Write a step's record, or set it aside, and say which on a line: whether it was made."""
+    try:
+        if made.failed:
+            records.set_aside(trial.records, step.path, {**made.record, "why": made.failed})
+        else:
+            records.write(step.path, {**made.record, "read": read})
+    except OSError as why:
+        # Nothing of it is on disk, so the next run makes it again, and this one starts no
+        # more: what it made next would be paid for and lost the same way.
+        UNWRITTEN.set()
+        spent = records.number_in(made.record, "usd") or 0.0
+        left = records.text_in(made.record, "left_at") or str(trial.heavy.work)
+        note(
+            f"{MARK} {step.label} couldn't be written, so its ${spent:.2f} is spent and it is "
+            f"still to make; nothing more is started, and a session's tree lies under {left}: "
+            f"{why}"
+        )
+        return False
     if made.failed:
-        records.set_aside(trial.records, step.path, {**made.record, "why": made.failed})
-        # Why it failed is the endpoint's own words, which may run to a page: one line of it.
-        note(f"{MARK} {step.label} set aside: {' '.join(made.failed.split())[:160]}")
-        return False, spent
-    records.write(step.path, {**made.record, "read": read})
+        # Why it failed is the endpoint's or a script's own words, which may run to a page and
+        # hold what a terminal would act on: one line of it, in letters that only print.
+        plain = "".join(letter if letter.isprintable() else " " for letter in made.failed)
+        note(f"{MARK} {step.label} set aside: {' '.join(plain.split())[:160]}")
+        return False
+    if made.after:
+        with contextlib.suppress(OSError):
+            made.after()
+    spent = records.number_in(made.record, "usd") or 0.0
     seconds = records.number_in(made.record, "model_seconds") or 0.0
     note(f"{step.label}  ${spent:.2f}  {seconds:.0f} s")
-    return True, spent
+    return True
 
 
 @dataclass
@@ -381,6 +413,9 @@ class _Round:
     under_way: dict[Future[tuple[bool | None, float]], Step] = field(default_factory=dict)
     # The sessions not started since their cap could pass the ceiling, each said once.
     past: set[Path] = field(default_factory=set)
+    # A heavy step waited out the trial's patience: the machine is taken as loaded for the
+    # rest of this run, which starts no more of them.
+    loaded: bool = False
 
     def start(self, pools: dict[bool, ThreadPoolExecutor]) -> None:
         """Start each step whose needs stand, as far as there is room and the dollars allow.
@@ -392,7 +427,7 @@ class _Round:
         could reach it no call is started either.
         """
         self.tally.stopped = self.tally.stopped or self.tally.usd >= self.usd_most > 0
-        if self.tally.stopped or self.tally.interrupted:
+        if self.tally.stopped or self.tally.interrupted or UNWRITTEN.is_set():
             return
         room = {False: self.trial.calls_at_once, True: self.trial.heavy.at_once}
         for step in self.under_way.values():
@@ -400,7 +435,11 @@ class _Round:
         may = self.tally.usd + sum(step.most for step in self.under_way.values())
         later, past = [], set()
         for step in self.left:
-            if room[step.heavy] <= 0 or not all(need in self.made for need in step.needs):
+            if (
+                (step.heavy and self.loaded)
+                or room[step.heavy] <= 0
+                or not all(need in self.made for need in step.needs)
+            ):
                 later.append(step)
             elif step.most and 0 < self.usd_most < may + step.most:
                 later.append(step)
@@ -434,7 +473,23 @@ class _Round:
                 # Left because the run was told to stop, not for the machine's load.
                 self.left.append(step)
             elif made is None:
+                # Each further one would wait as long again before the run could say so.
+                if not self.loaded:
+                    note("no more heavy work is started by this run: the machine stayed loaded")
                 self.tally.held += 1
+                self.loaded = True
+
+    def closed(self) -> Tally:
+        """Give what the run came to, the heavy steps it never started counted as held back."""
+        ready = [
+            step
+            for step in self.left
+            if self.loaded and step.heavy and all(need in self.made for need in step.needs)
+        ]
+        self.tally.held += len(ready)
+        self.tally.waiting = len(self.left) - len(ready)
+        self.tally.stopped = self.tally.stopped or bool(self.past)
+        return self.tally
 
     def interrupted(self) -> None:
         """Stop starting, tell the sessions under way to end, and leave at a second Ctrl+C."""
@@ -468,13 +523,19 @@ def _alone_here(trial: Trial) -> int:
     return lock
 
 
+# Set once the run has been told to end by a signal that isn't Ctrl+C.
+TOLD = threading.Event()
+
+
 def _told_to_stop(_number: int, _frame: object) -> None:
     """Take being told to end, or the terminal going, as a first Ctrl+C is taken.
 
     Only as the first: told again, the run goes on ending what is under way and keeping
     what it spent, and it takes a Ctrl+C to leave at once.
     """
-    if not queue.STOP.is_set():
+    if not (TOLD.is_set() or queue.STOP.is_set()):
+        # Marked here, since a second may come before the first has been taken.
+        TOLD.set()
         raise KeyboardInterrupt
 
 
@@ -509,12 +570,12 @@ def run(trial: Trial, only: Only, usd_most: float) -> Tally:
             except KeyboardInterrupt:
                 going.interrupted()
     finally:
+        # However the run comes here, nothing under way is left to run on unwatched.
+        queue.STOP.set()
         for pool in pools.values():
             pool.shutdown(wait=True, cancel_futures=True)
         os.close(lock)
-    going.tally.waiting = len(going.left)
-    going.tally.stopped = going.tally.stopped or bool(going.past)
-    return going.tally
+    return going.closed()
 
 
 def standing(trial: Trial) -> dict[str, dict[str, float]]:

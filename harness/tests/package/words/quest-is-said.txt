@@ -195,7 +195,7 @@ lib/internal/quest/workspace/trees.ts 2
 lib/internal/quest/write-journal.ts 1
 lib/internal/sandbox/quest-folders.ts 1
 lib/internal/sandbox/sandbox-files.ts 1
-lib/internal/secrets/room-ask.ts 1
+lib/internal/secrets/machine-ask.ts 1
 lib/internal/session/host-holds.ts 1
 lib/internal/session/own-lines-count-text.ts 1
 lib/internal/shell/shell-habits.ts 2

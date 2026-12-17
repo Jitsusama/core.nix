@@ -41,6 +41,16 @@ pub enum Stands {
         /// as no end.
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
         by: Vec<String>,
+        /// How the hold it ended in ended, in the word that node's
+        /// record of the end says: `asked`, `exited`, `killed` or
+        /// `unstarted`. None where the record says none.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        how: Option<String>,
+        /// Who asked that end, of one `asked` whose asker the node
+        /// kept: a cell's address, `person` or `itself`. It is that
+        /// node's word, and no node judges anything by it.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        asked_by: Option<String>,
     },
     /// Nothing this node knows says which: no session of its own by
     /// that id, one that left with no word that it started elsewhere,
@@ -77,7 +87,7 @@ impl std::fmt::Display for Stands {
             Self::Carried { to } => {
                 write!(f, "was carried to {}, which started it", to.escape_debug())
             }
-            Self::Ended { since, by } => {
+            Self::Ended { since, by, .. } => {
                 write!(
                     f,
                     "ended here for good, as this node has seen since {}",

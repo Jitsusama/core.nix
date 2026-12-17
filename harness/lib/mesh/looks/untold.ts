@@ -365,5 +365,5 @@ export function untoldTelling(landing: SaidLanding, carried = false): string {
 	const undone = landing.undo
 		? ` What undoes it: ${landing.undo}.`
 		: " Its host named no commit, so work out what undoes it from the landed commit.";
-	return `${landing.ref}, ${what}, which this quest put up, is merged, and nobody said it landed, so its person was told nothing of it. It is now on their list as a merge that told them nothing. In the reply that ends your next run, tell them what it changes for them, and that you revert it at their word.${undone} Ask them nothing over it.`;
+	return `${landing.ref}, ${what}, which this hypha put up, is merged, and nobody said it landed, so its person was told nothing of it. It is now on their list as a merge that told them nothing. In the reply that ends your next run, tell them what it changes for them, and that you revert it at their word.${undone} Ask them nothing over it.`;
 }

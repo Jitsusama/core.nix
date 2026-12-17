@@ -501,7 +501,7 @@ export function tellUnheld(
 	const more = left.length - MOST_TOLD;
 	const rest =
 		more > 0
-			? ` And ${more} more, which its arrival's record in its quest's scratch names (arrivals/${session}.json).`
+			? ` And ${more} more, which its arrival's record in its hypha's scratch names (arrivals/${session}.json).`
 			: "";
 	return giveSteer(root, sessionAddress(session), {
 		text: `This session arrived on this machine with ${count(left.length, "tree")} the work tool's records don't name it on. A carry of it onward from here leaves each such tree behind, with what is committed in it since. ${left.slice(0, MOST_TOLD).join(" ")}${rest} No later arrival writes those records, so push what is committed in such a tree before this session is carried on. Whatever names this session on one since changes that: the \`work\` tool's \`trees\` action lists a tree this session holds with no «from an earlier session», and a carry onward takes such a tree that is on a branch. Pushing first loses nothing either way.`,

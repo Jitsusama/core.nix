@@ -4,8 +4,10 @@
  * the pain a program with no session in it says of itself.
  */
 
-import { writeFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { keepPain, painsFolder } from "../../lib/internal/pain/kept.ts";
 import { countPain, markKept, painPut } from "../../lib/internal/pain/sore.ts";
@@ -209,6 +211,69 @@ describe("own-pain", () => {
 
 		expect(describeDay(day)[2]).toContain("put 12:03Z to a cell, 63 min");
 	});
+});
+
+describe("own-pain run by node", () => {
+	/** How long a node started for a case may take, on a loaded machine. */
+	const A_NODE_MS = 30_000;
+
+	/** The harness as every program is given it: through a link to it. */
+	function linked(): string {
+		const current = join(root(), "current");
+		symlinkSync(fileURLToPath(new URL("../..", import.meta.url)), current);
+		return join(current, "scripts", "own-pain.ts");
+	}
+
+	/** What a node started with `words` printed. */
+	const node = (...words: string[]) =>
+		execFileSync(
+			process.execPath,
+			["--disable-warning=MODULE_TYPELESS_PACKAGE_JSON", ...words],
+			{ encoding: "utf8", timeout: A_NODE_MS },
+		);
+
+	it(
+		"keeps a program's pain where it is started through a link to the harness",
+		() => {
+			const out = node(
+				linked(),
+				"met",
+				"failed",
+				"machine-update",
+				"The first copy failed",
+			);
+
+			expect(out, "what the command said").toMatch(
+				/^pain-[0-9a-f]{10} said, /u,
+			);
+			expect(
+				painsIn(painsFolder()).map((row) => row.tool),
+				"whose lines the count now holds",
+			).toEqual(["program:machine-update"]);
+		},
+		A_NODE_MS,
+	);
+
+	it(
+		"says and keeps nothing where another program only loads it",
+		() => {
+			const loads = `await import(${JSON.stringify(pathToFileURL(linked()).href)});`;
+
+			const out = node(
+				"--input-type=module",
+				"--eval",
+				loads,
+				"met",
+				"failed",
+				"machine-update",
+				"The first copy failed",
+			);
+
+			expect(out, "what loading it said").toBe("");
+			expect(painsIn(painsFolder()), "the lines the count holds").toEqual([]);
+		},
+		A_NODE_MS,
+	);
 });
 
 describe("own-pain met", () => {

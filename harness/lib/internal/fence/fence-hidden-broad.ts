@@ -83,12 +83,12 @@ export function fencesOwn(home: string): readonly OwnPlace[] {
 		},
 		{
 			at: questWorkspacesRoot(),
-			what: "where the quests' scratch folders lie",
+			what: "where the hyphae's scratch folders lie",
 			set: "PI_QUEST_WORKSPACES or XDG_CACHE_HOME",
 		},
 		{
 			at: questSharesRoot(),
-			what: "where the quests' shared folders lie",
+			what: "where the hyphae's shared folders lie",
 			set: "XDG_CACHE_HOME",
 		},
 		{

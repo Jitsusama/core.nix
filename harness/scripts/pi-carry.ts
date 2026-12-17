@@ -293,7 +293,7 @@ if (
 	positionals.length > (arriving || settling ? 2 : 1)
 ) {
 	refuse(
-		"Say which quest: pi-carry <quest> --to <machine>, pi-carry arrive (or where, or fence) <quest> --from <machine> --session <id>, or pi-carry settle <quest> --session <id>.",
+		"Say which hypha: pi-carry <hypha> --to <machine>, pi-carry arrive (or where, or fence) <hypha> --from <machine> --session <id>, or pi-carry settle <hypha> --session <id>.",
 	);
 }
 
@@ -570,7 +570,7 @@ if (arriving) {
 			: [];
 	if (copied.length > 0) {
 		process.stderr.write(
-			`pi-carry: ${session} reads the README of each of ${copied.join(", ")} from a copy a carry brought, since this machine's quests hold none; sharing each with ${thisMachine()} by name cures it.\n`,
+			`pi-carry: ${session} reads the README of each of ${copied.join(", ")} from a copy a carry brought, since this machine's hyphae hold none; sharing each with ${thisMachine()} by name cures it.\n`,
 		);
 	}
 	// What became of each steer of the READMEs above, once it is told.
@@ -630,7 +630,7 @@ if (arriving) {
 			? []
 			: ["the logs kept before a copy was written over them"]),
 		...(whole && unlaid !== undefined
-			? ["the READMEs of the quests above its own that weren't laid"]
+			? ["the READMEs of the hyphae above its own that weren't laid"]
 			: []),
 		...(copied.length === 0
 			? []

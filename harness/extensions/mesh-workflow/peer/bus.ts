@@ -129,7 +129,7 @@ export function keepOwnChanges(m: MeshState, urls: readonly string[]): void {
 	m.peer.refresh();
 	const quest = m.presences.of(m.peer.session)?.quest;
 	const owners = [
-		...(quest ? [{ owner: quest, what: `quest ${quest}'s record` }] : []),
+		...(quest ? [{ owner: quest, what: `hypha ${quest}'s record` }] : []),
 		{ owner: m.peer.session, what: "this session's own record" },
 	];
 	for (const { owner, what } of owners) {

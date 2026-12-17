@@ -19,6 +19,8 @@ import urllib.parse
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
+import trial_queue as queue
+
 if TYPE_CHECKING:
     from collections.abc import Callable, Iterator
 
@@ -293,10 +295,11 @@ def ask(call: Call) -> Answer:
             answer.error = f"{type(why).__name__}: {why}"
             lost = {name: lost[name] + used for name, used in answer.usage.items()}
             answer.usage = dict.fromkeys(lost, 0)
-            if isinstance(why, RefusedError):
+            if isinstance(why, RefusedError) or attempt == TRIES:
                 break
-            if attempt < TRIES:
-                time.sleep(attempt * float(os.environ.get("TRIAL_RETRY_SECONDS", "3")))
+            # A run told to stop sends nothing again: the call is set aside for the next run.
+            if queue.STOP.wait(attempt * float(os.environ.get("TRIAL_RETRY_SECONDS", "3"))):
+                break
             continue
         answer.model_seconds = round(time.monotonic() - began, 2)
         break
