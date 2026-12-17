@@ -73,6 +73,28 @@ describe("the body an ask sent home carries", () => {
 		expect(machineAskOf(bodyOf(ask()))).toEqual(ask());
 	});
 
+	it("carries the folder the command runs in on this machine and the key its value is sealed to", () => {
+		const asked = ask({
+			tree: "/home/worker/tree",
+			sealedTo: "Qxzul9iMwfCIpVdsd6sM9cOseX89lROcbIS1QpxZZio",
+		});
+
+		expect(machineAskOf(bodyOf(asked))).toEqual(asked);
+	});
+
+	it("is refused here when its folder is no whole path, as home would refuse it", () => {
+		expect(
+			homeAskBody(
+				ask({
+					tree: "tree",
+					sealedTo: "Qxzul9iMwfCIpVdsd6sM9cOseX89lROcbIS1QpxZZio",
+				}),
+			),
+		).toEqual({
+			refused: "the folder it runs in on its own machine isn't a whole path",
+		});
+	});
+
 	it("is plain ASCII whatever the ask's words hold, and still reads as them", () => {
 		const asked = ask({
 			why: "Pour lire la liste du registre, s\u2019il te pla\u00eet.",
@@ -169,6 +191,21 @@ describe("the line that comes back from home", () => {
 			exit: 0,
 			output: "TOKEN ****",
 			cut: false,
+			why: "",
+		});
+	});
+
+	it("is read as a value sealed for this machine, where home said yes to a command that runs here", () => {
+		const line = JSON.stringify({
+			state: "sealed",
+			sealed: "c2VhbGVk",
+			why: "",
+			output: 7,
+		});
+
+		expect(homeAnswerOf(line)).toEqual({
+			state: "sealed",
+			sealed: "c2VhbGVk",
 			why: "",
 		});
 	});
