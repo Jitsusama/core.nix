@@ -1087,8 +1087,9 @@ export function localPeer(at: Surroundings): Peer {
 			// Said by an ended session too: its node may still be writing
 			// the word that its carry failed.
 			...stepsToSay(at.carryFailedSteps),
-			// By an ended session too: a mover reads a parked one's last word.
-			...leavesToSay(at.carryLeaves),
+			// Only while its pi runs: a parked or ended session is carried
+			// by whichever harness next starts it, which this one can't say.
+			...(ended || parked ? {} : leavesToSay(at.carryLeaves)),
 			...(at.leases ? { leases: at.leases } : {}),
 		};
 		const text = JSON.stringify(said);

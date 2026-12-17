@@ -482,14 +482,16 @@ export interface Presence
 	/**
 	 * What its carry leaves where it lies, as its harness names it
 	 * (lib/internal/carry/older-files.ts), never empty: `older-files`
-	 * for a file never added that is older than the session. Whoever
-	 * moves a session goes by this, since a session is carried by the
-	 * harness it loaded; missing from a peer whose harness doesn't say,
-	 * whose carry takes every file never added, and from one a host
-	 * started before the field rewrote as it rested, which so reads as
-	 * taking every one though its own carry would not. One resting
-	 * since before its host went back to a harness from before the
-	 * word goes on saying it until it is woken.
+	 * for a file never added that is older than the session, in the
+	 * checkout it was started in where its carry takes that by its
+	 * folder; a tree it holds by a record goes whole. Whoever moves a
+	 * session goes by this, since a session a pi runs is carried by
+	 * the harness that pi loaded. So it is said only while its pi
+	 * runs: missing from a peer whose harness doesn't say, whose
+	 * carry takes every file never added, and from one parked or
+	 * ended, which the harness that next starts it carries. Between
+	 * a session's reload onto another harness and its first word
+	 * there, it is the word of the harness it left.
 	 */
 	readonly carryLeaves?: readonly string[];
 	/**

@@ -158,9 +158,16 @@ boots = core.lib.pytestVmTest pkgs {
 # wording one anew fails that check when the lock moves. Read as
 # `core.lib.carryBrings or null`, a lock from before it reads as null:
 # build the unit to believe nothing then, never as if every word held.
-# It speaks for the harness this lock lays, and a session is carried by
-# the harness it loaded: what a session's own carry leaves where it lies
-# is its presence's `carryLeaves`, which a unit reads of each session.
+# It speaks for the harness this lock lays, and a session a pi runs is
+# carried by the harness that pi loaded. So what a session's own carry
+# leaves where it lies is its presence's `carryLeaves`, a list: `leaves`
+# names each word in it and `presence` the field. A unit reads it of a
+# session its own machine's node lists as running, and believes the
+# word `older-files` alone, a file never added older than the session,
+# and only of a checkout `says` has go as a tree of that session's own.
+# No list, a list without that word, a session parked or ended, or a
+# checkout `says` has go by the work tool's record, reads as a carry
+# that takes every file never added.
 brings = core.lib.carryBrings;
 # The shell's source, for a piece of the machine's own linted beside it as
 # an account's shell lays them out: its folder whole, and by name the

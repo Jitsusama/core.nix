@@ -418,10 +418,16 @@
       # (help.ts) and `folder` reads the folder asked of (start-folder.ts).
       # A check there holds the lines its unit believes to these, so core
       # wording one anew fails there rather than keeping every session.
+      # And what a session's presence says its own carry leaves, which
+      # such a unit reads of each session: `leaves` names each word
+      # (older-files.ts) and `presence` the field they are said in
+      # (harness/lib/mesh/presence-carry.ts).
       lib.carryBrings = {
         says = builtins.readFile ./harness/lib/internal/carry/brings.ts;
         ends = builtins.readFile ./harness/lib/internal/carry/help.ts;
         folder = builtins.readFile ./harness/lib/internal/carry/start-folder.ts;
+        leaves = builtins.readFile ./harness/lib/internal/carry/older-files.ts;
+        presence = builtins.readFile ./harness/lib/mesh/presence-carry.ts;
       };
 
       # The terminal kit's crate, for a repository built on core whose
