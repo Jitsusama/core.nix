@@ -3981,14 +3981,28 @@ What each studio round settled, newest first, with the reason.
   (`learning`), and while it is, each bot the notices daemon held
   stands beside those said now: a list still filling isn't one a bot
   left. Once every conversation is named the bots are those it
-  says, so one it let go, as a person who took a bot's name, is a
-  person again. Known wrong: a daemon that never has them all
-  named, as where Slack refuses one conversation's name each
-  round, is still learning for its whole run, and a bot it would
-  have let go stays one of the many until it starts again; a bot's
-  direct message he never read is never named, so never learned;
-  and a bot he first hears from after a boot knocks until a round
-  names it, as before.
+  says, so one it let go is a person again. A bot a person goes by
+  the name of is said too (`notBots`) and stands through no
+  learning: a person silenced costs more than a bot that knocks. A
+  conversation Slack won't name however often it's asked, as one
+  since deleted, is asked once a run and no more, so it holds up
+  neither those behind it nor the learning's end; and the notices
+  daemon asks again within a minute while the learning lasts. Known
+  wrong: a
+  bot that stands is let go only once some run of Slack's daemon
+  says it's done, so while Slack is too busy or out of reach for a
+  conversation's name, or pi is signed out, one that left Slack
+  stays one of the many, through a restart of either daemon too; a
+  bot whose direct message he never read, or Slack won't name, is
+  learned by no round after a boot, so it's let go as the learning
+  ends and knocks once, at its next message, before a round names
+  it; a person named after the bot whose name they took is held as
+  it until a round names them; the learning is said done at the
+  first round with none left to name and for the rest of the run,
+  so a listing Slack answered short would end it early, and each
+  bot not yet named would knock until a round named it; and a bot
+  he first hears from after a boot knocks until a round names it,
+  as before.
 - **Nothing about Joel's Slack is typed** (2026-12-17). A machine
   could still give his names, the bots that write to him and the
   channels he set to every message, held together with what Slack's
