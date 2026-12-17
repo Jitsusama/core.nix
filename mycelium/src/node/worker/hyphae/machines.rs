@@ -456,7 +456,7 @@ pub(in super::super) async fn hung_then_beside<'by>(
 /// ask has from `began`, when its asking began. Each is told where
 /// the asker runs and answers by its own book of starts, and by its
 /// record of what the maker said this machine was given or reaches
-/// where the ask names no hold. A machine asked nothing
+/// where the ask names neither. A machine asked nothing
 /// ([`asked_nothing`]) isn't counted
 /// as asked: this machine's own link refused for it, since nothing
 /// proves its far end or the link is too old, or dropped before it
