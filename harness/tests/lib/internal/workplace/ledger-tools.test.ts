@@ -11,6 +11,7 @@ import {
 	relayedTool,
 	settledRelayTools,
 	settledRetrievalTools,
+	toldLedgerTools,
 } from "../../../../lib/internal/workplace/ledger-tools.ts";
 import { ledgerScope } from "../../../../lib/ledger/index.ts";
 
@@ -132,5 +133,30 @@ describe("the retrieval tools a machine's config adds", () => {
 				unread: "shape",
 			});
 		}
+	});
+});
+
+describe("what a machine tells the ledger", () => {
+	it("is each list its config names, read from the config it is handed", () => {
+		const told = toldLedgerTools(() =>
+			holding({ relayTools: [RELAY], retrievalTools: ["page_read"] }),
+		);
+		expect(told).toEqual({ relays: [RELAY], retrievals: ["page_read"] });
+	});
+
+	it("is nothing of a list that can't be read, and the other all the same", () => {
+		const told = toldLedgerTools(() =>
+			holding({ relayTools: "relay_run", retrievalTools: ["page_read"] }),
+		);
+		expect(told).toEqual({ relays: [], retrievals: ["page_read"] });
+	});
+
+	it("is nothing where the config didn't load", () => {
+		const told = toldLedgerTools(() => ({
+			ok: false,
+			path: "/home/someone/.config/pi/agentic-harness.pi/config.json",
+			error: "It isn't JSON.",
+		}));
+		expect(told).toEqual({ relays: [], retrievals: [] });
 	});
 });

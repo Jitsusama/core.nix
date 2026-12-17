@@ -20,17 +20,20 @@
  * Both are settled as the section's other keys are (`workplace.ts`):
  * each on its own, a key spelt another way refused rather than passed
  * over, and a section written beside `sections` told apart from none.
- * They are read from the home folder's own config (`own-config.ts`),
- * as the ledger is the machine's own. A list that can't be read names
+ * They are read from the config the session runs with, as the keys
+ * of the section that guard nothing are, so a machine that keeps its
+ * config home elsewhere tells them where it tells the rest. A list
+ * that can't be read names
  * nothing: the ledger then counts a relay as one call of itself and a
  * retrieval tool of the place as any other tool, as it does on a
  * machine that tells none, and loses no call it holds.
  */
 
-import { homedir } from "node:os";
-import type { ConfigLoadResult } from "../config/loader.ts";
+import {
+	type ConfigLoadResult,
+	loadPackageConfigSync,
+} from "../config/loader.ts";
 import { isRecord } from "../record.ts";
-import { ownConfig } from "./own-config.ts";
 import type { KeyRead, SettledKey } from "./workplace.ts";
 import { meant, settledOne } from "./workplace.ts";
 
@@ -144,11 +147,14 @@ interface LedgerTools {
 }
 
 /**
- * What the machine whose home is `home` tells the ledger, as its own
- * config settles it: a key untold or unread names nothing.
+ * What this machine tells the ledger, as the config `load` reads
+ * settles it, unless the session's own: a key untold or unread names
+ * nothing.
  */
-export function toldLedgerTools(home: string = homedir()): LedgerTools {
-	const loaded = ownConfig(home);
+export function toldLedgerTools(
+	load: () => ConfigLoadResult = loadPackageConfigSync,
+): LedgerTools {
+	const loaded = load();
 	return {
 		relays: settledRelayTools(loaded).value ?? [],
 		retrievals: settledRetrievalTools(loaded).value ?? [],
