@@ -99,6 +99,26 @@ function retold(
 const heldAside = (path: string) =>
 	git(path, "for-each-ref", "--format=%(refname)", "refs/carry/branches");
 
+/** git in the tree at `path`, each thing it is asked kept in `asks`. */
+function heardOf(path: string, asks: string[][]): ReturnType<typeof viewOf> {
+	const view = viewOf(path);
+	const heard = (git: Pick<typeof view, "run" | "fed">) => ({
+		run: (...args: string[]) => {
+			asks.push(args);
+			return git.run(...args);
+		},
+		fed: (lines: readonly string[], ...args: string[]) => {
+			asks.push(args);
+			return git.fed(lines, ...args);
+		},
+	});
+	return {
+		...view,
+		...heard(view),
+		within: (seconds) => heard(view.within(seconds)),
+	};
+}
+
 /** The first twelve of a commit, as a line says it. */
 const short = (commit: string | undefined) => commit?.slice(0, 12);
 
@@ -415,27 +435,8 @@ describe("the other local branches of a tree that arrives", () => {
 		const { origin, from } = await carriedWithBranches();
 		const here = await cloneAt(origin, join(folder(made, "here"), "app"));
 		const asks: string[][] = [];
-		const view = viewOf(here);
-		const heard = (git: Pick<typeof view, "run" | "fed">) => ({
-			run: (...args: string[]) => {
-				asks.push(args);
-				return git.run(...args);
-			},
-			fed: (lines: readonly string[], ...args: string[]) => {
-				asks.push(args);
-				return git.fed(lines, ...args);
-			},
-		});
 
-		const came = await branchesArrive(
-			{
-				...view,
-				...heard(view),
-				within: (seconds) => heard(view.within(seconds)),
-			},
-			treeIn(from),
-			from,
-		);
+		const came = await branchesArrive(heardOf(here, asks), treeIn(from), from);
 
 		expect(came.branches).toBe(
 			"Its other local branches: 4 made here, 1 here already.",
@@ -449,6 +450,26 @@ describe("the other local branches of a tree that arrives", () => {
 			"unbundle",
 			join(from, treeIn(from).others?.bundle ?? "-"),
 		]);
+		expect(await heldAside(here), "and no name is left aside").toBe("");
+	});
+
+	it("fetches from their bundle in a tree that keeps only part of its repository, which rightly lacks files its commits name", async () => {
+		const { origin, from, tips } = await carriedWithBranches();
+		const here = await cloneAt(origin, join(folder(made, "here"), "app"));
+		await git(here, "config", "remote.origin.promisor", "true");
+		const asks: string[][] = [];
+
+		const came = await branchesArrive(heardOf(here, asks), treeIn(from), from);
+
+		expect(came.branches).toBe(
+			"Its other local branches: 4 made here, 1 here already.",
+		);
+		expect(await git(here, "rev-parse", "refs/heads/stacked")).toBe(
+			tips.stacked,
+		);
+		const verbs = asks.map(([verb]) => verb);
+		expect(verbs).toContain("fetch");
+		expect(verbs, "nothing is unpacked there").not.toContain("bundle");
 	});
 
 	it("comes on without their bundle where it never crosses, its arrival whole", async () => {
