@@ -2609,13 +2609,14 @@ A lane that names no machine, no folder and no zone, answered on
 its asker's machine, begins in its asker's hold's folder, but for
 one from a hold whose own tree its start cut. That hold stands
 where its launcher began it, which is no folder of its work: its
-session works in the tree. So its lane begins on that machine in a
-tree cut for it of what its asker's tree is cut of, the zone or the
-repository the node keeps with its holds, as a lane naming that
-zone there does, in the agent fence and by a name its start makes.
-It begins in its asker's hold's folder where the machine declares
-no way to cut a tree of that, and where a lane begun there is
-strict, which no machine begins in a tree it cuts.
+session works in the tree. So such a lane begins on that machine
+in a tree cut for it of what its asker's tree is cut of: the zone,
+or the repository the node keeps with its holds. It begins as a
+lane naming that zone there does, in the agent fence and by a name
+its start makes. Such a lane begins in its asker's hold's folder
+all the same where the machine declares no way to cut a tree of
+that zone or repository, and where a lane begun there is strict:
+no machine begins a strict lane in a tree it cuts.
 
 Where its `folder` spells a repository as a tree's record does,
 `<host>:<owner>/<repo>`, as `example.com:owner/skiff`, or

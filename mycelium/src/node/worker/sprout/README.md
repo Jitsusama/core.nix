@@ -61,8 +61,9 @@ What `../sprout.rs` keeps apart from itself for its length:
   machine, as every other lane does, and as one does whose machine
   chosen declares no way to cut a tree of that repository. There,
   one from a hold whose own tree its start cut begins in a tree cut
-  of the same, where the machine declares a way and the lane is not
-  strict, and every other in its asker's hold's folder.
+  of what its asker's tree is cut of, where the machine declares a
+  way and the lane is not strict, and every other in its asker's
+  hold's folder.
 - `repository.rs`: a lane sprouted in a tree cut of another
   repository, named as `<host>:<owner>/<repo>`: on this machine,
   where its folder spells one and its asker's tree holds nothing so
