@@ -90,6 +90,15 @@ fn booked_at_another_place(connection: Connection) -> Connection {
     }
 }
 
+/// A connection as [`booked_by_a_make`] makes one, whose dial names
+/// no way past its node.
+fn booked_over_no_way(connection: Connection) -> Connection {
+    Connection {
+        way: None,
+        ..booked_by_a_make(connection)
+    }
+}
+
 /// The line `from` swears, under the key the holder of [`SECRET`]
 /// said it, of its session `session` on `quest` carried to `to`.
 fn sworn(from: &str, to: &str, quest: &str, session: &str) -> Value {
@@ -300,6 +309,32 @@ async fn a_worker_made_again_under_a_name_is_said_another_key() {
             key_over(secret.trim(), "sand-box-1", ANOTHER_WAY),
         ],
         "each make of the name is said a key of the name and its own way"
+    );
+}
+
+// A key is of the way a make booked its worker over, so a dial
+// that booked a name and names no way has nothing to make one of:
+// a key of the name alone is the one every make of that name
+// would hold. Its worker is said none, and the log says so once.
+#[tokio::test(start_paused = true)]
+async fn a_worker_whose_dial_names_no_way_is_said_no_key_which_the_log_says_once() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let skiff = Memory::default();
+    let wayless = (booked_over_no_way as Shaped, true);
+    let (_end, mut lines, _writing) =
+        skiff_linking_as(&skiff, (dir.path(), false), MADE, wayless).await;
+    let heard = through_keeps(&mut lines, 3).await;
+    assert!(
+        !said_of_sworn(&heard),
+        "a worker whose dial names no way is said no key: {heard:?}"
+    );
+    assert_eq!(
+        crate::lines::said_holding("is said no key to swear its carries by"),
+        [
+            "sand-box-1 is said no key to swear its carries by, since skiff's dial of it \
+          names no way its make booked it over; said once while this link stands"
+        ],
+        "the log says why once, however many minutes the link stands"
     );
 }
 
