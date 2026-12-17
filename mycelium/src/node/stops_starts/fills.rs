@@ -35,7 +35,8 @@ use serde::Serialize;
 use tokio::time::Instant;
 
 use super::super::Shared;
-use super::armed::{self, ARMED};
+use super::acts::Acting;
+use super::armed::{self, ARMED, May};
 use super::empties::{last_words, program_of};
 use super::keep_as;
 use crate::store::Store;
@@ -56,6 +57,29 @@ pub(super) const LINKED_WITHIN: Duration = Duration::from_secs(10 * 60);
 
 /// How often the store is asked whether the machine linked.
 const LINK_READ_EVERY: Duration = Duration::from_secs(1);
+
+/// How long after a filling of a machine ended, however it ended,
+/// before that machine is filled again.
+pub(super) const FILLED_AGAIN_AFTER: Duration = Duration::from_secs(2 * 60);
+
+/// Stands in for what an armed node keeps of its fillings between
+/// its looks: nothing yet, since only a start it asked fills.
+#[derive(Debug, Default, Clone)]
+pub(super) struct Fills;
+
+impl Fills {
+    /// Stands in for laying the machines a look names to fill.
+    pub(super) fn named(&self, _names: Option<Vec<String>>) {}
+
+    /// Stands in for what the log is told of a file not taken.
+    pub(super) fn untaken(&self, _why: Option<String>) -> Option<String> {
+        None
+    }
+}
+
+/// Stands in for the one turn a node's fillings take.
+#[derive(Debug)]
+pub(super) struct Turn;
 
 /// What the file at [`FILLS_AT`] says.
 #[derive(Debug, PartialEq, Eq)]
@@ -164,6 +188,27 @@ async fn run(program: &Path, machine: &str) -> Result<(), (Option<i32>, String)>
 }
 
 impl<S: Store> Shared<S> {
+    /// Stands in for the machines a look names to fill: none yet.
+    pub(super) async fn to_fill(&self, _may: &May) -> Vec<String> {
+        Vec::new()
+    }
+
+    /// Stands in for the machines whose link's let-in is due a
+    /// filling: none yet, as before.
+    pub(super) fn due_to_fill(&self, _fills: &Fills, _now: Instant) -> Option<(Turn, Vec<String>)> {
+        None
+    }
+
+    /// Stands in for the filling of each machine due: nothing yet.
+    pub(super) async fn fills_each(
+        &self,
+        _with: Filling,
+        _due: Vec<String>,
+        _held: (Acting, Turn),
+        _folder: &Path,
+    ) {
+    }
+
     /// Fills `machine`, which this node asked started at `since`, in
     /// milliseconds since the epoch, by what root's file says now
     /// ([`Self::fills_by`]), its line kept in `folder`.
