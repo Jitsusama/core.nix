@@ -46,11 +46,7 @@ async fn orders(socket: &Path, more: Value) {
 /// HARBOR's session refuses its carry, as the harness writes it: whole,
 /// beside its name, and renamed into place.
 pub(super) fn refuses(places: &Path) {
-    let host = rustix::system::uname()
-        .nodename()
-        .to_string_lossy()
-        .into_owned();
-    let handover = through::handover(&places.join("scratch"), "QEST-20261115-HARBOR", &host);
+    let handover = through::handover(&places.join("scratch"), "QEST-20261115-HARBOR", "skiff");
     fs::create_dir_all(&handover).expect("its handover");
     let refusal = json!({"session": "s-harbour", "why": "it holds a lease",
                          "at": jiff::Timestamp::now().to_string()});

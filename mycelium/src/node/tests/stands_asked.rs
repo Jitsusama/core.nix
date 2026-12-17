@@ -340,7 +340,7 @@ async fn one_that_left_is_carried_only_where_its_start_was_marked() {
     skiff.carries = dir.path().join("carries.jsonl");
     let scratch = dir.path().join("scratch");
     skiff.scratch = Some(scratch.clone());
-    let handover = through::handover(&scratch, QUEST, &skiff.hostname);
+    let handover = through::handover(&scratch, QUEST, &skiff.machine);
     fs::create_dir_all(&handover).expect("the handover");
     let ordered = jiff::Timestamp::now() - jiff::SignedDuration::from_mins(10);
     for carried in ["0e61", "0e62"] {

@@ -119,7 +119,7 @@ pub(super) fn said_to(skiff: &Shared<Memory>, address: &str) -> Vec<Message> {
 /// it left one.
 pub(super) fn word_left(skiff: &Shared<Memory>, session: &str) -> Option<Value> {
     let scratch = skiff.scratch.as_ref().expect("it shares a scratch");
-    let handover = through::handover(scratch, QUEST, &skiff.hostname);
+    let handover = through::handover(scratch, QUEST, &skiff.machine);
     let word = fs::read(handover.join(format!("{session}.carry-failed.json"))).ok()?;
     Some(serde_json::from_slice(&word).expect("the word is JSON"))
 }
@@ -197,7 +197,7 @@ async fn a_session_whose_own_carry_fails_at_its_push_runs_here_again_and_is_aske
     );
     let scratch = skiff.scratch.clone().expect("it shares a scratch");
     let done =
-        fs::read(through::handover(&scratch, QUEST, &skiff.hostname).join("s-harbour.done.json"))
+        fs::read(through::handover(&scratch, QUEST, &skiff.machine).join("s-harbour.done.json"))
             .expect("its done file stands");
     let done: Value = serde_json::from_slice(&done).expect("a done file");
     assert!(
@@ -703,7 +703,7 @@ fn rests(
     (left, started): (Option<jiff::Timestamp>, bool),
 ) {
     let scratch = skiff.scratch.as_ref().expect("it shares a scratch");
-    let handover = through::handover(scratch, QUEST, &skiff.hostname);
+    let handover = through::handover(scratch, QUEST, &skiff.machine);
     if let Some((at, failed)) = carry {
         let line = json!({"at": at.to_string(), "by": "WCJQSG", "session": rested,
                           "address": rested, "quest": QUEST, "from": "skiff",
@@ -744,7 +744,7 @@ fn newest_began(skiff: &Shared<Memory>) -> jiff::Timestamp {
 /// its done file written afresh, saying now.
 fn left_again(skiff: &Shared<Memory>) {
     let scratch = skiff.scratch.as_ref().expect("it shares a scratch");
-    let handover = through::handover(scratch, QUEST, &skiff.hostname);
+    let handover = through::handover(scratch, QUEST, &skiff.machine);
     let done = json!({"session": "s-harbour", "at": jiff::Timestamp::now().to_string()});
     fs::write(handover.join("s-harbour.done.json"), done.to_string()).expect("it left");
 }
@@ -841,7 +841,7 @@ async fn a_session_started_from_as_the_node_waits_is_started_by_nobody_and_its_w
     word_seen(&skiff, &mut failing).await;
     // A start is made from its done file, and its join ends.
     let scratch = skiff.scratch.clone().expect("it shares a scratch");
-    let handover = through::handover(&scratch, QUEST, &skiff.hostname);
+    let handover = through::handover(&scratch, QUEST, &skiff.machine);
     fs::write(handover.join("s-harbour.started"), "s-harbour\n").expect("its start is marked");
     fs::remove_file(dir.path().join("held").join("5e551011.json")).expect("its hold goes");
     drop(join);
@@ -1148,7 +1148,7 @@ async fn a_session_whose_word_is_taken_away_as_the_node_waits_is_started_by_nobo
     word_seen(&skiff, &mut failing).await;
     // A carry of all that rests gathers, and the join ends.
     let scratch = skiff.scratch.clone().expect("it shares a scratch");
-    let handover = through::handover(&scratch, QUEST, &skiff.hostname);
+    let handover = through::handover(&scratch, QUEST, &skiff.machine);
     fs::remove_file(handover.join("s-harbour.carry-failed.json")).expect("its word goes");
     fs::remove_file(dir.path().join("held").join("5e551011.json")).expect("its hold goes");
     drop(join);
@@ -1243,7 +1243,7 @@ async fn a_record_of_carries_that_cant_be_read_is_told_as_that_and_starts_nothin
 /// where another holds it.
 pub(super) fn holds_done(skiff: &Shared<Memory>, session: &str) -> Option<fs::File> {
     let scratch = skiff.scratch.as_ref().expect("it shares a scratch");
-    let handover = through::handover(scratch, QUEST, &skiff.hostname);
+    let handover = through::handover(scratch, QUEST, &skiff.machine);
     through::held(&handover, session, through::HELD_ASKED).expect("its hold is asked")
 }
 
@@ -1290,7 +1290,7 @@ async fn a_session_whose_done_file_a_carry_takes_hold_of_as_the_node_waits_is_st
     let (skiff, session, began) = carried_on(dir.path(), "WCJQSG");
     let join = joined(dir.path(), "5e551011");
     let scratch = skiff.scratch.clone().expect("it shares a scratch");
-    let handover = through::handover(&scratch, QUEST, &skiff.hostname);
+    let handover = through::handover(&scratch, QUEST, &skiff.machine);
     fs::create_dir(handover.join(".s-harbour.carry-held")).expect("a folder at the hold's name");
     let failing = carry_fails(&skiff, (&session, began), "WCJQSG", ("share", "it failed"));
     tokio::pin!(failing);
@@ -1332,7 +1332,7 @@ async fn a_session_brought_back_has_its_done_file_kept_from_a_carry_as_its_log_o
         "it is started here again: {given:?}"
     );
     let scratch = skiff.scratch.clone().expect("it shares a scratch");
-    let handover = through::handover(&scratch, QUEST, &skiff.hostname);
+    let handover = through::handover(&scratch, QUEST, &skiff.machine);
     assert_eq!(
         through::unstarted_in(&handover),
         Vec::<String>::new(),
@@ -1429,7 +1429,7 @@ async fn a_session_its_own_holder_takes_back_has_its_done_file_kept_from_a_later
         .await
         .expect("it ends once the session runs here again");
     let scratch = skiff.scratch.clone().expect("it shares a scratch");
-    let handover = through::handover(&scratch, QUEST, &skiff.hostname);
+    let handover = through::handover(&scratch, QUEST, &skiff.machine);
     assert!(
         handover.join("s-harbour.done.json").exists(),
         "its done file stands"
@@ -1460,7 +1460,7 @@ async fn a_done_file_written_afresh_as_its_session_is_taken_back_stays_a_carrys(
         .await
         .expect("it ends once the session runs here again");
     let scratch = skiff.scratch.clone().expect("it shares a scratch");
-    let handover = through::handover(&scratch, QUEST, &skiff.hostname);
+    let handover = through::handover(&scratch, QUEST, &skiff.machine);
     assert_eq!(
         through::unstarted_in(&handover),
         ["s-harbour"],
@@ -1484,7 +1484,7 @@ async fn a_done_file_started_from_before_the_node_holds_it_has_no_word_left() {
                          "said": jiff::Timestamp::now().to_string()});
     ordered::keep(&skiff.carries, &failure).expect("its failure is kept");
     let scratch = skiff.scratch.clone().expect("it shares a scratch");
-    let handover = through::handover(&scratch, QUEST, &skiff.hostname);
+    let handover = through::handover(&scratch, QUEST, &skiff.machine);
     let carries = kept::read(&skiff.carries, jiff::Timestamp::MIN).expect("they read");
     let nowhere = HashMap::new();
     let judged = |skiff: &Shared<Memory>| {
@@ -1514,7 +1514,7 @@ async fn a_session_whose_done_file_cant_be_held_is_brought_back_as_before_any_wa
     let dir = tempfile::tempdir().expect("a temporary folder");
     let (skiff, session, began) = carried_on(dir.path(), "WCJQSG");
     let scratch = skiff.scratch.clone().expect("it shares a scratch");
-    let handover = through::handover(&scratch, QUEST, &skiff.hostname);
+    let handover = through::handover(&scratch, QUEST, &skiff.machine);
     fs::create_dir(handover.join(".s-harbour.carry-held")).expect("a folder at the hold's name");
     let failing = carry_fails(&skiff, (&session, began), "WCJQSG", ("push", "it failed"));
     let (given, _let_go) = given_and_held(dir.path(), Box::pin(failing)).await;
@@ -1888,7 +1888,7 @@ async fn a_look_tells_nobody_of_a_failed_carry_told_of_or_kept_before_why_or_sti
         "one this run keeps failed and still waits on is told of by no look"
     );
     let scratch = skiff.scratch.clone().expect("it shares a scratch");
-    let handover = through::handover(&scratch, QUEST, &skiff.hostname);
+    let handover = through::handover(&scratch, QUEST, &skiff.machine);
     fs::remove_file(handover.join("s-harbour.carry-failed.json")).expect("its word goes");
     fs::remove_file(dir.path().join("held").join("5e551011.json")).expect("its hold goes");
     drop(join);
@@ -2261,7 +2261,7 @@ async fn a_session_started_from_since_the_stop_is_brought_back_by_no_look() {
     let (mut skiff, _session, began) = carried_on(dir.path(), "node@skiff");
     orchestrated(&mut skiff, dir.path());
     let scratch = skiff.scratch.clone().expect("it shares a scratch");
-    let handover = through::handover(&scratch, QUEST, &skiff.hostname);
+    let handover = through::handover(&scratch, QUEST, &skiff.machine);
     fs::write(handover.join("s-harbour.started"), "s-harbour\n").expect("its start is marked");
     failed_and_stopped(&skiff, began, Some("it failed"));
     skiff.settle_carries();
@@ -2324,7 +2324,7 @@ async fn a_look_that_finds_nothing_to_do_here_says_the_session_may_rest_closed()
     let (mut skiff, _session, began) = carried_on(dir.path(), "node@skiff");
     orchestrated(&mut skiff, dir.path());
     let scratch = skiff.scratch.clone().expect("it shares a scratch");
-    let handover = through::handover(&scratch, QUEST, &skiff.hostname);
+    let handover = through::handover(&scratch, QUEST, &skiff.machine);
     fs::remove_file(handover.join("s-harbour.done.json")).expect("it never left");
     let said = failed_and_stopped(&skiff, began, Some("it failed"));
     skiff.settle_carries();
@@ -3200,7 +3200,7 @@ fn locks_listed(procs: &Path, locks: &str, programs: &[(u32, &str)]) {
 /// two numbers and its inode.
 fn hold_stands(skiff: &Shared<Memory>) -> (u32, u32, u64) {
     let scratch = skiff.scratch.as_ref().expect("it shares a scratch");
-    let handover = through::handover(scratch, QUEST, &skiff.hostname);
+    let handover = through::handover(scratch, QUEST, &skiff.machine);
     // Read as the system types a device, which isn't one width on
     // every system these build on.
     let hold = rustix::fs::stat(handover.join(".s-harbour.carry-held")).expect("the hold's file");
@@ -3304,7 +3304,7 @@ async fn a_done_file_another_program_takes_hold_of_as_the_node_waits_is_started_
     let procs = processes_in(&mut skiff, dir.path());
     let join = joined(dir.path(), "5e551011");
     let scratch = skiff.scratch.clone().expect("it shares a scratch");
-    let handover = through::handover(&scratch, QUEST, &skiff.hostname);
+    let handover = through::handover(&scratch, QUEST, &skiff.machine);
     fs::create_dir(handover.join(".s-harbour.carry-held")).expect("a folder at the hold's name");
     let failing = carry_fails(&skiff, (&session, began), "WCJQSG", ("share", "it failed"));
     let mut failing = Box::pin(failing);

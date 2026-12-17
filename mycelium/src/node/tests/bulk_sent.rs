@@ -231,24 +231,14 @@ fn ask(name: &str, to: &str) -> Value {
     json!({name: {"quest": QUEST, "session": SESSION, "to": to}})
 }
 
-/// The name this machine's sessions hand over under: its hostname,
-/// up to its first dot, whatever its node is named in a case.
-fn host() -> String {
-    let host = rustix::system::uname()
-        .nodename()
-        .to_string_lossy()
-        .into_owned();
-    through::short_host(&host).to_owned()
-}
-
 /// Has skiff hold a part of 300 bytes of the cases' session under
 /// `dir`, the done file that names it, and the mark of its carry as
 /// going to tern.
 fn carried_to_tern(dir: &Path) {
     let part = vec![7_u8; 300];
     let scratch = dir.join("scratch").join(QUEST);
-    let handover = scratch.join("handover").join(host());
-    let bulk = scratch.join("bulk").join(host());
+    let handover = scratch.join("handover").join("skiff");
+    let bulk = scratch.join("bulk").join("skiff");
     fs::create_dir_all(&handover).expect("the handover is made");
     fs::create_dir_all(&bulk).expect("the parts' folder is made");
     fs::write(bulk.join(format!("{SESSION}.scratch.1.tar")), &part).expect("the part");
@@ -325,7 +315,7 @@ async fn a_node_refuses_in_words_a_send_out_of_shape_unmarked_or_of_nothing_it_s
     }
     assert_eq!(
         answers(&socket, ask("BulkSend", "osprey")).await,
-        json!({"Err": unsent::not_going(&host(), SESSION, "osprey")}),
+        json!({"Err": unsent::not_going("skiff", SESSION, "osprey")}),
         "a send to a machine its carry isn't marked as going to is taken"
     );
 

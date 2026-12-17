@@ -185,7 +185,7 @@ async fn a_session_that_left_for_another_machine_is_no_end() {
     skiff.carries = dir.path().join("carries.jsonl");
     let scratch = dir.path().join("scratch");
     skiff.scratch = Some(scratch.clone());
-    let handover = through::handover(&scratch, QUEST, &skiff.hostname);
+    let handover = through::handover(&scratch, QUEST, &skiff.machine);
     fs::create_dir_all(&handover).expect("the handover");
     let ordered = jiff::Timestamp::now() - jiff::SignedDuration::from_mins(10);
     for carried in ["0e61", "0e62"] {
@@ -516,7 +516,7 @@ async fn a_leaving_a_look_saw_outlives_what_said_it_until_the_hold_ends() {
     // It leaves half an hour ago, an hour and a half after its
     // carry was ordered: it writes its done file, and its presence
     // goes.
-    let handover = through::handover(&scratch, QUEST, &skiff.hostname);
+    let handover = through::handover(&scratch, QUEST, &skiff.machine);
     fs::create_dir_all(&handover).expect("the handover");
     let left = jiff::Timestamp::now() - jiff::SignedDuration::from_mins(30);
     let done = json!({"session": "0e7c", "at": left.to_string()});
@@ -566,7 +566,7 @@ async fn a_leaving_is_found_under_the_quest_a_session_last_named_here() {
 
     // It leaves half an hour ago with no carry ordered here: it
     // writes its done file, and its presence goes.
-    let handover = through::handover(&scratch, QUEST, &skiff.hostname);
+    let handover = through::handover(&scratch, QUEST, &skiff.machine);
     fs::create_dir_all(&handover).expect("the handover");
     let left = jiff::Timestamp::now() - jiff::SignedDuration::from_mins(30);
     let done = json!({"session": "0e86", "at": left.to_string()});
@@ -855,7 +855,7 @@ async fn an_end_says_no_leaving_where_a_look_left_a_done_file_or_a_mark_unread()
 
     // Their processes go, and what stands at the name of one's done
     // file and of the other's start's mark is a folder.
-    let handover = through::handover(&scratch, QUEST, &skiff.hostname);
+    let handover = through::handover(&scratch, QUEST, &skiff.machine);
     fs::create_dir_all(handover.join("0e88.done.json")).expect("a folder there");
     fs::create_dir_all(handover.join("0e8d.started")).expect("a folder there");
     for gone in ["0e88", "0e8d"] {
@@ -1348,7 +1348,7 @@ async fn a_done_file_alone_and_a_carry_after_one_refused_each_say_it_left() {
     skiff.carries = dir.path().join("carries.jsonl");
     let scratch = dir.path().join("scratch");
     skiff.scratch = Some(scratch.clone());
-    let handover = through::handover(&scratch, QUEST, &skiff.hostname);
+    let handover = through::handover(&scratch, QUEST, &skiff.machine);
     fs::create_dir_all(&handover).expect("the handover");
     let done = json!({"session": "0e68"});
     fs::write(handover.join("0e68.done.json"), done.to_string()).expect("done");
@@ -1589,7 +1589,7 @@ async fn a_done_file_is_looked_for_under_the_quest_a_standing_presence_named_bef
     skiff.carries = dir.path().join("carries.jsonl");
     let scratch = dir.path().join("scratch");
     skiff.scratch = Some(scratch.clone());
-    let handover = through::handover(&scratch, QUEST, &skiff.hostname);
+    let handover = through::handover(&scratch, QUEST, &skiff.machine);
     fs::create_dir_all(&handover).expect("the handover");
     looked_through(&skiff, 60, 24);
     runs_here(&store, "0e99", &json!({"quest": QUEST}));
@@ -1623,7 +1623,7 @@ async fn an_end_of_a_watched_session_that_names_a_quest_says_its_leaving_was_wat
     skiff.carries = dir.path().join("carries.jsonl");
     let scratch = scratch_in(dir.path());
     skiff.scratch = Some(scratch.clone());
-    let handover = through::handover(&scratch, QUEST, &skiff.hostname);
+    let handover = through::handover(&scratch, QUEST, &skiff.machine);
     fs::create_dir_all(&handover).expect("the handover");
     let done = json!({"session": "0e9b", "at": jiff::Timestamp::now().to_string()});
     fs::write(handover.join("0e9b.done.json"), done.to_string()).expect("another's done file");

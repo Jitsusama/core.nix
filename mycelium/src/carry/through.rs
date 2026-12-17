@@ -3335,6 +3335,7 @@ fn untaken(answer: Reply) -> Result<(), Untaken> {
 #[cfg(test)]
 mod tests {
     mod bulk_asked;
+    mod filed_under;
     mod looks;
     mod unanswered;
     use std::collections::BTreeSet;

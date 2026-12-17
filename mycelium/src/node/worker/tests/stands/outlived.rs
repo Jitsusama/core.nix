@@ -415,7 +415,7 @@ const QUEST: &str = "QEST-20261106-KP0L6A";
 fn handing(machine: &mut Shared<Memory>, dir: &Path) -> std::path::PathBuf {
     let scratch = dir.join("scratch");
     machine.scratch = Some(scratch.clone());
-    through::handover(&scratch, QUEST, &machine.hostname)
+    through::handover(&scratch, QUEST, &machine.machine)
 }
 
 /// Lays in `handover` the done file `session` writes as it leaves
@@ -431,7 +431,7 @@ fn done(handover: &Path, session: &str, ago: jiff::SignedDuration) {
 /// the handover of the quest that carry names, under `dir`.
 fn refuses(machine: &Shared<Memory>, dir: &Path, session: &str) {
     let scratch = dir.join("scratch");
-    let handover = through::handover(&scratch, "QEST-20261115-HARBOR", &machine.hostname);
+    let handover = through::handover(&scratch, "QEST-20261115-HARBOR", &machine.machine);
     fs::create_dir_all(&handover).expect("the handover");
     let refusal = json!({"session": session, "why": "it holds a lease",
                          "at": jiff::Timestamp::now().to_string()});
@@ -779,7 +779,7 @@ async fn a_session_that_left_later_than_the_leaving_kept_of_it_left_by_the_later
     let (mut machine, file) = worker_machine_keeping(dir.path(), Some(P4242), &[]);
     handing(&mut machine, dir.path());
     let scratch = dir.path().join("scratch");
-    let handover = through::handover(&scratch, "QEST-20261115-HARBOR", &machine.hostname);
+    let handover = through::handover(&scratch, "QEST-20261115-HARBOR", &machine.machine);
     let holdings = Holdings::default();
     let present = connects(&machine, &holdings, Some(500));
     present.be(said(&id, mins(180), "idle")).expect("present");
@@ -845,7 +845,7 @@ async fn a_session_that_refused_and_spoke_past_its_done_file_is_ended_by_its_hol
     let (mut machine, file) = worker_machine_keeping(dir.path(), Some(P4242), &[]);
     handing(&mut machine, dir.path());
     let scratch = dir.path().join("scratch");
-    let handover = through::handover(&scratch, "QEST-20261115-HARBOR", &machine.hostname);
+    let handover = through::handover(&scratch, "QEST-20261115-HARBOR", &machine.machine);
     let holdings = Holdings::default();
     let present = connects(&machine, &holdings, Some(500));
     present.be(said(&id, mins(180), "idle")).expect("present");
