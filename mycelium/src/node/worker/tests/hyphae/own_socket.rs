@@ -1,9 +1,12 @@
 //! A hypha its node's index doesn't hold, asked for at the node's own
-//! socket, which a session asks where its machine's node serves no
-//! worker socket. Who is answered from the node's own store alone,
-//! whatever machine a link of the node reaches: an agent in the
-//! strict fence, a process no session claims or no hold holds, the
-//! end of a link, and any asker of a node that hangs from a machine.
+//! socket: where a machine's node serves no worker socket, a laptop's
+//! among them, a session in a hold there asks the node's own socket,
+//! and the realm bounds a read there as it does at a worker's. So for
+//! a session in a hold the node proves, in a fence looser than the
+//! strict one, a node that hangs from none asks the machines a link
+//! of its reaches, by the round a worker socket's reader has asked
+//! and under its bounds, and says whose copy it read. Any other asker
+//! is answered as the node always answered, from its own store alone.
 
 use std::fs;
 
@@ -12,10 +15,10 @@ use tokio::task::JoinHandle;
 
 use super::super::super::super::Shared;
 use super::super::beside::{a_machine, carry};
-use super::super::far::{LATER, SKIFF, dialled, heard};
+use super::super::far::{LATER, SKIFF, dialled, heard, read_of};
 use super::super::presence;
-use super::any_machine::declares;
-use super::held_none::Link;
+use super::any_machine::{alone, declares};
+use super::held_none::{Link, NOR_LATELY, answers, none_of, record};
 use crate::declared::Declared;
 use crate::node::tests::P4242;
 use crate::store::memory::Memory;
@@ -91,10 +94,48 @@ async fn unasked(tern: &mut Link, asking: JoinHandle<Value>) -> Value {
     told.expect("the asker's run")
 }
 
-// What stays as it is when a round is asked at this socket: one is
-// asked for a session in a hold and for no other asker, and never by
-// a node that hangs from a machine, which a worker socket's reader
-// has asked first.
+// Joel's word, that anything on one realm should have access to the
+// same information. A node that serves no worker socket, as a
+// laptop's serves none, answered its sessions from its own store
+// alone, so a session there read nothing of a hypha only a worker
+// held.
+#[tokio::test]
+async fn a_session_in_a_hold_reads_at_its_nodes_own_socket_a_hypha_a_machine_it_links_holds() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (skiff, mut tern) = a_machine_asked_at_its_own(dir.path(), Some("fence")).await;
+    let mut read = asking_its_own(&skiff, LATER, None);
+    answers(&mut tern, &mut read, record(LATER)).await;
+    assert_eq!(
+        read.await.expect("the asker's run"),
+        read_of("tern", &record(LATER)),
+        "tern is asked for {LATER}, and the session reads the record as tern answered it"
+    );
+}
+
+// KP0L6A's bound on a round: an id no machine asked held is not asked
+// round again inside a minute, at whichever socket it is asked for.
+#[tokio::test]
+async fn a_round_that_found_none_is_asked_of_none_again_for_a_minute_at_the_own_socket_too() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (skiff, mut tern) = a_machine_asked_at_its_own(dir.path(), Some("fence")).await;
+    let mut read = asking_its_own(&skiff, LATER, None);
+    answers(&mut tern, &mut read, json!({"Err": none_of("tern", LATER)})).await;
+    let none = "; nor did any machine beside it that a link here proves answer for it: 1 asked";
+    assert_eq!(
+        read.await.expect("the asker's run"),
+        alone(LATER, none),
+        "tern was asked, and held none"
+    );
+    assert_eq!(
+        unasked(&mut tern, asking_its_own(&skiff, LATER, None)).await,
+        alone(LATER, NOR_LATELY),
+        "tern is not asked again inside the minute, and the refusal says when it will be"
+    );
+}
+
+// What stays as it was: a round is asked for a session in a hold and
+// for no other asker, and never by a node that hangs from a machine,
+// which a worker socket's reader has asked first.
 #[tokio::test]
 async fn an_asker_that_is_no_session_in_a_hold_is_answered_by_its_nodes_own_store_alone() {
     for unlike in [

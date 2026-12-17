@@ -625,13 +625,10 @@ mod tests {
                 "and a node that took longer still is said to have had that long"
             );
         }
-        // Every other read is answered by the node asked alone:
+        // A read of the index is answered by the node asked alone:
         // what the step each is made in hands back, and for a
         // machine's list, which is made in none, what it asks.
-        let (_, _, machines) =
-            one(Through::Node(socket), "QEST-A", Some("README.md")).expect("a machine's ask");
         for (read, within) in [
-            ("a machine's read of one hypha", machines),
             (
                 "the wait for a machine's index",
                 waits(Through::Node(socket), false),
@@ -666,5 +663,24 @@ mod tests {
             format!("the node at {} didn't answer within 50ms", silent.display()),
             "named by the wait it was handed"
         );
+    }
+
+    // The Socket, Hyphae: a machine's node asks the machines a link
+    // of its reaches for a hypha its index doesn't hold, for a
+    // session in a hold there, and waits on them as a worker's node
+    // does. The command gave a machine's node thirty seconds, so a
+    // laptop's read of a hypha only a worker holds would give up
+    // while its node still asked.
+    #[test]
+    fn a_read_of_one_hypha_at_a_machines_own_socket_waits_out_what_its_node_waits_on_others() {
+        let socket = Path::new("node.sock");
+        // A look at its own store, a turn to ask, and the answer.
+        let node = Duration::from_secs(5 + 10 + 90);
+        for document in [None, Some("README.md")] {
+            let (at, ask, far) = one(Through::Node(socket), "QEST-A", document).expect("an ask");
+            assert_eq!(at, socket, "asked at the machine's own socket");
+            assert_eq!(ask["Hypha"]["quest"], json!("QEST-A"), "{ask}");
+            assert!(far > node, "longer than its node may take: {far:?}");
+        }
     }
 }
