@@ -98,6 +98,15 @@ export interface Handover {
 	readonly title?: string;
 	/** Its file, beside the done file; absent for trees no session held. */
 	readonly sessionFile?: string;
+	/**
+	 * The whole log its file was rolled from, beside the done file,
+	 * with its bytes and their sum (log-rolled.ts); absent from older
+	 * harnesses and where its file is the whole log. It follows the
+	 * session and nothing waits for it. It is not judged with the rest,
+	 * so one that doesn't hold up never turns the done file away: read
+	 * it through log-rolled.ts's `parentNamedIn`.
+	 */
+	readonly sessionParent?: unknown;
 	/** Each tree it held. */
 	readonly trees: readonly HandedTree[];
 	/** The fence its commands ran under, which it arrives under; absent from older harnesses. */

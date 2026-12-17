@@ -6,17 +6,20 @@
  */
 
 import {
+	copyFileSync,
 	createReadStream,
 	createWriteStream,
 	mkdirSync,
 	mkdtempSync,
+	rmSync,
 } from "node:fs";
 import { basename, join } from "node:path";
 import { pipeline } from "node:stream/promises";
 import { createGunzip } from "node:zlib";
 import { tidyTree } from "../files/remove-tree.ts";
-import { placeTakenOver } from "../quest/reopening/carried.ts";
+import { placeTakenOver, sessionFolderOf } from "../quest/reopening/carried.ts";
 import { LARGEST_UNZIPPED, ZIPPED } from "./log-copy.ts";
+import { namesParentAt, parentPlaceOf } from "./parent-laid.ts";
 
 /** Where a session is placed, and how far its file may unzip. */
 export interface Placing {
@@ -40,6 +43,13 @@ export interface Placing {
  * rename that puts it there: what stands there is written over, so a
  * caller keeps it then where it must, and where it throws nothing is
  * placed.
+ *
+ * A file `rolled`, one whose done file names the whole log it was
+ * rolled from, is placed from a copy in the scratch's tmp/ too,
+ * gzipped or not: the record of its roll is written there to name
+ * where that log is laid beside it here, and one that stood there
+ * from an earlier stay is taken away first, or nothing is placed
+ * (parent-laid.ts).
  */
 export async function placeSession(
 	id: string,
@@ -47,21 +57,34 @@ export async function placeSession(
 	cwd: string,
 	placing: Placing,
 	before?: (path: string, coming: string) => void,
+	rolled = false,
 ): Promise<string | undefined> {
-	if (!file.endsWith(ZIPPED)) {
+	const zipped = file.endsWith(ZIPPED);
+	if (!zipped && !rolled) {
 		return placeTakenOver(id, file, cwd, placing.sessions, before);
 	}
 	const tmp = join(placing.scratch, "tmp");
 	mkdirSync(tmp, { recursive: true });
 	const unzipping = mkdtempSync(join(tmp, "arriving-"));
 	try {
-		const plain = join(unzipping, basename(file).slice(0, -ZIPPED.length));
-		await pipeline(
-			createReadStream(file),
-			createGunzip(),
-			atMost(placing.largestUnzipped ?? LARGEST_UNZIPPED),
-			createWriteStream(plain),
+		const name = basename(file);
+		const plain = join(
+			unzipping,
+			zipped ? name.slice(0, -ZIPPED.length) : name,
 		);
+		if (zipped) {
+			await pipeline(
+				createReadStream(file),
+				createGunzip(),
+				atMost(placing.largestUnzipped ?? LARGEST_UNZIPPED),
+				createWriteStream(plain),
+			);
+		} else copyFileSync(file, plain);
+		if (rolled) {
+			const log = join(sessionFolderOf(placing.sessions, cwd), basename(plain));
+			rmSync(parentPlaceOf(log), { force: true });
+			namesParentAt(plain, parentPlaceOf(log));
+		}
 		return placeTakenOver(id, plain, cwd, placing.sessions, before);
 	} finally {
 		tidyTree(unzipping);

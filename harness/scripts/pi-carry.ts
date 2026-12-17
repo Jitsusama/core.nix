@@ -168,6 +168,7 @@ import {
 	UNTIL_SEEN,
 } from "../lib/internal/carry/older-logs.ts";
 import { carriedBy, tellCarried } from "../lib/internal/carry/ordered.ts";
+import { parentLaysAsked } from "../lib/internal/carry/parent-late.ts";
 import {
 	questHere,
 	runsAgain,
@@ -264,7 +265,7 @@ if (positionals[0] === "takes") {
 await askedToRead(positionals, values);
 if (positionals[0] === "lays") {
 	const at = { workspaces: questWorkspacesRoot(), room: onRoom() };
-	laysAsked(positionals, values, at);
+	laysAsked(positionals, values, at, await parentLaysAsked(values, at));
 }
 await shedAsked(positionals, values);
 
