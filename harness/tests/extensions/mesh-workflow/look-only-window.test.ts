@@ -38,11 +38,11 @@ const asks = {
 
 /** What show_person answers a terminal that asks nothing back. */
 const TERMINAL =
-	"⊘ Nothing was added. A look that asks nothing back can't open a session's window. Call show_person again with `kind` and `target` set to what you report (a page, a change, a file whose words go with it) and `happened` to what changed for them, or lay no look.";
+	"⊘ Nothing was added. A look that asks nothing back can't open a session's window. Call show_person with `kind` and `target` set to what you report (a page, a change, a file) and `happened` to what changed for them, or say it in your reply and lay no look.";
 
 /** What it answers a look only this machine opens, for `why`. */
 const onlyHere = (why: string) =>
-	`⊘ Nothing was added. A look that asks nothing back must open on the person's machine; this one can't: ${why}. Call show_person again with \`kind\` and \`target\` set to what opens there (an https page or change, a file whose words go with it), or lay no look.`;
+	`⊘ Nothing was added. A look that asks nothing back must open on the person's machine; this one can't: ${why}. Call show_person again with \`kind\` and \`target\` set to what opens there (an https page or change, a file whose words go with it), or say it in your reply to them and lay no look.`;
 
 const NO_DIFF = "their launcher opens no diff";
 const NOT_WEB =
@@ -92,6 +92,9 @@ describe("what show_person says of itself", () => {
 		expect(tool?.description).toContain(
 			"A read is refused where all it would open is a session's window",
 		);
+		expect(tool?.description).toContain(
+			"or say it in your reply to them and lay no look.",
+		);
 		expect(tool?.parameters?.properties?.kind?.description).toContain(
 			"terminal (a session's window, taken only with choices",
 		);
@@ -127,10 +130,12 @@ describe("a terminal look that asks nothing back", () => {
 		}
 	});
 
-	it("says what to lay in its place in at most 240 characters", () => {
+	it("names both roads, another look or its reply, in at most 240 characters", () => {
 		const refusal = TERMINAL.replace("⊘ Nothing was added. ", "");
 
 		expect(refusal.length).toBeLessThanOrEqual(240);
+		expect(refusal).toContain("Call show_person with");
+		expect(refusal).toContain("or say it in your reply");
 		expect(refusal).toBe(
 			onlyWindowRefusal(
 				{ ...pointing("terminal", session), choices: [] },

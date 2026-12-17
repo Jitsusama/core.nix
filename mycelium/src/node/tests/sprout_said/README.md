@@ -21,4 +21,10 @@ each a module of it:
   line breaks and letters that draw nothing escaped. And what the
   book of starts keeps of a surface: nothing more of who asked for
   a sprout that names none or has its word dropped, and the word
-  beside who asked for one whose surface was proved.
+  beside who asked for one whose surface was proved. And the one
+  word `command`, which the `mycelium sprout` command says: said
+  proved of the person's own process in whatever unit and program
+  it runs, on a machine that declares nothing as proving a surface
+  and where the kernel names no unit; kept on its start's line
+  beside who asked; and dropped of a process that took the asker's
+  number, of an agent's process and where nothing names the asker.

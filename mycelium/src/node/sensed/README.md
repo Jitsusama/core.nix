@@ -41,4 +41,7 @@ read a cell's records. Each module beside it keeps one part apart:
 - `here.rs`: which units held a reading made on this machine said,
   and when, apart from what the machine that made this one told.
 
+- `unsensed.rs`: a unit nothing sensed since a receptor last said
+  it, told to no new asker until a receptor says it again.
+
 Its tests are `tests.rs`, and the cases in `tests/`.

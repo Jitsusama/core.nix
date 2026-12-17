@@ -24,14 +24,18 @@ fn laid_by(store: &Memory, from: &str, also: &Value) -> String {
 
 /// What `shared`'s node marks of a message from `from` that says
 /// `also`, once it has read it as one that landed, and its id.
-fn read_from(shared: &Shared<Memory>, from: &str, also: &Value) -> (Option<bool>, String) {
+pub(super) fn read_from(
+    shared: &Shared<Memory>,
+    from: &str,
+    also: &Value,
+) -> (Option<bool>, String) {
     let id = laid_by(&shared.store, from, also);
     shared.read_message(&id);
     (shared.store.marked_leaves(&id), id)
 }
 
 /// What a message says that bears a line its person typed.
-fn typed() -> Value {
+pub(super) fn typed() -> Value {
     json!({"bears": "typed-line"})
 }
 

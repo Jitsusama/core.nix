@@ -1469,6 +1469,7 @@ async fn run_paced<S: Store>(
         marks: Arc::new(tokio::sync::Semaphore::new(MARKS_AT_ONCE)),
         marks_in_hand: Arc::new(tokio::sync::Semaphore::new(MARKS_IN_HAND)),
         away: node_away::Away::new(took),
+        going: presence::told::going::Going::default(),
         start_until: None,
         starts_read: reader.1.clone(),
         stood: stood::Turns::default(),
@@ -2597,7 +2598,7 @@ fn let_in_by_word(store: &impl Store, machine: &str) -> bool {
 /// machine handed over, and one whose mark couldn't be written. Such
 /// a link reads as standing until the next is let in, so what waits
 /// on this asks too whether a session of the machine is held out of
-/// reach ([`stubs::out_of_reach`]), which each of those but the
+/// reach ([`stubs::reach::Reach::lost`]), which each of those but the
 /// first marks, and waits no longer than its own time either way.
 fn link_stands(store: &impl Store, machine: &str) -> bool {
     (store.admitted_at(machine)).is_some_and(|at| store.endings(machine, at) == 0)
@@ -3090,6 +3091,8 @@ struct End<S: Store> {
     /// What holds a start the other end asks while this machine's
     /// node is away, until it is back ([`node_away::Away`]).
     away: node_away::Away,
+    /// What it keeps of its node's sessions, for that node's going.
+    going: presence::told::going::Going,
     /// When the asker of the start this end is answering stops
     /// waiting, as that start's frame said ([`Self::hear_start`]);
     /// none where it said no wait. Read as the start's handing is
@@ -3641,7 +3644,7 @@ impl<S: Store> End<S> {
         // machine that keeps copies is said none: no presence is
         // read for it after this, so none said here would move.
         if self.unstubbed.is_none() && self.copies().is_none() {
-            self.linked.here = stubs::linked(&reading.presences, &self.other);
+            self.linked.here = stubs::reach(&reading).linked(&self.other);
         }
         let living = living.into_keys().collect();
         let (living, left) = shortest_that_fit(living, LIVING_LARGEST);
@@ -3667,6 +3670,7 @@ impl<S: Store> End<S> {
         }
         self.told_first = left.into_iter().collect();
         let living = Some(living);
+        self.say_gone_first(writing).await?;
         send(writing, &Frame::Have { messages, living }).await?;
         self.send_machine(writing).await?;
         // What the end that made this machine told over an earlier link
@@ -5375,6 +5379,7 @@ impl<S: Store> End<S> {
         }
         self.say_twice().await;
         self.end_held();
+        self.say_going(writing).await?;
         self.follow_again(writing).await?;
         self.take_waiting(writing).await?;
         self.share(&Doing::Looking, Exchange::look, writing).await?;
@@ -5939,7 +5944,7 @@ impl<S: Store> End<S> {
 
     /// Says this end's machine again, as last said, where the machines
     /// that tell it their sessions themselves moved in `reading`
-    /// ([`stubs::linked`]): the next minute's keep would say it, and
+    /// ([`stubs::reach::Reach::linked`]): the next minute's keep would say it, and
     /// until then a node that tells stubs told this one of a machine
     /// it links, or started no hold on one it links no longer, whose
     /// sessions it tells once that is spent ([`stubs::Spared`]). One
@@ -5960,10 +5965,10 @@ impl<S: Store> End<S> {
         if self.unstubbed.is_some() && !back {
             return Ok(());
         }
-        let mut found = stubs::linked(&reading.presences, &self.other);
         // A node that stops ends its links with no drop marked, and
         // marks each session held through them out of reach.
-        let lost = stubs::out_of_reach(&reading.presences);
+        let reach = stubs::reach(reading);
+        let mut found = reach.linked(&self.other);
         let (store, there) = (&self.store, self.linked.there.clone());
         if back {
             found.retain(|machine| there.contains(machine));
@@ -5977,7 +5982,7 @@ impl<S: Store> End<S> {
             if back {
                 there.contains(machine)
             } else {
-                !lost.contains(machine) && link_stands(store, machine)
+                !reach.lost(machine) && link_stands(store, machine)
             }
         };
         let links = self.linked.saying(found, stands, ENDS_AFTER);
@@ -6489,15 +6494,7 @@ impl<S: Store> End<S> {
             self.send_last_held(&ended, interest.as_ref(), writing)
                 .await?;
         }
-        for session in ended {
-            if self.sent.remove(&session).is_some() {
-                self.chosen.forget();
-            }
-            self.pacing.ended(&session);
-            self.cuts.ended(&session);
-            self.light.remove(&session);
-            send(writing, &Frame::Ended { session }).await?;
-        }
+        self.say_ended(ended, &reading, writing).await?;
         self.ask_starters(&living);
         let now = tokio::time::Instant::now();
         let (pass, mut due) = self.judging(interest.as_ref(), &carried, now);
@@ -7656,7 +7653,7 @@ fn path_read<'de, D: serde::Deserializer<'de>>(from: D) -> Result<Vec<String>, D
 const PATH_NAME_MOST: usize = 64;
 
 /// Those of `presences` on a machine this one links itself, as
-/// [`stubs::linked`] reckons one: living, in reach, its own
+/// [`stubs::reach::Reach::linked`] reckons one: living, in reach, its own
 /// machine's word and not `there`'s.
 fn linked_sessions(mut presences: Vec<store::Presence>, there: &str) -> Vec<store::Presence> {
     presences.retain(|one| {
@@ -8019,6 +8016,7 @@ mod tests {
     mod marks_ahead;
     mod nobody_attends;
     mod node_away;
+    mod node_goes;
     mod nodes_own;
     mod other_words;
     mod parks_ended;

@@ -13,7 +13,13 @@
  *   gone, the home's secrets hidden. Either layer alone refuses the
  *   person's sockets on a current kernel; both stand, so an older
  *   kernel's Landlock that let a connect through still finds nothing
- *   there.
+ *   there. What it runs is told `PI_SANDBOX=strict`, whatever its
+ *   starter named: a node may start a whole pi inside, whose mesh
+ *   reaches its node by the worker socket the run is let through to,
+ *   and on 16 December 2026 a command of such a pi on a cloud machine
+ *   connected to that socket too. Told so, the pi fences each command
+ *   once more, by landrun alone (`sandbox.ts`'s `wrapFor`), shut from
+ *   that socket.
  *
  * On a Mac, both are a sandbox-exec profile read from the same mounts
  * (`fence-seatbelt.ts`): strict also keeps the home folder read-only
@@ -504,7 +510,14 @@ export function fenceRunText(
 			...(nest ? [nest.rule] : []),
 		],
 		sandbox.landrun,
-		{ ...workerSocketPassed(workerSocket), ...nest?.passed },
+		{
+			...workerSocketPassed(workerSocket),
+			...nest?.passed,
+			// A pi started inside lays the strict profile round each command
+			// it runs once more, which is let through to no worker socket:
+			// the pi asks its node, a command it runs asks nothing.
+			[SANDBOX_VARIABLE]: STRICT,
+		},
 		// The root laid below is given a network of its own.
 		grants.network === false ? { by: "root" } : undefined,
 	);

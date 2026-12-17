@@ -151,6 +151,27 @@ describe("a sprout's seed", () => {
 		).toBeUndefined();
 	});
 
+	it("keeps the id its quest is to be made under, as the node carried it", () => {
+		expect(
+			sproutSeedFrom(
+				seed({ words: "tea", quest_as: " QEST-20261216-KESTR1 " }),
+			),
+		).toEqual({ words: "tea", under: "QEST-20261216-KESTR1" });
+		expect(
+			sproutSeedFrom(seed({ words: "tea", quest_as: "a-word-a-node-carries" })),
+			"whether it may be used is the start's to judge and say",
+		).toEqual({ words: "tea", under: "a-word-a-node-carries" });
+	});
+
+	it("keeps the rest of the seed when that id is none a node would carry", () => {
+		for (const id of [7, "", "-dash-first", "two words", "a".repeat(41)]) {
+			expect(
+				sproutSeedFrom(seed({ words: "tea", quest_as: id })),
+				`left out alone: ${JSON.stringify(id)}`,
+			).toEqual({ words: "tea" });
+		}
+	});
+
 	it("keeps what the start tells the session, apart from the words", () => {
 		expect(
 			sproutSeedFrom(seed({ words: "tea", told: " Work in home/x. " })),

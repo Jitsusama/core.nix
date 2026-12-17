@@ -521,7 +521,7 @@ QtObject {
                     on.stands.shut === null && on.stands.lie[2] === 24), joined.done.lie,
                 joined.done.shut, joined.steps[joined.steps.length - 1].rest,
                 Ledge.plan(Ledge.plan(waiting.done, 2, true).done, 3, true).done.lie],
-            [["wags"], true, [14, 19, 47], 12, true, [14, 19, 24], null, true, [19, 24]]);
+            [["wags"], true, [14, 19, 47], 12, true, [14, 19, 24], null, true, [14, 19]]);
         // What he does at rest, sat or holding one out, margin-cat-rests.qml holds.
     }
 
@@ -542,6 +542,24 @@ QtObject {
         expect("with a letter in his jaws the pile waits to close until they're free",
             [kept.steps, kept.done.lie, kept.done.offers,
                 Ledge.plan(kept.done, 1, false).done.lie], [[], [24], true, [14]]);
+        // Two he's dealt with go and two more come, five times over, a
+        // letter in his jaws all the while, as when his sessions start
+        // again together: laid under a pile that hadn't closed up, each
+        // coming lay a letter's sliver further out, and the fifth threw.
+        const comings = [];
+        let pile = kept.done;
+        for (let round = 0; round < 5; round += 1) {
+            const more = Ledge.plan(pile, 4, true);
+            comings.push(Ledge.drawn(more).map(on => on.stands.lie));
+            pile = Ledge.plan(more.done, 2, true).done;
+        }
+        const slides = comings[4].filter(lie => lie.length === 3 && lie[2] > 24);
+        expect("more come as he holds one out: the pile closes up as they do, all sliding "
+            + "together two pixels a frame, and lies where it did however often",
+            [comings.map(lies => lies[lies.length - 1]), slides[0], slides.length,
+                slides.every((lie, at) => at === 0 || lie.every((place, nth) =>
+                    slides[at - 1][nth] - place <= 2))],
+            [Array(5).fill([14, 19, 24]), [22, 47, 47], 12, true]);
         const last = Ledge.plan(read.done, 0, false);
         expect("his last dealt with, the letter is gone and he takes his bag and trots out",
             [Ledge.beats(last), Ledge.drawn(last)[0].stands.lie, last.done],
@@ -564,6 +582,11 @@ QtObject {
             [Letters.holds(home, doing({ home: null })),
                 Letters.holds(home, doing({ place: null }))],
             [null, null]);
+        expect("a place that's null is nowhere, so no place is there and none is it: the "
+            + "puppy running after her as her seat goes is told so, with no error",
+            [Letters.there(home, { x: 388.4, y: 0 }), Letters.there(home, null),
+                Letters.there(null, home), Letters.there(null, null)],
+            [true, false, false, false]);
         // Her workspace empty, she sits on the floor of a screen 800 high,
         // where something for him is for him still (Joel, 2026-12-14: "i need
         // to have some indication that something needs me").

@@ -110,15 +110,54 @@ export function coinedIn(
 	return held.flatMap(([kind, holds]) => (holds ? [kind] : []));
 }
 
+/** The kinds of coined name each half of a mission holds. */
+export interface CoinedByHalf {
+	readonly purpose: readonly Coined[];
+	readonly end: readonly Coined[];
+}
+
+/**
+ * The kinds of coined name the purpose of `stated` holds and those
+ * what ends it holds. A cell asked to say its mission again cold is
+ * told by half, since each half is said again by a parameter of its
+ * own and one left unsaid is kept as it stood. A cell that stands
+ * with no end says so in one of three plain words, which hold none.
+ */
+export function coinedByHalf(
+	stated: Stated,
+	addresses: ReadonlySet<string> = new Set(),
+): CoinedByHalf {
+	const end = "when" in stated.end ? stated.end.when : "";
+	return {
+		purpose: coinedIn(stated.purpose, addresses),
+		end: coinedIn(end, addresses),
+	};
+}
+
+/** Each kind of coined name, as a cell is told its mission holds one. */
+const COINED_SAID: Record<Coined, string> = {
+	document: "a document's id",
+	address: "a cell's address",
+	id: "an id",
+	path: "a path",
+	code: "code",
+};
+
+const SAID_TOGETHER = new Intl.ListFormat("en", { type: "conjunction" });
+
+/** The kinds `held`, as one phrase a cell reads: "a path and code". */
+export function coinedSaid(held: readonly Coined[]): string {
+	return SAID_TOGETHER.format(held.map((kind) => COINED_SAID[kind]));
+}
+
 /**
  * Whether `stated` reads cold: neither its purpose nor what ends it
- * holds a coined name. A cell that stands with no end says so in one
- * of three plain words, which read cold as they are.
+ * holds a coined name.
  */
 export function readsCold(
 	stated: Stated,
 	addresses: ReadonlySet<string> = new Set(),
 ): boolean {
-	const end = "when" in stated.end ? stated.end.when : "";
-	return coinedIn(`${stated.purpose} ${end}`, addresses).length === 0;
+	const held = coinedByHalf(stated, addresses);
+	return held.purpose.length === 0 && held.end.length === 0;
 }

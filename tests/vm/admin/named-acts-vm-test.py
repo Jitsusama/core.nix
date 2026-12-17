@@ -5,7 +5,10 @@ The account the machine names runs an act's declared words, as its node would, o
 session and with an empty environment: the act's command runs as root, once for each ask,
 and an act that ran and failed fails the words. Another account is refused the same words,
 and the node's account can neither start a unit no act names nor do anything to an act's
-unit but start it.
+unit but start it. An act that says the account does it itself runs as that account and not
+as root, says what it wrote to whoever asked, and is ended once it outlasts its seconds; one
+of those that says it only reads leaves no file in the account's home or the machine's /tmp
+and sees no network but its own loopback.
 """
 
 from __future__ import annotations
@@ -19,6 +22,8 @@ if TYPE_CHECKING:
     from test_driver.machine import BaseMachine
 
 MARKS = "marks-the-machine"
+# What timeout ends with where it ended what it ran.
+ENDED = 124
 
 
 def asked(machine: BaseMachine, account: str, words: list[str]) -> tuple[int, str]:
@@ -71,6 +76,32 @@ def test_another_account_is_refused_the_same_words(up: BaseMachine, values: dict
     status, said = asked(up, "other", values[MARKS])
     assert status != 0, said
     assert len(marks(up)) == before, said
+
+
+def test_an_act_the_account_does_runs_as_it_and_says_what_it_wrote(
+    up: BaseMachine, values: dict[str, Any]
+) -> None:
+    status, said = asked(up, "someone", values["says-who-runs-it"])
+    assert (status, said) == (0, "someone\n")
+    up.fail("systemctl cat mycelium-act-says-who-runs-it.service")
+
+
+def test_an_act_the_account_does_is_ended_once_it_outlasts_its_seconds(
+    up: BaseMachine, values: dict[str, Any]
+) -> None:
+    status, said = asked(up, "someone", values["outlasts-its-seconds"])
+    assert status == ENDED, said
+
+
+def test_an_act_that_says_it_only_reads_writes_nothing_that_lasts_and_sees_no_network(
+    up: BaseMachine, values: dict[str, Any]
+) -> None:
+    status, said = asked(up, "someone", values["tries-to-write"])
+    assert (status, said) == (0, "wrote in /tmp\nsees lo\n")
+    up.fail("test -e /home/someone/written")
+    up.fail("test -e /tmp/written")
+    # The machine itself has more than a loopback, so the act's own view is what was read.
+    assert "eth" in up.succeed("cat /proc/net/dev")
 
 
 def test_the_nodes_account_starts_no_unit_an_act_does_not_name(up: BaseMachine) -> None:
