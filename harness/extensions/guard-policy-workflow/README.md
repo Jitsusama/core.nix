@@ -48,6 +48,11 @@ you", and one nobody answers in 10 minutes is refused as above. A
 pick is taken only where your machine's node vouches you gave it at
 a window of your own.
 
+Where pi draws the panel, its answer is counted and not said again,
+since the panel's own record stands in the transcript: one entry in
+the session's file says which gate asked, how long its panel stood
+and how it was answered, and `/guards` counts it.
+
 ## Defaults
 
 The rule behind the defaults is that a guard blocks only where a
