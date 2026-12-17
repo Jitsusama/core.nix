@@ -238,9 +238,6 @@ impl Ends {
         let none = crate::parks::Parks::default();
         for (name, records, rosters, _) in sources {
             let parks = parks.get(&name).unwrap_or(&none);
-            // A folder of markers that wouldn't list told of no
-            // session parked, and a parked session runs no process.
-            self.holders_unread.extend(parks.short.clone());
             let resting = (rosters.as_deref(), parks);
             let holds = crate::workspaces::holds(&records, resting, running);
             self.held.extend(holds.held);

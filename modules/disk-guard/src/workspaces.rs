@@ -270,8 +270,9 @@ struct Record {
 /// holds nothing. A record that can't be read names no tree, so keeps its
 /// own. While a quest's README won't read, no tree is nobody's: that quest
 /// may be at work and list any of them. Nor is one while the rosters
-/// or the records don't read whole (`hosted_in`, `read_records`): they
-/// may hold any session, or name any holder.
+/// or the records don't read whole (`hosted_in`, `read_records`) or
+/// the markers' listing was short (`Parks::short`): they may hold any
+/// session, or name any holder.
 pub fn unheld_trees(
     records: &Path,
     quests: &Quests,
@@ -281,7 +282,8 @@ pub fn unheld_trees(
     if !quests.unread.is_empty() {
         return Vec::new();
     }
-    // A roster unread may hold any session, so no tree is nobody's.
+    // A roster unread may hold any session, as may markers whose
+    // folder wouldn't list, so no tree is nobody's.
     let Ok(hosted) = resting(rosters, parks) else {
         return Vec::new();
     };
@@ -302,7 +304,8 @@ pub fn unheld_trees(
 /// tree is in use whatever its
 /// branch says: a session goes on in the tree whose branch it has just
 /// merged, to cut its next branch there. While the rosters don't read
-/// whole (`hosted_in`) they may hold any session, so each tree a
+/// whole (`hosted_in`) or the markers' listing was short
+/// (`Parks::short`) they may hold any session, so each tree a
 /// record names is held. While the records don't (`read_records`),
 /// one unread may name any tree and a holder that runs: which are
 /// held nobody can say, and why is answered in their place.
@@ -315,7 +318,8 @@ pub fn held_trees(
     (rosters, parks): (Option<&Path>, &Parks),
     running: impl Fn(u32, f64) -> bool,
 ) -> Result<Vec<PathBuf>, String> {
-    // A roster unread may hold any session, so each tree is held.
+    // A roster unread may hold any session, as may markers whose
+    // folder wouldn't list, so each tree is held.
     let hosted = resting(rosters, parks).ok();
     let held = |record: &Record| {
         hosted
@@ -597,7 +601,8 @@ pub fn worked_on(
 /// when it starts. So does a session `parks` says is parked, which is
 /// started again when something needs it, by the quest its marker names
 /// and the one its record does. With no records to read, or with
-/// rosters that don't read whole (`hosted_in`), every quest may
+/// rosters that don't read whole (`hosted_in`) or markers whose
+/// listing was short (`Parks::short`), every quest may
 /// be worked on, so none is idle; and while a quest's README won't read,
 /// no tree is an idle quest's, since that quest may have a session and
 /// list any of them.
@@ -682,7 +687,8 @@ fn lived_on(
 /// are told from no others. Session records that are there and won't
 /// list, or list short of an entry, or hold one a fault of the moment
 /// keeps from being read, rule no quest out, as do rosters that
-/// don't read whole (`hosted_in`), so every quest
+/// don't read whole (`hosted_in`) and markers whose listing was
+/// short (`Parks::short`), so every quest
 /// going is taken as lived on, which keeps for a while and loses
 /// nothing, and why they won't is told with the trees, for the guard
 /// to say. A source that names no folder of them, as a machine that
@@ -726,9 +732,9 @@ pub fn session_trees(
 pub struct Worked {
     /// Each once, in order.
     pub trees: Vec<PathBuf>,
-    /// Why the sessions' records wouldn't read whole, where they are
-    /// there and wouldn't: every quest going is then among the lived
-    /// on.
+    /// Why the sessions' records, the rosters or the markers
+    /// wouldn't read whole, the first of them that wouldn't: every
+    /// quest going is then among the lived on.
     pub unlisted: Option<String>,
     /// Whether a session lives on a quest that says nothing, or may:
     /// it works in trees nobody can name, a finished quest's perhaps

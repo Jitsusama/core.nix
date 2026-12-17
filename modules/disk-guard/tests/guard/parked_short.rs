@@ -2,8 +2,12 @@
 //! listing is short: nothing, so no session a record names is ruled
 //! out as parked by a reading that reached no marker.
 
+#[cfg(target_os = "linux")]
+use crate::daemon::{CALM, Home, held_tree, tick, tick_at};
 use crate::discover::{dir, file};
 use crate::parked::{going, left_lately};
+#[cfg(target_os = "linux")]
+use crate::quests_unread::{begun, sourced};
 use crate::survey::{config, now, offers, real};
 use disk_guard::clock::Awake;
 use disk_guard::parks::Token;
@@ -162,4 +166,61 @@ fn a_survey_takes_no_hyphas_scratch_while_the_markers_wont_list() {
          or gave it up while the markers' folder wouldn't list, with its sessions' \
          records named and with none"
     );
+}
+
+// With what says which sessions go on read short no tree is nobody's
+// or idle, so a look under the fault found none spent, and the look
+// after it read each tree spent long before as ended anew: every one
+// still there was walked again, for a folder that failed one look.
+// What was found spent before stays as found until the folder lists,
+// the markers' as the hosts' rosters', a tree nobody holds as one an
+// idle hypha lists: under the fault every hypha going is lived on,
+// which says of no tree that it was taken up.
+#[cfg(target_os = "linux")]
+#[test]
+fn a_tree_spent_before_the_parked_went_unlisted_is_not_walked_again_once_they_list() {
+    for (folder, idle) in [("parked", false), ("rosters", false), ("parked", true)] {
+        let home = Home::new();
+        held_tree(&home, 400);
+        let tree = home.root.join("trees/app").display().to_string();
+        fs::create_dir_all(home.root.join("sessions")).unwrap();
+        if idle {
+            let front = format!("id: ABC123\nstatus: active\ntrees:\n  - path: {tree}\n");
+            let readme = format!("---\n{front}---\n\n# A Hypha\n\nstatus: active\n");
+            fs::create_dir_all(home.root.join("quests/ABC123")).unwrap();
+            fs::write(home.root.join("quests/ABC123/README.md"), readme).unwrap();
+        }
+        let sources = r#""src": { "kind": "cargo", "roots": ["{0}/trees"] },
+            "workspaces": { "kind": "workspaces", "path": "{0}/workspaces",
+                            "quests": "{0}/quests", "trees": "{0}/cut",
+                            "sessions": "{0}/sessions", "rosters": "{0}/rosters",
+                            "parked": "{0}/parked" }"#;
+        let mut guard = home.guard(sourced(&home, sources));
+        guard.step(&tick(), &CALM).unwrap();
+        fs::remove_dir_all(home.root.join("proc/400")).unwrap();
+        guard.step(&tick_at(3661.0), &CALM).unwrap();
+        let found = |home: &Home| {
+            let spent = home.memory()["owners"]["spent"].clone();
+            (spent, begun(home, Some("ended")))
+        };
+        let before = found(&home);
+        assert_eq!(
+            before.0,
+            serde_json::json!([tree]),
+            "the tree is spent as the fault begins, an idle hypha's ({idle})"
+        );
+        let stands = home.root.join(folder);
+        fs::write(&stands, "a file\n").unwrap();
+        guard.step(&tick_at(3722.0), &CALM).unwrap();
+        let under = found(&home);
+        fs::remove_file(&stands).unwrap();
+        guard.step(&tick_at(3783.0), &CALM).unwrap();
+        assert_eq!(
+            (under, found(&home)),
+            (before.clone(), before),
+            "a tree spent before {folder} wouldn't list is spent no longer under the \
+             fault, or was walked as ended again, under it and once it listed, an \
+             idle hypha's ({idle})"
+        );
+    }
 }

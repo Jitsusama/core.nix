@@ -356,7 +356,8 @@ fn a_marker_ages_only_while_the_machine_is_awake() {
 }
 
 // No folder of markers is a machine whose sessions never park; one that
-// can't be read holds what a guard that read none held, and is counted.
+// can't be read names no session and says why (`Parks::short`), by
+// which no session is ruled out as parked, and is counted.
 // One that lists its markers and lets none be looked at holds each by
 // its name, since nothing says which are of this boot and week, and
 // counts each.

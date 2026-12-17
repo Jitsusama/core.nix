@@ -535,9 +535,10 @@ name.
   tree's build is finished whatever its hypha or its branch says,
   and every build and store root keeps as one a live session works
   beside (`workspaces::held_trees`), which the same line of the log
-  says by the records' folder: it names each folder unread, with
-  why, and says of all alike that builds are kept as a live
-  session's until it reads. A folder of either that is a link to one that
+  says by the records' folder: at the next survey it names that
+  folder and, of each source's sessions' records, rosters and
+  markers, the first unread, with why, and says of all alike that
+  builds are kept as a live session's until it reads. A folder of either that is a link to one that
   is gone is there and won't list, and a file of either refused by
   a fault that stays is left out, as a torn one is. A snapshot such
   a record names is kept as any tree is. Known and left: a finished
@@ -559,13 +560,21 @@ name.
   worked on, every hypha going is lived on and each tree a
   broker's record names is held (`workspaces::resting`), as with
   rosters that don't read, and the log's line of what won't read
-  names the markers' folder and why, once, and once more as it
-  lists. A daemon keeps besides what its readings before held
+  names the markers' folder and why where the source's sessions'
+  records read, once, and once more at the survey after it lists.
+  What a look found spent before such a reading stays as found
+  through it, each tree still there: dropped, every tree nobody
+  holds or an idle hypha lists read as ended anew once the folder
+  listed, and was walked again for a listing that failed one look.
+  A daemon keeps besides what its readings before held
   for as long as the listing fails, so the five minutes a woken
   session's hold lingers count from the first whole reading that
   finds its marker gone (`parks::Lingering`). Known and left: no
   week ends what is held so, and a fault that stays, a file where
-  the folder goes say, holds until a hand mends it. What
+  the folder goes say, holds until a hand mends it; and a folder
+  above the markers' that is a link to one that is gone reads as
+  no folder, so as nobody parked, as it does for the sessions'
+  records and the rosters beside it. What
   a marker holds
   is its quest's scratch, the trees its quest
   lists and the trees cut for its session, and it stays held five
