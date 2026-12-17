@@ -46,6 +46,15 @@
 # still out are read back, and the run says which session and ends 1,
 # so no more carries than are out at once are ever in doubt.
 #
+# A quest that ended is shared no longer by the machine that asks,
+# so its giving ends saying so (`reason`, `ended`) and it is given to
+# no machine. Its session isn't passed over: the carry is asked
+# with no gift, which the machine left makes on its own word, and is
+# read back by the list alone, since no arrival's file comes of such
+# a quest. No row of its scratch is kept once it stands on the
+# landing machine: a quest's end takes its scratch away where it
+# ended. One not read there stops the asking as any other.
+#
 # The node keeps a turn of the two machines for each carry until it
 # sees that carry's session, as many as it says and an older node
 # one. Refused one more while carries of its own are out, the run
@@ -650,17 +659,24 @@ while :; do
 			2>"$beside" </dev/null) || gave=$?
 		noted=$(<"$beside")
 		rm -f "$beside"
-		if ((gave != 0)); then
+		# A quest that ended is shared from here no longer, so it is
+		# given to no machine: its carry is asked with no gift, which
+		# the machine left makes on its own word.
+		said=$(ungiven_for "$given")
+		if ((gave != 0)) && [[ "$said" == ended ]]; then
+			ungiven[$quest]=1
+			say "gives nothing of $quest to $to: it ended, and this machine shares it no" \
+				"longer, so its carry is asked with no gift"
+		elif ((gave != 0)); then
 			said=$(last_of "${noted:-$given}")
 			each pass "$quest" "its quest wasn't given to $to: $said"
 			continue
-		fi
-		if [[ -n "$noted" ]]; then
+		elif [[ -n "$noted" ]]; then
 			jq -Rr 'gsub("\\p{Cc}"; " ")' <<<"$noted" >&2
 		fi
 		said=$(last_of "$given")
 		held=$(jq -r '.held // false' 2>/dev/null <<<"$said") || held=false
-		if [[ "$held" != true ]]; then
+		if [[ "$held" != true && -z "${ungiven[$quest]-}" ]]; then
 			each pass "$quest" "$to doesn't say it holds its quest: $said"
 			continue
 		fi
