@@ -884,9 +884,11 @@ mod tests {
     /// the handing. So a yes with the node is let go by neither its
     /// session heard without the gate nor that session asking
     /// something else: the node's word settles it. Taken, the keep
-    /// ends with no line, the yes having gone; missed, it is let go
-    /// at the next making, never given, which is then true. Let go
-    /// at once, a yes its session had read was said never given.
+    /// ends with no line of a loss, the yes having gone, its row
+    /// said to have left answered and taken (left.rs); missed, it
+    /// is let go at the next making, never given, which is then
+    /// true. Let go at once, a yes its session had read was said
+    /// never given.
     #[test]
     fn a_yes_with_the_node_is_let_go_by_nothing_but_the_nodes_word() {
         let other = asks("SKIFF", "2026-12-15T12:30:00.000Z", "bb");
@@ -905,8 +907,16 @@ mod tests {
             let lines = took.heard(now, |_| Heard::Without, NOON + 3_500);
             assert_eq!(
                 (lines, took.to_give(NOON + 3_500).len(), took.asks.len()),
-                (Vec::new(), 0, now.len()),
-                "his yes the node took for its session didn't end the keep with no line"
+                (
+                    vec![format!(
+                        "agents: SKIFF's approval at {AT} left: answered by the person and \
+                         taken"
+                    )],
+                    0,
+                    now.len()
+                ),
+                "his yes the node took for its session didn't end the keep as one taken, \
+                 with no line of a loss"
             );
             let (mut missed, _) = heard_as_handed(now);
             let _ = missed.given("SKIFF", &Gave::Missed(OUT.to_owned()));
