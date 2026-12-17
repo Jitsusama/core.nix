@@ -346,8 +346,10 @@ def restored(swapping: QemuMachine, values: dict[str, Any]) -> Restore:
     machine.send_monitor_command(f"block_set_io_throttle {disk} 0 0 0 0 0 0")
     shots = shots_until(machine, burst, READ)
     # The kernel lets the screens go within milliseconds of saying it has read the image,
-    # and QEMU shoots one screen after the other, so on a busy host the second was shot
-    # once its picture had gone. Held still, both are shot as the kernel left them.
+    # sooner than this loop comes round from a shot to see it said, so the machine's initrd
+    # has it wait before each line it says (plymouth-restore.nix) and the screens stand half
+    # a second more: the last shot of the read and this one are both taken well inside that.
+    # QEMU shoots one screen after the other, so the machine is held still for the pair.
     machine.send_monitor_command("stop")
     try:
         after = shoot(machine, burst, "after")
