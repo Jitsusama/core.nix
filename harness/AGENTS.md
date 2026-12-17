@@ -199,8 +199,8 @@ Always run `lint:fix` first: Biome's fixes are safe here. Fix the
 code to satisfy the linter rather than suppressing a rule, and fix
 a failing type on the spot rather than excluding its file. There
 is no CI: `pnpm check` runs before merging, on a cloud room, and
-runs the rules under `tests/package` and only the tests the
-change touches beside origin's main; run
+runs `tests/package` and the tests the change touches beside
+origin's main; run
 `pnpm test` as well for a change that crosses many modules. The
 load check installs production dependencies only, as pi does from
 git.
@@ -235,9 +235,9 @@ a post in the person's name tells or asks its holder first:
 How this repository holds the `repo-quality-standard` skill's
 rules, and where it doesn't yet.
 
-- **Gate:** `pnpm check`. It runs the rules under
-  `tests/package` and only the tests a change's imports reach,
-  the browser lane's among them, which need a Chrome.
+- **Gate:** `pnpm check`. It runs `tests/package` and the tests
+  a change's imports reach, the browser lane's among them, which
+  need a Chrome.
 - **Linters:** Biome with every rule on over every `.ts` and
   `.mjs`; `biome.jsonc` turns off by name, each with its reason,
   the rules that don't fit, and the framework domains. `tsc` runs
