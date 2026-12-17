@@ -249,7 +249,11 @@ left Landed naming the change before.
     room names no file to be woken by, and only its node wakes it:
     so its will is kept as it is asked whether it may park, before
     its node is asked to mark the hold, and that ask names the time
-    (`wakes_at` of `ParkOwn`, `lib/mesh/own-hold.ts`). Its node
+    (`wakes_at` of `ParkOwn`, `lib/mesh/own-hold.ts`). Off a room
+    the will is kept only as the park is said, and in a room an ask
+    already refused keeps none: naming a time reads every hypha the
+    machine holds, and a session due to park that something holds
+    is asked every minute. Its node
     wakes it once at that time, under bounds of its own. The holder
     says nothing of why it starts a program, so a start there at or
     after the will's time is read as that wake; one something else
