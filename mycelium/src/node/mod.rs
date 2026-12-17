@@ -13704,8 +13704,8 @@ impl<S: Store> Shared<S> {
     /// Each other machine of the realm that hasn't left, as its links last
     /// carried it, held for agents where this node names it a room
     /// ([`made::Book::agent_machines`]), reaching and refusing as its maker
-    /// marked it ([`demand::Demand::mark`]), and refusing too what the
-    /// taints file gives it ([`demand::Demand::tainted`]). One stopped
+    /// marked it ([`demand::Demand::mark`]), and tainted as its taints
+    /// file and the cordons it hears say (`demand/heard.rs`). One stopped
     /// reads so only where [`Shared::stop_stands`], else out of reach, so
     /// placement and a start waiting for a redial judge a stop as health
     /// does. One no way in names any more ([`given::Unnamed`]) is left
@@ -13719,10 +13719,10 @@ impl<S: Store> Shared<S> {
         let booked =
             |name: &String| shared.contains(name) || until.contains_key(name) || doubt.of(name);
         let mut unnamed = self.run.unnamed(&self.store);
-        let tainted = self.demand.tainted();
         // Its own and those that left are the store's to leave out,
         // which copies no row it doesn't answer.
-        (self.store.machines_staying(&self.machine, now).into_iter())
+        let (staying, tainted) = self.tainted(self.store.machines_staying(&self.machine, now));
+        (staying.into_iter())
             .filter(|one| booked(&one.name) || !unnamed.leaves_out(&one.name))
             .map(|mut one| {
                 // Held as the node names it, set both ways, so a carry
