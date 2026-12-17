@@ -29,6 +29,7 @@ mod escapes;
 pub mod for_a_person;
 mod keeper;
 mod kept_sealed;
+mod kind;
 mod leaves_by;
 mod lends;
 mod raw;
@@ -44,6 +45,7 @@ use for_a_person::{called_or_none, costs_or_none};
 pub use keeper::{NotKnown, kept, known};
 use kept_sealed::kept_sealed;
 pub(crate) use kept_sealed::{UNANSWERED, text_sealed};
+pub use kind::Kind;
 use leaves_by::unit_or_none;
 pub use lends::Lends;
 pub(crate) use seal::{sealed, trusted};
@@ -797,28 +799,6 @@ pub struct NeedsIn {
     /// What such work needs, no cores or memory among it
     /// ([`without_a_runs_needs`]).
     pub needs: Vec<Need>,
-}
-
-/// The fence an agent session runs in, as the harness names it.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum Kind {
-    /// None: the session runs as its account does.
-    None,
-    /// The agent fence, open through the doors it names.
-    Fence,
-    /// The strict fence, shut but for the doors it names.
-    Strict,
-}
-
-impl std::fmt::Display for Kind {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.write_str(match self {
-            Kind::None => "unfenced",
-            Kind::Fence => "fenced",
-            Kind::Strict => "strictly fenced",
-        })
-    }
 }
 
 /// What a fence lets a session reach: each by the name the machine's

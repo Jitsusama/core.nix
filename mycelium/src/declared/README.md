@@ -13,6 +13,8 @@ What `../declared.rs` keeps apart from itself for its length:
   wait on a disk, and its cases.
 - `kept_sealed.rs`: what the file declares to a reader that takes its
   word only where the file is sealed, and its cases.
+- `kind.rs`: the fence an agent session runs in, by the name the
+  harness gives it and the words a person reads it in.
 - `leaves_by.rs`: the one unit whose asking carries a session off a
   machine, read by itself and left out alone where it is no unit's
   own name of 128 bytes at most.
