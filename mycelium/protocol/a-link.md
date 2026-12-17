@@ -5173,9 +5173,11 @@ Three seams shape a link:
   elsewhere names as its writer says. Or a
   provider's program
   (`--via PROGRAM:PLACE`, or a line of `--vias-file PATH`, which the
-  node reads again every 30 seconds and dials each line it hasn't
-  dialled yet, so a machine added there links without the node
-  starting again; a line that differs from one the file had dialled
+  node reads again every 30 seconds and 200 ms after a change to it,
+  the reads a change woke a second apart at the least, and dials each
+  line it hasn't dialled yet, so a machine added there links without
+  the node starting again; a line that differs from one the file had
+  dialled
   only in the path to its program, the program's file name and its
   place the same, as an update moves a program, is that way still:
   no link ends, nothing is dialled, and once no line names the path
@@ -5184,7 +5186,13 @@ Three seams shape a link:
   two reads
   running don't name it, whatever else changed, since one may catch
   a write part-way, and is dialled afresh if put back, while a file that
-  can't be read takes nothing out; a link so ended counts as one that
+  can't be read takes nothing out; a read a change woke dials and
+  names afresh as any read does, but takes no line out and dials no
+  last line with no newline: each waits on two of the reads 30
+  seconds apart, since two reads a change woke may both catch one
+  write part-way; where the file's folder can't be watched, the
+  reads 30 seconds apart alone find a change; a link so ended counts
+  as one that
   dropped, and its machine leaves the realm's machines, the sessions it
   carried with it, since nothing names it to come back, until a line
   put back links it again; blank
