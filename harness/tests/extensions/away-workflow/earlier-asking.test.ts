@@ -223,7 +223,7 @@ describe("words written to an earlier asking of the ask that stands, said again 
 		expect(ended("blocked"), "the block stands").toBe(false);
 	});
 
-	it("end a block they were written to, as a line of theirs does", () => {
+	it("mark a block they were written to, as a line of theirs does", () => {
 		const { wants, here, ended } = asking();
 		wants.say("blocked", BLOCK, ASKED);
 
@@ -233,6 +233,6 @@ describe("words written to an earlier asking of the ask that stands, said again 
 		});
 
 		expect(answered).toEqual(["blocked"]);
-		expect(ended("blocked"), "the block is over").toBe(true);
+		expect(ended("blocked"), "the block stands, marked").toBe(false);
 	});
 });

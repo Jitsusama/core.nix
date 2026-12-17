@@ -15,6 +15,7 @@ import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { readKept } from "../../../lib/internal/session/kept-wants.ts";
 import { forgetWants } from "../../../lib/internal/session/wants.ts";
+import { wantFrom } from "../../../lib/mesh/want.ts";
 import { askingIn } from "./support/asking.ts";
 
 const T0 = Date.parse("2026-03-02T10:00:00.000Z");
@@ -75,6 +76,18 @@ describe("a line of theirs to a session that rests blocked", () => {
 		expect(ended("blocked"), "their line closes no block").toBe(false);
 		expect(block()).toEqual({ ...before, writtenTo: came });
 		expect(onDisk()?.writtenTo, "kept, so a reload knows it").toBe(came);
+	});
+
+	it("crosses in the session's presence with its mark, on a block as on a question", () => {
+		const since = new Date(T0).toISOString();
+		const came = new Date(T0 + MINUTE).toISOString();
+		const want = { kind: "blocked", said: BLOCK, since, writtenTo: came };
+
+		expect(wantFrom(want)?.writtenTo).toBe(came);
+		expect(
+			wantFrom({ ...want, kind: "approval" }),
+			"no other kind stands through a line",
+		).not.toHaveProperty("writtenTo");
 	});
 
 	it("marks nothing for words written before the block stood", () => {
