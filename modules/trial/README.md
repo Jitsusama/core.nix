@@ -15,7 +15,7 @@ model, endpoint, price, harness or test runner: those are the trial's, in
 `git` on the PATH, which keeps what each session changed; `trial check` says
 so where it is missing.
 
-Two trials kept whole lie under [`lanes/`][lanes], each rerun with this
+Two trials kept whole lie under [`kept/`][kept], each rerun with this
 command when a model arrives: how models speak to the person from inside a
 real session, and how they make a merged change of this repository again.
 
@@ -53,7 +53,9 @@ maker with its models: the rule that no reader judges its own maker's piece
 rests on that word, so two spellings of one maker are two makers.
 
 An arm is a model at an effort. `system_add` lists texts put after what every
-arm holds, `ask_add` texts put before the person's line, and `[request]` is
+arm holds, `ask_add` texts put before the person's line, which is then headed
+`[The person writes]` unless the item's `ask` opens `[The harness asks`, the
+line of an ask no person wrote, and `[request]` is
 passed to the endpoint as it stands, over what a call sends by itself, apart
 from the model, the stream and the limit of tokens, which a record says. An arm
 with `from = "<arm>"` and an `instruction` is made from that arm's piece: it is
@@ -83,7 +85,8 @@ what an arm holds before the person's line, its `ask` that line. Items of one
 `scenario` are tabled together, and a `rung` names one of several asks of the
 same context. An item with `cut_from = "<item>"` and `cut =
 "first-paragraph"` asks no model: each arm's piece of it is cut from that
-arm's piece of the item named, and is read as a rung of its own. `[real]`
+arm's piece of the item named, and is read as a rung of its own: it shares
+its scenario and rung with no item that isn't cut. `[real]`
 names a piece really written at the time, with its
 maker, which is read beside the arms' as the arm `real`. An item is private
 unless it says `private = false`: `trial publish` copies out the `item.toml`
@@ -199,9 +202,10 @@ record of the same thing lies, in the record's shape, saying under `imported`
 what it came from and nothing under `read`. Adopting tells each such record
 what it was read from, as those records now lie, in the order they rest on
 each other, and makes the pieces that are cut from another. It asks no
-model. A record that already says what it was read from is left as it is, so
-one read from a piece since made again stays stale; and what a record holds
-is taken on trust, as the folder is.
+model. Until then `trial run` is refused over them: it would pay for each
+again and write over what was brought in. A record that already says what
+it was read from is left as it is, so one read from a piece since made again
+stays stale; and what a record holds is taken on trust, as the folder is.
 
 ## Sessions
 
@@ -322,8 +326,8 @@ why it is thin. The readers' table says how often each put the first piece
 shown first, flipped, and put its own maker's piece first against how often
 the others did. `--format markdown` quotes; `--json` gives each row as facts
 under `trial.report/1`. `--rung`, `--group` and `--measure` draw one rung's,
-one group's or one measure's tables alone, which is what to ask of a trial
-with many of each.
+one group's or one measure's tables alone, the person's picks among them,
+which is what to ask of a trial with many of each.
 
 A piece made by one call is priced twice. `$ a piece` is what its record
 says, which follows which call happened to write the cache. `$ as a warm
@@ -352,7 +356,9 @@ flipped over. Which arm is under which letter is kept in
 the one kept and laid again, whatever `--pairs` then says, until no pair of it
 stands; to draw another sooner, remove that file. `--group`, `--rung` and
 `--arms`, a list with commas, draw only from that group's pieces, that rung's
-items and those arms. `OUT` holds the pieces' own
+items and those arms; a kept set drawn from something else is then refused,
+never laid again as if it were what is named. Two pieces that stand side by
+side in several groups are one pair. `OUT` holds the pieces' own
 text, so it lays a `.gitignore` that keeps itself out of a repository; remove
 it once the picks are in.
 
@@ -395,5 +401,5 @@ key shorter than that. `OUT` is laid
 whole or not at all. `--dry-run` says what would be laid.
 
 [glossary]: ../../docs/glossary.md#trials
-[lanes]: lanes/README.md
+[kept]: kept/README.md
 [skill]: SKILL.md

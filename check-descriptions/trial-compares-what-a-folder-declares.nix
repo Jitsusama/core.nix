@@ -15,6 +15,7 @@
   from another's piece by no model, puts a next turn to the call that wrote the piece, prices
   a piece as a warm turn too, tables the marks of the readers a panel names, shows a panel
   the change a session left, draws a blind set from the group, rung and arms named, adopts
-  records another program laid in the order they rest on each other, and has each lane say
-  what a machine that holds none of its material is missing, laying nothing
+  records another program laid in the order they rest on each other and runs over none
+  before, and has each kept trial say what a machine that holds none of its material is
+  missing, laying nothing, and read as sound once laid from what one holds
 ''

@@ -29,14 +29,14 @@
   # each reader is counted against them; a report says what a good-enough
   # piece costs and who leads; and publishing lays the report and the
   # declaration, refusing a line of an item's context. Then what the two
-  # lanes rest on: an arm makes only its rungs and a group is read only
+  # kept trials rest on: an arm makes only its rungs and a group is read only
   # where it is whole; `trial.toml` names groups an arm may stand in several
   # of; an item is cut from another's piece by no model; a next turn is put
   # to the call that wrote the piece; a piece is priced as a warm turn too;
   # a panel tables the marks of the readers it names and reads a session's
   # change; a blind set is drawn from the group, rung and arms named;
   # records another program laid are adopted in the order they rest on each
-  # other; and each lane, on a machine that holds none of its material,
+  # other; and each trial, on a machine that holds none of its material,
   # says what is missing and lays nothing. git keeps each
   # session's change. A Mac's sandbox gives a build its own loopback only
   # when asked, which the stand-in listens on.
@@ -50,7 +50,7 @@
         __darwinAllowLocalNetworking = true;
       }
       ''
-        TRIAL_LANES=${./lanes} python3 ${./tests}/trial-test.py \
+        TRIAL_KEPT=${./kept} python3 ${./tests}/trial-test.py \
           ${pkgs.callPackage ./package.nix { }}/bin/trial
         touch $out
       '';

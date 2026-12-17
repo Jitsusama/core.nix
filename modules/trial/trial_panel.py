@@ -154,8 +154,10 @@ def marks_rows(cell: Cell) -> list[dict[str, object]]:
             values = [value for one in got if (value := records.number_in(one, name)) is not None]
             row[name] = statistics.mean(values) if values else None
         row["overall_interval"] = mean_interval(by_item, cell.trial.seed)
-        row["lost_the_thread"] = _of(sum(1 for one in got if one.get("lost_at")), len(got))
         # A reading that was never asked for them says nothing of them, which isn't none.
+        asked = [one for one in got if "lost_at" in one]
+        lost = sum(1 for one in asked if one["lost_at"])
+        row["lost_the_thread"] = _of(lost, len(asked)) if asked else None
         listed = [len(records.list_in(one, "unexplained")) for one in got if "unexplained" in one]
         row["unexplained"] = statistics.mean(listed) if listed else None
         rereads = [value for one in got if (value := records.number_in(one, "reread")) is not None]

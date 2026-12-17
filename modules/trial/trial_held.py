@@ -13,10 +13,26 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 import trial_work as work
-from trial_folder import HELD_BY_NAME, NAME, UnsoundError, declared
+from trial_folder import HELD_BY_NAME, NAME, declared
+from trial_says import BAD_INPUT, FailedError
 
 if TYPE_CHECKING:
     from trial_folder import Trial
+
+
+class UnsoundError(FailedError):
+    """A folder that doesn't read as a trial, with everything wrong with it."""
+
+    def __init__(self, folder: Path, problems: list[str]) -> None:
+        """Keep every problem, and say the first with how many more there are."""
+        more = f", and {len(problems) - 1} more" if len(problems) > 1 else ""
+        super().__init__(
+            BAD_INPUT,
+            f"{folder} doesn't read as a trial",
+            f"{problems[0]}{more}",
+            f"trial check {folder}",
+        )
+        self.problems = problems
 
 
 def _makers_held(trial: Trial, wrong: list[str]) -> None:
@@ -140,6 +156,8 @@ def _groups_held(trial: Trial, wrong: list[str]) -> None:
         wrong.extend(
             f"{here}: {name} names {arm}, which is no arm" for arm in arms if arm not in trial.arms
         )
+        if len(set(arms)) != len(arms):
+            wrong.append(f"{here}: {name} names an arm twice, which a reader would mark twice")
     named = {arm for arms in trial.grouped.values() for arm in arms}
     for arm in trial.arms.values() if trial.grouped else ():
         if arm.name not in named:
@@ -227,6 +245,16 @@ def _cuts_held(trial: Trial, wrong: list[str]) -> None:
             )
         if item.real:
             wrong.append(f"item {item.name}: an item cut from another has no real piece")
+        whole = sorted(
+            other.name
+            for other in trial.items.values()
+            if not other.cut_from and (other.scenario, other.rung) == (item.scenario, item.rung)
+        )
+        if whole:
+            wrong.append(
+                f"item {item.name}: a cut item is read as a rung of its own, and {whole[0]} "
+                "is of its scenario and rung and is no cut"
+            )
 
 
 def _reported_held(trial: Trial, wrong: list[str]) -> None:

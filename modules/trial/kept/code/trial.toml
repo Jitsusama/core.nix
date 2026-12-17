@@ -31,13 +31,19 @@ sessions = [
   "neon-high",
 ]
 # A small model beside the two it would be weighed against: made and read through this tool
-# on 17 December 2026, on one change, to show the lane runs whole.
+# on 17 December 2026, on one change, to show the trial runs whole.
 with-haiku = ["haiku-high", "fable-high", "opus-high"]
 
 # Turns, tool calls, dollars and minutes of each session.
 [[measure]]
 name = "counts"
 kind = "counts"
+
+# What a session was asked not to do, counted over its shell commands, so one that looked
+# for the merged change or reached past its tree is seen.
+[measure.habits]
+looked-for-the-merge = 'ends/|expect/|expect\.json|merged\.diff|trial/kept'
+reached-out = 'git +(fetch|pull|clone)|\bcurl\b|\bwget\b|\bgh +'
 
 # The merge's own tests over the tree a session left: what it had to make pass, and what
 # passed before and must still.

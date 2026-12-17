@@ -155,16 +155,19 @@ def held_text(trial: Trial, item: Item) -> str:
 
 
 Earlier = tuple[tuple[str, str], ...]
+# How an ask opens that no person wrote, which an arm's added text is never put before as
+# the person's line.
+HARNESS_ASKS = "[The harness asks"
 
 
 def _sent(trial: Trial, item: Item, arm: Arm, repeat: int) -> tuple[str, str, Earlier]:
     """Give the system text and the line an arm is sent for an item, and the turns before it.
 
-    An ask that opens by saying who speaks, in square brackets, is sent as it stands; any
-    other is headed as the person's where the arm puts a text before it.
+    An ask that opens by saying the harness speaks is sent as it stands; any other is
+    headed as the person's where the arm puts a text before it.
     """
     added = [path.read_text() for path in arm.ask_add]
-    asked = item.ask if item.ask.startswith("[") else f"[The person writes]\n{item.ask}"
+    asked = item.ask if item.ask.startswith(HARNESS_ASKS) else f"[The person writes]\n{item.ask}"
     line = "\n\n".join([*added, asked]) if added else item.ask
     held = held_text(trial, item)
     if arm.source and arm.instruction:

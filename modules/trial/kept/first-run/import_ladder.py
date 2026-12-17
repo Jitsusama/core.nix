@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Bring in what the ladder this lane was first run by made, so that none of it is paid twice.
+"""Bring in what the ladder the speech trial was first run by made, so none is paid twice.
 
 The ladder was a script of its own that kept each call's answer in a file named by its
 session, rung, standing text and writer. This reads that folder and lays each answer where
@@ -11,8 +11,8 @@ in no file.
     import_ladder.py LADDER    LADDER is the folder holding the ladder's w, r, rs, q, k, tr
 
 What is left behind, and counted as it goes: an answer that failed or holds nothing, a
-reading with no marks, a check of truth by any judge but the one the lane declares, and
-whatever the lane declares no arm, group or measure for.
+reading with no marks, a check of truth by any judge but the one the trial declares, and
+whatever the trial declares no arm, group or measure for.
 """
 
 from __future__ import annotations
@@ -20,14 +20,20 @@ from __future__ import annotations
 import json
 import sys
 import tomllib
-from collections import Counter
-from datetime import UTC, datetime
-from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
-HERE = Path(__file__).resolve().parent
-USAGE = 64
-# Which of a session's two keys the ladder quizzed each rung by, as the lane's two quiz
+from brought import USAGE, Brought, asked
+
+if TYPE_CHECKING:
+    from pathlib import Path
+
+# How many dots the name of a session's merged key holds, where a quiz's holds more.
+KEY_DOTS = 2
+# How many words the name of a session's key is made of in `q`, a quiz's being more.
+KEY_WORDS = 2
+# The words a reading's name is made of: its session, rung, group and reader.
+READING_WORDS = 4
+# Which of a session's two keys the ladder quizzed each rung by, as the trial's two quiz
 # measures: where the work stands, and how the thing works.
 KINDS = {"state": "got-across", "how": "understood"}
 SHORT = ("line", "strip", "look", "first")
@@ -40,7 +46,7 @@ TOKENS = {
 
 
 def arm_of(writer: str, guard: str) -> str:
-    """Give the lane's name for a ladder's writer under a standing text.
+    """Give the trial's name for a ladder's writer under a standing text.
 
     The ladder wrote `fable@medium` for an effort, `fable~r` for a reread and
     `fable>astra` for one model's draft rewritten by another.
@@ -54,22 +60,16 @@ def arm_of(writer: str, guard: str) -> str:
     return f"{model}-{effort or 'high'}-{guard.lower()}"
 
 
-class Lane:
-    """The lane as declared, and where the ladder's files and the trial's records lie."""
+class Speech(Brought):
+    """The speech trial as declared, and what the ladder's files give of it."""
 
     def __init__(self, ladder: Path) -> None:
-        """Read what the lane declares, so only what it has a place for is brought in."""
-        self.ladder = ladder
-        self.records = HERE / "records"
-        trial = tomllib.loads((HERE / "trial.toml").read_text())
+        """Read the groups and measures the trial declares, and the sessions it is laid with."""
+        super().__init__("speech", "import_ladder.py", ladder)
+        trial = tomllib.loads((self.here / "trial.toml").read_text())
         self.groups: dict[str, list[str]] = trial["groups"]
         self.measures = {one["name"]: one for one in trial["measure"]}
-        self.arms = {
-            path.stem: tomllib.loads(path.read_text()) for path in (HERE / "arms").glob("*.toml")
-        }
-        self.models = tomllib.loads((HERE / "models.toml").read_text())["models"]
-        self.sessions = set(tomllib.loads((HERE / "lane.toml").read_text())["sessions"])
-        self.told: Counter[str] = Counter()
+        self.sessions = {item.name.rsplit("-", 1)[0] for item in (self.here / "items").iterdir()}
 
     def held(self, path: Path) -> dict[str, Any] | None:
         """Give a ladder's file where its call stood, counting one that failed as left."""
@@ -78,21 +78,6 @@ class Lane:
             self.told["left: its call failed"] += 1
             return None
         return got
-
-    def lay(self, kind: str, path: Path, record: dict[str, Any], source: Path) -> None:
-        """Write one record where the trial keeps it, unless one already lies there."""
-        if path.exists():
-            self.told[f"{kind}: already there"] += 1
-            return
-        made = datetime.fromtimestamp(source.stat().st_mtime, UTC).isoformat(timespec="seconds")
-        whole = {
-            **record,
-            "at": made,
-            "imported": {"by": "import_ladder.py", "of": str(source.relative_to(self.ladder))},
-        }
-        path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(json.dumps(whole, indent=1, ensure_ascii=False) + "\n")
-        self.told[f"{kind}: laid"] += 1
 
     def spent(self, models: list[str], got: dict[str, Any]) -> dict[str, Any]:
         """Give what a call cost, in a record's own words."""
@@ -109,12 +94,12 @@ class Lane:
 
     def pieces(self) -> None:
         """Lay each writer's answer as its arm's piece of the session on that rung."""
-        for path in sorted((self.ladder / "w").glob("*.json")):
+        for path in sorted((self.source / "w").glob("*.json")):
             key, rung, guard, writer = path.name.removesuffix(".json").split(".", 3)
             arm = arm_of(writer, guard)
             declared = self.arms.get(arm)
             if key not in self.sessions or declared is None:
-                self.told["left: the lane declares no such arm or session"] += 1
+                self.told["left: the trial declares no such arm or session"] += 1
                 continue
             got = self.held(path)
             if got is None or not (got.get("text") or "").strip():
@@ -123,7 +108,7 @@ class Lane:
             before = None
             if source:
                 wrote = "~r" if writer.endswith("~r") else ">" + writer.split(">")[-1]
-                first = self.ladder / "w" / path.name.replace(f"{wrote}.json", ".json")
+                first = self.source / "w" / path.name.replace(f"{wrote}.json", ".json")
                 cost = json.loads(first.read_text())
                 before = {"arm": source, "usd": cost["usd"], "model_seconds": cost["seconds"]}
             record = {
@@ -154,7 +139,7 @@ class Lane:
         the trial keeps a key for each item. So the key is laid on each, and what it cost on
         the first alone.
         """
-        for path in sorted((self.ladder / "k").glob("*.json")):
+        for path in sorted((self.source / "k").glob("*.json")):
             key, kind, writer = path.name.removesuffix(".json").split(".")
             got = self.held(path)
             if got is None or key not in self.sessions:
@@ -171,8 +156,8 @@ class Lane:
                 at = self.records / "keys" / KINDS[kind] / item / f"draft.{writer}.json"
                 self.lay("draft of a key", at, record, path)
         for kind, measure in KINDS.items():
-            for path in sorted((self.ladder / "q").glob(f"*.{kind}.json")):
-                if path.name.count(".") != 2:  # noqa: PLR2004 a key's name has two dots, a quiz's more
+            for path in sorted((self.source / "q").glob(f"*.{kind}.json")):
+                if path.name.count(".") != KEY_DOTS:
                     continue
                 key = path.name.split(".")[0]
                 got = self.held(path)
@@ -193,15 +178,16 @@ class Lane:
 
     def quizzes(self) -> None:
         """Lay what the quiz's reader answered from each piece alone, and how it was graded."""
-        for path in sorted((self.ladder / "q").glob("*.json")):
+        for path in sorted((self.source / "q").glob("*.json")):
             parts = path.name.removesuffix(".json").split(".")
-            if len(parts) == 2:  # noqa: PLR2004 a session's key, laid by keys()
+            if len(parts) == KEY_WORDS:
+                # A session's key, which keys() lays.
                 continue
             key, rung, guard = parts[:3]
             writer, kind = ".".join(parts[3:-1]), parts[-1]
             arm, measure = arm_of(writer, guard), self.measures[KINDS[kind]]
             if key not in self.sessions or arm not in self.arms or rung not in measure["rungs"]:
-                self.told["left: the lane declares no such quiz"] += 1
+                self.told["left: the trial declares no such quiz"] += 1
                 continue
             got = self.held(path)
             if got is None or not got.get("grades"):
@@ -227,15 +213,15 @@ class Lane:
         """Lay the declared judge's check of each reply's claims against the session."""
         measure = self.measures["truth"]
         judged = {arm for group in measure["groups"] for arm in self.groups[group]}
-        for path in sorted((self.ladder / "tr").glob("*.json")):
+        for path in sorted((self.source / "tr").glob("*.json")):
             key, rung, guard, rest = path.name.removesuffix(".json").split(".", 3)
             writer, _, judge = rest.rpartition(".")
             arm = arm_of(writer, guard)
             if judge not in measure["readers"]:
-                self.told["left: truth by a judge the lane doesn't declare"] += 1
+                self.told["left: truth by a judge the trial doesn't declare"] += 1
                 continue
             if key not in self.sessions or arm not in judged or rung not in measure["rungs"]:
-                self.told["left: the lane declares no such check of truth"] += 1
+                self.told["left: the trial declares no such check of truth"] += 1
                 continue
             got = self.held(path)
             found = (got or {}).get("found")
@@ -269,10 +255,10 @@ class Lane:
         names a writer, and every other set in `rs`, where it names a writer and its text.
         """
         for folder in ("r", "rs"):
-            for path in sorted((self.ladder / folder).glob("*.json")):
+            for path in sorted((self.source / folder).glob("*.json")):
                 parts = path.name.removesuffix(".json").split(".")
-                if len(parts) != 4:  # noqa: PLR2004 a reading of some other set of writers
-                    self.told["left: a reading of a set the lane doesn't declare"] += 1
+                if len(parts) != READING_WORDS:
+                    self.told["left: a reading of a set the trial doesn't declare"] += 1
                     continue
                 key, rung, group, reader = parts
                 got = self.held(path)
@@ -286,7 +272,7 @@ class Lane:
                 if key not in self.sessions or set(letters.values()) != set(
                     self.groups.get(group, [])
                 ):
-                    self.told["left: a reading of a set the lane doesn't declare"] += 1
+                    self.told["left: a reading of a set the trial doesn't declare"] += 1
                     continue
                 measure = "read-at-a-glance" if rung in SHORT else "read-cold"
                 record = {
@@ -308,21 +294,16 @@ class Lane:
 
 def main() -> int:
     """Bring in the ladder named, and say what was laid and what was left."""
-    if len(sys.argv) != 2 or not (Path(sys.argv[1]) / "w").is_dir():  # noqa: PLR2004 the program and the ladder's folder
-        print(__doc__)
+    ladder = asked(__doc__ or "", "w", "speech", "speech/lay_speech.py")
+    if ladder is None:
         return USAGE
-    if not (HERE / "records").is_dir():
-        print("\u2715 The lane isn't laid on this machine yet: run lay_speech.py first.")
-        return USAGE
-    lane = Lane(Path(sys.argv[1]).resolve())
-    lane.pieces()
-    lane.keys()
-    lane.quizzes()
-    lane.truths()
-    lane.panels()
-    for line, count in sorted(lane.told.items()):
-        print(f"{count:6}  {line}")
-    print("\nNow run `trial adopt` over this folder, then `trial status`.")
+    speech = Speech(ladder)
+    speech.pieces()
+    speech.keys()
+    speech.quizzes()
+    speech.truths()
+    speech.panels()
+    speech.say()
     return 0
 
 

@@ -112,6 +112,9 @@ in
     "modules/gimp/gimprc"
     "modules/gimp/shortcutsrc"
     "modules/ripgrep/ignore"
+    # What each kept trial's lay script links in from a machine's own
+    # material, named for git to leave out, in git's own format.
+    "modules/trial/kept/*/.gitignore"
     # polkit's rules are JavaScript and udev's their own lines; the nft,
     # bpftrace and jq programs are read only by their own tools as they run.
     "*.rules"

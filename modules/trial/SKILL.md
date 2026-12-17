@@ -49,8 +49,8 @@ from what the machine can reach, with each model's maker and its prices for
 fresh input, output, cache read and cache write.
 
 When a model arrives, don't design a trial: two stand whole in the command's
-own folder, `modules/trial/lanes/` in core.nix, one of how models speak to
-the person and one of how they change code, and `lanes/new-model.md` there
+own folder, `modules/trial/kept/` in core.nix, one of how models speak to
+the person and one of how they change code, and `kept/new-model.md` there
 says the few lines to add and the commands to run.
 
 ## Designing One That Isn't Fooled

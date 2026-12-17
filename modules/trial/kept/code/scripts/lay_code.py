@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
-"""Lay the code lane's folder from what this machine holds of it.
+"""Lay the code trial's folder from what this machine holds of it.
 
-The lane's declaration lies beside this file: each change as a session is asked for it, and
-the scripts that make its tree and score it. What those work from lies outside any
-repository, in the machine's own material for the lane: for each change the repository at
-its parent and at its merge, the tests a finished change must pass, and every record made.
+The trial's declaration lies in the folder above this file's: each change as a session is
+asked for it, beside the scripts here that make its tree and score it. What those work from
+lies outside any repository, in the machine's own material for the trial: for each change
+the repository at its parent and at its merge, the tests a finished change must pass, and
+every record made.
 This links them in where the folder names them and writes each change as it was merged, so
 that `trial check` reads the folder as it stands. A machine that holds none of it is told
 what is missing and how each part is made, and nothing is laid.
@@ -14,23 +15,23 @@ what is missing and how each part is made, and nothing is laid.
                            about 130 MB a change, from $TRIAL_CODE_SOURCE or the
                            repository's public home
 
-Where the material lies: `$TRIAL_LANES_DATA/code`, else `$XDG_DATA_HOME/trial/lanes/code`,
-else `~/.local/share/trial/lanes/code`.
+Where the material lies: `$TRIAL_KEPT_DATA/code`, else `$XDG_DATA_HOME/trial/kept/code`,
+else `~/.local/share/trial/kept/code`.
 """
 
 from __future__ import annotations
 
 import os
 import shutil
-import subprocess
 import sys
 import tempfile
 import tomllib
 from pathlib import Path
 
-HERE = Path(__file__).resolve().parent
-sys.path.insert(0, str(HERE / "scripts"))
-import code_change  # noqa: E402 found beside the scripts an item names
+import code_change
+
+# The trial's folder, which this file's lies in.
+HERE = Path(__file__).resolve().parent.parent
 
 NOT_FOUND = 66
 USAGE = 64
@@ -53,7 +54,9 @@ def _fetched(kind: str, name: str, commit: str) -> None:
             ["-C", work, "fetch", "-q", "--depth", str(DEPTHS[kind]), source, commit],
             ["-C", work, "update-ref", "refs/heads/task", commit],
         ):
-            subprocess.run(["git", *words], check=True)  # noqa: S603, S607 the lane's own words
+            code, said = code_change.ran(["git", *words], held)
+            if code:
+                code_change.stop(f"git {words[0]} failed for {kind}/{name}.git: {said[-600:]}")
         (Path(work) / ".git" / "FETCH_HEAD").unlink(missing_ok=True)
         shutil.move(Path(work) / ".git", at)
     print(f"fetched {kind}/{name}.git")
@@ -82,7 +85,7 @@ def lay() -> int:
     changes = sorted(path.parent for path in (HERE / "items").glob("*/change.toml"))
     missing = _missing(changes)
     if missing:
-        print(f"\u2715 This machine doesn't hold what the code lane works from, in {held}:")
+        print(f"\u2715 This machine doesn't hold what the code trial works from, in {held}:")
         for line in missing:
             print(f"    {line}")
         print("  Nothing was laid. README.md says what each part is.")

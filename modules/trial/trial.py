@@ -251,13 +251,13 @@ def check(asked: says.Asked) -> int:
     """Say whether a trial's folder is sound, what it argued and what a run would make."""
     try:
         trial = _trial(asked)
-    except folder.UnsoundError as unsound:
-        held: dict[str, object] = {
+    except held.UnsoundError as unsound:
+        found: dict[str, object] = {
             "schema": "trial.check/1",
             "sound": False,
             "problems": unsound.problems,
         }
-        _answer(asked, held, unsound.problems)
+        _answer(asked, found, unsound.problems)
         raise
     rows = _owed(trial, run.Only())
     unset = trial.keys_unset()
@@ -279,7 +279,7 @@ def check(asked: says.Asked) -> int:
         *(f"argued: {where}: {rule}, because {why}" for rule, where, why in trial.argued),
         *(f"note: {said}" for said in trial.notes()),
     ]
-    held = {
+    found = {
         "schema": "trial.check/1",
         "sound": True,
         "problems": [],
@@ -290,7 +290,7 @@ def check(asked: says.Asked) -> int:
         "keys_unset": unset,
         "stages": rows,
     }
-    _answer(asked, held, lines)
+    _answer(asked, found, lines)
     return says.DONE
 
 
@@ -416,7 +416,7 @@ def _reported(trial: folder.Trial, form: str, only: report.Narrowed) -> str:
 def _drawn(trial: folder.Trial, only: report.Narrowed | None = None) -> list[report.Drawn]:
     """Draw the tables of a trial's report, once, from the records as they stand."""
     drawn = report.tables(trial, only)
-    drawn[-1:-1] = [*best.tables(trial, only), *person.tables(trial)]
+    drawn[-1:-1] = [*best.tables(trial, only), *person.tables(trial, only)]
     return drawn
 
 

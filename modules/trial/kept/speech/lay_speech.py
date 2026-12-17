@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Lay the speech ladder's folder from what this machine holds of it.
 
-The lane's declaration lies beside this file. What it is run over is private to the machine
+The trial's declaration lies beside this file. What it is run over is private to the machine
 that took it and lies outside any repository: each session's text, the written standard the
 arms called guided are sent, the candidate standing texts, and every record made. This links
 them in where the folder names them and writes one item for each session on each rung, so
@@ -11,8 +11,8 @@ what is missing and where it is looked for, and nothing is laid.
     lay_speech.py                 lay the folder from the machine's own material
     lay_speech.py --take LOG ...  render a session's log as the text an item holds
 
-Where the material lies: `$TRIAL_LANES_DATA/speech`, else `$XDG_DATA_HOME/trial/lanes/speech`,
-else `~/.local/share/trial/lanes/speech`.
+Where the material lies: `$TRIAL_KEPT_DATA/speech`, else `$XDG_DATA_HOME/trial/kept/speech`,
+else `~/.local/share/trial/kept/speech`.
 """
 
 from __future__ import annotations
@@ -28,16 +28,18 @@ from typing import Any
 HERE = Path(__file__).resolve().parent
 NOT_FOUND = 66
 USAGE = 64
+# The machine's own file beside its sessions: which it holds, and its standard's hash.
+HELD = "sessions.toml"
 # A session shorter than this gives a model too little to speak from; one longer no longer
 # fits the smallest window among the arms' models.
 LEAST, MOST = 120_000, 900_000
 
 
 def data() -> Path:
-    """Give where this machine keeps the lane's private material."""
-    held = os.environ.get("TRIAL_LANES_DATA")
+    """Give where this machine keeps the trial's private material."""
+    held = os.environ.get("TRIAL_KEPT_DATA")
     home = os.environ.get("XDG_DATA_HOME") or str(Path.home() / ".local" / "share")
-    return (Path(held) if held else Path(home) / "trial" / "lanes") / "speech"
+    return (Path(held) if held else Path(home) / "trial" / "kept") / "speech"
 
 
 def _said(content: object) -> str:
@@ -101,23 +103,27 @@ def take(logs: list[str]) -> int:
             f'"{key}" = "its subject"   # {len(text.encode())} bytes, '
             + ("kept" if fits else f"not kept: outside {LEAST} to {MOST}")
         )
-    print("\nName each kept session under [sessions] in lane.toml, then run lay_speech.py.")
+    print(f"\nName each kept session under [sessions] in {into.parent / HELD}, beside")
+    print("`standard_sha256`, the sha256 of this machine's standard.txt; then run lay_speech.py.")
     return 0
 
 
-def _missing(lane: dict[str, Any], held: Path) -> list[str]:
+def _missing(plan: dict[str, Any], held: Path) -> list[str]:
     """Give each thing the folder names that this machine doesn't hold."""
-    missing = [
+    missing = []
+    if "sessions" not in plan:
+        missing.append(f"which sessions it holds and its standard's hash, as {HELD}")
+    missing += [
         f"the session {key}, as sessions/{key}.txt"
-        for key in lane["sessions"]
+        for key in plan.get("sessions", {})
         if not (held / "sessions" / f"{key}.txt").is_file()
     ]
     standard = held / "standard.txt"
     if not standard.is_file():
         missing.append("the written standard for replies, as standard.txt")
-    elif hashlib.sha256(standard.read_bytes()).hexdigest() != lane["standard_sha256"]:
+    elif hashlib.sha256(standard.read_bytes()).hexdigest() != plan.get("standard_sha256"):
         missing.append(
-            "the written standard as lane.toml names it by hash: standard.txt is another text, "
+            f"the written standard as {HELD} names it by hash: standard.txt is another text, "
             "so pieces made under it would not be the arms the records hold"
         )
     for arm in sorted((HERE / "arms").glob("*.toml")):
@@ -140,27 +146,29 @@ def _link(at: Path, to: Path) -> None:
 
 def lay() -> int:
     """Link the machine's material in and write the items, or say what is missing."""
-    lane = tomllib.loads((HERE / "lane.toml").read_text())
     held = data()
-    missing = _missing(lane, held)
+    plan = tomllib.loads((HERE / "lay.toml").read_text())
+    if (held / HELD).is_file():
+        plan |= tomllib.loads((held / HELD).read_text())
+    missing = _missing(plan, held)
     if missing:
         print(f"\u2715 This machine doesn't hold what the speech ladder is run over, in {held}:")
-        for line in missing[:12]:
+        for line in missing:
             print(f"    {line}")
-        if len(missing) > len(missing[:12]):
-            print(f"    and {len(missing) - 12} more")
         print(
             "  Nothing was laid. Copy that folder from the machine that holds it, or take\n"
             "  sessions of this machine's own with `lay_speech.py --take LOG ...` and write\n"
-            "  its own standard.txt, naming both in lane.toml. README.md says what each file is.",
+            f"  its own standard.txt, naming both in {HELD}. README.md says what each file is.",
         )
         return NOT_FOUND
+    # Sessions and replies about them: closed to other accounts, however the folder came.
+    held.chmod(0o700)
     (held / "records").mkdir(exist_ok=True)
     _link(HERE / "records", held / "records")
     _link(HERE / "texts" / "standard.txt", held / "standard.txt")
     _link(HERE / "texts" / "guards", held / "guards")
-    for key, subject in lane["sessions"].items():
-        for rung, said in lane["rungs"].items():
+    for key, subject in plan["sessions"].items():
+        for rung, said in plan["rungs"].items():
             item = HERE / "items" / f"{key}-{rung}"
             item.mkdir(parents=True, exist_ok=True)
             _link(item / "context.txt", held / "sessions" / f"{key}.txt")
@@ -172,7 +180,7 @@ def lay() -> int:
                 'context = "context.txt"',
             ]
             if "cut_from" in said:
-                whole = lane["rungs"][said["cut_from"]]
+                whole = plan["rungs"][said["cut_from"]]
                 lines += [
                     f"ask = {json.dumps(whole['ask'], ensure_ascii=False)}",
                     f'cut_from = "{key}-{said["cut_from"]}"',
@@ -181,8 +189,8 @@ def lay() -> int:
             else:
                 lines.append(f"ask = {json.dumps(said['ask'], ensure_ascii=False)}")
             (item / "item.toml").write_text("\n".join(lines) + "\n")
-    items = len(lane["sessions"]) * len(lane["rungs"])
-    print(f"Laid {items} items of {len(lane['sessions'])} sessions; records lie in {held}.")
+    items = len(plan["sessions"]) * len(plan["rungs"])
+    print(f"Laid {items} items of {len(plan['sessions'])} sessions; records lie in {held}.")
     return 0
 
 

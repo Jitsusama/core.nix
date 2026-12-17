@@ -1,6 +1,6 @@
-# The models the lanes ask, as this machine's model lend reaches them at 127.0.0.1:7427 with
+# The models the kept trials ask, as this machine's model lend reaches them at 127.0.0.1:7427 with
 # no key, and what a million tokens cost there (its /v1/models, read on 17 December 2026).
-# Each lane's folder holds a link to this file. A machine that reaches them elsewhere writes
+# Each trial's folder holds a link to this file. A machine that reaches them elsewhere writes
 # its own and names it with `--models`.
 [models.astra]
 maker = "openai"

@@ -34,7 +34,7 @@ import trial_records as records
 import trial_session as session
 from trial_folder import REAL
 from trial_makes import Made, Of
-from trial_says import INTERRUPTED, MARK, TRY_AGAIN, FailedError, note
+from trial_says import FAILED, INTERRUPTED, MARK, TRY_AGAIN, FailedError, note
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -597,6 +597,16 @@ def run(trial: Trial, only: Only, usd_most: float) -> Tally:
     every = steps(trial)
     made = stands(every, trial.records)
     left = [step for step in every if only.takes(step) and step.path not in made]
+    untold = sum(1 for step in left if _untold(step))
+    if untold:
+        # Made here, each would be paid for again and written over what was brought in.
+        os.close(lock)
+        raise FailedError(
+            FAILED,
+            f"{untold} records another program laid don't say what they were read from",
+            "a run would pay for each again and write over it",
+            f"trial adopt {trial.folder}",
+        )
     if any(step.heavy for step in left):
         session.owned(trial.heavy.work)
     for sent in (signal.SIGTERM, signal.SIGHUP):
@@ -628,6 +638,11 @@ def run(trial: Trial, only: Only, usd_most: float) -> Tally:
             pool.shutdown(wait=True, cancel_futures=True)
         os.close(lock)
     return going.closed()
+
+
+def _untold(step: Step) -> bool:
+    """Say whether a step's record lies there without saying what it was read from."""
+    return "read" not in (records.read(step.path) or {"read": 0})
 
 
 def adopt(trial: Trial) -> dict[str, int]:
@@ -672,11 +687,7 @@ def adopt(trial: Trial) -> dict[str, int]:
         if told["adopted"]:
             _freeze(trial)
         # What lies there untold because a record it rests on doesn't stand.
-        told["waiting"] = sum(
-            1
-            for step in every
-            if step.path not in made and "read" not in (records.read(step.path) or {"read": 0})
-        )
+        told["waiting"] = sum(1 for step in every if step.path not in made and _untold(step))
     finally:
         os.close(lock)
     return told

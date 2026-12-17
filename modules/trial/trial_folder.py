@@ -21,7 +21,7 @@ from pathlib import Path
 
 import trial_work as work
 from trial_prose import CUTS
-from trial_says import BAD_INPUT, NOT_FOUND, FailedError
+from trial_says import NOT_FOUND, FailedError
 
 NAME = re.compile(r"[a-z0-9][a-z0-9-]*")
 APIS = ("anthropic-messages", "openai-responses", "google-generate")
@@ -49,21 +49,6 @@ DRAFTERS = 2
 READS = ("text", "patch")
 # Under this many items a result is said to be thin, whatever its interval.
 THIN_ITEMS = 12
-
-
-class UnsoundError(FailedError):
-    """A folder that doesn't read as a trial, with everything wrong with it."""
-
-    def __init__(self, folder: Path, problems: list[str]) -> None:
-        """Keep every problem, and say the first with how many more there are."""
-        more = f", and {len(problems) - 1} more" if len(problems) > 1 else ""
-        super().__init__(
-            BAD_INPUT,
-            f"{folder} doesn't read as a trial",
-            f"{problems[0]}{more}",
-            f"trial check {folder}",
-        )
-        self.problems = problems
 
 
 class Sheet:
@@ -491,11 +476,18 @@ class Trial:
 
 
 def _named(folder: Path, suffix: str, wrong: list[str]) -> list[Path]:
-    """Give a folder's entries with this suffix, by name, refusing a name records can't hold."""
+    """Give a folder's entries with this suffix, by name, refusing a name records can't hold.
+
+    With no suffix the entries are folders, so a note beside them is none of them.
+    """
     if not folder.is_dir():
         wrong.append(f"{folder}: the folder isn't there")
         return []
-    found = sorted(path for path in folder.iterdir() if path.name.endswith(suffix))
+    found = sorted(
+        path
+        for path in folder.iterdir()
+        if path.name.endswith(suffix) and (suffix or path.is_dir())
+    )
     for path in found:
         name = path.name.removesuffix(suffix)
         if not NAME.fullmatch(name) or name == REAL:
