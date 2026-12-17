@@ -21654,7 +21654,7 @@ impl<S: Store> Shared<S> {
 
     /// The session `asked` resumes: the one the node judged it to
     /// bring back, `reopened` or run `on` a machine
-    /// ([`Self::brought_there`]), and else the one this node itself
+    /// ([`Self::brought`]), and else the one this node itself
     /// brings back by it ([`Self::brought_back`]). The node's own
     /// bringing back resumes its session whether or not a row of it
     /// stands: on a machine whose node keeps the presences none does
@@ -21671,7 +21671,7 @@ impl<S: Store> Shared<S> {
         asked: &mut Start,
         whither: Whither,
     ) -> Option<String> {
-        Self::brought_there(reopened, on, asked, whither)
+        self.brought(reopened, on, asked, whither)
             .or_else(|| Some(self.brought_back(asked)?.session.clone()))
     }
 
