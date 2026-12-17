@@ -1,7 +1,9 @@
 //! Which session asked a start: the id of the asking session, as its
 //! own machine's node proved it, said as `asker` among who asked the
 //! start, as the socket reads it and writes it back; and that the
-//! node that counted a start keeps what says it.
+//! node that counted a start keeps what says it. Beside it, which
+//! quest that node gives the machine it relays the start to, said as
+//! `gives`, read and written back the same way.
 
 use serde_json::json;
 
@@ -132,6 +134,46 @@ fn a_start_that_says_who_asked_alone_is_not_kept_by_the_node_that_counted_it() {
             "an asking session said {how}, wanted nothing kept for it: {asked:?}"
         );
     }
+}
+
+/// A quest's id, as a node says the one it gives.
+const GIVEN: &str = "QEST-20261124-SKIFF1";
+
+// A quest given that is no quest's id, or said twice, costs a start
+// that word alone, and the person's own ask gives none: only a
+// machine's node says it, of a cell's lane.
+#[test]
+fn a_quest_given_said_as_no_id_twice_or_of_the_persons_ask_costs_a_start_that_word_alone() {
+    let twice = format!(r#","gives":"{GIVEN}","gives":"{GIVEN}""#);
+    let said = [
+        ("twice", twice.as_str()),
+        ("as a number", r#","gives":7"#),
+        ("as nothing", r#","gives":null"#),
+        ("as no characters", r#","gives":"""#),
+        ("as a path", r#","gives":"../QEST-20261124-SKIFF1""#),
+        ("as a plain word", r#","gives":"skiff""#),
+    ];
+    for (how, more) in said {
+        let written = written_of(&asked_by_osprey(more));
+        assert_eq!(
+            written.get("gives"),
+            None,
+            "said {how}, wanted it unsaid: {written}"
+        );
+        assert_eq!(
+            written.get("by"),
+            Some(&json!({"cell": "OSPREY"})),
+            "said {how}, wanted who asked to stand: {written}"
+        );
+    }
+    let words = words();
+    let persons = format!(r#"{{"by":"person","at":1,"words":"{words}","gives":"{GIVEN}"}}"#);
+    let written = written_of(&persons);
+    assert_eq!(
+        (written.get("gives"), written.get("by")),
+        (None, Some(&json!("person"))),
+        "wanted no quest given of the person's own ask: {written}"
+    );
 }
 
 // How a cell's hold stood and which surface the person's ask came by
