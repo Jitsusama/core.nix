@@ -3139,6 +3139,8 @@ where
             }
         }
     };
+    // Each run's asker is told the node stops while its socket is held.
+    shared.stopped.tell_runs().await;
     // A link stopped mid-step can't say its sessions are out of reach, so
     // once every one has stopped and given up its claim, the node says so
     // for them.
@@ -23207,7 +23209,8 @@ impl<S: Store> Shared<S> {
             said
         };
         let said = while_it_runs(said, (counted, handed, lent));
-        let said = run::journaled(self.runs.journal.clone(), (id, taken), said);
+        let let_go = self.stopped.let_go();
+        let said = run::journaled(self.runs.journal.clone(), (id, taken), said, let_go);
         Ok((machine, said))
     }
 
