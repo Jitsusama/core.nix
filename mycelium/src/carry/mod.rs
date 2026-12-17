@@ -31,9 +31,9 @@
 //! session's cell brings, its ties, is [`cell`]'s to say, and the start
 //! it arrives by is `arrival`'s to make. What a carry says of the
 //! sessions that hadn't carried when its patience ended is `late`'s,
-//! and how it waits for each start to run there is `answer`'s. Who
-//! asks a carry, and the steer a session is told for each, is
-//! `asked`'s.
+//! and how it waits for each start to run there is `answer`'s, as the
+//! send of a scratch's parts it asks of its node is `parts`'s. Who asks
+//! a carry, and the steer a session is told for each, is `asked`'s.
 
 mod answer;
 mod arrival;
@@ -46,6 +46,7 @@ pub mod ground;
 pub mod kept;
 mod late;
 pub mod ordered;
+mod parts;
 pub(crate) mod refusal;
 pub mod secrets;
 pub mod settle;

@@ -2,8 +2,13 @@
 //! session's scratch parts: the send of them to the machine carried
 //! to, and how each part fares. The node sends them itself, by the
 //! bulk road, so these hands hold nothing of a send but its answer.
+//! How many parts a done file names they read themselves, of their
+//! own handover, so a carry asks no send of a session that names
+//! none.
 
 use super::Through;
+use crate::bulk::done::parts_said;
+use crate::bulk::ground::Folder;
 use crate::wire::{BulkAsked, BulkPart, Request, Response};
 
 impl Through {
@@ -33,8 +38,15 @@ impl Through {
     }
 
     /// How many scratch parts the done file of `session` in this
-    /// machine's handover names.
-    pub(super) fn parts_in_done(&self, _session: &str) -> usize {
-        0
+    /// machine's handover names, read as the node reads it for a
+    /// send ([`parts_said`]): none where it names none, or isn't one
+    /// to read.
+    pub(super) fn parts_in_done(&self, session: &str) -> usize {
+        let named = || {
+            let here = self.handover.file_name()?.to_str()?;
+            let quest = Folder::at(self.handover.parent()?.parent()?).ok()?;
+            parts_said(&quest, here, session)
+        };
+        named().map_or(0, |parts| parts.len())
     }
 }

@@ -8,7 +8,7 @@ use serde_json::Value;
 
 use super::{
     Arrived, BACK_HERE, Crossed, Failed, Hands, Saying, Step, Stood, Watched, named, of_sessions,
-    owed_said, parked, plural, runs, session_id,
+    owed_said, parked, parts, plural, runs, session_id,
 };
 use crate::link::dial::quoted;
 use crate::record::{Session, State};
@@ -35,7 +35,11 @@ pub struct Arriving {
 
 /// The answer step of a carry: waits until each of `arrived` runs on
 /// `to` ([`answered`]), with a wait of its own, and says how many do,
-/// or that none was started there.
+/// or that none was started there. Ahead of that wait it asks the
+/// node of `here` to send the scratch parts of each whose done file
+/// names any ([`parts::asked`]), and it says how those fare beside
+/// how many run, waiting for none: a session is started ahead of its
+/// parts, so they fail no carry.
 pub(super) fn step<F: FnMut(&Value)>(
     hands: &mut impl Hands,
     (quest, here, to): (&str, &str, &str),
@@ -50,6 +54,7 @@ pub(super) fn step<F: FnMut(&Value)>(
     // A close that waited out a long turn leaves the starts there no
     // less to do, so they get a wait of their own.
     hands.wait_afresh();
+    let sends = parts::asked(hands, (quest, here, to), arrived);
     let seen = (arrived, watched);
     let answering = answered(hands, (quest, here, to), seen, &mut |waiting| {
         said.line(Step::Answer, Stood::Doing, waiting);
@@ -63,13 +68,14 @@ pub(super) fn step<F: FnMut(&Value)>(
         );
     } else {
         let running = plural(arrived.len() - parks, "session");
+        let sent = sends.said(hands, (quest, here, to));
         said.line(
             Step::Answer,
             Stood::Done,
             if parks == 0 {
-                format!("{running} running on {to}")
+                format!("{running} running on {to}{sent}")
             } else {
-                format!("{running} running on {to}, {parks} parked there")
+                format!("{running} running on {to}, {parks} parked there{sent}")
             },
         );
     }
