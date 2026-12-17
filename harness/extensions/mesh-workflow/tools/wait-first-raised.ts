@@ -16,13 +16,18 @@
  * earlier: a session can't make an ask older than its record. Where
  * the named item waits on no file here, as one raised on another
  * machine or since taken away, the time is the session's word, held
- * only to being a time not yet to come, and said back as that.
+ * only to being a time not yet to come, and said back as that. A
+ * time is one written whole, with its zone: a bare number reads as
+ * a year, decades back. And a file that is there and can't be read
+ * is not one that holds no such item: the session's word would then
+ * stand for a time the file holds, and a time only moves earlier.
  */
 
 import { Type } from "@sinclair/typebox";
 import { isHyphaId } from "../../../lib/internal/quest/creation/id.ts";
 import { oneLine } from "../../../lib/mesh/one-line.ts";
-import { waitingOf } from "../../../lib/mesh/waiting.ts";
+import { waitingKnown } from "../../../lib/mesh/waiting.ts";
+import { zonedTimeOf } from "../../../lib/mesh/zoned-time.ts";
 
 /** What mesh_wait is given of the item one says again. */
 export interface SaidAgain {
@@ -73,7 +78,8 @@ export function firstRaising(
 	now: Date,
 ): FirstRaising | undefined {
 	const named = asked.saysAgain?.trim();
-	const claim = asked.firstRaisedAt?.trim();
+	// A time left empty is one not given.
+	const claim = asked.firstRaisedAt?.trim() || undefined;
 	if (!named) {
 		return claim
 			? {
@@ -92,13 +98,20 @@ export function firstRaising(
 		};
 	}
 	const key = `${of}:${its}`;
-	const time = claim === undefined ? undefined : Date.parse(claim);
-	if (time !== undefined && !(time <= now.getTime())) {
+	const whole = claim === undefined ? undefined : zonedTimeOf(claim);
+	const time = whole === undefined ? undefined : Date.parse(whole);
+	if (claim !== undefined && !(time !== undefined && time <= now.getTime())) {
 		return {
 			refused: `Nothing was kept: firstRaisedAt is a time that has come, such as 2026-10-31T09:00:00-04:00, not ${oneLine(claim ?? "")}.`,
 		};
 	}
-	const own = waitingOf(folder, of).find((one) => one.id === its)?.raisedAt;
+	const held = waitingKnown(folder, of);
+	if (held === undefined) {
+		return {
+			refused: `Nothing was kept: this machine's file of what ${of} has waiting can't be read now, so the time ${key} was first raised isn't known. Say it again.`,
+		};
+	}
+	const own = held.find((one) => one.id === its)?.raisedAt;
 	if (own === undefined || Number.isNaN(Date.parse(own))) {
 		if (time === undefined) {
 			return {

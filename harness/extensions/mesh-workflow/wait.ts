@@ -568,7 +568,13 @@ export function waitOnPerson(
 	const unjudged = existsSync(verdictsFile(waiting.folder))
 		? ""
 		: unjudgedOf(item.ready ? undefined : readyWhen, doneWhen);
-	const since = first === undefined ? "" : ` ${first.said}`;
+	// The time kept, which is the item's own where that is the earlier.
+	const since =
+		first === undefined
+			? ""
+			: item.raisedAt === first.at
+				? ` ${first.said}`
+				: ` It waits since ${item.raisedAt}, the time it bore already, which is earlier than the ${first.at} at which ${first.of} was first raised.`;
 	const what = `as waiting on the person: ${item.title} (${item.minutes} min).${since}`;
 	const head = `${replaced ? "Replaced" : "Kept"} ${id} ${what}`;
 	// Written is all that is known of it where no launcher reads the file.

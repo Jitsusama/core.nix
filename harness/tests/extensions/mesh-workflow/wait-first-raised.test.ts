@@ -4,7 +4,7 @@
  * time of the saying, and the first asking lived only in its words.
  */
 
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -16,6 +16,7 @@ import {
 import {
 	addWaiting,
 	type WaitingItem,
+	waitingFile,
 	waitingOf,
 } from "../../../lib/mesh/waiting.ts";
 
@@ -151,14 +152,12 @@ describe("an item that says again one another session raised", () => {
 			saying({ saysAgain: "gone" }),
 			saying({ saysAgain: "QEST-../../planted:x", firstRaisedAt: FIRST }),
 			saying({ saysAgain: "gone", firstRaisedAt: "in November" }),
+			// A bare number reads as a year to Date.parse, decades back.
+			saying({ saysAgain: "gone", firstRaisedAt: "99" }),
+			saying({ saysAgain: "gone", firstRaisedAt: "2026-11-10T22:14:48" }),
 		].map((params) => waitOnPerson(waiting(), params, false, NOW));
 
-		expect(refused.map((one) => one.written)).toEqual([
-			false,
-			false,
-			false,
-			false,
-		]);
+		expect(refused.map((one) => one.written)).toEqual(refused.map(() => false));
 		expect(refused[0]?.text).toBe(
 			"Nothing was kept: firstRaisedAt is the time of the item this one says again, so name that item with saysAgain: its id, or its hypha's id, a colon and its id.",
 		);
@@ -187,5 +186,63 @@ describe("an item that says again one another session raised", () => {
 		waitOnPerson(waiting(), saying(), false, new Date(NOW.getTime() + 120_000));
 		expect(kept()?.raisedAt, "and kept as it is said again").toBe(FIRST);
 		expect(kept()?.saysAgain).toBe(`${OTHER}:rule-on-it`);
+	});
+
+	// What is said back is the time kept, not the named item's own
+	// where the item bore an earlier one.
+	it("says back the time it keeps where the item bore an earlier one", () => {
+		addWaiting(folder, raisedBefore());
+		const older = "2026-10-01T09:00:00.000Z";
+		waitOnPerson(
+			waiting(),
+			saying({ saysAgain: "gone", firstRaisedAt: older }),
+			false,
+			NOW,
+		);
+
+		const said = waitOnPerson(
+			waiting(),
+			saying({ saysAgain: `${OTHER}:rule-on-it` }),
+			false,
+			new Date(NOW.getTime() + 60_000),
+		);
+
+		expect(kept()?.raisedAt).toBe(older);
+		expect(said.text).toContain(
+			`It waits since ${older}, the time it bore already, which is earlier than the ${FIRST} at which ${OTHER}:rule-on-it was first raised.`,
+		);
+	});
+
+	it("takes a first raising left empty as one not given", () => {
+		addWaiting(folder, raisedBefore());
+
+		const said = waitOnPerson(
+			waiting(),
+			saying({ saysAgain: `${OTHER}:rule-on-it`, firstRaisedAt: " " }),
+			false,
+			NOW,
+		);
+
+		expect(said.written).toBe(true);
+		expect(kept()?.raisedAt).toBe(FIRST);
+	});
+
+	// A file that is there and can't be read is not one that holds no
+	// such item: the session's word would stand for a time it holds.
+	it("is refused where the named hypha's file can't be read", () => {
+		mkdirSync(folder, { recursive: true });
+		writeFileSync(waitingFile(folder, OTHER), "{ half");
+
+		const said = waitOnPerson(
+			waiting(),
+			saying({ saysAgain: `${OTHER}:rule-on-it`, firstRaisedAt: FIRST }),
+			false,
+			NOW,
+		);
+
+		expect(said.written).toBe(false);
+		expect(said.text).toBe(
+			`Nothing was kept: this machine's file of what ${OTHER} has waiting can't be read now, so the time ${OTHER}:rule-on-it was first raised isn't known. Say it again.`,
+		);
 	});
 });
