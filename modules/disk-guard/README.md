@@ -4073,9 +4073,22 @@ some and asks for the walk. No night has been run on a Mac: its count by hand is
   mount whose server is gone waits as long as the mount does. A folder kept elsewhere holds
   nothing of this disk and is passed by unsaid. What is mounted is asked after in the mounts
   the kernel lists, by the folder's path as the kernel spells it, which asks nothing of the
-  mount. Three things are still opened by name: a class's root and each folder on the way to
-  it, whatever they are, since nothing lists a root before it is opened; a folder mounted on
-  or sent away after its listing was read; and a folder whose listing says neither.
+  mount. A root is opened by its name, a folder at a time from the top, since nothing lists
+  it first, so three things stand before that open. The kernel's mounts are read, and a root
+  on or under one served from elsewhere, as a network's share or a folder mounted when first
+  opened is, is said and never opened (`pool::served`). The walk's thread asks the kernel to
+  fetch nothing for it (`src/macos/fetching.rs`, by a call the guard declares itself), so a
+  root kept elsewhere, or under a folder that is, is refused by the kernel and said as kept
+  elsewhere. And a folder just opened is looked at before it is listed, so one sent away
+  since its listing was read is said too. The one look that places a root for a night, or
+  takes the path a count was asked of, goes by the same two: no mount served from elsewhere
+  is opened, and nothing is fetched by the open, after which its thread is left as it was.
+  Two things are still opened by name: a mount made after the mounts were read, and one the
+  kernel calls the machine's own though what it reads from isn't, as a disk image kept on a
+  share. A mount is matched by the root's path whatever the case of its letters, and no
+  further: a root declared in other letters than the kernel's spelling of its mount, as an
+  accent composed another way, is opened. None of this has met a cloud's folder or a mount
+  whose server is gone: the kernel's answers are held by cases, and what it does then isn't.
 - **On Linux.** A folder's names are listed and each asked of by name through the folder held
   open, never past a link: a file takes the blocks the kernel says it holds. No stat says which
   files share bytes, so a file of several names is counted once and nothing else is: where the

@@ -140,6 +140,25 @@ pub fn apfs_container(kind: &str, from: &str) -> Option<u64> {
         .then_some(container | 1 << 63)
 }
 
+/// The mount among `mounts`, each named by where it is mounted and
+/// whether its filesystem is the machine's own, that serves `path`
+/// from elsewhere: the first such one `path` is on or under. A name is
+/// matched whatever the case of its letters, since a Mac's disk most
+/// often tells none apart, and a mount taken for the machine's own is
+/// opened.
+#[must_use]
+pub fn served<'a>(mounts: &'a [(std::path::PathBuf, bool)], path: &Path) -> Option<&'a Path> {
+    let under = |on: &Path| {
+        let mut asked = path.components();
+        on.components().all(|part| {
+            let ours = asked.next();
+            ours.is_some_and(|ours| ours.as_os_str().eq_ignore_ascii_case(part.as_os_str()))
+        })
+    };
+    let found = mounts.iter().find(|(on, own)| !own && under(on));
+    found.map(|(on, _)| on.as_path())
+}
+
 /// The APFS container the filesystem `stat` tells of is in, where it
 /// is in one.
 #[cfg(target_os = "macos")]
@@ -155,18 +174,11 @@ fn container(stat: &rustix::fs::StatFs) -> Option<u64> {
     apfs_container(&text(&stat.f_fstypename), &text(&stat.f_mntfromname))
 }
 
-/// The APFS container of what is mounted at `path`, none where that
-/// is in no container and so shares its room with nothing: read from
-/// the kernel's list of mounts as it last heard of each. The list asks
+/// The kernel's list of mounts as it last heard of each. The list asks
 /// nothing of a mount, so one whose server is gone is answered for as
 /// any other, where a question put to the mount itself would wait.
-///
-/// # Errors
-///
-/// Where the kernel lists no mount at `path`, or won't list its mounts.
 #[cfg(target_os = "macos")]
-pub fn container_mounted(path: &Path) -> io::Result<Option<u64>> {
-    use std::os::unix::ffi::OsStrExt;
+fn mounts() -> io::Result<Vec<libc::statfs>> {
     // SAFETY: handed no buffer, the kernel only counts its mounts.
     let listed = unsafe { libc::getfsstat(std::ptr::null_mut(), 0, libc::MNT_NOWAIT) };
     let listed = usize::try_from(listed).map_err(|_| io::Error::last_os_error())?;
@@ -181,17 +193,66 @@ pub fn container_mounted(path: &Path) -> io::Result<Option<u64>> {
     // buffer than the room said.
     let filled = unsafe { libc::getfsstat(mounts.as_mut_ptr(), room, libc::MNT_NOWAIT) };
     let filled = usize::try_from(filled).map_err(|_| io::Error::last_os_error())?;
+    mounts.truncate(filled);
+    Ok(mounts)
+}
+
+/// Where the kernel says `mount` is mounted, as bytes.
+#[cfg(target_os = "macos")]
+fn mounted_on(mount: &libc::statfs) -> Vec<u8> {
+    let on = mount.f_mntonname.iter().take_while(|&&c| c != 0);
+    on.map(|&c| c.cast_unsigned()).collect()
+}
+
+/// The APFS container of what is mounted at `path`, none where that
+/// is in no container and so shares its room with nothing: read from
+/// the kernel's list of mounts, which asks nothing of the mount.
+///
+/// # Errors
+///
+/// Where the kernel lists no mount at `path`, or won't list its mounts.
+#[cfg(target_os = "macos")]
+pub fn container_mounted(path: &Path) -> io::Result<Option<u64>> {
+    use std::os::unix::ffi::OsStrExt;
+    let mounts = mounts()?;
     let named = path.as_os_str().as_bytes();
-    let at = |mount: &&libc::statfs| {
-        let on = mount.f_mntonname.iter().take_while(|&&c| c != 0);
-        on.map(|&c| c.cast_unsigned()).eq(named.iter().copied())
-    };
+    let at = |mount: &&libc::statfs| mounted_on(mount) == named;
     // The last listed is the one in sight where one lies over another.
-    match mounts.iter().take(filled).rev().find(at) {
+    match mounts.iter().rev().find(at) {
         Some(mount) => Ok(container(mount)),
         None => Err(io::Error::other(
             "a filesystem is mounted on it, and the machine lists no mount by its name",
         )),
+    }
+}
+
+/// Refuses a path on or under a mount served from elsewhere, as a
+/// network's share or a folder mounted when first opened is, before
+/// anything on the way to it is opened: an open of a mount whose
+/// server is gone waits as long as the mount does. Read from the
+/// kernel's list of mounts, which asks nothing of a mount.
+///
+/// # Errors
+///
+/// Where `path` is on such a mount, or the kernel won't list its
+/// mounts.
+#[cfg(target_os = "macos")]
+pub fn unserved(path: &Path) -> io::Result<()> {
+    use std::os::unix::ffi::OsStringExt;
+    let own = libc::MNT_LOCAL.cast_unsigned();
+    let listed: Vec<_> = mounts()?
+        .iter()
+        .map(|mount| {
+            let on = std::ffi::OsString::from_vec(mounted_on(mount));
+            (std::path::PathBuf::from(on), mount.f_flags & own != 0)
+        })
+        .collect();
+    match served(&listed, path) {
+        None => Ok(()),
+        Some(mount) => Err(io::Error::other(format!(
+            "it lies on {}, which is served from elsewhere, and the guard opens no such mount",
+            mount.display()
+        ))),
     }
 }
 
@@ -220,19 +281,24 @@ pub fn pool_held(held: &OwnedFd) -> io::Result<u64> {
 /// The folder or file `path` names, held without reading it and
 /// through no link anywhere along the path: none for a path that is a
 /// link or reached through one. Never waited on, where a pipe's open
-/// would wait for a writer.
+/// would wait for a writer or a mount's for a server that is gone, and
+/// nothing is fetched by it, where the open of a file kept elsewhere
+/// would bring the file down.
 ///
 /// # Errors
 ///
-/// Where nothing is there, or it can't be opened.
+/// Where nothing is there, it is served or kept elsewhere, or it can't
+/// be opened.
 #[cfg(target_os = "macos")]
 pub fn held_unlinked(path: &Path) -> io::Result<Option<OwnedFd>> {
+    use crate::macos::fetching;
     use rustix::fs::{Mode, OFlags};
+    unserved(path)?;
     let how = OFlags::RDONLY | OFlags::NONBLOCK | OFlags::CLOEXEC | OFlags::NOFOLLOW_ANY;
-    match rustix::fs::open(path, how, Mode::empty()) {
+    match fetching::without(|| rustix::fs::open(path, how, Mode::empty()))? {
         Ok(held) => Ok(Some(held)),
         Err(rustix::io::Errno::LOOP) => Ok(None),
-        Err(error) => Err(error.into()),
+        Err(error) => Err(fetching::told(error)),
     }
 }
 

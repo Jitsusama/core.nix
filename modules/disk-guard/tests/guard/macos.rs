@@ -285,17 +285,22 @@ fn rooted() -> (tempfile::TempDir, std::path::PathBuf, std::path::PathBuf) {
     (dir, root, link)
 }
 
+/// One class, of everything under `roots`.
+fn all_of(roots: &[&Path]) -> BTreeMap<String, Class> {
+    let class = Class {
+        roots: roots.iter().map(|root| root.to_path_buf()).collect(),
+        ..Class::default()
+    };
+    BTreeMap::from([("all of it".to_owned(), class)])
+}
+
 // The one count the command and the night ask walks a Mac's disk, and
 // takes no path whoever owns a folder on the way could aim elsewhere.
 #[test]
 fn this_mac_s_one_count_walks_a_disk_and_takes_no_path_through_a_link() {
     use disk_guard::counting::said::{Answer, answer};
     let (_dir, root, link) = rooted();
-    let class = Class {
-        roots: vec![root.clone()],
-        ..Class::default()
-    };
-    let classes = BTreeMap::from([("all of it".to_owned(), class)]);
+    let classes = all_of(&[&root]);
     let state = tempfile::tempdir().unwrap();
     let count = |path: &Path| {
         disk_guard::counting::of_any_kind(path, &classes, &[], state.path(), &|| false)
@@ -351,5 +356,73 @@ fn a_thread_of_this_mac_s_guard_lowers_itself_alone() {
         (lowers.join().unwrap(), band()),
         ((0, 1), 0),
         "the thread that asked wasn't lowered, or this one was with it"
+    );
+}
+
+/// Where every Mac mounts a home kept on a network, when one is first
+/// opened: a mount served from elsewhere that no case has to make.
+const HOMES: &str = "/System/Volumes/Data/home";
+
+// A walk opens a root a folder at a time from the top, and an open of
+// a mount whose server is gone waits as long as the mount does. The
+// kernel's own list says which mounts are served from elsewhere, and
+// asks nothing of them.
+#[test]
+fn this_mac_s_walk_opens_no_root_under_a_mount_served_from_elsewhere() {
+    let (_dir, root, _link) = rooted();
+    let said = "which is served from elsewhere, and the guard opens no such mount";
+    let refused = |path: &Path| {
+        let asked = disk_guard::pool::unserved(path).and(disk_guard::pool::placed(path));
+        asked.is_err_and(|error| error.to_string().ends_with(said))
+    };
+    let away = Path::new(HOMES).join("anyone");
+    assert_eq!(
+        [refused(&away), refused(&root), refused(Path::new("/dev"))],
+        [true, false, false],
+        "a home's mount wasn't refused as served from elsewhere, or this disk or the \
+         devices' filesystem was"
+    );
+    let classes = all_of(&[&root, &away]);
+    let state = tempfile::tempdir().unwrap();
+    let counted = disk_guard::counting::of_any_kind(&root, &classes, &[], state.path(), &|| false);
+    let counted = counted.unwrap().unwrap();
+    assert!(
+        counted.notes.iter().any(|note| note.contains(said)),
+        "the root under the homes' mount wasn't said as one a walk never opens: {:?}",
+        counted.notes
+    );
+}
+
+unsafe extern "C" {
+    /// macOS's own call, which the `libc` crate doesn't declare: reads
+    /// one policy of the kernel's for a process or a thread.
+    fn getiopolicy_np(kind: libc::c_int, scope: libc::c_int) -> libc::c_int;
+}
+
+// macOS says 1 of a thread it fetches nothing kept elsewhere for. A
+// count asks that of its own thread before it opens a root, and of no
+// other thread.
+#[test]
+fn a_count_on_this_mac_has_its_own_thread_fetch_nothing() {
+    // SAFETY: it takes two numbers and reads the calling thread's own
+    // policy of fetching, in its scope of one thread.
+    let fetches_nothing = || unsafe { getiopolicy_np(3, 1) } == 1;
+    let (_dir, root, _link) = rooted();
+    let counts = std::thread::spawn(move || {
+        let before = fetches_nothing();
+        let state = tempfile::tempdir().unwrap();
+        let classes = all_of(&[&root]);
+        let counted =
+            disk_guard::counting::of_any_kind(&root, &classes, &[], state.path(), &|| false);
+        (before, counted.is_ok(), fetches_nothing())
+    });
+    // A root is placed with nothing fetched, and its thread left as it
+    // was.
+    let placed = disk_guard::pool::placed(Path::new("/")).is_ok();
+    assert_eq!(
+        (counts.join().unwrap(), placed, fetches_nothing()),
+        ((false, true, true), true, false),
+        "the thread fetched nothing before it counted, the count failed, it still \
+         fetches after; or a root wasn't placed, or its thread fetches nothing since"
     );
 }

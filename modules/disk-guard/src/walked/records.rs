@@ -48,7 +48,7 @@ const MOUNTED: u32 = 0x4;
 
 /// The flag of an entry whose content is kept elsewhere and fetched
 /// when it is opened, as a cloud's folder not yet brought down is.
-const DATALESS: u32 = 0x4000_0000;
+pub(super) const DATALESS: u32 = 0x4000_0000;
 /// What a folder's mount status says: a filesystem is mounted on it,
 /// or one would be at its first opening.
 const MOUNT_POINT: u32 = 0x1;

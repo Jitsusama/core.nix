@@ -2,6 +2,8 @@
 //! function takes what Linux's does, so the daemon asks either the same
 //! way; the places Linux reads from mean nothing here.
 
+pub mod fetching;
+
 use crate::band::Space;
 use std::ffi::{CStr, OsStr, c_int};
 use std::mem::{MaybeUninit, size_of};
