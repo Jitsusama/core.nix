@@ -96,6 +96,13 @@ pub fn in_tree(root: &Path, files: &[String]) -> Option<Owning> {
     Some(Owning { tests, unread })
 }
 
+/// Which of the files `in_tree` needs can't be read from the checkout at
+/// `root`, for saying why it named nothing.
+pub fn unread(root: &Path) -> Vec<String> {
+    // A file that can't be read is the answer here, given by its name.
+    listed::unread(|file| fs::read_to_string(root.join(file)).ok())
+}
+
 /// What the root `checks.nix`, holding `checks`, builds every VM test's
 /// host from: what its `vmHostPkgs` names, and each binding beside it the
 /// value names in turn, as `qemuAfterItsSockets`, until 21 November owned
@@ -280,10 +287,14 @@ pub fn owned(
         .map(|(name, value)| (name.clone(), value.clone()))
         .collect();
     named(file, text, &given, &read, &mut paths);
-    let imported: Vec<&String> = names(text)
-        .iter()
-        .filter_map(|name| folders.get(name))
-        .collect();
+    let names = names(text);
+    // 17 December: a module it names that no list gave a folder owns
+    // every file, so a list this reading takes as empty, spelled as it
+    // doesn't read one, names its tests too often rather than never.
+    if names.iter().any(|name| !folders.contains_key(name)) {
+        paths.push("*".to_owned());
+    }
+    let imported: Vec<&String> = names.iter().filter_map(|name| folders.get(name)).collect();
     let roles = imported.iter().any(|folder| folder.starts_with("roles/"));
     paths.extend(
         imported
@@ -638,12 +649,12 @@ mod tests {
       helpers = ../daemon-serve/package.nix;
     ";
 
-    /// The files the stand-in tests name, by their paths from the root.
     /// The folders the stand-in flake lists, which reads no file.
     fn folders(flake: &str) -> BTreeMap<String, String> {
         super::folders(flake, |_| None).expect("a flake that reads no file went unread")
     }
 
+    /// The files the stand-in tests name, by their paths from the root.
     fn read_named(file: &str) -> Option<String> {
         match file {
             "modules/quickshell/launcher/words.nix" => Some(WORDS.to_owned()),

@@ -357,7 +357,8 @@ mod tests {
         );
     }
 
-    /// Lists of modules, as flake.nix and the lists it reads keep them.
+    /// Lists a line is added to, one path to a line: the shape the
+    /// judging reads, whichever of `LISTS` holds it.
     const LISTED: &str = "{\n  home = [\n    ./modules/a/home\n    ./modules/c/home\n  ];\n  \
         system = [\n    ./modules/a\n  ];\n}\n";
 

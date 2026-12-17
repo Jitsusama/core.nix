@@ -67,10 +67,21 @@ and the shells.
   every check.
 - What read the lists from the text of `flake.nix` reads the three files
   too: the net's reading of which VM tests own a module's folder
-  (`tools/merge-net/src/owners/listed.rs`), the lists it reads line by line
-  so two changes each adding a module merge apart
-  (`tools/merge-net/src/apart.rs`), and the check that every module meets
-  the others (`tests/repository/every-module-meets-the-others.sh`).
+  (`tools/merge-net/src/owners/listed.rs`) and the lists it reads line by
+  line so two changes each adding a module merge apart
+  (`tools/merge-net/src/apart.rs`). A test that imports a module no list
+  gave a folder is named for any change, so a list spelled as that reading
+  reads none runs its tests too often rather than never.
+- A `merge-net` built before this record reads the lists as holding no
+  module, so its `needs` names no VM test for a module's folder until the
+  machine runs one built past it; `nix run .#merge-net -- needs` asks the
+  head's own. `ready` holds the merge either way.
+- A gate's run is replayed onto a main a builder keeps evaluated whichever
+  way main moved a list. Going back, the change is checked on a main from
+  before the module was listed, as a change cut from that main is, and no
+  longer on its own base because of the listing; only a change one of
+  whose added lines names that module still runs on its own base
+  (`modules/nix-offload/offload/src/replay.rs`).
 - The gate still weighs a list as carefully as it weighed `flake.nix` where
   it has no record of what read it: a pass isn't left standing over a list
   main moved, and a Mac's checks are taken to read each list.

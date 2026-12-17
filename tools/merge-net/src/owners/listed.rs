@@ -38,14 +38,33 @@ pub fn folders(
     Some(found)
 }
 
+/// Which of the files the owners are read from `read` doesn't give,
+/// each by its path from the root, so `needs` says which it lacked:
+/// `checks.nix`, `flake.nix` and each list the flake reads from beside
+/// it.
+pub fn unread(read: impl Fn(&str) -> Option<String>) -> Vec<String> {
+    let flake = read("flake.nix").unwrap_or_default();
+    let lists = flake.lines().filter_map(|line| beside(line.trim()));
+    ["checks.nix", "flake.nix"]
+        .into_iter()
+        .chain(lists.map(|(_, file)| file))
+        .filter(|file| read(file).is_none())
+        .map(str::to_owned)
+        .collect()
+}
+
 /// The module system `line` gives a list for and the file beside the
 /// flake it reads the list from, as `homeModules = import
-/// ./home-modules.nix {`, or nothing where it reads none.
+/// ./home-modules.nix {`, or nothing where it reads none: a line that
+/// is a comment reads no file, and a file is beside the flake only by
+/// its bare name, so no line sends the reading into a folder or out of
+/// the checkout.
 fn beside(line: &str) -> Option<(&str, &str)> {
     let (name, rest) = line.split_once(" = import ./")?;
     let file = rest.split([' ', ';']).next()?;
     let nix = Path::new(file).extension().is_some_and(|it| it == "nix");
-    (name.ends_with("Modules") && nix).then_some((name, file))
+    let read = !name.starts_with('#') && !file.contains('/');
+    (read && name.ends_with("Modules") && nix).then_some((name, file))
 }
 
 /// What `line` of the list for `system` lists, by `system` and its name,
@@ -93,6 +112,8 @@ mod tests {
       };
       nixosModules = import ./nixos-modules.nix { inherit self moduleFrom; };
       lib.nodeStartsWrittenIn = ./modules/gcp-node/node-starts.sh;
+      # darwinModules = import ./darwin-modules.nix { inherit self; };
+      otherModules = import ./../elsewhere/other-modules.nix { };
       checks = import ./checks.nix;
     ";
 
@@ -162,8 +183,9 @@ mod tests {
                 ),
                 ("nixosModules.slices", "modules/slices"),
             ],
-            "what the flake hands a list's file, a value a line gives its module and a \
-             path the flake names after the lists are no modules"
+            "what the flake hands a list's file, a value a line gives its module, a \
+             path the flake names after the lists, a list in a comment and a file \
+             that isn't beside the flake are no modules"
         );
     }
 
@@ -174,6 +196,15 @@ mod tests {
             folders(BESIDE, only_home),
             None,
             "a list that went unread was taken as listing nothing"
+        );
+        let with_flake = |file: &str| match file {
+            "flake.nix" => Some(BESIDE.to_owned()),
+            _ => only_home(file),
+        };
+        assert_eq!(
+            unread(with_flake),
+            ["checks.nix", "nixos-modules.nix"],
+            "the files that went unread weren't each named"
         );
     }
 }

@@ -627,4 +627,15 @@ fn a_module_listed_in_a_file_beside_the_flake_names_the_test_that_imports_it() {
         Some(words("vm-apps-come-first")),
         "a module listed beside the flake named no test for its folder"
     );
+    // A list spelled as the reading reads none, taken as listing nothing.
+    tree.file(
+        "flake.nix",
+        "nixosModules = (import ./nixos-modules.nix) { inherit self moduleFrom; };\n\
+         checks = import ./checks.nix;",
+    );
+    assert_eq!(
+        in_tree(&tree.0, &words("docs/net.md")).map(|owning| owning.tests),
+        Some(words("vm-apps-come-first")),
+        "a test importing a module no list gave a folder wasn't named for any change"
+    );
 }
