@@ -40,6 +40,8 @@ mod left_out;
 #[cfg(test)]
 mod names_hyphae;
 mod refused;
+#[cfg(test)]
+mod takes_word;
 pub mod unhanded;
 mod unread;
 

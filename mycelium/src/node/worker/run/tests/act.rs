@@ -218,3 +218,54 @@ async fn an_act_asked_with_a_command_or_by_no_name_or_of_a_strict_hold_asks_noth
         "and the record of runs keeps none"
     );
 }
+
+// A session on a worker machine reads a page through the machine
+// that made its own, so the worker socket takes the one word such an
+// act is asked with, beside its name, and hands it on untouched: the
+// machine that declares the act judges it. A word is an act's alone.
+#[tokio::test]
+async fn a_session_asks_an_act_with_its_one_word_and_a_word_goes_with_no_command() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (skiff, _given, _book) = skiff_made_by_a_persons(dir.path());
+    let kestrel = skiff.asks.running_as("kestrel", vec![Ran::Exited(0)]);
+    let word = "https://pages.example/a?b=1";
+    let mut with_word = act_on("kestrel");
+    with_word["with"] = json!(word);
+    let mut asking = asks(&skiff, with_word);
+    assert_eq!(
+        asking.next().await,
+        Some(json!({"Ok": {"Running": {"machine": "kestrel"}}})),
+        "an act asked with a word is asked of its machine as one with none is"
+    );
+    assert_eq!(asking.next().await, Some(json!({"Exited": 0})));
+    let asked = asked_of(&kestrel);
+    let [crossed] = asked.as_slice() else {
+        panic!("kestrel is asked the act once: {asked:?}");
+    };
+    assert_eq!(
+        serde_json::to_value(crossed).expect("JSON")["act"],
+        json!({"name": ACT, "asker": "4UHC5Q", "with": word}),
+        "the word crosses with the act's name and the session's address, as it was said"
+    );
+    let beside = json!({"on": "kestrel", "command": ["true"], "with": word});
+    assert_eq!(
+        refused(&skiff, beside).await,
+        "only an act takes a word, and this ask names a command, so nothing is asked: ask \
+         a run by its command alone",
+        "a word beside a command is refused, never dropped"
+    );
+    let mut shapeless = act_on("kestrel");
+    shapeless["with"] = json!("https://pages.example/a b");
+    assert_eq!(
+        refused(&skiff, shapeless).await,
+        "an act's word is one to 2048 bytes of printable ASCII with no space, quote or \
+         backslash, and this ask's is not, so nothing is asked: ask it as `mycelium act \
+         NAME --on MACHINE -- WORD`",
+        "a word in no shape is refused here, before it crosses a link"
+    );
+    assert_eq!(
+        asked_of(&kestrel).len(),
+        1,
+        "and neither was asked of kestrel"
+    );
+}
