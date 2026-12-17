@@ -52,6 +52,8 @@ import type { QuestFrontMatter } from "../quest/index.ts";
 import { FROM_PERSON, isAddress, questAddress } from "./address.ts";
 import type { BuiltFrom } from "./built-from.ts";
 import { isCurrent, type Lease } from "./lease.ts";
+import { groundsOf } from "./looks/grounds.ts";
+import { machineKept } from "./looks/machine-held.ts";
 import {
 	landingsOf,
 	type OwnChange,
@@ -59,12 +61,13 @@ import {
 	repositoryOf,
 } from "./looks/own-landed.ts";
 import { landingsReached, reachCounted } from "./looks/reach.ts";
-import { keptOfCommit, type Trunk, unansweredOf } from "./looks/trunk-held.ts";
 import {
+	heldReadOn,
 	type MachineHeld,
-	trunksOf,
-	undeliveredOf,
-} from "./looks/undelivered.ts";
+	machinesReadOn,
+} from "./looks/reach-read.ts";
+import type { Trunk } from "./looks/trunk-held.ts";
+import { trunksOf, undeliveredOf } from "./looks/undelivered.ts";
 import type { Message } from "./message.ts";
 import {
 	type OpenOnQuest,
@@ -151,7 +154,10 @@ function changesOf(dir: string, quest: string): OwnChange[] {
 export interface ReachKept {
 	/** The folder of what each commit holds of each trunk (looks/trunk-held.ts). */
 	readonly trunkHeld: string;
-	/** The machines that say what they are built from (built-from.ts). */
+	/**
+	 * The machines that say what they are built from (built-from.ts),
+	 * each with the code its living sessions run (code-run.ts).
+	 */
 	readonly built: readonly BuiltFrom[];
 }
 
@@ -163,11 +169,7 @@ function machinesKept(
 	reach: ReachKept,
 	trunks: readonly Trunk[],
 ): MachineHeld[] {
-	return reach.built.map(({ machine, commit }) => ({
-		machine,
-		held: keptOfCommit(reach.trunkHeld, commit).held,
-		unanswered: unansweredOf(reach.trunkHeld, commit, trunks),
-	}));
+	return reach.built.map((one) => machineKept(reach.trunkHeld, one, trunks));
 }
 
 /**
@@ -181,27 +183,21 @@ function reachOf(
 	machines: readonly MachineHeld[],
 	since: number | undefined,
 ): Pick<OwnReading, "landed" | "machines"> {
-	const waiting = new Set(machines.flatMap((one) => one.unanswered));
-	const readOn = (one: MachineHeld) =>
-		one.held.filter((point) => !waiting.has(point.repository));
+	const readBy = heldReadOn(machines);
 	const landed = reachCounted(
-		landingsReached(changes, machines.flatMap(readOn)),
+		landingsReached(
+			changes,
+			readBy.flatMap((one) => one.held),
+		),
 		since,
 	);
 	const landedOn = new Set(
-		landingsOf(changes).map((landing) => repositoryOf(landing.change.url)),
+		landingsOf(changes).flatMap(({ change }) =>
+			groundsOf(repositoryOf(change.url), change.stands?.moves),
+		),
 	);
-	if (landedOn.size === 0 || machines.length === 0) return { landed };
-	const [read, unknown] = [true, false].map((wanted) =>
-		machines
-			.filter(
-				(one) =>
-					readOn(one).some((point) => landedOn.has(point.repository)) ===
-					wanted,
-			)
-			.map((one) => one.machine),
-	);
-	return { landed, machines: { read: read ?? [], unknown: unknown ?? [] } };
+	const read = machinesReadOn(readBy, landedOn);
+	return read ? { landed, machines: read } : { landed };
 }
 
 /**

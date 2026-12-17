@@ -44,6 +44,7 @@ import {
 	readParked,
 	SESSION_WOKEN,
 } from "../../../lib/internal/session/park.ts";
+import { onPastBar } from "../../../lib/internal/session/past-bar.ts";
 import { onPersonWord } from "../../../lib/internal/session/person-word.ts";
 import {
 	isSealedParksAsk,
@@ -87,6 +88,7 @@ import {
 } from "../../../lib/mesh/own-flow.ts";
 import { putHereUnanswered, waitsNamed } from "../../../lib/mesh/own-record.ts";
 import { holderSteers } from "../../../lib/mesh/parked.ts";
+import { tellQuestWeb } from "../../../lib/mesh/past-the-bar.ts";
 import type { Peer } from "../../../lib/mesh/peer.ts";
 import { takenBy } from "../../../lib/mesh/remains.ts";
 import { soughtOf } from "../../../lib/mesh/strain.ts";
@@ -257,6 +259,14 @@ export function onBus(m: MeshState, f: Handing) {
 				// The count on the quest's strip moves as its change merges.
 				if (m.peer) askAboutThisQuests(m, m.peer.session, true);
 			}
+		});
+		// A quest past a bar with nothing live is told to its own web, once
+		// a bar. A session with no peer yet tells nobody: the line is kept
+		// for the quest, and its sessions hear it as they next work.
+		onPastBar(m.pi.events, (past) => {
+			if (!m.peer) return;
+			const told = tellQuestWeb(m.peer, m.transport, past);
+			if (told) m.seen.add(told.id);
 		});
 		// A merge let through in the shell after the tool's failed is said
 		// untold by the net, and marked so it counts as the tool's fault.

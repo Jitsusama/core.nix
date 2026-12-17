@@ -90,6 +90,7 @@ function context(id: string, statuses: (string | undefined)[] = []) {
 			getSessionId: () => id,
 			getSessionFile: () => `${id}.jsonl`,
 			getBranch: () => [],
+			getEntries: () => [],
 		},
 		ui: {
 			theme: { fg: (_colour: string, text: string) => text },
