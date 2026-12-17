@@ -20,6 +20,7 @@ import { promisify } from "node:util";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { CARRY_HELP } from "../../lib/internal/carry/help.ts";
 import { thisMachine } from "../../lib/internal/machine/machine.ts";
+import { roomShared } from "../../lib/internal/paths.ts";
 import { sessionAddress } from "../../lib/mesh/address.ts";
 import { inboxOf, takeSteers } from "../../lib/mesh/steer.ts";
 import {
@@ -258,7 +259,17 @@ describe("pi-carry", () => {
 		).toEqual({
 			code: 0,
 			lines: [
-				{ kind: "tree", path: "~/src/app", did: "stays" },
+				{
+					kind: "tree",
+					path: "~/src/app",
+					did: "stays",
+					// Run on a cloud room, it says which sign of a hypha's cut it lacks.
+					...(roomShared() === undefined
+						? {}
+						: {
+								why: "It is a checkout of its own that does not lie directly in this room's folder of trees, so it stays as one a person made.",
+							}),
+				},
 				{ kind: "settled", session: SESSION, let: 0 },
 			],
 		});
