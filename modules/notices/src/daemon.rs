@@ -47,11 +47,46 @@ use crate::search::Searched;
 /// same start said again inside them is silent.
 const STARTED: i64 = 600_000;
 
-/// How long a sender that says the machine is about to stop is held to
-/// one knock, in milliseconds. The disk guard says a full disk again at
-/// each pass, a minute on, as a notice anew once its card is put away,
-/// and a battery wavers at its threshold, and each would knock again.
+/// The least between two knocks from a sender that says the machine is
+/// about to stop, in milliseconds: one that eases and says so again
+/// inside it only wavered, as a battery does at its threshold.
 const STOPPING: i64 = 600_000;
+
+/// How long such a sender says nothing at all before its turn is taken
+/// as over, in milliseconds. The battery's notice is the shell's, which
+/// takes it back only while its card is open, so one Joel put away is
+/// never said over; the machine waking at a critical charge after that
+/// would else be silent, inside a turn nobody ended (VV0WMB,
+/// 2026-12-17: where it's unsure whether an ask is new, it rings).
+const SILENT: i64 = 3_600_000;
+
+/// How a sender that says the machine is about to stop stands.
+#[derive(Debug, Default)]
+struct Turn {
+    /// Whether it's in a turn: it said so, and has neither said less nor
+    /// taken its notice back since.
+    on: bool,
+    /// When it last knocked.
+    knocked: Option<i64>,
+    /// When it last said anything.
+    said: i64,
+}
+
+/// What a telling from such a sender comes to.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Told {
+    /// It says less than that, which ends a turn.
+    Less,
+    /// It begins a turn, and knocks.
+    Knocks,
+    /// It's said inside a turn already begun.
+    Within,
+    /// It begins a turn this long after its sender last knocked, in
+    /// milliseconds, inside `STOPPING`.
+    Lately(i64),
+    /// It begins a turn its level or Quiet keeps from the screen.
+    Kept,
+}
 
 /// A signal owed to the senders, as the specification names it.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -106,13 +141,20 @@ const KNOCKED: i64 = 1_800_000;
 
 /// What the rule of one knock made of a notice judged to knock whose
 /// conversation had knocked and lies unread, with how long since that
-/// knock, in milliseconds.
+/// knock, in milliseconds; and what a turn's one knock made of one
+/// saying the machine is about to stop.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Ruled {
     /// Kept from knocking.
     Quiet(i64),
     /// Let knock, that knock being longer ago than `KNOCKED`.
     Lapsed(i64),
+    /// Silent as it came, inside a turn its sender began and hasn't
+    /// ended: the card Joel put away, said anew.
+    Turn,
+    /// Silent as it began a turn, its sender having knocked this long
+    /// before, in milliseconds, inside `STOPPING`.
+    Wavered(i64),
 }
 
 /// Holds a conversation to one knock while its letter lies unread
@@ -179,9 +221,10 @@ pub struct State {
     /// last made, which a search or a `rows` ask answers with.
     unserved: BTreeMap<String, Value>,
     /// The meeting each sender that tells of them last knocked for, by
-    /// its notice's summary, and when; and when each sender that says
-    /// the machine is about to stop last knocked, with no summary.
+    /// its notice's summary, and when.
     knocked: BTreeMap<String, (String, i64)>,
+    /// How each sender that says the machine is about to stop stands.
+    turns: BTreeMap<String, Turn>,
 }
 
 impl State {
@@ -204,6 +247,7 @@ impl State {
             searched: Searched::default(),
             unserved: BTreeMap::new(),
             knocked: BTreeMap::new(),
+            turns: BTreeMap::new(),
         }
     }
 
@@ -283,54 +327,108 @@ impl State {
     /// being told and comes back, as when Joel closes its call or the
     /// calendar's daemon restarts, and nobody began waiting on him then.
     /// One said in place after its knock so loses the mark, which only
-    /// a raise would sound. One saying the machine is about to stop is
-    /// held the same way inside `STOPPING`, by its sender alone, since
-    /// its words count down: so one put away that its sender says anew
-    /// while it still holds, and one that wavers, knock for nothing.
+    /// a raise would sound.
     fn once(&mut self, notice: &mut Notice, now: i64) {
-        if !notice.chimes {
+        if !notice.chimes || !self.judge.of_meetings(notice) {
             return;
         }
-        let (told, held) = if self.judge.of_meetings(notice) {
-            (notice.summary.clone(), STARTED)
-        } else if self.judge.stopping(notice) {
-            (String::new(), STOPPING)
-        } else {
-            return;
-        };
         let sender = notice.app.to_lowercase();
-        let knocked = self
-            .knocked
-            .get(&sender)
-            .is_some_and(|(what, at)| *what == told && now.saturating_sub(*at) <= held);
+        let knocked = self.knocked.get(&sender).is_some_and(|(meeting, at)| {
+            *meeting == notice.summary && now.saturating_sub(*at) <= STARTED
+        });
         if knocked {
             notice.chimes = false;
         } else {
-            self.knocked.insert(sender, (told, now));
+            self.knocked.insert(sender, (notice.summary.clone(), now));
+        }
+    }
+
+    /// What a telling comes to from a sender that says the machine is
+    /// about to stop, judged already, and keeps how that sender stands.
+    /// Its turn begins as it first says so and ends only as the sender
+    /// says less or takes its notice back (`taken_back`), or has said
+    /// nothing for `SILENT`: Joel putting its card away ends none, since
+    /// the disk is as full as it was and he knows (VV0WMB, 2026-12-17:
+    /// nothing rings again unless what it asks changed). A turn knocks
+    /// once, as it begins, where its card would show and its sender
+    /// hasn't knocked inside `STOPPING`; one that began silent stays so.
+    fn turn(&mut self, notice: &Notice, now: i64) -> Told {
+        let turn = self.turns.entry(notice.app.to_lowercase()).or_default();
+        let unsaid = now.saturating_sub(turn.said) > SILENT;
+        turn.said = now;
+        if !self.judge.stopping(notice) {
+            turn.on = false;
+            return Told::Less;
+        }
+        if turn.on && !unsaid {
+            return Told::Within;
+        }
+        turn.on = true;
+        if !notice.chimes {
+            return Told::Kept;
+        }
+        let since = turn.knocked.map(|at| now.saturating_sub(at).max(0));
+        if let Some(since) = since.filter(|since| *since <= STOPPING) {
+            return Told::Lately(since);
+        }
+        turn.knocked = Some(now);
+        Told::Knocks
+    }
+
+    /// Holds one from a sender that says the machine is about to stop
+    /// to its turn's one knock (`turn`), `chimed` being whether the one
+    /// it's said over in place knocked, none for one arriving. One said
+    /// inside a turn stands as it did in place and is silent anew, which
+    /// the journal is left to say with one that only wavered. Answers
+    /// whether it knocks now.
+    fn stopping(&mut self, notice: &mut Notice, chimed: Option<bool>, now: i64) -> bool {
+        if !self.judge.of_stopping(notice) {
+            return false;
+        }
+        let told = self.turn(notice, now);
+        notice.chimes = match told {
+            Told::Knocks => true,
+            Told::Within => chimed.unwrap_or(false),
+            Told::Less | Told::Lately(_) | Told::Kept => false,
+        };
+        match told {
+            Told::Within if chimed.is_none() => self.ruled.push((notice.id, Ruled::Turn)),
+            Told::Lately(since) => self.ruled.push((notice.id, Ruled::Wavered(since))),
+            _ => {}
+        }
+        told == Told::Knocks
+    }
+
+    /// Their sender took these back, which ends its turn of saying the
+    /// machine is about to stop: the disk has room again, or the battery
+    /// charges. One Joel put away first is still heard taken back where
+    /// its sender closes it over the bus, as the disk guard does.
+    fn taken_back(&mut self, ids: &[u32]) {
+        for id in ids {
+            let sender = self
+                .holding
+                .get(*id)
+                .filter(|notice| self.judge.of_stopping(notice))
+                .map(|notice| notice.app.to_lowercase());
+            if let Some(turn) = sender.and_then(|sender| self.turns.get_mut(&sender)) {
+                turn.on = false;
+            }
         }
     }
 
     /// Whether one said again in place knocks, set on it, answering
     /// whether it's to be raised here. It knocks as it was judged, but
     /// for a meeting's, which knocks as the shell raises it at its
-    /// start, and one that turns to say the machine is about to stop,
-    /// which the daemon raises itself: the shell knocks for one said in
-    /// place only as it's raised, and the disk guard raises nothing. The
-    /// turn is read from what it said before and not from whether that
-    /// chimed, so one said again while it still says so stands as it
-    /// did: held under Quiet by its sender's level, it isn't knocked
-    /// for once Quiet lifts, and another's words over it spend no turn.
+    /// start, and one that begins a turn of saying the machine is about
+    /// to stop, which the daemon raises itself: the shell knocks for one
+    /// said in place only as it's raised, and the disk guard raises
+    /// nothing.
     fn said_again(&mut self, notice: &mut Notice, quiet: bool, now: i64) -> bool {
         let was = self.holding.get(notice.id);
         let chimed = was.is_some_and(|was| was.chimes);
-        let stopped = was.is_some_and(|was| self.judge.stopping(was));
-        if stopped && self.judge.stopping(notice) {
-            notice.chimes = chimed;
-            return false;
-        }
         notice.chimes = self.judge.knocks(notice, quiet).unwrap_or(chimed);
         self.once(notice, now);
-        notice.chimes && self.judge.stopping(notice)
+        self.stopping(notice, Some(chimed), now)
     }
 
     /// Takes the paged places' rows their watches aren't served now, each
@@ -391,8 +489,8 @@ impl State {
     /// that say one again, the shell's own and the disk guard, take no
     /// other's place and are asked of by nothing. One that turns in
     /// place to say the machine is about to stop knocks and is raised
-    /// (`said_again`), its sender held to one knock in ten minutes
-    /// however it's said (`once`). One judged to knock
+    /// (`said_again`), its sender held to one knock a turn however it's
+    /// said (`turn`). One judged to knock
     /// whose conversation knocked with nothing of it read since makes no
     /// sound (`one_knock`), and is left for the journal to say.
     pub fn notify(&mut self, sent: Sent, now: i64) -> u32 {
@@ -463,6 +561,7 @@ impl State {
         } else {
             self.judge.judge(&mut notice, quiet);
             self.once(&mut notice, now);
+            self.stopping(&mut notice, None, now);
             if let Some(ruled) = one_knock(&mut notice, now) {
                 self.ruled.push((id, ruled));
             }
@@ -599,6 +698,7 @@ impl State {
 
     /// Its sender withdrew one, `CloseNotification`.
     pub fn withdraw(&mut self, id: u32, now: i64) {
+        self.taken_back(&[id]);
         self.close(id, Closed::Withdrawn, now);
     }
 
@@ -645,6 +745,10 @@ impl State {
                 let read = said["read"].as_bool().unwrap_or(true);
                 let how = said["how"].as_str();
                 let marked = self.holding.mark(&many, read, how, now);
+                // The shell takes its own notice back so, as the battery's.
+                if read && how == Some("withdrawn") {
+                    self.taken_back(&many);
+                }
                 let elsewhere = read && how.is_some_and(|how| how != "withdrawn");
                 done(marked | (elsewhere && self.close_read_elsewhere(now)))
             }
@@ -1452,11 +1556,9 @@ mod tests {
         state.notify(said("The disk is filling", 1, id), 40);
         assert_eq!(knocks(&state, id), (false, Some(20), false, false), "eased");
         state.notify(said("The disk is full", 2, id), 50);
-        assert_eq!(
-            knocks(&state, id),
-            (false, Some(20), false, false),
-            "wavered"
-        );
+        let wavered = (false, Some(20), false, false);
+        assert_eq!(knocks(&state, id), wavered, "it only wavered");
+        assert_eq!(state.silent().1, [(id, Ruled::Wavered(30))], "unsaid");
         state.notify(said("The disk is filling", 1, id), 60);
         put_by(&mut state, id, 70);
         let later = 20 + STOPPING + 1;
@@ -1465,19 +1567,64 @@ mod tests {
         assert_eq!(knocks(&state, id), anew, "a turn anew");
         // Put away while it holds, the guard's next pass says it anew
         // under the id it kept: it comes back and knocks for nothing,
-        // until ten minutes on.
-        state.ask(&json!({ "ask": "dismiss", "notices": [id] }), later + 10);
+        // ten minutes on as well, since he knows and nothing changed.
+        let dismiss = |state: &mut State, id: u32, now: i64| {
+            state.ask(&json!({ "ask": "dismiss", "notices": [id] }), now);
+        };
+        let silent = (false, None, false, false);
+        dismiss(&mut state, id, later + 10);
         let back = state.notify(said("The disk is full", 2, id), later + 20);
         assert_ne!(back, id, "one put away was said in place");
-        assert_eq!(knocks(&state, back), (false, None, false, false), "back");
-        state.ask(&json!({ "ask": "dismiss", "notices": [back] }), later + 30);
-        let much_later = later + STOPPING + 1;
-        let last = state.notify(said("The disk is full", 2, back), much_later);
-        assert_eq!(
-            knocks(&state, last),
-            (true, None, false, false),
-            "as it came"
-        );
+        assert_eq!(knocks(&state, back), silent, "back");
+        assert_eq!(state.silent().1, [(back, Ruled::Turn)], "unsaid");
+        dismiss(&mut state, back, later + 30);
+        let after = later + 30 + STOPPING;
+        let again = state.notify(said("The disk is full", 2, back), after);
+        assert_eq!(knocks(&state, again), silent, "ten minutes on");
+        // The guard takes back the one he put away, the disk having
+        // room again, and the next full disk is a turn anew.
+        dismiss(&mut state, again, after + 10);
+        state.withdraw(again, after + 20);
+        let last = state.notify(said("The disk is full", 2, again), after + 30);
+        let came = (true, None, false, false);
+        assert_eq!(knocks(&state, last), came, "as it came");
+    }
+
+    #[test]
+    fn a_turn_of_saying_the_machine_stops_ends_as_its_sender_says_or_falls_silent() {
+        let mut state = state("turns");
+        let senders = r#"{"stopping": ["battery"]}"#;
+        state.judge = Judge::read("{}", senders).expect("they read");
+        let critical = |state: &mut State, now: i64| {
+            let sent = Sent {
+                app: "Battery".into(),
+                ..with_hint(sent("9% left", &[]), "urgency", json!(2))
+            };
+            let id = state.notify(sent, now);
+            (id, state.holding.get(id).expect("held").chimes)
+        };
+        let dismiss = |state: &mut State, id: u32, now: i64| {
+            state.ask(&json!({ "ask": "dismiss", "notices": [id] }), now);
+        };
+        let (first, knocked) = critical(&mut state, 10);
+        assert!(knocked, "one arriving critical was silent");
+        // Charging, the shell takes its card back, read: the turn is
+        // over, and running out again past ten minutes knocks.
+        let back = json!({ "ask": "mark", "notices": [first], "how": "withdrawn" });
+        state.ask(&back, 20);
+        dismiss(&mut state, first, 21);
+        let said = 30 + STOPPING;
+        let (second, knocked) = critical(&mut state, said);
+        assert!(knocked, "a turn its sender ended kept the next silent");
+        // Put away by Joel, it's taken back by nothing, so the turn
+        // stands: critical again within the hour is silent, and past an
+        // hour of its sender saying nothing it's taken for a turn anew.
+        dismiss(&mut state, second, said + 10);
+        let (third, knocked) = critical(&mut state, said + SILENT);
+        assert!(!knocked, "a turn nobody ended knocked twice");
+        dismiss(&mut state, third, said + SILENT + 10);
+        let (_, knocked) = critical(&mut state, said + SILENT + SILENT + 1);
+        assert!(knocked, "a sender an hour silent stayed in its turn");
     }
 
     #[test]

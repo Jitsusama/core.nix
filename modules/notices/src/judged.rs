@@ -335,7 +335,7 @@ impl Judge {
 
     /// Whether its sender is one whose critical notice says the machine
     /// is about to stop, as senders.json says them.
-    fn of_stopping(&self, notice: &Notice) -> bool {
+    pub fn of_stopping(&self, notice: &Notice) -> bool {
         self.senders.stopping.contains(&notice.app.to_lowercase())
     }
 

@@ -21,9 +21,10 @@
   place at its start, one that came held too, a start chiming once however often it's said
   again within ten minutes, a critical one that says the machine is about to stop chiming
   where its card would show too, as it comes or as it turns critical in place, raised then
-  by the daemon, one said again still critical standing as it did, its sender held to one
-  knock in ten minutes however it's said, while no other sender's said in place is judged
-  again, the
+  by the daemon, its sender held to one knock a turn however it's said, the turn ending only
+  as the sender says less, takes its notice back or says nothing for an hour and never as
+  Joel puts its card away, one begun inside ten minutes of the last knock or kept from the
+  screen staying silent, while no other sender's said in place is judged again, the
   heaviest of those a conversation's notice took the place of unread; and his names and the
   channels that tell him every message are what the program's daemon read that he set there,
   beside what the machine gives, a direct message from a bot that daemon learned being one
