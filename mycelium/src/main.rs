@@ -635,9 +635,7 @@ enum Action {
     /// how long they took at the middle, the ninetieth and the worst, the
     /// same for each of their steps, and the slowest, as a JSON line.
     /// With `--moves` it says the moves of those hours instead.
-    #[command(
-        after_help = "Example:\n  mycelium timings --hours 24\n  mycelium timings --moves --hours 1"
-    )]
+    #[command(after_help = "Example:\n  mycelium timings --hours 24")]
     Timings(TimingsAsked),
     /// Speaks in a quest's web of murmurs and ties.
     ///
