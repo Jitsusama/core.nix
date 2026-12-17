@@ -132,9 +132,11 @@ EOF
 esac
 
 # What it says goes to the agent's log, which keeps no time of its own,
-# so each line opens with when it was said.
+# so each line opens with when it was said. A log that can't be
+# written, as on a volume with no room, ends no look: what a look
+# keeps and tells is worth more than what it says of it.
 say() {
-  TZ=UTC printf 'keeps-up %(%FT%TZ)T: %s\n' -1 "$*" >&2
+  TZ=UTC printf 'keeps-up %(%FT%TZ)T: %s\n' -1 "$*" >&2 || true
 }
 
 [ "$#" -ge 14 ] || {
@@ -248,12 +250,17 @@ stamp() {
   TZ=UTC printf -v "$1" '%(%FT%TZ)T' "$2"
 }
 
-# One line of the record, written whole.
+# One line of the record, written whole. A look that can't write it
+# ends there, but for one that has kept a giving up and not yet told
+# it: no later look tells that, so such a look goes on to its
+# tellings and ends as this would have ended it only after them.
+giving_up=false
+unwritten=0
 line() {
-  printf '%s\n' "$1" >>"${record}" || {
-    say "it can't write ${record}"
-    exit 69
-  }
+  printf '%s\n' "$1" >>"${record}" && return 0
+  say "it can't write ${record}"
+  [ "${giving_up}" = true ] || exit 69
+  unwritten=69
 }
 
 # The first line of a kept file, or nothing, set as `was`.
@@ -308,10 +315,14 @@ tell() {
   [ "${#tells[@]}" -gt 0 ] || return 0
   # An answer that can't be kept mustn't cost the telling: the shell
   # opens the file before it runs the command, and runs nothing where
-  # it can't, as where a folder lies at the name. So what can't be
-  # opened is said, and the telling is made with its answer kept
-  # nowhere.
-  { true >"${answer}"; } 2>/dev/null || {
+  # it can't, as where a folder lies at the name, ending 1 as the
+  # command itself might. So each command whose words are kept has
+  # its file opened first, under bash's own words for why it can't
+  # be, and for adding to, so that nothing kept is emptied by the
+  # asking. What can't be opened here is said, and the telling is
+  # made with its answer kept nowhere, which leaves nothing to say
+  # afterwards whether one that ended well was sent.
+  { true >>"${answer}"; } || {
     say "what the telling answers can't be kept in ${answer}, so it is kept nowhere"
     answer=/dev/null
     tell_kept="its answer could be kept nowhere"
@@ -448,8 +459,17 @@ answered=""
 answers() {
   local at ended=0 made=0 row said yes=true
   local words=${state}/logs/$1.read.log
+  local where="its words are kept in ${words} until this commit's next read"
   answered=""
   [ "${#reads[@]}" -gt 0 ] || return 0
+  # A read whose words can't be kept is made all the same, with them
+  # kept nowhere: the shell's ending for a read it never made would
+  # else be read as a node that doesn't answer.
+  { true >>"${words}"; } || {
+    say "what the node's read says can't be kept in ${words}, so it is kept nowhere"
+    words=/dev/null
+    where="its words could be kept nowhere"
+  }
   while :; do
     ended=0
     # Killed where it doesn't end when told to, or one read that takes
@@ -468,8 +488,8 @@ answers() {
   stamp at "${EPOCHSECONDS}"
   printf -v row '{"step":"read","after":"%s","at":"%s","sha":"%s",' "$3" "${at}" "$1"
   printf -v row '%s"answers":%s,"rc":%s,"reads":%s}' "${row}" "${yes}" "${ended}" "${made}"
-  line "${row}"
   if [ "${yes}" = true ]; then
+    line "${row}"
     say "the node answers after $2"
     return 0
   fi
@@ -491,10 +511,13 @@ answers() {
     ;;
   *) said="the node doesn't answer after $2: the command that reads it" ;;
   esac
-  said+=" ended ${ended} at the last of ${made} reads, ${answers_every} s apart; its words are"
-  said+=" kept in ${words} until this commit's next read"
+  said+=" ended ${ended} at the last of ${made} reads, ${answers_every} s apart; ${where}"
   say "${said}"
   tell "$1" "${said}" read
+  # Kept only once told: no later look reads the node after this
+  # ask, so a record that can't be written by now, which ends the
+  # look, mustn't end it with a silent node told to nobody.
+  line "${row}"
 }
 
 # The node read after an ask for the commit named that ended badly as
@@ -535,6 +558,12 @@ ask() {
     sleep "${reads_every}"
   done
   words=${state}/logs/${target}.ask.$((bad + 1)).log
+  # The shell's ending for an ask it never made would else be read as
+  # a switch that failed, and the commit given up at the second.
+  { true >>"${words}"; } || {
+    say "update-to-main's words can't be kept in ${words}, so it asks for nothing"
+    exit 69
+  }
   # Said before the ask, which may take as long as a system's build:
   # a log whose last line is this one is a look still asking, which
   # whoever would undo something of its state waits out.
@@ -546,7 +575,10 @@ ask() {
       "${at}" "${target}" "${input}"
     line "${row}"
     echo "${target} ${EPOCHSECONDS}" >"${state}/asked"
-    rm -f "${state}/waits" "${state}/refused" "${state}/put-off"
+    # One that can't be removed, as rm's own words say, mustn't end
+    # the look here, with the node it asked for still unread.
+    rm -f "${state}/waits" "${state}/refused" "${state}/put-off" ||
+      say "what it kept of ${target} before this ask couldn't all be removed"
     say "asked for ${input} at ${target}, which passed here"
     # Read only now, with the ask kept: a look stopped while it reads
     # then asks for nothing twice. It may have moved nothing, as where
@@ -629,9 +661,11 @@ ask() {
   # both ended 69, and a build that failed from a switch that did.
   echo "${target} ${bad} ${EPOCHSECONDS}" >"${state}/refused"
   # Nothing may end the look between the giving up's keeping and its
-  # telling, since no later look tells it: a put-off that stays is
-  # said, and counts for nothing while the giving up is kept, since
-  # the commit isn't asked for.
+  # telling, since no later look tells it: a record that can't be
+  # written ends the look only once it has told, and a put-off that
+  # stays is said, and counts for nothing while the giving up is
+  # kept, since the commit isn't asked for.
+  giving_up=true
   rm -f "${state}/put-off" || say "what was put off, ${state}/put-off, couldn't be removed"
   printf -v row '{"step":"refused","at":"%s","sha":"%s","input":"%s","rc":%s,%s}' \
     "${at}" "${target}" "${input}" "${rc}" "\"switch_began\":${began}"
@@ -699,7 +733,7 @@ ask() {
     tell "${target}" "told a second time, the first telling having ended ${unsent}: ${said}" again
     [ "${tell_ended}" -ne 0 ] || say "that second telling ended well; ${tell_kept}"
   fi
-  exit 0
+  exit "${unwritten}"
 }
 
 # Git asks the remote by itself for a commit a clone kept without its
@@ -909,6 +943,12 @@ fi
 try=$((reds + 1))
 began=${EPOCHSECONDS}
 log=${state}/logs/${green}.${try}.log
+# The shell's ending for a build it never ran would else be kept as a
+# red, and two of them told as a check that failed.
+{ true >>"${log}"; } || {
+  say "the build's words can't be kept in ${log}, so it builds nothing"
+  exit 69
+}
 # What the Mac had as the build began, said in its start and its end.
 had="\"try\":${try},\"free_mib\":${free},\"memory_level\":${memory}"
 began_at=""
@@ -963,7 +1003,10 @@ trap - EXIT
 
 if [ "${rc}" -eq 0 ]; then
   echo "${green} ${ended}" >"${state}/passed"
-  rm -f "${state}/red" "${state}/refused" "${state}/put-off"
+  # One that can't be removed, as rm's own words say, mustn't end the
+  # look here, with what passed unasked for.
+  rm -f "${state}/red" "${state}/refused" "${state}/put-off" ||
+    say "what it kept of the commits before ${green} couldn't all be removed"
   refused=""
   put_off=""
   ask "${green}"
@@ -982,8 +1025,12 @@ said="the check ${check} failed here twice running, last at ${green}, where it $
 said+=" Mac's node stays where it is until a newer green passes:"
 said+=" ${names:-no test is named, so the build itself failed};"
 said+=" the build's words are kept in ${log}"
+# Given up, and kept so above: as of an ask given up, a record that
+# can't be written ends the look only once it has told.
+giving_up=true
 printf -v row '{"step":"red","at":"%s","sha":"%s","failed":[%s]}' \
   "${ended_at}" "${green}" "${failed}"
 line "${row}"
 say "${said}"
 tell "${green}" "${said}"
+exit "${unwritten}"

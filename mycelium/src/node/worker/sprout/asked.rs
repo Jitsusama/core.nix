@@ -7,6 +7,7 @@ use std::path::PathBuf;
 
 use serde::{Deserialize, Serialize};
 
+use super::beside::said_looser;
 use crate::hold::Held;
 use crate::node::Shared;
 use crate::node::asking_hold;
@@ -100,7 +101,15 @@ pub(in crate::node::worker) struct Sprouting {
     /// kept so is kept so whatever this says.
     #[serde(default)]
     pub(super) unattended: Unattended,
+    /// The fence it asks for its lane, where it says one: the strict
+    /// one alone ([`STRICT`]), so the word tightens a lane and never
+    /// loosens one. Any other is refused ([`super::early`]).
+    #[serde(default)]
+    pub(super) fence: Option<String>,
 }
+
+/// The one fence a sprout may ask for.
+pub(super) const STRICT: &str = "strict";
 
 impl Sprouting {
     /// Whether its read kept what it says was typed.
@@ -115,6 +124,20 @@ impl Sprouting {
             behind: self.behind,
             ask: asking_hold::Ask::Sprout,
         }
+    }
+
+    /// Whether its lane from `hold` may be looser than strict: as
+    /// this node's own word says of that hold ([`said_looser`]),
+    /// and never where the sprout asks for the strict fence itself.
+    ///
+    /// # Errors
+    ///
+    /// Why it may not, as a clause a refusal or the log goes on from.
+    pub(super) fn looser<S>(&self, shared: &Shared<S>, hold: &str) -> Result<(), String> {
+        if self.fence.is_some() {
+            return Err("its sprout asks for the strict fence".to_owned());
+        }
+        said_looser(shared, hold)
     }
 }
 

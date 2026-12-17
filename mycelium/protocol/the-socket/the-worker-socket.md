@@ -682,7 +682,14 @@ them it says `"unattended": true` where that line keeps the start as
 one nobody attends (a start's `unattended`, The Socket), and leaves
 it out of every other answer: it is the line's own word, no part of
 who asked the start, so the answer of a marked hold (below) says it
-still, and a node from before the word never says it. `by` names
+still, and a node from before the word never says it. Where that
+line keeps what the node was fed, a start it asked itself for a
+desk that had no cell (Receptors, Feeding), the answer says it as
+the line does, `"fed": {"source", "change", "reason", "since",
+"ground"}`, beside a `by` of `"unknown"`, and leaves it out of
+every other answer and of a marked hold's (below): it is what the
+hold's first program was told, and no word of one it named to start
+next. A node from before the key never says it. `by` names
 the cell an agent's start counted toward, by a claim that proves
 nothing, and is `"unknown"` of every other: a hold the book keeps no
 start of, which has no `at` either, an agent's start no session
@@ -738,8 +745,8 @@ have begun another program by a road the node sees. A process below
 the hold's program may ask the node to name what the hold starts
 next (`AgainOwn`). Once the node has found the hold for such an ask
 and said the agent fence of it, it marks the hold, and the answer
-leaves `asked`, `asked_of`, `typed` and `behind` out of a marked
-hold whatever
+leaves `asked`, `asked_of`, `typed`, `behind` and `fed` out of a
+marked hold whatever
 became of the naming after: refused as no command of pi's, written, or taken back
 (`UnnameOwn`), since which of them began another session is not the
 node's to tell. One naming marks nothing: the hold's own session
@@ -2005,7 +2012,7 @@ says anything more.
 A connection may open with
 `{"Sprout": {"words", "folder"?, "on"?, "zone"?, "once"?, "model"?,
 "needs"?, "tolerates"?, "from"?, "quest"?, "typed"?, "behind"?,
-"unattended"?}}`, a
+"unattended"?, "fence"?}}`, a
 lane sprouted below the hold the kernel shows the connection's
 process below here, as `mycelium sprout` asks where no socket is
 named with `--socket`, the node's own isn't there and
@@ -2087,9 +2094,26 @@ refused by the command itself. It may say `"unattended": true`, that
 nobody attends its lane: the lane's start says so, on the terms of
 a sprout at the node's own socket (`"Sprout"`), and `mycelium
 sprout --unattended` says the key to whichever socket it asks, and
-only where its asker said it. It may say `typed`, what the person typed
-to its session that
-the lane comes of, as a start's `asked` carries it (`"Start"`): that
+only where its asker said it. It may say `"fence": "strict"`, that
+its lane is declared strict whatever fence its asker's hold was
+started in: the word only tightens, so the lane begins where a
+strict hold's lane does or nowhere, and one that names a machine
+beside, or that placement would send to one, is held to this machine
+as a strict hold's is. Any other fence said is refused before its
+asker's hold is read, `MACHINE starts a sprout in the strict fence
+or in its asker's, never a looser one, so nothing was started: ask
+again with --fence strict or without the option`.
+A node from before the key refuses the ask that says it, as it does
+any key it doesn't know, and begins nothing, and the command asks
+nothing in its stead. `mycelium sprout --fence strict` says the key
+to this socket alone. A known wrong: the node's own socket takes no
+fence for a sprout, which is not built, so a session on a person's
+machine can't sprout a strict lane where a worker's can, and the
+command refuses the option there, `this build's node takes --fence
+only from a worker's session, so nothing was started: ask again
+without it, or from a worker's session`. It may say `typed`, what the
+person typed to its session that the lane comes of, as a start's
+`asked` carries it (`"Start"`): that
 session's word alone, which the node keeps beside its own reading of
 the asking hold and judges nothing by. One that isn't its shape is
 read as none and the lane starts all the same, never refused for it

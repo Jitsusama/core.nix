@@ -11,6 +11,7 @@ of tests may be shared by items from the trial's folder, and lies nowhere outsid
 
 from __future__ import annotations
 
+import contextlib
 import hashlib
 import json
 import os
@@ -20,7 +21,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
-    from trial_folder import Sheet
+    from trial_folder import Sheet, Trial
 
 
 @dataclass(frozen=True)
@@ -71,19 +72,65 @@ def _inside(base: Path, said: str, trial: Path, where: str, wrong: list[str]) ->
 # What publishing lays itself, which no file named under `public` may stand in for.
 LAID = ("report.txt", "report.md", "report.json", "trial.toml")
 # The least and the most a measure's figure of a piece can be, by its kind.
-SCALES = {"panel": (1.0, 10.0, "a mark from 1 to 10"), "quiz": (0.0, 1.0, "a share from 0 to 1")}
+SCALES = {
+    "panel": (1.0, 10.0, "a mark from 1 to 10"),
+    "quiz": (0.0, 1.0, "a share from 0 to 1"),
+    "tests": (1.0, 1.0, "1 for an item solved and nothing else"),
+}
 
 
-def unpublishable(folder: Path, said: str) -> str:
-    """Say why a file named under `public` can't be published, nothing where it can."""
-    path, parts = folder / said, Path(said).parts
-    if Path(said).is_absolute() or ".." in parts or not path.is_file():
+def public_name(said: str) -> str:
+    """Give the name a file named under `public` is laid by, however its path was written."""
+    return Path(os.path.normpath(said)).as_posix()
+
+
+def _behind(trial: Trial) -> list[Path]:
+    """Give what never leaves a trial: its records, trees and models, a private item's own."""
+    behind = [trial.records, trial.heavy.work, trial.models_file, trial.folder / "models.toml"]
+    for item in trial.items.values():
+        if item.private:
+            behind += [trial.folder / "items" / item.name]
+            behind += [item.context] if item.context else []
+            behind += [item.real.piece] if item.real else []
+            behind += [item.tests.expect] if item.tests else []
+    return [path.resolve() for path in behind]
+
+
+def _reaches(path: Path, kept: list[Path]) -> bool:
+    """Say whether a file is, or lies under, one of the kept, by whatever name it goes.
+
+    The same file is asked for and no name compared, so a disk that takes `Records` for
+    `records` and a second name given to the models file are told as what they are. A
+    record under a second name is a copy of one, which the search for its text is for.
+    """
+    for part in (path, *path.parents):
+        for one in kept:
+            with contextlib.suppress(OSError):
+                if part.samefile(one):
+                    return True
+    return False
+
+
+def unpublishable(trial: Trial, said: str) -> str:
+    """Say why a file named under `public` can't be published, nothing where it can.
+
+    It is judged by the file it reaches and not by how its name was written: `./models.toml`
+    is the models file, and a link to a record is a record.
+    """
+    name = public_name(said).lower()
+    path, parts = trial.folder / said, Path(name).parts
+    # A path that climbs is read by where its links lead, and not where its name seems to.
+    if Path(said).is_absolute() or ".." in Path(said).parts or not path.is_file():
         return "which is no file under the trial"
-    if not path.resolve().is_relative_to(folder.resolve()):
+    real = path.resolve()
+    if not real.is_relative_to(trial.folder.resolve()):
         return "which is a link to a file outside the trial"
-    if parts[0] in {"records", "work"} or said == "models.toml":
-        return "which stays behind: a record, a tree or the models file is never published"
-    if said in LAID or parts[0] == "arms" or (parts[0] == "items" and parts[-1] == "item.toml"):
+    if _reaches(real, _behind(trial)):
+        return (
+            "which stays behind: a record, a tree, the models file and what a private item "
+            "holds are never published"
+        )
+    if name in LAID or parts[0] == "arms" or (parts[0] == "items" and parts[-1] == "item.toml"):
         return "which publishing lays itself, or leaves where its item is private"
     return ""
 

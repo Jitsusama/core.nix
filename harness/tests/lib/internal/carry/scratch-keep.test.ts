@@ -56,7 +56,7 @@ function laidElsewhere(at: Places) {
 	return { laid, there };
 }
 
-describe("a session's list of what it keeps, right in its quest's scratch", () => {
+describe("a session's list of what it keeps, right in its hypha's scratch", () => {
 	it("takes a path it names out of a folder left as made again, and opens the archive", async () => {
 		const at = places();
 		wrote(at.scratch, "KEEP", "target/release/app\ntmp/run/\nwt-target\n");
@@ -73,7 +73,7 @@ describe("a session's list of what it keeps, right in its quest's scratch", () =
 			files: 7,
 			stayed: [
 				{ path: "target/", ...BUILT, bytes: 40 },
-				{ path: "tmp/", why: "the quest's temporary folder", needed: false },
+				{ path: "tmp/", why: "the hypha's temporary folder", needed: false },
 			],
 			stayedNeeded: 0,
 		});
@@ -138,7 +138,7 @@ describe("a session's list of what it keeps, right in its quest's scratch", () =
 		]);
 	});
 
-	it("speaks of the scratch alone, never of the quest's folder apart", async () => {
+	it("speaks of the scratch alone, never of the hypha's folder apart", async () => {
 		const at = places();
 		const apart = folder(made, "apart");
 		wrote(at.scratch, "KEEP", "tmp/pad.txt\n");
@@ -261,7 +261,7 @@ describe("a session's list of what it keeps, right in its quest's scratch", () =
 				{ path: "target/", ...BUILT },
 				{ path: "target/.gone", why: NOT_THERE, needed: false },
 				{ path: "target/gone/app", why: NOT_THERE, needed: false },
-				{ path: "tmp/", why: "the quest's temporary folder", needed: false },
+				{ path: "tmp/", why: "the hypha's temporary folder", needed: false },
 			],
 			stayedNeeded: 6,
 		});

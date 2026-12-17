@@ -240,11 +240,11 @@ function byFile(
 		.filter((found) => found !== undefined)
 		.at(-1);
 	if (!id)
-		return { tried: `the file ${file} (in no quest's folder)`, found: [] };
+		return { tried: `the file ${file} (in no hypha's folder)`, found: [] };
 	const quest = sources.quests.find((open) => open.id === id);
 	if (!quest)
 		return {
-			tried: `the file ${file} (its quest ${id} isn't open)`,
+			tried: `the file ${file} (its hypha ${id} isn't open)`,
 			found: [],
 		};
 	return {
@@ -336,9 +336,9 @@ function byTree(
 
 /** What no quest claimed of a pull request, its files when they were read. */
 function unclaimed(files: readonly string[] | undefined): string {
-	if (!files) return "no quest alias";
+	if (!files) return "no hypha alias";
 	const sit = verb(files.length, "sits", "sit");
-	return `no quest claims it or a tree its ${count(files.length, "file")} ${sit} under`;
+	return `no hypha claims it or a tree its ${count(files.length, "file")} ${sit} under`;
 }
 
 function treeOf(
@@ -387,7 +387,7 @@ function byPage(
 		tried:
 			written.length > 0
 				? `the page ${host}`
-				: `the page ${host} (no quest names it)`,
+				: `the page ${host} (no hypha names it)`,
 		found: withParents(
 			written.map(({ quest, times }) => ({
 				quest,
@@ -422,11 +422,11 @@ function byWindow(
 		return {
 			tried: `the window's repository ${repo.trim()}`,
 			found: holding.map((quest) =>
-				fromQuest(quest, `the one quest in ${repo.trim()}`),
+				fromQuest(quest, `the one hypha in ${repo.trim()}`),
 			),
 		};
 	return {
-		tried: `the pi window "${name.trim()}" (${named.length} quests by that name, ${holding.length} in ${repo.trim()})`,
+		tried: `the pi window "${name.trim()}" (${named.length} hyphae by that name, ${holding.length} in ${repo.trim()})`,
 		found: [],
 	};
 }
@@ -526,7 +526,7 @@ function withParents(
 		found.splice(
 			1,
 			0,
-			fromQuest(parent, `the quest above ${questAddress(first.id)}`),
+			fromQuest(parent, `the hypha above ${questAddress(first.id)}`),
 		);
 	return found;
 }

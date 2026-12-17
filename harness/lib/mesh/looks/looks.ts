@@ -800,7 +800,7 @@ function choiceRefusal(choices: readonly string[]): string | undefined {
 /** What gives the agents' talk away, and what each is called. */
 const AGENT_TALK: readonly (readonly [RegExp, string])[] = [
 	[/\[[0-9a-f]{8}\]/, "a mesh message's id"],
-	[/\b[A-Z]{4}-\d{8}-[A-Z0-9]{6}\b/, "a quest's or document's id"],
+	[/\b[A-Z]{4}-\d{8}-[A-Z0-9]{6}\b/, "a hypha's or document's id"],
 	// Six capitals or digits, as a session signs: WCJQSG, 85PKB2.
 	[/\b(?=[A-Z0-9]{0,5}[A-Z])[A-Z0-9]{6}\b/, "a session's address"],
 	[/`/, "code"],

@@ -63,19 +63,19 @@ fn its_lanes() -> Value {
 
 /// What skiff's worker socket answers this process's cell of the
 /// lanes it sprouted.
-async fn told(skiff: &Shared<Memory>) -> Value {
+pub(super) async fn told(skiff: &Shared<Memory>) -> Value {
     let mut answered = answers_each(skiff, &[&its_lanes()]).await;
     answered.pop().expect("the read is answered")
 }
 
 /// The answer that tells `lanes` and nothing else.
-fn lanes(lanes: &Value) -> Value {
+pub(super) fn lanes(lanes: &Value) -> Value {
     json!({"Ok": {"SproutedOwn": {"lanes": lanes}}})
 }
 
 /// Has 4UHC5Q, in hold 5e551011 on `skiff`, sprout a lane on tern,
 /// which begins it as 7e7e7e7e, where one session answers to T7E7E7.
-async fn sprouts_on_tern(skiff: &Shared<Memory>) {
+pub(super) async fn sprouts_on_tern(skiff: &Shared<Memory>) {
     let _ends = skiff.asks.ending_as("tern", "7e7e7e7e", None);
     let on_tern = json!({"words": ["Look"], "on": "tern", "zone": "areas/rows"});
     sprouts(skiff, on_tern).await.expect("it sprouts on tern");

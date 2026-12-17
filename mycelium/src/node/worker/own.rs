@@ -15,6 +15,7 @@ use super::super::{Shared, write};
 use super::{Asked, Processes, Reply, Said, reads};
 use crate::declared::Kind;
 use crate::hold::Held;
+use crate::hold::outcome::asked_by;
 use crate::store::Store;
 
 mod arriving;
@@ -756,12 +757,17 @@ impl<S: Store> super::Present<'_, S> {
 }
 
 /// Ends the hold `held` in `folder` for the session running in it, as the
-/// person's own end does, saying on the node's log that it ended itself.
+/// person's own end does, saying on the node's log that it ended itself
+/// and keeping beside how it ends that the ask came from inside it
+/// ([`asked_by::ITSELF`]).
 pub(super) async fn end(folder: &Path, held: String) {
     let folder = folder.to_owned();
     let id = held.clone();
     let grace = crate::hold::end::GRACE;
-    let ends = move || crate::hold::end::end(&folder, &id, grace);
+    let ends = move || {
+        asked_by::keep(&folder, &id, asked_by::ITSELF);
+        crate::hold::end::end(&folder, &id, grace)
+    };
     match tokio::task::spawn_blocking(ends).await {
         Ok(Ok(ending)) => {
             said!("ended {held}, held here, by the worker's session in it: {ending:?}");
