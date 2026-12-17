@@ -43,6 +43,16 @@ first (`tests/desktop/desktop.nix` says why), so a builder that keeps node
 0 from its builds can't start it: the run ends in half a minute with the
 driver's connection reset and no subtest run.
 
+A change to a module's source that `must-run.txt` lists with the word
+`subtests` owes the VM tests its line names by the subtests that reach
+what it touched, as a test that owns one of its files is owed, and none
+of them whole: the agents daemon's, `modules/agents/src`, owes
+`vm-desktop-launcher-finds-sessions` and `vm-desktop-looks` so, 72 namings
+a day at main's pace of 17 December, where whole they would hold each of
+36 heads seventeen minutes for a red a revert mends. No desktop test owns
+a crate's source, so on 16 December a change to that one named no VM
+test, and the two failed on main for three hours and twelve minutes.
+
 Of the VM tests an area names, it names only the ones whose derivation moved from main, since the
 rest would give main's result.
 
@@ -96,7 +106,10 @@ folder that lands: main's `harness/` is the same tree, the `harness/` git
 makes of the head and main is the same tree, main moved no entry that gate
 refuses and no path its list of judges names, and the pass is not read at a
 join (`tools/merge-net/src/ready/harness/met.rs`). The yes then says which
-main its gate was read on. A head
+main its gate was read on. Where the move met the gate, the head is told
+which of those it was before it is weighed again, and the move is kept as a
+line of `through.jsonl` under a word for it (`met-folder`, `met-refused`,
+`met-join`, `met-judge` or `met-landed`), so the causes can be counted. A head
 that moves a file under `mycelium/` is read so only where main moved no file
 of `mycelium/` or `modules/mycelium/`, and no gate of its weighing judged
 nothing of the head: the crate's folder then lands as it was
@@ -683,7 +696,8 @@ named to run whole, but for `vm-desktop-keeps-pace` and
 on that list that main itself moved since the head parted from it, which
 nothing has run with both changes. A lock main moved by inputs
 `lock-after.txt` lets through counts as those inputs' areas and not the
-lock's, and an area sent through one test end to end holds none. The pace
+lock's, and an area sent through one test end to end holds none, nor
+does one whose tests are owed by their subtests. The pace
 test's pass at the head, and the pass of any other test that needn't run
 again, stands while the
 head is no more than ninety minutes behind main, counted from the first
