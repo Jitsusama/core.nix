@@ -19,6 +19,7 @@ import {
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { boundWithNoScreen } from "../../../../lib/internal/session/no-screen.ts";
 import { PANEL_BODY_CHARS } from "../../../../lib/internal/session/said-panel.ts";
+import { UNVOUCHED } from "../../../../lib/internal/session/took.ts";
 import {
 	answerWant,
 	type GivenAnswer,
@@ -346,6 +347,26 @@ describe("a gate said as an approval in a session bound with no screen", () => {
 		expect(answerWant(id, { value: "approve" }), "no raising").toBe(false);
 		expect(standing(), "and it still stands").toBe(want);
 		answer({ value: "r" });
+		await asked;
+	});
+
+	it("takes no answer nobody gave at a window of the person's own, and still stands", async () => {
+		boundWithNoScreen();
+		const asked = approvalSaid(screenless(), gate());
+		const want = standing();
+		const yes = { value: "approve" };
+
+		expect(answerStanding(heard, yes, {}), "read by its name").toBe(UNVOUCHED);
+		expect(
+			answerStanding(heard, yes, { asked: {} }),
+			"his login, at no window",
+		).toBe(UNVOUCHED);
+		expect(
+			answerStanding(heard, yes, { asked: { surface: "page" }, page: true }),
+			"a page, which proves no key of his",
+		).toBe(UNVOUCHED);
+		expect(standing(), "and it still stands").toBe(want);
+		expect(answer(yes), "given at his window").toBe(true);
 		await asked;
 	});
 
