@@ -213,14 +213,14 @@ impl Lent {
         if !self.own {
             return "each of which this head holds as its base on main does".to_owned();
         }
-        let drops = match self.rows.len() {
-            0 => "none".to_owned(),
-            1 => "the 1 said above".to_owned(),
-            many => format!("the {many} said above"),
+        let (rows, said) = match self.rows.len() {
+            0 => ("no row".to_owned(), ""),
+            1 => ("1 row".to_owned(), ", said above"),
+            many => (format!("{many} rows"), ", each said above"),
         };
         format!(
-            "this head's own side kept in each, which drops {drops} of the rows origin's \
-             main added to them since"
+            "this head's own side kept in each, which drops {rows} origin's main added to \
+             them since{said}"
         )
     }
 

@@ -426,8 +426,8 @@ fn a_notes_head_made_again_with_its_own_side_kept_is_lent_its_step_and_says_each
             "ready: yes; lent to it, a head made again, from git's merge of an earlier one \
              with its base on main: the changed-checks run at {lender}, whose change is \
              this head's once the notes src/README.md are left out of both, this head's \
-             own side kept in each, which drops the 1 said above of the rows origin's \
-             main added to them since; the two are apart only in src/README.md; the \
+             own side kept in each, which drops 1 row origin's main added to them since, \
+             said above; the two are apart only in src/README.md; the \
              tests that read mycelium's source, its notes among it, were not run on the \
              tree this head lands as: they run in the run its writer lays on main once \
              it lands; it merges as it stands, and made again with any other file apart \
