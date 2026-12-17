@@ -23,4 +23,7 @@ of the acts `typed.ts` beside it hears a typed line for.
 - `no-shell-post.test.ts`: a `gh pr comment` or `gh pr review`
   typed as a bash command is refused before it runs on a change not
   known to be the person's own, with the review tools named as the
-  way, while one on their own change and the merge's command run.
+  way, while one on their own change and the merge's command run;
+  and so a comment said as an issue's, a close's or a reopening's
+  comment and any edit, while a comment on an issue that is no
+  pull request runs.

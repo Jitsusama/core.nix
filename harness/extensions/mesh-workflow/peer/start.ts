@@ -208,7 +208,7 @@ export function onSessionStart(
 		// In the handler's order, which the pieces lean on: what is picked
 		// up again is said before the hearing forgets what was seen and
 		// keeps a hub anew.
-		pickUpKept(m, f, started, branch, peer);
+		pickUpKept(m, f, started, branch, peer, event.reason === "reload");
 		hearAfresh(m, f, started, branch);
 		keepLooksClock(m, peer, handing);
 		catchUpAtStart(m, f, started, peer);

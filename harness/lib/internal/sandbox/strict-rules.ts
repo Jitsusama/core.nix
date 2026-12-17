@@ -102,17 +102,28 @@ export function temporaryFolders(home: string): string {
 function temporaryFolder(home: string, env: NodeJS.ProcessEnv): string {
 	const every = temporaryFolders(home);
 	const inherited = env.TMPDIR;
-	if (
-		inherited !== undefined &&
-		dirname(inherited) === every &&
-		FOLDER_NAME.test(basename(inherited)) &&
-		env[STRICT_TMPDIR] === inherited
-	) {
+	if (inherited !== undefined && strictCommand(home, env)) {
 		// Spelt anew, since one ending in a slash would have the link
 		// check follow a link put in its place.
 		return join(every, basename(inherited));
 	}
 	return join(every, sessionFolderName(env));
+}
+
+/**
+ * Whether the process `env` is of is itself a strict command, as a pi
+ * started inside a strict session's command or inside pi-fence's
+ * strict run is: its `TMPDIR` is one of the sandbox's own for the home
+ * folder `home`, and the strict rules marked it ({@link STRICT_TMPDIR}).
+ */
+export function strictCommand(home: string, env: NodeJS.ProcessEnv): boolean {
+	const inherited = env.TMPDIR;
+	return (
+		inherited !== undefined &&
+		dirname(inherited) === temporaryFolders(home) &&
+		FOLDER_NAME.test(basename(inherited)) &&
+		env[STRICT_TMPDIR] === inherited
+	);
 }
 
 /**

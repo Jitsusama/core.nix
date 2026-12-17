@@ -110,15 +110,19 @@ stopped while it reads forgets no failure and leaves no giving up
 untold. That telling goes through a node the failed switch had only
 just started again, so where it didn't end well it is made once more
 after the read, which waited for the node, and no more. It isn't made
-through a node the read found silent, unless what was told of that
-read went through, which a silent node wouldn't have taken; a read
-that couldn't be run found no node silent. So a giving up whose two
+through a node the read found silent, unless the telling of that read
+ended well, which is the most a look knows of a node having taken one;
+a read that couldn't be run found no node silent. So a giving up whose two
 tellings both failed, or whose node stayed silent and took no telling,
 is in the record and the log alone, and so is one whose look was
 stopped while it read: every look after it says nothing of it. The
 second telling opens by saying that it is one, and its answer is kept
 apart from the first's, as `<commit>.again.tell.log`, which the
-commit's next giving up removes. Whether a node that answers the read
+commit's next giving up removes where it can. One that stays is said,
+and so is a put-off that can't be removed, and neither ends the look
+before the giving up is told. A telling whose answer can't be written,
+as where a folder lies at its name, is made all the same and its answer
+kept nowhere, which the look says. Whether a node that answers the read
 can yet deliver a telling is unread: the telling's own ending says. A
 telling that ends 124 or 137, as one
 stopped at its limit does, is said as one that may have been sent, and

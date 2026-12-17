@@ -7965,9 +7965,6 @@ fn sprout(
     if let Some(worker) = below {
         return sprout_below(worker, asked);
     }
-    if asked.once.is_some() {
-        return Err(sprouting::once_names_none());
-    }
     let _saying = sprout_drawn::begun(asked.output.json());
     let cwd = std::env::current_dir()?;
     let folder = match asked
@@ -7980,6 +7977,8 @@ fn sprout(
         named => named.and_then(Result::ok),
     };
     let mut sprouting = asked.asks(folder, &cwd);
+    // Under the name it was given, which the node joins a second ask by.
+    sprouting.once.clone_from(&asked.once);
     // Judged first here, where this process stands and sees the disk as
     // the node will judge it, so a sprout it would refuse is refused at
     // once, with no node needed; the node judges it again for itself.
@@ -10780,8 +10779,8 @@ fn answered_below(
 }
 
 /// What the node at `socket` answers the sprout `asked`. Where it
-/// says what was typed or that the person is behind its asker, and
-/// that node is from before a sprout at its own socket said so, it
+/// says what was typed, that the person is behind its asker or which
+/// surface asks, and that node is from before a sprout said so, it
 /// refuses the ask as one it can't read, naming that key, so nothing
 /// of it began: it is asked once more without the key, and that is
 /// said ([`sprouting::before_word`]). No other refusal is asked

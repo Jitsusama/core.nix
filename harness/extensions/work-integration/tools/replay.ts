@@ -5,6 +5,7 @@
  */
 
 import type { Exec } from "../../../lib/core/exec/index.ts";
+import type { Ahead } from "../../../lib/core/work/ahead.ts";
 import type { HeldTree } from "../../../lib/core/work/broker.ts";
 import {
 	FETCH_MS,
@@ -20,6 +21,7 @@ import { createGitStacks } from "../../../lib/core/work/stacks.ts";
 import { count } from "../../../lib/ui/count.ts";
 import { fetchExec } from "../broker.ts";
 import { GLYPH } from "../render.ts";
+import { aheadLines } from "./ahead.ts";
 import { settlingLines } from "./settling.ts";
 import { type Answer, refuse, say } from "./shared.ts";
 
@@ -202,12 +204,14 @@ function cutLines(
  * The paths are the work, and the two verbs are the only ways out, so both are
  * named. A halt is reported through the refusal path because the tree is not
  * where it was asked to be, but it is a state to act on rather than an error.
- * What it says of the replay itself, `about`, comes before the way out.
+ * Under the paths it names the commits still to replay that change one of
+ * them, since each may halt there again. What it says of the replay itself,
+ * `about`, comes before the way out.
  */
 function haltLines(
 	conflicted: readonly string[],
 	what?: string,
-	settling?: Settling,
+	settling?: Settling & { ahead?: Ahead },
 	about: readonly string[] = [],
 ): string {
 	const head =
@@ -220,6 +224,7 @@ function haltLines(
 	return [
 		`${GLYPH.refused} ${head}`,
 		...paths,
+		...aheadLines(settling?.ahead, conflicted),
 		...about,
 		...(before.length > 0 ? ["", "Settled on the way:", ...before] : []),
 		"",

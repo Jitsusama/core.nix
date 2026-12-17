@@ -1,7 +1,9 @@
 # Dialling: The Ways a Node Dials
 
 `any.rs` holds the one kind a node's ways are kept as, a way over SSH
-or a provider's program, and asks each as the way it is. `runs.rs`
+or a provider's program, and asks each as the way it is; `any/` holds
+what such a way is asked that is no link, the bulk stream it carries
+among it. `runs.rs`
 holds the program a provider's way runs, a word every copy of the way
 shares, and the ways a node's links files have had dialled: a line
 that differs from one a file had dialled only in the path to its
