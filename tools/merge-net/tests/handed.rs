@@ -500,6 +500,16 @@ fn a_needs_told_ready_asks_keeps_who_asked_and_starts_no_evaluation() {
     let _ = fs::remove_dir_all(&folder);
 }
 
+/// A commit on the branch `tree` stands on that writes `file`, as a
+/// change to it.
+fn commit_of(tree: &Path, file: &str) {
+    let file = tree.join(file);
+    fs::create_dir_all(file.parent().expect("its folder")).expect("the change's folder");
+    fs::write(&file, "fn rows() {}\n").expect("the change's file");
+    git(tree, &["add", "."]);
+    git(tree, &["commit", "-qm", "the change"]);
+}
+
 /// What `needs` says of the head of `tree`, and the line it keeps: a
 /// gate's run that passed there, brought to `folder`, names what moved
 /// from main, every desktop test, so none is evaluated.
@@ -528,13 +538,7 @@ fn a_change_to_the_agents_source_is_told_the_tests_that_walk_its_rows_by_subtest
         .unwrap_or_else(std::sync::PoisonError::into_inner);
     let folder = std::env::temp_dir().join(format!("merge-net-source-{}", std::process::id()));
     let (origin, tree) = origin_and_tree(&folder);
-    let change = |file: &str| {
-        let file = tree.join(file);
-        fs::create_dir_all(file.parent().expect("its folder")).expect("the change's folder");
-        fs::write(&file, "fn rows() {}\n").expect("the change's file");
-        git(&tree, &["add", "."]);
-        git(&tree, &["commit", "-qm", "the change"]);
-    };
+    let change = |file: &str| commit_of(&tree, file);
     let gated = || needs_after_its_gate(&folder, &tree, &origin);
     change("modules/agents/src/networks_place.rs");
     let both = ["vm-desktop-launcher-finds-sessions", "vm-desktop-looks"];
@@ -549,11 +553,13 @@ fn a_change_to_the_agents_source_is_told_the_tests_that_walk_its_rows_by_subtest
     assert!(
         ran.status.success()
             && early.contains(&format!(
-                "  by the subtests that reach what it touched: {} {}\n",
+                "  by the subtests that reach what it touched: {0} {1}\n    \
+                 agents' rows names {0} {1}, for modules/agents/src/networks_place.rs\n",
                 both[0], both[1]
             ))
             && !early.contains("whole:"),
-        "asked what it touched, the daemon's source wasn't told both by their subtests: {early}"
+        "asked what it touched, the daemon's source wasn't told both by their subtests, \
+         under the area and file that named them: {early}"
     );
     assert!(
         !["yes:", "couldn't say which VM tests moved"]
@@ -578,13 +584,8 @@ fn a_change_to_the_agents_source_is_told_the_tests_that_walk_its_rows_by_subtest
         source.contains(
             "yes:\nAn area of must-run.txt names these VM tests, by their subtests, for \
              files this change touched, and each moved from "
-        ) && source.contains(
-            "None of them owns a file of the change, so pick the subtests by what the \
-             change does: list them with the first command, then run the ones that walk \
-             what it touched with the second, naming words from that list, since with no \
-             words it runs nothing:\n  \
-             agents' rows, for modules/agents/src/networks_place.rs:\n"
-        ) && both.iter().all(run),
+        ) && source.contains(":\n  agents' rows, for modules/agents/src/networks_place.rs:\n")
+            && both.iter().all(run),
         "a change to the daemon's source wasn't told both tests under what named them: {source}"
     );
     assert!(
@@ -623,6 +624,47 @@ fn a_change_to_the_agents_source_is_told_the_tests_that_walk_its_rows_by_subtest
         served.contains("  agents' rows, for modules/daemon-serve/src/serve/demand.rs:\n")
             && kept.contains(&format!("\"subtests\":[\"{}\",\"{}\"]", both[0], both[1])),
         "a change to a crate the daemon reads wasn't told both: {served}, kept as {kept}"
+    );
+    // Read from the gate's run as the first was: an answer that fell to
+    // an evaluation would name both too, by the line's own patterns.
+    assert!(
+        served.contains("named what moved, so none was evaluated"),
+        "what moved wasn't read from the gate's run: {served}"
+    );
+    let _ = fs::remove_dir_all(&folder);
+}
+
+#[test]
+fn a_test_an_area_names_by_subtests_that_another_runs_whole_is_told_whole_alone() {
+    // The round on #13843: with the tests said another way left
+    // uncounted where the answer is put together, no case failed, and a
+    // test told to run whole was given the commands for its subtests too.
+    let _turn = ONE
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    let folder = std::env::temp_dir().join(format!("merge-net-whole-{}", std::process::id()));
+    let (origin, tree) = origin_and_tree(&folder);
+    // The daemon's source, whose line names two tests by their subtests,
+    // and the tool every VM test goes through, whose line names each.
+    commit_of(&tree, "modules/agents/src/networks_place.rs");
+    commit_of(&tree, "modules/nix-offload/offload/src/there.rs");
+    let (said, kept) = needs_after_its_gate(&folder, &tree, &origin);
+    let all = "vm-desktop-captures vm-desktop-launcher-finds-sessions vm-desktop-looks";
+    let named = |test: &str| said.contains(&format!("\n{test}\n"));
+    assert!(
+        said.contains("run these VM tests whole before merging") && all.split(' ').all(named),
+        "a change to what every VM test goes through wasn't told each whole: {said}"
+    );
+    assert!(
+        !["An area of must-run.txt names", "run-subtests --there vm-"]
+            .iter()
+            .any(|unsaid| said.contains(unsaid)),
+        "a test told to run whole was told by its subtests as well: {said}"
+    );
+    let whole = all.replace(' ', "\",\"");
+    assert!(
+        kept.contains("\"subtests\":[]") && kept.contains(&format!("\"tests\":[\"{whole}\"]")),
+        "the line ready holds a pass against keeps one both ways, or not whole: {kept}"
     );
     let _ = fs::remove_dir_all(&folder);
 }
