@@ -148,7 +148,7 @@ pub fn read(
     awake: &Awake,
 ) -> Parks {
     let mut found = Parks::default();
-    let listed = fs::read_dir(parked).and_then(|entries| entries.collect::<Result<Vec<_>, _>>());
+    let listed: Result<Vec<_>, Error> = fs::read_dir(parked).and_then(Iterator::collect);
     let entries = match listed {
         Ok(entries) => entries,
         // No folder holds no marker, as on a machine whose sessions never
