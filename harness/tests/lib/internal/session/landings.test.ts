@@ -274,7 +274,7 @@ describe("a message naming a landing", () => {
 describe("an approval said as a landing", () => {
 	/** An approval of a colleague's change, as the review tools say one. */
 	const approval = {
-		change: "https://github.com/Harbour/world/pull/3101",
+		change: "https://github.com/Harbour/wharf/pull/3101",
 		author: "morgan",
 		review: "77",
 		on: "keep on approving it",
@@ -363,7 +363,7 @@ describe("a session's posts on a change said as a landing", () => {
 	/** A review posted on a colleague's change, as the review tools say one. */
 	const posted = {
 		kind: "review",
-		change: "https://github.com/Harbour/world/pull/3101",
+		change: "https://github.com/Harbour/wharf/pull/3101",
 		author: "morgan",
 		verdict: "comment",
 		on: "start",

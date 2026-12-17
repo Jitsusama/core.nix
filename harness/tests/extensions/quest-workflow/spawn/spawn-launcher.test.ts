@@ -1158,7 +1158,7 @@ describe("a spawn where a budget's work is", () => {
 			readme,
 			readFileSync(readme, "utf8").replace(
 				/^---\n/,
-				"---\nbudget: Delta Team\n",
+				"---\nbudget: Ridge Team\n",
 			),
 		);
 		placeDelta(state);
@@ -1169,7 +1169,7 @@ describe("a spawn where a budget's work is", () => {
 		});
 		if (!result.ok) throw new Error(result.guidance);
 
-		expect(budgetOf(state, id)).toBe("Delta Team");
+		expect(budgetOf(state, id)).toBe("Ridge Team");
 		expect(result.message).not.toContain("Budget delta");
 	});
 
