@@ -96,8 +96,6 @@ What `../wire.rs` keeps apart from itself for its length:
 - `saying.rs`: what a client asks its node to send, a session's
   line or one a program that is no session has its node say, with
   what a program's label may be.
-- `secret.rs`: a secret's value on its way to the one command the
-  person released it to, its bounds, and what is amiss with one.
 - `sprout.rs`: new work to start a session on, as a socket is asked
   for it, and what it says of the screen its session has.
 - `stands.rs`: how a session stands on the machine asked, as its
