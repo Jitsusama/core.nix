@@ -22,7 +22,18 @@
  * turns here off the day it says elsewhere guessed, and took a carried
  * session's evening here off its next day there (round 000037 on
  * #2719, B). So a count says the moment it began beside its day.
+ *
+ * Its hour, week and month are counted beside today, for a reader on
+ * another machine that holds none of this session's log: on 17
+ * December 2026 the launcher could say what none of 74 cells on a
+ * cloud machine had spent over any span. Each says when its count
+ * began and when its span ends on the clock that counts it, so a
+ * reader on another clock asks only whether that end has passed.
+ * They are this session's own calls at pi's prices: a compaction's
+ * and a side call's, and the runs it started, are in none.
  */
+
+import { ROLLED_RECORD } from "../internal/logs/recall-lines.ts";
 
 /** Tokens, in gen_ai's names. */
 export interface Tokens {
@@ -39,6 +50,33 @@ export interface LastTurn {
 	/** Missing when the call streamed nothing before it ended. */
 	readonly first_token_ms?: number;
 }
+
+/** The spans a session counts its own calls over, beside its day. */
+const SPANS = ["hour", "week", "month"] as const;
+
+type SpanName = (typeof SPANS)[number];
+
+/** What a session's own calls cost over an hour, a week or a month. */
+export interface Span {
+	/**
+	 * When its count began, as an ISO time, so no call counted was made
+	 * before it: the span's start on the clock that counts it, or later
+	 * where the count can't reach back that far, as past a log's roll
+	 * or from a count a version before this one began.
+	 */
+	readonly since: string;
+	/**
+	 * When the span ends on the clock that counts it, as an ISO time:
+	 * the top of the next hour, the next Monday's midnight or the next
+	 * month's. A reader past it knows the session has made no call in
+	 * the span that followed, as of its last call.
+	 */
+	readonly until: string;
+	readonly cost: number;
+}
+
+/** The spans a count says, each only where it says one. */
+type Spans = { readonly [name in SpanName]?: Span };
 
 /** A session's usage, as its presence says it. */
 export interface SessionUsage {
@@ -59,6 +97,14 @@ export interface SessionUsage {
 	 * from one carried in whole from such a count.
 	 */
 	readonly since?: string;
+	/**
+	 * When the day `today` counts ends on the clock that counts it, as
+	 * an ISO time: a reader on another clock that is past it knows the
+	 * session has made no call in the day that followed, as of its last
+	 * call. Missing from a count a version before this one began, until
+	 * its next call.
+	 */
+	readonly until?: string;
 	readonly "gen_ai.request.model"?: string;
 	readonly "gen_ai.response.model"?: string;
 	readonly "gen_ai.provider.name"?: string;
@@ -67,7 +113,10 @@ export interface SessionUsage {
 	/** Context tokens in use and the window's size, when pi can say. */
 	readonly context?: { readonly used: number | null; readonly limit: number };
 	readonly turns: { readonly today: number; readonly last?: LastTurn };
-	readonly "pi.cost.usd": { readonly last?: number; readonly today: number };
+	readonly "pi.cost.usd": {
+		readonly last?: number;
+		readonly today: number;
+	} & Spans;
 }
 
 /** What a model call's message says of itself, as pi records it. */
@@ -134,9 +183,104 @@ function callBegan(timing: CallTiming): string {
 	return new Date(Math.min(timing.startedAt ?? ended, ended)).toISOString();
 }
 
+/** When the span of `name` that `at` falls in began and ends, on this clock. */
+function spanAround(name: SpanName, at: Date): { began: Date; ends: Date } {
+	const began = new Date(at);
+	if (name === "hour") {
+		began.setMinutes(0, 0, 0);
+		const ends = new Date(began);
+		ends.setHours(began.getHours() + 1);
+		return { began, ends };
+	}
+	began.setHours(0, 0, 0, 0);
+	if (name === "week") {
+		// A week begins on its Monday.
+		began.setDate(began.getDate() - ((began.getDay() + 6) % 7));
+		const ends = new Date(began);
+		ends.setDate(began.getDate() + 7);
+		return { began, ends };
+	}
+	began.setDate(1);
+	const ends = new Date(began);
+	ends.setMonth(began.getMonth() + 1);
+	return { began, ends };
+}
+
+/** A span read from outside, where it is one. */
+function spanSaid(value: unknown): Span | undefined {
+	if (typeof value !== "object" || value === null) return undefined;
+	const { since, until, cost } = value as Record<string, unknown>;
+	if (typeof since !== "string" || typeof until !== "string") return undefined;
+	if (Number.isNaN(Date.parse(since)) || Number.isNaN(Date.parse(until))) {
+		return undefined;
+	}
+	if (typeof cost !== "number" || !Number.isFinite(cost) || cost < 0) {
+		return undefined;
+	}
+	return { since, until, cost };
+}
+
+/** The spans a count says under its cost, each only where it reads. */
+function spansSaid(cost: unknown): Spans {
+	const one = (cost ?? {}) as Record<string, unknown>;
+	const said: { [name in SpanName]?: Span } = {};
+	for (const name of SPANS) {
+		const span = spanSaid(one[name]);
+		if (span) said[name] = span;
+	}
+	return said;
+}
+
+/**
+ * A span with one more call counted. One said that hasn't ended is
+ * counted on, whatever clock began it, as a day a clock ahead began
+ * is. The span after one that ended is whole from its start, or from
+ * that end where this clock's span began before it: a session carried
+ * to a clock behind made those calls in the span it left. With none
+ * said the count begins with this call, since nothing says what the
+ * session spent before it.
+ */
+function spanWith(
+	said: Span | undefined,
+	name: SpanName,
+	cost: number,
+	timing: CallTiming,
+): Span {
+	if (said && timing.at.getTime() < Date.parse(said.until)) {
+		return { ...said, cost: said.cost + cost };
+	}
+	const { began, ends } = spanAround(name, timing.at);
+	const from = said ? Date.parse(said.until) : Date.parse(callBegan(timing));
+	return {
+		since: new Date(Math.max(began.getTime(), from)).toISOString(),
+		until: ends.toISOString(),
+		cost,
+	};
+}
+
+/**
+ * When the day `day` names ends on this clock, as an ISO time: the
+ * midnight after it. Nothing for a day that isn't written as one.
+ */
+function dayEnds(day: string): string | undefined {
+	const [year, month, date] = day.split("-").map(Number);
+	if (year === undefined || month === undefined || date === undefined) {
+		return undefined;
+	}
+	const ends = new Date(year, month - 1, date + 1);
+	return Number.isNaN(ends.getTime()) ? undefined : ends.toISOString();
+}
+
 /** Usage with nothing counted, for a day. */
 export function noUsage(day: string): SessionUsage {
-	return { day, today: NONE, turns: { today: 0 }, "pi.cost.usd": { today: 0 } };
+	const until = dayEnds(day);
+	return {
+		day,
+		...(until ? { until } : {}),
+		today: NONE,
+		turns: { today: 0 },
+		"pi.cost.usd": { today: 0 },
+	};
 }
 
 /**
@@ -181,6 +325,9 @@ export function carriedUsage(
 			? { "gen_ai.provider.name": value["gen_ai.provider.name"] }
 			: {}),
 		turns: { today: 0, ...(last ? { last } : {}) },
+		// A week and a month outlast a day, and an hour is counted on
+		// or begun again by the next call.
+		"pi.cost.usd": { today: 0, ...spansSaid(value["pi.cost.usd"]) },
 	};
 }
 
@@ -224,9 +371,12 @@ export function withCall(
 	const cost = message.usage.cost?.total ?? 0;
 	const end = timing.at.getTime();
 	const started = timing.startedAt;
+	const spans = spansSaid(usage["pi.cost.usd"]);
+	const until = dayEnds(day);
 	return {
 		day,
 		...(since ? { since } : {}),
+		...(until ? { until } : {}),
 		...(message.model ? { "gen_ai.request.model": message.model } : {}),
 		"gen_ai.response.model": message.responseModel ?? message.model ?? "",
 		...(message.provider ? { "gen_ai.provider.name": message.provider } : {}),
@@ -249,7 +399,13 @@ export function withCall(
 						},
 					}),
 		},
-		"pi.cost.usd": { last: cost, today: base["pi.cost.usd"].today + cost },
+		"pi.cost.usd": {
+			last: cost,
+			today: base["pi.cost.usd"].today + cost,
+			hour: spanWith(spans.hour, "hour", cost, timing),
+			week: spanWith(spans.week, "week", cost, timing),
+			month: spanWith(spans.month, "month", cost, timing),
+		},
 	};
 }
 
@@ -276,7 +432,81 @@ export function usageFromLog(
 		const call = callOf(entry, midnight.getTime());
 		if (call) usage = withCall(usage, call.message, { at: call.at });
 	}
-	return usage;
+	return withLogSpans(
+		{ ...usage, "pi.cost.usd": costAlone(usage["pi.cost.usd"]) },
+		entries,
+		now,
+	);
+}
+
+/** A count's last call and today, without the spans it says. */
+function costAlone(
+	cost: SessionUsage["pi.cost.usd"],
+): SessionUsage["pi.cost.usd"] {
+	return {
+		...(cost.last === undefined ? {} : { last: cost.last }),
+		today: cost.today,
+	};
+}
+
+/**
+ * Usage that says its hour, week and month: as it stands where it
+ * says all three, and otherwise with each counted from the session's
+ * own log, for a count carried in from a version before them and for
+ * one counted from the log alone. A log holds every call the session
+ * made, so a span is whole from its start; past a roll the log holds
+ * only what followed, and a span the roll falls in begins there.
+ */
+export function withLogSpans(
+	usage: SessionUsage,
+	entries: readonly unknown[],
+	now: Date,
+): SessionUsage {
+	const said = spansSaid(usage["pi.cost.usd"]);
+	if (SPANS.every((name) => said[name])) return usage;
+	const record = entries.map(isRollRecord).lastIndexOf(true);
+	const kept = entries.slice(record + 1);
+	const rolled = record < 0 ? undefined : timeOf(entries[record], now);
+	const counted = (name: SpanName): Span => {
+		const { began, ends } = spanAround(name, now);
+		const since = Math.max(began.getTime(), rolled ?? 0);
+		const cost = kept.reduce<number>(
+			(sum, entry) =>
+				sum + (callOf(entry, since)?.message.usage?.cost?.total ?? 0),
+			0,
+		);
+		return {
+			since: new Date(since).toISOString(),
+			until: ends.toISOString(),
+			cost,
+		};
+	};
+	return {
+		...usage,
+		"pi.cost.usd": {
+			...costAlone(usage["pi.cost.usd"]),
+			hour: counted("hour"),
+			week: counted("week"),
+			month: counted("month"),
+		},
+	};
+}
+
+/**
+ * Whether a log's entry is its roll's record. Asked here by the
+ * record's name, since the module that writes one binds pi, which a
+ * script that reads a presence must load without.
+ */
+function isRollRecord(entry: unknown): boolean {
+	const { type, customType } = (entry ?? {}) as Record<string, unknown>;
+	return type === "custom" && customType === ROLLED_RECORD;
+}
+
+/** When a log's entry was written, or `now` where it doesn't say. */
+function timeOf(entry: unknown, now: Date): number {
+	const { timestamp } = (entry ?? {}) as Record<string, unknown>;
+	const at = typeof timestamp === "string" ? Date.parse(timestamp) : Number.NaN;
+	return Number.isNaN(at) ? now.getTime() : at;
 }
 
 /** A logged model call made at or after `since`, or nothing. */

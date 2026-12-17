@@ -3489,16 +3489,30 @@ that is no whole path is left out alone, and the machine cuts its
 trees still; a build from before the word reads none.
 Beside those, `trees` may give `fell`, as `"fell": "/bin/tree-down"`:
 a whole path to the program that takes down a tree `cut` made. Run as
-`FELL NAME` as the session's account, within its launcher, reading
-nothing, it takes down the tree called `NAME` that this machine's
-`cut` made and prints nothing; or ends non-zero, saying why, and the
-tree is left. It refuses, itself, a tree a session holds and one that
-holds work its repository doesn't, since it alone can see the tree. A
-node of this build reads `fell` and says it again, and runs it
-nowhere, so a tree cut for a start that began no session stands as it
-did. A `fell` that is no whole path is left out alone, and the machine
-cuts its trees and makes its sprouts' folders still; a build from
-before the word reads none.
+`FELL NAME` as the session's account, within its launcher, with
+nothing on its terminal, it takes down the tree called `NAME` that
+this machine's `cut` made and prints nothing; or ends non-zero, saying
+why, and the tree is left. It refuses, itself, a tree a session holds
+and one that holds work its repository doesn't, since it alone can see
+the tree. The node runs it for a tree it cut when nothing may begin in
+that tree again: the hold it was cut for lies there no longer, nothing
+the node keeps of a hold names the tree, and no carry that took its
+session from there is on its way. So a tree stands while its hold is
+parked, for the day in which a hold that ended with nobody asking may
+be regrown, and until a carry of its session has landed. The node runs
+it once for a tree, within the launcher of the fence its session ran
+in; where it ends non-zero the tree stands. Where it fails any way
+but one, the node's log says why and the node runs it for that tree
+no more. One end is run again: where the program ends 75, as one that
+can't judge the tree now does, the node runs it for that tree again,
+ten minutes on at the soonest, and the node's log says why at the
+first such end alone. Known wrong: a tree cut for a start whose
+session never stood in its hold is taken down by nothing; and a node
+stopped between taking away what is due and the program's end leaves
+that tree standing, with nothing due of it. A `fell` that is no whole
+path is left out alone, and the machine cuts its trees and makes its
+sprouts' folders still; a build from before the word reads none, and a
+machine that gives none has no tree taken down.
 Beside those, `trees` may give `repository`, as `"repository":
 "/bin/repository-tree"`: a whole path to the program that cuts a tree
 of a repository this machine has a checkout of. A start whose `zone`
@@ -4472,15 +4486,18 @@ disk is worth given whole, whatever its disk holds: a disk filling or
 nearly full is a taint of its own, and weighed here as well it leaves
 a machine nearly idle, three quarters of its disk in use, nothing to
 be filled into. A machine is fit to fill while it is neither over nor
-saturated, no taint it carries would rather not have the work, it
-keeps 2.0 or more (`KEEPS_WEIGHT`), a quarter or more of its memory is
-available and of its processors idle (`KEEPS_PART`), and fewer than
-four starts this node placed on it are ones it doesn't yet show
-(`PACKS_AT_ONCE`). Such a machine is paid for
-while it is up and stopped once it stands empty, so work fills one and
-leaves another to empty. Where none of them is fit to fill, or a
-machine that is none of them is within 0.05 of the first, one is
-chosen as above, among those with the most, so a machine of the
+saturated, no taint it carries would rather not have the work, and it
+keeps 2.0 or more (`KEEPS_WEIGHT`). It must also have a quarter or
+more of its memory available (`KEEPS_PART`), spend under half its
+processors, the share from which the balance says a machine takes no
+more (`ROOM_PROCESSOR`), and show all but three or fewer of the
+starts this node placed on it (`PACKS_AT_ONCE`). Such a machine is
+paid for while it is up and stopped once it stands empty, so work
+fills one and leaves another to empty. One that spends half its
+processors or more refuses no work and is weighed by its headroom,
+as any machine not fit to fill is. Where none of them is fit to
+fill, or a machine that is none of them is within 0.05 of the first,
+one is chosen as above, among those with the most, so a machine of the
 person's own keeps the share of the draw it had: one of the person's
 in the cloud costs money too and is never let go, so it is never
 filled, and a node that holds no worker machine for agents fills

@@ -43,6 +43,7 @@ import {
 	closingAsk,
 	hearing,
 	nothingTook,
+	panelAsk,
 	remembering,
 	SESSION,
 	SINCE,
@@ -501,6 +502,54 @@ describe("words answered to a want that is no closing-line ask", () => {
 			).toBe(true);
 		}
 		expect(gate, "the gate took no words").toEqual([]);
+	});
+
+	// Where the session's wants are heard, as its bus has them heard,
+	// the approval that waits is told from the one they wrote to by
+	// when each began (DM2UB0's 8b662820, 17 December 2026): «still
+	// waits» is never said of an approval their line was not written to.
+	it("reach the session as a line written to an approval that still waits, where the one that stands is the one they wrote to", () => {
+		panelAsk("approval", "Push to main?");
+		const one = session();
+		remembering(one);
+		const want = wantId("approval", SINCE.toISOString());
+
+		answered(one, want, { other: WORDS });
+
+		const text = one.sent[0]?.text ?? "";
+		expect(text).toContain("still waits for their pick");
+		expect(one.logged).toEqual([[EARLIER_ENTRY, { ...TO_APPROVAL, want }]]);
+	});
+
+	it("reach the session as a line written to an approval that was over while another waits, each named by when it began", () => {
+		panelAsk("approval", "Rebase onto main?");
+		const one = session();
+		remembering(one);
+		const stands = wantId("approval", SINCE.toISOString());
+		const want = wantId("approval", "2026-12-17T05:00:00.250Z");
+		const to = { asking: "approval-other", over: want, stands };
+
+		const receipt = answered(one, want, { other: WORDS }, { raised: 2 });
+
+		expect(one.sent, "handed over once").toHaveLength(1);
+		const text = one.sent[0]?.text ?? "";
+		expect(text.endsWith(`\n\n${WORDS}`), text).toBe(true);
+		expect(text).toContain(
+			"an approval of yours, asked at 2026-12-17T05:00:00Z, that was over",
+		);
+		expect(text).toContain(
+			`Another approval of yours, asked at ${SINCE.toISOString().replace(".000Z", "Z")}, waits for their pick`,
+		);
+		expect(text).toContain("approve nothing");
+		expect(text).not.toContain("still waits");
+		expect(said(one, PERSON_TALKED)).toMatchObject([{ earlier: to }]);
+		expect(one.talked, "lifts no pause").toEqual([]);
+		expect(one.logged).toEqual([[EARLIER_ENTRY, { ...to, want, raised: 2 }]]);
+		expect(receipt.map((line) => line.stage)).toEqual(["delivered", "replied"]);
+		expect(
+			withSession(SESSION, () => sessionWants().stands?.("approval")),
+			"the other approval still stands",
+		).toBe(true);
 	});
 
 	it("reach the session as a line written to an approval that was over, where none stands by then", () => {

@@ -209,7 +209,12 @@ In place of words ([Steer](steer.md)), a steer may carry an
   session asks one (`asking: "approval"`), and one that was
   over where it asks none (`asking: "approval-over"`), as a
   session opened anew from its log does of every approval it
-  asked before. Such a line lifts no pause of theirs and ends
+  asked before. Where the approval the session asks goes by
+  another id than the one they wrote to, the frame says theirs
+  was over and another waits, each by when it began
+  (`asking: "approval-other"`, with `over` and `stands`), and
+  never that the one they wrote to still waits. Such a line
+  lifts no pause of theirs and ends
   nothing the session asks, the approval it was written to
   least of all. Their own words to an ask
   that was

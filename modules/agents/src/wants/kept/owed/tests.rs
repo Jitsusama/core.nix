@@ -148,6 +148,44 @@ fn his_answers_go_to_the_manager_sealed_once_what_it_held_is_taken_back() {
     );
 }
 
+/// What he answered of an answer that reached nobody (ungiven.rs) is
+/// in no file either, and goes to the manager in the one sealed file
+/// with his answers owed, though none is owed: handed the same again
+/// nothing is sent, and it is taken back once he cleared the record.
+#[test]
+fn what_he_answered_that_reached_nobody_goes_to_the_manager_with_his_answers() {
+    let socket = scratch("stored-ungiven").join("notify");
+    let manager = UnixDatagram::bind(&socket).expect("a manager's socket for the case");
+    let ungiven = json!([{"key": "answer-ungiven:agents:SKIFF:w:1", "words": "the blue key"}]);
+    let said = json!({"v": 1, "answers": [], "ungiven": ungiven});
+    let none = json!({"v": 1, "answers": [], "ungiven": []});
+    let mut store = Store::default();
+    for (said, stamp) in [(&said, 7), (&said, 8), (&none, 9)] {
+        let went = store.keep_at(socket.as_os_str(), said, stamp);
+        assert!(went.is_ok(), "the manager wasn't handed it: {went:?}");
+    }
+    let mut heard = Vec::new();
+    loop {
+        let (text, file) = received(&manager);
+        if text.is_empty() {
+            break;
+        }
+        heard.push((text, file.map(opened)));
+    }
+    let taken_back = ("FDSTOREREMOVE=1\nFDNAME=answers".to_owned(), None);
+    let stored = json!({"v": 1, "stamp": 7, "answers": [], "ungiven": ungiven});
+    assert_eq!(
+        heard,
+        vec![
+            taken_back.clone(),
+            ("FDSTORE=1\nFDNAME=answers".to_owned(), Some(Ok(stored))),
+            taken_back
+        ],
+        "what he answered that reached nobody, handed the manager, then the same again, \
+         then none: each message it got with what the descriptor beside it holds"
+    );
+}
+
 /// The descriptors handed back as his answers are those the manager
 /// names so among as many as it says it hands, counted from the
 /// first, and none where it hands them to another process.

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
 	MOST_NAMED,
+	modelsNamedIn,
 	namedModelsFrom,
 	personsWords,
 	refusedModel,
@@ -58,6 +59,94 @@ describe("a model the agent names for a fleet or a round", () => {
 
 /** When the person typed a line. */
 const AT = 1_797_000_000_000;
+
+/** The models a session can run, the usual one among them. */
+const KNOWN = [
+	OPUS,
+	"anthropic/claude-sonnet-5",
+	"openai/gpt-5.5",
+	"openai/gpt-5.5-codex",
+	"google/gemini-3-pro",
+	"google/gemini-3-flash",
+];
+
+describe("the models the person named, as a start says them", () => {
+	it("are the id or the word they typed, each once, with when they typed it", () => {
+		expect(
+			modelsNamedIn(
+				[
+					{ text: "try gemini on this", at: AT },
+					{ text: "then ask gpt-5.5 too", at: AT + 5 },
+				],
+				KNOWN,
+				OPUS,
+			),
+		).toEqual([
+			{ model: "gpt-5.5", at: AT + 5 },
+			{ model: "gpt", at: AT + 5 },
+			{ model: "gemini", at: AT },
+		]);
+	});
+
+	it("are none where they named only the usual model, or no model", () => {
+		expect(
+			modelsNamedIn(
+				[
+					{ text: "use opus for this", at: AT },
+					{ text: "a cryptographic review", at: AT + 1 },
+				],
+				KNOWN,
+				OPUS,
+			),
+		).toEqual([]);
+	});
+
+	it("say no id out of a name's shape", () => {
+		expect(
+			modelsNamedIn(
+				[{ text: "use weird:free", at: AT }],
+				["lab/weird:free"],
+				OPUS,
+			),
+		).toEqual([]);
+	});
+
+	it("keep the newest few names", () => {
+		const words = [
+			"alpha",
+			"bravo",
+			"charlie",
+			"delta",
+			"echo",
+			"foxtrot",
+			"golf",
+			"hotel",
+			"india",
+		];
+		const named = modelsNamedIn(
+			words.map((word, index) => ({ text: `try ${word}`, at: AT + index })),
+			words.map((word) => `lab/${word}-1`),
+			OPUS,
+		);
+
+		expect(named).toHaveLength(MOST_NAMED);
+		expect(named[0]).toEqual({ model: "india", at: AT + 8 });
+		expect(named.map((one) => one.model)).not.toContain("alpha");
+	});
+
+	// The gate where they typed forgets a line past its newest twenty,
+	// so a start says no more than that gate would still take.
+	it("read only the lines the gate they typed to still remembers", () => {
+		const later = Array.from({ length: 20 }, (_, index) => ({
+			text: "carry on",
+			at: AT + 1 + index,
+		}));
+
+		expect(
+			modelsNamedIn([{ text: "try gemini", at: AT }, ...later], KNOWN, OPUS),
+		).toEqual([]);
+	});
+});
 
 describe("a model the session's starter carried as the person's naming", () => {
 	it("runs as one they named to this session does", () => {

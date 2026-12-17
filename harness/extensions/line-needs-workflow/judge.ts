@@ -23,7 +23,11 @@ import {
 	type Verdict,
 	verdictIn,
 } from "../../lib/mesh/line-judge.ts";
-import { deriveRoles, type RoleModel } from "../../lib/roles/index.ts";
+import {
+	deriveRoles,
+	ROLE_PROVIDER,
+	type RoleModel,
+} from "../../lib/roles/index.ts";
 
 /** How long one model may take over one line. */
 export const JUDGE_WITHIN_MS = 30_000;
@@ -60,7 +64,9 @@ function isRoleModel(model: unknown): model is RoleModel {
 /**
  * The model that reads every line first: the one `named`, else the
  * cheapest of the session's provider as the registry lists it, else
- * none, where the session's own model then judges alone.
+ * none, where the session's own model then judges alone. A session
+ * still on a kind of work has none either: its provider lists the
+ * kinds alone, which price nothing and would each rank as the lightest.
  */
 export function lightModel(
 	available: readonly unknown[],
@@ -68,6 +74,7 @@ export function lightModel(
 	named?: { readonly provider: string; readonly model: string },
 ): JudgeModel | undefined {
 	if (named !== undefined) return { provider: named.provider, id: named.model };
+	if (current.provider === ROLE_PROVIDER) return undefined;
 	const own = available
 		.filter(isRoleModel)
 		.filter((model) => model.provider === current.provider);

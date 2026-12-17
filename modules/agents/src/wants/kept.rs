@@ -88,8 +88,11 @@ mod let_go;
 mod let_words;
 mod owed;
 mod seen;
+mod turned;
 mod unborne;
+pub mod ungiven;
 mod unreached;
+mod untaken;
 
 pub use ended::Listed;
 pub use let_go::listed_near;
@@ -258,6 +261,9 @@ struct Stood {
     /// last made, each by its key in the node's listing: held in this
     /// daemon's memory alone, so one read from the file names none.
     askers: Askers,
+    /// The answers handed for it by their talks, and the mark of one
+    /// its session turned back (turned.rs).
+    turned: turned::Tie,
 }
 
 /// The sessions known to have asked an ask kept, and when another
@@ -368,8 +374,12 @@ pub struct Kept {
     gone: let_go::Gone,
     /// Since when each address reads as ended (ended.rs).
     ended: ended::Reading,
+    /// The answers let go with no ask left to say so (ungiven.rs).
+    ungiven: ungiven::Ungiven,
     /// His answers the node took as they were steered (left.rs).
     steered: left::Steered,
+    /// The answers read as turned back, not said yet (turned.rs).
+    unsaid: turned::Unsaid,
 }
 
 /// When what a record asks was first asked: where its session asks
@@ -609,6 +619,7 @@ impl Stood {
             woke_at: None,
             listing: Listing::Named,
             askers: Askers::default(),
+            turned: turned::Tie::default(),
         }
     }
 
@@ -652,6 +663,10 @@ impl Stood {
         let anew = !reworded && (another || id(&self.record) != id(record));
         let raised_anew =
             (anew && self.yes_for_reach()).then(|| self.yes_let_go(unreached::ANEW, now_ms));
+        if reworded || id(&self.record) != id(record) {
+            // Another ask, which no answer of his was turned back from.
+            self.turned = turned::Tie::default();
+        }
         self.record = record.clone();
         self.unheard = false;
         self.back_at = None;
@@ -727,7 +742,7 @@ impl Stood {
     fn said_beside(
         &mut self,
         record: &Value,
-        busy: &mut bool,
+        (busy, bore): (&mut bool, &ungiven::Ungiven),
         (answered, now_ms): (bool, i64),
     ) -> (bool, Option<String>) {
         let things = record["also"].as_array().map_or(&[][..], Vec::as_slice);
@@ -739,6 +754,7 @@ impl Stood {
             .or(named);
         let Some(thing) = found else {
             if self.yes_for_reach() && !self.with_the_node(now_ms) {
+                bore.made(self, self.back_why(true), now_ms);
                 return (false, Some(self.yes_asked_else(now_ms)));
             }
             if self.seen_owed() {
@@ -817,23 +833,33 @@ impl Kept {
     /// As `read`, with the `answers` handed back, or none.
     fn read_with(path: &Path, answers: Option<&Value>) -> (Self, Vec<String>) {
         let file = path.display();
+        // Read whatever becomes of the asks: an answer that reached
+        // nobody stands by its own file (ungiven.rs).
+        let (ungiven, mut lines) = ungiven::Ungiven::kept_at(&path.with_file_name(ungiven::FILE));
+        ungiven.given_back(answers);
+        let none = |ungiven| Self {
+            ungiven,
+            ..Self::default()
+        };
         let bytes = match fs::read(path) {
             Ok(bytes) => bytes,
             Err(error) if error.kind() == io::ErrorKind::NotFound => {
-                return (Self::default(), Vec::new());
+                return (none(ungiven), lines);
             }
             Err(why) => {
-                let line =
-                    format!("agents: can't read the asks kept, {file}, so none stands: {why}");
-                return (Self::default(), vec![line]);
+                lines.push(format!(
+                    "agents: can't read the asks kept, {file}, so none stands: {why}"
+                ));
+                return (none(ungiven), lines);
             }
         };
         let said: Value = match serde_json::from_slice(&bytes) {
             Ok(said) => said,
             Err(why) => {
-                let line =
-                    format!("agents: can't read the asks kept, {file}, so none stands: {why}");
-                return (Self::default(), vec![line]);
+                lines.push(format!(
+                    "agents: can't read the asks kept, {file}, so none stands: {why}"
+                ));
+                return (none(ungiven), lines);
             }
         };
         let entries = said["asks"].as_array().map_or(&[][..], Vec::as_slice);
@@ -845,16 +871,13 @@ impl Kept {
         // node had taken his answer before a log-out, it has nothing
         // to say, and it is served as no ask.
         read.retain(|(one, _)| !one.beside() || one.lost_at.is_some() || one.answer.is_some());
-        let mut lines: Vec<String> = (left > 0)
-            .then(|| {
-                format!(
-                    "agents: left out {left} of the {} entries in the asks kept, {file}, each \
-                     with no address or no record as this daemon writes one",
-                    entries.len()
-                )
-            })
-            .into_iter()
-            .collect();
+        lines.extend((left > 0).then(|| {
+            format!(
+                "agents: left out {left} of the {} entries in the asks kept, {file}, each \
+                 with no address or no record as this daemon writes one",
+                entries.len()
+            )
+        }));
         // Each answer the daemon before this one held and gave no
         // session is said once, so a reader of the journal counts it;
         // written back as lost, it is said by no later start. What it
@@ -877,7 +900,9 @@ impl Kept {
             stored: owed::Store::holding(answers.filter(|_| unmatched.is_none())),
             gone: let_go::Gone::default(),
             ended: ended::Reading::default(),
+            ungiven,
             steered: left::Steered::default(),
+            unsaid: turned::Unsaid::default(),
         };
         lines.extend(unmatched);
         (kept, lines)
@@ -894,6 +919,7 @@ impl Kept {
     /// Why the file couldn't be written, or the manager not handed his
     /// answers; each is done again at the next move.
     pub fn write(&mut self, path: &Path) -> io::Result<()> {
+        self.ungiven.keep();
         if !self.unwritten {
             return Ok(());
         }
@@ -934,6 +960,7 @@ impl Kept {
                 if let Listing::Unnamed { since, .. } = one.listing {
                     entry["unlistedAt"] = json!(since);
                 }
+                one.turned.written(&mut entry);
                 entry
             })
             .collect();
@@ -1034,6 +1061,7 @@ impl Kept {
                 (_, true) if one.taken => one.leaves(left::TAKEN, &mut lines),
                 // One with the node stands until the node's word of it.
                 (_, true) if one.yes_is_old(now_ms) && !one.flying(now_ms) => {
+                    self.ungiven.made(one, ungiven::OLD_YES, now_ms);
                     // Never given is said only of one that never went.
                     lines.push(one.old_yes_gone(now_ms).unwrap_or_else(|| {
                         format!(
@@ -1050,6 +1078,9 @@ impl Kept {
                 (_, true) if one.yes_for_reach() => {
                     let gone = one.yes_unasked(stands == Heard::Anew, now_ms);
                     let kept = gone.is_none();
+                    if !kept {
+                        self.ungiven.made(one, one.back_why(false), now_ms);
+                    }
                     lines.extend(gone);
                     kept
                 }
@@ -1063,10 +1094,11 @@ impl Kept {
             }
         });
         lines.extend(self.settled(now_ms));
-        lines.extend(self.bounded());
+        lines.extend(self.bounded(now_ms));
         self.unwritten |= self.asks != before;
         self.count_gone(&before, now_ms);
         lines.extend(self.gone.said(now_ms));
+        lines.extend(self.ungiven.said(now_ms));
         lines
     }
 
@@ -1094,6 +1126,7 @@ impl Kept {
                 return true;
             }
             if one.words >= WORDS_AT_MOST {
+                self.ungiven.made(one, ungiven::NEVER_TAKEN, now_ms);
                 lines.push(format!(
                     "agents: his answer kept for {} wasn't given as words and is let go: \
                      the node was handed it {WORDS_AT_MOST} times and took it none{}",
@@ -1159,7 +1192,8 @@ impl Kept {
                 return true;
             }
             let answered = self.steered.holds(one);
-            let (stands, line) = one.said_beside(record, &mut busy, (answered, now_ms));
+            let bore = (&mut busy, &self.ungiven);
+            let (stands, line) = one.said_beside(record, bore, (answered, now_ms));
             lines.extend(line);
             stands
         });
@@ -1211,8 +1245,9 @@ impl Kept {
     /// thing he had not answered on, being off his list. One whose
     /// session is heard is made again of its presence, so it costs
     /// him nothing and goes unsaid, as does one kept beside a first
-    /// for saying only that he answered before.
-    fn bounded(&mut self) -> Vec<String> {
+    /// for saying only that he answered before. A look he marked
+    /// seen is said as a seen let go, never as an answer.
+    fn bounded(&mut self, now_ms: i64) -> Vec<String> {
         let mut lines = Vec::new();
         while self.asks.len() > AT_MOST {
             let since = |thing: &Value| thing["since"].as_str().unwrap_or("").to_owned();
@@ -1231,8 +1266,19 @@ impl Kept {
             if !gone.unheard {
                 continue;
             }
-            let answered = gone.answer.is_some().then(|| since(&gone.record));
+            // A seen answered nothing: it goes with its look in a line
+            // of its own, and is no answer never given (seen.rs).
+            let seen = gone.seen_owed();
+            if seen {
+                let why =
+                    format!("it was the oldest of the asks kept, past the {AT_MOST} kept at most");
+                lines.push(gone.seen_unkept(&why));
+            }
+            let answered = (gone.answer.is_some() && !seen).then(|| since(&gone.record));
             // His answer goes with it, and no ask is left to say so.
+            if answered.is_some() {
+                self.ungiven.made(&gone, ungiven::PAST_THE_MOST, now_ms);
+            }
             let costs = [
                 (answered, "his answer to it never given", gone.unborne()),
                 (
@@ -1291,6 +1337,7 @@ impl Kept {
                 if let Some(lost) = self.lost(&address(&record), &record) {
                     lost.says_lost(&mut record);
                 }
+                self.says_turned(&mut record);
                 if quiet(&record) {
                     record["rings"] = json!(false);
                 }
@@ -1323,6 +1370,7 @@ impl Kept {
                 if let Some(lost) = lost {
                     lost.says_lost(&mut record);
                 }
+                self.says_turned(&mut record);
                 if let Listing::Unnamed { since, long: true } = one.listing {
                     record["unlistedSince"] = json!(clock::text_of(since));
                 }
@@ -1586,6 +1634,10 @@ impl Kept {
                         ask[field] = answer[field].clone();
                     }
                 }
+                // A talk of the daemon's own minting, by this handing's
+                // moment, so its session says how the answer went and
+                // `given` knows which talk that is (turned.rs).
+                ask["talk"] = json!(crate::receipts::minted(now_ms));
                 if one.out == Out::Words {
                     let text = worded(&one.record, answer, one.reach == Reach::Beyond);
                     ask = json!({"ask": "talk", "address": one.address, "text": text});
@@ -1625,20 +1677,30 @@ impl Kept {
     /// does, so a line whose words the node took is shown no more
     /// while its session says that raising, whatever the harness then
     /// makes of them. Handed as words (`settled`), it ends as
-    /// `worded_to` says.
+    /// `worded_to` says. One its session turned back, a later handing
+    /// of it not taken, is let go as turned back whatever the node
+    /// said (`turned/again.rs`).
     #[must_use = "its line is the journal's"]
     pub fn given(&mut self, address: &str, gave: &Gave) -> Option<String> {
         let address = capitals(address);
         let at = (0..self.asks.len())
             .filter(|at| self.asks[*at].address == address && self.asks[*at].tried_at.is_some())
             .max_by_key(|at| (self.asks[*at].out != Out::No, self.asks[*at].tried_at))?;
-        if std::mem::take(&mut self.asks[at].out) == Out::Words {
+        let out = std::mem::take(&mut self.asks[at].out);
+        if out == Out::Words {
             return self.worded_to(at, gave);
         }
         let one = &mut self.asks[at];
         let tried = one.tried_at.unwrap_or(0);
+        if *gave != Gave::Took && one.turned_once() {
+            // Its session turned an earlier handing back, read while
+            // this one was with the node: it is handed no further time.
+            self.unwritten = true;
+            return Some(one.let_go_turned(tried));
+        }
         let (ends, why) = match gave {
             Gave::Took => {
+                one.tied(out, tried);
                 // Taken as another session began under its address, a
                 // yes kept for reach is owed that session still.
                 one.taken = !one.took_as_begun();
@@ -1667,10 +1729,7 @@ impl Kept {
         if std::mem::replace(&mut one.missed, true) {
             return None;
         }
-        Some(format!(
-            "agents: couldn't hand the node the person's answer kept for {address}, so it \
-             is handed again a minute on, or once its session reads in reach: {why}"
-        ))
+        Some(untaken::answer(&address, why))
     }
 
     /// Takes how handing the node his answer as words went, for the
@@ -1694,10 +1753,7 @@ impl Kept {
                 if std::mem::replace(&mut one.missed, true) {
                     return None;
                 }
-                return Some(format!(
-                    "agents: couldn't hand the node his answer kept for {address} as words, \
-                     so it is handed again in a minute: {why}"
-                ));
+                return Some(untaken::words(&address, why));
             }
             Gave::Took => None,
             Gave::Refused(why) => Some(why),
@@ -1709,7 +1765,12 @@ impl Kept {
             .zip(gave_at)
             .map_or(0, |(told, gave)| told - gave)
             / 1_000;
-        let bore = self.asks.remove(at).unborne();
+        let gone = self.asks.remove(at);
+        if let Some(why) = why {
+            // Let go as it was handed, the last the keep knew of it.
+            self.ungiven.made(&gone, why, gone.tried_at.unwrap_or(0));
+        }
+        let bore = gone.unborne();
         self.unwritten = true;
         Some(why.map_or_else(
             || {
@@ -1721,12 +1782,7 @@ impl Kept {
                      words, {after} s after he gave it: it is heard and asks that no more"
                 )
             },
-            |why| {
-                format!(
-                    "agents: his answer kept for {address} wasn't given as words and is let \
-                     go: {why}{bore}"
-                )
-            },
+            |why| untaken::words_let_go(&address, why, &bore),
         ))
     }
 
@@ -1897,6 +1953,7 @@ fn entry(said: &Value) -> Option<(Stood, bool)> {
         } else {
             Park::Never
         },
+        turned: turned::Tie::read(said),
         listing: said["unlistedAt"]
             .as_i64()
             .map_or(Listing::Named, |since| Listing::Unnamed {
@@ -2120,7 +2177,8 @@ mod tests {
             .map(|give| give.ask)
             .collect();
         let pick = json!({"ask": "answer", "address": "SKIFF",
-            "want": format!("question@{AT}"), "value": "yes"});
+            "want": format!("question@{AT}"), "value": "yes",
+            "talk": crate::receipts::minted(NOON + 2_001)});
         assert_eq!(
             (left, handed),
             (Vec::new(), vec![pick]),
@@ -2237,7 +2295,7 @@ mod tests {
 
     /// SKIFF's record of a first ask and two beside it, kept with its
     /// session gone unheard, and those two as they were made.
-    fn unheard_with_two_beside() -> (Kept, Value, Value) {
+    pub(super) fn unheard_with_two_beside() -> (Kept, Value, Value) {
         let second = beside("2026-12-15T12:00:05.000Z", "bb");
         let third = beside("2026-12-15T12:00:09.000Z", "cc");
         let mut asked = [asks("SKIFF", AT, "aa")];
@@ -2931,8 +2989,8 @@ mod tests {
         assert_eq!(
             give[0].ask,
             json!({"ask": "answer", "address": "SKIFF", "want": format!("question@{AT}"),
-                "value": "yes"}),
-            "the answer given wasn't the one he pressed"
+                "value": "yes", "talk": crate::receipts::minted(NOON + 5)}),
+            "the answer given wasn't the one he pressed, under a talk of its own"
         );
         assert_eq!(
             give[0].record, asked[0],
@@ -3584,7 +3642,7 @@ mod tests {
 
     /// SKIFF's question, said in a line, kept, its session gone unheard
     /// and his yes to it kept two milliseconds past noon.
-    fn answered_in_a_line() -> Kept {
+    pub(super) fn answered_in_a_line() -> Kept {
         answered_asking("Ship the fix?")
     }
 
@@ -3604,7 +3662,7 @@ mod tests {
     }
 
     /// The words handed the node at `now_ms`, none where none is.
-    fn words(kept: &Kept, now_ms: i64) -> Option<String> {
+    pub(super) fn words(kept: &Kept, now_ms: i64) -> Option<String> {
         let give = kept.to_give(now_ms);
         let ask = &give.first()?.ask;
         assert_eq!(
@@ -4162,7 +4220,8 @@ mod tests {
         let _ = served(&mut kept, &made, Heard::Without, NOON + 1_000);
         let give = kept.to_give(NOON + 1_000);
         let named = json!({"ask": "answer", "address": "SKIFF",
-            "want": format!("question@{AT}"), "other": "the blue key"});
+            "want": format!("question@{AT}"), "other": "the blue key",
+            "talk": crate::receipts::minted(NOON + 1_000)});
         assert_eq!(
             give.iter().map(|give| &give.ask).collect::<Vec<_>>(),
             vec![&named],

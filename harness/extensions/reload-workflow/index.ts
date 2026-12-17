@@ -67,6 +67,7 @@ import { workerSocket } from "../../lib/mesh/worker-socket.ts";
 import { meansPresence } from "../../lib/ui/terminal-reports.ts";
 import { asText, drawInto, renderToolCall } from "../../lib/ui/tool-call.ts";
 import { firstText } from "../../lib/ui/tool-result.ts";
+import { sayCameUp } from "./came-up.ts";
 import {
 	type Follower,
 	follow,
@@ -276,6 +277,9 @@ export default function reloadWorkflow(pi: ExtensionAPI) {
 		// meanwhile follows nothing: entering the follower now would stop
 		// the live runtime's and take its place.
 		if (mine !== starts) return;
+		// Said by the pi its session asked its node for, and by no other;
+		// first, so the mark stands whatever the start then says or runs.
+		sayCameUp(pi, ctx, running.root);
 		// A start its session asked for, on a tree or back on the harness
 		// laid, is answered by the pi that start made.
 		sayStartedOnto(pi, ctx, running);

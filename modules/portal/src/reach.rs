@@ -89,7 +89,7 @@ impl Reach {
     /// The node isn't answering, or the cell has nothing to join
     /// (`cells::joining`).
     pub fn words(&self, cell: &Cell) -> Result<Vec<String>, Failure> {
-        cells::joining(&self.session(cell)?, self.asks(), cell)
+        looks::elsewhere::joining(&self.session(cell)?, self.asks(), cell)
     }
 
     /// Closes a cell as Joel, and gives its session as the node held
@@ -126,7 +126,7 @@ impl Reach {
     /// in time, or hangs up, or says what can't be read.
     pub fn joins(&self, cell: &Cell) -> Result<Result<Vec<String>, Failure>, Failure> {
         let answered = told_apart(self.session(cell))?;
-        Ok(answered.and_then(|session| cells::joining(&session, self.asks(), cell)))
+        Ok(answered.and_then(|session| looks::elsewhere::joining(&session, self.asks(), cell)))
     }
 }
 

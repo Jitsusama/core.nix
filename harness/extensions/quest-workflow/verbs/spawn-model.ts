@@ -8,6 +8,7 @@
  * already dead (WCJQSG a63a6954: two of its starts were lost so).
  */
 
+import { ROLE_PROVIDER } from "../../../lib/roles/index.ts";
 import {
 	isThinkingLevel,
 	THINKING_LEVELS,
@@ -64,7 +65,11 @@ export function spawnModelOf(
 	const given = asked.model?.trim() || undefined;
 	const thinking = asked.thinking?.trim() || undefined;
 	if (given === undefined && thinking === undefined) {
-		return { ok: true, ...current };
+		// A session still on a role hands the role on, and with it the say
+		// over its effort to the table of the machine it starts on.
+		return current.model?.provider === ROLE_PROVIDER
+			? { ok: true, model: current.model }
+			: { ok: true, ...current };
 	}
 	if (asked.command?.trim()) {
 		return {
@@ -96,7 +101,12 @@ export function spawnModelOf(
 				"This session runs on no model to carry a thinking level; name model too. Nothing was opened.",
 		};
 	}
-	const thinkingLevel = level ?? current.thinkingLevel;
+	// A role's effort is its machine's table's (lib/roles/settled.ts): the
+	// asking session's own level, glued on, would read there as the
+	// caller's choice and beat it. Only a level the spawn names goes.
+	const thinkingLevel =
+		level ??
+		(runs.provider === ROLE_PROVIDER ? undefined : current.thinkingLevel);
 	return {
 		ok: true,
 		model: runs,

@@ -87,6 +87,7 @@ const SCRIPT_MODULES: Record<string, () => Promise<unknown>> = {
 	"scripts/missions.ts": () => import("../../../scripts/missions.ts"),
 	"scripts/number-ledger.ts": () => import("../../../scripts/number-ledger.ts"),
 	"scripts/one-call.ts": () => import("../../../scripts/one-call.ts"),
+	"scripts/overlaps-day.ts": () => import("../../../scripts/overlaps-day.ts"),
 	"scripts/park-windows.ts": () => import("../../../scripts/park-windows.ts"),
 	"scripts/pi-carry.ts": () => import("../../../scripts/pi-carry.ts"),
 	"scripts/pi-cloud-judge.ts": () =>
@@ -125,6 +126,8 @@ const SCRIPT_MODULES: Record<string, () => Promise<unknown>> = {
 	"scripts/void-cost.ts": () => import("../../../scripts/void-cost.ts"),
 	"scripts/void-line.ts": () => import("../../../scripts/void-line.ts"),
 	"scripts/void-owner.ts": () => import("../../../scripts/void-owner.ts"),
+	"scripts/restarts-came-up.ts": () =>
+		import("../../../scripts/restarts-came-up.ts"),
 	"scripts/waits-of-realm.ts": () =>
 		import("../../../scripts/waits-of-realm.ts"),
 	"scripts/waits-on-one.ts": () => import("../../../scripts/waits-on-one.ts"),
