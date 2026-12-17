@@ -2278,8 +2278,7 @@ Provider {
     // session from the launcher ... it is also a bit non-intuitive"): one
     // row listing the unfinished quests with no session, each the quest's
     // own row, whose Return starts one on it and whose step in holds Start
-    // Here, then Orchestrate (Quests.qml), so whether it orchestrates is
-    // an act, never a question asked first (VKCF3Z, 2026-11-07
+    // Here (Quests.qml), never a question asked first (VKCF3Z, 2026-11-07
     // [9a4b1dd0]).
     function source(name) {
         return (provider.launcher?.sources ?? []).find(one => one.settings.name === name) ?? null;
