@@ -204,13 +204,16 @@ fn his_words_told_to_be_kept_bear_the_count_their_line_can_be_read_by() {
 /// the one their line stood at as they were laid (kept.rs's `to_give`).
 /// They go as his answer in words naming the want and that count, so
 /// its session reads which asking they answer as it does a line typed
-/// now, and dated when he wrote, so they count from then.
+/// now, and dated when he wrote, so they count from then. The steer
+/// bears the talk their handing named, so a session that takes
+/// nothing of them says so on it (kept/turned.rs).
 #[test]
 fn words_kept_for_an_earlier_raising_are_steered_naming_it_dated_when_he_wrote() {
     let want = "question@2026-12-15T12:00:00.000Z";
+    let talk = agents::receipts::minted(1_797_336_002_000);
     let give = wants::kept::Give {
         address: "SKIFF".to_owned(),
-        ask: json!({"ask": "answer", "address": "SKIFF", "want": want,
+        ask: json!({"ask": "answer", "address": "SKIFF", "want": want, "talk": talk,
             "other": "the blue key", "raised": 2, "at": "2026-12-15T12:00:01.000Z"}),
         record: json!({"address": "SKIFF", "answers": {"want": want, "choices": [],
             "own": true, "ownRaised": 3}}),
@@ -220,7 +223,7 @@ fn words_kept_for_an_earlier_raising_are_steered_naming_it_dated_when_he_wrote()
         kept_steer(&give, 7).map(|ask| ask["steer"].clone()),
         Ok(
             json!({"act": "answer", "want": want, "from": "joel", "other": "the blue key",
-            "raised": 2, "at": "2026-12-15T12:00:01.000Z"})
+            "raised": 2, "at": "2026-12-15T12:00:01.000Z", "id": talk})
         ),
         "words kept for an earlier raising weren't steered as his answer naming it, dated \
          when he wrote"

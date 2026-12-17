@@ -870,7 +870,8 @@ mod tests {
                 0,
                 vec![json!({"ask": "answer", "address": "SKIFF",
                     "want": format!("question@{AT}"), "other": "the blue key",
-                    "raised": 2, "at": at})]
+                    "raised": 2, "at": at,
+                    "talk": crate::receipts::minted(NOON + 2_000)})]
             ),
             "words typed to an earlier raising of a line weren't kept, or stand on his row, \
              or go otherwise than as his answer naming that raising, dated when he wrote"
@@ -884,6 +885,46 @@ mod tests {
                  handed as his line alone: {standing}"
             );
         }
+    }
+
+    /// Such words go under a talk of the daemon's minting, as every
+    /// answer kept does (turned.rs), so a session that takes nothing
+    /// of them says so: a harness from before its sessions read
+    /// which asking his words answer turns back an answer naming
+    /// another count than its ask stands at. They then come back on
+    /// the ask, his to send again, and are handed no more. Naming no
+    /// talk, nothing said they had reached nobody, where before they
+    /// named a count they had reached that session as his line.
+    #[test]
+    fn words_naming_an_earlier_raising_their_session_turns_back_come_back_on_the_ask() {
+        let typed = json!({"want": format!("question@{AT}"), "other": "the blue key",
+            "unreached": OUT});
+        let (mut kept, made) = line_raised(3);
+        let _ = kept.laid("SKIFF", &pressed_on(typed, 2), NOON + 1_000);
+        let _ = served(&mut kept, &made, Heard::Held, NOON + 2_000);
+        let handed = kept.to_give(NOON + 2_000).len();
+        let _ = kept.given("SKIFF", &Gave::Took);
+        let went = json!({"address": "skiff", "id": crate::receipts::minted(NOON + 2_000),
+            "lines": [{"stage": "failed", "why": "it no longer asks that"}]});
+        kept.turned_back(std::iter::once(&went), NOON + 3_000);
+        let _ = kept.heard(&made, |_| Heard::Held, NOON + 3_000);
+        let _ = kept.turned_said();
+        let _ = kept.turned_kept(NOON + 3_000);
+        let shown = kept.standing(made.to_vec());
+        let said = |field: &str| shown.first().map(|row| row[field].clone());
+        assert_eq!(
+            (
+                handed,
+                shown.len(),
+                said("answerWords"),
+                said("answerRefusedBy"),
+                kept.to_give(NOON + 3_000).len()
+            ),
+            (1, 1, Some(json!("the blue key")), Some(json!("turned")), 0),
+            "words naming an earlier raising, turned back by their session, as (asks \
+             handed, rows served, his words on the row, the why's word, asks handed \
+             after)"
+        );
     }
 
     /// The node's why and what a session says of its ask are their

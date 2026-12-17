@@ -1619,7 +1619,10 @@ impl Kept {
     /// they bear a count they were typed to another raising than the
     /// one kept (kept/unreached.rs's `laid`), and go as his answer in
     /// words naming that count, dated the same, so its session reads
-    /// which asking they answer as it does a line typed now.
+    /// which asking they answer as it does a line typed now. That
+    /// answer names the handing's talk as any does (turned.rs): a
+    /// session whose harness reads no earlier asking turns it back,
+    /// and by the talk his words come back on the ask.
     #[must_use]
     pub fn to_give(&self, now_ms: i64) -> Vec<Give> {
         self.asks
@@ -1650,7 +1653,8 @@ impl Kept {
                     if answer["raised"].is_number() {
                         ask = json!({"ask": "answer", "address": one.address, "other": own,
                             "want": one.record["answers"]["want"], "at": at,
-                            "raised": answer["raised"]});
+                            "raised": answer["raised"],
+                            "talk": crate::receipts::minted(now_ms)});
                     }
                 }
                 Some(Give {
