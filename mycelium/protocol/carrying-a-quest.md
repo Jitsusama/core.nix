@@ -2384,7 +2384,7 @@ keeps no folder of it, as `NAME keeps no folder of QUEST, so a carry
 would end ADDRESS and share nothing; none is made. Share the hypha
 with NAME from a machine that keeps it, then ask again`, and one
 whose record of it waits for another machine's copy, as `ADDRESS
-isn't carried to MACHINE: ` and then the words a share of it from
+isn't carried to MACHINE:` and then the words a share of it from
 there is refused in (A Shared Quest). The share step refuses both,
 and by then the session was told, carried its work into the handover
 and ended, so each is refused as the carry is judged, after every
