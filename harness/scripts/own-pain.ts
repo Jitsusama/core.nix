@@ -42,9 +42,7 @@
  * soon.
  */
 
-import { realpathSync } from "node:fs";
 import { stat } from "node:fs/promises";
-import { pathToFileURL } from "node:url";
 import { type PainDay, painDay } from "../lib/internal/pain/day.ts";
 import {
 	PROGRAM,
@@ -288,22 +286,9 @@ export async function main(
 	return 0;
 }
 
-/**
- * Whether node was started on this file rather than loading it for
- * another. Node names this file by where it really is and what it was
- * started on by the path it was given, and every program is given the
- * path through the link to the harness in use: so the path is
- * followed first. Compared as given, a program's pain said through
- * that link was kept nowhere and the command still exited 0.
- */
-function startedHere(): boolean {
-	try {
-		const started = realpathSync(process.argv[1] ?? "");
-		return import.meta.url === pathToFileURL(started).href;
-	} catch {
-		// Started on nothing that is a file: not on this one.
-		return false;
-	}
-}
-
-if (startedHere()) process.exitCode = await main(process.argv.slice(2));
+// Node's own word for having been started on this file, as the scripts
+// beside this one ask it. The path node was given is never compared:
+// every program is given it through the link to the harness in use, and
+// compared with where the file really is, a program's pain said through
+// that link was kept nowhere while the command still exited 0.
+if (import.meta.main) process.exitCode = await main(process.argv.slice(2));
