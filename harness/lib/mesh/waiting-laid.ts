@@ -124,6 +124,21 @@ function markUnlaidTold(
 }
 
 /**
+ * Whether `one` is the machine's word that an item stands at the
+ * person's side, which is then taken here and goes no further: it
+ * marks the item, where this session has a hypha to keep one for,
+ * starts no turn and says nothing, in the window or anywhere.
+ */
+export function laidTaken(
+	waiting: LaidWaiting | undefined,
+	one: Steer,
+): boolean {
+	if (one.act !== "laid") return false;
+	if (waiting) takeLaid(waiting, one);
+	return true;
+}
+
+/**
  * Take the machine's word that the item `word` names is laid at the
  * person's side: whether it marked an item of this session's.
  */

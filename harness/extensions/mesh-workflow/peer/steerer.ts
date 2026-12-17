@@ -58,7 +58,7 @@ import {
 	orderedAsWritten,
 	takenFrom,
 } from "../../../lib/mesh/steer-who.ts";
-import { takeLaid } from "../../../lib/mesh/waiting-laid.ts";
+import { laidTaken } from "../../../lib/mesh/waiting-laid.ts";
 import { lowerLook } from "../look-want.ts";
 import { sayEndedLooks, stands } from "../looks-clock.ts";
 import { leavesPaused } from "../pausing.ts";
@@ -362,16 +362,6 @@ export function createSteerer(m: MeshState) {
 	};
 
 	/**
-	 * The machine's word that an item this session wrote stands at the
-	 * person's side: it marks the item and this machine
-	 * (lib/mesh/waiting-laid.ts),
-	 * starts no turn and says nothing, in the window or anywhere.
-	 */
-	const laidFromAway = (one: Steer) => {
-		if (m.waiting) takeLaid(m.waiting, one);
-	};
-
-	/**
 	 * What this session says of itself where it takes nothing here, as
 	 * one being carried does (carrying.ts): words handed to it as a
 	 * user's message would come to nothing unsaid.
@@ -645,10 +635,7 @@ export function createSteerer(m: MeshState) {
 					answerFromAway(one, inbox);
 					return;
 				}
-				if (one.act === "laid") {
-					laidFromAway(one);
-					return;
-				}
+				if (laidTaken(m.waiting, one)) return;
 				// An ask to begin again is its seat's follower's to weigh, and
 				// says nothing of whether the person is at the desk.
 				if (one.act === "again") {
@@ -790,7 +777,7 @@ export function createSteerer(m: MeshState) {
 	 */
 	const pauseLeft = (): Promise<void> => left;
 
-	return { steered, answerFromAway, laidFromAway, steer, pauseLeft };
+	return { steered, answerFromAway, steer, pauseLeft };
 }
 
 /** What createSteerer gives the modules after it. */

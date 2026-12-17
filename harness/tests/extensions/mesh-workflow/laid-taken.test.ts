@@ -9,7 +9,6 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import type { MeshState } from "../../../extensions/mesh-workflow/peer/mesh.ts";
-import { createSteerer } from "../../../extensions/mesh-workflow/peer/steerer.ts";
 import { waitOnPerson } from "../../../extensions/mesh-workflow/wait.ts";
 import type { Steer } from "../../../lib/mesh/steer.ts";
 import {
@@ -17,7 +16,7 @@ import {
 	type WaitingItem,
 	waitingOf,
 } from "../../../lib/mesh/waiting.ts";
-import { isLaid } from "../../../lib/mesh/waiting-laid.ts";
+import { isLaid, laidTaken } from "../../../lib/mesh/waiting-laid.ts";
 
 const ADDRESS = "A1B2C3";
 const SESSION = "s-laid";
@@ -86,12 +85,12 @@ function sessionHolding(held: readonly WaitingItem[], quest = QUEST) {
 			events: { emit: note("its bus"), on: () => () => undefined },
 		},
 	};
-	// The steerer is wired against the whole peer state; these are the
-	// parts the word reaches.
+	// The steerer hands the word what the whole peer state keeps of
+	// waiting; these are the parts the word could reach.
 	const m = state as unknown as MeshState;
 	const kept = () => waitingOf(waiting, QUEST);
 	const said = (over: Partial<Steer> = {}) =>
-		createSteerer(m).laidFromAway({
+		laidTaken(m.waiting, {
 			text: "",
 			act: "laid",
 			from: "machine",
