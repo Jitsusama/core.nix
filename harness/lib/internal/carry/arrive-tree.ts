@@ -12,6 +12,15 @@
  * branch here holding commits the carried one lacks. A tree that already
  * stands as carried is left as it is, so arriving again does no harm.
  *
+ * Where the arriving session runs in a fence, the git of a tree made
+ * from the address its done file names runs inside that fence, all of
+ * it ([`fenced-git.ts`](fenced-git.ts)): the done file is a fenced
+ * session's words, and out here its address would be asked with the
+ * person's keys. Two trees keep the arrival's own git, since their
+ * settings and their origin are the person's, which no fenced command
+ * writes: one cut from a checkout the fence guards, and one that
+ * stands as such a checkout or a worktree of one.
+ *
  * A tree placed in the trees a room's sessions share is made another
  * way, from the room's own store ([`room-tree.ts`](room-tree.ts)), and
  * the one its session left there before makes way for it whole
@@ -19,11 +28,14 @@
  */
 
 import { existsSync, realpathSync, renameSync } from "node:fs";
+import { join } from "node:path";
 import type { Exec, ExecResult } from "../../core/exec/index.ts";
-import { within } from "../sandbox/tree-git.ts";
+import { guardsGitFolder } from "../fence/fence.ts";
+import { real, treeGit, within } from "../sandbox/tree-git.ts";
 import { placeJudged, placeRefused } from "./arrival-place.ts";
 import { andLeft, claimed, letGoOf } from "./clone-aside.ts";
 import { type Cut, cutFrom, holderOf, uncut } from "./cut.ts";
+import { type FenceAt, fencedExec } from "./fenced-git.ts";
 import { flagIn, type HandedTree, helperIn, underHome } from "./handover.ts";
 import { messageOf } from "./message.ts";
 import {
@@ -98,12 +110,21 @@ type Came = TreeLine & { readonly stood?: string };
 /** git run in one tree, three ways of hearing it, and its refs set. */
 type TreeGit = ViewGit;
 
-/** How a tree stood before it was given its commits. */
-type Readied =
+/** How a clone was made, before it is known which git its tree keeps. */
+type Cloned =
 	| { readonly kind: "cloned"; readonly unsure?: string }
+	| { readonly kind: "refused"; readonly why: string };
+
+/**
+ * How a tree stood before it was given its commits, and the git the
+ * rest of its arrival runs through: the arrival's own, or one inside
+ * its session's fence.
+ */
+type Readied =
+	| (Exclude<Cloned, { kind: "refused" }> & { readonly git: TreeGit })
 	/** Cut as a worktree of a checkout the fence guards. */
-	| ({ readonly kind: "cut" } & Cut)
-	| { readonly kind: "fetched" | "already" }
+	| ({ readonly kind: "cut"; readonly git: TreeGit } & Cut)
+	| { readonly kind: "fetched" | "already"; readonly git: TreeGit }
 	| { readonly kind: "refused"; readonly why: string };
 
 /** Where a tree arrives, and the seconds it has left to reach origin in. */
@@ -115,6 +136,12 @@ interface Here {
 	readonly room?: Room;
 	/** How trees made together take turns at the store; at once, left out. */
 	readonly inTurn?: InTurn;
+	/**
+	 * The arriving session's runs inside its fence, standing in a
+	 * folder, where its arrival names a fence; left out, a tree's git
+	 * runs as the arrival does.
+	 */
+	readonly inFence?: FenceAt;
 	/**
 	 * Why the tree the records name `named`, standing at `at` in a
 	 * room's shared trees, isn't the arriving session's own to put
@@ -171,7 +198,6 @@ export async function arriveTree(
 	here: Here,
 ): Promise<Came> {
 	const path = underHome(tree.path, here.home);
-	const git = gitIn(exec, path);
 	const line = { kind: "tree" as const, path, branch: tree.branch };
 	const flag = flagIn(tree);
 	if (flag !== undefined) {
@@ -221,11 +247,12 @@ export async function arriveTree(
 		);
 		return { ...line, ...made };
 	}
-	const readied = await readyTree(exec, git, tree, from, path, here);
+	const readied = await readyTree(exec, tree, from, path, here);
 	if (readied.kind === "refused") {
 		return { ...line, did: "refused", why: readied.why };
 	}
 	if (readied.kind === "already") return { ...line, did: "fetched" };
+	const git = readied.git;
 	const made = readied.kind === "cloned" || readied.kind === "cut";
 	// Only a tree made here takes the sparse checkout it left in; one
 	// already here keeps its own.
@@ -296,18 +323,42 @@ function unreadHead(
 }
 
 /**
+ * Whether the tree that stands at `path` is a checkout the fence
+ * guards or a worktree of one, read from the disk alone: its settings
+ * and its origin are then the person's, which no fenced command
+ * writes, so the arrival's own git runs there as it does where it
+ * cuts one.
+ */
+function standsGuarded(path: string, home: string): boolean {
+	const top = real(path);
+	const own = real(home);
+	if (guardsGitFolder(join(top, ".git"), own)) return true;
+	const common = treeGit(top, own)?.common;
+	return common !== undefined && guardsGitFolder(real(common), own);
+}
+
+/**
  * The tree cloned where nothing is, or fetched where it already stands
  * with the same origin and nothing of its own changed; or why not.
+ * `exec` is the arrival's own; where `here` names the session's fence,
+ * a tree made from its origin, and one that stands unguarded, is
+ * given a git inside it.
  */
 async function readyTree(
 	exec: Exec,
-	git: TreeGit,
 	tree: HandedTree,
 	from: string,
 	path: string,
 	here: Here,
 ): Promise<Readied> {
 	const no = (why: string): Readied => ({ kind: "refused", why });
+	const { inFence } = here;
+	// Each command has the whole of what its tree may still take: the
+	// tree's own count stops it sooner.
+	const inside =
+		inFence === undefined
+			? undefined
+			: (folder: string) => fencedExec(inFence, folder, CATCHING_UP);
 	if (!existsSync(path)) {
 		// The tree isn't there yet: within judges it where it would be made.
 		if (within(path, here.trees)) {
@@ -330,7 +381,9 @@ async function readyTree(
 			// is cloned below, apart, with branches of its own.
 			if (checkout !== undefined && holder === undefined) {
 				const cut = await cutFrom(exec, checkout, path, tree.branch);
-				return "why" in cut ? no(cut.why) : { kind: "cut", ...cut };
+				return "why" in cut
+					? no(cut.why)
+					: { kind: "cut", git: gitIn(exec, path), ...cut };
 			}
 		}
 		const twin = await twinOf(exec, path, tree.origin);
@@ -346,10 +399,13 @@ async function readyTree(
 		const cloning = cloningAt(path, Date.now());
 		const unclaimed = claimed(cloning);
 		if (unclaimed !== undefined) return no(unclaimed);
+		// The folder is there now, so a fence can be laid standing in it.
+		const clones = inside?.(cloning) ?? exec;
+		const bare = inside === undefined ? [] : UNTEMPLATED;
 		const cloned =
 			twin === undefined
-				? await cloneOrigin(exec, tree, cloning, here.left())
-				: await cloneTwin(exec, twin, tree, cloning);
+				? await cloneOrigin(clones, tree, cloning, here.left(), bare)
+				: await cloneTwin(clones, twin, tree, cloning, bare);
 		if (cloned.kind === "refused") {
 			return no(andLeft(cloned.why, letGoOf(cloning)));
 		}
@@ -374,11 +430,23 @@ async function readyTree(
 				),
 			);
 		}
+		// Laid anew at the tree's place, which is there only now.
+		const git = gitIn(inside?.(path) ?? exec, path);
 		// git's own words may name the clone's folder, now at the tree's place.
-		return cloned.kind !== "cloned" || cloned.unsure === undefined
-			? cloned
-			: { ...cloned, unsure: cloned.unsure.replaceAll(cloning, () => path) };
+		return cloned.unsure === undefined
+			? { kind: "cloned", git }
+			: {
+					kind: "cloned",
+					git,
+					unsure: cloned.unsure.replaceAll(cloning, () => path),
+				};
 	}
+	const git = gitIn(
+		inside === undefined || standsGuarded(path, here.home)
+			? exec
+			: inside(path),
+		path,
+	);
 	const top = await git.said("rev-parse", "--show-toplevel");
 	if (top === undefined || realpathSync(top) !== realpathSync(path)) {
 		return no("Something is already there that isn't a git tree of its own.");
@@ -389,7 +457,7 @@ async function readyTree(
 			`The tree already there has another origin, ${origin ?? "none"}.`,
 		);
 	}
-	if (await standsAsCarried(git, tree, from)) return { kind: "already" };
+	if (await standsAsCarried(git, tree, from)) return { kind: "already", git };
 	if (
 		(await git.said("status", "--porcelain", "--untracked-files=all")) !== ""
 	) {
@@ -403,23 +471,35 @@ async function readyTree(
 		.within(here.left())
 		.run(...BOUNDED, "fetch", "-q", "origin");
 	return fetched.code === 0
-		? { kind: "fetched" }
+		? { kind: "fetched", git }
 		: no(`git couldn't fetch its origin: ${saidOf(fetched)}`);
 }
 
-/** The tree's origin cloned at `cloning`, within the `left` seconds it has. */
+/**
+ * What a clone made inside a fence is told beside: to copy no
+ * template. Its hooks would be those of the folder git's settings
+ * name in there, which the session writes.
+ */
+const UNTEMPLATED: readonly string[] = ["--template="];
+
+/**
+ * The tree's origin cloned at `cloning`, within the `left` seconds it
+ * has, told `beside` what else a clone is told.
+ */
 async function cloneOrigin(
 	exec: Exec,
 	tree: HandedTree,
 	cloning: string,
 	left: number,
-): Promise<Readied> {
+	beside: readonly string[],
+): Promise<Cloned> {
 	const cloned = await timed(left, () =>
 		exec("git", [
 			...BOUNDED,
 			"clone",
 			"-q",
 			"--no-checkout",
+			...beside,
 			"--",
 			tree.origin,
 			cloning,
@@ -455,11 +535,13 @@ async function cloneTwin(
 	twin: string,
 	tree: HandedTree,
 	cloning: string,
-): Promise<Readied> {
+	beside: readonly string[],
+): Promise<Cloned> {
 	const cloned = await exec("git", [
 		"clone",
 		"-q",
 		"--no-checkout",
+		...beside,
 		"--",
 		twin,
 		cloning,
