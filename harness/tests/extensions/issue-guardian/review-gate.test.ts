@@ -10,10 +10,7 @@ import {
 import { fakePi } from "../../support/fake-pi.ts";
 import {
 	answerStanding,
-	bindNoScreen,
-	forgetHeard,
-	hearWants,
-	screenlessCtx,
+	hearNoScreen,
 	standingWant,
 } from "../../support/heard-wants.ts";
 
@@ -104,30 +101,27 @@ describe("issue guardian review gate", () => {
 	});
 
 	it("puts the issue to the person as an approval in a session bound with no screen of pi's, and goes ahead on their yes", async () => {
-		const heard = hearWants();
-		bindNoScreen();
+		const { heard, ctx } = hearNoScreen({
+			sessionManager: { getEntries: () => [] },
+		});
 		const seen: GuardReport[] = [];
 		setGuardReportSink((r) => seen.push(r));
-		const ctx = screenlessCtx({ sessionManager: { getEntries: () => [] } });
-		try {
-			const reviewed = review(
-				"Add Rate Limiting to Prevent API Abuse",
-				VALID_BODY,
-				ctx,
-			);
-			await vi.waitFor(() => standingWant(heard));
 
-			expect(standingWant(heard)).toMatchObject({
-				kind: "approval",
-				said: expect.stringContaining("Add Rate Limiting to Prevent API Abuse"),
-				asked: expect.stringContaining("The thing is broken."),
-			});
-			answerStanding(heard, { value: "approve" });
+		const reviewed = review(
+			"Add Rate Limiting to Prevent API Abuse",
+			VALID_BODY,
+			ctx,
+		);
+		await vi.waitFor(() => standingWant(heard));
 
-			await expect(reviewed).resolves.toBeUndefined();
-			expect(seen.map((report) => report.kind)).toEqual(["asked", "approved"]);
-		} finally {
-			forgetHeard();
-		}
+		expect(standingWant(heard)).toMatchObject({
+			kind: "approval",
+			said: expect.stringContaining("Add Rate Limiting to Prevent API Abuse"),
+			asked: expect.stringContaining("The thing is broken."),
+		});
+		answerStanding(heard, { value: "approve" });
+
+		await expect(reviewed).resolves.toBeUndefined();
+		expect(seen.map((report) => report.kind)).toEqual(["asked", "approved"]);
 	});
 });

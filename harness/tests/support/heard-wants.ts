@@ -142,6 +142,18 @@ export function forgetHeard(): void {
 }
 
 /**
+ * The running case's session bound with no screen of pi's and heard,
+ * nothing of it left once the case ends: the wants it says, and the
+ * context a gate is handed there, with `more` beside.
+ */
+export function hearNoScreen(more: object = {}) {
+	const heard = hearWants();
+	bindNoScreen();
+	onTestFinished(() => forgetHeard());
+	return { heard, ctx: screenlessCtx(more) };
+}
+
+/**
  * The close of a hypha held for the person's word since `since`, as
  * its session's wants say the row while it stands, raised `raised`
  * times.

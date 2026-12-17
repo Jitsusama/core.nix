@@ -1,4 +1,11 @@
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import {
+	afterEach,
+	beforeEach,
+	describe,
+	expect,
+	it,
+	onTestFinished,
+} from "vitest";
 import historyGuardianExtension from "../../../extensions/history-guardian/index.ts";
 import {
 	destructiveHistoryGuardian,
@@ -27,10 +34,7 @@ import {
 import { fakeExec } from "../../support/fake-exec.ts";
 import {
 	answerStanding,
-	bindNoScreen,
-	forgetHeard,
-	hearWants,
-	screenlessCtx,
+	hearNoScreen,
 	standingWant,
 } from "../../support/heard-wants.ts";
 import { commandsIn, refusal } from "../../support/index-found.ts";
@@ -178,60 +182,52 @@ describe("a risky command", () => {
 	// It answered «User cancelled the command review», of a person who
 	// was shown nothing, and then that it could not ask.
 	it("is put to the person as an approval in a session bound with no screen of pi's, and runs on their yes", async () => {
-		declareGuards(GUARDS.history);
-		setSessionMode(GUARDS.history.name, "block");
-		const heard = hearWants();
-		bindNoScreen();
-		try {
-			const reviewed = riskyHistoryGuardian.review(
-				parsedBy(riskyHistoryGuardian, "git rebase main"),
-				screenlessCtx(),
-				"block",
-			);
+		const { heard, reviewed } = rebaseWithNoScreen();
 
-			expect(standingWant(heard)).toMatchObject({
-				kind: "approval",
-				said: "Risky Command",
-				asked: expect.stringContaining("git rebase main"),
-				ask: {
-					choices: [
-						{ value: "approve", label: "Approve" },
-						{ value: "r", label: "Reject" },
-					],
-				},
-			});
-			answerStanding(heard, { value: "approve" });
+		expect(standingWant(heard)).toMatchObject({
+			kind: "approval",
+			said: "Risky Command",
+			asked: expect.stringContaining("git rebase main"),
+			ask: {
+				choices: [
+					{ value: "approve", label: "Approve" },
+					{ value: "r", label: "Reject" },
+				],
+			},
+		});
+		answerStanding(heard, { value: "approve" });
 
-			await expect(reviewed, "the command runs").resolves.toBeUndefined();
-		} finally {
-			forgetHeard();
-			restoreSessionModes({});
-		}
+		await expect(reviewed, "the command runs").resolves.toBeUndefined();
 	});
 
 	it("is not run where the person rejects it from away", async () => {
-		declareGuards(GUARDS.history);
-		setSessionMode(GUARDS.history.name, "block");
-		const heard = hearWants();
-		bindNoScreen();
-		try {
-			const reviewed = riskyHistoryGuardian.review(
-				parsedBy(riskyHistoryGuardian, "git rebase main"),
-				screenlessCtx(),
-				"block",
-			);
-			answerStanding(heard, { value: "r" });
+		const { heard, reviewed } = rebaseWithNoScreen();
 
-			await expect(reviewed).resolves.toEqual({
-				block: true,
-				reason: "User blocked: git rebase main",
-			});
-		} finally {
-			forgetHeard();
-			restoreSessionModes({});
-		}
+		answerStanding(heard, { value: "r" });
+
+		await expect(reviewed).resolves.toEqual({
+			block: true,
+			reason: "User blocked: git rebase main",
+		});
 	});
 });
+
+/**
+ * A rebase put to the risky guard in a session bound with no screen
+ * of pi's: what the session says, and the guard's ruling.
+ */
+function rebaseWithNoScreen() {
+	declareGuards(GUARDS.history);
+	setSessionMode(GUARDS.history.name, "block");
+	onTestFinished(() => restoreSessionModes({}));
+	const { heard, ctx } = hearNoScreen();
+	const reviewed = riskyHistoryGuardian.review(
+		parsedBy(riskyHistoryGuardian, "git rebase main"),
+		ctx,
+		"block",
+	);
+	return { heard, reviewed };
+}
 
 describe("an irrecoverable command", () => {
 	// Switched as a session switches it, which is where a refusal reads it.
