@@ -754,6 +754,29 @@ lived in a file of whoever merged by hand, and `ready` said yes to a pull
 request its writer had taken back
 (`tools/merge-net/src/ready/pull/held.rs`).
 
+A head that moves a file where a change can reach the person is refused
+until a his-side reader has read it. Those files are the lines of
+`tools/merge-net/his-side.txt`, a path or a folder a line, read as origin's
+main has it and never the head's own copy; under a folder, a test or a
+README doesn't count, and a line its owner ends with a `?` of its own, as
+unread, counts all the same. Such a head wants a commit status named
+`his-side/read`, a yes,
+which a reader writes with `merge-net his-side-read SHA ID`, the commit by
+its forty hex digits and the id of the message that says it was read. The
+yes stands on the head, or on a commit under it that main doesn't hold
+where none of the listed files the head moves differs between the two, so
+taking main in loses a read only where main moved one of those files. The
+newest commit that bears a status speaks, so a reader's no on a later
+commit isn't passed over. The refusal names the files and the command, and
+`ready` says `his-side: asked` with the count of files, and the commit a
+yes stands on where one does. Nothing is asked of a head that moves no
+listed file, which the list itself isn't, nor of one whose every commit over
+main undoes a merge main holds by exactly what that merge changed.
+Statuses that can't be read are no yes. What this gives up: a head made
+again on a newer main is a new commit and is read again, and a checkout
+whose origin isn't the watched repository reads no status, so such a head
+gets no yes there (`tools/merge-net/src/ready/pull/his_side.rs`).
+
 ## A Head Behind Main
 
 A head behind origin's main merges as it stands where
