@@ -170,7 +170,7 @@ async fn a_record_asked_alone_takes_its_turn_as_a_document_does() {
     let said = crate::lines::said();
     assert!(
         said.iter().any(|line| line
-            == "mycelium: osprey asked for a quest's record while 4 were being read, and was \
+            == "mycelium: osprey asked for a hypha's record while 4 were being read, and was \
                 told to ask again"),
         "and the log says a record was asked for, not a document: {said:?}"
     );
