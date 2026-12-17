@@ -507,14 +507,23 @@ export async function heldByKey(
 	if (found === undefined) return undefined;
 	const cells = cellsByQuest(present);
 	const mine = new Set(at.peer.addresses);
-	const held = [
+	const near: {
+		hypha: string;
+		title: string | undefined;
+		status: string | undefined;
+	}[] = [
 		...found.holders
 			.filter(({ lines }) => lines.some(({ place }) => place === "summary"))
 			.map(({ hypha, title, status }) => ({ hypha, title, status })),
 		...found.far
 			.filter(({ row }) => row.document === "README.md")
-			.map(({ row }) => ({ hypha: row.quest, title: row.title })),
-	].map((one) => ({
+			.map(({ row }) => ({
+				hypha: row.quest,
+				title: row.title,
+				status: undefined,
+			})),
+	];
+	const held = near.map((one) => ({
 		...one,
 		on: (cells.get(one.hypha) ?? [])
 			.flatMap(({ addresses }) => addresses.slice(0, 1))
@@ -526,7 +535,7 @@ export async function heldByKey(
 	const title =
 		holder.title === undefined ? "" : ` ${quoted(holder.title, FIELD_CHARS)}`;
 	const status =
-		"status" in holder && holder.status !== undefined
+		holder.status !== undefined
 			? ` (${cutWhole(plainQuotes(oneLine(holder.status)), 24)})`
 			: "";
 	const [first] = holder.on;
