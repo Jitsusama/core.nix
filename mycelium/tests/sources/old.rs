@@ -43,7 +43,7 @@ fn words(text: &str) -> impl Iterator<Item = &str> {
 /// A piece of Rust outside its comments: a name, or what a string
 /// says once its escapes are read.
 #[derive(Debug, PartialEq)]
-enum Piece<'a> {
+pub(super) enum Piece<'a> {
     Name(&'a str),
     Said(String),
 }
@@ -126,7 +126,7 @@ fn string(rest: &str) -> Option<(String, usize)> {
 
 /// The pieces of `source`, Rust: its names and its strings in the
 /// order written, nothing of a comment, a character or a number.
-fn pieces(source: &str) -> Vec<Piece<'_>> {
+pub(super) fn pieces(source: &str) -> Vec<Piece<'_>> {
     let names = |byte: u8| byte.is_ascii_alphanumeric() || byte == b'_' || !byte.is_ascii();
     let bytes = source.as_bytes();
     let mut found = Vec::new();

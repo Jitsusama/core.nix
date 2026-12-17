@@ -656,7 +656,9 @@ describe("telling a holder in another language which steers wake", () => {
 	it("judges every act the mesh knows on purpose", () => {
 		// A Park left for a parked peer has done what it asks already, and
 		// the start that wakes one is the start an ask to begin again wants.
-		const leftParked = ["pause", "stop", "park", "again"];
+		// The machine's word that a to-do is laid starts no turn of a session
+		// that runs, so it wakes none that doesn't: it is taken at the next start.
+		const leftParked = ["pause", "stop", "park", "again", "laid"];
 
 		expect([...WAKING_STEERS.acts, ...leftParked].sort()).toEqual(
 			[...STEER_ACTS, ORDERED_CARRY].sort(),

@@ -97,8 +97,12 @@ mod tests {
     use super::Unheld;
     use crate::WARNING_LEVEL;
     use crate::clock::Tick;
+    use crate::pool::pool;
     use std::collections::BTreeMap;
+    use std::io;
     use std::path::Path;
+    use std::sync::Arc;
+    use std::sync::atomic::{AtomicBool, Ordering};
 
     const DAY: f64 = 86_400.0;
 
@@ -199,6 +203,43 @@ mod tests {
             "a folder whose lookup failed with no disk held, found and then failing \
              with one held, was said to fail no longer; or the hold wasn't said \
              once, plainly, as it began; or its outage stayed open"
+        );
+    }
+
+    // A folder two sources name is looked up once for each. With
+    // descriptors short a look fails at one try and not at the next:
+    // failed for one source and found for the other, the folder was
+    // said to have no disk watched for it at a step that watched its
+    // disk with the folder under it.
+    #[test]
+    fn a_folder_found_at_one_of_a_steps_looks_is_said_to_have_no_disk_at_neither() {
+        let home = tempfile::tempdir().unwrap();
+        let scratch = home.path().join("scratch");
+        let mut guard = crate::daemon::tests::watching(home.path());
+        let again = guard.config.sources["scratch"].clone();
+        guard
+            .config
+            .sources
+            .insert("scratch-again".to_owned(), again);
+        let failed = AtomicBool::new(false);
+        guard.lookup_with(Arc::new(move |path: &Path| {
+            if path == scratch.as_path() && !failed.swap(true, Ordering::Relaxed) {
+                return Err(io::Error::other("out of descriptors"));
+            }
+            pool(path)
+        }));
+        let tick = Tick {
+            wall: 0.0,
+            monotonic: 0.0,
+            suspended: 0.0,
+            boot: String::new(),
+        };
+        let said = guard.watch(&tick);
+        assert_eq!(
+            (said, guard.watched.len()),
+            (vec![], 1),
+            "a folder whose lookup failed for one source and found its disk for \
+             another was said to have no disk watched for it, or its disk isn't watched"
         );
     }
 }

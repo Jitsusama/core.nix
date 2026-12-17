@@ -44,6 +44,8 @@ pub enum Newer {
     Weighs,
     /// An ask how sessions stand on the machine it reaches.
     Stands,
+    /// An ask what sessions use on the machine it reaches.
+    Uses,
     /// An ask that a stop's record be kept or dropped.
     Stops,
     /// An ask that a room's starts be stopped, resumed or listed.
@@ -105,6 +107,7 @@ impl Carries {
             unbegun,
             weighs,
             stands,
+            uses,
             stops,
             starts_of,
             entries,
@@ -131,6 +134,7 @@ impl Carries {
             (Newer::Unbegun, *unbegun),
             (Newer::Weighs, *weighs),
             (Newer::Stands, *stands),
+            (Newer::Uses, *uses),
             (Newer::Stops, *stops),
             (Newer::StartsOf, *starts_of),
             (Newer::Entries, *entries),
@@ -196,6 +200,7 @@ impl Carries {
             Carried::Stands { .. } => {
                 (Newer::Stands, crate::link::stands::AN_OLDER_LINK_CARRIES_NO)
             }
+            Carried::Uses { .. } => (Newer::Uses, crate::wire::uses::AN_OLDER_LINK_CARRIES_NO),
             Carried::Stops(_) => (Newer::Stops, crate::stop_kept::AN_OLDER_LINK_CARRIES_NO),
             Carried::StartsOf(_) => (Newer::StartsOf, crate::starts_of::AN_OLDER_LINK_CARRIES_NO),
             // Each named, so a kind added later says here whether a

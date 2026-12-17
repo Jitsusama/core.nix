@@ -97,13 +97,17 @@ impl Watched {
     /// measure since the last write, in `missing`, is counted in a
     /// measure's outage still open, and said in a line of its own
     /// where none is.
-    fn goes(&mut self, missing: &mut super::unmeasured::Missing, read: Option<super::Moment>) {
+    fn goes(
+        &mut self,
+        missing: &mut super::unmeasured::Missing,
+        word: (bool, Option<super::Moment>),
+    ) {
         let unfound = self.lookups.ends();
         let unfound = unfound.map(|over| {
             let lasted = lasted(&over, "step");
             format!("looking up its folders, {lasted}")
         });
-        let unmeasured = self.went_unmeasured(missing, read);
+        let unmeasured = self.went_unmeasured(missing, word);
         let said: Vec<String> = unfound.into_iter().chain(unmeasured).collect();
         if !said.is_empty() {
             say!(
@@ -261,12 +265,26 @@ impl Guard {
         let found = |path: &Path| seen.values().any(|disk| disk.under.contains(path));
         unheld.retain(|path, why| why.is_none() || !found(path));
         let unwatched = self.unheld.looked_up(tick, &unheld);
-        // What is left went. The beats' record is had behind no
-        // more than a beat's write, as at each write of the status.
+        // What is left went. The beats measure a disk by its place,
+        // and one whose disk has left it is a folder of the disk
+        // beneath, which a beat reads: so a read the beats' row or
+        // their record says is heeded only of a disk that answers
+        // at its place still, looked up before the beats' record is
+        // had, and only where its going has a failure to say.
+        // Heeded of any, a failing disk unmounted went as one a
+        // beat had measured since. A place that won't answer isn't
+        // known to hold the disk, which goes as its failure says.
+        let here: BTreeSet<u64> = (self.watched.iter())
+            .filter(|(_, went)| went.unmeasured_open())
+            .filter(|(device, went)| self.lies(&went.path).is_ok_and(|now| now == **device))
+            .map(|(device, _)| *device)
+            .collect();
+        // The beats' record is had behind no more than a beat's
+        // write, as at each write of the status.
         let mut beaten = self.beaten.lock().unwrap_or_else(PoisonError::into_inner);
-        for watched in self.watched.values_mut() {
-            let read = beaten.read_of(&watched.path);
-            watched.goes(&mut beaten.missed, read);
+        for (device, watched) in &mut self.watched {
+            let word = (here.contains(device), beaten.read_of(&watched.path));
+            watched.goes(&mut beaten.missed, word);
             // Its row goes with it, where no disk is watched there
             // now: left until the step's write, a beat before it, or
             // after one that failed, measured the place again and
@@ -309,7 +327,6 @@ mod tests {
     use std::io;
     use std::os::unix::fs::symlink;
     use std::path::{Path, PathBuf};
-    use std::sync::atomic::{AtomicBool, Ordering};
     use std::sync::{Arc, Mutex};
 
     // Which lookups say a folder is gone and which that it couldn't be
@@ -385,43 +402,6 @@ mod tests {
             "a disk whose folder can't be looked up isn't held, or is held still under \
              a number its mount no longer answers to; or the folder's lookup was said \
              of it while its disk was held, or wasn't once the hold had ended"
-        );
-    }
-
-    // A folder two sources name is looked up once for each. With
-    // descriptors short a look fails at one try and not at the next:
-    // failed for one source and found for the other, the folder was
-    // said to have no disk watched for it at a step that watched its
-    // disk with the folder under it.
-    #[test]
-    fn a_folder_found_at_one_of_a_steps_looks_is_said_to_have_no_disk_at_neither() {
-        let home = tempfile::tempdir().unwrap();
-        let scratch = home.path().join("scratch");
-        let mut guard = crate::daemon::tests::watching(home.path());
-        let again = guard.config.sources["scratch"].clone();
-        guard
-            .config
-            .sources
-            .insert("scratch-again".to_owned(), again);
-        let failed = AtomicBool::new(false);
-        guard.lookup_with(Arc::new(move |path: &Path| {
-            if path == scratch.as_path() && !failed.swap(true, Ordering::Relaxed) {
-                return Err(io::Error::other("out of descriptors"));
-            }
-            pool(path)
-        }));
-        let tick = Tick {
-            wall: 0.0,
-            monotonic: 0.0,
-            suspended: 0.0,
-            boot: String::new(),
-        };
-        let said = guard.watch(&tick);
-        assert_eq!(
-            (said, guard.watched.len()),
-            (vec![], 1),
-            "a folder whose lookup failed for one source and found its disk for \
-             another was said to have no disk watched for it, or its disk isn't watched"
         );
     }
 
@@ -741,7 +721,11 @@ mod tests {
     // the step's write, a beat before that write, or after one that
     // failed, measured the place again and said a second going. A
     // place another disk is watched at now keeps its row for that
-    // write to say anew.
+    // write to say anew. The place of one that goes with a measure's
+    // failure open is asked which disk it is, once and with the
+    // step held as out, and of one that goes with none nothing is
+    // asked: asked past the door, a place that won't answer held a
+    // step no beat could name.
     #[test]
     fn a_disk_that_goes_takes_its_row_and_what_its_beats_missed_with_it() {
         let home = tempfile::tempdir().unwrap();
@@ -760,9 +744,12 @@ mod tests {
             free: 50,
             btrfs: None,
         };
-        let places = [mounted.to_str().unwrap(), "/gone"];
+        let places = [mounted.to_str().unwrap(), "/gone", "/went"];
         for (disk, path) in (here.wrapping_add(1)..).zip(places) {
-            let watched = watched_at(path, Band::Healthy, Some(room));
+            let mut watched = watched_at(path, Band::Healthy, Some(room));
+            if path == "/gone" {
+                watched.measured(&tick, Err(io::Error::other("short")));
+            }
             guard.watched.insert(disk, watched);
         }
         let status = guard.status(0.0);
@@ -776,7 +763,11 @@ mod tests {
             beaten.missed.beat(path, Some(&short), 5.0);
         }
         drop(beaten);
+        let looks = looks_of(&mut guard);
         guard.watch(&tick);
+        let went = |path: &Path| path.starts_with("/gone") || path.starts_with("/went");
+        let looks = std::mem::take(&mut *looks.lock().unwrap());
+        let looks: Vec<_> = (looks.into_iter().filter(|(path, _)| went(path))).collect();
         let beaten = guard.beaten.lock().unwrap();
         let rows = |beaten: &crate::daemon::status::Beaten| -> Vec<PathBuf> {
             let rows = beaten.status.iter().flat_map(|status| &status.filesystems);
@@ -784,10 +775,17 @@ mod tests {
         };
         assert_eq!(
             (said, rows(&beaten), beaten.missed == Missing::default()),
-            (2, vec![mounted], true),
+            (3, vec![mounted], true),
             "a disk watched no longer kept its row in the status the beats measure by, \
              or took the row of a place another disk is watched at now, or left what \
              its beats missed to be told at the step's write"
+        );
+        assert_eq!(
+            looks,
+            vec![(PathBuf::from("/gone"), true)],
+            "the place of a disk that went with a measure's failure open wasn't asked \
+             once which disk it is, with the step held as out; or the place of one \
+             that went with none was asked"
         );
     }
 }

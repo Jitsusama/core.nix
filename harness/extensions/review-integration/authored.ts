@@ -18,7 +18,7 @@ import { reviewEngine } from "./engine.ts";
 
 /**
  * A change's own page, past any tab, file or comment of it: GitHub's
- * and Delta's `/pull/<n>/files` or `/pull/<n>.diff` are the change at
+ * and another's `/pull/<n>/files` or `/pull/<n>.diff` are the change at
  * `/pull/<n>`, which is the shape their providers claim.
  */
 const CHANGE_PAGE =

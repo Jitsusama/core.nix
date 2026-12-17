@@ -188,9 +188,15 @@ what became of the finding:
 
 - **put**: a session the pain was told to sent a message, or started
   a cell, whose words hold the signature. Nothing more is said of the
-  pain for a week. A send of a session never told is no put: cells
-  name a pain to each other in talk of it, and the first pain to go
-  sore on a machine read as put for that. Known wrong: a told session
+  pain for a week. A need the mesh started a cell for is a put too:
+  its answer opens «Not sent to a live cell», says «So a cell was
+  started for it» and comes as an error, and the need is held by that
+  cell. Where such an answer says a cell may have started, or was
+  asked for by another need of the same words, nothing is put and no
+  pain is counted: the answer says when to ask again. A send of a session never told
+  is no put: cells name a pain to each other in talk of it, and the
+  first pain to go sore on a machine read as put for that. Known
+  wrong: a told session
   whose log rolls over before it sends puts under an id the mark
   never told, so its need is on the network and the day says «not
   put», and the next session to meet the pain is told too.
@@ -199,6 +205,16 @@ what became of the finding:
   signature, `mine:` and why in a few words, as its telling says.
   Nothing more is said of the pain for a week, and the day counts it
   apart.
+- **held**: the told session's need came back unsent with the mesh
+  naming a hypha whose summary holds the same signature. The pain's
+  signature is the same on every machine, so the mesh finds the hypha
+  a first machine's need started and sends a later machine's to
+  nobody. The mark keeps the hypha's tag as the put, and the cell the
+  mesh said was on it; nothing more is said of the pain for a week,
+  the answer is no pain of the send's, and the day counts it apart
+  from a put, with no minutes, saying how many were held by a hypha
+  no live cell was on. The answer is known by its first line whole,
+  as the mesh writes it, which a test of the mesh's holds it to.
 - **given back**: the told session's run ended with nothing put, so
   the next other session to meet the pain is told in its place. After
   three the pain is left, and counted as found and not put.
@@ -254,7 +270,18 @@ A mark lasts a week. A pain still sore after that is found afresh and
 said again, which is the check on whatever was done about it.
 
 Known wrong: a mark is a machine's, so a pain sore on twenty machines
-is put twenty times, once from each. A need is routed by the words
+has a session told on each. Where a hypha holds it already, each of
+those sessions writes a need that goes to nobody, at the cost of one
+send; on a machine whose mesh is from before that answer, the need
+still reaches the cell that holds it. A held pain is quiet for its
+week whether or not the hypha's mend held, and whether or not a cell
+is on the hypha: one sore again after its hypha ended is said apart
+in the day and told to nobody. A hypha holds a pain by its summary's
+words alone, so a cell that lists a pain's signature there for any
+reason is answered as its holder to every machine. The mesh reads the first signature of
+a need, so a second pain named in the same need is neither held nor
+put, and its telling runs out. A harness from before this reads a
+held mark as put to a cell. A need is routed by the words
 its session chose, and may reach a cell that says it is not its own.
 A program's pain waits on a session being at work on the machine: on
 one with none, it stands in the count as found and not put. A told
@@ -274,8 +301,9 @@ count of a day's strains to read a pain beside a cell overloaded and
 a cell at rest. The strain is the pain's kind and signature,
 `strain/refused/pain-3f0c9a1b2d`, and its moves are `stands` as it is
 found sore, `needed` with the cell the need reached, and `unneeded`
-where a told session's run ended with nothing put or the session
-said the pain was its own doing. A line says the
+where a told session's run ended with nothing put, the session said
+the pain was its own doing, or, marked as held back, the mesh
+answered that a hypha holds the pain already. A line says the
 tool or the program and the counts, and none of the pain's words,
 which the pains file keeps to the account alone.
 

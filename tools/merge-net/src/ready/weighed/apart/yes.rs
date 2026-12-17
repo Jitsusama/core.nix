@@ -94,7 +94,7 @@ pub(super) fn line(
     let on = short(at);
     format!(
         "origin's main moved from {on} to {} while this was weighed{moved}, flake.nix, \
-         a list of modules the flake reads, \
+         a list of modules or the `lib` outputs the flake reads, \
          flake.lock, a file of merge-net's own{lock}{read}. No file either moved names a \
          path the other took away, and git merges the two with no conflict{among}, so the \
          yes stands, said for {on}, the main that was weighed; what the two make \
