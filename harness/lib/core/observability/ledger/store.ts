@@ -66,6 +66,8 @@ export {
 } from "./reader.ts";
 export type { CostDimension, CostSlice, LedgerTotal } from "./reports.ts";
 export {
+	type GivesBack,
+	givesBack,
 	oldRows,
 	type ShedMarks,
 	type ShedTable,

@@ -38,6 +38,7 @@ import {
 	copiedColumns,
 	copyWhole,
 	endsOf,
+	figure,
 	type Made,
 	madeIn,
 	PIECE_ROWS,
@@ -322,7 +323,8 @@ async function build(
 		const paused = await pause();
 		if (paused !== undefined) return paused;
 	}
-	await agree(db, turns, turns);
+	const unchecked = await agree(db, turns, turns, pause);
+	if (unchecked !== undefined) return unchecked;
 	// Last, so that what a session wrote there meanwhile, as its own
 	// row is, comes too. The guards after them: a kept row is no
 	// insert to turn away.
@@ -386,6 +388,70 @@ export async function oldRows(
 			old[plan.table] = row?.n ?? 0;
 		}
 		return old;
+	} finally {
+		await db.close().catch(() => undefined);
+	}
+}
+
+/**
+ * What a row of each table takes in the ledger with its entries in
+ * the table's indexes, in bytes: the pages of home's tables and
+ * indexes over their rows, as read there on 17 December 2026 before
+ * its shedding. An average over every row, the young with the old.
+ */
+const ROW_BYTES: Readonly<Record<ShedTableName, number>> = {
+	turns: 651,
+	tool_calls: 462,
+	inner_calls: 347,
+	dropped_calls: 176,
+};
+
+/**
+ * The same for a ledger whose sessions are numbers: the pages of a
+ * lab's numbered ledger, made to home's counts and widths, over
+ * their rows. A dropped call's mark is weighed as a row of its own,
+ * which in that ledger each was; one that stands on its call's row
+ * takes less.
+ */
+const NUMBERED_ROW_BYTES: Readonly<Record<ShedTableName, number>> = {
+	turns: 400,
+	tool_calls: 298,
+	inner_calls: 197,
+	dropped_calls: 107,
+};
+
+/** What a shedding is reckoned to give back. */
+export interface GivesBack {
+	/** The bytes in all: the free pages, and the old rows by their table's weight. */
+	readonly bytes: number;
+	/** The bytes of the pages the ledger holds free. */
+	readonly free: number;
+	/** The rows old enough to take. */
+	readonly rows: Readonly<Record<ShedTableName, number>>;
+}
+
+/**
+ * What a shedding of the ledger at `dbPath` at `now` is reckoned to
+ * give back, read and not written: its free pages, and each table's
+ * rows old enough to take at what a row of that table takes. It reads
+ * low: writing the ledger anew also packs the pages it keeps, which
+ * at home gave back about a gigabyte more of four and a half, and
+ * nothing here reads how full a page is.
+ */
+export async function givesBack(
+	dbPath: string,
+	now: number,
+): Promise<GivesBack> {
+	const rows = await oldRows(dbPath, now);
+	const db = await openDb(dbPath, { readOnly: true });
+	try {
+		const numbered = (await shapeOf(db, "main")) === NUMBERED_SHAPE;
+		const weights = numbered ? NUMBERED_ROW_BYTES : ROW_BYTES;
+		const free =
+			(await figure(db, "freelist_count")) * (await figure(db, "page_size"));
+		let bytes = free;
+		for (const plan of WALKS) bytes += rows[plan.table] * weights[plan.table];
+		return { bytes, free, rows };
 	} finally {
 		await db.close().catch(() => undefined);
 	}

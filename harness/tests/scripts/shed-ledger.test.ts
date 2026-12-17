@@ -12,6 +12,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { SHED_NAME, shedHere } from "../../extensions/spend-workflow/shed.ts";
 import { openTurnStore } from "../../lib/core/observability/ledger/index.ts";
 import {
+	nightEndsWith,
 	shedAgreeing,
 	shedArguments,
 	sumsApart,
@@ -80,6 +81,48 @@ describe("shedding the ledger with no session", () => {
 			agree: true,
 		});
 		expect(shedArguments(["--dir"])).toEqual({ stray: "--dir" });
+	});
+
+	it("takes a night's run with no cap and no sums, its minutes only where told", () => {
+		expect(shedArguments(["--night"])).toEqual({ night: true });
+		expect(
+			shedArguments(["--night", "--minutes", "30", "--dir", "/copy"]),
+		).toEqual({ night: true, minutes: 30, dir: "/copy" });
+		expect(shedArguments(["--night", "--cap", "5000"])).toEqual({
+			stray: "--cap",
+		});
+		expect(shedArguments(["--night", "--agree"])).toEqual({
+			stray: "--agree",
+		});
+		expect(shedArguments(["--night", "--shrink"])).toEqual({
+			stray: "--shrink",
+		});
+	});
+
+	it("ends a night's run 3 only where it began and the ledger is as it was", () => {
+		const gives = {
+			bytes: 0,
+			free: 0,
+			rows: { tool_calls: 0, inner_calls: 0, dropped_calls: 0, turns: 0 },
+		};
+		const ran = (settled: Parameters<typeof nightEndsWith>[0]) =>
+			nightEndsWith(settled);
+
+		expect(ran({ kind: "none" })).toBe(0);
+		expect(ran({ kind: "due" })).toBe(0);
+		expect(ran({ kind: "tried", at: "2026-01-01T00:00:00.000Z" })).toBe(0);
+		expect(ran({ kind: "small", gives })).toBe(0);
+		expect(
+			ran({ kind: "ran", gives, capBytes: 1, settled: { kind: "held" } }),
+		).toBe(3);
+		expect(
+			ran({
+				kind: "ran",
+				gives,
+				capBytes: 1,
+				settled: { kind: "refused", why: "No room." },
+			}),
+		).toBe(3);
 	});
 });
 

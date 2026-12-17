@@ -128,6 +128,7 @@ describe("numbering the ledger with no session", () => {
 			capBytes: 5,
 		});
 		expect(numberArguments(["--forward"])).toEqual({ stray: "--forward" });
+		expect(numberArguments(["--night"])).toEqual({ stray: "--night" });
 	});
 
 	it("takes no cap and no minutes that bound nothing", () => {

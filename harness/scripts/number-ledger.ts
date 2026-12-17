@@ -48,24 +48,26 @@
  * `ledger.db.numbered` beside the ledger for the next run to remove.
  */
 
-import { existsSync } from "node:fs";
-import { join } from "node:path";
 import {
 	type NumberedSettled,
 	numberHere,
 } from "../extensions/spend-workflow/number.ts";
 import { stateDir } from "../lib/internal/paths.ts";
-import { shedArguments, sumsApart, sumsOf } from "./shed-ledger.ts";
+import { type Sums, shedArguments, sumsApart, sumsOf } from "./shed-ledger.ts";
 
 const USAGE =
 	"Usage: node scripts/number-ledger.ts --cap BYTES [--minutes N] [--dir FOLDER] [--agree] [--back]";
 
 /** What a run by hand was asked, or what it can't take. */
-export function numberArguments(
-	args: readonly string[],
-): (ReturnType<typeof shedArguments> & { back?: true }) | { stray: string } {
+export function numberArguments(args: readonly string[]):
+	| (Exclude<ReturnType<typeof shedArguments>, { night: true }> & {
+			back?: true;
+	  })
+	| { stray: string } {
 	const back = args.includes("--back");
 	const asked = shedArguments(args.filter((arg) => arg !== "--back"));
+	// A change of shape is never a night's run: it is run by hand.
+	if ("night" in asked) return { stray: "--night" };
 	return "stray" in asked || !back ? asked : { ...asked, back: true };
 }
 
@@ -92,16 +94,29 @@ export async function numberAgreeing(
 	dir = stateDir("observability"),
 ): Promise<NumberedAgreeing> {
 	const { agree, ...how } = asked;
-	// Reading the sums opens the ledger, which makes one where none is.
-	const held = existsSync(join(dir, "ledger.db"));
-	const before = agree && held ? await sumsOf(dir) : undefined;
-	const settled = await numberHere(how, dir);
+	// Each side is read with the keepers' lease held, so no pass writes
+	// the ledger between a read and the change. A run that never held
+	// the lease read neither, and says no sums.
+	const sides: { before?: Sums; after?: Sums } = {};
+	const settled = await numberHere(
+		{
+			...how,
+			...(agree
+				? {
+						held: async (when: "before" | "after") => {
+							sides[when] = await sumsOf(dir);
+						},
+					}
+				: {}),
+		},
+		dir,
+	);
 	const numbered = changedWhole(settled) && how.back !== true;
 	return {
 		settled,
-		...(before === undefined
+		...(sides.before === undefined || sides.after === undefined
 			? {}
-			: { apart: sumsApart(before, await sumsOf(dir)) }),
+			: { apart: sumsApart(sides.before, sides.after) }),
 		...(numbered
 			? {
 					putBack: `node scripts/number-ledger.ts --back --cap BYTES --dir ${dir}`,

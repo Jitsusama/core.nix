@@ -49,6 +49,47 @@ const REST_AT_MOST_MS = 60_000;
 /** What the ledger's file and its log may hold: 4 GiB, as the disk's owner ruled. */
 export const BOUND_BYTES = 4 * 1024 ** 3;
 
+/** What this machine's drives wrote for the last new file put in, beside the ledger. */
+export const PUT_IN_NAME = "ledger-put-in.json";
+
+/**
+ * How many times the new file the drives are taken to write for
+ * putting it in where this machine has kept no such figure: at home
+ * on 17 December 2026 they wrote 4.1 times it, and in a lab 2.03.
+ */
+const PUT_IN_TIMES = 5;
+
+/** The least putting a file in costs: the ledger's log, then its file. */
+const PUT_IN_LEAST = 2;
+
+/** What putting a new file in took of the drives. */
+interface PutIn {
+	/** The new file's bytes. */
+	readonly file: number;
+	/** What the drives wrote from the last ask before it to the run's end. */
+	readonly drives: number;
+}
+
+/**
+ * How many times a new file's bytes the drives are weighed to write
+ * for putting it in: what the last one in `dir` took, where one was
+ * kept, and never less than the log and the file.
+ */
+function putInTimes(dir: string): number {
+	try {
+		const kept: Partial<PutIn> = JSON.parse(
+			readFileSync(join(dir, PUT_IN_NAME), "utf8"),
+		);
+		const times = Number(kept.drives) / Number(kept.file);
+		return Number.isFinite(times)
+			? Math.max(PUT_IN_LEAST, times)
+			: PUT_IN_TIMES;
+	} catch {
+		// None kept yet, or one cut short: weighed with caution.
+		return PUT_IN_TIMES;
+	}
+}
+
 /** What a run is told where the machine stops saying what its drives write. */
 const NO_COUNT_NOW =
 	"The machine stopped saying what its drives write, so the run's cap could no longer hold.";
@@ -74,6 +115,12 @@ export interface AnewDeps {
 	readonly rest?: (ms: number) => Promise<void>;
 	/** The stops as last read, for the record. */
 	readonly stops?: () => StopsRead;
+	/**
+	 * Asked with the keepers' lease held, before the run begins and
+	 * after it ends: where a caller reads what it holds a run against,
+	 * so that no pass writes the ledger between its read and the run.
+	 */
+	readonly held?: (when: "before" | "after") => Promise<void>;
 	readonly atMostMs?: number;
 	readonly pieceRows?: number;
 	readonly boundBytes?: number;
@@ -106,6 +153,8 @@ export interface TermsRecord {
 	readonly ms: number;
 	/** How long the ledger was held against writers while the new file went in. */
 	readonly heldMs?: number;
+	/** What putting the new file in took, where the ledger was written anew. */
+	readonly putIn?: PutIn;
 	/** The most memory the run's process held. */
 	readonly peakRssBytes: number;
 	/** What the run's process wrote to the disk, where the kernel says. */
@@ -133,7 +182,8 @@ interface Ran {
 /** What the lib's run is asked as it goes. */
 interface Asks {
 	readonly pause: () => Promise<string | undefined>;
-	readonly ahead: (bytes: number) => string | undefined;
+	/** Asked with the new file's bytes, before it is put in. */
+	readonly ahead: (file: number) => string | undefined;
 }
 
 /** The kind of run the terms hold, in the words its sentences say. */
@@ -165,7 +215,7 @@ function wroteSoFar(): number | undefined {
 }
 
 /** What the ledger in `dir` keeps in pages in use. */
-async function keptBytes(dir: string): Promise<number> {
+export async function keptBytes(dir: string): Promise<number> {
 	const store = await openTurnStore(join(dir, LEDGER_NAME));
 	try {
 		const { pages, free, pageBytes } = await store.pages();
@@ -286,6 +336,9 @@ export async function settleAnew<T extends Ran, R>(
 			deps.rest ??
 			((ms: number) => new Promise<void>((done) => setTimeout(done, ms)));
 		const rests = { count: 0, ms: 0 };
+		const times = putInTimes(dir);
+		let putting: { file: number; from: number } | undefined;
+		await deps.held?.("before");
 		const ran = await kind.run(ledger, now, {
 			// Asked with no statement of the run's under way, so a rest
 			// holds no lock: only the read of the old ledger that a table's
@@ -316,11 +369,12 @@ export async function settleAnew<T extends Ran, R>(
 					rests.ms += REST_MS;
 				}
 			},
-			ahead: (bytes) => {
+			ahead: (file) => {
 				if (lost) return "The keepers' lease was lost to another pass.";
 				const sofar = took();
 				if (sofar === undefined) return NO_COUNT_NOW;
-				const drives = sofar + bytes;
+				putting = { file, from: sofar };
+				const drives = sofar + Math.ceil(times * file);
 				return drives > cap
 					? `Putting the new file in the ledger's place would take the drives to ${drives} bytes written, past the cap of ${cap}.`
 					: undefined;
@@ -328,13 +382,20 @@ export async function settleAnew<T extends Ran, R>(
 		});
 		const whole = ran.paused === undefined;
 		changed = whole;
+		await deps.held?.("after");
 		const keptAfter = await keptBytes(dir);
 		const bytesAfter = ledgerBytes(dir);
 		const wroteAfter = wroteSoFar();
 		const bound = deps.boundBytes ?? BOUND_BYTES;
 		const stops = deps.stops?.();
+		const drivesAfter = took() ?? drivesTook;
+		const putIn: PutIn | undefined =
+			whole && putting !== undefined
+				? { file: putting.file, drives: drivesAfter - putting.from }
+				: undefined;
+		const at = new Date(now).toISOString();
 		const record: R & TermsRecord = {
-			at: new Date(now).toISOString(),
+			at,
 			...kind.said(ran),
 			whole,
 			...(ran.paused === undefined ? {} : { paused: ran.paused }),
@@ -344,9 +405,10 @@ export async function settleAnew<T extends Ran, R>(
 			},
 			kept: [keptBefore, keptAfter],
 			room: { needed, had },
-			drives: { cap, wrote: took() ?? drivesTook, counted },
+			drives: { cap, wrote: drivesAfter, counted },
 			ms: clock() - began,
 			...(ran.heldMs === undefined ? {} : { heldMs: ran.heldMs }),
+			...(putIn === undefined ? {} : { putIn }),
 			peakRssBytes: process.resourceUsage().maxRSS * 1024,
 			...(wroteBefore === undefined || wroteAfter === undefined
 				? {}
@@ -358,6 +420,14 @@ export async function settleAnew<T extends Ran, R>(
 				: {}),
 		};
 		writeWhole(join(dir, kind.recordName), `${JSON.stringify(record)}\n`);
+		if (putIn !== undefined) {
+			// Kept apart from either kind's record, since the next run of
+			// the other kind puts its file in by the same road.
+			writeWhole(
+				join(dir, PUT_IN_NAME),
+				`${JSON.stringify({ at, ...putIn })}\n`,
+			);
+		}
 		return { kind: "ran", record };
 	} catch (error) {
 		// A run that failed says so where the next reads it, and whether

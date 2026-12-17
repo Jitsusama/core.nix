@@ -18,6 +18,8 @@ export {
 	type DayElsewhere,
 	type ElsewhereDimension,
 	type ElsewhereTotal,
+	type GivesBack,
+	givesBack,
 	type HeardElsewhere,
 	LEDGER_QUERY_ROW_CAP,
 	type LedgerPages,
