@@ -1084,12 +1084,15 @@ whole carry took here as `ms` and each step's as `steps`, each
 
 ### How Long Each Act Took
 
-Each carry, resume and fork finished on a machine, or failed, is kept
+Each carry, resume and fork finished on a machine, or failed, and
+each start or stop of a machine an armed node asked of its provider,
+is kept
 as a JSON line in `timings/<date>.jsonl` in mycelium's folder, a file
 for each day of the machine's calendar: `{"at", "act", "subject",
 "from", "to", "failed", "ms", "steps"}`, with `act` one of `carry`,
-`resume`, `fork`, `handover` and `arrive`, `subject` the quest's or
-the session's id and never words of its own, `to` only where the act
+`resume`, `fork`, `handover`, `arrive`, `start` and `stop`, `subject`
+the quest's or the session's id, or the machine's name, and never
+words of its own, `to` only where the act
 went to another machine, `failed` only where it failed, naming the step
 it went no further than, and `steps` each `{"step", "ms"}` in the order
 they finished. Each line is appended in one write, so lines kept at
@@ -1115,6 +1118,65 @@ once never interleave.
   session's id.
 - `handover` and `arrive`: kept by `pi-carry` as it packs a session's
   work and lays it down again, in the same form.
+- `start`: kept by the armed node that asked a stopped machine
+  started, once, as the start ends; `from` is that node's machine and
+  `to` and its subject the machine started. Its steps are `provider`
+  (from the asking to its provider's call returning), `heard` (until
+  the node holds the machine's own record, said now, of a boot it
+  hadn't before), `ready` (until that record's room lacks nothing a
+  session there would want), and `run` or `session` (until its queue
+  first holds a run, or its node a session); `ms` is their sum. The
+  node reads what it holds of the machine each second meanwhile, in one
+  watch with an end: a machine that took no work ten minutes after it
+  was ready is kept with the steps it reached, a step that didn't
+  happen left out, and one not ready twenty minutes after its asking
+  is kept as failed at `heard` or `ready`, the step it never reached.
+  A start its provider refused is kept at once, failed at `provider`.
+  A node that restarts meanwhile keeps no line of that start.
+- `stop`: kept by the armed node that asked a machine stopped, as its
+  provider's call returns, as the one step `provider`, failed there
+  where its provider refused. A machine left up, whose provider was
+  asked nothing, keeps none.
+
+A carry its node carries on says more in its line. `by` is the
+address that ordered it: a session's, or the node's own name,
+`node@<machine>`, where a program asked the carry of it or it eased
+its machine, so a carry software began is told from one a cell
+asked. `sessions` says each session it carried: `{"session", "asked",
+"told", "handover", "arrive"}`. `asked` is when the carry was asked, before the session
+was told, as an RFC 3339 time to the millisecond. `handover` is what
+the session's done file says its handover took, under `timed`, as
+`pi-carry` writes it: `{"ms", "steps", "failed"}`, the steps and
+`failed` as a line's own. `told` is how many milliseconds after
+`asked` that handover's packing began: the done file's `at` less the
+handover's `ms`, less `asked`, all one machine's clock. `arrive` is
+what the file the arrival sent home says it took, in the same form,
+which only the machine that takes the landing machine's outbox holds:
+the line of a machine another made never says it. Each is left out
+where no file of this carry says it, and never said as zero: a done
+file dated before `asked` is an earlier carry's, and so is an
+arrival's file stamped more than a minute before it, the minute being
+for two clocks. A session writes those files, so a step is kept only
+by a name of at most 24 lowercase letters, digits and dashes, a
+letter first, with whole milliseconds, and an act's first 101 steps
+and no more. The carry's own `ms` runs from `asked` until each
+session it started is seen running where it went, which is that
+session's pi saying so to its node there. A reader that knows
+neither key reads the line as before, and the command's own carry
+says neither.
+
+A machine another made also lays that line in the quest's outbox, as
+`handover/outbox/carried.jsonl`: the quest's last 8 carries from that
+machine, a line each, the newest last, written whole over itself. It
+is laid as the answer step begins, with the steps done by then, since
+the sessions there have ended and the machine may be stopped, and
+again as the carry ends, over that. Its maker takes it home as it
+takes any outbox file, to `outbox.from-<machine>/` of the quest's
+scratch, and reads it as that machine's claim. It is laid through no
+link: where a folder from the quest's scratch down to the outbox is
+one, nothing is laid and the node's log says so. Nothing waits for it
+to be home, so a machine stopped in the second or two it takes to
+cross keeps the line to itself.
 
 When a day's file is first written by mycelium, the files of days more
 than 14 before it are let go. `mycelium timings`
@@ -1777,8 +1839,10 @@ session a carry brings up begins minutes after it. One whose id says
 nothing of when, or says it begins more than five minutes past this
 node's clock, or any session of a carry naming no quest, never counts.
 Where the session ran elsewhere and was let go, it ended there. A
-carry that settled stands `arrived` while its session runs nowhere,
-as settling took it, until it is seen back. An `ordered` or `carrying`
+carry with a line of `settles.jsonl`, of a settling or of an arrival
+its node saw, stands `arrived` while its session runs nowhere or on
+a third machine, as settling takes it, until it is seen back. An
+`ordered` or `carrying`
 carry kept half an hour ago or more stands `stuck` instead, with
 `stuck` saying why: still running here, running on a machine other
 than `to`, ended on `to`, its quest running on `to` under another
@@ -1805,11 +1869,14 @@ takes over a minute and waiting on it, never ending one part way
 itself. A service manager stopping the node ends it too, as it ends
 what the node started; a node stopped alone leaves it running. A
 carry whose session this node saw arrive stands `arrived` for
-settling while its session runs nowhere, as when it ended there or
-is on its way somewhere else, until it is seen back here. A node
+settling while its session runs nowhere or on a third machine, as
+when it ended there or was carried on from there, until it is seen
+back here. What a node saw goes with it as it stops, so the first
+look that finds a carry `arrived` with no line of it in
+`settles.jsonl` keeps one saying so (below). A node
 started afresh has seen none arrive, but takes one with a line in
 `settles.jsonl` as arrived until it sees its session back here, since
-it stood `arrived` when asked. It looks as presences
+it stood `arrived` when that line was kept. It looks as presences
 change and each minute, at the newest carry of each session kept
 within the week; never at one standing `refused`, `ordered`,
 `carrying` or `back`. Settling goes by the carried session
@@ -1832,12 +1899,26 @@ is `settled` with `let`, how many trees it let go, or `kept` with
 its `failed` line, an end saying nothing it settled, or any other
 exit, `why` says which, with `again`, `true`. Where its quest or
 session begins with `-` and would be read as a flag, or it names
-none, `pi-carry` isn't asked and the line has no `again`. Each carry's
+none, `pi-carry` isn't asked and the line has no `again`. A line
+whose `did` is `arrived` is no answer of `pi-carry`: it says that
+this node saw the carry's session on `to`, with `again`, `true`, and
+neither `let` nor `why`. The node keeps it at the first look that
+finds the carry `arrived` with no line of it, and only where the file
+holds none of that carry once the node has its lock, so never over
+an answer. Each carry's
 newest line stands, even for a node started afresh: one without
-`again` for good, so its trees stay, and one with `again` for a day,
+`again` for good, so its trees stay, and a `kept` one with `again`
+for a day,
 when `pi-carry` is asked again while the carry is within the week,
 since a shell or an editor standing in a tree may have left it since;
-past the week nobody asks. Once a `kept` line is kept, the node tells
+past the week nobody asks. An `arrived` line never stands: `pi-carry`
+is asked once the carry was kept more than a day ago, as it is of a
+carry with no line, and what it answers is the carry's newest line
+after. A node from before this word reads past `arrived`, so it takes
+the line as one of trees `pi-carry` kept: it asks `pi-carry` once
+the carry was kept more than a day ago and the line more than a day
+ago, saying in its log that it asks again and that `pi-carry` said
+not why. Once a `kept` line is kept, the node tells
 the carried session, at the address its carry names, wherever it runs
 now: a finding from `mycelium@<machine>` saying its trees stay, why,
 as `pi-carry` put it, and whether `pi-carry` is asked again, so the
@@ -1858,12 +1939,18 @@ clock stepped back by less than a week brings no carry back without
 its line. A node keeps one line at a time under a lock on
 `settles.jsonl.lock`, which holds too between two nodes given one
 state folder, writes the file aside and moves it into place: a reader
-sees the old lines or the new. Where it keeps a session seen back,
+sees the old lines or the new. Where it keeps a session seen back or
+an arrival,
 which it does on its loop, it asks for that lock for two seconds at
 most, and once it gave up each such keeping after asks once, until
 one has the lock or fails another way: a line not kept so is tried at
 the next look, as
-one whose file can't be written is. A settling keeps what it came to
+one whose file can't be written is, the log saying which carry and
+why. An arrival not kept is tried only while this run of the node
+holds that it saw it, so one never kept before the node stops is
+lost as every arrival was before this word, and that carry is
+settled only where its session is seen on `to` again. A settling
+keeps what it came to
 off the loop, and waits on the lock for as long as another holds it,
 saying so in the log each minute. The file aside is made anew,
 through no link left where it goes, and with the mode the file has.
@@ -1883,7 +1970,12 @@ afresh, which settling allows. Where the
 file can't be read, nothing is settled. The carry's record then holds
 `settle`, `{"did", "let" or "why", "again", "at"}`, its newest line,
 and is shown for a day after it settled as well as a day after it was
-kept, on every machine its `Carries` reach.
+kept, on every machine its `Carries` reach. Where that line is of an
+arrival, `did` is `arrived` with neither `let` nor `why`, and `at` is
+when the arrival was kept. Such a carry reads `arrived` from then on
+while its session runs nowhere or on a third machine, where it read
+`stuck` half an hour after it was kept, until it is seen back. A node
+from before this word shows the record as it is told it.
 
 On a machine where no person works, a carry's line also keeps
 `held`, the id of the hold its session runs in here (A Held

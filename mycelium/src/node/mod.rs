@@ -194,6 +194,7 @@ mod machines_made;
 mod machines_stopped;
 mod rested;
 mod rests;
+mod stayed_down;
 mod stood;
 pub use network::{Holding, Standing, records as network_records};
 mod run_beside;
@@ -3721,6 +3722,7 @@ async fn linking(
     rested_before(&*dial, &store, (&refusals, &words), whose).await;
     let (mut wait, mut ever_up, mut carrying) = (REDIAL_FIRST, false, None);
     let (mut hurried, mut ran_out) = (Hurried::by(&refusals), RanOut::default());
+    let mut down = stayed_down::Down::began();
     let here = membership.hello().machine;
     // The machine whose newer link took over the last link this way
     // made: what a way that keeps no name reaches, as far as this
@@ -3768,6 +3770,7 @@ async fn linking(
         // machine go to any other: one turned away as it began, its
         // hello refused, carries nothing however often it is answered.
         carrying = carrying.filter(|_| dialled && !ended.as_ref().is_err_and(link::never_stood));
+        down.noted(dialled, &ended);
         // A way in turns this machine away before any link comes up, so
         // only one that brought none up refuses: once one did, what is
         // said may be the far machine's own words, quoting anything.
@@ -3821,11 +3824,7 @@ async fn linking(
                 }
             }
             Ok(link::Ending::Left) => said!("the link over {} ended", dial.describe()),
-            Err(error) => said!(
-                "the link over {} failed: {}",
-                dial.describe(),
-                link::failure_said(&error)
-            ),
+            Err(error) => down.failed(&dial.describe(), &error),
         }
         let (now, next) = redial_waits(wait, started.elapsed(), up, ever_up);
         wait = (hurried.waited((now, next), ever_up, (&*dial, &store))).await;
@@ -18212,6 +18211,7 @@ impl<S: Store> Shared<S> {
 
     /// What this machine would do now to ease itself, as `easing` says
     /// it, with `sampler` back, having counted its sessions' processes.
+    /// The turns are told whether the look holds it short of memory.
     async fn look_to_ease(
         &self,
         easing: &mut Easing,
@@ -18331,6 +18331,7 @@ impl<S: Store> Shared<S> {
         // isn't told: such a node isn't run to carry.
         easing.carries_none(self.starts_as_an_agent().err());
         let line = easing.look(&here, reading, cells, &holds, kept_eases, now);
+        self.lock().turns.short(easing.still_short());
         (line, sampler)
     }
 
@@ -19446,29 +19447,6 @@ impl<S: Store> Shared<S> {
             }
             (None, false) => Ok(()),
         }
-    }
-
-    /// Asks a turn for the holder resuming `session`, as the sessions
-    /// stand now.
-    fn ask_turn(&self, session: &str) -> Asked {
-        let mut inner = self.lock();
-        let sessions = inner.state.sessions();
-        inner
-            .turns
-            .ask(session, &sessions, tokio::time::Instant::now())
-    }
-
-    /// Ends the turns their sessions are done with and lets the next
-    /// through, at most once each [`turns::LOOKS_EVERY`] however many
-    /// holders wait, since each look reads every session record.
-    fn pass_turns(&self) {
-        let now = tokio::time::Instant::now();
-        let mut inner = self.lock();
-        if !inner.turns.due(now) {
-            return;
-        }
-        let sessions = inner.state.sessions();
-        inner.turns.pass(&sessions, now);
     }
 
     /// Counts `pid` present through a new connection, which replaces any
@@ -26086,6 +26064,7 @@ mod tests {
     mod worker_machine_given;
     // Where a look to ease its machine may carry, as its node hands it.
     mod eased_where;
+    mod turns_short;
     // A program here asks a room it made to carry its seat beside.
     mod asks_carry;
     // And what a node does of a carry it carried on that failed.
@@ -39457,7 +39436,7 @@ esac
                 let said = client.next().await;
                 if let Some(record) = said["changed"]
                     .as_array()
-                    .and_then(|changed| changed.iter().find(|one| one["settle"].is_object()))
+                    .and_then(|all| all.iter().find(|one| one["settle"]["did"] == "settled"))
                 {
                     return record.clone();
                 }

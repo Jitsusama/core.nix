@@ -125,7 +125,7 @@ describe("discoverQuests", () => {
 		expect(index.quests.size).toBe(1);
 		expect(index.quests.get("QEST-20260603-AAA111")?.documents.length).toBe(0);
 		expect(errors.map((e) => e.message)).toContainEqual(
-			expect.stringContaining("sits at the quest-dir root"),
+			expect.stringContaining("sits at its hypha's folder root"),
 		);
 	});
 

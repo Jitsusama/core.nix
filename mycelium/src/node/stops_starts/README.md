@@ -24,7 +24,11 @@ What `../stops_starts.rs` keeps in files of their own:
   machine another stopped it starts where it has none of its
   own to ask, and the asking itself, by the book's make or the
   arming file's line.
-- `tests/`: the cases of those four.
+- `timed.rs`: how long a start or a stop the node asked took,
+  step by step, as a line of the node's timings: a stop's is its
+  provider's call, and a start's goes on, by a watch of the
+  machine, to its first run or session.
+- `tests/`: the cases of those five.
 - `tests.rs`: the cases of a node's dry look at the machines that
   cost money: when it is the one to act and how long it listens
   first, what its line says, how its log is told that it stood back

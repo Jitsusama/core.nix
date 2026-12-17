@@ -6468,15 +6468,21 @@ hashed as a seed of those words and no link is, and `asker` as the
 relaying node said it, in the letters above or left out. So a lane a
 worker machine's session sprouts on a machine beside is known there by
 the session that asked for it. The node goes by the relaying node's
-word for which of its sessions asked and proves none of it; it keeps
+word for which of its sessions asked and proves none of it, but
+holds it to the sessions it lists: it keeps that `asked` only where
+it lists a session on the relaying machine by that id, answering to
+the cell the start's `made_by` names, as that machine's own link
+has shown it; of a session it lists nowhere, under another cell or
+on another machine it keeps no `asked`, says so once in its log,
+and the start begins all the same. It keeps
 nothing of how the asking hold stood; and where the start names no
 cell, or its command hands its session neither one seed nor, as a
 sprout's own, its first words, it says no `asked`. An `asked` so said
 that names no session is kept on no line, as a node keeps none it
-counts that says who asked alone. None so kept is told to the session
-its start begins, and no node reads it yet: it is kept for a build
-that answers which session began a lane beside, and that build says
-so here.
+counts that says who asked alone. One so kept is told to the session
+its start begins as the cell that asked and the machine that relayed
+it, and nothing more (`StartedOwn`, The Worker Socket); a record is
+drawn with no asker by it, and no node reads which session it names.
 
 A `"Start"` a cell's session asks at a node's own socket may say
 `"behind": true`: that session's word that the person is behind it,
@@ -6973,8 +6979,15 @@ judged as placement judges any start.
 Each minute a node tells the cells that started and own a lane that
 sat idle. A session counts as such a lane where it is held, idle,
 waiting on nothing its person must answer (no `wants`), and idle for
-30 minutes or more since its last turn ended, by its presence's
-`usage.turns.last.at`, else its `since`, else its `at`. A session
+35 minutes or more since its last turn ended, by its presence's
+`usage.turns.last.at`, else its `since`, else its `at`: the 30 at
+which a harness parks a session at rest, and five more for that park
+to be made and heard. The finding is said only of a lane that holds
+a process. A parked session holds none: its presence says `parked`,
+it reads as `ended`, and nothing is said of it, so the cells of a
+lane that parks at the half hour are told nothing, and those of one
+no harness parks are told five minutes later than the half hour the
+finding names. A session
 waiting on work of its own is no such lane: one holding a heavy lease
 whose subject opens with the word `background` and whose `until`
 hasn't passed, or one
@@ -7773,7 +7786,16 @@ refuses a sprout that says it, as any field it doesn't know, naming
 the field, and begins nothing: its asker asks once more without the
 key and learns the id once the session is up. A worker's session's
 sprout names the id on these terms too (The Worker Socket), its
-lane handed a seed as a sprout naming its `asker` is.
+lane handed a seed as a sprout naming its `asker` is. `mycelium
+sprout --quest-as ID` says it to either socket; refuses it beside
+`--quest` before a socket is asked, `--quest names a hypha already
+made and --quest-as the id one is made under, and a sprout takes
+one of them, so nothing was started: leave one out`; and of such a
+node, at either socket, asks once more without the key, saying on
+its error stream `mycelium sprout: the node here is from before a
+sprout said the id its hypha is made under, so it is asked once
+more without it: its session makes that hypha under an id of its
+own`.
 The person's sprout
 needing `cloud`, which names no fence, declares the agent fence,
 `{"kind": "fence", "from": "spawn"}`. A worker machine takes the start

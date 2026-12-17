@@ -47,6 +47,11 @@ of every session is here.
   living session for a week, by every realm's records, named for the
   work sweep, whose idle rules a claim then keeps no clean snapshot
   from; none where a hypha or a record went unread.
+- `hypha-state.ts`: what the tool sees wrong with the hyphae as it
+  lists or loads them, said into the machine's own count of pains: a
+  hypha open with nobody alive, looked for an hour apart at the least,
+  and one with a second live session; each once a day, and which were
+  said kept in a small file of the realm's.
 - `first-read.ts`: the necromass a session with no turns yet is told
   first, the newest a cell on its quest left as it ended.
 - `far-parks-asked.ts`: what a call that seals a hypha says to the

@@ -37,9 +37,10 @@ Each lands behind a seam above, or as a seam of its own:
   part crosses between a machine and one it reaches only by such a
   program, as a laptop reaches the workers a provider lent it.
 - **Ending an idle cell:** a node tells the cells that started and own
-  a session when it has sat idle half an hour, and ends none; next, a
-  rule that writes which cells it would end and why, and ends none,
-  read from what a cell's own machine keeps
+  a session when it has sat idle half an hour and held its process
+  five minutes more, and ends none; next, a rule that writes which
+  cells it would end and why, and ends none, read from what a cell's
+  own machine keeps
   ([Ending an Idle Cell](coming-next/ending-an-idle-cell.md#ending-an-idle-cell)).
 - **A session's agent:** an agent draws its own screen on a terminal
   a hold keeps, and whatever shows a session joins that terminal;

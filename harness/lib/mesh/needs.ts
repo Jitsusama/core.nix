@@ -5,6 +5,11 @@
  * same, so Joel sees in the window he is in what the launcher shows him
  * (Joel, 24 November: "any interface i'm in should be directly engagable
  * to a meaningful level").
+ *
+ * The listing's `asks` is a line the node cuts. Beside it the node
+ * gives `asked`, the ask whole, and `choices`, the answers it offers;
+ * both are kept, so a pick can show the want whole before it goes
+ * anywhere.
  */
 
 import { isRecord } from "../internal/record.ts";
@@ -20,6 +25,18 @@ export const NEEDS_COMMAND = [
 	"json",
 ] as const;
 
+/**
+ * The most of an ask kept whole, in code points: a long ask with its
+ * table is under half of it, and past it the rest is read in its window.
+ */
+export const MOST_ASKED = 8000;
+
+/** The most answers kept of those an ask offers. */
+const MOST_CHOICES = 8;
+
+/** What an ask cut at its bound ends on. */
+const CUT_HERE = "(Cut here: the rest is in its window.)";
+
 /** One cell waiting on the person. */
 export interface Need {
 	/** The cell's address. */
@@ -27,6 +44,10 @@ export interface Need {
 	readonly title: string;
 	/** What it asks of him, on one line. */
 	readonly asks: string;
+	/** The ask whole, its lines kept, where the node gives it. */
+	readonly asked?: string;
+	/** The answers it offers, by their labels, where it offers any. */
+	readonly choices?: readonly string[];
 	/** When it began waiting, as an ISO time, where the node says. */
 	readonly since?: string;
 	readonly machine?: string;
@@ -80,16 +101,49 @@ function needOf(line: string): Need | undefined {
 	const since = said(cell.since);
 	const machine = said(cell.machine);
 	const quest = said(cell.quest);
+	const asked = wholeOf(cell.asked);
+	const choices = labelsOf(cell.choices);
 	return {
 		name: oneLine(cell.name),
 		title: said(cell.title) ?? "",
 		asks: said(cell.asks) ?? said(cell.doing) ?? "",
+		...(asked !== undefined ? { asked } : {}),
+		...(choices.length > 0 ? { choices } : {}),
 		...(since !== undefined && Number.isFinite(Date.parse(since))
 			? { since }
 			: {}),
 		...(machine !== undefined ? { machine } : {}),
 		...(quest !== undefined ? { quest } : {}),
 	};
+}
+
+/**
+ * An ask whole: its lines kept and each held to a line, since another
+ * session wrote it, and cut at its bound with a line that says so.
+ * Nothing where the node gave no words.
+ */
+function wholeOf(field: unknown): string | undefined {
+	if (typeof field !== "string") return undefined;
+	const whole = field.split(/\r?\n/).map(oneLine).join("\n").trim();
+	if (whole === "") return undefined;
+	// By code point, so a cut never splits a surrogate pair.
+	const points = [...whole];
+	return points.length > MOST_ASKED
+		? `${points.slice(0, MOST_ASKED).join("")}\n${CUT_HERE}`
+		: whole;
+}
+
+/** The labels of the answers an ask offers, each on a line. */
+function labelsOf(field: unknown): string[] {
+	if (!Array.isArray(field)) return [];
+	return field
+		.flatMap((choice) => {
+			const label = isRecord(choice) ? choice.label : choice;
+			return typeof label === "string" && label.trim() !== ""
+				? [oneLine(label)]
+				: [];
+		})
+		.slice(0, MOST_CHOICES);
 }
 
 /** When a need began, for ordering; one that doesn't say goes last. */

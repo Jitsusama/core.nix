@@ -118,6 +118,32 @@ describe("what is told, and how", () => {
 		]);
 	});
 
+	it("counts a replay's halt only where it halts there again", async () => {
+		const one = session("a");
+		const halt = (at: string) =>
+			ended(
+				"work",
+				`⊘ Replay halted: topic onto main, at ${at}.\n   ▪ notes.txt\n\nSettle these, then resume.`,
+			);
+
+		await one.says("tool_execution_end", halt("0a1b2c3d"));
+		await one.says("tool_execution_end", halt("4e5f6a7b"));
+		expect(painsIn(painsFolder()), "two conflicts, each met once").toEqual([]);
+
+		await one.says("tool_execution_end", halt("4e5f6a7b"));
+		expect(
+			painsIn(painsFolder()).map((pain) => pain.words),
+			"a resume that halted where it stood",
+		).toEqual(["⊘ Replay halted: topic onto main,"]);
+
+		await one.says("tool_execution_end", ended("work", "▫ Replayed."));
+		await one.says("tool_execution_end", halt("4e5f6a7b"));
+		expect(
+			painsIn(painsFolder()),
+			"a halt there after the replay went on is a new one",
+		).toHaveLength(1);
+	});
+
 	it("says a tool that failed as failed", async () => {
 		const one = session("a");
 

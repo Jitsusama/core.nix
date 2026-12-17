@@ -4996,7 +4996,13 @@ Three seams shape a link:
   is starting, is dialled as any way whose link dropped, 2 seconds
   doubling to 60, or to 600 where no link over it has come up, which
   is what links a machine just started; so is one given by `--via`
-  whose way in then says gone, since nothing names it afresh. One a
+  whose way in then says gone, since nothing names it afresh. A way
+  dialled so with no link standing says it once in the log, at the
+  first dial to fail 300 seconds or more after its last link stood
+  or, where none has, after the node began dialling it: `the link
+  over WAY has stayed down N minutes since it last stood, and this
+  node goes on dialling it`, or `and hasn't stood since this node
+  started` in the place of `since it last stood`. One a
   `--vias-file` line names, said gone, waits to be named afresh; one
   that turned this machine away waits for that to be withdrawn, or
   to lapse where the node was given `--refused-again-after`; and one

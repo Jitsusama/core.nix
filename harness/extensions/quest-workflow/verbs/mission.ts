@@ -304,8 +304,11 @@ function saidOf(
 	}
 	const purpose = note === undefined ? undefined : missionLine(note);
 	if (purpose !== undefined && "refused" in purpose) {
+		// Most that run past the bound hold both halves in the one `note`:
+		// the same refusal opened five times in a day on each of four
+		// machines, and said nothing of where the other half goes.
 		return {
-			refused: `The purpose can't be kept: ${purpose.refused}.`,
+			refused: `The purpose can't be kept: ${purpose.refused}, and give what ends it apart in \`until\`.`,
 		};
 	}
 	const when = until === undefined ? undefined : missionLine(until);

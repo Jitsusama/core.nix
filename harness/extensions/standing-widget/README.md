@@ -241,8 +241,14 @@ left Landed naming the change before.
     before that. Each wake is a line (`kind: "wake"`, `why:
     "its-time"`). A session lets its will go as it starts, so it is
     woken once and never after something else woke it. A seat in a
-    room names no file to be woken by, so its will waits for its
-    node to read.
+    room names no file to be woken by, and only its node wakes it:
+    so its will is kept as it is asked whether it may park, before
+    its node is asked to mark the hold, and that ask names the time
+    (`wakes_at` of `ParkOwn`, `lib/mesh/own-hold.ts`). Its node
+    wakes it once at that time, under bounds of its own. The holder
+    says nothing of why it starts a program, so a start there at or
+    after the will's time is read as that wake; one something else
+    made by then reads so too, and what it brought is flow.
   - The stretch is a day, or the whole hours its quest's README
     states as `fallow-after` (1 to 720), and none for a mission that
     stands by design, for a quest that can't be read, or for a
