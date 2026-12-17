@@ -32,6 +32,7 @@ use crate::facts::Readiness;
 use crate::guarded::Guarded;
 use crate::wire::{Reply, Request, Response};
 
+mod attached;
 mod named;
 
 use named::withheld;
@@ -123,6 +124,9 @@ pub struct Reached {
     /// The files the machine, a worker, holds cut to nothing.
     #[serde(flatten)]
     pub cut: named::Cut,
+    /// The attachments past a reader's size that were counted.
+    #[serde(flatten)]
+    pub heavy: attached::Heavy,
 }
 
 impl Reached {
@@ -144,6 +148,7 @@ impl Reached {
             withheld_in_all: None,
             larger_than: None,
             cut: named::Cut::default(),
+            heavy: attached::Heavy::default(),
         }
     }
 }
@@ -326,7 +331,7 @@ pub fn lacking(here: &BTreeMap<String, State>, there: &BTreeMap<String, State>) 
 /// named as withheld and not waited for. One given the quest only to
 /// read is waited for neither its scratch nor an attachment past
 /// [`READER_LARGEST`](super::exchange::READER_LARGEST), unless it was
-/// given the quest's attachments whole, which are then waited for.
+/// sent the quest's attachments whole, which are then waited for.
 pub fn reach(
     places: &Places,
     quest: &str,
@@ -381,6 +386,7 @@ pub fn reach(
             withheld_in_all,
             larger_than,
             cut: cut.clone(),
+            heavy: counted.heavy.among(here),
         };
         if theirs.is_some() && lacks.is_empty() {
             return Ok(reached(None, None));
@@ -602,6 +608,8 @@ struct Counted {
     large: Vec<String>,
     /// The size each of `large` is past that keeps it from a worker.
     past: BTreeMap<String, u64>,
+    /// How long each attachment of the quest past a reader's size is.
+    heavy: attached::Sizes,
 }
 
 impl Counted {
@@ -627,6 +635,7 @@ impl Counted {
         Ok(Self {
             whole_sent: small(&whole),
             own_sent: small(&own),
+            heavy: attached::Sizes::of(places, quest, &own)?,
             whole,
             own,
             large,
@@ -655,7 +664,7 @@ impl Counted {
 /// The keys of `own`, quest `quest`'s files here, that `to`, were it a
 /// worker, has no use for, having been given the quest only to read
 /// ([`home_from_a_reader`]): none where it was given it to write, and
-/// no attachment where it was given those whole.
+/// no attachment where it is sent those whole, as a session is.
 fn home_from(
     places: &Places,
     quest: &str,
@@ -667,7 +676,7 @@ fn home_from(
     }
     let ledger = places.ledgers().hold(quest)?.ledger;
     let shared = places.quest(quest, &ledger);
-    let attached = places.given_attachments(to, quest);
+    let attached = places.sent_attachments(to, quest);
     let home = |key: &&String| {
         home_from_a_reader(&shared, &ledger, key) && !(attached && is_attachment(key))
     };

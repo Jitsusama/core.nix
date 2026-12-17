@@ -439,11 +439,14 @@ its record, as a carried session starts from its handover. `--seat`
 in `--write`'s place gives it a seat: its mark in `given` holds the
 one line `seat`, ended as a line is, what it writes of the quest's
 record is taken as a writer's is, and it is sent what a worker left
-to read is, as the rest of this paragraph says of one, so a session
-seated there to work the quest writes its record home and is sent
-no handover. `--seat` is taken with none of `--write`, `--read` and
-`--attachments`, and its mark is written over one that gave the
-machine the attachments whole, which stderr says. A share that says
+to read is, as the rest of this paragraph says of one, with each
+attachment whatever its size, as a reader given them whole is, so
+a session seated there to work the quest writes its record home
+and is sent no handover, and one moved there lands with every
+attachment of its quest. `--seat` is taken with none of `--write`,
+`--read` and `--attachments`, and its mark is written over one
+that gave the machine the attachments whole, which it is sent all
+the same. A share that says
 nothing of writing leaves a seat
 as it leaves a writer, saying so on stderr, and `--read` takes its
 writing back the same way. A machine given the quest whole stays
@@ -490,7 +493,8 @@ home, and nothing of those that join them later, until the link
 ends, says the quest to that worker no longer, or has said them to
 it, given the quest to write, or given its attachments where those
 were all that stayed. Of a worker given a seat the line says so,
-in place of that it only reads. Given the quest to write, as a carry
+in place of that it only reads, and that its attachments are given
+it whole. Given the quest to write, as a carry
 and a lane's start give a seat its own quest, the worker is said
 each of them at the next look that stands, as any worker given it
 to write is, so one of over 16 MiB that no carry names is withheld
@@ -505,7 +509,8 @@ rest are, and it is taken away only by a deletion here, which is
 said to a reader as any other, sending nothing. An attachment that
 shrinks to the bound is sent again. A reader whose mark in `given`
 holds the one line `attachments`, ended as a line is, is given the
-quest's attachments whole: each past the bound that stayed home is
+quest's attachments whole, and so is a worker given a seat: each
+past the bound that stayed home is
 said it at the next look that stands and sent when asked, as one
 that changes is from then, and the scratch stays home all the same,
 which is then all the log's line counts and names. That line is
@@ -2709,7 +2714,13 @@ the quest was offered:
   result, one it named and one it holds already, and the wait leaves
   those out with the rest. A reader marked `attachments` in `given`
   is counted its attachments whole, as the link sends them, and
-  still nothing of its scratch. A file of the quest that a
+  still nothing of its scratch, and so is a worker given a seat. A
+  wait that counts an attachment larger than 256 KiB says how many
+  it counts as `large_attachments` and their bytes together as
+  `large_attachment_bytes`, whoever the machine is, so a wait they
+  hold long shows by itself. KNOWN WRONG: the start of a session
+  waits on every attachment of its quest, whatever they weigh.
+  A file of the quest that a
   worker cut to nothing from the very copy this machine holds is
   counted as held and named in `cut_there`, up to 20 of them with
   how many there are as `cut_there_in_all`: the worker's own writer

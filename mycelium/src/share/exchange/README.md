@@ -79,6 +79,9 @@ in its own `tests`, under `tests/`, and:
   asks nothing of the disk and says nothing; a whole look comes
   a minute after the last all the same, and says in the log
   once a link what a rest would have kept back.
+- `session_sent.rs`: what a worker given a session on a quest is
+  sent of the quest's attachments: each whole, as one given them
+  whole is.
 - `session_shared.rs`: how a quest stands once a session of its
   worker asked the worker's node to share it, and what that session
   is told of it.
