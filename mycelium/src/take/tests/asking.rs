@@ -31,9 +31,10 @@ fn with_a_harness_whose_unit_says() -> (Stood, PathBuf, PathBuf) {
 /// The unit says `word` of an ask: written beside, then moved into
 /// place, as the unit does.
 fn unit_says(places: &harness::Places, word: &str) {
-    let beside = places.said.join(".node-harness.new");
+    let (beside, said) = (format!(".{}.new", places.profile.name), places.profile.name);
+    let beside = places.said.join(beside);
     std::fs::write(&beside, format!("{word}\n")).expect("its word is written");
-    std::fs::rename(&beside, places.said.join(harness::NAME)).expect("and moved into place");
+    std::fs::rename(&beside, places.said.join(said)).expect("and moved into place");
 }
 
 /// Asks the unit to take `path`, as a node that found it signed does.
@@ -177,6 +178,56 @@ async fn a_units_refusal_crosses_without_a_caches_secrets() {
             path.display()
         )),
         "what its cache is reached with isn't passed on"
+    );
+}
+
+// A machine's unit refused every harness its node asked it to take,
+// a minute apart for hours, and nothing a program reads said so: the
+// node told whoever asked and kept only the last take that stood.
+// Paused, so the time a unit has is waited on no clock.
+#[tokio::test(start_paused = true)]
+async fn a_build_the_unit_refuses_is_counted_on_this_machine_and_an_ask_unread_is_not() {
+    let (tern, _, path) = with_a_harness_whose_unit_says();
+    let older = format!("{}: it is older than the image's own", path.display());
+    for (profile, counted) in [
+        (&harness::HARNESS, vec!["take:harness"]),
+        (&harness::PI, vec!["take:harness", "take:pi"]),
+    ] {
+        let places = tern.given.harness.of(profile);
+        let before = harness::said_before(&places);
+        asks(&places, &path);
+        let (_tells, mut moved) = mpsc::unbounded_channel();
+        std::fs::remove_file(places.asks.join(profile.name)).expect("the ask is read");
+        unit_says(&places, &format!("refused {older}"));
+        let untaken = harness::ended(&places, (&path, before), &mut moved, WITHIN)
+            .await
+            .expect_err("the unit refused it");
+        assert_eq!(
+            tern.given.untaken(profile, untaken),
+            format!("the harness's unit refused {older}"),
+            "whoever asked is told as it was"
+        );
+        assert_eq!(
+            crate::unlike::counted_here(),
+            counted,
+            "and the refusal is counted, by the profile asked"
+        );
+    }
+    // The unit's word of the harness stands from above, so this ask
+    // is one nothing reads: a unit that isn't there refuses nothing.
+    let places = &tern.given.harness;
+    let before = harness::said_before(places);
+    asks(places, &path);
+    let (_tells, mut moved) = mpsc::unbounded_channel();
+    let unread = harness::ended(places, (&path, before), &mut moved, WITHIN)
+        .await
+        .expect_err("nothing read it");
+    assert!(!unread.refused, "no unit said it refused: {unread:?}");
+    let _told = tern.given.untaken(&harness::HARNESS, unread);
+    assert_eq!(
+        crate::unlike::counted_here(),
+        ["take:harness", "take:pi"],
+        "so nothing more is counted"
     );
 }
 
