@@ -640,8 +640,10 @@ async function settled(
 	}
 	const held = await heldByName(exec, git, tree, store);
 	if (typeof held === "string") return held;
+	// Each need is held whole by now, as the store said of it above.
+	const whole = tree.needs.map((need) => need.commit);
 	return (
-		(await takeBundle(git, tree, from)) ??
+		(await takeBundle(git, tree, from, whole)) ??
 		(await standOnBranch(git, tree, from)) ?? {
 			...held,
 			...(fetched.length === 0 ? {} : { asked: fetched.join(" ") }),

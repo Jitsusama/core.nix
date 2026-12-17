@@ -796,5 +796,7 @@ async function takeCommits(
 			? `${needs}, which no remote here gave.`
 			: `${needs}, but git couldn't fetch it: ${saidOf(failed)}`;
 	}
-	return takeBundle(git, tree, from);
+	// A need is known here only by its commit, which says nothing of
+	// what it stands on: what the tree's own names reach is what's whole.
+	return takeBundle(git, tree, from, ["--all"]);
 }
