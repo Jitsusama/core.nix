@@ -26,9 +26,10 @@
 //! voice then left a numbered one, and as near theirs as two of the AMI
 //! series' people were, 0.53, a quarter of the pieces is enough for the
 //! other to be named them too. Whatever keeps a second call's voice of a
-//! person must hold it against what it kept of them before; this rule
-//! doesn't. No measure here keeps more than one call's voice of anyone,
-//! so how well several name is unmeasured.
+//! person must hold it against what it kept of them before, as
+//! kept/store.rs does; this rule doesn't. No measure here keeps more
+//! than one call's voice of anyone, so how well several name is
+//! unmeasured.
 //!
 //! A voice is kept from a far end taken to be one person, and only where
 //! it is that far end's one voice (`Largest::alone`): kept from the one
