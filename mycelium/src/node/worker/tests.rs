@@ -34,6 +34,7 @@ mod said;
 mod sensed;
 mod shares_none;
 mod stands;
+mod starts_of;
 mod stood;
 mod stops;
 mod tidy;
