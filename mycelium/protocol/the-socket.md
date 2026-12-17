@@ -108,7 +108,7 @@ keyed, and costs its ask that word alone.
 | `{"DialTurn": {"machine", "within"?}}` | `{"DialTurn": turn}`, below |
 | `{"Stays": {"machine", "lift"?, "from"?}}` | `{"Stays": {"machine", "stands"?}}`, what stands as the mark that keeps `machine` on its build once it was laid or lifted, in the mark's own words, and no `stands` where none does |
 | `{"Stops": {"machine", "act", "from"?}}` | `{"Stops": {"machine", "ended"}}`, how keeping the record of a stop in `machine`'s stops folder, or dropping one from it, ended: `ended` is `"kept"`, `"dropped"`, `"no-folder"`, or one of `unreached`, `unknown`, `refused`, `not-its-maker` and `too-old` as `{WORD: {"why"}}` (below) |
-| `{"CarryAsked": {"quest", "to", "from", "unit", "why"}}` | `{"Carried": {"step", "state", "machine", "sessions", "handed"}}`, `step` `handed`, once every session of `quest` here is told the carry to `to` that the unit `unit` on `from`, the machine that made this one, asks, and this node carries them on together, `handed` each address; or refused with no session told (below) |
+| `{"CarryAsked": {"quest", "to", "from", "unit", "why", "stands"?, "withdrawn"?}}` | `{"Carried": {"step", "state", "machine", "sessions", "handed", "standsUntil"?}}`, `step` `handed`, once every session of `quest` here is told the carry to `to` that the unit `unit` on `from`, the machine that made this one, asks, and this node carries them on together, `handed` each address, and `standsUntil` the time its order stands until where `stands` said for how long; or refused with no session told (below). Said with `withdrawn`, `step` `withdrawn` once each session of `quest` running here is told the order is taken back, `sessions` each address told |
 | `{"Secret": {"session", "want", "given", "argv", "minutes", "value", "from"?}}` | an `Err`: a node of this build has no place to run a secret's command, so a value the end of its link with the machine that made it hands it is refused so, and any other asker's as no such end's (below) |
 | `{"Unbegun": {"session", "held"?, "from"?}}` | `"Noted"` where the arrival of `session` that a carry of the machine `from` asked of this one began no session here, to the end of its link with `from` alone, or an `Err` saying why that can't be said (below) |
 | `{"RelayedEnded": {"from"?}}` | `{"RelayedEnded": {"ended", "cut"?, "unsettled", "at"?}}`, how the holds that starts relayed from the machine `from` began on this one ended, by this node's book of starts, to the end of its link with `from` alone, or an `Err` saying why that can't be said (below) |
@@ -9439,6 +9439,49 @@ kept beside its line, and the cell that line names as having
 started the session is told of one that left it closed, as a carry
 `ordered by MACHINE's node`. No run between two worker machines has
 shown it end to end.
+
+Said with `stands`, a whole number of seconds from 1 to 3600, the
+order stands that long through a refusal. Each session's steer says
+until when as `standsUntil`, a time in UTC to the millisecond
+(`2026-12-17T07:42:00.000Z`), counted from the asking; the line kept
+of each carry and the answer say the same time. A session that
+refuses such an order keeps it and goes once nothing holds it
+(Carrying a Quest), so the node carrying the sessions on reads no
+refusal as the carry's end until ten minutes past that time, and
+then only one of a session that wrote no done file since the order.
+Meanwhile a carry so refused counts as on its way, so its session
+is told no other. Only the node says `standsUntil`, and only of
+such an asking: said in a steer by anyone else it is dropped.
+A `stands` of 0 is refused, ``MACHINE lets an order stand a second
+at least, and 0 is fewer: ask with `--stands 1` or more``, and one
+past 3600, ``MACHINE lets an order stand an hour at most, and N
+seconds is more: ask with `--stands 3600` or fewer``, with no
+session told. A node from before this drops `stands`, and the
+order it tells is spent by a refusal.
+The orders that stand are held in memory: a node started again
+waits on no carry an earlier run told, as of any carry
+(RETRIES.md).
+
+Said with `withdrawn` true, `"CarryAsked"` carries nothing: the
+program takes back the order it asked of `quest` to `to`. It is
+said with an empty `why`, believed as a carry is and judged by
+nothing else. Each session of the quest running here, busy or idle,
+is told `{"act": "ordered-carry-withdrawn", "to": TO, "by":
+"node@MACHINE", "from": "node@MACHINE"}`, a steer put after the
+order's that wakes no session: one parked or ended keeps no order
+and is told nothing. A refusal of the order is then waited out no
+longer, so a carry whose session refused ends as refused, and one
+whose session left goes on. The node answers `{"Carried": {"step":
+"withdrawn", "state": "done", "machine": TO, "sessions": [ADDRESS,
+...]}}`, `sessions` empty where none of the quest runs here, and
+its log says `the carry of QUEST to TO that UNIT on FROM asked is
+taken back`, which sessions were told and how many orders of it
+stood here. Where a session's inbox refuses the steer
+the answer is an error that counts those told by then and ends `ask
+the taking back again`. Said with `stands` too it is refused, since
+an order stands or is taken back. A node from before this drops
+`withdrawn` and refuses the asking as a carry with a blank `why`,
+with no session told, which is why it is said with an empty `why`.
 
 `"Unbegun"` asks whether the arrival of `session`, which a carry of
 the machine `from` asked of this one, began no session here. The
