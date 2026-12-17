@@ -8,7 +8,7 @@ use std::ffi::OsString;
 use std::fs;
 
 use super::tests::{BOTH, Cut, far, main_on, text};
-use super::{Checked, Merge, RAN_WITH, here, over};
+use super::{Checked, Merge, RAN_WITH, here, linted_here, over};
 use crate::state::short;
 use crate::tests::git_in;
 
@@ -74,6 +74,17 @@ fn a_merge_whose_tree_clippy_refuses_is_owed_and_says_the_lints_own_lines() {
             )),
         "what a merge clippy refuses owes didn't say each term, the tree, the lint's own \
          lines and what mends it: {owed}"
+    );
+}
+
+#[test]
+fn the_lint_is_run_here_for_a_named_run_that_stands_and_for_no_other() {
+    let asked = [(true, true), (true, false), (false, true), (false, false)];
+    assert_eq!(
+        asked.map(|(named, stands)| linted_here(named, stands)),
+        [true, false, false, false],
+        "the fourth term is run for a head that names no run or whose run doesn't stand, \
+         or isn't for a named run that does"
     );
 }
 
