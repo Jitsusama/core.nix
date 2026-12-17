@@ -686,6 +686,48 @@ mod tests {
         }
     }
 
+    /// The wait for another session is its own. A yes pressed on a
+    /// row still shown while its session, back in reach, stood heard
+    /// without the gate is to a gate that session raises no more,
+    /// and no session began: the time that row is shown from is no
+    /// wait of the yes, which goes at once saying its session is
+    /// heard again, or asks something else, as it did. Read as the
+    /// wait, it held the yes to the end of the row's thirty seconds
+    /// and said another session began (MJ1XJC, 2026-12-17).
+    #[test]
+    fn a_yes_pressed_on_a_row_its_session_stood_back_from_waits_on_no_other_session() {
+        let pressed = || {
+            let mut gate = asks("SKIFF", AT, "aa");
+            gate["wants"] = json!("approval");
+            let mut kept = Kept::default();
+            let _ = served(&mut kept, std::slice::from_ref(&gate), Heard::Held, NOON);
+            kept.said_by("SKIFF", &["session:a".to_owned()]);
+            kept.beyond(&["SKIFF".to_owned()]);
+            let _ = served(&mut kept, &[], Heard::Unheard, NOON + 1_000);
+            let _ = served(&mut kept, &[], Heard::Without, NOON + 60_000);
+            let yes = json!({"want": format!("approval@{AT}"), "value": "yes"});
+            assert!(
+                kept.answered("SKIFF", &yes, NOON + 70_000),
+                "his yes to the row shown still wasn't kept"
+            );
+            kept.begun(&under_skiff(&["session:a"]), NOON + 71_000);
+            kept
+        };
+        let quiet = pressed().heard(&[], |_| Heard::Without, NOON + 71_000);
+        let other = asks("SKIFF", "2026-12-15T12:30:00.000Z", "bb");
+        let asking = pressed().heard(std::slice::from_ref(&other), |_| Heard::Held, NOON + 71_000);
+        let says = |lines: &[String], how: &str| lines.len() == 1 && lines[0].contains(how);
+        assert!(
+            says(
+                &quiet,
+                "its session is heard again and raises that gate no more"
+            ) && says(&asking, "its session asks something else now"),
+            "his yes didn't go at once, saying what its session does, where no other \
+             session began: heard without the gate {quiet:?}; asking something else \
+             {asking:?}"
+        );
+    }
+
     /// No yes is taken on like words. The session begun under the
     /// address takes it only where it raises the gate under the id
     /// and the raising his row showed, as a guard's held row raised
