@@ -40,6 +40,7 @@ use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 
 use crate::ready::{harness, writers};
+use crate::state::short;
 use crate::{git_at, said_at};
 
 /// The harness's folder.
@@ -91,7 +92,7 @@ fn moves(repo: &Path, of: &Head, folder: &str) -> Result<bool, String> {
     match ran.ok().and_then(|ran| ran.code()) {
         Some(0) => Ok(false),
         Some(1) => Ok(true),
-        _ => Err(String::new()),
+        _ => Err(format!("git didn't say whether it moves {folder}/")),
     }
 }
 
@@ -112,28 +113,41 @@ fn newest_held(repo: &Path, main: &str, commit: &str) -> Option<String> {
     .ok()
 }
 
-/// Whether `name` is a commit's whole name, as a gate's log writes one.
-fn whole(name: &str) -> bool {
-    name.len() == 40 && name.bytes().all(|letter| letter.is_ascii_hexdigit())
+/// Why the folder `word` names says no main the gate of a head was
+/// joined on, `why` being what is wrong with what it holds.
+fn unsaid(word: &str, why: &str) -> String {
+    format!("the folder {word} names doesn't say it: {why}")
 }
 
-/// The base the log of the own pass of `of` names in `folder`, where
-/// it is one of main's first parents in the repository at `repo`, as
-/// it is read today: a stand-in that says nothing of why not.
-fn base_in(repo: &Path, (_, folder): (&str, &Path), of: &Head) -> Result<String, String> {
+/// The base the log of the own pass of `of` names in `folder`, the
+/// folder `word` names, where git gives the same for the head in the
+/// repository at `repo`: the newest of main's first parents it holds.
+/// Why not, where the log is no pass of the head's or names another.
+fn base_in(repo: &Path, (word, folder): (&str, &Path), of: &Head) -> Result<String, String> {
     let left = writers::left_in(folder, of.commit);
-    let (_, base) = writers::own_run(of.commit, &left).map_err(|_| String::new())?;
-    let held = whole(base) && newest_held(repo, of.main, base).as_deref() == Some(base);
-    held.then(|| base.to_owned()).ok_or_else(String::new)
+    let (_, base) = writers::own_run(of.commit, &left).map_err(|why| unsaid(word, &why))?;
+    match newest_held(repo, of.main, of.commit) {
+        Some(held) if held == base => Ok(held),
+        Some(held) => Err(unsaid(
+            word,
+            &format!(
+                "its log names the base {}, and the newest of origin's main's first \
+                 parents this head holds is {}",
+                crate::ready::plainly(short(base)),
+                short(&held)
+            ),
+        )),
+        None => Err("git named no first parent of origin's main that this head holds".to_owned()),
+    }
 }
 
 /// The folder `word` names in `named`, for a head that moves `moved`:
 /// why not where it names none.
-fn folder(named: Named, word: &str, _moved: &str) -> Result<PathBuf, String> {
+fn folder(named: Named, word: &str, moved: &str) -> Result<PathBuf, String> {
     named(word)
         .filter(|folder| !folder.is_empty())
         .map(PathBuf::from)
-        .ok_or_else(String::new)
+        .ok_or_else(|| format!("it moves {moved}/, and {word} names no folder its gate left"))
 }
 
 /// The mains the gates of `of` were joined on, in the repository at
@@ -144,8 +158,8 @@ pub(super) fn mains(repo: &Path, of: &Head, named: Named) -> Result<Vec<String>,
     if moves(repo, of, HARNESS)? {
         let word = harness::FOLDER;
         let folder = folder(named, word, HARNESS)?;
-        let joined =
-            harness::join::left_in(repo, &folder, of.commit, of.main).map_err(|_| String::new())?;
+        let joined = harness::join::left_in(repo, &folder, of.commit, of.main)
+            .map_err(|why| unsaid(word, &why))?;
         mains.push(match joined {
             Some(join) => join.main,
             None => base_in(repo, (word, &folder), of)?,
@@ -159,7 +173,14 @@ pub(super) fn mains(repo: &Path, of: &Head, named: Named) -> Result<Vec<String>,
         }
     }
     if mains.is_empty() {
-        mains.push(newest_held(repo, of.main, of.pass).ok_or_else(String::new)?);
+        let held = newest_held(repo, of.main, of.pass).ok_or_else(|| {
+            format!(
+                "git named no first parent of origin's main that {}, where its changed \
+                 checks passed, holds",
+                short(of.pass)
+            )
+        })?;
+        mains.push(held);
     }
     Ok(mains)
 }

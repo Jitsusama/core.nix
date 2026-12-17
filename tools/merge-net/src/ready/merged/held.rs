@@ -46,6 +46,7 @@ use std::collections::BTreeMap;
 use std::path::Path;
 
 use crate::SYSTEM;
+use crate::state::short;
 
 mod fits;
 mod joined;
@@ -228,8 +229,7 @@ pub(super) fn roomed(refused: String, mains: &dyn Fn() -> Option<String>) -> Str
 /// standing at its figure (`held/fits.rs`).
 fn believed(said: &str, well: bool, first: bool) -> bool {
     let counted = said.lines().any(|line| count(line).is_some());
-    // As it is believed today, a stand-in: a first build however it ends.
-    counted && (well || first)
+    counted && (well || (first && fits::ended_over(said)))
 }
 
 /// What the check of held counts said at `main`, a commit of the
@@ -246,15 +246,31 @@ fn believed(said: &str, well: bool, first: bool) -> bool {
 pub(super) fn logged(top: &str, main: &str) -> Option<String> {
     let of = format!("git+file://{top}?rev={main}#checks.{SYSTEM}.{CHECK}");
     let of = of.as_str();
-    let asks: [(&[&str], bool); 3] = [
-        (&["log", of], false),
-        (&["build", "--no-link", "--rebuild", "-L", of], false),
-        (&["build", "--no-link", "-L", of], true),
+    let asks: [(&[&str], u64, bool); 3] = [
+        (&["log", of], LOG_WITHIN, false),
+        (
+            &["build", "--no-link", "--rebuild", "-L", of],
+            LOG_WITHIN,
+            false,
+        ),
+        (&["build", "--no-link", "-L", of], super::within(1), true),
     ];
-    // As it is asked today, a stand-in: each ask within the same time,
-    // and nothing said of the first build.
-    asks.iter().find_map(|(asked, first)| {
-        let ran = super::bounded(LOG_WITHIN).args(*asked).output().ok()?;
+    asks.iter().find_map(|(asked, within, first)| {
+        if *first {
+            eprintln!(
+                "merge-net: building {CHECK} alone at {}, here, for the first time, to \
+                 read what it counted there",
+                short(main)
+            );
+        }
+        let ran = super::bounded(*within).args(*asked).output().ok()?;
+        let stopped = ran
+            .status
+            .code()
+            .is_some_and(|code| super::STOPPED.contains(&code));
+        if *first && stopped {
+            eprintln!("merge-net: that build was stopped, not done within {within} seconds");
+        }
         let said = [ran.stdout, ran.stderr].concat();
         let said = String::from_utf8_lossy(&said).into_owned();
         believed(&said, ran.status.success(), *first).then_some(said)
