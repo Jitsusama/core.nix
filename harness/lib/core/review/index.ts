@@ -233,6 +233,7 @@ export type {
 	Check,
 	CheckState,
 	ChecksRollup,
+	CommitStatus,
 	RerunOutcome,
 } from "./checks.ts";
 export type {
