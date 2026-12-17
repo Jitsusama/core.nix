@@ -314,12 +314,6 @@ impl Notifications {
     fn close_notification(&self, id: u32) {
         self.heard.lock().unwrap().push(Heard::Close(id));
     }
-
-    /// Asked by a case alone: its answer comes after all the server
-    /// said before it.
-    fn get_capabilities(&self) -> Vec<String> {
-        Vec::new()
-    }
 }
 
 const NOTIFICATIONS: &str = "org.freedesktop.Notifications";
@@ -349,18 +343,18 @@ const LAPSED: u32 = 1;
 const PUT_AWAY: u32 = 2;
 
 /// Has `server` say each of the notices `ids` closed for `why`, and
-/// asks it a question over `client`: answered after them, it returns
-/// once the client's end has read them all, so a case waits on no
-/// clock. Its end reads no further than it queues, so a question past
-/// that goes unanswered.
+/// pings it over `client`, as any D-Bus peer may be: answered after
+/// them, it returns once the client's end has read them all, so a case
+/// waits on no clock. Its end reads no further than it queues, so a
+/// ping past that goes unanswered.
 fn closed(server: &Connection, client: &Connection, ids: impl IntoIterator<Item = u32>, why: u32) {
     said_closed(server, ids, why);
     client
         .call_method(
             Some(NOTIFICATIONS),
             AT,
-            Some(NOTIFICATIONS),
-            "GetCapabilities",
+            Some("org.freedesktop.DBus.Peer"),
+            "Ping",
             &(),
         )
         .expect("the server's answer not read behind the closes it said");
