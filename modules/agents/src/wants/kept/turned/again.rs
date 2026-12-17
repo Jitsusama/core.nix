@@ -87,7 +87,7 @@ mod tests {
     use serde_json::{Value, json};
 
     use super::super::super::tests::{AT, NOON, served, started_again};
-    use super::super::super::{Gave, Heard, Kept};
+    use super::super::super::{GIVEN_AGAIN_MS, Gave, Heard, Kept};
     use super::super::tests::{LET_GO, WHY, handed_once, making, making_as, went};
     use crate::receipts;
 
@@ -101,6 +101,12 @@ mod tests {
              of why"
         )
     }
+
+    /// The journal's line of an answer let go as turned back that
+    /// its session took after all.
+    const AFTER_ALL: &str = "agents: the person's answer let go for SKIFF as turned back was taken \
+                             by its session after all, and what it asks still says it was \
+                             turned back";
 
     /// The talk his answer kept for SKIFF was first handed under.
     fn first() -> String {
@@ -200,6 +206,93 @@ mod tests {
             ((Vec::new(), Vec::new()), &Value::Null, &Value::Null),
             "the later handing taken by the node and by its session, as (what is served \
              and said, the mark in the file, when the file says an answer was let go)"
+        );
+    }
+
+    /// An answer let go as turned back whose session then says it
+    /// took a later handing reached it after all, while his row says
+    /// it was turned back, and nothing told the count so (DM2UB0,
+    /// 2026-12-17). The journal says it, once.
+    #[test]
+    fn an_answer_let_go_as_turned_back_and_taken_after_all_is_said_once() {
+        let (mut kept, asked, _) = flying();
+        let _ = kept.given("SKIFF", &Gave::Took);
+        let failed = went(&first(), "failed", WHY);
+        let _ = making_as(&mut kept, &[], &[failed.clone()], Heard::Unheard, NOON + 8);
+        let both = [failed, went(&receipts::minted(NOON + 5), "delivered", "")];
+        let (rows, lines) = making(&mut kept, &asked, &both, NOON + 9);
+        let again = making(&mut kept, &asked, &both, NOON + 10).1;
+        assert_eq!(
+            (says(&rows), lines, again),
+            (
+                (1, Value::Null, json!("turned"), Value::Null),
+                vec![AFTER_ALL.to_owned()],
+                Vec::new()
+            ),
+            "a later handing receipted taken once its answer was let go as turned back, \
+             as (what is served, the journal's lines, its lines a making on)"
+        );
+    }
+
+    /// Only the answer that was let go is said so: one he gave
+    /// after it, steered at once and taken, is another answer.
+    #[test]
+    fn a_new_answer_taken_is_not_said_as_the_one_let_go_taken_after_all() {
+        let (mut kept, asked) = handed_once();
+        let failed = went(&first(), "failed", WHY);
+        let _ = making(&mut kept, &asked, &[failed.clone()], NOON + 4);
+        let new = "answer-1797336000009-2";
+        kept.took("SKIFF", &format!("question@{AT}"), Some(new));
+        let both = [failed, went(new, "delivered", "")];
+        assert_eq!(
+            making(&mut kept, &asked, &both, NOON + 6).1,
+            Vec::<String>::new(),
+            "a new answer of his receipted taken, as the journal's lines"
+        );
+    }
+
+    /// A handing the node goes silent of ends the keep, and no word
+    /// of the node's ever ties its talk to the ask: what its session
+    /// says of it would be read by nothing. It is tied at that
+    /// ending, so taken is said as taken after all, and turned back
+    /// counts once more on the mark.
+    #[test]
+    fn a_handing_the_node_went_silent_of_is_read_once_its_session_says_how_it_went() {
+        let quiet = NOON + 5 + GIVEN_AGAIN_MS;
+        let failed = went(&first(), "failed", WHY);
+        let second = receipts::minted(NOON + 5);
+        let (mut kept, asked, _) = flying();
+        let (rows, lines) = making(&mut kept, &asked, &[failed.clone()], quiet);
+        assert_eq!(
+            (says(&rows), lines, kept.to_give(quiet).len()),
+            (
+                (1, Value::Null, json!("turned"), json!(1)),
+                vec![LET_GO.to_owned()],
+                0
+            ),
+            "the node silent of a handing for its time, as (what is served, the journal's \
+             lines, answers handed the node)"
+        );
+        let took = [failed.clone(), went(&second, "delivered", "")];
+        assert_eq!(
+            making(&mut kept, &asked, &took, quiet + 1).1,
+            vec![AFTER_ALL.to_owned()],
+            "that handing receipted taken, as the journal's lines"
+        );
+        let (mut kept, asked, _) = flying();
+        let _ = making(&mut kept, &asked, &[failed.clone()], quiet);
+        let back = [failed, went(&second, "failed", WHY)];
+        let (rows, lines) = making(&mut kept, &asked, &back, quiet + 1);
+        assert_eq!(
+            (says(&rows), lines),
+            (
+                (1, Value::Null, json!("turned"), json!(2)),
+                vec![format!(
+                    "agents: SKIFF's question at {AT} had the person's answer turned back \
+                     again, 2 times: 18 letters of why"
+                )]
+            ),
+            "that handing receipted turned back, as (what is served, the journal's lines)"
         );
     }
 

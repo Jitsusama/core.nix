@@ -91,6 +91,7 @@ mod seen;
 mod turned;
 mod unborne;
 mod unreached;
+mod untaken;
 
 pub use ended::Listed;
 pub use let_go::listed_near;
@@ -1687,10 +1688,7 @@ impl Kept {
         if std::mem::replace(&mut one.missed, true) {
             return None;
         }
-        Some(format!(
-            "agents: couldn't hand the node the person's answer kept for {address}, so it \
-             is handed again a minute on, or once its session reads in reach: {why}"
-        ))
+        Some(untaken::answer(&address, why))
     }
 
     /// Takes how handing the node his answer as words went, for the
@@ -1714,10 +1712,7 @@ impl Kept {
                 if std::mem::replace(&mut one.missed, true) {
                     return None;
                 }
-                return Some(format!(
-                    "agents: couldn't hand the node his answer kept for {address} as words, \
-                     so it is handed again in a minute: {why}"
-                ));
+                return Some(untaken::words(&address, why));
             }
             Gave::Took => None,
             Gave::Refused(why) => Some(why),
@@ -1741,12 +1736,7 @@ impl Kept {
                      words, {after} s after he gave it: it is heard and asks that no more"
                 )
             },
-            |why| {
-                format!(
-                    "agents: his answer kept for {address} wasn't given as words and is let \
-                     go: {why}{bore}"
-                )
-            },
+            |why| untaken::words_let_go(&address, why, &bore),
         ))
     }
 
@@ -3606,7 +3596,7 @@ mod tests {
 
     /// SKIFF's question, said in a line, kept, its session gone unheard
     /// and his yes to it kept two milliseconds past noon.
-    fn answered_in_a_line() -> Kept {
+    pub(super) fn answered_in_a_line() -> Kept {
         answered_asking("Ship the fix?")
     }
 
@@ -3626,7 +3616,7 @@ mod tests {
     }
 
     /// The words handed the node at `now_ms`, none where none is.
-    fn words(kept: &Kept, now_ms: i64) -> Option<String> {
+    pub(super) fn words(kept: &Kept, now_ms: i64) -> Option<String> {
         let give = kept.to_give(now_ms);
         let ask = &give.first()?.ask;
         assert_eq!(
