@@ -36,8 +36,8 @@ import { zonedTimeOf } from "./zoned-time.ts";
 /** The most to-dos a presence says: those ready first, where more wait. */
 const MOST_TO_DOS_SAID = 16;
 
-/** The most entries read of a presence's to-dos, before any is weighed. */
-const MOST_TO_DOS_READ = MOST_TO_DOS_SAID * 4;
+/** How many entries are read for each to-do said, before any is weighed. */
+const READ_FOR_EACH_SAID = 4;
 
 /** The most steps of an item, and the most characters of a name. */
 const MOST_STEPS = 8;
@@ -178,11 +178,11 @@ function saidToDo(one: {
 }
 
 /**
- * The first `MOST_TO_DOS_SAID` of `toDos`, those ready before the
- * rest and otherwise as they came, one for each quest and id: the
- * first that says it.
+ * The first `most` of `toDos`, those ready before the rest and
+ * otherwise as they came, one for each quest and id: the first that
+ * says it.
  */
-function inOrder(toDos: readonly SaidToDo[]): SaidToDo[] {
+function inOrder(toDos: readonly SaidToDo[], most: number): SaidToDo[] {
 	const keys = new Set<string>();
 	const first = toDos.filter((one) => {
 		const key = `${one.quest}:${one.id}`;
@@ -192,15 +192,20 @@ function inOrder(toDos: readonly SaidToDo[]): SaidToDo[] {
 	});
 	return [...first]
 		.sort((one, other) => Number(other.ready) - Number(one.ready))
-		.slice(0, MOST_TO_DOS_SAID);
+		.slice(0, most);
 }
 
 /**
  * The to-dos a presence says for `items`, a session's own as its
  * quest's file keeps them. A file is whatever was written to it, so
- * an item out of shape is left out rather than failing the rest.
+ * an item out of shape is left out rather than failing the rest. A
+ * carry, which names every one its session owns, gives its own
+ * `most`.
  */
-export function toDosToSay(items: readonly WaitingItem[]): SaidToDo[] {
+export function toDosToSay(
+	items: readonly WaitingItem[],
+	most = MOST_TO_DOS_SAID,
+): SaidToDo[] {
 	const said = items.flatMap((item) => {
 		if (!isRecord(item)) return [];
 		const one = saidToDo({
@@ -218,7 +223,7 @@ export function toDosToSay(items: readonly WaitingItem[]): SaidToDo[] {
 		});
 		return one === undefined ? [] : [one];
 	});
-	return inOrder(said);
+	return inOrder(said, most);
 }
 
 /**
@@ -237,15 +242,19 @@ export function toDosNow(
 
 /**
  * The to-dos a presence read from disk says, each held to its shape:
- * of its first `MOST_TO_DOS_READ` entries, so a presence that lists
- * more costs its reader no more.
+ * of four entries for each it may say, so a presence that lists
+ * more costs its reader no more. A done file is read to its carry's
+ * own `most`.
  */
-export function toDosSaid(value: unknown): { toDos?: readonly SaidToDo[] } {
+export function toDosSaid(
+	value: unknown,
+	most = MOST_TO_DOS_SAID,
+): { toDos?: readonly SaidToDo[] } {
 	if (!Array.isArray(value)) return {};
-	const read = value.slice(0, MOST_TO_DOS_READ);
+	const read = value.slice(0, most * READ_FOR_EACH_SAID);
 	const said = read.filter(isRecord).flatMap((one) => {
 		const toDo = saidToDo(one);
 		return toDo === undefined ? [] : [toDo];
 	});
-	return said.length > 0 ? { toDos: inOrder(said) } : {};
+	return said.length > 0 ? { toDos: inOrder(said, most) } : {};
 }

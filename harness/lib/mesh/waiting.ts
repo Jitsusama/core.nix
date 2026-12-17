@@ -37,6 +37,7 @@
 import {
 	lstatSync,
 	mkdirSync,
+	readdirSync,
 	readFileSync,
 	renameSync,
 	rmSync,
@@ -480,6 +481,32 @@ export async function everyWaitingOff(folder: string): Promise<QuestWaiting[]> {
 			}),
 	);
 	return read.filter((one) => one !== undefined);
+}
+
+/**
+ * Every quest's file in `folder`, as {@link everyWaitingOff} reads
+ * them, read at once: a carry names what its session owns under
+ * every hypha before it leaves. A folder that can't be listed reads
+ * as holding none, as a file that can't be read does.
+ */
+export function everyWaiting(folder: string): QuestWaiting[] {
+	let names: string[];
+	try {
+		names = readdirSync(folder);
+	} catch {
+		return [];
+	}
+	return names
+		.filter((name) => name.endsWith(".json") && !name.startsWith("."))
+		.flatMap((name) => {
+			try {
+				const text = readFileSync(join(folder, name), "utf8");
+				const quest = questOf(text);
+				return quest ? [{ quest, items: itemsOf(text) }] : [];
+			} catch {
+				return [];
+			}
+		});
 }
 
 /** The quest a file's text names, if it names one. */

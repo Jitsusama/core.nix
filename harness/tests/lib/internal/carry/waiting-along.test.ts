@@ -14,6 +14,7 @@ import {
 	checksStaying,
 	keepArrivedWaiting,
 	waitingAlong,
+	waitingStays,
 } from "../../../../lib/internal/carry/waiting-along.ts";
 import { questAddress, sessionAddress } from "../../../../lib/mesh/address.ts";
 import {
@@ -191,6 +192,29 @@ describe("what a session is told before it leaves of what it has waiting", () =>
 
 		expect(checksStaying(waitingAlong(SESSION, QUEST, dir))).toBeUndefined();
 		expect(checksStaying(undefined)).toBeUndefined();
+		expect(waitingStays(SESSION, QUEST, dir)).toBeUndefined();
+	});
+
+	it("names those of every hypha it owns one under", () => {
+		const dir = keeping([
+			item("by-person"),
+			item("elsewhere", { quest: OTHER, doneWhen: { check: "true" } }),
+		]);
+
+		expect(waitingStays(SESSION, QUEST, dir)).toMatch(
+			/how one item is known done or ready does not.*: elsewhere\.$/,
+		);
+	});
+
+	// A carry names a bounded count, and what is past it stood on the
+	// machine left with nothing saying so.
+	it("says how many go with no carry, past the most one names", () => {
+		const dir = keeping(Array.from({ length: 130 }, (_, n) => item(`n${n}`)));
+
+		expect(waitingAlong(SESSION, QUEST, dir)).toHaveLength(128);
+		expect(waitingStays(SESSION, QUEST, dir)).toBe(
+			"Of the 130 items this session has waiting on its person, 2 go with no carry, which names 128 at most and none that reads as no to-do: they stay on this machine under a session ended here. Settle what is done with mesh_wait before leaving, or say each again where this session lands.",
+		);
 	});
 });
 
@@ -351,7 +375,7 @@ describe("a carried session's waiting items, where it lands", () => {
 		expect(kept[0]?.title).not.toMatch(/[\n\u202e]/);
 		expect(kept[0]?.why).not.toMatch(/\n/);
 		expect(left).toEqual([
-			`Of the 3 its done file says session ${SESSION} has waiting on its person, 1 is kept on kestrel. 2 read as no item of the hypha it arrived for. An item neither kept nor standing there is said by no session on kestrel and stands on the machine it left until its session says it again with mesh_wait.`,
+			`Of the 3 its done file says session ${SESSION} has waiting on its person, 1 is kept on kestrel. 2 read as no item of a hypha, or lie past the 128 an arrival keeps. An item neither kept nor standing there is said by no session on kestrel and stands on the machine it left until its session says it again with mesh_wait.`,
 		]);
 	});
 
@@ -483,7 +507,7 @@ describe("a carried session's waiting items, where it lands", () => {
 			["same", "As it stood there", SESSION],
 		]);
 		expect(left).toEqual([
-			`Of the 3 its done file says session ${SESSION} has waiting on its person, 1 is kept on kestrel. 2 stood there already, said as late or by another running session, and stand as before.`,
+			`Of the 3 its done file says session ${SESSION} has waiting on its person, 1 is kept on kestrel. 2 stood there already, said as late or held by another session, and stand as before.`,
 		]);
 	});
 
