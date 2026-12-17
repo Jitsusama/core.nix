@@ -34,12 +34,14 @@ fn crossing_to(machine: &str) -> Run {
     let act = Act {
         name: ACT.to_owned(),
         on: machine.to_owned(),
+        with: None,
     };
     let mut run = act.run();
     run.by = Some(By::Agent(Kind::Strict));
     run.act = Some(Box::new(Acting {
         name: ACT.to_owned(),
         asker: Some("4UHC5Q".to_owned()),
+        with: None,
     }));
     run
 }
