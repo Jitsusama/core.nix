@@ -1142,9 +1142,10 @@ machine's own word for a session it carries there, kept as
 stands until the quest is taken
 back from that machine (`mycelium unshare --from`). Of a marked quest
 it takes the files under the sending end's folder of the handover and
-nothing else, whatever that end says: no file of the record, no other
-scratch, no clone, no word that the quest ended, and no deletion, so
-a handover swept away where it was left stays where it was taken. It
+nothing else, whatever that end says: no file of the record but of a
+quest it holds on that end's own word (below), no other scratch, no
+clone, no word that the quest ended, and no deletion, so a handover
+swept away where it was left stays where it was taken. It
 says back what it then holds of those files, which the sending end
 keeps apart as it keeps a worker's word, so a carry waiting for its
 handover to reach that machine reads it there, and no deletion waits
@@ -1467,10 +1468,38 @@ from a worker beside it it doesn't say on to its maker until the
 maker says the same text, so the maker never takes it for that
 worker's own writing and lays it beside its own copy. Known wrong:
 two workers that different machines made hear no `writes` of each
-other and share by their makers still; a README, and a file whose
-name says it holds a secret, cross by the maker alone; and a file
-one worker wrote and the worker beside it then changed, with their
-maker silent, comes home as written apart.
+other and share by their makers still; a README, past the first
+copy below, and a file whose name says it holds a secret, cross by
+the maker alone; and a file one worker wrote and the worker beside
+it then changed, with their maker silent, comes home as written
+apart.
+
+A session a worker carries to a worker beside it on its own word
+(A Link) brings the quest's record with it by neither of those
+words, while the machine that made the two has said nothing of
+them. The worker left says the record to a worker it gave the quest
+to write, as the share step of a carry there does, where its maker
+said nothing of that worker and the quest. The worker landed on
+takes it from the worker whose own word it holds the quest on
+(`siblings/<machine>/<quest>/on-its-word`, above) and from no
+other, so a third worker's say of that quest is taken by nobody.
+What crosses is what crosses by the maker's words, held back from
+the maker the same way, and the quest's README besides, as a first
+copy and no more: asked for only while the worker landed on holds
+no README of the quest, taken only where it is text that says what
+a look reads of one, and never written over one that stands. One
+not taken is said in the log each time it is sent: `MACHINE, a
+worker beside this one, sent a README of QUEST that is no text or
+says nothing a look reads, so it isn't taken: this machine holds
+none, and that hypha's other files cross as ever`. Taking the quest
+back on either worker (`mycelium unshare --from`) ends it there,
+and once the maker says the worker landed on was given the quest
+the worker left says the record by that word, as above. Known
+wrong: what either worker writes in the README after that first
+copy reaches the other by no road, and what the worker landed on
+writes of the quest reaches the machine that made the two by none
+(A Link); an attachment past a worker's sizes stays where it was
+written.
 
 Any end that dials in can say `releases` in its hello, so a machine
 keeps as the one that made it the first that does over a link a
