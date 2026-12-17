@@ -39,6 +39,8 @@ mod names_hyphae;
 mod refused;
 pub mod takes;
 #[cfg(test)]
+mod takes_input;
+#[cfg(test)]
 mod takes_word;
 mod unread;
 

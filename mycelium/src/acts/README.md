@@ -32,6 +32,11 @@ What `../acts.rs` keeps apart from itself:
   one that takes one, any other word, and every asker of a row that
   names no host. Its cases are in `takes_word.rs` and with the
   node's.
+- `takes_input.rs`: the cases of a row that says the most input its
+  act is fed: read as an act where it names a whole number of bytes
+  a run may be fed, alone or beside the hosts of its word, and run
+  for no ask, its asker told what mends it, where it names anything
+  else.
 - `takes_word.rs`: the cases of a row that says its act takes a
   word: read as an act where it names hosts, and run for no ask, its
   asker told what mends it, where it names none or what is no host's
