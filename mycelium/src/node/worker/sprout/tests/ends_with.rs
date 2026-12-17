@@ -19,7 +19,7 @@ use crate::node::Shared;
 use crate::node::tests::{LetGo, holds_for_real};
 
 /// When the starts below were asked, in milliseconds since the epoch.
-const AT: i64 = 1_795_000_000_000;
+pub(super) const AT: i64 = 1_795_000_000_000;
 
 /// Holds `id` in `machine`: a record whose holder runs, begun at `since`,
 /// and a file where its socket would be, so an end of it signals
