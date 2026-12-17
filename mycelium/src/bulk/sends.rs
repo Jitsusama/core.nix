@@ -1,0 +1,251 @@
+//! The sends a node has in hand: each session's parts it was asked
+//! to send a machine, begun once and carried on apart from whoever
+//! asked, with how each part fares kept for the asks that follow.
+//!
+//! A carry asks its machine's node to send a session's parts and
+//! then asks, again and again, how they fared: the node, not the
+//! carry, holds the ways out and the turn each dial waits. So a send
+//! is taken at once and answered with its parts as they stand, each
+//! sent nought, and goes on by itself ([`resumed::sent`]). One stream
+//! at a time goes to a machine: a second session's send to the same
+//! machine waits behind the first, taken all the same, in the order
+//! the two were asked. A send asked again while it is in hand, or
+//! once every part of it landed, starts nothing and is answered as
+//! it stands; one that was given up is begun again, and goes on from
+//! what the landing end holds staged.
+//!
+//! A send is taken only for a session whose carry is marked as going
+//! to the machine ([`going::goes_to`]), and is counted among what the
+//! node's machine holds from then until it is over
+//! ([`crate::hold::in_hand`]), so no link with a machine that still
+//! sends is let rest, and none is stopped, for holding nothing.
+
+use std::collections::{BTreeMap, VecDeque};
+use std::path::PathBuf;
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+
+use tokio::sync::oneshot;
+
+use super::ground::{Folder, Ground};
+use super::lines::is_name;
+use super::resumed::{self, Dials};
+use super::sending::{Fared, Faring, Sending};
+use super::{going, unsent};
+use crate::carry::through::short_host;
+use crate::hold::in_hand::{self, InHand};
+
+/// The most sends a node has in hand at once, those that wait behind
+/// another among them.
+pub const IN_HAND_MOST: usize = 64;
+
+/// How many sends that are over a node still answers for: past it
+/// the one that ended first is forgotten, and asked after as one
+/// never asked.
+pub const OVER_KEPT: usize = 256;
+
+/// A session's parts and the machine they go to.
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
+pub struct Of {
+    /// The quest the session works on, by its id.
+    pub quest: String,
+    /// The session, by its id.
+    pub session: String,
+    /// The machine its parts go to.
+    pub to: String,
+}
+
+/// The sends a node has in hand, and those over it still answers
+/// for.
+#[derive(Debug, Default)]
+pub struct Sends(Mutex<Kept>);
+
+/// Every send taken and not forgotten, and the order they go in.
+#[derive(Debug, Default)]
+struct Kept {
+    sends: BTreeMap<Of, Begun>,
+    /// The sends that are over, the one that ended first in front.
+    over: VecDeque<Of>,
+    /// By machine, what ends as the last send asked to it does, and
+    /// that send's number.
+    last_to: BTreeMap<String, (u64, oneshot::Receiver<()>)>,
+    /// How many sends were begun, which numbers the next.
+    asked: u64,
+}
+
+/// One send taken: how its parts fare, and whether it is over.
+#[derive(Debug)]
+struct Begun {
+    faring: Faring,
+    over: bool,
+}
+
+impl Kept {
+    /// How the parts of `of` fare, where its send is in hand or
+    /// every part of it landed: one a new ask starts nothing for.
+    fn stands(&self, of: &Of) -> Option<Vec<Fared>> {
+        let send = self.sends.get(of)?;
+        let fared = send.faring.now();
+        (!send.over || fared.iter().all(|part| part.landed.is_some())).then_some(fared)
+    }
+
+    /// Notes that the send of `of` is over, forgetting the one that
+    /// ended first where more than [`OVER_KEPT`] are.
+    fn over(&mut self, of: &Of) {
+        if let Some(send) = self.sends.get_mut(of) {
+            send.over = true;
+            self.over.push_back(of.clone());
+        }
+        while self.over.len() > OVER_KEPT {
+            if let Some(first) = self.over.pop_front() {
+                self.sends.remove(&first);
+            }
+        }
+    }
+}
+
+impl Sends {
+    fn kept(&self) -> MutexGuard<'_, Kept> {
+        self.0.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// How each part of `of` fares, in its done file's order: none
+    /// where no send of it was asked since the node started, or it
+    /// ended longer ago than [`OVER_KEPT`] sends.
+    #[must_use]
+    pub fn fared(&self, of: &Of) -> Option<Vec<Fared>> {
+        Some(self.kept().sends.get(of)?.faring.now())
+    }
+
+    /// How many sends are in hand.
+    #[must_use]
+    pub fn in_hand(&self) -> usize {
+        self.kept().sends.values().filter(|send| !send.over).count()
+    }
+
+    /// Takes the send of `of` from the machine `ground` says this is,
+    /// whose holds lie in `held`, over the streams `dials` dials,
+    /// and answers its parts as they stand: begun now, behind any
+    /// send to the same machine asked before it, unless it is in
+    /// hand already or landed whole.
+    ///
+    /// # Errors
+    ///
+    /// The words nothing is sent in: where the ask names no quest,
+    /// session and machine; the session's carry isn't marked as
+    /// going to the machine; this machine holds no done file of its
+    /// own that names its parts; as many sends are in hand as may
+    /// be; or the send can't be counted among what the machine
+    /// holds.
+    pub async fn take<G, D>(
+        self: &Arc<Self>,
+        ground: G,
+        held: PathBuf,
+        of: Of,
+        dials: D,
+    ) -> Result<Vec<Fared>, String>
+    where
+        G: Ground + Send + 'static,
+        D: Dials + Send + Sync + 'static,
+    {
+        let here = short_host(ground.here()).to_owned();
+        if ![&of.quest, &of.session, &of.to]
+            .into_iter()
+            .all(|name| is_name(name))
+        {
+            return Err(unsent::no_send_said(&here));
+        }
+        if let Some(stands) = self.kept().stands(&of) {
+            return Ok(stands);
+        }
+        if self.in_hand() >= IN_HAND_MOST {
+            return Err(unsent::in_hand_most(&here));
+        }
+        // Read off the node's own threads: a done file and its mark.
+        let read = {
+            let (of, here) = (of.clone(), here.clone());
+            tokio::task::spawn_blocking(move || read(&ground, &held, &of, &here))
+        };
+        let (sending, counted) = match read.await {
+            Ok(read) => read?,
+            Err(error) => return Err(unsent::uncounted(&here, &error.to_string())),
+        };
+        Ok(self.begun(of, sending, counted, dials))
+    }
+
+    /// Begins `sending`, the send of `of`, counted as in hand by
+    /// `counted`, unless one of it came to be in hand meanwhile, and
+    /// answers its parts as they stand.
+    fn begun<D>(
+        self: &Arc<Self>,
+        of: Of,
+        mut sending: Sending,
+        counted: InHand,
+        dials: D,
+    ) -> Vec<Fared>
+    where
+        D: Dials + Send + Sync + 'static,
+    {
+        let mut kept = self.kept();
+        if let Some(stands) = kept.stands(&of) {
+            return stands;
+        }
+        let faring = sending.faring();
+        let fared = faring.now();
+        kept.over.retain(|over| *over != of);
+        kept.sends.insert(
+            of.clone(),
+            Begun {
+                faring,
+                over: false,
+            },
+        );
+        kept.asked += 1;
+        let number = kept.asked;
+        let (ends, ended) = oneshot::channel();
+        let before = kept.last_to.insert(of.to.clone(), (number, ended));
+        drop(kept);
+        let sends = Arc::clone(self);
+        tokio::spawn(async move {
+            // Dropped as this ends, however it ends, which begins
+            // the send asked next to the same machine.
+            let _ends = ends;
+            let _counted = counted;
+            if let Some((_, before)) = before {
+                let _ = before.await;
+            }
+            resumed::sent(&mut sending, &dials).await;
+            let mut kept = sends.kept();
+            kept.over(&of);
+            if kept
+                .last_to
+                .get(&of.to)
+                .is_some_and(|(last, _)| *last == number)
+            {
+                kept.last_to.remove(&of.to);
+            }
+        });
+        fared
+    }
+}
+
+/// What the send of `of` from `ground`'s machine, `here`, is read
+/// from on its disk, with the mark that counts it among what is held
+/// in `held`.
+fn read(
+    ground: &impl Ground,
+    held: &std::path::Path,
+    of: &Of,
+    here: &str,
+) -> Result<(Sending, InHand), String> {
+    let going = Folder::at(ground.scratch())
+        .ok()
+        .and_then(|scratch| scratch.within(&of.quest).ok())
+        .is_some_and(|quest| going::goes_to(&quest, here, &of.session, &of.to));
+    if !going {
+        return Err(unsent::not_going(here, &of.session, &of.to));
+    }
+    let sending = Sending::of(ground, &of.to, &of.quest, &of.session)?;
+    let counted =
+        in_hand::laid(held).map_err(|error| unsent::uncounted(here, &error.to_string()))?;
+    Ok((sending, counted))
+}
