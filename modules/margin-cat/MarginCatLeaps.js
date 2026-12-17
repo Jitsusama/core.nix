@@ -157,10 +157,13 @@ function quits(to) {
 
 // Its legs played from where it stands, after watching her go `wait`
 // frames more: up from its seat, each run turned to first where it
-// faces the other way, with a jump over each gap (Follows.jumps), and
-// at the end it's to turn at, turned to face the window; each hop
-// (hop()); and on her top its run after her to the bag's place as on
-// any top (Follows.runs), by where her plan has her as it lands.
+// faces the other way, through a step into its trot (Mail.TURNED),
+// with a jump over each gap (Follows.jumps), and at the end it's to
+// turn at, turned to face the window and straight down into its squat,
+// no stand either side of that turn where it sat there (Joel,
+// 2026-12-16: "natural flow of what it does"); each hop (hop()); and
+// on her top its run after her to the bag's place as on any top
+// (Follows.runs), by where her plan has her as it lands.
 function plays(to, chase, wait) {
     let up = Waits.levels(to);
     let mark = to.steps.length;
@@ -172,14 +175,19 @@ function plays(to, chase, wait) {
     };
     const spent = () => to.steps.slice(begun).reduce((ms, step) => ms + step.ms, 0)
         / chase.tick;
-    const trots = (out, gaps, hurries) => Waits.strides(to, up, out, { gaps, hurries });
-    const faced = way => {
-        if (to.now.puppy.faces !== way) {
-            Rounds.about(to);
+    const trots = (out, gaps, turned) => Waits.strides(to, up, out,
+        { gaps, turned, hurries: { out: 0, back: 0, pace: chase.her.pace } });
+    const faced = (way, on) => {
+        const turns = to.now.puppy.faces !== way;
+        if (turns) {
+            Rounds.about(to, on);
         }
+        return turns;
     };
+    const [first] = chase.legs;
     Waits.hails(to);
-    Waits.rouses(to);
+    Waits.rouses(to, wait === 0 && Boolean(first.turns) && to.now.puppy.faces > 0
+        && to.now.puppy.x >= first.runs - Mail.TURNS);
     Waits.still(to, wait);
     for (const leg of chase.legs) {
         if (leg.hops) {
@@ -200,26 +208,18 @@ function plays(to, chase, wait) {
             mark = to.steps.length;
             return;
         }
-        const hurries = { out: 0, back: 0, pace: chase.her.pace };
+        let turned = false;
         if (leg.turns) {
-            const turned = to.steps.length;
             // Out to the end, less the turn's own step, and about there.
             if (from < leg.runs - Mail.TURNS) {
-                faced(1);
-                trots(leg.runs - Mail.TURNS, [], hurries);
+                trots(leg.runs - Mail.TURNS, [], faced(1, Mail.TURNED.away));
             }
             faced(-1);
-            // Stood a moment facing the window, so its turn is over
-            // before it squats; turned there already as it waited, it
-            // has stood its moment.
-            if (to.steps.length > turned) {
-                Mail.show(to, Mail.HELD.stands, "follows", {});
-            }
         } else if (leg.runs !== from) {
-            faced(leg.runs > from ? 1 : -1);
+            turned = faced(leg.runs > from ? 1 : -1, Mail.TURNED.away);
         }
         if (to.now.puppy.x !== leg.runs) {
-            trots(leg.runs, leg.gaps, hurries);
+            trots(leg.runs, leg.gaps, turned);
         }
     }
 }
