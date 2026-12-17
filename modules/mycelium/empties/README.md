@@ -108,11 +108,15 @@ to end, and its sessions are said left, not asked. A gift whose wait
 was ended from outside, so that it left no answer, is passed over as a
 quest that wasn't given, and the run goes on. The answer of a gift
 waited for is kept, while the run lasts, in a folder of the run's own
-under the login's runtime folder (`$XDG_RUNTIME_DIR`), which a fenced
-command doesn't see, or under the state folder where the login has
-none. Known wrong: a gift waited for is asked of `mycelium share`
-twice, a gift whose wait ended is taken up only at the next look at
-the carries out, and one told to end may be made all the same.
+under the login's runtime folder (`$XDG_RUNTIME_DIR`), or under the
+state folder where the login has none. The harness's fence lays that
+runtime folder empty for a command it fences, where the pi that fenced
+it was started with the folder named, so such a command can't write an
+answer; one in no fence can. Known wrong: so can one fenced by a pi
+started without that folder named; a gift waited for is asked of
+`mycelium share` twice, a gift whose wait ended is taken up only at
+the next look at the carries out, and one told to end may be made all
+the same.
 
 Its
 last lines count the sessions moved, those read back whole by an arrival's

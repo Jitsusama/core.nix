@@ -83,8 +83,9 @@ gives() {
 waits_gift() {
 	local kept under=$state
 	# Kept under the login's runtime folder where it has one: the run
-	# believes these files for whether a quest is held, and a fenced
-	# command writes under the state folder and doesn't see that one.
+	# believes these files for whether a quest is held, a fenced
+	# command writes under the state folder, and the harness's fence
+	# lays that one empty for it where pi was started with it named.
 	if [[ -n "${XDG_RUNTIME_DIR-}" && -d "$XDG_RUNTIME_DIR" && -w "$XDG_RUNTIME_DIR" ]]; then
 		under=$XDG_RUNTIME_DIR
 	fi
