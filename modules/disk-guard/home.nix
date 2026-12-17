@@ -391,13 +391,10 @@ in
     launchd.agents.disk-guard = lib.mkIf isDarwin {
       enable = true;
       config = {
-        # Waits for the store's volume and then becomes the guard, as
-        # the machine's does: a job launchd starts before the store is
-        # there finds no program and is tried no more.
+        # home-manager has sh wait for the store's volume before every
+        # agent's words, so these name the guard alone: the machine's
+        # job, which nothing waits for, holds that wait itself.
         ProgramArguments = [
-          "/bin/sh"
-          "-c"
-          "/bin/wait4path /nix/store && exec \"$0\" \"$@\""
           (lib.getExe package)
           "user"
           "--config"
@@ -409,7 +406,8 @@ in
         KeepAlive = true;
         ThrottleInterval = 30;
         # Past launchd's soft 256 open files, as the machine's guard is:
-        # a walk holds a folder open for each level it is down.
+        # a walk or a removal holds a folder open for each level it is
+        # down.
         SoftResourceLimits.NumberOfFiles = 8192;
         # Whatever the account runs comes first, as background.slice does
         # on Linux.

@@ -357,26 +357,35 @@ fn odd(bytes: &[u8]) -> std::path::PathBuf {
 }
 
 /// What the `date` on the path answers `asked` with, a case's second
-/// opinion of a local time from outside the guard, or nothing where it
-/// takes no such words: GNU's and a Mac's own ask the same question in
-/// different ones, and a Mac's build has either on its path.
-fn date(asked: &[&str]) -> Option<String> {
+/// opinion of a local time from outside the guard, or what it said of
+/// words it doesn't take: GNU's and a Mac's own ask the same question
+/// in different ones, and a Mac's build has either on its path.
+fn date(asked: &[&str]) -> Result<String, String> {
     let out = std::process::Command::new("date")
         .args(asked)
         .output()
         .expect("date runs");
     let said = String::from_utf8(out.stdout).expect("date says text");
     let said = said.trim();
-    (out.status.success() && !said.is_empty()).then(|| said.to_owned())
+    if out.status.success() && !said.is_empty() {
+        return Ok(said.to_owned());
+    }
+    Err(String::from_utf8_lossy(&out.stderr).trim().to_owned())
+}
+
+/// What `date` answers in GNU's words, or else in a Mac's: where it
+/// takes neither, the case ends on what it said of each.
+fn date_either(gnu: &[&str], mac: &[&str]) -> String {
+    date(gnu)
+        .or_else(|first| date(mac).map_err(|second| format!("{first}; {second}")))
+        .unwrap_or_else(|said| panic!("date takes GNU's words or a Mac's: {said}"))
 }
 
 /// The local time `seconds` after the epoch, written in `format` by
 /// `date`, asked in GNU's words and then in a Mac's.
 fn date_at(seconds: u64, format: &str) -> String {
     let (at, shown) = (seconds.to_string(), format!("+{format}"));
-    date(&["-d", &format!("@{at}"), &shown])
-        .or_else(|| date(&["-r", &at, &shown]))
-        .expect("date writes a time counted in seconds, asked in GNU's words or a Mac's")
+    date_either(&["-d", &format!("@{at}"), &shown], &["-r", &at, &shown])
 }
 
 /// Seconds since the epoch of the local time `stamp`, a day or a day
@@ -389,9 +398,8 @@ fn local(stamp: &str) -> f64 {
     } else {
         format!("{stamp}T00:00:00")
     };
-    date(&["-d", &whole, "+%s"])
-        .or_else(|| date(&["-j", "-f", "%Y-%m-%dT%H:%M:%S", &whole, "+%s"]))
-        .expect("date reads a local time, asked in GNU's words or a Mac's")
+    let mac = ["-j", "-f", "%Y-%m-%dT%H:%M:%S", whole.as_str(), "+%s"];
+    date_either(&["-d", &whole, "+%s"], &mac)
         .parse()
         .expect("date says seconds")
 }

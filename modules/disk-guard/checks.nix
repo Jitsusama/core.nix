@@ -72,12 +72,12 @@
     let
       daemon = macWorkstation.config.launchd.daemons.disk-guard.serviceConfig;
       agent = (account macWorkstation).launchd.agents.disk-guard;
-      # What each job runs before it becomes the guard.
-      waits = [
-        "/bin/sh"
-        "-c"
-        "/bin/wait4path /nix/store && exec \"$0\" \"$@\""
-      ];
+      # The machine's job: sh waits for the store and becomes the
+      # guard, in three words. home-manager puts the same wait before
+      # the account's, whose own words are the guard's alone.
+      waited = builtins.match "/bin/wait4path /nix/store && exec [^ ]+/bin/disk-guard system --config [^ ]+" (
+        lib.last daemon.ProgramArguments
+      );
       system = macWorkstation.config.jitsusama.disk-guard.settings;
       user = (account macWorkstation).jitsusama.disk-guard.settings;
       # A Mac whose Nix the installer manages rather than nix-darwin.
@@ -101,19 +101,27 @@
       ];
     in
     holds "the-mac-guards-its-disk"
-      "A Mac's guards don't run under launchd, one starts before its store's volume is there or under launchd's 256 open files, their config names Linux's paths or systemd-run, a Mac's guard links its store's files unasked, a cache is looked for where a Mac's programs don't keep it, a Mac's own sources are missing, a keep holds off its snapshot thinning, the account's guard runs a Nix the machine's doesn't, or a Mac's guard measures what holds its disk only by night or Linux's at hours the modules name."
+      "A Mac's guards don't run under launchd or aren't started again when they stop, one starts before its store's volume is there or under launchd's 256 open files, their config names Linux's paths or systemd-run, a Mac's guard links its store's files unasked, a cache is looked for where a Mac's programs don't keep it, a Mac's own sources are missing, a keep holds off its snapshot thinning, the account's guard runs a Nix the machine's doesn't, or a Mac's guard measures what holds its disk only by night or Linux's at hours the modules name."
       (
-        lib.take 3 daemon.ProgramArguments == waits
-        && builtins.elemAt daemon.ProgramArguments 4 == "system"
+        lib.length daemon.ProgramArguments == 3
+        &&
+          lib.take 2 daemon.ProgramArguments == [
+            "/bin/sh"
+            "-c"
+          ]
+        && waited != null
         && (user.nix.bin or null) == system.nix.bin
         && (installers.nix.bin or null) == "/nix/var/nix/profiles/default/bin/nix"
         && !((account workstation).jitsusama.disk-guard.settings.nix ? bin)
         && daemon.KeepAlive
+        && daemon.RunAtLoad
         && (daemon.SoftResourceLimits.NumberOfFiles or 0) >= 8192
         && agent.enable
+        && agent.waitForNixStore
+        && agent.config.KeepAlive
+        && agent.config.RunAtLoad
         && (agent.config.SoftResourceLimits.NumberOfFiles or 0) >= 8192
-        && lib.take 3 agent.config.ProgramArguments == waits
-        && builtins.elemAt agent.config.ProgramArguments 4 == "user"
+        && builtins.elemAt agent.config.ProgramArguments 1 == "user"
         && agent.config.ProcessType == "Background"
         && system.dedupe.systemd_run == null
         && system.dedupe.every == null

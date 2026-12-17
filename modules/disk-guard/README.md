@@ -3996,15 +3996,18 @@ name.
   journals nothing of one. `src/pain.rs` and `src/daemon/pained.rs`
   hold it.
 - **A Mac.** The same daemons run under launchd, asking macOS through
-  `crate::sys`, which is `linux.rs` or `macos.rs`. Each job waits for the
-  store's volume (`/bin/wait4path /nix/store`) and then becomes the
-  guard: launchd starts a job at boot before that volume is mounted,
+  `crate::sys`, which is `linux.rs` or `macos.rs`. The machine's job has
+  sh wait for the store's volume (`/bin/wait4path /nix/store`) and then
+  become the guard, and home-manager puts the same wait before the
+  account's: launchd starts a job at boot before that volume is mounted,
   and a program it can't find it tries no more, which left a machine's
-  guard down after a restart until the next switch (2026-12-17). Each
-  job raises launchd's soft limit of 256 open files to 8,192, since a
-  walk holds a folder open for each of up to 128 levels and two deep
-  walks at once would meet it; a command typed in a shell keeps the
-  shell's limit, which is why a walk goes no deeper. The guard's cases
+  guard down after a restart until the next switch (2026-12-17). A job
+  whose store never mounts reads as running, under sh, with an empty
+  log. Each job raises launchd's soft limit of 256 open files to 8,192,
+  since a walk holds a folder open for each of up to 128 levels and a
+  removal one for each of up to 256, and a deep removal alone would
+  meet it; a command typed in a shell keeps the shell's limit, which is
+  why a walk goes no deeper. The guard's cases
   run by plain `cargo test` in a Mac's shell want that limit raised first
   (`ulimit -n 4096`): the test program runs them on every core at once,
   and under 256 a case that makes a file is refused now and then. Nothing hears who opens a
@@ -4151,13 +4154,13 @@ counted since is. A Mac's guard counts by night as a Linux machine's does, in th
 on the charger, under the same lock and holds, on a thread it lowers to the background band
 alone. It declares no classes of its own, so it counts nothing until its machine declares
 some and asks for the walk. No night has been run on a Mac: its count by hand is what has.
-Three things of a Mac's night are known and unmended. Its hours are the night's
+Two things of a Mac's night are known and unmended. Its hours are the night's
 (`account.hours`), which a Mac asleep through them never meets, so a Mac that asks names
 hours it is awake in, or none. macOS keeps parts of a home, as its Documents, from a program
 its person hasn't let in, and the guard the system runs may be one where a count by hand from
 a terminal isn't: what a night's walk is refused it says unread, and its count takes the
-place of a fuller one made by hand. And a walk holds a folder open for each level it is deep
-in, up to 128, which by night are the guard's own, of the 256 a Mac starts it with.
+place of a fuller one made by hand. A walk holds a folder open for each level it is deep in,
+up to 128, of the 8,192 a Mac's job starts the guard with; a count by hand has its shell's.
 
 - **What a file takes.** One call to macOS answers for many entries of a folder: what each file
   takes of the disk, what of that it holds alone, and which clone it is a copy of, which no
