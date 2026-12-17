@@ -3,7 +3,7 @@
 //! reason, over the daemon's interface: asked of the room the seat
 //! runs on in one frame that names the unit that asks and never says
 //! the person's mark; only between machines made for agents; one
-//! carry of a quest at a time, and four quests' between a pair of
+//! carry of a quest at a time, and sixteen quests' between a pair of
 //! machines.
 //! A quest's turn goes where the session carried says it refused its
 //! carry, and the log says each ask a turn refuses.
@@ -502,11 +502,23 @@ async fn a_refusal_by_a_session_of_another_quest_lets_no_turn_go() {
 
 /// Four sessions more on tern, a quest each, as [`tern_says`] names
 /// one.
-const BESIDE: [(&str, &str, &str); 4] = [
+const BESIDE: [(&str, &str, &str); 16] = [
     ("s-beacon", "BEACON", "QEST-20261115-BEACON"),
     ("s-cutter", "CUTTER", "QEST-20261115-CUTTER"),
     ("s-dinghy", "DINGHY", "QEST-20261115-DINGHY"),
     ("s-eddies", "EDDIES", "QEST-20261115-EDDIES"),
+    ("s-fender", "FENDER", "QEST-20261115-FENDER"),
+    ("s-galley", "GALLEY", "QEST-20261115-GALLEY"),
+    ("s-hawser", "HAWSER", "QEST-20261115-HAWSER"),
+    ("s-inlets", "INLETS", "QEST-20261115-INLETS"),
+    ("s-jetsam", "JETSAM", "QEST-20261115-JETSAM"),
+    ("s-kedges", "KEDGES", "QEST-20261115-KEDGES"),
+    ("s-launch", "LAUNCH", "QEST-20261115-LAUNCH"),
+    ("s-mizzen", "MIZZEN", "QEST-20261115-MIZZEN"),
+    ("s-narrow", "NARROW", "QEST-20261115-NARROW"),
+    ("s-oakums", "OAKUMS", "QEST-20261115-OAKUMS"),
+    ("s-pilots", "PILOTS", "QEST-20261115-PILOTS"),
+    ("s-quoins", "QUOINS", "QEST-20261115-QUOINS"),
 ];
 
 /// The ask `id` of a carry of `quest` to wren for [`WHY`].
@@ -534,25 +546,26 @@ async fn carried_on(tern: &mut PlayedTern, id: u64, quest: &str) {
     );
 }
 
-// A turn is one quest's carry's, and a pair of machines holds four at
-// once, so a machine of resting sessions is emptied four carries at
-// a time and no carry waits on another quest's to be seen where it
-// went. A quest whose carry is out is refused its own second; a
-// fifth quest is refused in words that name the oldest of the four,
-// and is asked once any of them lets its turn go.
+// A turn is one quest's carry's, and a pair of machines holds sixteen
+// at once, so a carry that waits out its session's turn keeps no
+// other quest's from being asked and a machine is emptied as many
+// carries at a time as its asker chooses. A quest whose carry is out
+// is refused its own second; a seventeenth quest is refused in words
+// that name the oldest of the sixteen, and is asked once any of them
+// lets its turn go.
 #[tokio::test]
-async fn a_pair_of_machines_carries_four_quests_sessions_at_once_and_refuses_a_fifth() {
+async fn a_pair_of_machines_carries_sixteen_quests_sessions_at_once_and_refuses_one_more() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let (socket, mut tern) = skiff_asked_by_a_unit(dir.path(), "tern\nwren\n").await;
     for one in BESIDE {
         tern_says(&mut tern, &socket, one, &Value::Null).await;
     }
     handed_to_wren(&mut tern, 2).await;
-    for (id, (_, _, quest)) in (3..).zip(&BESIDE[..3]) {
+    for (id, (_, _, quest)) in (3..).zip(&BESIDE[..15]) {
         carried_on(&mut tern, id, quest).await;
     }
-    let fifth = BESIDE[3].2;
-    tern.client.ask(carry_of(6, fifth)).await;
+    let one_more = BESIDE[15].2;
+    tern.client.ask(carry_of(18, one_more)).await;
     let answered = tern.client.next().await;
     let refused = message(&answered);
     let (holds, rest) = refused.split_once(" since ").unwrap_or_default();
@@ -560,14 +573,15 @@ async fn a_pair_of_machines_carries_four_quests_sessions_at_once_and_refuses_a_f
     assert_eq!(
         holds,
         format!("{QUEST} holds the turn of tern and wren"),
-        "a fifth quest is refused, naming the oldest of the four: {answered}"
+        "a seventeenth quest is refused, naming the oldest of the sixteen: {answered}"
     );
     assert!(
         since.parse::<jiff::Timestamp>().is_ok(),
         "it says since when as a time: {refused}"
     );
     assert_eq!(
-        bound, "the oldest of 4, a pair's most: ask again once one carry ends or its hour has gone",
+        bound,
+        "the oldest of 16, a pair's most: ask again once one carry ends or its hour has gone",
         "it ends on how many a pair holds and when to ask again"
     );
     let names = "tern".len() + "wren".len();
@@ -576,7 +590,7 @@ async fn a_pair_of_machines_carries_four_quests_sessions_at_once_and_refuses_a_f
         "it is short enough to be read whole: {} characters",
         refused.len()
     );
-    let own = refused_with(&mut tern, 7).await;
+    let own = refused_with(&mut tern, 19).await;
     assert!(
         own.starts_with(&format!("{QUEST} holds the turn of tern and wren since "))
             && own.ends_with("an hour at most: ask again once its carry ends or the hour has gone"),
@@ -584,14 +598,14 @@ async fn a_pair_of_machines_carries_four_quests_sessions_at_once_and_refuses_a_f
     );
     let lets_go = its_carry("wren", "2026-12-15T21:02:44.310Z", "refused");
     tern_says(&mut tern, &socket, BESIDE[1], &lets_go).await;
-    carried_on(&mut tern, 8, fifth).await;
-    tern.client.ask(carry_of(9, BESIDE[1].2)).await;
+    carried_on(&mut tern, 20, one_more).await;
+    tern.client.ask(carry_of(21, BESIDE[1].2)).await;
     let again = tern.client.next().await;
     let full = message(&again);
     assert!(
         full.starts_with(&format!("{QUEST} holds the turn of tern and wren since "))
             && full.ends_with(bound),
-        "one turn let go and taken, the other three stand and the pair is at its most: {again}"
+        "one turn let go and taken, the other fifteen stand and the pair is at its most: {again}"
     );
 }
 
