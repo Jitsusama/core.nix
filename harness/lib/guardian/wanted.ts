@@ -92,6 +92,7 @@ import {
 	sessionSlot,
 } from "../core/session/index.ts";
 import { isParkAsk } from "../internal/session/park.ts";
+import { UNTOLD } from "../internal/session/took.ts";
 import {
 	oneLine,
 	sessionWants,
@@ -382,22 +383,20 @@ function raiseRow(
 					description: "It stays undone, and the session is told so.",
 				},
 			],
-			take(given) {
+			take(given): typeof UNTOLD | undefined {
 				const held = state.held.get(key);
-				// A row whose act was since taken, ended or asked anew
-				// answers nothing.
+				// A row whose act was since taken, ended or asked anew answers none.
 				if (held?.lower !== lower) {
 					lower();
-					return;
+					return undefined;
 				}
 				const picked = "value" in given ? given.value : undefined;
 				const yes = picked === `${YES}${mark}`;
-				// Only its own two answers are read: words, or another
-				// row's value, are no answer to this one.
-				if (!yes && picked !== `${LEAVE}${mark}`) return;
+				// Only its own two answers are read, never words or another row's.
+				if (!yes && picked !== `${LEAVE}${mark}`) return undefined;
 				const tell = teller.get();
-				// No load is there to tell the session, so nothing is kept.
-				if (tell === undefined) return;
+				// No load is there to tell the session: nothing is kept, it stands.
+				if (tell === undefined) return UNTOLD;
 				tell(
 					yes
 						? `The person answered the row "${said}" with "${named}": that is their word for ${what}${row.more === undefined ? " and for nothing else" : ""}, so do it now, by the same call as before.${row.more === undefined ? "" : ` ${row.more}`}`
@@ -415,6 +414,7 @@ function raiseRow(
 				lower();
 				// Answered once: no start after this raises it to be answered again.
 				keepRows(id, state);
+				return undefined;
 			},
 		},
 		`A session holds this for your word, since ${row.since ?? "no line you typed asks for it"}: ${what}. "${named}" is your word for it, good for half an hour, and the session does it at once.${row.more === undefined ? "" : ` ${row.more}`} "${leave}" leaves it undone and tells the session so.`,

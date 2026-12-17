@@ -183,7 +183,11 @@ In place of words ([Steer](steer.md)), a steer may carry an
   takes nothing here, fails its talk saying the session is
   moving or has moved and that what it answers still waits with
   it, to be answered again in a moment where it now shows: both
-  once said nothing waited, while the row stood.
+  once said nothing waited, while the row stood. An answer to
+  an act held for the person's word, read where no load is
+  there to tell its session, fails its talk the same way
+  (`ANSWER_UNTOLD`): it was once said taken, over a row that
+  stood and an act never done.
   The second is said of nothing else (`ANSWER_CARRIED`), so the
   talks under an inbox's `replies/` whose `failed` line holds it
   are the person's answers turned back at a carry, to be
