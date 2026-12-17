@@ -4486,15 +4486,18 @@ disk is worth given whole, whatever its disk holds: a disk filling or
 nearly full is a taint of its own, and weighed here as well it leaves
 a machine nearly idle, three quarters of its disk in use, nothing to
 be filled into. A machine is fit to fill while it is neither over nor
-saturated, no taint it carries would rather not have the work, it
-keeps 2.0 or more (`KEEPS_WEIGHT`), a quarter or more of its memory is
-available and of its processors idle (`KEEPS_PART`), and fewer than
-four starts this node placed on it are ones it doesn't yet show
-(`PACKS_AT_ONCE`). Such a machine is paid for
-while it is up and stopped once it stands empty, so work fills one and
-leaves another to empty. Where none of them is fit to fill, or a
-machine that is none of them is within 0.05 of the first, one is
-chosen as above, among those with the most, so a machine of the
+saturated, no taint it carries would rather not have the work, and it
+keeps 2.0 or more (`KEEPS_WEIGHT`). It must also have a quarter or
+more of its memory available (`KEEPS_PART`), spend under half its
+processors, the share from which the balance says a machine takes no
+more (`ROOM_PROCESSOR`), and show all but three or fewer of the
+starts this node placed on it (`PACKS_AT_ONCE`). Such a machine is
+paid for while it is up and stopped once it stands empty, so work
+fills one and leaves another to empty. One that spends half its
+processors or more refuses no work and is weighed by its headroom,
+as any machine not fit to fill is. Where none of them is fit to
+fill, or a machine that is none of them is within 0.05 of the first,
+one is chosen as above, among those with the most, so a machine of the
 person's own keeps the share of the draw it had: one of the person's
 in the cloud costs money too and is never let go, so it is never
 filled, and a node that holds no worker machine for agents fills
