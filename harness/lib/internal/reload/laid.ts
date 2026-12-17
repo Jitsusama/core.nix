@@ -47,6 +47,14 @@ export const LAID_HARNESS = "/nix/var/nix/profiles/node-harness";
 export const KEEPS_SESSIONS_ENV = "PI_ROOM_KEEPS_SESSIONS";
 
 /**
+ * Why a session stays where its launcher did not say so: what it is
+ * told is what was said as it began, since a launcher laid since may
+ * say it and this process still began without the word.
+ */
+export const LAUNCHER_UNSAID =
+	"this machine's launcher did not say, as this session began, that it keeps a conversation across a start";
+
+/**
  * The variable a room's launcher sets to `1` where it begins a start
  * made again in the folder a carried session arrived in: it asks
  * `pi-carry begins` which folder the record of the id it is given
@@ -450,6 +458,49 @@ export function askHereMark(
 	});
 }
 
+/** What the node answered an ask for the record of the hold a process runs in. */
+export type HeldAnswer =
+	| { readonly ok: true; readonly command: readonly string[] }
+	| { readonly ok: false; readonly why: string };
+
+/**
+ * Ask the node at `socket` for the record its holder keeps of the hold
+ * this process runs in (`HeldOwn`), which it answers to any process in
+ * that hold and writes nothing for. Answers the command that hold
+ * starts with, as the record says it, or why none was read.
+ */
+export function askHeld(
+	socket: string,
+	withinMs: number = ANSWERS_WITHIN_MS,
+): Promise<HeldAnswer> {
+	return said<HeldAnswer>(socket, { HeldOwn: {} }, withinMs, (line) => {
+		const unread: HeldAnswer = {
+			ok: false,
+			why: "its node answered what doesn't read",
+		};
+		let heard: unknown;
+		try {
+			heard = JSON.parse(line);
+		} catch {
+			return unread;
+		}
+		const command = field(field(field(heard, "Ok"), "HeldOwn"), "command");
+		if (
+			Array.isArray(command) &&
+			command.every((word) => typeof word === "string")
+		) {
+			return { ok: true, command };
+		}
+		const why = field(heard, "Err");
+		return typeof why === "string" ? { ok: false, why: oneLine(why) } : unread;
+	});
+}
+
+/** A node's refusal as one line, no longer than is kept. */
+function oneLine(why: string): string {
+	return why.replace(/\s+/g, " ").trim().slice(0, MOST_WHY);
+}
+
 /**
  * One ask on a connection of its own, its only line, answered in one:
  * the hold's id under `{"Ok": {<ok>: {"held": id}}}`, an ending as
@@ -535,7 +586,7 @@ function answered(
 		ok: false,
 		why:
 			typeof why === "string"
-				? why.replace(/\s+/g, " ").trim().slice(0, MOST_WHY)
+				? oneLine(why)
 				: "its node answered what doesn't read",
 	};
 }

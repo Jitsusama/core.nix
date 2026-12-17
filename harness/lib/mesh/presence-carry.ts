@@ -59,8 +59,11 @@ function short(text: string): string {
 	return cutWhole(oneLine(text), MOST_CHARS);
 }
 
-/** `text` on one line, its credentials out of sight, MOST_CHARS at most. */
-function said(text: string): string {
+/**
+ * `text` on one line, its credentials out of sight, MOST_CHARS at most:
+ * a carry's words as they are said wherever they are kept or cross.
+ */
+export function carryWords(text: string): string {
 	return short(scrubSecrets(text).text);
 }
 
@@ -73,11 +76,13 @@ function said(text: string): string {
 export function carryToSay(carry: CarrySaid): CarrySaid {
 	const { to, at, state, since, why } = carry;
 	return {
-		to: said(to),
+		to: carryWords(to),
 		at,
 		state,
 		since,
-		...(state === "refused" && why !== undefined ? { why: said(why) } : {}),
+		...(state === "refused" && why !== undefined
+			? { why: carryWords(why) }
+			: {}),
 	};
 }
 

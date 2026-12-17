@@ -36,6 +36,12 @@ What `../sprout.rs` keeps apart from itself for its length:
   which is no worker beside it: asked of that machine with no
   repository and strict, whatever fence its asker's hold runs in,
   and refused a folder, a zone or a machine no link reaches.
+- `placed.rs`: where a sprout that names no machine, no folder and
+  no zone begins, from a hold that stands in its sessions' home
+  on a cloud machine: where the node places it among this machine
+  and the cloud machines beside it that a sprout may name, in a
+  tree cut there for its asker's zone or with no repository; and
+  on its asker's machine, as every other lane does.
 - `regrow.rs`: a regrow a session asks of another session of its
   machine, refused of a hold the node says runs strictly fenced. It
   is no sprout, and is asked as one is, from a hold the node started.

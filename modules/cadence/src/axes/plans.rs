@@ -40,14 +40,14 @@ pub fn reading(s: &Sources) -> Reading {
         .filter(|q| !q.plans.iter().any(|p| live(p)))
         .count();
     Reading::new(
-        "{} quests worked on with no live plan",
+        "{} hyphae worked on with no live plan",
         (!s.quests.is_empty()).then_some(count(unplanned)),
         "",
         "WCJQSG",
     )
     .bar(Bar::AtMost(0.0))
     .detail(Some(format!("of {} with a session at work", worked.len())))
-    .from("the quest store")
+    .from("the hypha store")
 }
 
 fn count(n: usize) -> f64 {
@@ -201,7 +201,7 @@ mod tests {
         ]);
         let reading = reading(&s);
         assert_eq!(reading.figure(), Some(1.0));
-        assert!(reading.out(), "an unplanned quest at work was in spec");
+        assert!(reading.out(), "an unplanned hypha at work was in spec");
     }
 
     #[test]
@@ -239,10 +239,10 @@ mod tests {
 
     #[test]
     fn only_a_top_level_status_says_a_quest_is_active() {
-        assert!(active(&readme("active", &[])), "an active quest was not");
+        assert!(active(&readme("active", &[])), "an active hypha was not");
         assert!(
             !active(&readme("concluded", &[("here", 10)])),
-            "a session's status made a concluded quest active"
+            "a session's status made a concluded hypha active"
         );
     }
 

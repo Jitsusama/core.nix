@@ -27,7 +27,7 @@ fn lent_whole(mut machine: Machine) -> Machine {
 }
 
 /// `machine` last heard at `at`.
-fn heard_at(mut machine: Machine, at: jiff::Timestamp) -> Machine {
+pub(crate) fn heard_at(mut machine: Machine, at: jiff::Timestamp) -> Machine {
     machine.room.as_mut().expect("a room").said_at = at.to_string();
     machine
 }

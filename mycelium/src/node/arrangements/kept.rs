@@ -5,10 +5,16 @@
 //! repository. One made here takes the place of the one held and is
 //! stamped later than it, and an ended one is kept as any other, so it
 //! stands where the arrangement it ended stood. One that stands never
-//! lapses. At most 1024 are kept, standing and ended together, or the
-//! more its file listed as the node started: a new one past that takes
-//! the place of the one ended longest ago, and where none is ended it
-//! is refused.
+//! lapses. At most 1024 are kept, standing and ended together: a new
+//! one past that takes the place of the one ended longest ago, and
+//! where none is ended it is refused. A node whose file listed more
+//! as it started keeps them, and each one made then lets ended ones
+//! go until 1024 are kept or none is ended.
+//!
+//! A start that left entries of the file out, since they read as no
+//! arrangement or share another's key, says which in the log
+//! ([`started`]), and the first write after it keeps a copy of the
+//! file as it stood beside it first, since the write drops them.
 //!
 //! An arrangement the file can't take is refused and what stood
 //! stands, so what the node answers as kept is what its next start
@@ -23,15 +29,22 @@
 //! the machine that told it, in the file as in memory, and is handed
 //! to no link: a node tells the machines it reaches only what was
 //! made at it, an ended one as any ([`Arrangements::telling`]).
+//!
+//! What root's list declares is kept as made here as the node starts
+//! ([`Arrangements::declaring`]), over nothing a press made.
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use jiff::{SignedDuration, Timestamp};
 use serde_json::Value;
 use serde_json::value::RawValue;
 use tokio::sync::watch;
+
+mod declares;
+mod started;
 
 use super::super::own_file;
 use crate::daemon;
@@ -119,6 +132,10 @@ pub struct Arrangements {
     /// couldn't be read or moved aside, so it is left as it is and
     /// every arrangement is refused.
     keeps: bool,
+    /// Whether `file` lists an entry this start left out, and no
+    /// copy of it has been kept aside since: read and set by what
+    /// holds the lock on what is held.
+    left: AtomicBool,
     held: Mutex<BTreeMap<Key, Arrangement>>,
     /// Told each time what is kept changes.
     said: watch::Sender<u64>,
@@ -143,10 +160,11 @@ impl Arrangements {
     /// arrangement is left out by itself, the log saying how many were.
     pub fn at(file: PathBuf) -> Self {
         let (said, keeps) = own_file::read::<Box<RawValue>>(&file, &WORDS);
-        let held = read(&file, &said);
+        let (held, left) = started::read(&file, &said);
         Self {
             file,
             keeps,
+            left: AtomicBool::new(left),
             held: Mutex::new(held),
             said: watch::Sender::new(0),
             tell: None,
@@ -258,12 +276,14 @@ impl Arrangements {
         let mut next = held.clone();
         next.insert(key.clone(), one.clone());
         let most = MOST.max(held.len());
-        while next.len() > most {
-            let Some(ended) = ended_longest_ago(&next, &key) else {
-                return Err(Unkept::Crowded(most));
+        while next.len() > MOST {
+            match ended_longest_ago(&next, &key) {
+                Some(ended) => next.remove(&ended),
+                None if next.len() > most => return Err(Unkept::Crowded(most)),
+                None => break,
             };
-            next.remove(&ended);
         }
+        self.copied_first()?;
         let list: Vec<&Arrangement> = next.values().collect();
         if let Err(error) = own_file::written(&self.file, &list, &WORDS) {
             said!(
@@ -285,6 +305,39 @@ impl Arrangements {
         drop(held);
         self.said.send_modify(|said| *said += 1);
         Ok(one)
+    }
+
+    /// Keeps a copy of the file as it stands beside it, once, where
+    /// this start left entries of it out: the write that follows
+    /// drops them. Refuses where the copy can't be made, so what the
+    /// file held stands.
+    fn copied_first(&self) -> Result<(), Unkept> {
+        if !self.left.load(Ordering::Relaxed) {
+            return Ok(());
+        }
+        match own_file::copied_aside(&self.file) {
+            Ok(Some(aside)) => said!(
+                "{} is kept as {} before it is written: it lists entries this node left \
+                 out as it started, and the write drops them",
+                self.file.display(),
+                aside.display()
+            ),
+            Ok(None) => {}
+            Err(error) => {
+                said!(
+                    "{} lists entries this node left out as it started and can't be copied \
+                     aside before a write drops them ({error}); an arrangement is refused, \
+                     and what stood there stands",
+                    self.file.display()
+                );
+                return Err(Unkept::Unwritten(format!(
+                    "{OWN_FILE} couldn't be copied aside first ({error}), so what it held \
+                     stands; ask again once it can be"
+                )));
+            }
+        }
+        self.left.store(false, Ordering::Relaxed);
+        Ok(())
     }
 
     /// Each arrangement kept, ended ones among them, as the daemon
@@ -338,34 +391,6 @@ fn ended_longest_ago(kept: &BTreeMap<Key, Arrangement>, new: &Key) -> Option<Key
         .filter(|(key, one)| *key != new && one.state == State::Ended)
         .min_by_key(|(_, one)| one.at)
         .map(|(key, _)| key.clone())
-}
-
-/// What `said`, the entries `file` lists, say was arranged. Each is
-/// read from its own text, so one that says a field twice is none, as
-/// the type reads any. Of two by one key the one that replaces the
-/// other stands, and the other, which read, isn't counted with those
-/// that didn't.
-fn read(file: &Path, said: &[Box<RawValue>]) -> BTreeMap<Key, Arrangement> {
-    let mut held = BTreeMap::new();
-    let mut unread = 0_usize;
-    for entry in said {
-        let Ok(one) = serde_json::from_str::<Arrangement>(entry.get()) else {
-            unread += 1;
-            continue;
-        };
-        let key = one.key();
-        if held.get(&key).is_none_or(|held| one.replaces(held)) {
-            held.insert(key, one);
-        }
-    }
-    if unread > 0 {
-        said!(
-            "{} holds {unread} entries that read as no arrangement with an author for a \
-             repository of their own; each is left out, and it covers nothing",
-            file.display()
-        );
-    }
-    held
 }
 
 #[cfg(test)]

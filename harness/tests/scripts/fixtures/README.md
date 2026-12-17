@@ -10,3 +10,8 @@ own, so that what it proves holds for a process, not a function:
   it at startup, run in the folder a carried session's node enters, so
   `tests/scripts/pi-carry.test.ts` holds an arrival to what pi resumes
   there, failing where pi would ask a question a held start can't answer.
+- `stand-in-pi.mts`: pi in RPC mode as far as the restart probe drives
+  one, sending the provider it is given what its tree's `request.json`
+  holds, so `tests/scripts/lay-cost.test.ts` and
+  `tests/lib/internal/cache/restart-probe.test.ts` hold what is done
+  around a pi without loading one.

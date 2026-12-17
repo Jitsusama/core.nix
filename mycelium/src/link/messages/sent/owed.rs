@@ -2,6 +2,7 @@
 //! again once it is said: the remembering of one, and the saying
 //! again, a keep's worth at a time.
 
+use crate::link::messages::sent::leaves::Leaves;
 use crate::link::tally::Counted;
 use crate::link::{
     End, Frame, Here, ahead, is_filed, names, said_by_a_node, send, stubs, unmarked,
@@ -252,8 +253,14 @@ impl<S: Store> End<S> {
     ) -> io::Result<()> {
         let mut linked = None;
         for id in self.ahead.next() {
+            // One the judge of what leaves has yet to mark is settled
+            // as one that stays is, which is right only because the
+            // mark's landing is told as the line's own change, and
+            // the end sends it then as a line not sent yet.
             let body = (self.store.message(&id)).filter(|body| {
-                !is_filed(body) && !mesh::stays_here(body, |earlier| self.store.message(earlier))
+                !is_filed(body)
+                    && !mesh::stays_here(body, |earlier| self.store.message(earlier))
+                    && self.line_leaves(&id, body) == Leaves::Goes
             });
             let Some(body) = body else {
                 self.ahead.settled(&id);

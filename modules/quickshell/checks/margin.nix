@@ -374,10 +374,13 @@
         ../MarginSays.qml
         ../Marks.js
         ../../margin-cat/MarginCatFollows.js
+        ../../margin-cat/MarginCatHops.js
+        ../../margin-cat/MarginCatLeaps.js
         ../../margin-cat/MarginCatLedge.qml
         ../../margin-cat/MarginCatLetters.js
         ../../margin-cat/MarginCatMail.js
         ../../margin-cat/MarginCatPosts.js
+        ../../margin-cat/MarginCatRests.js
         ../../margin-cat/MarginCatRounds.js
         ../../margin-cat/MarginCatTrots.js
       ];

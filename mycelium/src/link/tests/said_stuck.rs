@@ -7,12 +7,12 @@
 //! session it relays; and read by an end apart from its node from a
 //! watch of that node's records.
 //!
-//! WFWFK9's measure, 16 December 2026: a session held in a program in
-//! which nothing presented was said `stuck` in its own node's record
-//! inside a minute and for three, and the laptop's node, reading the
-//! same session each half second, read none: no link said the word or
-//! kept one. The store kept such a word and a frame had the key
-//! (#11657), and nothing between them did.
+//! A session held in a program in which nothing presents is said
+//! `stuck` in its own node's record inside a minute, and a node that
+//! reads that session over a link reads the word only where the link
+//! says it and the end that hears it keeps it. The store keeps such a
+//! word and a frame has the key, so these hold what lies between the
+//! two: with neither, a machine away reads a stuck session as well.
 
 use super::node_away::goes;
 use super::*;
@@ -186,9 +186,13 @@ async fn a_word_alone_after_a_moved_lease_waits_its_pace_and_one_beside_a_read_c
     let both = heard_until(&mut lines, of_it).await;
     let last = both.last().expect("a presence of it");
     assert!(
-        matches!(last, Frame::Presence { body, .. } if body["step"] == "editing")
-            && stuck_said(last) == Some(&later),
-        "the step and the word went together: {both:?}"
+        matches!(last, Frame::Presence { body, .. } if body["step"] == "editing"),
+        "the step went: {both:?}"
+    );
+    assert_eq!(
+        stuck_said(last),
+        Some(&later),
+        "and the word went with it, in the one presence: {both:?}"
     );
     assert!(
         tokio::time::Instant::now() < alone_at + paced::PACE,
@@ -416,14 +420,17 @@ async fn a_home_node_passes_on_the_word_of_a_session_it_relays_beside_its_stub_a
 }
 
 /// A stand-in for kestrel's node, for as long as it is held.
-type Node = tokio::task::JoinHandle<()>;
+pub(super) type Node = tokio::task::JoinHandle<()>;
 
 /// A stand-in for kestrel's node at `socket`. It takes a link's asks
 /// and keeps them, as a node does of its own end. To a client that
 /// opens in the daemon interface and asks a watch of the sessions it
 /// says `first`, then each line given to what it answers with, until
 /// it ends. All else it refuses. Ended, it hangs up on every client.
-fn watched_node(socket: &std::path::Path, first: Value) -> (Node, mpsc::UnboundedSender<Value>) {
+pub(super) fn watched_node(
+    socket: &std::path::Path,
+    first: Value,
+) -> (Node, mpsc::UnboundedSender<Value>) {
     let listener = tokio::net::UnixListener::bind(socket).expect("the node listens");
     let (say, said) = mpsc::unbounded_channel::<Value>();
     let said = Arc::new(tokio::sync::Mutex::new(said));
@@ -501,7 +508,7 @@ fn two_that_wait() -> ((Memory, Memory), (Value, Value)) {
 /// Kestrel's end of a link skiff dialled, run over `kestrel` apart
 /// from kestrel's node at `node`, as SSH starts it, and skiff's end of
 /// that link over `skiff`.
-fn dialled_by_skiff(
+pub(super) fn dialled_by_skiff(
     dir: &std::path::Path,
     node: PathBuf,
     (kestrel, skiff): (&Memory, &Memory),

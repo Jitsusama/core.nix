@@ -38,6 +38,7 @@ mod stopped;
 mod stops_and_starts;
 #[cfg(target_os = "linux")]
 mod sys_class;
+mod takes;
 mod talked;
 mod unplaced;
 mod work_disk;
@@ -53,6 +54,7 @@ pub use runs_beside::RunsBeside;
 pub use sources::Sources;
 pub use stopped::Stopped;
 pub use stops_and_starts::{HEARD_WITHIN, Judged, Looks, Seen, StopsAndStarts, acts};
+pub use takes::TakesHyph;
 pub use talked::MOST_TALKED;
 pub use unplaced::Unplaced;
 pub use work_disk::WorkDisk;
@@ -674,6 +676,14 @@ pub struct Machine {
         deserialize_with = "unplaced::heard"
     )]
     pub unplaced: Option<Box<Unplaced>>,
+    /// Whether its node's build reads a hypha's id under `HYPH`
+    /// ([`TakesHyph`]): its node's word alone, none once put back.
+    #[serde(
+        default,
+        skip_serializing_if = "TakesHyph::is_unread",
+        deserialize_with = "TakesHyph::heard"
+    )]
+    pub takes_hyph: TakesHyph,
     /// The keys its node said that this build read as none said or
     /// without a part ([`misread`]), taken out by its link's end.
     #[serde(skip)]
@@ -1167,10 +1177,11 @@ pub fn measure(name: &str, sources: &Sources) -> Machine {
         booted: Booted::read(&sources.procs),
         unlike: None,
         built_from: BuiltFrom::read(&sources.system),
-        starts_under: BuiltFrom::starts_under(&sources.system, sources.reads_within),
+        starts_under: BuiltFrom::starts_under(sources),
         // Only a measure for a realm says it, of that realm's node.
         node: None,
         unplaced: Unplaced::read(sources, now),
+        takes_hyph: sources.takes_hyph,
         misread: Vec::new(),
     }
 }
@@ -1956,6 +1967,7 @@ mod tests {
     // The commit the harness a machine's sessions start under was
     // built from, and since when.
     mod says_what_it_starts_under;
+    mod says_whether_it_takes_a_hyphas_id;
 
     // What a machine refused sessions for running on a worker.
     mod says_what_it_refused;
@@ -3083,8 +3095,6 @@ mod tests {
             &Sources {
                 home: home.path().to_owned(),
                 queue: Some(home.path().join("queue.json")),
-                told_queue: None,
-                found_queue: None,
                 disk_guard: Some(home.path().join("status.json")),
                 declared: Some(home.path().join("declared.json")),
                 reached: home.path().join("reached.json"),
@@ -3092,9 +3102,8 @@ mod tests {
                 taken: home.path().join("taken.json"),
                 procs: home.path().join("proc"),
                 cgroups: home.path().join("cgroup"),
-                system: SystemFiles::nowhere(),
                 busy: true,
-                reads_within: std::time::Duration::from_secs(30),
+                ..Sources::nowhere()
             },
         );
         assert_eq!(machine.name, "trial", "it carries the name it was given");
@@ -4214,19 +4223,13 @@ mod tests {
             "trial",
             &Sources {
                 home: home.path().to_owned(),
-                queue: None,
-                told_queue: None,
-                found_queue: None,
-                disk_guard: None,
                 declared: Some(declared),
                 reached: home.path().join("reached.json"),
                 updated: home.path().join("last.json"),
                 taken: home.path().join("taken.json"),
                 procs: home.path().join("proc"),
                 cgroups: home.path().join("cgroup"),
-                system: SystemFiles::nowhere(),
-                busy: false,
-                reads_within: std::time::Duration::from_secs(30),
+                ..Sources::nowhere()
             },
         );
         assert_eq!(
@@ -4252,19 +4255,13 @@ mod tests {
         .expect("declared");
         let sources = Sources {
             home: home.path().to_owned(),
-            queue: None,
-            told_queue: None,
-            found_queue: None,
-            disk_guard: None,
             declared: Some(declared),
             reached: home.path().join("reached.json"),
             updated: home.path().join("last.json"),
             taken: home.path().join("taken.json"),
             procs: home.path().join("proc"),
             cgroups: home.path().join("cgroup"),
-            system: SystemFiles::nowhere(),
-            busy: false,
-            reads_within: std::time::Duration::from_secs(30),
+            ..Sources::nowhere()
         };
         // A charge no machine running these tests reads of itself.
         let draining = Power {
@@ -4704,19 +4701,13 @@ mod tests {
         let home = tempfile::tempdir().expect("a temporary folder");
         let sources = Sources {
             home: home.path().to_owned(),
-            queue: None,
-            told_queue: None,
-            found_queue: None,
-            disk_guard: None,
             declared: Some(home.path().join("declared.json")),
             reached: home.path().join("reached.json"),
             updated: home.path().join("last.json"),
             taken: home.path().join("taken.json"),
             procs: home.path().join("proc"),
             cgroups: home.path().join("cgroup"),
-            system: SystemFiles::nowhere(),
-            busy: false,
-            reads_within: std::time::Duration::from_secs(30),
+            ..Sources::nowhere()
         };
         assert_eq!(
             measure("tern", &sources).updated,
@@ -4772,19 +4763,13 @@ mod tests {
         .expect("the configuration is written");
         let sources = Sources {
             home: home.path().to_owned(),
-            queue: None,
-            told_queue: None,
-            found_queue: None,
-            disk_guard: None,
             declared: Some(declared),
             reached: home.path().join("reached.json"),
             updated: home.path().join("last.json"),
             taken: home.path().join("taken.json"),
             procs: home.path().join("proc"),
             cgroups: home.path().join("cgroup"),
-            system: SystemFiles::nowhere(),
-            busy: false,
-            reads_within: std::time::Duration::from_secs(30),
+            ..Sources::nowhere()
         };
         let agents = measure_in("skiff", "work", &sources)
             .declared

@@ -1,0 +1,7 @@
+{
+	"name": "NEED_STARTS_A_MACHINE_A_DAY",
+	"where": "lib/mesh/need-start.ts",
+	"number": 36,
+	"unit": "cells a day",
+	"why": "The most cells every asker's needs together may start on a machine in a day: three hours at the hour's most, so a day of lost needs nobody is watching ends at a number, not at the hour's most 24 times."
+}

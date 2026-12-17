@@ -3,11 +3,17 @@
   cores and inside its limit, and asks update-to-main for the input at that commit only once it
   passes, having said that it asks by the time it does; where a command reads the node, it is
   run once an ask went through, with that ask kept, or one failed having said it was
-  switching, with that failure kept, and after no other ask; a read is given twenty seconds,
-  killed five on, and seven are made at most while the node doesn't answer; what it found and
-  what it came after are kept in the record, and a node that doesn't answer, a read stopped
-  at its limit or a command that couldn't be run is told under a name of its own; a green
-  asked for is
+  switching, with that failure kept and, where the ask is given up, told, and after no other
+  ask; a read is given twenty seconds, killed five on, and seven are made at most while the
+  node doesn't answer; what it found and what it came after are kept in the record, and a
+  node that doesn't answer, a read that ended as one stopped at its limit does or a command
+  that couldn't be run is told under a name of its own, by a telling killed five seconds
+  past its minute, which is said as one that may have been sent where it ended as one
+  stopped there does; a giving up whose telling failed after a switch began is told once
+  more after the read, in words that say it is the second and with its answer kept apart,
+  where the read found the node answering, couldn't be run or told of a silent node what
+  the node then took, and neither through a node that stayed silent and took no telling
+  nor where the first telling ended well; a green asked for is
   left alone; a red is built once more, at whatever the green then
   is, and two reds running are kept with the failed tests' names, told once and not built again;
   the pace holds a look after a pass, a move and a kept red; a green the remote's main doesn't

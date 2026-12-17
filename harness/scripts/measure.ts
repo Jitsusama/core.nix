@@ -22,10 +22,13 @@
  * ran on, and each reason one failed or was refused, and last how
  * many cells a cell started that day, by the hyphae the machine
  * keeps, and how many of them on the telling that a session's work
- * had outgrown one cell (splits-on-sign.ts). It then writes the
- * counts a run asked from another machine may read, a file a
- * section, into the `counts` folder of the package's state, and says
- * which it wrote and which it left out (counts-shared.ts). A
+ * had outgrown one cell (splits-on-sign.ts), and after it how many of
+ * that day's recalls here named a record another machine keeps, with
+ * how long this machine's node took over each (recalls-elsewhere.ts).
+ * It then writes the counts a run asked from another machine may
+ * read, a file a section, into the `counts` folder of the package's
+ * state, and says which it wrote and which it left out
+ * (counts-shared.ts). A
  * week's measure is the audit's week and the sensor over the same
  * seven days, by ISO week.
  *
@@ -52,6 +55,11 @@
  * Either measure also holds, before what the void cost, the asks
  * that reached the person over the last seven days, day by day, by
  * what he did with each (ask-sensor.ts).
+ *
+ * Before what the void cost, either measure says the calls this
+ * machine's sessions had refused or failed over the seven whole days
+ * before, a row a day, with how many went sore and how many of those
+ * a session put to the network (`own-pain.ts`).
  *
  * Just before the idle cells a day's measure says what each
  * receptor of this machine's mycelium nodes fed its cells: how many
@@ -104,12 +112,15 @@ import { countHere, formatIdleCells } from "./idle-cells.ts";
 import { renderReport, sense } from "./learning-sensor.ts";
 import { missionsSection } from "./missions.ts";
 import { formatOneCall, oneCallTurns } from "./one-call.ts";
+import { painsSection } from "./own-pain.ts";
 import { formatPurposeCount, purposeCountHere } from "./purpose-count.ts";
+import { recallsSection } from "./recalls-elsewhere.ts";
 import { receptorsSection } from "./receptors-fed.ts";
 import { runsOfDay } from "./runs-by-pair.ts";
 import { lastWholeDay, splitsSection } from "./splits-on-sign.ts";
 import { formatVoidCost, voidCost } from "./void-cost.ts";
 import { waitsSection } from "./waits-on-one.ts";
+import { leftOfDay } from "./what-left.ts";
 
 /** How far back a day's sensor looks, so each day reads beside six more. */
 const SENSED_DAYS = 7;
@@ -260,6 +271,8 @@ export async function measure(opts: {
 		"",
 		asked.trimEnd(),
 		"",
+		(await painsSection(opts.now, SENSED_DAYS)).trimEnd(),
+		"",
 		theVoid.trimEnd(),
 		"",
 		missions.trimEnd(),
@@ -285,21 +298,27 @@ export async function measure(opts: {
 
 /**
  * What a day's measure ends on: each cell's load, the runs across
- * machines, the cells started, and the counts written where a run
- * from another machine may read them, each section offered there by
- * the count it is of.
+ * machines, what each node's judge let leave the machine, the cells
+ * started, the recalls that named a record another machine keeps,
+ * and the counts written where a run from another machine may read
+ * them, each section offered there by the count it is of.
  */
 async function daysEnd(now: number): Promise<string[]> {
 	const day = lastWholeDay(now);
 	const runs = runsOfDay(now);
+	const left = leftOfDay(day);
 	return [
 		(await loadSection(now)).trimEnd(),
 		"",
 		runs.section.trimEnd(),
 		"",
+		left.section.trimEnd(),
+		"",
 		splitsSection(day).trimEnd(),
 		"",
-		shareCounts(day, [runs.counted], runs.machines).trimEnd(),
+		recallsSection(day).trimEnd(),
+		"",
+		shareCounts(day, [runs.counted, left.counted], runs.machines).trimEnd(),
 		"",
 	];
 }

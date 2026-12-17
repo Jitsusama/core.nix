@@ -307,8 +307,10 @@ impl Holdings {
     /// again ([`Self::tell_held_back`]), whether or not any stands,
     /// and has the judge of what presents nothing count the holds
     /// nothing presented in and settle what it keeps
-    /// ([`Self::sees_unnamed`], [`Self::settle`]). One look is made
-    /// at a time ([`Self::looking`]).
+    /// ([`Self::sees_unnamed`], [`Self::settle`]), then weighs again
+    /// each record only parked sessions raised
+    /// ([`Self::weighs_parked_again`]). One look is made at a time
+    /// ([`Self::looking`]).
     pub(in crate::node) fn let_go_ended<S: Store>(&self, shared: &Shared<S>) {
         let looking = self.looking();
         let _one = looking.lock().unwrap_or_else(PoisonError::into_inner);
@@ -325,7 +327,9 @@ impl Holdings {
         if !standing.is_empty() && crate::hold::can_be_read(&shared.held) {
             self.let_go_stood(shared, standing);
         }
+        self.regrows_still(shared);
         self.settle(shared);
+        self.weighs_parked_again(shared);
     }
 
     /// Judges each of `standing`, a connection that stands, its
