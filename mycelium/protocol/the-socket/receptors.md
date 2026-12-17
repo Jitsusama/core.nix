@@ -1766,7 +1766,12 @@ count its node had reached, as one may that another sense or a worker machine
 held while this sense waited its turn, is believed in nothing: its
 sense is newly taken and told afresh how things stand, as is one
 whose record didn't rest and every sense under a node built before
-records rested, which passes over them. Which unit moved is known
+records rested, which passes over them. Told so where its record
+rested, each unit it is told of that moved after that count shows
+every field it is told as `changed`, since what rested names the
+fields it was told and not what they held: a cell waiting for a word
+has the move as one, and may be told a field that never moved. One
+let go after its ten minutes is told with nothing marked. Which unit moved is known
 and which field isn't, so a move the sense takes no word of, made
 while its record waited, has it told afresh too. A sense newly taken
 is told of fifty units at most, so on a wider one a move made while
