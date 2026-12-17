@@ -299,7 +299,7 @@ fn origins_main_is_fetched_and_bundled_with_nothing_of_the_trees_repository_run(
     let head = wrote(&top, "mine");
     let theirs = wrote(&seed, "second");
     git_in(&seed, &["push", "-q", "origin", "HEAD:refs/heads/main"]);
-    let had = git_in(&top, &["rev-parse", "refs/remotes/origin/main"]);
+    let recorded = git_in(&top, &["rev-parse", "refs/remotes/origin/main"]);
     let url = git_in(&top, &["remote", "get-url", "origin"]);
     let rewritten = format!("url.ext::{} .insteadOf", planted(here, "transport"));
     git_in(&top, &["config", &rewritten, &url]);
@@ -326,7 +326,7 @@ fn origins_main_is_fetched_and_bundled_with_nothing_of_the_trees_repository_run(
     assert!(ran.is_empty(), "the repository's {ran:?} ran");
     assert_eq!(
         git_in(&top, &["rev-parse", "refs/remotes/origin/main"]),
-        had,
+        recorded,
         "the fetch moved the tree's own record of origin's main"
     );
     assert!(
