@@ -85,6 +85,7 @@ import type { InTurn } from "./several-at-once.ts";
 import { standSparse } from "./sparse.ts";
 import { standsAs } from "./stands-as.ts";
 import { markedFor, markFolder } from "./tree-mark.ts";
+import { topLaid } from "./tree-top.ts";
 import { cloneMadeAt } from "./twin.ts";
 
 /** A room's own folders, as an arrival on it reads them. */
@@ -122,6 +123,8 @@ type Made =
 			readonly stood?: string;
 			/** Why the folder its `src` lies in bears no mark of its hypha. */
 			readonly unmarked?: string;
+			/** Why its top couldn't be laid for another account to enter. */
+			readonly shut?: string;
 	  }
 	| {
 			readonly did: "fetched";
@@ -351,15 +354,18 @@ export async function roomTree(
 		// room marks one: only a folder's src, since a tree lying right in
 		// the shared trees, whatever its name, has no folder of its own.
 		const hypha = markedFor(from);
+		const own = basename(path) === ROOM_TREE && !sameFolder(folder, room.trees);
 		const unmarked =
-			hypha === undefined ||
-			basename(path) !== ROOM_TREE ||
-			sameFolder(folder, room.trees)
-				? undefined
-				: markFolder(into, hypha);
+			hypha === undefined || !own ? undefined : markFolder(into, hypha);
+		// Its top, that folder or the tree itself, is laid for the node's
+		// account to stand in (tree-top.ts).
+		const shut = own
+			? topLaid(into, folder, undefined, madeFolder)
+			: topLaid(into, folder, basename(path), true);
 		return {
 			did: "cloned",
 			...(unmarked === undefined ? {} : { unmarked }),
+			...(shut === undefined ? {} : { shut }),
 			...(settling?.unsure === undefined ? {} : { unsure: settling.unsure }),
 			...(settling?.asked === undefined ? {} : { asked: settling.asked }),
 			...(kept === undefined ? {} : { earlier: kept }),

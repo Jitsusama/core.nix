@@ -88,6 +88,8 @@ export interface TreeLine {
 	readonly stranded?: string;
 	/** For a tree made as a folder's `src` on a room, why that folder bears no mark of its hypha (tree-mark.ts). */
 	readonly unmarked?: string;
+	/** For a tree made on a room, why its top couldn't be laid for another account to enter (tree-top.ts). */
+	readonly shut?: string;
 }
 
 /**
