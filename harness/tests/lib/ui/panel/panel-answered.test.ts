@@ -145,6 +145,29 @@ describe("a gate's panel answered by a key in its window", () => {
 		expect(asked).toHaveLength(1);
 		expect(entries.map((entry) => entry.kind)).toEqual(["rejected"]);
 	});
+
+	it("hands back the person's answer where its entry can't be written", async () => {
+		setGuardReportSink(() => {
+			throw new Error("EACCES: the session's file");
+		});
+		const { answer } = await standing(write({ gated: GATED }));
+
+		screen.terminal.press(ENTER);
+
+		expect(await answer).toMatchObject({ type: "action" });
+	});
+
+	it("hands it back where the gate's own function throws, saying only what was picked", async () => {
+		const runs = (): boolean => {
+			throw new Error("the gate's own fault");
+		};
+		const { answer } = await standing(write({ gated: { ...GATED, runs } }));
+
+		screen.terminal.press(ENTER);
+
+		expect(await answer).toMatchObject({ type: "action" });
+		expect(entries.map((entry) => entry.kind)).toEqual(["answered"]);
+	});
 });
 
 describe("a gate's panel nobody answered", () => {

@@ -91,10 +91,22 @@ function namedBy(asked: Asked): { kind?: string; name?: string } {
  */
 export function neverAsked(asked: Asked): void {
 	if (!gates(asked)) return;
-	reportGuard({
+	entered({
 		...entryOf(asked, "unanswered"),
 		answered: { road: "stop", waitedMs: 0, ...namedBy(asked) },
 	});
+}
+
+/**
+ * Write `report`, costing the prompt nothing where it can't be
+ * written: an entry that fails must not lose the person's answer.
+ */
+function entered(report: GuardReport): void {
+	try {
+		reportGuard(report);
+	} catch {
+		// The answer stands without its entry.
+	}
 }
 
 /** What a single prompt's answer picked, and whether a note came. */
@@ -108,10 +120,20 @@ function picked(result: PromptResult): { choice: string; noted?: true } {
 	return { choice, ...(result.note ? { noted: true as const } : {}) };
 }
 
-/** Whether a single prompt's answer let its call run, as far as is known. */
+/**
+ * Whether a single prompt's answer let its call run, as far as is
+ * known. A gate whose own function throws is told nothing of it
+ * here, and its entry says only what was picked.
+ */
 function ruled(asked: Asked, result: PromptResult): GuardReportKind {
 	const runs = asked.gated && "runs" in asked.gated && asked.gated.runs;
-	if (runs) return runs(result) ? "approved" : "rejected";
+	if (runs) {
+		try {
+			return runs(result) ? "approved" : "rejected";
+		} catch {
+			return "answered";
+		}
+	}
 	if (result.type === "option") return "answered";
 	return result.type === "action" && result.key === ENTER_ACTION
 		? "approved"
@@ -171,7 +193,7 @@ export function answering(
 					: single
 						? ruled(asked, result)
 						: "answered";
-			reportGuard({
+			entered({
 				...entryOf(asked, kind),
 				answered: {
 					road,
