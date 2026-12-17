@@ -86,10 +86,9 @@ pub fn standing(own: &dyn Own) -> Stands {
     // A draft left one is said whatever else stands: said only once
     // the VM tests had passed, it was found after them. One this ask
     // marks ready holds nothing, and is marked only as a yes is said
-    // (`draft.rs`).
-    // GitHub failing to say reads as no draft, since it merges none all
-    // the same, but is said: the ask goes to it up to three times, and
-    // a failure of any hid a draft with no word.
+    // (`draft.rs`). GitHub failing to say reads as no draft, since it
+    // merges none all the same, but is said: the ask goes to it up to
+    // three times, and a failure of any hid a draft with no word.
     let drafted = own.drafted().unwrap_or_else(|why| {
         own.tell(&draft::unasked(&why));
         Draft::No
@@ -203,9 +202,10 @@ impl Own for At<'_> {
         super::passes::each_passed(self.commit, self.main, heard)
     }
 
-    /// A pass that stands is told, with whose word the gate's copy
-    /// is, and each gate is asked whatever the other said.
+    /// What the head's runs left to the net is told (`left.rs`), then a pass that
+    /// stands, with whose word the gate's copy is; each gate is asked whatever the other said.
     fn gated(&self) -> Result<(), String> {
+        super::left::tell(self.commit, self.passes, &|left| self.tell(left));
         each_gate(
             gates(
                 std::path::Path::new("."),

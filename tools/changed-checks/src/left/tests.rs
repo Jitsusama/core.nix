@@ -4,6 +4,7 @@
 
 use std::sync::OnceLock;
 
+use super::net::Net;
 use super::{Gate, Left, conditioned, named, said_kept, said_left, unspoken, weighed};
 
 /// The three names a list of the crate's own holds in these cases.
@@ -17,6 +18,7 @@ fn left(gate: Gate) -> Left<'static> {
         commit: Some("0123456789abcdef0123"),
         names: THREE.iter().map(|&name| name.to_owned()).collect(),
         gate: OnceLock::from(gate),
+        net: Net::none(),
     }
 }
 
@@ -243,6 +245,7 @@ fn a_change_that_moved_no_listed_check_asks_git_nothing_of_the_gate() {
         commit: None,
         names: THREE.iter().map(|&name| name.to_owned()).collect(),
         gate: OnceLock::new(),
+        net: Net::none(),
     };
     let targets = vec!["a".to_owned(), "b".to_owned()];
     assert_eq!(

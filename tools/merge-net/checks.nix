@@ -75,6 +75,38 @@
       + "unbuilt only a check it compares by that name."
     ) (gone == [ ]);
 
+  # Each line of left-to-the-net.txt names two checks the flake holds, the
+  # one changed-checks leaves unbuilt before every merge and the twin a
+  # gate builds in its place, and no twin is a check left itself. The
+  # list is matched against the flake's attributes, as the gate's is: a
+  # line whose first name is no check leaves nothing, with no word, and
+  # one whose twin is none, or is left too, would leave a check to the net
+  # with nothing like it built before a merge. An empty list is no fault.
+  every-check-left-to-the-net-has-its-twin =
+    let
+      list = builtins.readFile ./left-to-the-net.txt;
+      lines = map lib.trim (lib.splitString "\n" list);
+      named = lib.filter (line: line != "" && !lib.hasPrefix "#" line) lines;
+      names = line: lib.filter (name: name != "") (lib.splitString " " line);
+      left = map (line: lib.head (names line)) named;
+      held = name: self.checks.x86_64-linux ? ${name};
+      paired =
+        line:
+        let
+          pair = names line;
+          twin = lib.last pair;
+        in
+        builtins.length pair == 2 && lib.all held pair && !(lib.elem twin left);
+      wrong = lib.filter (line: !(paired line)) named;
+    in
+    holds "every-check-left-to-the-net-has-its-twin" (
+      "tools/merge-net/left-to-the-net.txt holds the line "
+      + lib.concatStringsSep "; and the line " wrong
+      + ", which isn't two names of checks the flake holds, the second left to the net by no "
+      + "line: give it the check left and then its twin, each as `nix flake show` names it, "
+      + "or take the line off, since changed-checks leaves a check unbuilt only by such a line."
+    ) (wrong == [ ]);
+
   # A gate's first line names `nix run .#merge-net -- needs --touched` for
   # a machine whose own merge-net is older than the tree's and refuses the
   # option (NEEDS_BESIDE in tools/changed-checks/src/command.rs). That
