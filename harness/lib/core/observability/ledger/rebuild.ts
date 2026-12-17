@@ -139,13 +139,19 @@ export async function copyWhole(db: Db, table: Made): Promise<void> {
 	);
 }
 
-/** The lowest and highest rowid of a table of the old ledger; nothing where it is empty. */
+/**
+ * The lowest and highest rowid of a table of the old ledger; nothing
+ * where it is empty. Each end is asked by itself, which SQLite answers
+ * with one seek: asked in one statement they cost a walk of the whole
+ * table, and the highest is read while the ledger is held.
+ */
 export async function endsOf(
 	db: Db,
 	table: string,
 ): Promise<readonly [number, number] | undefined> {
 	const [row] = await db.all<{ lo: number | null; top: number | null }>(
-		`SELECT MIN(rowid) AS lo, MAX(rowid) AS top FROM old.${table}`,
+		`SELECT (SELECT MIN(rowid) FROM old.${table}) AS lo,
+			(SELECT MAX(rowid) FROM old.${table}) AS top`,
 	);
 	return row === undefined || row.lo === null || row.top === null
 		? undefined
