@@ -296,8 +296,8 @@ fn marked(mut machine: facts::Machine, key: &str, effect: Effect) -> facts::Mach
 // up taking none. One the node's own cordon marks, which only
 // prefers not, is started as any is; and so is one that refuses by
 // another key, since the node lays such a taint of its own on each
-// machine its ways mark as reaching world, and on every machine
-// while its taints file is unread, and would else start none.
+// machine its ways mark as reaching world, and would else start
+// none of those.
 #[test]
 fn a_look_starts_no_machine_cordoned_outright() {
     let now = Timestamp::now();
@@ -306,7 +306,7 @@ fn a_look_starts_no_machine_cordoned_outright() {
         marked(stopped_since(name, (now, 3_000), TERMINATED), key, effect)
     };
     let others = [
-        stopped("heron", "taints-unread", Effect::Never),
+        stopped("heron", "person-rests", Effect::Never),
         stopped("kestrel", CORDONED, Effect::PreferNot),
         stopped("osprey", CORDONED, Effect::Never),
         stopped("tern", CORDONED, Effect::Never),
@@ -328,6 +328,46 @@ fn a_look_starts_no_machine_cordoned_outright() {
         to_start(&armed, &others[..2], &names(&["tern"]), now),
         names(&["heron", "kestrel", "tern"]),
         "one it stopped that it holds no record of is: a record alone bars a start"
+    );
+    let reached = [marked(
+        super::machine("tern", None),
+        CORDONED,
+        Effect::Never,
+    )];
+    assert_eq!(
+        to_start(&armed, &reached, &names(&["tern"]), now),
+        names(&[]),
+        "one it stopped is barred by its record though that reads other than stopped"
+    );
+}
+
+// While the node's taints file was never read it can't tell which
+// machines a line of it sets aside, and holds every machine from
+// work by a taint of its own: one started then would come up and
+// take none, so none is, of those another stopped or its own, as
+// none is made.
+#[test]
+fn a_look_starts_none_while_its_taints_file_is_unread() {
+    let now = Timestamp::now();
+    let armed = may(&["kestrel", "osprey", "tern"]);
+    let stopped = |name: &str, effect| {
+        let record = stopped_since(name, (now, 3_000), TERMINATED);
+        marked(record, "taints-unread", effect)
+    };
+    let unread = [
+        stopped("kestrel", Effect::Never),
+        stopped("osprey", Effect::Never),
+    ];
+    assert_eq!(
+        to_start(&armed, &unread, &names(&["tern"]), now),
+        names(&[]),
+        "neither one another stopped nor one it stopped itself"
+    );
+    let read = [stopped("kestrel", Effect::PreferNot), unread[1].clone()];
+    assert_eq!(
+        to_start(&armed, &read[..1], &names(&["tern"]), now),
+        names(&["kestrel", "tern"]),
+        "the key that only prefers not is no such hold"
     );
 }
 
