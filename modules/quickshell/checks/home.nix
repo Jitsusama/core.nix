@@ -37,6 +37,8 @@ let
         property var present: ({})
         property var running: []
         property var parked: []
+        property var wants: ({})
+        readonly property var wantsKind: ({ answered: true })
         function wakeToGo(resting, session) { return true; }
       '';
       "Words.qml" = singleton "Words.qml" ''
@@ -456,7 +458,9 @@ in
   # the node, the to-do daemon, notify-send and the rest of the shell. It
   # runs twice over one state folder: where the daemon's to-dos are heard
   # for the first time ever, and again as a shell and a daemon started
-  # again. The journal's lines are held to their words after each.
+  # again. The stand-in daemon takes each to-do said as drawn and refuses
+  # one, and a stand-in want holds one session's end hold back until it
+  # is gone. The journal's lines are held to their words after each.
   for-you-holds-to-dos-said-on-other-machines =
     let
       notifySend = pkgs.writeShellScript "notify-send" ''
@@ -489,7 +493,9 @@ in
       ${said "first" "the person's done on a to-do of the session KTT752 was written at their side"}
       ${said "first" "the person's done on a to-do of the session KTT752 was kept by the to-do daemon"}
       ${said "first" "refused the person's put-off on a to-do of the session KTT752 as bad-act, which no"}
-      ${said "first" "serves 3 to-dos said on other machines, and For You draws 1 of them, 0 now and 1 later"}
+      ${said "first" "serves 4 to-dos said on other machines, and For You draws 1 of them, 0 now and 1 later"}
+      ${said "first" "of the session KTT752, an end left unfinished, is held back from For You while"}
+      ${said "first" "of the session KTT752, held back while that session's ask stood, is drawn in For"}
       ${said "first" "a to-do the session KTT752 said on another machine left For You with no word of"}
       ${ran "again"}
       ${said "again" "the person's put-off on a to-do of the session KTT752 was kept by the to-do daemon"}

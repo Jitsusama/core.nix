@@ -237,6 +237,78 @@ QtObject {
                 Afar.sayer({ far: { of: "ABCDEFGHIJKLM/s" } })],
             ["a session", "a session", "a session"]);
 
+        // The daemon is told each one drawn, once a saying, by the
+        // record's own ask under the name `drawn`.
+        const drawnAsk = given => ({ ask: "drawn", item: given.item, of: given.of,
+            said: given.said });
+        const lists = Afar.weighed(home, asked, waits, put);
+        expect("each one drawn, now or later, is to be said as drawn, and none of the folder's",
+            Afar.shown(lists, {}).map(one => one.key).sort(),
+            ["anew", "found", "later", "put", "sign"].map(id => `QEST-20261215-KTT752:${id}`));
+        expect("by the record's own ask: its item, who says it and what it says, as given",
+            Afar.shown({ now: [item], later: [] }, {}),
+            [{ key: item.far.key, ask: drawnAsk(sign.acts[0].ask) }]);
+        expect("one said as drawn at this saying isn't said again, and at another it is",
+            [Afar.shown({ now: [item], later: [] }, { [item.far.key]: sign.acts[0].ask.said }),
+                Afar.shown({ now: [item], later: [] }, { [item.far.key]: "2 before" }).length],
+            [[], 1]);
+        expect("one that bears the put-off alone is said by that ask, one with no act not at all",
+            [Afar.shown({ now: servedOf([record("mute", {}, { acts: [sign.acts[1]] })]),
+                later: [] }, {}).map(one => one.ask),
+                Afar.shown({ now: servedOf([record("plain", {}, { acts: undefined })]),
+                    later: [] }, {})],
+            [[drawnAsk(sign.acts[1].ask)], []]);
+
+        // An end hold its session asks him itself is one hold: held back
+        // while the agents daemon serves a want of that session.
+        const ends = servedOf([sign, record("ends-unfinished-KTT752", {}),
+            record("ends-unfinished-bare", { owner: { session: "s", address: "" } }),
+            record("ends-unfinished-other", { owner: { session: "s-ze2", address: "ze2dmz" } })]);
+        const heldBy = wanted => {
+            const parted = Afar.parted(ends, wanted);
+            return [ids(Afar.weighed(none, [], parted.stand, {}).now), ids(parted.held)];
+        };
+        expect("an end hold is held back while a want of its session is served, by address",
+            heldBy(["KTT752"]), [["ends-unfinished-bare", "ends-unfinished-other", "sign"],
+                ["ends-unfinished-KTT752"]]);
+        expect("whatever case its address is said in, and no other to-do of that session",
+            heldBy(["KTT752", "ZE2DMZ"]), [["ends-unfinished-bare", "sign"],
+                ["ends-unfinished-KTT752", "ends-unfinished-other"]]);
+        expect("it stands as any other once no want of its session is served",
+            heldBy([]), [["ends-unfinished-KTT752", "ends-unfinished-bare",
+                "ends-unfinished-other", "sign"], []]);
+        expect("until the wants are heard every end hold that names a session is held back",
+            heldBy(null), [["ends-unfinished-bare", "sign"],
+                ["ends-unfinished-KTT752", "ends-unfinished-other"]]);
+        const back = Afar.parted(ends, ["KTT752"]);
+        const stand = Afar.weighed(none, [], back.stand, {});
+        expect("one held back is not said as drawn, nor counted as drawn",
+            [Afar.shown(stand, {}).map(one => one.key)
+                .includes("QEST-20261215-KTT752:ends-unfinished-KTT752"),
+                Afar.counted(ends, stand)],
+            [false, { served: 4, now: 3, later: 0 }]);
+        expect("one the daemon tells as done is held back for nothing",
+            Afar.parted(servedOf([record("ends-unfinished-KTT752", {}, { state: "done" })]),
+                ["KTT752"]).held, []);
+        const told = Afar.heldTold({}, back.held, stand, ends);
+        const named = "a to-do QEST-20261215-KTT752:ends-unfinished-KTT752 of the session KTT752";
+        expect("the journal is told of one as it is held back, by its key and its session",
+            [told.lines, told.held], [[`${named}, an end left unfinished, is held back from For`
+                + " You while that session's ask stands there"],
+                { "QEST-20261215-KTT752:ends-unfinished-KTT752": named }]);
+        expect("and not again while it is",
+            Afar.heldTold(told.held, back.held, stand, ends).lines, []);
+        expect("then as it is drawn, or as the daemon tells it no longer",
+            [Afar.heldTold(told.held, [], Afar.weighed(none, [], ends, {}), ends).lines,
+                Afar.heldTold(told.held, [], none, []).lines],
+            [[`${named}, held back while that session's ask stood, is drawn in For You now`],
+                [`${named}, held back while that session's ask stood, left the to-do daemon's`
+                    + " list undrawn"]]);
+        expect("a key that is its session's own words is never said",
+            Afar.heldTold({}, servedOf([record("ends-unfinished-a b", {})]), none, []).lines,
+            ["a to-do whose key is no plain name of the session KTT752, an end left unfinished,"
+                + " is held back from For You while that session's ask stands there"]);
+
         // A check its own session runs is a check in words, as the
         // daemon's own words say it (modules/to-do's worded.rs).
         expect("a far to-do waiting on its session's check waits on a check",

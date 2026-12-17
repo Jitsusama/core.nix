@@ -30,6 +30,8 @@ ShellRoot {
     property var notices: []
     // Each act the daemon was asked, as asked, without its id.
     property var acts: []
+    // Each to-do the daemon was told is drawn, as told, without its id.
+    property var drawn: []
     // What the daemon answers the acts to come, the first first; one it
     // has no answer for is kept, as the real one keeps it.
     property var answers: []
@@ -61,6 +63,12 @@ ShellRoot {
     function askOf(record, act) {
         return record.acts.find(one => one.ask.act === act).ask;
     }
+    // What the daemon is told as one is drawn: its record's own ask, its
+    // item, who says it and what it says as given, under the name drawn.
+    function drawnOf(record) {
+        const given = askOf(record, "done");
+        return { ask: "drawn", item: given.item, of: given.of, said: given.said };
+    }
     function told(record, state, word) {
         return Object.assign({}, record, { state: state, ready: state !== "done" },
             word ? { joel: word } : {});
@@ -72,6 +80,9 @@ ShellRoot {
     readonly property var third: far("third", { quest: listed, ready: false,
         owner: { session: "s-ze2", address: "ZE2DMZ" } }, { state: "later", ready: false })
     readonly property var fresh: far("fresh", { minutes: 3 })
+    // The to-do its session raised as it ended with its work unfinished,
+    // which that session asks him itself too while its want is served.
+    readonly property var ends: far("ends-unfinished-KTT752", { minutes: 4 })
 
     // What the node serves: one to-do of the folder's own, of no quest,
     // and the one quest of the two its index holds.
@@ -83,7 +94,7 @@ ShellRoot {
     // record among them, which For You never reads from it.
     readonly property var toDoRecords: [{ key: "to-do:slack:home", kind: "to-do", state: "now",
         order: 0, ready: true, item: { id: "home", quest: "slack", title: "Home" } }]
-        .concat(again ? [sign, review, fresh] : [sign, wait, third])
+        .concat(again ? [sign, review, fresh] : [sign, wait, third, ends])
 
     property var nodeWatches: ({})
     property var toDoWatch: null
@@ -137,6 +148,7 @@ ShellRoot {
     }
     onNoticesChanged: heard()
     onActsChanged: heard()
+    onDrawnChanged: heard()
     onUnkeptChanged: heard()
 
     Connections {
@@ -174,8 +186,10 @@ ShellRoot {
         "the node and the daemon to be heard": () => {
             if (WaitingOnYou.afarHeard === null || notices.length < 1)
                 return false;
-            Expect.same("what he can do now holds the folder's own and the far one, quickest first",
+            Expect.same("what he can do now holds the folder's own and the far one, quickest first,"
+                + " and not the end hold its session asks him itself",
                 ids(WaitingOnYou.now), ["home", "sign"]);
+
             Expect.same("those not ready wait under Later, though the index holds no such quest",
                 ids(WaitingOnYou.later), ["wait", "third"]);
             Expect.same("only the folder's own rang: those standing as the daemon's were first"
@@ -188,15 +202,25 @@ ShellRoot {
                 ["Agents Place", "Delta Ready", "Delta Ready"]);
             Expect.same("a far one's quest makes no session stand as wanting him",
                 Object.keys(WaitingOnYou.standing).sort(), ["SLACK", "slack"]);
+            root.waiting = "the daemon to be told each one drawn";
+            return true;
+        },
+        "the daemon to be told each one drawn": () => {
+            if (drawn.length < 3)
+                return false;
+            Expect.same("the daemon is told each one drawn, those standing at the first hearing"
+                + " too, by its record's own ask, and never the one held back",
+                drawn, [drawnOf(sign), drawnOf(wait), drawnOf(third)]);
             root.waiting = "one raised after to ring";
             tell(toDoWatch, [review]);
             return true;
         },
         "one raised after to ring": () => {
-            if (notices.length < 2)
+            if (notices.length < 2 || drawn.length < 4)
                 return false;
             Expect.same("one raised after the first hearing is said as a notice, once",
                 [notices, ids(WaitingOnYou.now)], [["Home", "Do review"], ["home", "review", "sign"]]);
+            Expect.same("and said as drawn as its row joins", drawn[3], drawnOf(review));
             root.waiting = "his done to be asked of the daemon";
             root.probing = "sign";
             root.answers = [{ done: true, tells: [told(sign, "done")] }];
@@ -273,6 +297,21 @@ ShellRoot {
                 return false;
             Expect.same("one the daemon tells no longer leaves", ids(WaitingOnYou.later),
                 ["review", "third"]);
+            Expect.same("each was said as drawn once a saying, one said anew again, and neither the"
+                + " one his done hid, told as waiting again, nor the one the daemon refused",
+                drawn.map(one => [one.item.split(":")[1], one.said.split(" ")[0]]),
+                [["sign", "3"], ["wait", "3"], ["third", "3"], ["review", "3"], ["review", "4"]]);
+            root.waiting = "an end hold to stand once its session asks him no more";
+            Sessions.wants = {};
+            return true;
+        },
+        "an end hold to stand once its session asks him no more": () => {
+            if (notices.length < 3 || drawn.length < 6)
+                return false;
+            Expect.same("with no want of its session served, it stands as any other: drawn,"
+                + " counted, rung once and said as drawn",
+                [ids(WaitingOnYou.now), notices[2], drawn[5]],
+                [["home", ends.item.id], "Do ends-unfinished-KTT752", drawnOf(ends)]);
             root.waiting = "";
             console.info("every case holds");
             Qt.callLater(() => Qt.exit(0));
@@ -284,8 +323,10 @@ ShellRoot {
     // words and tells both to-dos as waiting, beside one new.
     readonly property var againStages: ({
         "the node and the daemon to be heard": () => {
-            if (acts.length < 2 || notices.length < 1)
+            if (acts.length < 2 || notices.length < 1 || drawn.length < 2)
                 return false;
+            Expect.same("a daemon heard anew is told each one that stands drawn, and not the one"
+                + " his done hides", drawn, [drawnOf(fresh), drawnOf(review)]);
             Expect.same("each word of his is asked of the daemon again, by the record's own ask",
                 acts, [askOf(review, "notNow"), askOf(sign, "done")]);
             Expect.same("neither row came back", [ids(WaitingOnYou.now), ids(WaitingOnYou.later)],
@@ -299,8 +340,13 @@ ShellRoot {
         }
     })
 
-    Component.onCompleted: Sessions.running = [{ address: "KTT752", title: "Delta Ready",
-        presence: { session: "s-ktt", addresses: ["KTT752"] } }]
+    // The agents daemon serves a want of the session whose end hold the
+    // first run holds back.
+    Component.onCompleted: {
+        Sessions.wants = again ? {} : { KTT752: { kind: "want", address: "KTT752" } };
+        Sessions.running = [{ address: "KTT752", title: "Delta Ready",
+            presence: { session: "s-ktt", addresses: ["KTT752"] } }];
+    }
 
     // What notify-send was run with, a title a line, heard as it's written.
     FileView {
@@ -377,6 +423,14 @@ ShellRoot {
                         const asked = Object.assign({}, ask);
                         delete asked.id;
                         root.acts = root.acts.concat([asked]);
+                    } else if (ask.ask === "drawn") {
+                        // One it refuses, as a daemon from before it took
+                        // the word refuses every one.
+                        answer = Object.assign({ id: ask.id }, ask.item.endsWith(":third")
+                            ? { error: { code: "unknown-ask", message: line } } : { drawn: true });
+                        const told = Object.assign({}, ask);
+                        delete told.id;
+                        root.drawn = root.drawn.concat([told]);
                     } else {
                         Expect.fail(`an ask For You has no need of the to-do daemon for: ${line}`);
                         answer = { id: ask.id, error: { code: "unknown-ask", message: line } };

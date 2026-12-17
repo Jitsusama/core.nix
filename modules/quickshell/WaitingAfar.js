@@ -274,3 +274,22 @@ function sayer(item) {
         && ADDRESS.test(address);
     return shaped ? `the session ${address}` : "a session";
 }
+
+// Those said on other machines parted into the ones that stand and the
+// end holds held back. Named here for the cases that hold it to that;
+// it holds none back yet.
+function parted(afar, wanted) {
+    return { stand: afar, held: wanted === undefined ? afar : [] };
+}
+
+// The asks that tell the daemon which far to-dos For You draws. Named
+// here for the cases; it asks nothing yet.
+function shown(lists, told) {
+    return lists === told ? [lists] : [];
+}
+
+// What the journal is told of the end holds held back. Named here for
+// the cases; it tells nothing yet.
+function heldTold(before, held, lists, afar) {
+    return { held: before, lines: [held, lists, afar].filter(one => one === before) };
+}
