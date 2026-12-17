@@ -561,3 +561,106 @@ async fn a_surface_its_node_proved_rides_the_frame_and_no_words_of_the_steer() {
         );
     }
 }
+
+// What a proved machine beside says that is no page's words in the
+// person's name crosses as it always did: the person's words its
+// launcher asked, and a cell's words whatever surface their frame
+// says. Each is written as it was said, the node asked for no mark
+// of it and the answer naming no surface.
+#[tokio::test]
+async fn a_proved_machine_beside_says_a_launchers_words_and_a_cells_as_they_were_said() {
+    let a_cells = json!({"text": "the build is done", "from": "LANE01"});
+    let crossing_so = [
+        (
+            persons_words(),
+            "launcher",
+            "the person's words a launcher asked",
+        ),
+        (a_cells, "page", "a cell's words a page's frame carries"),
+    ];
+    for (said, surface, what) in crossing_so {
+        let (skiff, kept) = (Memory::default(), tempfile::tempdir().expect("a folder"));
+        let mut asks = node_in(kept.path(), Node::Marks);
+        let linking = skiff_linking(&skiff, (kept.path(), true), BESIDE);
+        let (_end, mut lines, mut writing) = linking.await;
+        let frame = crossing(7, &said, true, &json!({ "surface": surface }));
+        let answer = answered((&mut lines, &mut writing), 7, &frame).await;
+        assert_eq!(
+            answer.as_ref().map(|_| surface_answered(&answer)),
+            Ok(None),
+            "wanted {what} delivered from a proved machine beside, the answer naming no surface"
+        );
+        let named: Vec<Value> = (held(kept.path()).into_iter())
+            .map(|(_, _, says)| says)
+            .collect();
+        assert_eq!(named, [said], "wanted {what} written as it was said");
+        assert_eq!(
+            asked_to_mark(&mut asks),
+            Vec::new(),
+            "wanted the node asked for no mark of {what}"
+        );
+    }
+}
+
+/// Wren, a machine beside skiff that made nothing here, proved
+/// that machine by the key its link came in by.
+const BESIDE: Far = Far {
+    machine: "wren",
+    made: false,
+    reached_as_a_worker: false,
+    proved: true,
+    costs: Some(true),
+    attended: Some(false),
+};
+
+// What a machine beside says to no session here, however its key
+// proved it: a line as the person typed it, which crosses only
+// from the machine that made this one, and the person's words its
+// node didn't check, and an act a page asked there in the person's
+// name. Each is refused in the words it always was, the node asked
+// for no mark and nothing of it written.
+#[tokio::test]
+async fn a_proved_machine_beside_says_no_typed_line_and_nothing_unchecked_as_the_person() {
+    let typed = json!({"text": "carry on", "from": "joel", "typed": true});
+    let persons = persons_words();
+    let only = "a line the person typed crosses a link only from the machine that made this \
+                one, where its node saw the person's own login say it: say it on that machine, \
+                or without `typed`";
+    let unseen = "the machine it was asked on didn't say it saw who asked, so it can't come \
+                  from the person: that machine's mycelium may be too old to say, or it \
+                  couldn't tell";
+    let (pausing, unlaid) = (json!({"act": "pause", "from": "joel"}), unlaid("wren"));
+    let refused = [
+        (&typed, true, only, "a line said typed"),
+        (&pausing, true, unlaid.as_str(), "an act a page asked"),
+        (
+            &persons,
+            false,
+            unseen,
+            "a page's steer its node didn't check",
+        ),
+    ];
+    for (said, checked, why, what) in refused {
+        let (skiff, kept) = (Memory::default(), tempfile::tempdir().expect("a folder"));
+        let mut asks = node_in(kept.path(), Node::Marks);
+        let linking = skiff_linking(&skiff, (kept.path(), true), BESIDE);
+        let (_end, mut lines, mut writing) = linking.await;
+        let frame = crossing(7, said, checked, &json!({"surface": "page"}));
+        let answer = answered((&mut lines, &mut writing), 7, &frame).await;
+        assert_eq!(
+            answer,
+            Err(why.to_owned()),
+            "wanted {what} refused of a proved machine beside, in the words it was"
+        );
+        assert_eq!(
+            asked_to_mark(&mut asks),
+            Vec::new(),
+            "wanted the node asked for no mark of {what}"
+        );
+        assert_eq!(
+            lying(kept.path()),
+            Vec::<String>::new(),
+            "wanted nothing of {what} written"
+        );
+    }
+}
