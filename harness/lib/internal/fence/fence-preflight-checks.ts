@@ -659,10 +659,10 @@ export const CHECKS: readonly Check[] = [
 	{
 		id: "5d",
 		group: "agents",
-		what: "a World tree cut writable and registered; work record and push on a scratch branch",
+		what: "a heavy checkout's tree cut writable and registered; work record and push on a scratch branch",
 		run: async () =>
 			inSession(
-				"a fenced session cuts a World tree with the work tool, writes in it, and records and pushes a scratch branch, then releases it",
+				"a fenced session cuts a heavy checkout's tree with the work tool, writes in it, and records and pushes a scratch branch, then releases it",
 			),
 	},
 	{

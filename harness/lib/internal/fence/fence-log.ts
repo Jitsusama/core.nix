@@ -41,7 +41,8 @@ export const FENCE_LOG_TAG = "pi-fence";
  * git
  * refused a tree's own git folder, in a tree the session doesn't hold;
  * `signing` is git that couldn't sign, the signing agent being outside;
- * `delta` is git that couldn't get World's Delta credential; `keep` is
+ * `delta` is git that couldn't get a change host's sign-in, a word the
+ * log has kept since it counted one host's alone; `keep` is
  * a build whose pass couldn't be kept, and `read-only` a write outside
  * what the session holds (`fence/fence-route.ts`); `direnv` is an
  * `.envrc` direnv wouldn't run or couldn't approve

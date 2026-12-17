@@ -73,5 +73,5 @@ export function strictSaid(grants: MachineGrants): string {
 		return `${STRICT} no credentials, ${KEPT_OUT}${network} ${REFUSAL}`;
 	}
 	const paths = count === 1 ? "1 path" : `${count} paths`;
-	return `${STRICT} no credentials of the session's, ${KEPT_OUT} This machine grants the profile ${paths} more, which can hold credentials, such as a World node's Delta token and signing key for git. ${GRANTED_RULES}${network} ${REFUSAL}`;
+	return `${STRICT} no credentials of the session's, ${KEPT_OUT} This machine grants the profile ${paths} more, which can hold credentials, such as a cloud machine's change-host token and signing key for git. ${GRANTED_RULES}${network} ${REFUSAL}`;
 }

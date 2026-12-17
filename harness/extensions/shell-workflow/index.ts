@@ -46,8 +46,8 @@ import { jobsBroker } from "../../lib/internal/fence/fence.ts";
 import { routedDirenv } from "../../lib/internal/fence/fence-direnv.ts";
 import { ENVIRONMENT_SAID } from "../../lib/internal/fence/fence-gateway-key.ts";
 import {
-	routedDelta,
 	routedPackedRefs,
+	routedSignIn,
 	routedSigning,
 	routedUnheldTree,
 } from "../../lib/internal/fence/fence-git-route.ts";
@@ -174,7 +174,7 @@ function routeRefused(
 		routedPackedRefs(event.content, counted("packed-refs")) ??
 		routedUnheldTree(event.content, counted("unheld-tree")) ??
 		routedSigning(event.content, counted("signing")) ??
-		routedDelta(event.content, counted("delta")) ??
+		routedSignIn(event.content, counted("delta")) ??
 		routedKeep(event.content, counted("keep", "nix-offload")) ??
 		routedDirenv(event.content, counted("direnv", "direnv")) ??
 		routedReadOnly(event.content, counted("read-only", "bash"));
@@ -425,7 +425,7 @@ export default function shellWorkflow(pi: ExtensionAPI) {
 			...(process.env.JOBS_CGROUP
 				? [
 						"Do not add nice or ionice to a command. Every command already runs in a cgroup below everything the person uses, where nice only ranks it against other agents' work: a niced VM test loses to every build beside it and times out, and a niced nix build slows only its own evaluation, since the Nix daemon does the building.",
-						"Builds, test suites, evaluations of a flake's checks or a whole machine, and searches of a whole World checkout wait their turn here while the machine is busy. Build or evaluate a repository's Nix checks through `nix-offload there` instead, which does it elsewhere, and search the zone you mean rather than the whole checkout.",
+						"Builds, test suites, evaluations of a flake's checks or a whole machine, and searches of a whole heavy checkout wait their turn here while the machine is busy. Build or evaluate a repository's Nix checks through `nix-offload there` instead, which does it elsewhere, and search the zone you mean rather than the whole checkout.",
 					]
 				: []),
 		],
