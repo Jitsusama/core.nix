@@ -61,6 +61,11 @@ in its own `tests`, under `tests/`, and:
 - `quest_looked.rs`: a look's walk of one shared quest, what the
   look gathers of each as it goes, and how it says the quests it
   shares.
+- `removed.rs`: a file of a record that a worker given its quest to
+  write removes: taken away here, kept first, where a session of the
+  quest lives on that worker, only workers ever changed the file and
+  the worker removed the copy this end holds; and otherwise left,
+  which the log says once a link a quest.
 - `rests.rs`: a look that rests: one that finds nothing moved
   since its link's last whole look, and nothing waiting on it,
   asks nothing of the disk and says nothing; a whole look comes

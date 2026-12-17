@@ -62,6 +62,7 @@ mod known_there;
 mod made_here;
 mod passed_by;
 mod quest_looked;
+mod removed;
 mod rests;
 mod session_shared;
 mod spent;
@@ -1157,16 +1158,16 @@ impl Places {
     /// Gives quest `id` to worker `worker` to write as well as read, as
     /// [`Self::give`] gives it to read: what the worker writes of the
     /// quest's record comes home, each file only where built on this
-    /// machine's copy and otherwise put beside it, never its harness log
-    /// and never a deletion. It is given whole: the worker is sent the
-    /// quest's scratch and each attachment as well, which a carry's
-    /// session starts from, and a worker given a session
-    /// ([`Self::give_a_session`]) is given the rest so, which the log
-    /// says. Giving it again with
-    /// [`Self::give`] takes the writing back; sharing it again with
-    /// [`Self::offer_to`] doesn't. One a carry made and has yet to
-    /// say stands ([`Self::give_to_write_for_a_carry`]) stands from
-    /// this, whatever comes of that carry.
+    /// machine's copy and otherwise put beside it, never its harness
+    /// log, and a deletion only as [`Exchange::removed_by_worker`] says.
+    /// It is given whole: the worker is sent the quest's scratch and
+    /// each attachment as well, which a carry's session starts from, and
+    /// a worker given a session ([`Self::give_a_session`]) is given the
+    /// rest so, which the log says. Giving it again with [`Self::give`]
+    /// takes the writing back; sharing it again with [`Self::offer_to`]
+    /// doesn't. One a carry made and has yet to say stands
+    /// ([`Self::give_to_write_for_a_carry`]) stands from this, whatever
+    /// comes of that carry.
     ///
     /// # Errors
     ///
@@ -9891,9 +9892,7 @@ impl Exchange {
                 self.held_alike(quest, files);
                 let mut wants = self.gates_wanted(quest, files);
                 if self.writes(quest) {
-                    // Its writing taken back again, it is told of anew.
-                    self.told_anew(quest);
-                    wants.extend(self.written_by_worker(quest, files));
+                    wants.extend(self.heard_of_writer(quest, files));
                 } else if !self.undeclared {
                     wants.extend(self.asks_own(quest, files));
                     let wrote = self.keeps_changed(quest, files);
@@ -13190,7 +13189,7 @@ impl Exchange {
             Whole::As(Settled::Merge(_) | Settled::Beside) if self.yields(&held, key) => None,
             Whole::As(Settled::Take) => {
                 self.ends_by_worker((id, key), &mut held, body)?;
-                let written = self.take_over((id, key), (&quest, &shared), &held, (body, mode))?;
+                let wrote = self.take_over((id, key), (&quest, &shared), &mut held, body, mode)?;
                 self.lands((id, key), (&quest, &shared), &mut held, body);
                 if is_journey(&shared) {
                     let text = body.map(|body| String::from_utf8_lossy(body).into_owned());
@@ -13201,7 +13200,7 @@ impl Exchange {
                     version: joined,
                     // Kept only once it can be trusted, so a change made
                     // here just after is seen.
-                    seen: written.and_then(|written| lasting(written, clock())),
+                    seen: wrote.and_then(|written| lasting(written, clock())),
                 })
             }
             Whole::Merged(merge, merged) => {
@@ -15773,6 +15772,7 @@ mod tests {
     mod passed_by_no_longer;
     mod readme_refused;
     mod refused_once;
+    mod removed_there;
     mod reopened_files;
     mod reopened_here;
     mod rests;
@@ -42375,10 +42375,9 @@ mod tests {
     // 10 December 2026: a worker held files of a quest at no bytes,
     // cut to nothing there after it had said it held home's copies of
     // them. Given the quest to write, so that what it said it changed
-    // would come home, 58 of its empties were taken over home's own,
-    // and each machine sharing the quest cut
-    // its own at home's word. A worker's deletion is never taken, and
-    // a file cut to nothing loses what a deleted one does.
+    // would come home, 58 of its empties were taken over home's own, and
+    // each machine sharing the quest cut its own at home's word. A file
+    // cut to nothing loses what a deleted one does.
     #[test]
     fn a_workers_copy_cut_to_nothing_is_never_taken_over_one_that_holds_something() {
         const NOTES: &str = "attachments/notes.md";
