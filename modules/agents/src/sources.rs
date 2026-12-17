@@ -2757,6 +2757,51 @@ pub(crate) mod tests {
         );
     }
 
+    /// A yes to a gate asked from a machine out of reach is kept for
+    /// reach, as one the node refused to hand on is: what is kept
+    /// under an address left out for reach is marked so
+    /// (wants/kept/unreached.rs), and the yes goes to the raising the
+    /// person answered alone. Unmarked, it followed the rule for a
+    /// session nothing hears and was handed that gate said anew, a
+    /// raising no row had shown them (DM2UB0, 2026-12-17).
+    #[test]
+    fn a_yes_to_a_gate_asked_from_out_of_reach_meets_no_other_raising() {
+        let folder =
+            std::env::temp_dir().join(format!("agents-kept-yes-reach-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&folder);
+        let paths = paths_in(&folder);
+        let gate = |since: &str, mut session: Value| {
+            session["presence"]["wants"] = json!({"kind": "approval", "said": "Land it?",
+                "since": since, "ask": {"choices": [{"value": "yes", "label": "Yes"}]}});
+            Heard::Sessions(json!({"records": [session]}))
+        };
+        let (at, anew) = ("2026-12-15T12:00:00.000Z", "2026-12-15T12:30:00.000Z");
+        let mut inputs = Inputs::default();
+        let _ = heard_at(&mut inputs, &paths, gate(at, skiff_asking()), NOON);
+        let past = NOON + 1_000 + crate::ride::REDIAL_MS;
+        let lost = gate(at, skiff_out_of_reach(NOON + 1_000));
+        let _ = heard_at(&mut inputs, &paths, lost, past);
+        let yes = json!({"want": format!("approval@{at}"), "value": "yes"});
+        let kept = Heard::KeptAnswer("SKIFF".to_owned(), yes, past + 1_000);
+        let _ = heard_at(&mut inputs, &paths, kept, past + 1_000);
+        let answered = skiff_want(&inputs, past + 1_000);
+        let _ = heard_at(
+            &mut inputs,
+            &paths,
+            gate(anew, skiff_asking()),
+            past + 2_000,
+        );
+        let handed = inputs.kept_wants.to_give(past + 2_000).len();
+        let shown = skiff_want(&inputs, past + 2_000).map(|want| want["answers"]["want"].clone());
+        let _ = fs::remove_dir_all(&folder);
+        assert_eq!(
+            (answered, handed, shown),
+            (None, 0, Some(json!(format!("approval@{anew}")))),
+            "a gate answered while its machine was out of reach stood on; or the yes was \
+             handed that gate raised anew once in reach; or that raising wasn't shown"
+        );
+    }
+
     /// One that only shows him something is its session's still with
     /// its machine out of reach, however long: the shell lists a look
     /// out of reach by its session, so said unheard too it was two
