@@ -25639,6 +25639,7 @@ mod tests {
     // And a run fed its asker's input at a node's socket.
     mod laid_run;
     mod run_fed;
+    mod runs_at_stop;
     // And a start that waits for a machine to be fed.
     mod fed_wait;
     // And a start asked beside one that waits for a machine to be fed.
