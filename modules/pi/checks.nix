@@ -108,17 +108,21 @@ import ./host-checks.nix args
   # a Linux machine and a Mac alike: the declared text is the file for
   # writing to Joel, whole, then a blank line and the file for what a
   # change is held to, whole, and each file is its standard as it was
-  # handed over, by its hash, so an edit to either, or a join that
-  # leaves one out, fails here until the pin moves with it. A machine
-  # that says notes of its own has them first, a blank line after them
-  # however many blank lines they begin or end with, and the standards
-  # whole after that; notes of blank lines alone are none. A repository
-  # built on core is given the same text, for a machine with no such
-  # account. The file is written over what stands there, and the
-  # step that keeps a hand's notes (pi-keeps-the-notes-a-hand-laid runs
-  # it) is handed the declared file, after the switch's checks and
-  # before its links. It proves what a switch lays, not that a pi reads
-  # the file or heeds it.
+  # handed over, by its hash, so an edit to either fails here until
+  # its pin moves with it, and a join that leaves one out fails here
+  # whatever the pins say. The first file ends in one newline and no
+  # more, so one blank line and no other stands between the two. A
+  # machine that says notes of its own has them first, a blank line
+  # after them however many blank lines they begin or end with, and
+  # the standards whole after that; notes of blank lines alone are
+  # none, and notes that name a store path keep it as something the
+  # text needs, in what a switch lays and in what a repository is
+  # given. A repository built on core is given the same text, for a
+  # machine with no such account. The file is written over what stands
+  # there, and the step that keeps a hand's notes
+  # (pi-keeps-the-notes-a-hand-laid runs it) is handed the declared
+  # file, after the switch's checks and before its links. It proves
+  # what a switch lays, not that a pi reads the file or heeds it.
   pi-s-own-notes-are-the-kept-standards =
     let
       notes = home: home.home.file.".pi/agent/AGENTS.md";
@@ -126,7 +130,11 @@ import ./host-checks.nix args
       speaking = builtins.readFile ./speaking-to-joel.txt;
       held = builtins.readFile ./repository-standard.txt;
       kept = speaking + "\n" + held;
-      own = "Source lives under ~/src here.\nA second line of its own.";
+      # A machine's own notes, which name a file of the store, and
+      # whether a text needs that file: equal texts can differ in it.
+      own = "Source lives under ~/src here.\nRead ${./keeps-notes.sh} first.";
+      named = builtins.unsafeDiscardStringContext "${./keeps-notes.sh}";
+      needs = text: builtins.getContext text ? ${named};
       # The account of `machine` saying `said` as its own notes.
       saying =
         machine: said:
@@ -135,6 +143,7 @@ import ./host-checks.nix args
             modules = [ { home-manager.users.someone.jitsusama.pi.notes = said; } ];
           }
         );
+      ownAccount = saying workstation own;
       # What the keeping step is handed: the program the other check
       # runs, the account's notes file and the file the switch declares.
       handed =
@@ -152,16 +161,20 @@ import ./host-checks.nix args
         && (keeps home).after == [ "writeBoundary" ];
     in
     holds "pi-s-own-notes-are-the-kept-standards"
-      "The account's own notes for pi, on a Linux machine or a Mac, aren't the standard for writing to Joel as speaking-to-joel.txt keeps it and, a blank line after it, what a change is held to as repository-standard.txt keeps it, with a machine's own notes first and one blank line between where it says any; or core.lib.piNotes gives a repository built on core another text; or they aren't written over a file a hand laid there, with the keeping step handed the declared file between the switch's checks and its links; or one of the two files is no longer the one handed over, by its hash."
+      "The account's own notes for pi, on a Linux machine or a Mac, aren't the standard for writing to Joel as speaking-to-joel.txt keeps it and, a blank line after it, what a change is held to as repository-standard.txt keeps it, with a machine's own notes first and one blank line between where it says any; or speaking-to-joel.txt ends in no newline or in more than one, so the two aren't one blank line apart; or a machine's notes that name a store path lose it; or core.lib.piNotes gives a repository built on core another text; or they aren't written over a file a hand laid there, with the keeping step handed the declared file between the switch's checks and its links; or one of the two files is no longer the one handed over, by its hash."
       (
         lays (account workstation) kept
         && lays (account macWorkstation) kept
-        && lays (saying workstation own) (own + "\n\n" + kept)
+        && lays ownAccount (own + "\n\n" + kept)
+        && needs (notes ownAccount).text
         && lays (saying macWorkstation (own + "\n")) (own + "\n\n" + kept)
         && lays (saying workstation ("\n\n" + own + "\n\n\n")) (own + "\n\n" + kept)
         && lays (saying macWorkstation "\n \n") kept
         && self.lib.piNotes "" == kept
         && self.lib.piNotes ("\n" + own + "\n\n") == own + "\n\n" + kept
+        && needs (self.lib.piNotes ("\n" + own + "\n\n"))
+        && lib.hasSuffix "\n" speaking
+        && !lib.hasSuffix "\n\n" speaking
         && lib.hasPrefix "## Speaking to Joel\n" speaking
         &&
           builtins.hashString "sha256" speaking

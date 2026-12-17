@@ -12,10 +12,11 @@
 //! at each whole write. A line names its quest, the number of the
 //! whole it follows and its count among the lines that follow it,
 //! and holds, for each of the ledger's maps, each key that moved
-//! with what it now holds, or `null` where it went ([`Moved`]). A
-//! read takes the whole and then each line that follows it, and a
-//! process that read the ledger before reads only the lines added
-//! since ([`read_on`]).
+//! with what it now holds, or `null` where it went ([`Moved`]); a
+//! value that is its file's own is named by the file's key alone
+//! ([`as_files`]). A read takes the whole and then each line that
+//! follows it, and a process that read the ledger before reads
+//! only the lines added since ([`read_on`]).
 //!
 //! The ledger is written whole, under a new number its lines follow
 //! no longer ([`written_whole`]): where it has no whole yet, or one
@@ -77,6 +78,7 @@ use super::super::version::Version;
 use super::stamp::Stamp;
 use super::{Entry, Ledger};
 
+mod as_files;
 mod heard;
 mod journal;
 mod keys;
@@ -84,6 +86,7 @@ mod number;
 mod passed;
 mod turn;
 
+use as_files::AsFiles;
 pub(in crate::share) use heard::{Heard, is_journal};
 use journal::Laid;
 #[cfg(test)]
@@ -134,6 +137,10 @@ struct Moved {
     weighed: Keys<u64>,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     by_workers: Keys<u64>,
+    /// What is held as `files` holds it, said after every other
+    /// part and laid after them.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    as_files: AsFiles,
 }
 
 /// Whether what no line holds of a ledger stands in `is` as it stood
@@ -211,11 +218,18 @@ impl Moved {
             landed: moved_part(&was.landed, &is.landed),
             weighed: moved_part(&was.weighed, &is.weighed),
             by_workers: moved_part(&was.by_workers, &is.by_workers),
+            as_files: AsFiles::new(),
         })
     }
 
-    /// Makes in `ledger` what this line says moved.
-    fn laid_on(self, ledger: &mut Ledger) {
+    /// Makes in `ledger` what this line says moved, and answers
+    /// whether it did: not where the line names as its file's own
+    /// what the files can't make ([`Self::reads_on`]), of which
+    /// nothing is made.
+    fn laid_on(self, ledger: &mut Ledger) -> bool {
+        if !self.reads_on(ledger) {
+            return false;
+        }
         lay_part(&mut ledger.files, self.files);
         lay_part(&mut ledger.clones, self.clones);
         lay_deep(&mut ledger.theirs, self.theirs);
@@ -229,6 +243,8 @@ impl Moved {
         lay_part(&mut ledger.landed, self.landed);
         lay_part(&mut ledger.weighed, self.weighed);
         lay_part(&mut ledger.by_workers, self.by_workers);
+        as_files::lay(self.as_files, ledger);
+        true
     }
 }
 
@@ -366,9 +382,9 @@ fn laid<'a>(
     ledger: &mut Ledger,
 ) -> Option<(u64, usize)> {
     while let Some((at, line)) = lines.next() {
-        match serde_json::from_slice::<Moved>(line) {
-            Ok(moved) => moved.laid_on(ledger),
-            Err(_) => return Some((at, 1 + lines.count())),
+        let moved = serde_json::from_slice::<Moved>(line);
+        if !moved.is_ok_and(|moved| moved.laid_on(ledger)) {
+            return Some((at, 1 + lines.count()));
         }
     }
     None
@@ -634,6 +650,7 @@ fn kept_as_line(path: &Path, ledger: &Arc<Ledger>) -> io::Result<bool> {
     }
     if moved != Moved::default() {
         let laid = known.journal;
+        let moved = moved.said_short(&ledger.files);
         let line = journal::line_of(path, number, laid.lines + 1, &moved)?;
         let bytes = laid
             .bytes

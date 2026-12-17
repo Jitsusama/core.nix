@@ -28,7 +28,7 @@ use crate::wire::Secret;
 
 /// Why an end refuses a secret's value the other end sent, each a
 /// bit of those it has said in its log while its link stands
-/// (`End::secret_refused`): the other end is a worker.
+/// (`End::said_refused`): the other end is a worker.
 const A_WORKERS: u8 = 1;
 
 /// Nothing proved the other end.
@@ -140,8 +140,8 @@ impl<S: Store> End<S> {
         let node = match node {
             Ok(node) => node,
             Err((reason, why)) => {
-                if self.secret_refused & reason == 0 {
-                    self.secret_refused |= reason;
+                if self.said_refused.secret & reason == 0 {
+                    self.said_refused.secret |= reason;
                     said!(
                         "{} sent a secret's value, refused: {why}; said once a reason while \
                          this link stands",

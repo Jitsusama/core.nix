@@ -66,6 +66,13 @@ interface Told {
   readonly note: string;
   /** What is said of the network held, where one is. */
   readonly network?: string;
+  /** Whether the reading is of an earlier moment of the day (past.ts), read at no clock. */
+  readonly past?: boolean;
+  /**
+   * The web as it stands now, where `web` is of an earlier moment: who needs him and which
+   * looks wait are of now whatever moment is drawn, since they are his to act on now.
+   */
+  readonly live?: Web | undefined;
 }
 
 /** A machine as the reading holds one, read as the facts its health is judged by. */
@@ -190,22 +197,25 @@ function footOf(told: Told): Foot {
     return { ...quiet, note: told.note, state, lead: `${lead}${trouble}`, read: "" };
   }
   const counts = countsOf(web);
+  const { looks } = told.live ?? web;
   const stopped = standing !== undefined && (state === "stale" || state === "broken");
   // What the page says of an act takes the place of how many pairs talk, the quietest of
   // the line's parts, until the next act: so a fleet's line with a machine that wants
   // tending and a realm out of balance is still one line at a desk with a note said. So
   // does what it says of a network held, for as long as it is.
   const talking = `${web.pairs.length === 1 ? "pair" : "pairs"} talking`;
+  // An earlier moment was read at no clock: the line says of when it is, as it stood.
+  const when = `${told.past === true ? "as it stood at" : "read"} ${clockTime(Date.parse(web.at))}`;
   const pairs = `${NUMBER.format(web.pairs.length)} ${talking}`;
   return {
     state,
     lead: plural(counts.cells, "cell"),
     pairs: `${told.note}${network}` === "" ? pairs : "",
     network,
-    needs: counts.needs,
-    looks: [...web.looks.values()].reduce((sum, each) => sum + each.length, 0),
-    look: web.looks.keys().next().value ?? "",
-    read: `${stopped ? said(standing) : `read ${clockTime(Date.parse(web.at))}`}${trouble}`,
+    needs: told.live === undefined ? counts.needs : countsOf(told.live).needs,
+    looks: [...looks.values()].reduce((sum, each) => sum + each.length, 0),
+    look: looks.keys().next().value ?? "",
+    read: `${stopped ? said(standing) : when}${trouble}`,
     troubles: troublesOf(now),
     unbalanced: heldFlags(now.balance).length > 0,
     note: told.note,

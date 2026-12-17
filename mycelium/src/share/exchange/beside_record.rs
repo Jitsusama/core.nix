@@ -20,7 +20,7 @@
 //! what each keeps of that carry ([`super::own_word_record`]), as it
 //! does here, and the README with it as a first copy.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use super::{Beside, Column, Exchange, Ledger, Made, README, Say, Shared, State, Stray};
 use super::{WORKER_LARGEST, shared_of, too_long, worker_writes};
@@ -77,6 +77,82 @@ impl Exchange {
         if let Some(beside) = self.beside.as_mut() {
             beside.direct = direct;
         }
+    }
+
+    /// Hears again, at a look, what the other end, a worker beside
+    /// this one, shares, where the marks moved since its shares were
+    /// last heard: a quest it named is marked as taken from it for a
+    /// carry or marked no longer, its record crosses on this link or
+    /// does no more, or something is kept of a handover now taken
+    /// ([`Self::keep_of_sibling`]). Its shares are heard as the marks
+    /// stand now, then what was kept of each handover taken,
+    /// returning what this end asks for of those. The mark is made
+    /// on the word of the end that made this machine, which may come
+    /// after the other end spoke, and that end says nothing twice.
+    ///
+    /// What was kept of a handover is heard only once its quest is
+    /// taken for a carry and that end shares the handover. A quest
+    /// whose record crosses on this link is among those marked
+    /// before any carry of it, and what is heard of a handover this
+    /// end doesn't share is let go: heard at a look that comes
+    /// between that end's words and the mark, it would be lost, and
+    /// no file of the handover would land while the link stands.
+    ///
+    /// While its mark stands, what was kept of a quest is never let
+    /// go unheard: where its hearing fails, the quest is refused as
+    /// one whose Holds can't be heard is, holding what was kept of
+    /// it for the try the wait brings ([`Self::refuse_holding`]),
+    /// and the rest are heard all the same. The marks read as heard
+    /// then, so no look hears again before that try.
+    pub(super) fn hear_marked_since(&mut self) -> Vec<Say> {
+        let Some(beside) = &self.beside else {
+            return Vec::new();
+        };
+        let Some((named, handed)) = &beside.shares else {
+            return Vec::new();
+        };
+        // One refused whole on this link ([`Self::refuse_past`]) is
+        // heard no more on it, however its mark stands.
+        let carried = |id: &String| self.takes_carry(id) && !beside.past.contains(id);
+        let marked: BTreeSet<String> = named
+            .iter()
+            .filter(|id| self.says_record_beside(id) || carried(id))
+            .cloned()
+            .collect();
+        let taken = |id: &&String| handed.contains(*id) && self.takes_carry(id);
+        let with_handover: BTreeSet<String> = marked.iter().filter(taken).cloned().collect();
+        let kept = |id: &&String| carried(id) && beside.holds.contains_key(*id);
+        let kept: Vec<String> = with_handover.iter().filter(kept).cloned().collect();
+        let stands = marked == beside.taken && with_handover == beside.with_handover;
+        if stands && kept.is_empty() {
+            return Vec::new();
+        }
+        let shares = self.shares_of_sibling(false);
+        let mut says = Vec::new();
+        match self.answer(shares) {
+            Ok(asked) => says.extend(asked),
+            Err(error) => said!(
+                "hearing again what {} shares, as its hyphae are marked for a carry \
+                 now: {error}",
+                self.other
+            ),
+        }
+        for quest in kept {
+            let files = |beside: &mut Beside| beside.holds.remove(&quest);
+            let files = self.beside.as_deref_mut().and_then(files);
+            let Some(files) = files.and_then(|files| self.names_within(&quest, files)) else {
+                continue;
+            };
+            let holds = Say::Holds {
+                quest: quest.clone(),
+                files: files.clone(),
+            };
+            match self.answer(holds) {
+                Ok(asked) => says.extend(asked),
+                Err(error) => self.refuse_holding(&quest, &error, files),
+            }
+        }
+        says
     }
 
     /// Whether this end says and sends quest `id`'s record to the

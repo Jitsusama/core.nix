@@ -1464,13 +1464,15 @@ FOCUSED = """() => {
   const on = document.activeElement;
   return on.id || on.classList[0] || on.localName;
 }"""
-# Each stop Tab makes from the page's top at rest, in reading order, the map's scale after it.
+# Each stop Tab makes from the page's top at rest, in reading order, the map's two scales
+# after it: of the view's steps, and of the day.
 STOPS = [
     "skip",
     "way-home",
     "way-keys",
     "web",
     "scale",
+    "day",
     "needs",
     "trouble",
     "near-way",
@@ -4450,7 +4452,7 @@ def test_the_heads_sentence_breaks_at_its_colon_and_its_key_to_the_lines_is_one_
 
 
 # What a first visit to the map may cost, drawn from node.json's realm at rest: its measured cost
-# when this line was last set, 85 files, 679.9 KB (696,251 bytes) and 261 elements, and over it the
+# when this line was last set, 102 files, 744.9 KB (762,744 bytes) and 275 elements, and over it the
 # room local-sites/AGENTS.md (The map holds room) gives the map, four files, 8 KB and 16 elements.
 # The files are the page, its six sheets, its icon and its 56 modules, the three faces, the theme's
 # two sheets, and the kit's two sheets and ten modules, two of them the rows and the walk every
@@ -4504,8 +4506,17 @@ def test_the_heads_sentence_breaks_at_its_colon_and_its_key_to_the_lines_is_one_
 # (dots.ts), the layers kept and laid (layer.ts, painted.ts), what is lit (lit.ts), a pointer
 # answered by where the marks stand (pointed.ts), the names and an element's making in modules of
 # their own, the stage having no line to spare (labels.ts, made.ts), and five elements the inks
-# are read from. A page of fewer marks is sent them too, and uses none of it.
-BUDGET = Budget(files=97, kilobytes=718, elements=277)
+# are read from. A page of fewer marks is sent them too, and uses none of it. Two chevrons on each
+# tie into a cell overloaded took it to 96 files, 721.1 KB and 266 elements: what is read and drawn
+# of a strain (strains.ts), its chevrons in the painters, and its words in the modules that
+# describe a mark and open a cell. The day played back took it to 102 files, 744.9 KB and 275
+# elements, 6 files, 23.8 KB and 9 elements more: the scale of the day and its sheet (day.ts,
+# day.css), what is read of the day's talk and of a moment in it (talked.ts, past.ts), the one ask
+# of the node (once.ts), the moment kept and drawn (playing.ts), 4.2 KB in the modules that place,
+# key and say it, the scale's three elements and a row in the list of keys. All of it is sent with
+# the page though he may never leave now: the scale answers the first press with no file to wait
+# for.
+BUDGET = Budget(files=106, kilobytes=753, elements=291)
 
 
 def test_the_map_keeps_to_its_budget(opened: Opened) -> None:

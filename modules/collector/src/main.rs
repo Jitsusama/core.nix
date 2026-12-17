@@ -75,6 +75,10 @@ fn help() -> Help {
             .example("collector spans", "every span open now")
             .example("collector spans --at 09:01:57", "every span open then")
             .example("collector spans --around 5s", "five seconds either side")
+            .example(
+                "collector spans --at 2026-12-17T19:35:02Z",
+                "a moment in its own zone, as a span says it",
+            )
             .option("--at TIME", "a moment, as 09:01:57; now by default")
             .option("--around LENGTH", "that much either side, as 500ms or 5s"),
     )

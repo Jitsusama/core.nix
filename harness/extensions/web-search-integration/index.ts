@@ -28,6 +28,7 @@ import {
 	BUNDLE_AGING_EVERY_MS,
 	BUNDLE_MAX_AGE_MS,
 } from "../../lib/core/web/aging.ts";
+import { HomeReadRefused } from "../../lib/core/web/at-home.ts";
 import { closeBrowser, killBrowserSync } from "../../lib/core/web/browser.ts";
 import {
 	hasCachedKey,
@@ -44,6 +45,7 @@ import {
 } from "../../lib/core/web/reader.ts";
 import { webSearch as doSearch } from "../../lib/core/web/search.ts";
 import { processGlobal } from "../../lib/internal/process/process-global.ts";
+import { asksHome } from "../../lib/internal/web/home.ts";
 import { lending, tokenRules } from "../../lib/internal/web/tokens.ts";
 import { runOrHandOff, runsNested } from "../../lib/jobs/hand-off.ts";
 import { count } from "../../lib/ui/count.ts";
@@ -134,6 +136,10 @@ function stopped(cause: unknown): Error {
  * may outlive the call's context, which a reload makes stale (council
  * 000196, D). A read that failed says so as an error, so a background
  * read's job is told it failed rather than finished (council 000196, B).
+ * A read that meets a sign-in on a machine with no browser profile of
+ * the person's is asked of the person's own machine, never for a
+ * strict session, and a refusal from there is said in its own words
+ * with its kind (`lib/core/web/at-home.ts`).
  */
 async function readAnswer(
 	url: string,
@@ -144,7 +150,13 @@ async function readAnswer(
 	reads.running += 1;
 	const lent = lending();
 	try {
-		const bundle = await readPage(url, signal, session, lent.tokenFor);
+		const bundle = await readPage(
+			url,
+			signal,
+			session,
+			lent.tokenFor,
+			asksHome(),
+		);
 		return {
 			content: [
 				{ type: "text", text: await lent.said(formatManifest(bundle)) },
@@ -160,6 +172,13 @@ async function readAnswer(
 		};
 	} catch (err: unknown) {
 		if (signal.aborted) throw stopped(err);
+		if (err instanceof HomeReadRefused) {
+			return {
+				content: [{ type: "text", text: await lent.said(err.message) }],
+				details: { error: true, homeRead: err.kind },
+				isError: true,
+			};
+		}
 		if (
 			err instanceof AuthSetupNeeded ||
 			err instanceof StaleKeyError ||

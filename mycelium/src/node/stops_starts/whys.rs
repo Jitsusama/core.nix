@@ -56,7 +56,9 @@ pub(super) enum Why {
     /// Its watch counts one fewer of another machine.
     Another,
     /// The machine is the one that would go first, with work in
-    /// hand ([`balance::at_work`]).
+    /// hand ([`balance::at_work`]): said beside the count where
+    /// the watch carried it past this look, the one look alone at
+    /// which its cores read taken and its node said no run.
     AtWork,
     /// Its watch counts one fewer of the machine and hasn't for
     /// long enough.
@@ -88,7 +90,7 @@ pub(super) struct Entry {
     #[serde(skip_serializing_if = "Option::is_none")]
     of: Option<String>,
     /// For how many seconds the watch has counted one fewer of it,
-    /// where that isn't yet long enough.
+    /// where that isn't yet long enough or this look says no act.
     #[serde(skip_serializing_if = "Option::is_none")]
     quiet: Option<i64>,
 }
@@ -226,11 +228,13 @@ fn why(
         return alone(Why::Unweighed);
     }
     let due = |act| acts::due_to(line, may, act) == Some(machine);
+    let at_work = || weighing.first(machine).is_some_and(balance::at_work);
     match counted {
         Some((other, _)) if other != machine => of(Why::Another, other),
         Some(_) if due(Act::Stop) || due(Act::Empty) => alone(Why::Due),
+        Some((_, quiet)) if at_work() => (Why::AtWork, None, Some(quiet)),
         Some((_, quiet)) => (Why::Quiet, None, Some(quiet)),
-        None if weighing.first(machine).is_some_and(balance::at_work) => alone(Why::AtWork),
+        None if at_work() => alone(Why::AtWork),
         None => alone(Why::NoFewer),
     }
 }

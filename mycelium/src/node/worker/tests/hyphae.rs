@@ -21,6 +21,7 @@ mod by_tag;
 mod cell_view;
 mod chemosense;
 mod held_none;
+mod in_no_hold;
 pub(super) mod older;
 mod own_socket;
 mod viewed;

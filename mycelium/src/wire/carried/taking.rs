@@ -3,9 +3,9 @@
 
 use serde::{Deserialize, Serialize};
 
-use super::Start;
+use crate::wire::Start;
 
-/// The starts a carry would ask, for [`super::Request::Takes`]: each session's
+/// The starts a carry would ask, for [`crate::wire::Request::Takes`]: each session's
 /// arrival and its quest's own, as it would ask them were nobody to
 /// order it.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -18,7 +18,7 @@ pub struct Taking {
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub ordered: bool,
     /// Whether the end of a link asks it for the person, of a carry
-    /// that end runs, as [`super::Request::Steer`]'s `proven` says of its
+    /// that end runs, as [`crate::wire::Request::Steer`]'s `proven` says of its
     /// tell. Left out when not, as there. A node where no person
     /// works takes the arrival of a carry home as the person's on
     /// it, by the clauses that tell is held to, and never of a

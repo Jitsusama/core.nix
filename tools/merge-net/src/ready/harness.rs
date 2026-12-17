@@ -502,12 +502,29 @@ pub fn here(
         (None, Some(moved), Some(gate)) => {
             join::left_in(repo, gate, head, main).map_err(|why| {
                 let shown = super::plainly(&gate.display().to_string());
-                let why = format!(
-                    "the folder {FOLDER} names, {shown}, is no pass of it: {why}; that \
-                     file is read in the place of the head's own pass, so it is taken out \
-                     of the folder for a pass at the head itself to be read"
-                );
-                refusal(head, moved, &why)
+                match why {
+                    join::Unjoined::Word(why) => {
+                        let why = format!(
+                            "the folder {FOLDER} names, {shown}, is no pass of it: {why}; \
+                             that file is read in the place of the head's own pass, so it \
+                             is taken out of the folder for a pass at the head itself to \
+                             be read"
+                        );
+                        refusal(head, moved, &why)
+                    }
+                    // Council 000077, B: the word is at no fault and
+                    // no run mends this, so neither is told: the one
+                    // thing named to take out is what the why names.
+                    join::Unjoined::Here(why) => owed(
+                        head,
+                        moved,
+                        &format!(
+                            "the folder {FOLDER} names, {shown}, holds a {}, and no join \
+                             is made in this repository: {why}",
+                            join::FILE
+                        ),
+                    ),
+                }
             })?
         }
         _ => None,

@@ -25,11 +25,9 @@ import { spawnExec } from "../../../lib/core/exec/index.ts";
 import { gitInEnglish } from "../../../lib/internal/carry/git-english.ts";
 import { messageOf } from "../../../lib/internal/carry/message.ts";
 import { ownSettingsAsideOnRoom } from "../../../lib/internal/carry/room-git.ts";
-import {
-	type LaneLeft,
-	type SettleLine,
-	type Settling,
-	settle,
+import type {
+	LaneLeft,
+	SettleLine,
 } from "../../../lib/internal/carry/settle.ts";
 import { thisMachine } from "../../../lib/internal/machine/machine.ts";
 import { questsRootHere } from "../../../lib/internal/quest/workspace/record-of.ts";
@@ -171,14 +169,4 @@ export function laneAtSettle(
 			? { kind: "lane", path: folder, did: "let go", capture: came.capture }
 			: { kind: "lane", path: folder, did: "stays", why: came.why };
 	};
-}
-
-/**
- * A carry's settle as this machine runs it: the settle the library
- * has, with the folder a spawn made the carried session going too.
- */
-export function settleWithLane(
-	settling: Omit<Settling, "lane">,
-): Promise<boolean> {
-	return settle({ ...settling, lane: laneAtSettle() });
 }

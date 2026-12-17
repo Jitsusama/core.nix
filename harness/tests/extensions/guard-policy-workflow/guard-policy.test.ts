@@ -107,6 +107,16 @@ describe("a guard report in the transcript", () => {
 		expect(drawnReport("nonsense")).toBeUndefined();
 	});
 
+	it("draws nothing for a report kept only to be counted, whose panel left its own record", () => {
+		const answered = { road: "window", waitedMs: 3_120 };
+		const entry = { guard: "test", kind: "approved", title: "Test", answered };
+
+		expect(drawnReport({ ...entry, counted: true })).toBeUndefined();
+		expect(drawnReport(entry), "one said where pi draws nothing").toMatchObject(
+			{ kind: "approved" },
+		);
+	});
+
 	it("names the guard and what it did", () => {
 		const [header] = guardReportLines(
 			{ guard: "commit", kind: "shown", title: "Commit" },

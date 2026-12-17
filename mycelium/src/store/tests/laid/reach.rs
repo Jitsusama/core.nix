@@ -1,11 +1,11 @@
-//! What a laid file may say: no more than the home end of a link lets
-//! a worker's session say, and all of that.
+//! What a laid file may say: no more than its node's socket lets a
+//! worker's session say, and all of that.
 
 use super::*;
 
-/// A laid file says no more than the home end of a link lets a worker's
-/// session say: nothing that steers the machine, nothing to the whole
-/// machine, no other's message withdrawn, and no word only a node
+/// A laid file says no more than its node's socket lets a worker's
+/// session say: no pivot, nothing to the whole machine but a hold or
+/// its end, no other's message withdrawn, and no word only a node
 /// writes. A harness reads the folder itself, so this holds what the
 /// node's watchers and links hear of it.
 #[test]
@@ -14,11 +14,12 @@ fn a_laid_file_says_no_more_than_a_workers_session_may() {
     hold_here(&store, "s-osprey", "OSPREY01");
     let others = sent_by("GULL0001", 9_000, "j0");
     let beyond = [
-        ("a hold", json!({"intent": "hold"})),
         ("a pivot", json!({"intent": "pivot"})),
-        ("a hold's end", json!({"endsHold": true, "re": others})),
         ("word to the whole machine", json!({"to": ["#machine"]})),
-        ("word to every quest at once", json!({"to": ["#quest"]})),
+        (
+            "an end said to the whole machine of no hold there",
+            json!({"to": ["#machine"], "endsHold": true, "re": others}),
+        ),
         ("word to the receptors", json!({"to": ["#outside"]})),
         ("another's message withdrawn", json!({"supersedes": others})),
         ("an omni that is no object", json!({"omni": "words"})),
@@ -84,13 +85,22 @@ fn a_laid_file_says_no_more_than_a_workers_session_may() {
 }
 
 /// What a worker's session may say is taken from a laid file: word to
-/// a peer or a group, as many targets and as long as its socket takes,
-/// its own message withdrawn, and an omni of a worker's size.
+/// a peer or a group, a hold, to the whole machine too, and the end of
+/// one, word to every quest at once, as many targets and as long as
+/// its socket takes, its own message withdrawn, and an omni of a
+/// worker's size.
 fn within_a_workers_reach(store: &Folders, messages: &Path) {
     let own = sent_by("OSPREY01", 9_500, "jo");
     let within = [
         ("word to a peer", json!({"to": ["GULL0001"]})),
         ("word to a group", json!({"to": ["#harness"]})),
+        ("a hold", json!({"intent": "hold"})),
+        (
+            "a hold to the whole machine",
+            json!({"intent": "hold", "to": ["#machine"]}),
+        ),
+        ("a hold's end", json!({"endsHold": true, "re": own})),
+        ("word to every quest at once", json!({"to": ["#quest"]})),
         (
             "as many targets as a worker names",
             json!({"to": vec!["GULL0001"; 64]}),

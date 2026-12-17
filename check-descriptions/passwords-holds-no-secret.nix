@@ -41,7 +41,12 @@
   and refusing one not listed unseen, and with none listed draws none; releases the value only
   on Joel's yes on the ask's own key, for what was drawn and once it was shown long enough,
   refuses on a no, refuses a program outside the root-owned folders, and runs the asked command
-  alone in a stand-in bubblewrap with the value masked in what it prints; keeps that command
+  alone in a stand-in bubblewrap with the value masked in what it prints; answers an ask made
+  on another machine to run there, naming its tree and the asking session's key, on his yes to
+  a line saying that machine, the tree and that its code is unseen from here, by running
+  nothing and answering the value sealed, which that key opens for the command the line
+  showed alone, refusing unseen one for a reference not listed and one naming a tree with no
+  key; keeps that command
   from the places this machine hides of its own, by what is there, a link hidden where it
   leads, and refuses unseen, naming the row, an ask made on this machine whose command could
   move such a place from under its name, as one under a cache every command writes or in the

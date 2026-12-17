@@ -67,12 +67,22 @@ export function settingsNameAPackage(agentDir = getAgentDir()): boolean {
  * The rules the tool is registered with, `installed` the word its
  * `onto` takes for the install. Each first rule opens with "When",
  * which the list of tools loaded on demand keeps, so a session reads
- * it before it loads the tool.
+ * it before it loads the tool. Where the settings name no install and
+ * this machine's launcher `takesTree`, a call starts the session again
+ * on the tree (tree-start.ts), and the rules say so.
  */
 export function reloadRules(
 	namesInstall: boolean,
 	installed: string,
+	takesTree = false,
 ): string[] {
+	if (!namesInstall && takesTree) {
+		return [
+			"When you change this harness's extensions, call reload with onto set to the worktree's harness folder, then exercise the change yourself: on this machine the session is started again on the tree, on this conversation, once the run ends. Do not ask the user to reload, and do not fire the changed code path before a message says the tree runs.",
+			"After calling reload, end your turn with no further calls; the start is made when the run ends, and a message starts the next turn.",
+			`Reload onto "${installed}" once you have tried the change, so the session stops running the tree; any other start of the session, a park and a wake included, takes up the machine's own harness again by itself.`,
+		];
+	}
 	if (!namesInstall) {
 		return [
 			`When you change this harness's extensions, try the change in a pi of its own, as a command: \`${treeInItsOwnPi("<tree>")}\`, where <tree> is the worktree's harness folder. This machine's pi settings name no install of the harness for a reload to swap a tree for, so reload with onto set to a worktree is refused here; do not call it to find out.`,

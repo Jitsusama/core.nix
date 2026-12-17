@@ -183,14 +183,38 @@ fn as_the_run(repo: &Path) -> std::process::Command {
     git
 }
 
+/// Why a folder's word of a join gives the head no join.
+#[derive(Debug, PartialEq, Eq)]
+pub enum Unjoined {
+    /// The word is at fault, and how: it is no join of this head's.
+    Word(String),
+    /// No plain merge is made in the repository, and why
+    /// (`earlier/unpinned.rs`): the word is at no fault, and what is
+    /// taken out is what the reason names.
+    Here(String),
+}
+
+/// What is said where git couldn't hold a join's word to itself, for
+/// `why`.
+fn unheld(why: &str) -> String {
+    format!("its {FILE} wasn't held to git here: {why}")
+}
+
 /// The tree git makes of `main` and `head` as a join is made here
 /// ([`evenly`]), in the repository at `repo`: none where the two
 /// conflict, and what git said where it made none at all. Those
 /// words leave a driver's own keys and the repository's list of
-/// attributes read, so the caller asks first whether a plain merge
-/// is made here at all.
-fn made_of(repo: &Path, main: &str, head: &str) -> Result<Option<String>, String> {
-    let failed = |why: &str| format!("git merge-tree --write-tree {main} {head} failed: {why}");
+/// attributes read, and the pin of `text` has git look that driver
+/// up among the repository's own, which the run's words never did:
+/// so whether a plain merge is made here at all is asked here,
+/// beside the merge it guards, and no caller makes one without it
+/// (council 000077, A).
+fn made_of(repo: &Path, main: &str, head: &str) -> Result<Option<String>, Unjoined> {
+    crate::earlier::unpinned::refused(repo).map_err(Unjoined::Here)?;
+    let failed = |why: &str| {
+        let ran = format!("git merge-tree --write-tree {main} {head} failed: {why}");
+        Unjoined::Word(unheld(&ran))
+    };
     let ran = evenly(repo)
         .args(["merge-tree", "--write-tree", main, head])
         .output()
@@ -251,64 +275,68 @@ fn holds(repo: &Path, main: &str, head: &str) -> Result<bool, String> {
 /// The join the folder `folder` says its gate ran at, for `commit` on
 /// origin's `main` in the repository at `repo`: none where the folder
 /// holds no such file, and why the file is no join of this head's
-/// where git here doesn't make of it what it says.
+/// where git here doesn't make of it what it says, or why no join is
+/// made here at all, which is no fault of the file's and is said
+/// apart ([`Unjoined`]).
 pub fn left_in(
     repo: &Path,
     folder: &Path,
     commit: &str,
     main: &str,
-) -> Result<Option<Join>, String> {
+) -> Result<Option<Join>, Unjoined> {
+    let word = Unjoined::Word;
     let text = match fs::read_to_string(folder.join(FILE)) {
         Ok(text) => text,
         Err(error) if error.kind() == ErrorKind::NotFound => return Ok(None),
-        Err(error) => return Err(format!("its {FILE} wasn't read: {error}")),
+        Err(error) => return Err(word(format!("its {FILE} wasn't read: {error}"))),
     };
     let Some([joined, head, tree]) = read(&text) else {
-        return Err(format!(
+        return Err(word(format!(
             "its {FILE} isn't the three lines a gate's run at a join writes, `main SHA`, \
              `head SHA` and `tree SHA`, each a whole name"
-        ));
+        )));
     };
     if head != commit {
-        return Err(format!(
+        return Err(word(format!(
             "its {FILE} names the head {}, which isn't the one asked about",
             short(head)
-        ));
+        )));
     }
-    let unread = |why: String| format!("its {FILE} wasn't held to git here: {why}");
+    let unread = |why: String| word(unheld(&why));
     if !on_the_line(repo, joined, main).map_err(unread)? {
-        return Err(format!(
+        return Err(word(format!(
             "its {FILE} names the main {}, which is none of origin's main's first parents",
             short(joined)
-        ));
+        )));
     }
     if holds(repo, joined, head).map_err(unread)? {
-        return Err(format!(
+        return Err(word(format!(
             "its {FILE} names the main {}, which holds the head already",
             short(joined)
-        ));
+        )));
     }
-    // What no pin reaches (`earlier/unpinned.rs`) is no fault of the
-    // file's, so it is said apart from what the file is held to, and
-    // names the one file its writer takes something out of.
-    crate::earlier::unpinned::refused(repo)
-        .map_err(|why| format!("the join its {FILE} names isn't made here: {why}"))?;
-    match made_of(repo, joined, head).map_err(unread)? {
+    match made_of(repo, joined, head)? {
         Some(made) if made == tree => {}
+        // Council 000077, D: what could make the two differ is said,
+        // so a run laid in a repository set otherwise is laid again
+        // and not looked at for a fault of git's.
         Some(made) => {
-            return Err(format!(
-                "its {FILE} names the tree {}, and git makes {} of main {} and the head here",
+            return Err(word(format!(
+                "its {FILE} names the tree {}, and git makes {} of main {} and the head \
+                 here, merging text by lines and no file anew by a filter; a run whose \
+                 repository is set otherwise (merge.default, merge.renormalize) names \
+                 another tree, and is laid again in one that isn't",
                 short(tree),
                 short(&made),
                 short(joined)
-            ));
+            )));
         }
         None => {
-            return Err(format!(
+            return Err(word(format!(
                 "its {FILE} names a tree, and git makes none of main {} and the head here: \
                  the two conflict",
                 short(joined)
-            ));
+            )));
         }
     }
     let commit_made = commit_of(repo, tree, joined, head).map_err(unread)?;
@@ -318,18 +346,18 @@ pub fn left_in(
             main: joined.to_owned(),
             commit: commit_made,
         })),
-        (Some(_), Some(_)) => Err(format!(
+        (Some(_), Some(_)) => Err(word(format!(
             "what git makes of origin's main and the join over main {} isn't what it makes \
              of origin's main and the head, so what would land is no tree the join's runs \
              judged: lay the gate again at a join with origin's main",
             short(joined)
-        )),
-        _ => Err(format!(
+        ))),
+        _ => Err(word(format!(
             "git makes no one tree of origin's main and the head since main {}, which the \
              join was made over: lay the gate again at a join with origin's main, or make \
              the head again on it where git can't join the two",
             short(joined)
-        )),
+        ))),
     }
 }
 

@@ -30,7 +30,9 @@
  * the session is told at once, which starts it on the act. Leaving it
  * leaves it undone, and it is not asked again while it waits. A line
  * they type lowers the rows of what it answers. An act held where no
- * window stands goes by its row alone. A row is answered by a steer,
+ * window stands goes by its row, or by a line of theirs in its log
+ * that the session says answers it ({@link answeredInLine}). A row is
+ * answered by a steer,
  * and one is read as an answer only where it claims to be the
  * person's (lib/mesh/steer.ts): a cell's yes is no act at all. None is
  * said in a session started with no person, where the wants say
@@ -787,7 +789,8 @@ function raiseKept(
  * line ends the wait. Their line also ends each yes before it where
  * it `ends` them: one that begins other work or takes a yes back,
  * not one that speaks to the run a yes began. An act held where no
- * window stands waits on: its row alone answers it. An act that is
+ * window stands waits on: its row answers it, or a line of theirs
+ * read in its log does ({@link answeredInLine}). An act that is
  * one ask ({@link HeldRow.asks}) and that the line does not take is
  * kept as left: by this line, or as they left it on its row. One
  * left that awaits their yes ({@link awaitTheirYes}) is taken by
@@ -1065,8 +1068,43 @@ export function leftOnItsRow(session: ExtensionContext, key: string): boolean {
  * which stands again when the session wakes.
  */
 export function heldOnRow(session: ExtensionContext, key: string): boolean {
+	return rowRoseAt(session, key) !== undefined;
+}
+
+/**
+ * When the act `key` was first held in `session` on the row it still
+ * waits on, in ms: nothing where no row holds it, or they left it.
+ */
+export function rowRoseAt(
+	session: ExtensionContext,
+	key: string,
+): number | undefined {
 	const held = wanted(session).held.get(key);
-	return held?.row !== undefined && held.left !== true;
+	return held?.row !== undefined && held.left !== true ? held.at : undefined;
+}
+
+/**
+ * Take `line`, a line of the person's own in `session`'s log that
+ * whoever calls has read, as their answer at `now` to the act `key`
+ * where a row they have not answered holds it: their `yes`, or their
+ * leaving it undone. Its row is lowered. Answers whether one was.
+ */
+export function answeredInLine(
+	session: ExtensionContext,
+	key: string,
+	line: string,
+	now: number,
+	yes: boolean,
+): boolean {
+	const state = wanted(session);
+	const held = state.held.get(key);
+	if (held === undefined || rowRoseAt(session, key) === undefined) return false;
+	state.held.delete(key);
+	if (yes) state.yeses.set(key, { line, at: now });
+	else state.held.set(key, leftAs(held, true, line));
+	held.lower?.();
+	keepRows(idOf(session), state);
+	return true;
 }
 
 /**

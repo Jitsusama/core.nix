@@ -669,9 +669,14 @@ those whose markers in
 `~/.local/state/pi/agentic-harness.pi/park-workflow/parked/` were
 made this boot, beside the steer inboxes. A marker that names its
 boot, as `boot`, was made this boot where that is this boot's id,
-whatever its file's time, so a clock that steps ends no park; one
-that names none, or any while this boot's id can't be read, where
-its file was written since the machine started. Each is woken by
+whatever its file's time, so a clock that steps ends no park. Such a
+marker is held as made this boot too while this boot's id can't be
+read, since nothing judges it then; one that names none, where its
+file was written since the machine started. Where a fault of the
+moment keeps the node from reading a marker, as when the node is out
+of open files, its session isn't woken for that message: the node's
+journal says how many were left unread and by what fault, and each
+such session reads the message at its next start. Each is woken by
 writing
 `{"session", "messageId", "at"}` whole as the file its marker names as
 `wake`, as the harness does. Only a marker this account wrote, in a

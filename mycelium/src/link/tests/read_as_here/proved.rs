@@ -7,7 +7,7 @@
 //! and by nothing else: this machine gave that one nothing and holds
 //! nobody's word of what it was given, so no mark is looked at. What
 //! stays out is what stays out of a worker's read, with an ask that
-//! names no hold, which is of no session, an end nothing proved,
+//! names no hold and no session, an end nothing proved,
 //! and a quest whose README doesn't name this machine's realm:
 //! nothing else shows such a machine that the quest is the realm's.
 
@@ -15,8 +15,8 @@ use super::beside::{ALONE, BOTH, linked_as, read_alone, runs};
 use super::*;
 
 /// What skiff tells an end it answers no quest.
-const NEITHER: &str = "skiff answers tern a hypha only over a link it proves, for a hold the \
-                       ask names: ask from a session its node holds";
+const NEITHER: &str = "skiff answers tern a hypha only over a link it proves, for a session \
+                       the ask names: ask from a session its node holds";
 
 /// A README that names skiff's realm as its quest's.
 const SHOWN: &str = "---\nrealm: work\n---\n# Ours\n";
@@ -39,7 +39,7 @@ async fn a_lasting_machine_a_key_proved_is_read_a_quest_by_a_workers_own_book() 
     assert_eq!(
         skiff.answers(1, ALONE, &json!({})).await,
         (Err(NEITHER.to_owned()), Vec::new()),
-        "an ask that names no hold is of no session and is answered no quest, the book asked \
+        "an ask that names no hold and no session is answered no quest, the book asked \
          nothing"
     );
     read_alone(&mut skiff, 2).await;

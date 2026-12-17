@@ -81,6 +81,7 @@ import { startedWith, trackSession } from "../session-registry.ts";
 import { realmMadeIn } from "../sessions/realm-at-birth.ts";
 import { splitAtBirth, splitWasSaid } from "../sessions/split-at-birth.ts";
 import { budgetAtBirth } from "./budget.ts";
+import { DOCUMENTS_LISTED } from "./document.ts";
 import { STATE_IT_FIRST } from "./mission.ts";
 import { askerAtBirth } from "./seal-asked.ts";
 
@@ -251,7 +252,7 @@ export async function create(
 		);
 	}
 	ensureQuestsRoot(state);
-	const id = under ?? mintId("QEST");
+	const id = under ?? mintId("HYPH");
 
 	const parent = params.parent ?? null;
 	// Validate the priority before it reaches disk: an unchecked cast
@@ -626,7 +627,7 @@ function renderShow(
 	}
 	if (projection.documents.length > 0) {
 		lines.push("");
-		lines.push("Documents:");
+		lines.push(DOCUMENTS_LISTED);
 		for (const d of projection.documents) {
 			const title = d.title ?? "(untitled)";
 			lines.push(`  - ${d.id} (${d.kind}, ${d.stage}): ${title}`);

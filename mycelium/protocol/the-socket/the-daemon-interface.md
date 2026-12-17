@@ -28,7 +28,8 @@ A record carries `key` (`session:<id>`, `machine:<name>`,
 `receptor:<source>`, `builder:<name>`, `forage:<address>`,
 `murmur:<cell>:<at>`, `tie:<cell>~<cell>`, `tie:<cell>`,
 `ended:<session>`, `hub:<subject>`, `woven:<name>`,
-`wanted:<unit>`, `leaves:<id>` or `hypha:<id>`), `kind`,
+`wanted:<unit>`, `leaves:<id>`, `talked:<start>` or
+`hypha:<id>`), `kind`,
 `heard` (milliseconds since the epoch)
 and the fields `Sessions`, `Machines` and `Messages` give it. A field
 its source named `key`, `kind` or `heard`, such as a
@@ -1576,6 +1577,42 @@ and changes it with the messages: a session taking another address,
 or a question passing two hours, shows with the next message. Ten
 thousand cells' two hours of messages are judged within 100 ms.
 
+The `talked` kind is the day's talk by ten-minute spans, which the
+node answers when asked and holds nothing of: a `list` or a `get` of
+it folds the messages the node holds at that ask, and a `watch` of it
+is `refused`, its message naming those two asks. A span begins on one
+of UTC's ten minutes and is keyed by its start, `talked:<START>`, an
+RFC 3339 time in UTC to the second, which ends `0:00Z`. A `list`
+answers each span of the last day that has a record, the earliest
+first, the day being the 24 hours before the ask, as long as a tie
+lives; a span in which no pair talked and no question waited at its
+end has none. A record says `at`, its start again, `pairs` and
+`waits`. `pairs` holds each two cells that talked in the span as
+`[A, B, a, b, strength]`: the cells named and ordered as their tie's
+key names them, how many messages each sent the other in the span,
+counted as the tie counts them, and their tie's `strength` as it
+stands at the record's `heard`, to three places. `waits` holds each
+peer a question still waited on at the span's end as
+`[from, waiting_on, since]`, judged as the `unanswered` kind judges
+one at that moment and named as its record names them, the oldest
+question first, and never a hold. A span's `heard` is its end, and
+the open span's is the ask, so a reader fades a strength from `heard`
+as it does a tie's. A strength counts the messages of the 24 hours
+before the ask alone, in the order they were sent: the open span's is
+its tie's own, and a span early in those hours says less than the tie
+stood at then, by what was said before them. What waits is judged of
+the two hours before each span's end, those before the day among
+them. A span says who, when and how many, never a word said, a
+message's id, a group or an intent. Each cell is named, and each
+peer's addresses are folded, as the sessions the node holds at the
+ask say, whatever they said when a message was sent. The node takes
+the messages under its lock and folds them once the lock is let go,
+and keeps nothing of the fold once it has answered: two asks fold
+twice, a `get` folds the day whole for the spans it names, and a node
+started again answers the same of the same messages. A day of twenty
+thousand messages is folded in about 130 ms on one core, and the
+answer to a `list` of it is a little over 1 MB.
+
 The `said` kind holds what the person said to sessions through this
 machine's node, keyed by its talk's id: each `steer` claiming the
 person that has words, its newest 200. It holds the `address` it went
@@ -1665,15 +1702,15 @@ that isn't one, is `not-an-ask`.
 
 A watch naming `fields` reads them as a list does: its first answer
 holds only those fields of each record, with its `key` and `kind`, and
-each change after it only those of them that moved, a path the record
-no longer has as null. A change that moves none of them is not sent.
+each change after it only those of them that moved, a path gone from
+the record as null. A change that moves none of them is not sent.
 What `when` holds back and what `deep` says are judged of the records
-whole, so a field held back still comes once it is let through. A
-watch naming a `limit` holds what a list of that limit would answer
-now: its first answer is the first so many records in the order its
-kind is listed, a record that comes among them is sent whole, one
-pushed out of them is `gone`, and a change to a record outside them is
-not sent.
+whole, so a field held back comes once it is let through. A watch
+naming a `limit` holds what a list of that limit would answer now: its
+first answer is the first so many records in the order its kind is
+listed, a record that comes among them is sent as a first answer
+sends it, cut to any fields asked, one pushed out of them is `gone`,
+and a change to a record outside them is not sent.
 
 A watch sends what
 changed by key, with only the fields that differ, a dropped one as null;
@@ -2654,8 +2691,8 @@ read are still served. A kind the node holds itself, `session`,
 `arrangement`, `cell`,
 `unanswered`, `said`,
 `event`, `receptor`, `builder`, `carry`, `forage`, `murmur`, `woven`,
-`wanted`, `hypha`, `leaves`, `gone` or `start`, can't be served, and
-a node told to serve one doesn't start.
+`wanted`, `hypha`, `leaves`, `gone`, `start` or `talked`, can't be
+served, and a node told to serve one doesn't start.
 
 A served record that waits on an act says which in `doneWhen`, an
 object naming its `probe`, and the node judges it each time the

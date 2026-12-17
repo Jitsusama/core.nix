@@ -49,6 +49,8 @@ export const OVERRIDE_HINT =
  *   action went ahead.
  * - rejected: such an approval the person answered no, and the action
  *   was refused.
+ * - answered: an approval answered by a choice its gate named, where
+ *   only the gate knows whether that choice lets the action run.
  * - refused: the guard refused the action; the tool's result says why,
  *   so this is drawn nowhere and kept only to count what each guard
  *   stopped.
@@ -70,12 +72,40 @@ const REPORT_KINDS = [
 	"asked",
 	"approved",
 	"rejected",
+	"answered",
 	"refused",
 ] as const;
 
+/**
+ * The road a panel's answer came by, read from how the panel came
+ * down: a key in its window, a pick from the person's list, a stop of
+ * the call or the turn that asked, or a closer's end, as its asker's
+ * clock or its session taking it back is.
+ */
+export type GateRoad = "window" | "list" | "stop" | "closer";
+
+/** What a panel that stood on a screen says of how it was answered. */
+export interface GateAnswered {
+	readonly road: GateRoad;
+	/** How long it had the screen before it settled, in milliseconds. */
+	readonly waitedMs: number;
+	/** The kind of thing its gate named as gated, such as a tool. */
+	readonly kind?: string;
+	/** That thing's name, never its arguments. */
+	readonly name?: string;
+	/** The key or the choice's own value picked, never words typed. */
+	readonly choice?: string;
+	/** That a note came with the answer, whose words are kept nowhere. */
+	readonly noted?: true;
+}
+
 /** One guard's report, as stored. */
 export interface GuardReport {
-	/** The guard's declared name. */
+	/**
+	 * The guard's declared name, or the name a gate that is no guard's
+	 * gave itself; empty where a panel's gate named nothing, and its
+	 * title is all the report has.
+	 */
 	readonly guard: string;
 	readonly kind: GuardReportKind;
 	/** What the panel would have been titled, or what was fixed. */
@@ -84,6 +114,13 @@ export interface GuardReport {
 	readonly body?: string;
 	/** Short marks shown under the body, such as validation results. */
 	readonly notes?: readonly string[];
+	/** How its panel was answered, where one stood on a screen. */
+	readonly answered?: GateAnswered;
+	/**
+	 * Kept only to be counted and drawn nowhere, as a refusal is: what
+	 * it says stands in the transcript already, in its panel's record.
+	 */
+	readonly counted?: true;
 }
 
 /** Where reports go. */
