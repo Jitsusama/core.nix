@@ -157,7 +157,7 @@ impl Kept {
 mod tests {
     use serde_json::json;
 
-    use super::super::tests::{AT, NOON, asks, served};
+    use super::super::tests::{AT, NOON, asks, let_go_at, served};
     use super::super::{FILE, Gave, Heard};
     use super::*;
 
@@ -337,7 +337,8 @@ mod tests {
     /// The raising he answered takes his yes as its session says it
     /// again. Another raising of that gate, though it says the same
     /// under the same id, does not: the yes is let go and said, and
-    /// the gate stands to be answered.
+    /// the gate stands to be answered, saying when he said yes and
+    /// that it was raised again since, never bare.
     #[test]
     fn a_yes_kept_for_reach_goes_to_the_raising_he_answered_and_to_no_other() {
         let (kept, gate) = yes_kept_for_reach();
@@ -372,8 +373,16 @@ mod tests {
                 kept.to_give(NOON + 2_000).len(),
                 kept.standing(vec![anew.clone()])
             ),
-            (0, vec![anew]),
-            "his yes was handed another raising, or that raising wasn't shown him"
+            (
+                0,
+                vec![let_go_at(
+                    anew,
+                    NOON + 1_000,
+                    "it was raised again after your yes, so it is asked again"
+                )]
+            ),
+            "his yes was handed another raising, or that raising wasn't shown him saying \
+             when he said yes and why it is asked again"
         );
     }
 
