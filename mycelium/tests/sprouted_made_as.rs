@@ -16,10 +16,14 @@ use serde_json::json;
 /// A stand-in node's asks, read as JSON.
 #[path = "sprout/asks.rs"]
 mod asks;
+/// A sprout asked of either socket.
+#[path = "sprout/either.rs"]
+mod either;
 mod sprout;
 
 use asks::asks_of;
-use sprout::{Answer, always, checkout_on_tern, node_answering, worker_sprouts};
+use either::{begun, sprouts};
+use sprout::{Answer, always, checkout_on_tern, node_answering};
 
 /// The id the sprouts below name for their session's hypha.
 const UNDER: &str = "QEST-20260102-HARBOR";
@@ -35,17 +39,6 @@ const WITHOUT_ITS_ID: &str = "mycelium sprout: the node here is from before a sp
 const QUEST_AND_ITS_ID: &str = "--quest names a hypha already made and --quest-as the id one \
                                 is made under, and a sprout takes one of them, so nothing was \
                                 started: leave one out";
-
-/// What a socket answers a sprout it began: a worker socket, where
-/// `below`, the lane, and a node's own the session held in `rows`.
-fn begun(rows: &Path, below: bool) -> serde_json::Value {
-    if below {
-        return json!({"Ok": {"Sprouted": {"machine": "tern", "held": "ad0be5ad"}}});
-    }
-    let attach = ["mycelium", "--realm", "work", "attach", "ad0b"];
-    let started = json!({"machine": "tern", "held": "ad0b", "folder": rows, "attach": attach});
-    json!({"Ok": {"Started": started}})
-}
 
 /// What a node from before a sprout named the id its hypha is made
 /// under answers the line it was asked: where the line says the key,
@@ -76,19 +69,6 @@ fn as_a_node_before(rows: &Path, below: bool) -> Answer {
             None => began,
         }
     })
-}
-
-/// Whether `mycelium sprout` with `more` ran well, asked of `socket`,
-/// and what it said: of a worker socket where `below`, and of the
-/// node's own otherwise.
-fn sprouts(home: &Path, rows: &Path, socket: &Path, below: bool, more: &[&str]) -> (bool, String) {
-    if below {
-        return worker_sprouts(home, rows, Some(socket), more);
-    }
-    let own = socket.to_string_lossy();
-    let mut named = vec!["--socket", &*own];
-    named.extend_from_slice(more);
-    worker_sprouts(home, rows, None, &named)
 }
 
 // The id goes to whichever socket the command asks, under the one
