@@ -516,6 +516,13 @@ pub(super) fn stands(shared: &Shared) -> bool {
     !apart(shared) || (shared.merged.is_some() && shared.own.as_ref().is_some_and(Own::same))
 }
 
+/// Whether a folder's note is one no Rust takes in for the compiler,
+/// by what the search for such Rust `found`. A note the search
+/// couldn't be made for is read as one Rust takes in.
+fn untaken(found: &Result<Option<String>, String>) -> Result<bool, String> {
+    Ok(matches!(found, Ok(None)))
+}
+
 /// Where `commit`, which moves `moves` under the folder, meets `main`
 /// in the repository at `repo`: each id as the folder's binding makes
 /// it, the path taken from the folder. What git failed at, where it
@@ -578,13 +585,10 @@ pub(super) fn meet(
             own: None,
         };
         if let Some(tree) = tree.as_deref() {
-            // A note the search couldn't be made for is read as one
-            // Rust takes in: it asks more, and never less.
-            read.note = note(file)
-                && matches!(
-                    taken_in.get_or_insert_with(|| rust_taking_a_note(repo, tree)),
-                    Ok(None)
-                );
+            if note(file) {
+                let found = taken_in.get_or_insert_with(|| rust_taking_a_note(repo, tree));
+                read.note = untaken(found)?;
+            }
             read.list = list::is(file);
             if apart(&read) {
                 read.own = Some(own_lines(repo, (&base, commit), (&main, tree), file));

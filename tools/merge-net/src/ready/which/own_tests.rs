@@ -114,6 +114,14 @@ fn rust_whose_own_lines_read_apart_or_gave_no_id_remakes_the_head_and_says_both_
         "a change git gave no id for over the merge was read as moved by a line beside \
          it: {unmerged}"
     );
+    let unread = Shared {
+        at_head: None,
+        ..moved_rust("cccccccccccccccc", "cccccccccccccccc")
+    };
+    assert!(
+        !stands(&unread),
+        "a change git gave no id for at the head was read as standing by its own lines"
+    );
 }
 
 #[test]

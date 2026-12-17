@@ -1,14 +1,16 @@
-//! The cases of a line main laid beside a head's own, in any file of
-//! the folder: the head's own lines read the same over the merge, so
-//! it keeps its gate with no owner's read asked, whatever the file
-//! is, and what the file asks is still to run. A line of the head's
-//! own that main laid too remakes it, and so does one main changed
-//! another way, which git merges only with a conflict.
+//! The cases of a line main laid beside a head's own, in a file of
+//! the folder's Rust or its prose: the head's own lines read the
+//! same over the merge, so it keeps its gate with no owner's read
+//! asked, what the file asks is still to run, and of prose it is
+//! told that no run reads the sense of what main laid. In a file a
+//! build or a check runs the same line remakes it. A line of the
+//! head's own that main laid too remakes it, and so does one main
+//! changed another way, which git merges only with a conflict.
 
 use std::fs;
 
 use super::here;
-use super::tests::{KEPT, LINKS, bound_id, change, id_by, laid};
+use super::tests::{KEPT, LINKS, bound_id, change, id_by, kept_prose, laid};
 use crate::tests::{git_in, scratch};
 
 /// Nine lines. Each head changes the last and each main the seventh,
@@ -46,27 +48,31 @@ fn told(name: &str, file: &str, mains: &str) -> Told {
 const LIBRARY: &str = "where the head touches the crate's code, the library's tests whole";
 
 #[test]
-fn a_line_main_laid_beside_a_heads_own_keeps_its_gate_whatever_the_file_is() {
-    // A file of Rust, a page, a script, the folder's binding and a
-    // folder's note main reworded a row of, each with what it asks.
+fn a_line_main_laid_beside_a_heads_own_keeps_its_gate_in_rust_and_in_prose() {
+    // A file of Rust, a page, the folder's binding and a folder's
+    // note main reworded a row of, each with what it asks: a run
+    // reads what main laid beside the first, and none the sense of
+    // what it laid beside the others.
+    let pages = "`cargo test --test written --test mission_written --test idle_written`";
     let files = [
-        ("which-beside-rust", "mycelium/src/lib.rs", LIBRARY),
-        (
-            "which-beside-page",
-            "mycelium/RETRIES.md",
-            "`cargo test --test written --test mission_written --test idle_written`",
-        ),
-        ("which-beside-script", "mycelium/nix/counts.sh", LIBRARY),
-        ("which-beside-binding", "mycelium/AGENTS.md", LIBRARY),
+        ("which-beside-rust", "mycelium/src/lib.rs", false, LIBRARY),
+        ("which-beside-page", "mycelium/RETRIES.md", true, pages),
+        ("which-beside-binding", "mycelium/AGENTS.md", true, LIBRARY),
         (
             "which-beside-note",
             LINKS,
+            true,
             "rumdl and `nix/tree.sh`, and nothing more",
         ),
     ];
-    for (name, file, run) in files {
+    for (name, file, prose, run) in files {
         let Told { road, around, own } =
             told(name, file, &NINE.replace("seven", "seven, said main"));
+        let kept = if prose {
+            kept_prose(file)
+        } else {
+            KEPT.to_owned()
+        };
         assert_ne!(
             around, own,
             "{file}'s id with no line around its change is the one with three"
@@ -77,14 +83,42 @@ fn a_line_main_laid_beside_a_heads_own_keeps_its_gate_whatever_the_file_is() {
                 && road.contains(&format!(
                     " over that merge, and {own} both ways by its own lines alone)"
                 ))
-                && road.contains(KEPT)
+                && road.contains(&kept)
                 && road.contains(run)
                 && !road.contains("remade")
                 && !road.contains("each owner"),
             "a head whose own line of {file} reads the same over the merge, main having \
              laid a line two above it, didn't keep its gate with no owner's read asked, \
-             both ids said both ways ({around} around, {own} its own) and its run still \
-             asked: {road}"
+             both ids said both ways ({around} around, {own} its own), its run still \
+             asked and, of prose, that no run reads the sense of what main laid: {road}"
+        );
+    }
+}
+
+#[test]
+fn a_line_main_laid_beside_a_heads_own_remakes_it_in_a_file_a_build_or_a_check_runs() {
+    // A script, a manifest, the folder's checks and the note of its
+    // scripts, which a check holds to them: no run reads any once
+    // the two are joined, so none is read by its own lines.
+    let files = [
+        ("which-ran-script", "mycelium/nix/counts.sh"),
+        ("which-ran-manifest", "mycelium/Cargo.toml"),
+        ("which-ran-checks", "mycelium/nix/checks.nix"),
+        ("which-ran-scripts-note", "mycelium/scripts/README.md"),
+    ];
+    for (name, file) in files {
+        let Told { road, around, .. } =
+            told(name, file, &NINE.replace("seven", "seven, said main"));
+        assert!(
+            road.contains(&format!(
+                "where {file}'s change reads {around} at the head and "
+            )) && road.ends_with(
+                " over that merge: a file's id moved, and only Rust, a page, a folder's \
+                 note, the old-words list and prose no program runs are read once more by \
+                 their own lines alone, so the head is remade on main and gated again"
+            ) && !road.contains("stand"),
+            "a head whose own line of {file}, which a build or a check runs, main laid a \
+             line two above kept its gate, or wasn't told why it is remade: {road}"
         );
     }
 }
@@ -122,7 +156,7 @@ fn a_line_of_a_heads_own_that_main_laid_too_remakes_it_whatever_the_file_is() {
     let files = [
         ("which-own-rust", "mycelium/src/lib.rs"),
         ("which-own-page", "mycelium/RETRIES.md"),
-        ("which-own-script", "mycelium/nix/counts.sh"),
+        ("which-own-binding", "mycelium/AGENTS.md"),
         ("which-own-note", LINKS),
     ];
     for (name, file) in files {

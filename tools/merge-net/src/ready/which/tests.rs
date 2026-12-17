@@ -492,10 +492,33 @@ fn note_read(beside: bool) -> Shared {
 
 /// What a head whose id moved by lines beside its own is told of
 /// its gate.
-pub(super) const KEPT: &str = "so a gate and a second step that passed stand and no owner's read is \
-                    asked, the landing line saying both ids both ways; what lies beside \
-                    the change is judged by what is still to run, on that tree, on a \
-                    machine lent for builds";
+pub(super) const KEPT: &str = "so a gate and a second step that passed stand and no owner's read \
+     is asked, the landing line saying both ids both ways; what lies beside the change is \
+     judged by what is still to run, on that tree, on a machine lent for builds";
+
+/// What a head is told of its gate where `file`, prose no program
+/// runs, is its one file whose id moved by lines beside its own.
+pub(super) fn kept_prose(file: &str) -> String {
+    format!(
+        "so a gate and a second step that passed stand and no owner's read is asked, the \
+         landing line saying both ids both ways; no run reads the sense of what main laid \
+         beside the change in {file}, which is prose no program runs, so the landing line \
+         names it; still to run, on that tree, on a machine lent for builds"
+    )
+}
+
+#[test]
+fn a_search_for_rust_taking_a_note_in_that_failed_leaves_the_road_unread() {
+    let failed = Err("git grep failed: no".to_owned());
+    let taker = Ok(Some("mycelium/src/lib.rs".to_owned()));
+    let unread = "whether Rust takes a folder's note in wasn't read: git grep failed: no";
+    assert_eq!(
+        [untaken(&Ok(None)), untaken(&taker), untaken(&failed)],
+        [Ok(true), Ok(false), Err(unread.to_owned())],
+        "a note was read as taken in or as not on a search that was never made, or one \
+         that was made was read as the other"
+    );
+}
 
 #[test]
 fn a_note_beside_another_file_adds_rumdl_and_the_trees_rules_to_what_that_file_asks() {
