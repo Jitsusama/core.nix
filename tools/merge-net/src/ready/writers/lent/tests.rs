@@ -550,3 +550,123 @@ fn a_notes_head_made_again_with_its_own_side_kept_is_lent_its_step_and_says_each
     );
     let _ = fs::remove_dir_all(&repo);
 }
+
+/// The commit `needs` reads what moved from for `head`, cut from
+/// `main`, where a run passed at `lender`, and whether `head` is lent
+/// that run: as `earlier/mod.rs` judges the head for `needs`.
+fn needs_reads(repo: &Path, (head, main): (&str, &str), lender: &str) -> Option<(String, bool)> {
+    let record = |_: &str| "{\"run\":[\"changed-checks\"]}\n".to_owned();
+    let recent = [lender.to_owned()];
+    let judged = crate::earlier::judged_among(repo, head, main, &|_| true, &recent, &record);
+    let before = judged.expect("git reads the head's change").before;
+    crate::earlier::names_what_moved(&before).map(|(at, lent)| (at.to_owned(), lent))
+}
+
+/// The manifest that makes mycelium's folder a crate in a case's tree.
+const MANIFEST: (&str, &str) = ("mycelium/Cargo.toml", "[package]\nname = \"mycelium\"\n");
+
+#[test]
+fn a_step_lent_across_a_page_main_moved_carries_the_needs_of_the_head_that_lent_it() {
+    let page = "mycelium/RETRIES.md";
+    let made = recut_over("lent-needs", page, &[MANIFEST], "other");
+    let shares = crate::ready::Before::Shares(made.earlier.clone(), change(&[page]));
+    // A gate's lend is no second step's: it carries no answer.
+    let folder = folder("lent-needs");
+    log_at(&folder, &made.earlier, "rc=0", "none");
+    let gate = made.lent_in(&folder, &made.again);
+    assert_eq!(
+        (gate.is_ok(), crate::earlier::names_what_moved(&shares)),
+        (true, None),
+        "a head lent a gate alone was read the needs of the head that lent it"
+    );
+    let reads = |head: &str| needs_reads(&made.repo, (head, &made.main), &made.earlier);
+    let lent = crate::ready::merged::builds_here().then(|| (made.earlier.clone(), true));
+    assert_eq!(
+        [reads(&made.again), reads(&made.astray)],
+        [lent, None],
+        "a head lent an earlier head's second step across the one page main moved of its \
+         change wasn't read that head's needs, or one that is another change was"
+    );
+    let _ = fs::remove_dir_all(&folder);
+    let _ = fs::remove_dir_all(&made.repo);
+
+    // The lend stands, and main moved a line of the change's code too,
+    // far from the change's own: no run read the two together, so
+    // needs is asked of the head still.
+    let code = "mycelium/src/far.rs";
+    let rows = |one: &str, two: &str| format!("{one}\n{two}\nthree\n");
+    let lines = |first: &str, last: &str| format!("{first}\nb\nc\nd\ne\nf\ng\nh\n{last}\n");
+    let repo = scratch("lent-needs-code");
+    let held = [rows("one", "two"), lines("a", "z")];
+    let base = laid_as(&repo, &[MANIFEST, (page, &held[0]), (code, &held[1])]);
+    git_in(&repo, &["checkout", "-q", "-b", "topic"]);
+    let its = [rows("one", "two, its own"), lines("a, its own", "z")];
+    let earlier = laid_as(&repo, &[(page, &its[0]), (code, &its[1])]);
+    git_in(&repo, &["checkout", "-q", "main"]);
+    let mains = [rows("one, main's", "two"), lines("a", "z, main's")];
+    let main = laid_as(&repo, &[(page, &mains[0]), (code, &mains[1])]);
+    git_in(&repo, &["checkout", "-q", "-b", "again"]);
+    let both = [
+        rows("one, main's", "two, its own"),
+        lines("a, its own", "z, main's"),
+    ];
+    let again = laid_as(&repo, &[(page, &both[0]), (code, &both[1])]);
+    let apart = kept(&repo, (&base, &earlier), (&main, &again), true);
+    let read = needs_reads(&repo, (&again, &main), &earlier);
+    let _ = fs::remove_dir_all(&repo);
+    assert_eq!(
+        (apart, read),
+        (Ok(vec![page.to_owned()]), None),
+        "a head whose code main moved since wasn't lent across its page, or was read the \
+         needs of the head that lent it"
+    );
+}
+
+#[test]
+fn a_notes_head_lent_its_step_is_read_the_lenders_needs_for_the_notes_it_is_lent_across() {
+    let (note, other) = ("mycelium/src/README.md", "mycelium/tests/README.md");
+    let (rowed, plain) = ("What it holds.\na: one\n", "What it holds.\n");
+    let repo = scratch("lent-needs-own-side");
+    let base = laid_as(&repo, &[(note, rowed), (other, "Tests.\n"), (RUST, "")]);
+    git_in(&repo, &["checkout", "-q", "-b", "topic"]);
+    let earlier = laid_as(&repo, &[(note, plain)]);
+    git_in(&repo, &["checkout", "-q", "main"]);
+    let main = laid_as(&repo, &[(note, "What it holds.\na: one\nb: two\n")]);
+    git_in(&repo, &["checkout", "-q", "-b", "again"]);
+    let again = laid_as(&repo, &[(note, plain)]);
+    let left = (vec![note.to_owned()], worded("41 passed; 0 failed"));
+    let lent = step(&repo, (&main, &earlier, &again), left, true);
+    let _ = fs::remove_dir_all(&repo);
+    assert_eq!(
+        lent,
+        Some(base),
+        "the notes head wasn't lent its second step"
+    );
+
+    let shares =
+        |by: &str, files: &[&str]| crate::ready::Before::Shares(by.to_owned(), change(files));
+    let reads = |before: &crate::ready::Before| {
+        crate::earlier::names_what_moved(before).map(|(at, lent)| (at.to_owned(), lent))
+    };
+    assert_eq!(
+        [
+            reads(&shares(&earlier, &[note])),
+            reads(&shares(&earlier, &[note, RUST])),
+            reads(&shares(&earlier, &[other])),
+            reads(&shares(&again, &[note])),
+            reads(&crate::ready::Before::Clean(earlier.clone())),
+            reads(&crate::ready::Before::Unchecked),
+        ],
+        [
+            Some((earlier.clone(), true)),
+            None,
+            None,
+            None,
+            Some((earlier.clone(), false)),
+            None
+        ],
+        "a notes head lent its step wasn't read the lender's needs where main moved only \
+         the note it is lent across; or was where main moved a file it isn't lent \
+         across, by a head that lent it nothing, or where no head's run speaks"
+    );
+}

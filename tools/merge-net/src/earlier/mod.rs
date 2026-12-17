@@ -37,7 +37,15 @@ pub fn pass(commit: &str, main: &str) -> Option<String> {
             .is_ok_and(|status| status.success())
     };
     let before = judged(commit, main, &on_main).ok()?.before;
-    Some(ready::record(before.speaker()?))
+    Some(ready::record(names_what_moved(&before)?.0))
+}
+
+/// The commit whose passed run names what moved for a head judged
+/// `before`, as `needs` reads it, and whether the head is lent that
+/// run rather than carried it: the one that lets it merge as it
+/// stands, which is never lent.
+pub(crate) fn names_what_moved(before: &ready::Before) -> Option<(&str, bool)> {
+    before.speaker().map(|checked| (checked, false))
 }
 
 /// What `ready` knows of a head's change from its earlier commits: where

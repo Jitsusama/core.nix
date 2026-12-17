@@ -82,7 +82,9 @@ fn answer(base: &str, touched: bool) -> Result<ExitCode, String> {
         }
     }
     let (said, asked) = gated::moved(kept, gated::asked_by_ready(), || moved_from(base))?;
-    say_asked(asked, &head);
+    if let Some(said) = asked_said(asked, &head, None) {
+        println!("{said}");
+    }
     if said.is_none() {
         println!("(changed-checks couldn't say which VM tests moved, so every one named runs)");
     }
@@ -148,17 +150,19 @@ fn answer(base: &str, touched: bool) -> Result<ExitCode, String> {
 
 /// Say where what moved was read from, when no evaluation said it: a
 /// run that passed at `head`, or at an earlier commit of its change.
-fn say_asked(asked: gated::Asked, head: &str) {
+fn asked_said(asked: gated::Asked, head: &str, lent_by: Option<&str>) -> Option<String> {
+    let _ = lent_by;
     match asked {
-        gated::Asked::Gate => println!(
+        gated::Asked::Gate => Some(format!(
             "(a run that passed at {} named what moved, so none was evaluated)",
             short(head)
-        ),
-        gated::Asked::Earlier => println!(
+        )),
+        gated::Asked::Earlier => Some(
             "(a run that passed at an earlier commit of the same change, whose files main \
              hasn't moved since, named what moved, so none was evaluated)"
+                .to_owned(),
         ),
-        gated::Asked::Changed | gated::Asked::Nothing => {}
+        gated::Asked::Changed | gated::Asked::Nothing => None,
     }
 }
 
@@ -330,6 +334,36 @@ mod tests {
             listed_by_subtests(&names(&["vm-b", "vm-c"]), &list),
             None,
             "a test listed whole, or not at all, was spoken of as one listed by subtests"
+        );
+    }
+
+    #[test]
+    fn a_needs_read_from_a_lent_step_says_which_head_lent_it_and_across_what() {
+        let lender = "0123456789abcdef0123456789abcdef01234567";
+        let said = |asked, lent_by| asked_said(asked, "fedcba9876543210", lent_by);
+        assert_eq!(
+            [
+                said(gated::Asked::Earlier, Some(lender)).as_deref(),
+                said(gated::Asked::Earlier, None).as_deref(),
+                said(gated::Asked::Gate, None).as_deref(),
+                said(gated::Asked::Changed, None).as_deref(),
+            ],
+            [
+                Some(
+                    "(a run that passed at 0123456789ab, an earlier head of the same change \
+                     that lends this one its second step, named what moved, origin's main \
+                     having since moved of the change's files only pages and notes that \
+                     lend is across, so none was evaluated)"
+                ),
+                Some(
+                    "(a run that passed at an earlier commit of the same change, whose files \
+                     main hasn't moved since, named what moved, so none was evaluated)"
+                ),
+                Some("(a run that passed at fedcba987654 named what moved, so none was evaluated)"),
+                None,
+            ],
+            "a needs read from a lent step didn't name the head that lent it, or one read \
+             another way said it was lent"
         );
     }
 
