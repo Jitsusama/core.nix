@@ -268,7 +268,7 @@ describe("an act they left, once its session was refused it and told them", () =
 		expect(awaitTheirYes(SESSION, KEY)).toEqual({
 			said: "what do you want me for?",
 		});
-		theirRunEnded(SESSION);
+		theirRunEnded(SESSION, true);
 		types("yes", NOON + 2 * MINUTE, true);
 
 		expect(yesTo(SESSION, KEY, NOON + 2 * MINUTE)).toBe("yes");
@@ -282,7 +282,7 @@ describe("an act they left, once its session was refused it and told them", () =
 		holds(wants, "its work moved");
 		types("what do you want me for?", NOON + MINUTE);
 		awaitTheirYes(SESSION, KEY);
-		theirRunEnded(SESSION);
+		theirRunEnded(SESSION, true);
 
 		types("let me think", NOON + 2 * MINUTE);
 		types("yes", NOON + 3 * MINUTE, true);
@@ -299,7 +299,7 @@ describe("an act they left, once its session was refused it and told them", () =
 		pick("Keep It Open");
 
 		expect(awaitTheirYes(SESSION, KEY)).toEqual({});
-		theirRunEnded(SESSION);
+		theirRunEnded(SESSION, true);
 		types("do it", NOON + 2 * MINUTE, true);
 
 		expect(yesTo(SESSION, KEY, NOON + 2 * MINUTE)).toBe("do it");
@@ -309,15 +309,31 @@ describe("an act they left, once its session was refused it and told them", () =
 		const { wants } = rows();
 		holds(wants, "its work moved");
 		types("what do you want me for?", NOON + MINUTE);
-		theirRunEnded(SESSION);
+		theirRunEnded(SESSION, true);
 		awaitTheirYes(SESSION, KEY);
 
 		types("ok", NOON + 2 * MINUTE, true);
 		expect(yesTo(SESSION, KEY, NOON + 2 * MINUTE), "it took").toBeUndefined();
-		theirRunEnded(SESSION);
+		theirRunEnded(SESSION, true);
 		types("yes", NOON + 3 * MINUTE, true);
 
 		expect(yesTo(SESSION, KEY, NOON + 3 * MINUTE)).toBe("yes");
+	});
+
+	it("awaits none where the run that refused it was stopped or failed: no reply told them, so no yes takes it then or after", () => {
+		const { wants, pick } = rows();
+		holds(wants, "its work moved");
+		pick("Keep It Open");
+		awaitTheirYes(SESSION, KEY);
+
+		theirRunEnded(SESSION, false);
+		types("go ahead", NOON + 2 * MINUTE, true);
+
+		expect(yesTo(SESSION, KEY, NOON + 2 * MINUTE)).toBeUndefined();
+		expect(awaitTheirYes(SESSION, KEY), "awaited again").toBeUndefined();
+		theirRunEnded(SESSION, true);
+		types("yes", NOON + 3 * MINUTE, true);
+		expect(yesTo(SESSION, KEY, NOON + 3 * MINUTE)).toBeUndefined();
 	});
 
 	it("awaits no yes while its row stands, nor after a start, where no window was told of it", () => {

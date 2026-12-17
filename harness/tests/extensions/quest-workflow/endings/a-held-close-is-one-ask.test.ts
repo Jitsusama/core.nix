@@ -98,9 +98,9 @@ const hypha = async () => {
 	const concludes = (reason = WHY) => act({ action: "conclude", id, reason });
 	const types = (text: string, yes = false, runGoesOn = false) => {
 		answerWanted(ctx, yes, { text, at: Date.now() }, true);
-		if (!runGoesOn) theirRunEnded(ctx);
+		if (!runGoesOn) theirRunEnded(ctx, true);
 	};
-	const runEnds = () => theirRunEnded(ctx);
+	const runEnds = (replied = true) => theirRunEnded(ctx, replied);
 	const journey = () => journeyOf(state.questDir ?? "");
 	const plans = async (...items: string[]) => {
 		await act({ action: "think", kind: "plan", note: "scope" });
@@ -350,6 +350,23 @@ describe("a close they left, once its session was refused and told them so", () 
 		runEnds();
 		types("yes", true);
 		expect(await retires(), "that line spent it").toMatchObject({ ok: true });
+	});
+
+	it("is not theirs by a yes after a run that was stopped or failed: no reply told them, and that yes was for something else", async () => {
+		const { state, retires, types, runEnds, picks } = await hypha();
+		await retires();
+		expect(picks("Keep It Open"), "the pick was taken").toBe(true);
+		await retires();
+
+		runEnds(false);
+		types("go ahead", true);
+		const held = refusal(await retires());
+
+		expect(held).toContain('The person answered "Keep It Open" on the row');
+		expect(held, "a yes was promised again").not.toContain(
+			"a yes as their next line",
+		);
+		expect(state.questStatus).toBe("active");
 	});
 });
 
