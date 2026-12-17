@@ -11,6 +11,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createEventBus } from "@earendil-works/pi-coding-agent";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { judgeEarlier } from "../../../extensions/away-workflow/earlier-ask.ts";
 import { hereWants } from "../../../extensions/away-workflow/here.ts";
 import { keptWants } from "../../../extensions/away-workflow/kept-wants.ts";
 import type { Earlier } from "../../../lib/internal/session/askings.ts";
@@ -32,6 +33,13 @@ const WROTE = ASKED.getTime() - 5 * 60_000;
 const FIRST = "Needs you: shall I merge the widgets change into main tonight?";
 const NOW = "Needs you: which region should the new store open in first?";
 const BLOCK = "it needs the token";
+/** A settling whose earlier reply ended on an ask, and its last on none. */
+const SETTLING = {
+	lastText: "Your line came for the merge I asked about before; I left it.",
+	toolCalls: 0,
+	aborted: false,
+	earlierAsk: { lastText: `Two ways on.\n\n${NOW}`, endedAt: ASKED.getTime() },
+};
 
 let dir: string;
 beforeEach(() => {
@@ -67,7 +75,13 @@ function asking() {
 	};
 	const ctx = { sessionManager: { getSessionId: () => "sess-earlier" } };
 	const ends = (text: string) => here.settled(ctx as never, text);
-	return { wants, here, told, ended, marked, ends };
+	/** The settling ends as its session rests: each reply is judged in turn. */
+	const settles = () => {
+		const by = { sendBack: () => false, log: () => undefined };
+		judgeEarlier(here, ctx as never, SETTLING, by);
+		ends(SETTLING.lastText);
+	};
+	return { wants, here, told, ended, marked, ends, settles };
 }
 
 describe("words written to an asking that gave way to another ask", () => {
@@ -116,20 +130,39 @@ describe("words written to an asking that gave way to another ask", () => {
 		expect(ended("blocked"), "the block stands").toBe(false);
 	});
 
-	it("are a line of theirs all the same, so an ask a reply before them ended on waits for the reply to them", () => {
+	// They answer nothing the session asks now, so they are no line of
+	// theirs to an ask a reply of the run ended on before they came:
+	// left to the reply to them, that ask was said to nobody.
+	it.each<[string, Earlier]>([
+		["another ask", to],
+		["no ask", { asking: "none", kind: "question", was: FIRST }],
+	])(
+		"leave an ask a reply before them ended on to be raised as the run ends, written to %s",
+		(_name, wroteTo) => {
+			const { wants, here, settles } = asking();
+
+			here.wrote(SETTLING.earlierAsk.endedAt + 1_000, true, false, wroteTo);
+			settles();
+
+			expect(wants.standing("question"), "the ask is raised").toMatchObject({
+				said: expect.stringContaining("which region"),
+			});
+		},
+	);
+
+	it("leave a block a reply before them ended on to be said, too", () => {
 		const { here } = asking();
-		const endedAt = ASKED.getTime();
+		const endedAt = SETTLING.earlierAsk.endedAt;
 		const ran = {
-			lastText: "Told the peer where its branch stands.",
+			lastText: SETTLING.lastText,
 			toolCalls: 0,
 			aborted: false,
-			earlierAsk: { lastText: `Two ways on.\n\n${NOW}`, endedAt },
+			earlierBlocked: { lastText: `Blocked: ${BLOCK}`, endedAt },
 		};
-		expect(here.earlier(ran), "judged while no line came").toBeDefined();
 
 		here.wrote(endedAt + 1_000, true, false, to);
 
-		expect(here.earlier(ran), "left to the reply").toBeUndefined();
+		expect(here.earlierBlocked(ran), "the block is judged").toBeDefined();
 	});
 });
 
@@ -162,6 +195,15 @@ describe("words written to an earlier asking of the ask that stands, said again 
 		expect(marked(), "the question is written to").toBe(true);
 		expect(ended("question"), "and stands for the reply").toBe(false);
 		expect(told).toEqual([NOW]);
+	});
+
+	it("are a line of theirs, so an ask a reply before them ended on waits for the reply to them", () => {
+		const { here } = asking();
+		expect(here.earlier(SETTLING), "judged while no line came").toBeDefined();
+
+		here.wrote(SETTLING.earlierAsk.endedAt + 1_000, true, false, to);
+
+		expect(here.earlier(SETTLING), "left to the reply").toBeUndefined();
 	});
 
 	it("end nothing but the ask they were written to", () => {
