@@ -132,11 +132,21 @@ made by its run's own words, which read no attributes either
 (`tools/merge-net/src/ready/harness/join.rs`). The merge `ready` commits
 into a writer's tree has no merge of the host's after it, so a tree set to
 merge another way is left to its writer and told what sets it so: one of
-the settings the plain merge pins, set otherwise in the tree's git, or a
-file both moved that the tree marks to merge by a driver or by no line. The
-settings and the mark are read, and no merge is made by the tree's own git,
-which would run whatever driver its config names
-(`tools/merge-net/src/ready/brought/way.rs`). A page both moved stops no yes
+the settings the plain merge pins, set otherwise in the tree's git, said
+with what the plain merge has; or a file the tree marks to merge by a
+driver or by no line, among those the merge may make of what both wrote.
+Git reads the mark by the name the merge writes, so a file a side added is
+asked of too where that side took away one the other moved, which is how a
+rename reads. The settings and the mark are read, and no merge is made by
+the tree's own git. A tree whose git names any merge driver has no merge
+weighed for it at all, whether or not it is `ready`'s to move: the plain
+merge would start that program itself, where the driver is named `text` or
+the repository's `info/attributes` marks a file for it, and commit what it
+wrote. Where the plain merge clashes in a tree that merges another way, the
+clash is told with what sets the tree apart, since a merge by hand there
+may show none (`tools/merge-net/src/ready/brought/way.rs`).
+
+A page both moved stops no yes
 where git merges it and no build or check reads it as data: a file whose
 name ends in `.md`, and none of these. One named `AGENTS.md`,
 `AGENTS.override.md` or `CLAUDE.md` in either case, which a size's ceiling
@@ -205,11 +215,14 @@ or under `leant` where a gate of the weighing judged nothing
 (`tools/merge-net/src/ready/weighed/apart/lines.rs`). A `stopped` line bears
 a `why` too, what stopped the yes as the head was told it, since `moved`
 names only the first three files main moved: so the stops can be counted by
-their cause. Where git makes no tree of the head and main the head is told
-that, as where the two conflict, and the weighing made again says which it
-was. A main that doesn't come after the one weighed is no move of main's,
-and is said as that ahead of any stop. Until 17 December 2026 such a head
-heard only that main moved, and no line was kept.
+their cause. It is a sentence with the file in it and no fixed word, since
+the file is read by a person: a count by cause matches on its words, and a
+sentence reworded since is counted apart. Where git makes no tree of the
+head and main the head is told that, as where the two conflict, and the
+weighing made again says which it was. A main that doesn't come after the
+one weighed is no move of main's, and is said as that ahead of any stop.
+Until 17 December 2026 such a head heard only that main moved, and no line
+was kept.
 
 Lines kept on or before that day may bear older words. `met-unlisted` stood
 for the three of a list that can't say, written then at any move of main.
