@@ -571,10 +571,22 @@ name.
   session's hold lingers count from the first whole reading that
   finds its marker gone (`parks::Lingering`). Known and left: no
   week ends what is held so, and a fault that stays, a file where
-  the folder goes say, holds until a hand mends it; and a folder
-  above the markers' that is a link to one that is gone reads as
-  no folder, so as nobody parked, as it does for the sessions'
-  records and the rosters beside it. What
+  the folder goes say, holds until a hand mends it. A folder of
+  markers, of sessions' records, of rosters, of brokers' records
+  or of hyphae that lies past a link to one that is gone, as
+  under a state folder kept on a volume that isn't mounted, is
+  there as that link is and won't list (`parks::there`): read as
+  no folder, it said nobody parked, no session living and no tree
+  held. One under a folder that is there, or under none, is no
+  folder still, since nothing tells that from a machine the
+  harness never ran on. A roster and a broker's record are opened
+  as a marker is, once, through no link and waited on by nobody,
+  and read no further than 4 MiB (`workspaces::whole`): a pipe
+  left in either folder stopped the guard at that step with
+  nothing in its log. What stands there that is a link, a pipe or
+  longer says nothing anybody can read, so its folder reads short
+  by the entry's name until a hand takes it away; a folder left
+  there holds nothing, as before. What
   a marker holds
   is its quest's scratch, the trees its quest
   lists and the trees cut for its session, and it stays held five

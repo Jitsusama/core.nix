@@ -165,11 +165,12 @@ mod quest_temp_keeps;
 mod quests_gone;
 #[cfg(target_os = "linux")]
 mod quests_unread;
+#[cfg(target_os = "linux")]
+mod readers_refuse;
 mod reclaim;
 mod replaced;
 #[cfg(target_os = "linux")]
 mod replaced_survey;
-#[cfg(target_os = "linux")]
 mod roster_unread;
 mod runs;
 mod runs_unread;
