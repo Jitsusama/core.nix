@@ -561,7 +561,7 @@ impl<Out: Write> Window<Out> {
     /// cell needs him it says so, or that the node isn't answering
     /// where it can't know. The keys stay the window's, so nothing
     /// typed reaches a cell before it's read. A cell that wants him
-    /// only to have seen a look read in that cell is none of them
+    /// only to have seen a look that asks nothing is none of them
     /// (waiting.rs).
     pub(super) fn next(&mut self) {
         // What `:bn` couldn't open is no place of this key's to go on
