@@ -65,6 +65,10 @@ it("lists every folder a line, by path, and no entry that is no folder", () => {
 	tree("worktree-a");
 	tree("laid-by-hand");
 	writeFileSync(join(dir, "a-file"), "no folder");
+	const room = (name: string) =>
+		bytesOf(lstatSync(join(dir, name))) +
+		bytesOf(lstatSync(join(dir, name, "0.txt")));
+	const all = room("laid-by-hand") + room("worktree-a") + room("worktree-b");
 
 	const listed = foldersListed(ask());
 
@@ -77,8 +81,51 @@ it("lists every folder a line, by path, and no entry that is no folder", () => {
 		join(dir, "worktree-b"),
 	]);
 	expect(listed.ending, "the line it ends on").toBe(
-		`Listed 3 folders under ${dir} and took nothing: 3 sized whole. 1 entry there is no folder, and isn't listed. Why a folder stays is the word of the sweep that began 2026-12-16T16:42:30.806Z, whose end was "ran". It reached everything it reads.`,
+		`Listed 3 folders under ${dir} and took nothing: 3 sized whole. 1 entry there is no folder, and isn't listed. The bytes counted, by holder: no holder, 3 folders, ${all} bytes. Why a folder stays is the word of the sweep that began 2026-12-16T16:42:30.806Z, whose end was "ran". 3 folders read unjudged: the last sweep named them among no tree it kept. It reached everything it reads.`,
 	);
+});
+
+it("lists the largest folder first, one it reached no bytes of last, and ends on the bytes counted by holder kind", () => {
+	const small = tree("a-small");
+	const large = tree("b-large", 4);
+	const held = tree("c-held", 2);
+	const claimed = tree("d-claimed", 3);
+	const bytes = (name: string) =>
+		Number(/^(\d+) bytes$/.exec(fieldsOf(whole.lines, name)[2] ?? "")?.[1]);
+	// A clock a millisecond on at each look: twelve looks size the three
+	// folders no live session holds, and stop at the one that does.
+	let looks = 0;
+
+	const whole = foldersListed(
+		ask({
+			recorded: [small, large, held],
+			held: [held],
+			claimedBy: new Map([
+				[claimed, ["QEST-1"]],
+				[large, ["QEST-2"]],
+			]),
+		}),
+	);
+	const short = foldersListed(
+		ask({
+			recorded: [small, large, held],
+			held: [held],
+			withinMs: 12,
+			clock: () => looks++,
+		}),
+	);
+
+	expect(
+		whole.lines.map((line) => line.split("\t")[0]),
+		"the folders, the largest first",
+	).toEqual([large, claimed, held, small]);
+	expect(whole.ending, "the line it ends on").toContain(
+		` The bytes counted, by holder: a parked record and a hypha's claim, 1 folder, ${bytes("b-large")} bytes; a hypha's claim, 1 folder, ${bytes("d-claimed")} bytes; a live session, 1 folder, ${bytes("c-held")} bytes; a parked record, 1 folder, ${bytes("a-small")} bytes.`,
+	);
+	expect(
+		short.lines.map((line) => line.split("\t")[0]),
+		"the folders, the one it reached no bytes of last",
+	).toEqual([large, claimed, small, held]);
 });
 
 it("says who holds each folder by kind, naming the hyphae that claim one", () => {
@@ -155,7 +202,7 @@ it("says spent or why it stays in a sweep's words, and unjudged where a sweep sa
 		"each folder's word from a sweep",
 	).toEqual([
 		"stays: it has uncommitted changes, which exist nowhere else",
-		"unjudged: the last sweep named it among no tree it kept",
+		"unjudged",
 		"spent: a sweep moved it aside to remove it, and the removal stopped part way",
 		"spent: a sweep took the tree that stood here, and made the folder again at 2026-12-15T03:00:00.000Z for the sessions parked in it",
 	]);
@@ -238,8 +285,11 @@ it("ends on each reading it did not have, calling no folder held by nothing on a
 
 	expect(fieldsOf(listed.lines, "worktree-a").slice(0, 2)).toEqual([
 		"not known",
-		"unjudged: the last sweep's file of what it kept wasn't read",
+		"unjudged",
 	]);
+	expect(listed.ending, "why it reads unjudged, said once").toContain(
+		" 1 folder reads unjudged: the last sweep's file of what it kept wasn't read.",
+	);
 	expect(listed.ending, "the line it ends on").toContain(
 		"It did not reach: the broker's records (the records folder refused its listing), so no holder is known; the hyphae's claims (a realm's quests can't be listed), so a folder a hypha claims doesn't say so; a sweep's file of what it kept (ENOENT: no such file).",
 	);
@@ -345,5 +395,72 @@ it("says the newest write under a folder it sized whole, and that it reached non
 	);
 	expect(fieldsOf(short.lines, "worktree-a")[4], "not reached").toBe(
 		"newest write not reached",
+	);
+});
+
+it("says a folder was written over an hour after its record's last use where no session seen running holds it", () => {
+	const names = ["a-left", "b-live", "c-fresh", "d-loose"];
+	const [left, live, fresh] = names.map((name) => tree(name));
+	const used = Date.parse("2030-01-02T00:00:00.000Z");
+	const written = (name: string, at: string) =>
+		utimesSync(join(dir, name, "0.txt"), new Date(at), new Date(at));
+	written("a-left", "2030-01-02T10:15:00.000Z");
+	written("b-live", "2030-01-02T10:15:00.000Z");
+	written("c-fresh", "2030-01-02T01:00:00.000Z");
+	written("d-loose", "2030-01-02T10:15:00.000Z");
+
+	const { lines } = foldersListed(
+		ask({
+			recorded: [left, live, fresh].filter((one) => one !== undefined),
+			held: live === undefined ? [] : [live],
+			usedAt: new Map(
+				[left, live, fresh].flatMap((one) =>
+					one === undefined ? [] : [[one, used] as const],
+				),
+			),
+		}),
+	);
+
+	expect(
+		names.map((name) => fieldsOf(lines, name)[4]),
+		"each folder's newest write",
+	).toEqual([
+		"newest write 2030-01-02T10:15:00.000Z, 10.3 h after its record's last use, and no session seen running holds it",
+		"newest write 2030-01-02T10:15:00.000Z",
+		"newest write 2030-01-02T01:00:00.000Z",
+		"newest write 2030-01-02T10:15:00.000Z",
+	]);
+});
+
+it("counts apart the bytes of build output: a target folder that says it is a cache, and none that doesn't", () => {
+	const path = tree("worktree-a");
+	const built = join(path, "crate", "target");
+	mkdirSync(join(built, "debug"), { recursive: true });
+	writeFileSync(
+		join(built, "CACHEDIR.TAG"),
+		"Signature: 8a477f597d28d172789f06886806bc55\n",
+	);
+	writeFileSync(join(built, "debug", "a-binary"), "x".repeat(20_000));
+	// A folder of the work's own that happens to share the name.
+	mkdirSync(join(path, "src", "target"), { recursive: true });
+	writeFileSync(join(path, "src", "target", "mod.rs"), "x".repeat(5000));
+	const room = (...under: string[]) =>
+		bytesOf(lstatSync(join(built, ...under)));
+	const output =
+		room() + room("CACHEDIR.TAG") + room("debug") + room("debug", "a-binary");
+	tree("worktree-plain");
+
+	const { lines } = foldersListed(ask());
+
+	const said = /^(\d+) bytes, (\d+) of them build output \(target\)$/.exec(
+		fieldsOf(lines, "worktree-a")[2] ?? "",
+	);
+	expect(Number(said?.[2]), "the bytes of its build output").toBe(output);
+	expect(
+		Number(said?.[1]),
+		"all its bytes, the output among them",
+	).toBeGreaterThan(output + 5000);
+	expect(fieldsOf(lines, "worktree-plain")[2], "a folder with none").toMatch(
+		/^\d+ bytes$/,
 	);
 });

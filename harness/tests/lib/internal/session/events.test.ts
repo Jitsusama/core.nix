@@ -115,9 +115,9 @@ describe("the events that stand", () => {
 describe("a quest action's event", () => {
 	it("names the document and the stage it moved to, and only for a stage", () => {
 		expect(stageTitle("draft", "PLAN-20261115-AAAAAA")).toBe(
-			"PLAN-20261115-AAAAAA was drafted",
+			"PLAN-20261115-AAAAAA was colonised",
 		);
-		expect(stageTitle("conclude", undefined)).toBe("A document was concluded");
+		expect(stageTitle("conclude", undefined)).toBe("A document sporulated");
 		expect(stageTitle("tick", "PLAN-1")).toBeUndefined();
 	});
 });

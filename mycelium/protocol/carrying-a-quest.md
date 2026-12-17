@@ -142,7 +142,8 @@ in order and says each step:
    home, and as `scratch` the archive of its quest's scratch, which
    that key's `file` names as `<session>.scratch.tar` beside the done
    file: at most 64 MiB a file, 448 MiB and 16,384 entries in all,
-   with the paths that stayed behind named), and ends.
+   with the paths that stayed behind named, and as `timed` how long
+   its packing took, as How Long Each Act Took says), and ends.
    Once each has, `pi-carry QEST-... --to <machine>` carries what no
    session held. A cell is read only with the done file it sits beside,
    as that session starts there. A carry taken again here takes away
@@ -1142,7 +1143,17 @@ once never interleave.
   (until the new session's presence is held); its subject is the new
   session's id.
 - `handover` and `arrive`: kept by `pi-carry` as it packs a session's
-  work and lays it down again, in the same form.
+  work and lays it down again, in the same form. A line stays with
+  the machine and the account that kept it, so each is also said in
+  a file a node reads: a done file's `timed` is
+  `{"handover": {"ms", "steps", "failed"}}`, the packing up to that
+  file's writing, and the word an arrival on a worker leaves in its
+  quest's outbox as `<session>.arrival.json` holds, whole or not,
+  `timed` as `{"arrive": {"ms", "steps", "failed"}}`. Each is in
+  whole milliseconds, with `failed` only where it failed and at most
+  100 steps, any more summed as one step `cut`. Neither file is
+  judged by the key: one without it is read as it was, and a node
+  from before this reads past it.
 - `start`: kept by the armed node that asked a stopped machine
   started, once, as the start ends; `from` is that node's machine and
   `to` and its subject the machine started. Its steps are `provider`
@@ -2576,14 +2587,17 @@ it lets a session only of a quest it holds nothing of, 32 such quests
 of one machine and 64 of all, and none a person took back from that
 machine there (A Link). Its no reads as any other of its refusals, so
 the leaving machine learns nothing of what it holds. The node's log
-says of a carry so asked `, on MACHINE's own word`. KNOWN WRONG: what
-a session so carried writes of its quest on the machine it landed on
-reaches the machine that made the two by no road, since that machine
-gave the landing machine no such quest and takes nothing of one it
-never gave; the quest's record doesn't cross with the session, only
-its handover; the session can't carry itself back to the machine it
-left, which holds the quest, nor on to a third before the quest's
-README is on the machine it landed on; and a session of a quest the
+says of a carry so asked `, on MACHINE's own word`. The quest's
+record crosses with a session so carried, over the same link and
+from the leaving machine alone: each file of it a made machine may
+write, and its README as a first copy (A Shared Quest). KNOWN WRONG:
+what a session so carried writes of its quest on the machine it
+landed on reaches the machine that made the two by no road, since
+that machine gave the landing machine no such quest and takes nothing
+of one it never gave; the session can't carry itself back to the
+machine it left, which holds the quest, nor on to a third before the
+quest's README has crossed to the machine it landed on, at the two
+machines' next look of their link; and a session of a quest the
 machine beside holds any of waits on its maker's word as before.
 
 Before a made machine's node keeps or tells a carry of a session to a

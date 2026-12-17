@@ -58,6 +58,7 @@ import { ownTreeOf } from "./own-tree.ts";
 import { sealedNow, withFarParksAsked } from "./sessions/far-parks-asked.ts";
 import { lookAtHyphaState } from "./sessions/hypha-state.ts";
 import type { QuestState } from "./state.ts";
+import { tie, untie } from "./ties/tie.ts";
 import { addressOf } from "./verbs/address.ts";
 import { aliasAdd, aliasRemove } from "./verbs/alias.ts";
 import { budget } from "./verbs/budget.ts";
@@ -429,7 +430,7 @@ function tellConcluded(
 		// The answer names titles, and this goes to whoever is above the
 		// quest, on any machine: a quest kept home says its ids alone.
 		said: kept
-			? `${how === "concluded" ? "Concluded" : "Retired"} ${ids.join(", ")}.`
+			? `${how === "concluded" ? "Autolysed" : "Regressed"} ${ids.join(", ")}.`
 			: result.message,
 	});
 }
@@ -571,6 +572,10 @@ async function dispatch(
 			return queueOrder(state, params, false);
 		case "need-add":
 			return needAdd(state, params);
+		case "tie":
+			return tie(state, params);
+		case "untie":
+			return untie(state, params);
 		case "need-remove":
 			return needRemove(state, params);
 		case "budget":

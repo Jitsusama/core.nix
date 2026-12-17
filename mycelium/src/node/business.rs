@@ -27,8 +27,24 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
+use super::Shared;
 use crate::record::{Session, State};
+use crate::store::Store;
 use crate::wire::{Business, Linked};
+
+impl<S: Store> Shared<S> {
+    /// What this node has on each machine whose claim its own process
+    /// holds ([`of`]): read from the store's claims, the sessions held
+    /// and each machine's mark as a worker, so asking it moves
+    /// nothing. The three are read one after another, so an answer
+    /// made as a link comes or goes may hold two moments. The
+    /// sessions are counted under the node's lock and none copied.
+    pub(super) fn business(&self) -> Business {
+        let linked = self.store.claimed_here();
+        let held = counted(self.lock().state.each_session());
+        of(&linked, &held, |machine| self.store.is_worker(machine))
+    }
+}
 
 /// How many sessions are held under one machine.
 #[derive(Debug, Clone, Copy, Default)]

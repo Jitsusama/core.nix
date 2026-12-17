@@ -6,11 +6,12 @@
 
 use std::collections::HashMap;
 use std::fs;
+use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::{LazyLock, Mutex, PoisonError};
 
 use super::super::stamp::Stamp;
-use super::{Lines, beside, lines_at};
+use super::{Lines, beside, journal, lines_at};
 
 /// The whole each ledger's passed lines were last said under
 /// ([`over`]), by its path.
@@ -75,17 +76,26 @@ pub(super) fn set_aside(path: &Path, lines: Lines) {
     );
 }
 
-/// Says that lines the node's journal at `journal` keeps of the
-/// ledger at `path` were passed over, as that ledger is written
-/// whole without them: they stand in the journal still, where a
-/// hand can read what they held.
-pub(super) fn in_journal(path: &Path, journal: &Path) {
+/// Keeps `lines`, those the node's journal held of the ledger at
+/// `path` that a read passed over, as the one file of lines passed
+/// over that its quest keeps ([`kept_aside`]), in place of any kept
+/// before, and says so: the ledger is written whole without them,
+/// and a hand can still read what they held. Where they can't be
+/// read or kept so, the log says where they stand still.
+pub(super) fn from_journal(path: &Path, lines: io::Result<Vec<u8>>) {
+    let kept = kept_aside(path);
     let quest = path.file_stem().unwrap_or_default().to_string_lossy();
+    let written = lines.and_then(|lines| fs::write(&kept, lines));
+    let stand = if written.is_ok() {
+        format!("are kept as {}", kept.display())
+    } else {
+        let journal = journal::beside(path);
+        format!("stand in {} until it is turned", journal.display())
+    };
     said!(
         "{quest}: a line the node's journal keeps of this ledger's changes doesn't read, or \
          the line before it is missing, so it and each line after it are passed over; the \
-         ledger is written whole again, and they stand in {}",
-        journal.display()
+         ledger is written whole again, and they {stand}"
     );
 }
 

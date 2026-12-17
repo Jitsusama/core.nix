@@ -345,7 +345,7 @@ async function carryOut(
 	// nothing: what the room takes, and the checkout it was started in.
 	const untaken = await untakenBy(id, going, from);
 	if (untaken !== undefined) throw new Error(`${untaken}.`);
-	await startGoesFor(id, sessions.getCwd(), leavingFrom(places));
+	await startGoesFor(id, sessions, leavingFrom(places));
 	// Its run is ended from here, so it takes nothing until the carry
 	// fails or its hold lapses; once it has carried, nothing for as long
 	// as it stays open, unless its node says it never left.
@@ -702,7 +702,7 @@ async function gatheredFor(
 				quest,
 				places.home ?? homedir(),
 				handoverOf(questWorkspacesRoot(), quest, thisMachine()),
-				{ cwd: ctx.sessionManager.getCwd(), trees: leavingFrom(places).trees },
+				{ by: ctx.sessionManager, trees: leavingFrom(places).trees },
 			);
 			const along = await alongTaken(taken.along, refuses);
 			const above = (places.above ?? aboveOnThisMachine)(quest);

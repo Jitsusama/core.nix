@@ -42,6 +42,7 @@ pub(super) fn awaited(frame: &Frame) -> bool {
         | Frame::Stops { .. }
         | Frame::StartsOf { .. }
         | Frame::Unbegun { .. }
+        | Frame::Regrow { .. }
         | Frame::Weigh { .. }
         | Frame::Stands { .. }
         | Frame::Secret { .. }
@@ -156,6 +157,7 @@ pub(in crate::link) const fn heard_ahead(frame: &Frame) -> bool {
         | Frame::Stops { .. }
         | Frame::StartsOf { .. }
         | Frame::Unbegun { .. }
+        | Frame::Regrow { .. }
         | Frame::Weigh { .. }
         | Frame::Stands { .. }
         | Frame::Secret { .. }
@@ -259,8 +261,8 @@ pub(super) const fn stands_with_a_run(frame: &Frame) -> bool {
 }
 
 /// Whether `frame` asks something of the end that hears it: a start, a
-/// steer, an update, a build to take, a carry, an end, a run, or its
-/// talks to follow, or a quest its node holds. What stops a run or a
+/// steer, an update, a build to take, a carry, an end, a run, a
+/// regrow, or its talks to follow, or a quest its node holds. What stops a run or a
 /// lend asks nothing new, and a lend is answered by this machine's
 /// lender, which knows the other end by its link.
 pub(in crate::link) const fn asks(frame: &Frame) -> bool {
@@ -274,6 +276,7 @@ pub(in crate::link) const fn asks(frame: &Frame) -> bool {
             | Frame::Stops { .. }
             | Frame::StartsOf { .. }
             | Frame::Unbegun { .. }
+            | Frame::Regrow { .. }
             | Frame::Weigh { .. }
             | Frame::Stands { .. }
             | Frame::Secret { .. }

@@ -396,7 +396,8 @@ fn a_join_made_again_that_ends_is_waited_on_and_the_while_then_turns_as_an_end_d
     let never = journalled(&heard);
     assert!(
         never.contains(" its join didn't begin again after ")
-            && never.contains("\nPORTAL_REJOINED=didn't begin again after "),
+            && never.contains("\nPORTAL_REJOINED=didn't begin again after ")
+            && never.ends_with("\nOWN_PAIN=failed\nOWN_PAIN_WORDS=A join didn't begin again\n"),
         "a session that never began again was journalled as {never:?}"
     );
     crate::journal::tests::gone(&folder);

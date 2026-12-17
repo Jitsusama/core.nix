@@ -9,7 +9,7 @@
  * fence, so does the git that reads and removes such a tree.
  */
 
-import { spawnSync } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import {
 	existsSync,
 	mkdirSync,
@@ -312,6 +312,53 @@ describe("a tree a carry brought, as its hypha is sealed", () => {
 			);
 		},
 	);
+
+	it("stands where its git folder is a pipe, which is never opened", async () => {
+		const path = await carriedClone();
+		const elsewhere = join(fixture.root, "elsewhere.git");
+		const pipe = join(path, ".git");
+		renameSync(pipe, elsewhere);
+		expect(spawnSync("mkfifo", [pipe]).status, "the pipe is laid").toBe(0);
+		// Waits for a reader, then names the folder as a worktree's file does.
+		const writer = spawn("sh", [
+			"-c",
+			'echo "gitdir: $1" > "$2"',
+			"sh",
+			elsewhere,
+			pipe,
+		]);
+		const { seal } = await hypha();
+
+		try {
+			const sealed = succeeded(await seal());
+
+			expect(sealed.details).toMatchObject({
+				carriedLeft: [
+					{
+						path,
+						why: "its git folder is a link, or names none, so nothing says which settings git would read there",
+					},
+				],
+			});
+			expect(writer.exitCode, "the writer still waits for a reader").toBeNull();
+		} finally {
+			writer.kill();
+		}
+	});
+
+	it("stands where what names its shared folder is a pipe", async () => {
+		const path = await carriedClone();
+		const pipe = join(path, ".git", "commondir");
+		expect(spawnSync("mkfifo", [pipe]).status, "the pipe is laid").toBe(0);
+		const { seal } = await hypha();
+
+		const sealed = succeeded(await seal());
+
+		expect(existsSync(path), "its folder stands").toBe(true);
+		expect(sealed.message).toContain(
+			`${path}: its git folder is a link, or names none, so nothing says which settings git would read there`,
+		);
+	});
 
 	it("stands where its git folder is a link and no fence is laid", async () => {
 		const path = await carriedClone();

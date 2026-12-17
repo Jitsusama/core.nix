@@ -19,11 +19,26 @@
  * shown this way are remembered for the session, and `show` of one of
  * their ids then finds it.
  *
+ * A node is asked for a quest by its long id alone, and the tool names
+ * a hypha by its tag, which says nothing of the day the long id holds.
+ * On 17 December a session on a room showed ten hyphae by the tags its
+ * peers go by and was told of nine that no hypha had the id, each kept
+ * by the machine the room hangs from (CWDIDP's need, pain-68dff3c773).
+ * So a tag no folder here ends in is given its long id from what the
+ * session holds without asking anything: a hypha it was shown this
+ * way, the leading hypha such a record named, and the hypha a cell the
+ * mesh shows extends. Where exactly one ends in the tag it is read as
+ * its long id is; else the refusal says to give the long id, since no
+ * ask of a node's resolves a tag.
+ *
  * On a machine that names no worker socket nothing is asked: its own
  * files are every quest it has.
  */
 
+import { join } from "node:path";
+import { isTag, tagOf } from "../../../lib/core/quest/said.ts";
 import { thisMachine } from "../../../lib/internal/machine/machine.ts";
+import { stateDir } from "../../../lib/internal/paths.ts";
 import { isId } from "../../../lib/internal/quest/creation/id.ts";
 import {
 	askHypha,
@@ -31,6 +46,7 @@ import {
 	type HyphaRecord,
 	isQuestId,
 } from "../../../lib/mesh/hyphae.ts";
+import { createPresences } from "../../../lib/mesh/presence.ts";
 import { workerSocket } from "../../../lib/mesh/worker-socket.ts";
 import { count } from "../../../lib/ui/count.ts";
 import type { QuestState } from "../state.ts";
@@ -54,6 +70,17 @@ export type FarAsk = (
 const askNode: FarAsk = (quest, document, signal) =>
 	askHypha(workerSocket(), quest, document, undefined, signal);
 
+/** Reads the hyphae the mesh's cells say they extend, by long id. */
+export type FarPresent = () => Promise<readonly string[]>;
+
+/** The realm's mesh as this machine holds it, read off the thread. */
+const onMesh: FarPresent = async () => {
+	const present = await createPresences(
+		join(stateDir("mesh-workflow"), "presence"),
+	).listed();
+	return present.flatMap(({ quest }) => (quest === undefined ? [] : [quest]));
+};
+
 /** `here`, the machine's own refusal, with `more` said after it. */
 function saidAfter(here: QuestResult, more: string): QuestResult {
 	return here.ok ? here : { ok: false, guidance: `${here.guidance} ${more}` };
@@ -67,6 +94,9 @@ interface Named {
 
 /** How many documents are remembered; the oldest go first. */
 const SEEN_MOST = 4_096;
+
+/** How many hyphae's tags are remembered; the oldest go first. */
+const TAGS_MOST = 1_024;
 
 /** How many of a quest's documents a showing lists. */
 const DOCUMENTS_LISTED = 60;
@@ -90,7 +120,57 @@ function documentId(name: string): string | undefined {
 		: undefined;
 }
 
+function tagged(state: QuestState): Map<string, string> {
+	state.taggedElsewhere ??= new Map();
+	return state.taggedElsewhere;
+}
+
+/** Keeps the long id of `record`'s hypha and of its leading one, by tag. */
+function rememberTags(state: QuestState, record: HyphaRecord): void {
+	const known = tagged(state);
+	for (const id of [record.parent, record.id]) {
+		const tag = id === undefined ? undefined : tagOf(id);
+		if (id === undefined || tag === undefined) continue;
+		known.delete(tag);
+		known.set(tag, id);
+	}
+	for (const tag of known.keys()) {
+		if (known.size <= TAGS_MOST) break;
+		known.delete(tag);
+	}
+}
+
+/**
+ * The long ids ending in `tag` that this session holds: the one it was
+ * shown through the node, or else each a cell on the mesh says it
+ * extends, once each and in order. The mesh's word is another
+ * machine's writing, so only one shaped as a hypha's id is taken.
+ */
+async function endingIn(
+	state: QuestState,
+	tag: string,
+	present: FarPresent,
+): Promise<string[]> {
+	const shown = tagged(state).get(tag);
+	if (shown !== undefined) return [shown];
+	const extended = (await present()).filter(
+		(id) => isQuestId(id) && tagOf(id) === tag,
+	);
+	return [...new Set(extended)].sort();
+}
+
+/** Ids said as one phrase: one and another, or a list. */
+const SAID_TOGETHER = new Intl.ListFormat("en-GB", { type: "conjunction" });
+
+/** What is said of a tag that names no one hypha to ask a node for. */
+function noneByTag(tag: string, ending: readonly string[]): string {
+	return ending.length > 1
+		? `${ending.length} hyphae the mesh shows cells on end in ${tag}, ${SAID_TOGETHER.format(ending)}: show the one meant by its long id.`
+		: `This room's node is asked for a hypha by its long id alone, and nothing this session was shown, and no cell the mesh shows, names one ending in ${tag}. If ${tag} is the tag of a hypha another machine keeps, show it by its long id, as mesh_recall names a record: QEST-YYYYMMDD-${tag}, with the day it germinated.`;
+}
+
 function remember(state: QuestState, record: HyphaRecord): void {
+	rememberTags(state, record);
 	const known = seen(state);
 	for (const { name } of record.documents) {
 		const id = documentId(name);
@@ -167,9 +247,12 @@ function recordLines(record: HyphaRecord): string[] {
 
 /**
  * Show the quest or document `params.id` names by asking this
- * machine's node, where `here` is the machine's own refusal of it. It
- * answers `here` where the id is none a node is asked for or the node
- * is one from before the ask.
+ * machine's node, where `here` is the machine's own refusal of it. A
+ * tag is read as the one long id ending in it that the session holds,
+ * `present` giving those the mesh's cells extend, and is refused with
+ * what to give instead where it holds none or several. It answers
+ * `here` where the id is none a node is asked for or the node is one
+ * from before the ask.
  */
 export async function showFar(
 	state: QuestState,
@@ -177,9 +260,20 @@ export async function showFar(
 	here: QuestResult,
 	ask: FarAsk = askNode,
 	signal?: AbortSignal,
+	present: FarPresent = onMesh,
 ): Promise<QuestResult> {
-	const id = params.id?.trim();
-	if (!id) return here;
+	const given = params.id?.trim();
+	if (!given) return here;
+	let id = given;
+	if (isTag(given)) {
+		const ending = await endingIn(state, given, present);
+		signal?.throwIfAborted();
+		const [only] = ending;
+		if (ending.length !== 1 || only === undefined) {
+			return saidAfter(here, noneByTag(given, ending));
+		}
+		id = only;
+	}
 	const quest = isQuestId(id);
 	const named: Named | undefined = quest
 		? { quest: id, name: "README.md" }

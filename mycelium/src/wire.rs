@@ -42,6 +42,8 @@ mod business;
 pub use business::{Business, Linked};
 mod chemosense;
 pub use chemosense::{Chemosense, Chemosensed, OneMachine, OneSaid, Row};
+mod dial_turn;
+pub use dial_turn::DialTurn;
 mod draft;
 pub use draft::Draft;
 mod entries;
@@ -51,7 +53,9 @@ pub use event::Event;
 mod fork;
 pub use fork::{Fork, Forked};
 mod hypha;
-pub use hypha::{AskedBy, Document, FROM_ITS_START, Hypha, HyphaPiece, Kept, Piece};
+pub use hypha::{
+    AskedBy, Document, FROM_ITS_START, Hypha, HyphaPiece, Kept, Piece, Shares, Taken, TakenUp,
+};
 mod joined;
 pub use joined::{Afar, Joined};
 mod laid;
@@ -68,7 +72,7 @@ pub use ran::Ran;
 mod reads_as;
 pub use reads_as::{ReadsAs, ReadsAsHere};
 mod regrow;
-pub use regrow::{Regrew, Regrow};
+pub use regrow::{Regrew, Regrow, RegrowFor};
 pub mod relayed_ended;
 mod rests;
 pub use rests::{Rest, Rests};
@@ -249,6 +253,12 @@ pub enum Request {
     /// session of this machine not strictly fenced or the node asks
     /// it. Answered once it is present, with [`Response::Regrew`].
     Regrow(Regrow),
+    /// As [`Request::Regrow`], asked of another machine's node and
+    /// handed to this one by the end of its link with that machine
+    /// alone ([`RegrowFor`]). A variant of its own: no asker's
+    /// `Regrow` says where it came from, and a node too old to know
+    /// this refuses it whole.
+    RegrowFor(RegrowFor),
     /// The places work can begin in on this machine, as the asker sees
     /// its disk: answered with [`Response::Places`].
     Places {},
@@ -261,6 +271,10 @@ pub enum Request {
     /// from it ([`crate::guarded`]): answered with
     /// [`Response::Guarded`].
     Guarded {},
+    /// The hyphae this node took up from the workers that began
+    /// them, for a reader that tells one left behind on a worker
+    /// from live work: answered with [`Response::TakenUp`].
+    TakenUp {},
     /// Whether a session in a hold on another machine reads a quest
     /// here as it would here, as an end of a link asks before it
     /// hands on that machine's ask for a quest it was not given:
@@ -809,6 +823,12 @@ pub enum Request {
         /// can't read; a link that doesn't say is handed none.
         #[serde(default)]
         chemosense: bool,
+        /// Whether the link carries a node's ask to regrow a session
+        /// of the machine it reaches ([`RegrowFor`]), which one
+        /// older than that can't read; a link that doesn't say is
+        /// handed none.
+        #[serde(default)]
+        regrows: bool,
     },
     /// This machine's own health as its health daemon says it, now and
     /// then each time a word moves, for as long as the connection stays:
@@ -1893,17 +1913,6 @@ pub struct Keeps {
     pub copies_in: Option<String>,
 }
 
-/// Where a node keeps the quests it shares.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct Shares {
-    /// The quest store: a folder a quest.
-    pub quests: PathBuf,
-    /// The quests' scratch folders: one a quest, by its id.
-    pub scratch: PathBuf,
-    /// The account's home folder.
-    pub home: PathBuf,
-}
-
 /// How lines fared on a link with `machine`, as its end on this
 /// machine says to its node ([`Request::Fared`]). An end with nothing
 /// to say of any line still says so, naming none, so its node knows
@@ -2016,6 +2025,9 @@ pub enum Response {
     /// The networks the node was started to guard, in the order given;
     /// none where it was started with none ([`Request::Guarded`]).
     Guarded(Vec<String>),
+    /// The hyphae the node took up from the workers that began them;
+    /// none where it shares none ([`Request::TakenUp`]).
+    TakenUp(TakenUp),
     /// Whether the hold asked of reads a quest here as it would here
     /// ([`Request::ReadsAsHere`]).
     ReadsAsHere(ReadsAs),
@@ -2264,25 +2276,6 @@ pub enum Response {
     /// let as it was asked, by all its end reads: nothing was
     /// marked, handed on or started for it.
     Weighed,
-}
-
-/// A node's answer to what asks its turn to dial a machine
-/// ([`Request::DialTurn`]).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-pub enum DialTurn {
-    /// Dial once this long has passed.
-    In {
-        /// How long from the answer, in milliseconds.
-        millis: u64,
-    },
-    /// No dial yet. Either the node's own link to the machine is
-    /// down, so a dial now would reach nothing the node could carry;
-    /// or as many dials of the machine as may are not known to have
-    /// reached their login, seven in fifteen seconds and five of
-    /// them turns asked, so one more could shut its sshd to the
-    /// address they come from. Ask again, held (`within`), to be
-    /// told as the link stands and the count clears.
-    NotYet,
 }
 
 /// A session a node keeps a line of, so that it comes back after a

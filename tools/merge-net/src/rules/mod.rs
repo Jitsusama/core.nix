@@ -5,8 +5,11 @@
 //! main's lists have moved (`heard`, `agree`).
 
 pub mod agree;
+mod by_area;
 pub mod heard;
 pub mod lock;
+
+pub use by_area::ByArea;
 
 use crate::watch::Changed;
 
@@ -50,8 +53,23 @@ pub fn areas() -> Vec<Area> {
 }
 
 /// Read areas from lines of `name: path... => test...`, skipping comments
-/// and blank lines, or say which line doesn't read.
+/// and blank lines, or say which line doesn't read. No two share a
+/// name, which is how an area is told from another once read.
 pub fn parse(text: &str) -> Result<Vec<Area>, String> {
+    let areas = lines(text)?;
+    let twice = areas.iter().enumerate().find_map(|(at, area)| {
+        let earlier = &areas[..at];
+        let again = earlier.iter().any(|earlier| earlier.name == area.name);
+        again.then(|| area.name.clone())
+    });
+    match twice {
+        Some(name) => Err(format!("an area is named twice: {name}")),
+        None => Ok(areas),
+    }
+}
+
+/// Each line of `text` as its area, or the first that doesn't read.
+fn lines(text: &str) -> Result<Vec<Area>, String> {
     text.lines()
         .map(str::trim)
         .filter(|line| !line.is_empty() && !line.starts_with('#'))
@@ -95,7 +113,10 @@ pub fn parse(text: &str) -> Result<Vec<Area>, String> {
 /// apart, in `subtests`, each owed by the subtests that reach what the
 /// change touched; `whole` says whether it touches an area not so
 /// marked, or one a test is sent through, of which `needs` says more
-/// than the tests.
+/// than the tests. `moved` says whether the tests are only those that
+/// moved from main, as `first` finds them where changed-checks could
+/// compare: it is kept here, beside the tests it speaks of, so what is
+/// said of them can't claim a reading that picked none of them.
 #[derive(Debug, Default, PartialEq, Eq)]
 pub struct Needs {
     pub touched: Vec<(String, Vec<String>)>,
@@ -103,55 +124,7 @@ pub struct Needs {
     pub there: Vec<String>,
     pub subtests: Vec<String>,
     pub whole: bool,
-}
-
-impl Needs {
-    /// The VM tests owed by the subtests that reach the change: those
-    /// `owning` a file of it and those an area marked `subtests` names,
-    /// sorted, each once.
-    pub fn by_subtests(&self, owning: &[String]) -> Vec<String> {
-        let mut owed: Vec<String> = owning.iter().chain(&self.subtests).cloned().collect();
-        owed.sort();
-        owed.dedup();
-        owed
-    }
-
-    /// Each area of `areas` marked `subtests` that the change touches,
-    /// with those of its tests owed, less each `said` another way: a
-    /// test that owns a file of the change is said as its owner, which
-    /// tells the writer more, and one that runs whole has no subtests
-    /// to pick. An area left no test is left out.
-    pub fn by_area<'a>(&'a self, areas: &[Area], said: &[String]) -> Vec<ByArea<'a>> {
-        let named = |(name, files): &'a (String, Vec<String>)| {
-            let area = areas
-                .iter()
-                .find(|area| area.subtests && &area.name == name)?;
-            let runs = |test: &&String| area.tests.iter().any(|pattern| matches(pattern, test));
-            let tests: Vec<&str> = self
-                .subtests
-                .iter()
-                .filter(|test| !said.contains(test))
-                .filter(runs)
-                .map(String::as_str)
-                .collect();
-            (!tests.is_empty()).then_some(ByArea {
-                area: name,
-                files,
-                tests,
-            })
-        };
-        self.touched.iter().filter_map(named).collect()
-    }
-}
-
-/// An area marked `subtests` that a change touches: its name, the
-/// `files` of the change that touch it and the `tests` it names for
-/// them, as `needs` says them together.
-#[derive(Debug, PartialEq, Eq)]
-pub struct ByArea<'a> {
-    pub area: &'a str,
-    pub files: &'a [String],
-    pub tests: Vec<&'a str>,
+    pub moved: bool,
 }
 
 /// Say which areas `files` touch, and which of `known`'s VM tests they run.
@@ -226,7 +199,9 @@ pub fn first(
         );
     }
     let moved = said.map(moved);
-    needs(areas, &touching, moved.as_deref().or(known))
+    let mut found = needs(areas, &touching, moved.as_deref().or(known));
+    found.moved = moved.is_some();
+    found
 }
 
 /// How an area's path names a check that moved rather than a file.
@@ -406,6 +381,12 @@ mod tests {
     fn a_line_without_its_tests_is_refused() {
         parse("boot: modules/plymouth/*").expect_err("a line with no `=>` was read");
         parse("boot: => vm-boot-*").expect_err("a line with no paths was read");
+        let twice = parse("boot: a/* => vm-a\nlock: b/* => vm-b\nboot: c/* => vm-c\n");
+        assert_eq!(
+            twice,
+            Err("an area is named twice: boot".to_owned()),
+            "two areas of one name were read, though a name is how one is told from another"
+        );
         parse("# a comment\n\nboot: a/* => vm-a\n")
             .expect("a comment or a blank line was taken for an area");
     }
@@ -455,8 +436,18 @@ mod tests {
         let found = first(&areas, &files, Some("changed  formatting\n"), Some(&known));
         assert_eq!(found.touched.len(), 1, "touched, all the same");
         assert!(found.tests.is_empty(), "none moved, so none runs");
+        assert!(
+            found.moved,
+            "what moved was read, and isn't said to have been"
+        );
         let found = first(&areas, &files, None, Some(&known));
         assert_eq!(found.tests, known, "with nothing compared, all run");
+        // Round 53 on #13909: whether it was read was written beside the
+        // call, where `true` passed every case.
+        assert!(
+            !found.moved,
+            "tests nothing compared are said to have moved"
+        );
     }
 
     #[test]
@@ -606,6 +597,7 @@ mod tests {
             Needs {
                 touched: vec![("agents' rows".to_owned(), words(source))],
                 subtests: pinned.clone(),
+                moved: true,
                 ..Needs::default()
             },
             "#13451's paths don't name the two tests by their subtests, and none whole"
@@ -624,12 +616,20 @@ mod tests {
         assert_eq!(found.subtests, words("vm-desktop-looks"));
         // The daemon is compiled from more than its own source, and a row
         // reworded through its lock or a crate it reads is the same
-        // change by another door (the round on #13722).
+        // change by another door (the round on #13722). Each pattern of
+        // the line is walked alone, so one taken off it is missed (the
+        // round on #13843: the serving crate's came off and none failed).
         for compiled in [
             "modules/agents/Cargo.lock",
             "modules/agents/Cargo.toml",
+            "modules/agents/src/rested.rs",
+            "modules/daemon-serve/Cargo.toml",
+            "modules/daemon-serve/src/serve/demand.rs",
+            "modules/ready-rows/Cargo.toml",
             "modules/ready-rows/src/fuzzy.rs",
+            "modules/system/Cargo.toml",
             "modules/system/src/homes.rs",
+            "modules/terminal-kit/Cargo.toml",
             "modules/terminal-kit/src/environment.rs",
         ] {
             let found = first(&areas(), &words(compiled), Some(moved), None);
@@ -643,11 +643,22 @@ mod tests {
             Some(moved),
             None,
         );
-        assert_eq!(found, Needs::default());
-        // The launcher's words, which it is built with, are left to the net.
-        let launchers = words("modules/quickshell/launcher/words/agents.json");
-        let found = first(&areas(), &launchers, Some(moved), None);
-        assert_eq!(found.subtests, Vec::<String>::new(), "its words name one");
+        let none = Needs {
+            moved: true,
+            ..Needs::default()
+        };
+        assert_eq!(found, none, "what isn't compiled in named a test");
+        // What else it is built with is left to the net, as the line says.
+        let left = "modules/agents/contract/places.json modules/agents/tests/words.json \
+                    modules/quickshell/launcher/words/agents.json \
+                    modules/spend-watch/contract/collection/hold-renting.json \
+                    modules/theme/glyphs.nix";
+        let found = first(&areas(), &words(left), Some(moved), None);
+        assert_eq!(
+            found.subtests,
+            Vec::<String>::new(),
+            "a file the line leaves to the net names one"
+        );
     }
 
     #[test]
@@ -699,21 +710,6 @@ mod tests {
         assert_eq!(
             found.by_subtests(&words("vm-z vm-looks")),
             words("vm-looks vm-rows vm-z")
-        );
-        // Said with the area and files that named them, but for a test
-        // said another way; an area left none isn't said.
-        let source = words("rows/src/a.rs");
-        assert_eq!(
-            found.by_area(&areas, &words("vm-z vm-looks")),
-            [ByArea {
-                area: "rows",
-                files: &source,
-                tests: vec!["vm-rows"],
-            }]
-        );
-        assert_eq!(
-            found.by_area(&areas, &words("vm-looks vm-rows")),
-            Vec::<ByArea>::new()
         );
     }
 

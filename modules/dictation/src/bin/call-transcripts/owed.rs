@@ -277,7 +277,7 @@ fn told_in(file: &Path) -> (BTreeMap<String, (Told, u64)>, bool) {
         );
         (BTreeMap::new(), true)
     };
-    let text = match text_of(file) {
+    let text = match text_of(file, LARGEST) {
         Ok(text) => text,
         Err(why) if why.kind() == std::io::ErrorKind::NotFound => return (BTreeMap::new(), true),
         Err(why) => return unread(&why),
@@ -308,9 +308,10 @@ fn told_in(file: &Path) -> (BTreeMap<String, (Told, u64)>, bool) {
 
 /// The file's text. A link isn't followed and a pipe isn't waited on,
 /// as book.rs reads a call's record, since the summarizer's thread
-/// reads this before anything else; and no more is read than the
-/// daemon would have written.
-fn text_of(file: &Path) -> std::io::Result<String> {
+/// reads this before anything else, and the thread that writes a call
+/// down reads the voices kept (kept/store.rs) as it ends; and no more
+/// is read than `largest`, the most the daemon would have written.
+pub fn text_of(file: &Path, largest: u64) -> std::io::Result<String> {
     let held = std::fs::OpenOptions::new()
         .read(true)
         .custom_flags(libc::O_NOFOLLOW | libc::O_NONBLOCK)
@@ -319,8 +320,8 @@ fn text_of(file: &Path) -> std::io::Result<String> {
         return Err(std::io::Error::other("it isn't a plain file"));
     }
     let mut text = String::new();
-    held.take(LARGEST + 1).read_to_string(&mut text)?;
-    if !u64::try_from(text.len()).is_ok_and(|read| read <= LARGEST) {
+    held.take(largest + 1).read_to_string(&mut text)?;
+    if !u64::try_from(text.len()).is_ok_and(|read| read <= largest) {
         return Err(std::io::Error::other(
             "it's larger than the daemon writes it",
         ));

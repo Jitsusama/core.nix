@@ -1,0 +1,7 @@
+mycelium:
+mycelium:health
+mycelium:footprint
+mycelium:footprint/node
+mycelium:cell/ADDRESS/page
+mycelium:quest/ID
+mycelium:budget/NAME

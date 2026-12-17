@@ -235,6 +235,18 @@ fn same<'a>(met: &Meeting, tree: Option<&'a str>) -> Result<&'a str, String> {
     }
 }
 
+/// What the first term says besides where it passed files by their
+/// own lines alone, main having laid lines beside their change:
+/// nothing where it passed none so.
+fn by_own(met: &Meeting) -> String {
+    let own = met.shared.iter().filter(|shared| shared.own.is_some());
+    match own.count() {
+        0 => String::new(),
+        1 => ", 1 file by its own lines alone, made with `--unified=0`".to_owned(),
+        own => format!(", {own} files by their own lines alone, made with `--unified=0`"),
+    }
+}
+
 /// What a head takes out: each name and each quoted string, with the
 /// file it was first taken out of.
 #[derive(Default)]
@@ -567,8 +579,9 @@ fn read(
     };
     let terms = format!(
         "{opens}: (1) passed: git merges the two with no conflict as the tree {} and each \
-         file's change reads the same over it as at the head; {second}; {third}",
-        short(tree)
+         file's change reads the same over it as at the head{}; {second}; {third}",
+        short(tree),
+        by_own(&met)
     );
     let merge = Merge {
         repo: &met.repo,
