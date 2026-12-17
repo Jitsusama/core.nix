@@ -148,6 +148,31 @@ describe("what a log says of a day's rests and wakes", () => {
 		]);
 	});
 
+	it("takes news the mesh gave a turn, from the peer the cell rests blocked on, as meant for it", () => {
+		const day = counted([
+			call("10:00:00"),
+			delivered("10:10:00", [
+				{
+					intent: "fyi",
+					to: ["@TERN", "@OSPREY"],
+					why: "from the peer this peer rests blocked on",
+				},
+			]),
+			call("10:10:01"),
+			delivered("10:20:00", [
+				{ intent: "fyi", to: ["@TERN", "@OSPREY"], why: "sent to this peer" },
+			]),
+			call("10:20:01"),
+		]);
+		expect(
+			day.wakes.slice(1).map((wake) => [wake.kind, wake.reach, wake.meant]),
+			"news to several the mesh woke the cell for, then news it only noted",
+		).toEqual([
+			["fyi", "several", true],
+			["fyi", "several", false],
+		]);
+	});
+
 	it("takes a message that starts a turn over a note that waits for one", () => {
 		const note = (clock: string) =>
 			JSON.stringify({

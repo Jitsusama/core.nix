@@ -484,7 +484,8 @@ is followed by judgment, not by a regex.
   personas, the rule both `subagent-fleet-guide` and
   `review-guide` state: a job, a run's `defaults` or a round's
   `who` naming another model than the one it would run on
-  unnamed is refused unless the person named that model, in
+  unnamed is refused unless the person named that model, to the
+  session or to the one whose sprout started it, in
   `lib/internal/session/asked-models.ts`, called from
   `extensions/subagent-workflow/fleet-settings.ts` and
   `extensions/review-integration/tools/ask-roster.ts`. Which persona

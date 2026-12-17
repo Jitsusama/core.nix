@@ -62,9 +62,9 @@ const kestrelHolds = (made: number) => place.kestrelHolds(made, NOON);
 /**
  * A quest the person asked for, made and loaded in a session whose
  * rows are `shown` to them or not, with `changes` of its merged onto
- * main at `mergedAt`, numbered from 51. Its log holds one line of
- * theirs unless `wrote` says not: a record that names nobody is
- * theirs all the same.
+ * main at `mergedAt`, numbered from 51. Its log holds a line of
+ * theirs, after the words its start handed it, which a node doubts,
+ * unless `wrote` says not.
  */
 const quest = async (
 	mergedAt: number,
@@ -74,7 +74,7 @@ const quest = async (
 ) => {
 	const { state, ctx, act, row, picks, startsAgain } = theirSession(
 		place.root(),
-		wrote ? ["make it so"] : [],
+		wrote ? ["You are started for calm water.", "make it so"] : [],
 		shown,
 	);
 	succeeded(await act({ action: "create", title: "Calm Water" }));

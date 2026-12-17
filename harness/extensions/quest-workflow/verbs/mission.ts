@@ -95,16 +95,18 @@ import {
 } from "./shared.ts";
 
 /** How one is stated, said wherever none reads. */
-const HOW = `To state one: \`note\` what its cell is for, in one sentence of at most ${MISSION_MOST_BYTES} bytes, and either \`until\` what ends it, as short, or \`role\` keeper, owner or lead for a cell that stands with no end.`;
+const HOW = `To state one: \`note\` what its cell is for, in one sentence of at most ${MISSION_MOST_BYTES} bytes, and either \`until\` what ends it, in a few words, or \`role\` keeper, owner or lead for a cell that stands with no end.`;
 
 /**
  * What a create answers the session it puts on the quest it made:
  * that session is the quest's cell, and a cell says what it is for
  * and what ends it before it does anything else. Told only as a
  * standing line a turn later, 22 of the 43 quests made on 16 December
- * stated one and 4 of the 51 made the two days before.
+ * stated one and 4 of the 51 made the two days before. The end is
+ * asked for «in a few words»: asked for «as short», a cell on 17
+ * December gave the word short as what ends it.
  */
-export const STATE_IT_FIRST = `It states no mission yet. State it now, before other work: \`hypha mission\` with \`note\` what this cell is for, in one sentence of at most ${MISSION_MOST_BYTES} bytes and in the words of who asked for it where they said it so, and \`until\` what ends it, as short, or \`role\` keeper, owner or lead for a cell that stands with no end.`;
+export const STATE_IT_FIRST = `It states no mission yet. State it now, before other work: \`hypha mission\` with \`note\` what this cell is for, in one sentence of at most ${MISSION_MOST_BYTES} bytes and in the words of who asked for it where they said it so, and \`until\` what ends it, in a few words, or \`role\` keeper, owner or lead for a cell that stands with no end.`;
 
 /** How one that stands is stated anew, said wherever one is read. */
 const ANEW =
