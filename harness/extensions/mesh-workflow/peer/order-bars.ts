@@ -15,13 +15,17 @@
  * would hold the session where it is leaving. One that only waits is
  * let by, since it claims nothing and a carry stops and names it. And
  * the order is looked at the moment the session's last such command
- * ends, not at the looks' next tick.
+ * ends, not at the looks' next tick: only then, since a look counts
+ * as a tick of the rests an order takes between takings up, which the
+ * heavy calls of a run under way would spend in seconds.
  *
  * Known wrong: a call begun in the foreground that outlasts its minute
  * is still handed to the background and still claims. Refusing every
  * call would leave a session that is not yet carried unable to work.
  * And an order still being taken up for the first time bars nothing,
- * since none stands until it was refused once.
+ * since none stands until it was refused once. An order the session
+ * asked of itself by its hypha's address is said as that address's,
+ * since what stands says only where to and by whom.
  */
 
 import { sessionAddress } from "../../../lib/mesh/address.ts";
@@ -57,10 +61,11 @@ export function barredByOrder(
 
 /**
  * What looks at an order that stands once no call of the session
- * among `calls` holds heavy work: called as each release has reached
- * the board, where a look reads what the session holds. A look that
- * finds it still held does nothing, and the looks' clock asks again.
- * `ordering` is asked each time: a mesh made in part keeps none.
+ * among `calls` holds heavy work: called as a background command's
+ * release has reached the board, where a look reads what the session
+ * holds. A look that finds it still held does nothing, and the looks'
+ * clock asks again. `ordering` is asked each time: a mesh made in
+ * part keeps none.
  */
 export function lookOnceFree(
 	ordering: () => Pick<OrderStanding, "stands" | "look"> | undefined,

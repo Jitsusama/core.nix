@@ -13,6 +13,7 @@ import {
 	heavyOf,
 	toldByConfig,
 } from "../../../lib/internal/priority/told-workplace.ts";
+import { couldHandOff } from "../../../lib/jobs/hand-off.ts";
 import { onJobFinished, onJobTakenUp } from "../../../lib/jobs/host.ts";
 import {
 	LEASE_EVENT,
@@ -42,8 +43,10 @@ export function watchHeavyWork(m: MeshState) {
 		}
 		claim(event);
 	};
-	const claim = (event: LeaseEvent) =>
-		void m.leasing
+	// The last claim or release, settled once it has reached the board.
+	let reached: Promise<void> = Promise.resolve();
+	const claim = (event: LeaseEvent) => {
+		reached = m.leasing
 			.heavy(event)
 			.then((said) => {
 				if (!said) return;
@@ -59,11 +62,8 @@ export function watchHeavyWork(m: MeshState) {
 			})
 			// The lease only tells other peers; a board that can't be written
 			// must not fail the heavy call it announces.
-			.catch(() => {})
-			// Given up on the board, where a look at an order reads it.
-			.then(() => {
-				if ("release" in event) freed();
-			});
+			.catch(() => {});
+	};
 
 	// The calls a reload carried over from the runtime before this one.
 	for (const [call, job] of takeWaitingCalls()) m.waitingCalls.set(call, job);
@@ -86,7 +86,8 @@ export function watchHeavyWork(m: MeshState) {
 		() => heavyTold,
 	);
 	const callNotes = createCallNotes();
-	// An ordered carry that stands goes as the last heavy call ends.
+	// An ordered carry that stands is looked at as the session's last
+	// background command ends (order-bars.ts).
 	const freed = lookOnceFree(() => m.ordering, heavyCalls);
 
 	// A change claims its file, and a peer reaching for a file another is
@@ -101,11 +102,16 @@ export function watchHeavyWork(m: MeshState) {
 				if (isToolCallEventType("bash", event)) {
 					// A new background command would hold a session whose
 					// ordered carry stands: it runs nothing and is told why.
-					const barred = barredByOrder(
-						m.ordering?.stands(),
-						m.peer?.session,
-						event.input,
-					);
+					// One that would run in place is no background command.
+					const barred =
+						m.pi.events &&
+						couldHandOff(event.toolCallId, called?.mode, m.pi.events)
+							? barredByOrder(
+									m.ordering?.stands(),
+									m.peer?.session,
+									event.input,
+								)
+							: undefined;
 					if (barred !== undefined) return { block: true, reason: barred };
 					const cwd = sessionCwd(called);
 					// The command as it will run: a VM check bound for the
@@ -176,7 +182,13 @@ export function watchHeavyWork(m: MeshState) {
 			// One taken up and ended before the leases came claims nothing.
 			const waiting = m.takenUnowned.findIndex(([id]) => id === toolCallId);
 			if (waiting >= 0) m.takenUnowned.splice(waiting, 1);
+			const held = heavyCalls.held().length;
 			heavyCalls.finished(toolCallId);
+			// Its last call that held heavy work gave it up: looked at once
+			// that has reached the board, where a look reads what it holds.
+			// Only here, as a background command ends: a look counts as a
+			// tick of an order's rests, which a run's own calls would spend.
+			if (held > 0 && heavyCalls.held().length === 0) void reached.then(freed);
 		});
 		// A bash call carried here through a host's restart or a move claims
 		// its heavy work again, so its end above lets it go: the session it
