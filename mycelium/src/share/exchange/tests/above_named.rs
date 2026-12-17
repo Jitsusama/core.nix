@@ -82,9 +82,12 @@ fn a_session_on_a_quest_a_worker_began_is_served_the_readme_alone_above_it() {
     }
 }
 
+// The READMEs here name no realm, on a machine that records one, as
+// every node started does: a quest that names none says no other.
 #[test]
 fn a_gift_under_a_quest_a_worker_began_is_served_each_readme_above_that_one() {
     let skiff = Machine::new("skiff");
+    in_realm(&skiff, "work");
     under_two(&skiff, TOP_README, "");
     skiff
         .places
@@ -291,7 +294,8 @@ fn a_quest_a_person_stopped_sharing_is_shared_again_by_no_worker_that_names_it()
 }
 
 // The stop is asked as a README above is served, not only as the
-// line of what stands above was kept.
+// line of what stands above was kept, and it ends the line: the
+// quest marked is the nearer of two, and neither is sent again.
 #[test]
 fn a_quest_above_marked_to_keep_its_documents_home_since_is_served_no_longer() {
     let skiff = Machine::new("skiff");
@@ -302,18 +306,19 @@ fn a_quest_above_marked_to_keep_its_documents_home_since_is_served_no_longer() {
         Some(TOP_README),
         "the README two above is on the worker"
     );
-    let home = "---\nparent: null\ndocuments: home\n---\n# Top, kept home\n";
-    put(
-        &skiff.places.quests,
-        &format!("{TWO_ABOVE}/README.md"),
-        home,
-    );
+    written(&skiff, ONE_ABOVE, &under(TWO_ABOVE, "documents: home\n"));
+    written(&skiff, TWO_ABOVE, "---\nparent: null\n---\n# Top, since\n");
     talk(&mut near, &mut far);
     talk(&mut near, &mut far);
     assert_eq!(
+        there(&tern, ONE_ABOVE, "README.md"),
+        Some(under(TWO_ABOVE, "")),
+        "marked since, it is sent as it now stands no more"
+    );
+    assert_eq!(
         there(&tern, TWO_ABOVE, "README.md").as_deref(),
         Some(TOP_README),
-        "marked since, it is sent as it now stands no more"
+        "nor is the one above it, which says nothing of the kind"
     );
 }
 
@@ -333,6 +338,11 @@ fn a_quest_that_names_a_realm_ends_what_is_served_above_where_none_is_recorded()
         None,
         "and not the one above that, which names one this machine records none of"
     );
+    assert_eq!(
+        skiff.places.above_given("tern", QUEST),
+        [ONE_ABOVE],
+        "the line kept for the worker ends before it"
+    );
 }
 
 #[test]
@@ -350,6 +360,11 @@ fn a_quest_that_keeps_its_documents_home_ends_what_is_served_above() {
         there(&tern, TWO_ABOVE, "README.md"),
         None,
         "and not the one above that, which keeps its documents home"
+    );
+    assert_eq!(
+        skiff.places.above_given("tern", QUEST),
+        [ONE_ABOVE],
+        "the line kept for the worker ends before it"
     );
 }
 
@@ -369,5 +384,10 @@ fn a_quest_that_names_another_realm_ends_what_is_served_above() {
         there(&tern, TWO_ABOVE, "README.md"),
         None,
         "and not the one above that, which names another"
+    );
+    assert_eq!(
+        skiff.places.above_given("tern", QUEST),
+        [ONE_ABOVE],
+        "the line kept for the worker ends before it"
     );
 }
