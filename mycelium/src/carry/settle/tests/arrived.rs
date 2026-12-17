@@ -221,3 +221,60 @@ fn an_arrival_that_cant_be_kept_is_said_and_kept_at_a_later_look() {
         "seen arrived by this run, it is kept though it runs elsewhere now: {said}"
     );
 }
+
+// A node from before `arrived` was a word finds it in a line it
+// reads, where another build kept the lines, and in a carry's record
+// told it by another machine's node. It reads neither for that word:
+// a line of a carry is one judged arrived when it was kept, and a
+// record's `settle` is kept as told. So it takes the carry as arrived
+// though its session runs on a third machine, looks at it still, and
+// shows and tells on the record whole. Held as what that build does
+// by the reads it shares with this one.
+#[test]
+fn a_line_of_an_arrival_reads_as_any_line_where_arrived_is_no_word() {
+    use crate::carry::kept::{self, Seen};
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let mut carry = carried(5);
+    let at = jiff::Timestamp::now();
+    let line = json!({"carry": carry.id, "did": "arrived", "again": true, "at": at.to_string()});
+    fs::write(dir.path().join("settles.jsonl"), format!("{line}\n")).expect("the line is kept");
+
+    let node = afresh(dir.path());
+    let said = line_of(&node, &carry).expect("wanted the line read as one of the carry");
+    assert_eq!(
+        node.stands(&carry, State::Carrying, Some(&said)),
+        State::Arrived,
+        "a carry with a line was judged arrived when it was kept: {said}"
+    );
+    assert_eq!(
+        to_look_at(
+            vec![carry.clone()],
+            &node.settled().expect("it reads"),
+            "skiff"
+        )
+        .len(),
+        1,
+        "and a line with `again` leaves its carry looked at"
+    );
+
+    carry.line["settle"] = said.clone();
+    let on_wren = Seen {
+        runs_on: Some("wren".to_owned()),
+        ..Seen::default()
+    };
+    assert_eq!(
+        kept::judged(&carry, &on_wren, at),
+        State::Arrived,
+        "its record stands arrived though its session runs on a third machine"
+    );
+    assert_eq!(
+        kept::fields(&carry, &State::Arrived)["settle"],
+        said,
+        "the record shows the line as it is"
+    );
+    let (heard, _) = kept::heard(&kept::told(&carry, None, true)).expect("wanted it heard");
+    assert_eq!(
+        heard.line["settle"], said,
+        "and so does the record another machine's node hears of it"
+    );
+}

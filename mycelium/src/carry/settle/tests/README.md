@@ -22,6 +22,10 @@
   answered, though the look read the lines before the answer was
   kept. One that can't be kept is said in the log, naming the
   carry and where its session was seen, and is kept at a later look.
+  A pin holds what a node from before `arrived` was a word does with
+  such a line, by the reads it shares with this one: it takes the
+  carry as arrived though its session runs on a third machine, looks
+  at it still, and shows and tells on its record whole.
   A module of the same tests, which makes three helpers of its own.
 - `told.rs`: what a session is told of trees that weren't let go,
   those `pi-carry` held and those kept for good, each telling held
