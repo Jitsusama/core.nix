@@ -673,7 +673,7 @@ export interface Wants {
 	unbind(bus: EventBus): void;
 }
 
-/** An ask's choices, and what takes an answer from away: `line-ask.ts` says what it may answer. */
+/** An ask's choices, and what takes an answer from away: `took.ts` names what it may answer. */
 export interface AskedWant extends WantAsk {
 	take(given: GivenAnswer): unknown;
 	/**

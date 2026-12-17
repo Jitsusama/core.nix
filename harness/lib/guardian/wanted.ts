@@ -92,7 +92,7 @@ import {
 	sessionSlot,
 } from "../core/session/index.ts";
 import { isParkAsk } from "../internal/session/park.ts";
-import { UNTOLD } from "../internal/session/took.ts";
+import { GONE, TAKEN, UNREAD, UNTOLD } from "../internal/session/took.ts";
 import {
 	oneLine,
 	sessionWants,
@@ -383,17 +383,17 @@ function raiseRow(
 					description: "It stays undone, and the session is told so.",
 				},
 			],
-			take(given): typeof UNTOLD | undefined {
+			take(given) {
 				const held = state.held.get(key);
 				// A row whose act was since taken, ended or asked anew answers none.
 				if (held?.lower !== lower) {
 					lower();
-					return undefined;
+					return GONE;
 				}
 				const picked = "value" in given ? given.value : undefined;
 				const yes = picked === `${YES}${mark}`;
 				// Only its own two answers are read, never words or another row's.
-				if (!yes && picked !== `${LEAVE}${mark}`) return undefined;
+				if (!yes && picked !== `${LEAVE}${mark}`) return UNREAD;
 				const tell = teller.get();
 				// No load is there to tell the session: nothing is kept, it stands.
 				if (tell === undefined) return UNTOLD;
@@ -414,7 +414,7 @@ function raiseRow(
 				lower();
 				// Answered once: no start after this raises it to be answered again.
 				keepRows(id, state);
-				return undefined;
+				return TAKEN;
 			},
 		},
 		`A session holds this for your word, since ${row.since ?? "no line you typed asks for it"}: ${what}. "${named}" is your word for it, good for half an hour, and the session does it at once.${row.more === undefined ? "" : ` ${row.more}`} "${leave}" leaves it undone and tells the session so.`,

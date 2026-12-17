@@ -36,6 +36,7 @@ import {
 	sessionFileRefusal,
 } from "../../lib/internal/sandbox/session-file-fence.ts";
 import { isSaidNoticeKind } from "../../lib/internal/session/notice-kind.ts";
+import { TAKEN } from "../../lib/internal/session/took.ts";
 import {
 	type GivenAnswer,
 	LOOK_PART_CHARS,
@@ -650,6 +651,7 @@ function raisedAnew(
 					// The pick is told and the want lowered: the look's record
 					// stands until the clock or he ends it.
 				}
+				return TAKEN;
 			},
 		},
 		askedOf(look),

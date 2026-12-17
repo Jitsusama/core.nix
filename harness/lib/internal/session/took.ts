@@ -6,6 +6,9 @@
  * whoever gave the answer says of it what its person's list shows.
  */
 
+/** What an ask's `take` answers where it took the answer. */
+export const TAKEN = "taken";
+
 /** What an ask's `take` answers of words it leaves to be handed on as a line. */
 export const LINE = "line";
 
@@ -17,13 +20,40 @@ export const LINE = "line";
 export const UNTOLD = "untold";
 
 /**
- * Whether an ask took the answer, left its words to be handed on as a
- * line, or stands untold of it. False where nothing was there to take
- * it.
+ * What an ask's `take` answers where what it asked was over by then:
+ * answered already, or its act done, ended or asked anew. The answer
+ * did nothing.
  */
-export type Took = boolean | typeof LINE | typeof UNTOLD;
+export const GONE = "gone";
 
-/** What an ask's `take` answered, read as what became of the answer. */
-export function tookAs(answered: unknown): Took {
-	return answered === LINE || answered === UNTOLD ? answered : true;
+/**
+ * What an ask's `take` answers where it read the answer as none of
+ * its own: nothing is kept and the ask stands as it was.
+ */
+export const UNREAD = "unread";
+
+/** What an ask's `take` says became of the answer, by name. */
+export type Became =
+	| typeof TAKEN
+	| typeof LINE
+	| typeof UNTOLD
+	| typeof GONE
+	| typeof UNREAD;
+
+/**
+ * Whether an ask took the answer, or what became of it where none
+ * did. False where nothing was there to take it.
+ */
+export type Took = boolean | Exclude<Became, typeof TAKEN>;
+
+/**
+ * What an ask's `take` answered, read as what became of the answer.
+ * A take raised by a load from before these names answers none of
+ * them, and took what it was given, as every take then did but for a
+ * line: so one that names nothing is read as taken, and a take
+ * written now names what became ({@link Became}).
+ */
+export function tookAs(became: unknown): Took {
+	if (became === LINE || became === UNTOLD) return became;
+	return became === GONE || became === UNREAD ? became : true;
 }

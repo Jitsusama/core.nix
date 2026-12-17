@@ -187,7 +187,12 @@ In place of words ([Steer](steer.md)), a steer may carry an
   an act held for the person's word, read where no load is
   there to tell its session, fails its talk the same way
   (`ANSWER_UNTOLD`): it was once said taken, over a row that
-  stood and an act never done.
+  stood and an act never done. So does one whose ask was over
+  by the time it came (`ANSWER_OVER`: answered already, or its
+  act done, ended or asked anew) and one its ask read as none
+  of its own (`ANSWER_UNREAD`): an ask's take names what became
+  of the answer (`lib/internal/session/took.ts`), and only one
+  it took is said taken.
   The second is said of nothing else (`ANSWER_CARRIED`), so the
   talks under an inbox's `replies/` whose `failed` line holds it
   are the person's answers turned back at a carry, to be
