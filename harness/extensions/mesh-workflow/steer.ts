@@ -634,13 +634,13 @@ export const ANSWER_NOT_TAKEN =
 
 /**
  * Why an answer's talk says it failed where its session is being
- * carried and takes nothing here: what it answers goes with the
+ * carried, or was, and takes nothing here: what it answers goes with the
  * session and waits where it lands, so the person's list must not
  * say nothing does. Said under no other failure, so the talks that
  * hold it are the answers of theirs turned back at a carry.
  */
 export const ANSWER_CARRIED =
-	"this session is moving to another machine and takes nothing here meanwhile, so nothing took the answer: it still waits, so answer it again in a moment";
+	"this session is moving, or has moved, to another machine and takes nothing here, so nothing took the answer: it still waits with the session, so answer it again in a moment, where it now shows";
 
 /**
  * Mark an answer under the talk the node gave it, as a talk is marked,

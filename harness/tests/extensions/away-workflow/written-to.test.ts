@@ -239,7 +239,10 @@ describe("a line of theirs to a session that asks", () => {
 		const wrote = writes();
 
 		expect(wrote).toContain("blocked");
-		expect(heard.at(-1)).toHaveProperty("writtenTo");
+		expect(heard.at(-1)).toMatchObject({
+			kind: "blocked",
+			writtenTo: new Date(T0 + 3 * MINUTE).toISOString(),
+		});
 	});
 
 	it("marks neither an answer kept to be read nor a question a look asks", () => {

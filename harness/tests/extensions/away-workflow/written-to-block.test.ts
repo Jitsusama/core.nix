@@ -119,7 +119,8 @@ describe("a line of theirs to a session that rests blocked", () => {
 
 describe("a line written to a block whose run takes nothing of it", () => {
 	it("leaves the block as it stood when that run is stopped", () => {
-		const { block, ended, later, ends, writes, stops, onDisk } = blocked();
+		const { block, ended, logged, later, ends, writes, stops, onDisk } =
+			blocked();
 		ends(WHOLE);
 		const before = block();
 		later(3);
@@ -128,6 +129,7 @@ describe("a line written to a block whose run takes nothing of it", () => {
 
 		stops();
 
+		expect(logged, "only a question kept is counted as one").toEqual([]);
 		expect(ended("blocked"), "never off their list").toBe(false);
 		expect(block(), "its since to the millisecond, mark off").toEqual(before);
 		expect(onDisk()).not.toHaveProperty("writtenTo");
@@ -178,7 +180,7 @@ describe("a line written to a block whose run takes nothing of it", () => {
 
 describe("the reply to a line written to a block", () => {
 	it("keeps the row it was where it ends on that very line", () => {
-		const { block, blocks, ended, later, ends, writes } = blocked();
+		const { block, blocks, ended, logged, later, ends, writes } = blocked();
 		ends(WHOLE);
 		const before = block();
 		later(3);
@@ -187,6 +189,7 @@ describe("the reply to a line written to a block", () => {
 
 		ends(`I tried the old key, which is refused.\n\n${BLOCK}`);
 
+		expect(logged, "only a question kept is counted as one").toEqual([]);
 		expect(ended("blocked"), "one ask, never raised a second time").toBe(false);
 		expect(block(), "the words that first laid it out").toEqual(before);
 		expect(blocks(), "said, marked, and said with the mark off").toBe(3);
@@ -216,6 +219,29 @@ describe("the reply to a line written to a block", () => {
 			"since",
 			new Date(T0 + 5 * MINUTE).toISOString(),
 		);
+	});
+
+	it("keeps the row, and ends a question marked beside it, as of their line", () => {
+		for (const judged of [true, false]) {
+			forgetWants();
+			const { block, blocks, ended, here, later, ends, writes, awayEnds } =
+				blocked();
+			ends(ASK);
+			ends(WHOLE);
+			const before = block();
+			later(3);
+			writes();
+			later(2);
+			const reply = `Still refused.\n\n${BLOCK}`;
+
+			if (judged) ends(reply);
+			else here.restedBlocked(reply, awayEnds(reply));
+
+			const how = judged ? "judged here" : "judged by their absence";
+			expect(ended("question"), how).toBe(true);
+			expect(block(), how).toEqual(before);
+			expect(blocks(), how).toBe(3);
+		}
 	});
 
 	it("ends it where the reply ends unmarked, on an ask or on nothing left", () => {

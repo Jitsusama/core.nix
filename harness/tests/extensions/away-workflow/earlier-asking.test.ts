@@ -224,7 +224,7 @@ describe("words written to an earlier asking of the ask that stands, said again 
 	});
 
 	it("mark a block they were written to, as a line of theirs does", () => {
-		const { wants, here, ended } = asking();
+		const { wants, here, said, ended } = asking();
 		wants.say("blocked", BLOCK, ASKED);
 
 		const answered = here.wrote(WROTE, true, false, {
@@ -233,6 +233,10 @@ describe("words written to an earlier asking of the ask that stands, said again 
 		});
 
 		expect(answered).toEqual(["blocked"]);
-		expect(ended("blocked"), "the block stands, marked").toBe(false);
+		expect(ended("blocked"), "the block stands").toBe(false);
+		expect(said.at(-1), "marked with when they wrote").toMatchObject({
+			kind: "blocked",
+			writtenTo: new Date(WROTE).toISOString(),
+		});
 	});
 });

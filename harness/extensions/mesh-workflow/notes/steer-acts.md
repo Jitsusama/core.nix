@@ -179,10 +179,11 @@ In place of words ([Steer](steer.md)), a steer may carry an
   again and still waits, where a look that is gone says nothing
   waits for it. Words for a look that takes only its choices
   fail its talk saying so, and that it still waits for a pick.
-  An answer to a session that is being carried, which takes
-  nothing here, fails its talk saying the session is moving and
-  that what it answers still waits, to be answered again in a
-  moment: both once said nothing waited, while the row stood.
+  An answer to a session that is being carried, or was, which
+  takes nothing here, fails its talk saying the session is
+  moving or has moved and that what it answers still waits with
+  it, to be answered again in a moment where it now shows: both
+  once said nothing waited, while the row stood.
   The second is said of nothing else (`ANSWER_CARRIED`), so the
   talks under an inbox's `replies/` whose `failed` line holds it
   are the person's answers turned back at a carry, to be
