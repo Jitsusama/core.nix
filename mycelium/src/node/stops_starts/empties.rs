@@ -259,6 +259,13 @@ impl Emptied {
         (self.0.lock().unwrap_or_else(PoisonError::into_inner)).contains_key(machine)
     }
 
+    /// Whether `machine` has been kept `long` or longer as of
+    /// `now`.
+    pub(super) fn kept_for(&self, machine: &str, long: Duration, now: Instant) -> bool {
+        let kept = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        (kept.get(machine)).is_some_and(|since| now.saturating_duration_since(*since) >= long)
+    }
+
     /// Keeps `machine` no longer, answering whether it did.
     pub(super) fn forget(&self, machine: &str) -> bool {
         (self.0.lock().unwrap_or_else(PoisonError::into_inner))
@@ -504,7 +511,9 @@ impl<S: Store> Shared<S> {
 
     /// The acts of one look of an armed node, by its `line`, on the
     /// machines it `may` stop: a machine it emptied is asked stopped
-    /// before one its watch would stop, one asking at a time; and a
+    /// before one its watch would stop, one asking at a time, and
+    /// that one only once its cordon has stood
+    /// ([`Self::stood_aside`]); and a
     /// machine its watch would empty is cordoned, and emptied at a
     /// later look onto the first of `lands` that is another, where
     /// root's file says how, one emptying at a time
@@ -531,8 +540,9 @@ impl<S: Store> Shared<S> {
             let asked = (machine.clone(), outside(&machine));
             let held = (hands.stopping.clone(), hands.emptied.clone());
             tokio::spawn((self.clone()).stops_emptied(asked, held, folder.to_owned()));
-        } else if let Some(machine) =
-            acts::due(line, may).filter(|one| hands.stopping.begin(one, now))
+        } else if let Some(machine) = acts::due(line, may)
+            && (self.stood_aside(machine, outside(machine), hands, (folder, now))).await
+            && hands.stopping.begin(machine, now)
         {
             said!("asks to stop {machine}, which its look would stop and root armed it for");
             let asked = (machine.to_owned(), outside(machine));

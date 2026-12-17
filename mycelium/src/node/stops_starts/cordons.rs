@@ -1,5 +1,5 @@
-//! How an armed node cordons a machine its watch would empty, before
-//! it empties it, and when the cordon comes off.
+//! How an armed node cordons a machine its watch would empty or
+//! stop, before it does either, and when the cordon comes off.
 //!
 //! A look says to empty a machine once one fewer has been held of it
 //! for twenty minutes and it holds a session, whatever heavy runs it
@@ -15,10 +15,22 @@
 //! heavy run in hand, the emptying is begun ([`super::empties`]). A
 //! machine that doesn't say its runs, or isn't heard, waits.
 //!
-//! One machine is cordoned at a time: while one is, the node cordons
-//! no other, whichever machine its watch names meanwhile, since
-//! leaving one part emptied to begin on another moves sessions for
-//! nothing.
+//! One machine is cordoned to be emptied at a time: while one is,
+//! the node cordons no other so, whichever machine its watch names
+//! meanwhile, since leaving one part emptied to begin on another
+//! moves sessions for nothing.
+//!
+//! A machine a look would stop where it stands, nothing being on
+//! it, is cordoned first too, beside any cordoned to be emptied,
+//! and its stop is asked no sooner than [`STANDS_FIRST`] on
+//! ([`Shared::stood_aside`]). A stop is judged by the machine's
+//! record as this node last heard it, which trails what is laid on
+//! the machine, so one asked at the look that first would stop it
+//! cut a run a placer had laid there since that record. A placer
+//! that reads the cordon sends new work there last, or none, and
+//! the record the stop is then judged by is measured once the
+//! cordon stands. Such a machine is not emptied, unless its watch
+//! comes to say so.
 //!
 //! The cordon comes off where the verdict turns, the watch holding
 //! one more or that the machines stay as they are
@@ -35,10 +47,13 @@
 //! on.
 //!
 //! What this costs, known: the machine's own node reads no cordon of
-//! itself, so a session on it still begins work there; and a run
+//! itself, so a session on it still begins work there; a run
 //! laid on the machine between the record that said none in hand and
 //! the emptying's first carry runs beside it, and keeps the machine
-//! up at its stop.
+//! up at its stop; a placer that reads no cordon still lays a run on
+//! a machine cordoned to be stopped, which is cut where the record
+//! doesn't say it yet; and a machine nothing is on is paid for
+//! [`STANDS_FIRST`] longer before each stop.
 
 use std::path::Path;
 use std::time::Duration;
@@ -49,7 +64,7 @@ use tokio::time::Instant;
 
 use super::super::Shared;
 use super::Line;
-use super::acts::{self, OLD};
+use super::acts::{self, Ended, OLD};
 use super::armed::{ARMED, May, Outside};
 use super::empties::{Asked, Hands, Moved, WHY, With, kept};
 use crate::balance::Act;
@@ -62,7 +77,12 @@ use crate::store::Store;
 /// ([`Shared::keeps_up`]).
 const MAY_RUN: [&str; 5] = ["lasting", "unheard", OLD, "runs", "untold"];
 
-/// How long a cordon stands on a machine before its stop is asked.
+/// How long a cordon stands on a machine nothing is on before its
+/// stop is asked: twice what a record may be old as a stop is judged
+/// by it ([`Shared::keeps_up`]), so that record was measured half of
+/// this after the cordon at the least, which is what a placer that
+/// reads the cordon takes to hear of it and a run it laid before
+/// takes to show.
 pub(super) const STANDS_FIRST: Duration = Duration::from_secs(180);
 
 impl<S: Store> Shared<S> {
@@ -75,17 +95,29 @@ impl<S: Store> Shared<S> {
         !keeps.iter().any(|one| MAY_RUN.contains(&one.as_str()))
     }
 
-    /// Stands in for the cordon a stop waits on: a machine a look
-    /// would stop is asked at once, as before, unless it is held as
-    /// cordoned to stop, which nothing does yet.
+    /// Whether `machine` is cordoned to be stopped where it stands,
+    /// as `hands` holds it and the node cordons it still.
+    fn aside(&self, machine: &str, hands: &Hands) -> bool {
+        hands.aside.holds(machine) && self.demand.cordoned().iter().any(|one| one == machine)
+    }
+
+    /// Whether `machine`, which a look would stop where it stands,
+    /// may be asked stopped as of `now`: its cordon has stood
+    /// [`STANDS_FIRST`]. One not cordoned to be stopped is cordoned
+    /// at this look, as one to empty is ([`Self::cordons`]), a line
+    /// kept in `folder`, and asked nothing yet.
     pub(super) async fn stood_aside(
         &self,
         machine: &str,
-        _outside: Option<Outside>,
+        outside: Option<Outside>,
         hands: &Hands,
-        _at: (&Path, Instant),
+        (folder, now): (&Path, Instant),
     ) -> bool {
-        !hands.aside.holds(machine)
+        if !self.aside(machine, hands) {
+            let to = (Act::Stop, now);
+            self.cordons(machine, outside, to, hands, folder).await;
+        }
+        hands.aside.kept_for(machine, STANDS_FIRST, now)
     }
 
     /// What one look of an armed node does of cordons, by its `line`,
@@ -133,10 +165,12 @@ impl<S: Store> Shared<S> {
     }
 
     /// The emptying a look of the node that acts begins, by its
-    /// `line`: none where no machine is cordoned, when the one its
-    /// watch would empty is cordoned instead, and none while the
-    /// machine cordoned waits for its stop, says a heavy run in
-    /// hand or was emptied inside twenty minutes.
+    /// `line`: none where no machine is cordoned to be emptied,
+    /// when the one its watch would empty is cordoned instead, and
+    /// none while the machine cordoned waits for its stop, says a
+    /// heavy run in hand or was emptied inside twenty minutes. A
+    /// machine cordoned to be stopped where it stands is one to
+    /// empty only once its watch would empty it.
     async fn cordons_or_empties(
         &self,
         line: &Line,
@@ -146,11 +180,14 @@ impl<S: Store> Shared<S> {
         folder: &Path,
     ) -> Option<Asked> {
         let outside = |machine: &str| may.get(machine).cloned().flatten();
-        let Some(machine) = self.demand.cordoned().into_iter().next() else {
-            let machine = acts::due_to(line, may, Act::Empty)?;
-            self.cordons(machine, outside(machine), hands, folder).await;
+        let due = acts::due_to(line, may, Act::Empty);
+        let empties = |one: &String| due == Some(one.as_str()) || !self.aside(one, hands);
+        let Some(machine) = self.demand.cordoned().into_iter().find(empties) else {
+            let to = (Act::Empty, Instant::now());
+            self.cordons(due?, outside(due?), to, hands, folder).await;
             return None;
         };
+        hands.aside.forget(&machine);
         let waits = hands.emptied.holds(&machine) || !self.none_in_hand(&machine);
         if waits || !hands.emptying.begin(&machine, Instant::now()) {
             return None;
@@ -164,27 +201,49 @@ impl<S: Store> Shared<S> {
         })
     }
 
-    /// Cordons `machine`, which a look would empty, where it is this
-    /// node's to stop, `outside` being what the arming file says of
-    /// one its book doesn't hold, and keeps a line of it in
-    /// `folder`. One that isn't the node's to stop is left as it is,
-    /// a line kept of why, and judged again no sooner than an
-    /// emptying is begun again. None is cordoned while an emptying
-    /// is under way or inside twenty minutes of this machine's last.
-    async fn cordons(&self, machine: &str, outside: Option<Outside>, hands: &Hands, folder: &Path) {
-        if !hands.emptying.begin(machine, Instant::now()) {
+    /// Cordons `machine`, which a look would empty or stop as `to`
+    /// says, at its instant, where it is this node's to stop,
+    /// `outside` being what the arming file says of one its book
+    /// doesn't hold, and keeps a line of it in `folder`. One that
+    /// isn't the node's to stop is left as it is, a line kept of
+    /// why, and judged again no sooner than such an act is begun
+    /// again. None is cordoned while an act of its kind is under way
+    /// or inside twenty minutes of this machine's last.
+    async fn cordons(
+        &self,
+        machine: &str,
+        outside: Option<Outside>,
+        (to, now): (Act, Instant),
+        hands: &Hands,
+        folder: &Path,
+    ) {
+        let stops = to == Act::Stop;
+        let acting = if stops {
+            &hands.stopping
+        } else {
+            &hands.emptying
+        };
+        if !acting.begin(machine, now) {
             return;
         }
         let ours = self.how_to_stop(machine, outside.as_ref()).await;
         let at = Timestamp::now().to_string();
         let line = match ours {
             Ok(_) => {
-                hands.emptying.let_go();
+                acting.let_go();
                 self.demand.cordon(machine, WHY);
+                let then = if stops {
+                    hands.aside.add(machine, now);
+                    "its stop is asked no sooner than three minutes on, at a look that would \
+                     stop it still"
+                } else {
+                    hands.aside.forget(machine);
+                    "it is emptied once it says no heavy run in hand"
+                };
                 said!(
-                    "cordons {machine}, which its look would empty and root armed it for: new \
-                     work goes there last from now, and it is emptied once it says no heavy \
-                     run in hand"
+                    "cordons {machine}, which its look would {} and root armed it for: new \
+                     work goes there last from now, and {then}",
+                    if stops { "stop" } else { "empty" }
                 );
                 json!({
                     "at": at, "machine": self.machine, "word": ARMED,
@@ -192,12 +251,18 @@ impl<S: Store> Shared<S> {
                 })
             }
             Err(why) => {
-                hands.emptying.end(machine, Instant::now());
-                let ended = Moved::NotOurs(why);
-                said!("{}", ended.said(machine));
+                acting.end(machine, now);
+                let (act, said, ended) = if stops {
+                    let ended = Ended::NotOurs(why);
+                    ("stop", ended.said(machine), json!(ended))
+                } else {
+                    let ended = Moved::NotOurs(why);
+                    ("empty", ended.said(machine), json!(ended))
+                };
+                said!("{said}");
                 json!({
                     "at": at, "machine": self.machine, "word": ARMED,
-                    "empty": machine, "ended": ended,
+                    act: machine, "ended": ended,
                 })
             }
         };
@@ -211,6 +276,7 @@ impl<S: Store> Shared<S> {
     async fn cordons_no_more(&self, machine: &str, why: &str, hands: &Hands, folder: &Path) {
         self.demand.uncordon(machine);
         hands.emptied.forget(machine);
+        hands.aside.forget(machine);
         said!("cordons {machine} no longer, so it takes work as any machine again: {why}");
         let at = Timestamp::now().to_string();
         let line = json!({
