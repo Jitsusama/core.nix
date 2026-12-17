@@ -8,7 +8,7 @@ use std::collections::BTreeSet;
 
 use super::measures::{
     BY_CLASS, Class, HELD_BY_A_HOLD, Measure, PAINS_OPEN, SAID_AGAIN, SAID_FIXED, SAID_NONE, heavy,
-    queues, rounds, ruled, spent, to_see, uncarried, wear, wifi,
+    idle_asked, queues, rounds, ruled, spent, to_see, uncarried, wear, wifi,
 };
 use super::owing::RULED_HOURLY;
 
@@ -33,12 +33,15 @@ pub fn figure(x: f64) -> String {
 /// work nobody carries gone unread: never judged, a read one ends in
 /// "unjudged" too, and a figure of nought beside it read as none dropped.
 /// So, for the same cause, does the count of landings that didn't say.
+/// So do the idle sessions asked: their line says how many, and how
+/// each ended, which one figure after it would only say again.
 fn line(m: &Measure) -> String {
     match m.target {
         None if m.key.starts_with(queues::QUEUE)
             || wear::unread_alone(&m.key)
             || uncarried::unread_alone(m)
             || to_see::unread_alone(m)
+            || m.key == idle_asked::KEY
             || m.key == HELD_BY_A_HOLD =>
         {
             format!("· {}", m.says)
@@ -73,7 +76,9 @@ fn line(m: &Measure) -> String {
 /// is shown for; and the heavy runs started here, since a run left out
 /// as sent elsewhere, or one an hour couldn't judge, is shown for that
 /// to be read. So is each class of the sessions' count, never judged,
-/// since the classes are what that count is shown for. So are the
+/// since the classes are what that count is shown for. So is each
+/// machine's row of the idle sessions asked, never judged, since a
+/// machine is packed by how many of its own parked. So are the
 /// sessions whose landings didn't say what they gave him, the most
 /// first, never judged: his rule on landings passes those over, so here
 /// is where a session none of whose landings say is seen. Its measure
@@ -105,8 +110,15 @@ fn behind(m: &Measure) -> Vec<String> {
     if m.key == to_see::UNSAID && !m.behind.is_empty() {
         return vec![format!("  {}", m.behind.join("; "))];
     }
-    let named_within =
-        pains || [rounds::KEY, wifi::KEY, heavy::KEY, BY_CLASS].contains(&m.key.as_str());
+    let named_within = pains
+        || [
+            rounds::KEY,
+            wifi::KEY,
+            heavy::KEY,
+            BY_CLASS,
+            idle_asked::KEY,
+        ]
+        .contains(&m.key.as_str());
     if matches!(m.class, Class::Miss | Class::Clean)
         || (m.past().is_none() && !named_within)
         || m.behind.is_empty()
@@ -527,6 +539,31 @@ mod tests {
                 "  at work: 1 of 5",
             ],
             "the classes of the sessions' count went off the card, or out of their order"
+        );
+    }
+
+    #[test]
+    fn the_idle_sessions_asked_read_their_words_alone_and_a_row_a_machine() {
+        let rows = [
+            "w-1: 3; 1 took a step, 1 parked, 1 unanswered",
+            "w-2: 1; 1 took a step, 0 parked",
+        ];
+        let mut asked = measure(Class::Cells, 4.0, &rows);
+        asked.key = idle_asked::KEY.to_owned();
+        asked.says = "idle sessions cadence asked in the hour to 03:00: 4; 2 took a step, 1 \
+                      parked, 1 unanswered"
+            .to_owned();
+        asked.target = None;
+        assert_eq!(
+            shown_lines(Class::Cells, &[&asked]),
+            [
+                "· idle sessions cadence asked in the hour to 03:00: 4; 2 took a step, 1 parked, \
+                 1 unanswered",
+                "  w-1: 3; 1 took a step, 1 parked, 1 unanswered",
+                "  w-2: 1; 1 took a step, 0 parked",
+            ],
+            "the line of the idle sessions asked ends in a figure said twice, or a machine's \
+             row went off the card"
         );
     }
 

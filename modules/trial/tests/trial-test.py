@@ -1261,6 +1261,8 @@ def a_report_says_what_good_enough_costs_and_who_leads(program: str, here: Path)
 SAID = "The copy to the second disk ran out of room on both nights."
 LONG = "Kubernetes deployment configuration references production credentials"
 ADDRESS = "https://example.invalid/sessions/0123456789abcdef?token=sesame"
+# An address no part of which, between its marks, is long enough to be a run by itself.
+BROKEN = "https://example.invalid/s?session=0123456789&token=sesame-0123456789"
 KEY = "sk-live-0123456789abcdefghijklmnopqrstuvwxyzABCD"
 QUOTED = 'She said "the résumé of the outage is overdue" twice that week.'
 
@@ -1274,7 +1276,7 @@ def made_private(program: str, here: Path) -> Path:
         # The sentence lies across a line's end, as a paragraph that was wrapped holds it.
         broken = SAID.replace(" out ", " out\n")
         context.write(f"\nIt went on for a week. {broken} Nobody saw it.\n{LONG}\n")
-        context.write(f"See {ADDRESS}\n{QUOTED}\nTOKEN={KEY}\n")
+        context.write(f"See {ADDRESS}\n{QUOTED}\nTOKEN={KEY}\nAnd {BROKEN}\n")
     return folder
 
 
@@ -1284,7 +1286,8 @@ def publishing_lays_no_piece_and_refuses_a_private_line(program: str, here: Path
     with (folder / "items" / "first" / "item.toml").open("a") as item:
         item.write("private = false\n")
     # What a private item says of itself is private too, so the two can't say the same.
-    scaffold = "written for this folder; put a real one in its place"
+    # It says it in three words, fewer than a run holds, which are searched all the same.
+    scaffold = "A made-up session, written for this folder; put a real one in its place."
     changed(folder / "items" / "second" / "item.toml", scaffold, "of somebody else")
     assert trial(program, "publish", str(folder)).returncode == USAGE, "it has to say where"
     out = here / "out"
@@ -1312,6 +1315,7 @@ def publishing_lays_no_piece_and_refuses_a_private_line(program: str, here: Path
     # Five words copied with another mark at their end, and a key written against a bracket.
     ending = LONG.split(" ", 1)[1] + ","
     private += [(ending, "items/first/context.txt"), (f"({KEY})", "items/first/context.txt")]
+    private += [(BROKEN, "items/first/context.txt")]
     # What the second item asks is private too, though its file is never laid.
     theirs = "which of the three disks was it that filled up on the night?"
     asks = 'ask = "where are we at overall?"'

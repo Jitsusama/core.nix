@@ -25,7 +25,7 @@ fn apart_line(name: &str, held: &str) -> String {
 fn key_line(name: &str, key: &str) -> String {
     format!(
         "the act {name} isn't read, so it's left out: its row holds the key {key}, and a \
-         row holds \"runs\", \"does\" and \"apart_s\" and no other"
+         row holds \"runs\", \"does\", \"apart_s\" and \"hyphae\" and no other"
     )
 }
 
@@ -116,11 +116,11 @@ fn an_ask_for_an_act_whose_row_is_left_out_is_told_the_cause_and_whose_it_is_to_
         asked(&file, "mend-clock", &declarers(), "kestrel"),
         Err(format!(
             "kestrel declares an act named mend-clock that its node doesn't read, so it \
-             isn't run: its row holds the key \"apart\", and a row holds \"runs\", \"does\" \
-             and \"apart_s\" and no other. What mends it is kestrel's configuration \
-             declaring it by those keys alone, or a build of mycelium there that reads \
-             that one, which is for whoever keeps kestrel to bring about. No ask runs \
-             mend-clock there until then: {TELLS}"
+             isn't run: its row holds the key \"apart\", and a row holds \"runs\", \
+             \"does\", \"apart_s\" and \"hyphae\" and no other. What mends it is kestrel's \
+             configuration declaring it by those keys alone, or a build of mycelium \
+             there that reads that one, which is for whoever keeps kestrel to bring \
+             about. No ask runs mend-clock there until then: {TELLS}"
         )),
         "an act whose row holds a key no row does is told which, and that a newer node \
          may be what reads it"

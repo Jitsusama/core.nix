@@ -43,9 +43,31 @@
 # provider reads over Google's API with no link to the machine: its
 # host key, which every link pins, and whether its node runs.
 #
+# The node starts in mycelium's own manager, from boot and again 5 s
+# after each end, on what root kept (node-starts.sh), and lend serve
+# beside it, which carries the machine's model calls through the node
+# to the machine that made it (lend-serves.sh). No switch stops or
+# starts either: the node's start is the one judge of which build it
+# runs. The folders that start names are laid here, each to whom it
+# says, and the mycelium the link's key runs is on the system's path.
+#
+# The node's own programs run beside it, each from its folder here:
+# the system's mycelium is the build the node's take led to, which
+# root publishes for the other accounts (taken); root says the
+# machine's way and reads the ways the node holds (ways); mycelium's
+# manager keeps the node's health line (health); and the node's stop
+# ends what its runs left (runs).
+#
+# What every session on the machine shares is held here too: the store
+# is signed as it was laid and kept free by one collector (store);
+# builds and sessions each take a share of the cores (cores); the
+# kernel boots closed where a session's code could reach it (kernel);
+# and a disk let to the machine for reading is mounted so (disks).
+#
 # A repository that makes machines imports this into the machine its
 # image is built from, and says the rest of that machine itself: what
-# it declares, what else its sshd holds to, and what the node runs.
+# it declares, the mycelium its node is, the kit and the senses it
+# gives it, what else its sshd holds to, and what the node runs.
 {
   config,
   lib,
@@ -55,10 +77,38 @@
 let
   cfg = config.jitsusama.gcp-node;
   nodeKeys = pkgs.callPackage ../node-keys/package.nix { };
-  nodeSaid = import ./node-said.nix { inherit pkgs; };
+  nodeSaid = import ./node-said.nix {
+    inherit pkgs;
+    inherit (cfg) named piCarry;
+  };
   curl = lib.getExe pkgs.curl;
+  node = import ./node-starts.nix {
+    inherit pkgs;
+    inherit (cfg) mycelium guards feeds;
+  };
+  lendServes = import ./lend-serves.nix {
+    inherit pkgs;
+    inherit (cfg) mycelium;
+  };
+  # What a unit's environment names only where the machine names it.
+  given = lib.filterAttrs (_: value: value != null);
+  # The node's unit by the name node-unit.nix says, read here and not
+  # from the option, since a unit's name can't wait on the options.
+  nodeName = lib.removeSuffix ".service" (import ./node-unit.nix);
+  ownGroup = config.users.users.mycelium.group;
+  runtime = "/run/user/${toString cfg.myceliumUid}";
 in
 {
+  imports = [
+    ./cores/nixos.nix
+    ./disks/nixos.nix
+    ./health/nixos.nix
+    ./kernel/nixos.nix
+    ./store/nixos.nix
+    ./taken/nixos.nix
+    ./ways/nixos.nix
+  ];
+
   options.jitsusama.gcp-node = {
     keptKeys = lib.mkOption {
       type = lib.types.str;
@@ -121,6 +171,151 @@ in
         and the end root kept beside it.
       '';
     };
+    mycelium = lib.mkOption {
+      type = lib.types.package;
+      description = ''
+        The mycelium the machine's node is, whose `bin/mycelium` its
+        start becomes and the link's key runs from the system's path.
+      '';
+    };
+    kit = lib.mkOption {
+      type = lib.types.str;
+      example = "/etc/mycelium/kits/made";
+      description = ''
+        The realm's kit the node is given, by a path whose every folder
+        and link is root's alone: each session and run it starts finds
+        the kit's `bin` first on its path.
+      '';
+    };
+    senses = lib.mkOption {
+      type = lib.types.path;
+      description = ''
+        The table of what the machine's cells may sense of outside
+        sources, a file of the store's, as mycelium reads one.
+      '';
+    };
+    guards = lib.mkOption {
+      type = lib.types.nullOr lib.types.str;
+      default = null;
+      example = "made-up-network";
+      description = ''
+        The network the machine's node guards by name, or none: a
+        machine that reaches it is held to a worker's rules.
+      '';
+    };
+    feeds = lib.mkOption {
+      type = lib.types.listOf lib.types.str;
+      default = [ ];
+      example = [ "tokens=/run/tokens-feed" ];
+      description = ''
+        Where each feed the node's lender sends is written, a word for
+        each: the feed's name, `=` and its folder, which the machine
+        makes and says who reads.
+      '';
+    };
+    takeKey = lib.mkOption {
+      type = lib.types.nullOr lib.types.str;
+      default = null;
+      example = "made-up-cache-1:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=";
+      description = ''
+        The one key a build of mycelium the node takes after its image
+        was made must be signed by, as nix names a public key. With
+        none, the node takes no build and runs the image's own.
+      '';
+    };
+    recalls = lib.mkOption {
+      type = lib.types.nullOr lib.types.str;
+      default = null;
+      description = ''
+        The reader of what the machine's sessions wrote, by its store
+        path, which the node runs for each search, or none.
+      '';
+    };
+    entries = lib.mkOption {
+      type = lib.types.nullOr lib.types.str;
+      default = null;
+      description = ''
+        The reader of one session's entries, by its store path, which
+        the node runs for each ask of them, or none, and then it
+        refuses each.
+      '';
+    };
+    taints = lib.mkOption {
+      type = lib.types.nullOr lib.types.str;
+      default = null;
+      example = "/var/lib/mycelium-taints/vias-taints";
+      description = ''
+        The file of taints root lays, whose lines keep the work this
+        node places off the machines they name, or none.
+      '';
+    };
+    lend = {
+      listen = lib.mkOption {
+        type = lib.types.str;
+        default = "${runtime}/lend/agents.sock";
+        defaultText = lib.literalExpression ''"/run/user/''${toString myceliumUid}/lend/agents.sock"'';
+        description = ''
+          The socket lend serve listens on, mycelium's own, which
+          whatever carries the machine's model calls connects to.
+        '';
+      };
+      budget = lib.mkOption {
+        type = lib.types.str;
+        example = "made";
+        description = ''
+          The name of the budget the machine that made this one lends
+          its model calls by, which lend serve asks by. A made machine
+          keeps the name its image was built with, and its lender
+          refuses one asking by another.
+        '';
+      };
+    };
+    node = lib.mkOption {
+      type = lib.types.package;
+      default = node;
+      readOnly = true;
+      description = "The program the node's unit runs, for a check that holds the unit to it.";
+    };
+    lendServes = lib.mkOption {
+      type = lib.types.package;
+      default = lendServes;
+      readOnly = true;
+      description = "The program lend serve's unit runs, for a check that holds the unit to it.";
+    };
+    named = {
+      kept = lib.mkOption {
+        type = lib.types.listOf lib.types.str;
+        default = [ ];
+        example = [ "made-gcp-machine-1700000001" ];
+        description = ''
+          The made machines said kept, each by the full name its maker
+          gave it: never software's to empty or stop. Every made machine
+          runs the one system, so the list rides in node-said, which
+          declares `kept` only on the machine whose kept name is on it.
+        '';
+      };
+      setAside = lib.mkOption {
+        type = lib.types.listOf lib.types.str;
+        default = [ ];
+        example = [ "made-gcp-machine-1700000002" ];
+        description = ''
+          The made machines set aside from new work, each by its full
+          name: node-said declares the `cordoned` taint, refusing never,
+          only on the machine whose kept name is on it, and never on one
+          that is kept.
+        '';
+      };
+    };
+    piCarry = lib.mkOption {
+      type = lib.types.nullOr lib.types.package;
+      default = null;
+      description = ''
+        The pi-carry the machine's sessions and its node run, which
+        node-said asks, as worker, what a carry's arrival takes here,
+        keeping its one line beside the declaration. With none, the
+        line said before any was asked is the one kept.
+      '';
+    };
     myceliumUid = lib.mkOption {
       type = lib.types.ints.positive;
       default = 1000;
@@ -174,12 +369,47 @@ in
 
     environment.etc."mycelium/declared.json".text = builtins.toJSON cfg.declared;
 
-    # What a boot cut off while keeping left beside the folders, cleared
-    # before they're kept, since only the folders themselves are read.
+    # The mycelium the link's key runs, by the system's path (node-keys
+    # below), and the one a login as either account finds.
+    # The build its take led to goes ahead of it (taken/nixos.nix).
+    environment.systemPackages = [ cfg.mycelium ];
+
     systemd.tmpfiles.rules = [
+      # What a boot cut off while keeping left beside the folders,
+      # cleared before they're kept, since only the folders themselves
+      # are read.
       "R ${cfg.keptKeys}.taking-* - - - - -"
       "R ${cfg.said}.taking-* - - - - -"
       "R ${cfg.said}.later-* - - - - -"
+      # Where steers go, outside mycelium's home, which worker can't
+      # enter: the group's to read and write, and so whatever either
+      # account makes in it, by its default ACL, whatever mode it asks
+      # for but the owner's own; setgid keeps the group on what's made
+      # there. The link's key and the node's start both name it.
+      "d /var/lib/mycelium-steer 2770 root mesh -"
+      "A+ /var/lib/mycelium-steer - - - - group:mesh:rwx,mask::rwx,default:group:mesh:rwx,default:mask::rwx"
+      # The one folder the node alone writes its asks of an idle session
+      # into, and each session reads.
+      "d /var/lib/mycelium-ease 2750 mycelium mesh -"
+      # The worker socket's folder, the node's alone to write, as it
+      # demands before binding; made once at boot.
+      "d /run/mycelium 0755 mycelium root -"
+      # The machine's own way, root's alone to write and open to read,
+      # as the node's --way takes it, and the ways the node holds, which
+      # it writes into a folder of its own that any account reads.
+      "d /run/mycelium-way 0755 root root -"
+      "d /var/lib/mycelium-ways 0755 mycelium ${ownGroup} -"
+      # The folders of the links mycelium's take moves (node-starts.sh)
+      # and of the maker's record (node-maker.sh), mycelium's alone, so
+      # no session points its node elsewhere.
+      "d /home/mycelium/.local 0700 mycelium ${ownGroup} -"
+      "d /home/mycelium/.local/state 0700 mycelium ${ownGroup} -"
+      "d /home/mycelium/.local/state/mycelium 0700 mycelium ${ownGroup} -"
+      "d /home/mycelium/.local/state/mycelium/links 0700 mycelium ${ownGroup} -"
+      # The room bar's folder, /var/lib/room-bar, is not laid here: a
+      # machine's maker writes it once the machine runs, and a node
+      # that finds no file of the bar's there starts with none of its
+      # words (node-starts.sh).
     ];
 
     # The metadata server answers only root, at either of its addresses.
@@ -328,6 +558,109 @@ in
           -X PUT -H 'Metadata-Flavor: Google' --data "$key" \
           ${cfg.metadata}/instance/guest-attributes/hostkeys/ssh-ed25519
       '';
+    };
+
+    systemd.user.services.${nodeName} = {
+      description = "mycelium's node, of the realm the VM's metadata names";
+      wantedBy = [ "default.target" ];
+      # A switch never stops or starts the node: the node's own start,
+      # by its take, is the one judge of which build it runs, since only
+      # it reads the build it is started as. A switch that restarted it
+      # came back on the image's own build, older than the one it ran,
+      # and dropped its links mid-word (KP0L6A b1ebc08f, 15 Dec).
+      restartIfChanged = false;
+      # No start limit: the watch on the room bar's file below starts it
+      # again as often as that file changes, and a limit hit would leave
+      # the node down for good, where Restart= never mends it (1OGSE7
+      # d26a3343).
+      unitConfig = {
+        ConditionUser = "mycelium";
+        StartLimitIntervalSec = 0;
+      };
+      # Its take runs nix-store and nix off this PATH, which a user
+      # unit's own carries neither of (KP0L6A d6d1ef3c), and it runs ssh
+      # by name for each --ssh link (KP0L6A ce7d9e02).
+      path = [
+        config.nix.package
+        pkgs.openssh
+      ];
+      environment = {
+        inherit (cfg) said kit;
+        senses = "${cfg.senses}";
+        workerUid = toString cfg.workerUid;
+      }
+      // given {
+        inherit (cfg) recalls entries taints;
+        # The node takes it out of its environment and starts itself
+        # again without it, so nothing it starts is given it; a build it
+        # let in runs only while the unit still names the key
+        # (node-starts.sh; 9R6RA6 9877b56b).
+        MYCELIUM_TAKE_KEY = cfg.takeKey;
+      };
+      serviceConfig = {
+        ExecStart = lib.getExe node;
+        Restart = "always";
+        RestartSec = 5;
+        # What a run that ended by itself left in its own scope, ended
+        # once the node's processes are gone, since the manager's stop
+        # of the scope signals as mycelium, which worker's processes
+        # refuse (runs/end-run-scopes.sh).
+        ExecStopPost = import ./runs/end-run-scopes.nix { inherit pkgs; };
+      };
+    };
+
+    # A node started alone, the room bar's file refused (node-starts.sh),
+    # starts again once that file changes in any way, its rights among
+    # them, where the bar restarts it only when it writes the file anew
+    # (PUR3W9 d729a25f; 1OGSE7 20d140fa). Root watches, since mycelium's
+    # own manager can't watch a file it can't read, nor see the change
+    # of rights that mends it (1OGSE7 af26dd84). Only a node marked
+    # alone is started again, and only while it runs; each other change
+    # is the bar's. No start limit nor trigger limit, so a burst of
+    # changes never leaves the watch failed for good.
+    systemd.paths.mycelium-node-bar = {
+      description = "A change of the room bar's file, for a node started alone";
+      wantedBy = [ "multi-user.target" ];
+      pathConfig = {
+        PathChanged = "/var/lib/room-bar/link/args";
+        TriggerLimitIntervalSec = 0;
+      };
+    };
+    systemd.services.mycelium-node-bar = {
+      description = "Starts again a node started alone, once the room bar's file changes";
+      unitConfig.StartLimitIntervalSec = 0;
+      serviceConfig = {
+        Type = "oneshot";
+        ExecCondition = "${pkgs.coreutils}/bin/test -f ${runtime}/mycelium-node.alone";
+        ExecStart = "${config.systemd.package}/bin/systemctl --user --machine=mycelium@.host try-restart --no-block ${cfg.nodeUnit}";
+      };
+    };
+
+    # Model calls go to the node's lend rather than to any model host:
+    # lend serve carries each request through the node to the machine
+    # that made this one, whose node adds the key there, so no key or
+    # token is ever on this machine. It answers each request 503 while
+    # no link reaches its lender.
+    systemd.user.services.mycelium-lend = {
+      description = "Carries this machine's model calls to the node that lends them";
+      wantedBy = [ "default.target" ];
+      # A switch leaves the model road standing, as it leaves the node
+      # it asks: a restart mid-switch drops the model calls in flight.
+      restartIfChanged = false;
+      # It asks the node per request, so it needs neither, but starts
+      # beside it.
+      wants = [ cfg.nodeUnit ];
+      after = [ cfg.nodeUnit ];
+      unitConfig.ConditionUser = "mycelium";
+      environment = {
+        inherit (cfg) said;
+        inherit (cfg.lend) listen budget;
+      };
+      serviceConfig = {
+        ExecStart = lib.getExe lendServes;
+        Restart = "always";
+        RestartSec = 5;
+      };
     };
 
     # A user manager that fails is started again, so one failed start

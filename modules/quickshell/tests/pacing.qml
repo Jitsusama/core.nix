@@ -2462,6 +2462,35 @@ QtObject {
         check(failures, "and says when it came in its key's own frame",
             Presented.drawerSaid(Object.assign({ came: Pacing.drawerCame(true) }, drawer))
                 .endsWith("frame's start, in the key's frame"), true);
+        // 18 of his 38 drawers past the bar on 16 Dec 2026 spent most of their
+        // time before they were followed, and no line said what the shell's loop
+        // ran then: nothing listens before a key is heard. One followed 16 ms or
+        // more after its key says it, from what is kept of late whether or not
+        // anything listens (Hearing.latelyRan) and the loop's own turns.
+        const telling = "hearing a line from mycelium/work for sessions";
+        const lately = () => [{ name: telling, from: 1004, to: 1040 }];
+        const unasked = () => {
+            throw new Error("worked out for a drawer followed at once");
+        };
+        check(failures, "a drawer followed late says what its loop ran before it was, by"
+            + " name and by its turns; unnamed, its turns alone; with no turn, that; one"
+            + " followed within 16 ms nothing, with nothing asked",
+            [DrawerSaid.before(1000, 1050,
+                () => ({ turns: [[1003, 1041], [1044, 1049]], since: 0 }), lately),
+                DrawerSaid.before(1000, 1050, () => ({ turns: [[1003, 1041]], since: 0 }),
+                    () => []),
+                DrawerSaid.before(1000, 1050, () => ({ turns: [], since: 0 }), () => []),
+                DrawerSaid.before(1000, 1050, () => ({ turns: [], since: 1060 }), () => []),
+                DrawerSaid.before(1000, 1015.9, unasked, unasked)].join(" | "),
+            `; the 50 ms before it followed ran into ${telling} 36, 14 unnamed; its loop `
+            + `held it in 2 turns of 38, 5 ms, the longest running ${telling} 36, 2 unnamed`
+            + " | ; before it followed its loop held it in 1 turn of 38 ms"
+            + " | ; before it followed no turn held its loop"
+            + " | ; its loop's turns no longer kept | ");
+        check(failures, "and its line says so after how it came",
+            Presented.drawerSaid(Object.assign({ before: "; before it followed no turn held"
+                + " its loop" }, drawer)).endsWith("frame's start, the frame after; before"
+                + " it followed no turn held its loop"), true);
         // A slow drawer's own line, which reports off or on names its row
         // by a key a title may be in, so it stays one line, its key quoted
         // as the lab's ' took ' reads it.
@@ -2553,7 +2582,11 @@ QtObject {
             "function drawerSlow(at, ran, clocks) { const thread = Thread.spent(clocks,"
                 + " threadNow());"
                 + " return DrawerSaid.slow(at, ran, frameSplit(at, at.now, at.carried),"
-                + " thread); }"];
+                + " thread); }",
+            "came, before: DrawerSaid.before(from, began, () => root.loopHeld(from, began),"
+                + " Hearing.latelyRan) } : null;",
+            "const ended = KeyTimes.now(); Hearing.ranLately(() =>"
+                + " `${source.settings.name} changing`, started, ended);"];
         check(failures, "the launcher's source takes a drawer's wait as these read",
             wired.filter(line => !source.includes(line)).join(" | "), "");
         const drawers = Presented.drawersSaid([drawer,

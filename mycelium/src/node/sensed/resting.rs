@@ -195,11 +195,18 @@ impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
 
     /// Ends `gathering`, the node's gathering of what its cells
     /// sense, as the node stops, and leaves at rest what a run holds
-    /// back of it: the tray whole, saying so where it couldn't be.
-    /// The one place a stop writes what sensing keeps.
+    /// back of it: the tray whole, and the day's feedings counted
+    /// since they last were kept ([`super::tied`]), saying so where
+    /// either couldn't be. The one place a stop writes what sensing
+    /// keeps.
     pub(in crate::node) fn stop_sensing(&self, gathering: &JoinHandle<()>) {
         gathering.abort();
-        if let Some(line) = self.sensing.tray.rested_as_it_stops() {
+        let now = jiff::Timestamp::now().as_millisecond();
+        let kept = self.sensing.tied.kept_as_it_stops(now);
+        for line in [self.sensing.tray.rested_as_it_stops(), kept]
+            .into_iter()
+            .flatten()
+        {
             said!("{line}");
         }
     }

@@ -785,13 +785,13 @@ describe("which tree a call means", () => {
 		const second = await cut("second");
 		const answer = await work({ action: "status" });
 		expect(answer.text).toBe(
-			`${GLYPH.refused} Say which tree, by its key or its path. 2 are held: ${first.key}, ${second.key}.`,
+			`${GLYPH.refused} Say which tree, by its key or its path. This session asked for 2 worktrees: ${first.key}, ${second.key}.`,
 		);
 	});
 
-	it("asks for a tree when none is held", async () => {
+	it("asks which tree when none is the session's own", async () => {
 		expect((await work({ action: "status" })).text).toBe(
-			`${GLYPH.refused} No tree is held. Ask for one with work tree, naming the repo, the branch and what it is for.`,
+			`${GLYPH.refused} Say which tree, by its key or its path: no worktree here is this session's own, and a snapshot, a carried tree, a hypha's tree or another session's is never acted on unnamed. Work's trees action lists what is held; work tree cuts one, naming the repo, the branch and what it is for.`,
 		);
 	});
 });

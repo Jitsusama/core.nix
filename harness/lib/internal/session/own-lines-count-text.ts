@@ -9,6 +9,9 @@
  * It opens by naming the record it reads, since a record is no proof
  * of who was at a machine, and its first line says where some of the
  * record went unread, since that line is all a person's row shows.
+ * On a machine that runs sessions for the person away from their own,
+ * its second line says the count is of that machine alone, so no
+ * reader takes it for their whole day (KP0L6A, 16 December).
  */
 
 import type { OwnLinesCounted } from "./own-lines-count.ts";
@@ -22,11 +25,19 @@ const sessions = (n: number) => `${n} ${n === 1 ? "session" : "sessions"}`;
 /** `ms` as the record writes a time. */
 const time = (ms: number) => new Date(ms).toISOString();
 
-/** What `counted` holds of the span from `from` to `to`, in words. */
+/** What an answer says on a machine away from the person's own. */
+const THIS_MACHINE_ALONE =
+	"This machine runs sessions for the person away from their own machine, so this counts only the lines said to sessions here, never their whole day.";
+
+/**
+ * What `counted` holds of the span from `from` to `to`, in words;
+ * `away` where the machine runs sessions away from the person's own.
+ */
 export function ownLinesCountedText(
 	counted: OwnLinesCounted,
 	from: number,
 	to: number,
+	away = false,
 ): string {
 	const span = `By the record kept on this machine, between ${time(from)} and ${time(to)} the person said`;
 	const whole =
@@ -37,6 +48,7 @@ export function ownLinesCountedText(
 	const partly = counted.unread > 0 || counted.passedOver.length > 0;
 	const text = [
 		partly ? `${whole} Some of the record was not read, as said below.` : whole,
+		...(away ? [THIS_MACHINE_ALONE] : []),
 	];
 	for (const each of counted.sessions) {
 		const when =

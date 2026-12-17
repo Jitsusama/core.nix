@@ -93,8 +93,8 @@ import { NEED_GRANTS_NOTHING, NEED_TAKES } from "./tools/need.ts";
 import {
 	type AsksFrom,
 	forAModel,
-	ONLY_THE_PERSON_ACTS,
 	waitingRecords,
+	waitsTrailer,
 	whatWaits,
 	whatWaitsText,
 } from "./tools/person.ts";
@@ -481,11 +481,11 @@ export function registerTools(
 		parameters: Type.Object({
 			kind: StringEnum([...LOOK_KINDS], {
 				description:
-					"What it opens: pr or page (a URL, in their browser), file or diff (a file's absolute path, or a diff's URL, in their editor), terminal (a session's window, taken only with choices, for what you ask them where nothing else opens)",
+					"What it opens: pr or page (a URL, in their browser; a page may instead be a place of their launcher, by its mycelium: link, as mycelium:footprint), file or diff (a file's absolute path, or a diff's URL, in their editor), terminal (a session's window, taken only with choices, for what you ask them where nothing else opens)",
 			}),
 			target: Type.String({
 				description:
-					"What opens: the URL, the file's absolute path, or the session's id; for this session's own terminal, its mesh address",
+					"What opens: the URL, the launcher place's mycelium: link, the file's absolute path, or the session's id; for this session's own terminal, its mesh address",
 			}),
 			title: Type.Optional(
 				Type.String({ description: "What it is, in a few words" }),
@@ -758,7 +758,7 @@ export function registerTools(
 			return answer(
 				citeListing(openSessionStore(ctx), {
 					view: whatWaitsText(waits, now),
-					trailer: ONLY_THE_PERSON_ACTS,
+					trailer: waitsTrailer(waits),
 					records: waitingRecords(waits),
 					unit: "cells needing the person, their looks, what they said, then what the hyphae have waiting",
 					narrowing:

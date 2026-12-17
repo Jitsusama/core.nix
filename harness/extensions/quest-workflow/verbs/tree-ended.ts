@@ -23,6 +23,8 @@
  * release and no more. Its provider is never told its work has ended,
  * and force isn't taken for it, since either may discard work that
  * only this folder holds; what is said of one is at this file's end.
+ * A sealing asks the same plain release of one (seal.ts), and leaves
+ * it standing, said with why, where its provider refuses.
  *
  * Known wrong, each a read that fails toward the word: an entry of the
  * quest's sessions that won't parse is left out of a read that still

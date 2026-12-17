@@ -245,6 +245,17 @@ export interface AuthoringCapabilities {
 	 * commits: said wrongly, a close would lose them.
 	 */
 	keepsClosedHead?: boolean;
+	/**
+	 * Whether every change here lands through a queue onto its base's
+	 * newest tip, whatever the base was when the merge was asked. It is
+	 * what lets a merge gate say its base is queued, so the base it read
+	 * isn't held against the one the change lands on.
+	 *
+	 * Left out where a merge lands a change on the base as it then
+	 * stands, a host that only offers a queue among them: said wrongly,
+	 * a gate would pass a head never held against what landed before it.
+	 */
+	landsByQueue?: boolean;
 }
 
 /** Everything a provider declares about itself, per repo. */
