@@ -10,6 +10,6 @@ to an area, each a module of that `tests` that shares its helpers:
   since, or by another worker, it is lacked and the wait ends
   behind.
 - `kept_no_longer.rs`: a wait for a quest to reach a worker where
-  a quest kept above it has come to say it is none of this
-  machine's realm. The link serves the worker no README from that
-  quest up, so the wait counts none of them.
+  a quest kept above it says no longer that it is this machine's
+  realm's. The link serves the worker no README from that quest
+  up, so the wait counts none of them.

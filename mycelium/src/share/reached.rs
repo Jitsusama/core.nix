@@ -795,7 +795,12 @@ mod tests {
 
     const QUEST: &str = "QEST-20261115-5XF89V";
 
+    /// A README above every other, which names the realm [`places`]
+    /// records.
+    const TOP: &str = "---\nrealm: work\nparent: null\n---\n# Above\n";
+
     fn places(dir: &std::path::Path) -> Places {
+        crate::place::settle_realm(&dir.join("state"), "work").expect("its realm recorded");
         Places {
             quests: dir.join("quests"),
             scratch: dir.join("scratch"),
@@ -970,9 +975,8 @@ mod tests {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let places = places(dir.path());
         let (parent, other) = ("QEST-20261013-4UHC5Q", "QEST-20261026-IZH11J");
-        let top = "---\nparent: null\n---\n# Above\n";
-        put(places.record(parent).join("README.md"), top);
-        put(places.record(other).join("README.md"), top);
+        put(places.record(parent).join("README.md"), TOP);
+        put(places.record(other).join("README.md"), TOP);
         put(
             places.record(QUEST).join("README.md"),
             &format!("---\nparent: {parent}\n---\n# Child\n"),
@@ -1045,10 +1049,7 @@ mod tests {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let places = places(dir.path());
         let parent = "QEST-20261013-4UHC5Q";
-        put(
-            places.record(parent).join("README.md"),
-            "---\nparent: null\n---\n# Above\n",
-        );
+        put(places.record(parent).join("README.md"), TOP);
         put(
             places.record(QUEST).join("README.md"),
             &format!("---\nparent: {parent}\n---\n# Child\n"),
@@ -1080,10 +1081,7 @@ mod tests {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let places = places(dir.path());
         let parent = "QEST-20261013-4UHC5Q";
-        put(
-            places.record(parent).join("README.md"),
-            "---\nparent: null\n---\n# Above\n",
-        );
+        put(places.record(parent).join("README.md"), TOP);
         put(
             places.record(QUEST).join("README.md"),
             &format!("---\nparent: {parent}\n---\n# Child\n"),
