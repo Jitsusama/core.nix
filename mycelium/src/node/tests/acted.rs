@@ -12,11 +12,13 @@ use super::*;
 
 // Kept apart for this file's length: an act a worker this machine
 // dialled asks, an act refused, one whose machine declares how far
-// apart its runs are held, and one it declares for named hyphae.
+// apart its runs are held, one it declares for named hyphae, and
+// one it declares as taking a word.
 mod dialled;
 mod held_apart;
 mod hyphae;
 mod refused;
+mod takes_word;
 
 /// Where `name` is found on the path, as the store holds it.
 pub(super) fn stored(name: &str) -> String {

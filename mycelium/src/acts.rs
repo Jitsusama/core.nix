@@ -37,6 +37,8 @@ mod left_out;
 #[cfg(test)]
 mod names_hyphae;
 mod refused;
+#[cfg(test)]
+mod takes_word;
 mod unread;
 
 use std::collections::BTreeMap;
