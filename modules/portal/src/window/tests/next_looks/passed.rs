@@ -8,7 +8,7 @@
 use super::*;
 
 /// The key that goes to the next cell that needs him.
-const NEXT: (KeyCode, KeyModifiers) = (KeyCode::Char('n'), KeyModifiers::ALT);
+pub(super) const NEXT: (KeyCode, KeyModifiers) = (KeyCode::Char('n'), KeyModifiers::ALT);
 
 /// A session as the node lists one that wants him for a look of
 /// `kind` at `target`, which offers him `choices`.
@@ -28,7 +28,7 @@ pub(super) fn waited(opened: &mut Opened, sessions: &[Value]) {
 }
 
 /// What the line says at its right, the keys the window's.
-fn counted(opened: &Opened) -> String {
+pub(super) fn counted(opened: &Opened) -> String {
     at_right(&opened.rows()[13]).to_owned()
 }
 

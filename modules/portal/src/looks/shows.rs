@@ -7,10 +7,13 @@
 //! had nothing on his own to open, and typed to each to ask why he
 //! was there (16 December 2026).
 
+use daemon_serve::watch::Held;
 use serde_json::Value;
+use terminal_kit::Failure;
 
 use super::{Look, among};
-use crate::cells::{self, Cell, Wants};
+use crate::cells::{self, Cell, Order, Standing, Waits, Wants};
+use crate::finder::{self, Opening};
 
 /// The looks among `sessions` that are the wants of `wants` and
 /// ask him nothing but to have seen them, each under its cell's
@@ -35,7 +38,44 @@ pub fn only(wants: &Wants, sessions: &[Value]) -> Vec<Look> {
 /// the next one that needs him goes to. A cell that stands any
 /// other way is left as the node says it.
 pub fn stand(all: &mut [Cell], only: impl Fn(&str) -> bool) {
-    let _ = (all, only);
+    let shows = |cell: &&mut Cell| cell.standing == Standing::NeedsYou && only(&cell.address);
+    for cell in all.iter_mut().filter(shows) {
+        cell.standing = Standing::Shows;
+    }
+}
+
+/// The cells `held` as a list stands them, `shows` being the looks
+/// read for them that ask nothing of him ([`only`], [`stand`]).
+pub fn listed(held: &Held, shows: &[Look]) -> Vec<Cell> {
+    let mut all = cells::sessions(held);
+    stand(&mut all, |address| {
+        let its = |look: &Look| look.address.as_deref() == Some(address);
+        shows.iter().any(its)
+    });
+    all
+}
+
+/// The cell a portal asked for no cell opens on ([`finder::opening`]),
+/// picked among the cells as a list stands them by what was `read`
+/// with the waits, and given back standing as the node says it: a
+/// window marks and counts its own cell by the node's word.
+///
+/// # Errors
+///
+/// What [`finder::opening`] failed with.
+pub fn opening<Joins>(
+    held: &Held,
+    read: Option<&(Waits, Vec<Look>)>,
+    last: Option<&str>,
+    joins: impl Fn(&Cell) -> Result<Result<Joins, Failure>, Failure>,
+) -> Result<Opening<Joins>, Failure> {
+    let (since, shows) = read.cloned().unzip();
+    let all = listed(held, &shows.unwrap_or_default());
+    let mut opening = finder::opening(&all, &Order::of(held, since), last, joins)?;
+    if let Some(cell) = cells::at(held, &opening.cell.address) {
+        opening.cell = cell;
+    }
+    Ok(opening)
 }
 
 #[cfg(test)]
@@ -44,7 +84,7 @@ mod tests {
 
     use super::super::tests::cut_to;
     use super::*;
-    use crate::cells::{Order, Standing, Waits, Want};
+    use crate::cells::Want;
     use crate::finder;
     use crate::line::standing_mark;
     use crate::node::WAITS;
