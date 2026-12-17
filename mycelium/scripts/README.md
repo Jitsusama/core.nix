@@ -435,6 +435,15 @@ Programs run beside the repository rather than built into the command:
   tests or benches is asked nothing and ends 1, each link named as
   `cat -v` shows it. The check `rust-is-formatted` runs it, and so
   does the writers' gate, ahead of a build
+- `head-keeps-counts.sh`: what a checkout adds to the counts that only
+  fall, asked by a head's writer before a push. It holds the checkout,
+  uncommitted work with it, to the commit it shares with main as last
+  fetched, by the checkout's own `nix/counts.sh`: `--name-grown` for
+  the long files, and `--against` for the lists and the comments that
+  name a day. It ends 0 where the checkout adds nothing, 1 where it
+  adds a counted line, 2 given a word and 4 where it found no commit
+  the two share. It is no gate, and nothing reads how it ends: its
+  yes says so
 - `writers-gate.sh`: a writer's own run of a head before it merges,
   on a machine lent for builds, as `writers-gate.sh HEAD`, a whole sha.
   Before any step it judges the address the head's commits bear, as
@@ -748,6 +757,9 @@ Programs run beside the repository rather than built into the command:
   stand-in that says and ends as a case orders, run beside them
 - `rust-is-formatted-test.sh`: the layout script's cases, with a
   stand-in rustfmt, which `merge-gate-holds` runs
+- `head-keeps-counts-test.sh`: the cases of `head-keeps-counts.sh`,
+  each in a repository of its own making, the crate its whole and
+  then under a folder of it, which `merge-gate-holds` runs
 - `red-first-test.sh`: its cases, with a stand-in cargo and flock, which
   `merge-gate-holds` runs, and runs again under the one true awk
 - `red-first-laid-cases.sh`: those of them that ask what it says laid
@@ -876,25 +888,26 @@ git ls-tree -r --name-only HEAD | grep '\.rs$' |
   xargs wc -l | awk '$2 != "total" && $1 > 800' | wc -l
 ```
 
-What the gate would say of a head's long files is said in a checkout
-of the head by the rule itself, a line for each file that grew, its
-lines on main before and at the head after, and nothing where none
-did:
+What a head adds to the counts that only fall is said before a push
+by one script, in a checkout of the head:
 
 ```sh
-was=$(mktemp -d) && git archive origin/main | tar -x -C "${was}" &&
-  bash nix/counts.sh --name-grown "${was}"
+bash scripts/head-keeps-counts.sh
 ```
 
-What the gate would say of a row a head raises in a list that only
-shrinks is said the same way, before a push, by the rule's plain run
-held to main's tree: it refuses the row in the gate's words, and says
-a count's rise it leaves to the gate, where the head brings a reader
-of its own:
-
-```sh
-bash nix/counts.sh --against "${was}"
-```
+It holds the checkout to the commit it shares with main, and not to
+main as it is now. The gate judges the commit a head lands as, where
+a file the head never touched is as main has it. Held to main's tip,
+a head reads as adding each line main dropped since it was cut, in
+files it never touched, and is replayed onto main for a refusal no
+gate would make. The script says a line for each long file that
+grew, its lines at that commit before and in the checkout after. It
+refuses a row raised in a list that only shrinks and a comment that
+names a day, in the rule's words, and says a count's rise it leaves
+to the gate, where the head brings a reader of its own. Its yes is
+none of the gate's: a file main and the head both moved is judged
+only where `merge-net ready` asks the gate of the commit the head
+lands as.
 
 Each question the merge gate answers is asked of main's own copy,
 from the crate's folder, read whole before any of it runs, so that a
