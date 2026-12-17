@@ -951,9 +951,14 @@ mod tests {
         assert_eq!(begun(1991, 8896), Ok(()));
         assert_eq!(begun(1024, 7258), Ok(()));
         assert!(begun(1024, 7257).is_err(), "a making a MiB short was begun");
-        // Its known wrong: one that loaded and stalled him 1473
-        // millionths of a second is turned back too.
-        assert!(begun(1340, 5606).is_err());
+        // Its known wrongs: one that loaded and stalled him 1473
+        // millionths of a second is turned back too, and one whose
+        // room came up 74 MiB short and stalled him 11,584 is begun.
+        assert!(
+            begun(1340, 5606).is_err(),
+            "a making 1336 MiB short of its load's cover was begun"
+        );
+        assert_eq!(begun(1395, 8605), Ok(()));
         // Through the load: nothing is asked for, and the wait is the
         // short one.
         let mut memory = Stood::with(4 * GIB, 20 * GIB);

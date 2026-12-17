@@ -164,8 +164,10 @@ in
       1101. It's a guard until the load lets its own file's pages go
       as it reads, and goes when that is live and one making under it
       has been read. It's read on that one making and known wrong on
-      another: it turns back one that loaded and stalled him 1473
-      (1340 free and 5606 inactive). What it costs is later
+      two others: it turns back one that loaded and stalled him 1473
+      (1340 free and 5606 inactive), and it lets begin one whose
+      room came up 74 MiB short and stalled him 11,584 (1395 free
+      and 8605 inactive). What it costs is later
       summaries: of 163 looks five minutes apart that day the least
       free alone let 49 begin, and with this 36. A summary owed six
       hours with this the one refusing is the sign to set 0, which
