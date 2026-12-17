@@ -20,10 +20,20 @@
  * is run by a line of shell that ends 0 whatever the command did and
  * writes three things down the one pipe: what it wrote, a NUL, then
  * what it said and how it exited. A shell drops a NUL from what it
- * captures, so the last NUL on the pipe is the line's own.
+ * captures, so the last NUL on the pipe is the line's own, of what
+ * is written before the line ends; a process the command left
+ * running inside the fence may write after it, so an exit and words
+ * read from a fenced run are the session's to shape, and are read
+ * only as the session's word of its own tree.
  */
 
-import type { Exec, ExecResult } from "../../core/exec/index.ts";
+import {
+	EXIT_ABORTED,
+	EXIT_SAID_TOO_MUCH,
+	EXIT_TIMED_OUT,
+	type Exec,
+	type ExecResult,
+} from "../../core/exec/index.ts";
 import { quoted } from "../sandbox/sandbox-shell.ts";
 import type { Fenced } from "./fenced-ran.ts";
 import { messageOf } from "./message.ts";
@@ -36,11 +46,12 @@ import { messageOf } from "./message.ts";
 export type FenceAt = (folder: string) => Promise<Fenced | undefined>;
 
 /**
- * The most a fenced command may write and say, in bytes: a listing
- * of every branch of a repository of some hundred thousand branches
- * fits, and a pipe that never ends is stopped.
+ * The most a fenced command may write and say, in bytes: what the
+ * arrival's own git may (spawn.ts), so a listing that fits out here
+ * fits in there, as origin's of its 867,750 branches does at some 80
+ * MiB (origin-view.ts), and a pipe that never ends is stopped.
  */
-const SAID_MOST = 64 * 1024 * 1024;
+const SAID_MOST = 128 * 1024 * 1024;
 
 /** The exit answered for a command that wasn't run, or whose answer wasn't whole. */
 const EXIT_UNANSWERED = 126;
@@ -54,13 +65,16 @@ const EXITED = /\nrc=(\d{1,3})\n$/;
 /**
  * The shell text that runs `command` with `args`, each one word, and
  * answers as the note above says. In English, since what git says is
- * matched, as the arrival's own git is run.
+ * matched, as the arrival's own git is run. The command is given the
+ * pipe as its output alone: handed the line's own name for it too, a
+ * process it left running that closed its output, as git's own
+ * upkeep does, would hold the answer open until the run's clock.
  */
 function lineFor(command: string, args: readonly string[]): string {
 	const words = [command, ...args].map(quoted).join(" ");
 	return [
 		"LC_ALL=C; export LC_ALL",
-		`{ said=$( { ${words} 1>&3; rc=$?; echo; echo "rc=$rc"; } 2>&1 ); } 3>&1`,
+		`{ said=$( { ${words} 1>&3 3>&-; rc=$?; echo; echo "rc=$rc"; } 2>&1 ); } 3>&1`,
 		`printf '\\0%s\\n' "$said"`,
 	].join("; ");
 }
@@ -101,18 +115,42 @@ function answered(said: string): ExecResult {
 	};
 }
 
+/** The exit of a command pi's wrap refused to run (sandbox.ts), and of one a shell found no program for. */
+const EXIT_REFUSED = 126;
+const EXIT_UNSTARTED = 127;
+
+/** Why a run that ended `code`, within `seconds`, answered nothing of its command. */
+function whyUnanswered(code: number, seconds: number): string {
+	switch (code) {
+		case EXIT_TIMED_OUT:
+			return `and it was stopped there, having run past the ${seconds} seconds it had.`;
+		case EXIT_ABORTED:
+			return "and it was stopped there as its arrival was.";
+		case EXIT_SAID_TOO_MUCH:
+			return `and it was stopped there, having written more than the ${SAID_MOST / (1024 * 1024)} MiB a command may.`;
+		case EXIT_REFUSED:
+			return "and the fence refused to run it, as a strict one does every command in a plain clone.";
+		case EXIT_UNSTARTED:
+			return "and no shell could be started for it there.";
+		default:
+			return `and its run there ended ${code} before it answered.`;
+	}
+}
+
 /**
  * An `Exec` whose every command runs inside the fence `fence` lays
  * standing in `folder`, within `seconds` each at most and stopped as
- * its call's own signal fires. The fence is laid at the first command
- * and kept, so `folder` need only be there by then. Where none can be
- * laid, or a run is stopped or refused, the command answers as one
- * that failed, saying why: it is never run out here.
+ * `ending` aborts, which is its arrival's own stop. The fence is laid
+ * at the first command and kept, so `folder` need only be there by
+ * then. Where none can be laid, or a run is stopped or refused, the
+ * command answers as one that failed, saying why: it is never run
+ * out here.
  */
 export function fencedExec(
 	fence: FenceAt,
 	folder: string,
 	seconds: number,
+	ending?: AbortSignal,
 ): Exec {
 	let laid: Promise<Fenced | undefined> | undefined;
 	return async (command, args) => {
@@ -129,11 +167,10 @@ export function fencedExec(
 		const ran = await runs.said(lineFor(command, args), {
 			size: SAID_MOST,
 			clockMs: seconds * 1000,
+			...(ending === undefined ? {} : { ending }),
 		});
 		return ran.code === 0
 			? answered(ran.said)
-			: unanswered(
-					`and its run there ended ${ran.code} before it answered: the fence refused it, as a strict one does every command in a plain clone, or it was stopped.`,
-				);
+			: unanswered(whyUnanswered(ran.code, seconds));
 	};
 }

@@ -104,6 +104,7 @@
 
 import { createHash } from "node:crypto";
 import { realpathSync } from "node:fs";
+import { basename } from "node:path";
 import { type ProcessFacts, systemFacts } from "../../core/process/index.ts";
 import type { HeldTree } from "../../core/work/broker.ts";
 import { createTreeMemory } from "../../core/work/memory.ts";
@@ -371,6 +372,13 @@ export interface Grants {
 	readonly hold: (path: string) => Promise<string | undefined>;
 	/** Forgets the record of a folder held so that is gone from `path`. */
 	readonly drop: (path: string) => Promise<void>;
+	/**
+	 * Each path a carry's own record names the session on whose last
+	 * name is `named`: a folder an arrival of its was cloning into
+	 * when it was killed, with the record nothing came back to forget.
+	 * Never one the work tool wrote down, whose folder a session names.
+	 */
+	readonly strays: (named: (name: string) => boolean) => readonly string[];
 }
 
 /**
@@ -395,6 +403,22 @@ export function grantsOf(
 					// that stands, and the next arrival's name is another.
 				}
 			}),
+		strays: (named) => {
+			try {
+				return memoryOf(holding)
+					.recall()
+					.filter(
+						(tree) =>
+							tree.providerId === CARRIED &&
+							named(basename(tree.path)) &&
+							tree.sessions?.includes(holding.session) === true,
+					)
+					.map((tree) => tree.path);
+			} catch {
+				// Records that can't be read name no stray to take out.
+				return [];
+			}
+		},
 	};
 }
 

@@ -34,7 +34,7 @@
  * ([`earlier-tree.ts`](earlier-tree.ts)).
  */
 
-import { existsSync, realpathSync, renameSync } from "node:fs";
+import { existsSync, renameSync } from "node:fs";
 import { join } from "node:path";
 import type { Exec, ExecResult } from "../../core/exec/index.ts";
 import type { FenceKind } from "../../mesh/presence.ts";
@@ -42,7 +42,7 @@ import { guardsGitFolder } from "../fence/fence.ts";
 import { real, treeGit, within } from "../sandbox/tree-git.ts";
 import { type Grants, grantsOf, type Holding } from "./arrival-holds.ts";
 import { placeJudged, placeRefused } from "./arrival-place.ts";
-import { andLeft, claimed, letGoOf } from "./clone-aside.ts";
+import { andLeft, claimed, letGoOf, strayClonesGone } from "./clone-aside.ts";
 import { type Cut, cutFrom, holderOf, uncut } from "./cut.ts";
 import { type FenceAt, fencedExec, unrunInFence } from "./fenced-git.ts";
 import { flagIn, type HandedTree, helperIn, underHome } from "./handover.ts";
@@ -58,7 +58,7 @@ import {
 	type ViewGit,
 	wasStopped,
 } from "./origin-view.ts";
-import { type Room, roomTree } from "./room-tree.ts";
+import { LEFT_AFTER_MS, type Room, roomTree } from "./room-tree.ts";
 import { standOnBranch, standsAsCarried, takeBundle } from "./settle-tree.ts";
 import type { InTurn } from "./several-at-once.ts";
 import { standSparse } from "./sparse.ts";
@@ -152,6 +152,13 @@ interface Here {
 	 */
 	readonly inFence?: FenceAt;
 	/**
+	 * Whether that fence is a strict one, which runs no command in a
+	 * folder holding its own git folder, so no tree is cloned for it.
+	 */
+	readonly strict?: boolean;
+	/** The arrival's own stop, which stops a git run inside the fence too. */
+	readonly stopped?: AbortSignal;
+	/**
 	 * What writes the session down on a folder made here before a
 	 * fence is laid in it (arrival-holds.ts); left out where the
 	 * arrival writes no tree down, and never asked where no fence is.
@@ -191,7 +198,15 @@ export interface TreesArriving {
 	readonly fenceFor?: (
 		session: string,
 		named: FenceKind | undefined,
-	) => FenceAt | undefined;
+	) => ArrivalFence | undefined;
+	/** Aborted by a stop told to the arrival. */
+	readonly signal?: AbortSignal;
+}
+
+/** The fence an arriving session's trees are made inside, and whether it is a strict one. */
+export interface ArrivalFence {
+	readonly at: FenceAt;
+	readonly strict: boolean;
 }
 
 /**
@@ -206,10 +221,13 @@ export function treesHere(
 	named: FenceKind | undefined,
 	holding: Holding | undefined,
 	written: <T>(work: () => Promise<T>) => Promise<T>,
-): Pick<Here, "room" | "inFence" | "grants"> {
+): Pick<Here, "room" | "inFence" | "strict" | "stopped" | "grants"> {
+	const fence = arriving.fenceFor?.(arriving.session, named);
 	return {
 		room: arriving.room,
-		inFence: arriving.fenceFor?.(arriving.session, named),
+		inFence: fence?.at,
+		strict: fence?.strict,
+		stopped: arriving.signal,
 		grants: grantsOf(holding, written),
 	};
 }
@@ -425,7 +443,8 @@ async function readyTree(
 	const inside =
 		inFence === undefined
 			? undefined
-			: (folder: string) => fencedExec(inFence, folder, CATCHING_UP);
+			: (folder: string) =>
+					fencedExec(inFence, folder, CATCHING_UP, here.stopped);
 	if (!existsSync(path)) {
 		// The tree isn't there yet: within judges it where it would be made.
 		if (within(path, here.trees)) {
@@ -458,6 +477,12 @@ async function readyTree(
 				"Its place lies among the checkouts a fence guards, whose git an arrival runs as its own, so no checkout is made there from an address this session's done file names. Where that checkout is yours to have here, clone it there yourself and arrive again.",
 			);
 		}
+		// Said before a clone that may be all of World is made and thrown away.
+		if (inside !== undefined && here.strict === true) {
+			return no(
+				"Its session runs in a strict fence, which runs no command in a folder that holds its own git folder, as a clone does, so a tree cloned for it could be given no git: it isn't cloned. A strict session's tree arrives where it is cut from a checkout the fence guards, or from a room's store.",
+			);
+		}
 		const twin = await twinOf(exec, path, tree.origin);
 		if (twin === undefined && here.left() <= 0) {
 			return no(`It wasn't cloned, since ${OUT_OF_TIME}.`);
@@ -480,8 +505,13 @@ async function readyTree(
 			if (left === undefined) await grants?.drop(cloning);
 			return no(andLeft(why, left));
 		};
+		if (grants) await strayClonesGone(grants, Date.now() - LEFT_AFTER_MS);
 		const ungranted = await grants?.hold(cloning);
-		if (ungranted !== undefined) return without(ungranted);
+		if (ungranted !== undefined) {
+			return without(
+				`It wasn't cloned, since the folder made for it couldn't be written down for its session first, which is what a fence grants it by: ${ungranted}`,
+			);
+		}
 		// The folder is there now, so a fence can be laid standing in it.
 		const clones = inside?.(cloning) ?? exec;
 		const bare = inside === undefined ? [] : UNTEMPLATED;
@@ -526,8 +556,9 @@ async function readyTree(
 	// A fence that ran nothing says nothing of what stands there.
 	const unrun = unrunInFence(asked);
 	if (unrun !== undefined) return no(`It couldn't be read: ${unrun}`);
-	const top = asked.code === 0 ? asked.stdout.trim() : undefined;
-	if (top === undefined || realpathSync(top) !== realpathSync(path)) {
+	// A fenced git's answer is its session's word, and may name nothing.
+	const top = asked.code === 0 ? real(asked.stdout.trim()) : undefined;
+	if (top === undefined || top !== real(path)) {
 		return no("Something is already there that isn't a git tree of its own.");
 	}
 	const origin = await git.said("config", "--get", "remote.origin.url");

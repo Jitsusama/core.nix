@@ -18,8 +18,8 @@
 import type { FenceKind } from "../../mesh/presence.ts";
 import { SANDBOX_VARIABLE, sandboxFor } from "../sandbox/sandbox.ts";
 import { systemShell } from "../shell/profile-bash.ts";
+import type { ArrivalFence } from "./arrive-tree.ts";
 import { fenceKindOf, sandboxAsking } from "./fence.ts";
-import type { FenceAt } from "./fenced-git.ts";
 import { fencedFor } from "./fenced-run.ts";
 
 /** How tight each kind is, loosest first. */
@@ -41,19 +41,26 @@ export function arrivalFenceKind(
  * arrival whose done file names the fence `named` and whose
  * environment is `env`; nothing where neither names one. Each fence
  * is laid standing in the folder asked for, and answers nothing where
- * this machine can lay none, which its caller refuses a tree for.
+ * this machine can lay none, which its caller refuses a tree for. The
+ * shell is asked for as a fence is laid, so a machine with none says
+ * so there, where a run would only fail to start.
  */
 export function arrivalFence(
 	session: string,
 	named: FenceKind | undefined,
 	env: NodeJS.ProcessEnv = process.env,
-): FenceAt | undefined {
+): ArrivalFence | undefined {
 	const kind = arrivalFenceKind(fenceKindOf(env), named);
 	if (kind === "none") return undefined;
-	return (folder) =>
-		fencedFor(
-			{ session, cwd: folder },
-			sandboxFor({ ...env, [SANDBOX_VARIABLE]: sandboxAsking(kind) }),
-			systemShell,
-		);
+	return {
+		strict: kind === "strict",
+		at: async (folder) => {
+			systemShell();
+			return fencedFor(
+				{ session, cwd: folder },
+				sandboxFor({ ...env, [SANDBOX_VARIABLE]: sandboxAsking(kind) }),
+				systemShell,
+			);
+		},
+	};
 }
