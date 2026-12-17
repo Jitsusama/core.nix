@@ -76,7 +76,7 @@ machine linked hear what the session last said before it hears that
 it ended: the machine that made this one lists the session by that
 word, and by nothing it asked before and took back. While it
 stands so it holds no name against a session that presents, since
-the session a quest starts next answers to the address the ended one
+the session a hypha starts next answers to the address the ended one
 listed, and its own session presenting again takes it over. A
 presence that says no end goes as before, and so does the end of a
 session whose done file says it left for a carry within the last
