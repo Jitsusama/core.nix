@@ -3359,28 +3359,39 @@ def test_a_cheap_drawer_comes_in_its_keys_own_frame(shell: Shell) -> None:
     and its line says so (VKCF3Z, 2026-11-12, d4c660a6; 8 rather than 3 from 2026-11-16, for
     For You's, made in 4 to 7; 13 from 2026-11-26, for on's, collections' and notices', made
     in 7 to 8).
-    Home's first places make theirs in 0 to 2 ms here, so the walk is over home's.
+
+    Which frame one comes in is the launcher's choice by its kind's last eight makings, each
+    timed by the real clock. Home's places make theirs in 0 to 2 ms here, and the case walked
+    them thrice to teach that, until a machine busy with other runs made them dear and the
+    launcher chose the frame after, as it should by what it had timed: red on a head that
+    moved no file of the launcher's (Q11OVA, 2026-12-17: "the frame after", its thread
+    having "waited 6 for a CPU"). So their kind is taught cheap through the file the shell
+    reads as it starts, as the cases about the dear way are taught theirs, and the first key
+    is the one measured: the opening's own drawer is the one making before it, which can't
+    move a median of eight.
     """
-    shell.as_account(shell.ipc("toggle"))
-    shell.launcher_ready()
-    shell.normal()
-    # Down to the third place and back, three times, so each of the first three has made its
-    # drawer thrice before the key that's measured, which brings the third's again. Twice
-    # wasn't enough: the median of two makings is their mean, so one dear making on a loaded
-    # builder could hold it at 3 and send a 1 ms drawer the frame after (KP0L6A, 2026-11-13).
-    for key in "jjjkkjjkkjjk":
-        title = (shell.showing()["drawer"] or {}).get("title", "")
-        shell.send_chars(key)
+    with taught(shell, {"home collection": CHEAP}):
+        shell.as_account(shell.ipc("toggle"))
+        shell.launcher_ready()
+        shell.normal()
+        shell.launcher_until(drawer_on_selected)
+        since = shell.mark()
+        title = shell.showing()["drawer"]["title"]
+        shell.send_chars("j")
         shell.launcher_until(functools.partial(drawer_moved, title))
-    since = shell.mark()
-    title = shell.showing()["drawer"]["title"]
-    shell.send_chars("j")
-    shell.launcher_until(functools.partial(drawer_moved, title))
-    said = said_once(shell, since, DRAWER_SAID)
+        said = said_once(shell, since, DRAWER_SAID)
+        keys = json.loads(shell.as_account(shell.ipc("keysPresented")))
+        drawers = json.loads(shell.as_account(shell.ipc("drawersPresented")))
+        shell.close_launcher()
     lines = [line for line in said.splitlines() if "drawer for" in line]
-    assert any(came_in_its_keys_frame(line) for line in lines), lines
-    keys = json.loads(shell.as_account(shell.ipc("keysPresented")))
-    drawers = json.loads(shell.as_account(shell.ipc("drawersPresented")))
+    drawn = DRAWER_SAID.search(said)
+    assert drawn, f"the drawer the key brought was never said presented: {lines}"
+    assert drawn.group(1).startswith("collection:"), (
+        f"the key brought no place of home's, so the kind taught cheap isn't its: {lines}"
+    )
+    assert any(came_in_its_keys_frame(line) for line in lines), (
+        f"a place's drawer taught cheap came after its key's frame: {lines}"
+    )
     drawer = drawers[-1]
     brought = next((one for one in keys if one["from"] == drawer["from"]), None)
     assert brought is not None, f"no key pressed when the drawer's was: {drawer}, {keys[-3:]}"
@@ -3391,8 +3402,9 @@ def test_a_cheap_drawer_comes_in_its_keys_own_frame(shell: Shell) -> None:
     # screen's. The nested niri's one screen is winit's, which niri times no refresh for, so
     # the line names it with no rate; pacing.qml's cases say a rate where niri gives one.
     assert drawer["screen"] == "winit", f"the drawer wasn't on niri's one screen: {drawer}"
-    assert any(line.endswith("; on winit") for line in lines), lines
-    shell.close_launcher()
+    assert any(line.endswith("; on winit") for line in lines), (
+        f"the drawer's line named no screen of niri's: {lines}"
+    )
 
 
 def test_a_drawer_inside_a_place_is_said_by_its_row_and_place(shell: Shell) -> None:
