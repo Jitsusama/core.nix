@@ -6,7 +6,8 @@
  * Coming back after that writes the whole prompt again at twice the
  * input price. Sending the session's last request again with a
  * one-token output cap reads the prompt, which refreshes the entry for
- * another hour at the read price, a twentieth of a write.
+ * another hour at the read price, a fortieth to an eightieth of an
+ * hour's write by the model's rates.
  *
  * The rules are pi's own (`core/cache-warmer.js` in pi 1.4 and 1.5):
  * warm at nine tenths of the lifetime, keeping ten seconds of margin;
@@ -16,7 +17,7 @@
  * which rules out Anthropic's budget-based thinking, where the budget
  * follows the cap and the message cache is keyed on it. pi's warmer
  * stops thirty minutes after the last real request, so for an hour's
- * entry it never warms at all; this keeps warming for up to four
+ * entry it never warms at all; this keeps warming for up to twelve
  * lifetimes.
  *
  * Everything here reads the request as it was sent, so the lifetime is
@@ -31,8 +32,20 @@ export const LONG_CACHE_LIFETIME_MS = 60 * 60_000;
 /** One asked for with no `ttl` lives Anthropic's default five minutes. */
 const SHORT_CACHE_LIFETIME_MS = 5 * 60_000;
 
-/** At most this many warms after each real request. */
-export const MAX_IDLE_WARMS = 4;
+/**
+ * At most this many warms after each real request, which keeps an entry
+ * for nearly twelve hours.
+ *
+ * It was four until 17 December 2026. On one worker machine's ledger for
+ * 16 and 17 December, at list prices, 315 rests outlasted the first
+ * warm and 246 of them ended in a wake. Warmed four times they cost
+ * $26.87 in warms and left 20 wakes after the entry had lapsed, which
+ * wrote $61.12 of whole prompts; warmed up to twelve times, $39 in
+ * warms and no such wake. Each warm past the fourth still met a wake
+ * often enough to pay for itself, one in eighty at those rates, and
+ * none past the twelfth did.
+ */
+export const MAX_IDLE_WARMS = 12;
 
 /**
  * A warm that writes more than this to the cache did not find its
