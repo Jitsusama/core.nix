@@ -9,8 +9,8 @@ use serde_json::{Value, json};
 use super::super::super::ended::Listed;
 use super::super::*;
 use super::{
-    AT, Gave, Heard, Kept, NOON, WORDS_AGAIN_MS, YES_STANDS_MS, answered, asked, asks, record,
-    scratch, served,
+    AT, Gave, Heard, Kept, NOON, YES_STANDS_MS, answered, asked, asks, record, scratch, served,
+    words_handed,
 };
 
 /// The record `ask`'s answer makes where it may have gone, let go at
@@ -177,20 +177,7 @@ fn an_ask_that_stands_again_for_a_yes_that_may_have_gone_says_no_sent() {
 /// were never taken.
 #[test]
 fn words_whose_last_handing_was_never_answered_may_have_gone() {
-    let mut line = asked("question");
-    line["answers"] = Value::Null;
-    let mut kept = answered(&line, json!({"other": "the blue key"}));
-    let _ = served(&mut kept, &[], Heard::Without, NOON + 1_000);
-    let missed = Gave::Unhanded("no session goes by SKIFF".to_owned());
-    for handing in 0..5 {
-        let at = NOON + 31_000 + handing * WORDS_AGAIN_MS;
-        let _ = served(&mut kept, &[], Heard::Without, at);
-        assert_eq!(kept.to_give(at).len(), 1, "handing {handing} wasn't made");
-        if handing < 4 {
-            let _ = kept.given("SKIFF", &missed);
-        }
-    }
-    let last = NOON + 31_000 + 5 * WORDS_AGAIN_MS;
+    let (line, mut kept, last) = words_handed(4);
     let _ = kept.heard(&[], |_| Heard::Without, last);
     assert_eq!(
         kept.ungiven().records(),

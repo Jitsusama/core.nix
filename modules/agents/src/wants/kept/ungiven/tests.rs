@@ -34,15 +34,41 @@ fn answered(record: &Value, answer: Value) -> Kept {
 }
 
 /// As `answered`, in the keep `kept`.
-fn answer_in(kept: &mut Kept, record: &Value, mut answer: Value) {
+fn answer_in(kept: &mut Kept, record: &Value, answer: Value) {
+    answer_among(kept, std::slice::from_ref(record), record, answer);
+}
+
+/// As `answer_in`, SKIFF's ask heard as one of `made`.
+fn answer_among(kept: &mut Kept, made: &[Value], record: &Value, mut answer: Value) {
     let kind = record["wants"].as_str().unwrap_or("");
     answer["want"] = json!(format!("{kind}@{AT}"));
-    let _ = served(kept, std::slice::from_ref(record), Heard::Unheard, NOON);
+    let _ = served(kept, made, Heard::Unheard, NOON);
     let _ = served(kept, &[], Heard::Unheard, NOON + 1);
     assert!(
         kept.answered("SKIFF", &answer, NOON + 2),
         "his answer wasn't kept"
     );
+}
+
+/// SKIFF's question that takes his own words, «the blue key» kept
+/// to it and handed five times once its session is heard without
+/// it, the first `refused` of those handings refused as reaching no
+/// session: the ask, its keep and when the last handing's wait ends.
+fn words_handed(refused: i64) -> (Value, Kept, i64) {
+    let mut line = asked("question");
+    line["answers"] = Value::Null;
+    let mut kept = answered(&line, json!({"other": "the blue key"}));
+    let _ = served(&mut kept, &[], Heard::Without, NOON + 1_000);
+    let missed = Gave::Unhanded("no session goes by SKIFF".to_owned());
+    for handing in 0..5 {
+        let at = NOON + 31_000 + handing * WORDS_AGAIN_MS;
+        let _ = served(&mut kept, &[], Heard::Without, at);
+        assert_eq!(kept.to_give(at).len(), 1, "handing {handing} wasn't made");
+        if handing < refused {
+            let _ = kept.given("SKIFF", &missed);
+        }
+    }
+    (line, kept, NOON + 31_000 + 5 * WORDS_AGAIN_MS)
 }
 
 /// The record served of his answer to SKIFF's `ask`, given two
@@ -97,18 +123,7 @@ fn an_old_yes_let_go_with_no_gate_left_stands_as_a_record_of_its_own() {
 /// them, as he typed them, and the journal still says none.
 #[test]
 fn words_of_his_never_taken_stand_as_a_record_saying_them() {
-    let mut line = asked("question");
-    line["answers"] = Value::Null;
-    let mut kept = answered(&line, json!({"other": "the blue key"}));
-    let _ = served(&mut kept, &[], Heard::Without, NOON + 1_000);
-    let missed = Gave::Unhanded("no session goes by SKIFF".to_owned());
-    for handing in 0..5 {
-        let at = NOON + 31_000 + handing * WORDS_AGAIN_MS;
-        let _ = served(&mut kept, &[], Heard::Without, at);
-        assert_eq!(kept.to_give(at).len(), 1, "handing {handing} wasn't made");
-        let _ = kept.given("SKIFF", &missed);
-    }
-    let last = NOON + 31_000 + 5 * WORDS_AGAIN_MS;
+    let (line, mut kept, last) = words_handed(5);
     let lines = kept.heard(&[], |_| Heard::Without, last);
     assert_eq!(
         kept.ungiven().records(),
@@ -307,13 +322,7 @@ fn an_answered_ask_let_go_past_the_most_kept_stands_as_a_record_of_its_own() {
     let question = asked("question");
     most.push(question.clone());
     let mut kept = Kept::default();
-    let _ = kept.heard(&most, |_| Heard::Unheard, NOON);
-    let _ = kept.heard(&[], |_| Heard::Unheard, NOON + 1);
-    let yes = json!({"want": format!("question@{AT}"), "value": "yes"});
-    assert!(
-        kept.answered("SKIFF", &yes, NOON + 2),
-        "his yes wasn't kept"
-    );
+    answer_among(&mut kept, &most, &question, json!({"value": "yes"}));
     let one_more = [asks("BUOY", "2026-12-15T11:00:00.000Z", "aa")];
     let _ = kept.heard(&one_more, |_| Heard::Unheard, NOON + 3);
     assert_eq!(
