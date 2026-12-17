@@ -192,8 +192,11 @@ for cells whose unmerged heads git can't join, `outcome` for
 the cells nearest a new hypha, and otherwise the cells' own words
 for what two quests share, each side written in its own quest's
 record. `found` is `harness`
-where a `told` line of the session came first, and else what the
-cell said, `cells` when it said nothing.
+where a `told` line came first that names the cells it settles
+with, the session's own or one of theirs naming this session,
+whatever the cell said: a cell told by its harness that said a
+hub found it would count a hub's finding where none was. Else it
+is what the cell said, `cells` when it said nothing.
 
 Each saying is a Journey entry too, so the record reads without
 the file. The time an overlap took to settle is its last `holds`
