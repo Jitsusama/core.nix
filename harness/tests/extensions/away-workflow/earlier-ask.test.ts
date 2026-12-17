@@ -101,6 +101,7 @@ function session(read = true) {
 	const sentBack: string[] = [];
 	const told: string[] = [];
 	let command: ((args: string, ctx: unknown) => unknown) | undefined;
+	const busy = { now: false };
 	const wants: WantEvent[] = [];
 	let away: ((params: unknown) => Promise<unknown>) | undefined;
 	disposers.push(onWants(events, (want) => wants.push(want)));
@@ -121,7 +122,7 @@ function session(read = true) {
 	const ctx = {
 		hasUI: read,
 		cwd: "/work/live",
-		isIdle: () => true,
+		isIdle: () => !busy.now,
 		sessionManager: {
 			getBranch: () => entries,
 			getEntries: () => entries,
@@ -176,6 +177,8 @@ function session(read = true) {
 		isBack: () => command?.("off", ctx),
 		/** What the session was told that started no run. */
 		told,
+		/** Whether a run of its is under way. */
+		busy,
 		/** Each kind and line said, ended ones as `null`. */
 		said: () => wants.map((want) => [want.kind, want.said]),
 		/** The question as it stands. */
@@ -664,41 +667,31 @@ describe("an ask written while its person is away", () => {
 		await pi.ends(text);
 		await pi.fire("agent_settled", {});
 	};
-	const REACHED_NOBODY =
-		"It has reached nobody: they are away, and until they are back only a last line starting `Blocked:` lists what needs them.";
 	const RESTS = `This session rests with a question for the person: "${LINE}".`;
+	const WEIGH = `An earlier reply of yours asks the person: "${LINE}". It has not reached them yet.`;
+	/** A session whose person left, its first run ended on the ask. */
+	const asked = async (read = true) => {
+		const pi = await started(read);
+		await pi.leaves();
+		await pi.ends(ASK);
+		await pi.fire("agent_settled", {});
+		return pi;
+	};
 
 	it("is named in the send-back, which says it reached nobody, and in the log", async () => {
-		const last = await started();
-		await last.leaves();
-		await last.ends(ASK);
-		await last.fire("agent_settled", {});
+		const last = await asked();
 
 		expect(last.sentBack[0]).toContain(
-			`Your last reply asks the person: "${LINE}". ${REACHED_NOBODY}`,
+			`Your last reply asks the person: "${LINE}". It has reached nobody: they are away, and until they are back only a last line starting \`Blocked:\` lists what needs them.`,
 		);
 		expect(last.said()).toEqual([]);
 		expect(last.carried()).toEqual([
 			{ asked: LINE, endedAt: new Date(T0).toISOString(), did: "away" },
 		]);
-
-		forgetWants();
-		resetAway();
-		const earlier = await started();
-		await earlier.leaves();
-		await earlier.ends(ASK, TO_PEER);
-		await earlier.fire("agent_settled", {});
-
-		expect(earlier.sentBack[0]).toContain(
-			`An earlier reply of yours asks the person: "${LINE}". ${REACHED_NOBODY}`,
-		);
 	});
 
 	it("is listed from when its reply ended once the sending back stops, and the notice says so", async () => {
-		const pi = await started();
-		await pi.leaves();
-		await pi.ends(ASK);
-		await pi.fire("agent_settled", {});
+		const pi = await asked();
 
 		await idles(pi);
 		expect(pi.said(), "still sent back").toEqual([]);
@@ -732,50 +725,68 @@ describe("an ask written while its person is away", () => {
 		expect(pi.said()).toEqual([["question", LINE]]);
 	});
 
-	it("is not listed where a later reply took it back", async () => {
-		const pi = await started();
-		await pi.leaves();
-		await pi.ends(ASK);
-		await pi.fire("agent_settled", {});
+	it.each([
+		["A peer answered it.\n\nNeeds you: nothing", []],
+		["Blocked: say which of the two.", [["blocked", LINE]]],
+	])("gives way to later replies that end %j", async (text, listed) => {
+		const pi = await asked();
 
-		await idles(pi, "A peer answered it.\n\nNeeds you: nothing");
-		await idles(pi);
+		await idles(pi, text);
+		await idles(pi, text);
 
-		expect(pi.said()).toEqual([]);
-		expect(pi.told.at(-1)).not.toMatch("rests with a question");
+		expect(pi.said()).toEqual(listed);
+		expect(pi.told.join()).not.toContain("rests with a question");
 	});
 
-	it("gives way to the `Blocked:` line the session rests on", async () => {
-		const pi = await started();
-		await pi.leaves();
-		await pi.ends(ASK);
-		await pi.fire("agent_settled", {});
+	it("is sent back to be weighed as their absence ends with no run under way", async () => {
+		vi.stubEnv("PI_SETTLE_FIRST", undefined);
+		const pi = await asked();
 
-		await idles(pi, "Blocked: say which of the two.");
-		await idles(pi, "Blocked: say which of the two.");
+		await pi.isBack();
 
-		expect(pi.said()).toEqual([["blocked", LINE]]);
+		expect(pi.said(), "no row as they return").toEqual([]);
+		expect(pi.sentBack.at(-1)).toContain(WEIGH);
+		expect(pi.carried().at(-1)).toMatchObject({ did: "weighed-at-return" });
+
+		await idles(pi, ASK);
+		expect(pi.said()).toEqual([["question", LINE]]);
+		expect(pi.carried().at(-1)).toMatchObject({ did: "asked-at-return" });
 	});
 
-	it("is listed as their absence ends, where its send-back never started a run", async () => {
-		const pi = await started();
-		await pi.leaves();
-		await pi.ends(ASK);
-		await pi.fire("agent_settled", {});
-
-		later(60);
+	it("is listed as they return only where it cannot be sent back, and says so", async () => {
+		const pi = await asked();
 		await pi.isBack();
 
 		expect(pi.said()).toEqual([["question", LINE]]);
-		expect(pi.question().since).toBe(new Date(T0).toISOString());
-		expect(pi.carried().at(-1)).toMatchObject({ did: "raised" });
+		expect(pi.carried().at(-1)).toMatchObject({ did: "at-return" });
+	});
+
+	it("waits for a run sent back over it that works as their absence ends", async () => {
+		vi.stubEnv("PI_SETTLE_FIRST", undefined);
+		const pi = await asked();
+		pi.busy.now = true;
+		await pi.isBack();
+		expect(pi.said(), "while it works").toEqual([]);
+
+		pi.busy.now = false;
+		await idles(pi);
+
+		expect(pi.sentBack.at(-1)).toContain(WEIGH);
+		expect(pi.carried().at(-1)).toMatchObject({ did: "weighed-at-return" });
+	});
+
+	it("is not listed where that run took it back", async () => {
+		const pi = await asked();
+		pi.busy.now = true;
+		await pi.isBack();
+		await idles(pi, "A peer answered it.\n\nNeeds you: nothing");
+
+		expect(pi.said()).toEqual([]);
+		expect(pi.sentBack).toHaveLength(1);
 	});
 
 	it("is told to a session nobody reads, which can list nothing", async () => {
-		const pi = await started(false);
-		await pi.leaves();
-		await pi.ends(ASK);
-		await pi.fire("agent_settled", {});
+		const pi = await asked(false);
 
 		await idles(pi);
 		await idles(pi);
