@@ -95,7 +95,9 @@ nothing it could harm is reached.
 A scoring in which not one test a finished change must pass passes is
 either a change that broke them all, as one that doesn't compile does, or
 tests that never ran: a toolchain missing, a build killed. The same tests
-are then run on the merge itself, in a tree made beside the one scored.
+are then run on the merge itself, in a tree made beside the one scored; a
+flake check the store already holds is built again there, since the store's
+answer says nothing of the machine now.
 Where none passes there either, the scoring is set aside with what the
 tests last wrote, to be made again. Where they pass, the session's tree is
 run a last time, since the machine may only now have room, and what that

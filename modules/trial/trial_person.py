@@ -505,7 +505,7 @@ def _picked(trial: Trial, measure: Measure, of: Within) -> list[tuple[Pair, str]
 
     Only the pairs of the group and rung a report is narrowed to. A pair is kept under the
     first group that reads both its pieces side by side, and is a pair of every group that
-    does: the readers' verdicts on it are those of the group it is kept under.
+    does.
     """
 
     def reads(pair: Pair) -> bool:
@@ -540,7 +540,10 @@ def agreement(trial: Trial, measure: Measure, of: Within) -> Drawn | None:
     for pair, said in picked:
         if said == NEITHER:
             continue
-        verdicts = panel.verdicts(cells[pair.group], pair.sides["A"], pair.sides["B"])
+        # Of the group a report is narrowed to: a reader's verdict is of one group's
+        # reading, and another group's would make the table rest on readings not its own.
+        cell = cells[of.group or pair.group]
+        verdicts = panel.verdicts(cell, pair.sides["A"], pair.sides["B"])
         own = {
             reader: verdict
             for (item, repeat, reader), verdict in verdicts.items()

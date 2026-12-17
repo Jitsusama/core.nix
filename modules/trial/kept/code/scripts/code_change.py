@@ -250,13 +250,20 @@ def _nixcheck(scope: dict[str, Any], cwd: Path, env: dict[str, str]) -> Ran:
     """Build each flake check of a scope over the tree as it stands, uncommitted files and all.
 
     A check is one test; one that runs QML cases also gives each case by name, read from
-    the build's log, which is the kept one where the check was built before.
+    the build's log, which is the kept one where the check was built before. A scope told
+    to build `afresh` builds each check again where the store already held it: asked
+    whether this machine runs the tests now, the store's answer says nothing.
     """
     tests = {}
     last = ""
     for check in scope["checks"]:
         at = f"path:{cwd}#checks.x86_64-linux.{check}"
         code, said = ran(["nix", "build", "--no-link", "-L", at], cwd, env)
+        if scope.get("afresh") and not code:
+            again, more = ran(["nix", "build", "--no-link", "-L", "--rebuild", at], cwd, env)
+            # A check whose output differs each time it is built was still built here.
+            if again and "may not be deterministic" not in more:
+                code, said = again, more
         said = ANSI.sub("", said)
         if not code and not QML_CASE.findall(said):
             said += ANSI.sub("", ran(["nix", "log", at], cwd, env)[1])
@@ -352,17 +359,18 @@ def _merge_laid(of: dict[str, Any], tree: Path, work: Path) -> None:
 
 
 def _on_the_merge(of: dict[str, Any], names: set[str], beside: Path) -> set[str]:
-    """Give which of the tests named pass on the merge itself, in a tree made for it.
+    """Give which of the tests named pass on the merge itself now, in a tree made for it.
 
     Made beside the tree being scored, in the scoring's own folder, which the trial
     removes whole however the scoring ends.
     """
+    afresh = dict(of, scope=[dict(scope, afresh=True) for scope in of["scope"]])
     with tempfile.TemporaryDirectory(dir=beside) as work:
         tree = Path(work) / "merge"
         tree.mkdir()
         prepare(dict(of, tests_given=False), tree)
         _merge_laid(of, tree, Path(work))
-        return passed(run_scope(narrowed(of, names), tree))
+        return names & passed(run_scope(narrowed(afresh, names), tree))
 
 
 def expected(of: dict[str, Any], work: Path) -> dict[str, Any]:

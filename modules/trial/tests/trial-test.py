@@ -1548,14 +1548,16 @@ def a_blind_set_keeps_to_the_group_it_was_drawn_from(program: str, here: Path) -
     picks = {str(pair["number"]): "A" for pair in pairs}
     given.write_text(json.dumps({**held_in(given), "picks": picks}))
 
-    def counted(*named: str) -> object:
+    def counted(*named: str) -> tuple[str, object]:
         report = answered(program, "report", str(folder), *named)
-        return table(report, "read-cold", "the person's picks")["rests_on"]
+        drawn = table(report, "read-cold", "the person's picks")
+        return str(drawn["rests_on"]).split(",")[0], rows(drawn, "reader")["cedar"]["pairs"]
 
     assert answered(program, "pick", str(folder), "--from", str(given))["picked"] == len(pairs)
-    assert str(counted()).startswith("4 picks on 2 items"), counted()
-    for group in ("kin", "again"):
-        assert str(counted("--group", group)).startswith("2 picks on 2 items"), group
+    assert counted() == ("4 picks on 2 items", 4), counted()
+    assert counted("--group", "kin") == ("2 picks on 2 items", 2), counted("--group", "kin")
+    # A reader is held to the readings of the group named: this one was never read.
+    assert counted("--group", "again") == ("2 picks on 2 items", 0), counted("--group", "again")
     # Picks kept of another set than the one drawn are moved aside, never written over.
     earlier = {**held_in(kept.with_name("picks.json")), "set": "an earlier set"}
     kept.with_name("picks.json").write_text(json.dumps(earlier))
