@@ -154,6 +154,14 @@ Item {
     // one out, and how long until it may again (Posts.fetches).
     property real fetchedAt: 0
     property real fetchEvery: Posts.FETCHES
+    // Whether it seeks its way in or out over other tops than hers
+    // (Comes.seeks), and so her screen is to hear every tile of the glass
+    // (MarginCat.travels): from the turn it means to come or go until
+    // that's under way or SCOUTS has passed, and through its going. Never
+    // as it sits or lies, and never by what the tiles say, which would
+    // have the two ask each other in a ring.
+    property bool sought: false
+    readonly property bool scouts: sought && (scout.running || showing !== null)
     // The tile of the window her seat is counted from, with its id (her
     // screen's Tiles.of), and what the strip's last scroll under a puppy
     // afoot left (strip()): that tile as last heard, when it scrolled,
@@ -526,10 +534,21 @@ Item {
         // window scrolled off the glass: the ground it's drawn on stands.
         // With nothing on it, it's laid on the side a way in reaches the
         // screen's edge by (Comes.sided), and as ever where none does.
+        const rows = { "1": laid(1), "-1": laid(-1) };
+        const here = set.here && hops === null && !apart;
+        // Its way sought over other tops than hers is planned once her
+        // screen has said them (`heard`), or SCOUTS on, as it was before.
+        const seeks = here && !carded && (up ? asked === 0 && stands.puppy !== null : asked > 0)
+            && Comes.seeks(rows, up ? lies : null);
+        if (seeks && !sought)
+            scout.restart();
+        sought = seeks;
+        if (seeks && scout.running && !now.heard)
+            return;
         const pick = up || !set.here || asked === 0 ? 0
-            : Comes.sided({ "1": laid(1), "-1": laid(-1) }, laidOn(drawnAt), now.tiles);
+            : Comes.sided(rows, laidOn(drawnAt), now.tiles);
         const row = up ? lies : pick === 0 ? free : laid(pick);
-        const wanted = Letters.wants(up, { here: set.here && hops === null && !apart, waited,
+        const wanted = Letters.wants(up, { here, waited,
             stands: Letters.grounded(now) || behind !== null
                 || (Boolean(now.departing) && to !== null),
             left: wentBy, came, off, along }, { held: lies, free: row });
@@ -722,6 +741,14 @@ Item {
     Timer {
         id: fetch
 
+        onTriggered: ledge.later()
+    }
+
+    // How long its way waits on the tiles it asked for (`scouts`).
+    Timer {
+        id: scout
+
+        interval: Comes.SCOUTS
         onTriggered: ledge.later()
     }
 

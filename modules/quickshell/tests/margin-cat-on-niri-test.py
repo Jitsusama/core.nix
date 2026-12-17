@@ -2391,9 +2391,11 @@ def comes_and_goes_by_an_edge(shell: Shell, window: Json, since: int) -> list[st
     window beside it: the puppy comes in over that edge and along that top and, every missed
     notice counted as seen, goes out the same way, never down from over the screen's top or
     up to it (Joel, 2026-12-16 19:24Z: "the puppy is not racing across the screen, he jumps
-    up and down from the top"). Her screen has to say that window's tile for it, opened
-    since she came to this workspace: it said the tiles of that moment, and the first real
-    pictures had a drop and a spring beside such a top (2026-12-17). It gives each report
+    up and down from the top"). Her screen has to say that window's tile for it, which at
+    rest it doesn't hear, the keys being in her own: the ledge asks for every tile as the
+    puppy means to come or go (its `scouts`). It said the tiles of the moment she came to
+    her workspace, this window opened since, and the first real pictures had a drop and a
+    spring beside such a top (2026-12-17). It gives each report
     that has the puppy drawn dropping or springing; and, the column a half again, where her
     own top ends beside the screen's edge, leaves one letter lying, brought in over that.
     """
