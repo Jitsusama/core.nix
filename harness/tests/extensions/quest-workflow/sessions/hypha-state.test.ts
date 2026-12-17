@@ -1,0 +1,231 @@
+/**
+ * The hypha tool saying into its machine's count of pains a hypha open
+ * with nobody alive, an hour apart at the least and each once a day,
+ * and a hypha with a second live session, once a day a hypha.
+ */
+
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { countSecondLive } from "../../../../extensions/quest-workflow/peers.ts";
+import {
+	type HyphaStateSight,
+	hyphaStateLedger,
+	LOOK_EVERY_MS,
+	lookAtHyphaState,
+	MOST_SAID_A_LOOK,
+	NOBODY_ALIVE_SAID,
+	SAID_AGAIN_MS,
+	SECOND_LIVE_SAID,
+	saySecondLive,
+} from "../../../../extensions/quest-workflow/sessions/hypha-state.ts";
+import { painsFolder } from "../../../../lib/internal/pain/kept.ts";
+import { clearDiscoveryCache } from "../../../../lib/internal/quest/discovery/discovery.ts";
+import { painsIn } from "../../../lib/internal/pain/support/seeded.ts";
+import { until } from "../../../support/until.ts";
+
+const NOW = Date.parse("2026-12-16T12:00:00.000Z");
+const ME = "sess-me";
+
+let root: string;
+
+/** The pains said, each as the words it was said in. */
+let said: string[];
+
+beforeEach(() => {
+	said = [];
+	clearDiscoveryCache();
+	root = mkdtempSync(join(tmpdir(), "hypha-state-"));
+});
+
+afterEach(() => {
+	clearDiscoveryCache();
+	rmSync(root, { recursive: true, force: true });
+	rmSync(hyphaStateLedger(), { force: true });
+	rmSync(painsFolder(), { recursive: true, force: true });
+});
+
+/** The id of the `nth` hypha these tests write. */
+const idOf = (nth: number) => `QEST-20261101-${String(nth).padStart(6, "A")}`;
+
+/** Write hypha `id`, begun 1 November, listing the tree at `tree`. */
+function hypha(id: string, tree: string, status = "active"): void {
+	mkdirSync(join(root, id), { recursive: true });
+	writeFileSync(
+		join(root, id, "README.md"),
+		`---\nid: ${id}\nkind: quest\nstatus: ${status}\npriority: active\n` +
+			"rank: 1\nstarted: 2026-11-01\nupdated: 2026-11-01\nsessions: []\n" +
+			`trees:\n  - path: ${tree}\n    providerId: git-worktree\n` +
+			`    repoRoot: ${tree}\n    origin: adopted\n` +
+			"---\n\n# A hypha\n\n## Summary\n\nA hypha with a tree.\n",
+	);
+}
+
+/** What the tool reads by: this session present, every `/held` tree standing. */
+function sight(more: Partial<HyphaStateSight> = {}): HyphaStateSight {
+	return {
+		now: () => NOW,
+		records: () => ({ seen: [], unreadAt: Number.NEGATIVE_INFINITY }),
+		present: () => [{ session: ME }],
+		stands: (path) => path.startsWith("/held"),
+		say: async (pain) => {
+			said.push(pain.said);
+			return { kept: true };
+		},
+		...more,
+	};
+}
+
+describe("a look for hyphae open with nobody alive", () => {
+	it("says each one this machine holds a tree of, by the tool's own name", async () => {
+		hypha(idOf(1), "/held/one");
+		hypha(idOf(2), "/gone/two");
+		hypha(idOf(3), "/held/three", "paused");
+
+		expect(await lookAtHyphaState(root, ME, sight())).toEqual([idOf(1)]);
+		expect(said).toEqual([NOBODY_ALIVE_SAID]);
+	});
+
+	it("keeps the line in the machine's own count as a program's", async () => {
+		hypha(idOf(1), "/held/one");
+		const { say: _say, ...counted } = sight();
+
+		await lookAtHyphaState(root, ME, counted);
+
+		expect(painsIn(painsFolder())).toMatchObject([
+			{
+				kind: "failed",
+				tool: "program:hypha-state",
+				words: NOBODY_ALIVE_SAID,
+				session: "program",
+			},
+		]);
+	});
+
+	it("says none where a cell present on the mesh has the hypha loaded", async () => {
+		hypha(idOf(1), "/held/one");
+		const present = () => [{ session: ME }, { session: "far", quest: idOf(1) }];
+
+		expect(await lookAtHyphaState(root, ME, sight({ present }))).toEqual([]);
+	});
+
+	it("says none where the mesh doesn't show this session itself", async () => {
+		hypha(idOf(1), "/held/one");
+
+		expect(
+			await lookAtHyphaState(root, ME, sight({ present: () => [] })),
+		).toEqual([]);
+		expect(await lookAtHyphaState(root, undefined, sight())).toEqual([]);
+	});
+
+	it("says none where a record that wouldn't read was touched inside the day", async () => {
+		hypha(idOf(1), "/held/one");
+		const records = () => ({ seen: [], unreadAt: NOW - 60_000 });
+
+		expect(await lookAtHyphaState(root, ME, sight({ records }))).toEqual([]);
+	});
+
+	it("looks once in the hour, whoever lists", async () => {
+		hypha(idOf(1), "/held/one");
+		await lookAtHyphaState(root, ME, sight({ present: () => [] }));
+		const inside = sight({ now: () => NOW + LOOK_EVERY_MS - 1 });
+		const after = sight({ now: () => NOW + LOOK_EVERY_MS });
+
+		expect(await lookAtHyphaState(root, ME, inside)).toEqual([]);
+		expect(await lookAtHyphaState(root, ME, after)).toEqual([idOf(1)]);
+	});
+
+	it("says a hypha once a day, and again the day after", async () => {
+		hypha(idOf(1), "/held/one");
+		await lookAtHyphaState(root, ME, sight());
+		const hourOn = sight({ now: () => NOW + LOOK_EVERY_MS });
+		const dayOn = sight({ now: () => NOW + SAID_AGAIN_MS });
+
+		expect(await lookAtHyphaState(root, ME, hourOn)).toEqual([]);
+		expect(await lookAtHyphaState(root, ME, dayOn)).toEqual([idOf(1)]);
+	});
+
+	it("says ten a look at most, and the rest at the next", async () => {
+		for (let nth = 1; nth <= MOST_SAID_A_LOOK + 2; nth++) {
+			hypha(idOf(nth), `/held/${nth}`);
+		}
+		const first = await lookAtHyphaState(root, ME, sight());
+		const next = await lookAtHyphaState(
+			root,
+			ME,
+			sight({ now: () => NOW + LOOK_EVERY_MS }),
+		);
+
+		expect(first).toHaveLength(MOST_SAID_A_LOOK);
+		expect(next).toHaveLength(2);
+		expect(new Set([...first, ...next]).size).toBe(MOST_SAID_A_LOOK + 2);
+	});
+
+	it("leaves for the next look what the count would not keep", async () => {
+		hypha(idOf(1), "/held/one");
+		const full = sight({ say: async () => ({ kept: false }) });
+
+		expect(await lookAtHyphaState(root, ME, full)).toEqual([]);
+		expect(
+			await lookAtHyphaState(
+				root,
+				ME,
+				sight({ now: () => NOW + LOOK_EVERY_MS }),
+			),
+		).toEqual([idOf(1)]);
+	});
+
+	it("throws nothing where its ledger can't be kept", async () => {
+		hypha(idOf(1), "/held/one");
+		const ledger = join(root, idOf(1), "README.md", "ledger.json");
+
+		expect(await lookAtHyphaState(root, ME, sight({ ledger }))).toEqual([]);
+	});
+});
+
+describe("a hypha with a second live session", () => {
+	it("is said once a day a hypha", async () => {
+		expect(await saySecondLive(idOf(1), sight())).toBe(true);
+		expect(await saySecondLive(idOf(1), sight())).toBe(false);
+		expect(await saySecondLive(idOf(2), sight())).toBe(true);
+		expect(
+			await saySecondLive(idOf(1), sight({ now: () => NOW + SAID_AGAIN_MS })),
+		).toBe(true);
+		expect(said).toEqual([
+			SECOND_LIVE_SAID,
+			SECOND_LIVE_SAID,
+			SECOND_LIVE_SAID,
+		]);
+	});
+
+	it("is kept beside what a look said, neither losing the other's", async () => {
+		hypha(idOf(1), "/held/one");
+		await saySecondLive(idOf(2), sight());
+		await lookAtHyphaState(root, ME, sight());
+
+		expect(await saySecondLive(idOf(2), sight())).toBe(false);
+		expect(
+			await lookAtHyphaState(
+				root,
+				ME,
+				sight({ now: () => NOW + LOOK_EVERY_MS }),
+			),
+		).toEqual([]);
+	});
+
+	it("is counted of a load that finds a peer alive, not of one attached by hand", async () => {
+		const sessions = [{ id: "by-hand", deliberate: true }, { id: "other" }];
+
+		countSecondLive(idOf(1), sessions, [{ id: "by-hand", pid: 7 }]);
+		countSecondLive(idOf(2), sessions, [{ id: "other", pid: 8 }]);
+
+		await until(
+			"the second session's line to be kept",
+			() => painsIn(painsFolder()).length === 1,
+		);
+		expect(painsIn(painsFolder())).toMatchObject([
+			{ tool: "program:hypha-state", words: SECOND_LIVE_SAID },
+		]);
+	});
+});

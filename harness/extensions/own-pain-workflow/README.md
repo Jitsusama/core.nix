@@ -101,6 +101,14 @@ standard error why it was not, and exits 0 either way, 2 only where
 it was asked wrongly. A node that can't load the script exits
 otherwise, which is why the line above ends as it does.
 
+A tool of this package that finds a pain no finished call shows says
+it the same way without starting a node, through `sayProgramPain`
+(`lib/internal/pain/said.ts`). The hypha tool does, as
+`program:hypha-state`: a hypha open with nobody alive, and a hypha
+with two live sessions, each hypha once a day
+(`extensions/quest-workflow/sessions/hypha-state.ts`). So five hyphae
+left open on one machine in a day are sore, and one alone never is.
+
 A session's calls pace themselves and a program that loops does not,
 so thirty lines an hour are kept of all the machine's programs
 together, and three of their pains a day are marked sore. A week of
