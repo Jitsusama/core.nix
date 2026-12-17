@@ -70,14 +70,25 @@ const MARKED: &str = "QEST-20261217-MARKED";
 /// mark made just now in [`MARKED`]'s record, and so all it was to
 /// hear of what was made before the mark, and answers the files of
 /// [`QUEST`] that look says tern holds. Nothing else is told to the
-/// look: it walks what its watcher heard change.
-fn said_once_heard(tern: &Machine, end: &mut Exchange, mark: &str) -> BTreeSet<String> {
+/// look: it walks what its watcher heard change. Where `written`
+/// names a file made before the mark, the look waits for word of it
+/// by name too, for as long as a watcher may take to tell one: a
+/// mark made later under another watch was once heard first. A file
+/// its watcher never tells is waited for that long and no longer,
+/// and the look says what it then walks.
+fn said_once_heard(
+    tern: &Machine,
+    end: &mut Exchange,
+    mark: &str,
+    written: Option<&Path>,
+) -> BTreeSet<String> {
     put(&tern.places.quests, &format!("{MARKED}/{mark}"), "a mark\n");
     let mark = tern.places.quests.join(MARKED).join(mark);
-    assert!(
-        end.watch.wait_for(&mark, HEARD_WITHIN),
-        "the watcher hears the mark"
-    );
+    let mut named = vec![mark.as_path()];
+    named.extend(written);
+    let heard = end.watch.wait_for_each(&named, HEARD_WITHIN);
+    let unheard = heard.err().unwrap_or_default();
+    assert!(!unheard.contains(&mark), "the watcher hears the mark");
     let says = end.look().expect("tern looks");
     let of_quest = |say| match say {
         Say::Holds { quest, files } if quest == QUEST => files.into_keys().collect(),
@@ -89,13 +100,17 @@ fn said_once_heard(tern: &Machine, end: &mut Exchange, mark: &str) -> BTreeSet<S
 /// Kestrel, which shares [`QUEST`], linked to tern, which holds a
 /// record of it that it doesn't share and shares [`MARKED`]: tern has
 /// heard what kestrel shares and looked, its own record waiting where
-/// it is, and nothing of kestrel's copy has come. Answers the two
-/// machines, their ends of the link, kestrel's first, and what kestrel
-/// has yet to say to tern.
+/// it is, and nothing of kestrel's copy has come. Each record holds a
+/// file under `attachments`, so that folder stands in the record that
+/// goes and in the one made again. Answers the two machines, their
+/// ends of the link, kestrel's first, and what kestrel has yet to say
+/// to tern.
 fn waiting_at_tern() -> (Machine, Machine, Exchange, Exchange, Vec<Say>) {
     let (kestrel, tern) = (Machine::new("kestrel"), Machine::new("tern"));
     kestrel.write("README.md", "# Kestrel's\n");
+    kestrel.write("attachments/theirs.md", "kestrel's\n");
     tern.write("README.md", "# Tern's own\n");
+    tern.write("attachments/own.md", "tern's own\n");
     share(&kestrel, QUEST);
     shared(&tern, MARKED, "# Marked\n");
     let (mut near, mut far) = (kestrel.exchange(&tern), tern.exchange(&kestrel));
@@ -129,9 +144,10 @@ fn a_file_written_in_a_record_made_again_is_said_at_the_links_next_look() {
         "the control: tern's own record moved aside for kestrel's copy"
     );
     // The look that takes what the watcher heard of the move.
-    said_once_heard(&tern, &mut far, "before.md");
+    said_once_heard(&tern, &mut far, "before.md", None);
     tern.write("attachments/notes.md", "a session's notes\n");
-    let said = said_once_heard(&tern, &mut far, "after.md");
+    let notes = tern.places.quests.join(QUEST).join("attachments/notes.md");
+    let said = said_once_heard(&tern, &mut far, "after.md", Some(&notes));
     assert!(
         said.contains("record/attachments/notes.md"),
         "the link that moved the record says what is written in the one made again: {said:?}"
@@ -158,9 +174,10 @@ fn a_file_written_in_a_record_made_again_is_said_by_a_link_that_never_moved_it()
         ),
         "the control: tern's own record moved aside for kestrel's copy"
     );
-    said_once_heard(&tern, &mut third, "before.md");
+    said_once_heard(&tern, &mut third, "before.md", None);
     tern.write("attachments/notes.md", "a session's notes\n");
-    let said = said_once_heard(&tern, &mut third, "after.md");
+    let notes = tern.places.quests.join(QUEST).join("attachments/notes.md");
+    let said = said_once_heard(&tern, &mut third, "after.md", Some(&notes));
     assert!(
         said.contains("record/attachments/notes.md"),
         "a link that watched the record moved says what is written in the one made again: \
@@ -171,14 +188,15 @@ fn a_file_written_in_a_record_made_again_is_said_by_a_link_that_never_moved_it()
 // Nothing of this is the move aside's own: a session that renames a
 // shared folder of its scratch away and makes it again leaves the
 // watch on the folder renamed, as the move aside left it on the
-// record.
+// record. A folder under it stands in the one that went and in the
+// one made again, and is where the session then writes.
 #[test]
 fn a_file_written_in_a_scratch_folder_made_again_is_said_at_the_links_next_look() {
     let (tern, kestrel) = (Machine::new("tern"), Machine::new("kestrel"));
     tern.write("README.md", "# Tern's\n");
     put(
         &tern.places.scratch,
-        &format!("{QUEST}/notes/first.md"),
+        &format!("{QUEST}/notes/kept/first.md"),
         "first\n",
     );
     let offered = tern.places.offer(QUEST, &["notes".to_owned()]);
@@ -188,16 +206,17 @@ fn a_file_written_in_a_scratch_folder_made_again_is_said_at_the_links_next_look(
     talk(&mut near, &mut far);
     let notes = tern.places.scratch.join(QUEST).join("notes");
     fs::rename(&notes, notes.with_file_name("notes-before")).expect("renamed away");
-    fs::create_dir(&notes).expect("made again");
-    said_once_heard(&tern, &mut near, "before.md");
+    fs::create_dir_all(notes.join("kept")).expect("made again");
+    said_once_heard(&tern, &mut near, "before.md", None);
     put(
         &tern.places.scratch,
-        &format!("{QUEST}/notes/second.md"),
+        &format!("{QUEST}/notes/kept/second.md"),
         "second\n",
     );
-    let said = said_once_heard(&tern, &mut near, "after.md");
+    let second = notes.join("kept/second.md");
+    let said = said_once_heard(&tern, &mut near, "after.md", Some(&second));
     assert!(
-        said.contains("scratch/notes/second.md"),
+        said.contains("scratch/notes/kept/second.md"),
         "the link says what is written in the folder made again: {said:?}"
     );
 }
