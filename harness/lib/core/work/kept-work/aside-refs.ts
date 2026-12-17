@@ -74,9 +74,14 @@ const ASIDE = "refs/pi-aside/";
 const FIELD = "\x1f";
 const END = "\x1e";
 
-/** The line of a put-aside commit's record that names the hyphae. */
+/**
+ * The line of a put-aside commit's record that names the hyphae, in
+ * the word it was written by: a record made before the harness said
+ * hypha says quest, and one read by neither word would name nobody
+ * and go by its age alone.
+ */
 const CLAIMED =
-	/^A quest claimed it(?: \(([^)\n]*)\))?, and its work went aside because /m;
+	/^A (?:hypha|quest) claimed it(?: \(([^)\n]*)\))?, and its work went aside because /m;
 
 /** The moment a ref's name opens with, as putting aside writes it. */
 const STAMP = /^(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})Z-/;
