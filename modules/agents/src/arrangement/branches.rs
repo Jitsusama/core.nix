@@ -262,7 +262,7 @@ mod tests {
                 Branches::of(&Held::default()).under("QEST-1-KELP01"),
             ],
             [
-                Err("no quest record is of \"QEST-1-ABSENT\"".to_owned()),
+                Err("no hypha record is of \"QEST-1-ABSENT\"".to_owned()),
                 Err(
                     "\"QEST-1-WRACK1\" branches from \"QEST-1-ENDED1\", which no hypha \
                      record is of"

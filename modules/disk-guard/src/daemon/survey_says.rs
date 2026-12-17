@@ -502,11 +502,11 @@ mod tests {
         };
         assert_eq!(anew(&[]), None, "with nothing refused");
         let both = anew(&["/b", "/a"]).expect("two unsaid");
-        let named = "disk-guard: a quest lists \"/a\", \"/b\", no tree to clear by: an";
+        let named = "disk-guard: a hypha lists \"/a\", \"/b\", no tree to clear by: an";
         assert!(both.starts_with(named), "{both}");
         assert_eq!(anew(&["/a", "/b"]), None, "both said");
         let third = anew(&["/b", "/c"]).expect("one more, unsaid");
-        let alone = "disk-guard: a quest lists \"/c\", no tree to clear by: an entry";
+        let alone = "disk-guard: a hypha lists \"/c\", no tree to clear by: an entry";
         assert!(
             third.starts_with(alone),
             "said with those said before: {third}"

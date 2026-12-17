@@ -72,7 +72,7 @@ fn a_quest_unread_for_more_than_a_day_is_said_as_a_failure_above_the_owners() {
     let (ended, said, _) = machine.ended_at([false, true, false], words, Room::Cells(60));
     assert!(ended.is_ok(), "the account failed");
     let opens = format!(
-        "\u{1b}[31m\u{2715}\u{1b}[0m A quest has been unread since {since}, and\n  until it \
+        "\u{1b}[31m\u{2715}\u{1b}[0m A hypha has been unread since {since}, and\n  until it \
          reads"
     );
     let (line, owners) = (said.find(&opens), said.find("OWNER OF OTHER ROOTS"));

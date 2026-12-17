@@ -598,7 +598,7 @@ pub(crate) mod said {
         );
         let more = machine.root.join("more");
         let why = format!(
-            "A folder of this account's quests couldn't be listed, so no owner is said to \
+            "A folder of this account's hyphae couldn't be listed, so no owner is said to \
              have ended: \"{}\": ",
             more.display()
         );
@@ -733,7 +733,7 @@ pub(crate) mod said {
             }
             let said = account(&machine);
             let why = format!(
-                "This account's quests couldn't be read, so no owner is said to have ended \
+                "This account's hyphae couldn't be read, so no owner is said to have ended \
                  or not: {}: ",
                 machine.env.config.display()
             );
