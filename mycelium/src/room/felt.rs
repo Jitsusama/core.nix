@@ -258,4 +258,38 @@ mod tests {
             "a slice no session is started in, at its ceiling, crowds none of them"
         );
     }
+
+    #[test]
+    fn sessions_stalled_at_the_ceiling_their_account_is_held_to_put_a_machine_over_its_memory() {
+        assert_eq!(
+            past(&a_service(), &[crowded(ACCOUNT)]),
+            [Limit::Memory],
+            "sessions stalled together at a ceiling they share are a machine over its memory"
+        );
+    }
+
+    #[test]
+    fn the_most_a_group_may_use_is_its_ceiling_where_it_is_held_to_none_sooner() {
+        let agents = Group {
+            high: "max",
+            max: CEILING,
+            ..crowded(&format!("{MANAGER}/{}", slice()))
+        };
+        assert_eq!(
+            past(&a_service(), &[agents]),
+            [Limit::Memory],
+            "the slice the sessions are started in, stalled at the most it may use, is spent"
+        );
+    }
+
+    #[test]
+    fn a_node_begun_from_a_terminal_reads_the_slice_its_sessions_are_started_in() {
+        let agents = crowded(&format!("{MANAGER}/{}", slice()));
+        let node = format!("{MANAGER}/app.slice/terminal.scope");
+        assert_eq!(
+            past(&node, &[agents]),
+            [Limit::Memory],
+            "a node in the person's own slice starts its sessions in the agents' slice beside it"
+        );
+    }
 }
