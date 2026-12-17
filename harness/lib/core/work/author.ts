@@ -15,8 +15,14 @@
 
 // The leaf rather than the barrel, so a working layer that never draws anything
 // does not pull the TUI in behind one string helper.
+import { count, verb } from "../../ui/count.ts";
 import { displayPath } from "../../ui/path.ts";
-import { EXIT_ABORTED, type Exec, run } from "../exec/index.ts";
+import {
+	EXIT_ABORTED,
+	type Exec,
+	type ExecResult,
+	run,
+} from "../exec/index.ts";
 
 /** What a commit says. */
 export interface CommitMessage {
@@ -285,20 +291,128 @@ function shellWord(word: string): string {
 		: `'${word.replaceAll("'", "'\\''")}'`;
 }
 
+/** The named paths git has nothing to add for, by why. */
+interface NothingToAdd {
+	/** Its removal is in the index already, as a `git mv` or `git rm` left it. */
+	removed: string[];
+	/** In none of the working tree, the index and the head commit. */
+	nowhere: string[];
+}
+
+/**
+ * Which of the paths an add was handed git has nothing to add for, or
+ * nothing when git can't say of one of them.
+ *
+ * `git add` fails on every path it was handed when one of them matches
+ * nothing in the working tree or the index, and names the first alone.
+ * That is the old side of a rename and a file `git rm` took, whose
+ * removal the index already holds: five records in a day failed on a
+ * path so named, each with nothing wrong in the tree. So each path is
+ * asked of git apart, by what it holds rather than by the words of its
+ * failure, which change with its language. A removal is read with
+ * renames off, since the old side of a rename is otherwise no removal.
+ * An empty folder holds no file to list and is in the tree all the
+ * same, so a path is nowhere only once git refuses it alone as well.
+ */
+async function nothingToAdd(
+	git: (...args: string[]) => Promise<ExecResult>,
+	paths: readonly string[],
+): Promise<NothingToAdd | undefined> {
+	const found: NothingToAdd = { removed: [], nowhere: [] };
+	for (const path of paths) {
+		const held = await git("ls-files", "--cached", "--others", "--", path);
+		if (held.code !== 0) return undefined;
+		if (held.stdout.trim() !== "") continue;
+		const removal = await git(
+			"diff",
+			"--cached",
+			"--no-renames",
+			"--diff-filter=D",
+			"--name-only",
+			"--",
+			path,
+		);
+		if (removal.code !== 0) return undefined;
+		if (removal.stdout.trim() !== "") {
+			found.removed.push(path);
+			continue;
+		}
+		const alone = await git("add", "--dry-run", "--", path);
+		if (alone.code !== 0) found.nowhere.push(path);
+	}
+	return found;
+}
+
+/**
+ * What a record is told of paths named that are nowhere: which they
+ * are, that the `others` named with them were not staged, and a way on.
+ */
+function nowhereRefusal(
+	treePath: string,
+	nowhere: readonly string[],
+	others: number,
+): string {
+	const quoted = nowhere.map((path) => JSON.stringify(path));
+	const named =
+		quoted.length === 1
+			? quoted[0]
+			: `${quoted.slice(0, -1).join(", ")} and ${quoted.at(-1)}`;
+	const them = nowhere.length === 1 ? "it" : "them";
+	const rest =
+		others === 0
+			? ""
+			: `, and the ${count(others, "other path")} named ${verb(others, "was", "were")} not staged`;
+	return (
+		`Nothing was staged in ${displayPath(treePath)}: ${named} ` +
+		`${verb(nowhere.length, "is", "are")} in none of its working tree, its ` +
+		`index and its head commit, so git has no change of ${them} to ` +
+		`record${rest}. Name ${nowhere.length === 1 ? "it" : "each"} as ` +
+		"`git status --short` spells it there, or leave " +
+		`${them} out, and record again.`
+	);
+}
+
 /** Write to a tree with plain git. */
 export function createGitAuthor(deps: { exec: Exec }): WorkAuthor {
 	return {
 		async stage(treePath, paths) {
-			// A bare `git add` stages nothing and reports success, so
-			// everything has to be asked for by name.
-			const args =
-				paths && paths.length > 0 ? ["add", "--", ...paths] : ["add", "--all"];
-			await run(
-				deps.exec,
-				"git",
-				["-C", treePath, ...args],
-				`Staging work in ${displayPath(treePath)}`,
-			);
+			const what = `Staging work in ${displayPath(treePath)}`;
+			const git = (...args: string[]) =>
+				deps.exec("git", ["-C", treePath, ...args]);
+			if (!paths || paths.length === 0) {
+				// A bare `git add` stages nothing and reports success, so
+				// everything has to be asked for by name.
+				await run(deps.exec, "git", ["-C", treePath, "add", "--all"], what);
+				return;
+			}
+			const added = await git("add", "--", ...paths);
+			if (added.code === 0) return;
+			const gone = await nothingToAdd(git, paths);
+			if (gone !== undefined && gone.nowhere.length > 0) {
+				throw new Error(
+					nowhereRefusal(
+						treePath,
+						gone.nowhere,
+						paths.length - gone.nowhere.length,
+					),
+				);
+			}
+			if (gone !== undefined && gone.removed.length > 0) {
+				// A commit takes the whole index, so a removal it holds is
+				// recorded with no add of its own; only the rest is staged.
+				const rest = paths.filter((path) => !gone.removed.includes(path));
+				if (rest.length === 0) return;
+				await run(
+					deps.exec,
+					"git",
+					["-C", treePath, "add", "--", ...rest],
+					what,
+				);
+				return;
+			}
+			// It failed on something else, or git couldn't say on what: the
+			// failure is told in git's words, as `run` tells one.
+			await run(async () => added, "git", [], what);
 		},
 
 		async commit(treePath, message) {

@@ -247,4 +247,23 @@ describe("recording through the work tool", () => {
 		expect(answer.details?.recorded).toBe(1);
 		expect(answer.content[0]?.text).toContain("Recorded 1 path in");
 	});
+
+	// The old side of a rename is in neither the tree nor the index, and
+	// git's add of it failed the whole record, five times in one day.
+	it("records a rename whose old path is named beside its new", async () => {
+		await git(repo, "mv", "README.md", "GUIDE.md");
+
+		const answer = await workTool()({
+			action: "record",
+			tree: repo,
+			subject: "docs(guide): name the note a guide",
+			paths: ["README.md", "GUIDE.md"],
+		});
+
+		expect(answer.content[0]?.text).toContain("Recorded 1 path in");
+		expect(
+			await git(repo, "show", "--name-status", "--no-renames", "--format="),
+		).toBe("A\tGUIDE.md\nD\tREADME.md");
+		expect(await git(repo, "status", "--porcelain")).toBe("");
+	});
 });
