@@ -7,7 +7,7 @@
 //! so a line main lowered beside a head's own moves the id with no
 //! conflict, though the landing changed no line of the head's own.
 //! Where the list's id moves it is read again with no lines around
-//! the change, as any file of the folder is: the same then, each
+//! the change, as its Rust and its prose are: the same then, each
 //! line the head changes stands over the merge as at the head, and
 //! it keeps its road. Lowering a line takes it out and lays it
 //! again, and all a line holds of another is to stand after the one
