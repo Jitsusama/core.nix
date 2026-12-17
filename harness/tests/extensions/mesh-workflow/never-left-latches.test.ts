@@ -197,6 +197,7 @@ const ORDER = {
 	to: "skiff",
 	why: "its build needs more cores",
 	by: "A727363D",
+	itself: true as const,
 };
 
 describe("a session an ordered carry carried, whose close failed", () => {

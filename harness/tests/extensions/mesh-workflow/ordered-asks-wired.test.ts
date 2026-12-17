@@ -28,7 +28,7 @@ afterEach(() => viewedGone(QUEST));
 // Given 30 s, so one that hangs says so soon: a session first looks at
 // its inbox three seconds after it starts, as it does for a person.
 describe("an ordered carry of a session that waits on its person", () => {
-	it("is refused for the row a guard laid, whoever ordered it", async () => {
+	it("is refused for the row a guard laid, though the session asked it of itself", async () => {
 		const one = await seated(QUEST);
 		one.emit(SESSION_WANTS, {
 			kind: "approval",
@@ -42,12 +42,12 @@ describe("an ordered carry of a session that waits on its person", () => {
 			},
 		});
 
-		// An orchestrator's, which no window holds.
+		// Its own asking, which no window holds.
 		one.steered({
 			act: "ordered-carry",
 			why: "its hypha moves",
-			by: "Z9Y8X7",
-			from: "Z9Y8X7",
+			by: "7M6JKG",
+			from: "7M6JKG",
 		});
 
 		await until(
@@ -71,8 +71,8 @@ describe("an ordered carry of a session that waits on its person", () => {
 		one.steered({
 			act: "ordered-carry",
 			why: "its hypha moves",
-			by: "Z9Y8X7",
-			from: "Z9Y8X7",
+			by: "7M6JKG",
+			from: "7M6JKG",
 		});
 
 		// Its screen is told of a refusal before the refusal is written,

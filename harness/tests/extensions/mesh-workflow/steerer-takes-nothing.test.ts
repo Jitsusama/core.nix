@@ -223,8 +223,8 @@ const ORDERED = {
 	act: "ordered-carry",
 	to: "skiff",
 	why: "its build needs more cores",
-	by: "Z9Y8X7",
-	from: "Z9Y8X7",
+	by: ADDRESS,
+	from: ADDRESS,
 };
 
 /** An ordered carry whose close fails, leaving the session open, and what it did. */
@@ -301,7 +301,12 @@ describe("a carry steered in to a session whose last carry never left", () => {
 			},
 			carry: () => undefined,
 		});
-		await first.ordering.order({ to: "skiff", why: "x", by: "Z9Y8X7" });
+		await first.ordering.order({
+			to: "skiff",
+			why: "x",
+			by: "A1B2C3",
+			itself: true,
+		});
 		let looks = 0;
 		turnAway(SESSION, LINE, {
 			until: () => {
@@ -332,7 +337,12 @@ describe("a carry steered in to a session whose last carry never left", () => {
 			},
 			carry: () => undefined,
 		});
-		await first.ordering.order({ to: "skiff", why: "x", by: "Z9Y8X7" });
+		await first.ordering.order({
+			to: "skiff",
+			why: "x",
+			by: "A1B2C3",
+			itself: true,
+		});
 		turnAway(SESSION, LINE, { until: () => false });
 
 		await steeredWith(one, ORDERED);
@@ -378,17 +388,17 @@ describe("a carry steered in through the inbox of the address it names", () => {
 	it("reaches the session as the carry it asked of itself", async () => {
 		const { one, taken } = taking();
 
-		await steeredWith(one, { ...ORDERED, by: ADDRESS, from: ADDRESS });
+		await steeredWith(one, ORDERED);
 
 		expect(taken).toEqual([
 			expect.objectContaining({ to: "skiff", by: ADDRESS, itself: true }),
 		]);
 	});
 
-	it("reaches it as an order where it names another address", async () => {
+	it("reaches it unmarked, to be turned down, where it names another address", async () => {
 		const { one, taken } = taking();
 
-		await steeredWith(one, ORDERED);
+		await steeredWith(one, { ...ORDERED, by: "Z9Y8X7", from: "Z9Y8X7" });
 
 		expect(taken).toEqual([
 			expect.objectContaining({ to: "skiff", by: "Z9Y8X7" }),
