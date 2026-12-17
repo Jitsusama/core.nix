@@ -48,7 +48,7 @@ pub use keeper::{NotKnown, kept, known};
 use kept_sealed::kept_sealed;
 pub(crate) use kept_sealed::{UNANSWERED, text_sealed};
 pub use kind::Kind;
-pub use launchers::launcher_beside;
+pub use launchers::{launcher_beside, launcher_stranger};
 use leaves_by::unit_or_none;
 pub use lends::Lends;
 pub(crate) use seal::{sealed, trusted};
@@ -815,7 +815,7 @@ pub struct NeedsIn {
 
 /// What a fence lets a session reach: each by the name the machine's
 /// configuration gives it.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Doors {
     /// The machines it may build on.
     pub builders: BTreeSet<String>,
@@ -837,6 +837,12 @@ pub struct Doors {
     /// unfit ones.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub runs_beside: Option<Vec<String>>,
+    /// The words a stranger's run is put after to run in this fence
+    /// there, held to all `runs` is and read of the strict fence
+    /// alone; none where the machine runs no stranger's code
+    /// (`launcher_stranger`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub runs_stranger: Option<Vec<String>>,
     /// The doors another machine, by its name, may open beyond these for
     /// a session in this fence carried from here, or run or started there
     /// by an agent here, each allowed by the person; none where every door
@@ -2685,11 +2691,7 @@ mod tests {
         let strict = Doors {
             builders: BTreeSet::from(["remote".to_owned()]),
             forges: BTreeSet::new(),
-            secrets: BTreeSet::new(),
-            runs: Vec::new(),
-            runs_beside: None,
-            accepts: BTreeMap::new(),
-            holds_no_agent: false,
+            ..Doors::default()
         };
         assert_eq!(
             read(&file).and_then(|declared| declared.fence),

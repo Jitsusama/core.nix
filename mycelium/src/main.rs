@@ -8664,6 +8664,11 @@ fn run_where_taken(
 /// for the realm it is held in, `below` ([`run_below`]); any other asks
 /// `socket`, a refusal there said as [`taken::run_refused`] reads it.
 fn run_there(socket: &Path, below: Option<&Path>, asked: Running) -> io::Result<ExitCode> {
+    if let Some(why) = running::unasked_a_strangers(socket, below, &asked)? {
+        tell!("mycelium: {why}");
+        return Ok(ExitCode::from(DIDNT_RUN));
+    }
+    let stranger = asked.stranger;
     if let Some(at) = asked.commit.clone() {
         return running::run_at_commit(socket, below, asked, &at);
     }
@@ -8674,17 +8679,23 @@ fn run_there(socket: &Path, below: Option<&Path>, asked: Running) -> io::Result<
             tell!("mycelium: {}", mycelium::run::fed::not_by_a_worker_socket());
             return Ok(ExitCode::from(DIDNT_RUN));
         }
-        let ask = serde_json::json!({"on": machine, "command": asked.command});
+        let ask = running::below(&machine, &asked.command, stranger);
         return run_below(worker, &ask, ("mycelium", "took a run"));
     }
     let folder = said_within_home(asked.folder)?;
     let command = asked.command;
     if asked.input {
-        return running::run_fed(socket, asked.work.into(), folder, command);
+        return running::run_fed(socket, asked.work.into(), folder, (command, stranger));
     }
     let ask = |work: &Work| {
         let run = mycelium::run::asked(work.clone(), folder.clone(), command.clone());
-        run_once(socket, &run)
+        run_once(
+            socket,
+            &Run {
+                stranger: stranger.into(),
+                ..run
+            },
+        )
     };
     let code = run_where_taken(asked.work.into(), ask, taken::tells_run)?;
     Ok(ExitCode::from(code))

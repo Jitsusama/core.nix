@@ -2942,6 +2942,28 @@ it as a run's with `"commit": {"repository", "id"}`, its command
 the one beside the commit, and the log line says `ADDRESS in HOLD
 asks a run at a commit on MACHINE`, then as a run's.
 
+Beside its command the ask may say the code it runs is a
+stranger's, `{"Run": {"on", "command", "stranger": true}}`: the
+session's own mark that the code is not the person's own ([The
+Socket](../the-socket.md#the-socket), `--stranger`). `mycelium run
+--stranger` writes it where it would ask any run of this socket,
+above, and any other run writes no such key. A node from before the
+word refuses the whole ask as one it doesn't read, as it does a
+`"commit"`, and runs nothing. The mark goes beside a commit as it
+goes beside a command alone, and one beside an act is refused as
+``MACHINE takes no act as a stranger's run, since an act runs only
+words MACHINE declares: ask the act alone, as `mycelium act NAME
+--on MACHINE` ``, naming the machine `on`, with nothing asked of it.
+The node asks such a run only of a machine it keeps as saying
+`runs_stranger` of its strict fence: the machine `on` where a link
+here reaches it, or the machine that made this one where the run
+goes through it, whose own node then holds the machine `on` to the
+same. Any other is refused in the line the node's own socket
+refuses it by, with nothing asked. The record of runs keeps it with
+`"stranger": true`, and the log line of one that names no commit
+says `ADDRESS in HOLD asks a stranger's run on MACHINE`, then as a
+run's.
+
 A connection may open with `{"CarryOwn": {"quest", "to", "why"}}`, a
 carry a worker machine's session asks of itself ([A Session Carrying
 Itself](../carrying-a-quest.md#a-session-carrying-itself)), to a worker

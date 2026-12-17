@@ -6,6 +6,7 @@
 use std::path::Path;
 
 use super::{Doors, Kind, STORE, Unrunnable, kept_sealed, takes_fault_kept, unrunnable};
+use crate::run::stranger::ITS_WORDS;
 
 /// The words a command a room beside asked is put after to run in the
 /// `kind` fence here: its `runs_beside` where `file` declares any,
@@ -35,6 +36,41 @@ pub fn launcher_beside(file: &Path, kind: Kind, declarers: &[u32]) -> Result<Vec
     })
 }
 
+/// The words a stranger's run is put after to run in the strict
+/// fence here ([`crate::run::stranger`]): its `runs_stranger` where
+/// `file` declares any, read and held as [`super::launcher`] holds
+/// `runs`, and none where it declares none, since a machine that
+/// says no words for a stranger's code runs none of it: never `runs`
+/// in their place, which run a command with the person's own grants.
+///
+/// # Errors
+///
+/// As [`super::launcher`], of a file that can't be read as of the
+/// words it reads, ending on which words those were
+/// ([`ITS_WORDS`]) where they were these.
+pub fn launcher_stranger(file: &Path, declarers: &[u32]) -> Result<Option<Vec<String>>, String> {
+    // Whether the fence was read, and whether it says these words.
+    let mut said = None;
+    let words = launcher_of(file, Kind::Strict, declarers, |doors| {
+        said = Some(doors.runs_stranger.is_some());
+        doors.runs_stranger.unwrap_or_default()
+    });
+    match (words, said) {
+        (Ok(words), _) => Ok(Some(words)),
+        (Err(why), Some(true)) => Err(format!("{why}{ITS_WORDS}")),
+        (Err(_), Some(false)) => Ok(None),
+        // No strict fence is declared, which declares no such words.
+        (Err(why), None) if why == declares_none(Kind::Strict) => Ok(None),
+        // Nothing could be read, so what it declares isn't known.
+        (Err(why), None) => Err(why),
+    }
+}
+
+/// What refuses a run where the `kind` fence declares no words.
+fn declares_none(kind: Kind) -> String {
+    format!("this machine declares no way to run a command as its {kind} sessions run")
+}
+
 /// The words `of` picks of what the `kind` fence declares in `file`,
 /// held as [`super::launcher`] says.
 pub(super) fn launcher_of(
@@ -59,10 +95,8 @@ pub(super) fn launcher_of(
             file.display()
         )
     })?;
-    let declares_none =
-        || format!("this machine declares no way to run a command as its {kind} sessions run");
     let (Some(program), Some(led)) = (runs.first(), led) else {
-        return Err(declares_none());
+        return Err(declares_none(kind));
     };
     let found = led
         .map_err(|error| format!("its {kind} sessions' launcher {program} isn't there: {error}"))?;
@@ -87,7 +121,7 @@ pub(super) fn launcher_of(
         // Words that run nothing never pass, though the guard above
         // already refuses them, since an empty launcher runs a command
         // unfenced.
-        Some(Unrunnable::Nothing) => Err(declares_none()),
+        Some(Unrunnable::Nothing) => Err(declares_none(kind)),
         None => Ok(runs),
     }
 }

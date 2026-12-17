@@ -13410,18 +13410,7 @@ impl<S: Store> Shared<S> {
     /// files read, or one sysctl on a Mac, quick enough to answer in place.
     fn measure(&self) -> facts::Machine {
         let mut here = facts::measure_in(&self.machine, &self.realm, &self.sources());
-        // A fence's `runs` is said only where this machine's launcher takes
-        // it, so a machine judging this one by its words judges it as a run
-        // here is judged, sealing and the store among them.
-        let fences = here
-            .declared
-            .as_mut()
-            .and_then(|declared| declared.fence.as_mut());
-        for (kind, doors) in fences.into_iter().flatten() {
-            if crate::declared::launcher(&self.declared, *kind, &self.runs.declarers).is_err() {
-                doors.runs.clear();
-            }
-        }
+        self.says_its_launchers(&mut here);
         self.saturation.say(here.room.as_mut());
         here.health.clone_from(&self.health.borrow());
         here.kit = self.given_kit().and_then(start::Kit::said);
@@ -23598,7 +23587,8 @@ impl<S: Store> Shared<S> {
             if let Some(other) = strays.filter(|_| bounds) {
                 return Err(begins_nowhere(&from, Some(other)));
             }
-            let launcher = self.launcher(by, ground.as_ref(), &from, bounds, &mut started)?;
+            let kinds = (bounds, asked.stranger.is_strangers());
+            let launcher = self.launcher(by, ground.as_ref(), &from, kinds, &mut started)?;
             let shell = shell_for(asked.asked_by, &home);
             let unset = shell.unsets();
             let words = (asked.command, input.is_some());
@@ -31648,9 +31638,7 @@ esac
                 "/nix/store/0000-fence/bin/fence".to_owned(),
                 "--".to_owned(),
             ],
-            runs_beside: None,
-            accepts: BTreeMap::new(),
-            holds_no_agent: false,
+            ..Default::default()
         };
         facts::Machine {
             declared: Some(crate::declared::Declared {

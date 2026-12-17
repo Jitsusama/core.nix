@@ -1,6 +1,68 @@
-//! A stranger's run: a command whose code is not the person's own.
+//! A stranger's run: a command whose code is not the person's own,
+//! as a change another person wrote is. A run says it is one
+//! ([`crate::wire::Run::stranger`]), and a run at a commit of a
+//! repository others push to is one by its machine's own word
+//! ([`crate::repositories::Repository::others_push`]). Whoever asks
+//! it, it is fenced strictly and goes through the words its
+//! machine's strict fence declares for one, `runs_stranger`
+//! ([`crate::declared::launcher_stranger`]), which run it with
+//! nothing of the person's in reach; a machine that declares none
+//! refuses it.
+//!
+//! A node from before the word reads past it on a run and would run
+//! the command as the person's own. So the word is read on the
+//! sending side: a run said a stranger's is handed on, and asked of
+//! a node at all, only where the machine it goes to says the words
+//! for one ([`says`]), which a node from before the word never says.
 
+use serde::{Deserialize, Serialize};
+
+use crate::declared::Kind;
 use crate::facts::Machine;
+use crate::placement::Need;
+
+/// Whose code a run runs, as it says on the wire: `true` where it
+/// is a stranger's, and no word where it is the person's own, as
+/// every run was before the word.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(from = "bool", into = "bool")]
+pub enum Whose {
+    /// The person's own.
+    #[default]
+    Own,
+    /// Not the person's own.
+    Strangers,
+}
+
+impl Whose {
+    /// Whether it is the person's own, so nothing is said of it.
+    #[must_use]
+    pub fn is_own(&self) -> bool {
+        *self == Self::Own
+    }
+
+    /// Whether it is a stranger's.
+    #[must_use]
+    pub fn is_strangers(self) -> bool {
+        self == Self::Strangers
+    }
+}
+
+impl From<bool> for Whose {
+    fn from(strangers: bool) -> Self {
+        if strangers {
+            Self::Strangers
+        } else {
+            Self::Own
+        }
+    }
+}
+
+impl From<Whose> for bool {
+    fn from(whose: Whose) -> Self {
+        whose.is_strangers()
+    }
+}
 
 /// What follows a launcher's refusal of the words a machine declares
 /// for a stranger's run, so its reader knows which words were read.
@@ -10,30 +72,79 @@ pub const ITS_WORDS: &str =
 /// What `machine` refuses a stranger's run with where its strict
 /// fence declares no words for one.
 #[must_use]
-pub fn declares_none(_machine: &str) -> String {
-    todo!()
+pub fn declares_none(machine: &str) -> String {
+    format!(
+        "{machine} runs no stranger's code: its strict fence declares no `runs_stranger`, \
+         so nothing ran; ask it on a machine that declares one, and say the lack here as \
+         a finding"
+    )
 }
 
 /// What refuses a stranger's run that would be handed on to
 /// `machine`, which says no words for one.
 #[must_use]
-pub fn says_none(_machine: &str) -> String {
-    todo!()
+pub fn says_none(machine: &str) -> String {
+    format!(
+        "{machine} says no `runs_stranger`, as a node from before the word or one that \
+         declares none does, so this stranger's run went nowhere; ask it on a machine \
+         that says one, and say the lack there as a finding"
+    )
 }
 
 /// What refuses an act of `machine` that its ask says is a
 /// stranger's run.
 #[must_use]
-pub fn no_act(_machine: &str) -> String {
-    todo!()
+pub fn no_act(machine: &str) -> String {
+    format!(
+        "{machine} takes no act as a stranger's run, since an act runs only words \
+         {machine} declares: ask the act alone, as `mycelium act NAME --on {machine}`"
+    )
+}
+
+/// Whether `machine` says the words a stranger's run goes through
+/// in its strict fence, as only a node that reads them says.
+#[must_use]
+pub fn says(machine: &Machine) -> bool {
+    let fences = machine
+        .declared
+        .as_ref()
+        .and_then(|said| said.fence.as_ref());
+    fences
+        .and_then(|fences| fences.get(&Kind::Strict))
+        .is_some_and(|strict| strict.runs_stranger.is_some())
+}
+
+/// The machine `needs` name, where they name one.
+#[must_use]
+pub fn named(needs: &[Need]) -> Option<&str> {
+    needs.iter().find_map(|need| match need {
+        Need::Machine(named) => Some(named.as_str()),
+        _ => None,
+    })
+}
+
+/// Why a stranger's run isn't handed on to `machine`, where it
+/// isn't: `machines` as this node keeps them say no words for one
+/// of it.
+#[must_use]
+pub fn unsaid(machines: &[Machine], machine: &str) -> Option<String> {
+    let says = machines.iter().any(|one| one.name == machine && says(one));
+    (!says).then(|| says_none(machine))
 }
 
 /// Why a command asks its node no stranger's run, where it asks
 /// none: `named` the one machine it names, of `machines` as its
 /// node lists them.
 #[must_use]
-pub fn unasked(_machines: &[Machine], _named: Option<&str>) -> Option<String> {
-    todo!()
+pub fn unasked(machines: &[Machine], named: Option<&str>) -> Option<String> {
+    match named {
+        Some(named) => unsaid(machines, named),
+        None if machines.iter().any(says) => None,
+        // Its node's own machine is listed first.
+        None => Some(says_none(
+            machines.first().map_or("this machine", |one| &one.name),
+        )),
+    }
 }
 
 #[cfg(test)]

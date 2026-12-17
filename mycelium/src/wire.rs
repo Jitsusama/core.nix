@@ -1585,6 +1585,12 @@ pub struct Run {
     /// [`Self::act`], and runs nothing with no commit laid.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub commit: Option<Box<crate::run::at_commit::Commit>>,
+    /// Whether the code it runs is not the person's own
+    /// ([`crate::run::stranger`]). Written only where it is, and a
+    /// node from before the word reads past it, so it is asked only
+    /// of a machine that says the words such a run goes through.
+    #[serde(default, skip_serializing_if = "crate::run::stranger::Whose::is_own")]
+    pub stranger: crate::run::stranger::Whose,
 }
 
 /// Reads who asked ([`AskedBy`]), or nobody where it is said as JSON

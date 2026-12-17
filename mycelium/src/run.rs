@@ -428,6 +428,7 @@ pub fn asked(work: Work, folder: Option<PathBuf>, command: Vec<String>) -> Run {
         fed: None,
         asked_on: None,
         commit: None,
+        stranger: stranger::Whose::Own,
     }
 }
 
