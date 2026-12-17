@@ -25,3 +25,6 @@ The tests of what is sensed through the worker socket, past those in
   open, a field past the seven or a keeper no process is is refused
   with nothing written; and a source said past twelve times within a
   minute is refused by the bound.
+- `stops.rs`: what a node that stops leaves at rest. Said into
+  twice, one saying straight after the other, its tray rests as the
+  second left it.

@@ -133,30 +133,30 @@ pub(in crate::link) fn its_own_way_alone(
             (Some(_), None) => return Ok(()),
             (None, _) => format!(
                 "{shown} said hello over a link let in by a key whose line says its machine \
-                 keeps copies of the quests shared with it, and that key is pinned to no \
+                 keeps copies of the hyphae shared with it, and that key is pinned to no \
                  name, so it lets in none: this node is told that {told} is the machine \
-                 that keeps copies of the quests shared with this machine, so the link is \
+                 that keeps copies of the hyphae shared with this machine, so the link is \
                  refused, and nothing is kept or moved under that name"
             ),
             (Some(_), Some(far)) => format!(
                 "{shown} said hello over a link let in by a key whose line says its machine \
-                 keeps copies of the quests shared with it, and that key is pinned to {far}, \
+                 keeps copies of the hyphae shared with it, and that key is pinned to {far}, \
                  which lets in no other name: this node is told that {told} is the machine \
-                 that keeps copies of the quests shared with this machine, so the link is \
+                 that keeps copies of the hyphae shared with this machine, so the link is \
                  refused, and nothing is kept or moved under that name"
             ),
         },
         (_, Some(told)) if by_its_key => format!(
             "{shown} said hello over a link let in by a key whose line says its machine \
-             keeps copies of the quests shared with it, and this node is told that the \
-             machine that keeps copies of the quests shared with this machine says {told}, \
+             keeps copies of the hyphae shared with it, and this node is told that the \
+             machine that keeps copies of the hyphae shared with this machine says {told}, \
              letter for letter: the link is refused, and nothing is kept or moved under \
              either name"
         ),
         (_, Some(told)) if told.eq_ignore_ascii_case(said) => format!(
             "{shown} said hello over a way that is not a link let in by a key whose line \
              says its machine keeps copies, and this node is told that {told} is the \
-             machine that keeps copies of the quests shared with this machine, which \
+             machine that keeps copies of the hyphae shared with this machine, which \
              dials this node and is let in by such a key alone: the link is refused, \
              and nothing is kept or moved under that name"
         ),
@@ -214,14 +214,14 @@ pub(in crate::link) fn record_left_taken_away(store: &impl Store, name: &str) {
         Ok(false) => {}
         Ok(true) => said!(
             "the record an earlier link left of {name} is taken away: {name} is let in as \
-             the machine that keeps copies of the quests shared with this machine, by a \
+             the machine that keeps copies of the hyphae shared with this machine, by a \
              key whose line says so, and no record is kept of that machine, so no work is \
              placed on it and no session is carried to it"
         ),
         Err(error) => said!(
             "the record an earlier link left of {name} can't be taken away ({error}), so \
              it reads as that link left it, though {name} is let in as the machine that \
-             keeps copies of the quests shared with this machine"
+             keeps copies of the hyphae shared with this machine"
         ),
     }
 }
@@ -271,11 +271,11 @@ pub(in crate::link) fn sessions_left_let_go(store: &impl Store, name: &str, side
 /// ([`dials_in_as`]).
 pub(in crate::link) fn kept_out_said(name: &str) -> String {
     format!(
-        "{name} is linked as the machine this node is told keeps copies of the quests \
+        "{name} is linked as the machine this node is told keeps copies of the hyphae \
          shared with this machine, let in by a key whose line says so: no record of it \
          is kept, so no work is placed on it and no session is carried to it, and \
          nothing crosses its link but each end's hello, what each says of its machine, \
-         a quest's open view asked of it and its answer"
+         a hypha's open view asked of it and its answer"
     )
 }
 
@@ -295,7 +295,7 @@ pub(in crate::link) fn made_nobody(other: Hello, record: Record) -> Hello {
     }
     said!(
         "{} says its way in releases this machine, over the link that lets it in as the \
-         machine this node is told keeps copies of the quests shared with this machine: \
+         machine this node is told keeps copies of the hyphae shared with this machine: \
          that word is taken as unsaid, so it made nobody here and is told of no handover",
         other.machine
     );
@@ -315,8 +315,8 @@ pub(in crate::link) fn made_nobody(other: Hello, record: Record) -> Hello {
 /// this refusal.
 pub(super) fn asked_its_view_alone(other: &str, asked_none: &str) -> String {
     format!(
-        "{other} is the machine this node is told keeps copies of the quests shared with \
-         this machine, and is asked a quest's open view and nothing else: its link \
+        "{other} is the machine this node is told keeps copies of the hyphae shared with \
+         this machine, and is asked a hypha's open view and nothing else: its link \
          carries each end's hello, what each says of its machine, that ask and its \
          answer, and no more, {asked_none}"
     )
@@ -360,8 +360,8 @@ pub(in crate::link) fn refusal_said(other: &str, why: &str) -> String {
     }
     let cut = if whole { "" } else { ", cut short here" };
     format!(
-        "{other} refused a quest's open view asked of it, in its own words{cut} ({said}): \
-         it is the machine this node is told keeps copies of the quests shared with this \
+        "{other} refused a hypha's open view asked of it, in its own words{cut} ({said}): \
+         it is the machine this node is told keeps copies of the hyphae shared with this \
          machine, and what it answers is said on as its words and no more"
     )
 }
@@ -372,8 +372,8 @@ pub(in crate::link) fn refusal_said(other: &str, why: &str) -> String {
 /// go.
 pub(super) fn no_view_answered(other: &str) -> String {
     format!(
-        "{other} answered a quest's open view asked of it as no quest is answered, which \
-         is let go: it is the machine this node is told keeps copies of the quests \
+        "{other} answered a hypha's open view asked of it as no hypha is answered, which \
+         is let go: it is the machine this node is told keeps copies of the hyphae \
          shared with this machine, and nothing it says is taken but its hello, what it \
          says of its machine and its answer to such an ask"
     )
@@ -409,7 +409,7 @@ impl Side {
         match self {
             Self::Dialled => "the machine that keeps copies of the quests this machine shares",
             Self::DialledIn => {
-                "the machine this node is told keeps copies of the quests shared with this \
+                "the machine this node is told keeps copies of the hyphae shared with this \
                  machine"
             }
         }
@@ -420,7 +420,7 @@ impl Side {
         match self {
             Self::Dialled => "its hello, what it says of its machine and what it says of a quest",
             Self::DialledIn => {
-                "its hello, what it says of its machine and its answer to a quest's open \
+                "its hello, what it says of its machine and its answer to a hypha's open \
                  view this end asked of it"
             }
         }
@@ -463,6 +463,7 @@ pub(in crate::link) const fn crosses(frame: &Frame, side: Side, way: Way) -> boo
         | Frame::Away { .. }
         | Frame::Back { .. }
         | Frame::Bidding { .. }
+        | Frame::Arrangement { .. }
         | Frame::Start { .. }
         | Frame::Steer { .. }
         | Frame::Update { .. }
@@ -492,6 +493,7 @@ pub(in crate::link) const fn crosses(frame: &Frame, side: Side, way: Way) -> boo
         | Frame::Lent { .. }
         | Frame::Unlend { .. }
         | Frame::Senses(_)
+        | Frame::Chemosense { .. }
         | Frame::HandedOver
         | Frame::Carries { .. }
         | Frame::Hands(_)

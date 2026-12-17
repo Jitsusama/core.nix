@@ -1,11 +1,14 @@
 //! Who asked a start, as the node that counted it says it to the
 //! machine it relays the start to and keeps it on the start's line,
+//! with whether that node kept a carry the start is the arrival of,
 //! and how those words are read.
 
 use serde::{Deserialize, Serialize};
 
 use super::typed::SaidTyped;
-use super::{Keys, Maker, OrNone, Typed, is_a_hash, once, text};
+use super::typed::is_a_hash;
+use super::words::Word;
+use super::{Keys, Maker, OrNone, Typed, once, text};
 
 /// Who asked a [`super::Start`], as the node that counted it at its
 /// own socket read its asker there: `{"by": "person" | {"cell":
@@ -219,7 +222,7 @@ impl Keys for AskedSaid {
         key: &str,
         said: &mut A,
     ) -> Result<(), A::Error> {
-        let value = |said: &mut A| said.next_value::<serde_json::Value>();
+        let value = |said: &mut A| said.next_value().map(|Word(word)| word);
         match key {
             "by" => self.by.push(said.next_value::<SaidBy>()?.0),
             "at" => self.at.push(value(said)?.as_i64()),
@@ -307,5 +310,48 @@ impl From<bool> for Behind {
 impl From<Behind> for bool {
     fn from(behind: Behind) -> Self {
         !behind.nobody()
+    }
+}
+
+/// What a [`super::Start`] says of the carry it is the arrival of
+/// (`arrival_kept`), the word of the node that relays it and never
+/// its asker's: on the wire `true` where that node kept the carry,
+/// and left out where it says nothing. A word of any shape but a
+/// boolean is no start at all.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(from = "bool", into = "bool")]
+pub enum ArrivalKept {
+    /// Nothing is said, so no node is known to have kept a carry
+    /// the start is the arrival of.
+    #[default]
+    Unsaid,
+    /// The node relaying the start kept the carry.
+    Kept,
+}
+
+impl ArrivalKept {
+    /// Whether it says the relaying node kept the carry.
+    #[must_use]
+    pub fn said(self) -> bool {
+        self == Self::Kept
+    }
+
+    /// Whether it says nothing, so is left off the wire and off the
+    /// line a node keeps of the start.
+    #[must_use]
+    pub fn unsaid(&self) -> bool {
+        !self.said()
+    }
+}
+
+impl From<bool> for ArrivalKept {
+    fn from(kept: bool) -> Self {
+        if kept { Self::Kept } else { Self::Unsaid }
+    }
+}
+
+impl From<ArrivalKept> for bool {
+    fn from(word: ArrivalKept) -> Self {
+        word.said()
     }
 }

@@ -170,6 +170,50 @@ describe("a landing said on the bus", () => {
 		});
 		expect(heard[1]).not.toHaveProperty("url");
 	});
+
+	// A line that only says there is nothing to read is one more to
+	// read (WCJQSG, 16 December), so the one word that says so is kept
+	// as no line at all.
+	it("keeps no line for the person where theirs is the one word nothing", () => {
+		const events = bus();
+		const heard: Landing[] = [];
+		onLanded(events, (one) => heard.push(one));
+
+		sayLanded(
+			events,
+			{ ref: "core.nix#2140", what: "x", person: " Nothing. " },
+			noon,
+		);
+		sayLanded(
+			events,
+			{ ref: "core.nix#2141", what: "x", person: "Nothing rings twice." },
+			noon,
+		);
+
+		expect(heard[0]).not.toHaveProperty("person");
+		expect(heard[1]).toMatchObject({ person: "Nothing rings twice." });
+	});
+
+	// With no line kept, a note to the repository's network said no
+	// "For the person:" at all, and what counts merges that gave the
+	// person nothing read each as one nobody had spoken for (B619F2B9,
+	// 16 December). So the landing keeps that its merge said the word.
+	it("marks a landing whose merge said the one word nothing", () => {
+		const said = { ref: "core.nix#2142", what: "x" };
+
+		const nothing = sayLanded(bus(), { ...said, person: "nothing" }, noon);
+		const unsaid = sayLanded(bus(), said, noon);
+		const line = sayLanded(bus(), { ...said, person: "Try it" }, noon);
+
+		expect(nothing).toMatchObject({ nothingForPerson: true });
+		expect(isLanding(nothing), "marked, it is still a landing").toBe(true);
+		expect(unsaid).not.toHaveProperty("nothingForPerson");
+		expect(line).not.toHaveProperty("nothingForPerson");
+		expect(
+			isLanding({ ...nothing, nothingForPerson: "nothing" }),
+			"the word in the mark's place",
+		).toBe(false);
+	});
 });
 
 describe("the landings standing", () => {
@@ -230,7 +274,7 @@ describe("a message naming a landing", () => {
 describe("an approval said as a landing", () => {
 	/** An approval of a colleague's change, as the review tools say one. */
 	const approval = {
-		change: "https://github.com/Harbour/world/pull/3101",
+		change: "https://github.com/Harbour/wharf/pull/3101",
 		author: "morgan",
 		review: "77",
 		on: "keep on approving it",
@@ -319,7 +363,7 @@ describe("a session's posts on a change said as a landing", () => {
 	/** A review posted on a colleague's change, as the review tools say one. */
 	const posted = {
 		kind: "review",
-		change: "https://github.com/Harbour/world/pull/3101",
+		change: "https://github.com/Harbour/wharf/pull/3101",
 		author: "morgan",
 		verdict: "comment",
 		on: "start",

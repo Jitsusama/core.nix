@@ -35,11 +35,12 @@
  * A node that bounds its record sets the older part aside under the
  * same name with `.1` after: that is read first, the same way.
  *
- * A run refused at another machine's own socket, before any link
- * carried it, is in no record here. Each machine's node counts those
- * by day and says the count with its record, which this machine's
- * node hears: they are read from its list of machines
- * (`runs-refused-there.ts`), by machine, as a number alone.
+ * A run another machine's own node refused, before any link carried
+ * it or at its end of one, is in no record here. Each machine's node
+ * counts those by day, each under a name that says why, and says the
+ * counts with its record, which this machine's node hears: they are
+ * read from its list of machines (`runs-refused-there.ts`), by
+ * machine and by why.
  *
  * What it can't see is said in the section itself: only this
  * machine's record is read, so a run asked on another machine of a
@@ -53,10 +54,20 @@
  */
 
 import { execFileSync } from "node:child_process";
-import { closeSync, existsSync, fstatSync, openSync, readSync } from "node:fs";
-import { homedir } from "node:os";
-import { join } from "node:path";
 import {
+	closeSync,
+	existsSync,
+	fstatSync,
+	openSync,
+	readFileSync,
+	readSync,
+} from "node:fs";
+import { homedir } from "node:os";
+import { dirname, join } from "node:path";
+import type { Counted, LeftOut } from "./counts-shared.ts";
+import { RUNS_COUNT, runsCounted } from "./runs-counted.ts";
+import {
+	machineNames,
 	machinesListed,
 	type RefusedThere,
 	refusedThere,
@@ -89,6 +100,24 @@ export interface PairRow {
 	stopped: number;
 	failed: number;
 	open: number;
+}
+
+/** A pair's row before any run of it is counted. */
+export function noRuns(from: string, on: string, through: string): PairRow {
+	return {
+		from,
+		on,
+		through,
+		began: 0,
+		acts: 0,
+		ok: 0,
+		letGo: 0,
+		fenced: 0,
+		exited: 0,
+		stopped: 0,
+		failed: 0,
+		open: 0,
+	};
 }
 
 /** A day's runs by pair, and why those that didn't run didn't. */
@@ -170,20 +199,7 @@ export function runsByPair(
 		const on = named(String(said.on));
 		const through = wentThrough(run, said);
 		const key = `${from}\n${on}\n${through}`;
-		const row = rows.get(key) ?? {
-			from,
-			on,
-			through,
-			began: 0,
-			acts: 0,
-			ok: 0,
-			letGo: 0,
-			fenced: 0,
-			exited: 0,
-			stopped: 0,
-			failed: 0,
-			open: 0,
-		};
+		const row = rows.get(key) ?? noRuns(from, on, through);
 		rows.set(key, row);
 		row.began++;
 		row.open++;
@@ -387,24 +403,26 @@ export function formatRuns(report: RunsReport, day: string): string {
 		lines.push(`${report.unread} lines of the record were no run's line.`, "");
 	}
 	lines.push(
-		"Known wrong: only this machine's record is read, so a run asked on another machine of a third is on no row unless it went through this one; 126 is read as the far fence refusing the folder, which any command ending 126 looks like; a refusal at another machine's socket is counted only where that machine's node says its day's count, as a number with no reason kept; the log says a kind of refusal 60 times an hour at most.",
+		"Known wrong: only this machine's record is read, so a run asked on another machine of a third is on no row unless it went through this one; 126 is read as the far fence refusing the folder, which any command ending 126 looks like; a refusal by another machine's node is counted only where that node says its day's count, under the name it counted it by, which says why and nothing of what was asked; a run this machine's own node refused a worker machine may be on both lists of refusals; the log says a kind of refusal 60 times an hour at most.",
 		"",
 	);
 	return lines.join("\n");
 }
 
-/** The runs each machine's own socket refused, as the section says them. */
+/** The runs each machine's own node refused and why, as the section says them. */
 function refusedAtTheirOwn(there: RefusedThere | undefined): string[] {
 	if (there === undefined) {
 		return [
-			"Refused at a machine's own socket: this machine's node listed no machines, so none is counted.",
+			"Refused by a machine's own node before a run began: this machine's node listed no machines, so none is counted.",
 			"",
 		];
 	}
 	return [
 		...counted(
-			"Refused at a machine's own socket, by the machine whose node counted it:",
-			there.by,
+			"Refused by a machine's own node before a run began, by the machine that counted it and why:",
+			new Map(
+				there.by.map((one) => [`${one.machine}, ${one.says}`, one.count]),
+			),
 		),
 		`Machines whose node counted that day: ${there.counted}. Machines that said no count for it: ${there.uncounted}, which is not counted, never none refused.`,
 		"",
@@ -486,43 +504,102 @@ export function recordSince(
 }
 
 /**
- * The section for the UTC day that ended last before `now`, read from
+ * The realm this account's node settled its record for, as the node
+ * keeps it beside the record, or undefined where it says none.
+ */
+function nodesRealm(): string | undefined {
+	try {
+		const said = readFileSync(join(dirname(recordPath()), "realm"), "utf8");
+		return said.trim() || undefined;
+	} catch {
+		// No node has settled a realm here, or its word can't be read.
+		return undefined;
+	}
+}
+
+/** A day's runs, read once for the measure and for its counts. */
+export interface RunsOfDay {
+	/** The measure's own section, each reason as its node wrote it. */
+	readonly section: string;
+	/** The count a run from another machine may read, or why there is none. */
+	readonly counted: Counted | LeftOut;
+	/** The machines this machine's node lists, none where it listed none. */
+	readonly machines: ReadonlySet<string> | undefined;
+}
+
+/**
+ * The runs of the UTC day that ended last before `now`, read from
  * this machine: the lines of its record of runs through `read`, its
  * node's log through `log`, its node's list of machines through
  * `listed`. A record that can't be read is said in the section, with
- * why, so the measure writes the rest of its day.
+ * why, so the measure writes the rest of its day. The count is
+ * offered only where `realm` says the record is the work realm's,
+ * and never where the record wasn't read.
  */
-export function runsSection(
+export function runsOfDay(
 	now: number,
 	read: (since: number) => Iterable<string> | undefined = (since) =>
 		recordSince(recordPath(), since),
 	log: (since: number, until: number) => string | undefined = nodesLog,
 	listed: () => string | undefined = machinesListed,
-): string {
+	realm: () => string | undefined = nodesRealm,
+): RunsOfDay {
 	const until = Math.floor(now / DAY_MS) * DAY_MS;
 	const since = until - DAY_MS;
 	const day = new Date(since).toISOString().slice(0, 10);
 	const title = `## Runs Across Machines, ${day}\n\n`;
+	const printed = listed();
+	const machines = machineNames(printed);
+	const unread = (said: string): RunsOfDay => ({
+		section: `${title}${said}\n`,
+		counted: {
+			name: RUNS_COUNT,
+			leftOut: "this machine's record of runs wasn't read",
+		},
+		machines,
+	});
 	let tally: Omit<RunsReport, "refused">;
 	try {
 		const lines = read(since);
 		if (lines === undefined) {
-			return `${title}This machine keeps no record of runs: no mycelium node has run one here.\n`;
+			return unread(
+				"This machine keeps no record of runs: no mycelium node has run one here.",
+			);
 		}
 		tally = runsByPair(lines, since, until);
 	} catch (failure) {
 		const why = failure instanceof Error ? failure.message : String(failure);
-		return `${title}This machine's record of runs couldn't be read, so no run of the day is counted: ${why}\n`;
+		return unread(
+			`This machine's record of runs couldn't be read, so no run of the day is counted: ${why}`,
+		);
 	}
 	const said = log(since, until);
-	return formatRuns(
-		{
-			...tally,
-			refused: said === undefined ? undefined : refusedByReason(said),
-			there: refusedThere(listed(), day, named),
-		},
-		day,
-	);
+	const report: RunsReport = {
+		...tally,
+		refused: said === undefined ? undefined : refusedByReason(said),
+		there: refusedThere(printed, day, named),
+	};
+	return {
+		section: formatRuns(report, day),
+		counted:
+			realm() === "work"
+				? runsCounted(report, day, machines)
+				: {
+						name: RUNS_COUNT,
+						leftOut: "this machine's record of runs is not the work realm's",
+					},
+		machines,
+	};
+}
+
+/** The measure's section alone, as {@link runsOfDay} reads it. */
+export function runsSection(
+	now: number,
+	read?: (since: number) => Iterable<string> | undefined,
+	log?: (since: number, until: number) => string | undefined,
+	listed?: () => string | undefined,
+): string {
+	return runsOfDay(now, read, log, listed).section;
 }
 
 if (import.meta.main) {

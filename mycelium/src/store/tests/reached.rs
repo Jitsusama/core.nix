@@ -2,7 +2,7 @@
 //! again, but says no word its node alone says until that node says the
 //! machine again.
 
-use crate::facts::{ArrivalFence, Attended, Readiness};
+use crate::facts::{ArrivalFence, Attended, Readiness, TakesHyph};
 use crate::store::{Store, memory, out_of_reach, reached};
 
 /// A record put back as ready over a new link says neither word its
@@ -95,6 +95,43 @@ fn a_record_reached_again_says_no_maker_until_its_node_says_it_again() {
     assert_eq!(made_by(&store), None, "back in reach it says none");
     store.put_machine(&tern).expect("said again");
     assert_eq!(made_by(&store), kestrel, "its node's next word stands");
+}
+
+/// Whether its node's build reads a hypha's id is its node's word
+/// alone too: put back as ready it says no yes, so no record is
+/// renamed there on a yes from before its link dropped, which the
+/// node that runs there now, on an older build, may not read, until
+/// that node says it again.
+#[test]
+fn a_record_reached_again_says_no_yes_of_a_hyphas_id_until_its_node_says_it_again() {
+    let store = memory::Memory::default();
+    let takes = |store: &memory::Memory| {
+        let tern = store.machines().into_iter().find(|one| one.name == "tern");
+        tern.expect("its record").takes_hyph
+    };
+    let mut tern = crate::placement::tests::machine("tern", "linux", 32, &[]);
+    tern.takes_hyph = TakesHyph::Read;
+    store.put_machine(&tern).expect("kept");
+    assert_eq!(takes(&store), TakesHyph::Read, "as its node said it");
+    let _ = reached(&store, "tern");
+    assert_eq!(
+        takes(&store),
+        TakesHyph::Read,
+        "one that stood ready is left so"
+    );
+    out_of_reach(&store, "tern", 7, None, i64::MAX);
+    let _ = reached(&store, "tern");
+    assert_eq!(
+        takes(&store),
+        TakesHyph::Unread,
+        "back in reach it says no yes"
+    );
+    store.put_machine(&tern).expect("said again");
+    assert_eq!(
+        takes(&store),
+        TakesHyph::Read,
+        "its node's next word stands"
+    );
 }
 
 /// As a machine marked out of reach is reached again, no line is

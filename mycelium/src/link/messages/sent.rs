@@ -5,6 +5,7 @@ mod catching_up;
 pub(in crate::link) mod far_has;
 pub(in crate::link) mod have;
 pub(in crate::link) mod held_back;
+pub(crate) mod leaves;
 mod owed;
 pub(in crate::link) mod paths;
 pub(in crate::link) mod read_back;

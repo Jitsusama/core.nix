@@ -24,7 +24,9 @@
   rows in turn whose places are kept, the daemon is asked to watch the top alone; a place
   watched ahead is let go as the launcher shuts and, with what it holds, as he leaves Agents
   for home; and of the places only watched ahead the one rested on last is kept and no
-  other, one past the eight held lately, so no rest lets go a place he stepped into; a cell's
+  other, one past the eight held lately, so no rest lets go a place he stepped into; rested
+  on while it holds nothing, Cells before any step or search, and a place stepped into whose
+  answer has not come, is watched ahead and kept as the rest moves on; a cell's
   Return
   is what Agents makes of its first act, its other acts are in reach of its row in the order
   served, and one Agents doesn't make is sent as served; the shell says he went; a cell's page

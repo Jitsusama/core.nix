@@ -2,9 +2,19 @@
 
 The cases of `../../steer.rs` kept apart from its own, by subject:
 
+- `again.rs`: an again. It says when it was asked and who asks and
+  is refused with anything more, in a park's words named for itself;
+  one a cell signs is delivered as it was said and opens no talk; and
+  whenever it is dated it leaves a parked session asleep and counts
+  for none waiting unread.
+- `laid.rs`: a laid. It names the want that was laid, which showing
+  of it as a count, and nothing an answer answers by, and is refused
+  otherwise in words of its own; it is delivered as it was said, with
+  the program the machine's steer names; and it leaves a parked
+  session asleep and counts for none waiting unread.
 - `asleep.rs`: which steers waiting unread in an inbox count. Of the
-  acts a node delivers only a park dated no later than now goes
-  uncounted, beside another steer too, and so dated to the
+  acts a node delivers only an again, a laid and a park dated no later
+  than now go uncounted, the park beside another steer too, and so dated to the
   millisecond. A park dated ahead, one whose `at` reads as no time
   and one that says none count; so do words, and a file that can't
   be read, holds no JSON object or whose act is no word. And that

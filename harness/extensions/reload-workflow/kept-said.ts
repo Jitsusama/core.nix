@@ -1,7 +1,8 @@
 /**
  * What a room's kept seat says of its stay (`room.ts`): the words its
  * own session is told, the answer to an ask to take up the newest
- * harness, and what an earlier runtime already told.
+ * harness, what an earlier runtime already told, and what would
+ * satisfy each check for whoever asked it from outside to begin again.
  */
 
 import { isRecord } from "../../lib/internal/record.ts";
@@ -28,6 +29,31 @@ export function roadsOf(moved: string): string | undefined {
 	if (moved.includes(" and stands on ")) return MOVED_ROADS;
 	if (moved.includes(" holds no branch of that name")) return NO_BRANCH_ROADS;
 	return undefined;
+}
+
+/** A check of a seat's start that nothing the seat waits for passes. */
+export type Check = "room" | "record" | "folder" | "tree" | "begins" | "node";
+
+/**
+ * What would satisfy each check, told to whoever asked a seat from
+ * outside to begin again (asked-again.ts): they can't end a run in it
+ * or switch its tree, so each names whose hand mends it and how.
+ */
+const ASKED_MENDS: Readonly<Record<Check, string>> = {
+	room: "What would satisfy it: its room's launcher saying it keeps a seat's conversation across a start, which is read as a seat starts, so whoever keeps its room starts it under such a launcher or moves its work to a room that has one; another ask changes nothing",
+	record:
+		"What would satisfy it: its room's launcher saying it begins a carried session where it arrived, and answering where this one's record lies, both read as a seat starts; until then its work moves by a carry or to a fresh session, and another ask changes nothing",
+	folder:
+		"What would satisfy it: nothing in place, since a folder removed, or removed and made again, is not the one it began in; its work moves to a fresh session in a folder that stands",
+	tree: "What would satisfy it: its tree standing again on the branch it was cut as, which the session itself can switch back to, or its work moved to a room whose cut takes a tree that has moved",
+	begins:
+		"What would satisfy it: its hold begun in the folder its conversation was made in, or its room's launcher saying a start by its id begins where the conversation was made, which is read as a seat starts; so whoever keeps its room starts it again so, or moves its work to a room where either holds, and another ask changes nothing",
+	node: "What would satisfy it: its node laid at a build that takes a seat's ask to be started again and takes it back; ask again after that",
+};
+
+/** What would satisfy `check`, as an asker from outside is told it. */
+export function askedMends(check: Check): string {
+	return ASKED_MENDS[check];
 }
 
 /**
@@ -59,7 +85,7 @@ export function telling(
 	laid: string,
 	runs: string,
 ): { of: string; text: string } {
-	const head = `Another harness is laid for this room than this session runs: ${laid} is laid, ${runs} runs.`;
+	const head = `Another harness is laid for this machine than this session runs: ${laid} is laid, ${runs} runs.`;
 	const roads = keeps.roads === undefined ? "" : ` ${keeps.roads}.`;
 	return keeps.passing
 		? {
@@ -93,7 +119,7 @@ export const LAID_ELSEWHERE = "harness-laid-elsewhere";
  * keep it from.
  */
 export function laidSaid(stands: Stands): string {
-	const laid = `Another harness is laid for this room than this session runs (${stands.laid}).`;
+	const laid = `Another harness is laid for this machine than this session runs (${stands.laid}).`;
 	return stands.why === undefined
 		? `${laid} Nothing is reloaded: the session starts again on it by itself, on this conversation, once this run has ended and nothing it holds would be lost. Carry on with your work. To read this folder's settings again now, on the code it runs, call reload with onto "installed".`
 		: `${laid} Nothing is reloaded, and it keeps the code it runs: ${stands.why}. To read this folder's settings again all the same, call reload with onto "installed".`;

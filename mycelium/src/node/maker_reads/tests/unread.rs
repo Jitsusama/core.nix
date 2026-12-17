@@ -7,14 +7,18 @@
 //! other on a line of its own journal, and says itself `reading` all
 //! the same. A node that took that say asked its maker of the whole
 //! source no more, so the units its reader refused were told by
-//! nobody.
+//! nobody. A reader of Slack that reads channels alone says itself
+//! `reading` likewise (IFMKPP's finding f9c58ef0), and the rule names
+//! no source, which the case of Slack pins.
 
 use std::fs;
+use std::os::unix::fs::PermissionsExt as _;
 
 use super::*;
 use crate::declared::Declared;
 use crate::node::sensing::Cell;
 use crate::receptor::{Counts, Record, Source, State};
+use crate::sense::Open;
 use crate::share::exchange::Places;
 
 /// A change of a repository the reader here reads.
@@ -22,6 +26,12 @@ const READ: &str = "changes/git.example/jsama/tern/12";
 
 /// A change of a repository the reader here refuses every unit of.
 const REFUSED: &str = "changes/git.example/jsama/osprey/7";
+
+/// A channel of Slack the reader of Slack here tells.
+const CHANNEL: &str = "slack/harbour/channels/C0123ABCD";
+
+/// What waits on a person in Slack, which no reader here reads.
+const WAITS: &str = "slack/harbour/mentions/U0123ABCD";
 
 /// How often the reader here says it reads, in seconds.
 const EVERY: u32 = 60;
@@ -82,7 +92,13 @@ fn line(unit: &str) -> Value {
 /// Has the reader of `skiff`, which runs as the worker's account, say
 /// what `unit` holds, as it does through the worker socket.
 async fn reader_says(skiff: &Shared<Memory>, unit: &str) {
-    let found = skiff.lanes_found("changes".to_owned(), vec![line(unit)]);
+    reader_says_of(skiff, "changes", line(unit)).await;
+}
+
+/// Has the reader of `source` of `skiff`, which runs as the worker's
+/// account, say `line`, as it does through the worker socket.
+async fn reader_says_of(skiff: &Shared<Memory>, source: &str, line: Value) {
+    let found = skiff.lanes_found(source.to_owned(), vec![line]);
     let found = found.await.expect("the line is taken");
     let Response::Found {
         refused, unwanted, ..
@@ -96,9 +112,15 @@ async fn reader_says(skiff: &Shared<Memory>, unit: &str) {
 /// Has the receptor of changes of `skiff` stand as `state`, its last
 /// say `after` seconds on from now.
 fn receptor_stands(skiff: &Shared<Memory>, state: State, after: i64) {
+    receptor_of(skiff, "changes", state, after);
+}
+
+/// Has the receptor of `source` of `skiff` stand as `state`, its last
+/// say `after` seconds on from now.
+fn receptor_of(skiff: &Shared<Memory>, source: &str, state: State, after: i64) {
     let now = jiff::Timestamp::now();
     let read_at = jiff::Timestamp::from_second(now.as_second() + after).expect("a time");
-    let source = Source::of("changes").expect("a source");
+    let source = Source::of(source).expect("a source");
     let record = Record {
         source,
         realm: skiff.realm.clone(),
@@ -116,9 +138,39 @@ fn receptor_stands(skiff: &Shared<Memory>, state: State, after: i64) {
 
 /// The units of changes `skiff` would ask wren of, lowest first.
 fn asked_of_wren(skiff: &Shared<Memory>) -> Vec<String> {
+    asked_of(skiff, "changes")
+}
+
+/// The units of `source` `skiff` would ask wren of, lowest first.
+fn asked_of(skiff: &Shared<Memory>, source: &str) -> Vec<String> {
     let (maker, mut asked) = skiff.asked_of_maker().expect("it reads a maker");
     assert_eq!(maker, "wren", "wren is asked");
-    asked.remove("changes").map_or_else(Vec::new, |to| to.units)
+    asked.remove(source).map_or_else(Vec::new, |to| to.units)
+}
+
+/// Has `skiff` take a table, kept under `dir`, that says the source
+/// `slack`: a workspace's channels and what waits on a person there.
+fn slack_is_said(skiff: &Shared<Memory>, dir: &Path) {
+    let folder = dir.join("table");
+    fs::create_dir(&folder).expect("its folder is made");
+    let file = folder.join("senses.json");
+    let text = json!({
+        "open": ["slack/harbour"],
+        "sources": {"slack": {
+            "units": [
+                [["harbour"], ["channels"], "id"],
+                [["harbour"], ["mentions"], "id"]
+            ],
+            "fields": {"latest": "stamp"},
+        }},
+    });
+    fs::write(&file, text.to_string()).expect("written");
+    fs::set_permissions(&folder, fs::Permissions::from_mode(0o700)).expect("its folder shut");
+    fs::set_permissions(&file, fs::Permissions::from_mode(0o600)).expect("it shut");
+    let declarers = [0, 65534, rustix::process::getuid().as_raw()];
+    let (open, why) = Open::read(Some(&file), &declarers);
+    assert_eq!(why, None, "the table is taken");
+    skiff.sensing.opened(&open);
 }
 
 // The finding itself, as the node asks over its link: with a reader
@@ -254,5 +306,30 @@ async fn a_unit_the_reader_here_told_no_more_is_asked_of_the_maker_again() {
         asked_of_wren(&skiff),
         [READ],
         "told four rounds before the reader's last say, it is wren's to read again"
+    );
+}
+
+// The rule names no source. A reader of Slack that reads channels
+// alone says itself `reading` as the reader of changes does, and what
+// waits on a person there, which it tells no line of, stays wren's to
+// read; the channel is asked of wren until a line said here tells it.
+#[tokio::test]
+async fn a_unit_of_slack_no_line_said_here_told_is_asked_of_the_maker() {
+    let dir = tempfile::tempdir().expect("a folder");
+    let skiff = made_by_wren(dir.path());
+    slack_is_said(&skiff, dir.path());
+    senses(&skiff, &[CHANNEL, WAITS]);
+    receptor_of(&skiff, "slack", State::Reading, 0);
+    assert_eq!(
+        asked_of(&skiff, "slack"),
+        [CHANNEL, WAITS],
+        "no line said here yet: both are asked of wren"
+    );
+    let latest = json!({"unit": CHANNEL, "fields": {"latest": "1796497260.000300"}});
+    reader_says_of(&skiff, "slack", latest).await;
+    assert_eq!(
+        asked_of(&skiff, "slack"),
+        [WAITS],
+        "the channel its reader told is read here, and what waits is wren's to read"
     );
 }

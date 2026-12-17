@@ -6,14 +6,15 @@
  * begins one, so the node's book, its limits and the person's stop of
  * starts hold it as they hold any start.
  *
- * It is asked only from a worker's session. There the node itself
- * knows which cell asks and tells the lane it begins that a cell
- * sprouted it, its words a peer's and never the person's. A node asked
- * at its own socket tells a session the person sprouted it, which no
- * need may be said as, so nothing starts there until a node says a
- * need as one. Nor does a cell a need started start one for a need of
- * its own: one need starts one cell, and what that cell can't hold it
- * says to its asker.
+ * A worker's node itself knows which cell asks and tells the lane it
+ * begins that a cell sprouted it, its words a peer's and never the
+ * person's. A node asked at its own socket tells a session the person
+ * sprouted it unless its sprout says which cell asks, so there the
+ * asker is said with the start, and a mycelium from before that word
+ * starts nothing (lib/mesh/sprout.ts): no need may be said as the
+ * person's. Nor does a cell a need started start one for a need of its
+ * own: one need starts one cell, and what that cell can't hold it says
+ * to its asker.
  */
 
 import { existsSync } from "node:fs";
@@ -41,12 +42,24 @@ import {
 import { workerSocket } from "../../../lib/mesh/worker-socket.ts";
 
 /**
+ * Whether a session with `env` has a node's door to ask a start at:
+ * a worker's, or a node's own socket standing where its realm's would.
+ * A session with neither starts nothing and is told nothing of a cell.
+ */
+export function hasADoorToStartAt(env: NodeJS.ProcessEnv): boolean {
+	if (startsAtAWorkersDoor(env)) return true;
+	const own = nodeSocket(env);
+	return own !== undefined && existsSync(own);
+}
+
+/**
  * Whether a session with `env` would have its start asked at a
  * worker's door: one is named to it and no socket stands where a
  * node's own would. The node's program asks the node's own socket
  * wherever one stands (mycelium's `worker_socket_for_reads`), and a
- * session begun there is told the person sprouted it, so a session
- * told a worker socket beside a node's own starts nothing.
+ * session begun there is told the person sprouted it unless its
+ * sprout names the cell that asks, so a session told a worker socket
+ * beside a node's own names its asker as one at a node's own does.
  */
 export function startsAtAWorkersDoor(env: NodeJS.ProcessEnv): boolean {
 	if (workerSocket(env) === undefined) return false;
@@ -182,7 +195,11 @@ function notStarted(
 		: { went: "held", by: weighed.why };
 }
 
-/** Asks the node to sprout the need's cell from a worker's seat. */
+/**
+ * Asks the node to sprout the need's cell: from a worker's seat as its
+ * node knows the asker, and at a node's own socket naming the asker,
+ * so neither tells the cell the person asked.
+ */
 async function asksTheNode(
 	asked: NeedStartAsked,
 	cwd: string,
@@ -190,8 +207,11 @@ async function asksTheNode(
 ): Promise<NeedStarted> {
 	const run = how.run ?? runProgram;
 	const { env } = how;
+	const words = needSeed(asked);
 	const answer = await sprout(
-		{ words: needSeed(asked), worker: true },
+		startsAtAWorkersDoor(env ?? process.env)
+			? { words, worker: true }
+			: { words, asker: asked.asker },
 		cwd,
 		env === undefined
 			? run

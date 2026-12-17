@@ -1,41 +1,46 @@
 /**
- * Publish's dry push, the one push of World that goes free of the walks'
+ * Publish's dry push, the one push of Wharf that goes free of the walks'
  * turn, and every lookalike that stays a walk and keeps the hooks refusal.
  */
 
 import { describe, expect, it } from "vitest";
 import {
 	kindOf,
-	skipsWorldPushHooks,
+	skipsPushHooks,
 } from "../../../../lib/internal/priority/queue.ts";
-import { onlyPushesDry } from "../../../../lib/internal/priority/world-git-walks.ts";
+import { onlyPushesDry } from "../../../../lib/internal/priority/walk-steps.ts";
+import { PLACE_TOLD } from "./place-told.ts";
 
 describe("publish's dry push", () => {
 	const home = "/home/j";
-	const inWorld = { cwd: `${home}/world/trees/w-main/src`, home };
+	const inWharf = {
+		...PLACE_TOLD,
+		cwd: `${home}/wharf/trees/w-main/src`,
+		home,
+	};
 
 	it("leaves publish's dry push out of the walks, and no other", () => {
 		// publish's check of whether a branch is already there, which sent
-		// nothing yet waited behind World's walks (#2567, round C).
+		// nothing yet waited behind Wharf's walks (#2567, round C).
 		for (const dry of [
-			"git -C /home/j/world/trees/w-main/src push --dry-run --porcelain --no-verify -- origin abc:refs/heads/x",
+			"git -C /home/j/wharf/trees/w-main/src push --dry-run --porcelain --no-verify -- origin abc:refs/heads/x",
 			"git push -n --no-verify -- origin x",
 			// The same look asking git for whole ids, as the work tool
 			// sends it: the one git option the shape takes.
-			`git -C ${inWorld.cwd} -c core.abbrev=no push --dry-run --porcelain --no-verify -- origin abc:refs/heads/x`,
+			`git -C ${inWharf.cwd} -c core.abbrev=no push --dry-run --porcelain --no-verify -- origin abc:refs/heads/x`,
 			"git -c core.abbrev=no push -n --no-verify -- origin x",
 		]) {
-			expect(kindOf(dry, inWorld), dry).toBeUndefined();
-			expect(skipsWorldPushHooks(dry, inWorld), dry).toBe(false);
+			expect(kindOf(dry, inWharf), dry).toBeUndefined();
+			expect(skipsPushHooks(dry, inWharf), dry).toBe(false);
 		}
 		for (const sends of [
 			// Its hooks still run, the LFS scan among them.
 			"git push --dry-run -- origin x",
 			"git push --dry-run --no-verify --verify -- origin x",
 		]) {
-			expect(kindOf(sends, inWorld), sends).toBe("world-walk");
+			expect(kindOf(sends, inWharf), sends).toBe("world-walk");
 			expect(
-				skipsWorldPushHooks(sends, inWorld),
+				skipsPushHooks(sends, inWharf),
 				`${sends} keeps its hooks, so it is no skip`,
 			).toBe(false);
 		}
@@ -67,11 +72,11 @@ describe("publish's dry push", () => {
 			// After `--`, every word is a remote or a refspec.
 			"git push --no-verify -- origin --dry-run",
 		]) {
-			expect(kindOf(sends, inWorld), sends).toBe("world-walk");
-			// The refusal guards World's hooks apart from the walk's turn.
+			expect(kindOf(sends, inWharf), sends).toBe("world-walk");
+			// The refusal guards Wharf's hooks apart from the walk's turn.
 			expect(
-				skipsWorldPushHooks(sends, inWorld),
-				`${sends} skips World's hooks, so it is refused`,
+				skipsPushHooks(sends, inWharf),
+				`${sends} skips Wharf's hooks, so it is refused`,
 			).toBe(true);
 		}
 	});
@@ -89,8 +94,8 @@ describe("publish's dry push", () => {
 			"git push -n --no-verify -- ./elsewhere x",
 			"git push -n --no-verify -- ext::sh x",
 			// A folder that expands.
-			"git -C $HOME/world push -n --no-verify -- origin x",
-			"git -C /home/j/world/* push -n --no-verify -- origin x",
+			"git -C $HOME/wharf push -n --no-verify -- origin x",
+			"git -C /home/j/wharf/* push -n --no-verify -- origin x",
 		]) {
 			expect(
 				onlyPushesDry(loose),

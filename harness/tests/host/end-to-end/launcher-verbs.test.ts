@@ -23,7 +23,7 @@
 import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
 import { afterEach, beforeEach, expect, it } from "vitest";
-import { CLOSED } from "../../../lib/core/viewer/terminal.ts";
+import { CLOSED } from "../../../lib/core/viewer/last-words.ts";
 import { sessionAddress } from "../../../lib/mesh/address.ts";
 import { createPresences } from "../../../lib/mesh/presence.ts";
 import { folders } from "./support/folders.ts";

@@ -13,8 +13,9 @@
 //!
 //! Reclaim at the ceiling doesn't take the oldest cache first across the
 //! slice: mm/vmscan.c's `shrink_node_memcgs` walks every cgroup under it
-//! and scans each by its size (`get_nr_to_scan`), the multi-generation
-//! LRU's ages being kept per cgroup. So cache nothing will read again is
+//! and scans each by its size (`get_nr_to_scan` under the multi-generation
+//! LRU, `get_scan_count` under the kernel's older two lists), a page's age
+//! being kept per cgroup under either. So cache nothing will read again is
 //! taken only as fast as the live jobs' working sets beside it, and a slice
 //! full of it pushes live work into reclaim. A cgroup that's removed is
 //! scraped first, whole, but a slice left loaded, as a quest's work slice
@@ -39,7 +40,8 @@
 //! asked through its `memory.reclaim` for file pages alone
 //! (`swappiness=0`), as many as its inactive cache or its file pages
 //! nothing maps, whichever is fewer, the largest first, until the slice
-//! is short of that again. A quest between two of its
+//! is short of that again; one with no more than [`WORTH`] to ask for
+//! isn't asked. A quest between two of its
 //! commands is idle seconds or minutes, so it keeps its cache for its next
 //! command. Acting a step before the ceiling would rise means the giver
 //! has its look before the ceiling, which looks every second, hands jobs
@@ -84,6 +86,16 @@
 //! `invalid_folio_referenced_vma` skips references from other cgroups);
 //! the kernel still chooses which pages go.
 //!
+//! A cgroup's inactive cache, above and below, is what its `memory.stat`
+//! counts on the inactive list where the kernel ranks pages by the
+//! multi-generation LRU, and on the active list as well where it ranks
+//! them by its older two lists, under which cache read twice stays on the
+//! active list however long ago. `src/lists.rs` says why; which the kernel
+//! ranks by is read as the sorter starts and said then, and read again at
+//! each look, so a kernel turned to the other ranking is counted by it
+//! from that look on; and a line that names the figure calls it «inactive
+//! cache» under the one and «cache on either list» under the other.
+//!
 //! It runs wherever the sorter is given `--ceiling`. It writes no state, so
 //! to turn it off alone its one call, `leftovers::watch` in main.rs's
 //! `run`, is taken out, and a sorter started again waits its ten minutes
@@ -97,6 +109,7 @@ use std::path::{Path, PathBuf};
 use std::thread;
 use std::time::{Duration, Instant};
 
+use crate::lists::{Followed, Lists, stat_of};
 use crate::{ceiling, door, whose};
 
 const MIB: u64 = 1 << 20;
@@ -122,8 +135,8 @@ const _: () = assert!(
     "IDLE_FOR is shorter than AGAIN, so what's under an asked cgroup can wait unsaid"
 );
 
-/// The least inactive cache an ended cgroup must hold to be asked: less
-/// isn't worth a reclaim's walk.
+/// The least an ended cgroup must have to ask for to be asked: less isn't
+/// worth a reclaim's walk.
 pub const WORTH: u64 = 64 * MIB;
 
 /// How often the slice is looked at.
@@ -166,8 +179,8 @@ pub fn used(stat: &str) -> Option<u64> {
         .and_then(|micros| micros.trim().parse().ok())
 }
 
-/// `due`, cgroups and their inactive cache, largest first, by path where
-/// two hold the same.
+/// `due`, cgroups and what each is to be asked for, largest first, by path
+/// where two are asked the same.
 pub fn largest_first(mut due: Vec<(PathBuf, u64)>) -> Vec<(PathBuf, u64)> {
     due.sort_by(|one, other| other.1.cmp(&one.1).then_with(|| one.0.cmp(&other.0)));
     due
@@ -181,16 +194,9 @@ fn figure(path: &Path) -> Result<u64, String> {
         .map_err(|_| format!("it says {:?}", text.trim()))
 }
 
-/// What a `memory.stat` says of `key`, or why it doesn't.
-pub fn stat_of(stat: &str, key: &str) -> Result<u64, String> {
-    stat.lines()
-        .find_map(|line| line.strip_prefix(key)?.strip_prefix(' '))
-        .and_then(|bytes| bytes.trim().parse().ok())
-        .ok_or_else(|| format!("its memory.stat names no {key}"))
-}
-
-/// What a cgroup holds that may be asked for: its inactive cache, and its
-/// file pages nothing maps.
+/// What a cgroup holds that may be asked for: its inactive cache, which
+/// under the kernel's older lists is its cache on either list
+/// (`src/lists.rs`), and its file pages nothing maps.
 #[derive(Clone, Copy, Default)]
 struct Cold {
     inactive: u64,
@@ -238,9 +244,10 @@ impl Cold {
 }
 
 /// What the cgroup at `cgroup` holds that may be asked for, from its
-/// `memory.stat`; none when it has no memory controller of its own, its
-/// pages being its parent's, or why it can't be read.
-fn cold(cgroup: &Path) -> Result<Option<Cold>, String> {
+/// `memory.stat`, on a kernel that ranks pages by `lists`; none when it
+/// has no memory controller of its own, its pages being its parent's, or
+/// why it can't be read.
+fn cold(cgroup: &Path, lists: Lists) -> Result<Option<Cold>, String> {
     // No memory.stat is a cgroup without the memory controller, whose
     // pages its parent holds, so it has nothing of its own to give.
     let stat = match fs::read_to_string(cgroup.join("memory.stat")) {
@@ -248,7 +255,7 @@ fn cold(cgroup: &Path) -> Result<Option<Cold>, String> {
         Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(None),
         Err(error) => return Err(error.to_string()),
     };
-    let inactive = stat_of(&stat, "inactive_file")?;
+    let inactive = lists.cache(&stat)?;
     let file = stat_of(&stat, "file")?;
     let mapped = stat_of(&stat, "file_mapped")?;
     Ok(Some(Cold {
@@ -360,6 +367,9 @@ pub struct Giver {
     /// Whether the slice's use or ceiling couldn't be read at the last look,
     /// so that's said once rather than every look.
     blind: bool,
+    /// The lists the kernel ranks pages by, which say what a cgroup counts
+    /// as inactive: the generations until it is told other.
+    lists: Lists,
 }
 
 impl Giver {
@@ -373,7 +383,15 @@ impl Giver {
             idle: HashMap::new(),
             asked: HashMap::new(),
             blind: false,
+            lists: Lists::Generations,
         }
+    }
+
+    /// The same, counting a cgroup's cache as a kernel that ranks pages by
+    /// `lists` does (`src/lists.rs`).
+    pub fn counting(mut self, lists: Lists) -> Giver {
+        self.lists = lists;
+        self
     }
 
     /// What the slice holds and its ceiling, saying once into `said` when
@@ -494,14 +512,14 @@ impl Giver {
             })
             .map(|(under, asked)| {
                 let same = fs::metadata(under).is_ok_and(|meta| meta.ino() == asked.inode);
-                if let Some(Ok(Some(now))) = same.then(|| cold(under)) {
+                if let Some(Ok(Some(now))) = same.then(|| cold(under, self.lists)) {
                     now.of(asked.kept)
                 } else {
                     asked.kept
                 }
             })
             .fold(Cold::default(), Cold::and);
-        let Some(held) = cold(cgroup)? else {
+        let Some(held) = cold(cgroup, self.lists)? else {
             return Ok(None);
         };
         let ask = held.less(kept).ask();
@@ -611,7 +629,7 @@ impl Giver {
         let most = asked
             .as_ref()
             .map_or(u64::MAX, |()| before.saturating_sub(inactive));
-        let kept = cold(cgroup)
+        let kept = cold(cgroup, self.lists)
             .ok()
             .flatten()
             .unwrap_or(unasked.held.at_most(most));
@@ -626,7 +644,7 @@ impl Giver {
         );
         let (name, of_ask) = cut(name, inactive, unasked.fewer);
         let Ok(after) = figure(&cgroup.join("memory.current")) else {
-            said.push(went(&name, before, inactive, &asked, kept));
+            said.push(went(&name, before, inactive, &asked, kept, self.lists));
             return true;
         };
         let given = before.saturating_sub(after) / MIB;
@@ -648,9 +666,9 @@ impl Giver {
                 after / MIB
             ),
             Err(error) => format!(
-                "{name} was asked for its {} MiB of inactive cache, {fill}, and the kernel \
-                 refused: {error}",
-                inactive / MIB
+                "{name} was asked for its {} MiB of {}, {fill}, and the kernel refused: {error}",
+                inactive / MIB,
+                self.lists.called()
             ),
         });
         true
@@ -661,16 +679,25 @@ impl Giver {
 /// `ask` and answered `asked`, and, given, the most it can have `kept`,
 /// which is what comes off its parent's ask, so a parent's cut can be read
 /// against it however that figure was got; a refused one takes nothing
-/// off.
-fn went(name: &str, before: u64, ask: u64, asked: &io::Result<()>, kept: Cold) -> String {
+/// off. Its cache is called as `lists` has it counted.
+fn went(
+    name: &str,
+    before: u64,
+    ask: u64,
+    asked: &io::Result<()>,
+    kept: Cold,
+    lists: Lists,
+) -> String {
     let went = format!(
-        "{name}, holding {} MiB, went as it was asked for its {} MiB of inactive cache",
+        "{name}, holding {} MiB, went as it was asked for its {} MiB of {}",
         before / MIB,
-        ask / MIB
+        ask / MIB,
+        lists.called()
     );
     let kept = format!(
-        "keeping no more than {} MiB inactive and {} MiB unmapped",
+        "keeping no more than {} MiB {} and {} MiB unmapped",
         kept.inactive / MIB,
+        lists.listed(),
         kept.unmapped / MIB
     );
     match asked {
@@ -700,9 +727,40 @@ fn cut(name: String, ask: u64, fewer: u64) -> (String, String) {
     )
 }
 
+/// The giver the sorter runs for the slice at `slice`, on a machine of
+/// `total`: one that asks the kernel itself, counting each cgroup's cache
+/// as a kernel that ranks pages by `lists` does. It is made here, apart
+/// from [`watch`], which never ends, so a case can hold that the lists
+/// reach it.
+fn asking_the_kernel(slice: &Path, total: u64, lists: Lists) -> Giver {
+    Giver::new(slice, total, Box::new(ask_the_kernel)).counting(lists)
+}
+
+/// One look of [`watch`] at `now`: `giver`, which last counted cache by
+/// `counted`, counts it by the lists `ranked` reads now and then takes
+/// its step. The lines to say: a turn of the kernel's ranking no other
+/// asker has said, then the step's own.
+fn look(
+    giver: Giver,
+    counted: &mut Lists,
+    ranked: &Followed,
+    now: Instant,
+) -> (Giver, Vec<String>) {
+    let (turned, said) = ranked.turned(counted);
+    let mut giver = match turned {
+        Some(lists) => giver.counting(lists),
+        None => giver,
+    };
+    let mut lines: Vec<String> = said.into_iter().collect();
+    lines.extend(giver.step(now));
+    (giver, lines)
+}
+
 /// Gives back ended work's cache under `slice` for as long as the program
-/// runs, on a thread of its own, since an ask can take a second.
-pub fn watch(slice: &Path) {
+/// runs, on a thread of its own, since an ask can take a second, counting
+/// each cgroup's cache as a kernel that ranks pages by `lists` does, and
+/// by what `ranked` reads at each look after.
+pub fn watch(slice: &Path, lists: Lists, ranked: Followed) {
     // Without the machine's memory the ceiling's step is unknown, and
     // that's said.
     let Some(total) = fs::read_to_string("/proc/meminfo")
@@ -718,10 +776,13 @@ pub fn watch(slice: &Path) {
         IDLE_FOR.as_secs() / 60,
         slice.display()
     );
-    let mut giver = Giver::new(slice, total, Box::new(ask_the_kernel));
+    let mut giver = asking_the_kernel(slice, total, lists);
     thread::spawn(move || {
+        let mut counted = lists;
         loop {
-            for line in giver.step(Instant::now()) {
+            let (stepped, lines) = look(giver, &mut counted, &ranked, Instant::now());
+            giver = stepped;
+            for line in lines {
                 eprintln!("{line}");
             }
             thread::sleep(EVERY);
@@ -2230,6 +2291,176 @@ mod tests {
                 "a cgroup gone as it was asked didn't say the kernel's answer, {case}"
             );
         }
+    }
+
+    /// A quest's slice under `jobs`, ended, as the jobs slice stood on 15
+    /// December 2026 under the older lists: 6,750 MiB of file pages, 327
+    /// mapped, 3,247 on the inactive list and 3,503 on the active.
+    fn ranked_quest(jobs: &Path) -> PathBuf {
+        let quest = quest(jobs);
+        fs::write(quest.join("memory.current"), format!("{}\n", 6750 * MIB))
+            .expect("its use can be written");
+        fs::write(
+            quest.join("memory.stat"),
+            format!(
+                "anon 0\nfile {}\nfile_mapped {}\ninactive_file {}\nactive_file {}\n",
+                6750 * MIB,
+                327 * MIB,
+                3247 * MIB,
+                3503 * MIB
+            ),
+        )
+        .expect("its stat can be written");
+        quest
+    }
+
+    #[test]
+    fn an_ended_cgroup_is_asked_for_its_inactive_cache_under_the_generations() {
+        for (name, lists) in [("untold", None), ("told", Some(Lists::Generations))] {
+            let (_own, jobs) = jobs(&format!("lists-generations-{name}"));
+            ranked_quest(&jobs);
+            let (giver, asked) = giver(&jobs, |_, _| Ok(()));
+            let mut giver = match lists {
+                Some(lists) => giver.counting(lists),
+                None => giver,
+            };
+            let began = Instant::now();
+            giver.step(began);
+            giver.step(began + IDLE_FOR);
+            assert_eq!(
+                asks(&asked),
+                vec![("jobs-work-quest.slice".to_owned(), 3247 * MIB)],
+                "under the generations, {name}, the ask wasn't the inactive list's cache alone"
+            );
+        }
+    }
+
+    #[test]
+    fn an_ended_cgroup_is_asked_for_both_lists_cache_under_the_older_held_to_its_unmapped() {
+        let (_own, jobs) = jobs("lists-older");
+        ranked_quest(&jobs);
+        let (giver, asked) = giver(&jobs, |_, _| Err(io::Error::from_raw_os_error(22)));
+        let mut giver = giver.counting(Lists::Older);
+        let began = Instant::now();
+        giver.step(began);
+        let said = giver.step(began + IDLE_FOR);
+        assert_eq!(
+            asks(&asked),
+            vec![("jobs-work-quest.slice".to_owned(), 6423 * MIB)],
+            "under the older lists the ask wasn't the two lists' 6,750 MiB held to the 6,423 \
+             MiB of file pages nothing maps"
+        );
+        assert_eq!(
+            said,
+            vec![format!(
+                "\"jobs-work-quest.slice\" was asked for its 6423 MiB of cache on either list, \
+                 with the slice at 11264 MiB of its 12288 MiB ceiling, and the kernel refused: {}",
+                io::Error::from_raw_os_error(22)
+            )],
+            "a refused ask under the older lists called what it asked for inactive cache"
+        );
+    }
+
+    #[test]
+    fn the_giver_the_sorter_runs_asks_the_kernel_by_the_lists_it_is_handed() {
+        for (name, lists, ask) in [
+            ("generations", Lists::Generations, 3247 * MIB),
+            ("older", Lists::Older, 6423 * MIB),
+        ] {
+            let (_own, jobs) = jobs(&format!("lists-run-{name}"));
+            let quest = ranked_quest(&jobs);
+            let mut giver = asking_the_kernel(&jobs, TOTAL, lists);
+            let began = Instant::now();
+            giver.step(began);
+            giver.step(began + IDLE_FOR);
+            assert_eq!(
+                fs::read_to_string(quest.join("memory.reclaim")).ok(),
+                Some(format!("{ask} swappiness=0")),
+                "the giver the sorter runs, handed {lists:?}, didn't ask the kernel for the \
+                 file cache those lists count"
+            );
+        }
+    }
+
+    #[test]
+    fn a_look_after_the_kernels_ranking_turned_asks_by_the_lists_it_ranks_by_then() {
+        let (own, jobs) = jobs("lists-look-turned");
+        let quest = ranked_quest(&jobs);
+        let switch = own.0.join("enabled");
+        fs::write(&switch, "0x0007\n").expect("the switch can be written");
+        let ranked = Followed::from(&switch, Lists::Generations);
+        let mut counted = Lists::Generations;
+        let giver = asking_the_kernel(&jobs, TOTAL, Lists::Generations);
+        let began = Instant::now();
+        let (giver, lines) = look(giver, &mut counted, &ranked, began);
+        assert!(
+            !lines.iter().any(|line| line.contains("turned")),
+            "a look with the switch as it was at the start said a turn: {lines:?}"
+        );
+        // Turned to the older lists while the cgroup's ten minutes run.
+        fs::write(&switch, "0x0000\n").expect("the switch can be written");
+        let (_giver, lines) = look(giver, &mut counted, &ranked, began + IDLE_FOR);
+        assert_eq!(
+            fs::read_to_string(quest.join("memory.reclaim")).ok(),
+            Some(format!("{} swappiness=0", 6423 * MIB)),
+            "a look after the kernel was turned to its older lists didn't ask for the cache \
+             those lists count: {lines:?}"
+        );
+        assert!(
+            lines
+                .first()
+                .is_some_and(|line| line
+                    .starts_with("The kernel's ranking of pages turned under the sorter. ")),
+            "the look that first saw the turn didn't say it before its step's lines: {lines:?}"
+        );
+    }
+
+    #[test]
+    fn under_the_older_lists_less_on_the_two_lists_than_is_unmapped_is_the_ask() {
+        let (_own, jobs) = jobs("lists-older-fewer");
+        let quest = quest(&jobs);
+        // Shared memory and pages kept from reclaim are file pages on
+        // neither list: 5 GiB of file, 1 GiB inactive and 2 GiB active.
+        fs::write(
+            quest.join("memory.stat"),
+            format!(
+                "anon 0\nfile {}\nfile_mapped 0\ninactive_file {GIB}\nactive_file {}\n",
+                5 * GIB,
+                2 * GIB
+            ),
+        )
+        .expect("its stat can be written");
+        let (giver, asked) = giver(&jobs, |_, _| Ok(()));
+        let mut giver = giver.counting(Lists::Older);
+        let began = Instant::now();
+        giver.step(began);
+        giver.step(began + IDLE_FOR);
+        assert_eq!(
+            asks(&asked),
+            vec![("jobs-work-quest.slice".to_owned(), 3 * GIB)],
+            "the ask wasn't the 3 GiB on the two lists, the fewer, but the unmapped file"
+        );
+    }
+
+    #[test]
+    fn a_cgroup_gone_as_it_was_asked_says_what_it_kept_as_its_lists_count_it() {
+        let kept = Cold {
+            inactive: 5 * MIB,
+            unmapped: 7 * MIB,
+        };
+        assert_eq!(
+            went("\"q\"", 9 * MIB, 4 * MIB, &Ok(()), kept, Lists::Older),
+            "\"q\", holding 9 MiB, went as it was asked for its 4 MiB of cache on either list, \
+             which the kernel said it gave, keeping no more than 5 MiB on either list and 7 MiB \
+             unmapped.",
+            "a cgroup gone under the older lists said its figures as the inactive list's"
+        );
+        assert_eq!(
+            went("\"q\"", 9 * MIB, 4 * MIB, &Ok(()), kept, Lists::Generations),
+            "\"q\", holding 9 MiB, went as it was asked for its 4 MiB of inactive cache, which \
+             the kernel said it gave, keeping no more than 5 MiB inactive and 7 MiB unmapped.",
+            "a cgroup gone under the generations didn't say its figures as the inactive list's"
+        );
     }
 
     #[test]

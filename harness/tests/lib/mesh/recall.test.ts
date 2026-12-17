@@ -135,6 +135,33 @@ describe("a recall", () => {
 		expect(holders.map((one) => one.hypha)).toEqual(["QEST-20261101-THREEX"]);
 	});
 
+	it("holds a long need by a passage saying four of its things, a little under half its weight", () => {
+		const four = record(
+			"QEST-20261101-FOURXX",
+			"Four",
+			"The shaper, the launcher, the drawer and the repack moved.",
+		);
+		const three = record(
+			"QEST-20261101-THREEX",
+			"Three",
+			"The timer, the kettle and the lantern moved.",
+		);
+		const anchor = record("QEST-20261101-ANCHOR", "One", "An anchor.");
+		const compass = record("QEST-20261101-COMPAS", "Other", "A compass.");
+
+		const holders = recalled(
+			wordsOf(
+				"shaper launcher drawer repack timer kettle lantern anchor compass",
+			),
+			[four, three, anchor, compass],
+		).holders;
+
+		// A cell that says what it lacks in nine words is held by no one
+		// passage at half their weight; four of nine things together is no
+		// shared word, and three of nine still is too little.
+		expect(holders.map((one) => one.hypha)).toEqual(["QEST-20261101-FOURXX"]);
+	});
+
 	it("holds nothing by words scattered over separate entries", () => {
 		const scattered = record(
 			"QEST-20261101-SKIFFS",

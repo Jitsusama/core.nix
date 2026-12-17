@@ -23,8 +23,10 @@
 //! read (src/gate.rs says how, and what it costs). A run its timer starts
 //! off its minute, as one started after a stop does at once, or one
 //! whose machine slept over the minute, is skipped too. A run stopped
-//! or skipped writes nothing, but for one on battery, which makes no
-//! call and writes when it rested (src/power.rs).
+//! or skipped writes no hour. A run on battery, whatever started it,
+//! makes no call and keeps when it rested, and a machine that has
+//! rested keeps at each run how long it went unrested with no hour
+//! (src/power.rs).
 //!
 //! `call-under-load watch` watches Joel's own calls as they happen, and
 //! each hour's figures carry the worst of those since the hour before
@@ -322,9 +324,9 @@ fn unwritten(error: &std::io::Error) -> Failure {
     Failure::new(Exit::Failed, "couldn't write the answer").because(error.to_string())
 }
 
-/// A rest on battery that couldn't be written for cadence to read.
+/// The rests on battery, which couldn't be written for cadence to read.
 fn unkept(error: &std::io::Error) -> Failure {
-    Failure::new(Exit::Failed, "the rest on battery couldn't be kept")
+    Failure::new(Exit::Failed, "the rests on battery couldn't be kept")
         .because(error.to_string())
         .try_this(format!("ls -ld {}", folder().display()))
 }
@@ -506,15 +508,11 @@ fn run(context: &Context) -> Result<(), Failure> {
             .say(&format!("no test call this hour: {why}\n"))
             .map_err(|error| unwritten(&error))
     };
-    // Before anything is asked or started: a tick made as the timer
-    // started lands in a switch's own minute.
-    if let Some(why) = off_the_tick() {
+    // Before anything is asked or started: a run on battery rests, and
+    // a tick made as the timer started lands in a switch's own minute.
+    let stopped = power::stops(Path::new("/"), &folder(), seconds_now(), off_the_tick);
+    if let Some(why) = stopped.map_err(|error| unkept(&error))? {
         return skip(why);
-    }
-    // The hour's own tick on battery rests, and says when for cadence.
-    if let Some(battery) = power::on_battery(Path::new("/")) {
-        power::rested(&folder(), seconds_now()).map_err(|error| unkept(&error))?;
-        return skip(power::why(&battery));
     }
     // Asked up to three times, as the watch does during the call, since
     // one slow answer under the heaviest load would drop just that hour.

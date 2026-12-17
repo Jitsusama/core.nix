@@ -120,12 +120,12 @@ const WHY_MOST: usize = 240;
 
 /// Why a line is let go: in a few words read cold, which name
 /// nothing, then whole, as the log says it.
-type Gone = (&'static str, String);
+pub(super) type Gone = (&'static str, String);
 
 /// What asking a line's session to begin again came to.
 pub(super) enum Came {
-    /// It began, as the hold named.
-    Began(String),
+    /// It began, as its start was answered.
+    Began(Box<crate::wire::Started>),
     /// Nothing began, for a cause that may pass while this boot
     /// lasts.
     Waits(String),
@@ -137,14 +137,16 @@ pub(super) enum Came {
 /// work off itself, which a session's return tolerates: it stood
 /// here when the boot took it, so it is no new seat. Never what its
 /// machine's own record says a session would lack, declared under that
-/// key or not, since that says the session could not run now. A session
-/// brought back after its carry failed tolerates the same
-/// ([`Shared::back_start`]).
+/// key or not, since that says the session could not run now. With
+/// them, the key its work disk lays to take no new work
+/// ([`placement::a_return_tolerates`]). A session brought back after
+/// its carry failed tolerates the same ([`Shared::back_start`]).
 pub(super) fn marks(here: &facts::Machine) -> Vec<String> {
     let declared = here.declared.iter().flat_map(|declared| &declared.taints);
     declared
         .map(|taint| taint.key.clone())
         .filter(|key| !key.starts_with(placement::LACKS))
+        .chain(placement::a_return_tolerates(here))
         .collect()
 }
 
@@ -473,7 +475,7 @@ impl<S: Store> Shared<S> {
     ///
     /// What it gives: a session a window was opened on after a boot
     /// is begun by nothing beside that window.
-    fn lives_or_left(
+    pub(super) fn lives_or_left(
         &self,
         line: &Line,
         left: bool,
@@ -527,7 +529,7 @@ impl<S: Store> Shared<S> {
     /// since it stood in the hold after. One whose hold's beginning
     /// can't be read is held to have left: a session begun twice is
     /// worse than one a hand must begin.
-    fn left(line: &Line, since: &HashMap<String, jiff::Timestamp>) -> bool {
+    pub(super) fn left(line: &Line, since: &HashMap<String, jiff::Timestamp>) -> bool {
         let Some(carried) = since.get(&line.session) else {
             return false;
         };
@@ -549,7 +551,7 @@ impl<S: Store> Shared<S> {
     /// # Errors
     ///
     /// Where the carries can't be read, saying so.
-    fn left_since(&self) -> Result<HashMap<String, jiff::Timestamp>, String> {
+    pub(super) fn left_since(&self) -> Result<HashMap<String, jiff::Timestamp>, String> {
         let carries = kept::read(&self.carries, shown_since())
             .map_err(|error| format!("{}: {error}", self.carries_unread()))?;
         let runs_on = self.runs_on();
@@ -618,11 +620,11 @@ impl<S: Store> Shared<S> {
     /// where the line says it ran in no fence, since only the
     /// person's start runs in none. A line saying anything looser
     /// than strict is believed only where no other account could
-    /// have written it ([`Kept::own`]). The start is booked as the
-    /// node's own bringing back of the session ([`BroughtBack`]),
-    /// with the starter such a line keeps. A folder that is gone is made
-    /// again first where it may be ([`super::made_again`]).
-    async fn begin(&self, kept: &Kept, line: &Line, here: &facts::Machine) -> Came {
+    /// have written it ([`Kept::own`]), as is the maker it keeps,
+    /// which the start names ([`Line::maker`]). It is booked as the
+    /// node's own bringing back ([`BroughtBack`]), with the starter
+    /// it keeps; a gone folder is made again ([`super::made_again`]).
+    pub(super) async fn begin(&self, kept: &Kept, line: &Line, here: &facts::Machine) -> Came {
         let (ran, own) = (line.ran.unwrap_or(Kind::Strict), kept.own(&line.id));
         if ran != Kind::Strict && !own {
             return Came::Ended(OPEN.to_owned());
@@ -634,8 +636,8 @@ impl<S: Store> Shared<S> {
             Err(why) => return Came::Ended(why),
         };
         let mut start = self.reopening(&line.session, ran, Some(folder.clone()));
-        start.unattended = line.unattended.into();
-        start.zone = tree.as_ref().map(|tree| tree.zone.clone());
+        (start.unattended, start.made_by) = (line.unattended.into(), line.maker(own));
+        start.zone = tree.as_ref().and_then(crate::wire::CutTree::asked);
         start.work.tolerates = marks(here);
         if starts::reopens(&start.command) != Some(line.session.as_str()) {
             return Came::Ended(UNNAMED.to_owned());
@@ -701,10 +703,11 @@ impl<S: Store> Shared<S> {
         let session = line.session.escape_debug().to_string();
         let before = line.again.as_ref().filter(|again| again.boot == boot);
         let (why, waits) = match came {
-            Came::Began(held) => {
+            Came::Began(began) => {
                 said!(
-                    "began {session} again as the hold {held}: the boot before this one \
+                    "began {session} again as the hold {}: the boot before this one \
                      ended it in the hold {}",
+                    began.held,
                     line.id
                 );
                 (None, 0)

@@ -1,0 +1,7 @@
+{
+	"name": "SANDBOX_PASS_SPENT_MS",
+	"where": "lib/internal/sandbox/folders-pass.ts",
+	"number": 5,
+	"unit": "min",
+	"why": "How long a pass over the strict sandbox's folders takes folders before it stops and leaves the rest to a later pass. Each removal blocks the sweeper, which tells its journal only once the pass is back, and a disk that stalls would otherwise hold it for as long as there are folders. Five minutes, since a build's folder of two hundred thousand files goes in well under one on a disk that answers, and one removal already begun runs on to its own ten."
+}

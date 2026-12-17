@@ -8,16 +8,7 @@
  * its marker made up.
  */
 
-import {
-	existsSync,
-	mkdirSync,
-	mkdtempSync,
-	readdirSync,
-	rmSync,
-	utimesSync,
-	writeFileSync,
-} from "node:fs";
-import { tmpdir } from "node:os";
+import { existsSync, mkdirSync, readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { sessionFolders } from "../../../lib/core/work/busy-among.ts";
@@ -39,16 +30,23 @@ import {
 	TREE_TAKEN,
 } from "../../../lib/core/work/tree-taken-file.ts";
 import { WORK_NAMES } from "../../../lib/core/work/work-names.ts";
+import { scratchFolder } from "../../support/firings-scratch.ts";
 import { git } from "../../support/git-fixture.ts";
 import { presence } from "../../support/worker-node.ts";
-import { disposeAll, landed, settle, setUp } from "./support/sweep-live.ts";
+import {
+	disposeAll,
+	landed,
+	settle,
+	setUp,
+	untouchedFor,
+} from "./support/sweep-live.ts";
 
-let home: string;
+const scratch = scratchFolder("tree-taken-");
 
 beforeEach(() => {
 	// The session records and rosters `sessionFolders` reads beside the
 	// mesh: none, in a state folder of this test's own.
-	home = mkdtempSync(join(tmpdir(), "tree-taken-"));
+	const home = scratch();
 	vi.stubEnv("XDG_STATE_HOME", join(home, "state"));
 	vi.stubEnv("XDG_DATA_HOME", join(home, "data"));
 });
@@ -56,7 +54,6 @@ beforeEach(() => {
 afterEach(() => {
 	disposeAll();
 	vi.unstubAllEnvs();
-	rmSync(home, { recursive: true, force: true });
 });
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -213,12 +210,9 @@ describe("the folder made again where a tree stood", () => {
 		return { ...live, tree, rows };
 	}
 
-	/** Put `folder` and what it holds two days back, as one left alone. */
-	function leftAlone(folder: string): void {
-		const then = new Date(Date.now() - 2 * STOPPED_REMOVAL_MS);
-		for (const one of [join(folder, TREE_TAKEN), folder]) {
-			utimesSync(one, then, then);
-		}
+	/** Put `folder` and the file it holds two days back, as one left alone. */
+	function leftAlone(folder: string, holds = TREE_TAKEN): void {
+		untouchedFor(2 * STOPPED_REMOVAL_MS, join(folder, holds), folder);
 	}
 
 	it("is not finished as a removal that stopped part way while it is the sweep's own", async () => {
@@ -344,10 +338,7 @@ describe("the folder made again where a tree stood", () => {
 
 		// A day untouched, the pass that finishes stopped removals would
 		// take a folder so named with no `.git`: the row keeps it.
-		const then = new Date(Date.now() - 2 * STOPPED_REMOVAL_MS);
-		for (const one of [join(tree, "notes.txt"), tree]) {
-			utimesSync(one, then, then);
-		}
+		leftAlone(tree, "notes.txt");
 		const later = await sweep([], undefined, {
 			treesDir: state,
 			betweenIdleTakes: async () => {},

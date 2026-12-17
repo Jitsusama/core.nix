@@ -31,9 +31,9 @@
 //! session's cell brings, its ties, is [`cell`]'s to say, and the start
 //! it arrives by is `arrival`'s to make. What a carry says of the
 //! sessions that hadn't carried when its patience ended is `late`'s,
-//! and how it waits for each start to run there is `answer`'s. Who
-//! asks a carry, and the steer a session is told for each, is
-//! `asked`'s.
+//! and how it waits for each start to run there is `answer`'s, as the
+//! send of a scratch's parts it asks of its node is `parts`'s. Who asks
+//! a carry, and the steer a session is told for each, is `asked`'s.
 
 mod answer;
 mod arrival;
@@ -46,6 +46,7 @@ pub mod ground;
 pub mod kept;
 mod late;
 pub mod ordered;
+mod parts;
 pub(crate) mod refusal;
 pub mod secrets;
 pub mod settle;
@@ -62,7 +63,6 @@ use serde_json::{Value, json};
 
 pub use self::answer::Arriving;
 pub(crate) use self::answer::HOLD_RUNS;
-use self::answer::answered;
 pub(crate) use self::arrival::arriving;
 pub use self::asked::Asked;
 pub use self::ground::Lent;
@@ -73,7 +73,7 @@ use crate::placement::Need;
 use crate::record::{Session, State};
 pub use crate::share::crossing::Uncrossed;
 use crate::timings::{Clock, Took, millis};
-use crate::wire::{Start, Started, Taking};
+use crate::wire::{BulkPart, Start, Started, Taking};
 
 /// The program the harness carries with and arrives with.
 pub const PI_CARRY: &str = "pi-carry";
@@ -614,6 +614,27 @@ pub trait Hands {
     /// ([`Self::done_owed`]) lacks that machine's word alone. Not
     /// so where that can't be told.
     fn done_stands(&mut self, quest: &str, done: &[Done]) -> bool;
+    /// How many scratch parts the done file of `session` here names,
+    /// which only the bulk road carries ([`Self::bulk_send`]): none
+    /// where it names none, or can't be read.
+    fn parts_named(&mut self, session: &str) -> usize;
+    /// Asks this machine's node to send `to` the scratch parts of
+    /// `session` by the bulk road, and says how many parts the node
+    /// read of the session's done file, each of which it then sends.
+    ///
+    /// # Errors
+    ///
+    /// The words the node takes no send in, or why it gave none.
+    fn bulk_send(&mut self, quest: &str, session: &str, to: &str) -> Result<usize, String>;
+    /// How each part of a send asked ([`Self::bulk_send`]) fares, in
+    /// the order the done file names them: a part `landed` with the
+    /// sum `to` hashed of it whole, or `refused` in words.
+    ///
+    /// # Errors
+    ///
+    /// The node's words where it holds no such send.
+    fn bulk_fared(&mut self, quest: &str, session: &str, to: &str)
+    -> Result<Vec<BulkPart>, String>;
     /// Says `line` as a log line of the process that carries too,
     /// the node's where the node carries, where these hands say any.
     fn note(&mut self, _line: &str) {}
@@ -1218,38 +1239,8 @@ fn rest<F: FnMut(&Value)>(
         );
     }
 
-    said.line(
-        Step::Answer,
-        Stood::Doing,
-        format!("waiting for each session started on {to} to run there"),
-    );
-    // A close that waited out a long turn leaves the starts there no
-    // less to do, so they get a wait of their own.
-    hands.wait_afresh();
     let watched = first.then_some((done.as_slice(), sessions));
-    let seen = (arrived.as_slice(), watched);
-    let answering = answered(hands, (quest, here, to), seen, &mut |waiting| {
-        said.line(Step::Answer, Stood::Doing, waiting);
-    });
-    let parks = said.or_failed(Step::Answer, answering)?;
-    if arrived.is_empty() {
-        said.line(
-            Step::Answer,
-            Stood::Skipped,
-            format!("no session started on {to}"),
-        );
-    } else {
-        let running = plural(arrived.len() - parks, "session");
-        said.line(
-            Step::Answer,
-            Stood::Done,
-            if parks == 0 {
-                format!("{running} running on {to}")
-            } else {
-                format!("{running} running on {to}, {parks} parked there")
-            },
-        );
-    }
+    answer::step(hands, (quest, here, to), (&arrived, watched), said)?;
     Ok(arrived)
 }
 
@@ -2314,47 +2305,6 @@ fn closed(hands: &mut impl Hands, here: &str, sessions: &[Session]) -> Result<()
     }
 }
 
-/// The script a session's start on its new machine runs, as [`arriving`]
-/// says: the quest's `own` trees' arriving alone, or a session's taken up
-/// after; one an orchestrator `ordered` saying who and why.
-fn arrival_script(own: bool, ordered: bool) -> String {
-    let arrive = if ordered {
-        // Each joined to its value, so a reason opening with a dash
-        // isn't read as an option of pi-carry's.
-        r#"pi-carry arrive "$1" --from "$2" --session "$3" --by="$5" --why="$6""#
-    } else {
-        r#"pi-carry arrive "$1" --from "$2" --session "$3""#
-    };
-    // The harness alone knows which trees came and where a quest's
-    // scratch is, so it says the folder: the session's own where a tree
-    // it brought holds it, else its quest's scratch, never a folder of
-    // the person's that no tree brought. That folder is entered as it
-    // stands, never made here. A session taken up again loads its quest
-    // only when told, as the shell's starts tell it, so pi is told which.
-    // It starts in the fence it ran in, as its done file says it, since
-    // the node's own environment names none: a move never loosens a
-    // session. Where the node started it in a fence of its own, the
-    // tighter of the two holds, so a done file never loosens the fence
-    // the node placed it in. One whose fence can't be told, as from a
-    // harness that can't say it, doesn't start, rather than start
-    // looser; one whose done file names none, from an older harness,
-    // starts as the node started it.
-    if own {
-        arrive.to_owned()
-    } else {
-        [
-            arrive,
-            r#" || exit; folder=$(pi-carry where "$1" --from "$2" --session "$3") || exit; "#,
-            r#"fence=$(pi-carry fence "$1" --from "$2" --session "$3") || exit; "#,
-            r#"case "${PI_SANDBOX-}" in strict) ;; "#,
-            r#"fence) if [ "$fence" = strict ]; then export PI_SANDBOX=strict; fi ;; "#,
-            r#"*) if [ -n "$fence" ]; then export PI_SANDBOX="$fence"; fi ;; esac; "#,
-            r#"cd "$folder" && QUEST_WORKFLOW_AUTOLOAD_ID="$1" exec pi --session "$3" -- "$4""#,
-        ]
-        .concat()
-    }
-}
-
 /// A session's arrival, as a start's command says it: the quest it was
 /// carried in, the machine it left, as its done file's folder is named,
 /// and its session.
@@ -2417,7 +2367,7 @@ pub(crate) fn ordered_arrival(command: &[String]) -> Option<OrderedArrival<'_>> 
     let exact = sh == "sh"
         && c == "-c"
         && name == PI_CARRY
-        && *script == arrival_script(session == quest, true)
+        && *script == arrival::arrival_script(session == quest, true)
         && *told == carry_on(from);
     exact.then_some(OrderedArrival {
         arrives: Arrives {
@@ -2450,7 +2400,7 @@ pub(crate) fn unordered_arrival(command: &[String]) -> Option<Arrives<'_>> {
     let exact = sh == "sh"
         && c == "-c"
         && name == PI_CARRY
-        && *script == arrival_script(session == quest, false)
+        && *script == arrival::arrival_script(session == quest, false)
         && *told == carry_on(from);
     exact.then_some(Arrives {
         quest,
@@ -2876,7 +2826,7 @@ mod tests {
     use crate::placement::Need;
     use crate::record::{Session, State};
     use crate::timings::{Clock, Took};
-    use crate::wire::{Start, Started, Taking};
+    use crate::wire::{BulkPart, Start, Started, Taking};
 
     mod arrival_ended;
     mod arrival_runs;
@@ -2887,6 +2837,7 @@ mod tests {
     mod handed;
     mod held_elsewhere;
     mod node_stopped;
+    mod parts_sent;
     mod refused_later;
     mod steps_said;
     mod told;
@@ -2978,6 +2929,8 @@ mod tests {
         done_owed: Vec<Vec<String>>,
         /// What the carry said as a log line too.
         noted: Vec<String>,
+        /// Its sessions' scratch parts, and each send asked of them.
+        parts: parts_sent::Parts,
         /// Why what the machine it goes to holds can't be told, where
         /// it can't: as a ledger that can't be read.
         done_untold: Option<String>,
@@ -3662,6 +3615,16 @@ mod tests {
         }
         fn done_stands(&mut self, _quest: &str, _done: &[Done]) -> bool {
             true
+        }
+        fn parts_named(&mut self, session: &str) -> usize {
+            self.parts.named(session)
+        }
+        fn bulk_send(&mut self, _: &str, session: &str, _: &str) -> Result<usize, String> {
+            let held = self.done_owed.first().is_none_or(Vec::is_empty);
+            self.parts.send(session, held)
+        }
+        fn bulk_fared(&mut self, _: &str, of: &str, _: &str) -> Result<Vec<BulkPart>, String> {
+            self.parts.fared(of)
         }
         fn note(&mut self, line: &str) {
             self.noted.push(line.to_owned());

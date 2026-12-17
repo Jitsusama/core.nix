@@ -115,6 +115,27 @@ fn notices(folder: &Path, bus: &Bus) -> Command {
     command
 }
 
+/// The daemon started over the test's folder, once it holds the name and
+/// its socket is there.
+fn started(folder: &Path, bus: &Bus, connection: &Connection) -> Child {
+    let daemon = notices(folder, bus).spawn().expect("the daemon starts");
+    until("the daemon never took the name", || {
+        owner(connection).is_some()
+    });
+    until("the socket never came", || {
+        folder.join("notices.sock").exists()
+    });
+    daemon
+}
+
+/// Stops the daemon, its socket going with it so the next start's is
+/// waited for.
+fn stopped(mut daemon: Child, folder: &Path) {
+    let _ = daemon.kill();
+    let _ = daemon.wait();
+    let _ = std::fs::remove_file(folder.join("notices.sock"));
+}
+
 /// Sends a notice as a sender does, saying the id it was given.
 fn notify(
     connection: &Connection,
@@ -466,15 +487,7 @@ fn the_history_and_its_ids_outlive_a_restart() {
     let bus = Bus::start(&folder);
     let connection = bus.connect();
     let socket = folder.join("notices.sock");
-    let start = || {
-        let daemon = notices(&folder, &bus).spawn().expect("the daemon starts");
-        until("the daemon never took the name", || {
-            owner(&connection).is_some()
-        });
-        until("the socket never came", || socket.exists());
-        daemon
-    };
-    let mut daemon = start();
+    let daemon = started(&folder, &bus, &connection);
     // One red pixel, sent as pixels rather than a file.
     let pixel = Variant::from((1i32, 1i32, 3i32, false, 8i32, 3i32, vec![255u8, 0, 0]));
     let first = notify(
@@ -496,11 +509,9 @@ fn the_history_and_its_ids_outlive_a_restart() {
         Path::new(file).is_file(),
         "the pixels are written: {picture}"
     );
-    let _ = daemon.kill();
-    let _ = daemon.wait();
-    let _ = std::fs::remove_file(&socket);
+    stopped(daemon, &folder);
 
-    let mut daemon = start();
+    let daemon = started(&folder, &bus, &connection);
     let mut client = Client::connect(&socket);
     let kept = held(&mut client, &key);
     assert_eq!(
@@ -513,6 +524,42 @@ fn the_history_and_its_ids_outlive_a_restart() {
         second > first,
         "no id is given twice: {first} then {second}"
     );
-    let _ = daemon.kill();
-    let _ = daemon.wait();
+    stopped(daemon, &folder);
+}
+
+#[test]
+fn a_history_that_doesnt_read_gives_none_of_its_ids_again() {
+    let folder = folder("torn");
+    let bus = Bus::start(&folder);
+    let connection = bus.connect();
+    let kept = folder.join("state/notices.json");
+    let daemon = started(&folder, &bus, &connection);
+    // What a shell that outlives the daemon may still hold open.
+    let before = [
+        notify(&connection, "First", &[], HashMap::new()),
+        notify(&connection, "Second", &[], HashMap::new()),
+    ];
+    stopped(daemon, &folder);
+    // Left empty, as a battery running out mid-write can.
+    std::fs::write(&kept, "").expect("the history is torn");
+
+    let daemon = started(&folder, &bus, &connection);
+    let anew = notify(&connection, "Begun again", &[], HashMap::new());
+    assert!(
+        before.iter().all(|id| anew > *id),
+        "after a history set aside the next id is {anew}, among {before:?} given before it"
+    );
+    until("the history begun again was never written", || {
+        std::fs::read_to_string(&kept).is_ok_and(|written| written.contains("Begun again"))
+    });
+    stopped(daemon, &folder);
+
+    // The history begun again reads, so its ids count on from there.
+    let daemon = started(&folder, &bus, &connection);
+    let next = notify(&connection, "And on", &[], HashMap::new());
+    assert!(
+        next > anew,
+        "the id after a restart is {next}, no further than {anew} before it"
+    );
+    stopped(daemon, &folder);
 }

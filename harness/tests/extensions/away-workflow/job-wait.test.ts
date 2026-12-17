@@ -11,7 +11,7 @@ import type { RunningJob } from "../../../lib/jobs/index.ts";
 const evalTests: RunningJob = {
 	id: "j27",
 	kind: "bash",
-	label: "the eval tests under tec run",
+	label: "the eval tests under tex run",
 };
 const push: RunningJob = { id: "j34", kind: "bash", label: "git push" };
 
@@ -164,7 +164,7 @@ describe("after a run", () => {
 		);
 		expect(verdict.kind).toBe("send-back");
 		if (verdict.kind !== "send-back") return;
-		expect(verdict.text).toContain("j27 (the eval tests under tec run)");
+		expect(verdict.text).toContain("j27 (the eval tests under tex run)");
 		expect(verdict.text).toContain("j34 (git push)");
 		for (const asked of [
 			"where things stand",

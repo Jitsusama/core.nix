@@ -81,13 +81,17 @@ export type Patched =
 
 /**
  * Writes the uncommitted changes of the tree at `treePath` into `into`
- * as `<name>.patch`, or nothing when it is clean.
+ * as `<name>.patch`, or nothing when it is clean. Each folder among
+ * `leftOut`, named from the tree's top, is left out: a worktree linked
+ * to the tree that lies inside it would go in as a repository the
+ * patch names and can't carry.
  */
 export async function patchChanges(
 	exec: Exec,
 	treePath: string,
 	into: string,
 	name: string,
+	leftOut: readonly string[] = [],
 ): Promise<Patched> {
 	const scratch = mkdtempSync(join(tmpdir(), "pi-carry-index-"));
 	// Named by chance rather than by pid: a host runs every conversation
@@ -125,7 +129,20 @@ export async function patchChanges(
 			"--really-refresh",
 		]);
 		if (looked.code !== 0) return refused("take its changes", looked.stderr);
-		const added = await git(["add", "-A", "--sparse"]);
+		const added = await git([
+			"add",
+			"-A",
+			"--sparse",
+			...(leftOut.length === 0
+				? []
+				: [
+						"--",
+						".",
+						...leftOut.map(
+							(folder) => `:(exclude,literal)${folder.replace(/\/+$/, "")}`,
+						),
+					]),
+		]);
 		if (added.code !== 0) return refused("take its changes", added.stderr);
 		mkdirSync(join(into, WRITING), { recursive: true });
 		const diffed = await git([

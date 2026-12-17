@@ -29,7 +29,7 @@
  * relative to another.
  */
 
-import type { TreeBroker, TreeProvider } from "./broker.ts";
+import type { HeldTree, TreeBroker, TreeProvider } from "./broker.ts";
 
 /** Emitted by the host once its registry accepts providers. */
 export const WORK_READY = "work:ready:v1";
@@ -93,6 +93,19 @@ export interface TreeClaims {
 	 * every one they claim until spent is kept from those rules.
 	 */
 	idleMayTake?: string[];
+	/**
+	 * Of {@link untilSpent}, the trees a holder keeps from the idle rules
+	 * no more where they are snapshots pinned to a commit: a snapshot
+	 * among them is judged as one nobody claims, taken once it is clean
+	 * at its pin and unused, and a worktree on a branch among them stays
+	 * as before. Offered by an asker whose idle rules take snapshots,
+	 * and one list for every holder, as {@link idleMayTake} is, so a
+	 * tree named here is let go whichever holder claims it. The holder
+	 * of the hyphae is the only one that names any: the trees whose
+	 * every listing hypha has had no living session for a week. A
+	 * second holder that keeps snapshots needs a list of its own.
+	 */
+	idleMayTakePinned?: string[];
 	/**
 	 * For a tree in {@link untilSpent}, the ids of the holders' quests
 	 * that list it, keyed by the path as listed. Offered by an asker
@@ -180,4 +193,12 @@ export interface WorkApi {
 	 * them twice, and release each other's out from under them.
 	 */
 	broker(): TreeBroker;
+	/**
+	 * The worktrees `session` asked the host for itself, as a call that
+	 * names no tree chooses among them: never a snapshot, a carried tree
+	 * or another session's. For a consumer that treats a session's own
+	 * tree apart from a checkout others may share, and must not judge
+	 * whose a tree is by a reading of its own.
+	 */
+	ownWorktrees(session: string | undefined): Promise<readonly HeldTree[]>;
 }

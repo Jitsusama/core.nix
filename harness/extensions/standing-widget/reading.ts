@@ -50,11 +50,7 @@ import {
 	readingLineFrom,
 	readingsFile,
 } from "../../lib/mesh/own-reading.ts";
-import {
-	heldByEvery,
-	ownRecordCounted,
-	trunksLanded,
-} from "../../lib/mesh/own-record.ts";
+import { ownRecordCounted, trunksLanded } from "../../lib/mesh/own-record.ts";
 import { waitingFolder } from "../../lib/mesh/waiting.ts";
 
 /** The custom entry a session's log keeps each of its readings as. */
@@ -269,7 +265,7 @@ async function readingCounted(
 		},
 		quest,
 		mesh,
-		heldByEvery(places.trunkHeld, built),
+		{ trunkHeld: places.trunkHeld, built },
 	);
 	if (quest !== undefined) askWhatBuildsHold(places, built, quest, now);
 	const said = { session, cell: mesh.cell, at: now, when: "landing" } as const;

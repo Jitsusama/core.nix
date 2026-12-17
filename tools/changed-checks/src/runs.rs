@@ -3,7 +3,8 @@
 //! measured run after run rather than remembered: each side's evaluation
 //! chunk by chunk, the record of each check's reads it judged from and how
 //! far main and the tree had moved from it, how old the tree's last commit
-//! was when the run began, what the comparison named, and
+//! was when the run began, how long it waited for a base's record another
+//! machine kept, what the comparison named, and
 //! the build: where it ran,
 //! and, on a lent builder, what it sent up, so a build sent there is seen
 //! to cost the upload nothing bulky.
@@ -31,6 +32,7 @@ pub struct Run {
     beside: Option<u64>,
     waited: Duration,
     aged: Option<u64>,
+    awaited: Option<(Duration, bool)>,
 }
 
 /// When the tree's last commit was made, in seconds since 1970, or none,
@@ -107,7 +109,17 @@ impl Run {
             beside: None,
             waited: Duration::ZERO,
             aged: None,
+            awaited: None,
         }
+    }
+
+    /// Note that the run waited this long for the base's record, which
+    /// another machine kept (`shared.rs`), and whether it `came`. The
+    /// wait is in the base's phase, as a wait for another run's
+    /// evaluation here is, and said apart, so a base that cost the wait
+    /// alone isn't read as one evaluated.
+    pub fn awaited(&mut self, waited: Duration, came: bool) {
+        self.awaited = Some((waited, came));
     }
 
     /// Note when the tree's last commit was made, where git said, so the
@@ -132,6 +144,7 @@ impl Run {
     /// where the base goes first, and the two sides' evaluations held
     /// `held` bytes at their most.
     pub fn beside(&mut self, aside: Self, held: u64) {
+        self.awaited = aside.awaited.or(self.awaited);
         self.evaluations.splice(0..0, aside.evaluations);
         self.beside = Some(held);
     }
@@ -203,11 +216,19 @@ impl Run {
         let aged = self.aged.map_or_else(String::new, |aged| {
             format!("; the tree's last commit was {aged} s old when the run began")
         });
+        let awaited = self.awaited.map_or_else(String::new, |(waited, came)| {
+            let waited = seconds(waited);
+            if came {
+                format!("; the base's record came from another machine after {waited:.1} s")
+            } else {
+                format!("; the base's record was waited for {waited:.1} s and didn't come")
+            }
+        });
         if phases.is_empty() {
-            return format!("the run took {took:.1} s{beside}{aged}");
+            return format!("the run took {took:.1} s{beside}{awaited}{aged}");
         }
         format!(
-            "the run took {took:.1} s: {}{beside}{aged}",
+            "the run took {took:.1} s: {}{beside}{awaited}{aged}",
             phases.join(", ")
         )
     }
@@ -258,6 +279,9 @@ impl Run {
             "system": self.system,
             "seconds": seconds(self.began.elapsed()),
             "aged": self.aged,
+            "awaited": self
+                .awaited
+                .map(|(waited, came)| json!({ "seconds": seconds(waited), "came": came })),
             "evaluated": self.evaluations,
             "phases": self
                 .phases

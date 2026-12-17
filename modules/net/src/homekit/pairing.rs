@@ -387,6 +387,31 @@ pub fn finish(
     })
 }
 
+/// What a verified session's two keys are drawn under: HKDF's salt, and
+/// its info for the key this machine writes with and the one it reads
+/// with.
+pub struct Labels {
+    pub salt: &'static [u8],
+    pub write: &'static [u8],
+    pub read: &'static [u8],
+}
+
+impl Labels {
+    /// HAP's, for an accessory's encrypted HTTP.
+    pub const HAP: Labels = Labels {
+        salt: b"Control-Salt",
+        write: b"Control-Write-Encryption-Key",
+        read: b"Control-Read-Encryption-Key",
+    };
+    /// Companion Link's, for an Apple TV's sealed frames, as pyatv draws
+    /// them.
+    pub const COMPANION: Labels = Labels {
+        salt: b"",
+        write: b"ClientEncrypt-main",
+        read: b"ServerEncrypt-main",
+    };
+}
+
 /// Proves to the accessory behind `exchange` that this is `controller`,
 /// and that it is `accessory`, and answers the session's keys.
 pub fn verify(
@@ -394,6 +419,16 @@ pub fn verify(
     controller: &Controller,
     accessory: &Accessory,
     random: &dyn SecureRandom,
+) -> Result<Keys, Missed> {
+    verify_under(exchange, (controller, accessory), random, &Labels::HAP)
+}
+
+/// `verify`, its session's keys drawn under `labels`.
+pub fn verify_under(
+    exchange: &mut dyn Exchange,
+    (controller, accessory): (&Controller, &Accessory),
+    random: &dyn SecureRandom,
+    labels: &Labels,
 ) -> Result<Keys, Missed> {
     const PATH: &str = "/pair-verify";
     let fresh = EphemeralPrivateKey::generate(&X25519, random).map_err(|_| Missed::Unrandom)?;
@@ -454,8 +489,8 @@ pub fn verify(
         other => other,
     })?;
     Ok(Keys {
-        write: derived(&shared, b"Control-Salt", b"Control-Write-Encryption-Key")?,
-        read: derived(&shared, b"Control-Salt", b"Control-Read-Encryption-Key")?,
+        write: derived(&shared, labels.salt, labels.write)?,
+        read: derived(&shared, labels.salt, labels.read)?,
     })
 }
 

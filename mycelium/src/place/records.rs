@@ -213,6 +213,13 @@ pub fn joined_realm(state: &Path, realm: &str) -> io::Result<()> {
     ))
 }
 
+/// The realm `state` records this machine as belonging to, as its
+/// node's start settled it ([`settle_realm`]): empty where none is
+/// settled or the record can't be read, which names no realm.
+pub(crate) fn recorded_realm(state: &Path) -> String {
+    held_realm(&state.join("realm")).unwrap_or_default()
+}
+
 /// The realm `marker` records, empty where it names none.
 fn held_realm(marker: &Path) -> io::Result<String> {
     match fs::read_to_string(marker) {

@@ -13,7 +13,8 @@
 //! ```
 //!
 //! `units` says each shape a unit of the source takes, a level a part:
-//! a list of words the part is one of, or the kind `id` or `stamp`.
+//! a list of words the part is one of, or the kind `id`, `stamp` or
+//! `name`.
 //! `fields` says each field and the kind of what it holds. The kinds
 //! are a closed set, built in here, and none carries a sentence: a
 //! count, a time, a stamp, lowercase hex, an id that is one run of
@@ -24,6 +25,14 @@
 //! bounded by this build whatever the table holds, and a kind is added
 //! by a ruling on this file, never by a table.
 //!
+//! A `name` is a level's kind alone and never a field's: one part of
+//! a unit's path as whoever senses it spells it, as a branch's name
+//! is. It may hold lowercase words, so it is no reader's to say: a
+//! unit that holds one ([`Sources::named`]) is kept only where a
+//! sense is of that very unit and told only to such a sense, so the
+//! one name a cell is ever told is a name it said itself. A sense
+//! above nothing but names could be told nothing, and is refused.
+//!
 //! The table is the person's file, but it is still held to bounds, so
 //! a node keeps of a table grown without end no more than these: at
 //! most [`MOST_SOURCES`] sources, [`MOST_SHAPES`] shapes of unit and
@@ -31,6 +40,16 @@
 //! the levels a unit's path may hold. A table past any of them, or
 //! naming a kind this build has none of, is refused whole, as one
 //! naming what is no unit is.
+//!
+//! A source may say `stays`, a list of words: a unit whose first part
+//! is one of them is told to cells of this machine alone, and to no
+//! machine this one made, whatever fence that machine says its cell
+//! runs in ([`Sources::stays`]). It is for what is read of the person
+//! on the machine they sit at, as that they typed a line there, where
+//! a made machine's own table would otherwise be the only judge of
+//! whether to ask. Each word is one a first part of some shape of the
+//! source may be, so a word misspelt refuses the table, not the
+//! staying.
 //!
 //! A reader's line of a said source is held to its source as a line
 //! of `changes` is: its unit one of the shapes, whole, and each field
@@ -187,6 +206,8 @@ enum Level {
     Id,
     /// A stamp, as [`Kind::Stamp`] holds one.
     Stamp,
+    /// A name its senser spelt: any part a unit's path may hold.
+    Name,
 }
 
 impl Level {
@@ -196,6 +217,7 @@ impl Level {
             Self::Words(words) => words.contains(part),
             Self::Id => is_id(part),
             Self::Stamp => is_stamp(part),
+            Self::Name => super::is_part(part),
         }
     }
 }
@@ -207,6 +229,9 @@ struct Source {
     shapes: Vec<Vec<Level>>,
     /// Each field, and what it may hold.
     fields: BTreeMap<String, Kind>,
+    /// The first parts whose units are told to no machine this one
+    /// made.
+    stays: BTreeSet<String>,
 }
 
 impl Source {
@@ -215,6 +240,36 @@ impl Source {
         let parts = unit.parts();
         self.shapes.iter().any(|shape| {
             shape.len() == parts.len()
+                && shape
+                    .iter()
+                    .zip(parts)
+                    .all(|(level, part)| level.fits(part))
+        })
+    }
+
+    /// Whether `unit` is one of its shapes that holds a name, whole.
+    fn named(&self, unit: &Unit) -> bool {
+        let parts = unit.parts();
+        self.shapes.iter().any(|shape| {
+            shape.len() == parts.len()
+                && shape.contains(&Level::Name)
+                && shape
+                    .iter()
+                    .zip(parts)
+                    .all(|(level, part)| level.fits(part))
+        })
+    }
+
+    /// Whether a sense of `unit` could be told anything: it is one of
+    /// the shapes, whole, or is above one that holds no name past it,
+    /// a unit some line told to it could be beneath. A unit holding a
+    /// name is told only to a sense of that very unit, so a sense
+    /// above nothing but names would be told nothing.
+    fn tells(&self, unit: &Unit) -> bool {
+        let parts = unit.parts();
+        self.shapes.iter().any(|shape| {
+            shape.len() >= parts.len()
+                && !shape[parts.len()..].contains(&Level::Name)
                 && shape
                     .iter()
                     .zip(parts)
@@ -279,6 +334,18 @@ pub(super) struct Written {
     units: Vec<Vec<Value>>,
     /// Each field: a kind's name or a list of words.
     fields: Named<Value>,
+    /// The first parts whose units stay on this machine: a list of
+    /// words, where it is said.
+    #[serde(default, deserialize_with = "said_at_all")]
+    stays: Option<Value>,
+}
+
+/// A value the file says, whatever it is: a `null` is kept as one,
+/// where serde's own reading of an `Option` would take it as nothing
+/// said, so a `stays` of `null` is refused and not read as no word
+/// staying.
+fn said_at_all<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Option<Value>, D::Error> {
+    crate::heard::word(deserializer).map(Some)
 }
 
 impl Sources {
@@ -293,11 +360,14 @@ impl Sources {
     /// ([`NOT_SOURCES`](super::NOT_SOURCES)); when a source has no
     /// shape of unit or more than
     /// [`MOST_SHAPES`], a shape no level or more than a path holds, or
-    /// a level that is neither `id`, `stamp` nor a list of words; when
+    /// a level that is neither `id`, `stamp`, `name` nor a list of
+    /// words; when
     /// it has no field or more than [`MOST_FIELDS`], a field not named
     /// as a term's key is, named `on` or twice, or one whose kind this
-    /// build has none of; or when a list holds no word, more than
-    /// [`MOST_WORDS`], or what is no word.
+    /// build has none of; when a list holds no word, more than
+    /// [`MOST_WORDS`], or what is no word; or when `stays` is no such
+    /// list, or holds a word no first part of a shape of its source
+    /// may be.
     pub(super) fn written(written: Named<Written>) -> Result<Self, String> {
         let Named(written) = written;
         if written.len() > MOST_SOURCES {
@@ -339,6 +409,33 @@ impl Sources {
     #[must_use]
     pub fn says(&self, source: &str) -> bool {
         self.said.contains_key(source)
+    }
+
+    /// Whether `unit` stays on this machine: its source says, under
+    /// `stays`, the word its first part is. Such a unit is told to no
+    /// machine this one made, whatever list opens it here and whatever
+    /// fence that machine says: a made machine's own table is its
+    /// sessions' to change, and so no judge of what may leave here.
+    /// The node answers it as any unit that isn't open, so the answer
+    /// says nothing of why.
+    #[must_use]
+    pub fn stays(&self, unit: &Unit) -> bool {
+        let first = unit.parts().first();
+        self.said
+            .get(unit.source())
+            .zip(first)
+            .is_some_and(|(shaped, first)| shaped.stays.contains(&first[..]))
+    }
+
+    /// Whether `unit` holds a name: it is, whole, a shape of a source
+    /// the table says that has a level said as `name`. Such a unit is
+    /// kept only where a sense is of that very unit and told only to
+    /// such a sense, so no name reaches a cell that didn't say it.
+    #[must_use]
+    pub fn named(&self, unit: &Unit) -> bool {
+        self.said
+            .get(unit.source())
+            .is_some_and(|shaped| shaped.named(unit))
     }
 
     /// What `line`, one a reader of `source` said, holds: the unit and
@@ -408,8 +505,10 @@ impl Sources {
     /// # Errors
     ///
     /// When its unit is neither one of the source's shapes nor above
-    /// one; when a term of it names a field the source has none of;
-    /// or when no value a term names is one its field could hold.
+    /// one; when it is above only shapes that hold a name past it,
+    /// each told to a sense of that very unit alone; when a term of
+    /// it names a field the source has none of; or when no value a
+    /// term names is one its field could hold.
     #[must_use]
     pub fn answers(&self, sense: &Sense) -> Option<Result<(), String>> {
         let source = sense.unit().source();
@@ -469,6 +568,12 @@ fn answered(source: &str, shaped: &Source, sense: &Sense) -> Result<(), String> 
             "{source} holds no such unit: this machine's table says how its units are shaped"
         ));
     }
+    if !shaped.tells(sense.unit()) {
+        return Err(format!(
+            "{source} tells a named unit only to a sense of that very unit, and this one is \
+             above nothing else: say the unit whole, each part of its name"
+        ));
+    }
     if let Some(field) = sense
         .fields()
         .find(|field| !shaped.fields.contains_key(*field))
@@ -514,8 +619,8 @@ fn source_of(name: &str, written: Written) -> Result<Source, String> {
         let levels: Option<Vec<Level>> = shape.iter().map(level).collect();
         shapes.push(levels.ok_or_else(|| {
             format!(
-                "unit {place} of {name} holds a level that is neither `id`, `stamp` nor a list \
-                 of 1 to {MOST_WORDS} words"
+                "unit {place} of {name} holds a level that is neither `id`, `stamp`, `name` nor \
+                 a list of 1 to {MOST_WORDS} words"
             )
         })?);
     }
@@ -550,17 +655,37 @@ fn source_of(name: &str, written: Written) -> Result<Source, String> {
             return Err(format!("{name} says the field {field} twice"));
         }
     }
+    let stays = match &written.stays {
+        None => BTreeSet::new(),
+        Some(listed) => words(listed).ok_or_else(|| {
+            format!("`stays` of {name} is a list of 1 to {MOST_WORDS} words, none twice")
+        })?,
+    };
+    let opens = |word: &String| {
+        shapes
+            .iter()
+            .any(|shape| matches!(shape.first(), Some(Level::Words(first)) if first.contains(word)))
+    };
+    if let Some(word) = stays.iter().find(|word| !opens(word)) {
+        return Err(format!(
+            "`stays` of {name} says {word}, which opens no unit of {name}: a word that stays is \
+             one a unit's first part may be"
+        ));
+    }
     Ok(Source {
         shapes,
         fields: kinds,
+        stays,
     })
 }
 
-/// The level `written` says: `id`, `stamp`, or a list of words.
+/// The level `written` says: `id`, `stamp`, `name`, or a list of
+/// words.
 fn level(written: &Value) -> Option<Level> {
     match written {
         Value::String(kind) if kind == "id" => Some(Level::Id),
         Value::String(kind) if kind == "stamp" => Some(Level::Stamp),
+        Value::String(kind) if kind == "name" => Some(Level::Name),
         Value::String(_) => None,
         listed => words(listed).map(Level::Words),
     }

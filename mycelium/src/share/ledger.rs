@@ -47,6 +47,7 @@ mod workers;
 pub use part::copied_here;
 use part::{Columns, Part, copy_of};
 use stamp::Stamp;
+pub use stopped::Stopped;
 
 /// One file as this machine last saw it.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -201,6 +202,11 @@ pub struct Ledger {
     /// swept at its word.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub ended_by: Option<String>,
+    /// The machine this quest, ended here, is shared again for, while
+    /// it is: one that missed the end, so no other machine's word
+    /// stops the share ([`Ledgers::owes_end`]).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ends_for: Option<String>,
     /// What each file of the record landed as here that names a place
     /// under this account's home folder by name ([`Landed`]), by its
     /// path in the record: read by it, the file crosses as it came
@@ -222,6 +228,10 @@ pub struct Ledger {
     /// kept here, so no version is said of two texts.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub weighed: Part<BTreeMap<String, u64>>,
+    /// The count of this machine's that each file of the record only
+    /// workers ever changed stood at as one last wrote it ([`workers`]).
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub by_workers: Part<BTreeMap<String, u64>>,
 }
 
 /// A shared file's key in a ledger and on a link: its place and its path.
@@ -434,17 +444,14 @@ impl Ledger {
             Ok(())
         })?;
         let mut taken: BTreeMap<String, bool> = BTreeMap::new();
-        // Only a file held live and not found is taken to change, so
-        // a look that finds every file leaves the files as they were.
+        // Only a file held live and found gone is taken to change: a
+        // look that finds each, or walks some folders alone, takes none.
         let unseen = |(key, entry): (&String, &Entry)| {
             let seen = present.contains(key) || shut.iter().any(|folder| lies_under(key, folder));
             (entry.hash.is_some() && !seen).then(|| key.clone())
         };
         let unseen: Vec<String> = self.files.iter().filter_map(unseen).collect();
         for key in &unseen {
-            let Some(entry) = self.files.get_mut(key) else {
-                continue;
-            };
             let Some(shared) = shared_of(key).filter(|shared| quest.carries(shared)) else {
                 continue;
             };
@@ -453,12 +460,11 @@ impl Ledger {
                 *taken.or_insert_with(|| quest.taken_away(&shared))
             });
             if away {
-                if entry.hash.is_some() {
-                    scan.away.push(key.clone());
-                }
+                scan.away.push(key.clone());
             } else if quest.may_be_removed(&shared) {
                 let said = self.weighed.get(key).copied().unwrap_or_default();
-                if gone(entry, machine, said) {
+                let entry = self.files.get_mut(key);
+                if entry.is_some_and(|entry| super::forget::gone(entry, machine, said)) {
                     scan.changed.push(key.clone());
                     scan.is_new = true;
                 }
@@ -482,13 +488,12 @@ impl Ledger {
         let said = self.weighed.get(&key).copied().unwrap_or_default();
         match quest.seen_of(shared)? {
             Some(now) => self.saw(quest, shared, &key, now, machine),
-            None if quest.may_be_removed(shared)
-                && self
-                    .files
-                    .get_mut(&key)
-                    .is_some_and(|entry| gone(entry, machine, said)) =>
+            None if matches!(self.files.get(&key), Some(Entry { hash: Some(_), .. }))
+                && quest.may_be_removed(shared) =>
             {
-                Ok(Sight::Changed)
+                let entry = self.files.get_mut(&key);
+                let went = entry.is_some_and(|entry| super::forget::gone(entry, machine, said));
+                Ok(if went { Sight::Changed } else { Sight::Same })
             }
             None => Ok(Sight::Same),
         }
@@ -535,6 +540,12 @@ impl Ledger {
         }
         let read_at = clock();
         let hash = quest.content_of(shared)?.hash;
+        let seen = lasting(now, read_at);
+        // One found as it is held is entered by nothing: taking the
+        // files to change copies them all from the ledger kept as read.
+        if held.is_some_and(|entry| entry.hash.as_ref() == Some(&hash) && entry.seen == seen) {
+            return Ok(Sight::Same);
+        }
         let (forgotten, away) = (&mut self.forgotten, &mut self.away);
         // One held no longer since its folder was taken away whole is
         // taken up as it was held, so the same file there again is no
@@ -564,7 +575,6 @@ impl Ledger {
             entry.hash = Some(hash);
             entry.version = entry.version.changed_past(machine, said);
         }
-        let seen = lasting(now, read_at);
         let settled = entry.seen != seen;
         entry.seen = seen;
         // One taken up again is news to the ledger as it is kept,
@@ -865,6 +875,7 @@ impl Ledger {
             self.sent.retain(|_, sent| !sent.is_empty());
         }
         dropped |= self.weighed.keep_only(|key, _| files.contains_key(key));
+        dropped |= self.by_workers.keep_only(|key, _| live(key));
         dropped
     }
 
@@ -878,20 +889,6 @@ impl Ledger {
     }
 }
 
-/// Enters a file as gone from this machine's disk, unless it was already,
-/// answering whether it was there before: a change of `machine`'s, which
-/// counts from above `said`, the count it said of the file as it was
-/// weighed ([`Ledger::weighed`]).
-fn gone(entry: &mut Entry, machine: &str, said: u64) -> bool {
-    if entry.hash.is_none() {
-        return false;
-    }
-    entry.hash = None;
-    entry.seen = None;
-    entry.version = entry.version.changed_past(machine, said);
-    true
-}
-
 /// What letting go of machines did across the ledgers.
 #[derive(Debug, Default)]
 pub struct LetGo {
@@ -903,19 +900,6 @@ pub struct LetGo {
 
 /// A quest's README, as a ledger names its files.
 const README: &str = "record/README.md";
-
-/// What is kept of a quest as this machine stops sharing it
-/// ([`Ledgers::stop`]).
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct Stopped {
-    /// The state its README stood at.
-    #[serde(flatten)]
-    pub readme: State,
-    /// The machines that had said they held the README so: one of them
-    /// holding another since changed it after the end.
-    #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
-    pub held: BTreeSet<String>,
-}
 
 /// Where this machine keeps its ledgers, one a shared quest.
 #[derive(Debug, Clone)]

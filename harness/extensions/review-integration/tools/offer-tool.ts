@@ -8,6 +8,7 @@
 import { StringEnum } from "@earendil-works/pi-ai";
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { Type } from "@sinclair/typebox";
+import { MAX_TITLE_LENGTH } from "../../../lib/core/title/index.ts";
 import { loadOnce } from "../../../lib/internal/process/single-flight.ts";
 import {
 	NOTICE_KIND_WORDS,
@@ -39,7 +40,7 @@ const OFFER_PARAMETERS = Type.Object({
 		] as const,
 		{
 			description:
-				"What to do. propose: put a branch up as a change; propose-stack: several, each on the one before. edit: its title, body or base. ready, or unready back to a draft. reviewers: ask people to look. close, reopen, merge. rerun: CI again. retarget-stack: after a local restack, point each change at the branch it now sits on.",
+				"What to do. propose: put a branch up as a change; propose-stack: several, each on the one before. edit: its title, body or base. ready: out of draft, refused outside the person's own repositories until a council of ours is started over the range (review_ask start; start it beside the checks). unready: back to a draft. reviewers: ask people to look. close, reopen, merge. rerun: CI again. retarget-stack: after a local restack, point each change at the branch it now sits on.",
 		},
 	),
 	change: Type.Optional(
@@ -85,8 +86,9 @@ const OFFER_PARAMETERS = Type.Object({
 	),
 	title: Type.Optional(
 		Type.String({
-			description:
-				"For propose and edit: the title. On propose it defaults to the last commit's subject.",
+			// The length is the judge's own bound, so the limit a session reads
+			// here and the one a title is refused past can't come apart.
+			description: `For propose and edit: the title, in Title Case and at most ${MAX_TITLE_LENGTH} characters, naming the value the change brings; conventional commit form ('fix(auth): ...') is refused, so never give a commit's subject. Left out on propose, it is made from the last commit's subject: a conventional type and scope taken off and the rest put in Title Case.`,
 		}),
 	),
 	...sectionParameters(),
@@ -99,7 +101,7 @@ const OFFER_PARAMETERS = Type.Object({
 	draft: Type.Optional(
 		Type.Boolean({
 			description:
-				"For propose: whether it opens as a draft. Required for propose, since the backends default opposite ways.",
+				"For propose: whether it opens as a draft. Required for propose, since the backends default opposite ways. False is refused outside the person's own repositories until a council of ours has been started over the range (review_ask start); true with no reviewers needs none.",
 		}),
 	),
 	comment: Type.Optional(
@@ -126,7 +128,7 @@ const OFFER_PARAMETERS = Type.Object({
 	person: Type.Optional(
 		Type.String({
 			description:
-				"For merge, which is refused without it: what the change means to the session's person, in one line, kept in the landing their launcher shows, e.g. what to try, or that there is nothing for them to see or try. Say only what a check supports.",
+				"For merge, which is refused without it: the landing's line for the session's person, kept in the landing their launcher shows. One sentence that opens with the act they do or the thing they see, e.g. 'Type /harness to read which code a session runs' or 'The status bar keeps the branch at narrow widths'; one that opens with Merged, Landed or Nothing is refused. Leave out that it merged and whether their machine runs it yet: the merge says both. Where the change alters nothing they meet, the one word nothing, and no line is kept for them. Say only what a check supports.",
 		}),
 	),
 	noticeKind: Type.Optional(

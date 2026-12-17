@@ -74,14 +74,16 @@
 //! - [`health`]: how a realm's network stands, for a daily read
 //! - [`vita`]: the swarm's health as one count of a node's records
 //! - [`kept`]: what a follower keeps of each reading it takes
-//! - [`timings`]: how long each carry, resume and fork took, step by
-//!   step
+//! - [`timings`]: how long each carry, resume and fork took, and each
+//!   start and stop of a machine a node asked, step by step
 //! - [`place`]: where a node keeps things on its machine
 //! - [`places`]: where work can begin, each by the name it is said by
 //! - [`awake`]: keeping its machine awake while it holds sessions
 //! - [`open_files`]: raising its own limit on open files as far as it goes
 //! - [`install`]: whether the build a process runs is still installed
 //! - [`ssh`]: what another machine's link key may run on this one
+//! - [`bulk`]: a byte stream of its own between two machines, by which
+//!   the parts of a carried session's scratch cross at any size
 //! - [`stop`]: hearing it is asked to stop, and letting its lends end
 //!   first
 //! - [`update`]: its configuration's updater, asked to update it to main
@@ -105,6 +107,7 @@ pub mod acts;
 pub mod awake;
 pub mod balance;
 pub mod builders;
+pub mod bulk;
 pub mod busy;
 pub mod carry;
 pub mod claims;
@@ -157,6 +160,7 @@ pub mod receptor;
 pub mod record;
 pub mod rejoin;
 pub mod replay;
+pub mod repositories;
 pub mod room;
 pub mod run;
 pub mod sense;
@@ -178,6 +182,7 @@ pub mod take;
 pub mod timings;
 pub mod unanswered;
 pub mod unlike;
+pub mod unlisted;
 pub mod update;
 pub mod viewed;
 pub mod vita;

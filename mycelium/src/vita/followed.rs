@@ -9,6 +9,8 @@
 //! count ([`follow`]) and how long the node took to say the count kept
 //! before it, and whether that was the one last kept ([`served`]): a
 //! day's lines then say whether a glance was quick and true that day.
+//! And each thing wrong says how many kept minutes running it has
+//! stood, so a surface tells a wrong that lasts from a minute's.
 
 use std::io;
 use std::path::Path;
@@ -57,14 +59,62 @@ pub fn unanswered(realm: &str, now: jiff::Timestamp, why: &str) -> Value {
     })
 }
 
+/// Writes into `count` how many kept minutes running each thing wrong
+/// in it has stood (`minutes`), going on from `last`, the count kept
+/// before it: one more than it stood there, however many of it there
+/// were, and one where it didn't. So a surface that shows the count
+/// kept tells a wrong that lasts from one gone at the next count, and
+/// holds no memory of its own to do it.
+///
+/// The minutes are kept ones. A minute the node gave no count says
+/// nothing of what is wrong, so it neither adds to them nor ends them:
+/// such a count carries what stood before it as `stood`, which the
+/// count after it goes on from, and one with numbers carries none. A
+/// wrong `last` says no minutes of, as a count kept before this did,
+/// stood one there.
+fn stand(count: &mut Value, last: &Value) {
+    // A count with numbers says no reason it has none.
+    let before = if last["unread"].is_null() {
+        &last["wrong"]
+    } else {
+        &last["stood"]
+    };
+    if !count["unread"].is_null() {
+        count["stood"] = before.as_array().cloned().unwrap_or_default().into();
+        return;
+    }
+    let stood = |what: &Value| {
+        let kept = before.as_array()?;
+        let entry = kept.iter().find(|entry| entry["what"] == *what)?;
+        Some(entry["minutes"].as_u64().unwrap_or(1))
+    };
+    for wrong in count["wrong"].as_array_mut().into_iter().flatten() {
+        let minutes = stood(&wrong["what"]).unwrap_or(0).saturating_add(1);
+        wrong["minutes"] = minutes.into();
+    }
+}
+
+/// The count last kept whole in `folder`, or null where none is kept
+/// or it can't be read: each wrong then stands its first minute.
+fn last_kept(folder: &Path) -> Value {
+    // A latest that isn't there or isn't a count is the first start's
+    // or another's file, and says nothing stood: no reason is owed.
+    std::fs::read(folder.join(NOW_FILE))
+        .ok()
+        .and_then(|kept| serde_json::from_slice(&kept).ok())
+        .unwrap_or_default()
+}
+
 /// `span` in whole milliseconds.
 fn millis(span: Duration) -> u64 {
     u64::try_from(span.as_millis()).unwrap_or(u64::MAX)
 }
 
 /// Takes `count` in for a follower: writes into it how long it `took`
-/// to read and what the node `served` before it (`followed`), keeps it
-/// as a line of the day it was read, by the clock every machine shares,
+/// to read and what the node `served` before it (`followed`), and how
+/// long each thing wrong has stood by the count kept before it
+/// ([`stand`]), keeps it as a line of the day it was read, by the clock
+/// every machine shares,
 /// then whole as the latest, answering why the latest wasn't kept where
 /// it wasn't, since missing it a minute loses nothing the day's line
 /// doesn't keep.
@@ -80,6 +130,7 @@ pub fn follow(
     served: &Value,
 ) -> io::Result<Option<io::Error>> {
     count["followed"] = json!({"took_ms": millis(took), "served": served});
+    stand(count, &last_kept(folder));
     let day =
         day_of(count).ok_or_else(|| io::Error::other("the count says no time it was read"))?;
     crate::kept::line(folder, count, day)?;

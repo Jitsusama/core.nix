@@ -107,14 +107,14 @@ fn item() -> Item {
 
 /// A desk's cell fed [`item`], which `quest` claims where one is named.
 fn desked(quest: Option<&str>) -> Desked {
-    let fed = Fed {
-        cell: "KESTRL".to_owned(),
-        item: item(),
-        at: "2026-11-18T06:00:00Z".parse().expect("a time"),
-    };
     Desked {
-        fed,
+        fed: Fed {
+            cell: "KESTRL".to_owned(),
+            item: item(),
+            at: "2026-11-18T06:00:00Z".parse().expect("a time"),
+        },
         session: "s-kestrl".to_owned(),
+        afar: false,
         claimed_by: quest.map(str::to_owned),
         ground: Ground::Unarranged,
         starts: true,

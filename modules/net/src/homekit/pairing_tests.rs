@@ -34,8 +34,9 @@ pub(crate) struct Accessory {
     pub(crate) paired: Option<(Vec<u8>, Vec<u8>)>,
     /// A verify under way: the shared secret and both fresh keys.
     verifying: Option<(Vec<u8>, Vec<u8>, Vec<u8>)>,
-    /// The keys a finished verify left.
-    keys: Option<Keys>,
+    /// The keys a finished verify left, and what it draws them under.
+    pub(crate) keys: Option<Keys>,
+    pub(crate) labels: &'static Labels,
     /// A step to answer with an error in place of its answer.
     erring: Option<(u8, u8)>,
     /// A step to answer with an HTTP status other than 200, and the body
@@ -75,6 +76,7 @@ impl Accessory {
             paired: None,
             verifying: None,
             keys: None,
+            labels: &Labels::HAP,
             erring: None,
             refusing: None,
             forging: None,
@@ -244,8 +246,8 @@ impl Accessory {
                         .with(kind::ERROR, &[Missed::AUTHENTICATION]);
                 }
                 self.keys = Some(Keys {
-                    write: drawn(&shared, b"Control-Salt", b"Control-Write-Encryption-Key"),
-                    read: drawn(&shared, b"Control-Salt", b"Control-Read-Encryption-Key"),
+                    write: drawn(&shared, self.labels.salt, self.labels.write),
+                    read: drawn(&shared, self.labels.salt, self.labels.read),
                 });
                 Items::new().with(kind::STATE, &[4])
             }
@@ -433,6 +435,39 @@ fn verify_leaves_both_sides_with_the_same_keys() {
         "both hold the same two keys"
     );
     assert_ne!(keys.write, keys.read, "each way has its own key");
+}
+
+#[test]
+fn verify_under_companions_labels_draws_other_keys_both_sides_hold() {
+    let controller = controller();
+    let (mut accessory, kept) = paired(&controller);
+    accessory.labels = &Labels::COMPANION;
+    let random = SystemRandom::new();
+    let keys = verify_under(
+        &mut accessory,
+        (&controller, &kept),
+        &random,
+        &Labels::COMPANION,
+    )
+    .expect("verified");
+    assert_eq!(
+        Some(keys.clone()),
+        accessory.keys,
+        "both hold the same two keys"
+    );
+    accessory.labels = &Labels::HAP;
+    let keys = verify_under(
+        &mut accessory,
+        (&controller, &kept),
+        &random,
+        &Labels::COMPANION,
+    )
+    .expect("verified");
+    assert_ne!(
+        Some(keys),
+        accessory.keys,
+        "an accessory drawing HAP's keys holds others than Companion Link's"
+    );
 }
 
 #[test]

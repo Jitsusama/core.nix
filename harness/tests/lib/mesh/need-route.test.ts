@@ -21,6 +21,7 @@ import { createServer, type Server } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { socketName } from "../../../lib/internal/socket-name.ts";
 import {
 	foragersFrom,
 	type Hub,
@@ -244,7 +245,7 @@ describe("routing a need", () => {
 		expect(found).toMatchObject({ path: ["C"], fit: "C" });
 	});
 
-	// On 24 November "core nix gate checks" went to a cell on Delta's
+	// On 24 November "core nix gate checks" went to a cell on Ridge's
 	// signature checks, sharing only "checks", past every core.nix cell.
 	it("goes to a cell working on more of it over the rarest word's only holder", () => {
 		const found = routeNeed(asked("A", "core", "nix", "gate", "checks"), {
@@ -896,7 +897,9 @@ describe("asking the node for a need's fit", () => {
 			});
 		});
 		servers.push(server);
-		await new Promise<void>((listening) => server.listen(socket, listening));
+		await new Promise<void>((listening) =>
+			server.listen(socketName(socket), listening),
+		);
 		return socket;
 	}
 

@@ -32,10 +32,12 @@ impl<Read: Clone> KeptFor<Read> {
     ///
     /// One reading is made at a time: an ask that comes while one
     /// reads waits for it, and since the clock is asked once the ask
-    /// is let in, it takes what that reading found however long the
-    /// reading took. So asks made at once as a span ends cost one
-    /// reading and not one each, and one that never ends holds every
-    /// ask after it.
+    /// is let in, it takes what that reading found, where it found
+    /// any, however long the reading took. So asks made at once as a
+    /// span ends cost one reading and not one each. Behind a reading
+    /// that found none each ask reads for itself in turn, so the
+    /// last waits for them all, and a reading that never ends holds
+    /// every ask after it.
     pub(super) fn or_read(
         &self,
         clock: impl Fn() -> Duration,

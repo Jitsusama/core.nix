@@ -3,7 +3,7 @@
  * machine each ask where the machine works, and the extension hands
  * them one reader: a config that can't be read is then said once
  * between them, not once by the queue as the session starts and again
- * by a guard at its first World build (council 000029, F13).
+ * by a guard at its first Wharf build (council 000029, F13).
  */
 
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
@@ -73,7 +73,7 @@ it("says a config that can't be read once between the queue and the guards", asy
 	await fire("tool_call", {
 		toolName: "bash",
 		toolCallId: "call-1",
-		input: { command: "tec build //a:b" },
+		input: { command: "tex build //a:b" },
 	});
 	await fire("session_shutdown", {});
 
@@ -82,6 +82,6 @@ it("says a config that can't be read once between the queue and the guards", asy
 		afterAWorldBuild: 1,
 	});
 	expect(warned[0]).toMatch(
-		/^No World build and no elsewhere run is refused on this machine, and none of its runs is timed: /u,
+		/^No heavy build is refused on this machine, and none of its runs is timed: /u,
 	);
 });

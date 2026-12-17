@@ -32,8 +32,6 @@ import { sessionSlot, withSession } from "../../lib/core/session/index.ts";
 import {
 	type SweptAside,
 	type SweptTrees,
-	type TreeClaims,
-	WORK_TREE_CLAIMS,
 	WORK_TREES_SWEPT,
 } from "../../lib/core/work/events.ts";
 import { createTreeMemory } from "../../lib/core/work/memory.ts";
@@ -73,15 +71,13 @@ import {
 	standsDownNow,
 	sweepCallWatch,
 } from "./sweep-call.ts";
+import { holdsAsked } from "./sweep-holds.ts";
 import { commonest, held, writeKept } from "./sweep-kept.ts";
+import { saySweepPain } from "./sweep-pain.ts";
 import { logSetAsideTaken, setAsideCounted } from "./sweep-set-aside.ts";
+import { tellOrKeep, tellWaiting } from "./sweep-untold.ts";
 import { tendLeftFolders } from "./tree-taken.ts";
-import {
-	agedParks,
-	type ParkedPassed,
-	parkedSaid,
-	useSigns,
-} from "./use-signs.ts";
+import { agedParks, signsHeard, signsSaid, useSigns } from "./use-signs.ts";
 
 /** How long after a session starts its first sweep runs. */
 const FIRST_SWEEP_MS = 3 * 60 * 1000;
@@ -185,24 +181,7 @@ async function sweepOnce(pi: ExtensionAPI): Promise<void> {
 	await sweepAndLog({
 		// Asked only by a sweep that runs, as the sweep says why, and
 		// waited on, so a quest answers from its tree as it stands now.
-		claimed: async () => {
-			const claims: TreeClaims = {
-				paths: [],
-				untilSpent: [],
-				idleMayTake: [],
-				claimedBy: new Map(),
-				answering: [],
-			};
-			pi.events.emit(WORK_TREE_CLAIMS, claims);
-			await Promise.all(claims.answering ?? []);
-			return {
-				held: claims.paths,
-				untilSpent: claims.untilSpent ?? [],
-				idleMayTake: claims.idleMayTake ?? [],
-				claimedBy: claims.claimedBy ?? new Map(),
-				...(claims.unread === undefined ? {} : { unread: claims.unread }),
-			};
-		},
+		claimed: () => holdsAsked(pi.events),
 		// Whoever listed a tree it took stops listing a folder that is gone.
 		// pi's bus reports a listener's error itself, never to the emitter.
 		swept: (paths, branchesGone, asides) => {
@@ -250,13 +229,14 @@ export type SweepEnd = "ran" | "partly" | "rested" | "skipped" | "failed";
 
 /**
  * The trees held for good, those held only until spent, of those the
- * ones their holders let idle rules take while they live, and the ids
- * of the quests that list each.
+ * ones their holders let idle rules take while they live or keep no
+ * clean snapshot by, and the ids of the quests that list each.
  */
 export interface SweepHolds {
 	held: string[];
 	untilSpent: string[];
 	idleMayTake?: string[];
+	idleMayTakePinned?: string[];
 	claimedBy?: ReadonlyMap<string, readonly string[]>;
 	/** Why the claims couldn't all be read, where they couldn't. */
 	unread?: string;
@@ -270,7 +250,9 @@ export interface SweepAsks {
 	 * Told the trees a sweep took, when it took any, the branches it
 	 * deleted and where it put the work of each tree that held any, and
 	 * waited on, so a process of its own doesn't end before its holders
-	 * have forgotten the trees and said where their work went.
+	 * have forgotten the trees and said where their work went. Where it
+	 * throws, the next sweep is asked again with what this one took, so
+	 * it may hear of a take twice (`sweep-untold.ts`).
 	 */
 	swept(
 		paths: readonly string[],
@@ -351,8 +333,8 @@ export interface SweepAsks {
 	fencedGit?: boolean;
 	/**
 	 * Told how each sweep that had its turn ended, in one line of counts,
-	 * and why one failed or left trees unjudged, beside its line in the
-	 * log, for a runner with a journal of its own. On 5 December a
+	 * and why one failed, left trees unjudged or its holders untold,
+	 * beside its line in the log, for a runner with a journal. On 5 December a
 	 * runner's journal held nothing of runs that took 80 minutes each,
 	 * and what they did had to be asked of whoever could read the log.
 	 */
@@ -381,6 +363,11 @@ const READS_SHARED_BY_END =
 
 /** One sweep, logged, which never throws, saying how it ended. */
 export async function sweepAndLog(asks: SweepAsks): Promise<SweepEnd> {
+	// What an earlier sweep took and couldn't say is said before this
+	// one begins, so a sweep that rests says it too.
+	const journal = (why: string) => asks.told?.(why);
+	const retold = await tellWaiting(stateDir("work"), asks.swept, journal);
+	if (retold !== undefined) logSweep(retold);
 	const started = Date.now();
 	let line: Record<string, unknown>;
 	// What a run that fails had counted, told as it fails.
@@ -398,8 +385,8 @@ export async function sweepAndLog(asks: SweepAsks): Promise<SweepEnd> {
 	let holds: SweepHolds | undefined;
 	// The records as this run read them, read for that file from no other.
 	let memory: ReturnType<typeof createTreeMemory> | undefined;
-	const parkedPassed: ParkedPassed = new Map();
-	const signs = useSigns(machineBooted, parkedPassed);
+	const heard = signsHeard();
+	const signs = useSigns(machineBooted, heard.parked, { ended: heard.ended });
 	const reads = asks.readsTallied ? cgroupReads() : undefined;
 	const tally = reads === undefined ? undefined : createTally(reads);
 	try {
@@ -504,11 +491,11 @@ export async function sweepAndLog(asks: SweepAsks): Promise<SweepEnd> {
 			outcome.skipped === undefined
 				? await tendLeftFolders(
 						outcome.taken,
-						agedParks(parkedPassed),
+						agedParks(heard.parked),
 						signs.busyAmong,
 					)
 				: {};
-		line = { ...said(outcome), ...parkedSaid(parkedPassed), ...left };
+		line = { ...said(outcome), ...signsSaid(heard, outcome.taken), ...left };
 		const aside = await setAsideCounted(outcome);
 		line = { ...line, ...aside.line };
 		setAsideTold = aside.told;
@@ -589,21 +576,11 @@ export async function sweepAndLog(asks: SweepAsks): Promise<SweepEnd> {
 		// A journal that takes no line: the count is lost and nothing else.
 	}
 	// A branch deleted with no tree taken is said too: a holder still
-	// keeping its alias from an earlier take lets it go.
-	if (taken.length > 0 || branchesGone.length > 0 || asides.length > 0) {
-		try {
-			await asks.swept(taken, branchesGone, asides);
-		} catch (error) {
-			// The trees are gone either way, and a holder that still lists
-			// one lists a path to nothing, which holds nothing; the line says
-			// how many trees and deleted branches it couldn't be told of.
-			logSweep({
-				unforgotten: taken.length,
-				unforgottenBranches: branchesGone.length,
-				why: messageOf(error),
-			});
-		}
-	}
+	// keeping its alias from an earlier take lets it go. What holders
+	// can't be told of now is kept for the next sweep to say.
+	const took = { paths: taken, branchesGone, asides };
+	const untold = await tellOrKeep(stateDir("work"), asks.swept, took, journal);
+	if (untold !== undefined) logSweep(untold);
 	// Every tree it kept, beside its line, where it had its turn and
 	// stood down for nothing, which leaves trees unjudged and would have
 	// the last whole list replaced by part of one. Last, so no holder
@@ -626,6 +603,8 @@ export async function sweepAndLog(asks: SweepAsks): Promise<SweepEnd> {
 	}
 	// Last, in a line of its own, so a long take holds nothing above.
 	if (swept !== undefined && whole) await logSetAsideTaken(asks, logSweep);
+	// Said into the machine's count where the run was a pain (sweep-pain.ts).
+	await saySweepPain(end, swept);
 	return end;
 }
 
@@ -709,6 +688,10 @@ function said(outcome: SweepOutcome): Record<string, unknown> {
 		// A run its count or time cut short says how many it left, so it
 		// reads apart from one that found no more idle.
 		...(outcome.idleLeft === undefined ? {} : { idleLeft: outcome.idleLeft }),
+		// The aged snapshots a claim kept unjudged, which no reason names.
+		...(outcome.idleClaimed === undefined
+			? {}
+			: { idleClaimed: outcome.idleClaimed }),
 		...(outcome.idleWorktreesLeft === undefined
 			? {}
 			: { idleWorktreesLeft: outcome.idleWorktreesLeft }),

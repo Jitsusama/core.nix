@@ -516,7 +516,7 @@ describe("laying the READMEs a carry brought", () => {
 			layAbove(workspaces, "../elsewhere", [
 				{ quest: LEAD, readme: readme(LEAD) },
 			]),
-		).toThrow(/is no quest's id/);
+		).toThrow(/is no hypha's id/);
 		expect(existsSync(join(workspaces, ".above")), "nothing was laid").toBe(
 			false,
 		);

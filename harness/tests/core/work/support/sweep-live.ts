@@ -101,6 +101,18 @@ export function elsewhere(
 	};
 }
 
+/** Why an ended tree holding a change is kept. */
+export const UNCOMMITTED_KEPT =
+	"it has uncommitted changes, which exist nowhere else";
+
+/** Why an ended tree at a commit nothing else holds is kept. */
+export const UNHELD_KEPT =
+	"nothing holds it, but no branch or tag holds the commit it sits at, so the tree may be all that keeps that commit";
+
+/** What a keep says after its reason where the sweep paces no removals. */
+export const UNPACED =
+	"; not put aside: this sweep paces no removals, as one inside a session's host doesn't";
+
 /** How long the sweeps rest in the test of resting. */
 export const REST_MS = 20 * 60 * 1000;
 
@@ -342,12 +354,20 @@ export async function pinnedWhereNoRefHolds(
 	return commit;
 }
 
+/** Put each of `paths` back by `ms`, as ones nothing has touched that long. */
+export function untouchedFor(ms: number, ...paths: string[]): void {
+	const then = new Date(Date.now() - ms);
+	for (const one of paths) utimesSync(one, then, then);
+}
+
 /** Put a folder with no git, and its `src`, two days back, as one left alone. */
 export function settleFolder(tree: string): void {
-	const then = new Date(Date.now() - 2 * PUSHED_SETTLE_MS);
-	for (const one of [join(tree, "src", "file"), join(tree, "src"), tree]) {
-		utimesSync(one, then, then);
-	}
+	untouchedFor(
+		2 * PUSHED_SETTLE_MS,
+		join(tree, "src", "file"),
+		join(tree, "src"),
+		tree,
+	);
 }
 
 /**
@@ -361,13 +381,11 @@ export async function settleWork(
 ): Promise<void> {
 	await settle(tree);
 	const gitDir = (await git(tree, "rev-parse", "--absolute-git-dir")).trim();
-	const then = new Date(Date.now() - 2 * PUSHED_SETTLE_MS);
-	for (const one of [
+	untouchedFor(
+		2 * PUSHED_SETTLE_MS,
 		join(gitDir, "index"),
 		...names.map((name) => join(tree, name)),
-	]) {
-		utimesSync(one, then, then);
-	}
+	);
 }
 
 /**
@@ -389,8 +407,9 @@ export async function leftWithWork(
 /** Put a tree's HEAD and its reflog two days back, as one left alone. */
 export async function settle(tree: string): Promise<void> {
 	const gitDir = (await git(tree, "rev-parse", "--absolute-git-dir")).trim();
-	const then = new Date(Date.now() - 2 * PUSHED_SETTLE_MS);
-	for (const one of ["HEAD", join("logs", "HEAD")]) {
-		utimesSync(join(gitDir, one), then, then);
-	}
+	untouchedFor(
+		2 * PUSHED_SETTLE_MS,
+		join(gitDir, "HEAD"),
+		join(gitDir, "logs", "HEAD"),
+	);
 }

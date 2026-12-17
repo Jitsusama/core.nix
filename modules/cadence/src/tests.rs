@@ -8,6 +8,8 @@ use std::process::Command;
 
 use super::*;
 
+mod landings;
+
 /// Each `--rank` joins Joel's order in the order given, a bad one
 /// covering nothing in its own slot without stopping the day, so the
 /// rank after it keeps its number; a flag the day doesn't take, or

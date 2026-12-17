@@ -29,6 +29,7 @@ import {
 	LOOK_COPY_ATTACHMENT,
 	questRecordPath,
 	SEAT_SESSIONS_ATTACHMENT,
+	SHARED_CHANGES_ATTACHMENT,
 	SHARED_NOTES_ATTACHMENT,
 	SHARED_RUNS_ATTACHMENT,
 } from "./record.ts";
@@ -129,6 +130,7 @@ export function auditQuestRecord(questDir: string): RecordAudit {
 					!cited.has(rel) &&
 					!SHARED_NOTES_ATTACHMENT.test(rel) &&
 					!SHARED_RUNS_ATTACHMENT.test(rel) &&
+					!SHARED_CHANGES_ATTACHMENT.test(rel) &&
 					!SEAT_SESSIONS_ATTACHMENT.test(rel) &&
 					!LOOK_COPY_ATTACHMENT.test(rel),
 			)

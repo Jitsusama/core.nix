@@ -6,6 +6,7 @@ import { describe, expect, it } from "vitest";
 import { machineFacts, releaseFacts } from "../../../host/cutover/machine.ts";
 import { hostSocketPath } from "../../../host/service/address.ts";
 import type { MoveNote } from "../../../lib/internal/session/move.ts";
+import { socketName } from "../../../lib/internal/socket-name.ts";
 import type { MoveOff } from "../../../lib/mesh/moving.ts";
 import type { Presence } from "../../../lib/mesh/presence.ts";
 import { waitingSteers } from "../../../lib/mesh/steer.ts";
@@ -259,6 +260,51 @@ describe("releaseFacts", () => {
 		}
 	});
 
+	// Until 16 December one on a hypha was handed the address of a marked
+	// hypha above it and a workspace named for one, else for its own.
+	it("hands one on a hypha its hypha and its name, and no lead or workspace", async () => {
+		const { root, asked, places } = releasePlaces("taken");
+		const LEAD = "QEST-20260101-LEADER";
+		const WORK = "QEST-20260101-WORKER";
+		const readme = (id: string, fields: string) => {
+			mkdirSync(join(places.quests, id), { recursive: true });
+			writeFileSync(
+				join(places.quests, id, "README.md"),
+				`---\nid: ${id}\nkind: quest\nstatus: active\nrank: 1\npriority: active\nstarted: 2026-01-01\nupdated: 2026-01-01\n${fields}\n---\n\n# ${id}\n`,
+			);
+		};
+		try {
+			readme(LEAD, "orchestrator: true");
+			readme(WORK, `parent: ${LEAD}`);
+			const facts = releaseFacts(places);
+
+			expect(
+				await facts.reopen({
+					...letGo(root),
+					quest: WORK,
+					title: "Edge Checks",
+				}),
+				"the launcher took it",
+			).toBe(true);
+			expect(asked.map((one) => JSON.parse(one))).toEqual([
+				{
+					sessions: [
+						{
+							id: HOPPING,
+							cwd: root,
+							quest: WORK,
+							title: "Edge Checks",
+							replaces: HOPPING,
+							focus: false,
+						},
+					],
+				},
+			]);
+		} finally {
+			rmSync(root, { recursive: true, force: true });
+		}
+	});
+
 	it("opens none whose folder is gone, since pi would ask to fork it", async () => {
 		const { root, asked, places } = releasePlaces("taken");
 		try {
@@ -312,7 +358,10 @@ describe("releaseFacts", () => {
 			});
 			served.push(server);
 			await new Promise<void>((listening) =>
-				server.listen(hostSocketPath("work", kind, runtimeDir), listening),
+				server.listen(
+					socketName(hostSocketPath("work", kind, runtimeDir)),
+					listening,
+				),
 			);
 		};
 		const replying =
@@ -331,7 +380,10 @@ describe("releaseFacts", () => {
 			// nothing listens on it.
 			const stale = createServer();
 			await new Promise<void>((listening) =>
-				stale.listen(hostSocketPath("work", "attended", runtimeDir), listening),
+				stale.listen(
+					socketName(hostSocketPath("work", "attended", runtimeDir)),
+					listening,
+				),
 			);
 			await new Promise((closed) => {
 				stale.close(closed);

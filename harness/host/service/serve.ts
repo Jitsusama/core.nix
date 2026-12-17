@@ -279,7 +279,7 @@ export async function serveHost(options: {
 			try {
 				children = hostChildren({
 					key,
-					// Beside the socket, in the runtime folder it was checked under.
+					// Beside the socket, in the same runtime folder, however long.
 					folder: slotFolder(dirname(dirname(path)), key),
 					units: options.children.units,
 					policy,
@@ -308,8 +308,8 @@ export async function serveHost(options: {
 					...(options.say ? { say: options.say } : {}),
 				});
 			} catch (error) {
-				// A runtime folder too long for a child's socket moves nothing:
-				// the host runs every conversation itself, as with no policy.
+				// A child's socket no name can be made for moves nothing: the
+				// host runs every conversation itself, as with no policy.
 				policy.close();
 				options.report(error);
 				options.say?.(

@@ -42,7 +42,7 @@ fn spec_is_made_from_the_axes_with_its_headline_and_owners_named() {
     .expect("a day file");
     let quest =
         folder.join("data/pi/agentic-harness.pi/quest-workflow/quests/QEST-20261111-80ECO2");
-    fs::create_dir_all(&quest).expect("a quest folder");
+    fs::create_dir_all(&quest).expect("a hypha folder");
     fs::write(
         quest.join("README.md"),
         "---\nid: QEST-20261111-80ECO2\n---\n\n# The Cadence\n",

@@ -4408,7 +4408,7 @@ def test_the_heads_sentence_breaks_at_its_colon_and_its_key_to_the_lines_is_one_
 # link. The map opened on one network cost 2 files and 6.1 KB: what it reads of one (network.ts, 1.5
 # KB), the keys in a module of their own, the page's having no line to spare (keymap.ts, 2.0 KB),
 # the view fitted (follow.ts, 1.0 KB) and 1.6 KB in what lands, says and lists it. What he can do
-# to an open cell cost 3 files, 7.6 KB and 8 elements: the acts and their keys (acts.ts), what is
+# to an open cell cost 3 files, 7.6 KB and 10 elements: the acts and their keys (acts.ts), what is
 # asked of the node and said back (acting.ts), the kit's one sender (act.ts), the acts drawn and
 # keyed in the modules and the sheet that open a cell, and two rows in the list of keys.
 BUDGET = Budget(files=85, kilobytes=670, elements=261)

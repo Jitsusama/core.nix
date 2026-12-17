@@ -9,14 +9,7 @@
  * reaches them.
  */
 
-import {
-	existsSync,
-	mkdirSync,
-	mkdtempSync,
-	rmSync,
-	writeFileSync,
-} from "node:fs";
-import { tmpdir } from "node:os";
+import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, beforeEach, expect, it } from "vitest";
 import { createGitTreeProvider } from "../../../lib/core/work/providers/git.ts";
@@ -25,20 +18,21 @@ import {
 	TREE_TAKEN,
 	writeTakenNote,
 } from "../../../lib/core/work/tree-taken-file.ts";
+import { scratchFolder } from "../../support/firings-scratch.ts";
 import { disposeRepo, freshRepo, git } from "../../support/git-fixture.ts";
 import { exec } from "./support/sweep-live.ts";
 
 let repo: string;
+const scratch = scratchFolder("tree-taken-cuts-");
 let trees: string;
 
 beforeEach(async () => {
 	repo = await freshRepo("tree-taken-cuts");
-	trees = mkdtempSync(join(tmpdir(), "tree-taken-cuts-"));
+	trees = scratch();
 	await git(repo, "branch", "parked-work");
 });
 
 afterEach(() => {
-	rmSync(trees, { recursive: true, force: true });
 	disposeRepo(repo);
 });
 

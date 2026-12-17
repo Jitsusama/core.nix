@@ -14,8 +14,9 @@ import type {
 } from "../../lib/core/observability/index.ts";
 import { citeListing } from "../../lib/core/result/listing.ts";
 import type { openSessionStore } from "../../lib/core/result/location.ts";
+import { thisMachine } from "../../lib/internal/machine/machine.ts";
 import { questsDir, stateDir } from "../../lib/internal/paths.ts";
-import { LEDGER_SCOPE } from "../../lib/ledger/index.ts";
+import { ledgerScope, toldLedgerTools } from "../../lib/ledger/index.ts";
 import type { BuiltFrom } from "../../lib/mesh/built-from.ts";
 import { ownChangesBeside } from "../../lib/mesh/looks/own-changes.ts";
 import { type RunGh, trunkHeldDir } from "../../lib/mesh/looks/trunk-held.ts";
@@ -41,6 +42,7 @@ import {
 	readSamples,
 	useByQuest,
 } from "./resources.ts";
+import { withShed } from "./shed-said.ts";
 
 /** What the spend tool's answers carry beside their text. */
 export interface CostDetails {
@@ -153,9 +155,15 @@ async function reportFor(
 	if (asked.query !== undefined) return queryReport(asked.query, asked, from);
 
 	if (asked.repeats) {
-		const repeats = await opened.repeatedCalls(LEDGER_SCOPE);
+		const repeats = await opened.repeatedCalls(
+			ledgerScope(toldLedgerTools().retrievals),
+		);
 		return listed(from, {
-			view: formatRepeats(repeats, limit),
+			view: withShed(
+				formatRepeats(repeats, limit),
+				await opened.shedMarks(),
+				"calls",
+			),
 			records: repeats,
 			unit: "repeats",
 			narrowing: "Ask for a larger limit to see more.",
@@ -163,9 +171,11 @@ async function reportFor(
 	}
 
 	if (asked.regret) {
-		const regret = await opened.regret(LEDGER_SCOPE);
+		const regret = await opened.regret(
+			ledgerScope(toldLedgerTools().retrievals),
+		);
 		return listed(from, {
-			view: formatRegret(regret),
+			view: withShed(formatRegret(regret), await opened.shedMarks(), "calls"),
 			records: regret.reAsked,
 			unit: "regrets",
 			narrowing: "Query the stored result for the full list.",
@@ -174,12 +184,20 @@ async function reportFor(
 
 	if (asked.verify) {
 		const outcomes = await opened.verifierOutcomes();
-		return said(formatVerifierOutcomes(outcomes));
+		return said(
+			withShed(
+				formatVerifierOutcomes(outcomes),
+				await opened.shedMarks(),
+				"calls",
+			),
+		);
 	}
 
 	if (asked.payback) {
 		const replay = await opened.paybackReplay();
-		return said(formatPaybackReplay(replay));
+		return said(
+			withShed(formatPaybackReplay(replay), await opened.shedMarks(), "turns"),
+		);
 	}
 	return undefined;
 }
@@ -199,6 +217,7 @@ async function missionsReport(
 			built: await from.built(),
 			gh: from.gh,
 			titleOf: questTitles(),
+			shared: { quests: questsDir(), machine: thisMachine() },
 		},
 	);
 	const rows = missionsOrdered(input.rows);

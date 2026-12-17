@@ -43,7 +43,7 @@ import { join } from "node:path";
 import { automatedHeader, automatedReasonOf } from "../internal/automated.ts";
 import { stateDir } from "../internal/paths.ts";
 import { isRecord } from "../internal/record.ts";
-import { isAddress } from "./address.ts";
+import { isAddress, saidByNode } from "./address.ts";
 import { questChainOf } from "./hub-from-use.ts";
 import type { Message } from "./message.ts";
 import type { Presence } from "./presence.ts";
@@ -470,7 +470,7 @@ export function ownFlowSaid(flow: OwnFlow): string {
 		holdsSaid(flow.holds),
 		webSaid(flow.web),
 		...signsSaid(flow.signs),
-		`Things its quest's record holds open: ${whole(flow.open)}.`,
+		`Things its hypha's record holds open: ${whole(flow.open)}.`,
 		"What it does on reading this is its own. A cell that still has work does it, or names what it waits on. A cell that has none ends itself with mesh_end on its own address (tool_search declares it where it is not yet), which first puts what it holds to the cells live on its mission, or to the network as a need where none is. Answer from what this session holds; run no search.",
 	].join("\n");
 }
@@ -606,7 +606,44 @@ function textOf(content: unknown): string {
  * command's result. The mesh hands a peer's word to pi as one of
  * these, never as a user's message.
  */
-export const BRINGS_WORK = new Set(["mesh", "mesh-glances", "job-results"]);
+const BRINGS_WORK = new Set(["mesh", "mesh-glances", "job-results"]);
+
+/**
+ * Whether the custom message `entry` brought work to the session
+ * going by `own` addresses. A delivery of the mesh's does only where
+ * one of its messages was put to the session: to an address of its
+ * own or to a hypha's group, and by a cell, not by a machine's node
+ * speaking for itself. A word put to a group at large is written to
+ * the log of every member, at rest or not, and on 16 December 2026 a
+ * repository's group heard a landing every minute or two (242 of
+ * the 470 words the logs of one machine's 40 sessions held), so a
+ * session in one never read as quiet for an hour, let alone a day.
+ * A delivery that can't be read as messages counts, as does every
+ * one where `own` is not given: quiet is never taken for more than
+ * the log shows.
+ */
+export function broughtWork(
+	entry: Record<string, unknown>,
+	own: readonly string[] | undefined,
+): boolean {
+	if (!BRINGS_WORK.has(String(entry.customType))) return false;
+	if (own === undefined || entry.customType !== "mesh") return true;
+	const details = entry.details;
+	const messages =
+		isRecord(details) && Array.isArray(details.messages)
+			? details.messages
+			: [];
+	if (messages.length === 0) return true;
+	const homes = new Set(own.map((address) => `@${address}`));
+	return messages.some((one) => {
+		if (!isRecord(one) || !Array.isArray(one.to)) return true;
+		if (typeof one.from === "string" && saidByNode(one.from)) return false;
+		return one.to.some(
+			(to) =>
+				typeof to === "string" && (homes.has(to) || to.startsWith(QUEST_GROUP)),
+		);
+	});
+}
 
 /**
  * What the `entries` of a session's branch say of its flow: when the
@@ -617,9 +654,12 @@ export const BRINGS_WORK = new Set(["mesh", "mesh-glances", "job-results"]);
  * thing written to it from outside, which is any user's message that
  * is no flow reading (a line of the person's, or a turn the harness
  * started) and any custom message that brings work, as a peer's word
- * does.
+ * put to one of its `own` addresses does (`broughtWork`).
  */
-export function flowInLog(entries: readonly unknown[]): LogFlow {
+export function flowInLog(
+	entries: readonly unknown[],
+	own?: readonly string[],
+): LogFlow {
 	let lastAt: number | undefined;
 	let told = 0;
 	let counting = true;
@@ -628,8 +668,7 @@ export function flowInLog(entries: readonly unknown[]): LogFlow {
 		if (!isRecord(entry)) continue;
 		const flows =
 			entry.type === "message" ||
-			(entry.type === "custom_message" &&
-				BRINGS_WORK.has(String(entry.customType)));
+			(entry.type === "custom_message" && broughtWork(entry, own));
 		if (flows && lastAt === undefined && typeof entry.timestamp === "string") {
 			const stamped = Date.parse(entry.timestamp);
 			if (Number.isFinite(stamped)) lastAt = stamped;
@@ -639,7 +678,7 @@ export function flowInLog(entries: readonly unknown[]): LogFlow {
 			continue;
 		}
 		if (entry.type === "custom_message") {
-			if (BRINGS_WORK.has(String(entry.customType))) counting = false;
+			if (broughtWork(entry, own)) counting = false;
 			continue;
 		}
 		const message = entry.type === "message" ? entry.message : undefined;

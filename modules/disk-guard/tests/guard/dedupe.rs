@@ -5,6 +5,7 @@ use crate::garbage::script;
 use disk_guard::config::Config;
 use disk_guard::dedupe::{Deduped, due, freed, optimise};
 use disk_guard::hours::Hours;
+use disk_guard::units::Span;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
@@ -27,7 +28,7 @@ fn nix_says_what_linking_freed() {
 #[test]
 fn a_run_is_due_weekly_or_monthly_after_one_that_freed_little() {
     let now = 100.0 * DAY;
-    let every = 7.0 * DAY;
+    let every = Span::parse("7d").ok();
     let total = 1000 * GIB;
     let ran = |days_ago: f64, freed: u64| Deduped {
         at: now - days_ago * DAY,
@@ -49,6 +50,35 @@ fn a_run_is_due_weekly_or_monthly_after_one_that_freed_little() {
     assert!(
         due(Some(&ran(31.0, 9 * GIB)), now, every, total),
         "over a month on, freeing little"
+    );
+}
+
+// A Mac's guard links no file of its store: nothing confines a run
+// there, and while one went on 17 December every program from outside
+// the system waited minutes to start. Its `every` is null, which is due
+// at no time, whether a run finished once or none ever did; a machine
+// that names none keeps its week.
+#[test]
+fn a_store_whose_guard_names_no_span_is_never_linked() {
+    let dedupe = |named: &str| {
+        let config = format!(
+            r#"{{"version": 1, "scope": "system", "boot": "/var/empty",
+                "dedupe": {named}, "sources": {{}}}}"#
+        );
+        Config::parse(&config).unwrap().system.unwrap().dedupe
+    };
+    assert_eq!(dedupe("{}").every, Span::parse("7d").ok(), "a week unsaid");
+    let never = dedupe(r#"{"every": null}"#).every;
+    assert_eq!(never, None);
+    let (now, total) = (100.0 * DAY, 1000 * GIB);
+    let ran = Deduped {
+        at: 0.0,
+        freed: 50 * GIB,
+    };
+    assert!(!due(None, now, never, total), "never run");
+    assert!(
+        !due(Some(&ran), now, never, total),
+        "run a hundred days ago"
     );
 }
 

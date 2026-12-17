@@ -2,11 +2,10 @@
  * The machine a job's run was handed to, as what handed it over says.
  *
  * The queue believes ahead that a job's whole run goes elsewhere
- * (send.ts), from the command's words and where a kind of work would be
- * placed then, and so holds none of this machine's CPU for it. Whether
- * it went, and to which machine, only the program that hands the run
- * over knows, as it does so: a placement can change between the asking
- * and the run, and a sender may keep a run here. Cadence's count of
+ * (send.ts), from the command's words, and so holds none of this
+ * machine's CPU for it. Whether it went, and to which machine, only
+ * the program that hands the run over knows, as it does so: a builder
+ * can turn a run away, and a sender may keep a run here. Cadence's count of
  * heavy runs read each step's words again to guess it (5 December).
  *
  * So each job's work is told a file of its own, in the variable

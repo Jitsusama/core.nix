@@ -26,6 +26,7 @@ import {
 	renameSync,
 	rmSync,
 	symlinkSync,
+	utimesSync,
 	writeFileSync,
 } from "node:fs";
 import { dirname, join } from "node:path";
@@ -3036,5 +3037,35 @@ describe("what the gates print of a head's text", () => {
 		expect([...said], "only the letters and the newline are left").toEqual([
 			...Buffer.from("xy\n"),
 		]);
+	});
+});
+
+describe("what merge-gate.sh takes from the gates' store as its own work ends", {
+	timeout: GATE_TIMEOUT_MS,
+}, () => {
+	it("takes a commit no gate has named in fourteen days, and keeps the main and the head it judges", async () => {
+		const { checkout, state } = await heldOnce();
+		const home = join(state, "pi", "agentic-harness.pi", "merge-gate");
+		const old = await git(checkout, "rev-parse", "HEAD");
+		const main = await git(checkout, "rev-parse", "origin/main");
+		const longAgo = new Date(Date.now() - 15 * 24 * 60 * 60_000);
+		utimesSync(join(home, "named", old), longAgo, longAgo);
+		const other = await change(checkout, {
+			"lib/other.ts": "export const other = 1;\n",
+		});
+
+		const answered = await gate(checkout, other, { XDG_STATE_HOME: state });
+
+		expect(answered.code, answered.said).toBe(0);
+		expect(answered.said).toContain(
+			"merge-gate: the gates' store names 3 commit(s), and 1 of them no gate has named in 14 days",
+		);
+		const named = await git(
+			join(home, "objects.git"),
+			"for-each-ref",
+			"--format=%(refname:lstrip=3)",
+			"refs/gate/commits",
+		);
+		expect(named.split("\n").sort()).toEqual([main, other].sort());
 	});
 });

@@ -421,3 +421,31 @@ async fn a_lent_machine_still_names_the_starter_its_lanes_row_keeps_in_another_c
         "the row names OAR001, which oar001 is"
     );
 }
+
+// A working lane says its presence again every few seconds, each one
+// kept moves the reading, and where every session lives is walked
+// anew of each reading asked of. So a starter the lane's own row
+// names already is kept by that row, and nothing is asked for it.
+#[tokio::test]
+async fn a_starter_its_lanes_row_names_is_kept_with_nothing_worked_out() {
+    let skiff = Memory::default();
+    let (_skiff_end, _far_reading, mut far_writing) = hears_tern_lent(&skiff);
+    let lane = started("lane", true, Some("OAR001"));
+    tern_says(&mut far_writing, &["lane"], &[lane]).await;
+    until(&skiff, |store| store.presences().len() == 1).await;
+    // What the first word had asked is not the second's.
+    built::taken("starter_asked");
+    says(&mut far_writing, &[again("lane", Some("OAR001"))]).await;
+    until(&skiff, |store| kept_again(store, "lane")).await;
+    let asked = built::taken("starter_asked");
+    assert_eq!(
+        starter_kept(&skiff, "lane"),
+        json!("OAR001"),
+        "the row kept of the lane names OAR001, so the word said again is kept"
+    );
+    assert_eq!(
+        asked, 0,
+        "the lane's row names its starter, and where sessions live was asked {asked} times \
+         to keep it"
+    );
+}

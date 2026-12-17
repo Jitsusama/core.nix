@@ -1,0 +1,7 @@
+{
+	"name": "ASKS_AGAIN_AFTER_MS",
+	"where": "lib/internal/session/record-named.ts",
+	"number": 10,
+	"unit": "min",
+	"why": "How long after its node or holder failed to take the command that carries its record on a held pi asks again, at a run's end: a node that is down or refusing is asked no more than a few times an hour, while one that comes back leaves the pi unnamed for minutes, not for the session."
+}

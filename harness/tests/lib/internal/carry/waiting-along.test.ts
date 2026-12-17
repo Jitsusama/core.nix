@@ -9,7 +9,6 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { doneFileOf } from "../../../../lib/internal/carry/handover.ts";
-import { carryRest } from "../../../../lib/internal/carry/rest.ts";
 import {
 	checksStaying,
 	keepArrivedWaiting,
@@ -22,8 +21,8 @@ import {
 	waitingOf,
 } from "../../../../lib/mesh/waiting.ts";
 import { arrivals, fakeClock, QUEST, SESSION } from "./support/arriving.ts";
-import { exec, folder, removeAll } from "./support/machines.ts";
-import { questHere, restingHome } from "./support/resting.ts";
+import { folder, removeAll } from "./support/machines.ts";
+import { restingDone, written } from "./support/resting.ts";
 
 const made: string[] = [];
 afterEach(() => removeAll(made));
@@ -60,8 +59,6 @@ function keeping(items: readonly WaitingItem[], name = "left"): string {
 }
 
 /** The file at `file`, as its bytes say it. */
-const written = (file: string): Record<string, unknown> =>
-	JSON.parse(readFileSync(file, "utf8"));
 
 describe("what a session's carry names of what it has waiting", () => {
 	it("are the items it owns of its quest, as its presence says each", () => {
@@ -161,24 +158,8 @@ describe("what a session is told before it leaves of what it has waiting", () =>
 
 describe("a carried session's waiting items, in its done file", () => {
 	/** What the done file of a session at rest says once it is carried. */
-	async function restCarried(waitingFrom: string) {
-		const { home, trees, into } = await restingHome(made, "app");
-		const file = join(folder(made, "sessions"), `2026-12-16_${SESSION}.jsonl`);
-		writeFileSync(file, `{"type":"session","id":"${SESSION}"}\n`);
-		const resting = [{ id: SESSION, cwd: trees.app ?? "", file }];
-		const whole = await carryRest({
-			here: questHere({ quest: QUEST, resting }),
-			waitingFrom,
-			timed: () => undefined,
-			clock: { now: () => 0 },
-			say: () => undefined,
-			home,
-			into,
-			exec,
-		});
-		expect(whole, "the carry is whole").toBe(true);
-		return written(doneFileOf(into, SESSION));
-	}
+	const restCarried = (waitingFrom: string) =>
+		restingDone(made, SESSION, { waitingFrom }, QUEST);
 
 	it("are what its machine's folder holds of them", async () => {
 		const dir = keeping([item("first")]);
@@ -332,7 +313,7 @@ describe("a carried session's waiting items, where it lands", () => {
 		expect(kept[0]?.title).not.toMatch(/[\n\u202e]/);
 		expect(kept[0]?.why).not.toMatch(/\n/);
 		expect(left).toEqual([
-			`Of the 3 its done file says session ${SESSION} has waiting on its person, 1 is kept on kestrel. 2 read as no item of the quest it arrived for. An item neither kept nor standing there is said by no session on kestrel and stands on the machine it left until its session says it again with mesh_wait.`,
+			`Of the 3 its done file says session ${SESSION} has waiting on its person, 1 is kept on kestrel. 2 read as no item of the hypha it arrived for. An item neither kept nor standing there is said by no session on kestrel and stands on the machine it left until its session says it again with mesh_wait.`,
 		]);
 	});
 

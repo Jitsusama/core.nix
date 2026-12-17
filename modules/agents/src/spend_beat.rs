@@ -8,7 +8,7 @@
 //! between passes (spend-watch's guide, Rent). The status says too when
 //! the watch last read every log (`logsReadAt`), which a collection of
 //! 15 December said instead and so was written again at every pass:
-//! where the status says it, that is the one read (`logs_read_at`).
+//! the status's is the one read (`logs_read_at`), and the only one.
 //!
 //! The watch runs while a status with another heartbeat has landed
 //! within the two minutes, counted on the machine's running time from
@@ -212,8 +212,8 @@ impl Watch {
         matches!(self.found, Found::Lain | Found::Landed) && !self.stopped
     }
 
-    /// When the watch last read every log, where its status says so:
-    /// what a reader of the collection's own `logsReadAt` takes first.
+    /// When the watch last read every log, where its status says so in
+    /// text: nothing else says it, the collection's own key gone.
     #[must_use]
     pub fn logs_read_at(&self) -> Option<&Value> {
         self.logs_read_at.as_ref()
@@ -243,6 +243,45 @@ mod tests {
         // Exact: a count of seconds this size is well within a float.
         let noon = Duration::from_millis(u64::try_from(NOON).expect("a time")).as_secs_f64();
         json!({"v": 1, "heartbeat": noon + secs, "title": "AI spend"})
+    }
+
+    // Nothing but the status says when the watch last read every log,
+    // so what the last status read says of it is what stands.
+    #[test]
+    fn the_last_whole_read_is_what_the_last_status_read_says_in_text() {
+        let now = Instant::now();
+        let saying = |stamp: Value| {
+            let mut status = status(0.0);
+            status["logsReadAt"] = stamp;
+            Some(status)
+        };
+        let (first, later) = (json!("2026-11-10T12:00:00Z"), json!("2026-11-10T12:05:00Z"));
+        let beats = [
+            (saying(first.clone()), true),
+            (None, true),
+            (saying(later.clone()), false),
+            (saying(json!(1_794_312_000)), true),
+            (saying(later.clone()), true),
+            (Some(status(30.0)), true),
+        ];
+        let mut watch = Watch::default();
+        let read = beats.map(|(status, there)| {
+            watch.beat(status.as_ref(), there, (now, NOON));
+            watch.logs_read_at().cloned()
+        });
+        assert_eq!(
+            read,
+            [
+                Some(first.clone()),
+                Some(first.clone()),
+                Some(first),
+                None,
+                Some(later),
+                None
+            ],
+            "kept while no status is read or none is there; a number is no moment said; \
+             and a status that says none takes back the last"
+        );
     }
 
     #[test]

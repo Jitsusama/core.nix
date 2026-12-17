@@ -19,4 +19,4 @@ regexes = [
 [[allowlists]]
 description = "quest workflow document ids"
 regexTarget = "secret"
-regexes = ['''^(?:QEST|PLAN|RSCH|BRIF|RPRT)-[0-9]{8}-[0-9A-Z]{6}$''']
+regexes = ['''^(?:QEST|HYPH|PLAN|RHIZ|RSCH|HAUS|BRIF|INOC|RPRT|PRNT)-[0-9]{8}-[0-9A-Z]{6}$''']

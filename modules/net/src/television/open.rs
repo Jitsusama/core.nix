@@ -276,8 +276,13 @@ fn heard_ids(device: &Device, word: &str) -> Vec<String> {
         .filter(|id| plain_id(id) && (chosen.contains(id) || alike(id)))
         .map(str::to_owned)
         .collect();
-    let outside = chosen.iter().filter(|id| listed_as(id).is_none());
-    ids.extend(outside.map(|id| (*id).to_owned()));
+    // Once each, as a record may name one twice, and one asked twice comes
+    // back as two apps of one name, refused as several.
+    for id in chosen.iter().filter(|id| listed_as(id).is_none()) {
+        if !ids.iter().any(|kept| kept == id) {
+            ids.push((*id).to_owned());
+        }
+    }
     ids
 }
 

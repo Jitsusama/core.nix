@@ -36,9 +36,12 @@ onLinux {
   # ../tests/empties-a-machine-again.sh (how it goes round its sessions
   # again), ../tests/empties-a-machine-at-once.sh (how many carries
   # it has out at once), ../tests/empties-a-machine-together.sh (how it
-  # moves the sessions of one quest together) and
+  # moves the sessions of one quest together),
   # ../tests/empties-a-machine-refused.sh (what it says of a carry
-  # that failed at a step), whose stand-in mycelium
+  # that failed at a step), ../tests/empties-a-machine-laid-late.sh
+  # (what it makes of a scratch laid late) and
+  # ../tests/empties-a-machine-cordons.sh (how it cordons the machine
+  # left, under the lock it takes with flock), whose stand-in mycelium
   # (../tests/a-node-an-emptying-asks.sh) and sleep, laid by their kit
   # (../tests/empties-a-machine-kit.sh), go ahead of any other on its
   # path, which the built command's own tools would not let them. The
@@ -46,7 +49,12 @@ onLinux {
   # from the folder that holds them all.
   mycelium-empties-a-machine-each-carry-read-back =
     pkgs.runCommandLocal "mycelium-empties-a-machine-each-carry-read-back"
-      { nativeBuildInputs = [ pkgs.jq ]; }
+      {
+        nativeBuildInputs = [
+          pkgs.jq
+          pkgs.util-linux
+        ];
+      }
       ''
         bash ${../tests}/empties-a-machine-cases.sh ${held}
         ${pkgs.lib.getExe command} --help | grep -qx USAGE

@@ -72,7 +72,7 @@ pub(super) fn of(action: &Action) -> Taken {
         | Action::Machines { .. }
         | Action::Machine { name: Some(_) }
         | Action::Stood { .. }
-        | Action::Stands { .. }
+        | Action::Stands(_)
         | Action::Health { .. }
         | Action::Hyphae(_)
         | Action::Entries { .. }
@@ -81,11 +81,18 @@ pub(super) fn of(action: &Action) -> Taken {
         | Action::Vita(_)
         | Action::Forage(_) => Taken::Read,
         Action::Receptors(ReceptorsAsked { act }) => match act {
+            // The list of them is read as the cells are.
+            ReceptorAct::List { .. } => Taken::Begun,
             // A say is written by the node, since the account's own
             // folder is read by nobody.
             ReceptorAct::Wants(_) | ReceptorAct::Found(_) | ReceptorAct::Say(_) => Taken::Read,
         },
-        Action::Sprout(_) | Action::Cells(_) | Action::Networks(_) | Action::Act(_) => Taken::Begun,
+        Action::Sprout(_)
+        | Action::Regrow(_)
+        | Action::Cells(_)
+        | Action::Networks(_)
+        | Action::Ran(_)
+        | Action::Act(_) => Taken::Begun,
         Action::Share(sharing) => match sharing.to {
             None => Taken::Begun,
             Some(_) => Taken::Only(SHARE),
@@ -112,6 +119,12 @@ pub(super) fn of(action: &Action) -> Taken {
             ForgeAct::Serve { .. } => Taken::Apart,
         },
         Action::Said(_) => Taken::Said,
+        Action::Bearing(asked) => match asked.act {
+            // Laid at the node no machine made, by its own account.
+            super::bearing::BearingAct::Lay { .. } => Taken::Nodes,
+            // Printed from the file the node shows.
+            super::bearing::BearingAct::Show => Taken::Apart,
+        },
         Action::Machine { name: None }
         | Action::Link { .. }
         | Action::Shown(_)
@@ -145,6 +158,7 @@ pub(super) fn of(action: &Action) -> Taken {
         // going on where nothing answers. The rest ask no node's
         // socket.
         Action::Holder { .. }
+        | Action::RunHolder(_)
         | Action::Again { .. }
         | Action::Node(_)
         | Action::Ssh { .. }

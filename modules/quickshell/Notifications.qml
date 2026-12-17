@@ -224,16 +224,41 @@ Scope {
     // One arriving is said to show, unless the daemon held it, as one is while notices are
     // (Quiet.qml) or when its sender's level never shows it; then it rests from the start,
     // never shown but keeping its actions. Which one the line shows is the daemon's front.
+    // One that comes in a call is said to wait it out, where the line leaves it unshown
+    // until the call ends (NoticeLine.qml's waitsOut).
     // Shown or held, the launcher is told one came, so the rows Super+N would open on are
     // laid ahead of it (Launcher.qml's ledCame).
     Connections {
         target: Notices
 
         function onCame(notification, notice) {
-            Report.say(`${notice.held ? "held" : "shows card"} ${notification.summary}`);
+            const waits = !notice.held && line.waitsOut(notification.id);
+            const how = notice.held ? "held" : waits ? "waits out a call" : "shows card";
+            Report.say(`${how} ${notification.summary}`);
+            if (waits)
+                root.waited = root.waited.concat([Notices.kindOf(notification.id)]);
             if (notice.held)
                 root.spare(notification);
             root.launcher?.ledCame();
+        }
+    }
+
+    // The kind of each notice left waiting through the call that's on, as the daemon says
+    // it, in the order they came.
+    property var waited: []
+
+    // A call beginning or ending is said, so the journal tells why a notice waited and
+    // when the line took it up; and as one ends, how many it held and of which kinds,
+    // where the machine has them wait (NoticeLine.js's heldSaid).
+    Connections {
+        target: CallHeard
+
+        function onOnChanged() {
+            Report.say(CallHeard.on ? "a call is on" : "no call is on");
+            if (CallHeard.on || Options.notices.waitOutCalls !== true)
+                return;
+            Report.say(Line.heldSaid(root.waited));
+            root.waited = [];
         }
     }
 

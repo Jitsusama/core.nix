@@ -66,6 +66,24 @@ them, whether or not its own presence is then taken; and the hold's
 end or its park, which the node looks for as what it holds changes
 and each minute, lets them go, though a look that can't read what is
 held ends nothing. No timer does. A presence that says its session
+`ended` is let go by none of these at once: it stands a minute past
+the node's hold of its session, from the close or the look that
+would have let it go, and goes at the node's first look after, the
+one time the node counts for a presence. A link reads what its
+machine holds by its own beat, and tells an ended session's last
+word from what is still held, so the minute is what lets each
+machine linked hear what the session last said before it hears that
+it ended: the machine that made this one lists the session by that
+word, and by nothing it asked before and took back. While it
+stands so it holds no name against a session that presents, since
+the session a hypha starts next answers to the address the ended one
+listed, and its own session presenting again takes it over. A
+presence that says no end goes as before, and so does the end of a
+session whose done file says it left for a carry within the last
+fifteen minutes, or that this node's record of carries says was
+carried from here, since the machine it went to speaks for it. A
+node that ends inside the minute takes the presence with it. A
+presence that says its session
 `ended` is answered `{"Ok": "Present"}` and not written where the
 connection holds that session already and the hold its process
 runs below lives so and starts with a command that names that
@@ -79,11 +97,7 @@ at the most and through no link, and left there, and each before the
 record is, since a holder writes the command it chose into its record
 before it takes a naming away (see A Held Session): so a look that
 falls as a holder starts its program again finds what it starts with
-in the one or, that gone, in the other. Until 13 December 2026 only
-the kept
-command was read, so a session that named itself to begin again in
-a sprout's hold, whose command names none, was said as ended to
-every machine until it presented again. A holder that starts its
+in the one or, that gone, in the other. A holder that starts its
 program again starts it as
 that session, so the presence stands as it was last said, this
 machine's link says the session as living through the start, and
@@ -382,7 +396,14 @@ name a presence that names this machine itself lists among them
 though it vouches for no session (A Link, above), and a
 session another connection holds; the park of the very session it
 presents, of this machine's and of no living process, is the store's
-to judge, as above. Later lines on it are another
+to judge, as above. A carried session's arrival that presents while
+the machine it left is still heard to say it is refused none of its
+names for that: the node lets that machine's word of the session go
+where the connection's process runs below the hold of that very
+arrival, whose command the holder keeps, and the book's line of its
+start says that machine relayed it and kept the carry
+(`arrival_kept`, The Book of Starts). Any other presence stands, and
+so does that one of any other session. Later lines on it are another
 `Presence`, when it changes, or `{"Send": {"message": {...}}}`, the
 message as the harness writes its file, each answered in turn, or
 `{"End": {"held"}}`, an end of the hold the session runs in. The
@@ -540,8 +561,8 @@ asker to the hold's own pi, so a named `sh -c`, an `env` before it,
 pi by a path, a prompt, `-e` and `-a`
 are each refused, whatever the hold's record says it runs: a
 sprout's or a harness's spawn opens with `sh` or `env`. A record's
-whole path is taken from 13 December 2026 for what pi does with one
-today, and by no promise of the node's: pi 1.5.2, given the id of a
+whole path is taken for what pi does with one today, and by no
+promise of the node's: pi 1.5.2, given the id of a
 session whose record lies under another folder than the one it
 begins in, asks at its terminal whether to fork it there, which a
 hold nobody is at never answers, and given a path it asks nothing
@@ -618,6 +639,33 @@ run has ended: a session whose quit then fails stays marked until its
 program next ends. `MYCELIUM_PARKED` is told as before, for a
 program that may write there. A node from before this answers it
 `{"Err": "not an ask of the worker socket: ..."}`.
+The ask may name `wakes_at`, an RFC 3339 time: when the session
+wants its parked hold woken where nothing woke it before, as a
+session names when its quiet will have run the stretch its mission
+sets. The node keeps it beside the hold as `<id>.wakes`, the time
+and then when the park was taken, a line each, written before the
+mark and taken away where the mark can't be written. Each `ParkOwn`
+writes it anew, and one that names none takes away what stood, so
+what is kept is of the hold's newest park. A word there that is no
+such time is passed over and said in the node's log, and the park
+goes on. The look that wakes a parked session for a line it is
+owed wakes for a time too: the one parked hold whose time came
+first, by that hold's own wake file, which says `its-time` where a
+line's id stands, for the session the node's own mark names. It
+wakes none sooner than an hour after its park, one in five minutes
+and 24 in a UTC day on a machine, and takes the time away as it
+wakes the hold, so a time wakes a hold once. A time that had come
+already when the park was taken wakes its hold at the first look
+after that hour. A hold that runs is woken by no time, and names
+one again as it next parks; the time of a hold that is gone is
+taken away. Nothing is said to the session and no line is sent.
+What the node woke and when is kept beside the holds as
+`its-time.woke`, so a node started again keeps the pace. A node
+from before this passes `wakes_at` over and wakes no hold by a
+time. On a machine whose sessions run as its node's own account the
+node keeps no time and wakes none by one: there a session's harness
+keeps the time among its own files, and the harness of a session
+awake on that machine writes the parked one's wake file.
 As it marks the hold the node writes that hold's `<id>.steers` too
 (see A Held Session), which the session can't write either, so its
 holder wakes it as a steer lands, one a link carried as one asked of
@@ -630,7 +678,7 @@ the harness names where it writes the file itself: an `act` of
 session presents in that hold, or it lists no such address, a file
 left there is taken away. One that can't be written or taken
 away is said in the node's log and refuses nothing. A node from
-before this word (14 December 2026) writes none: a steer a link
+before this word writes none: a steer a link
 carries to a session parked on its machine wakes nothing and is
 read at the session's next start.
 `{"StoodOwn": {}}` marks the hold its asker runs in as one whose run
@@ -661,7 +709,14 @@ them it says `"unattended": true` where that line keeps the start as
 one nobody attends (a start's `unattended`, The Socket), and leaves
 it out of every other answer: it is the line's own word, no part of
 who asked the start, so the answer of a marked hold (below) says it
-still, and a node from before the word never says it. `by` names
+still, and a node from before the word never says it. Where that
+line keeps what the node was fed, a start it asked itself for a
+desk that had no cell (Receptors, Feeding), the answer says it as
+the line does, `"fed": {"source", "change", "reason", "since",
+"ground"}`, beside a `by` of `"unknown"`, and leaves it out of
+every other answer and of a marked hold's (below): it is what the
+hold's first program was told, and no word of one it named to start
+next. A node from before the key never says it. `by` names
 the cell an agent's start counted toward, by a claim that proves
 nothing, and is `"unknown"` of every other: a hold the book keeps no
 start of, which has no `at` either, an agent's start no session
@@ -672,13 +727,30 @@ start by and too little to tell a session the person asked it, so
 `by` never says the person, and a reader takes anything it doesn't
 know there as it takes `"unknown"`. Where the book's line keeps who
 the node that relayed the start said asked it (a start's `asked`,
-told of its maker's relay alone), the answer says it too, as
+The Socket), the answer says it too. Of its maker's relay it says
 `"asked": {"by": "person" | {"cell": "<address>"}, "at":
 <milliseconds>, "words": "<hash>", "surface": "<word>", "from":
 "<machine>"}`: `by`, `at` and `words` as that node said them, `at`
 by its own clock, `surface` only where that node proved which of
 the person's surfaces asked (a start's `asked`, The Socket), and
-`from` the machine that said so, the one that made this one. It is
+`from` the machine that said so, the one that made this one. Of a
+relay it took as an agent's, as a worker beside this one relays a
+lane one of its sessions sprouts here or its node places here, it
+says `"asked": {"by": {"cell": "<address>"}, "at": <milliseconds>,
+"words": "<hash>", "from": "<machine>"}` and no other key: the
+cell whose session asked, on the word of that machine's node and
+never the person; `at` and `words` as this node read them as it
+counted the start; and `from` the machine that relayed it, the one
+`relayed_from` names. It says that only where the link's key
+proved the relay as its own end's and the line keeps which session
+asked, which a node keeps only of a session it listed on the
+relaying machine, answering to that cell, as it counted the start
+(a start's `asked`, The Socket). `by` beside it is this node's own
+count still, `"unknown"` where no session here claimed the start,
+and the answer says no `asked_of`, `typed` or `behind` of such a
+relay, since this node keeps nothing of how its asking hold stood.
+So a cell begun for another cell's sprout or need on a worker
+beside reads there which cell asked for it. `asked` is
 there to tell a seed by, so it is left out of a start whose line
 keeps no hash of one. Of the person's sprout this node counted
 itself and proved the surface of, the answer says `asked` too, with
@@ -717,8 +789,8 @@ have begun another program by a road the node sees. A process below
 the hold's program may ask the node to name what the hold starts
 next (`AgainOwn`). Once the node has found the hold for such an ask
 and said the agent fence of it, it marks the hold, and the answer
-leaves `asked`, `asked_of`, `typed` and `behind` out of a marked
-hold whatever
+leaves `asked`, `asked_of`, `typed`, `behind` and `fed` out of a
+marked hold whatever
 became of the naming after: refused as no command of pi's, written, or taken back
 (`UnnameOwn`), since which of them began another session is not the
 node's to tell. One naming marks nothing: the hold's own session
@@ -730,11 +802,8 @@ session its file's name ends in after its last `_`, as pi writes
 `<when>_<id>.jsonl`, or that whole name where it holds no `_`, and
 the command a hold keeps is read so too: the hold's own session
 named by its id or by its record's path is one session, whichever
-the hold began by. Until 13 December 2026 a hold begun by a path
-had no session of its own to a naming by id. It is what a
-worker machine's session names as its harness starts it again, and
-until 9 December 2026 it marked the hold as any naming did, so every
-session started again so was told of no asker for good. A hold's own
+the hold began by. It is what a worker machine's session names as
+its harness starts it again. A hold's own
 session is the one the command its holder keeps names, after
 `--session` or `--session-id` or as the session a carry's arrival
 brings, whether the node seated it yet or not: that command is its
@@ -746,7 +815,12 @@ names no session at all, as a sprout's does, whose pi makes its own
 id, the hold's own session is the seat the node took first in that
 hold (the `end` kind, The Daemon Interface): the one seated there
 before every other still seated there, at a look that seated no
-other there, and no conversation a host runs. A command reads as
+other there, and no conversation a host runs. The node takes a
+session so at each look, a minute apart, and as it keeps a
+`Presence` said here by a process in that hold, where no hold has
+the session yet and its id says it began within fifteen minutes:
+so the pi a hold was started for is that hold's own before it can
+name anything. A command reads as
 naming a session by its words alone: a word that opens `--session=`
 or `--session-id=`, or that follows either flag said bare, names one
 wherever it stands, a word that is data to its program too, and a
@@ -761,10 +835,12 @@ mints the session's id into the command it keeps, for a sprout
 too, would close. One costs the session a hold was started for
 its asker and gives nothing: named again while it is not that
 hold's first seat, it marks its hold. That is so before a look
-seated it, as in its first minute, and for the hold's whole life
-where it is never seated there, or is seated at one look with
-another or after another, a host's conversation too, that stays
-seated there. The others leave a hold unmarked for a session it
+or a presence the node keeps takes it, and for the hold's whole
+life where neither does, since the node first saw it more than
+fifteen minutes after its id says it began, or took it at one
+look with another or after another, a host's conversation too,
+that stays held there.
+The others leave a hold unmarked for a session it
 was not started for, and each gives a program already inside that
 hold its own hold's name for that session, no other hold's. A
 clock set back between two looks makes the later seat the first,
@@ -809,73 +885,17 @@ then ends, or be asked on the one that holds a presence, which goes
 on after. It writes nothing and the node's log says nothing of it:
 no command asks it yet. A node from before this answers it `{"Err":
 "not an ask of the worker socket: ..."}`.
-`{"StartedOwn": {"conversation": "<id>"}}`, from 15 December 2026,
-asks who is joined to a conversation a pi host holds, by that
-conversation's id, and only its host is answered. No node hears a
-hosted conversation begin, since its host begins it at the host's
-own socket: the book keeps no start of one, and this ask is
-answered nothing of a start. What a node does keep of such a
-conversation is its count of the joins said to it (`Joined`, The
-Socket), which is its own reading that the person is at that
-conversation, and it answers that: `{"Ok": {"StartedOwn": {"held":
-"<id>", "by": "unknown", "conversation": "<id>", "joined": <count>,
-"unjoined_since": "<time>"}}}`. `held` is the hold the asking host
-runs in and `by` is `"unknown"` always. The three keys this answer
-begins to say are `conversation`, the id asked of; `joined`, how
-many joins of it stand; and `unjoined_since`, when the last left,
-an RFC 3339 time as the node's clock read it, only where none
-stands and the node kept when. Where the node can't count the joins
-of that conversation, as The Socket says of a hosted session's
-sprout, it leaves `joined` and `unjoined_since` both out and never
-says `joined` 0: no count is nobody proved there, never nobody
-there, and its reader takes it as not the person's. It says none
-of `at`, `asked`, `asked_of`, `typed`, `behind`, `unattended` and
-`relayed_from`. The asker is taken as the conversation's host by
-the proof a host's word for its spawner is taken by (`Spawned`, The
-Socket), one function for both. A presence on this machine says a
-host holds a session as that conversation (`hosted`), and the
-process that connected proves as the host of the session that
-presence is filed under: the kernel names it and when it started,
-that presence and the host's own record say it holds the session,
-it holds the session's log open, no process here may trace another
-of its user, and its node's inspector is shut. The count answered
-is of the host and the id that presence says. A host says itself by
-one key, as the session's owner and as the conversation's host, and
-its own record bears that key. A presence that says two keys proves
-no host, and its asker is refused as any other is. Any other asker
-is refused `{"Err":
-"process <pid> is no pi host this node proved holds conversation
-<id>, so it is not told who is joined to it; ask with no
-`conversation` to read the start of your own hold"}`, the id said
-in 64 characters at the most with each control character escaped.
-No host is told on a machine that runs unattended, on one that
-can't say when a process started, or where a process may trace
-another of its user or open the host's inspector: each refusal
-says which, and ends `; take no count as nobody proved there`,
-the one thing left a host to do. A conversation named in more than
-256 bytes is refused before anything is weighed, in words that end
-`; name it by its id`, a `conversation` that is no string is
-refused as no ask of the worker socket, and `null` reads as none
-named. A host that runs in no hold is refused as any asker in none
-is. The order is: the name's length, the
-machine, the hold, the proof, the count. The proof is one of the
-looks the node takes at its sessions' processes (The Socket), eight
-out at once, and reads only the sessions whose presence names the
-conversation asked of, each by itself: an ask waits ten seconds for
-its look and is refused then, saying when asking again works, and
-the node asks nothing again. It may open a connection, which it
-then ends, or be asked on the one that holds a presence, which goes
-on after. It writes nothing. The node's log says nothing of an
-answer, and says a refusal of the proof's once for each reason and
-again an hour on, kept with the refusals of `Spawned`: `mycelium:
-who is joined to conversation <id> isn't told: <reason>`, the
-reason as the asker read it without what it ends by, and of a
-process that is no host `process <pid> is no pi host this node
-proved holds that conversation`, so no reason kept holds a name an
-asker chose. A node from before this answers the ask as one that
-names nothing, with the start of its asker's own hold, so a reader
-tells such a node by an answer that carries no `conversation`. No
-command asks it yet.
+It names nothing a node reads: whatever an ask of it names, a
+`conversation` among them, is passed over, and the ask is answered
+the start of its asker's own hold. So no node tells who is joined
+to a conversation a pi host holds, and no answer says a
+`conversation`. A node from before this read a `conversation` so
+named as one a pi host holds: it answered the process it proved
+that host `{"Ok": {"StartedOwn": {"held": "<id>", "by": "unknown",
+"conversation": "<id>", "joined": <count>, "unjoined_since":
+"<time>"}}}`, the last two left out where it couldn't count, and
+refused every other asker `{"Err": "why"}`. A reader tells such a
+node by an answer that carries `conversation`. No ask names one.
 `{"HeldOwn": {}}` asks the record of the hold its asker runs in,
 found as `EndOwn` finds it and naming none: a session on a worker
 machine may not read the folder of holds, its node's alone, so its
@@ -883,16 +903,22 @@ machine may not read the folder of holds, its node's alone, so its
 answered `{"Ok": {"HeldOwn": {...}}}`, the record as its holder
 keeps it (A Held Session): that one hold's and no other's, whatever
 the ask goes on to say and whatever fence the hold runs in, since
-what it names is its asker's own start. It is answered `{"Err":
+what it names is its asker's own start. Beside the record's keys
+the node adds `own_session`, the id of the hold's own session as
+the node holds it then, left out while it holds none, and a node
+from before this leaves it out always. It is answered `{"Err":
 "why"}` as `StartedOwn` is, and where the hold is held no longer,
 and may open a connection or be asked on the one that holds a
 presence, as `StartedOwn` may. It writes nothing and the node's log
 says nothing of it. `mycelium holds` asked of a worker socket asks
 it and prints that record, then each hold the session's own account
 holds, and `mycelium holds <id>` prints the one of them held as
-`<id>`; a node that answers no record, as one from before the ask,
-is said on standard error, and the rest is listed or refused as A
-Held Session says. Asked
+`<id>`. Either waits no longer than five seconds to send the ask
+whole and again to read its answer whole, however often a little
+more of either goes or comes; a node that answers no record, as one
+from before the ask or one that takes the ask and doesn't answer in
+that time, is said on standard error, and the rest is listed or
+refused as A Held Session says. Asked
 by a process that is named a worker socket and told no hold in
 `MYCELIUM_HELD` where it asks no worker socket, since a socket was
 named with `--socket`, one stands where the realm's node serves or
@@ -1011,7 +1037,9 @@ so starts, ends or steers anything.
 `{"Chemosense": {"words", "most"}}`, a connection's first and only
 ask, asks which of those quests say a need's words, and is answered
 as the node's own socket answers it, to a hold that reads the quests
-and to no other ([Chemosense](chemosense.md#chemosense)).
+and to no other ([Chemosense](chemosense.md#chemosense)). A node
+that hangs from a machine asks that machine the same words besides,
+once, and says what it answered, or why it said nothing, second.
 
 Who asks is no word of the ask's. It is the process the kernel names
 at the connection's other end, held to the hold this node started it
@@ -1105,14 +1133,14 @@ view, and from which machine, never what it was asked of or what it
 held.
 
 A record the index doesn't hold is refused as
-`this node's index holds no such quest`, the index's word and not the
+`this node's index holds no such hypha`, the index's word and not the
 store's, which may hold one made since the last look or one the index
 never holds; the ask for a document of it says which. While no look
 at the store has ended, the index, a record and a document are
 refused as
-`this node hasn't read its quest store yet; ask again`, and where the
-last look couldn't read it, as
-`this node can't read its quest store now; ask again`, whatever an
+`this node hasn't read its store of hyphae yet; ask again`, and where
+the last look couldn't read it, as
+`this node can't read its store of hyphae now; ask again`, whatever an
 earlier look found: never answered as a store that holds none, nor
 with what it held before. Why it can't goes to the node's log alone.
 A quest whose folder the last look left out for a fault of the disk
@@ -1186,6 +1214,9 @@ node knows those two by the words their refusals end in,
 `is too old to answer a quest asked of it` and
 `answers no quest over this link`, the second written by the other
 machine's build, so neither is reworded without the other end's read.
+A node reads each, and the link's own refusal of an ask it is too old
+to carry, with `hypha` in the place of `quest` too, ahead of any end
+that writes it so.
 What that machine answers or refuses of the
 quest is taken where it comes before theirs, or by when theirs is
 looked at. Once they are asked, the first of them to answer the
@@ -1198,7 +1229,7 @@ One that refuses ends nothing, and none is waited on past the ninety
 seconds the ask began with. Where none answers, the refusal above
 ends
 `; and none of the machines beside it that its record says were given
-the quest too answered for it:` and their names, each with why it
+the hypha too answered for it:` and their names, each with why it
 answered nothing, two hundred letters of it at most: of a
 longer one its first two hundred, or, where it ends by saying
 to ask again, its first letters and then `...; ask again`, two
@@ -1236,7 +1267,7 @@ that says nothing holds it until the ninety seconds end. A worker
 machine that hangs from none whose record does name machines a link here
 reaches for the quest asks those and no other, and it asks for as many
 quests at once as any node asks, a read past them refused
-`this node is asking the machines beside it for as many quests as it
+`this node is asking the machines beside it for as many hyphae as it
 asks at once; ask again`. Each answers by its own record of what the
 machine that made it said this worker machine was given or reaches,
 as it answers any worker machine beside it, so a worker machine that
@@ -1329,6 +1360,49 @@ presence holds; it tells no id, and a session's id is 74 bits of chance
 past when it began, so asking finds none. The node's log says that the
 account asked, a line once a minute, never of which sessions nor of how
 many, since whoever asks picks the count.
+
+`{"Tends": {"session"}}`, a connection's first and only ask, is the
+word the node's own socket takes of a session's tender (A Session's
+Tender), answered as it is there: `{"Ok": "Tends"}`, then held open
+while the tender runs, from a program in the hold that tends the
+session, or one `{"Err": "why"}` of the four said there, in the
+same words. The hold is never said, and no word of the asker's is
+taken for it: the kernel names the process at the connection's other
+end, and the node's record of its holds names the one hold here
+that process is or runs below, read once as the word comes. Where
+the node names no one hold for it the word is refused whole, saying
+which: that the process runs in no hold here or in more than one,
+or that it can't be told from one that took its number since. A
+session's own command says it from the hold that runs that session,
+so it is refused as a hold that runs a session is, whatever fence
+it runs in. Said after a presence, it is refused, the machine named
+first: a tender's word is a connection's first line, said on a
+connection of its own.
+
+Both sockets keep their words in one table. A session tended through
+one is refused a second tender through the other, by the first's
+hold, and a hold's later word takes its earlier one's place
+whichever socket each came by. A presence either socket keeps is
+tended by a word either took: the session's id on this machine ties
+them, and nothing of which socket spoke. When the connection closes
+the word goes with it, as there.
+
+What answers the hold is this node's own judging of its sessions, so
+each read of them here says the session `held` as that hold: its own
+socket's `Sessions` and `Watch`, and through this socket the reads
+of the realm answered as its own socket answers them, to a hold that
+reads it whole. `Cells` says no hold of another lane's session,
+tended or not. No link carries the tie. A link says which hold
+holds a session only where the session's presence names that
+hold's program, so the machine that made this one, and every
+other, reads a tended session with no `held`, and a list of
+sessions to join again that is made there names no hold for it.
+
+A node from before this ask refuses it as it refuses any line it
+can't read, `{"Err": "not an ask of the worker socket: ..."}`. The
+tender says that once in its own log and says the word again 300
+seconds on (RETRIES.md); it ends nothing for it, so its session
+runs on with no `held` until its node is one that takes the word.
 
 `{"Wanted": {}}`, a connection's first and only ask, reads what this
 machine's cells want of outside sources, as a worker machine's reader
@@ -1647,8 +1721,9 @@ machine has no link with is counted by what the worker machine heard;
 home counts a worker machine's own cells by the messages home holds; and
 a session on a quest kept home holds its subject at home and is no
 holder on a worker machine. A node from before this refuses the three
-kinds as unknown there, and one from before 16 December 2026 the two of
-the person's say, which a reader takes as no bidding and no arrangement:
+kinds as unknown there, and one from before the two of the person's
+say were read there refuses those two, which a reader takes as no
+bidding and no arrangement:
 the review is held for the person. Each of those two is read as the
 node's own socket lists it ([Biddings](biddings.md#biddings),
 [Arrangements](arrangements.md#arrangements)), and none is bid or arranged
@@ -1754,10 +1829,9 @@ command that asks no worker socket asks what stands there still.
 
 Where nothing stands there, none was named with `--socket`, and the
 worker socket told is another account's, the asker has no node of its
-own to ask, whichever realm it asks of. From 13 December 2026 what
-that worker socket doesn't take is refused there before anything is
-asked, ending 77, where it failed on no node answering at a path the
-asker never had. An act a node alone does is refused saying whose the
+own to ask, whichever realm it asks of. What that worker socket
+doesn't take is refused there before anything is asked, ending 77.
+An act a node alone does is refused saying whose the
 node is, that no call of a session's on the machine does it, and who
 can ask it; a share, a carry or a run in a shape the worker socket
 doesn't take is refused naming the one call it takes; and `mycelium
@@ -1834,7 +1908,11 @@ such as `#harness` are reached on purpose. Its intent is none,
 `fyi`, `question` or `finding`, so it holds and pivots none; it ends
 no hold, invites only to a group it may say to, never a peer by
 address, refused in the words its `to` is, and withdraws (`supersedes`) only a message
-whose id names its own sender, the name it is from. Beside the
+whose id names its own sender, the name it is from. It names no
+`program`, which only a node writes, on a line it says under its own
+name for a process that is no session
+([The Socket](../the-socket.md#the-socket)): one that does is
+refused, never kept without it. Beside the
 fields the mesh reads it keeps one, `omni`, where that is an object
 the node writes in 8 KiB or fewer that nests objects and lists no
 more than eight deep, itself counted: its harness's own, as a
@@ -1845,7 +1923,12 @@ and who said it is the message's `from`, whatever it names. It is
 kept as JSON, its names in the order and its numbers as the node
 writes them, and said by a watch as every other field a file adds;
 as they do, it stays in its realm, since a flow carries a message's
-text alone. An `omni` that is a list, words, a number or a flag, or
+text alone. The node keeps what the message `bears` as well, where
+that is the one word a node knows, `typed-line` (The Socket), and
+refuses the message where it is any other, as ``its `bears` says a
+word this node's build doesn't know, and no link carries a message
+so: say it without `bears`, or once this machine's node is of a
+later build``. An `omni` that is a list, words, a number or a flag, or
 past either bound, refuses the message, saying the bound and nothing
 it held. As its session is told it, the refusal of one that is no
 object ends by saying that a message with no `omni` isn't refused
@@ -1863,7 +1946,7 @@ harness nests it so, it is the same finding. A node built before
 these endings says none of them: its refusal ends at why. One built
 with the first two alone ends the refusal of one that nests too deep
 as it ends that of one past its bytes. One built with the third as
-it first stood, on 12 December 2026, ends that refusal by saying
+it first stood ends that refusal by saying
 flat that how deep an `omni` nests is its harness's making, with
 nothing for the session to do, which a node can't know. One said
 as `null` is none, kept by neither its node nor the
@@ -1976,32 +2059,42 @@ says anything more.
 
 A connection may open with
 `{"Sprout": {"words", "folder"?, "on"?, "zone"?, "once"?, "model"?,
-"needs"?, "tolerates"?, "from"?, "quest"?, "typed"?, "behind"?,
-"unattended"?}}`, a
+"needs"?, "tolerates"?, "from"?, "quest"?, "quest_as"?, "typed"?,
+"behind"?, "unattended"?, "fence"?}}`, a
 lane sprouted below the hold the kernel shows the connection's
 process below here, as `mycelium sprout` asks where no socket is
 named with `--socket`, the node's own isn't there and
 `MYCELIUM_WORKER_SOCKET` is told; a sprout that names a socket asks
 that one alone. It carries
 the words, joined by spaces and at most 8 KiB, and at most a folder,
-or a worker machine beside this one with a zone, as below, and with
-either at most a name for its start, a model, what the machine it begins
+a repository, or a worker machine beside this one with a zone or a
+repository, as below, and with
+any at most a name for its start, a model, what the machine it begins
 on must be and the cell its work comes from, each as a `"Sprout"` of the
 node's own says it. Words past that are refused saying how many
-bytes they were, and a folder named that isn't there, isn't a folder
-or isn't within its asker's tree is refused saying which; each such
-line ends on the call that works from where its asker stands,
+bytes they were, ending on the call that works from where its asker
+stands,
 `mycelium --realm REALM sprout -- WORDS`, a sprout of its words alone
 after two dashes, since a lane's words may open with one, which
-begins in that tree. A hold whose own tree is gone is refused saying
+begins in that tree, or where the node places it, as below, from a
+hold that stands in its sessions' home. A folder named that isn't
+there, isn't a folder or isn't within its asker's tree is refused
+saying which, ending on what works from where its asker stands:
+`name with --in a folder within its asker's tree or a repository
+as <host>:<owner>/<repo>, or leave --in out for that tree itself`.
+A repository so named begins the lane in a tree this machine cuts
+of it, as below: a checkout of another repository, outside its
+tree, is the folder a cell most often names. A hold whose own tree is
+gone is refused saying
 that no call from there begins a lane while it is, since that one
 would find it gone too, and to tell its orchestrator, as a finding.
 Asked again under its name, the lane that began
 is answered and no second begins, here as on a worker machine. A model
 named is the one its `pi` runs on, and the machine's own choice only
 where none is. Its needs are judged as any start's beside the machine it
-begins on, which they never choose: that machine is refused where it
-isn't each of them, and none is made. It may say `tolerates`, the
+begins on, which they choose only where the node places the lane, as
+below: that machine is refused where it isn't each of them, and none
+is made. It may say `tolerates`, the
 taints of that machine its work doesn't mind, each by its key, on
 the terms of a sprout at the node's own socket (`"Sprout"`): the
 judge that places any start weighs them, so a machine that takes
@@ -2042,7 +2135,52 @@ A node from before it took the key refuses a sprout
 that says it, as it does any key it doesn't know, and begins
 nothing. A sprout at the node's own socket names its quest on these
 terms too (`"Sprout"`), and `mycelium sprout --quest` says the key to
-whichever socket it asks. It names no `asker`, as a sprout at the
+whichever socket it asks. It may name `quest_as`, the id its lane's
+quest is made under, on the terms of a sprout at the node's own
+socket (`"Sprout"`): an id its asker minted for a quest no session
+has made, one to 40 letters, digits and dashes with no dash first,
+so its asker can say the new cell's address, the id's last part,
+before a session of it is up. The node keeps no id and judges
+nothing of whose it is. It lays the id in the seed the lane's
+command hands its session, as `quest_as` there, and nowhere else:
+the lane's start has no such key, and its session is told first
+what a lane naming none is. A lane is handed no seed otherwise, so
+one that names the id runs a sprout's own command, below its
+asker's hold as on a worker machine beside: `sh -c GUARD sprout env
+QUEST_WORKFLOW_FIRST_TEXT=WORDS QUEST_WORKFLOW_SPROUT=SEED pi`, a
+model named after it, which is the command a sprout at the node's
+own socket naming its `asker` starts. Its seed is of the first
+shape, `v` 1, and says its `words` as asked; `from`, the cell named
+as where its work comes from where that is an address, else the
+asking cell, and no cell where one named is no address; an `id` of
+the sprout's own; `told`, what the lane is told after its words, as
+that it has no repository; and `quest_as`. Its start's `asked` says
+the hash of that seed's words and link, where a lane handed no seed
+says the hash of its first words. Its fence, its folder, the
+launcher it runs within on a worker machine, the cell and quest it
+counts toward and what its asker is answered are those of the lane
+naming no id. Named beside `quest`, or written otherwise, it is
+refused before its asker's hold is read, in the two lines the
+node's own socket says, `MACHINE` this node's own, and the node's
+log says `a sprout is refused at a worker socket: the id it names
+for its quest to be made under isn't one it may name`. Where the
+seed is left out, for words past the 4000 UTF-16 units one holds or
+for what the lane was told after, the id goes with it: the lane is
+the lane naming no id, its session makes its quest under an id of
+its own, and the node's log says `ADDRESS in HOLD sprouts a lane
+naming an id for its quest:` and why, a line for each thing the
+seed left out, as it does where the seed leaves out a cell that is
+no address. A known wrong: on a machine whose pi lays its own
+fence, a bare `pi` begins told that fence and a sprout's own
+command begins within the launcher the machine declares for it, so
+there a lane that names the id runs within the strict fence's
+launcher where the lane naming none runs as a pi fencing itself.
+No refusal comes of it: a machine that can run no such launcher is
+placed no lane, whichever it names. A node from
+before it took the key refuses a sprout that says it, as it does
+any key it doesn't know, and begins nothing: its asker asks once
+more without the key and learns the id once the session is up. It
+names no `asker`, as a sprout at the
 node's own socket may: the node here proves who asks by its hold,
 so one that says the key, in any shape, is refused before its
 asker's hold is read, `a sprout at a worker socket names no asker,
@@ -2053,9 +2191,22 @@ refused by the command itself. It may say `"unattended": true`, that
 nobody attends its lane: the lane's start says so, on the terms of
 a sprout at the node's own socket (`"Sprout"`), and `mycelium
 sprout --unattended` says the key to whichever socket it asks, and
-only where its asker said it. It may say `typed`, what the person typed
-to its session that
-the lane comes of, as a start's `asked` carries it (`"Start"`): that
+only where its asker said it. It may say `"fence": "strict"`, that
+its lane is declared strict whatever fence its asker's hold was
+started in: the word only tightens, so the lane begins where a
+strict hold's lane does or nowhere, and one that names a machine
+beside, or that placement would send to one, is held to this machine
+as a strict hold's is. Any other fence said is refused before its
+asker's hold is read, `MACHINE starts a sprout in the strict fence
+or in its asker's, never a looser one, so nothing was started: ask
+again with --fence strict or without the option`.
+A node from before the key refuses the ask that says it, as it does
+any key it doesn't know, and begins nothing, and the command asks
+nothing in its stead. `mycelium sprout --fence strict` says the key
+to whichever socket it asks, and the node's own socket takes it on
+the terms said there (`"Sprout"`). It may say `typed`, what the
+person typed to its session that the lane comes of, as a start's
+`asked` carries it (`"Start"`): that
 session's word alone, which the node keeps beside its own reading of
 the asking hold and judges nothing by. One that isn't its shape is
 read as none and the lane starts all the same, never refused for it
@@ -2127,8 +2278,9 @@ its number, where the node lists no session or
 more than one in that hold, or where the folder, named from the
 hold's tree or whole and every link followed, isn't that tree or a
 folder within it; none names the tree. Otherwise the node starts a
-`pi` told those words as a peer's, bare but for a model named, on
-this machine, in the
+`pi` told those words as a peer's, bare but for a model named, or
+behind a sprout's own guard and handed a seed where it names
+`quest_as`, as above, on this machine, in the
 strict fence or on a worker machine its agent fence, as below, through
 its own start as any agent's, counted toward the
 session in that hold and its quest, waiting for no room, so the
@@ -2148,11 +2300,12 @@ took it all. That answer says, beside `machine` and `held`, the `address`
 that session is present as, where the sessions this node lists show
 one alone in that hold; where they show more it says none, the word
 left out, and the log says how many, as for a lane on a worker machine
-beside this one. Until 11 December 2026 it was answered as it began,
-before any session of it was present, so its answer said no address and
-its asker had to find whom it began by that hold among the sessions
-listed. Where no session of it is present by then the lane is
-answered as it was until then, no address said: it is never refused
+beside this one. It says too the `fence` this node declared for the
+lane's start, `strict` or `fence`, which the machine that begins the
+lane runs it in or refuses, so its asker knows what the lane can't
+reach that its own hold can; a node from before this leaves the word
+out. Where no session of it is present by then the lane is
+answered with no address said: it is never refused
 for it and nothing is ended, since one slow to say itself may live,
 and the node's log says `<address> sprouted <hold> here, and no
 session of it was present within 100 seconds of its ask, so it is
@@ -2225,6 +2378,65 @@ whose fence was never said or can't be read, and every hold where
 sessions run as the node's own account sprout strict, so no lane is
 looser than the one that asked for it.
 
+Where it names no machine, no folder and no zone, and its asker's
+hold stands in its sessions' home, where a worker machine's launcher
+begins each hold whatever tree its session works in, the lane has no
+folder of its asker's work to begin in, and on a cloud machine, one
+that costs money, the node places it as it places any start that
+needs a cloud machine: among this machine and the cloud machines
+beside it that a sprout here may name, by the headroom each has,
+its needs among what the placing weighs. Placed on one beside, it
+begins there as a sprout naming that machine does: in a tree cut
+for the zone its asker's tree is cut for, which the node keeps with
+its holds, or with no repository where its asker's hold is cut
+none; its asker is answered the machine it began on. It is answered
+on its asker's machine, as it asked, where the placing chooses that
+machine or none, where that machine costs nothing, where its hold
+may sprout nothing looser than strict, and wherever it names a
+folder, a zone or a machine, its own among them: what an asker
+names is never changed for another. A lane so placed from a hold
+whose tree is cut of a repository, as below, begins in a tree cut
+of that repository where the machine chosen declares a way to cut
+one, and on its asker's machine where it declares none.
+
+Where its `folder` spells a repository as a tree's record does,
+`<host>:<owner>/<repo>`, as `example.com:owner/skiff`, or
+`github:owner/skiff` for one at `github.com`, and its asker's tree
+holds nothing so named, the lane begins on this machine in a tree
+of that repository cut for it: a tree of its own of the checkout
+this machine has of that repository, at the trunk its origin has,
+cut by the program the machine declares as `trees.repository` (The
+Socket), which clones nothing. A `zone` that spells one, with no
+`on` or with `on` this machine, asks the same, and a folder so
+named within its asker's tree is meant before the word, as one
+named `none` is. The session names a repository and never a folder
+or a program: the node hands that program the word as it spells it
+itself, the host whole and every letter small, as
+`github.com:owner/skiff`, so two spellings of one repository are
+one word, and a word whose part before the colon is no host and
+not `github` is judged as the folder it then is. The lane is a
+sprout of its asker's hold as one begun in that hold's tree is,
+kept, listed and ended with it, and is answered once its session
+is present with `tree` as `{"name", "zone", "repository"}`: the
+name its cut was given, the empty string, and the word the program
+was handed. A word past 160 bytes as the node spells it is no
+repository, and is judged as the folder it then is. It begins in
+the agent fence alone, from a hold the node itself says it started
+looser than strict and by a sprout that asks for no strict fence,
+as a lane on a machine beside does, below: one whose lane would be
+strict is refused in a line, since no worker machine begins a
+strict session in a tree it cuts. A machine
+that declares no `trees.repository` begins none: `MACHINE declares
+no way to cut a tree of a repository, so HOLD sprouts nothing in
+REPOSITORY there:` and then the machines beside it that a sprout
+here may name whose records declare one, `it could be A, B, named
+with --on`, or `no machine a sprout here may name declares one`. A
+machine being emptied begins none either, and its refusal ends on
+naming a machine beside it with `--on`, or asking again once its
+session has moved. Where the machine has no checkout of the
+repository its program ends non-zero and the lane's session never
+stands, so its asker is answered a lane with no address.
+
 Where it names `on`, the lane begins on a machine beside this one
 instead, as `mycelium sprout --on MACHINE --in ZONE` asks there: a
 machine a link here reaches now, whose record declares it a worker
@@ -2265,13 +2477,18 @@ machine keeping no such record, as the person's own keeps none, holds
 no machine out as that one. Such a sprout names no `folder`, since
 the asking hold's tree isn't on that machine and a folder named there
 could be another session's, and it names a `zone`, a path of plain
-parts within the checkout, as a `"Start"` carries one; a `zone` with
+parts within the checkout, as a `"Start"` carries one, or a
+repository spelled as above, which that machine cuts a tree of its
+own checkout of where its record declares `trees.repository`, and
+is refused where it declares none, in the words above. A `zone`
+that is a path with
 no `on` is refused. An `on` that names this machine itself, with no
 `zone`, is taken as one that names none: the lane begins here, below
 its asker's hold, in the `folder` it names within that hold's tree
-where it names one. With a `zone` this machine is refused as any
+where it names one. With a `zone` that is a path this machine is
+refused as any
 machine that is none beside it, since it cuts no tree for one.
-That refusal, and the one of a `zone` with no `on`, each end by
+That refusal, and the one of such a `zone` with no `on`, each end by
 saying that the zone left out begins the lane here. It may name
 `once`, its asker's own name for
 the start, as a `"Start"` carries one and for as long: asked again
@@ -2317,7 +2534,7 @@ start a machine beside it asks ([A Link](../a-link.md#a-link)): it keeps
 the agent fence only over a link its key proved, where no person works
 on it or it keeps which machine made it, and its agent fence opens no
 forge and no secret, and begins the lane there behind the cut of a
-tree of its own for the zone.
+tree of its own for the zone, or of the repository.
 A machine that misses one of these holds the start in its strict
 fence, which begins nothing at home, so the lane, naming no folder,
 is refused in a line. A machine named by its maker's word alone,
@@ -2396,9 +2613,7 @@ lend's start (A Worker's Gate) is let by under the one hold this
 node knows before it asks, `gate-` or `lend-` and the first twelve
 digits it asked, and under no other that is no id. A lend a session
 asks through its worker socket is counted in no book of starts and
-is answered as its lender said. From 8 December
-2026 until this was so a cell's sprout alone was refused it, after
-its name was held to it and the book kept it. A hold that is an
+is answered as its lender said. A hold that is an
 id is refused the same way, and kept the same way, where another
 machine answers it and a session is held under it on this one: a
 holder makes each hold's id itself, so no honest machine answers
@@ -2474,13 +2689,24 @@ session's address its starter and names that hold the one it was
 sprouted from, as it books a sprout: not the asker's own hold,
 none the person started, none another cell did and none
 sprouted from another hold, since an address is what a session
-says of itself and the hold is the kernel's word. A cell reopened
-in a new hold ends its earlier lanes by its orchestrator's route
-or the person. A lane the book says landed on this machine the
-node ends itself, as its own socket ends a hold for its starter,
-and what that lane sprouted ends with it (below); until 11
-December 2026 it refused one, which ended only once its asker's
-hold had gone. For a lane that landed on another machine it asks
+says of itself and the hold is the kernel's word. A hold lasts no
+longer than its program, though, and a cell's work may: the node
+begins a cell's session again in another hold where a regrow asks
+it or after a boot, and the book still names the first. So a lane
+sprouted from another hold is the asker's as well where the node
+itself says the session it began again in the asking hold stood
+in that one before, by three things it alone keeps: nothing lies
+here as that hold; what the node wrote of it, before it took its
+line away, names the session it held last; and the book of starts
+keeps the asking hold as this node's own return of that very
+session, which no asker's words make of a start. A hold that a
+hand, a carry's arrival or a cell's start began on that session is
+no such return and is refused as any other hold is, and only the
+node's log says which of the three it lacked. A lane the book says
+landed on this machine the
+node ends itself, as its own socket ends a hold for its starter:
+that lane alone, and what it sprouted lives (below). For a lane that
+landed on another machine it asks
 that machine, through the link reaching it, to
 end the hold for that cell as the start's starter (`End`, frame
 18), and that machine's node ends it only where its own book let
@@ -2553,9 +2779,11 @@ a sprout's is. The node answers
 each hold its own book of starts, in the newest start held so, names
 that session's address the starter of and names the asker's hold the
 one it was sprouted from, with the machine the book says it landed
-on, this one or a machine beside it. Those are the lanes an
-`EndStarted` of that asker would end or ask ended, and no other, in
-the order of their machines and then of their holds. `address` is
+on, this one or a machine beside it. Those are lanes an
+`EndStarted` of that asker would end or ask ended, in the order of
+their machines and then of their holds, and not every one: a lane
+the cell sprouted from a hold its session stood in before, which
+`EndStarted` ends for it too, is not told here. `address` is
 that of the one session this node lists in the lane's hold on the
 lane's machine, not ended and bearing an address, read as the
 asker's own is; it is left out where none is listed so or more than
@@ -2588,12 +2816,37 @@ presence is refused. A node from before it took one answers
 any refusal, and an answer that doesn't read so, as its lanes not
 told, never as none.
 
+A connection may open with `{"Regrow": {"session": "<id or
+address>"}}`, as `mycelium regrow <session>` asks from a worker's
+session: another session of this machine, gone, begun again on its
+own conversation under a new hold, as the node's own socket takes it
+(`"Regrow"`, [The Socket](../the-socket.md#the-socket)), on the same
+terms and with the same refusals. It names the session and nothing
+else, and one that names anything more is refused whole. Any hold
+here may ask it of any session here, but one this node says it
+started strictly fenced, or says no fence of: the asker's hold is
+the one the kernel shows the connection's process below, its fence
+is the node's own word of that hold, never the asker's, and such a
+hold is refused `a session that runs strictly fenced regrows none:
+it may read text a stranger wrote, so nothing it asks ends a hold.
+Tell the cell that started you which session is gone, as a finding`.
+The session regrown is told the address of the one session this
+node lists in the asking hold, where it lists one, as the cell that
+asked. The node answers `{"Ok": {"Regrew": {"session", "address",
+"started", "ended"?, "took_ms"}}}` once the session is present, as
+its own socket does, or `{"Err": "<why>"}`. A `Regrow` on a
+connection holding a presence is refused. A node from before it
+took one answers `{"Err": "not an ask of the worker socket: ..."}`,
+and nothing is ended or begun.
+
 A hold sprouted from another ends with it only where that one was
-ended by an act that means what it sprouted too: an end asked of it
-for another than the session in it. That is the person's end of it,
-at the node's own socket or over a proven link, its orchestrator's,
-its starter's (`End` as its starter, and `EndStarted` of a lane held
-here), and the node's own as it ends such a family. As such an end
+ended by an act that means what it sprouted too: the person's own
+end of it, at the node's own socket or over a proven link, and the
+node's own as it ends such a family. An end a cell asks ends the
+one hold, whoever the cell is to it: its orchestrator's, its
+starter's (`End` as its starter, and `EndStarted` of a lane held
+here) and an orphan's each leave what it sprouted living. As such
+an end
 is asked the node keeps that it was, in a folder of its own beside
 the folder of held sessions, that folder's path with the extension
 `families`: a file named by the hold's id, holding the id and a
@@ -2605,16 +2858,15 @@ saying so. Once a hold so kept
 is gone here, the node ends each hold sprouted from it, and each
 sprouted from that in turn, each as its parent was, as what is held
 changes and each minute after. A hold gone any other way ends
-nothing it sprouted: one its own session ended (`EndOwn`), one
+nothing it sprouted: one a session ended, its own (`EndOwn`) or
+another cell's, one
 carried to another machine, one parked, a fork's, one lost to a boot
 or to a machine short of memory, and one that went by no act at
 all, killed or its machine stopped, each leave their sprouts living,
 to end themselves or be ended by the person or by the cell that
 sprouted them (`EndStarted`). A carry writes no such file and
 carries none, so no family is ended on another machine by what was
-kept here. Until 11 December 2026 a hold gone for any cause ended
-what it sprouted, so a session carried to another worker machine took
-every lane it had sprouted down behind it. What is kept of an end asked
+kept here. What is kept of an end asked
 says nothing of a hold held again under that id since, by the `since` of
 its record at or past the file's time, to the second, and is taken
 away then; so a hold ended in the very second it began leaves its
@@ -2733,15 +2985,17 @@ having made it, where a link here reaches that one: a run needing
 the machine named and nothing else, as a strictly fenced agent's,
 which that machine's end takes as above and its node places, or
 refuses in its own words, a `Failed` after this node said it runs
-on the machine named. This road makes that machine a hub, which the
-person's words of 4 December 2026 forbid as where this ends
-("mycelium cannot be a hub and spoke"), so it is taken only where
+on the machine named. This road makes that machine a hub, which
+mycelium is not to have, so it is taken only where
 this node can name the machine no other way, never for one a link
 here reaches, which is asked itself or refused for what it lacks;
 such a run wants the machine that made this one up, and counts
 among the four and eight that one takes for its workers. This node
 places nothing for it and keeps it in the record of runs as asked
-here, `"on"` the machine named and `"through"` the machine asked,
+here, `"on"` the machine named and `"through"` the machine asked;
+the machine asked, handing it on, says `asked_on`, this machine, so
+the record of the machine that runs it keeps this machine beside the
+one its own link proved ([A Link](../a-link.md#a-link)),
 and its log line says `ADDRESS in HOLD asks a run on MACHINE through
 MAKER, which made HERE, for QUEST`. This machine itself, and a
 machine only kept as having made it, are asked through none. The quest
@@ -2812,6 +3066,78 @@ and ends with its code, or 255, saying why; of a node from before it
 took an act there, which answers that it reads no such field, it
 says who to tell.
 
+Beside its command the ask may name a commit, `{"Run": {"on",
+"commit": {"repository", "id"}, "command"}}`: the machine `on` lays
+that commit of a repository it declares and runs the command there
+([The Socket](../the-socket.md#the-socket), `--commit`). `mycelium
+run --need machine=MACHINE --commit REPOSITORY@ID -- COMMAND` asks
+it where it would ask any run of this socket, above. The command
+stays beside the commit here, not inside it as on the node's own
+socket: this ask refuses any word it doesn't know, so a node from
+before the word refuses the whole ask as one it doesn't read and
+runs nothing, where one that read past `"commit"` would run the
+command with no commit laid; `mycelium run` says that refusal with
+who to tell. A `"commit"` that says any other word is refused the
+same way. It is asked by the same session, proved the same way, of
+the same machines by the same three roads, for the same quest, and
+refused in the same lines as a run; one that names an act too is
+refused as ``an act runs the words its machine declares, at no
+commit: this ask names a commit too, so nothing is asked; ask the
+act by its name alone, as `mycelium act NAME --on MACHINE` ``, and
+one whose repository or id is in no shape a machine lays a commit
+by in that machine's words for it, naming the machine `on`, with
+nothing asked of it. What the node then asks itself is the run its
+own socket takes, the command inside the commit and none of its
+own, so each machine it crosses takes it as it takes any run at a
+commit: strictly fenced whoever asks, on the one machine named,
+which fetches from where its own configuration says. A worker
+machine beside this one that takes it lays the commit in a scratch
+made for the run, never the scratch of the quest it names, counts
+it among its four and eight, and begins it in the folder laid or
+nowhere ([A Link](../a-link.md#a-link)). The record of runs keeps
+it as a run's with `"commit": {"repository", "id"}`, its command
+the one beside the commit, and the log line says `ADDRESS in HOLD
+asks a run at a commit on MACHINE`, then as a run's.
+
+Beside its command the ask may say the code it runs is a
+stranger's, `{"Run": {"on", "command", "stranger": true}}`: the
+session's own mark that the code is not the person's own ([The
+Socket](../the-socket.md#the-socket), `--stranger`). `mycelium run
+--stranger` writes it where it would ask any run of this socket,
+above, and any other run writes no such key. A node from before the
+word refuses the whole ask as one it doesn't read, as it does a
+`"commit"`, and runs nothing. The mark goes beside a commit as it
+goes beside a command alone, and one beside an act is refused as
+``MACHINE takes no act as a stranger's run, since an act runs only
+words MACHINE declares: ask the act alone, as `mycelium act NAME
+--on MACHINE` ``, naming the machine `on`, with nothing asked of it.
+The node asks such a run only of a machine it keeps as saying
+`runs_stranger` of its strict fence: the machine `on` where a link
+here reaches it, or the machine that made this one where the run
+goes through it, whose own node then holds the machine `on` to the
+same. Any other is refused in the line the node's own socket
+refuses it by, with nothing asked. The record of runs keeps it with
+`"stranger": true`, and the log line of one that names no commit
+says `ADDRESS in HOLD asks a stranger's run on MACHINE`, then as a
+run's.
+
+The same ask may lay a run in its command's place, `{"Run": {"on",
+"laid"}}`, or ask of one laid before, `{"Run": {"on", "ran"}}`
+([A Laid Run](a-laid-run.md#a-laid-run)): `mycelium run --lay` and
+`mycelium ran NAME` ask them where the node's own socket isn't there
+and `MYCELIUM_WORKER_SOCKET` is told for the realm asked. Each is
+asked by the same session, proved the same way, of the same machines
+by the same three roads, for the hypha the node's listing of that
+session says, and refused in the same lines as a run. One that names
+a command of its own or an act too is refused as `a run that is laid
+names its command inside its laying, and an ask of one laid before
+names none: this names a command of its own, an act, or both, so
+nothing was asked`, and a `ran` whose name opens with another
+machine than `on` as `"NAME" names no run laid on "MACHINE": a laid
+run's name opens with its machine, and it is asked of that machine`.
+The log line says `ADDRESS in HOLD asks a run to lay on MACHINE`, or
+`asks of the laid run NAME on MACHINE`, then as a run's.
+
 A connection may open with `{"CarryOwn": {"quest", "to", "why"}}`, a
 carry a worker machine's session asks of itself ([A Session Carrying
 Itself](../carrying-a-quest.md#a-session-carrying-itself)), to a worker
@@ -2848,9 +3174,13 @@ the folder of holds is named in no UTF-8, so a hold's wake has no
 name to compare, which the refusal says; where
 `quest` isn't the quest the node holds that session in, which is only
 checked, never taken; where the machine that made this one didn't
-say `to` was given that quest, the word the worker machine asked starts
-the session by, so a carry that worker machine would refuse is refused
-before the session is told and ends; where the node still carries on a
+say `to` was given that quest and the carry goes on no word of this
+machine's own either, `to` being none this node hears as a worker
+machine beside it or the quest none shown to be its realm's ([A
+Session Carrying
+Itself](../carrying-a-quest.md#a-session-carrying-itself)), so a
+carry that goes on no word is refused before the session is told and
+ends; where the node still carries on a
 carry that hold's session asked before, or told that session to carry
 itself within the minute, so a hold has one such carry at a time and one
 told a minute; where its record of carries keeps any carry of that
@@ -2869,7 +3199,10 @@ carries it on, asking its start on that worker machine as an agent in
 the agent fence, counted toward that session. What binds is the worker
 machine asked: its link's end starts the session only where the machine
 that made that worker machine said the asking worker machine was given
-the quest and that worker machine shares the quest itself. It answers
+the quest and that worker machine shares the quest itself, or, where
+its maker said nothing of the two, where it holds nothing of the quest
+and takes it on the asking worker machine's own word (A Link). It
+answers
 `{"Ok": {"Carrying": {"quest", "to"}}}` once the session is told, or
 `{"Err": "why"}`, one line; a carry that fails after is told to the
 session's own address as a finding, as any carry the node carries on is.
@@ -2953,3 +3286,10 @@ machine or another, at this socket too: `{"Glimpse": {"on", "of",
 "kinds", "place"}}`, answered `{"Ok": {"Glimpsed": {"on", "of",
 "lines", "ended"}}}` ([Glimpses](glimpses.md#glimpses)). No node
 answers it yet.
+
+A session says a line the person typed at its own terminal, and asks
+whether one was and whether a steer it took was the person's, at this
+socket too: `Typed` and `WasSteered` on the connection that holds its
+presence, `WasTyped` there or on a connection of its own, each as
+[The Person's Marks](the-persons-marks.md#the-persons-marks) says. A
+mark said here bears `fenced: false`, always.

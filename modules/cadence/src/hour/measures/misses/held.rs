@@ -252,7 +252,7 @@ mod tests {
         // Row 38's check, as the orchestrator wrote it.
         let text = miss(
             "core #5252 (ebbfb6a3d617) reports-unasked: a report in draft or build of an \
-             active quest, 2 h to 3 d old, with no asking look naming it, is a line on the \
+             active hypha, 2 h to 3 d old, with no asking look naming it, is a line on the \
              hourly card; live from the next switch",
         );
         let merged = BTreeSet::from([change("core", 5252)]);

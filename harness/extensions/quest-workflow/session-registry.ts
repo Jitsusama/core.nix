@@ -48,10 +48,12 @@ export {
 /**
  * How often a running session re-dates its own record.
  *
- * This only bounds how far out a crash death can be dated, since
- * nothing consults the heartbeat to decide whether a session is
- * alive. A minute is far finer than any ordering needs and cheap
- * enough to disappear: the touch is metadata only.
+ * This bounds how far out a crash death can be dated, and nothing
+ * goes by the heartbeat to say a session is alive but the rule that
+ * reads a week without one as a hypha left
+ * (`lib/internal/quest/sessions/last-living.ts`). A minute is far
+ * finer than either needs and cheap enough to disappear: the touch is
+ * metadata only.
  */
 const HEARTBEAT_INTERVAL_MS = 60_000;
 

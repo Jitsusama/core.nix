@@ -262,10 +262,14 @@ async fn a_lead_a_read_session_answers_to_on_a_short_reading_is_told_alone_as_an
     let said = told(&shared);
     let to: Vec<&str> = said.iter().map(|(to, _)| to.as_str()).collect();
     assert_eq!(to, ["peer.lead01"], "the lead it named, alone");
+    let why = grounds();
     assert!(
-        !grounds().contains("did not check") && !grounds().contains("could not read"),
-        "it says of no check left undone: {}",
-        grounds()
+        !why.contains("did not check"),
+        "it says of no check left undone: {why}"
+    );
+    assert!(
+        !why.contains("could not read"),
+        "nor of a presence unread: {why}"
     );
 }
 
@@ -285,7 +289,7 @@ async fn a_notice_to_cells_the_session_never_answered_to_says_nothing_of_its_con
     assert_eq!(said.len(), 2, "the starter and the owner: {said:?}");
     assert!(
         !grounds().contains("connection answered to"),
-        "neither reads anything of the seat's connection: {}",
+        "neither reads anything of the session's connection: {}",
         grounds()
     );
     assert_eq!(
@@ -427,7 +431,7 @@ async fn a_notice_says_nothing_of_a_name_the_stored_presence_alone_lists() {
     assert_eq!(said.len(), 2, "the starter and the owner: {said:?}");
     assert!(
         !grounds().contains("connection answered to"),
-        "neither reads anything of the seat's connection: {}",
+        "neither reads anything of the session's connection: {}",
         grounds()
     );
     assert_eq!(

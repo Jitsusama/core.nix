@@ -10,6 +10,7 @@ its length, each a module of it:
 - `fells.rs`: a machine declares the program that takes down a tree
   its cut made, beside the cut and the maker of a sprout's own folder;
   one that is no whole path is left out alone, and the rest stands.
+  So of the program that cuts a tree of a repository.
 - `for_a_person.rs`: a machine declares what an hour of it costs and
   what it is called, for a person to read; one said in a shape that
   isn't read is left out alone, the rest stands, and the log is told
@@ -41,3 +42,8 @@ its length, each a module of it:
   or holding a character a log line writes as an escape (a control,
   a line or paragraph separator, a format character), at the bound
   too, declares none.
+- `takes_bulk.rs`: a machine declares that its node takes a bulk
+  stream, said as `true` and said again so, and a node reads it of
+  that machine's own record; a machine from before the word, one
+  that says it in any other shape and one nothing is known of take
+  none, and the rest stands.

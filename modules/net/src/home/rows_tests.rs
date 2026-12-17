@@ -342,6 +342,10 @@ fn a_printer_says_what_its_doing_its_ink_and_pages_with_nothing_to_set() {
         .find_map(|device| device.printer.as_mut())
         .expect("the record's printer");
     block.state = vec!["ready".to_owned(), "jammed".to_owned()];
+    // Both cartridges low at once, one by the printer's other word for it,
+    // so a side that says only the first it finds, or only "low" itself,
+    // fails here.
+    block.ink[0].state = Some("very low".to_owned());
     block.ink[1].state = Some("low".to_owned());
     let printer = row(&rows_of(&network), PRINTER);
     assert_eq!(
@@ -349,9 +353,10 @@ fn a_printer_says_what_its_doing_its_ink_and_pages_with_nothing_to_set() {
         json!([
             {"said": "ready"},
             {"said": "jammed"},
+            {"said": "colour ink low", "hue": "warning"},
             {"said": "black ink low", "hue": "warning"},
         ]),
-        "a printer's own word wasn't said as it is, or a low cartridge wasn't said to act on"
+        "a printer's own word wasn't said as it is, or each low cartridge wasn't said to act on"
     );
 }
 

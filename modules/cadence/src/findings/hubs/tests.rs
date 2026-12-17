@@ -38,7 +38,7 @@ fn ledger(key: &str) -> Vec<Entry> {
 #[test]
 fn a_late_finding_goes_to_its_narrowest_subjects_least_held_live_holder() {
     let mut ledger = ledger("crashes:chrome");
-    ledger.extend(self::ledger("crashes:tec"));
+    ledger.extend(self::ledger("crashes:tex"));
     ledger[1].owner = Some("C".into());
     ledger[1].due = 10 * DAY;
     let hubs = [
@@ -229,7 +229,7 @@ fn an_owner_on_it_keeps_it_past_its_window_and_one_not_on_it_doesnt() {
 #[test]
 fn with_no_one_judged_only_a_must_past_its_outside_time_is_said() {
     let mut ledger = ledger("crashes:chrome");
-    ledger.extend(self::ledger("crashes:tec"));
+    ledger.extend(self::ledger("crashes:tex"));
     ledger.extend(self::ledger("crashes:nix"));
     ledger.extend(self::ledger("crashes:biome"));
     must(&mut ledger[0], true, DAY, 9 * DAY);
@@ -310,7 +310,7 @@ fn a_must_past_its_outside_time_is_said_as_past_it() {
 #[test]
 fn one_said_late_whose_owner_is_back_on_it_is_said_again_once_they_leave() {
     let mut ledger = ledger("crashes:chrome");
-    ledger.extend(self::ledger("crashes:tec"));
+    ledger.extend(self::ledger("crashes:tex"));
     must(&mut ledger[1], true, DAY, 3 * DAY);
     for entry in &mut ledger {
         entry.late = true;
@@ -322,7 +322,7 @@ fn one_said_late_whose_owner_is_back_on_it_is_said_again_once_they_leave() {
         (
             vec![false, true],
             true,
-            vec!["Past its outside time: crashes:tec got worse, open since d1, with A".to_owned()]
+            vec!["Past its outside time: crashes:tex got worse, open since d1, with A".to_owned()]
         ),
         "one back on it stayed late, or one said late wasn't said past its outside time"
     );
@@ -349,7 +349,7 @@ fn a_must_is_never_put_to_a_hub() {
     );
     assert!(
         put.is_empty(),
-        "a must left the quest that filed it: {put:?}"
+        "a must left the hypha that filed it: {put:?}"
     );
     assert_eq!(lines.len(), 1, "a must its owner isn't on wasn't said");
 }
@@ -396,7 +396,7 @@ fn the_hours_red_lines_gone_late_are_said_as_one_count() {
 #[test]
 fn each_line_for_the_orchestrator_carries_what_the_order_ranks_it_by() {
     let mut ledger = ledger("crashes:chrome");
-    ledger.extend(self::ledger("crashes:tec"));
+    ledger.extend(self::ledger("crashes:tex"));
     let mut forged = self::ledger("switch.forged").remove(0);
     must(&mut forged, false, DAY, 2 * DAY);
     let mut timed = self::ledger("switch.timed").remove(0);
@@ -414,10 +414,10 @@ fn each_line_for_the_orchestrator_carries_what_the_order_ranks_it_by() {
         drag.owner = Some(owner.into());
         ledger.push(drag);
     }
-    // Only crashes:tec has a hub, whose one holder takes it and then
+    // Only crashes:tex has a hub, whose one holder takes it and then
     // isn't on it either, so the second read says it with no hub left,
     // and the timed must again, by then past its outside time.
-    let hubs = [Hub::new("crashes:tec", "H", &["D"])];
+    let hubs = [Hub::new("crashes:tex", "H", &["D"])];
     let mut carried = Vec::new();
     for at in [2 * DAY + 1, 4 * DAY] {
         let (_, lines) = super::put_late(&mut ledger, &hubs, |_| true, |_| true, |_| false, at);
@@ -431,7 +431,7 @@ fn each_line_for_the_orchestrator_carries_what_the_order_ranks_it_by() {
             (keys(&[]), 1),
             (keys(&[]), 1),
             (keys(&["hour:a", "hour:b"]), 3),
-            (keys(&["crashes:tec"]), 1),
+            (keys(&["crashes:tex"]), 1),
             (keys(&[]), 1),
         ],
         "a line lost its finding's key, the red count lost one of its lines' or counted \

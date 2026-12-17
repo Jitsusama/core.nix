@@ -33,6 +33,8 @@ import {
 	verifierOutcomes,
 } from "./reports.ts";
 import { FACT_COLUMNS, FILL_FACTS, INSERT_TURN, shapeLedger } from "./shape.ts";
+import { type ShedMarks, shedMarks } from "./shed.ts";
+import { type LedgerPages, LOG_BYTES } from "./shrink.ts";
 import type {
 	CallScope,
 	DeclarationRecord,
@@ -60,6 +62,19 @@ export {
 	openLedgerReader,
 } from "./reader.ts";
 export type { CostDimension, CostSlice, LedgerTotal } from "./reports.ts";
+export {
+	oldRows,
+	type ShedMarks,
+	type ShedTable,
+	type ShedTableName,
+	shedLedger,
+} from "./shed.ts";
+export {
+	type LedgerPages,
+	SHRINK_STOPPED,
+	type Shrunk,
+	shrinkLedger,
+} from "./shrink.ts";
 
 /** How many turns a write added, and how many it had already seen. */
 export interface RecordOutcome {
@@ -125,17 +140,33 @@ export interface TurnStore {
 	 * drop that wiped it would have written them all again.
 	 */
 	dropUnread(): Promise<number | undefined>;
+	/**
+	 * How many pages the ledger's file holds and how many of them are
+	 * free: what a drop or a delete left, which only a shrink gives
+	 * back to the disk (shrink.ts).
+	 */
+	pages(): Promise<LedgerPages>;
+	/**
+	 * The times before which a shedding took rows (shed.ts): none
+	 * where nothing was shed. A report over calls or turns says them,
+	 * since it holds nothing older.
+	 */
+	shedMarks(): Promise<ShedMarks>;
 	close(): Promise<void>;
 }
 
+/** A tool's name, as a carrier is kept under. */
+const CARRIER = /^[a-z][a-z0-9_]{0,63}$/u;
+
 /**
- * What carried an inner call, refusing one this store doesn't know, so
- * a carrier added later is never counted as a script without a word.
+ * What carried an inner call: a tool's own name, the script tool's or
+ * a relay's. A row that says anything else is refused, so nothing but
+ * a tool is ever counted as having carried a call.
  */
 function carrier(via: string): InnerCallVia {
-	if (via === "codemode" || via === "tool_gateway_run_tool") return via;
+	if (CARRIER.test(via)) return via;
 	throw new Error(
-		`An inner call says it went through "${via}", which the ledger doesn't know.`,
+		"An inner call says it went through something that isn't a tool's name: lower-case letters, digits and underscores, a letter first, 64 at most.",
 	);
 }
 
@@ -168,6 +199,12 @@ export async function openTurnStore(
 	try {
 		await turnedToWal(db);
 		await db.exec("PRAGMA synchronous = NORMAL;");
+		// The write-ahead log's file is cut back to this each time a
+		// write starts it again from its top; left unset, it kept the
+		// size of the largest pass or shrink that ever went through it.
+		await db.exec(
+			`PRAGMA journal_size_limit = ${options.logBytes ?? LOG_BYTES}`,
+		);
 		await shapeLedger(db);
 	} catch (error) {
 		// A ledger that can't be opened holds nothing of its file: a
@@ -190,6 +227,12 @@ export interface TurnStoreOptions {
 	 * thousands of rows on a loaded machine.
 	 */
 	readonly rowsPerTransaction?: number;
+	/**
+	 * The most the write-ahead log's file keeps once a write starts it
+	 * again, {@link LOG_BYTES} unless set. A test sets it small, rather
+	 * than writing past the real bound.
+	 */
+	readonly logBytes?: number;
 }
 
 /**
@@ -634,6 +677,24 @@ class SqliteTurnStore implements TurnStore {
 					.catch(() => undefined);
 		}
 		return (await free()) - before;
+	}
+
+	async shedMarks(): Promise<ShedMarks> {
+		return await shedMarks(this.db);
+	}
+
+	async pages(): Promise<LedgerPages> {
+		const one = async (pragma: string): Promise<number> => {
+			const rows = await this.db.all<Record<string, number>>(
+				`PRAGMA ${pragma}`,
+			);
+			return rows[0]?.[pragma] ?? 0;
+		};
+		return {
+			pages: await one("page_count"),
+			free: await one("freelist_count"),
+			pageBytes: await one("page_size"),
+		};
 	}
 
 	/** Whether the ledger holds the table older code made. */

@@ -18,8 +18,24 @@ export const ASKED_WRONGLY = 64;
  */
 export const NO_BEGINNING = 65;
 
+/**
+ * What `pi-carry brings` exits with where the folder couldn't be read:
+ * sysexits' code for input that can't be opened, so that whoever asks
+ * tells it from 1, a carry that would not bring the folder.
+ */
+export const BRINGS_UNREAD = 66;
+
+/**
+ * What `pi-carry brings` exits with where only the session's own
+ * carry can say: a checkout read inside that session's fence, which
+ * a session with no fence leaves behind. Not 0, so whoever asks and
+ * doesn't know of it keeps the session, and not 1, so whoever knows
+ * its sessions run fenced may let one go.
+ */
+export const BRINGS_BY_FENCE = 2;
+
 /** What `pi-carry --help` says, each line within 72 columns. */
-export const CARRY_HELP = `pi-carry carries a quest's work from one of the person's machines
+export const CARRY_HELP = `pi-carry carries a hypha's work from one of the person's machines
 to another, as \`mycelium carry\` asks it. A carry, an arrival and a
 settling print a JSON line for each thing they do, as every form does
 when asked wrongly. Where, fence, begins and takes print a bare answer:
@@ -29,7 +45,10 @@ couldn't. Begins prints nothing, and ends well, where a plain start
 reads what there is. Its answer is taken only when it exits 0 and
 prints one line that is a whole path.
 Left prints a JSON line for each session: left is carrying, flight,
-yes or no, and why says which no.
+yes or no, and why says which no. Brings prints one line of words.
+Reads and packs answer the carry that runs them, as their forms say.
+Lays prints a line where it read an archive or said one home, and
+none where it had nothing to do.
 
 Usage:
   pi-carry QUEST --to MACHINE
@@ -41,10 +60,14 @@ Usage:
   pi-carry begins --session ID
   pi-carry takes
   pi-carry left [--session ID]
+  pi-carry brings FOLDER
+  pi-carry reads FOLDER
+  pi-carry packs FOLDER
+  pi-carry lays --session ID
 
 Forms:
   --to     carry the sessions no pi runs and the trees no session
-           holds into the quest's handover, on the machine it leaves
+           holds into the hypha's handover, on the machine it leaves
   arrive   put one session's trees in place and place its file, on
            the machine it goes to; --by and --why tell it who
            carried it and why
@@ -66,6 +89,35 @@ Forms:
            couldn't open, or a carry under way that names no
            session, may hold that session's leaving. A yes says
            it arrived whole, not that nothing needed stayed here
+  brings   say whether the carry of a session a pi runs, started
+           in FOLDER, in a git checkout on no record of the work
+           tool's, would bring that checkout whole: its branch,
+           its commits no remote has and its changes. It exits 0
+           where it would, or where the checkout holds nothing of
+           its own to leave behind, 1 where it would not, one line
+           saying why, and ${BRINGS_UNREAD} where the folder couldn't be read,
+           why said on stderr. It writes nothing, and reads no
+           worktree linked to the checkout. Of a checkout whose
+           git settings a sandboxed command can write, outside
+           the folders the fence keeps them in, it starts no git
+           and exits ${BRINGS_BY_FENCE}: that session's carry reads it inside the
+           session's fence, and brings it or is refused for it
+           by that read, where a session whose commands run in
+           no fence goes and leaves it behind. Any exit but 0
+           means the session stays, unless whoever asks knows
+           its sessions run fenced and lets ${BRINGS_BY_FENCE} go
+  reads    for a session's own carry to run inside that session's
+           fence, and nobody else: print as one JSON line what
+           the carry would do with the checkout whose top is
+           FOLDER, read with git
+  packs    for the same carry, run the same way: print one JSON
+           line, then the bytes of the checkout's bundle and of
+           its patch, each as long as the line says
+  lays     lay the archive of a scratch that landed after its
+           session started here without it, write the arrival's
+           record anew and, on a room, say the same home; the
+           session's pi asks it as a run begins, and a hand may
+           for any archive that record says wasn't laid
 
 A value starting with a dash goes in one word, as --why=-h.
 

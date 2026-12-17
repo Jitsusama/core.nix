@@ -4,6 +4,7 @@
  * send it more.
  */
 
+import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import { GLANCE } from "../../../extensions/mesh-workflow/delivery.ts";
@@ -111,6 +112,35 @@ describe("a session's load", () => {
 		expect(sent[3]?.message.details).not.toHaveProperty("beside");
 	});
 
+	it("lays no presence again for a message heard that crosses nothing", async () => {
+		const { sent, fire } = await startSession({}, { isIdle: () => false });
+		// Its first word of a load is said at once.
+		await news(2, sent);
+		await vi.waitFor(() => expect(ownPresence()?.load).toBeDefined());
+		const laid = ownPresence()?.at;
+
+		for (const from of SENDERS.slice(2)) {
+			const before = sent.length;
+			fromElsewhere({ from, text: `main moved for ${from}` });
+			await vi.waitFor(() => expect(sent).toHaveLength(before + 1));
+		}
+		fromElsewhere({ to: ["@7M6JKG"], text: "the list you need" });
+		await vi.waitFor(() => expect(sent).toHaveLength(5));
+
+		expect(ownPresence()).toMatchObject({
+			at: laid,
+			load: { now: { heard: 1 } },
+		});
+		// Laid for another reason, the record says the count as last told,
+		// so a step or a footer moves no load in it.
+		await fire("agent_start");
+		expect(ownPresence()?.at).not.toBe(laid);
+		expect(ownPresence()?.load?.now.heard).toBe(1);
+		// A run's end says it as it stands, in the record that end lays.
+		await fire("agent_end");
+		expect(ownPresence()?.load?.now.heard).toBe(5);
+	});
+
 	it("glances at news that bears on nothing it holds once its hour has no room", async () => {
 		const { sent, entries } = await startSession({}, { isIdle: () => false });
 		await news(MOST_UNASKED_AN_HOUR, sent);
@@ -135,6 +165,37 @@ describe("a session's load", () => {
 				shed: 1,
 			}),
 		);
+	});
+
+	it("glances at news naming only its repository once its hour has no room", async () => {
+		// Its folder is a checkout of widgets, so it owns the name and hears the network.
+		mkdirSync(join(fixture.root, ".git"));
+		writeFileSync(
+			join(fixture.root, ".git", "config"),
+			'[remote "origin"]\n\turl = https://example.com/acme/widgets.git\n',
+		);
+		const { sent, entries } = await startSession({}, { isIdle: () => false });
+		expect(ownPresence()?.owns).toContain("widgets");
+		await news(MOST_UNASKED_AN_HOUR, sent);
+
+		const landed = fromElsewhere({
+			from: "J6OCG0",
+			to: ["#repo/widgets"],
+			text: "widgets#12 is on main now, Count the Widgets Twice: rebase over it.",
+		});
+		const mine = fromElsewhere({
+			from: "LUQ49E",
+			to: ["#repo/widgets"],
+			text: "widgets#13 moved what 7M6JKG is changing",
+		});
+
+		await vi.waitFor(() =>
+			expect(sent.at(-1)?.message.content).toContain(mine.text),
+		);
+		expect(sent).toHaveLength(MOST_UNASKED_AN_HOUR + 1);
+		expect(entries.find((entry) => entry.type === SHED)?.data).toEqual({
+			shed: [landed.id],
+		});
 	});
 
 	it("says in its presence at once that its hour is over a bar", async () => {

@@ -67,6 +67,9 @@ impl Tools {
                 None => command.env_remove(name),
             };
         }
+        if program == "git" {
+            without_hooks(&mut command);
+        }
         Tool {
             command,
             program: program.to_owned(),
@@ -78,6 +81,33 @@ impl Tools {
             runs: self.runs.clone(),
         }
     }
+}
+
+/// Tell a git about to run that no hook is its to run, whatever its
+/// repository's folder and settings hold.
+///
+/// The backup's repository sits in the account's home, where a command
+/// kept in a fence may be able to write, and the hourly run is kept in
+/// none: a hook laid there would run as the account, with its sign-in.
+/// Said in the environment, after whatever settings it already counts,
+/// since those outrank a repository's own file. That file's other
+/// settings are obeyed still, so the folder is the fence's to keep.
+fn without_hooks(command: &mut Command) {
+    const COUNT: &str = "GIT_CONFIG_COUNT";
+    let counted = command
+        .get_envs()
+        .find(|(name, _)| *name == COUNT)
+        .map_or_else(
+            || std::env::var_os(COUNT),
+            |(_, value)| value.map(OsStr::to_owned),
+        );
+    let count = counted
+        .and_then(|count| count.to_str()?.parse::<usize>().ok())
+        .unwrap_or(0);
+    command
+        .env(format!("GIT_CONFIG_KEY_{count}"), "core.hooksPath")
+        .env(format!("GIT_CONFIG_VALUE_{count}"), "/dev/null")
+        .env(COUNT, (count + 1).to_string());
 }
 
 /// Where a tool's output goes.

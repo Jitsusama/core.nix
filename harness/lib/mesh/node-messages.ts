@@ -22,6 +22,7 @@
 
 import { createConnection, type Socket } from "node:net";
 import { isRecord } from "../internal/record.ts";
+import { socketName } from "../internal/socket-name.ts";
 import { meshGroupOf } from "./flow.ts";
 import { ENVELOPE, type Message, messageFrom } from "./message.ts";
 import { linesOf } from "./node-watch.ts";
@@ -82,7 +83,7 @@ export function watchMessages(
 		events.ended();
 	};
 	const hearing = messagesHeard(events, end);
-	const connection: Socket = createConnection(socket);
+	const connection: Socket = createConnection(socketName(socket));
 	// A watch never keeps its process alive, as a folder's watch doesn't.
 	connection.unref();
 	connection.setEncoding("utf8");

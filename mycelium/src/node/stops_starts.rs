@@ -15,6 +15,7 @@
 //! be one more word of this file.
 //!
 //! While it looks it says in its machine's record when it last did
+//! and whether root armed it
 //! ([`facts::StopsAndStarts`], through [`Slot`]), judges whether it
 //! is the node to act among those that say the same
 //! ([`facts::acts`]), reads the realm's balance as a follower does
@@ -39,7 +40,8 @@
 //! lies outside its state folder and names the machines it may stop
 //! ([`armed`]): then a look whose line says to stop one of those
 //! begins an asking of it ([`acts`]), whose end is a line of its
-//! own beside the looks'.
+//! own beside the looks'. How long a start or a stop it asked took
+//! is a line of the node's timings ([`timed`]).
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
@@ -63,7 +65,10 @@ use crate::store::Store;
 mod acts;
 mod armed;
 mod empties;
+mod fills;
+mod needs;
 mod starts;
+mod timed;
 
 /// How often a node that looks does: as often as a follower reads
 /// the realm, so the verdict it holds counts the minutes a
@@ -91,21 +96,31 @@ const WORD_HOLDS: u64 = 16;
 /// minute is under half of it, and a line past it is let go.
 const DAY_HOLDS: u64 = 1 << 20;
 
-/// When this node last looked, where it looks, for its measure to
-/// say in its machine's record: none while the word is off.
+/// When this node last looked, where it looks, and whether root
+/// armed it, for its measure to say in its machine's record: none
+/// while the word is off.
 #[derive(Debug, Default, Clone)]
-pub(super) struct Slot(Arc<Mutex<Option<Timestamp>>>);
+pub(super) struct Slot(Arc<Mutex<(Option<Timestamp>, bool)>>);
 
 impl Slot {
     /// What the machine's record says of it now.
     pub(super) fn said(&self) -> Option<StopsAndStarts> {
-        let looked = *self.0.lock().unwrap_or_else(PoisonError::into_inner);
-        looked.map(|looked| StopsAndStarts { looked })
+        let (looked, armed) = *self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        looked.map(|looked| StopsAndStarts {
+            looked,
+            armed: Some(armed),
+        })
     }
 
     /// Lays when it `looked`, or that it looks no more.
     fn lay(&self, looked: Option<Timestamp>) {
-        *self.0.lock().unwrap_or_else(PoisonError::into_inner) = looked;
+        self.0.lock().unwrap_or_else(PoisonError::into_inner).0 = looked;
+    }
+
+    /// Lays whether root `armed` it, as a look acts by root's file
+    /// or acts no more: until a look does either, it only looks.
+    fn arm(&self, armed: bool) {
+        self.0.lock().unwrap_or_else(PoisonError::into_inner).1 = armed;
     }
 }
 
@@ -233,7 +248,8 @@ fn is_none<Count: Default + PartialEq>(count: &Count) -> bool {
 /// a link spoke of since this node began. Two records under one
 /// name would be met anew at each look, and one unheard is whatever
 /// was last written under its name. The node's own is never heard,
-/// and nothing is judged of it: its own name is read past.
+/// so a look takes it in beside these for what it says of arming
+/// alone: its own name is read past in who acts.
 fn judged(machines: &[facts::Machine]) -> Vec<facts::Machine> {
     let mut names = BTreeSet::new();
     (machines.iter())
@@ -265,7 +281,13 @@ impl Looking {
         mut reading: Reading,
         now: Instant,
     ) -> (Line, Option<String>) {
-        self.looks.see(&judged(machines), now);
+        let mut judged = judged(machines);
+        // Its own record is one no link speaks of, and says whether
+        // this node is armed itself.
+        if !judged.iter().any(|one| one.name == own) {
+            judged.extend(machines.iter().find(|one| one.name == own).cloned());
+        }
+        self.looks.see(&judged, now);
         let read = self.looks.judged(own, now);
         let mut unknown = read.unknown;
         let said = self.stood.say(&unknown, now);
@@ -533,15 +555,29 @@ impl<S: Store> Shared<S> {
     /// stop a machine the file names begins an asking of it
     /// ([`Self::asks_stop`]), one that says to empty such a machine
     /// begins its emptying ([`Self::asks_empty`]), one that says to
-    /// start a machine begins the start of one it stopped
+    /// start a machine begins the start of one that is stopped
     /// ([`Self::starts_by`]), and its log is told as the arming
-    /// changes ([`Self::acts_by`]).
+    /// changes ([`Self::acts_by`]). Between two looks, where the last
+    /// was armed and the one to act, it reads the realm's balance
+    /// each [`needs::READ_EVERY`] and starts what that says is
+    /// wanted now ([`Self::reads_need`]).
     pub(super) async fn looks_to_stop_and_start(self, folder: PathBuf) {
         let (mut arming, mut hands) = (armed::Arming::default(), empties::Hands::default());
         let mut looped = Looped::laying(self.stops_starts.clone());
         let mut every = super::ticking(LOOKS_EVERY);
+        let mut between = super::ticking(needs::READ_EVERY);
+        let mut acting: Option<armed::May> = None;
         loop {
-            every.tick().await;
+            tokio::select! {
+                _ = every.tick() => {}
+                _ = between.tick() => {
+                    if let Some(may) = &acting {
+                        let held = (&hands.stopping, &mut hands.starting);
+                        self.reads_need(may, held, &folder).await;
+                    }
+                    continue;
+                }
+            }
             let read = folder.clone();
             let word = tokio::task::spawn_blocking(move || word(&read))
                 .await
@@ -553,6 +589,7 @@ impl<S: Store> Shared<S> {
             }
             let Some(looking) = looking else {
                 arming = armed::Arming::default();
+                acting = None;
                 self.acts_no_more(&hands);
                 continue;
             };
@@ -577,7 +614,9 @@ impl<S: Store> Shared<S> {
                 self.acts_by(&line, &may, &lands, &mut hands, &folder).await;
                 let held = (&hands.stopping, &mut hands.starting);
                 self.starts_by(&line, &may, held, &folder).await;
+                acting = line.acts.then_some(may);
             } else {
+                acting = None;
                 self.acts_no_more(&hands);
             }
             let into = folder.clone();

@@ -68,6 +68,16 @@
  * peer in one group took each in full; shown it, the same four came back
  * at 0.73 to 0.81, and two messages about files the peer was changing
  * at 0.93 and 0.94 its own (see {@link concernQuestionFor}).
+ *
+ * A repository's name is the one thing a peer owns that every peer
+ * working there owns alike, so news naming only it is nobody's own
+ * ({@link showsOwn}). On 16 December, from 14:00Z to 16:00Z on one
+ * machine, 3,438 of the 4,625 messages its cells were handed whole were
+ * news to a repository's group, 2,898 of them a landing's note, each
+ * read as about the work of every cell there for holding the
+ * repository's name: so none was beside a cell's work, none was cut
+ * for a cell with no room left (load.ts), and a cell heard 124 in an
+ * hour.
  */
 
 import type { ClassifierContext } from "@earendil-works/pi-ai";
@@ -86,6 +96,12 @@ export type Concern = "receiver" | "machine" | "other";
 export type Receiver = Pick<Presence, "addresses" | "worksOn" | "owns"> & {
 	/** What it is changing now, as its change leases name it (`repo:path`). */
 	readonly changing?: readonly string[];
+	/**
+	 * The names among what it owns that every peer of a network owns
+	 * alike: the repositories its work is in. News naming only one of
+	 * them is no more its own than any other's there.
+	 */
+	readonly shared?: readonly string[];
 	/**
 	 * Its quest hears only what is put to it: what is sent to its address,
 	 * answers it, names it, holds or is its orchestrator's pivot. The rest
@@ -376,8 +392,31 @@ function judged(message: Message, at: Standing, put: boolean): Heed {
  */
 function tied(message: Message, at: Standing): Concern | undefined {
 	return (
-		at.concern ?? (mentions(message, at.receiver) ? "receiver" : undefined)
+		at.concern ?? (showsOwn(message, at.receiver) ? "receiver" : undefined)
 	);
+}
+
+/**
+ * Whether the message's words show it is this peer's own business: it
+ * names the peer, something it owns or a file it is changing
+ * ({@link mentions}). News is held to what the peer owns apart from the
+ * repositories it shares, since a repository's name ties its news to
+ * every peer working there alike; a question or a hold naming one is
+ * still shown as its own, since each asks something of whoever works
+ * there.
+ */
+export function showsOwn(
+	message: Pick<Message, "text" | "intent">,
+	receiver: Pick<Receiver, "addresses" | "owns" | "changing" | "shared">,
+): boolean {
+	const shared = receiver.shared ?? [];
+	if (!isNews(message) || shared.length === 0) {
+		return mentions(message, receiver);
+	}
+	return mentions(message, {
+		...receiver,
+		owns: receiver.owns.filter((owned) => !shared.includes(owned)),
+	});
 }
 
 /** Whether the message asks nothing of whoever reads it and holds nothing. */
@@ -424,7 +463,7 @@ function names(
 /** The glance a peer hearing only what is put to it gives the rest. */
 function overheard(receiver: Receiver): Heed | undefined {
 	return receiver.hears === "addressed"
-		? { attention: "glance", why: "its quest hears only what is put to it" }
+		? { attention: "glance", why: "its hypha hears only what is put to it" }
 		: undefined;
 }
 

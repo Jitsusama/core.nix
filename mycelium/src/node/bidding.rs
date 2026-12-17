@@ -32,12 +32,18 @@ use crate::wire::{Bid, Reply, Request, Response, Sprout};
 /// How every refusal of a bid opens.
 const NONE_KEPT: &str = "no bidding is kept";
 
-/// What answers a bid and an arranging, which the node's plain answers
-/// never reach.
-pub(super) const ANSWERED_BY: &str = "answered by `of_a_surface`";
+/// What answers a bid, an arranging and a bearing laid, which the
+/// node's plain answers never reach.
+const ANSWERED_BY: &str = "answered by `of_a_surface`";
 
-/// What answers a bidding a link heard, which they never reach either.
-pub(super) const HEARD_ANSWERED_BY: &str = "answered by `bidden_asked`";
+/// What the node's plain answers say of one: [`ANSWERED_BY`].
+pub(super) fn elsewhere() -> Reply {
+    Err(ANSWERED_BY.to_owned())
+}
+
+/// What answers a bidding and an arrangement a link heard, which
+/// they never reach either.
+pub(super) const HEARD_ANSWERED_BY: &str = "answered by `of_a_link`";
 
 /// The word a node names its person by: its realm has the one.
 const PERSON: &str = "person";
@@ -77,12 +83,15 @@ pub(super) fn kept_beside(carries: &Path, realm: &str, links: &link::Asks) -> Ar
 impl<S: Store> Shared<S> {
     /// Answers what the person asks at a surface of a post in their
     /// name: a bid ([`Self::bid_asked`]) or an arranging
-    /// ([`Self::arrange_asked`]).
+    /// ([`Self::arrange_asked`]); and what is laid as the realm's
+    /// bearing ([`Self::lay_bearing_asked`]), which is kept beside
+    /// what they arrange and asks no surface.
     pub(super) async fn of_a_surface(&self, asked: Request) -> Reply {
         match asked {
             Request::Bid(bid) => self.bid_asked(bid).await,
             Request::Arrange(arranged) => self.arrange_asked(arranged).await,
-            _ => Err("only a bid and an arranging are answered so".to_owned()),
+            Request::LayBearing(laid) => self.lay_bearing_asked(laid).await,
+            _ => Err("only a bid, an arranging and a bearing laid are answered so".to_owned()),
         }
     }
 
@@ -96,7 +105,7 @@ impl<S: Store> Shared<S> {
         let now = jiff::Timestamp::now();
         let bid = bidding(&asked, &surface, now)?;
         let kept = self.biddings.bid_here(bid, now);
-        kept.map(Response::Bidding)
+        kept.map(|kept| Response::Bidding(Box::new(kept)))
             .map_err(|why| format!("{NONE_KEPT}: {why}"))
     }
 
@@ -146,10 +155,11 @@ impl<S: Store> Shared<S> {
 
 /// The bidding `asked` makes at `surface`, proved, and `now`, read as
 /// the type reads any, so nothing past a bound is kept and no word a
-/// reader couldn't spell again; or the refusal, naming the field and
-/// what is wrong with it.
+/// reader couldn't spell again, and the showing it names, where it
+/// names one, is kept only in a showing's shape; or the refusal,
+/// naming the field and what is wrong with it.
 fn bidding(asked: &Bid, surface: &str, now: jiff::Timestamp) -> Result<Bidding, String> {
-    let said = serde_json::json!({
+    let mut said = serde_json::json!({
         "change": asked.change,
         "person": PERSON,
         "mode": asked.mode,
@@ -157,5 +167,8 @@ fn bidding(asked: &Bid, surface: &str, now: jiff::Timestamp) -> Result<Bidding, 
         "surface": surface,
         "at": now,
     });
+    if let Some(showing) = &asked.showing {
+        said["showing"] = showing.as_str().into();
+    }
     serde_json::from_value(said).map_err(|error| format!("{NONE_KEPT}: {error}"))
 }

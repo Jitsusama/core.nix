@@ -173,7 +173,7 @@ pub fn unheard(sources: &[Source], at: u64) -> bool {
 }
 
 /// Whether this machine is likely off the home network now.
-fn off_home_now(network: &Network) -> bool {
+pub(crate) fn off_home_now(network: &Network) -> bool {
     let now = SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .map_or(0, |since| since.as_secs());
@@ -182,7 +182,7 @@ fn off_home_now(network: &Network) -> bool {
 
 /// Why a TV wasn't heard while this machine is likely off the home
 /// network, `what` saying what wasn't heard.
-fn away(what: String) -> Failure {
+pub(crate) fn away(what: String) -> Failure {
     Failure::new(Exit::Unavailable, what)
         .because(
             "the modem and the switch don't answer net either, so this machine is likely away \
@@ -193,7 +193,7 @@ fn away(what: String) -> Failure {
 
 /// The name the TV's Allow prompt shows: net, and the machine asking,
 /// read as it runs.
-fn asker() -> String {
+pub(crate) fn asker() -> String {
     let host = std::fs::read_to_string("/proc/sys/kernel/hostname")
         .ok()
         .map(|host| host.trim().to_owned())
@@ -791,4 +791,4 @@ fn word_for(device: &Device) -> String {
 
 #[cfg(test)]
 #[path = "mod_tests.rs"]
-mod tests;
+pub(crate) mod tests;

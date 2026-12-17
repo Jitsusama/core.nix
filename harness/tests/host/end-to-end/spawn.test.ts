@@ -5,8 +5,9 @@
  * host with `quest spawn host:attended`. The child's first words arrive;
  * it shows on the mesh, in its presence and on a node of the sealed
  * realm, as one of the orchestration's; the orchestrator's `mesh_end`
- * closes it, through the host's control socket, and nothing else the
- * host holds; and `/quest-resume`, as the first words of a conversation
+ * ends nothing, since a session ends only itself, so the host closes
+ * the child alone as a hand at its window would; and `/quest-resume`, as
+ * the first words of a conversation
  * opened on the child quest, has the host adopt it again under the same
  * id, from its log.
  *
@@ -129,7 +130,7 @@ function presenceOf(session: string):
 }
 
 it(
-	"E6: a quest spawns a session into a host, which mesh_end closes alone and /quest-resume reopens",
+	"E6: a quest spawns a session into a host, which no other session's mesh_end closes and /quest-resume reopens",
 	async ({ skip }) => {
 		await onHostPi(skip, said, async (pi) => {
 			await nodeFor(sealed, skip);
@@ -206,18 +207,6 @@ it(
 
 			await opened.prompt(`end ${address}`);
 			await untilAnswered(
-				"mesh_end closes the child alone",
-				async () => {
-					const now = await held();
-					return !now.includes(child) && now.includes(other.sessionId);
-				},
-				ROUND_TRIP_MS,
-			).catch((error: unknown) => {
-				throw new Error(`${String(error)}\n${textOf(orchestrator.file)}`);
-			});
-			// The host's list can drop the child before pi writes the tool's
-			// answer to the orchestrator's log, so wait for the answer too.
-			await untilAnswered(
 				"mesh_end's answer reaches the orchestrator's log",
 				async () => lastSaid("mesh_end") !== undefined,
 				ROUND_TRIP_MS,
@@ -225,12 +214,22 @@ it(
 				throw new Error(`${String(error)}\n${textOf(orchestrator.file)}`);
 			});
 			expect(lastSaid("mesh_end")).toContain(
-				"Asked E6C000's host to close only that conversation",
+				"Nothing ended: a session ends only itself",
 			);
 			expect(
-				lastSaid("mesh_end"),
-				"the child was asked for its necromass and wrote it",
-			).toContain("It wrote its necromass line first.");
+				await held(),
+				"the mark above it ended neither conversation",
+			).toEqual(expect.arrayContaining([child, other.sessionId]));
+
+			await host.close(child);
+			await untilAnswered(
+				"the host closes the child alone",
+				async () => {
+					const now = await held();
+					return !now.includes(child) && now.includes(other.sessionId);
+				},
+				ROUND_TRIP_MS,
+			);
 
 			const asking = await host.open(stays, {
 				model: SCRIPTED,
@@ -256,7 +255,7 @@ it(
 			);
 		});
 	},
-	// The host's and node's starts, two opens, a plain pi, a spawn, an end and a resume.
+	// The host's and node's starts, two opens, a plain pi, a spawn, a refused end, a close and a resume.
 	ROUND_TRIP_MS * 4,
 );
 

@@ -28,19 +28,13 @@
  * written by a pi and by no command a session ran.
  */
 
-import {
-	readdirSync,
-	readFileSync,
-	rmSync,
-	statSync,
-	utimesSync,
-	writeFileSync,
-} from "node:fs";
+import { readdirSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
+import { sweepUnwritten } from "../internal/files/swept-daily.ts";
 import { stateDir } from "../internal/paths.ts";
 import { isRecord } from "../internal/record.ts";
 import { isRaising } from "../internal/session/wants.ts";
-import { clearWriting, writeWhole } from "../internal/write-whole.ts";
+import { writeWhole } from "../internal/write-whole.ts";
 
 /**
  * The furthest a time lies from 1970, in ms, and is still a date. It
@@ -54,9 +48,6 @@ const STAGED_FOR_MS = 60 * 1000;
 /** How often the folder is swept, in ms: once a day for the machine. */
 const SWEEP_EVERY_MS = 24 * 60 * 60 * 1000;
 
-/** The file whose time says when the folder was last swept. */
-const SWEPT = ".swept";
-
 /** A row as its session's file holds it while its act waits. */
 export interface KeptRow {
 	/** The act it holds, as its guard names it. */
@@ -69,6 +60,10 @@ export interface KeptRow {
 	readonly typed: boolean;
 	/** Set once they left it on its row: it is kept, and no row stands. */
 	readonly left?: true;
+	/** Set with `left` where a line they typed left it, and no answer on its row. */
+	readonly line?: true;
+	/** What it asks, apart from why, where it is one ask however often tried. */
+	readonly asks?: string;
 	/** What its yes is called. */
 	readonly yes: string;
 	/** What else its yes covers, where it covers more. */
@@ -114,6 +109,7 @@ function rowFrom(data: unknown): KeptRow | undefined {
 	const more = text(data.more);
 	const leave = text(data.leave);
 	const since = text(data.since);
+	const asks = text(data.asks);
 	const { raised } = data;
 	return {
 		key,
@@ -122,6 +118,10 @@ function rowFrom(data: unknown): KeptRow | undefined {
 		// One that doesn't say is taken by a typed yes, as a row is.
 		typed: data.typed !== false,
 		...(data.left === true ? { left: true as const } : {}),
+		...(data.left === true && data.line === true
+			? { line: true as const }
+			: {}),
+		...(asks === undefined ? {} : { asks }),
 		yes,
 		...(more === undefined ? {} : { more }),
 		...(leave === undefined ? {} : { leave }),
@@ -202,15 +202,57 @@ export function takeKeptRows(
 	writeKeptRows(from, [], dir);
 }
 
-/** Whether the folder was swept within a day of `now`. */
-function sweptLately(dir: string, now: number): boolean {
+/** The sessions that keep a file of rows in `dir`, by the ids their files are named for. */
+function sessionsKept(dir: string): string[] {
 	try {
-		const at = statSync(join(dir, SWEPT)).mtimeMs;
-		return at <= now && now - at < SWEEP_EVERY_MS;
+		return readdirSync(dir)
+			.filter((name) => name.endsWith(".json"))
+			.map((name) => name.slice(0, -".json".length));
 	} catch {
-		// Never swept, as far as can be told: sweep.
-		return false;
+		// No session kept a row on this machine.
+		return [];
 	}
+}
+
+/**
+ * Take the rows of the acts `keys` name out of every session's file,
+ * as what did such an act by another road than its session does:
+ * the act is done, so no start of a session that held a row for it
+ * raises one over it. It is for acts whose sessions have ended: a
+ * session that runs holds its rows in its process and writes its
+ * file anew from what it holds. A file its session wrote between
+ * the reading and the writing here is left as that session wrote it.
+ */
+export function dropKeptRowsOf(
+	keys: readonly string[],
+	dir = keptRowsDir(),
+): void {
+	for (const session of sessionsKept(dir)) {
+		const rows = readKeptRows(session, dir);
+		const stand = rows.filter(({ key }) => !keys.includes(key));
+		if (stand.length === rows.length) continue;
+		const now = JSON.stringify(readKeptRows(session, dir));
+		if (now === JSON.stringify(rows)) writeKeptRows(session, stand, dir);
+	}
+}
+
+/**
+ * How the row of the act `key` is kept by the sessions of this
+ * machine, past the end of the one that held it: `left` where a
+ * file says the person left it undone on its row, `stands` where one
+ * holds it unanswered, and nothing where none holds it.
+ */
+export function keptRowOf(
+	key: string,
+	dir = keptRowsDir(),
+): "left" | "stands" | undefined {
+	let stands = false;
+	for (const session of sessionsKept(dir)) {
+		const row = readKeptRows(session, dir).find((one) => one.key === key);
+		if (row?.left === true) return "left";
+		stands ||= row !== undefined;
+	}
+	return stands ? "stands" : undefined;
 }
 
 /**
@@ -226,25 +268,10 @@ export function sweepKeptRows(
 	but: string,
 	dir = keptRowsDir(),
 ): void {
-	if (sweptLately(dir, now)) return;
-	const own = fileOf(dir, but);
-	let names: string[];
-	try {
-		names = readdirSync(dir);
-		writeFileSync(join(dir, SWEPT), "");
-		utimesSync(join(dir, SWEPT), now / 1000, now / 1000);
-	} catch {
-		// No folder yet: nothing was ever kept.
-		return;
-	}
-	clearWriting(dir, now - STAGED_FOR_MS);
-	for (const name of names) {
-		const file = join(dir, name);
-		if (!name.endsWith(".json") || file === own) continue;
-		try {
-			if (now - statSync(file).mtimeMs >= forMs) rmSync(file, { force: true });
-		} catch {
-			// Gone meanwhile, by another session's sweep.
-		}
-	}
+	sweepUnwritten(dir, now, {
+		every: SWEEP_EVERY_MS,
+		staged: STAGED_FOR_MS,
+		unwritten: forMs,
+		but: fileOf(dir, but),
+	});
 }

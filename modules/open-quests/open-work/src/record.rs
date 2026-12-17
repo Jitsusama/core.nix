@@ -46,15 +46,21 @@ pub enum Unread {
     Failed(io::Error),
 }
 
-/// How many items in how many quests a record's first line counts, as
-/// `OPEN WORK WITH NO LIVE OWNER: 57 items in 24 quests`, where it reads so.
+/// How many items in how many hyphae a record's first line counts, as
+/// `OPEN WORK WITH NO LIVE OWNER: 57 items in 24 hyphae`, where it reads so.
+/// A record written before 17 December 2026 counts them as quests, and
+/// is read the same.
 pub fn counted(first: &str) -> Option<(u64, u64)> {
     let (_, count) = first.rsplit_once(": ")?;
     let words: Vec<&str> = count.split_whitespace().collect();
     match words.as_slice() {
-        [items, "item" | "items", "in", quests, "quest" | "quests"] => {
-            Some((items.parse().ok()?, quests.parse().ok()?))
-        }
+        [
+            items,
+            "item" | "items",
+            "in",
+            quests,
+            "hypha" | "hyphae" | "quest" | "quests",
+        ] => Some((items.parse().ok()?, quests.parse().ok()?)),
         _ => None,
     }
 }
@@ -255,6 +261,12 @@ mod tests {
             Some((57, 24))
         );
         assert_eq!(counted("OPEN WORK: 1 item in 1 quest"), Some((1, 1)));
+        assert_eq!(
+            counted("OPEN WORK WITH NO LIVE OWNER: 57 items in 24 hyphae"),
+            Some((57, 24)),
+            "as a record written since counts them"
+        );
+        assert_eq!(counted("OPEN WORK: 1 item in 1 hypha"), Some((1, 1)));
         assert_eq!(counted("OPEN WORK: none"), None);
         assert_eq!(counted("No count here"), None);
     }

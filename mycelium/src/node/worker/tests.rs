@@ -9,7 +9,7 @@ use super::super::tests::{P4242, P4343, alone_with, bare};
 
 mod again;
 mod client;
-pub(in crate::node) use client::Client;
+pub(in crate::node) use client::{Client, served};
 mod as_written;
 mod asker;
 mod beside;
@@ -222,6 +222,27 @@ fn a_worker_says_only_its_own_names_at_its_own_time() {
         rebuilt(&moved, &holding(), PID, NOW).is_err(),
         "a time that isn't its id's"
     );
+}
+
+// Only a node writes `program`, on a line it says under its own
+// name for a process that is no session. A worker's line kept with
+// the key let go would read as one no program said, so it is
+// refused, and its session told to say it plainly.
+#[test]
+fn a_workers_line_that_names_a_program_is_refused() {
+    let mut said = message(NOW, &["@P9R1KI"], "fyi");
+    said["program"] = json!("backup");
+
+    let refused = rebuilt(&said, &holding(), PID, NOW).expect_err("a line naming a program");
+
+    assert_eq!(
+        refused,
+        "a worker's line names no program, which only a node writes, for a process that is \
+         no session; say it with no program"
+    );
+    said["program"] = Value::Null;
+    let plain = rebuilt(&said, &holding(), PID, NOW);
+    assert!(plain.is_ok(), "one that names none is kept: {plain:?}");
 }
 
 // A session gathers cells of other quests around one piece of work,

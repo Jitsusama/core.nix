@@ -112,13 +112,40 @@ const endedOn = (ago: number, text: string): Entry[] => [
 
 const WAITING = "All sent.\n\nWaiting: the lay on cloud machines.";
 
-const look = (entries: readonly Entry[], now = NOON) =>
+/**
+ * A look at a session whose messages are `entries`, its branch holding
+ * `branch` where that is more than its messages.
+ */
+const look = (
+	entries: readonly Entry[],
+	now = NOON,
+	branch: readonly unknown[] = entries,
+) =>
 	stillAtRest(places, bus, {
 		session: SESSION,
 		log: logOf(entries),
-		entries,
+		entries: branch,
 		now,
 	});
+
+/** A log given `turns` in a row, at rest `ago` since the last reply. */
+function told(turns: number, ago: number): Entry[] {
+	const turn = stillSaid({ minutes: 60, line: "the lay" });
+	const entries = endedOn(10 * STILL_FROM_MS, WAITING);
+	for (let at = 0; at < turns; at++) {
+		const last = entries.at(-1)?.id ?? null;
+		entries.push(entry(`t${at}`, last, ago + MINUTE, "user", turn));
+		entries.push(entry(`r${at}`, `t${at}`, ago, "assistant", WAITING));
+	}
+	return entries;
+}
+
+/** A word of the mesh's put to `to`, as pi keeps its delivery. */
+const word = (to: string) => ({
+	type: "custom_message",
+	customType: "mesh",
+	details: { messages: [{ from: "OSPREY", to: [to] }] },
+});
 
 /** Every line of the record of strains for the day of `at`. */
 function kept(at = NOON): Record<string, unknown>[] {
@@ -215,18 +242,6 @@ describe("the turn a session at rest is owed", () => {
 	});
 
 	it("waits twice the rest after each turn given in a row, and is owed no fourth", async () => {
-		const turn = stillSaid({ minutes: 60, line: "the lay" });
-		/** A log given `turns` in a row, at rest `ago` since the last reply. */
-		const told = (turns: number, ago: number): Entry[] => {
-			const entries = endedOn(10 * STILL_FROM_MS, WAITING);
-			for (let at = 0; at < turns; at++) {
-				const last = entries.at(-1)?.id ?? null;
-				entries.push(entry(`t${at}`, last, ago + MINUTE, "user", turn));
-				entries.push(entry(`r${at}`, `t${at}`, ago, "assistant", WAITING));
-			}
-			return entries;
-		};
-
 		/** The machine's pace is let go, so each look is judged on its rest alone. */
 		const paced = () => rmSync(places.flow, { recursive: true, force: true });
 
@@ -246,6 +261,25 @@ describe("the turn a session at rest is owed", () => {
 			await look(told(3, 20 * STILL_FROM_MS)),
 			"a fourth in a row",
 		).toBeUndefined();
+	});
+
+	it("counts its turns in a row through a group's news, and anew after a word put to the cell", async () => {
+		const entries = told(3, 20 * STILL_FROM_MS);
+		/** The branch with `one` written before the last turn and its reply. */
+		const with_ = (one: unknown) => [
+			...entries.slice(0, -2),
+			one,
+			...entries.slice(-2),
+		];
+
+		expect(
+			await look(entries, NOON, with_(word("#repo/kelp"))),
+			"a fourth in a row, a repository's news between",
+		).toBeUndefined();
+		expect(
+			await look(entries, NOON, with_(word("@SKIFF1"))),
+			"a second after a word put to the address it signs with",
+		).toBeDefined();
 	});
 
 	it("is not owed once the record holds a day's turns for the cell, whatever its log says", async () => {

@@ -15,7 +15,8 @@
 //! below, and the node's own listing names the one session in that hold.
 //! The ask carries its words and, at most, a folder within that
 //! hold's tree, the word that asks for no repository ([`asks_none`]),
-//! or a room beside and a zone; a name for its start; and
+//! a repository this machine cuts a tree of ([`repository`]), or a
+//! machine beside and a zone; a name for its start; and
 //! what a person's sprout may say too: the model its session runs on,
 //! where the machine's choice is only the default, what the machine it
 //! begins on must be, and the cell its work comes from. None of those
@@ -31,14 +32,16 @@ mod emptied;
 mod ends_with;
 mod lanes;
 pub(super) mod maker;
+mod placed;
+pub(super) mod regrow;
+mod repository;
 mod within;
 
 use std::collections::{BTreeMap, BTreeSet};
-use std::fs;
-use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::{fs, io};
 
 use super::super::{Shared, Vouched};
 use super::own;
@@ -49,16 +52,15 @@ use crate::record::Session;
 use crate::store::Store;
 use crate::wire::{By, Maker, Response, Start, Started};
 pub(super) use asked::{Lane, Sprouting, Told, told};
-use asked::{command, first_words, stood};
+use asked::{lane, stood};
 pub(super) use beside::{Asks, EndStarted, Ended, ended, lacking, said_looser};
-use beside::{Begins, begins, fenced_as};
-pub(crate) use ends_with::end_with_its_sprouts;
+use beside::{Begins, fenced_as};
+pub(crate) use ends_with::{end_asked, end_with_its_sprouts};
 pub(super) use lanes::{Sprouted, tell_own};
 use within::{asks_none, folder_within};
 
 /// Starts the lane `asked` sprouts below the hold the process `client`
-/// runs in, while it is still the one that connected
-/// ([`own::asker_hold`]),
+/// runs in, while it is still the one that connected ([`own::asker_hold`]),
 /// as a bare `pi` in the strict fence on this machine, or the agent
 /// fence where it is a room and the hold is one the node says is
 /// looser than strict ([`fenced_as`]), through the
@@ -68,8 +70,10 @@ use within::{asks_none, folder_within};
 /// begun here is answered once a session of it is present, with that
 /// session's address, or with none where none is present by the time
 /// its answer must leave ([`below::present`]). Its start says how
-/// the asking hold stood and what was said typed ([`stood`]). One that
-/// names a room beside this one ([`begins`]) is placed there by the
+/// the asking hold stood and what was said typed ([`stood`]). One
+/// that names the id its quest is made under runs a sprout's own
+/// command here too, that id in its seed ([`lane`]). One that names a
+/// machine beside this one ([`beside::begins`]) is placed there by the
 /// same start, which asks it of that room through the link reaching
 /// it, saying which cell asked and declaring the agent fence, under
 /// the name its asker gave it, if any, so an ask again under that
@@ -79,36 +83,32 @@ use within::{asks_none, folder_within};
 /// present there, or refused naming it, ended by nothing
 /// ([`beside::present`]). One that names the machine that made this
 /// one is asked of it so too, strict and with no repository ([`maker`]).
+/// With the lane it says the fence it declared for the lane's start.
 pub(super) async fn sprout<S: Store>(
     shared: &Shared<S>,
     client: (i32, Option<u64>),
     asked: &Sprouting,
-) -> Result<Started, String> {
+) -> Result<(Started, crate::placement::FenceKind), String> {
     let taken_up = tokio::time::Instant::now();
     // Held to what a sprout may say before its asker's hold is read.
-    let (words, from, quest) = early::judged(asked, &shared.realm)?;
+    let (words, names) = early::judged(asked, (&shared.realm, &shared.machine))?;
     let words = words.as_str();
     // Read once: what finds the asker's hold is what says how it stood.
     let record = own::asker_record(&shared.held, client, &shared.processes)?;
     let hold = record.id.clone();
     let session = asking_in(shared, &hold)?;
-    let begins = match maker::begins(shared, &hold, asked)? {
-        Some(on_its_maker) => on_its_maker,
-        None => begins(shared, &hold, asked)?,
-    };
-    let (begins, sent_on) = emptied::sent_on(shared, &hold, asked, begins)?;
+    let begins = repository::begins(shared, &hold, asked)?;
+    let (begins, sent_on) = placed::sent_on(shared, &hold, asked, begins)?;
     let there = matches!(begins, Begins::Beside { .. } | Begins::OwnBeside(_));
     let fence = match maker::fenced(shared, &begins) {
         Some(strict) => strict,
-        None => fenced_as(shared, &hold, there)?,
+        None => fenced_as(shared, &hold, there, asked.looser(shared, &hold))?,
     };
     let own = matches!(begins, Begins::Own | Begins::OwnBeside(_));
     let (on, folder, zone) = named(shared, (&hold, &session.address), begins, sent_on);
     let beside = on != shared.machine;
-    let mut first = first_words(&session.address, from, quest, words);
-    if own {
-        first = format!("{first} {}", crate::sprout::NO_REPOSITORY);
-    }
+    let who = (hold.as_str(), session.address.as_str());
+    let (command, hashed) = lane(who, names, words, (own, beside), asked.model.as_ref());
     let needs = std::iter::once(Need::Machine(on));
     let start = Start {
         work: Work {
@@ -127,11 +127,11 @@ pub(super) async fn sprout<S: Store>(
         asked: Some(stood(
             shared,
             (&record, (&session.id, &session.address)),
-            &first,
+            hashed,
             client,
             asked.says(),
         )),
-        command: command(first, beside, asked.model.as_ref()),
+        command,
         may_cost: false,
         carries: false,
         none_joined: false.into(),
@@ -142,6 +142,7 @@ pub(super) async fn sprout<S: Store>(
         zone,
         made_by: beside.then(|| Maker::Cell(session.address.clone())),
         starter: None,
+        arrival_kept: false.into(),
         // Its asker's word; the node says it too, as it counts this,
         // of a hold it keeps so.
         unattended: asked.unattended,
@@ -157,21 +158,23 @@ pub(super) async fn sprout<S: Store>(
         unfenced: None,
         sprouted_from: Some(hold.clone()),
     }));
-    match node.started(start, 0).await {
+    let began = match node.started(start, 0).await {
         Ok(Response::Started(started)) => {
             said_of(&session.address, &hold, &asked.tolerates, Ok(&started));
             if started.machine == shared.machine {
                 keep_off_thread(&shared.runs.journal, &started.held, &hold).await;
-                return Ok(below::present(shared, &session.address, *started, taken_up).await);
+                Ok(below::present(shared, &session.address, *started, taken_up).await)
+            } else {
+                beside::present(shared, &session.address, *started).await
             }
-            beside::present(shared, &session.address, *started).await
         }
         Ok(_) => Err("its start answered with no session".to_owned()),
         Err(why) => {
             said_of(&session.address, &hold, &asked.tolerates, Err(&why));
             Err(why)
         }
-    }
+    };
+    began.map(|lane| (lane, fence))
 }
 
 /// Answers the sprout `asked` on the connection it was asked on:
@@ -184,7 +187,7 @@ pub(super) async fn tell<S: Store>(
 ) {
     let reply = sprout(shared, client, asked)
         .await
-        .map(|started| super::Said::Sprouted(started.into()));
+        .map(|began| super::Said::Sprouted(began.into()));
     // An asker that hung up hears nothing.
     let _ = super::super::write(&mut writing, &reply).await;
 }
@@ -216,18 +219,13 @@ fn said_of(address: &str, hold: &str, keys: &[String], came: Result<&Started, &s
 }
 
 /// The one session the node lists as running in `hold` here, by an
-/// address, which is the cell a sprout from it counts toward; or why
-/// there is none to count it toward.
+/// address, which is the cell an ask from it counts toward; or why
+/// which cell asks can't be told, in the one line every ask from that
+/// hold is refused in ([`lanes::untold`]).
 pub(super) fn asking_in<S: Store>(shared: &Shared<S>, hold: &str) -> Result<Session, String> {
-    listed_in(shared, hold).map_err(|several| {
-        if several {
-            format!(
-                "more than one session is listed in {hold}, so whose sprout it is can't be told"
-            )
-        } else {
-            format!("no session is listed in {hold}, so no cell is there to sprout")
-        }
-    })
+    let sessions = shared.lock().state.sessions();
+    let listed = lanes::listed_on(&sessions, &shared.machine, hold).cloned();
+    listed.map_err(|several| lanes::untold(&sessions, &shared.machine, hold, several))
 }
 
 /// That one session; or whether the node lists several there, where

@@ -14,9 +14,9 @@
  */
 
 import { homedir } from "node:os";
+import type { Where } from "./heavy-walks.ts";
 import { heavyStepsAt } from "./queue.ts";
 import { markedStepsOf, valuesAtSteps } from "./step-variable.ts";
-import type { Where } from "./world-walk.ts";
 
 /**
  * The variable a command sets to say how many cores its heavy step will

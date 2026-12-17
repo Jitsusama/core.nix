@@ -11,6 +11,7 @@ gate-objects.sh: asked_main=$main_id
 gate-objects.sh: at_cut=$(stored rev-parse --verify --quiet "$main_id^^{tree}") || return 1
 gate-objects.sh: base=$began_on
 gate-objects.sh: cut=$(stored -c core.commitGraph=false merge-base "$began_on" "$asked_id" 2> /dev/null) || return 1
+gate-objects.sh: gate_named "$main_id"
 gate-objects.sh: gate_next "$asked_id $main_id $asked_main" "$@"
 gate-objects.sh: gate_own() { echo "$asked_main..$asked_id"; }
 gate-objects.sh: if ! cut=$(stored -c core.commitGraph=false merge-base "$main_id" "$head_id"); then
@@ -51,6 +52,7 @@ hgate-run.sh: [[ -z $MAIN_SHA || -n $MERGED || -n $PACKAGE ]] ||
 hgate-run.sh: [[ -z $MAIN_SHA || -z $NET ]] ||
 hgate-run.sh: [[ -z $laying ]] || ! git cat-file -e "$laying:scripts/lent-check.sh" 2>> ../out/clone.log || has_gate=1
 hgate-run.sh: bare diff --name-only -z --no-renames "$MAIN_SHA" "$main" -- ":(top,literal)$list" "${named[@]}" \
+hgate-run.sh: bare diff --name-only -z --no-renames "$parted" "$main" -- "${named[@]}" > "$1.unsorted" 2>> ../out/clone.log &&
 hgate-run.sh: bare merge-tree --write-tree --name-only -z --no-messages "$MAIN_SHA" "$HEAD_SHA" \
 hgate-run.sh: from=$main
 hgate-run.sh: git -C ../before.git update-ref refs/heads/main "$before"
@@ -79,8 +81,9 @@ hgate-run.sh: past=$(git rev-list --first-parent --reverse "$MAIN_SHA..refs/remo
 hgate-run.sh: refused "MAIN_SHA is '$MAIN_SHA', no full commit id, so nothing judged $HEAD_SHA."
 hgate-run.sh: ruled_by=$(git rev-parse --verify --quiet "$laying:scripts/merged-rules.sh" 2>> ../out/clone.log) || {
 hgate-run.sh: stands=$(bare commit-tree --no-gpg-sign "$join_tree" -p "$MAIN_SHA" -p "$HEAD_SHA" \
+hgate-run.sh: text=$(git cat-file blob "$laying:scripts/both-moved-by-rules.txt" 2>> ../out/clone.log) || return 0
 hgate-run.sh: theirs=$(package_tree "$main") || theirs=
-hgate-run.sh: { differ "$main" "$made" "$T/of-main" && differ "$weighed" "$made" "$T/of-head" && alike "$T/of-main" "$T/of-head" "$T/neither"; } || unread
+hgate-run.sh: { differ "$main" "$made" "$T/of-main" && differ "$weighed" "$made" "$T/of-head" && alike "$T/of-main" "$T/of-head" "$T/of-neither" && apart "$T/of-neither" "$T/by-rules" "$T/neither"; } || unread
 hgate-run.sh: { differ "$parted" "$main" "$T/main" && differ "$parted" HEAD "$T/head" && alike "$T/main" "$T/head" "$T/both"; } || unread
 host-gate.sh: base=$(stored -c core.commitGraph=false merge-base "$main_id" "$head_id")
 host-gate.sh: if [[ -n $began_beside && $began_beside != "$main_id" ]]; then walks+=("$began_beside"); fi

@@ -352,6 +352,87 @@ describe("show with words no item reads", () => {
 	});
 });
 
+describe("show with words a hypha's README is asked for", () => {
+	it("finds those only its Journey holds, by the entry's stamp, file and line", async () => {
+		const { run } = await questWithPlan();
+		succeeded(
+			await run({ action: "journal", note: "Chose the node's own socket." }),
+		);
+
+		const result = succeeded(
+			await run({ action: "show", id: "readme", query: "survey|own socket" }),
+		);
+
+		expect(result.message).toContain("No line of the README holds");
+		expect(result.message).toMatch(
+			/^attachments\/journey\/\d{4}-\d{2}-\d{2}-from-[^/]+\.md:$/m,
+		);
+		expect(result.message).toMatch(
+			/^- 3, \d{4}-\d{2}-\d{2} \d{2}:\d{2} [+-]\d{2}:\d{2}: Chose the node's own socket\.$/m,
+		);
+	});
+
+	it("shows the part of a long entry that holds them", async () => {
+		const { run } = await questWithPlan();
+		const long = `${"What was tried first. ".repeat(40)}The kestrel socket won.`;
+		succeeded(await run({ action: "journal", note: long }));
+
+		const result = succeeded(
+			await run({ action: "show", id: "readme", query: "kestrel socket" }),
+		);
+
+		expect(result.message).toMatch(/: \.\.\..*The kestrel socket won\.$/m);
+		expect(result.message.length).toBeLessThan(long.length);
+	});
+
+	it("lists the README's lines and then its Journey's", async () => {
+		const { run } = await questWithPlan();
+		succeeded(await run({ action: "journal", note: "A verb was renamed." }));
+
+		const result = succeeded(
+			await run({ action: "show", id: "readme", query: "verb" }),
+		);
+
+		const readme = result.message.indexOf("# Verb Quest");
+		const journey = result.message.indexOf("A verb was renamed.");
+		expect(readme).toBeGreaterThan(-1);
+		expect(journey).toBeGreaterThan(readme);
+	});
+
+	it("takes a bare number as words to find where it has no item to name", async () => {
+		const { run } = await questWithPlan();
+		succeeded(await run({ action: "journal", note: "Merged change 1065." }));
+
+		const result = succeeded(
+			await run({ action: "show", id: "readme", query: "1065" }),
+		);
+
+		expect(result.message).toContain("Merged change 1065.");
+	});
+
+	it("refuses words neither holds, saying it read both", async () => {
+		const { run } = await questWithPlan();
+		const result = refused(
+			await run({ action: "show", id: "readme", query: "nowhere" }),
+		);
+		expect(result.guidance).toContain(
+			"No line holds it either, nor does its Journey.",
+		);
+	});
+
+	it("says where the Journey is searched when a plan holds no such line", async () => {
+		const { state, run } = await questWithPlan();
+		succeeded(await run({ action: "journal", note: "Found it nowhere." }));
+
+		const result = refused(await run({ action: "show", query: "nowhere" }));
+
+		expect(result.guidance).toContain("No line holds it either.");
+		expect(result.guidance).toContain(
+			`Its hypha's Journey is searched by \`show\` with \`id\` ${state.questId} and the same \`query\`.`,
+		);
+	});
+});
+
 describe("the outline of a document kept here", () => {
 	it("names the verbs that change it", async () => {
 		const { run, planPath } = await questWithPlan();
@@ -422,7 +503,7 @@ describe("journal", () => {
 			}),
 		);
 
-		expect(result.guidance).toContain("No quest or document has the id");
+		expect(result.guidance).toContain("No hypha or document has the id");
 		expect(readFileSync(join(state.questDir ?? "", "README.md"), "utf8")).toBe(
 			readmeBefore,
 		);

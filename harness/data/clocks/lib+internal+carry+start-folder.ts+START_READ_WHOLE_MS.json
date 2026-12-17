@@ -1,0 +1,7 @@
+{
+	"name": "START_READ_WHOLE_MS",
+	"where": "lib/internal/carry/start-folder.ts",
+	"number": 1,
+	"unit": "min",
+	"why": "How long the whole read of the checkout a session was started in may take, every git of it together. A checkout with twenty submodules is asked some seventy gits of ten seconds each, which would hold whatever asks `pi-carry brings` for minutes on one folder, so a read still going after this asks nothing more and the folder is said not to have been read."
+}

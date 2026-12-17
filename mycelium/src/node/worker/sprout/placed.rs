@@ -1,0 +1,113 @@
+//! Where a sprout that names nothing begins: no machine, no folder
+//! and no zone. Its lane would begin in its asker's hold's folder,
+//! and on a machine whose launcher runs its sessions as an account
+//! of their own that folder is often that account's home, where the
+//! launcher began the hold: no place of its work, which stands in a
+//! tree cut for it or in none. Such a lane loses nothing by beginning
+//! on another machine, and pinned to its asker's it is weighed by
+//! nothing, so each cell that splits on a full machine begins its
+//! new cell there and the machine only fills. So on a cloud machine,
+//! one that costs money, the node places it, as it places any start
+//! that needs a cloud machine, among this machine and the cloud
+//! machines beside it that a sprout here may name. Placed beside, it
+//! begins in a tree that machine cuts for the zone its asker's tree
+//! was cut for, which the node keeps with the lines of its holds; or
+//! with no repository, where its asker's hold was cut no tree.
+//!
+//! Every other lane is answered on its asker's machine: one that
+//! names a folder, a zone or a machine, its own among them, since
+//! what an asker names is never changed for another; one from a hold
+//! that stands in a folder of its work, whose tree is there alone;
+//! one asked on a machine that costs nothing, whose work is held to
+//! it, since what was lent with it may be reached from no cloud
+//! machine; one that asks for the strict fence or comes from a hold
+//! that may sprout nothing looser, which no machine beside begins;
+//! and one the placing
+//! leaves on this machine or places nowhere.
+
+use std::path::Path;
+
+use super::super::super::Shared;
+use super::Sprouting;
+use super::beside::Begins;
+use super::{emptied, repository};
+use crate::declared;
+use crate::placement::{Need, Work};
+use crate::store::Store;
+
+/// Whether `folder`, found as the disk has it, is the home of the
+/// account this machine's launcher runs its sessions as: where that
+/// launcher begins a hold whatever tree its session works in, and no
+/// folder of a hold's work. A node that runs its sessions as its own
+/// account says no such home, and none of its folders is one.
+fn is_sessions_home<S>(shared: &Shared<S>, folder: &Path) -> bool {
+    (shared.launches_home.as_deref())
+        .and_then(|home| home.canonicalize().ok())
+        .is_some_and(|home| home == folder)
+}
+
+/// The work a lane of `asked` that names nothing is, asked on a
+/// cloud machine, one that costs money: what its start would name
+/// but the machine ([`emptied::unnamed`]), needing a cloud machine,
+/// so placement weighs it among the cloud machines, where work that
+/// names no worker is held to the one it was asked on
+/// ([`crate::placement::asked_on`]). None on a machine that costs
+/// nothing: what was lent with it may be reached from no cloud
+/// machine, so its lanes begin on it.
+fn among_cloud<S>(shared: &Shared<S>, asked: &Sprouting) -> Option<Work> {
+    let cloud = declared::kept(&shared.declared).is_some_and(|said| said.costs_money);
+    cloud.then(|| {
+        let mut work = emptied::unnamed(asked);
+        work.needs.push(Need::Cloud);
+        work
+    })
+}
+
+/// Where the sprout `asked` from `hold`, which `begins` so, begins
+/// instead: as [`emptied::sent_on`] answers it, and whether it was
+/// so sent on, but for a lane that names nothing and would begin
+/// here in its sessions' home ([`is_sessions_home`]), where it may
+/// be looser than strict ([`Sprouting::looser`]).
+/// That one begins on the machine placement would choose for it now
+/// among the cloud machines ([`among_cloud`], [`emptied::placed`]),
+/// looked for once: on a machine beside this
+/// one, in a tree cut there for the zone its asker's tree was cut
+/// for, or of the repository it was cut of ([`Shared::tree_said`]),
+/// or with no repository where none was kept; and here, as it asked,
+/// where this machine costs nothing, where placement chooses this
+/// machine or none, where the machine chosen declares no way to cut
+/// a tree of that repository, or which machine made this one can't
+/// be read.
+///
+/// # Errors
+///
+/// Those of [`emptied::sent_on`].
+pub(super) fn sent_on<S: Store>(
+    shared: &Shared<S>,
+    hold: &str,
+    asked: &Sprouting,
+    begins: Begins,
+) -> Result<(Begins, bool), String> {
+    let (begins, sent_on) = emptied::sent_on(shared, hold, asked, begins)?;
+    let names_nothing = asked.on.is_none() && asked.folder.is_none() && asked.zone.is_none();
+    let folder = match begins {
+        Begins::Here(folder) if names_nothing && is_sessions_home(shared, &folder) => folder,
+        other => return Ok((other, sent_on)),
+    };
+    let beside = (asked.looser(shared, hold).ok())
+        .and_then(|()| among_cloud(shared, asked))
+        .and_then(|work| emptied::placed(shared, &work).ok())
+        .flatten()
+        .filter(|machine| *machine != shared.machine);
+    let Some(machine) = beside else {
+        return Ok((Begins::Here(folder), sent_on));
+    };
+    let begins = match shared.tree_said(hold).and_then(|cut| cut.asked()) {
+        Some(cut_of) => match repository::zone_beside(shared, hold, &machine, Some(&cut_of)) {
+            Ok(zone) => Begins::Beside { machine, zone },
+            Err(_) => Begins::Here(folder),
+        },
+        None => Begins::OwnBeside(machine),
+    };
+    Ok((begins, sent_on))
+}

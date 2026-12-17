@@ -31,6 +31,7 @@ import {
 import { BALANCE_FRESH_MS, type Balance, balanceOf, latestReading, sharesOf } from "./balance.ts";
 import { type Forage, foragesOf } from "./forage.ts";
 import { type Made, madeOf } from "./lineage.ts";
+import { type Look, looksOf } from "./looks.ts";
 import { type Network, networksOf } from "./network.ts";
 import type { Builder } from "./words.ts";
 
@@ -76,6 +77,7 @@ interface Heard {
   readonly fed?: Held | undefined;
   readonly forage?: Held | undefined;
   readonly network?: Held | undefined;
+  readonly look?: Held | undefined;
 }
 
 /** A receptor feeding a cell: the receptor's address, the cell's, and when it was fed. */
@@ -116,6 +118,8 @@ interface Now {
   readonly forages: readonly Forage[];
   /** The realm's networks, of what an address names one by (network.ts); none until told. */
   readonly networks?: readonly Network[] | null;
+  /** Each look that waits on him, under the cell that pointed him at it (looks.ts). */
+  readonly looks?: readonly Look[];
 }
 
 /**
@@ -399,6 +403,7 @@ function nowOf(heard: Heard, at: number): Now {
       .filter((each) => each.purpose !== "" || each.documents.length > 0)
       .map(({ cell, purpose, documents }) => ({ cell, purpose, documents })),
     networks: networksOf(heard.network),
+    looks: looksOf(heard.look, at),
   };
   // Every field is untyped JSON from the node, and plain keeps its shape.
   return plain(now) as Now;

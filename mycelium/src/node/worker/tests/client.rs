@@ -7,6 +7,30 @@ use std::time::{Duration, Instant};
 
 use serde_json::Value;
 
+use super::super::super::Shared;
+use crate::store::memory::Memory;
+
+/// This process's end of a connection to `machine`'s worker socket,
+/// served as the node serves each and kept among `holdings`: the
+/// kernel names this process at its other end. It stays on the
+/// runtime that serves it, for a case that asks there.
+pub(in crate::node) fn served(
+    machine: &Shared<Memory>,
+    holdings: &super::super::Holdings,
+) -> tokio::net::UnixStream {
+    let (ours, theirs) = tokio::net::UnixStream::pair().expect("a pair of sockets");
+    tokio::spawn(super::super::serve(
+        theirs,
+        machine.clone(),
+        super::super::socket::Answers {
+            uid: super::own_uid(),
+            senses: false,
+        },
+        holdings.clone(),
+    ));
+    ours
+}
+
 /// A client of the worker socket, once the node has bound it.
 pub(in crate::node) struct Client {
     pub(in crate::node::worker) lines: BufReader<UnixStream>,
@@ -14,7 +38,7 @@ pub(in crate::node) struct Client {
 }
 
 impl Client {
-    pub(in crate::node::worker) fn connect(socket: &Path) -> Self {
+    pub(in crate::node) fn connect(socket: &Path) -> Self {
         let deadline = Instant::now() + Duration::from_secs(10);
         loop {
             match UnixStream::connect(socket) {
@@ -40,7 +64,7 @@ impl Client {
 
     /// This client, failing a read that waits past `patience` rather
     /// than waiting for good, for a line that may never come.
-    pub(in crate::node::worker) fn patient(self, patience: Duration) -> Self {
+    pub(in crate::node) fn patient(self, patience: Duration) -> Self {
         self.writing
             .set_read_timeout(Some(patience))
             .expect("the stream takes a timeout");

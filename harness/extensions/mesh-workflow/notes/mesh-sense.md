@@ -25,7 +25,23 @@ they name `calendar/WORD-near`, with `near` and `since`: whether a
 meeting is on or starts within ten minutes and nothing else, the one
 unit of the calendar a machine's table lets leave it, so a cell on a
 cloud machine can hold what would interrupt a meeting without being
-told a count, an id or a time of one. And they name
+told a count, an id or a time of one. `near` is `unknown` where
+the calendar couldn't be read or Google has gone unheard, and the
+words tell a cell to hold to that as it would to `yes`: the cell is
+on another machine and can't see that the reader stopped, and the
+laptop's own meeting gate counts a calendar that doesn't answer as a
+meeting near. They name the mail, as core's reader says it (its
+`modules/google/senses-mail.json`): the mail that wants the person
+(`mail/WORD/inbox`, with `waiting`, `latest` and `thread`) and one
+conversation (`mail/WORD/threads/ID`, with `messages`, `latest`,
+`from` and `state`), never who wrote, a subject or a word of one.
+Joel asked for his mail to be sensed on 16 December, and anyone at
+all can write to him, so the words say beside the unit what the
+cell told may do: read it and tell him, and nothing more from a
+mail's own words, reading the body through a subagent that holds
+only the mail's read. The limit is said there because those words
+are all a session knows of the unit, and no cell stands by to say
+it. And they name
 the calls a machine writes down, as core's reader says them (its
 `modules/call-transcripts/senses.json`): the calls whole
 (`calls/WORD/calls`, with `underway`, `latest`, `ended` and `summed`)
@@ -61,10 +77,19 @@ session can be named the command is handed none. `wait` runs `mycelium sensed --
 says the record that changed as the job's result, since a
 receptor's word starts no turn unasked. What is shown is held to
 the grammar's letters and framed as outside data. Where no node
-keeps a tray the tool says so, and that the cell must look itself.
+answers for the tray the tool says so, and that the cell must look
+itself. A wait whose node stops answering under it, as a node that
+restarts does, reads the tray a minute apart until the node answers
+and is then asked again from what the node holds, each restart
+counted anew. Where the node answers none of sixteen reads running,
+leaves sixteen waits running unanswered, or the wait's own time
+passes first, the session is told once that the wait is gone and how
+to lay it again
+([`extensions/mesh-workflow/tools/sense-cut.ts`](../tools/sense-cut.ts)).
 Where a node keeps the tray and can't yet wait on it (a wait
-refused beside a read that answers), the wait reads again every
-quarter minute until there is word or its time passes.
+refused twice running, each at once beside a read that answers),
+the wait reads again every quarter minute until there is word or its
+time passes.
 A `wait` that names no `seconds` has no end: it asks its node an
 hour at a time under the one job, an hour passing starts no turn,
 and a move carries it as `still`. One that names `seconds` ends
@@ -97,7 +122,8 @@ things alone: its line in the index of tools to load, the line
 `mesh_send` says of it, and what a search of tools matches, its
 description. Its own line and its description's opening carry
 the words a person asks in (receptor, watch, monitor, pull
-request, PR, Slack thread, meeting, calendar, call), and `mesh_send`'s
+request, PR, Slack thread, meeting, calendar, mail, email, call), and
+`mesh_send`'s
 line says receptor,
 monitors, pull request, PR and Slack, after Joel wrote on 11
 December that he found it "very hard to tell cells to setup

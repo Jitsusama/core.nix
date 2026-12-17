@@ -204,7 +204,8 @@ pub enum Said {
     /// follow ended, that is said here in its own turn, and
     /// whoever shows it goes by what was last said.
     Followed(bool),
-    /// An entry said before, whole now, as was asked for.
+    /// An entry said before, whole now, as was asked for: what a
+    /// tool printed in it is cut where it is past `PRINT`.
     Whole(Entry),
     /// The entry of this id, asked for whole, isn't given so: it
     /// stands as it was said, and isn't tried again unasked.
@@ -286,7 +287,7 @@ impl Talk {
         let _ = self.0.send(Ask::Earlier);
     }
 
-    /// Asks once for the entry `id` with all a tool printed.
+    /// Asks once for the entry `id` with what a tool printed.
     pub fn whole(&self, id: &str) {
         let _ = self.0.send(Ask::Whole(id.to_owned()));
     }
@@ -347,7 +348,7 @@ fn read<S: Source>(
             (Ok(Ask::Earlier), Err(lacked)) => heard(Said::Lacked(why(lacked))),
             (Ok(Ask::Whole(id)), talk) => {
                 let whole = talk.as_mut().map_err(why);
-                let whole = whole.and_then(|talk| talk.whole(&id));
+                let whole = whole.and_then(|talk| talk.whole(&id)).map(Entry::bounded);
                 heard(whole.map_or_else(|why| Said::Withheld { id, why }, Said::Whole));
             }
             (Err(RecvTimeoutError::Timeout), Ok(source)) => {

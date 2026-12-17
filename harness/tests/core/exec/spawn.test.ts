@@ -247,6 +247,52 @@ describe("a command run unattended", () => {
 	});
 });
 
+describe("a command whose call ends at its own exit", () => {
+	/** Leaves a process in a group of its own holding this one's output open. */
+	const HOLDS =
+		'require("node:child_process").spawn(process.execPath, ["-e", "setTimeout(() => {}, 20000)"], { detached: true, stdio: "inherit" }).unref();';
+
+	/** The command's answer, or word that it was still waited on at ten seconds. */
+	async function answered(script: string): Promise<unknown> {
+		const run = spawnExec({ endsAtExit: true });
+		let clock: NodeJS.Timeout | undefined;
+		const late = new Promise<string>((resolve) => {
+			// The bound is what's measured: a call still open past it
+			// waits on what the command started, which lives twenty.
+			clock = setTimeout(resolve, 10_000, "still waited on");
+		});
+		try {
+			return await Promise.race([run(process.execPath, ["-e", script]), late]);
+		} finally {
+			clearTimeout(clock);
+		}
+	}
+
+	it("answers once the command exits, though what it started holds its output", async () => {
+		const result = await answered(`${HOLDS} process.stdout.write("said");`);
+
+		expect(result).toEqual({ code: 0, stdout: "said", stderr: "" });
+	}, 15_000);
+
+	it("has all the command said before it exited, on both streams", async () => {
+		const result = await answered(
+			`${HOLDS} process.stdout.write("o".repeat(300000)); process.stderr.write("e".repeat(300000));`,
+		);
+
+		expect(result).toMatchObject({ code: 0 });
+		const { stdout, stderr } = result as { stdout: string; stderr: string };
+		expect([stdout.length, stderr.length]).toEqual([300_000, 300_000]);
+	}, 15_000);
+
+	it("answers with how the command exited where it exited other than well", async () => {
+		const result = await answered(
+			`${HOLDS} process.stderr.write("no\\n"); process.exit(3);`,
+		);
+
+		expect(result).toEqual({ code: 3, stdout: "", stderr: "no\n" });
+	}, 15_000);
+});
+
 describe("a command that will not finish", () => {
 	it("is stopped with everything it started when the signal fires", async () => {
 		const stop = new AbortController();

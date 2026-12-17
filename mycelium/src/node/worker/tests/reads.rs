@@ -14,7 +14,7 @@ use serde_json::{Value, json};
 use tokio::sync::mpsc;
 
 use super::super::super::Shared;
-use super::{Client, own_uid, presence, whole_for_its_own_alone, worker_within};
+use super::{Client, presence, served, whole_for_its_own_alone, worker_within};
 use crate::link::membership::{Membership as _, Realm};
 use crate::node::tests::{P4242, P4343};
 use crate::store::Store as _;
@@ -103,16 +103,7 @@ pub(in crate::node) fn client_with(
     machine: &Shared<Memory>,
     holdings: &super::super::Holdings,
 ) -> Client {
-    let (ours, theirs) = tokio::net::UnixStream::pair().expect("a pair of sockets");
-    tokio::spawn(super::super::serve(
-        theirs,
-        machine.clone(),
-        super::super::socket::Answers {
-            uid: own_uid(),
-            senses: false,
-        },
-        holdings.clone(),
-    ));
+    let ours = served(machine, holdings);
     let ours = ours.into_std().expect("a plain socket");
     ours.set_nonblocking(false).expect("it waits for an answer");
     let writing = ours.try_clone().expect("the socket clones");

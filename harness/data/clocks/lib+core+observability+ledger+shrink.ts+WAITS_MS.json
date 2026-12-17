@@ -1,0 +1,7 @@
+{
+	"name": "WAITS_MS",
+	"where": "lib/core/observability/ledger/shrink.ts",
+	"number": 5,
+	"unit": "s",
+	"why": "How long a shrink of the ledger waits on another connection's lock before it fails with the file as it was: the wait every other statement on the ledger has."
+}

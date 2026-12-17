@@ -1,0 +1,7 @@
+{
+	"name": "NAMED_MS",
+	"where": "extensions/review-integration/shell-posts.ts",
+	"number": 20,
+	"unit": "s",
+	"why": "How long the host is given to say which change a comment or review typed in the shell means, where the command names a branch or none: past it the change can't be told from the person's own and the command is refused, so a host that hangs holds a bash call no longer than this."
+}

@@ -1,7 +1,7 @@
 /**
  * A declared capability has to be backed by a method that exists.
  *
- * This gate came from the Meteorite provider, which was caught claiming
+ * This gate came from the Elsewhere provider, which was caught claiming
  * four things it had never implemented: `proposals: { fetchAsRef: true,
  * checks: true, list: true }` and later `authoring.proposeStack`. Nothing
  * crashed, which is why it survived for weeks. The engine reaches those
@@ -11,7 +11,7 @@
  * the capabilities first was told yes.
  *
  * The table this checks against used to live in this file, and a second
- * hand-copied one lived in the package shipping the Meteorite provider,
+ * hand-copied one lived in the package shipping the Elsewhere provider,
  * because a test here cannot import a provider that arrives over the event
  * bus from somewhere else. Two copies of a rule is one rule and one guess
  * about it, and the copy was free to drift from the contract it was
@@ -225,7 +225,7 @@ describe("the comparison itself", () => {
 	});
 
 	it("catches a method nothing will ever call", () => {
-		// The direction that hid Meteorite's `requestReviewers` for a release:
+		// The direction that hid Elsewhere's `requestReviewers` for a release:
 		// implemented, working, and undeclared, so every consumer politely
 		// declined to use it.
 		const lying = providerThatLies({

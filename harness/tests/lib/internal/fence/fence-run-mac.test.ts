@@ -71,7 +71,7 @@ describe("the fence on a Mac", () => {
 	};
 
 	it("tries the profile first and refuses with 126 when it doesn't apply", () => {
-		const text = onMac("fence");
+		const text = onMac("strict");
 
 		expect(text).toMatch(
 			/^unset SSH_AUTH_SOCK\n'\/usr\/bin\/sandbox-exec' -p '\(version 1\)[^']*' \/usr\/bin\/true \|\| \{ [^\n]* exit 126; \}\nexec '\/usr\/bin\/sandbox-exec' -p '\(version 1\)[^']*' \/bin\/bash -c /,
@@ -134,7 +134,7 @@ describe("the fence on a Mac", () => {
 		);
 	});
 
-	it("writes in ~/.cache no quest's scratch nor a carry's staging beside them, but its own quest's", () => {
+	it("writes in ~/.cache no hypha's scratch nor a carry's staging beside them, but its own hypha's", () => {
 		vi.stubEnv("XDG_CACHE_HOME", join(home, ".cache"));
 		try {
 			const root = questWorkspacesRoot();
@@ -320,7 +320,7 @@ describe("the fence on a Mac", () => {
 
 	it("keeps a git folder in its folder closed when strict, though it writes the folder", () => {
 		const lanes = join(home, "lanes");
-		const git = join(lanes, "world.git");
+		const git = join(lanes, "wharf.git");
 		mkdirSync(join(git, "objects"), { recursive: true });
 		mkdirSync(join(git, "hooks"), { recursive: true });
 		writeFileSync(join(git, "HEAD"), "ref: refs/heads/main\n");
@@ -357,7 +357,7 @@ describe("the fence on a Mac", () => {
 	// settings and hooks there would be written, and git
 	// runs those outside the fence (67FEB45D, 30 November). On Linux
 	// strict's Landlock runs inside the fence's mounts, which hold.
-	it("writes nothing in another quest's scratch when strict, as on Linux", () => {
+	it("writes nothing in another hypha's scratch when strict, as on Linux", () => {
 		vi.stubEnv("XDG_CACHE_HOME", join(home, ".cache"));
 		try {
 			const root = questWorkspacesRoot();
@@ -395,7 +395,7 @@ describe("the fence on a Mac", () => {
 
 	// The other side of the gate above: what the fence lets the session
 	// write, strict still writes (#2563's light round, B).
-	it("writes its own quest's scratch when strict, as the fence does", () => {
+	it("writes its own hypha's scratch when strict, as the fence does", () => {
 		vi.stubEnv("XDG_CACHE_HOME", join(home, ".cache"));
 		try {
 			const root = questWorkspacesRoot();
@@ -481,7 +481,7 @@ describe("the fence on a Mac", () => {
 		);
 	});
 
-	it("reads in the home only what strict reads on Linux when strict, so no other quest's scratch reads", () => {
+	it("reads in the home only what strict reads on Linux when strict, so no other hypha's scratch reads", () => {
 		const scratch = join(
 			home,
 			".cache/pi/agentic-harness.pi/quest-workspace/OTHER/tmp/notes.md",

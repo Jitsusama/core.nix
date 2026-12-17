@@ -124,10 +124,23 @@ const ONLY_TO_SEE =
 const ONLY_TO_SEE_ACT =
 	/^(?:just|only) (?:see|read|look)(?: at)?(?: it)?[.!]?$/i;
 
+/** How a look is resolved when the hypha it was for ends. */
+const ENDED = "its hypha ended";
+
+/** How `ENDED` was written on a look before the tool was named hypha. */
+const OLD_ENDED = "its quest ended";
+
+/** How a look was resolved, in today's words whenever it was written. */
+export function saidResolution(how: LookResolution): LookResolution {
+	return how === OLD_ENDED ? ENDED : how;
+}
+
 /**
  * How a look was resolved without the person: its change merged or
  * closed, or their own account reviewed it on GitHub (github.ts);
- * its session took it back; or the quest it was for ended.
+ * its session took it back; or the hypha it was for ended. A look
+ * resolved while the tool was named quest keeps `OLD_ENDED`, which is
+ * read as the same.
  */
 export type LookResolution =
 	| "merged"
@@ -136,7 +149,8 @@ export type LookResolution =
 	| "taken back"
 	| "replaced"
 	| "seen"
-	| "its quest ended"
+	| typeof ENDED
+	| typeof OLD_ENDED
 	| "its session ended"
 	| "its session carried on"
 	| "cleared by you"
@@ -800,7 +814,7 @@ function choiceRefusal(choices: readonly string[]): string | undefined {
 /** What gives the agents' talk away, and what each is called. */
 const AGENT_TALK: readonly (readonly [RegExp, string])[] = [
 	[/\[[0-9a-f]{8}\]/, "a mesh message's id"],
-	[/\b[A-Z]{4}-\d{8}-[A-Z0-9]{6}\b/, "a quest's or document's id"],
+	[/\b[A-Z]{4}-\d{8}-[A-Z0-9]{6}\b/, "a hypha's or document's id"],
 	// Six capitals or digits, as a session signs: WCJQSG, 85PKB2.
 	[/\b(?=[A-Z0-9]{0,5}[A-Z])[A-Z0-9]{6}\b/, "a session's address"],
 	[/`/, "code"],
@@ -1082,7 +1096,7 @@ export function resolveLooksOfQuests(
 	now: Date = new Date(),
 ): number {
 	const over = looksIn(dir).filter((look) => isOfEnded(look, ended));
-	return resolveEach(dir, over, "its quest ended", now);
+	return resolveEach(dir, over, ENDED, now);
 }
 
 /** The most of his own words a look keeps as his answer. */

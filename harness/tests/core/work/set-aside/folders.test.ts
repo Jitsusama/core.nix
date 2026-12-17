@@ -17,6 +17,10 @@ import {
 import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import {
+	ASIDE_CHECKOUTS,
+	noteAsideCheckout,
+} from "../../../../lib/core/work/kept-work/aside-refs.ts";
 import { createTreeMemory } from "../../../../lib/core/work/memory.ts";
 import {
 	KEPT_OUT,
@@ -37,6 +41,13 @@ import {
 	treeRecordDir,
 } from "../../../../lib/internal/work-records.ts";
 import { WRITING, writeWhole } from "../../../../lib/internal/write-whole.ts";
+
+/**
+ * The folder of takes a sweep couldn't tell its holders of. Its writer
+ * is the work extension's, which holds its own name to the list's row
+ * by its type, so the name is said here and not read from it.
+ */
+const UNTOLD = "sweep-untold";
 
 /** The names the list says are written in the work state folder. */
 const WORK_FOLDERS = Object.entries(WORK_NAMES)
@@ -124,6 +135,8 @@ it("lists exactly the names the harness's writers give their folders", () => {
 			KEPT_BRANCHES,
 			WRITING,
 			KEPT_OUT,
+			ASIDE_CHECKOUTS,
+			UNTOLD,
 		].sort(),
 	);
 });
@@ -154,10 +167,13 @@ it("finds no folder unknown once each writer has written its own", async () => {
 		sessions: ["a-session"],
 		takenAt: Date.now(),
 	});
+	// The note of a repository that holds an ended tree's work.
+	noteAsideCheckout(join(root, ASIDE_CHECKOUTS), "/a/checkout");
 	// A file the sweep writes whole beside its lock, staged in a folder.
 	writeWhole(join(root, "sweep-kept.json"), "{}");
 	setAsideWhole(tree, strandedDir(trees));
 	mkdirSync(join(root, KEPT_OUT));
+	mkdirSync(join(root, UNTOLD));
 
 	expect(readdirSync(root).sort()).toEqual(
 		[...WORK_FOLDERS, "sweep-kept.json"].sort(),

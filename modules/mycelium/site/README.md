@@ -19,6 +19,7 @@ that day, in the look he took for Code (the web-design skill's
 | `cells.ts`     | each cell's record read into what the page holds of it      |
 | `lineage.ts`   | which cell made which, as far as the node knows             |
 | `forage.ts`    | a cell's forage: what it is for, and the documents it keeps |
+| `looks.ts`     | his looks that wait, each under the cell that pointed him   |
 | `names.ts`     | what each cell is called, and its repository and tree       |
 | `web.ts`       | the web of a reading: marks, pairs, makings, receptors      |
 | `layout.ts`    | the web laid out whole once, by pushes and pulls            |
@@ -50,7 +51,7 @@ that day, in the look he took for Code (the web-design skill's
 | `rows.ts`      | an opened cell and the outline's rows as markup, bars too   |
 | `walk.ts`      | how the arrows walk the marks in sight                      |
 | `acting.ts`    | a press on an opened cell's act asked of the node, said back |
-| `acts.ts`      | what he can do to a session: each act's word, key and when  |
+| `acts.ts`      | what he can do to a session, its answers too: word, key, when |
 | `address.ts`   | where the address lands, what it says, what it has landed   |
 | `foot.ts`      | the foot's one line, and a machine or builder in trouble    |
 | `footing.ts`   | that line written into the page, its links among its words  |
@@ -582,6 +583,17 @@ on 12 December 2026 from a page of their own at `/forage/`, which went.
   paragraph of the page's own standing there would be the page explaining
   itself. Neither is a stop for the keys or for Tab: a
   plan has no page to lead to.
+
+Over what a cell keeps stand the looks it pointed him at that still wait
+(`looks.ts`): his look list, as the to-do daemon tells it on a feed of its
+own (`to-do`, the `look` kind), which a machine with no such feed or daemon
+just says none of. Each is a row of words, its title and what it says
+happened, or else why it matters: a session's words, written as text and
+marked `data-said-by`. A look leads nowhere from here, since only his
+launcher opens or clears one, and the page never follows where it points.
+The foot counts them, "2 looks wait", after who needs him, and that leads
+to the first cell that holds one. A look whose cell isn't on the map, as
+one ended on another machine, is shown nowhere and not counted.
 
 On a phone the outline hangs under its cell, and one taller than the room
 there scrolls inside itself, down to its facts, rather than rise over the

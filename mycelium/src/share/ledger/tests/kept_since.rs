@@ -8,6 +8,7 @@ use super::*;
 use crate::share::tree::content;
 use crate::stand_in::ledgers::on_disk;
 
+mod journalled;
 mod passed_kept;
 mod read_unopened;
 mod shared_parts;
@@ -125,12 +126,14 @@ fn every_map(tag: &str) -> Ledger {
         aside: false,
         waits_for: None,
         ended_by: None,
+        ends_for: None,
         landed: keyed(tag, |held| Landed {
             hash: held.to_owned(),
             named: vec![held.len()],
         })
         .into(),
         weighed: keyed(tag, count).into(),
+        by_workers: keyed(tag, count).into(),
     }
 }
 
@@ -557,6 +560,31 @@ fn a_change_held_back_is_made_again_over_a_line_another_process_added() {
         (anew.files.get(NOTES), anew.files.get(readme)),
         (Some(&holding("theirs")), Some(&holding("ours"))),
         "the disk holds the other's line and the change held back"
+    );
+}
+
+// Each mycelium adds to the lines under the quest's lock, so only a
+// hand outside one adds to them between a hold's read and its keep.
+#[test]
+fn a_keep_over_lines_that_grew_since_its_hold_read_them_writes_the_whole() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let ledgers = Ledgers::in_state(dir.path());
+    kept_with_a_line(&ledgers, dir.path());
+    let readme = "record/README.md";
+    let mut held = ledgers.hold(QUEST).expect("held");
+    line_added(dir.path(), "theirs");
+    held.ledger.files.insert(readme.to_owned(), holding("ours"));
+    held.keep().expect("kept");
+    drop(held);
+    assert!(
+        !lines_at(dir.path()).exists(),
+        "the keep adds to no lines but those its hold read, and takes them away"
+    );
+    let anew = on_disk(dir.path(), QUEST);
+    assert_eq!(
+        (anew.files.get(NOTES), anew.files.get(readme)),
+        (Some(&holding("two")), Some(&holding("ours"))),
+        "the whole it writes holds the ledger as it was held and kept"
     );
 }
 

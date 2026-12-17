@@ -15,15 +15,48 @@
 //! ask, since asking again may find it there.
 
 use std::io;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use super::reader::Reader;
-use super::{Between, NODE_WITHIN, Unreached, Went, one_lined, reaches, reaches_beside, unreached};
+use super::{
+    Answering, Between, NODE_WITHIN, Unreached, Went, one_lined, reaches, reaches_beside, unreached,
+};
 use crate::client::Client;
 use crate::node::document::kept_home;
 use crate::share::exchange::Places;
 use crate::share::ledger::is_quest;
+use crate::unlike::Kind;
 use crate::wire::{ReadsAs, ReadsAsHere, Reply, Request, Response};
+
+impl Answering {
+    /// It, counting in the file `kept` each quest it refuses an end
+    /// that doesn't reach it: a session on this machine reads any
+    /// quest it holds, so each is a difference this machine makes
+    /// ([`Kind::LinkQuestRead`]). With none it counts nothing, as an
+    /// end told no folder of its machine's own.
+    pub(in crate::link) fn counting(&self, kept: Option<PathBuf>) -> Self {
+        Self {
+            unlike: kept,
+            ..self.clone()
+        }
+    }
+
+    /// Says `line` on the log as any is said ([`Self::tell`]), of an
+    /// ask that was judged and went as `went`, counted first where
+    /// the other end was refused the quest for not reaching it. One
+    /// this machine's node refused or didn't answer is refused any
+    /// session so, and counted as nothing.
+    pub(super) fn tell_judged(&self, line: String, went: &Went) {
+        let unreached = matches!(
+            went,
+            Went::Unreached | Went::UnreachedSo(_) | Went::NotAsHere(_) | Went::Unread(_)
+        );
+        if unreached && let Some(kept) = &self.unlike {
+            crate::unlike::count_in(kept, Kind::LinkQuestRead, None);
+        }
+        self.tell(line, went);
+    }
+}
 
 /// By which of this machine's records an end reaches a quest.
 #[derive(Clone)]
@@ -95,7 +128,7 @@ impl Reach {
         match self {
             Self::Given | Self::Held(_) | Self::Untaken(_) => unreached(here, other),
             Self::Beside => format!(
-                "{here} answers {other}, a machine beside it, for a quest {here} shares \
+                "{here} answers {other}, a machine beside it, for a hypha {here} shares \
                  still that the machine that made {here} said {other} was given too or \
                  reaches, and this is none. Ask the machine that gave it"
             ),
@@ -156,14 +189,14 @@ fn named_none(other: &str) -> String {
 /// no README of that it can read ([`kept_home`]).
 fn kept_from(here: &str) -> String {
     format!(
-        "its session reads as here but the quest keeps its documents home, or {here} holds no \
+        "its session reads as here but the hypha keeps its documents home, or {here} holds no \
          README of it that it can read"
     )
 }
 
 /// Whether `error` is of a whole line a node wrote that this build
 /// couldn't read, and not of a node that wrote none.
-fn unreadable(error: &io::Error) -> bool {
+pub(super) fn unreadable(error: &io::Error) -> bool {
     type Inner = dyn std::error::Error + Send + Sync;
     (error.get_ref()).is_some_and(Inner::is::<serde_json::Error>)
 }
@@ -249,9 +282,9 @@ fn reads_as_here(
 fn not_as_here(between: &Between, reason: &str, quest: &str) -> String {
     let Between { here, other } = between;
     format!(
-        "{here} reads a quest to a session of {other}'s as it would to the same session here, \
+        "{here} reads a hypha to a session of {other}'s as it would to the same session here, \
          by the fence {here}'s own book of starts wrote for its hold, and no hold of {other}'s \
-         in that book reads so: {reason}. A quest's open view is answered to any cell: \
+         in that book reads so: {reason}. A hypha's open view is answered to any cell: \
          `mycelium hyphae show {quest} --open`"
     )
 }

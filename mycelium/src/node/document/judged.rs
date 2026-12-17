@@ -6,12 +6,13 @@
 //! read is taken on trust the same way. Each answer is one JSON line
 //! of a day's file in the node's `leaves` folder, beside its carries:
 //! when, the road, the session and the answer, `may-leave` or the
-//! reason its words stayed. A day is the day at UTC, so a day's count
-//! reads alike on every machine.
+//! reason its words stayed, and for a line a message bears the
+//! message's id. A day is the day at UTC, so a day's count reads
+//! alike on every machine.
 //!
 //! A line names its session by id alone, never a quest, a folder or a
-//! word of what was written: the file is read by whoever reads the
-//! node's state. It never leaves this machine by any road of the
+//! word of what was written, and its file is the node's account's
+//! alone to read. It never leaves this machine by any road of the
 //! node's. The judge asks for a line once a day for each road, session
 //! and answer, and a day's file is held to [`DAY_MOST`] besides, so a
 //! session that polls another's talk grows no file; the days past
@@ -20,6 +21,7 @@
 
 use std::fs::{self, OpenOptions};
 use std::io::{self, Write as _};
+use std::os::unix::fs::OpenOptionsExt as _;
 use std::path::Path;
 
 use serde::Serialize;
@@ -29,6 +31,34 @@ pub(super) const FOLDER: &str = "leaves";
 
 /// The answer kept of a session whose words may leave.
 pub(super) const MAY_LEAVE: &str = "may-leave";
+
+/// Why a session's words may leave, as the node's log says it: the
+/// day's file says [`MAY_LEAVE`] of each alike.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum Shown {
+    /// Its quest's README names the node's realm, and the quest is
+    /// one whose documents the node sends.
+    ByQuest,
+    /// Its presence says the person chose its realm as it started,
+    /// and no quest of it says otherwise.
+    Chosen,
+    /// Asked of a read: the node keeps it, and no quest of it says
+    /// another realm or keeps its documents home.
+    OfTheRealm,
+}
+
+impl Shown {
+    /// How the log says it.
+    pub(super) const fn why(self) -> &'static str {
+        match self {
+            Self::ByQuest => "its hypha names this node's realm and sends its documents",
+            Self::Chosen => "its presence says its realm was chosen at its start",
+            Self::OfTheRealm => {
+                "this node keeps it and no hypha of it says another realm or keeps home"
+            }
+        }
+    }
+}
 
 /// The answer kept of a session the judge refused that was carried
 /// all the same on the person's own word, each time it was.
@@ -50,6 +80,9 @@ struct Line<'a> {
     session: &'a str,
     /// [`MAY_LEAVE`], or why its words stayed.
     answer: &'a str,
+    /// The message that bore the words, by its id, where one did.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    message: Option<&'a str>,
 }
 
 /// The day `at` falls in at UTC.
@@ -57,8 +90,10 @@ pub(super) fn day_of(at: jiff::Timestamp) -> jiff::civil::Date {
     at.to_zoned(jiff::tz::TimeZone::UTC).date()
 }
 
-/// Keeps what the judge answered at `at` of `session` on `road` as a
-/// line of that day's file in `folder`, letting go of the days more
+/// Keeps what the judge answered at `at` of `session` on `road`, and
+/// of the `message` that bore its words where one did, as a line of
+/// that day's file in `folder`, which it makes its account's alone
+/// to read, letting go of the days more
 /// than [`crate::placements::KEPT_DAYS`] before it when that file is
 /// new. Whether it was kept: not where the day's file already holds
 /// [`DAY_MOST`] bytes. It blocks on the disk for one small write, as
@@ -71,6 +106,7 @@ pub(super) fn keep(
     folder: &Path,
     at: jiff::Timestamp,
     (road, session, answer): (&str, &str, &str),
+    message: Option<&str>,
 ) -> io::Result<bool> {
     let day = day_of(at);
     fs::create_dir_all(folder)?;
@@ -85,6 +121,7 @@ pub(super) fn keep(
         road,
         session,
         answer,
+        message,
     };
     let mut line = serde_json::to_vec(&said)?;
     line.push(b'\n');
@@ -93,6 +130,7 @@ pub(super) fn keep(
     OpenOptions::new()
         .create(true)
         .append(true)
+        .mode(0o600)
         .open(file)?
         .write_all(&line)?;
     Ok(true)

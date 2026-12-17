@@ -1,21 +1,22 @@
 /**
  * A push read in a checkout the caller names, by the folder each step
- * of a command runs in: the reading a walk of World gets, for any
+ * of a command runs in: the reading a walk of Wharf gets, for any
  * checkout.
  */
 
 import { describe, expect, it } from "vitest";
 import {
+	pushesHeavy,
 	pushesWithin,
-	pushesWorld,
 } from "../../../../lib/internal/priority/queue.ts";
+import { PLACE_TOLD } from "./place-told.ts";
 
 describe("a push in a checkout the caller names", () => {
 	const home = "/home/someone";
 	const named = (path: string) =>
 		path === "/srv/repo" || path.startsWith("/srv/repo/");
 
-	it("is read by the folder each step runs in, as a walk of World is", () => {
+	it("is read by the folder each step runs in, as a walk of Wharf is", () => {
 		for (const [command, cwd] of [
 			["git push origin x", "/srv/repo/src"],
 			["git -C /srv/repo push", "/tmp"],
@@ -41,16 +42,20 @@ describe("a push in a checkout the caller names", () => {
 		}
 	});
 
-	it("leaves World's own reading as it was where no checkout is named", () => {
-		// For World a path named by position still counts: only a caller
+	it("leaves Wharf's own reading as it was where no checkout is named", () => {
+		// For Wharf a path named by position still counts: only a caller
 		// that names its own checkout reads it as the remote.
 		expect(
-			pushesWorld("git push ~/world/git main", { cwd: "/srv/other", home }),
-			"a World path named by position",
+			pushesHeavy("git push ~/wharf/git main", {
+				...PLACE_TOLD,
+				cwd: "/srv/other",
+				home,
+			}),
+			"a Wharf path named by position",
 		).toBe(true);
 		expect(
-			pushesWorld("git push", { cwd: "/srv/repo", home }),
-			"a named checkout is no World",
+			pushesHeavy("git push", { ...PLACE_TOLD, cwd: "/srv/repo", home }),
+			"a named checkout is no Wharf",
 		).toBe(false);
 	});
 });

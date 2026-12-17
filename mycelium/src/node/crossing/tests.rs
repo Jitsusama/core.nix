@@ -237,7 +237,8 @@ async fn a_flow_carries_text_one_way_and_keeps_its_id_and_origin() {
     assert_eq!(none, Answer::Ok(Response::Flows { to: Vec::new() }));
 
     let finding = draft(Intent::Finding, vec![peer("16V6F4")], Some("work"));
-    let Answer::Ok(Response::Sent(sent)) = answer(&personal.socket, Request::Send(finding)).await
+    let Answer::Ok(Response::Sent(sent)) =
+        answer(&personal.socket, Request::Send(finding.into())).await
     else {
         panic!("the finding crosses");
     };
@@ -262,7 +263,7 @@ async fn a_flow_carries_text_one_way_and_keeps_its_id_and_origin() {
     }
 
     let back = draft(Intent::Fyi, vec![peer("Q9METH")], Some("personal"));
-    let code = refused(answer(&work.socket, Request::Send(back)).await);
+    let code = refused(answer(&work.socket, Request::Send(back.into())).await);
     assert_eq!(code, Code::NoFlow, "the reverse is refused where it starts");
     assert!(
         personal.store.message_ids(0).is_empty(),
@@ -284,7 +285,7 @@ async fn a_proposal_stays_in_its_realm_and_its_refusal_is_kept_as_a_crossings() 
         ..draft(Intent::Fyi, vec![peer("16V6F4")], Some("work"))
     };
 
-    let code = refused(answer(&personal.socket, Request::Send(proposal)).await);
+    let code = refused(answer(&personal.socket, Request::Send(proposal.into())).await);
 
     assert_eq!(code, Code::NotText, "a proposal isn't plain text to cross");
     assert!(
@@ -311,7 +312,7 @@ async fn a_realm_takes_only_what_its_own_flow_lets_in_and_someone_there_hears() 
     );
 
     let back = draft(Intent::Fyi, vec![peer("Q9METH")], Some("personal"));
-    let code = refused(answer(&work.socket, Request::Send(back)).await);
+    let code = refused(answer(&work.socket, Request::Send(back.into())).await);
     assert_eq!(code, Code::NoFlow, "the reverse is refused where it lands");
     assert!(
         personal.store.message_ids(0).is_empty(),
@@ -320,7 +321,7 @@ async fn a_realm_takes_only_what_its_own_flow_lets_in_and_someone_there_hears() 
     assert_eq!(kept(&personal.log)[0]["refused"]["code"], "no_flow");
 
     let nobody = draft(Intent::Question, vec![peer("ZZZZZZ")], Some("work"));
-    let code = refused(answer(&personal.socket, Request::Send(nobody)).await);
+    let code = refused(answer(&personal.socket, Request::Send(nobody.into())).await);
     assert_eq!(code, Code::Unheard, "no session there goes by it");
     assert!(
         work.store.message_ids(0).is_empty(),
@@ -343,7 +344,7 @@ async fn only_a_fyi_finding_or_question_to_peers_crosses() {
         draft(Intent::Fyi, vec![all], Some("work")),
         draft(Intent::Fyi, vec![peer("16V6F4"), quest], Some("work")),
     ] {
-        let code = refused(answer(&personal.socket, Request::Send(refused_draft)).await);
+        let code = refused(answer(&personal.socket, Request::Send(refused_draft.into())).await);
         assert_eq!(code, Code::NotText);
     }
 
@@ -469,7 +470,8 @@ async fn a_message_naming_no_other_realm_never_crosses() {
     let work = node(dir.path(), "work", &[], &["personal"], &["16V6F4"]);
     for realm in [None, Some("personal")] {
         let here = draft(Intent::Fyi, vec![peer("16V6F4")], realm);
-        let Answer::Ok(Response::Sent(sent)) = answer(&personal.socket, Request::Send(here)).await
+        let Answer::Ok(Response::Sent(sent)) =
+            answer(&personal.socket, Request::Send(here.into())).await
         else {
             panic!("a message within its realm is sent");
         };
@@ -493,7 +495,8 @@ async fn a_message_a_link_carried_crosses_where_both_realms_run() {
     let osprey = tempfile::tempdir().expect("a temporary folder");
     let alone = node(osprey.path(), "personal", &["work"], &[], &["Q9METH"]);
     let finding = draft(Intent::Finding, vec![peer("16V6F4")], Some("work"));
-    let Answer::Ok(Response::Sent(waiting)) = answer(&alone.socket, Request::Send(finding)).await
+    let Answer::Ok(Response::Sent(waiting)) =
+        answer(&alone.socket, Request::Send(finding.into())).await
     else {
         panic!("a message for a realm no node here runs waits");
     };
@@ -532,7 +535,8 @@ async fn a_message_a_link_carried_crosses_where_both_realms_run() {
 
     // One the work realm refuses is told to its sender, in its own realm.
     let nobody = draft(Intent::Question, vec![peer("ZZZZZZ")], Some("work"));
-    let Answer::Ok(Response::Sent(unheard)) = answer(&alone.socket, Request::Send(nobody)).await
+    let Answer::Ok(Response::Sent(unheard)) =
+        answer(&alone.socket, Request::Send(nobody.into())).await
     else {
         panic!("it waits");
     };

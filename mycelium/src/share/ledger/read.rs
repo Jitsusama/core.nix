@@ -2,10 +2,11 @@
 //! the copy this process keeps as read where the file is the one it
 //! read, and from the file where it isn't.
 
+use std::ffi::OsStr;
 use std::fs;
 use std::io;
 use std::ops::ControlFlow;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use super::{Ledger, Stamp, apart, numbered, read_as, read_before, since};
@@ -86,4 +87,25 @@ fn kept_at(path: &Path, stamp: &Stamp) -> io::Result<Option<Arc<Ledger>>> {
     }
     let read = since::read_on(path, stamp)?;
     Ok(read.map(|ledger| read_as(path, *stamp, ledger)))
+}
+
+impl super::Ledgers {
+    /// Whether a ledger kept here that `minded` says of its quest's
+    /// id is held back unwritten by this process
+    /// ([`super::Held::keep_soon`]): the disk then says less of
+    /// that quest than a look would find. One whose file names no
+    /// quest counts. Each is asked after once the table of them is
+    /// let go, since the asking may read the disk.
+    pub(in crate::share) fn any_unwritten(&self, minded: impl Fn(&str) -> bool) -> bool {
+        let held: Vec<PathBuf> = {
+            let unwritten = super::unwritten();
+            let here = unwritten.keys();
+            let here = here.filter(|path| path.starts_with(&self.folder));
+            here.cloned().collect()
+        };
+        held.iter().any(|path| {
+            let quest = path.file_stem().and_then(OsStr::to_str);
+            quest.is_none_or(&minded)
+        })
+    }
 }

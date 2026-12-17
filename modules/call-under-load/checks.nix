@@ -85,6 +85,8 @@ onLinux {
   # apps' waits come from lag-watch's last hour, the launcher's openings
   # during the run are set against the span before on their medians, or
   # can't be told under three a side or from a journal not read whole,
+  # a run on battery rests before its tick is asked of and keeps the
+  # hours unrested for cadence, a rest adding none and a gap at most one,
   # the hour is written in cadence's shape, and Joel's own calls' sending
   # waits are summed into a line the hour reads and no test run is taken for,
   # and the camera is checked once, 18 to 22 minutes before each meeting and

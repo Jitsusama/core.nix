@@ -22,12 +22,14 @@
 //! weighed only where the link's key proved that machine and the
 //! process that says so here is a link's end
 //! ([`Shared::links_end_alone`]): a session that opens this socket
-//! can't say it of itself. And what a session wrote leaves this
-//! machine only where the session is shown to be the realm's work
-//! by its quest ([`Shared::words_may_leave`]): a node keeps
-//! sessions that are none, and a session of another machine is
-//! read those on their own machine alone. The judge keeps why by
-//! its day; the refusal says one line for every reason, so an
+//! can't say it of itself. The realm is the bound: a session this
+//! node keeps is of this node's realm, on a quest or on none, and
+//! is read by any session of that realm. Only one whose quest says
+//! it is none of this realm's stays, the quest naming another
+//! realm or keeping its documents home
+//! ([`Shared::words_may_leave`]), and a session of another machine
+//! is read that one on its own machine alone. The judge keeps why
+//! by its day; the refusal says one line for both reasons, so an
 //! asker learns nothing of which.
 
 use tokio::net::unix::OwnedWriteHalf;
@@ -60,7 +62,7 @@ impl<S: Store> Shared<S> {
     /// a follow asked so never stands. A session its own node said
     /// runs looser than strictly fenced is judged by neither: it
     /// is read a session this node keeps ([`Self::kept_here`])
-    /// whose words may leave this machine
+    /// that no quest says is another realm's or keeps home
     /// ([`Self::words_may_leave`]), over a link whose key proved
     /// its machine ([`Self::links_end_alone`]).
     ///
@@ -74,7 +76,7 @@ impl<S: Store> Shared<S> {
     /// [`Self::kept_here`] refuse with;
     /// that the session runs on another machine, naming it; of a
     /// session said looser, that what the one asked for wrote
-    /// stays on this machine ([`STAYS_HERE`]); where
+    /// stays on this machine ([`stays_here`]); where
     /// this node was given no reader; and in
     /// [`as_sessions_busy`]'s words while as many are being
     /// answered as it says, or [`follows_as_sessions_busy`]'s of
@@ -104,11 +106,7 @@ impl<S: Store> Shared<S> {
             ));
         }
         if *looser && self.words_may_leave(Road::Entries, &asked.session).is_err() {
-            let (session, here) = (asked.session.as_str(), self.machine.as_str());
-            return Err(format!(
-                "session {asker} reads none of session {session}'s entries: {here}'s \
-                 {STAYS_HERE}; ask its quest for them"
-            ));
+            return Err(stays_here(&self.machine, asker, &asked.session));
         }
         let (turns, busy): (_, fn() -> String) = if asked.follow {
             (&self.entering.follows_as_sessions, follows_as_sessions_busy)
@@ -285,10 +283,16 @@ pub(in crate::node) const ONLY_A_LINK: &str = "a session of another machine is r
                                               key proved that machine says it asks: ask \
                                               through your own machine's node";
 
-/// Why a session of another machine is read none of a session this
-/// node keeps and can't show to be the realm's work: said after
-/// this machine's name, as each refusal of a session's ask is.
-const STAYS_HERE: &str = "node finds it on no quest of its realm that sends its documents";
+/// What the session `asker`, of another machine, is refused with
+/// where the quest of `session`, which the node of the machine
+/// `here` keeps, says it is none of that node's realm's: this
+/// machine first, and last what the session may do.
+fn stays_here(here: &str, asker: &str, session: &str) -> String {
+    format!(
+        "{here}'s node gives {asker} none of {session}'s entries: its hypha names another \
+         realm or keeps its documents home; ask a session of that hypha"
+    )
+}
 
 /// Answers `asked` on the connection it came by, as an ask for
 /// entries made for the person is answered ([`say_on`]): its

@@ -248,7 +248,8 @@ impl Here {
     fn walk(&mut self, from: u64, lines: &[u8]) -> (Option<String>, Vec<Entry>) {
         self.to = from;
         let lines = lines.split(|byte| *byte == b'\n');
-        self.branch.walk(lines.map(String::from_utf8_lossy))
+        self.branch
+            .walk(lines.map(String::from_utf8_lossy), Entry::of)
     }
 }
 
@@ -292,7 +293,7 @@ mod tests {
     use serde_json::{Value, json};
 
     use super::*;
-    use crate::record::talk::{Part, Printed, Said, Talk, Why};
+    use crate::record::talk::{Came, PRINT, Part, Printed, Said, Talk, Why};
     use crate::wrote::{Folder, add, replied, typed};
 
     const LOG: &str = "--src--/2026-12-09T10-00-00-000Z_s1.jsonl";
@@ -392,6 +393,8 @@ mod tests {
         // A whole log in one piece is the whole talk at once.
         let (_, whole) = Here::of(&folder.0, "s1").expect("the log is read");
         assert_eq!(ids(&whole), (vec!["e1", "e2", "e4"], Before::Nothing));
+        let short = |entry: &Entry| entry.came != Came::Whole;
+        assert!(!whole.entries.iter().any(short), "each as its log holds it");
         let none = Here::of(&folder.0, "s2").map(|(_, stretch)| stretch);
         let none = none.map_err(|why| why.kind());
         assert_eq!(none, Err(io::ErrorKind::NotFound), "no log of it here");
@@ -614,7 +617,12 @@ mod tests {
     #[test]
     fn an_entry_asked_for_whole_is_said_by_a_talk_s_read_or_why_it_is_not() {
         let folder = Folder::of("talk-here-one-read");
-        folder.log(LOG, None, &[typed("e1", "One")]);
+        // A tool that printed a byte more than an entry holds.
+        let print = "a".repeat(PRINT + 1);
+        let long = json!({"role": "toolResult", "toolCallId": "c1", "toolName": "bash",
+            "content": [{"type": "text", "text": print}]});
+        let long = json!({"type": "message", "id": "e2", "parentId": "e1", "message": long});
+        folder.log(LOG, None, &[typed("e1", "One"), long]);
         // Asked as it starts, so each ask is met as its talk is
         // first read or found to have no log.
         let read = |session: &str, ids: &[&str]| {
@@ -627,7 +635,7 @@ mod tests {
             let next = move || said.recv_timeout(Duration::from_secs(10));
             (talk, next)
         };
-        let (_talk, next) = read("s1", &["e1", "e9"]);
+        let (_talk, next) = read("s1", &["e1", "e9", "e2"]);
         let newest = next().expect("the talk says a thing");
         assert!(matches!(newest, Said::Newest(_)), "its newest: {newest:?}");
         let Ok(Said::Whole(entry)) = next() else {
@@ -639,6 +647,18 @@ mod tests {
         let (id, why) = ("e9".to_owned(), Why::Unread(unheld));
         let withheld = Said::Withheld { id, why };
         assert_eq!(next().ok(), Some(withheld), "one it doesn't hold");
+        let Ok(Said::Whole(mut entry)) = next() else {
+            panic!("an entry longer than one is held to is still said");
+        };
+        let Some(Part::Result { printed, .. }) = entry.parts.pop() else {
+            panic!("what the tool printed is its one part");
+        };
+        let (held, more) = ("a".repeat(PRINT), 1);
+        assert_eq!(
+            printed,
+            Printed::Cut { held, more },
+            "held as far as one is"
+        );
         // A talk that isn't read gives none, and says why not.
         let (_talk, next) = read("s2", &["e1"]);
         let stopped = Said::Stopped(Why::Absent);

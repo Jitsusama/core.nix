@@ -56,6 +56,14 @@ impl Landings {
         let held = self.0.lock().unwrap_or_else(PoisonError::into_inner);
         held.get(own_key(key)).cloned()
     }
+
+    /// The own key of the landing whose record is `key`, in whichever
+    /// place, where a landing held has it: what Joel's reading of it is
+    /// kept by (read.rs).
+    pub(crate) fn own<'a>(&self, key: &'a str) -> Option<&'a str> {
+        let held = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        Some(own_key(key)).filter(|own| held.contains_key(*own))
+    }
 }
 
 /// A landing's own key, from its record's, `landed:<place>:<key>`: the

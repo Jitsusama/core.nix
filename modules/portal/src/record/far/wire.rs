@@ -84,7 +84,10 @@ pub(super) struct Wire {
     pub(super) waits: (Duration, Duration),
     /// Whether the reader answers an ask for lean entries.
     pub(super) lean: bool,
-    /// The entry written after each one heard, by the id of each.
+    /// The entry written after each one heard, by the id of each:
+    /// kept as long as the talk is, some ninety bytes an entry,
+    /// which is under four megabytes for a log of 45,708 lines
+    /// (that many pairs of eight-letter ids, counted 2026-12-16).
     pub(super) next: HashMap<String, String>,
 }
 

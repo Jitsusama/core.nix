@@ -151,6 +151,18 @@ let
     acts = lib.optionalAttrs ((osConfig.jitsusama.mycelium.account or null) == config.home.username) (
       osConfig.jitsusama.mycelium.actsDeclared or { }
     );
+    # What the nodes start as, and what the link keys run: the build the
+    # system names for them (`linkEndFrom`) where one holds this home and
+    # names one, else core's own, which the account's path names first.
+    builds = [
+      nodeFrom
+      (
+        let
+          named = osConfig.jitsusama.mycelium.linkEndFrom or null;
+        in
+        if named == null then mycelium else named
+      )
+    ];
   } cfg;
   # The node reads the declaration from the store, where only root writes,
   # never from the account's config folder: anything running as the account
@@ -295,8 +307,9 @@ let
   # the same file, since the node takes the two as one word of his. A
   # desk's `in` is left out where it names no repository, since the node
   # reads one said and empty as a desk out of shape, and refuses the
-  # whole table over it. With no desk the file is as it was, which a
-  # node from before desks still takes.
+  # whole table over it. A desk says `starts` only where it starts its
+  # cells, which a node from before starts refuses. With no desk the
+  # file is as it was, which a node from before desks still takes.
   repoPart = "[A-Za-z0-9._-]*[A-Za-z0-9_-][A-Za-z0-9._-]*";
   # An author a desk may name, as the node takes each: a person's login
   # as GitHub gives one, letters and digits with single dashes between,
@@ -319,6 +332,7 @@ let
         reason = "review-asked";
       }
       // lib.optionalAttrs (desk."in" != [ ]) { inherit (desk) "in"; }
+      // lib.optionalAttrs desk.starts { starts = true; }
     ) cfg.desks;
   };
   stimuliArgs = lib.optionals (cfg.stimuli != [ ]) [
@@ -327,7 +341,10 @@ let
   ];
   # Which units of outside sources the machine's cells may sense
   # (senses.nix).
-  senses = import ./senses.nix { inherit config lib pkgs; };
+  senses = import ./senses.nix {
+    inherit config lib pkgs;
+    mycelium = nodeFrom;
+  };
   # What reads the outside sources those cells sense, and the unit that
   # makes its rounds (readers/default.nix).
   readers = import ./readers {
@@ -339,7 +356,7 @@ let
       realms
       ;
   };
-  # The heads of the branches those cells may sense, and the reader that
+  # The heads of the refs those cells may sense, and the reader that
   # reads them, made as the changes reader's rounds are (readers/refs.nix).
   refs = import ./readers/refs.nix {
     inherit
@@ -349,6 +366,7 @@ let
       realms
       ;
     inherit (readers) rounds;
+    mycelium = nodeFrom;
   };
   # That the person typed a line to a session here, and the reader that
   # reads it from the harness's record for the home realm's cells
@@ -664,6 +682,7 @@ in
   # A machine still naming the pack loop's option, which went with the
   # loop, is told why nothing reads it now.
   imports = [
+    ../mycelium-repositories/home.nix
     ../signing/home.nix
     ./state-subvolume.nix
     (lib.mkRemovedOptionModule
@@ -811,6 +830,18 @@ in
                 machine's receptors read.
               '';
             };
+            starts = lib.mkOption {
+              type = lib.types.bool;
+              default = false;
+              description = ''
+                Whether the node starts a cell for the desk where it
+                holds changes and none of its quest's cells runs, one
+                ask in ten minutes at the most. A node from before
+                starts refuses a table naming it and says nothing at
+                all, so set it only once every node of this machine
+                runs a mycelium that takes it.
+              '';
+            };
           };
         }
       );
@@ -890,7 +921,9 @@ in
         and what the switch reads of a node's source come from it: the
         guards a node carries by, the mark of the person's being here,
         its taints' file, the networks it guards and its two readers,
-        each told only where that source names its flag. Every other word a node is told is the
+        each told only where that source names its flag; and whether
+        it reads the words a source says stay (`stays`), which a
+        machine saying one is refused without. Every other word a node is told is the
         one core's module writes, held to the mycelium core holds alone, so a
         build from before such a word ends as it starts: name a build
         that knows them. The command, each program that asks a node and the
@@ -1165,6 +1198,7 @@ in
     { jitsusama.mycelium.senses.sources = refs.source; }
     { inherit (typed) warnings; }
     { jitsusama.mycelium.senses.sources = typed.source; }
+    { jitsusama.mycelium.stays = typed.stays; }
     # The reader runs as a systemd unit, so it reads on Linux alone, where
     # the machine has a node to ask and opens a change to a cell's senses.
     (lib.mkIf isLinux {
@@ -1492,6 +1526,33 @@ in
       systemd.user.timers.${tells.unneeded.unit} = {
         Unit.Description = "Tells when the ${cfg.realm} realm's paid machines outnumber its work, each hour";
         Timer.OnCalendar = "hourly";
+        Install.WantedBy = [ "timers.target" ];
+      };
+    })
+    # Five minutes before each hour, a machine that asks providers asks
+    # each which machines it rents, once, and mycelium lays them against
+    # its node's book (tells/unlisted.sh), so the hour's line, on the
+    # hour, ends with what that found. A provider answers within a
+    # minute or is given up on, so a run held past two is stopped. It
+    # rests while the machine is off its charger, as timed work that
+    # isn't the person's does: what it kept grows old then, and the
+    # hour's line says it as old rather than as now.
+    (lib.mkIf (isLinux && tells.unlisted.start != null) {
+      systemd.user.services.${tells.unlisted.unit} = {
+        Unit = {
+          Description = "Says the machines the ${cfg.realm} realm's providers rent on no list of its node";
+          ConditionACPower = true;
+        };
+        Service = {
+          Type = "oneshot";
+          ExecStart = lib.escapeShellArgs tells.unlisted.start;
+          TimeoutStartSec = "2min";
+          Slice = "agents.slice";
+        };
+      };
+      systemd.user.timers.${tells.unlisted.unit} = {
+        Unit.Description = "Says the machines the ${cfg.realm} realm's providers rent on no list, each hour";
+        Timer.OnCalendar = "*:55";
         Install.WantedBy = [ "timers.target" ];
       };
     })

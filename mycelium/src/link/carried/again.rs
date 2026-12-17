@@ -12,6 +12,15 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
+/// What a link answers its node for an ask the other machine never
+/// answered, its connection there having ended first.
+///
+/// These words are wire: the node that reads them may be another
+/// build than the link that says them, and tells a take or a carry
+/// that may have been asked from one refused by them alone, so they
+/// change only with a word both read.
+pub(super) const DROPPED: &str = "the link dropped before it answered";
+
 /// Whether the end an asking is for let its machine's claim go. A
 /// node that proves an end by the claim it holds refuses such an
 /// end, which would say so in the log of the machine that dialled

@@ -31,6 +31,21 @@ fn a_failed_git_call_is_named_by_its_subcommand() {
 }
 
 #[test]
+fn a_git_is_told_to_run_no_hook_beside_the_settings_its_environment_counts() {
+    let tools = Tools::with_environment(vec![
+        ("GIT_CONFIG_COUNT".into(), Some("1".into())),
+        ("GIT_CONFIG_KEY_0".into(), Some("user.name".into())),
+        ("GIT_CONFIG_VALUE_0".into(), Some("Somebody".into())),
+    ]);
+    let told = |name: &str| tools.tool("git").args(["config", "--get", name]).text();
+
+    let hooks = told("core.hooksPath").unwrap_or_default();
+    let name = told("user.name").unwrap_or_default();
+
+    assert_eq!((hooks.trim(), name.trim()), ("/dev/null", "Somebody"));
+}
+
+#[test]
 fn the_last_line_leaves_out_ages_request_for_reports() {
     let said = "age: error: no identity matched any of the recipients\n\
                 age: report unexpected or unhelpful errors at https://filippo.io/age/report\n";

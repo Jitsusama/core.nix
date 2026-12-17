@@ -67,11 +67,22 @@ STAMP = "%Y-%m-%dT%H:%MZ"
 # How a node says a cell stands that is up to take a turn: five of the seven words
 # mycelium/src/swarm/standing.rs counts a standing by.
 UP = {"moving", "quiet", "needs-you", "stuck", "paused"}
+# How a node says a cell stands that parked within its reach: an ended session is no cell.
+DORMANT = "dormant"
 FAR = "unreachable"
 HIDDEN = {"Cc", "Cf", "Cs", "Co", "Cn", "Zl", "Zp"}
 SPACE = re.compile(r"\s+")
 # How a quest is marked, in the order the record lists them.
 MARKS = ("driving", "active", "queued", "bench", "someday")
+# What the hypha tool says for each mark a record keeps, a copy of the tool's pairs: the
+# record is read beside that tool, so it names a hypha's growth by the same words.
+SAID = {
+    "driving": "apical",
+    "active": "vegetative",
+    "queued": "primordial",
+    "bench": "sclerotial",
+    "someday": "latent",
+}
 
 
 class UnwrittenError(Exception):
@@ -87,6 +98,9 @@ class Cell:
     machine: str
     quest: str
     up: bool
+    # Whether it parked where its node can wake it: it takes no turn until a message meant
+    # for it comes, so what it leaves open is neither held nor nobody's.
+    dormant: bool
     # Whether its node sees it now, however it stands there.
     reached: bool
 
@@ -118,8 +132,10 @@ def plain(value: object) -> str:
 
 
 def counted(count: int, noun: str) -> str:
-    """Say a count with its noun, in the singular for one."""
-    return f"{count} {noun}" if count == 1 else f"{count} {noun}s"
+    """Say a count with its noun, in the singular for one; more than one hypha are hyphae."""
+    if count == 1:
+        return f"{count} {noun}"
+    return f"{count} {noun}e" if noun.endswith("hypha") else f"{count} {noun}s"
 
 
 def raw(path: pathlib.Path, most: int) -> bytes:
@@ -166,7 +182,9 @@ def part(folder: pathlib.Path, named: object, counts: str) -> list[Json]:
         raise UnwrittenError(why)
     lines = parsed(holds, name)
     if not isinstance(lines, list) or len(lines) != named.get(counts):
-        why = f"{name} holds other than the {counts} the list's index counts"
+        # The index counts them under `quests`, a field as it was written; they are said as hyphae.
+        said = "hyphae" if counts == "quests" else counts
+        why = f"{name} holds other than the {said} the list's index counts"
         raise UnwrittenError(why)
     return [line for line in lines if isinstance(line, dict)]
 
@@ -220,6 +238,12 @@ def marked(quest: Json) -> str:
     return priority if priority in MARKS else "unmarked"
 
 
+def growth(quest: Json) -> str:
+    """Give a hypha's mark as the hypha tool says it, or `unmarked` for one unknown."""
+    mark = marked(quest)
+    return SAID.get(mark, mark)
+
+
 def listed(folder: pathlib.Path, now: dt.datetime) -> Listed:
     """Read the list whole, or say why a record can't be made from it."""
     index = parsed(raw(folder / INDEX, MOST_READ), INDEX)
@@ -238,7 +262,7 @@ def listed(folder: pathlib.Path, now: dt.datetime) -> Listed:
         )
         raise UnwrittenError(why)
     if not isinstance(left, dict):
-        why = f"{INDEX} names no list of the quests that ended"
+        why = f"{INDEX} names no list of the hyphae that ended"
         raise UnwrittenError(why)
     lines, short = None, {}
     if isinstance(said, dict) and said.get("there") is True:
@@ -292,6 +316,7 @@ def cell(line: Json, now: dt.datetime) -> Cell | None:
         machine=plain(line.get("machine"))[:MOST_OF_A_LINE],
         quest=quest if its_quest(quest) else "",
         up=not parked and (standing in UP or far),
+        dormant=not parked and standing == DORMANT,
         reached=standing != FAR,
     )
 
@@ -336,7 +361,7 @@ def words(path: pathlib.Path | None) -> tuple[dict[str, Json], str]:
     kept = parsed(raw(path, MOST_WORDS), path.name)
     quests = kept.get("quests") if isinstance(kept, dict) else None
     if not isinstance(quests, dict):
-        why = f"{path.name} holds what was said of quests in no shape this reads"
+        why = f"{path.name} holds what was said of hyphae in no shape this reads"
         raise UnwrittenError(why)
     said = {
         quest: word
@@ -344,5 +369,5 @@ def words(path: pathlib.Path | None) -> tuple[dict[str, Json], str]:
         if its_quest(quest) and isinstance(word, dict) and isinstance(word.get("as"), str)
     }
     out = len(quests) - len(said)
-    left_out = f"{counted(out, 'word')} said of quests left out, in no shape this reads."
+    left_out = f"{counted(out, 'word')} said of hyphae left out, in no shape this reads."
     return said, left_out if out else ""

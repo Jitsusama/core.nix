@@ -12,13 +12,10 @@
 import {
 	existsSync,
 	mkdirSync,
-	mkdtempSync,
 	readdirSync,
-	rmSync,
 	symlinkSync,
 	writeFileSync,
 } from "node:fs";
-import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { SweptTree } from "../../../lib/core/work/sweep.ts";
@@ -36,19 +33,18 @@ import {
 	TREE_TAKEN,
 	writeTakenNote,
 } from "../../../lib/core/work/tree-taken-file.ts";
+import { scratchFolder } from "../../support/firings-scratch.ts";
 import { git } from "../../support/git-fixture.ts";
 import { disposeAll, setUp } from "./support/sweep-live.ts";
 
+const scratch = scratchFolder("tree-taken-made-");
 let aside: string;
 
 beforeEach(() => {
-	aside = mkdtempSync(join(tmpdir(), "tree-taken-made-"));
+	aside = scratch();
 });
 
-afterEach(() => {
-	disposeAll();
-	rmSync(aside, { recursive: true, force: true });
-});
+afterEach(disposeAll);
 
 /** The session parked in every case. */
 const PARKED = "01a2-parked";

@@ -10,6 +10,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { SaidFooter } from "../../../lib/internal/session/footer.ts";
+import { socketName } from "../../../lib/internal/socket-name.ts";
 import {
 	type CellFooter,
 	cellFooterAt,
@@ -55,6 +56,14 @@ describe("a footer's tones", () => {
 			untoned({ ...warns, drawn: false }).drawn,
 			"whether pi draws the line stays as said",
 		).toBe(false);
+	});
+
+	it("are taken out with what its person set by hand still said so", () => {
+		// A footer said plain while a try waits is held by its words as any
+		// other, so a part set by hand still has to say it was.
+		const set = { text: "opus", rank: 110, byHand: true as const };
+
+		expect(untoned({ ...warns, left: [set] }).left).toEqual([set]);
 	});
 });
 
@@ -157,7 +166,9 @@ describe("a node asked for a session's cell", () => {
 			});
 		});
 		servers.push(server);
-		await new Promise<void>((listening) => server.listen(socket, listening));
+		await new Promise<void>((listening) =>
+			server.listen(socketName(socket), listening),
+		);
 		return socket;
 	}
 
@@ -193,7 +204,9 @@ describe("a node asked for a session's cell", () => {
 			client.resume();
 		});
 		servers.push(server);
-		await new Promise<void>((listening) => server.listen(socket, listening));
+		await new Promise<void>((listening) =>
+			server.listen(socketName(socket), listening),
+		);
 		const asked = Date.now();
 
 		const cell = await cellFooterAt(socket, ["AAAAAA"], "own");

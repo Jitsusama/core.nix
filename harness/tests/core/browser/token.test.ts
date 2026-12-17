@@ -9,82 +9,16 @@
  * asks.
  */
 
-import { createServer, type Server } from "node:http";
-import type { AddressInfo } from "node:net";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { closeBrowser, withTab } from "../../../lib/core/web/browser.ts";
 import { readPage } from "../../../lib/core/web/reader.ts";
 import { type Sent, sendToken } from "../../../lib/core/web/token.ts";
+import { hop, type Kept, keeping, shown } from "./_kept.ts";
 
 vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
 
-/** A server that keeps what each request carried, by its path. */
-interface Kept {
-	readonly port: number;
-	/** Each path asked for, in the order it was. */
-	paths(): string[];
-	/** The `authorization` header a path was asked with, if any. */
-	bearer(path: string): string | undefined;
-	/** The `cookie` header a path was asked with, if any. */
-	cookie(path: string): string | undefined;
-	/** Forget what was asked, so a read is judged by its own asks alone. */
-	forget(): void;
-	close(): Promise<void>;
-}
-
-/** Serve `answer`'s pages on a loopback port, keeping each request's headers. */
-async function keeping(
-	answer: (path: string) => {
-		status: number;
-		headers: Record<string, string>;
-		body: string;
-	},
-): Promise<Kept> {
-	const asked = new Map<string, { bearer?: string; cookie?: string }>();
-	const server: Server = createServer((request, response) => {
-		const path = (request.url ?? "/").split("?")[0] ?? "/";
-		asked.set(path, {
-			bearer: request.headers.authorization,
-			cookie: request.headers.cookie,
-		});
-		const { status, headers, body } = answer(path);
-		response.writeHead(status, headers);
-		response.end(body);
-	});
-	await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
-	return {
-		port: (server.address() as AddressInfo).port,
-		paths: () => [...asked.keys()],
-		bearer: (path) => asked.get(path)?.bearer,
-		cookie: (path) => asked.get(path)?.cookie,
-		forget: () => asked.clear(),
-		close: () =>
-			new Promise<void>((resolve) => {
-				server.close(() => resolve());
-			}),
-	};
-}
-
-const HTML: Record<string, string> = {
-	"content-type": "text/html; charset=utf-8",
-};
-
 let own: Kept;
 let other: Kept;
-
-/** A page of `body`, setting `cookie` where one is named. */
-const shown = (body: string, cookie?: string) => ({
-	status: 200,
-	headers: cookie === undefined ? HTML : { ...HTML, "set-cookie": cookie },
-	body,
-});
-
-/** A redirect to `location`. */
-const hop = (location: string) => ({
-	status: 302,
-	headers: { location },
-	body: "",
-});
 
 /**
  * Go to `path` of the page's own server, with `sent` sent as a read
@@ -167,6 +101,18 @@ describe("a token a read sends, in a real browser", () => {
 				return shown(
 					`<h1>Own</h1><img alt="" src="${theirs}/first.png" onload="${after}" onerror="${after}">`,
 				);
+			}
+			if (path === "/works") {
+				return shown(
+					'<h1>Own</h1><script>new Worker("/worker.js").onmessage = () => fetch("/after-worker");</script>',
+				);
+			}
+			if (path === "/worker.js") {
+				return {
+					status: 200,
+					headers: { "content-type": "text/javascript" },
+					body: 'fetch("/for-worker").then(() => postMessage("asked"));',
+				};
 			}
 			if (path === "/asks") {
 				return shown(
@@ -285,6 +231,15 @@ describe("a token a read sends, in a real browser", () => {
 			undefined,
 		);
 		expect(own.bearer("/inner"), "the origin's own frame").toBeUndefined();
+	});
+
+	it("goes with nothing a worker the page started asks of the origin", async () => {
+		await read("/works", { token: "tok-3k" }, "/after-worker");
+
+		expect(own.bearer("/works")).toBe("Bearer tok-3k");
+		expect(own.paths()).toContain("/for-worker");
+		expect(own.bearer("/for-worker")).toBeUndefined();
+		expect(own.bearer("/after-worker")).toBe("Bearer tok-3k");
 	});
 
 	it("goes still with what the page asks once a frame of it is elsewhere", async () => {

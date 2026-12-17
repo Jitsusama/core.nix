@@ -21,7 +21,7 @@ import { question } from "./support/fixtures.ts";
 const target: ReviewTarget = {
 	kind: "change",
 	change: {
-		provider: "meteorite",
+		provider: "elsewhere",
 		repo: { key: "longshore:quay/world" },
 		id: "2000970",
 		label: "quay/world#2000970",
@@ -149,7 +149,11 @@ describe("compilePlan", () => {
 		expect(plan.ops).toEqual([]);
 		expect(plan.refused).toHaveLength(1);
 		expect(plan.refused[0]?.reason).toContain("top-level message");
-		expect(plan.refused[0]?.reason).toContain("comment on the change");
+		// A comment under a change the person did not write is refused where
+		// it would be sent, so the way named is one that goes on any change.
+		expect(plan.refused[0]?.reason).toContain(
+			"answer it in the review's summary instead, or as a comment on the change where it is the person's own",
+		);
 	});
 
 	it("plans that same reply where the provider can thread onto one", () => {

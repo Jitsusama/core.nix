@@ -86,6 +86,30 @@ in
       "group"
     ]
   ))
+  # The hourly ask of the providers, and the finding it tells.
+  (holds ./tells/unlisted.sh [ ''balance "''${asks[@]}" -o json)'' ] "balance" (
+    realm
+    ++ [
+      "balance"
+      "--provider"
+      "/run/somewhere"
+      "-o"
+      "json"
+    ]
+  ))
+  (holds ./tells/unlisted.sh [ ''send --from "$from" --intent finding --text -'' ] "send" (
+    realm
+    ++ [
+      "send"
+      "--from"
+      "someone"
+      "--intent"
+      "finding"
+      "--text"
+      "-"
+      "group"
+    ]
+  ))
   (holds ./home.nix [ "\"balance\"\n    \"--follow\"" ] "balance" (
     realm
     ++ [
@@ -103,7 +127,8 @@ in
   ))
   # The program that empties a machine: the two lists it reads, in the
   # part that judges and the part that reads a carry back, the quest it
-  # gives the landing machine and, in the part that asks, the carry.
+  # gives the landing machine, in the part that asks, the carry and, in
+  # the part that cordons, the act it asks of the machine left.
   (holds ./empties/judges.sh [ "listed machines" "\"$1\" -o json </dev/null" ] "machines" (
     realm
     ++ [
@@ -154,6 +179,15 @@ in
       "osprey"
       "--why"
       "emptying a machine"
+    ]
+  ))
+  (holds ./empties/cordons.sh [ "act \"$1\" --on \"$from\" </dev/null" "acts cordon" ] "act" (
+    realm
+    ++ [
+      "act"
+      "cordon"
+      "--on"
+      "kestrel"
     ]
   ))
   # How each receptor stands, and the words slack, repos and
@@ -587,9 +621,9 @@ in
       "/home/someone"
     ]
   ))
-  (holds ../quickshell/Sessions.qml [ "SessionStarts.elsewhere(among || realm," ] "start" (
-    realm ++ [ "start" ]
-  ))
+  (holds ../quickshell/Sessions.qml [
+    "SessionStarts.elsewhere({ realm: among || realm, on },"
+  ] "start" (realm ++ [ "start" ]))
   # A Reopen's read of the holds here, its start through the node and the
   # window that joins what the node began, which Sessions.qml's begunAgain
   # and joinedHere run. What follows the start's `--` isn't asked.

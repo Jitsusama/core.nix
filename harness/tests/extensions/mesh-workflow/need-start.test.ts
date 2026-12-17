@@ -18,6 +18,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Local } from "../../../extensions/mesh-workflow/tools/local.ts";
 import { needRead } from "../../../extensions/mesh-workflow/tools/need.ts";
 import {
+	hasADoorToStartAt,
 	type NeedStartAsked,
 	type NeedStarted,
 	type NeedStarting,
@@ -35,7 +36,11 @@ import {
 	needStartsFile,
 } from "../../../lib/mesh/need-start.ts";
 import type { Presence } from "../../../lib/mesh/presence.ts";
-import { answering } from "../../lib/mesh/support/sprout.ts";
+import { BEFORE_ASKER } from "../../../lib/mesh/sprout.ts";
+import {
+	STARTED as AT_ITS_OWN_NODE,
+	answering,
+} from "../../lib/mesh/support/sprout.ts";
 
 /** The moment every need here is asked at. */
 const AT = Date.UTC(2026, 11, 16, 12, 0, 0);
@@ -72,6 +77,20 @@ const keptLines = (): Record<string, unknown>[] =>
 		.split("\n")
 		.map((line) => JSON.parse(line));
 
+/** A worker's session's environment: its node's door for it, and no own socket. */
+const workersEnv = (): NodeJS.ProcessEnv => ({
+	MYCELIUM_WORKER_SOCKET: "/run/mycelium/work-worker.sock",
+	MYCELIUM_REALM: "work",
+	XDG_RUNTIME_DIR: dir,
+});
+
+/** A session's environment at a node's own socket, which stands. */
+const ownEnv = (): NodeJS.ProcessEnv => {
+	mkdirSync(join(dir, "mycelium"), { recursive: true });
+	writeFileSync(join(dir, "mycelium", "work.sock"), "");
+	return { MYCELIUM_REALM: "work", XDG_RUNTIME_DIR: dir };
+};
+
 /** A start asked for the fonts' need from the reef, of `node`. */
 const startFonts = (node: { run: NeedStarting["run"] }): Promise<NeedStarted> =>
 	startCellFor(fonts(), { dir, cwd: "/work/reef", run: node.run });
@@ -80,7 +99,12 @@ describe("starting a cell for a need", () => {
 	it("asks the node to sprout it as a worker's session does, naming no cell, with the need's words as its seed", async () => {
 		const node = answering({ code: 0, stdout: SPROUTED, stderr: "" });
 
-		const came = await startFonts(node);
+		const came = await startCellFor(fonts(), {
+			dir,
+			cwd: "/work/reef",
+			run: node.run,
+			env: workersEnv(),
+		});
 
 		expect(came).toEqual({
 			went: "started",
@@ -99,6 +123,68 @@ describe("starting a cell for a need", () => {
 			/ ⟦launcher fonts⟧ ⟦Who keeps the launcher's fonts\?⟧$/,
 		);
 	});
+
+	it("names its asker at a node's own socket, so the cell is told a cell asked and never the person", async () => {
+		const node = answering({ code: 0, stdout: AT_ITS_OWN_NODE, stderr: "" });
+
+		const came = await startCellFor(fonts(), {
+			dir,
+			cwd: "/work/reef",
+			run: node.run,
+			env: ownEnv(),
+		});
+
+		expect(came.went, "a cell began").toBe("started");
+		const [asked] = node.asked;
+		expect(asked?.args.slice(0, 5)).toEqual([
+			"sprout",
+			"-o",
+			"json",
+			"--asker=8XK2PQ",
+			"--",
+		]);
+		expect(asked?.args[5]).toMatch(
+			/^A need no live cell holds started this session \(need 8XK2PQ\/mxp1\.abc\), with nobody's word/,
+		);
+	});
+
+	it.each([
+		[
+			"a mycelium from before a sprout named its asker",
+			{
+				code: 64,
+				stdout: "",
+				stderr: "mycelium: unexpected argument '--asker' found\n",
+			},
+		],
+		[
+			"a node from before it",
+			{
+				code: 1,
+				stdout: JSON.stringify({
+					Err: "not a request: unknown field `asker`, expected one of `words`, `folder`",
+				}),
+				stderr: "",
+			},
+		],
+	])(
+		"starts none at %s, and never asks again without the word",
+		async (_, ran) => {
+			const node = answering(ran);
+
+			const came = await startCellFor(fonts(), {
+				dir,
+				cwd: "/work/reef",
+				run: node.run,
+				env: ownEnv(),
+			});
+
+			expect(came).toEqual({ went: "unstarted", reason: BEFORE_ASKER });
+			expect(node.asked, "asked once, with the word").toHaveLength(1);
+			const [, last] = keptLines();
+			expect(last?.unstarted).toMatch(/from before a sprout could say/);
+		},
+	);
 
 	it("writes it down before the node is asked and again as it ends, never the need's words", async () => {
 		const node = answering({ code: 0, stdout: SPROUTED, stderr: "" });
@@ -310,6 +396,13 @@ describe("whether a session's start would be asked at a worker's door", () => {
 		const env = { MYCELIUM_REALM: "work", XDG_RUNTIME_DIR: dir };
 
 		expect(startsAtAWorkersDoor(env), "no worker's door named").toBe(false);
+	});
+
+	it("has a door to start at where either stands, and none where neither does", () => {
+		const none = { MYCELIUM_REALM: "work", XDG_RUNTIME_DIR: dir };
+		expect(hasADoorToStartAt(none), "no socket at all").toBe(false);
+		expect(hasADoorToStartAt(workersEnv()), "a worker's door").toBe(true);
+		expect(hasADoorToStartAt(ownEnv()), "a node's own socket").toBe(true);
 	});
 });
 

@@ -26,6 +26,7 @@ use crate::swarm::{
 };
 
 mod receptor;
+pub use receptor::receptors;
 
 impl Shape {
     /// What the tree heads its networks with.
@@ -803,18 +804,7 @@ pub fn cells(mycelium: &Mycelium, look: &Look, all: bool, standing: &[String]) -
         .collect();
     if !receptors.is_empty() {
         lines.extend([String::new(), look.paint(BOLD, "receptors")]);
-        let width = receptors
-            .iter()
-            .map(|cell| drawn_width(&unmarked(&cell.name)))
-            .max()
-            .unwrap_or_default();
-        for receptor in receptors {
-            lines.push(format!(
-                "  {}{GAP}{}",
-                padded(&unmarked(&receptor.name), width),
-                look.paint(FAINT, &receptor::said(receptor))
-            ));
-        }
+        lines.extend(receptor::rows(&receptors, look));
     }
     lines.push(String::new());
     lines.push(look.paint(

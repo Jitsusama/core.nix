@@ -34,7 +34,11 @@ import {
 	lookOfAsk,
 	toDoOfAsk,
 } from "../../../lib/mesh/asks-kept.ts";
-import { type Look, looksListed } from "../../../lib/mesh/looks/looks.ts";
+import {
+	type Look,
+	looksListed,
+	saidResolution,
+} from "../../../lib/mesh/looks/looks.ts";
 import { type WaitingItem, waitingOff } from "../../../lib/mesh/waiting.ts";
 import {
 	type AskClose,
@@ -91,7 +95,7 @@ export function lookClose(look: Look): AskClose | undefined {
 		how === "cleared by you" ||
 		how.startsWith("reviewed by ")
 		? { settles: true }
-		: { withdraws: how };
+		: { withdraws: saidResolution(how) };
 }
 
 /** What a pass is told of the quests its to-dos wait for. */
@@ -151,7 +155,7 @@ async function closeOf(
 	const ended = read.standing.ended(toDo.quest);
 	if (ended === undefined) return undefined;
 	return {
-		close: ended ? { withdraws: "its quest ended" } : { settles: true },
+		close: ended ? { withdraws: "its hypha ended" } : { settles: true },
 		title: kept.title ?? toDo.id,
 	};
 }

@@ -1,13 +1,15 @@
 #!/usr/bin/env bash
 # Moves the sessions of one machine made for agents onto another, four
 # at a time at the most, by the node's own carry, so the machine left holds none
-# and may be stopped by whatever stops machines. It stops, ends and
-# unmarks no machine itself, and looks at no tree.
+# and may be stopped by whatever stops machines. It stops and ends no
+# machine itself, marks one only as cordoned (cordons.sh), and looks
+# at no tree.
 #
 # Usage: a-machine.sh --from MACHINE --to MACHINE (--only ADDRESS... | --all)
 #          [--dry] [--realm REALM] [--why WORDS] [--within SECONDS]
 #          [--again SECONDS] [--at-once CARRIES] [--arrivals FOLDER]
 #          [--with-waits] [--state FOLDER] [--typed-to FILE]
+#          [--cordons FILE [--calls-off]]
 #
 # It asks `mycelium`, the first of that name on its path, and runs on
 # the machine that made both machines, in the person's login or a unit
@@ -60,7 +62,9 @@
 # never as a row that ends one does. The run's last lines say the
 # machine is not to be released while this run kept a row, and a file
 # with no place for a session's rows, 4,096 in all, asks no session
-# more and ends 69.
+# more and ends 69. As a run starts, a row that stands of a scratch
+# whole or of its archive, of any machine, is ended where its
+# session's arrival says its own pi laid it since (laid-late.sh).
 #
 # A session that says in its presence (`carry`) that it refused the
 # carry asked of it is waited for no longer: it is passed over with
@@ -132,8 +136,9 @@
 # sessions, it ends 64 and asks nothing. Where a machine is not fit it
 # ends 77, where a list of the node's can't be read, or is answered
 # with no list in it, 69, and stopped short for a turn the node
-# keeps, 75. It reads four parts of itself from its own folder
-# (judges.sh, reads-back.sh, ends.sh, carries.sh), and one it can't
+# keeps, 75. It reads seven parts of itself from its own folder
+# (judges.sh, reads-back.sh, ends.sh, carries.sh, a-quest.sh,
+# laid-late.sh and cordons.sh), and one it can't
 # read ends it 69 with nothing asked. Its last lines count the sessions
 # moved, those read back whole by an arrival's file apart from those
 # read back by the list alone, and are said however a run that began
@@ -161,7 +166,9 @@ USAGE
     (--only ADDRESS... | --all) [--dry] [--realm REALM] \
     [--why WORDS] [--within SECONDS] [--again SECONDS] \
     [--at-once CARRIES] [--arrivals FOLDER] [--with-waits] \
-    [--state FOLDER] [--typed-to FILE]
+    [--state FOLDER] [--typed-to FILE] [--cordons FILE]
+  mycelium-empties-a-machine --from MACHINE --cordons FILE \
+    --calls-off
 
 OPTIONS
   --from MACHINE     the machine whose sessions are moved
@@ -194,6 +201,11 @@ OPTIONS
   --typed-to FILE    whom the person typed to in a day: the
                      time it was read, then an address a
                      line; no session's own word is read
+  --cordons FILE     the placing node's file of taints; the
+                     machine left is cordoned first, by its
+                     own act and a line here
+  --calls-off        lift that cordon and ask nothing; with
+                     --from and --cordons alone
 
 EXAMPLES
   mycelium-empties-a-machine --dry --from kestrel \
@@ -210,7 +222,8 @@ EXIT
   69    the node's list of sessions or machines can't be
         read, and what moved before that is said; or a
         part of this program can't be, and nothing is
-        asked; or the file of what stayed is full
+        asked; or the file of what stayed is full; or
+        the machine left can't be cordoned
   75    stopped short: the last time round the node
         still kept the turn of the two machines for a
         carry, or the landing machine was at work on
@@ -223,7 +236,7 @@ EOF
 
 from="" to="" realm="" why="emptying a machine" within=600 again_for=1800 arrivals=""
 at_once=4
-dry=0 all=0 with_waits=0 typed_to=""
+dry=0 all=0 with_waits=0 typed_to="" cordons="" calls_off=0
 state="${XDG_STATE_HOME:-$HOME/.local/state}/mycelium-empties"
 only=()
 wrong() {
@@ -290,6 +303,15 @@ while (($# > 0)); do
 		typed_to=$2
 		shift 2
 		;;
+	--cordons)
+		valued "$1" $#
+		cordons=$2
+		shift 2
+		;;
+	--calls-off)
+		calls_off=1
+		shift
+		;;
 	--all)
 		all=1
 		shift
@@ -311,13 +333,13 @@ while (($# > 0)); do
 		;;
 	esac
 done
-if [[ -z "$from" || -z "$to" ]]; then
+if [[ -z "$from" || (-z "$to" && $calls_off == 0) ]]; then
 	wrong "say two machines, --from and --to"
 fi
 if [[ "$from" == "$to" ]]; then
 	wrong "$from is named as both machines; say another for --to"
 fi
-if ((all == 0 && ${#only[@]} == 0)); then
+if ((all == 0 && ${#only[@]} == 0 && calls_off == 0)); then
 	wrong "say which sessions, --only ADDRESS or --all"
 fi
 if ((all == 1 && ${#only[@]} > 0)); then
@@ -359,7 +381,7 @@ asks=(mycelium)
 if [[ -n "$realm" ]]; then
 	asks+=(--realm "$realm")
 fi
-tab=$'\t' nl=$'\n' to_wants=0
+tab=$'\t' nl=$'\n' to_wants=0 stands=""
 
 # The addresses named, as a list jq reads.
 named=$(printf '%s\n' "${only[@]+"${only[@]}"}" | jq -R . | jq -sc .)
@@ -374,17 +396,23 @@ say() {
 # what it was asked: which machine is fit and which session is asked
 # (judges.sh), how one carry is read back (reads-back.sh), how the
 # run ends (ends.sh), how the carries out at once are looked at
-# (carries.sh) and how a quest's sessions are asked together
-# (a-quest.sh). One that can't be read ends the run at 69
-# with nothing asked.
+# (carries.sh), how a quest's sessions are asked together
+# (a-quest.sh), what is made of a scratch laid late
+# (laid-late.sh) and how the machine left is cordoned (cordons.sh).
+# One that can't be read ends the run at 69 with nothing asked.
 here=$(dirname -- "${BASH_SOURCE[0]}")
-for part in judges reads-back ends carries a-quest; do
+for part in judges reads-back ends carries a-quest laid-late cordons; do
 	if [[ ! -r "$here/$part.sh" ]]; then
 		echo "empties-a-machine: its part $here/$part.sh can't be read;" \
 			"take its folder whole" >&2
 		exit 69
 	fi
 done
+# A run called off lifts the cordon and ends there, naming no landing
+# machine, which the other parts want.
+# shellcheck source=SCRIPTDIR/cordons.sh
+. "$here/cordons.sh"
+((calls_off == 0)) || lifted
 # shellcheck source=SCRIPTDIR/judges.sh
 . "$here/judges.sh"
 # shellcheck source=SCRIPTDIR/reads-back.sh
@@ -395,45 +423,8 @@ done
 . "$here/carries.sh"
 # shellcheck source=SCRIPTDIR/a-quest.sh
 . "$here/a-quest.sh"
-
-# What the landing machine says now (judges.sh): why it takes no
-# arrival, or `unlisted` (`taken`); whether a carry onto it lays again
-# what a session has standing to the person (`to_wants`); and how busy
-# it is, where that bars a landing for now (`busy`).
-lands_now() {
-	local said
-	said=$(unfit)
-	taken=${said%%"$nl"*} to_wants=0 busy=""
-	if [[ "$said" == *"${nl}wants${nl}"* ]]; then
-		to_wants=1
-	fi
-	if [[ "$said" == *"$nl"* && "$said" != *"${nl}calm" ]]; then
-		busy=${said##*"$nl"}
-	fi
-}
-# How the landing machine stands for one more landing (`stands`):
-# `fit`, `unlisted`, `unfit` or `busy`. Busy while carries of this run
-# are out, their arrivals may be the work it is at: one is waited in,
-# said each time, and the machine read again.
-landing() {
-	while :; do
-		lands_now 2>/dev/null
-		if [[ "$taken" == unlisted ]]; then
-			stands=unlisted
-		elif [[ -n "$taken" ]]; then
-			stands=unfit
-		elif [[ -z "$busy" ]]; then
-			stands=fit
-		elif ((${#out[@]} == 0 || stopped == 1)); then
-			stands=busy
-		else
-			say "asks $1 once a carry of this run came in: $to is $busy"
-			waits_one
-			continue
-		fi
-		return
-	done
-}
+# shellcheck source=SCRIPTDIR/laid-late.sh
+. "$here/laid-late.sh"
 
 if ((dry == 1)); then
 	say "empties $from onto $to, dry: nothing is asked"
@@ -462,12 +453,17 @@ if [[ -n "$taken" ]]; then
 	say "nothing is moved: $to takes no arrival now: $taken"
 	exit 77
 fi
+# Nothing is started or landed on a machine being emptied (cordons.sh).
+cordoned
 
 list=$(listed sessions)
 if [[ -z "$list" ]]; then
 	unlisted=1
 	closes
 fi
+# A scratch a session's pi laid since a run kept it bars no machine
+# more, whichever was left (laid-late.sh).
+ends_late "$kept_most" <<<"$list"
 list=$(judged <<<"$list")
 if [[ -z "$list" ]]; then
 	say "no session stands on $from by the list"

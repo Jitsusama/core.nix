@@ -21,7 +21,10 @@ static OUT: in_time::Reads<Option<WorkDisk>> = in_time::Reads::none();
 
 /// How long a machine's own measure waits for a read of its work
 /// disk ([`Sources::here`]): a second, where a disk that answers
-/// does so in far less.
+/// does so in far less. Its reading of the link its sessions'
+/// harness stands at is waited for as long, so this second is that
+/// one's too; a node's look at that link as it starts has a second
+/// of its own (`WITHIN` in `built_from/at_start.rs`).
 pub(super) const WITHIN: Duration = Duration::from_secs(1);
 
 /// The disk of the data home a machine's node looks in for a queue's

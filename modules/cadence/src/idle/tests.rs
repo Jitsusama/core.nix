@@ -3,12 +3,16 @@
 //! is a case of its own, replayed from the session it misled.
 
 use super::told::HEARD_FOR;
-use super::words::{UNLED_ASKS, UNLED_HEARS, read_by};
+use super::words::{UNLED_HEARS, asks, read_by};
 use super::*;
 
+mod asker;
+mod bounds;
 mod gone;
+mod hand;
 mod since;
 mod torn;
+mod waits;
 
 const NOW: i64 = 100_000;
 
@@ -97,6 +101,10 @@ fn quiet(idle: i64) -> Quiet {
         spared: false,
         handed: None,
         starts: None,
+        waits: None,
+        driven: None,
+        spoke: None,
+        asker: None,
     }
 }
 
@@ -153,20 +161,22 @@ fn a_session_naming_no_step_on_its_quest_is_woken_to_it() {
     assert!(
         tells[0].text.contains(
             "naming no next step: its last turn ended at t98860. Take up its next piece now, \
-             and focus a plan whose next item says it, so it can be woken to it. If it waits \
-             on someone, ask them with a question"
+             and focus a plan whose next item says it, so it can be woken to it; or, if nothing \
+             is its to do, say so in its answer and stop with nothing left running. No act of a \
+             session's own parks it: the harness parks one left so, where its machine's park \
+             switch is on. If it waits on someone, ask them with a question"
         ),
-        "one an orchestrator leads isn't told to take its work up, or how to be woken to a \
-         step: {}",
+        "one an orchestrator leads isn't told to take its work up, how to be woken to a \
+         step, or what to do with nothing to take up: {}",
         tells[0].text
     );
     assert!(
         tells[0].text.contains(&format!(
-            "If it waits on someone, ask them with a question, or run `quest park` with a \
-             note saying on whom or on what, which rests the quest for every session on it; \
-             if its work is done, `quest conclude` it, or `quest park` with a note if closing \
-             it is another's; if its work moved to another session, `quest session-detach` \
-             this one. {}",
+            "If it waits on someone, ask them with a question, or run `hypha starve` with \
+             `priority: sclerotial` and a note saying on whom or on what, which rests the hypha \
+             for every session on it; if its work is done, `hypha autolyse` it, or rest it so with \
+             a note if closing it is another's; if its work moved to another session, `hypha \
+             session-detach` this one. {}",
             read_by(true)
         )),
         "it isn't told the acts cadence reads, so it parks in words alone: {}",
@@ -188,7 +198,7 @@ fn a_session_naming_no_step_on_its_quest_is_woken_to_it() {
     assert!(
         tells[0]
             .text
-            .contains("asked at t100060 to take up its quest"),
+            .contains("asked at t100060 to take up its hypha"),
         "{}",
         tells[0].text
     );
@@ -234,7 +244,7 @@ fn one_woken_to_its_quest_is_asked_again_only_after_two_hours() {
     assert_eq!(
         due(&[stepless(NOW - WAKE_AFTER)], &mut told, NOW, clock).len(),
         1,
-        "woken to its quest"
+        "woken to its hypha"
     );
     // It answers, naming a step, and is woken to that step.
     let stepped = Quiet {
@@ -251,7 +261,7 @@ fn one_woken_to_its_quest_is_asked_again_only_after_two_hours() {
     assert_eq!(
         due(&[stepless(again)], &mut told, again + WAKE_AFTER, clock),
         Vec::<Tell>::new(),
-        "going back and forth between a step and none woke it to its quest again"
+        "going back and forth between a step and none woke it to its hypha again"
     );
     let tells = due(&[stepless(again)], &mut told, NOW + IDLE_FOR, clock);
     assert_eq!(tells.len(), 1, "two hours on, it is asked again: {tells:?}");
@@ -425,7 +435,7 @@ fn an_orchestrator_or_one_no_line_reaches_is_not_asked_as_one_no_one_leads() {
             s.orchestrated_by = Some("8c7d8c31".into());
         }),
         ("an orchestrator naming none", |s| s.orchestrates = true),
-        ("one whose quest routes or rests", |s| s.alone = true),
+        ("one whose hypha routes or rests", |s| s.alone = true),
         ("one not listening", |s| s.listening = false),
         ("one whose pi doesn't run", |s| s.running = false),
     ];
@@ -436,7 +446,7 @@ fn an_orchestrator_or_one_no_line_reaches_is_not_asked_as_one_no_one_leads() {
 }
 
 #[test]
-fn one_no_orchestrator_leads_is_asked_what_it_waits_on_and_promised_no_line() {
+fn one_no_orchestrator_leads_is_asked_to_step_or_stop_and_promised_no_line() {
     let stepped = Quiet {
         next: Some("Merge #12".into()),
         ..unled(NOW - UNLED_AFTER)
@@ -445,23 +455,24 @@ fn one_no_orchestrator_leads_is_asked_what_it_waits_on_and_promised_no_line() {
     assert_eq!(tells.len(), 1, "{tells:?}");
     assert_eq!(
         tells[0].text,
-        "8C7D8C31: this session has sat idle 24 h 00 min with a next step of its own, \
-         \"Merge #12\": its last turn ended at t13600. No orchestrator is named for this \
-         session, so cadence asks it itself, a day idle: what does its work wait on? If on \
-         nothing, take it up; if on the person who drives this session, say so and leave \
-         it to them: cadence asks again a week on. If it waits on someone else, ask them \
-         with a question, or run `quest park` \
-         with a note saying on whom, which rests the quest for every session on it; if it \
-         waits on work it runs in the background, say when it ends and leave the quest \
-         moving; if it is another's, hand it to them by name. Cadence rests a session by \
-         its quest's priority or by the session's own park, which the harness makes once it \
-         is idle. A question it asked holds its wake while unanswered, and one its session \
-         listing marks detached, or whose quest a live session on another machine carries \
-         on a sidequest beneath it, is spared a wake. An answer's words change none of \
-         these, so a park said only in words rests nothing. Answer this with re, saying \
-         which. Send it to CGFUHT, cadence's keeper, with re set: cadence reads it by its \
-         re, whoever it goes to. No one else hears of this session idle: what it does with \
-         this is all that moves it."
+        "8C7D8C31: this session has sat idle 24 h 00 min with a next step of its own, \"Merge \
+         #12\": its last turn ended at t13600. No orchestrator is named for this session, so \
+         cadence asks it itself, a day idle: take its next step now; or, if nothing is its to do, \
+         say so in its answer and stop with nothing left running. No act of a session's own \
+         parks it: the harness parks one left so, where its machine's park switch is on. If it \
+         waits on the person who drives this session, say so and leave it to them: cadence asks \
+         again a week on. If it waits on someone else, ask them with a question, or run `hypha \
+         starve` with `priority: sclerotial` and a note saying on whom, which rests the hypha for \
+         every session on it; if it waits on work it runs in the background, say when it ends and \
+         leave the hypha moving; if it is another's, hand it to them by name. Cadence rests a \
+         session by its hypha's growth or by the session's own park, which the harness makes once \
+         it is idle. A question it asked holds its wake while unanswered, a wait it names on its \
+         strip holds it two hours from that line, and one its session listing marks detached, or \
+         whose hypha a live session on another machine carries on an anastomosis beneath it, is \
+         spared a wake. An answer's words change none of these, so a \
+         park said only in words rests nothing. Answer this with re, saying which. Send it to \
+         CGFUHT, cadence's keeper, with re set: cadence reads it by its re, whoever it goes to. No \
+         one else hears of this session idle: what it does with this is all that moves it."
     );
     let stepless = Quiet {
         stepless: true,
@@ -472,15 +483,20 @@ fn one_no_orchestrator_leads_is_asked_what_it_waits_on_and_promised_no_line() {
     let text = &tells[0].text;
     assert!(
         text.contains(&format!(
-            "naming no next step: its last turn ended at t13600. {UNLED_ASKS} Where it has \
-             a next piece, focus a plan whose next item says it, so it can be woken to it. \
-             If it waits on someone else, ask them"
+            "naming no next step: its last turn ended at t13600. {} If it waits on someone \
+             else, ask them",
+            asks(false, true, true)
         )) && text.ends_with(UNLED_HEARS),
-        "naming no step, it wasn't asked what its work waits on: {text}"
+        "naming no step, it wasn't asked to take up its next piece or stop: {text}"
     );
     assert!(
-        !text.contains("Take up its next piece now") && !text.contains("its orchestrator"),
-        "it was told to take its work up, or of an orchestrator it hasn't: {text}"
+        text.contains(
+            "cadence asks it itself, a day idle: take up its next piece now, and focus a plan \
+             whose next item says it, so it can be woken to it; or, if nothing is its to do, say \
+             so in its answer and stop with nothing left running."
+        ) && !text.contains("its orchestrator"),
+        "its two ends aren't the ones kept for it, or it was told of an orchestrator it \
+         hasn't: {text}"
     );
 }
 
@@ -516,7 +532,7 @@ fn a_cell_of_a_quest_that_routes_is_never_woken_or_told_of() {
         routes(&readme("hears: \"addressed\"\n")),
         "the mark quoted unread"
     );
-    assert!(!routes(&readme("")), "a quest with no mark read as routing");
+    assert!(!routes(&readme("")), "a hypha with no mark read as routing");
     assert!(
         !routes("# Q\n\nhears: addressed\n"),
         "a body's line read as its frontmatter"
@@ -960,20 +976,23 @@ fn one_with_a_next_step_is_woken_itself_at_twenty_minutes_once() {
     assert_eq!(tells[0].to, "8C7D8C31", "sent to the session itself");
     assert_eq!(
         tells[0].text,
-        "8C7D8C31: this session has sat idle 0 h 20 min with a next step of its own, \
-         \"Merge #12 once its gate passes\": its last turn ended at t98800. Take it up now. \
-         If it waits on someone, ask them with a question, or run `quest park` with a note \
-         saying on whom, which rests the quest for every session on it; if it waits on work \
-         it runs in the background, say when it ends and leave the quest moving; if it is \
-         another's, hand it to them by name. Cadence rests a session by its quest's priority \
-         or by the session's own park, which the harness makes once it is idle. A question it \
-         asked holds its wake while unanswered, and one its session listing marks detached, \
-         or whose quest a live session on another machine carries on a sidequest beneath \
-         it, is spared a wake, though its orchestrator still hears of each at two hours. An \
-         answer's words change none of these, so a park said only in words rests nothing. \
-         Answer this with re, saying which. Send it to CGFUHT, \
-         cadence's keeper, with re set: cadence reads it by its re, whoever it goes to. VP50PC \
-         hears of it at two hours idle."
+        "8C7D8C31: this session has sat idle 0 h 20 min with a next step of its own, \"Merge #12 \
+         once its gate passes\": its last turn ended at t98800. Take it up now; or, if nothing is \
+         its to do, say so in its answer and stop with nothing left running. No act of a \
+         session's own parks it: the harness parks one left so, where its machine's park switch \
+         is on. If it waits on \
+         someone, ask them with a question, or run `hypha starve` with `priority: sclerotial` and \
+         a note saying on whom, which rests the hypha for every session on it; if it waits on work \
+         it runs in the background, say when it ends and leave the hypha moving; if it is \
+         another's, hand it to them by name. Cadence rests a session by its hypha's growth or by \
+         the session's own park, which the harness makes once it is idle. A question it asked \
+         holds its wake while unanswered, a wait it names on its strip holds it two hours from \
+         that line, and one its session listing marks detached, or whose \
+         hypha a live session on another machine carries on an anastomosis beneath it, is spared a \
+         wake, though its orchestrator still hears of each at two hours. An answer's words change \
+         none of these, so a park said only in words rests nothing. Answer this with re, saying \
+         which. Send it to CGFUHT, cadence's keeper, with re set: cadence reads it by its re, \
+         whoever it goes to. VP50PC hears of it at two hours idle."
     );
     assert!(
         due(&[with_next(WAKE_AFTER)], &mut told, NOW + 600, clock).is_empty(),
@@ -1127,7 +1146,7 @@ fn one_naming_no_step_is_heard_of_once_though_woken_to_its_quest_again() {
     assert_eq!(
         due(&[stepless(first)], &mut told, NOW, clock).len(),
         1,
-        "woken to its quest"
+        "woken to its hypha"
     );
     let tells = due(&[stepless(first)], &mut told, first + IDLE_FOR, clock);
     assert!(
@@ -1139,7 +1158,7 @@ fn one_naming_no_step_is_heard_of_once_though_woken_to_its_quest_again() {
     let tells = due(&[stepless(again)], &mut told, again + WAKE_AFTER, clock);
     assert!(
         tells.len() == 1 && tells[0].wakes,
-        "not woken to its quest in its new spell: {tells:?}"
+        "not woken to its hypha in its new spell: {tells:?}"
     );
     assert!(
         tells[0].text.ends_with(
@@ -1425,10 +1444,10 @@ fn what_was_heard_is_forgotten_by_its_own_session_and_quest_alone() {
     assert_eq!(
         told_to_orchestrator(&tells).len(),
         1,
-        "idle on another quest, it reached nobody: {tells:?}"
+        "idle on another hypha, it reached nobody: {tells:?}"
     );
     assert!(
-        forgotten(&told, "it is on another quest"),
+        forgotten(&told, "it is on another hypha"),
         "the journal isn't told it was seen on another quest: {:?}",
         told.notes
     );
@@ -1771,7 +1790,7 @@ fn a_step_waiting_on_joel_or_on_an_answer_is_none_to_wake_to() {
     let q = Quiet::from(&asked, None, Some("b"), AT_REST, |_| true).expect("one");
     assert!(
         !q.stepless,
-        "one waiting on an answer isn't woken to its quest"
+        "one waiting on an answer isn't woken to its hypha"
     );
 }
 
@@ -1783,12 +1802,12 @@ fn one_naming_no_step_is_stepless_only_on_a_quest() {
     let q = Quiet::from(&none, None, Some("b"), AT_REST, |_| true).expect("one");
     assert!(
         q.stepless && q.next.is_none(),
-        "on a quest, naming no step: {q:?}"
+        "on a hypha, naming no step: {q:?}"
     );
     for quest in [None, Some(String::new())] {
         none.quest = quest;
         let q = Quiet::from(&none, None, Some("b"), AT_REST, |_| true).expect("one");
-        assert!(!q.stepless, "with no quest there's nothing to wake it to");
+        assert!(!q.stepless, "with no hypha there's nothing to wake it to");
     }
     let mut joel = presence(Some("1970-01-12T13:46:40Z"), 900_000_000);
     joel.quest = Some("QEST-1".into());
@@ -1847,7 +1866,7 @@ fn an_orchestrator_idle_a_day_is_left_and_the_same_session_hearing_no_group_is_a
     let quests = asked(&p);
     assert!(
         quests.is_empty(),
-        "one hearing its quest's orchestration was asked: {quests:?}"
+        "one hearing its hypha's orchestration was asked: {quests:?}"
     );
     // The same presence may be a helper on CGFUHT's quest: where a
     // session of that name still runs it is that one's, woken at twenty
@@ -1857,7 +1876,7 @@ fn an_orchestrator_idle_a_day_is_left_and_the_same_session_hearing_no_group_is_a
     let helper = q.clone().helping(p.helps());
     assert!(
         !helper.orchestrates && helper.orchestrated_by.as_deref() == Some("CGFUHT"),
-        "a helper on its lead's quest, the lead running, still read as an orchestrator"
+        "a helper on its lead's hypha, the lead running, still read as an orchestrator"
     );
     let woken = due(&[helper], &mut Told::default(), NOW, clock);
     assert!(
@@ -1872,7 +1891,7 @@ fn an_orchestrator_idle_a_day_is_left_and_the_same_session_hearing_no_group_is_a
     assert_eq!(
         q.clone().helping(None),
         q,
-        "with no session of its quest's name running, a successor stopped being one"
+        "with no session of its hypha's name running, a successor stopped being one"
     );
     // It helps no one where it goes by the quest's name itself, hears a
     // group of its own address, or is another orchestrator's already.
@@ -1896,14 +1915,14 @@ fn an_orchestrator_idle_a_day_is_left_and_the_same_session_hearing_no_group_is_a
     assert_eq!(
         named.clone().helping(Some("CGFUHT".into())),
         named,
-        "one naming its orchestrator was handed to its quest's cell"
+        "one naming its orchestrator was handed to its hypha's cell"
     );
     // A quest naming nothing gives it an empty name of its own, which a
     // group naming no one would match were the empty name not refused.
     p.quest = Some(String::new());
     p.groups = vec!["#orchestration/".into()];
     assert_eq!(asked(&p).len(), 1, "a group naming no one made it one");
-    assert_eq!(p.helps(), None, "a quest naming nothing named a lead");
+    assert_eq!(p.helps(), None, "a hypha naming nothing named a lead");
 }
 
 /// An orchestrator another leads is still that one's: `orchestrates` is

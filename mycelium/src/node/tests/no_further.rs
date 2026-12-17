@@ -15,19 +15,20 @@ use crate::wire::{Draft, Reply, Request, Response};
 
 /// The process that asks, which the kernel puts in no hold unless a
 /// case keeps one whose program it is.
-const ASKER: i32 = 7001;
+pub(super) const ASKER: i32 = 7001;
 
 /// What skiff answers a line as WREN01, a name only wren's session
 /// holds, that names no session standing on skiff.
 const HELD_ELSEWHERE: &str = "skiff carries no line as WREN01 past itself: only a session on \
     another machine answers to that name, and the line names no session here, so it would \
-    reach nobody; say it where that session is";
+    reach nobody; say it with --program NAME";
 
 /// What skiff answers a line as GHOST1, a name no session holds,
-/// that names no session standing on skiff.
+/// that names no session standing on skiff: the longer of the two,
+/// so it says less than the other of what follows.
 const HELD_NOWHERE: &str = "skiff carries no line as GHOST1 past itself: no session holds that \
     name, which a worker's line needs to be taken elsewhere, and the line names no session \
-    here, so it would reach nobody; say it from a session";
+    here; say it with --program NAME";
 
 /// A presence of `session`, answering to `address` and listing
 /// `groups` as its own.
@@ -39,7 +40,7 @@ fn answers_to(session: &str, address: &str, groups: &[&str]) -> Value {
 
 /// Skiff's node over `dir`, which declares a worker: OAR001 stands on
 /// skiff, in a quest's group, and WREN01 on wren alone.
-fn worker(dir: &Path, store: &Memory) -> Shared<Memory> {
+pub(super) fn worker(dir: &Path, store: &Memory) -> Shared<Memory> {
     let oar = answers_to("s-oar", "OAR001", &["#quest/rowing"]);
     store.start_here("s-oar", oar, true);
     store.start_elsewhere("s-wren", "wren", answers_to("s-wren", "WREN01", &[]));
@@ -55,7 +56,7 @@ fn worker(dir: &Path, store: &Memory) -> Shared<Memory> {
 /// to each of `to`.
 fn sends(skiff: &Shared<Memory>, from: &str, to: &[&str]) -> Reply {
     let groups = to.iter().map(|said| Group::said(said).expect("a group"));
-    skiff.answer(Request::Send(Draft {
+    let draft = Draft {
         from: from.to_owned(),
         groups: groups.collect(),
         intent: None,
@@ -63,7 +64,8 @@ fn sends(skiff: &Shared<Memory>, from: &str, to: &[&str]) -> Reply {
         re: None,
         realm: None,
         proposes: false,
-    }))
+    };
+    skiff.answer(Request::Send(draft.into()))
 }
 
 /// What `skiff` refuses a line as `from` in, where it refuses it:

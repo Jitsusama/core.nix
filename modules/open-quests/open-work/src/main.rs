@@ -64,12 +64,12 @@ fn help() -> Help {
                 .example("open-work show --json", "the same, the count as numbers"),
         ))
         .subcommand(unread(
-            Help::new("list", "the same, then each quest and what it leaves open")
+            Help::new("list", "the same, then each hypha and what it leaves open")
                 .example("open-work list", "the whole record, set to the terminal")
                 .example("open-work list | grep -i demo", "its lines as written"),
         ))
         .example("open-work show", "how much is open, and where it sits")
-        .example("open-work list", "each quest and what it leaves open"),
+        .example("open-work list", "each hypha and what it leaves open"),
     )
 }
 

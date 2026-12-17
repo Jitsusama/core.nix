@@ -15,6 +15,7 @@ use std::fmt::Write as _;
 
 use super::super::holding::Holding;
 use super::judge::MACHINE_MOST;
+use super::works::Found;
 use super::{Closed, address};
 use crate::forage;
 use crate::node::ended::lost::plain_id;
@@ -112,11 +113,14 @@ impl SessionStood<'_> {
     /// What a cell is told of it as it is judged not presenting,
     /// `hang` living sessions hanging on it and `own` the cells told
     /// that its own connection answered to: who and where it is, its
-    /// hold and how long that has run a program with no session, how
+    /// hold and how long that has run a program with no session,
+    /// whether that program has used no processor or works still
+    /// where the judge read it ([`super::works`]), how
     /// many hang on it, that an orchestrator among the cells told is
     /// one it named itself, and a way to see what it waits at, in
-    /// [`MOST`] characters at the most. Where that is too few, how
-    /// many hang on it goes, which its record says too, and then its
+    /// [`MOST`] characters at the most. Where that is too few, of
+    /// a notice that says what its program uses «a program» goes
+    /// first; then how many hang on it goes, which its record says too, and then its
     /// machine's name is cut; the way, the word of an orchestrator
     /// and the word of its own names stay, two of those names at the
     /// most and how many more: a reader at one may be that session
@@ -129,6 +133,15 @@ impl SessionStood<'_> {
         let held = stood::repeated(self.held);
         let id = held.map_or_else(String::new, |held| format!(" {held}"));
         let ran = self.closed.seconds();
+        let found = self.closed.found();
+        let mut runs = match found {
+            Some(Found::Working) => format!("is still working after {ran} s"),
+            _ => format!("has run a program {ran} s"),
+        };
+        let still = match found {
+            Some(Found::Still(still)) => format!(", the last {still} s using no processor"),
+            _ => String::new(),
+        };
         let lead = (self.last)
             .and_then(|last| last.orchestrated_by.as_deref())
             .and_then(address)
@@ -160,14 +173,17 @@ impl SessionStood<'_> {
             .collect();
         loop {
             let text = format!(
-                "{who} on {machine} is not presenting: its hold{id} has run a program {ran} \
-                 s with no session.{hangs}{named}{own}{way}"
+                "{who} on {machine} is not presenting: its hold{id} {runs} with no \
+                 session{still}.{hangs}{named}{own}{way}"
             );
             let over = text.chars().count().saturating_sub(MOST);
             if over == 0 || machine.is_empty() {
                 return text;
             }
-            if hangs.is_empty() {
+            // What the program uses is said before what it is.
+            if !still.is_empty() && runs.contains(" a program") {
+                runs = format!("has run {ran} s");
+            } else if hangs.is_empty() {
                 let kept = machine.chars().count().saturating_sub(over);
                 machine = machine.chars().take(kept).collect();
             } else {

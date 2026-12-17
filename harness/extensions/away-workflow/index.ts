@@ -36,8 +36,8 @@
  * What needs the absent person reaches them through a desktop
  * notification (`reach.ts`): the first call held in an absence, and a
  * run that rests `Blocked:`. A run that rests `Waiting:`, on a peer, a
- * job or a time, reaches nobody and takes back a `Blocked:` before it,
- * since it says nothing needs them. The session carries on with the
+ * job, a merge or a machine, reaches nobody and takes back a
+ * `Blocked:` before it, since it says nothing needs them. The session carries on with the
  * rest. A notice is taken back once it no longer applies (`notices.ts`).
  *
  * A person who never said they were leaving is covered too
@@ -106,6 +106,7 @@ import {
 	writeKept,
 } from "../../lib/internal/session/kept-wants.ts";
 import { sessionLeft } from "../../lib/internal/session/left.ts";
+import { noPersonHere } from "../../lib/internal/session/no-person.ts";
 import { sayPersonWord } from "../../lib/internal/session/person-word.ts";
 import { ROLLOVER_CARRY } from "../../lib/internal/session/rollover.ts";
 import {
@@ -133,22 +134,31 @@ import {
 	type TakenBack,
 	takeBackOnNothingLeft,
 } from "./carry-on.ts";
+import { FOLDED_ENTRY } from "./folded.ts";
+import { takeUpAtStart } from "./forgotten-ask.ts";
 import { hearFromAway } from "./from-away.ts";
 import {
 	HELD_BACK_ENTRY,
 	HELD_LOOK_MS,
 	type HeldBack,
-	heldBackIn,
 	movedOn,
 	moveWaits,
+	sendOnHeldBack,
 } from "./held-back.ts";
-import { hereWants } from "./here.ts";
+import {
+	absenceEnded,
+	askJudge,
+	hereWants,
+	judgeAbsent,
+	judgeEarlier,
+} from "./here.ts";
 import { afterJobWait, freshJobWait } from "./job-wait.ts";
 import {
 	afterRun,
-	combine,
 	freshMemory,
+	NOTHING_RUN,
 	type RunSummary,
+	restsQuiet,
 	settledAborted,
 	summarize,
 } from "./keep-going.ts";
@@ -179,7 +189,7 @@ import {
 	VOID_UNTOLD,
 	voidUnread,
 } from "./messages.ts";
-import { learnsNoPerson } from "./no-person.ts";
+import { askedOfNobody, learnsNoPerson } from "./no-person.ts";
 import {
 	EVERY_NOTICE,
 	type NoticeKind,
@@ -201,9 +211,10 @@ import {
 	SETTLE_FIRST_ENTRY,
 } from "./settle-first.ts";
 import { takeBackAsked, takeBackSubject } from "./take-back.ts";
-import { tellOfAway } from "./told.ts";
+import { sayWithTurn, tellOfAway } from "./told.ts";
 import { AWAY_COMMAND_DESCRIPTION, AWAY_TOOL } from "./tool-words.ts";
 import { wakersOf } from "./wakers.ts";
+import { tellWritten } from "./written-to.ts";
 
 /**
  * How long an ending session waits on the desktop to take its notices
@@ -219,10 +230,6 @@ const HINT_MESSAGE = "away-hint";
 const STOPPED_MESSAGE = "away-stopped";
 /** The starts that open a session on its log, as a move's does. */
 const OPENINGS: ReadonlySet<string> = new Set(["startup", "resume"]);
-/** A send-back a move held back, sent on where the session opened next. */
-const SENT_ON_MESSAGE = "away-sent-on";
-
-const NOTHING_RUN: RunSummary = { lastText: "", toolCalls: 0, aborted: false };
 
 export default function awayWorkflow(pi: ExtensionAPI) {
 	learnsNoPerson(pi);
@@ -259,6 +266,10 @@ export default function awayWorkflow(pi: ExtensionAPI) {
 		// Said in the log, so a launcher that stayed quiet for an ask
 		// can be explained afterwards.
 		askedAgain: (again) => pi.appendEntry(ASKED_AGAIN_ENTRY, again),
+		// Said with their line, in the turn that answers it (written-to.ts).
+		written: (ask) => tellWritten(pi, latest, ask),
+		// A question kept under a look, or said beside some (folded.ts).
+		folded: (fold) => pi.appendEntry(FOLDED_ENTRY, fold),
 	});
 	// A roll's fresh log has another name, so what stands goes in its
 	// record for the session that starts on it (kept-wants.ts).
@@ -268,6 +279,8 @@ export default function awayWorkflow(pi: ExtensionAPI) {
 		if (standing.length > 0) data.carried[WANTS_CARRY] = standing;
 	});
 	const here = hereWants(wanting);
+	// What judging an ask a reply ended on says: in the log, and unasked.
+	const asks = askJudge(pi, STOPPED_MESSAGE);
 	// What a `Needs you: nothing` line took back, said in the log.
 	const tookBack = (taken: TakenBack | undefined) => {
 		if (taken !== undefined) pi.appendEntry(TAKEN_BACK_ENTRY, taken);
@@ -355,24 +368,10 @@ export default function awayWorkflow(pi: ExtensionAPI) {
 				"held",
 				heldNotice(where(), now.since, now.held.length, reached),
 			);
-		}
+		} else if (latest)
+			// An ask the absence kept is judged as one made with them here.
+			run = absenceEnded(latest, restsQuiet(memory), run, askBefore, asks);
 	});
-
-	/**
-	 * Say something to the model with the person's next message, or
-	 * alongside the run under way when there is one, so it is read now
-	 * rather than a turn late.
-	 */
-	const sayWithTurn = (
-		ctx: ExtensionContext,
-		customType: string,
-		content: string,
-	) => {
-		pi.sendMessage(
-			{ customType, content, display: true },
-			{ deliverAs: ctx.isIdle() ? "nextTurn" : "steer" },
-		);
-	};
 
 	/** The person is here: end the absence and say what waited, and how. */
 	const endAway = (ctx: ExtensionContext, how: ReturnHow = "everywhere") => {
@@ -382,7 +381,7 @@ export default function awayWorkflow(pi: ExtensionAPI) {
 		const back = comeBack();
 		if (!back) return;
 		const text = returnMessage(back, how);
-		if (text) sayWithTurn(ctx, RETURN_MESSAGE, text);
+		if (text) sayWithTurn(pi, ctx, RETURN_MESSAGE, text);
 	};
 
 	const {
@@ -489,6 +488,7 @@ export default function awayWorkflow(pi: ExtensionAPI) {
 			},
 			memory,
 		);
+		if (latest) judgeAbsent(here, latest, verdict, asks);
 		if (wakers?.length === 0) {
 			const unwoken: Unwoken = {
 				line: lastLine(finished.lastText) ?? "",
@@ -518,10 +518,7 @@ export default function awayWorkflow(pi: ExtensionAPI) {
 		}
 		if (verdict.kind === "stop") {
 			reach("resting", stopNotice(where(), since, verdict.note, reached));
-			pi.sendMessage(
-				{ customType: STOPPED_MESSAGE, content: verdict.note, display: true },
-				{ triggerTurn: false },
-			);
+			asks.tell(verdict.note);
 			return;
 		}
 		if (verdict.kind !== "nudge") return;
@@ -542,28 +539,6 @@ export default function awayWorkflow(pi: ExtensionAPI) {
 			if (pendingNudge === job) pendingNudge = undefined;
 		});
 		job.finish({ summary: text });
-	};
-
-	/**
-	 * A session opening on a log whose last word is a send-back held back
-	 * for a move, while the person is still away: send it on now. Said as
-	 * a message rather than through a job, since the job host may not be
-	 * up yet as the session starts.
-	 */
-	const sendOnHeldBack = (ctx: ExtensionContext) => {
-		if (!isAway()) return;
-		let text: string | undefined;
-		try {
-			text = heldBackIn(ctx.sessionManager.getBranch());
-		} catch {
-			// No history to read: nothing was held back in it.
-			return;
-		}
-		if (text === undefined) return;
-		pi.sendMessage(
-			{ customType: SENT_ON_MESSAGE, content: text, display: true },
-			{ triggerTurn: true },
-		);
 	};
 
 	const stopHeldLook = () => {
@@ -683,28 +658,39 @@ export default function awayWorkflow(pi: ExtensionAPI) {
 	 * person yet, to settle what is its own first (settle-first.ts), and
 	 * answer whether it was. Only where somebody reads the session, and
 	 * never while a move waits for it. `PI_SETTLE_FIRST=off` turns it
-	 * off.
+	 * off. A session started with no person is sent back the same way
+	 * and never with those words, which promise its ask a reader: with
+	 * its line and that no person is here (no-person.ts), whatever the
+	 * variable says. `earlier` says a reply before the last asked it.
 	 */
-	const settlesFirst = (ctx: ExtensionContext, finished: RunSummary) => {
+	const settlesFirst = (
+		ctx: ExtensionContext,
+		finished: Pick<RunSummary, "lastText">,
+		earlier = false,
+	) => {
+		const nobody = noPersonHere();
 		const off =
 			(!ctx.hasUI && !hosted()) ||
-			sessionEnv(ctx).get("PI_SETTLE_FIRST") === "off" ||
+			(!nobody && sessionEnv(ctx).get("PI_SETTLE_FIRST") === "off") ||
 			moveWaits(ctx.sessionManager.getSessionId());
 		if (off) {
 			Object.assign(settleFirst, freshSettleFirst());
 			return false;
 		}
 		const asked = here.asksAnew(finished.lastText);
-		const text = beforeAsking(asked, settleFirst);
+		const words = nobody ? askedOfNobody : undefined;
+		const text = beforeAsking(asked, settleFirst, words, earlier);
 		if (text === undefined) return false;
-		const job = startJob("settle-first", "settle what is yours before asking");
+		const job = nobody
+			? startJob("no-person", "decide or end where no person is asked")
+			: startJob("settle-first", "settle what is yours before asking");
 		if (!job) {
 			Object.assign(settleFirst, freshSettleFirst());
 			return false;
 		}
 		// Said in the log, so the count of asks reads it as one that did
-		// not reach them.
-		pi.appendEntry(SETTLE_FIRST_ENTRY, { asked });
+		// not reach them; an ask with no person to reach is none of those.
+		if (!nobody) pi.appendEntry(SETTLE_FIRST_ENTRY, { asked });
 		pendingSettleFirst = job;
 		job.onDelivered(() => {
 			if (pendingSettleFirst === job) pendingSettleFirst = undefined;
@@ -712,6 +698,18 @@ export default function awayWorkflow(pi: ExtensionAPI) {
 		job.finish({ summary: text });
 		return true;
 	};
+
+	/**
+	 * Judge what earlier replies of the settling ended on before its
+	 * last is (here.ts): an ask is weighed as a first ask is, unless a
+	 * stopped run takes no send-back. Answers whether it was sent back.
+	 */
+	const askBefore = (ctx: ExtensionContext, ran: RunSummary, weigh = true) =>
+		(ctx.hasUI || hosted()) &&
+		judgeEarlier(here, ctx, ran, {
+			...asks,
+			sendBack: (ask) => weigh && !ran.aborted && settlesFirst(ctx, ask, true),
+		});
 
 	/** A run settled with the person here: wait for them, then carry on. */
 	const waitForAnswer = (ctx: ExtensionContext, finished: RunSummary) => {
@@ -750,8 +748,8 @@ export default function awayWorkflow(pi: ExtensionAPI) {
 			start(ctx);
 			// Only a session opened on the log takes it up, as a move's jobs
 			// are (job-workflow); a reload's copy keeps the session's own look.
-			if (OPENINGS.has(event.reason)) sendOnHeldBack(ctx);
-			here.restore();
+			if (OPENINGS.has(event.reason)) sendOnHeldBack(pi, ctx);
+			run = takeUpAtStart(here, ctx, run, asks);
 			unlistenKeys?.();
 			stopWatching();
 			const session = sessionKeyOf(ctx);
@@ -814,12 +812,11 @@ export default function awayWorkflow(pi: ExtensionAPI) {
 	pi.on("input", async (event, ctx) => {
 		latest = ctx;
 		const theirs = personsOwnLine(event.source, event.text);
-		if (theirs === "handed") here.wrote(Date.now());
+		if (theirs !== undefined) here.wrote(Date.now());
 		if (theirs !== "typed") return;
 		// The person answered: nothing carries on in their place, and
 		// nothing waits on them any more.
 		stopWaiting();
-		here.wrote(Date.now());
 		void withdrawNotices(EVERY_NOTICE);
 		pendingCarry?.withdraw();
 		pendingCarry = undefined;
@@ -835,7 +832,7 @@ export default function awayWorkflow(pi: ExtensionAPI) {
 		sawTyping();
 		typedHere(ctx, event.text);
 		if (readsLikeDeparture(event.text)) {
-			sayWithTurn(ctx, HINT_MESSAGE, DEPARTURE_HINT);
+			sayWithTurn(pi, ctx, HINT_MESSAGE, DEPARTURE_HINT);
 		}
 	});
 
@@ -863,7 +860,7 @@ export default function awayWorkflow(pi: ExtensionAPI) {
 	});
 
 	pi.on("agent_end", async (event) => {
-		run = combine(run, summarize(event.messages));
+		run = summarize(event.messages, Date.now(), run);
 	});
 
 	pi.on("agent_settled", async (event, ctx) => {
@@ -878,6 +875,7 @@ export default function awayWorkflow(pi: ExtensionAPI) {
 		}
 		if (!isAway()) {
 			if (settledAborted(event)) {
+				askBefore(ctx, ran, false);
 				here.passed();
 				return;
 			}
@@ -886,14 +884,15 @@ export default function awayWorkflow(pi: ExtensionAPI) {
 			tookBack(takeBackOnNothingLeft(finished.lastText, wanting, carrying));
 			// An ask sent back to be settled first is not said to them, and
 			// the run that answers it is judged in its place.
-			if (settlesFirst(ctx, finished)) return;
+			if (askBefore(ctx, finished) || settlesFirst(ctx, finished)) return;
 			if (ctx.hasUI || hosted()) here.settled(ctx, finished.lastText);
+			else here.unjudged(finished);
 			waitForAnswer(ctx, finished);
 			return;
 		}
 		// Their absence judges this run, which answers any line of theirs:
 		// words from the launcher, since a line typed here ended it.
-		const answers = here.passed();
+		const answers = here.passed(undefined, ran);
 		if (settledAborted(event) || ran.aborted) {
 			// A steer stopped it, not the person: they are still away, and
 			// the run stays stopped, as the steer asked.
@@ -972,7 +971,7 @@ export default function awayWorkflow(pi: ExtensionAPI) {
 				content: [{ type: "text" as const, text }],
 				details: { started },
 			});
-			const tookBack = takeBackAsked(params);
+			const tookBack = takeBackAsked(params, ctx);
 			if (tookBack !== undefined) return said(tookBack);
 			if (params.back === true) return said(await sayBack(ctx));
 			if (isTheVoid(ctx.cwd)) {

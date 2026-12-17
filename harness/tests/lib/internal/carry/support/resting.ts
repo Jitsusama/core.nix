@@ -1,13 +1,17 @@
 /**
  * A quest resting on a machine, as `pi-carry` finds one once its
  * steered sessions have carried their own, and its carry run through
- * real git, saying what it said.
+ * real git, saying what it said, or read back from the done file of
+ * the one session resting in it.
  */
 
+import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Exec } from "../../../../../lib/core/exec/index.ts";
+import { doneFileOf } from "../../../../../lib/internal/carry/handover.ts";
 import type { QuestHere } from "../../../../../lib/internal/carry/quest-here.ts";
 import {
+	type CarryingRest,
 	carryRest,
 	type RestLine,
 } from "../../../../../lib/internal/carry/rest.ts";
@@ -44,6 +48,39 @@ export function questHere(over: Partial<QuestHere>): QuestHere {
 		above: [],
 		...over,
 	};
+}
+
+/** What the file `file` holds, as a done file is read back. */
+export const written = (file: string): Record<string, unknown> =>
+	JSON.parse(readFileSync(file, "utf8"));
+
+/**
+ * What the done file says of `id`, the one session resting in a
+ * fresh home, once the carry of its quest, `quest`, has run: `from`
+ * names where what goes along with it is kept. Throws where that
+ * carry wasn't whole.
+ */
+export async function restingDone(
+	made: string[],
+	id: string,
+	from: Pick<CarryingRest, "wantsFrom" | "looksFrom" | "waitingFrom">,
+	quest: string = QUEST,
+): Promise<Record<string, unknown>> {
+	const { home, trees, into } = await restingHome(made, "app");
+	const file = join(folder(made, "sessions"), `2026-12-11_${id}.jsonl`);
+	writeFileSync(file, `${JSON.stringify({ type: "session", id })}\n`);
+	const whole = await carryRest({
+		exec,
+		into,
+		home,
+		here: questHere({ quest, resting: [{ id, cwd: trees.app ?? "", file }] }),
+		say: () => undefined,
+		clock: { now: () => 0 },
+		timed: () => undefined,
+		...from,
+	});
+	if (!whole) throw new Error(`the carry of ${id}, at rest, wasn't whole`);
+	return written(doneFileOf(into, id));
 }
 
 /**

@@ -9,10 +9,6 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
-	type Far,
-	placedFarKnown,
-	placesFar,
-	placesNow,
 	refusedHere,
 	sendsWholeRun,
 	whereItRuns,
@@ -121,8 +117,8 @@ describe("where a copy of a tree's VM check runs", () => {
 		expect(refused).toContain("run-subtests --there");
 	});
 
-	it("leaves a World tree's VM tests here, and a run that needs this machine", async () => {
-		const world = repoWith("world", "https://delta.example/world.git");
+	it("leaves a Wharf tree's VM tests here, and a run that needs this machine", async () => {
+		const world = repoWith("world", "https://delta.example/wharf.git");
 		expect(await refusedHere("world", LOOP, world)).toBeUndefined();
 		const repo = repoWith("public", "https://github.com/Owner/public.git");
 		expect(
@@ -160,9 +156,9 @@ describe("where a copy of a tree's VM check runs", () => {
 
 		expect({
 			untold: await refusedHere("timed-untold", timed, repo),
-			told: await refusedHere("timed-told", timed, repo, undefined, [
-				"tideline",
-			]),
+			told: await refusedHere("timed-told", timed, repo, undefined, {
+				timedProjects: ["tideline"],
+			}),
 		}).toEqual({
 			untold: expect.stringContaining("nix-offload there"),
 			told: undefined,
@@ -190,9 +186,9 @@ describe("where a copy of a tree's VM check runs", () => {
 
 		const refused: Record<string, boolean> = {};
 		for (const [name, command] of Object.entries(beside)) {
-			const why = await refusedHere(name, command, repo, undefined, [
-				"tideline",
-			]);
+			const why = await refusedHere(name, command, repo, undefined, {
+				timedProjects: ["tideline"],
+			});
 			refused[name] = why?.includes("nix-offload there") === true;
 		}
 
@@ -217,7 +213,7 @@ describe("where a copy of a tree's VM check runs", () => {
 		const project = repoWith("tideline", "https://github.com/Owner/public.git");
 		const wrapped =
 			"node tools/timed.mjs boot -- nix build --no-link -L .#checks.x86_64-linux.vm-a";
-		const told = ["tideline"];
+		const told = { timedProjects: ["tideline"] };
 
 		expect({
 			inTheProject: await refusedHere("in", wrapped, project, undefined, told),
@@ -273,7 +269,7 @@ describe("where a copy of a tree's VM check runs", () => {
 	// still speaks for the rest.
 	it("reads a command holding a here-string whole, from no folder", async () => {
 		const project = repoWith("tideline", "https://github.com/Owner/public.git");
-		const told = ["tideline"];
+		const told = { timedProjects: ["tideline"] };
 		const timed = "node /src/tideline/tools/timed.mjs boot -- true";
 
 		expect({
@@ -303,7 +299,7 @@ describe("where a copy of a tree's VM check runs", () => {
 	// as no VM work at all (council 000037).
 	it("refuses whatever the whole reading refuses, however its steps read", async () => {
 		const project = repoWith("tideline", "https://github.com/Owner/public.git");
-		const told = ["tideline"];
+		const told = { timedProjects: ["tideline"] };
 		const shapes = {
 			aCaseArmsGroup: `case $x in a) ( npm test; ${LOOP} ) ;; esac`,
 			aTimedGroup: `time -p { npm test; ${LOOP}; }`,
@@ -461,255 +457,6 @@ describe("whether a changed-checks run sends itself to the builder", () => {
 			),
 			"beside a changed-checks that sends itself, the whole run is sent",
 		).toBe(true);
-	});
-
-	describe("for an elsewhere run", () => {
-		const asked: string[] = [];
-		beforeEach(() => {
-			asked.length = 0;
-		});
-		const far: Far = {
-			quest: "QEST-X",
-			placedFar: (kind: string) => {
-				asked.push(kind);
-				return kind !== "stays";
-			},
-		};
-		const sent = (run: string, with_: Far = far) =>
-			sendsWholeRun(run, "/tree", undefined, () => false, "/home", with_);
-
-		it("does when a quest session's run is placed on another machine", () => {
-			for (const run of [
-				"elsewhere run harness-check -- pnpm exec vitest run tests/lib/internal/priority",
-				"timeout 900 elsewhere run harness-check -- pnpm typecheck > $TMPDIR/tc.log 2>&1",
-				"cd /tree && env -u SSH_AUTH_SOCK CI=1 elsewhere run delta-spec -- cargo test",
-			]) {
-				expect(sent(run), `${run} is sent whatever nix-offload takes`).toBe(
-					true,
-				);
-			}
-			expect(asked).toEqual(["harness-check", "harness-check", "delta-spec"]);
-		});
-
-		it("doesn't where elsewhere would run it here", () => {
-			const run = "elsewhere run harness-check -- pnpm typecheck";
-			expect(sent(run, { placedFar: far.placedFar }), "with no quest").toBe(
-				false,
-			);
-			expect(
-				sent("elsewhere run harness-check --here -- pnpm typecheck"),
-				"asked to stay with --here",
-			).toBe(false);
-			expect(
-				sent("elsewhere run stays -- pnpm typecheck"),
-				"placed on no other machine",
-			).toBe(false);
-			expect(
-				sent("PI_QUEST= elsewhere run harness-check -- pnpm typecheck"),
-				"with the quest cleared for the step",
-			).toBe(false);
-			expect(
-				sent("unset PI_QUEST; elsewhere run harness-check -- pnpm typecheck"),
-				"with the quest cleared by an earlier step",
-			).toBe(false);
-			expect(
-				sent(
-					"export PATH=/tmp/x:$PATH; elsewhere run harness-check -- pnpm test",
-				),
-				"with PATH changed by an earlier step",
-			).toBe(false);
-			expect(
-				sent(
-					"elsewhere run harness-check -- pnpm test && nix-offload there --here-when-idle . checks.x86_64-linux.x",
-				),
-				"beside an idle-only build, which may build here",
-			).toBe(false);
-			expect(asked).toEqual(["stays"]);
-		});
-
-		it("doesn't for local heavy work that only mentions it", () => {
-			for (const run of [
-				"elsewhere run harness-check -- pnpm test && pnpm exec vitest run",
-				"pnpm exec vitest run -t 'elsewhere run harness-check'",
-				'cargo test -- "elsewhere run delta-spec"',
-				"elsewhere where harness-check && pnpm exec vitest run",
-			]) {
-				expect(sent(run), `${run} runs heavy work here`).toBe(false);
-			}
-		});
-	});
-
-	describe("placedFarKnown", () => {
-		const answers = () => {
-			const pending: ((far: boolean) => void)[] = [];
-			const ask = (_kind: string) =>
-				new Promise<boolean>((resolve) => {
-					pending.push(resolve);
-				});
-			return { ask, pending };
-		};
-		const settled = () => new Promise((resolve) => setImmediate(resolve));
-
-		it("says here until elsewhere first answers far, then far", async () => {
-			const { ask, pending } = answers();
-			const now = Date.now();
-			expect(
-				placedFarKnown("first-answer", now, ask, "Q"),
-				"here until elsewhere answers",
-			).toBe(false);
-			expect(pending).toHaveLength(1);
-			expect(
-				placedFarKnown("first-answer", now + 1_000, ask, "Q"),
-				"here until elsewhere answers",
-			).toBe(false);
-			expect(pending, "asked once a minute at most").toHaveLength(1);
-			pending[0]?.(true);
-			await settled();
-			expect(
-				placedFarKnown("first-answer", Date.now(), ask, "Q"),
-				"far once elsewhere answers far",
-			).toBe(true);
-		});
-
-		it("stops believing far once the answer outlives two asks", async () => {
-			const { ask, pending } = answers();
-			const now = Date.now();
-			placedFarKnown("goes-stale", now, ask, "Q");
-			pending[0]?.(true);
-			await settled();
-			expect(
-				placedFarKnown("goes-stale", now + 61_000, ask, "Q"),
-				"far until the answer outlives two asks",
-			).toBe(true);
-			expect(pending, "a minute on, it asks again").toHaveLength(2);
-			expect(
-				placedFarKnown("goes-stale", Date.now() + 121_000, ask, "Q"),
-				"the ask still out leaves the old answer too old",
-			).toBe(false);
-		});
-
-		it("believes a later answer of here at once", async () => {
-			const { ask, pending } = answers();
-			const now = Date.now();
-			placedFarKnown("turns-here", now, ask, "Q");
-			pending[0]?.(true);
-			await settled();
-			placedFarKnown("turns-here", now + 61_000, ask, "Q");
-			pending[1]?.(false);
-			await settled();
-			expect(
-				placedFarKnown("turns-here", now + 62_000, ask, "Q"),
-				"here at once on a later answer of here",
-			).toBe(false);
-		});
-
-		// An agent runs a check, edits for minutes and runs it again, so an
-		// answer kept warm only by its runs would nearly always be stale.
-		it("has a fresh answer waited for before a run is queued", async () => {
-			const { ask, pending } = answers();
-			const now = Date.now();
-			const run = "cd x && elsewhere run waits-first -- pnpm test";
-			let done = false;
-			const placed = placesNow(run, "/tree", "/home", ask, now, "Q").then(
-				() => {
-					done = true;
-				},
-			);
-			await settled();
-			expect(done, "waits for elsewhere's answer").toBe(false);
-			pending[0]?.(true);
-			await placed;
-			expect(
-				placedFarKnown("waits-first", Date.now(), ask, "Q"),
-				"far once the fresh answer came",
-			).toBe(true);
-
-			const later = now + 5 * 60_000;
-			let doneAgain = false;
-			const again = placesNow(run, "/tree", "/home", ask, later, "Q").then(
-				() => {
-					doneAgain = true;
-				},
-			);
-			expect(pending, "five minutes on, it asks again").toHaveLength(2);
-			await settled();
-			expect(doneAgain, "and waits, the old answer being stale").toBe(false);
-			pending[1]?.(true);
-			await again;
-			expect(
-				placedFarKnown("waits-first", Date.now(), ask, "Q"),
-				"far once the fresh answer came",
-			).toBe(true);
-		});
-
-		it("waits for nothing when no step is an elsewhere run, or the answer is fresh", async () => {
-			const { ask, pending } = answers();
-			const now = Date.now();
-			const run = "elsewhere run fresh-already -- pnpm test";
-			for (const [command, quest] of [
-				["pnpm test # elsewhere later", "Q"],
-				["echo elsewhere run x -- y", "Q"],
-				[`unset PI_QUEST; ${run}`, "Q"],
-				[run, ""],
-			] as const) {
-				await placesNow(command, "/tree", "/home", ask, now, quest);
-			}
-			expect(pending, "no answer could make these sent").toHaveLength(0);
-			const first = placesNow(run, "/tree", "/home", ask, now, "Q");
-			pending[0]?.(true);
-			await first;
-			await placesNow(run, "/tree", "/home", ask, Date.now() + 1_000, "Q");
-			expect(pending, "asked once").toHaveLength(1);
-		});
-
-		// elsewhere prefers a quest's holders, so where a run goes is asked
-		// with its quest, and one quest's answer is never another's.
-		it("asks with the quest, and keeps each quest's answer apart", async () => {
-			const asked: string[] = [];
-			const ask = async (_kind: string, quest: string) => {
-				asked.push(quest);
-				return quest === "FAR";
-			};
-			const now = Date.now();
-			placedFarKnown("by-quest", now, ask, "FAR");
-			placedFarKnown("by-quest", now, ask, "NEAR");
-			await settled();
-			expect(asked, "each quest asked for itself").toEqual(["FAR", "NEAR"]);
-			expect(
-				placedFarKnown("by-quest", now + 1_000, ask, "FAR"),
-				"the far quest's answer kept",
-			).toBe(true);
-			expect(
-				placedFarKnown("by-quest", now + 1_000, ask, "NEAR"),
-				"the near quest's answer kept",
-			).toBe(false);
-			expect(
-				placedFarKnown("by-quest", now + 1_000, ask, undefined),
-				"no quest, so it runs here",
-			).toBe(false);
-			expect(asked, "nothing asked for no quest").toHaveLength(2);
-		});
-	});
-
-	describe("placesFar", () => {
-		it("reads elsewhere's where answer, and anything else as here", () => {
-			expect(
-				placesFar(
-					'{"because":"placed","here":false,"kind":"harness-check","machine":"kestrel","programs":["pnpm"],"schema":"elsewhere.where/1"}',
-				),
-				"an answer placed far reads as far",
-			).toBe(true);
-			for (const answer of [
-				'{"here":true,"kind":"harness-check"}',
-				'{"kind":"harness-check"}',
-				'{"here":"false"}',
-				"null",
-				"here",
-				"",
-			]) {
-				expect(placesFar(answer), answer).toBe(false);
-			}
-		});
 	});
 
 	it("doesn't for a nix-offload there that may build here when unsent", () => {
