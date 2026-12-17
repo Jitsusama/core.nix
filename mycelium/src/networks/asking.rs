@@ -39,11 +39,25 @@ const ANSWERED: [&str; 2] = ["question", "approval"];
 /// says it: that it was seen.
 const SEEN: &str = "seen";
 
-/// What a session's cell says it asks its person. Each is held as a
-/// boxed slice or a box, since ten thousand cells are held at once and
-/// few ask.
+/// What a session's cell says it asks its person. Each half is held
+/// as a box, the two in less than one string, since ten thousand cells
+/// are held at once and few ask: a cell that asks nothing pays for no
+/// word it might have said.
 #[derive(Debug, Clone, Default, Serialize)]
 pub struct Asking {
+    /// What it asks, in its own words, and since when.
+    #[serde(flatten)]
+    pub said: Option<Box<Said>>,
+    /// What a person answers it by, where it asks what one can answer
+    /// from away from its window.
+    #[serde(flatten)]
+    pub answered_by: Option<Box<AnsweredBy>>,
+}
+
+/// What a session's want says of its ask: its words, and when it
+/// began.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
+pub struct Said {
     /// What a session asks its person, in its own words. A cell's
     /// `doing` carries the same words for a session that asks, as the
     /// line a person reads; this is the ask alone, for a reader that
@@ -62,10 +76,6 @@ pub struct Asking {
     /// has been asked reads this.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub asks_since: Option<Box<str>>,
-    /// What a person answers it by, where it asks what one can answer
-    /// from away from its window.
-    #[serde(flatten)]
-    pub answered_by: Option<Box<AnsweredBy>>,
 }
 
 impl Asking {
@@ -74,12 +84,15 @@ impl Asking {
     /// reach asks as it did and is answered by nothing.
     pub(super) fn of(session: &Value, reached: bool) -> Self {
         let wants = &session["wants"];
-        Self {
+        let said = Said {
             asks: wants["said"].as_str().map(Box::from),
             asked: (wants["asked"].as_str())
                 .and_then(asked_whole)
                 .map(String::into_boxed_str),
             asks_since: began(wants).map(Box::from),
+        };
+        Self {
+            said: (said != Said::default()).then(|| Box::new(said)),
             answered_by: reached.then(|| AnsweredBy::of(wants)).flatten(),
         }
     }
