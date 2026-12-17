@@ -388,7 +388,7 @@ fn daemon(name: &str, about: &str) -> Help {
     Help::new(name, about)
         .example(&format!("disk-guard {name}"), "as its service runs it")
         .option(CONFIG.0, CONFIG.1)
-        .option("--state DIR", "where the daemon keeps its state")
+        .option("--state DIR", "where it keeps its state, status and socket")
         .exit(Exit::TryAgain, "a daemon already runs with that state")
         .exit(
             Exit::Config,

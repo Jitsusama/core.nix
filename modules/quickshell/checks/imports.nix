@@ -172,8 +172,12 @@
   "Waiting.js" = [
     "PiSource.js"
     "QuestId.js"
+    "WaitingWord.js"
   ];
-  "WaitingAfar.js" = [ "Waiting.js" ];
+  "WaitingAfar.js" = [
+    "Waiting.js"
+    "WaitingWord.js"
+  ];
   "WantMoves.js" = [
     "SessionLines.js"
     "Viewers.js"

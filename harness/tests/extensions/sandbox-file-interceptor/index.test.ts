@@ -656,6 +656,67 @@ describe("a fenced session's file tools on a Mac", () => {
 			onMac("read", { path: "~/Library/Keychains/login.keychain-db" }, false),
 		).toBeUndefined();
 	});
+
+	it("write nothing in a clone under ~/src or pi's own, where git's nightly upkeep runs unfenced", () => {
+		// A machine's nightly upkeep runs git outside every fence in each
+		// clone under these two, and git obeys the settings and hooks it
+		// finds there. A Mac's fence wraps commands alone, so this refusal
+		// is all that keeps a fenced session's write and edit from setting
+		// what that git reads: loosen it and those two folders stop being
+		// safe for an unfenced git to walk.
+		const clones = [
+			"src/one",
+			"src/forge.example/org/repo",
+			"src/a/b/c/d/e",
+			".pi/agent/git/forge.example/org/repo",
+		];
+		const inGit = [
+			"config",
+			"config.worktree",
+			"hooks/pre-commit",
+			"hooks/post-merge",
+			"commondir",
+			"HEAD",
+			"packed-refs",
+			"info/attributes",
+			"objects/info/alternates",
+			"refs/heads/main",
+		];
+		for (const clone of clones) {
+			mkdirSync(join(home, clone, ".git/hooks"), { recursive: true });
+			writeFileSync(join(home, clone, ".git/config"), "[core]\n");
+			writeFileSync(join(home, clone, ".git/hooks/pre-commit"), "#!/bin/sh\n");
+			const paths = [
+				...inGit.map((name) => `~/${clone}/.git/${name}`),
+				`~/${clone}/.gitattributes`,
+				// As a Mac's volume would open the same clone.
+				`~/${clone.toUpperCase()}/.git/config`,
+			];
+			for (const path of paths) {
+				expect(onMac("write", { path, content: "x" }), path).toContain(
+					"the checkouts under ~/src",
+				);
+				expect(
+					onMac("edit", { path, edits: [{ oldText: "a", newText: "b" }] }),
+					path,
+				).toContain("the checkouts under ~/src");
+			}
+			// Standing in the clone lifts nothing: its commands write none of
+			// it either.
+			expect(
+				fileToolRefusal(
+					{ toolName: "write", input: { path: ".git/config", content: "x" } },
+					{ cwd: join(home, clone), env: fence, home, mac: true },
+				),
+				clone,
+			).toContain("the checkouts under ~/src");
+			// Reading is no risk to that git, and stays.
+			expect(
+				onMac("read", { path: `~/${clone}/.git/config` }),
+				clone,
+			).toBeUndefined();
+		}
+	});
 });
 
 describe("a strict session's writes", () => {

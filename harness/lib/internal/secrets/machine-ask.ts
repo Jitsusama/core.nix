@@ -21,6 +21,14 @@
  * (`putAsk`). And who asked is said only as an address, its quest's
  * title as one short line.
  *
+ * An ask that names a folder and a key runs its command on the
+ * machine it came from, in that folder (the person, 17 December 2026:
+ * a cloud machine's cell is given what one at home is). It is filed
+ * saying so, the machine as this machine's node names it and never as
+ * the body does, and on the person's yes the daemon runs nothing here:
+ * what goes back is the value sealed to that key (sealed.ts), which
+ * only the session that asked can open.
+ *
  * A machine has one ask waiting at a time, and none for an item and
  * command Joel said no to from it within the hour: the bounds a session
  * holds itself to, kept here as well since nothing on the other machine
@@ -40,6 +48,7 @@ import {
 	answerOf,
 	asksAnswered,
 	isHisNo,
+	isSealedTo,
 	LONGEST_MINUTES,
 	namesAMachine,
 	putAsk,
@@ -66,7 +75,12 @@ const ASK_FIELDS: ReadonlySet<string> = new Set([
 	"why",
 	"given",
 	"minutes",
+	"tree",
+	"sealedTo",
 ]);
+
+/** What an ask's body is refused for where it holds a field no ask has. */
+export const FIELD_NO_ASK_HAS = "the ask holds a field no ask has";
 
 /** What a session on another machine asks for. */
 export interface MachineAsk {
@@ -80,11 +94,15 @@ export interface MachineAsk {
 	readonly given: string;
 	/** How long it may run, in minutes. */
 	readonly minutes: number;
+	/** The folder it runs in on the machine that asked, with `sealedTo`. */
+	readonly tree?: string;
+	/** The key its value is sealed to, where its command runs there. */
+	readonly sealedTo?: string;
 }
 
 /** How an ask from another machine ended, as that machine is told. */
 export interface MachineAnswer {
-	/** ran, refused, expired, failed, stopped, unanswered, or another the daemon names. */
+	/** ran, sealed, refused, expired, failed, stopped, unanswered, or another the daemon names. */
 	readonly state: string;
 	/** The command's exit code; null when it was stopped at its limit. */
 	readonly exit?: number | null;
@@ -92,6 +110,8 @@ export interface MachineAnswer {
 	readonly output?: string;
 	/** Whether the output was cut at its cap. */
 	readonly cut?: boolean;
+	/** The value sealed to the ask's key, where its state is `sealed`. */
+	readonly sealed?: string;
 	/** Why it ended as it did, or nothing when it ran to its end. */
 	readonly why: string;
 }
@@ -107,7 +127,8 @@ function refused(why: string): MachineAnswer {
 /**
  * The ask a want's body says, or why it isn't one: JSON of the kind
  * `secret-ask` holding the five fields and no other, each of its own
- * type. What the daemon holds an
+ * type, but a folder and a key, which go together or not at all. What
+ * the daemon holds an
  * ask to (the reference's form, the variable's name, the minutes) is
  * `putAsk`'s to refuse, as it is a local ask's.
  */
@@ -125,9 +146,9 @@ export function machineAskOf(
 		return { refused: `the ask isn't of kind ${MACHINE_ASK_KIND}` };
 	}
 	if (Object.keys(said).some((field) => !ASK_FIELDS.has(field))) {
-		return { refused: "the ask holds a field no ask has" };
+		return { refused: FIELD_NO_ASK_HAS };
 	}
-	const { item, argv, why, given, minutes } = said;
+	const { item, argv, why, given, minutes, tree, sealedTo } = said;
 	if (typeof item !== "string") return { refused: "the ask names no item" };
 	if (
 		!Array.isArray(argv) ||
@@ -143,7 +164,24 @@ export function machineAskOf(
 	if (typeof minutes !== "number") {
 		return { refused: "the ask says no minutes" };
 	}
-	return { item, argv, why, given, minutes };
+	if (tree === undefined && sealedTo === undefined) {
+		return { item, argv, why, given, minutes };
+	}
+	if (sealedTo === undefined) {
+		return {
+			refused: "the ask names a folder and no key to seal its value to",
+		};
+	}
+	if (tree === undefined) {
+		return { refused: "the ask names a key and no folder to run in" };
+	}
+	if (typeof tree !== "string") {
+		return { refused: "the ask's folder isn't a path" };
+	}
+	if (typeof sealedTo !== "string" || !isSealedTo(sealedTo)) {
+		return { refused: "the ask's key isn't one a value is sealed to" };
+	}
+	return { item, argv, why, given, minutes, tree, sealedTo };
 }
 
 /**
@@ -239,7 +277,12 @@ export async function fileMachineAsk(
 						argv: ask.argv,
 						given: ask.given,
 						minutes: ask.minutes,
+						// The machine is this node's word for where the want
+						// came by, never the body's, which a session writes.
 						from: at.machine,
+						...(ask.tree === undefined || ask.sealedTo === undefined
+							? {}
+							: { tree: ask.tree, sealedTo: ask.sealedTo }),
 					},
 					bounded.now,
 				).id,
@@ -268,7 +311,9 @@ export async function fileMachineAsk(
 		const answer =
 			waited.kind === "answered" ? waited.answer : answerOf(folder, id);
 		if (answer) {
-			if (answer.state === "ran") at.released?.();
+			// Sealed for its own machine, the item is released as surely
+			// as to a command that ran here.
+			if (answer.state === "ran" || answer.state === "sealed") at.released?.();
 			// Kept before the ask is taken back, so no re-ask finds neither.
 			// One that couldn't be kept is left lying, where it says Joel's
 			// no for the hour itself (machine-ask-bounds.ts), and the answer is
@@ -310,6 +355,10 @@ MACHINE, and its command runs here in an empty folder, this machine's home
 out of reach. One line of JSON says how it ended: state, exit, output
 (the value masked where it shows as it is), cut and why.
 
+An ask that also says tree and sealedTo runs its command on MACHINE, in
+that folder there, and nothing here: on a yes its line says state sealed
+and sealed, the value sealed to that key, which MACHINE's session opens.
+
 A machine has one ask waiting on Joel at a time, and the same item and
 command isn't asked for it again within an hour of his no: either is
 refused here, unseen.
@@ -322,7 +371,8 @@ refused here, unseen.
                          once the item was released, so the day's card
                          counts it
 
-It exits 0 when the command ran, 1 when it didn't, and 2 when asked wrongly.
+It exits 0 when the command ran or its value went back sealed, 1 when
+neither, and 2 when asked wrongly.
 `;
 
 /** What `pi-machine-ask` was asked to do. */
@@ -409,6 +459,7 @@ function answerSaid(answer: SecretAnswer): MachineAnswer {
 		...(answer.exit === undefined ? {} : { exit: answer.exit }),
 		...(answer.output === undefined ? {} : { output: answer.output }),
 		...(answer.cut === undefined ? {} : { cut: answer.cut }),
+		...(answer.sealed === undefined ? {} : { sealed: answer.sealed }),
 		why: answer.why,
 	};
 }

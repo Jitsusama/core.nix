@@ -17,9 +17,8 @@
  * before the scratch was shared, top-level names that open with a dot
  * and hold `.before-share-`, stay, the folder left holding only them.
  * A scratch that is a link is unlinked alone, and nothing it leads to
- * is opened. One this account can't read through stays whole, since a
- * copy aside may be what it couldn't read. One already gone is no
- * failure.
+ * is opened. One this account can't list stays whole, since a copy
+ * aside may be what it couldn't read. One already gone is no failure.
  *
  * And to what a taking that can't be put back keeps to here. The
  * hypha's record on this machine must say it ended, read as the node
@@ -31,8 +30,21 @@
  * name turned into a link since leads it nowhere, and what stands in
  * that folder after it is read before anything is said gone. A
  * folder in it that nothing may write is made writable by its owner
- * and goes; one this account can't read keeps the scratch whole, its
- * own as another account's, since making it writable empties none.
+ * and goes. One this account closed to itself, as a test's fixture of
+ * mode 0 is, is given back its owner's read, write and search as the
+ * look meets it, that one folder and nothing under it, through a
+ * descriptor opened without following a link, whose own path must be
+ * the one asked for, so a folder on the way swapped for a link leads
+ * it nowhere (opened-own.ts): on 17 December 2026 five such, a killed test's, kept a
+ * scratch of 40.6 GB for good, and went once they were opened. That
+ * changes a folder's mode and removes nothing, so a machine's first
+ * ask does it too. Each is written in the machine's record before it
+ * is opened, and before each the record must say the hypha ended, no
+ * session be seated and nothing work in the scratch or beside it.
+ * The scratch's own folder is never opened, only folders in it. One
+ * that is another account's keeps the scratch whole, since nothing
+ * here may open it, and the folders opened before it was met stay
+ * opened.
  *
  * Where the machine keeps temporary folders apart from its scratches
  * (workspace-root.ts), as a cloud room does, the hypha's own there is
@@ -52,7 +64,10 @@
  * there runs as the sessions' own account and has no cause to ask; an
  * ask killed part way leaves `going` in the record with no line after
  * it; a removal the system's `rm` gives up on after ten minutes
- * leaves the rest for an ask after it; and a temporary folder apart
+ * leaves the rest for an ask after it; a scratch that stays after
+ * one of its folders was opened keeps that folder opened; where a
+ * system names no open files nothing is opened, and a scratch its
+ * own account closed stays as before; and a temporary folder apart
  * that was only listed, or that stayed, under an ask whose scratch
  * went is asked for by no node again, and waits on the machine's own
  * sweep of such folders.
@@ -70,7 +85,7 @@ import {
 	writeFileSync,
 } from "node:fs";
 import { lstat, opendir } from "node:fs/promises";
-import { join, relative } from "node:path";
+import { dirname, join, relative } from "node:path";
 import { workingIn } from "../../core/internal/quest/workspace.ts";
 import { codesShown } from "../../mesh/one-line.ts";
 import { removeNamedIn } from "../files/remove-tree.ts";
@@ -86,6 +101,7 @@ import { isParked } from "../session/park.ts";
 import { heldFolder, NOT_HELD, saidOfHeld } from "./held-folder.ts";
 import { ASKED_WRONGLY } from "./help.ts";
 import { messageOf } from "./message.ts";
+import { OWNER_ALL, openedOwn } from "./opened-own.ts";
 import { runsNow } from "./quest-here.ts";
 import { recorded, type Seats, seatedIn, tempsFolder } from "./settle-temp.ts";
 
@@ -140,6 +156,10 @@ export interface EndedShed {
 	readonly now?: () => number;
 	/** Removes one name in a held folder; the system's `rm` unless a test says. */
 	readonly remove?: (held: string, name: string) => void;
+	/** The account that asks, by its number; this process's unless a test says. */
+	readonly account?: number | undefined;
+	/** Opens a folder of `account`'s to its owner; `openedOwn` unless a test says. */
+	readonly open?: (folder: string, account: number | undefined) => boolean;
 }
 
 /** An error's code, where it has one. */
@@ -196,17 +216,24 @@ function standing(path: string): Stats | "gone" | "unread" {
 }
 
 /**
- * What a look through `names` of `scratch` found: the bytes their
- * files hold, or the folder that couldn't be read, or nothing where
- * the look ran past `until`. No link is followed, and what went
- * since it was listed holds nothing.
+ * What a look found: the bytes the files hold, or the folder that
+ * couldn't be read, or nothing where the look ran past its time.
+ */
+type Looked = { bytes: number } | { unread: string } | undefined;
+
+/**
+ * What a look through `names` of `scratch` found. No link is
+ * followed, and what went since it was listed holds nothing. What
+ * is refused to this account is put to `opens`, and looked at again
+ * where that says it opened the folder that kept it.
  */
 async function lookedThrough(
 	scratch: string,
 	names: readonly string[],
 	until: number,
 	now: () => number,
-): Promise<{ bytes: number } | { unread: string } | undefined> {
+	opens: (refused: string) => boolean,
+): Promise<Looked> {
 	let bytes = 0;
 	const entries = names.map((name) => join(scratch, name));
 	for (let at = entries.pop(); at !== undefined; at = entries.pop()) {
@@ -224,10 +251,78 @@ async function lookedThrough(
 			// Gone since it was listed, or not this account's to read:
 			// what the second holds isn't known.
 			if (codeOf(error) === "ENOENT") continue;
+			if (codeOf(error) === "EACCES" && opens(at)) {
+				entries.push(at);
+				continue;
+			}
 			return { unread: relative(scratch, at) };
 		}
 	}
 	return { bytes };
+}
+
+/**
+ * The folder that keeps `refused` from this account, where it is the
+ * asking account's own and closed to it: `refused` itself where it
+ * can't be listed, or the folder it lies in where that one can't be
+ * searched. Nothing where it is another account's, no folder, or
+ * `scratch` itself, which is never opened.
+ */
+function ownClosed(
+	at: EndedShed,
+	scratch: string,
+	refused: string,
+): string | undefined {
+	const account = at.account ?? process.getuid?.();
+	for (const folder of [refused, dirname(refused)]) {
+		if (folder === scratch) return undefined;
+		const found = standing(folder);
+		if (typeof found === "string") continue;
+		const closed = (found.mode & OWNER_ALL) !== OWNER_ALL;
+		const own = found.isDirectory() && found.uid === account;
+		return own && closed ? folder : undefined;
+	}
+	return undefined;
+}
+
+/**
+ * Looks through `names` of the scratch at `path`, as `lookedThrough`
+ * does, opening each folder the asking account closed to itself as
+ * the look meets it, each once: one still closed after it is what
+ * the look couldn't read. `busy` says why the scratch stays as it is
+ * by now, and is asked before each is opened; where it says why, that
+ * one stays closed and that is what the look comes to. `noted` writes
+ * down the one about to be opened, by its path in the scratch, and
+ * one that can't be written down isn't opened. `closed` is the one
+ * that was to be opened and couldn't be.
+ */
+async function lookedOpening(
+	at: EndedShed,
+	path: string,
+	names: readonly string[],
+	until: number,
+	busy: () => string | undefined,
+	noted: (folder: string) => boolean,
+): Promise<Looked | { busy: string } | { closed: string }> {
+	const tried = new Set<string>();
+	const account = at.account ?? process.getuid?.();
+	let why: string | undefined;
+	let failed: string | undefined;
+	const opens = (refused: string): boolean => {
+		const closed = ownClosed(at, path, refused);
+		if (closed === undefined || tried.has(closed)) return false;
+		why = busy();
+		if (why !== undefined) return false;
+		tried.add(closed);
+		const within = relative(path, closed);
+		if (noted(within) && (at.open ?? openedOwn)(closed, account)) return true;
+		failed = within;
+		return false;
+	};
+	const now = at.now ?? Date.now;
+	const looked = await lookedThrough(path, names, until, now, opens);
+	if (why !== undefined) return { busy: why };
+	return failed === undefined ? looked : { closed: failed };
 }
 
 /** Why what works in `folder` keeps it, or nothing where nothing does. */
@@ -439,12 +534,22 @@ async function shedOne(
 			// Not this account's to list: a copy aside may lie in it.
 			return codeOf(error) === "ENOENT" ? gone() : stays(UNREAD);
 		}
-		const looked = await lookedThrough(
-			path,
+		const scratch = path;
+		const opening = { hypha: at.hypha, path: said, did: "opening" };
+		const looked = await lookedOpening(
+			at,
+			scratch,
 			names.filter((name) => !keeps(name)),
 			now() + ENDED_LOOKED_FOR_MS,
-			now,
+			() => heldBy(at) ?? workedIn(at, scratch) ?? usedBeside(at, beside, kind),
+			(folder) => recorded(at.state, now(), { ...opening, folder }),
 		);
+		if (looked !== undefined && "busy" in looked) return stays(looked.busy);
+		if (looked !== undefined && "closed" in looked) {
+			return stays(
+				`${codesShown(looked.closed)} in it is closed to this account, its owner, and couldn't be opened, so it stays whole.`,
+			);
+		}
 		if (looked === undefined) {
 			return stays(
 				"It couldn't be looked through in five minutes, so it stays whole.",

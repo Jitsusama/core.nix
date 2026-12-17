@@ -188,7 +188,7 @@ holding none would have its lane told idle. So for ten minutes from
 a store's opening each such file reads as the session its name says
 holding one heavy lease, its subject `background command not known`
 and its `until` the end of those ten minutes: that session is told
-idle by no node, no orphan's end passes it and no easing carries it,
+idle by no node and no easing carries it,
 and nothing of it crosses a link. Past ten minutes it reads as none,
 so a file laid there keeps no session at work for good. Ten minutes
 is how long a harness lets a run's lease stand unrenewed, and one

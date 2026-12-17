@@ -130,10 +130,29 @@ export async function saySomething(
 	params: SayParams,
 	ctx: ExtensionToolContext,
 ): Promise<Answer> {
-	// Held outside the try so a failure can say which provider was asked.
-	let bound: BoundTarget | undefined;
+	let bound: BoundTarget;
 	try {
 		bound = await boundFor(pi, params, sessionCwd(ctx));
+	} catch (error) {
+		return refuseFailure(error, undefined);
+	}
+	return sayOn(pi, bound, params, ctx);
+}
+
+/**
+ * Say on `bound`'s change what `params` asks, under every hold a
+ * remark is under: the one road for a remark another tool says in a
+ * call of its own, as marking ready says a change's why, so no remark
+ * goes out past them. `went` hears how many landed.
+ */
+export async function sayOn(
+	pi: ExtensionAPI,
+	bound: BoundTarget,
+	params: SayParams,
+	ctx: ExtensionToolContext,
+	went: (landed: number) => void = () => {},
+): Promise<Answer> {
+	try {
 		const conversation = bound.conversation;
 		const change = hostedChange(bound);
 		if (!conversation || !change) {
@@ -235,6 +254,7 @@ export async function saySomething(
 				};
 				keepPosted(ctx.sessionManager.getSessionId(), post);
 				sayPosted(pi, ctx.sessionManager.getEntries(), post);
+				went(landed);
 			},
 		);
 		// A `/merge` comment sends the change to World's queue, which

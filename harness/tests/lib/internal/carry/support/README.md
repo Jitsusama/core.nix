@@ -5,6 +5,16 @@ outside both, and clones of it with commits no remote has, changes never
 committed and files never added, all through real git.
 
 - `machines.ts`: the homes, the origin, its clones and commits.
+- `start.ts`: a checkout a session was started in, files written
+  into it and a moment to weigh them by, for the tests of what a
+  carry takes of the files never added there.
+- `gitleaks.ts`: a stand-in for gitleaks that a case writes, and the
+  lines of one that reports as gitleaks does, for the tests of what
+  a carry reads for a credential.
+- `fenced-said.ts`: runs stood in for the ones a carry makes inside
+  its session's fence, the checkout they are asked of and a pack as
+  one writes it, for the tests of what a carry takes of a fenced read
+  and a fenced pack.
 - `branches.ts`: a checkout of its own with other local branches,
   pushed and not, and the handover folder its carry writes into, for
   the tests of what a carry takes of them.

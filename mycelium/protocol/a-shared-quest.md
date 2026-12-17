@@ -815,7 +815,11 @@ to the worker so too, for as long as the link stands, and so is each
 of a file the worker said it holds as this machine does under a
 version this machine's doesn't hold; a file the worker says again is
 said so again only once that copy is settled, so nothing it wrote and
-hasn't sent is said over. A version naming more than 16 machines, or
+hasn't sent is said over. One it says again as a copy this machine
+sent it before, under no change of its own past the version it last
+said, is said so on all the same: the copy is this machine's own, and
+the worker's word of it came as this machine wrote the file again.
+A version naming more than 16 machines, or
 one by a name past 255 bytes, is said over no further. A file of a
 quest the worker is given only to read, its own journal of a day
 apart (below), or one it may not write of a
@@ -914,7 +918,8 @@ is taken or told.
 Where such a worker says it holds another file of the record that a
 worker given the quest to write may write, other than as this machine
 holds it and under a change of its own that this machine's version of
-the file hasn't seen, the node's log says `WORKER, a worker given
+the file hasn't seen and this machine said no copy of its own over
+(above), the node's log says `WORKER, a worker given
 QUEST only to read, says it changed at least N of the files of its
 record there beside its own journal, which stay there; said once on
 this link while it stays given so`, and the node tells the quest's
@@ -2095,14 +2100,21 @@ A change found while hearing the other end is said at the next look:
   can't see. So once its own taking of the scratch has ended,
   whatever came of it, the node asks that account to take what is
   left, with `pi-carry shed`, by the quest's id and never a path.
-  It asks of one quest at a time, and no link waits on the ask,
+  Whether its machine is such a one, the process that sweeps
+  judges for itself, by whether another account than its own
+  keeps the machine's folder of scratches: the end of a link
+  another machine dials is a process of its own, and asks as its
+  node's process does, each finding `pi-carry` by name on its own
+  PATH.
+  Each asks of one quest at a time, and no link waits on the ask,
   and believes an answer only of its own scratch of the quest. A
   scratch only
   listed is asked of again at once; one that stays, or whose
   removal is unfinished, a minute on; and after five asks the log
   says that it stays and why, and it is asked of no more. The asks
-  are kept in memory alone, so a node started afresh asks of no
-  quest it stopped sharing before.
+  are kept in memory alone, that of the process that swept, so a
+  node started afresh, or a link that ended, asks of no quest it
+  stopped sharing before.
   A session that rests on a machine as its quest ends there is
   still carried off it, to a worker beside it on that machine's own
   word (A Link), and writes its handover after the end. So an ended

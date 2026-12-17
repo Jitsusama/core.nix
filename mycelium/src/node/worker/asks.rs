@@ -123,6 +123,10 @@ pub(super) enum Asked {
     /// quest the asking process's session says it works on, on a
     /// connection of its own: the kernel names its hold, its presence.
     Lend(lend::Lending),
+    /// A machine's starts asked stopped, resumed or listed, as the
+    /// node's own socket takes the ask, on a connection of its own
+    /// ([`super::starts_of`]).
+    StartsOf(crate::starts_of::Asked),
     /// The cover: the units this machine's cells are taken to sense of
     /// outside sources, as the first and only ask of a connection of
     /// its own, answered only by a node started to say it. It names

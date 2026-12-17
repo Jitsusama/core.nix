@@ -94,6 +94,18 @@ modules/quickshell/Kept.js ?
 modules/local-sites/kit/ask.ts
 modules/local-sites/look-acts.nix
 
+# The portal: which cells its window says need them and what each row
+# says they ask; a look's and a question's answers as drawn; the pick
+# or the words taken there, and the steer that carries them to the node.
+modules/portal/src/cells.rs
+modules/portal/src/looks.rs
+modules/portal/src/looks/
+modules/portal/src/node.rs
+modules/portal/src/window/finding.rs
+modules/portal/src/window/finding/answers.rs
+modules/portal/src/window/finding/asking.rs
+modules/portal/src/window/finding/pointing.rs
+
 # The node: a steer laid, vouched and marked; a want served; an answer
 # carried, kept or turned back; what the person bid.
 mycelium/src/steer.rs

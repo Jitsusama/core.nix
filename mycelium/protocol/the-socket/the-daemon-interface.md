@@ -17,7 +17,7 @@ so several asks share one connection. A direct answer also carries
 | `shows` with `keys` | `shows`, how many sessions it took of them |
 | `health` | `state`, and each linked machine and served file, and the lend, as a source; a machine's state is `answering`, `refused` with `why`, or `stopped` with `why`, its provider's words, for one stopped on purpose, which is never read as broken |
 | `steer` with `address` and `steer` | `steered` with the `machine` whose session's inbox has it, or that judged it where a wake or a park written nowhere leaves no line there |
-| `update` with `machine` | `updated`, the ending its updater said, as `Updated` gives it |
+| `update` with `machine` | `updated`, the ending its updater said, as `Updated` gives it; at a worker socket, what was asked of its machine's follower |
 | `carry` with `quest` and `to`, and `why` where a program asks, and `stands` where its order stands | `carried`, where its sessions went, as `mycelium carry` says it; said with `why`, what the worker machine's node answered once its seat was told, with `standsUntil` where the order stands |
 | `carry-withdrawn` with `quest` and `to` | `carried`, with `step` `withdrawn` and `sessions`, each session told that the order a program's carry left is taken back |
 | `recall` with `sessions`, and `most` and `within` | `recalled`, what a machine's reader found in each session read, `unread`, each session not read, and `unread_why`, why each wasn't |
@@ -1796,6 +1796,10 @@ either.
 An `update` asks `machine` to update itself, as `"Update"` does, and
 is answered once its updater says how it ended, the connection's other
 asks answered meanwhile; one no updater or link answers is `refused`.
+Asked through a worker socket it is an ask of that machine's own
+follower and of nothing else, answered at once with what was asked
+and before anything is taken
+([The Worker Socket](the-worker-socket.md#the-worker-socket)).
 A `carry` is the person's one act to carry `quest` to machine `to`,
 as a launcher asks it, and only the person's own login may ask it:
 one an agent's process asks is `refused`, as a `"Free"` is. The node
