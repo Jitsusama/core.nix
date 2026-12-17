@@ -10,7 +10,9 @@
 # a giving that failed always had; and a gift still waited for as the
 # asking stops is told to end, its session said left; and a gift
 # whose wait ended and left no answer is passed over, the run going
-# on to the next. How a session is moved is held in
+# on to the next. What a gift waited for answers is kept under the
+# login's runtime folder, where it has one, and nothing of it is
+# left there. How a session is moved is held in
 # empties-a-machine.sh.
 #
 # Usage: tests/empties-a-machine-gives.sh EMPTIES [NODE [KIT]]
@@ -131,5 +133,29 @@ ends 0 "$case"
 ordered "share Q-ONE share Q-ONE share Q-TWO carry Q-TWO" "$case"
 says "$ungiven_to: the gift's wait ended and left no answer" "$case"
 says "moved tern to osprey" "$case"
+
+# What a gift waited for answers is kept, while the run lasts, under
+# the login's runtime folder, which a fenced command doesn't see, and
+# not beside what the run keeps for a later one; nothing of it is
+# left as the run ends.
+case="a gift waited for, in a login with a runtime folder"
+fresh
+listing "$one"
+echo 0 >"$WORK/share-rises.Q-ONE"
+: >"$WORK/share-kept"
+mkdir "$WORK/runtime" "$WORK/state"
+# Each as the stand-in reads it of an open file: with no link in it.
+runtime=$(realpath "$WORK/runtime")
+state=$(realpath "$WORK/state")
+XDG_RUNTIME_DIR="$WORK/runtime" run --all
+ends 0 "$case"
+ordered "share Q-ONE share Q-ONE" "$case"
+grep -qF -- "$runtime/" "$WORK/share-kept" ||
+	fail "$case: its wait's answer wasn't kept under the runtime folder"
+if grep -qF -- "$state/" "$WORK/share-kept"; then
+	fail "$case: its wait's answer was kept under the state folder"
+fi
+left_there=$(ls -A "$WORK/runtime")
+[[ -z "$left_there" ]] || fail "$case: it left $left_there under the runtime folder"
 
 echo "empties-a-machine-gives: every case held"
