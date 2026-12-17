@@ -1,7 +1,10 @@
 //! What a line says of a file that a worker or another machine
 //! holds as this machine does: that a read makes again each value
 //! a keep left in the ledger, whichever of its maps holds it and
-//! whether or not it is the file's own as `files` holds it.
+//! whether or not it is the file's own as `files` holds it; that
+//! a value which is the file's own is said by the file's key
+//! alone, in a part of the line a build from before passes by;
+//! and that such a part which `files` can't make again is no line.
 
 use super::journalled::{journalled, line_saying, whole_named};
 use super::*;
@@ -228,4 +231,132 @@ fn a_line_that_says_each_value_whole_is_read_as_it_says() {
         Some(&file.state()),
         "and what the machine sharing the ledger holds"
     );
+}
+
+/// Has the worker sent [`ONE`] as `ledger` holds it and say it
+/// holds it so, and the machine sharing the ledger say the same:
+/// what a file that crosses to each leaves in a ledger.
+fn crossed(ledger: &mut Ledger) {
+    let said = BTreeMap::from([(ONE.to_owned(), file_of(ledger, ONE).state())]);
+    assert!(ledger.sends(WORKER, ONE), "the file is sent the worker");
+    assert!(
+        ledger.read_by(WORKER, said.clone()),
+        "which says it holds it"
+    );
+    assert!(ledger.heard(MACHINE, said), "and the machine says so too");
+}
+
+/// The last line of the journal under `dir`.
+fn last_line(dir: &Path) -> String {
+    let journal = fs::read_to_string(journal_at(dir)).expect("the journal read");
+    let last = journal.lines().rfind(|line| !line.is_empty());
+    last.expect("the journal holds a line").to_owned()
+}
+
+/// Puts `line` in the place of the last line of the journal under
+/// `dir`.
+fn last_line_put(dir: &Path, line: &str) {
+    let journal = fs::read_to_string(journal_at(dir)).expect("the journal read");
+    let ends = journal.trim_end_matches('\n');
+    let before = ends.rfind('\n').map_or(0, |at| at + 1);
+    let kept = journal.get(..before).unwrap_or_default();
+    fs::write(journal_at(dir), format!("{kept}{line}\n")).expect("the journal written");
+}
+
+#[test]
+fn a_file_held_as_files_holds_it_is_said_in_a_line_by_its_key_alone() {
+    let (dir, ledgers) = kept_with_files();
+    kept(&ledgers, crossed);
+    let held = Ledger::clone(&ledgers.look(QUEST).expect("looked"));
+    let (line, hash) = (last_line(dir.path()), hash_of(&held, ONE));
+    assert!(
+        !line.contains(&hash),
+        "the line says the file's hash nowhere, since `files` holds it: {line}"
+    );
+    assert_eq!(
+        line.matches(ONE).count(),
+        2,
+        "and names the file once for the worker and once for the machine: {line}"
+    );
+    assert_eq!(
+        on_disk(dir.path(), QUEST),
+        held,
+        "and a read makes again what the keep left of each"
+    );
+}
+
+#[test]
+fn a_build_that_passes_the_part_by_reads_the_files_and_nothing_held_as_they_are() {
+    let (dir, ledgers) = kept_with_files();
+    kept(&ledgers, |ledger| {
+        let anew = written("one, anew", &file_of(ledger, ONE));
+        ledger.files.insert(ONE.to_owned(), anew);
+        crossed(ledger);
+    });
+    let held = Ledger::clone(&ledgers.look(QUEST).expect("looked"));
+    let line = last_line(dir.path());
+    let part = line.find(",\"as_files\":");
+    assert!(
+        part.is_some(),
+        "the line says what is held as `files` holds it in a part of its own, its last: {line}"
+    );
+    // A part of a line that a build knows none of is passed by, so
+    // such a build reads the line as it stands without the part.
+    let older = line.get(..part.unwrap_or_default()).unwrap_or_default();
+    last_line_put(dir.path(), &format!("{older}}}}}"));
+    let read = on_disk(dir.path(), QUEST);
+    assert_eq!(
+        read.files, held.files,
+        "a build that passes the part by reads every file's own state"
+    );
+    assert_eq!(
+        read.read.get(WORKER).and_then(|read| read.get(ONE)),
+        None,
+        "and nothing of what the worker read"
+    );
+    assert_eq!(
+        read.built_on(WORKER, ONE),
+        None,
+        "nor a copy its next write is built on, so that write is put beside and not taken"
+    );
+    assert!(
+        !read.sent_since(WORKER, ONE, &hash_of(&held, ONE)),
+        "nor the copy it was sent, so the file goes to it a second time"
+    );
+    assert_eq!(
+        read.theirs.get(MACHINE).and_then(|theirs| theirs.get(ONE)),
+        None,
+        "nor what the machine holds, which it says again as it links"
+    );
+}
+
+#[test]
+fn a_line_whose_part_names_what_files_cant_make_is_passed_over() {
+    let parts = [
+        (
+            "a file the ledger holds none of",
+            under("as_files", WORKER, "record/attachments/none.md", "\"r\""),
+        ),
+        (
+            "a letter that names no map",
+            under("as_files", WORKER, ONE, "\"x\""),
+        ),
+    ];
+    for (what, part) in parts {
+        let (dir, ledgers) = kept_with_files();
+        let first = file_of(&ledgers.look(QUEST).expect("looked"), ONE);
+        let anew = written("one, anew", &first);
+        let anew = serde_json::to_string(&anew).expect("an entry is written as JSON");
+        let follows = whole_named(dir.path());
+        let unread = line_saying(QUEST, &follows, 1, &format!("{{{part}}}"));
+        journalled(dir.path(), &unread);
+        let changed = format!("{{\"files\":{{\"{ONE}\":{anew}}}}}");
+        journalled(dir.path(), &line_saying(QUEST, &follows, 2, &changed));
+        assert_eq!(
+            on_disk(dir.path(), QUEST).files.get(ONE),
+            Some(&first),
+            "a line whose part names {what} doesn't read, so it and the line after it are \
+             passed over"
+        );
+    }
 }
