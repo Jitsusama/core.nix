@@ -168,12 +168,10 @@ describe("whether its person wrote to a session lately", () => {
 
 describe("the idle wait of a session its person wrote to", () => {
 	const HALF_HOUR = 30 * MINUTE;
-	/** A wait its switch says, kept from the clock for `why` if any. */
-	const usual = (
-		due: number | undefined = HALF_HOUR,
-		why?: string,
-	): IdleWait => ({
-		due: (asked = false) => (asked || why === undefined ? due : undefined),
+	/** A wait of half an hour, kept from the clock for `why` if any. */
+	const usual = (why?: string): IdleWait => ({
+		due: (asked = false) =>
+			asked || why === undefined ? HALF_HOUR : undefined,
 		kept: () => why,
 	});
 	const at = (line: number | undefined, wait = usual()) =>
@@ -218,13 +216,16 @@ describe("the idle wait of a session its person wrote to", () => {
 		expect(at(undefined).kept(), "no line").toBeUndefined();
 		expect(at(NOW - PERSON_HOLDS_MS).kept(), "a day after").toBeUndefined();
 		expect(
-			at(NOW - MINUTE, usual(HALF_HOUR, "the switch keeps it awake")).kept(),
+			at(NOW - MINUTE, usual("the switch keeps it awake")).kept(),
 			"kept by its switch too",
 		).toBe("the switch keeps it awake");
 	});
 
 	it("says nothing keeps it where parking is off", () => {
-		const off = at(NOW - MINUTE, usual(undefined));
+		const off = at(NOW - MINUTE, {
+			due: () => undefined,
+			kept: () => undefined,
+		});
 
 		expect(off.kept()).toBeUndefined();
 		expect(off.due()).toBeUndefined();

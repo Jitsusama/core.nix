@@ -54,7 +54,7 @@ export default function parkWorkflow(pi: ExtensionAPI) {
 	let unlisten: (() => void) | undefined;
 	const stirred = () => watching?.stirred();
 	// Its person wrote to it: said to the watch, and kept in its log for
-	// the watch a reload or a wake starts.
+	// the watch a reload or a wake starts, whatever kind of session it is.
 	// Not every line is logged: one within five minutes of the last
 	// logged tells a watch started from the log nearly the same.
 	let loggedAt: number | undefined;
@@ -67,9 +67,7 @@ export default function parkWorkflow(pi: ExtensionAPI) {
 			if (!begun) early = Math.max(early ?? at, at);
 			return;
 		}
-		// Only where a line is weighed: a host shows its extensions the log
-		// plain pi does, but for what being a background host changes.
-		if (!watching.spoke(at)) return;
+		watching.spoke(at);
 		if (loggedAt !== undefined && at - loggedAt < SPOKE_LOGGED_EVERY_MS) return;
 		loggedAt = at;
 		pi.appendEntry(PERSON_SPOKE, spokeEntry(at));

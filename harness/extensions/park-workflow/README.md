@@ -99,25 +99,32 @@ It is off until one of these turns it on:
   else holds the clock there is said below, with how a session
   there parks through its node.
 - **A line its person wrote,** typed to it or sent from the
-  launcher, has a background host's conversation wait as one a
-  window views does for the hour after it: its usual half hour idle
-  rather than five minutes. On 4 December Joel typed to a background
-  conversation at 23:53 and found it parked by 23:58, three times in
-  half an hour: his line counted as any message does, and no window
-  viewed it once he looked away. No session waits longer than its
-  usual limit for it, so a plain pi, an attended host and a Mac's
-  are as they were. An ask to ease still parks it at two minutes,
-  since that is the machine short of memory, and the switch naming
-  it at its two. The line's time is kept in such a conversation's
-  log (`park-person-spoke`, at most one entry each five minutes), so
-  a reload starts its watch knowing it; no other session logs one. A park ends it, since their own
-  Park, an ask to ease or the idle rule has then judged it, and the
-  log says so in an entry of the same kind, so no wake, reload,
-  drain or roll after brings the line back; only a park its host's
-  drain or roll made, which judged nothing, leaves it standing.
-  While the line alone keeps it, its awake note says so; a run, a
-  job or a draft that holds it says itself. An answer picked in the
-  launcher to a question it asked is not yet counted as a line.
+  launcher, keeps the idle clock from parking the session at all for
+  the day after it: a plain pi, an attended host's conversation and
+  a background one alike, on a machine they work at and on a worker
+  machine, and one the switch names too. On 4 December Joel typed to
+  a background conversation at 23:53 and found it parked by 23:58,
+  three times in half an hour: his line counted as any message does,
+  and no window viewed it once he looked away. For an hour after a
+  line such a conversation then waited its half hour, and on 17
+  December the clock's `on` was still held off his laptop until no
+  session he typed in within a day could be parked under him.
+  Outside the day its usual waits are as they are. Only the idle
+  clock is bound: the switch's `off`, their own Park, a rollover and
+  a start again are as they were, and an ask to ease still parks a
+  background conversation at two minutes, since that is the machine
+  short of memory. The line's time is kept in the session's log
+  (`park-person-spoke`, at most one entry each five minutes), so a
+  reload or a wake starts its watch knowing it, and a log from before
+  every session kept one is read by their own last line in it. A
+  park that judged the line ends it, which their own Park and an ask
+  to ease do and the idle rule no longer can, and the log says so in
+  an entry of the same kind, so no wake, reload, drain or roll after
+  brings the line back; a park its host's drain or roll made, which
+  judged nothing, leaves it standing. Its awake note says `its
+  person wrote to it in the last day`, whatever else runs in it. An
+  answer picked in the launcher to a question it asked is not yet
+  counted as a line.
 - **`PI_PARK=on`,** read at start, as the line `on` does.
 - **A line `awake` and a session's id** in the switch keeps that
   session from the clock whatever else the switch says, for one that
