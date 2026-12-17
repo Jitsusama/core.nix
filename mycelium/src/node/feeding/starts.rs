@@ -21,7 +21,7 @@ use crate::receptor::Source;
 use crate::sprout;
 use crate::stimuli::{self, Desk};
 use crate::store::Store;
-use crate::wire::{Answer, By, Response, Screen, Sprout, Start, Unattended};
+use crate::wire::{Answer, By, PersonsModel, Response, Screen, Sprout, Start, Unattended};
 
 /// What a pass over what was read came to.
 pub(super) struct Pass {
@@ -108,7 +108,8 @@ impl DeskStart {
 
     /// The sprout the node asks itself: the feeding as its words, in
     /// the desk's quest, on the machine `on`, with no repository,
-    /// nobody attending and nothing said of the person.
+    /// nobody attending and nothing said of the person or of a model
+    /// the person named.
     fn sprout(&self, on: String) -> Sprout {
         Sprout {
             words: vec![self.words.clone()],
@@ -129,6 +130,7 @@ impl DeskStart {
             surface: None,
             screen: Screen::Pis,
             fence: None,
+            persons_model: PersonsModel::default(),
         }
     }
 

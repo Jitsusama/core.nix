@@ -72,6 +72,10 @@ What `../wire.rs` keeps apart from itself for its length:
   wire's own such an ask names its view by.
 - `or_none.rs`: how a word said key by key is read where any other
   shape reads as none, which the words of who asked a start share.
+- `persons_model.rs`: the models a sprout's asker says the person
+  named, each with when they typed it, as a sprout says them and its
+  start's seed holds them, and how that word is read whole or
+  refused; a module of `sprout.rs`.
 - `ran.rs`: what a run says as it goes.
 - `reads_as.rs`: whether a session on another machine reads a quest
   here as it would here, as an end of a link asks its own node and
