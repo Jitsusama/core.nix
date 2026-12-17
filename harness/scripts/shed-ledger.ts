@@ -17,6 +17,10 @@
  * unless given. Run it where its memory is bound and its work waits
  * behind the person's, as a scope of the background slice does.
  *
+ * No session runs this on a machine the person works at, at any cap,
+ * until that machine's disk owner has given a cap for it by the sha it
+ * runs: the form before this one cost a drive 167.8 GB in nine minutes.
+ *
  * `--dir` sheds the ledger in another folder than the package's own,
  * as a copy of a ledger is shed. `--agree` reads the ledger's sums
  * before and after (the whole, and spend by model, day, session, kind,
