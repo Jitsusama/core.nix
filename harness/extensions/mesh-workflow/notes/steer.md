@@ -218,3 +218,28 @@ its name too. A steer he typed at the machine that made the worker
 crosses a link whose end writes the inbox itself, and the worker's
 node holds no mark for it until that end lays one; a nothing there
 would say «not marked», not «not his».
+
+## A Line a Page Said
+
+A page is the one surface that proves no key of the person's: the
+node is told only that the program that takes a page's words asked.
+So a steer whose surface is `page` is still his words to the
+session. It starts the turn, ends what the session asked of him and
+comes under his frame, which says a page said it; so does a page's
+answer to a look. It is no line of his for who is behind the session
+([`lib/internal/session/person-behind.ts`](../../../lib/internal/session/person-behind.ts)):
+nothing is posted, approved or merged in his name on it alone. A
+line he types in the session's window, or at a terminal program of
+his, counts as it did, beside a page's line or without one.
+
+Where his writing holds something back for his word, a page's line
+still counts, since it may be his: a hypha's seal is held as his,
+a hypha made in the session names him as its asker, and a hypha a
+start made is kept at a quit (`personWroteIn`).
+
+A steer is a page's where its node vouches that surface. Where no
+node vouches and the steer is read by its name, the `asked` its own
+file bears is believed for this one word, since saying it only takes
+away. Known and kept: a steer read by its name whose file names no
+surface reads as his own line, a page's among them where the words
+reached the inbox unmarked.

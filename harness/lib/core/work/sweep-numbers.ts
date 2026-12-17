@@ -65,6 +65,13 @@ export const SWEEP_NUMBERS = {
 	 */
 	hashedFileMb: 100,
 	/**
+	 * How many ended trees whose repository is gone one sweep sets
+	 * aside whole: each is a move under its record's lock, and a machine
+	 * that kept 141 of them is through them in a working day of hourly
+	 * runs, on a thread a host's sessions share.
+	 */
+	goneAsides: 20,
+	/**
 	 * How many trees set aside one sweep reads whole to take back,
 	 * whether or not each goes: the trees that stood before the rule did
 	 * go over several runs, and one that stays is read no oftener than

@@ -672,6 +672,11 @@ function said(outcome: SweepOutcome): Record<string, unknown> {
 		// keptFor counts a refused git as one reason too, so which kinds of
 		// refusal kept trees, and one tree of each, are said here.
 		...keptForGit(outcome.gitWouldntRun),
+		// Moved whole and removed by nothing here, so they are said apart
+		// from `taken`, which a reader counts as room given back.
+		...(outcome.goneAside === undefined
+			? {}
+			: { goneAside: outcome.goneAside }),
 		dropped: outcome.dropped,
 		// Each named with its commit, so a wrong one can be put back; a
 		// sweep takes at most 500 a checkout, so a first one's line is long
