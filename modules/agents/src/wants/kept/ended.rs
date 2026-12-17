@@ -138,7 +138,8 @@ impl Kept {
     /// go, which say what was asked and answered, nothing else being
     /// left to: the thing answered goes (`gone_from`) once a record
     /// of the answer is written. One whose record can't be written
-    /// stands again saying so.
+    /// stands again saying so. A look he marked seen goes too, in a
+    /// seen's own line: it answered nothing, so no record is made.
     #[must_use = "its lines are the journal's"]
     pub fn ended(
         &mut self,
@@ -167,6 +168,13 @@ impl Kept {
                 .or_insert_with(|| ended.read(&one.address, whole, listed, now_ms));
             // One in the node's hands may yet be said taken.
             if !over || !one.owed() || one.flying(now_ms) {
+                continue;
+            }
+            // A seen answered nothing: it goes with its look in a line
+            // of its own, with no record and no count (seen.rs).
+            if one.seen_owed() {
+                lines.push(one.seen_unkept(ENDED));
+                went.push((one.address.clone(), one.record.clone()));
                 continue;
             }
             let took = words.get(&one.address).is_some_and(|word| {

@@ -1231,7 +1231,8 @@ impl Kept {
     /// thing he had not answered on, being off his list. One whose
     /// session is heard is made again of its presence, so it costs
     /// him nothing and goes unsaid, as does one kept beside a first
-    /// for saying only that he answered before.
+    /// for saying only that he answered before. A look he marked
+    /// seen is said as a seen let go, never as an answer.
     fn bounded(&mut self, now_ms: i64) -> Vec<String> {
         let mut lines = Vec::new();
         while self.asks.len() > AT_MOST {
@@ -1251,7 +1252,15 @@ impl Kept {
             if !gone.unheard {
                 continue;
             }
-            let answered = gone.answer.is_some().then(|| since(&gone.record));
+            // A seen answered nothing: it goes with its look in a line
+            // of its own, and is no answer never given (seen.rs).
+            let seen = gone.seen_owed();
+            if seen {
+                let why =
+                    format!("it was the oldest of the asks kept, past the {AT_MOST} kept at most");
+                lines.push(gone.seen_unkept(&why));
+            }
+            let answered = (gone.answer.is_some() && !seen).then(|| since(&gone.record));
             // His answer goes with it, and no ask is left to say so.
             if answered.is_some() {
                 self.ungiven.made(&gone, ungiven::PAST_THE_MOST, now_ms);

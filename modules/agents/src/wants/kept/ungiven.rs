@@ -420,6 +420,10 @@ impl Ungiven {
     /// kind and start by its id, with no words of the ask and, no
     /// choices being at hand, the value he chose for its label.
     pub(super) fn made_unasked(&self, address: &str, answer: &Value, why: &str, now_ms: i64) {
+        // A seen answered nothing, so none is made of one (seen.rs).
+        if super::seen::is_seen(answer) {
+            return;
+        }
         let want = answer["want"].as_str().unwrap_or("");
         let (kind, since) = want.split_once('@').unwrap_or((want, ""));
         self.laid(One {
