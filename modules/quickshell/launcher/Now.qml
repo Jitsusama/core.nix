@@ -3633,7 +3633,9 @@ Provider {
     // talkTo), then Go To. One parked is woken by any of them, its window
     // showing it come back, as a key typed there would; Deal With It and
     // Talk wake it once what they say is in its inbox, which it reads as
-    // it starts (Sessions.talk).
+    // it starts (Sessions.talk). One that asks a question or a yes and serves no
+    // answers is the one row whose Return goes to its session: its panel stands
+    // until he answers it there, so it can't have moved past it (madeWantRow).
     // Each is kept while Agents' row for it, what it asked, its title,
     // whether it's parked, its answers and its want's kind are the same,
     // the kind deciding Talk (talkTo), as Agents keeps its own row while
@@ -3743,6 +3745,13 @@ Provider {
         // the row when it changes).
         const known = beside?.known ?? Sessions.wantKnown(address);
         const session = () => provider.wantsNow[address] ?? madeFrom;
+        // One that asks a question or a yes and serves no answers is settled in its
+        // session's window alone, as a guard's panel is, which takes no answer from
+        // outside it: its row says so and its Return goes to that window, where it
+        // stepped in and said nothing of where it's answered (VV0WMB, 2026-12-17).
+        // Parked, it runs no panel, and one asked beside its session's first says no
+        // kind of its own, so each keeps the row it had.
+        const there = !beside && asking(madeFrom);
         const named = id => ({
             verb: Words.verb(`verb:on:waiting:${id}`),
             name: Words.name(`verb:on:waiting:${id}`),
@@ -3751,8 +3760,18 @@ Provider {
             side: madeFrom.title,
             later: true
         });
+        // One answered in its window alone that no window could be opened for is an ask
+        // he can reach by no road: counted and journalled, its row staying as it is.
+        const goes = () => {
+            const went = Sessions.wakeToGo(resting, session());
+            if (there && !went)
+                provider.askUnreached(address);
+            return went;
+        };
         const inside = () => [
-            thing(Object.assign(named("deal"), {
+            // None on one answered in its window: its line, laid in the prompt
+            // unsubmitted, lay under a panel that can't show it.
+            there ? null : thing(Object.assign(named("deal"), {
                 key: `verb:on:waiting:deal:${key}`,
                 run: () => {
                     // The node wakes one parked once its words are in.
@@ -3763,13 +3782,18 @@ Provider {
                     Sessions.goTo(session());
                 }
             })),
+            // Go To first on one answered in its window, as its Return is.
+            there ? thing(Object.assign(named("go"), {
+                key: `verb:on:waiting:go:${key}`,
+                run: goes
+            })) : null,
             // The page of the cell that asks, after dealing with it and
             // ahead of the ways to reach it (VQWU3R, 2026-12-15).
             ...provider.itsCell(address, madeFrom.title),
             talkTo(session()),
-            thing(Object.assign(named("go"), {
+            there ? null : thing(Object.assign(named("go"), {
                 key: `verb:on:waiting:go:${key}`,
-                run: () => Sessions.wakeToGo(resting, session())
+                run: goes
             })),
             putOffWant(address, key, known)
         ].filter(row => row !== null);
@@ -3785,8 +3809,26 @@ Provider {
             verbs: inside,
             targets: inside,
             run: () => provider.launcher?.enter(row)
-        }, beside ? { note: beside.note } : {}));
+        }, there ? {
+            side: waitingSaid("answerThere", {}),
+            verb: Words.verb("verb:on:waiting:go"),
+            stays: false,
+            run: goes
+        } : {}, beside ? { note: beside.note } : {}));
         return row;
+    }
+    // How many times his Return on an ask answered in its window alone could open no
+    // window for it, an ask before him that he can reach by no road, which the hour's
+    // watch counts from the line said here: by its address and how long it has stood,
+    // where its presence says since when.
+    property int asksUnreached: 0
+    function askUnreached(address) {
+        asksUnreached += 1;
+        const since = Date.parse(String(wantsNow[address]?.presence?.wants?.since ?? ""));
+        console.info(`Now: an ask he could reach by no road: ${Presented.quoted(address)}`
+            + " is answered in its window alone, and no window could be opened for it"
+            + (Number.isFinite(since)
+                ? `; it has stood ${Math.round((Date.now() - since) / 1000)} s` : ""));
     }
 
     // What a session asks Joel while its machine's link is being made again

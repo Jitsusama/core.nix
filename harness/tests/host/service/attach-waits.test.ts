@@ -44,7 +44,7 @@ describe("the conversation an attach may show", () => {
 		];
 
 		expect(() => shownByPi(entries, ID)).toThrow(
-			`(${ID}) has no screen of pi's to attach to: it was started with PI_SCREEN=none, so the window that reads its machine's node shows it and answers what it asks. It runs on as it was.`,
+			`(${ID}) has no screen of pi's to attach to: it was started with PI_SCREEN=none, so the window that reads its machine's node shows it and answers what it asks. It runs on as it was. Its person's steer through that node moving it to plain pi ({"act":"move","to":"pi"}) gives it pi's screen in its hold.`,
 		);
 		expect(shownByPi(entries, "b0000000-0000-4000-8000-000000000002")).toBe(
 			"b0000000-0000-4000-8000-000000000002",
