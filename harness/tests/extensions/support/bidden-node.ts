@@ -53,7 +53,7 @@ export const arranged = (over: object = {}) => ({
 	person: "person",
 	host: "github.com",
 	author: "Morgan",
-	repository: "harbour/world",
+	repository: "harbour/wharf",
 	paths: [],
 	mode: "post",
 	state: "stands",
