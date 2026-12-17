@@ -97,10 +97,14 @@ in
         readings, how many of those machines the work needed: what its
         busiest minute's busy cores and the sessions held on average
         would fill, and two beside, a machine that said no cores counted
-        as needed. Where the readings say the most the work took and
-        held waiting together, runs that waited to be placed among it,
-        that is what the machines are worked out from, and the line says
-        how many of those cores waited for want of a machine. The
+        as needed. Where the readings say what the machines a reading's
+        verdict is said of carried, both sides of the count are of
+        those machines alone: how many of them were up, and how many
+        the most they had taken would fill with the runs held unplaced
+        beside it, fewer than needed by those held a quarter of an hour
+        on a list short of a machine and more than needed by every run
+        held; the rest that were up are said apart, as taking no work,
+        and a run held a quarter of an hour is named. The
         hour's line ends with that count beside how many were up, or
         says that nothing judged it. Where more than two
         past it were up it tells these groups so in a line of its own,

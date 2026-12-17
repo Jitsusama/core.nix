@@ -70,9 +70,10 @@ pub(super) struct Given {
     /// Gives the quest to `--to`, a worker, to write as well as read, so
     /// what a session there writes of its record comes home: each file
     /// only where built on this machine's copy, and otherwise put beside
-    /// it, never its harness log and never a deletion. Sharing it again to
-    /// that machine without `--write` leaves it given so, and `--read`
-    /// takes the writing back.
+    /// it, never its harness log, and a removal only of a file that only
+    /// workers wrote, kept here first. Sharing it again to that machine
+    /// without `--write` leaves it given so, and `--read` takes the
+    /// writing back.
     #[arg(long, requires = "to")]
     pub(super) write: bool,
     /// Takes back the writing `--to` was given with `--write` and leaves

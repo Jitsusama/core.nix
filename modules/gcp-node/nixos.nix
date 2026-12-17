@@ -58,6 +58,12 @@
 # manager keeps the node's health line (health); and the node's stop
 # ends what its runs left (runs).
 #
+# What every session on the machine shares is held here too: the store
+# is signed as it was laid and kept free by one collector (store);
+# builds and sessions each take a share of the cores (cores); the
+# kernel boots closed where a session's code could reach it (kernel);
+# and a disk let to the machine for reading is mounted so (disks).
+#
 # A repository that makes machines imports this into the machine its
 # image is built from, and says the rest of that machine itself: what
 # it declares, the mycelium its node is, the kit and the senses it
@@ -94,7 +100,11 @@ let
 in
 {
   imports = [
+    ./cores/nixos.nix
+    ./disks/nixos.nix
     ./health/nixos.nix
+    ./kernel/nixos.nix
+    ./store/nixos.nix
     ./taken/nixos.nix
     ./ways/nixos.nix
   ];

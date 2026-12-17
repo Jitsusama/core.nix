@@ -701,7 +701,8 @@ reader.
   in that answers each ask in turn, and `mycelium sprout` as a worker's
   session asks it, that `sprouted.rs` and `sprouted_named.rs` share;
   and that node's asks read as JSON (`asks.rs`), which
-  `sprouted_behind.rs` and `sprouted_surface.rs` share
+  `sprouted_behind.rs`, `sprouted_made_as.rs` and
+  `sprouted_surface.rs` share
 - `sprout_before/`: what the tests of a sprout asked of a node from
   before one of its words share. What a node answers a sprout that
   began at either socket, the one ask a node standing in kept, a node
@@ -761,6 +762,13 @@ reader.
   asked nothing either time; of a node from before the word, asked
   once and nothing in its stead; and listed by the help asked at
   length alone
+
+- `sprouted_made_as.rs`: `mycelium sprout --quest-as`, which names
+  the id a sprouted session makes its hypha under. The id said to
+  the node's own socket and to a worker socket alike, and no such
+  key where none is named; refused by the command beside `--quest`
+  before either socket is asked; and a node from before the word
+  asked once more without it alone, the command saying so once
 - `sprouted_named.rs`: `mycelium sprout` from a worker's session
   naming a model, what its machine must be, the cell its work comes
   from and a name for its start, each sent to the worker socket below

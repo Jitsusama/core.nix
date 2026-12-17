@@ -34,8 +34,14 @@ const WITHIN: Duration = Duration::from_secs(30);
 /// store's changes are read, and refuses the read where no runtime
 /// stands. That task is never run, since the runtime has the one
 /// thread and no case awaits, so a Mac's case is told what a
-/// Linux's is: what the folder's watch tells.
+/// Linux's is: what the folder's watch tells. A case with no runtime
+/// is refused here on every machine, since the gate that weighs a
+/// change is a Linux's, whose read would let it by.
 fn watched() -> (tempfile::TempDir, Folders, Changes) {
+    assert!(
+        tokio::runtime::Handle::try_current().is_ok(),
+        "a case that asks a store for its changes runs in a runtime, which a Mac's read needs"
+    );
     let (dir, store) = store();
     let changes = store.changes().expect("the store tells its changes");
     (dir, store, changes)
@@ -85,6 +91,14 @@ fn until(what: &str, met: impl Fn() -> bool) {
 /// Whether `store`'s reading holds `session`.
 fn holds(store: &Folders, session: &str) -> bool {
     sessions(store).iter().any(|one| one == session)
+}
+
+// Its own fault: a watched store handed to a case with no runtime,
+// which passes on a Linux and fails only once a Mac builds it.
+#[test]
+#[should_panic(expected = "runs in a runtime, which a Mac's read needs")]
+fn a_case_with_no_runtime_is_refused_a_watched_store() {
+    let _refused = watched();
 }
 
 // Its own fault: a write of the store's that names no file, so the
@@ -448,5 +462,66 @@ fn what_an_older_scan_read_never_stands_over_what_a_newer_one_kept() {
         read().as_deref(),
         Some("newer"),
         "and a scan after both, told of another file alone, holds the newer word"
+    );
+}
+
+/// Holds the next look of `store` once it has read its files and
+/// before it keeps them, on a thread of its own, and answers once it
+/// is held: what lets it go on, and the sessions it then reads.
+fn held_look(store: &Folders) -> (mpsc::Sender<()>, std::thread::JoinHandle<Vec<String>>) {
+    let (begun, begins) = mpsc::channel();
+    let (open, opens) = mpsc::channel();
+    *store.scan_gate.lock().expect("the gate") = Some((begun, opens));
+    let held = std::thread::spawn({
+        let store = store.clone();
+        move || sessions(&store)
+    });
+    begins.recv_timeout(WITHIN).expect("the look is held");
+    (open, held)
+}
+
+// Its own fault: a look that takes the names told and leaves a look
+// beside it none, so a reading made while it is under way is the
+// folder as it stood before the store's own write: a presence the
+// store kept is left out of it, and one it let go stands in it.
+#[test]
+fn a_look_beside_one_under_way_looks_at_the_files_that_one_took() {
+    let (_dir, store) = store();
+    let _watch = store.reading.watch();
+    put(&store, "s-stands", "first");
+    assert_eq!(sessions(&store), ["s-stands"], "the first reading");
+    let listed = store.presence_listings();
+
+    put(&store, "s-kept", "first");
+    let (open, held) = held_look(&store);
+    assert_eq!(
+        sessions(&store),
+        ["s-kept", "s-stands"],
+        "a presence the store kept before either look began"
+    );
+    open.send(()).expect("the held look goes on");
+    assert_eq!(
+        held.join().expect("the held look ends"),
+        ["s-kept", "s-stands"],
+        "the held look reads it too"
+    );
+
+    store.remove_presence("s-kept", "tern").expect("let go");
+    let (open, held) = held_look(&store);
+    assert_eq!(
+        sessions(&store),
+        ["s-stands"],
+        "a presence the store let go before either look began"
+    );
+    open.send(()).expect("the held look goes on");
+    assert_eq!(
+        held.join().expect("the held look ends"),
+        ["s-stands"],
+        "the held look reads it gone too"
+    );
+    assert_eq!(
+        store.presence_listings() - listed,
+        0,
+        "each read by its name, the folder not listed"
     );
 }

@@ -81,7 +81,7 @@ import {
 } from "./room-store.ts";
 import { standOnBranch, standsAsCarried, takeBundle } from "./settle-tree.ts";
 import type { InTurn } from "./several-at-once.ts";
-import { standSparse } from "./sparse.ts";
+import { openWhereStood, standSparse } from "./sparse.ts";
 import { standsAs } from "./stands-as.ts";
 import { cloneMadeAt } from "./twin.ts";
 
@@ -242,6 +242,11 @@ export async function roomTree(
 			: await standSparse(git.run, tree.sparse)) ??
 		(await settled(exec, git, tree, from, store, left, inTurn));
 	if (typeof settling === "string") return no(settling);
+	const shut =
+		tree.sparse?.cone === true
+			? await openWhereStood(git.run, git.said, making)
+			: undefined;
+	if (shut !== undefined) return no(shut);
 	// Where it is made, before it is put in place: nothing there is written after.
 	const along = await branchesArrive(git, tree, from);
 	// The folder judged the session's own to put aside, by the disk's
