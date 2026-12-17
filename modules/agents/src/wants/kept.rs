@@ -256,11 +256,14 @@ struct Stood {
     askers: Askers,
 }
 
-/// The sessions known to have asked an ask kept. Held in memory
-/// alone, so it is no part of whether two asks kept are the same:
-/// one read from the file is the one that was written.
+/// The sessions known to have asked an ask kept, and when another
+/// than they was found under its address and the person's yes kept
+/// for reach set to wait on that one (kept/unreached.rs's
+/// `awaits_another`, its one writer). Held in memory alone, so it
+/// is no part of whether two asks kept are the same: one read from
+/// the file is the one that was written.
 #[derive(Clone, Debug, Default)]
-struct Askers(Vec<String>);
+struct Askers(Vec<String>, Option<i64>);
 
 impl PartialEq for Askers {
     fn eq(&self, _: &Self) -> bool {
@@ -1433,7 +1436,7 @@ impl Kept {
         let address = capitals(address);
         let made = |one: &&mut Stood| one.address == address && !one.unheard;
         for one in self.asks.iter_mut().filter(made) {
-            one.askers = Askers(keys.to_vec());
+            one.askers = Askers(keys.to_vec(), None);
         }
     }
 
@@ -2262,7 +2265,7 @@ mod tests {
         // As read from the file, no session is known to have asked.
         let unasked = kept.taken_back("skiff", &word);
         for one in &mut kept.asks {
-            one.askers = Askers(vec!["session:a".to_owned()]);
+            one.askers = Askers(vec!["session:a".to_owned()], None);
         }
         let lines = kept.taken_back("skiff", &word);
         let after = served(&mut kept, &[], Heard::Unheard, NOON + 21_000);

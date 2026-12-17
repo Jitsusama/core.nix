@@ -109,7 +109,7 @@ impl Stood {
         if anew {
             self.awaits_another(now_ms);
         }
-        let how = match self.back_at {
+        let how = match self.waits_another() {
             Some(began) if now_ms - began < BACK_FOR_MS => {
                 self.unheard = true;
                 return None;
@@ -120,15 +120,26 @@ impl Stood {
         Some(self.yes_let_go(how, now_ms) + &self.unborne())
     }
 
+    /// Since when that yes waits on another session that began
+    /// under its address; none where it waits on none. The wait is
+    /// marked as it starts (`awaits_another`) and is that one for as
+    /// long as the time it set stands: an ask's time is set for a row
+    /// shown on while its session stood back without it too, and a
+    /// yes pressed on that row waits on nobody.
+    fn waits_another(&self) -> Option<i64> {
+        self.back_at.filter(|began| self.askers.1 == Some(*began))
+    }
+
     /// Starts the wait of that yes at `now_ms`, where none goes:
     /// another session began under its address. A handing made for
     /// the session that ended is no more heard of, since what the
     /// node says of it is none of the new one's, and the yes is due
     /// the gate that one raises at once.
     fn awaits_another(&mut self, now_ms: i64) -> bool {
-        if self.back_at.is_some() {
+        if self.waits_another().is_some() {
             return false;
         }
+        self.askers.1 = Some(now_ms);
         self.back_at = Some(now_ms);
         self.tried_at = None;
         self.out = Out::No;
@@ -139,7 +150,7 @@ impl Stood {
     /// address asking him something else: by its session, or by
     /// another that began under its address.
     pub(super) fn yes_asked_else(&self, now_ms: i64) -> String {
-        let how = if self.back_at.is_some() {
+        let how = if self.waits_another().is_some() {
             BEGUN_ELSE
         } else {
             ELSE
