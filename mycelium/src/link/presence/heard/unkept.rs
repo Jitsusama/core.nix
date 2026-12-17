@@ -267,7 +267,7 @@ impl<S: Store> End<S> {
                 }
             }
             let taken = match &standing {
-                Some(standing) => self.taken_names(&standing.presences, &session, &body, carried),
+                Some(standing) => self.taken_names(standing, &session, &body, carried),
                 None => Ok(Vec::new()),
             };
             let taken = match taken {
