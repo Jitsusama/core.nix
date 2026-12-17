@@ -21,7 +21,7 @@
  * where` says which, for mycelium's shell to enter before pi starts.
  */
 
-import { existsSync, mkdirSync, realpathSync } from "node:fs";
+import { mkdirSync, realpathSync } from "node:fs";
 import { basename, isAbsolute, join, relative, sep } from "node:path";
 import type { Exec } from "../../core/exec/index.ts";
 import { reasonWords } from "../../core/exec/spawn.ts";
@@ -36,7 +36,7 @@ import {
 	secondsLeft,
 	type TreeLine,
 } from "./arrive-tree.ts";
-import { comesWithout, namedIn, owedFor, waitsUntil } from "./crossing.ts";
+import { comesWithout, lackingIn, owedFor, waitsUntil } from "./crossing.ts";
 import { notOwnEarlier, type Working } from "./earlier-tree.ts";
 import {
 	doneFileOf,
@@ -56,6 +56,7 @@ import {
 import { isReadForm, type Placing, placeSession } from "./place-session.ts";
 import type { Room } from "./room-tree.ts";
 import type { ScratchLaid } from "./scratch-laid.ts";
+import type { TakenSaid } from "./scratch-taken.ts";
 import {
 	inTurnByName,
 	oneAfterAnother,
@@ -185,6 +186,8 @@ export interface Arriving extends Placing {
 	 * named.
 	 */
 	readonly scratchLaid?: (laid: ScratchLaid, from: string) => void;
+	/** Hears what an earlier arrival's record says of that archive taken away since. */
+	readonly archiveTaken?: (taken: TakenSaid) => void;
 	/**
 	 * Hears the trees its done file says its carry left on `from`
 	 * (trees-left.ts); not asked where it names none.
@@ -788,9 +791,4 @@ export function lackingOf(from: string, session: string): string[] {
 	const file = doneFileOf(from, session);
 	const handover = readHandover(file);
 	return handover === undefined ? [basename(file)] : lackingIn(handover, from);
-}
-
-/** Each file `handover` names that isn't in `from`, by name. */
-function lackingIn(handover: Handover, from: string): string[] {
-	return namedIn(handover).filter((name) => !existsSync(join(from, name)));
 }
