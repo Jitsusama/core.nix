@@ -33,7 +33,7 @@ import { basename, dirname, isAbsolute, join } from "node:path";
 import { isRecord } from "../internal/record.ts";
 import { keptTreesHeldBy } from "../internal/work-records.ts";
 import { questAddress } from "./address.ts";
-import { MOST_GROUP_CHARS } from "./group.ts";
+import { MOST_GROUP_CHARS, REPOSITORY_GROUP } from "./group.ts";
 
 /** What a peer's scopes are worked out from. */
 export interface Work {
@@ -45,9 +45,6 @@ export interface Work {
 
 /** The deepest quest group that is written out; deeper is very rare. */
 const MOST_QUEST_LEVELS = 6;
-
-/** What a repository's group is named after. */
-const REPO_GROUP = "#repo/";
 
 /** How many hex digits of a long name's hash its cut group ends with. */
 const MARK_CHARS = 6;
@@ -78,8 +75,8 @@ function fitted(name: string, before: number): string {
  * note and a hold all name the same one; none for a name with no part.
  */
 export function repositoryGroup(name: string): string | undefined {
-	const cut = fitted(part(name), REPO_GROUP.length);
-	return cut ? `${REPO_GROUP}${cut}` : undefined;
+	const cut = fitted(part(name), REPOSITORY_GROUP.length);
+	return cut ? `${REPOSITORY_GROUP}${cut}` : undefined;
 }
 
 /** The groups this work puts a peer in, canonical and sorted. */

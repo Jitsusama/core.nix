@@ -17,10 +17,14 @@
 //!
 //! The program takes the order back where the machine stays after
 //! all: each session of the quest that runs here is told so
-//! ([`WITHDRAWN`]), which wakes no parked one, and a refusal is
-//! waited out no longer. The orders are held in memory, so a node
-//! started again holds none: it waits on no carry another run told,
-//! and a taking back then only tells the sessions.
+//! ([`WITHDRAWN`]), which wakes no parked one, and only once each
+//! was told is the order taken back here, so one whose session
+//! wasn't told stands as it did. A refusal of an order taken back
+//! is waited out a while yet, and for as long as its session says
+//! it took the order up ([`Stands::SETTLE`]). The orders are held
+//! in memory, so a node started again holds none: it waits on no
+//! carry another run told, and a taking back then only tells the
+//! sessions.
 
 use std::sync::{Arc, Mutex, PoisonError};
 
@@ -157,16 +161,15 @@ impl Orders {
     }
 
     /// Takes back each order of `quest`'s sessions to `to`, and
-    /// answers how many stood.
+    /// answers how many stood. Each is held until a refusal of it
+    /// would be waited out no longer, as one that stands is.
     fn take_back(&self, quest: &str, to: &str) -> usize {
-        let mut orders = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        let orders = self.0.lock().unwrap_or_else(PoisonError::into_inner);
         let now = Timestamp::now();
-        let (its, rest): (Vec<Order>, Vec<Order>) = std::mem::take(&mut *orders)
-            .into_iter()
-            .partition(|one| one.quest == quest && one.to == to);
-        *orders = rest;
-        its.iter()
-            .filter(|one| one.stands.waits(now))
+        let its = orders
+            .iter()
+            .filter(|one| one.quest == quest && one.to == to);
+        its.filter(|one| one.stands.waits(now))
             .inspect(|one| one.stands.take_back())
             .count()
     }
@@ -176,26 +179,29 @@ impl<S: Store> Shared<S> {
     /// Takes back the order of `quest`'s sessions here to the
     /// machine `to` that the unit `unit` on `from` asked: each
     /// session of the quest that runs here is told so, as this
-    /// node's own word of the order it gave ([`WITHDRAWN`]), and a
-    /// refusal of the order is waited out no longer, so the carry
-    /// this node carries on ends as refused where its session
-    /// refused it. A session parked or ended is told nothing: it
-    /// keeps no order, and the word would wake it. One that took no
-    /// such order makes nothing of the word. A carry already under
-    /// way goes on. Answers the address of each session told, which
-    /// is none where none of the quest runs here now.
+    /// node's own word of the order it gave ([`WITHDRAWN`]), and
+    /// once each was told the order is taken back here
+    /// ([`Orders::take_back`]), so the carry this node carries on
+    /// ends as refused where its session refused it and took the
+    /// order up no more. A session parked or ended is told nothing:
+    /// it keeps no order, and the word would wake it. One that took
+    /// no such order makes nothing of the word. A carry already
+    /// under way goes on. It waits for a carry being judged here
+    /// now, so the order that carry tells is found. Answers the
+    /// address of each session told, which is none where none of
+    /// the quest runs here now.
     ///
     /// # Errors
     ///
     /// Where a session's inbox refused the word, counting those told
-    /// before it; the order is waited out no longer all the same.
-    pub(in crate::node) fn order_taken_back(
+    /// before it; the order then stands here as it did.
+    pub(in crate::node) async fn order_taken_back(
         &self,
         (quest, to): (&str, &str),
         (from, unit): (&str, &str),
     ) -> Reply {
         let by = ease::by(&self.machine);
-        let stood = self.run.orders.take_back(quest, to);
+        let _carrying = self.carrying.lock().await;
         let sessions = self.lock().state.sessions();
         let runs_it = |one: &&Session| {
             one.machine == self.machine
@@ -232,9 +238,11 @@ impl<S: Store> Shared<S> {
             })?;
             told.push(address);
         }
+        let stood = self.run.orders.take_back(quest, to);
         said!(
             "the carry of {} to {} that {} on {} asked is taken back: {} told; {stood} {} \
-             of it stood here, and no refusal of one is waited out now",
+             of it stood here, and a refusal of one ends its carry two minutes on, where \
+             its session doesn't say the order is in hand",
             quest.escape_debug(),
             to.escape_debug(),
             unit.escape_debug(),

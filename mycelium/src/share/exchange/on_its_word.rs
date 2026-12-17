@@ -234,7 +234,7 @@ impl Places {
     /// What this machine holds of quest `id` itself, where it holds
     /// any: a ledger of it or the mark of a person's stop, its
     /// record or its scratch.
-    fn holds_of_its_own(&self, id: &str) -> io::Result<Option<&'static str>> {
+    pub(super) fn holds_of_its_own(&self, id: &str) -> io::Result<Option<&'static str>> {
         let ledgers = self.ledgers();
         if ledgers.shares_surely(id)? || ledgers.unshared(id) {
             return Ok(Some("a ledger of that hypha, or a person's stop of it"));

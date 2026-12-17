@@ -47,6 +47,9 @@
 //!   gives the worker it went to, each minute, by the marks.
 //! - `gave_beside.rs`: a quest a sprout of this node's gave the
 //!   worker beside it, kept and told as a carry that left for it.
+//! - `sworn_beside.rs`: the same gift by the line a worker swore of
+//!   its carry, told by the worker it went to, where the one that
+//!   left is gone before this node heard it.
 //! - `order_stands.rs`: an order that stands through its session's
 //!   refusal: what the session is told, what the node holds of it
 //!   while it carries the carry on, and how it is taken back.
@@ -69,6 +72,7 @@ mod own_failed;
 pub(super) mod paced;
 mod shared_from;
 mod stopped;
+mod sworn_beside;
 pub(super) mod together;
 mod told;
 mod told_beside;

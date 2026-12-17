@@ -37,7 +37,8 @@ in its own `tests`, under `tests/`, and:
   word of the worker beside it that carried one there, both made by
   this machine: given only of a quest the worker that tells was
   given here to write or as a session, never over a person's taking
-  back, and marked as a carry's own.
+  back, and marked as a carry's own. `carried_beside/` holds how
+  that word outlives a worker gone before this machine hears it.
 - `carry_named.rs`: what a carry's done file names beside it, which
   is what a worker the carry goes to is sent of a handover's large
   files: its session's file, each tree's bundle and patch, and the
@@ -112,11 +113,12 @@ in its own `tests`, under `tests/`, and:
   quest lives on that worker, only workers ever changed the file and
   the worker removed the copy this end holds; and otherwise left,
   which the log says once a link a quest.
-- `rests.rs`: a look that rests: one that finds nothing moved
-  since its link's last whole look, and nothing waiting on it,
-  asks nothing of the disk and says nothing; a whole look comes
-  a minute after the last all the same, and says in the log
-  once a link what a rest would have kept back.
+- `rests.rs`: a look that rests, and a look of those hyphae
+  alone that something named since its link's last look. A look
+  that finds nothing stirred asks nothing of the disk and says
+  nothing; a whole look comes where it can't be told which
+  hyphae stirred, and a minute after the last all the same, and
+  says in the log once a link what the looks before kept back.
 - `scratch_swept.rs`: an ended quest's scratch on this machine,
   taken away by this node's own hand and then, where the machine's
   sessions run as another account, by that account at the node's

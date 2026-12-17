@@ -227,5 +227,6 @@ pub mod uses;
 pub mod void;
 pub mod wants;
 pub mod watching;
+pub mod weighed;
 pub mod windows;
 pub mod withdrawn;

@@ -104,7 +104,7 @@ describe("a row for the person's say on a worker machine the word laid has not c
 		expect(one.sent.length, "one line").toBe(1);
 		expect(one.sent[0]?.turn, "that starts its turn").toBe(true);
 		expect(one.sent[0]?.said).toBe(
-			`Not confirmed at the person's side two minutes on: their machine's to-do daemon has not said the word \`laid\` for the row ${ROW} this session wrote for their say, so nothing here can tell whether they can read it. Put it to them by this session's own road, once: end this reply on a \`Needs you:\` line (\`Blocked:\` while they are away) saying what is undelivered and what ending now would leave undone, offering that this session carry on or stay resting, and saying plainly that a word typed in this session can't end it. Where this session already wrote that line, it stands word for word: write no other. Nothing ends, and the row stands for their own answer.`,
+			`Not confirmed at the person's side two minutes on: their machine's to-do daemon has not said the word \`laid\` for the row ${ROW} this session wrote for their say, so nothing here can tell whether they can read it. Put it to them by this session's own road, once: end this reply on a \`Needs you:\` line (\`Blocked:\` while they are away) saying what is undelivered and what ending now would leave undone, and offering that this session carry on or stay resting; it says nothing of a yes typed here. Where this session already wrote that line, it stands word for word: write no other. Nothing ends, and the row stands for their own answer.`,
 		);
 
 		await one.waits.tellUnlaid(DUE + 60_000);

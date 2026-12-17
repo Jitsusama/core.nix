@@ -43,8 +43,9 @@ What `../arrangements.rs` keeps apart from itself:
   whole and renamed into place, and taken away where none is kept;
   and the one kept as a node tells it to its links.
 - `bearing_asked.rs`: the bearing as it is asked of the node: laid
-  at its socket by the person's own login or an agent judged and
-  shown unfenced, only where no machine made the node, the log
+  at its socket by the person's own login or an agent short of
+  strictly fenced that the second reading of who asks shows
+  unfenced, only where no machine made the node, the log
   saying who laid it; and handed it by a link's end, taken only
   from the machine its record says made it, and not where that
   record was kept on an end's own first word; every other refused,

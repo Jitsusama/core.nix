@@ -521,7 +521,7 @@ fn records_that_wont_list_are_said_once_and_once_more_as_they_list() {
         panic!("said other than twice of the records in three passes: {said}");
     };
     let asks_a_hand = format!(
-        "{}disk-guard: sessions' records won't list (",
+        "{}disk-guard: sessions' records won't read (",
         disk_guard::WARNING_LEVEL
     );
     assert!(
@@ -529,7 +529,7 @@ fn records_that_wont_list_are_said_once_and_once_more_as_they_list() {
         "the line asks no hand or names no folder: {wont}"
     );
     assert!(
-        again.starts_with("disk-guard: the sessions' records list again"),
+        again.starts_with("disk-guard: the sessions' records read again"),
         "the line as they list again: {again}"
     );
 }

@@ -29,9 +29,14 @@
  * October, 40 times across sessions following a deploy, about $78. A
  * section lets pi send a change after the conversation and tools
  * inline, so the cache holds.
+ *
+ * It also keeps the session's first system message at the head of
+ * each request, which pi needs to send a tool change inline at all
+ * (`lib/internal/cache/head-leads.ts`).
  */
 
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
+import { keepSystemMessageLeading } from "../../lib/internal/cache/head-leads.ts";
 import { getLastEntry } from "../../lib/internal/session/state.ts";
 import {
 	createFrozenResidentPrompt,
@@ -59,6 +64,8 @@ function isFrozenRecord(data: unknown): data is FrozenRecord {
 export default function promptCoordinator(pi: ExtensionAPI) {
 	let frozen: FrozenResidentPrompt = createFrozenResidentPrompt();
 	let recorded = false;
+
+	keepSystemMessageLeading(pi);
 
 	// A new session gets a fresh freeze, and a reloaded or resumed one
 	// the freeze it already has.

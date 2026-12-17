@@ -1170,8 +1170,20 @@ while it waits its turn leaves without running.
   next line once that run has ended on a reply, where a yes,
   takes it with no row (after a run stopped or failed no yes is
   awaited); and a close tried
-  inside a run a line of theirs began puts the row that line
-  lowered back as it was, with no bell, for their press. Each
+  inside a run a line of theirs began puts the row they left
+  back as it was, with no bell, for their press: one a line
+  lowered under the count it had, and one they answered Keep It
+  Open a start's count past that, so the press they gave is no
+  answer to it. Their Keep It Open still holds the hypha open
+  against a delivery's close until they answer the row that came
+  back, and a session that takes that row back leaves it as they
+  answered it. That row says what its close asks at that moment:
+  where what is open changed since they kept it open, it says
+  the new words, and first that it changed, under the count it
+  had, so nothing rings, and the Journey says it was asked anew.
+  In a run no line of theirs began it is lowered instead, as
+  they left it, and their yes on it closes only what it showed.
+  Each
   such line of theirs is written whole in the hypha's Journey.
   The row is kept in a file of its session
   (`lib/guardian/kept-rows.ts`), so it stands through a start of

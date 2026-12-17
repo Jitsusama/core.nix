@@ -2,7 +2,7 @@
 // engine, the one the shell runs it in, and how fast it may go. The
 // `reopening-finds-each-screen` check copies modules/quickshell/Places.js,
 // Reopening.js, GivingBack.js, HeldListing.js, Viewers.js, SessionLines.js,
-// SessionReturns.js, SessionStarts.js, WantMoves.js and WantRaisings.js
+// SessionReturns.js, SessionStarts.js, StartRealm.js, WantMoves.js and WantRaisings.js
 // beside this file and runs `qml -platform offscreen places.qml`. Each case
 // is one a boot or a dock can make: the same monitor on another connector,
 // a screen gone, and a place kept before screens were named by what they
@@ -18,6 +18,7 @@ import "Reopening.js" as Reopening
 import "SessionLines.js" as SessionLines
 import "SessionReturns.js" as SessionReturns
 import "SessionStarts.js" as SessionStarts
+import "StartRealm.js" as StartRealm
 import "Viewers.js" as Viewers
 import "WantMoves.js" as WantMoves
 import "WantRaisings.js" as WantRaisings
@@ -3481,6 +3482,26 @@ QtObject {
             [["mycelium", "--realm", "home", "start", "--need", "machine=tern", "--", "env",
                 "QUEST_WORKFLOW_AUTOLOAD_ID=QEST-1", chose[0], "pi"],
                 ["mycelium", "--realm", "home", "start", "--", "env", chose[0], "pi"]]);
+        // Where two or more realms are linked a start's row draws the realm it starts in,
+        // first in its note, and the start says he chose it only where the row he pressed
+        // showed that realm there, as it was drawn (Sessions.qml's realmDrawn and chose).
+        expect("a start's row draws its realm only while two or more are linked",
+            [0, 1, 2, 3].map(linked => StartRealm.drawn(linked, "work")),
+            ["", "", "work", "work"]);
+        expect("with one realm linked a start of his says he chose it whatever its row showed,"
+            + " as before, and with none linked none does",
+            [[1, "", "work"], [1, "this machine", "work"], [0, "work", "work"], [0, "", ""]]
+                .map(([linked, noted, into]) => StartRealm.chose(linked, noted, into)),
+            [chose, chose, [], []]);
+        expect("with two linked a start says he chose its realm only where his row showed it"
+            + " first and whole: not given way, not another's, not after another item",
+            ["work", "work \u00b7 this machine", "", "this machine", "home \u00b7 this machine",
+                "this machine \u00b7 work", "works", "wor"]
+                .map(noted => StartRealm.chose(2, noted, "work")),
+            [chose, chose, [], [], [], [], [], []]);
+        expect("and none where the start goes into no realm, whatever its row showed",
+            [StartRealm.chose(2, "", ""), StartRealm.chose(2, "work", "")], [[], []]);
+        expect("the word is the one the harness reads", StartRealm.choseWord(), chose);
         if (failures.length > 0) {
             for (const failure of failures)
                 console.warn(failure);
