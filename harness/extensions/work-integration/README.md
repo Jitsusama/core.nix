@@ -2059,7 +2059,21 @@ A tree cut from a clone in a quest's scratch folder outlives the
 clone, which goes when the quest concludes or retires, and git can
 no longer read it. Once that quest has finished and the tree's
 sessions have ended, its folder goes too. A tree whose repository
-went any other way is kept.
+went any other way was kept for good, said as «its repository is
+gone» run after run: on 16 December one cloud machine kept 141 of
+them and a desktop 12. Nothing can say whether one holds work nobody
+saved, so the sweep removes none where it stands: a run that paces
+its removals, the only one told where the broker cuts trees, sets
+each aside whole in `work/stranded/`, as `reclaim` does by hand, under its
+record's lock, its `.git` kept as `.git-was` and its record
+forgotten, at most 20 a run (`sweep-gone-aside.ts`). Never one a
+process works in or holds a file open in, one git's entry marks
+locked, one cut in the last ten minutes, one a quest claims or one
+standing outside the folder the broker cuts trees in; and none
+where the machine can't say who works where. Its line says them in
+`goneAside`, apart from `taken`, since a tree set aside frees no
+room: it goes by the rule for every tree set aside whole, once its
+quiet days have passed.
 
 A tree another provider cut, such as a World dev tree, goes through
 that provider's own release, and only once the provider says nothing
