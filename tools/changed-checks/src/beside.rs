@@ -194,6 +194,13 @@ impl Base<'_> {
         }
     }
 
+    /// The base's derivations where they were had before the tree's
+    /// evaluation began, and nothing where they are still being got
+    /// beside it or weren't had: this waits for nothing.
+    pub fn had_first(&self) -> Option<&Derivations> {
+        self.had.get()?.as_ref().ok()
+    }
+
     /// The base's derivations, waited for where they're still being got.
     pub fn had(&self) -> Result<&Derivations, String> {
         self.had

@@ -28,6 +28,9 @@ trial run DIR                 # make what is missing; run again to fill what was
 trial run DIR --usd-most 25   # start nothing more once this run has spent that much
 trial status DIR              # made and missing, and dollars on pieces, keys and readings
 trial report DIR              # the tables; --format markdown to quote, --json for rows as facts
+trial export DIR --into OUT   # a blind set of pairs for the person to pick from
+trial pick DIR --from FILE    # keep their picks; with no --from, asks at the terminal
+trial publish DIR --into OUT  # the report and the declaration, nothing private
 ```
 
 From a checkout of core.nix with no install, `python3 modules/trial/trial.py`
@@ -135,13 +138,46 @@ why it is thin. Take these in order:
 6. **Tests** and **runs**, for sessions: the share solved breaking nothing,
    with its interval over items, how many runs a cap stopped, what a solved
    run cost counting the runs that solved nothing, and each habit a run.
-7. **Spend**: what the pieces cost beside what reading them cost, what is
+7. **Good enough** and **best in each scenario**: what a piece that will do
+   costs from each arm, and who leads each scenario with "settled" or why
+   not. A lead that isn't settled is a direction: say it as one.
+8. **The person's picks**, once they have picked: on how many pairs each
+   reader chose as they did. Trust the count over the evenly drawn pairs, and
+   a reader only once it clears a coin; one that doesn't isn't their stand-in.
+9. **Spend**: what the pieces cost beside what reading them cost, what is
    stale, and what was set aside and still fails.
 
 Then read a sample yourself. Open a few pieces where the readers split and a
 few where they agreed, and say whether you see what they saw. A panel that
 agrees with itself is steady, which is not the same as right: only the
 person's own picks say whether it reads as they do.
+
+## Asking the Person
+
+Ask for their picks once per trial whose answer they will act on. Run
+`trial export DIR --into OUT`, then put the pairs in front of them the way
+they read best: `trial pick DIR` at their terminal, or a page built from
+`OUT/set.json`, which holds each pair's ask and its two pieces and no arm's
+name. Twenty-four pairs is one sitting. Tell them only that each pair is two
+answers to the same line and to pick the one they would rather have been
+sent; never which arm is which, nor what the readers said. Feed the picks
+back with `trial pick DIR --from FILE`, the `picks.json` that was laid, filled
+in. Never show a model reader the person's picks as examples: a reader tuned
+to them can't then be checked against them. `OUT` is as private as the
+records: it keeps itself out of git, and is removed once the picks are in.
+Trust a reader by its count over the evenly drawn pairs, which is the one
+held against a coin, and less where the pairs come from few items.
+
+## Publishing a Result
+
+`trial publish DIR --into OUT` is the only way results leave a trial's folder
+for a repository. It lays the report and the declaration and refuses when a
+sentence of the private material is found in them. Read what it laid before
+committing it all the same: the check finds copied lines, not a paraphrase,
+and a `question` or a mark's meaning written from the material can carry it.
+Name a file under `public` in `trial.toml` only when the whole of it holds
+nothing of the person's or anybody's that wasn't already public, and write
+`private = false` in an item only where the person's line in it may go out.
 
 When you report, give the count beside every share ("5 of 6 items"), say
 what is thin and why, name what was argued, and say what the trial did not
@@ -152,7 +188,9 @@ material may go to.
 
 ## What It Doesn't Do Yet
 
-The person isn't a reader yet, so no table says how far the model readers
-agree with them. Nothing reads pictures, and no step copies out only what
-holds nothing private: an item's `private` marks what such a step must leave
-behind, and nothing acts on it.
+Nothing reads pictures. Pairs are tallied by readings and by items with a
+sign test; no model is fitted over all the pairs at once, so three arms that
+beat each other in a ring show as three pairs, not a ranking. A reader's
+agreement with the person is a count beside a coin's chance, not a corrected
+coefficient. The blind set is pages of text and a terminal prompt: a page to
+pick on is the session's to build from `set.json`.

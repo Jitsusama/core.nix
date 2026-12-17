@@ -332,7 +332,7 @@ describe("a look's file that is not copied, and why", () => {
 		const at = made("plan.md");
 
 		expect(why(keptCopy(at, keeping({ quest: undefined })))).toMatch(
-			/on no quest/,
+			/on no hypha/,
 		);
 		expect(
 			why(keptCopy(at, keeping({ quest: "QEST-20261211-ZZZZZZ" }))),

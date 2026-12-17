@@ -545,7 +545,7 @@ describe("restore verb", () => {
 				`(cd '${tmpRoot}' && QUEST_WORKFLOW_AUTOLOAD_ID='QEST-2' pi)  # QEST-2`,
 			);
 			expect(message).toMatch(
-				/QEST-2 .*sess-new.*pi never saved it, so it starts fresh on its quest/,
+				/QEST-2 .*sess-new.*pi never saved it, so it starts fresh on its hypha/,
 			);
 		});
 
@@ -559,7 +559,7 @@ describe("restore verb", () => {
 			]);
 			expect(result.message).toContain("Reopened 1 of 1");
 			expect(result.message).toContain(
-				"Started fresh on their quests, since pi never saved them:",
+				"Started fresh on their hyphae, since pi never saved them:",
 			);
 			expect(result.message).toContain("- sess-new: QEST-2");
 			expect(result.message).not.toContain("not yet seen running");

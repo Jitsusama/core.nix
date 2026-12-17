@@ -15,4 +15,18 @@ any size. `../../protocol/the-bulk-road.md` says what crosses and why;
   link.
 - `refusals.rs`: the words a stream is refused in, each under 240
   characters whatever names fill it.
+- `done.rs`: the parts a done file names, read alike by both ends:
+  the landing end from the machine a key proved, the sending end its
+  own.
+- `sending.rs`: the sending end over one stream: each part its own
+  done file names, a chunk at a time from where the landing end says
+  the part is staged, and how each fared as that end answered.
+- `resumed.rs`: a send carried on over one stream after another:
+  when an ended stream is dialled again, how long it waits, and what
+  ends the send in words.
+- `dialled.rs`: a stream dialled, SSH run with the words a way gives
+  for the ask, and what its error output says of a node from before
+  the ask.
+- `unsent.rs`: the words a part is unsent in where no landing end
+  refused it, each under the same bound.
 - `tests/`: its cases.

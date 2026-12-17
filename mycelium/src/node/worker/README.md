@@ -44,7 +44,9 @@ What a session does with the hold it runs in:
   folders the reading is made of; and the watch of those two
   folders.
 - `restarts.rs`: the end such a session says, held and not written
-  while its hold starts it again, unless it left for a carry.
+  while its hold starts it again, unless it left for a carry; and
+  an end written, left standing a minute past the node's hold of
+  its session so a link tells the session's last word.
 - `unlike.rs`: what the socket counts as a difference between a
   worker's session and one on a machine made for the person, in the
   file of the node's realm, which kind a machine named and refused

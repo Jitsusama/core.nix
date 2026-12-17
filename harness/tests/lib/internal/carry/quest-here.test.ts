@@ -509,7 +509,7 @@ describe("what a quest has on this machine beside a host", () => {
 		expect(here.resting.map((one) => one.id)).toEqual(["s-rest"]);
 		expect(here.hosted).toEqual([]);
 		expect(here.doubt).toBe(
-			"a host's roster here couldn't be read (/r/a-attended.json, /r/b-attended.json and 1 more), so whether a host keeps a session of this quest can't be told until each is mended by hand or moved away, which has its host forget what it kept",
+			"a host's roster here couldn't be read (/r/a-attended.json, /r/b-attended.json and 1 more), so whether a host keeps a session of this hypha can't be told until each is mended by hand or moved away, which has its host forget what it kept",
 		);
 	});
 
@@ -582,7 +582,7 @@ describe("what a quest has on this machine beside a host", () => {
 
 		expect(here.resting.map((one) => one.id)).toEqual(["s-rest"]);
 		expect(here.doubt).toBe(
-			"the hosts' rosters here couldn't be read, so whether a host keeps a session of this quest can't be told until they read again: EMFILE: too many open files",
+			"the hosts' rosters here couldn't be read, so whether a host keeps a session of this hypha can't be told until they read again: EMFILE: too many open files",
 		);
 	});
 });

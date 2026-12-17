@@ -3,8 +3,8 @@
 One module for each thing the watch reads, keeps, works out or says: what it
 reads (`logs.rs`, `ingest.rs`, `feed.rs`, `runs.rs`, `quests.rs`), what it
 keeps (`history.rs`, `aged.rs`, `twins.rs`, `findings.rs`), how spend stands
-(`series.rs`, `name.rs`, `picture.rs`, `budgets.rs`, `caps.rs`,
-`standing.rs`, `tokens.rs`, `waste.rs`), what it finds and forecasts (`detect/`,
+(`series.rs`, `name.rs`, `folded.rs`, `picture.rs`, `budgets.rs`, `caps.rs`,
+`standing.rs`, `tokens.rs`, `waste.rs`, `wasted.rs`), what it finds and forecasts (`detect/`,
 `forecast.rs`, `backtest.rs`), and what it says and answers (`status.rs`,
 `notices.rs`, `report/`, `cli/`, `interface.rs`, `acts.rs`). `daemon.rs` is
 the loop that runs them, and `lib.rs` names each.

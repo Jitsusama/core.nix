@@ -35,7 +35,7 @@ export const BRINGS_UNREAD = 66;
 export const BRINGS_BY_FENCE = 2;
 
 /** What `pi-carry --help` says, each line within 72 columns. */
-export const CARRY_HELP = `pi-carry carries a quest's work from one of the person's machines
+export const CARRY_HELP = `pi-carry carries a hypha's work from one of the person's machines
 to another, as \`mycelium carry\` asks it. A carry, an arrival and a
 settling print a JSON line for each thing they do, as every form does
 when asked wrongly. Where, fence, begins and takes print a bare answer:

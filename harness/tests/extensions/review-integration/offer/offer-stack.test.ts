@@ -347,6 +347,30 @@ describe("proposing a stack with bodies", () => {
 		expect(asked).toHaveLength(1);
 		expect(asked[0]).toHaveLength(2);
 	});
+
+	it("titles each change from its tip's subject, a conventional type and scope taken off", async () => {
+		// A stack takes no titles, and the title convention refuses
+		// conventional commit form, so a tip's subject can't go up as it is
+		// where commits must be conventional.
+		const { provider, asked } = recordingProvider();
+		registerReviewProvider(provider);
+		const stub = activate({
+			"log -1 --format=%s": { stdout: "fix(share): keep a room's link" },
+		});
+
+		await toolNamed(stub, "review_offer").execute(
+			"1",
+			stack,
+			undefined,
+			undefined,
+			HEADLESS,
+		);
+
+		expect(asked[0]?.map((draft) => draft.title)).toEqual([
+			"Keep a Room's Link",
+			"Keep a Room's Link",
+		]);
+	});
 });
 
 describe("proposing a stack for review that no council of ours has read", () => {

@@ -263,7 +263,7 @@ describe("parking", () => {
 				// With no quest loaded here, the carry refuses once its run ends.
 				ended: () => {
 					idle = true;
-					return expect(carried).rejects.toThrow(/no quest is loaded/);
+					return expect(carried).rejects.toThrow(/extends no hypha/);
 				},
 				carried,
 			};
@@ -443,7 +443,7 @@ describe("parking", () => {
 				told.filter((text) => text.startsWith("This session refused")),
 			).toEqual([
 				expect.stringContaining(
-					"an ordered carry to skiff by WCJQSG: its work couldn't be carried: no quest is loaded",
+					"an ordered carry to skiff by WCJQSG: its work couldn't be carried: this session extends no hypha",
 				),
 			]);
 			expect(after, "the park goes once the order lets go").toEqual([]);

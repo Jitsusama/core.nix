@@ -298,7 +298,7 @@ function sayStuck(file: string, error: unknown): void {
 	saidStuck = true;
 	const why = error instanceof Error ? error.message : String(error);
 	process.stderr.write(
-		`quest journal ${file} stopped hearing writes and could be neither moved aside nor removed (${why}); hosts sign whole walks until it is.\n`,
+		`hypha journal ${file} stopped hearing writes and could be neither moved aside nor removed (${why}); hosts sign whole walks until it is.\n`,
 	);
 }
 

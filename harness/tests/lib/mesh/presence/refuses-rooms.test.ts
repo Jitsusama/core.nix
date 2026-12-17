@@ -171,13 +171,13 @@ describe("what a peer's presence says of rooms", () => {
 	});
 
 	// A carry of the session takes every tree of its quest, all or none.
-	it("names a tree its quest's README lists here where no room puts one", async () => {
+	it("names a tree its hypha's README lists here where no room puts one", async () => {
 		record("taken", treeAt("state", "trees", "w-taken"), [session]);
 		onQuest([treeAt("src", "listed")]);
 		const { presences, peer } = await peerHavingRead();
 
 		expect(presences.of(session)?.refusesRooms).toBe(
-			"its quest holds ~/src/listed, which no room takes, and a carry takes its quest's trees too",
+			"its hypha holds ~/src/listed, which no room takes, and a carry takes its hypha's trees too",
 		);
 		peer.dispose();
 	});
@@ -189,14 +189,14 @@ describe("what a peer's presence says of rooms", () => {
 		const { presences, peer } = await peerHavingRead();
 
 		expect(presences.of(session)?.refusesRooms).toBe(
-			"its quest holds ~/src/dev/src, which no room takes, and a carry takes its quest's trees too",
+			"its hypha holds ~/src/dev/src, which no room takes, and a carry takes its hypha's trees too",
 		);
 		peer.dispose();
 	});
 
 	// A room makes such a tree in the trees its sessions share, so a quest
 	// working in World's trees is one a mover may take.
-	it("is nothing of a World tree of its quest, which a room makes at that name", async () => {
+	it("is nothing of a World tree of its hypha, which a room makes at that name", async () => {
 		const tree = treeAt("world", "trees", "app");
 		mkdirSync(join(tree, "src", ".git"), { recursive: true });
 		record("theirs", treeAt("world", "trees", "lib"), [other]);
@@ -207,29 +207,29 @@ describe("what a peer's presence says of rooms", () => {
 		peer.dispose();
 	});
 
-	it("names a tree another session of its quest holds where no room puts one", async () => {
+	it("names a tree another session of its hypha holds where no room puts one", async () => {
 		record("theirs", treeAt("src", "theirs"), [other]);
 		onQuest([], [session, other]);
 		const { presences, peer } = await peerHavingRead();
 
 		expect(presences.of(session)?.refusesRooms).toBe(
-			"its quest holds ~/src/theirs, which no room takes, and a carry takes its quest's trees too",
+			"its hypha holds ~/src/theirs, which no room takes, and a carry takes its hypha's trees too",
 		);
 		peer.dispose();
 	});
 
-	it("names the first of its quest's trees by its path and counts the rest", async () => {
+	it("names the first of its hypha's trees by its path and counts the rest", async () => {
 		record("theirs", treeAt("src", "mid"), [other]);
 		onQuest([treeAt("src", "zed"), treeAt("src", "app")], [other]);
 		const { presences, peer } = await peerHavingRead();
 
 		expect(presences.of(session)?.refusesRooms).toBe(
-			"its quest holds ~/src/app and 2 more, which no room takes, and a carry takes its quest's trees too",
+			"its hypha holds ~/src/app and 2 more, which no room takes, and a carry takes its hypha's trees too",
 		);
 		peer.dispose();
 	});
 
-	it("is nothing of a tree its quest's README lists on another machine", async () => {
+	it("is nothing of a tree its hypha's README lists on another machine", async () => {
 		onQuest([treeAt("src", "listed")], [], `${hostname()}-elsewhere`);
 		const { presences, peer } = await peerHavingRead();
 
@@ -246,7 +246,7 @@ describe("what a peer's presence says of rooms", () => {
 			() => relative(process.cwd(), treeAt("src", "from-here")),
 		],
 		["that can't be seen to stand", () => `/${"x".repeat(300)}`],
-	])("is nothing of a path its quest's README lists %s", async (_, path) => {
+	])("is nothing of a path its hypha's README lists %s", async (_, path) => {
 		onQuest([path()]);
 		const { presences, peer } = await peerHavingRead();
 
@@ -254,7 +254,7 @@ describe("what a peer's presence says of rooms", () => {
 		peer.dispose();
 	});
 
-	it("is nothing of a tree held by a session its quest doesn't list", async () => {
+	it("is nothing of a tree held by a session its hypha doesn't list", async () => {
 		record("theirs", treeAt("src", "theirs"), [other]);
 		onQuest([], [session]);
 		const { presences, peer } = await peerHavingRead();
@@ -264,7 +264,7 @@ describe("what a peer's presence says of rooms", () => {
 	});
 
 	// A room keeps the sessions it attached beside the README, not in it.
-	it("names a tree held by a session a room keeps beside its quest's README", async () => {
+	it("names a tree held by a session a room keeps beside its hypha's README", async () => {
 		vi.stubEnv("MYCELIUM_WORKER_SOCKET", "/run/mycelium/w.sock");
 		record("theirs", treeAt("src", "theirs"), [other]);
 		onQuest([], [session]);
@@ -275,7 +275,7 @@ describe("what a peer's presence says of rooms", () => {
 		const { presences, peer } = await peerHavingRead();
 
 		expect(presences.of(session)?.refusesRooms).toBe(
-			"its quest holds ~/src/theirs, which no room takes, and a carry takes its quest's trees too",
+			"its hypha holds ~/src/theirs, which no room takes, and a carry takes its hypha's trees too",
 		);
 		peer.dispose();
 	});
@@ -294,7 +294,7 @@ describe("what a peer's presence says of rooms", () => {
 		peer.dispose();
 	});
 
-	it("names its own tree before its quest's", async () => {
+	it("names its own tree before its hypha's", async () => {
 		const own = treeAt("src", "own");
 		record("own", own, [session]);
 		record("theirs", treeAt("src", "theirs"), [other]);
@@ -307,7 +307,7 @@ describe("what a peer's presence says of rooms", () => {
 		peer.dispose();
 	});
 
-	it("is nothing while every tree of its quest lies where a room takes one", async () => {
+	it("is nothing while every tree of its hypha lies where a room takes one", async () => {
 		record("theirs", treeAt("state", "trees", "w-theirs"), [other]);
 		onQuest([treeAt("state", "trees", "w-listed")], [other]);
 		const { presences, peer } = await peerHavingRead();
@@ -316,7 +316,7 @@ describe("what a peer's presence says of rooms", () => {
 		peer.dispose();
 	});
 
-	it("is said again as its quest's trees change", async () => {
+	it("is said again as its hypha's trees change", async () => {
 		onQuest([]);
 		const { presences, peer } = await peerHavingRead();
 		expect(
@@ -328,7 +328,7 @@ describe("what a peer's presence says of rooms", () => {
 		peer.refresh();
 
 		expect(presences.of(session)?.refusesRooms, "the tree listed").toBe(
-			"its quest holds ~/src/listed, which no room takes, and a carry takes its quest's trees too",
+			"its hypha holds ~/src/listed, which no room takes, and a carry takes its hypha's trees too",
 		);
 		peer.dispose();
 	});
@@ -469,9 +469,9 @@ describe("what a session says of rooms, asked again and again", () => {
 	}
 
 	const QUESTS_TREE =
-		"its quest holds ~/src/listed, which no room takes, and a carry takes its quest's trees too";
+		"its hypha holds ~/src/listed, which no room takes, and a carry takes its hypha's trees too";
 
-	it("judges its quest's trees once while its README lists the same, though read anew each time", async () => {
+	it("judges its hypha's trees once while its README lists the same, though read anew each time", async () => {
 		const tree = treeAt("src", "listed");
 		record("taken", treeAt("state", "trees", "w-taken"), [session]);
 		const clock = { at: 1_000 };
@@ -497,7 +497,7 @@ describe("what a session says of rooms, asked again and again", () => {
 		expect(says(), "judged again").toEqual({});
 	});
 
-	it("judges at once a quest whose README lists another tree", async () => {
+	it("judges at once a hypha whose README lists another tree", async () => {
 		record("taken", treeAt("state", "trees", "w-taken"), [session]);
 		const cut = join(root, "cut");
 		const lists = { trees: [] as string[], sessions: [] };
@@ -518,7 +518,7 @@ describe("what a session says of rooms, asked again and again", () => {
 		expect(says(), "the tree listed").toEqual({ refusesRooms: QUESTS_TREE });
 	});
 
-	it("judges at once a quest whose README lists another session", async () => {
+	it("judges at once a hypha whose README lists another session", async () => {
 		record("taken", treeAt("state", "trees", "w-taken"), [session]);
 		record("theirs", treeAt("src", "listed"), [other]);
 		const cut = join(root, "cut");
@@ -542,7 +542,7 @@ describe("what a session says of rooms, asked again and again", () => {
 
 	// Its own trees and its README read the same, so nothing tells it of
 	// a tree another session of the quest took up until the half minute.
-	it("sees a tree another session of its quest took up only when its trees are judged again", async () => {
+	it("sees a tree another session of its hypha took up only when its trees are judged again", async () => {
 		record("taken", treeAt("state", "trees", "w-taken"), [session]);
 		const clock = { at: 1_000 };
 		const cut = join(root, "cut");
@@ -571,7 +571,7 @@ describe("what a session says of rooms, asked again and again", () => {
 
 	// A room keeps its own sessions beside the README, so the folder the
 	// quest is read from decides its trees as much as what it lists.
-	it("judges at once a quest read from another folder, listing the same", async () => {
+	it("judges at once a hypha read from another folder, listing the same", async () => {
 		vi.stubEnv("MYCELIUM_WORKER_SOCKET", "/run/mycelium/w.sock");
 		record("taken", treeAt("state", "trees", "w-taken"), [session]);
 		record("theirs", treeAt("src", "listed"), [other]);

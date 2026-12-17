@@ -869,7 +869,7 @@ describe("storeLines", () => {
 
 	const tally = "top a week quiet, 0 a checkout within three folders)";
 	const head = () =>
-		`quests' scratch folders under ${join(root, "scratch")}, counted and not weighed: `;
+		`hyphae's scratch folders under ${join(root, "scratch")}, counted and not weighed: `;
 
 	it("gives the engine folders' count, the passes' stamps and then quests' scratch folders' count, under the statuses it is handed", async () => {
 		const lines = await storeLines(
@@ -883,7 +883,7 @@ describe("storeLines", () => {
 		expect(lines[0]?.slice(0, engine.length)).toBe(engine);
 		expect(lines[1]?.slice(0, passes.length)).toBe(passes);
 		expect(lines[2]).toBe(
-			`${head()}2 of 2; of a quest concluded or retired 1 (0 ${tally}; of a quest under way 0 (0 ${tally}; of no quest read 1 (0 ${tally}; quests not read whole 0 (0 ${tally}; not a quest's folder 0; would not list 0; not reached in time 0`,
+			`${head()}2 of 2; of a hypha autolysed or regressed 1 (0 ${tally}; of a hypha under way 0 (0 ${tally}; of no hypha read 1 (0 ${tally}; hyphae not read whole 0 (0 ${tally}; not a hypha's folder 0; would not list 0; not reached in time 0`,
 		);
 	});
 
@@ -891,7 +891,7 @@ describe("storeLines", () => {
 		const lines = await storeLines(Date.now() + 60_000, undefined);
 
 		expect(lines[2]).toBe(
-			`${head()}2 of 2; of a quest concluded or retired 0 (0 ${tally}; of a quest under way 0 (0 ${tally}; of no quest read 0 (0 ${tally}; quests not read whole 2 (0 ${tally}; not a quest's folder 0; would not list 0; not reached in time 0`,
+			`${head()}2 of 2; of a hypha autolysed or regressed 0 (0 ${tally}; of a hypha under way 0 (0 ${tally}; of no hypha read 0 (0 ${tally}; hyphae not read whole 2 (0 ${tally}; not a hypha's folder 0; would not list 0; not reached in time 0`,
 		);
 	});
 

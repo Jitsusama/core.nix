@@ -51,6 +51,7 @@
 //! - `kept_places`: where a session moving onto pi's host sat, for its
 //!   viewer.
 //! - `tell`: whom a line Joel says from anywhere goes to, and sending it.
+//! - `void`: a line said into the void, done by a program at his Return.
 //! - `feedback`: what Joel says of a landing, sent where it came from.
 //! - `wants`: what each session asks Joel, and his answer sent to it.
 //! - `inboxes`: each session's talks as the launcher shows them under
@@ -213,6 +214,7 @@ pub mod tree;
 pub mod turns;
 pub mod typed;
 pub mod unjoined;
+pub mod void;
 pub mod wants;
 pub mod watching;
 pub mod windows;

@@ -108,7 +108,7 @@ describe("a carried scratch's archive, laid where its session lands", () => {
 		expect(
 			laidSaid({ ...all, stayed, more: 2, stayedNeeded: 4 }, "skiff"),
 		).toBe(
-			"its quest's scratch was laid but for these, which stay as they stand here: notes.md (newer here); labs/ (a link stands in its way here), and 2 more",
+			"its hypha's scratch was laid but for these, which stay as they stand here: notes.md (newer here); labs/ (a link stands in its way here), and 2 more",
 		);
 		expect(
 			laidSaid(
@@ -122,7 +122,7 @@ describe("a carried scratch's archive, laid where its session lands", () => {
 				"skiff",
 			),
 		).toBe(
-			`its quest's scratch wasn't laid whole: ${NAME} (the archive isn't here); what wasn't laid is on skiff while that machine stands`,
+			`its hypha's scratch wasn't laid whole: ${NAME} (the archive isn't here); what wasn't laid is on skiff while that machine stands`,
 		);
 		expect(
 			laidSaid(
@@ -137,7 +137,7 @@ describe("a carried scratch's archive, laid where its session lands", () => {
 				"skiff",
 			),
 		).toBe(
-			"its quest's scratch wasn't laid whole: bulk/skiff/a.tar (a link); what wasn't laid is in the parts that stay here, and an arrival of it asked again lays on from them",
+			"its hypha's scratch wasn't laid whole: bulk/skiff/a.tar (a link); what wasn't laid is in the parts that stay here, and an arrival of it asked again lays on from them",
 		);
 	});
 
@@ -180,7 +180,7 @@ describe("a carried scratch's archive, laid where its session lands", () => {
 			"labs/.git/hooks/post-merge",
 			/a hidden name/,
 		],
-		["lies in the quest's temporary folder", "tmp/x", /temporary folder/],
+		["lies in the hypha's temporary folder", "tmp/x", /temporary folder/],
 		["is build output", "labs/node_modules/x/index.js", /build output/],
 		["is the harness's own", "handover/skiff/x.done.json", /the harness keeps/],
 		["is the harness's own outbox", "outbox.from-skiff/x", /the harness keeps/],

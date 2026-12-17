@@ -62,7 +62,9 @@ export function spokeKept(
  * `spoke` once a person has written in the session, at `at` where its
  * caller knows when. A time no later than the one held moves nothing,
  * and `spoke` itself comes back where nothing moved, so its caller
- * need say nothing anew.
+ * need say nothing anew. A time held ahead of `now` is held to it
+ * first, as at a start: one said before the clock was set back would
+ * else stand over every line they wrote until the clock passed it.
  */
 export function spokeNow(
 	spoke: Spoken,
@@ -70,11 +72,14 @@ export function spokeNow(
 	now: number = Date.now(),
 ): Spoken {
 	const said = spokenSaid(saidAt(at, now)).spoken_at;
-	const later =
-		said !== undefined &&
-		(spoke.spoken_at === undefined || said > spoke.spoken_at);
-	if (spoke.driven && !later) return spoke;
-	return { ...spoke, driven: true, ...(later ? { spoken_at: said } : {}) };
+	const held = spokeKept(spoke, now).spoken_at;
+	const later = said !== undefined && (held === undefined || said > held);
+	const spoken = later ? said : held;
+	if (spoke.driven && spoken === spoke.spoken_at) return spoke;
+	return {
+		driven: true,
+		...(spoken === undefined ? {} : { spoken_at: spoken }),
+	};
 }
 
 /**

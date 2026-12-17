@@ -57,11 +57,11 @@ interface Bounds {
  */
 const TWICE = "a name the scratch holds too";
 
-const TMP = "the quest's temporary folder";
+const TMP = "the hypha's temporary folder";
 
 const WIDE: Bounds = { archiveBytes: 1 << 20, fileBytes: 1 << 16, entries: 64 };
 
-describe("the archive a carry packs of its quest's scratch", () => {
+describe("the archive a carry packs of its hypha's scratch", () => {
 	it("is named for its session, beside the done file", () => {
 		expect(scratchArchiveOf(SESSION)).toBe(NAME);
 	});
@@ -133,7 +133,7 @@ describe("the archive a carry packs of its quest's scratch", () => {
 				{ path: "labs/node_modules/", why: "build output" },
 				{ path: "labs/result-bin/", why: "build output" },
 				{ path: "labs/target/", why: "build output" },
-				{ path: "tmp/", why: "the quest's temporary folder" },
+				{ path: "tmp/", why: "the hypha's temporary folder" },
 			],
 		});
 		expect(Object.keys(heldIn(join(at.into, NAME)))).toEqual([
@@ -233,7 +233,7 @@ describe("the archive a carry packs of its quest's scratch", () => {
 				{ path: "arrivals", why: "a name the harness keeps", needed: true },
 				{ path: "labs/result-1.json", why: "build output", needed: true },
 				{ path: "labs/target", why: "build output", needed: true },
-				{ path: "tmp", why: "the quest's temporary folder", needed: true },
+				{ path: "tmp", why: "the hypha's temporary folder", needed: true },
 				{ path: "labs/node_modules/", why: "build output", needed: false },
 				{ path: "labs/result", why: "build output", needed: false },
 			],
@@ -252,7 +252,7 @@ describe("the archive a carry packs of its quest's scratch", () => {
 			files: 1,
 			stayed: [
 				{ path: "Handover/", why: "a name the harness keeps" },
-				{ path: "Tmp/", why: "the quest's temporary folder" },
+				{ path: "Tmp/", why: "the hypha's temporary folder" },
 				{ path: "labs/Node_Modules/", why: "build output" },
 			],
 		});
@@ -430,7 +430,7 @@ describe("the archive a carry packs of its quest's scratch", () => {
 		});
 	});
 
-	it("packs what the quest's folder under another root holds as the scratch's own", async () => {
+	it("packs what the hypha's folder under another root holds as the scratch's own", async () => {
 		const at = places();
 		wrote(at.scratch, "notes.md", "what was read\n");
 		const apart = join(at.into, "cache", "QEST-20261215-SCRTCH");

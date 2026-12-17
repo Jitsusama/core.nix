@@ -300,7 +300,7 @@ async function newestOf(
  * left out and why. A root that gave nothing says that and no count.
  */
 export function questScratchLine(count: QuestScratch): string {
-	const head = `quests' scratch folders under ${count.root}`;
+	const head = `hyphae's scratch folders under ${count.root}`;
 	if (count.rootUnread === "absent") {
 		return `${head}: no such folder, so none stands there`;
 	}
@@ -316,11 +316,11 @@ export function questScratchLine(count: QuestScratch): string {
 		count.unknown.folders;
 	return [
 		`${head}, counted and not weighed: ${whole} of ${whole + count.unlisted + count.late}`,
-		`of a quest concluded or retired ${said(count.finished)}`,
-		`of a quest under way ${said(count.underWay)}`,
-		`of no quest read ${said(count.questless)}`,
-		`quests not read whole ${said(count.unknown)}`,
-		`not a quest's folder ${count.odd}`,
+		`of a hypha autolysed or regressed ${said(count.finished)}`,
+		`of a hypha under way ${said(count.underWay)}`,
+		`of no hypha read ${said(count.questless)}`,
+		`hyphae not read whole ${said(count.unknown)}`,
+		`not a hypha's folder ${count.odd}`,
 		`would not list ${count.unlisted}`,
 		`not reached in time ${count.late}`,
 	].join("; ");

@@ -55,7 +55,7 @@ export const STANDING_RULES: StandingContextWording = {
  * on, is not in it.
  */
 const CARRIED =
-	"These were read from a copy of that README brought here with this session's carry, as old as that carry: the quest itself lives on another machine, and an edit made there since is not in them.";
+	"These were read from a copy of that README brought here with this session's carry, as old as that carry: the hypha itself lives on another machine, and an edit made there since is not in them.";
 
 /** Reads a quest's README by id, or undefined when it has none. */
 export type ReadmeReader = (quest: string) => string | undefined;
@@ -204,7 +204,7 @@ function contextIn(readme: string | undefined): string {
  * where none is, since a name that reads nothing would pass unseen.
  */
 function namedIn(named: string, readme: string | undefined): string | null {
-	const chosen = `This quest's own README names ${named} as the quest whose Context it works to (\`${WORKS_TO}\`)`;
+	const chosen = `This hypha's own README names ${named} as the hypha whose Context it works to (\`${WORKS_TO}\`)`;
 	if (readme === undefined) {
 		return `${chosen}, and this machine holds no README of it, so none of that Context is here: read it where that hypha lives, or name another with hypha config.`;
 	}
@@ -220,7 +220,7 @@ function namedIn(named: string, readme: string | undefined): string | null {
 function rulesIn(by: string, readme: string | undefined): string | null {
 	const context = contextIn(readme);
 	if (!context) return null;
-	return `The quest orchestrating this one, ${by}, sets these for every quest below it, from its README's Context section, so its README need not be read for them:\n\n${context}\n\n${keptBy(by)}`;
+	return `The hypha orchestrating this one, ${by}, sets these for every hypha below it, from its README's Context section, so its README need not be read for them:\n\n${context}\n\n${keptBy(by)}`;
 }
 
 /** What a quest reading a Context by a mark is told, after it. */
@@ -236,7 +236,7 @@ function ownContextOf(
 	if (parsed?.frontMatter._extra?.["context-stands"] !== true) return null;
 	const context = extractSection(parsed.body, "context").join("\n").trim();
 	if (!context) return null;
-	return `This quest, ${quest}, sets these in its own README's Context section, so its README need not be read for them:\n\n${context}`;
+	return `This hypha, ${quest}, sets these in its own README's Context section, so its README need not be read for them:\n\n${context}`;
 }
 
 /** The README at `path`, or nothing where none can be read. */

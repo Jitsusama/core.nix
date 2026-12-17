@@ -306,7 +306,7 @@ export function askLine(ask: WaitingItem): string {
 	const when = ask.ready
 		? "now"
 		: ask.wasReady
-			? "later, as no session runs on its quest"
+			? "later, as no session runs on its hypha"
 			: ask.when && ask.when.trim().toLowerCase() !== "now"
 				? oneLine(ask.when)
 				: "later";
@@ -370,13 +370,13 @@ export function whatWaitsText(waits: WhatWaits, now: number): string {
 			? []
 			: [
 					"",
-					"What the quests have waiting on the person (Needs You), ready first:",
+					"What the hyphae have waiting on the person (Needs You), ready first:",
 					...(waits.asks.ok
 						? waits.asks.asks.length === 0
 							? ["Nothing."]
 							: waits.asks.asks.map((one) => `- ${askLine(one)}`)
 						: [
-								`What the quests have waiting couldn't be read: ${waits.asks.reason}.`,
+								`What the hyphae have waiting couldn't be read: ${waits.asks.reason}.`,
 							]),
 				];
 	return [

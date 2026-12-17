@@ -55,14 +55,14 @@ export function budget(
 	if ("refusal" in target) return refuse(target.refusal);
 	if (target.documentId) {
 		return refuse(
-			`${target.documentId} is a document; a budget is named on a quest, so name ${target.questId}.`,
+			`${target.documentId} is a document; a budget is named on a hypha, so name ${target.questId}.`,
 		);
 	}
 	const word = params.ref?.trim();
 	if (!word) return report(state, target.questId);
 	if (word !== INHERIT && !isBudgetName(word)) {
 		return refuse(
-			`"${word}" can't be a budget's name: use letters, digits, dots, dashes and underscores, starting with a letter or digit. Pass \`none\` to draw on no budget, or \`inherit\` to take the quest's own away.`,
+			`"${word}" can't be a budget's name: use letters, digits, dots, dashes and underscores, starting with a letter or digit. Pass \`none\` to draw on no budget, or \`inherit\` to take the hypha's own away.`,
 		);
 	}
 	const result = mutateQuestFrontMatter(target.questDir, (fm) =>
@@ -72,10 +72,10 @@ export function budget(
 	appendJourneyByPath(
 		target.questDir,
 		word === INHERIT
-			? "Budget: no longer its own; it draws on what the quests above name."
+			? "Budget: no longer its own; it draws on what the hyphae above name."
 			: word === NO_BUDGET
 				? "Budget: none, so its model calls draw on the session's default."
-				: `Budget: ${word}, which its model calls and those of the quests under it draw on.`,
+				: `Budget: ${word}, which its model calls and those of the hyphae under it draw on.`,
 	);
 	return report(state, target.questId, true);
 }
@@ -152,7 +152,7 @@ function nameIfUnnamed(
 				? budgetFoundInRecord(state.questsRoot, fm.parent)
 				: undefined;
 			if (above === "unread") {
-				stood = "a quest above it can't be read";
+				stood = "a hypha above it can't be read";
 				return undefined;
 			}
 			if (above) {
@@ -241,7 +241,7 @@ export function judgedFromWork(judged: WorkBudget): string {
 	const by = namedBy(judged);
 	const why = judged.why ? `: ${judged.why}` : "";
 	if (!judged.sure) {
-		return `Budget: unsure, so none named. ${by}'s best guess from its work is ${judged.name}${why}. \`quest budget\` names one.`;
+		return `Budget: unsure, so none named. ${by}'s best guess from its work is ${judged.name}${why}. \`hypha budget\` names one.`;
 	}
 	if (judged.name === NO_BUDGET) {
 		return `Budget: none named, since ${by} judged its work the person's own${why}.`;
@@ -254,12 +254,12 @@ export function judgedClause(judged: WorkBudget): string {
 	const by = namedBy(judged);
 	const why = judged.why ? `: ${judged.why}` : "";
 	if (!judged.sure) {
-		return `, drawing on no budget, since ${by} was unsure (best guess ${judged.name}${why}; \`quest budget\` names one)`;
+		return `, drawing on no budget, since ${by} was unsure (best guess ${judged.name}${why}; \`hypha budget\` names one)`;
 	}
 	if (judged.name === NO_BUDGET) {
 		return `, drawing on no budget, since ${by} judged it the person's own work${why}`;
 	}
-	return `, drawing on budget ${judged.name}, which ${by} judged from its work${why} (\`quest budget\` names another)`;
+	return `, drawing on budget ${judged.name}, which ${by} judged from its work${why} (\`hypha budget\` names another)`;
 }
 
 /** The budget a quest is born on, and how its create says so. */
@@ -298,7 +298,7 @@ export async function budgetAtBirth(
 		return {
 			name: folderBudget.name,
 			journey: [takenFromFolder(folderBudget, ctx.cwd)],
-			clause: `, drawing on budget ${folderBudget.name}, which ${namedBy(folderBudget)} says this folder's work draws on (\`quest budget\` names another)`,
+			clause: `, drawing on budget ${folderBudget.name}, which ${namedBy(folderBudget)} says this folder's work draws on (\`hypha budget\` names another)`,
 			details: { budget: folderBudget.name },
 		};
 	}
@@ -381,7 +381,7 @@ function report(
 function saidOf(quest: string, drawn: QuestBudget | undefined): string {
 	const where = (from: string) => (from === quest ? "" : `, as ${from} names`);
 	const loads =
-		" A session takes it up as the quest loads, and one with it loaded now takes it up at once.";
+		" A session takes it up as it extends the hypha, and one extending it now takes it up at once.";
 	if (!drawn) {
 		return `${quest} draws on no budget: nothing above it names one, so its model calls use the session's default.${loads}`;
 	}

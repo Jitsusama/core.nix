@@ -7,6 +7,8 @@
   a reader of neither maker whose two orders stand and agree, says what each table rests on by
   the items read, stops at a ceiling of dollars, runs a session in a fresh tree under its
   caps, scored by hidden tests from its change alone and held back while the machine is
-  loaded, sets aside a session that ended badly with what it spent, and ends its sessions
-  when told to stop
+  loaded, sets aside a session that ended badly with what it spent, ends its sessions when
+  told to stop, lays a blind set for the person and counts each reader against their picks,
+  says what a good-enough piece costs and who leads, and publishes the report and the
+  declaration with nothing private
 ''

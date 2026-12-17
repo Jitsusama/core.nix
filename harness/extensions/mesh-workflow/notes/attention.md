@@ -151,11 +151,21 @@ something it owns or the path of a file it is changing is about
 its work without asking the classifier at all. News is the one
 exception: an fyi or a finding that names only a repository the
 peer works in is noted unjudged, as bearing on nothing it holds,
-since every peer working there owns that name alike. A landing's
-note to `#repo/<name>` is such news, so a cell whose hour has no
-room left reads it as one line (`damping.md`, What Is Shed). A
-question or a hold naming the repository is still about its
-work.
+since every peer working there owns that name alike, so a cell
+whose hour has no room left reads it as one line (`damping.md`,
+What Is Shed). A question or a hold naming the repository is
+still about its work.
+
+A merge the mesh tells a repository's network by itself
+(`landing-notes.ts`), said as landed or as found, is judged
+without the classifier too, and from the first: of a change the
+peer's own quest proposed it is about its work and read whole,
+and of any other it is another peer's and a glance, room or no
+room. The line names the change, which is what a peer rebasing
+over it reads. On 16 December 2,898 of 4,625 messages handed
+whole in two hours on one machine were such notes, each read in
+full by every peer working in the repository. Where the quest's
+record can't be asked, the note is noted.
 
 While a peer is changing files, the classifier is shown them,
 latest first and at most twelve, and asked about what the peer

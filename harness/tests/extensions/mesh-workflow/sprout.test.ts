@@ -97,17 +97,17 @@ describe("mesh_sprout", () => {
 	// quest left its seat asking home for a bare share by hand, which gave
 	// it the quest to read only. The node's sprout has no word for a
 	// quest, so the tool says which call does take one.
-	it("says it takes no quest, and which call starts a session on one that exists", async () => {
+	it("says it takes no hypha, and which call starts a session on one that exists", async () => {
 		const started = await startSession();
 
 		const words = started.tools.get("mesh_sprout")?.description;
 
 		expect(words).toMatch(
-			/takes no quest to work on: for a session on a quest that already exists, use quest spawn with that quest's id and a machine or needs/,
+			/takes no hypha to work on: for a session on a hypha that already exists, use hypha inoculate with that hypha's id and a machine or needs/,
 		);
-		expect(words).toMatch(/shares the quest with that machine before/);
+		expect(words).toMatch(/shares the hypha with that machine before/);
 		expect(words).toMatch(
-			/makes its own top-level quest, which records that it split from this cell; or it joins a live quest already holding the work beside whoever works there, which doesn't\./,
+			/makes its own top-level hypha, which records that it split from this cell; or it joins a live hypha already holding the work beside whoever works there, which doesn't\./,
 		);
 		expect(words, "no start asks the map a tie").not.toMatch(
 			/\bt(?:ie|ies|ied)\b/u,
@@ -116,17 +116,17 @@ describe("mesh_sprout", () => {
 
 	// A room's quest spawn starts nothing and its refusal sends the
 	// session here, so these words must not send it back (11 December).
-	it("says a session on a room sprouts all the same, naming its quest in the words", async () => {
+	it("says a session on a room sprouts all the same, naming its hypha in the words", async () => {
 		const started = await startSession();
 
 		const words = started.tools.get("mesh_sprout")?.description;
 
 		expect(words).toMatch(
-			/From a cloud room, where quest spawn starts nothing, sprout all the same and name the quest in the words\./,
+			/From a cloud room, where hypha inoculate starts nothing, sprout all the same and name the hypha in the words\./,
 		);
 	});
 
-	it("says where it started, that its quest splits from here, and how to join it", async () => {
+	it("says where it started, that its hypha splits from here, and how to join it", async () => {
 		const { run, args } = answering({ code: 0, stdout: STARTED, stderr: "" });
 		const answer = await sproutFrom(
 			{ words: "make the launcher faster", machine: "skiff" },
@@ -148,7 +148,7 @@ describe("mesh_sprout", () => {
 			/Sprouted on skiff in \/home\/joel\/src\/core\.nix/u,
 		);
 		expect(said(answer)).toMatch(
-			/A quest it makes records that it split from this cell, 42P0R4; one it joins doesn't\. It runs in no window/u,
+			/A hypha it makes records that it split from this cell, 42P0R4; one it joins doesn't\. It runs in no window/u,
 		);
 		expect(said(answer)).toMatch(/mycelium attach 01JHELD/u);
 	});
@@ -342,7 +342,7 @@ describe("mesh_sprout", () => {
 			seat(),
 		);
 		expect(said(answer)).toBe(
-			"Sprouted on skiff in /home/joel/src/core.nix: a session of its own makes its quest, or joins a live one already holding the work, and starts on it. Its address is not in this answer: where the node sends it, a finding that opens with the address comes to this session once the new session stands. Where the person asked for this start, tell them in this reply that its address follows, and say it to them in the reply that reads that finding. It runs in no window; join it from a terminal with: mycelium attach 01JHELD",
+			"Sprouted on skiff in /home/joel/src/core.nix: a session of its own makes its hypha, or joins a live one already holding the work, and starts on it. Its address is not in this answer: where the node sends it, a finding that opens with the address comes to this session once the new session stands. Where the person asked for this start, tell them in this reply that its address follows, and say it to them in the reply that reads that finding. It runs in no window; join it from a terminal with: mycelium attach 01JHELD",
 		);
 	});
 

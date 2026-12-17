@@ -28,7 +28,10 @@
   gathers from that machine alone when the node says a session on it ended, tries an end it
   couldn't read and a machine a pass wasn't done with so often and says each it gives up,
   watches on past a pass that fails, soon again and said once where the node didn't answer,
-  says once a pass of every machine that reaches none, and has
+  says once a pass of every machine that reaches none,
+  says into the machine's count of its own pains a node that doesn't hear the watch, such a
+  pass and its ending itself, at no cost where the count fails, never ends or isn't there,
+  and none for a node that hangs up, and has
   every log's line for a machine being let go, ending as one owed a line where it couldn't,
   where the node lists a log's session on no machine it names, where a machine known
   to hold a log lists none, where it has no necromass, and though nobody reads its answer
