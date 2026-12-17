@@ -232,4 +232,27 @@ mod tests {
         assert_eq!(said(&heard), NONE, "nothing said twice");
         gone(&folder);
     }
+
+    #[test]
+    fn a_record_its_node_didn_t_give_is_a_pain_and_nothing_else_said_of_one_is() {
+        let (heard, journal, folder) = listening("recorded-pained");
+        let mut recorded = Recorded::asked(journal, "s1");
+        recorded.page("what the node says of it");
+        recorded.whole();
+        recorded.follows(true);
+        for word in ["asked", "page", "whole", "followed"] {
+            let entry = next(&heard).expect("an entry for what came of it");
+            assert!(!entry.contains("OWN_PAIN"), "a pain of {word}: {entry}");
+        }
+        recorded.refused("no link reaches kestrel now");
+        let entry = next(&heard).expect("an entry for the refusal");
+        let pain =
+            "\nOWN_PAIN=failed\nOWN_PAIN_WORDS=A session's record wasn't given by its node\n";
+        assert!(entry.ends_with(pain), "{pain:?} unsaid: {entry}");
+        assert!(
+            entry.contains("\nPORTAL_AFTER_MS="),
+            "its own fields: {entry}"
+        );
+        gone(&folder);
+    }
 }
