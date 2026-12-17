@@ -95,6 +95,11 @@ cat > "$work/lines.json" << 'EOF'
             "ends": "refusal counts as a pain of the machine",
             "kind": "refused", "words": "was refused at its bar"},
            {"program": "mycelium", "comm": "mycelium", "unit": "mycelium", "slice": "agents",
+            "opens": "the link over ",
+            "holds": [" has stayed down ", " while another link of this node's stood"],
+            "lacks": [" failed: "],
+            "kind": "failed", "words": "A link stayed down while another stood"},
+           {"program": "mycelium", "comm": "mycelium", "unit": "mycelium", "slice": "agents",
             "opens": "lane: ", "named": true, "holds": ["was left"], "ends": "unasked",
             "kind": "failed", "words": "was left unasked"}]}
 EOF
@@ -263,10 +268,17 @@ rm -rf "$cursor"
 # follow its name and one that goes on past its end, as a line that opens
 # as the node's and then says a file's name would, are passed over. A
 # line that names what it is about and was not counted is said as met.
+# A way that stayed down while another link stood is said. The line
+# another machine sent of its own way is not, nor one that opens the
+# same and holds only one of the row's two words, nor the dial that
+# failed, which opens the same and ends in the far end's words, though
+# those quote both.
 ended="told 0AB12C of 3 lanes ended with no end asked, 2 of them confirmed"
 ran="0AB12C on tern runs ten minutes after this node relayed an end of it, so"
 barred="was refused 3 times this UTC day on this machine, the bar at which a"
 barred+=" refusal counts as a pain of the machine"
+stayed="the link over ssh tern has stayed down 5 minutes while another link of this node's"
+stayed+=" stood: it stood before, and this node goes on dialling it"
 {
   plain t1 mycelium mycelium.service bash "$ended"
   plain t2 mycelium mycelium-home.service starts-its-link "$ended"
@@ -286,6 +298,11 @@ barred+=" refusal counts as a pain of the machine"
   plain t16 mycelium mycelium.service mycelium "mycelium: link:run said tern $barred"
   plain t17 mycelium mycelium.service mycelium "mycelium: socket:sprout-there $barred"
   plain t18 mycelium mycelium.service mycelium "mycelium: x:y $barred.done.json in a folder"
+  plain t18a mycelium mycelium.service mycelium "$stayed"
+  plain t18b mycelium mycelium.service mycelium "link to tern: $stayed"
+  plain t18c mycelium mycelium.service mycelium "the link over ssh tern has stayed down a while"
+  plain t18d mycelium mycelium.service mycelium \
+    "the link over ssh tern failed: tern said: it has stayed down ${stayed#*has stayed down }"
   plain t19 mycelium mycelium.service mycelium "lane: tern was left by its cell unasked"
   plain t20 mycelium mycelium.service mycelium "told 0AB12C of what it asked"
 } > "$LAID"
@@ -296,6 +313,7 @@ counted "met|failed|mycelium|Lanes ended with no end asked|0" \
   "met|failed|mycelium|A session ran on after its end was relayed|0" \
   "counted|refused|mycelium|link:run was refused at its bar|0" \
   "counted|refused|mycelium|socket:sprout-there was refused at its bar|0" \
+  "met|failed|mycelium|A link stayed down while another stood|0" \
   "met|failed|mycelium|tern was left unasked|0"
 [ ! -s "$work/out" ] || fail "a plain line passed over was spoken of"
 [ "$(< "$cursor")" = t19 ] || fail "a plain line passed over moved the cursor"

@@ -109,7 +109,7 @@ impl<S: Store> Shared<S> {
             let (_, held_in, in_record) = self.own_carrys_quest(target, &address)?;
             if held_in != quest {
                 return Err(format!(
-                    "{address} is held here in another quest than the one asked, {held_in}, so \
+                    "{address} is held here in another hypha than the one asked, {held_in}, so \
                      it isn't carried"
                 ));
             }

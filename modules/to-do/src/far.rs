@@ -54,15 +54,24 @@
 //! machine's that takes its key, and it is judged again as the daemon
 //! starts (main.rs's `tick`). Its session isn't told what is found,
 //! nor of his put-off; his done alone is handed to it (sends.rs).
+//!
+//! A to-do once laid stays listed while its session isn't heard saying
+//! it: each is kept by key in a file of this machine's own, and only
+//! the session that said one takes it back, by saying its to-dos
+//! without it while it runs with that hypha loaded (kept.rs).
 
 use std::borrow::Cow;
 use std::collections::{BTreeMap, BTreeSet};
+use std::path::PathBuf;
 
 use daemon_serve::watch::Held;
 use serde_json::{Map, Value, json};
 use terminal_kit::layout::{blanked, spaced};
 
+use crate::acts::Answered;
 use crate::todo::{self, Signal, ToDo, signal_of};
+
+mod kept;
 
 /// What an item says as a waiting file's item does, each laid as
 /// [`worded`] holds it; nothing else it says is read. `said` counts how often its session
@@ -146,9 +155,25 @@ pub struct Said {
     told: BTreeSet<String>,
     /// What is to be told the journal of them, not yet taken.
     lines: Vec<String>,
+    /// Each to-do laid, kept while no session says it (kept.rs).
+    kept: kept::Book,
+    /// Whether the node has said its sessions whole yet: until it has,
+    /// nothing is known of the session of any to-do kept.
+    whole: bool,
 }
 
 impl Said {
+    /// What the sessions on other machines say, with those kept in the
+    /// file at `path` from before listed until the node is heard.
+    pub fn keeping(path: PathBuf) -> Self {
+        let mut said = Self {
+            kept: kept::Book::read(path),
+            ..Self::default()
+        };
+        let _ = said.weighed(&BTreeSet::new());
+        said
+    }
+
     /// Takes an answer of either watch, and says whether the to-dos read
     /// otherwise by it: those said elsewhere, or the folder's, whose
     /// signals are judged by the realm's machines ([`Said::judges`]), so
@@ -169,9 +194,16 @@ impl Said {
     /// seconds, and the node says the session again each time: one that
     /// only says sessions again is taken and weighed no further, and one
     /// that moves a session is judged for only where a to-do reads
-    /// otherwise.
+    /// otherwise. A session said again is weighed all the same where a
+    /// to-do kept waits on it to say its to-dos once more (kept.rs).
     pub fn heard(&mut self, answer: &Value) -> bool {
-        self.sessions.took_moving(answer) && self.weighed()
+        let changed = answer.get("changed").and_then(Value::as_array);
+        let keys = changed.into_iter().flatten();
+        let keys = keys.filter_map(|one| one.get("key")?.as_str());
+        let spoke: BTreeSet<String> = keys.map(str::to_owned).collect();
+        self.whole |= answer.get("records").is_some_and(Value::is_array);
+        let moved = self.sessions.took_moving(answer);
+        (moved || self.kept.awaits(&spoke)) && self.weighed(&spoke)
     }
 
     /// The addresses of the sessions on other machines that `heard`, an
@@ -220,16 +252,19 @@ impl Said {
             return false;
         }
         self.home = named;
-        self.weighed()
+        self.weighed(&BTreeSet::new())
     }
 
     /// Reads the to-dos again of the sessions held, by this machine's
     /// name as held, telling the journal what there is to tell, and says
     /// whether they read otherwise. Until the node has named this
     /// machine its name is the machine of the first session here that
-    /// names one, which is the node's word too.
-    fn weighed(&mut self) -> bool {
-        let sessions: Vec<&Value> = self.sessions.records().map(|(_, one)| one).collect();
+    /// names one, which is the node's word too. `spoke` is the keys of
+    /// the sessions the answer weighed for says changed. Those kept
+    /// that no session says are listed with those said (kept.rs).
+    fn weighed(&mut self, spoke: &BTreeSet<String>) -> bool {
+        let held: Vec<(&str, &Value)> = self.sessions.records().collect();
+        let sessions: Vec<&Value> = held.iter().map(|(_, one)| *one).collect();
         if self.home.is_none() {
             self.home = home_of(&sessions).map(str::to_owned);
         }
@@ -238,6 +273,7 @@ impl Said {
             over,
             more,
             odd,
+            unlisted,
         } = todos(&sessions, self.home.as_deref());
         if more && !std::mem::replace(&mut self.told_all, true) {
             self.lines.push(format!(
@@ -248,7 +284,7 @@ impl Said {
         }
         if odd && !std::mem::replace(&mut self.told_odd, true) {
             self.lines.push(
-                "a session on another machine says a to-do whose quest or id is no name, \
+                "a session on another machine says a to-do whose hypha or id is no name, \
                  which isn't listed, and no more of these are told of until the to-do \
                  daemon starts again"
                     .to_owned(),
@@ -275,9 +311,35 @@ impl Said {
                 )
             });
         }
+        let heard = kept::Heard {
+            sessions: &held,
+            spoke,
+            whole: self.whole,
+            unlisted: &unlisted,
+        };
+        let todos = self.kept.weighed(todos, &heard);
         let changed = todos != self.todos;
         self.todos = todos;
         changed
+    }
+
+    /// Lets go each to-do kept that no session says whose key the
+    /// folder of this machine holds (`home`): the key is the folder's.
+    pub fn ceded(&mut self, home: &[ToDo]) {
+        let gone = self.kept.ceded(home);
+        self.todos.retain(|todo| !gone.contains(&todo.key));
+    }
+
+    /// Keeps `dones`, each done of his that stands on one of these
+    /// to-dos, beside its to-do, so it holds through the daemon starting
+    /// again (kept.rs).
+    pub fn answered(&mut self, dones: &[Answered]) {
+        self.kept.answered(dones);
+    }
+
+    /// Each done of his kept from before the daemon started.
+    pub fn dones(&self) -> Vec<Answered> {
+        self.kept.dones()
     }
 
     /// What there is to tell the journal since this was last asked: a
@@ -285,9 +347,19 @@ impl Said {
     /// once a run of the daemon, of [`TOLD_MOST`] sessions at most, and
     /// one each, once a run, where more than are listed are said in all
     /// and where an item is left out for a quest or an id that is no
-    /// name.
+    /// name; and what went wrong keeping them, or was let go for their
+    /// number (kept.rs).
     pub fn told(&mut self) -> Vec<String> {
-        std::mem::take(&mut self.lines)
+        let mut lines = std::mem::take(&mut self.lines);
+        lines.append(&mut self.kept.lines);
+        lines
+    }
+
+    /// What came and went of them since this was last asked, for the
+    /// journal: a line as a to-do is first listed, is kept though its
+    /// session says it no longer, is said again, and leaves (kept.rs).
+    pub fn news(&mut self) -> Vec<String> {
+        std::mem::take(&mut self.kept.news)
     }
 
     /// The to-dos as last heard.
@@ -325,8 +397,9 @@ impl Said {
 /// are each session's first before any session's second, a key being
 /// its sayer's word, and one two say standing at the lower of the
 /// places they say it in, whichever is heard; and whether an item was left out for a quest or an
-/// id that is no name. `home` is this machine's name as the node says
-/// it.
+/// id that is no name; and the keys of those said and left out for
+/// that many, which a session still says. `home` is this machine's
+/// name as the node says it.
 fn todos(sessions: &[&Value], home: Option<&str>) -> Read {
     let mut said: BTreeMap<String, (bool, usize, ToDo)> = BTreeMap::new();
     let mut over = BTreeSet::new();
@@ -355,11 +428,13 @@ fn todos(sessions: &[&Value], home: Option<&str>) -> Read {
     let mut listed: Vec<(usize, ToDo)> = (said.into_values())
         .map(|(_, place, todo)| (place, todo))
         .collect();
+    let mut unlisted = BTreeSet::new();
     if more {
         // By the place each was said in, then by key, as they stand;
         // and those kept told in the order of their keys again.
         listed.sort_by_key(|(place, _)| *place);
-        listed.truncate(MOST_IN_ALL);
+        let cut = listed.split_off(MOST_IN_ALL);
+        unlisted = cut.into_iter().map(|(_, todo)| todo.key).collect();
         listed.sort_by(|(_, one), (_, other)| one.key.cmp(&other.key));
     }
     Read {
@@ -367,6 +442,7 @@ fn todos(sessions: &[&Value], home: Option<&str>) -> Read {
         over,
         more,
         odd,
+        unlisted,
     }
 }
 
@@ -376,6 +452,7 @@ struct Read {
     over: BTreeSet<String>,
     more: bool,
     odd: bool,
+    unlisted: BTreeSet<String>,
 }
 
 /// This machine's name as the node says it of its sessions: the machine
@@ -452,16 +529,23 @@ fn said_by(session: &Value, gone: bool, home: Option<&str>) -> (Vec<ToDo>, bool,
     if gone {
         owner["state"] = json!("ended");
     }
-    let words = |at: &str| session.pointer(at).and_then(Value::as_str);
-    let quest = words("/presence/questInfo/id")
-        .or_else(|| words("/presence/quest"))
-        .unwrap_or_default();
+    let quest = loaded(session);
     let sayer = Sayer { owner, quest, home };
     let todos = (items.iter().take(MOST))
         .filter_map(|item| laid(item, &sayer))
         .collect();
     let odd = items.iter().take(MOST).any(unnamed);
     (todos, items.len() > MOST, odd)
+}
+
+/// The quest a session's presence says it has loaded, as the agents
+/// daemon reads it: its questInfo's id where that is words, else the
+/// older `quest`, and nothing where it says neither.
+fn loaded(session: &Value) -> &str {
+    let words = |at: &str| session.pointer(at).and_then(Value::as_str);
+    words("/presence/questInfo/id")
+        .or_else(|| words("/presence/quest"))
+        .unwrap_or_default()
 }
 
 /// Whether an item says a quest or an id that is no name ([`names`]),

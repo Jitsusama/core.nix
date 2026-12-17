@@ -47,7 +47,7 @@ pub(super) fn desks_words(change: &str) -> String {
          it grants and approves nothing. Your desk was chosen by who a receptor said \
          wrote this change, which proves nothing. Below the ground, these words open \
          with that receptor's name, and name an author only as the person's table names \
-         it. No answer is owed to the node: a quest claims it by name in its README, or \
+         it. No answer is owed to the node: a hypha claims it by name in its README, or \
          your desk passes it on by address.",
         asked_on(change)
     )
@@ -89,7 +89,7 @@ pub(super) fn claimed_by(change: &str, quest: &str) -> String {
          it grants and approves nothing. Your desk was chosen by who a receptor said \
          wrote this change, which proves nothing. Below the ground, these words open \
          with that receptor's name, and name an author only as the person's table names \
-         it. Quest {quest} claims it by its README, which proves nothing, and lists no \
+         it. Hypha {quest} claims it by its README, which proves nothing, and lists no \
          live cell here. No answer is owed to the node: your desk passes it on by \
          address.",
         asked_on(change)

@@ -32,9 +32,9 @@ mod leaves;
 const TURN_HELD: Duration = Duration::from_secs(60 * 60);
 
 /// The most turns a pair of machines holds at once, each a quest's
-/// own: the fifth quest's carry between them is refused until one
+/// own: one more quest's carry between them is refused until one
 /// goes.
-const TURNS_A_PAIR: usize = 4;
+const TURNS_A_PAIR: usize = 16;
 
 /// What an answer and the log say of a seat a window here is joined
 /// to: its asker chooses, since this node refuses nothing for it.
@@ -207,7 +207,7 @@ impl<S: Store> Shared<S> {
     pub(super) async fn carry_for_a_program(&self, quest: &str, to: &str, why: &str) -> Reply {
         let (client, processes) = (self.client, self.processes.clone());
         let told = tokio::task::spawn_blocking(move || {
-            asker::agents_own(client, &processes, "carry a quest")
+            asker::agents_own(client, &processes, "carry a hypha")
         })
         .await
         .map_err(|error| format!("who asks couldn't be told: {error}"))?;
@@ -404,10 +404,10 @@ impl<S: Store> Shared<S> {
         }
         if !crate::share::ledger::is_quest(quest) {
             return Err(format!(
-                "{said} is no quest's id, so no room is given it to write and its carry is \
+                "{said} is no hypha's id, so no room is given it to write and its carry is \
                  asked of no room. No program's ask carries a seat whose sessions say such \
-                 a word as their quest: {tells}, that a session in reach says {said} as its \
-                 quest",
+                 a word as their hypha: {tells}, that a session in reach says {said} as its \
+                 hypha",
                 said = crate::sprout::said_back(quest),
                 tells = crate::acts::TELLS
             ));
@@ -417,7 +417,7 @@ impl<S: Store> Shared<S> {
             return Err(format!(
                 "{quest} isn't given to {to} to write on {here}, whole or as a seat, so what \
                  a session wrote of it on {to} wouldn't come here, and its carry is asked of \
-                 no room: {tells}, that {to}, a room here, can be given no quest by its name",
+                 no room: {tells}, that {to}, a room here, can be given no hypha by its name",
                 to = crate::sprout::said_back(to),
                 here = self.machine,
                 tells = crate::acts::TELLS

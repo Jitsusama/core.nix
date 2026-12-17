@@ -5,9 +5,10 @@
 use std::cell::RefCell;
 use std::path::Path;
 
+use crate::apart::is_prose;
 use crate::ready::built::FOLDER;
 use crate::ready::writers::lent::of_the_gate;
-use crate::ready::{Side, gone_in, names_gone, text_at};
+use crate::ready::{Side, gone_in, names_gone, plainly, text_at};
 
 /// The harness's folder: a head of it is weighed again where main's
 /// move met its gate, beyond the paths it moves.
@@ -17,16 +18,27 @@ pub(super) const GATED: &str = "harness/";
 /// moved a lock under it ([`locks`]) or a file its gate is made of.
 pub(super) const CRATE: &str = "mycelium/";
 
-/// The files at the top that each check's derivation is read from:
-/// any head is weighed again where main moved one.
-const FLAKE: [&str; 2] = ["flake.nix", "flake.lock"];
+/// The files at the top that each check's derivation is read from,
+/// and the lists of modules the flake reads, held as they were when
+/// they were its lines: any head is weighed again where main moved one.
+const FLAKE: [&str; 5] = {
+    let [darwin, home, nixos] = crate::apart::MODULE_LISTS;
+    ["flake.nix", "flake.lock", darwin, home, nixos]
+};
 
 /// The names of the files a crate is built from, in its folder.
 const BUILT_FROM: [&str; 2] = ["Cargo.toml", "Cargo.lock"];
 
-/// The pages that are rules a size's ceiling judges: two heads that
-/// each fit under it can cross it together.
-const RULES: [&str; 2] = ["AGENTS.md", "SKILL.md"];
+/// The pages that are rules, asked without their case: the names
+/// a size's ceiling is held over, which two heads that each fit
+/// under it can cross together
+/// (`tests/rules/every-rules-file-can-be-said-whole.py`), and a
+/// skill's page, which a harness reads whole.
+const RULES: [&str; 4] = ["AGENTS.md", "AGENTS.override.md", "CLAUDE.md", "SKILL.md"];
+
+/// The folder of the notes: a page under it is one only where no
+/// check reads it as data, which `is_prose` answers.
+const NOTES: &str = "docs/";
 
 /// Whether one of `files` lies under `folder`.
 pub(super) fn under(files: &[String], folder: &str) -> bool {
@@ -45,6 +57,11 @@ fn locks(file: &str) -> bool {
 /// replaced that crate's own lock, and land built from one its
 /// checks never met. A crate the head's reads by a path is not
 /// asked after: that reach is given up with the rest.
+///
+/// It is asked the other way too, of a file of the head's against
+/// what main moved: a head that replaces a crate's lock would else
+/// stand past a main that moved that crate's source, which lands
+/// built from a lock its checks never met.
 fn builds(file: &str, head: &[String]) -> bool {
     let folder = BUILT_FROM.iter().find_map(|name| file.strip_suffix(*name));
     folder.is_some_and(|folder| {
@@ -53,44 +70,122 @@ fn builds(file: &str, head: &[String]) -> bool {
     })
 }
 
-/// Whether `file` is a page both sides may move under a yes that
-/// stands, where git merges the two: its name ends in `.md`, it is
-/// none of [`RULES`] and it lies outside the harness's folder,
+/// Whether a head that moves `head` moves a `Cargo.toml` or a
+/// `Cargo.lock`, which its yes then says of what main moved.
+pub(super) fn builder(head: &[String]) -> bool {
+    let mut names = head.iter().filter_map(|file| Path::new(file).file_name());
+    names.any(|name| BUILT_FROM.iter().any(|built| name == *built))
+}
+
+/// Whether `file` is by its name a page both sides may move under
+/// a yes that stands, where git merges the two: its name ends in
+/// `.md`, it is none of [`RULES`], under [`NOTES`] it is no note a
+/// check reads as data, and it lies outside the harness's folder,
 /// where a page is a skill, a prompt or a folder's note that the
-/// package's suite reads and counts. What reads the joined page is
-/// the net's round after the merge, and for the crate's pages its
-/// writer's landed run.
+/// package's suite reads and counts. A page in a crate is none
+/// either, which the tree answers ([`in_a_crate`]). What reads the
+/// joined page is the net's round after the merge.
 pub(super) fn page(file: &str) -> bool {
     let named = Path::new(file);
     let kind = named.extension();
     let rules = named
         .file_name()
-        .is_some_and(|name| RULES.iter().any(|rule| name == *rule));
-    kind.is_some_and(|kind| kind == "md") && !rules && !file.starts_with(GATED)
+        .is_some_and(|name| RULES.iter().any(|rule| name.eq_ignore_ascii_case(rule)));
+    let data = file.starts_with(NOTES) && !is_prose(file);
+    kind.is_some_and(|kind| kind == "md") && !rules && !data && !file.starts_with(GATED)
 }
 
-/// Whether a head that moves `head` may stand past a main that moved
-/// `main`, by their names alone: the head moves a file, and main
-/// moved none the head moves but a [`page`], none of this program's
-/// own, neither of [`FLAKE`], no `Cargo.toml` or `Cargo.lock` a
-/// file of the head's is built from, and under a head of the
-/// crate's no lock under the crate's folder nor a file its gate is
-/// made of. Ready's gate for the crate reads its scripts from main
-/// for every head, so a yes that stood past a move of one would
+/// The manifest a crate would keep in each folder above `page`.
+fn manifests_over(page: &str) -> impl Iterator<Item = String> {
+    let folders = Path::new(page).ancestors().skip(1);
+    folders.map(|folder| folder.join(BUILT_FROM[0]).to_string_lossy().into_owned())
+}
+
+/// The first of `pages` that lies in a crate in the tree `joined`
+/// of the repository at `repo`, if one does: a `Cargo.toml` lies in
+/// a folder above it. A crate's page is one its build may compile
+/// in and its suite read and count, as `mycelium/tests/calls.md` is
+/// read row by row, so two heads that each pass alone can fail
+/// joined. No tree is read where no page is shared. Git names each
+/// manifest it holds as the tree has it, so the page is told by the
+/// one above it.
+pub(super) fn in_a_crate(
+    repo: &Path,
+    joined: &str,
+    pages: &[String],
+) -> Result<Option<String>, String> {
+    let over = pages.iter().flat_map(|page| manifests_over(page));
+    let manifests: Vec<String> = over.collect();
+    if manifests.is_empty() {
+        return Ok(None);
+    }
+    let named = manifests.iter().map(String::as_str);
+    let asked: Vec<&str> = ["ls-tree", "--full-tree", "--name-only", "-z", joined, "--"]
+        .into_iter()
+        .chain(named)
+        .collect();
+    let said = crate::said_at(repo, &asked)?;
+    let held: Vec<&str> = said.split('\0').filter(|name| !name.is_empty()).collect();
+    let within =
+        |page: &&String| manifests_over(page).any(|manifest| held.contains(&manifest.as_str()));
+    match pages.iter().find(within) {
+        Some(page) => Ok(Some(page.clone())),
+        None if held.is_empty() => Ok(None),
+        None => Err(format!(
+            "git holds a crate's manifest above a page both moved, and names it as no \
+             page here lies under: {}",
+            plainly(&held.join(", "))
+        )),
+    }
+}
+
+/// What keeps a head that moves `head` from standing past a main
+/// that moved `main`, by their names alone and as the head is told
+/// it, or nothing where it may stand: the head moves a file, and
+/// main moved none the head moves but a [`page`], none of this
+/// program's own, none of [`FLAKE`], no `Cargo.toml` or
+/// `Cargo.lock` a file of the head's is built from nor a file built
+/// from one the head moves, and under a head of the crate's no lock
+/// under the crate's folder nor a file its gate is made of. The
+/// first of main's files that stops it is the one named: until 17
+/// December such a head heard only that main moved, and the stops
+/// most likely on a night main moves fast, a module named in
+/// `flake.nix` or a mend of this program, could be counted by
+/// nobody. The two at the
+/// top and the harness's install files are asked one way: a head
+/// that moves one stands past a main that moved another file.
+/// Ready's gate for the crate reads its scripts from main for
+/// every head, so a yes that stood past a move of one would
 /// land a head judged by a script main has since replaced; the list
 /// is the one a lent gate is held to. A path taken away or renamed
 /// is named among what its side moved. A head of the harness's is
 /// asked after by more than names, and told what met it
 /// (`left_alone`).
-pub(super) fn may_stand(head: &[String], main: &[String]) -> bool {
+pub(super) fn stopped_by(head: &[String], main: &[String]) -> Option<String> {
+    if head.is_empty() {
+        return Some("the head moves no file a yes could stand by".to_owned());
+    }
     let of_crate = under(head, CRATE);
-    let meets = |file: &String| {
-        (head.contains(file) && !page(file))
-            || FLAKE.contains(&file.as_str())
-            || builds(file, head)
-            || (of_crate && (locks(file) || of_the_gate(file)))
+    let how = |file: &String| match file.as_str() {
+        name if name.starts_with(FOLDER) => Some("a file of merge-net's own"),
+        _ if head.contains(file) && !page(file) => Some("which the head moves too"),
+        name if FLAKE[..2].contains(&name) => Some("which every check is read from"),
+        name if FLAKE.contains(&name) => Some("a list of modules the flake reads"),
+        _ if builds(file, head) => Some("which a file the head moves is built from"),
+        name if of_crate && locks(name) => Some("a lock the crate under mycelium/ is built from"),
+        name if of_crate && of_the_gate(name) => Some("which the crate's gate is made of"),
+        _ => None,
     };
-    !head.is_empty() && !under(main, FOLDER) && !main.iter().any(meets)
+    let met = main.iter().find_map(|file| Some((file, how(file)?)));
+    // A path is the tree's own text.
+    let moved = met.map(|(file, how)| format!("moved {}, {how}", plainly(file)));
+    moved.or_else(|| {
+        let own = head.iter().find(|own| builds(own, main))?;
+        Some(format!(
+            "moved a file built from {}, which the head moves",
+            plainly(own)
+        ))
+    })
 }
 
 /// The pages of `head` that `main` moved too, in main's order.
@@ -99,8 +194,9 @@ pub(super) fn pages_of_both(head: &[String], main: &[String]) -> Vec<String> {
     both.cloned().collect()
 }
 
-/// Whether a file either side moved names a path the other took
-/// away or renamed, in the repository at `repo`: the head at
+/// The file either side moved that names a path the other took
+/// away or renamed, as the head is told it, or nothing where none
+/// does, in the repository at `repo`: the head at
 /// `commit` since `base`, which moved the files `head`, and origin's
 /// main from `at` to `is`, which moved `main`. Git merges such a
 /// pair with no conflict and lands a name of nothing, which is the
@@ -114,14 +210,17 @@ pub(super) fn names_a_path_gone(
     (base, commit): (&str, &str),
     (at, is): (&str, &str),
     (head, main): (&[String], &[String]),
-) -> Result<bool, String> {
+) -> Result<Option<String>, String> {
     let (renamed, taken) = (gone_in(repo, base, commit)?, gone_in(repo, at, is)?);
     if renamed.is_empty() && taken.is_empty() {
-        return Ok(false);
+        return Ok(None);
     }
-    let of_both = |path: &String| head.contains(path) && main.contains(path);
-    if renamed.iter().chain(&taken).any(of_both) {
-        return Ok(true);
+    let of_both = |path: &&String| head.contains(*path) && main.contains(*path);
+    if let Some(path) = renamed.iter().chain(&taken).find(of_both) {
+        return Ok(Some(format!(
+            "both moved {}, which one of the two took away or renamed",
+            plainly(path)
+        )));
     }
     // A file a commit lacks holds nothing there. One git couldn't
     // show is no empty file: it is said, and the head weighed again.
@@ -150,5 +249,11 @@ pub(super) fn names_a_path_gone(
         },
     );
     let naming = names_gone(&ours, &theirs);
-    unshown.take().map_or(Ok(!naming.is_empty()), Err)
+    let named = naming.first().map(|file| {
+        format!(
+            "{}, which one of the two moved, names a path the other took away or renamed",
+            plainly(file)
+        )
+    });
+    unshown.take().map_or(Ok(named), Err)
 }

@@ -1201,40 +1201,11 @@ in
           '';
         };
         options.addressed = lib.mkOption {
-          type = lib.types.nullOr (
-            lib.types.submodule {
-              options.names = lib.mkOption {
-                type = lib.types.listOf lib.types.str;
-                default = [ ];
-                description = ''
-                  Names a mention of Joel reads as, without the @, in any
-                  case, beside those the program's daemon reads from his
-                  profile there (`posted`).
-                '';
-              };
-              options.bots = lib.mkOption {
-                type = lib.types.listOf lib.types.str;
-                default = [ ];
-                description = ''
-                  Senders whose direct messages are a program's, not a
-                  person's, beside those the program's daemon learns
-                  there (`posted`).
-                '';
-              };
-              options.everyMessage = lib.mkOption {
-                type = lib.types.listOf lib.types.str;
-                default = [ ];
-                description = ''
-                  Channels that tell Joel every message, without the #,
-                  beside those the program's daemon reads that he set so
-                  in the program itself (`posted`).
-                '';
-              };
-            }
-          );
-          default = null;
+          type = lib.types.bool;
+          default = false;
           description = ''
-            Who Joel is in a chat program's notices, said as Slack's are, so
+            Whether the program's notices are judged by who Joel is in it,
+            said as Slack's are, so
             only what's to him sounds (`sounds.addressed`): a person's direct
             message, a group's where its notice names the group by its
             people, or a channel's notice whose words hold one of his
@@ -1244,10 +1215,14 @@ in
             way, and makes no sound, unless the program's daemon says it
             was a post, or a reply that names him (`posted`). His names,
             the channels he set to every message and the bots that
-            write to him are read from the program itself where its
-            daemon says them, so nothing here need be given; what is
-            given is held to as well. With no names given or read a
-            mention can't be told from such a reply, so both sound. The
+            write to him are read from the program itself, as its
+            daemon says them, and no machine gives any (2026-12-15,
+            asked why channel names were typed into a list at all).
+            So it needs `posted`, the daemon to ask; the notices
+            daemon refuses one without. What was last read is kept
+            through a restart; until the first reading on a machine, a
+            mention can't be told from such a reply nor a bot from a
+            person, so each sounds. The
             rest is counted, without a card. A program without this is
             judged by its level alone.
           '';
@@ -1279,10 +1254,8 @@ in
       Spotify.level = "history";
       Slack = {
         level = "card";
-        addressed = {
-          names = [ "ada" ];
-          everyMessage = [ "team" ];
-        };
+        addressed = true;
+        posted = "daemons/slack-unreads.sock";
       };
     };
     description = ''
@@ -1300,8 +1273,8 @@ in
     defaultText = lib.literalMD "a soft, low knock on wood, struck by modules/notices/tock.sh";
     description = ''
       The sound a message to Joel himself makes as its card shows: one the
-      notices daemon says chimes, from a chat program the machine says who
-      he is in (`notices.senders.<name>.addressed`). The calendar's notice
+      notices daemon says chimes, from a chat program judged by who he is
+      in it (`notices.senders.<name>.addressed`). The calendar's notice
       makes it too as a meeting he's in with others starts, the daemon
       saying it chimes then, since the people in it are waiting on him.
       Quieter and shorter
@@ -2472,7 +2445,7 @@ in
                   addressed =
                     let
                       inherit (config.jitsusama.quickshell.notices) senders;
-                      named = lib.filterAttrs (_: sender: sender.addressed != null) senders;
+                      named = lib.filterAttrs (_: sender: sender.addressed) senders;
                     in
                     map lib.toLower (lib.attrNames named);
                 }

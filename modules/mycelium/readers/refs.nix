@@ -26,7 +26,10 @@
 # A ref the repository keeps beside its branches, which a machine names
 # under `others` by the two words after `refs/`, is
 # `refs/WORD/FIRST/SECOND`: `judged/main` is `refs/judged/main`, sensed
-# as `refs/WORD/judged/main`. Both its parts are words the table lists.
+# as `refs/WORD/judged/main`. Both its parts are words the table lists,
+# so a sense above it, of `refs/WORD/judged` or of the word alone, is
+# told it too: the reader is handed these refs beside the URL and reads
+# each for a unit above it.
 #
 # The reader is the changes reader's own (sense-reader), run for `refs`,
 # with each word a host whose program is refs-git (refs-git.sh) given
@@ -62,11 +65,12 @@ let
     ];
     text = builtins.readFile ./refs-git.sh;
   };
-  # A program a word, which refs-git reads that word's repository by.
+  # A program a word, which refs-git reads that word's repository by,
+  # told the refs beside its branches that a unit above them reads.
   program =
     word: url:
     pkgs.writeShellScript "refs-git-${word}" ''
-      exec ${lib.getExe refsGit} "$1" ${lib.escapeShellArg url}
+      exec ${lib.getExe refsGit} "$1" ${lib.escapeShellArgs ([ url ] ++ refs.others)}
     '';
   told = pkgs.writeText "sense-reader-refs.json" (
     builtins.toJSON {
@@ -131,7 +135,11 @@ in
         the account's own git signs in to it: its main branch as
         `refs/WORD/main`, a branch by its name as `refs/WORD/heads/NAME`
         where the machine's nodes read a name, and each ref `others`
-        names. A URL holding a password or token is refused, since the
+        names. A cell that may sense `refs/WORD` may so ask after any
+        branch of that repository by its name, and is told its head or
+        that the repository holds none; opening `refs/WORD/main` in
+        `senses` is the narrower row, of the main branch alone. A URL
+        holding a password or token is refused, since the
         reader writes its URLs to its journal and the store shows them to
         every account, and git asks nobody for a sign-in it lacks, nor is
         ssh handed the account's agent, so an ssh URL is read by a key
@@ -214,6 +222,17 @@ in
       AccuracySec = "1s";
     };
   };
+
+  # Said at the switch where the nodes read no name, since a cell there
+  # is refused a branch by a line that speaks of the table, and nothing
+  # else says the nodes are older than this file.
+  warnings = lib.optional (words != [ ] && !readsNames) (
+    "jitsusama.mycelium.readers.refs.repositories names ${lib.concatStringsSep ", " words}, "
+    + "but the mycelium this machine's nodes are built from reads no level said as `name` "
+    + "(no such line in its ${levels}), so a branch is sensed by its name nowhere here: "
+    + "`refs/WORD/heads/NAME` is refused at the want until `nodeFrom`, or the mycelium "
+    + "the machine is built from, is one that reads it. Its main is sensed as before."
+  );
 
   assertions = [
     {

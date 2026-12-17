@@ -371,7 +371,7 @@ fn told(tally: &Tally) -> Option<String> {
             let quest = asker
                 .quest
                 .as_ref()
-                .map_or("no quest".to_string(), |quest| format!("quest {quest}"));
+                .map_or("no hypha".to_string(), |quest| format!("hypha {quest}"));
             format!("A build for `{}`, for {quest}, {did}", asker.command)
         }
         // A build that ended between two looks had no process to follow
@@ -1143,7 +1143,7 @@ mod tests {
         assert_eq!(
             told(&tally).as_deref(),
             Some(
-                "A build for `nix build .#checks`, for quest qestabc, wrote 1.0 GiB and read 0 B."
+                "A build for `nix build .#checks`, for hypha qestabc, wrote 1.0 GiB and read 0 B."
             )
         );
         tally.asked = Some(Asker {
@@ -1152,7 +1152,7 @@ mod tests {
         });
         assert_eq!(
             told(&tally).as_deref(),
-            Some("A build for `nix-build x`, for no quest, wrote 1.0 GiB and read 0 B.")
+            Some("A build for `nix-build x`, for no hypha, wrote 1.0 GiB and read 0 B.")
         );
         tally.asked = None;
         assert_eq!(

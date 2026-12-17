@@ -6,6 +6,7 @@
 
 use std::cell::OnceCell;
 use std::collections::HashMap;
+use std::time::Instant;
 
 use crate::address::capitals;
 use crate::answered::{Answer, Waiting};
@@ -15,6 +16,7 @@ use crate::row::Known;
 use crate::session::Session;
 use crate::standing::{self, Beside, Standing, Stands, Stuck, stood};
 use crate::survey::Hold;
+use crate::uses::{self, Uses};
 
 /// A cell: a session as the node tells of it, and how it stands.
 #[derive(Clone, Copy)]
@@ -31,6 +33,9 @@ pub struct Realm<'a> {
     pub known: &'a Known<'a>,
     /// The moment it's judged at, in milliseconds.
     pub now_ms: i64,
+    /// When it was made, by the clock a reading's age is judged on, so
+    /// every place made of it judges one reading the same.
+    made: Instant,
     /// What this desk alone knows: the cells he starred and was with.
     pub desk: &'a Desk,
     /// The realm's name, as its node's socket is named, or "" on a
@@ -101,6 +106,7 @@ impl<'a> Realm<'a> {
             inputs,
             known,
             now_ms,
+            made: Instant::now(),
             desk: &NO_DESK,
             named: "",
             cells,
@@ -193,13 +199,21 @@ impl<'a> Realm<'a> {
         self.cells.iter().filter(|cell| cell.stands.lives())
     }
 
-    /// What `cell` holds of its machine, processors busy and memory,
-    /// where something read it: on this machine by its own control
-    /// group, else as the daemon was told of it.
-    pub fn hold(&self, cell: &Cell) -> Option<Hold> {
+    /// What can be said of what `cell` uses of its machine, as its own
+    /// machine's node last said it (uses.rs): the one reading every
+    /// place that says it reads.
+    pub fn uses(&self, cell: &Cell) -> Uses {
         let measured = &self.inputs.measured;
-        let read = measured.hold(cell.session.0);
-        read.or_else(|| measured.told_holds.get(cell.session.id()).copied())
+        // One ended shares no process any more.
+        let shares = || uses::sharing(cell.session, self.live().map(|cell| cell.session));
+        let mac = || (measured.here()).is_some_and(|here| here["system"] == "macos");
+        (measured.uses).of(cell.session, shares, mac, self.made)
+    }
+
+    /// What `cell` holds of its machine, processors busy and memory,
+    /// as the places sum it, where a reading says both.
+    pub fn hold(&self, cell: &Cell) -> Option<Hold> {
+        self.uses(cell).hold()
     }
 
     /// Since when the node hasn't answered, in the wall's milliseconds,

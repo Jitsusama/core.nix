@@ -105,10 +105,10 @@ fn a_daemon_says_that_a_folder_of_quests_is_gone_and_what_to_do_about_it() {
     };
     let asks_a_hand = format!("{}disk-guard: ", disk_guard::WARNING_LEVEL);
     assert!(line.starts_with(&asks_a_hand), "{line}");
-    let what_to_do = "quests\": it isn't there, where a quest was made once: mount what holds \
-                      it, or make it again, empty, where its quests are gone for good, so no";
+    let what_to_do = "quests\": it isn't there, where a hypha was made once: mount what holds \
+                      it, or make it again, empty, where its hyphae are gone for good, so no";
     assert!(line.contains(what_to_do), "{line}");
-    let until = "until every quest's README reads and every folder of them lists";
+    let until = "until every hypha's README reads and every folder of them lists";
     assert!(line.ends_with(until), "{line}");
 }
 

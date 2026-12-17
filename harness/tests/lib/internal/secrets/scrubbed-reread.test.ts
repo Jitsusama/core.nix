@@ -6,8 +6,14 @@
  * none.
  */
 import { randomBytes } from "node:crypto";
-import { describe, expect, it } from "vitest";
-import { rereadsScrubbed } from "../../../../lib/internal/secrets/scrubbed-reread.ts";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import {
+	rereadsScrubbed,
+	scrubbedFiles,
+} from "../../../../lib/internal/secrets/scrubbed-reread.ts";
 import {
 	knownSecrets,
 	scrubbedMark,
@@ -74,5 +80,61 @@ describe("a scrubbed text read again", () => {
 		expect(changed).not.toBe(weighed);
 		expect(dropped).toEqual({ line: text });
 		expect(dropped).not.toBe(changed);
+	});
+});
+
+describe("a folder's files whose parse scrubs", () => {
+	let dir: string;
+	const scrubbedBy = (env: NodeJS.ProcessEnv) =>
+		scrubbedFiles(
+			(text: string) => ({ line: scrubSecrets(text, knownSecrets(env)).text }),
+			env,
+		);
+
+	beforeEach(() => {
+		dir = mkdtempSync(join(tmpdir(), "scrubbed-files-"));
+	});
+
+	afterEach(() => {
+		rmSync(dir, { recursive: true, force: true });
+	});
+
+	it("reads one scrubbed, on the thread and off it, as the value it was", async () => {
+		const env = { KESTREL_TOKEN: fresh() };
+		const path = join(dir, "one.txt");
+		writeFileSync(path, `sends ${env.KESTREL_TOKEN}`);
+		const files = scrubbedBy(env);
+
+		const weighed = files.read(path, files.read(path));
+		const off = await files.readOff(path, weighed);
+
+		expect(weighed).toEqual({ line: `sends ${KESTRELS}` });
+		expect(off).toBe(weighed);
+	});
+
+	it("reads a file gone as nothing", async () => {
+		const files = scrubbedBy({});
+
+		expect(files.read(join(dir, "gone.txt"))).toBeUndefined();
+		expect(await files.readOff(join(dir, "gone.txt"))).toBeUndefined();
+	});
+
+	it("says what its parses go by: other once a credential is learnt, changed or dropped", () => {
+		const env: NodeJS.ProcessEnv = { SKIFF_HOME: "/home/skiff" };
+		const files = scrubbedBy(env);
+		const said = [files.by()];
+
+		env.SKIFF_HOME = "/home/tern";
+		said.push(files.by());
+		env.KESTREL_TOKEN = fresh();
+		said.push(files.by());
+		env.KESTREL_TOKEN = fresh();
+		said.push(files.by());
+		delete env.KESTREL_TOKEN;
+		said.push(files.by());
+
+		expect(said[1], "no credential moved").toBe(said[0]);
+		expect(new Set(said.slice(1, 4)).size, "each credential its own").toBe(3);
+		expect(said[4], "as before one was learnt").toBe(said[0]);
 	});
 });

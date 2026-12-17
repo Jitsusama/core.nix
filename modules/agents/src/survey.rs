@@ -622,11 +622,21 @@ pub(crate) mod fixture {
             .collect()
     }
 
+    /// What each session holds, as the readings the realm's records
+    /// give of what it uses say it (uses.rs).
+    fn used(records: &Value) -> HashMap<String, Hold> {
+        let told = crate::contract::uses(records);
+        let now = std::time::Instant::now();
+        let ids = records["session"].as_object().into_iter().flatten();
+        ids.filter_map(|(id, _)| Some((id.clone(), told.used(id, now)?.hold()?)))
+            .collect()
+    }
+
     impl Read {
         pub(crate) fn new() -> Self {
             let records: Value = serde_json::from_str(REALM).expect("the contract's realm is JSON");
             Self {
-                holds: holds(&records["hold"]),
+                holds: used(&records),
                 slices: holds(&records["slice"]),
                 busy_shares: serde_json::from_value(records["busy"].clone())
                     .expect("the busy shares kept"),

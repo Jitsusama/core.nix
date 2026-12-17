@@ -24,12 +24,20 @@ mod empties;
 mod fills;
 // And how it starts one between its looks, the second need rises.
 mod needs;
+// And which machines its look reads past.
+mod passes;
 // And what its machine's record says of its arming.
 mod says_armed;
 // And how it starts a machine it stopped.
 mod starts;
+// And how it asks for its own machine to be stopped.
+mod stops_itself;
 // And how long a start or a stop it asked took.
 mod timed;
+// And why it starts no machine that reads stopped.
+mod unstarted;
+// And why it stops no machine at a look.
+mod whys;
 
 /// The time of a look made `minute` minutes after three.
 fn at(minute: u64) -> String {
@@ -468,6 +476,7 @@ fn a_line_is_kept_in_its_days_file_until_the_day_is_full() {
         unknown_more: 0,
         would: None,
         turned: false,
+        stays: Vec::new(),
     };
     let (gone, stays) = ("2026-11-30.jsonl", "2026-12-01.jsonl");
     for day in [gone, stays] {

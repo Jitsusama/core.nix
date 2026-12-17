@@ -4,19 +4,20 @@
 //! refuse it at the node's own socket: nobody takes such a steer
 //! however often it is sent. One the node reads as a steer and
 //! can't tell is answered `refused`, as it was: sent again, it may
-//! be told. What a steer says is read before who asks it and before
+//! be told. One it hands nowhere because its session's machine is
+//! out of reach is `unreached.rs`'s. What a steer says is read before who asks it and before
 //! where its session runs, so it is answered the same of a session
 //! here, of one a link reaches and of nobody.
 
 use super::*;
 
 /// A session on tern, which skiff's link reaches or doesn't.
-const AFAR: &str = "AFAR01";
+pub(super) const AFAR: &str = "AFAR01";
 
 /// What `skiff` answers, in the daemon interface, a steer of `said`
 /// asked for `address`: the answer's `error`, which is null where
 /// the steer was told.
-async fn refusing(skiff: &Shared<Memory>, address: &str, said: &Value) -> Value {
+pub(super) async fn refusing(skiff: &Shared<Memory>, address: &str, said: &Value) -> Value {
     let (near, far) = tokio::io::duplex(1 << 16);
     let (reading, writing) = tokio::io::split(far);
     let hello = daemon::read(r#"{"id":0,"ask":"hello"}"#).expect("a hello");
@@ -57,7 +58,7 @@ async fn refused_in(skiff: &Shared<Memory>, said: &Value) -> String {
 
 /// Stands a session on tern that goes by [`AFAR`], as `skiff` holds
 /// it.
-fn standing_afar(skiff: &Shared<Memory>) {
+pub(super) fn standing_afar(skiff: &Shared<Memory>) {
     let afar = listening("s-afar", &[AFAR]);
     (skiff.store)
         .put_presence("s-afar", "tern", &afar)
@@ -211,10 +212,10 @@ async fn what_is_no_steer_is_answered_so_before_who_asks_it_is_weighed() {
     );
 }
 
-// What the node reads as a steer and can't hand over is answered as
-// it was, `refused` and in the same words: asked again it may be
-// told, once a session goes by the address or a link reaches its
-// machine.
+// What the node reads as a steer and can't hand over, nobody going
+// by its address, is answered as it was, `refused` and in the same
+// words: asked again it may be told, once a session goes by the
+// address.
 #[tokio::test]
 async fn a_steer_the_node_reads_as_one_and_cant_hand_over_is_still_refused() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -226,11 +227,6 @@ async fn a_steer_the_node_reads_as_one_and_cant_hand_over_is_still_refused() {
         refusing(&skiff, "NOBODY", &pause).await,
         json!({"code": "refused", "message": "no session goes by NOBODY now"}),
         "wanted a steer for nobody refused as one that may be told yet"
-    );
-    assert_eq!(
-        refusing(&skiff, AFAR, &pause).await,
-        json!({"code": "refused", "message": "no link reaches tern now"}),
-        "wanted a steer for a session no link reaches refused as one that may be told yet"
     );
 }
 

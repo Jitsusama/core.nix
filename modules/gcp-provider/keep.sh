@@ -1,5 +1,4 @@
 # shellcheck shell=bash # package.nix reads it into provider.sh, before its dispatch.
-# shellcheck disable=SC2154 # provider.sh, which holds it, sets project, shapes and the rest.
 # gcp-provider's keep, asked as mycelium's node asks it once the person
 # keeps a machine where it stands (KP0L6A's contract, 1371701c):
 #
@@ -18,6 +17,11 @@
 # leaves the VM stopped and fails; keep asked again goes on from where it
 # stands. It answers one line of JSON, the place, the machine, its end
 # and shape, and its cost an hour, now at the standard price.
+
+# What provider.sh, which holds this, sets above it, each asked for
+# here, so shellcheck takes any other name left unset for a mistake.
+: "${project:?provider.sh sets it}" "${shapes[0]:?provider.sh sets it}" \
+  "${kept_said:?provider.sh sets it}" "${kept_until:?provider.sh sets it}"
 
 # Each machine type's hourly cost in USD at the standard (on-demand) list
 # price in us-central1, rounded up, with the 0.05 of its two disks, as

@@ -62,8 +62,11 @@ fn row(
     let open = quest.open();
     let touched = quest::moment(quest.updated());
     let said = |words: &str| (!words.is_empty()).then(|| json!({ "said": words }));
+    // Its kind and priority are said in the hypha tool's words, as the
+    // vocabulary gives them; what the row holds keeps the record's own.
+    let kind_said = inputs.words.word("kind", quest.kind());
     let kind = (quest.kind() != "quest")
-        .then_some(quest.kind())
+        .then_some(kind_said)
         .and_then(said);
     // An open quest says its priority; one ended, the day it was last
     // touched, as the shell's calendar says it; and one open that no
@@ -79,7 +82,7 @@ fn row(
         Some(time::said(ms, Form::Day, &inputs.words.fill(key, &[])))
     });
     let when = if open {
-        unworked.or_else(|| said(quest.priority()))
+        unworked.or_else(|| said(inputs.words.word("priority", quest.priority())))
     } else {
         touched.map(|ms| time::at(ms, Form::Day))
     };
@@ -93,7 +96,7 @@ fn row(
         "id": quest.id(), "kind": quest.kind(), "status": quest.status(),
         "priority": quest.priority(), "updated": quest.updated(), "touched": touched,
         "folder": quest.folder(inputs.home), "open": open,
-        "also": format!("{} {}", quest.id(), quest.kind()),
+        "also": format!("{} {} {kind_said}", quest.id(), quest.kind()),
         "session": session, "parent": parent,
     });
     json!({
@@ -229,11 +232,19 @@ mod tests {
         let sessions = [json!({"key": "session:S", "standing": "parked",
             "presence": {"addresses": ["S"], "owns": ["B"]}})];
         let (rows, said) = making(&open, &[], &sessions);
-        assert_eq!(said, "2 open, 1 driving");
+        assert_eq!(said, "2 open, 1 apical");
         let b = &rows[1];
         assert_eq!(b["key"], "row:quests:B");
         assert_eq!(b["thing"], "quest:B");
-        assert_eq!(b["side"], json!([{"said": "subquest"}, {"said": "queued"}]));
+        assert_eq!(
+            b["side"],
+            json!([{"said": "ramus"}, {"said": "primordial"}])
+        );
+        assert_eq!(b["held"]["kind"], "subquest", "held as the record keeps it");
+        assert_eq!(
+            b["held"]["also"], "B subquest ramus",
+            "found by either word"
+        );
         assert_eq!(b["held"]["parent"], json!({"id": "A", "name": "Title A"}));
         assert_eq!(b["held"]["folder"], "/w");
         assert_eq!(
@@ -243,7 +254,7 @@ mod tests {
         assert_eq!(
             b["held"]["session"],
             Value::Null,
-            "a session only owning a quest's id holds none"
+            "a session only owning a hypha's id holds none"
         );
     }
 
@@ -261,7 +272,10 @@ mod tests {
             "presence": {"addresses": ["S"], "owns": ["QEST-A"], "quest": "QEST-A"}})];
         let (rows, said) = making(&open, &ended, &sessions);
         assert_eq!(said, "1 open");
-        assert_eq!(rows[0]["side"], json!([{"said": "bench"}, {"said": "S"}]));
+        assert_eq!(
+            rows[0]["side"],
+            json!([{"said": "sclerotial"}, {"said": "S"}])
+        );
         assert_eq!(
             rows[0]["held"]["session"],
             json!({"address": "S", "parked": false})
@@ -296,7 +310,7 @@ mod tests {
             ),
         ];
         let (rows, said) = making(&open, &[], &[]);
-        assert_eq!(said, "3 open, 1 driving", "still open, no longer driving");
+        assert_eq!(said, "3 open, 1 apical", "still open, no longer apical");
         let keys: Vec<&Value> = rows.iter().map(|row| &row["key"]).collect();
         assert_eq!(
             keys,
@@ -315,7 +329,7 @@ mod tests {
         );
         assert_eq!(
             rows[2]["side"],
-            json!([{"said": "subquest"}, {"at": 20_788 * day + 9 * 3_600_000, "as": "day",
+            json!([{"said": "ramus"}, {"at": 20_788 * day + 9 * 3_600_000, "as": "day",
                 "said": "no session on it · taken up {time}"}]),
             "when it was taken up, where nothing says when it was last written"
         );

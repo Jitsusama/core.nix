@@ -155,7 +155,7 @@ of a log keeps through a compaction where a message goes.
 
 What it gives: a session that would lose commits at its next carry
 hears so while it can still push. What it costs: one look for a record
-in each quest's scratch at a start; and, once for each arrival that
+in each hypha's scratch at a start; and, once for each arrival that
 placed a tree which stands, one reading of the work tool's records
 for the session's trees. That reading runs off the thread and removes
 no record, and a start waits on it for two seconds at most. One still
@@ -187,6 +187,19 @@ when (`scratchLate`), and on a room says the same home. It is a
 program of its own because a laying reads and writes on its caller's
 thread, and under a host a pi's thread is every conversation's.
 
+The same lays an archive its arrival never looked at. A harness from
+before a scratch was laid starts its session with the archive lying
+beside its done file, and writes a record that says it came whole
+and nothing of a scratch. A newer pi taking that session up awaits
+the archive by that record, where the done file beside it names one
+for this session and was written no later than the arrival came,
+and lays it at the run that begins. Such an arrival may be days
+old: a file the session wrote in its scratch since stays where it
+is newer, one it removed or moved is laid again as it left, and the
+session is told both. Where a hand unpacked the archive and took it
+away, the record awaits it for good, at the cost of one look for
+it and one read of the done file at each run.
+
 The session is told from that record, in a message of its own
 (`carry-scratch-laid-late`), by the first run to begin once the
 laying has ended, and once for each time the record names: a pi that
@@ -210,14 +223,14 @@ emptied, which nothing there reads yet, so the session is told which
 row a hand ends.
 
 It says, and writes no record. The records are what a fence grants a
-session its trees by, and an arrival's record lies in the quest's
+session its trees by, and an arrival's record lies in the hypha's
 scratch, where a fenced command can write one. So what a start does
 for it is bounded: the places it names are made one, and only the
 first twenty are looked at on disk. It can't keep such a command from
 naming a folder of its choosing there, which the session is then told
 to push from, or from removing the record, so nothing is told. Every
-quest's scratch is read for the session's record, so a command of
-another quest that knows the session's name can write one for it.
+hypha's scratch is read for the session's record, so a command of
+another hypha that knows the session's name can write one for it.
 
 ## Where It Doesn't Apply
 
@@ -239,7 +252,7 @@ another quest that knows the session's name can write one for it.
   came whole: the
   session starts here as one never carried, and that start sets the
   done file aside as `<session>.carry-dropped.json`, so a later carry
-  of its quest doesn't push it again. Each start names it once more
+  of its hypha doesn't push it again. Each start names it once more
   for itself, under a name no other holds, and then as the file set
   aside; the word is read again, and only then its first name taken
   away, so the done file stands for as long as its word isn't sure;
@@ -266,7 +279,7 @@ another quest that knows the session's name can write one for it.
   start still ends, and still what a machine's later word home is
   weighed against, so a word that was wrong stops letting starts in
   once that machine says a pi started there, whatever carry of the
-  same quest came after it. The window its carry left stops
+  same hypha came after it. The window its carry left stops
   waiting at the look that
   finds the word (`scripts/carried-join.ts`), says so and ends,
   starting nothing: its node starts the session here once no hold
@@ -300,7 +313,7 @@ another quest that knows the session's name can write one for it.
   write that name too. The word beside it is why the file may bear
   on this start and no proof of whose it is: a fenced command can
   write the word as well. It is said beside no other carry, since
-  the file is whichever carry of the quest failed last, and for the
+  the file is whichever carry of the hypha failed last, and for the
   same reason not beside a word that answers another done file,
   which is an earlier carry's; a link or a
   folder under that name is passed over, a file with a second name
@@ -345,7 +358,7 @@ another quest that knows the session's name can write one for it.
   context still reads, and else on standard error, which a host
   keeps in its journal and a plain pi's screen draws over.
 - The window is told of the session's newest carry alone. Where that
-  one failed and an earlier carry of it, under another quest, still
+  one failed and an earlier carry of it, under another hypha, still
   reads as not come back from, the window says its node starts the
   session here and the start is then turned away for the earlier
   carry, saying so.
@@ -373,7 +386,7 @@ another quest that knows the session's name can write one for it.
   One whose clock runs ahead is believed however far: its word keeps
   the session shut, with the way through, and so does a word a
   fenced command stamps a year ahead, for every later carry of that
-  quest that fails, until the word is removed.
+  hypha that fails, until the word is removed.
 - A carry is weighed from the earlier of its done file's stamp and
   that file's own time, so a done file put back by copy still has
   the words home said since its carry. A done file whose stamp was
@@ -388,15 +401,15 @@ another quest that knows the session's name can write one for it.
 - A session reloaded while its mark stood, whose word comes after,
   takes prompts again but is no peer until it is reloaded once more:
   what is steered to it meanwhile waits in its inbox.
-- A word home in the quest's outboxes since the carry that an arrival
+- A word home in the hypha's outboxes since the carry that an arrival
   is under way or came whole, whichever machine wrote it, keeps a
   failed carry's session shut, with the way through. One that an
   arrival didn't come whole unsays nothing, since that arrival
   started no pi: the session is let in here though its done file
   reached that machine, and an arrival tried again there says it is
   under way, which turns the next start here away.
-- One file is kept set aside for each quest. A machine's word home
-  that comes only after a later carry of the same quest failed, and
+- One file is kept set aside for each hypha. A machine's word home
+  that comes only after a later carry of the same hypha failed, and
   was set aside over the first, is weighed against nothing.
 - The window says its node starts the session within a minute. That
   minute is a copy of the node's own wait, not read from it, and is
@@ -442,7 +455,7 @@ another quest that knows the session's name can write one for it.
   as long as that stands.
 - A done file set aside is believed as a done file is. A command
   under a fence that writes one, with a word home in an outbox of
-  the quest, has every start of the session here turned away
+  the hypha, has every start of the session here turned away
   whatever its log holds, until the person's variable opens it.
 - Setting a done file aside gives it a second name before its first
   is taken away, which a disk that takes no hard links refuses: the
@@ -461,7 +474,7 @@ another quest that knows the session's name can write one for it.
   back, what the session took here on it reads as its having run
   here since, and its next start opens here beside its copy.
 - What a rename by hand is asked of was looked at as the line was
-  composed and not since. A command under the quest's fence that
+  composed and not since. A command under the hypha's fence that
   puts a link under the name to take, or in the handover's place,
   before the person types the rename has the file land where the
   link leads. The line doesn't say to look first.
@@ -484,7 +497,7 @@ another quest that knows the session's name can write one for it.
   that same file. On a Mac a hard link follows a link, so a fenced
   command that swaps the done file for a link to a file its fence
   hides, between that look and the naming, has that file named in
-  its quest's handover until the look after finds it another's and
+  its hypha's handover until the look after finds it another's and
   the name goes: an instant, not none, and a command that moves the
   name away in that instant keeps it. The start's own name lies in
   the handover too and is looked at again before each name made
@@ -496,8 +509,8 @@ another quest that knows the session's name can write one for it.
   given until a person renames it. Nothing here ran on a Mac.
 - The handover is asked whether it is a link once for each file set
   aside, not before each name made in it, and that holds on every
-  system. A command under the quest's fence that puts a link to
-  another quest's handover in that folder's place after the look has
+  system. A command under the hypha's fence that puts a link to
+  another hypha's handover in that folder's place after the look has
   the names made there instead: a done file of the same session that
   lies there can be moved under the name of one set aside, or be left
   under a start's own name with nothing giving its first name back,
@@ -511,7 +524,7 @@ another quest that knows the session's name can write one for it.
   make of that isn't read here.
 - A look reads no done file where no word lies beside one, but any
   plain file under the word's name opens that: a command under a
-  quest's fence that writes one beside a large done file has each
+  hypha's fence that writes one beside a large done file has each
   look read it whole, as each start already did, on pi's one
   thread. That costs time and shows it nothing.
 - A start that moves a newer carry's done file out of the name, to
@@ -578,7 +591,7 @@ another quest that knows the session's name can write one for it.
   under way; any other row only lists it.
 - The way through sticks only where a person starts pi with it. A
   holder's wake, a launcher's row and a host can't be given it.
-- A quest's scratch takes files from commands run under a fence. A
+- A hypha's scratch takes files from commands run under a fence. A
   done file is believed only where it reads as a handover of the
   session and isn't stamped ahead of this clock, but a command that
   writes one that does, or removes one, decides what a start here
@@ -587,9 +600,9 @@ another quest that knows the session's name can write one for it.
   beside its copy, as it could by removing the done file; and, as
   removing it couldn't, have a session its close left open here take
   prompts again, let go its hold on its doors and set its done file
-  aside, under whichever quest the command writes. The word
+  aside, under whichever hypha the command writes. The word
   starts nothing by itself: no window acts on it but to end, and one
-  written with a newer done file under another quest ends the window
+  written with a newer done file under another hypha ends the window
   that waits on a carry of the session, which then says its node
   starts it here though nothing does.
 - Where the machine says no time a file was made, or says the time
@@ -621,7 +634,7 @@ another quest that knows the session's name can write one for it.
   it holds more; a line past 64 MiB is one never read, so its log
   counts as one that couldn't be. No time is asked, of a log or of
   a message: when the session left is a done file's word, which a
-  fenced command in the quest's scratch can write and date. A log left once is left by each arrival after,
+  fenced command in the hypha's scratch can write and date. A log left once is left by each arrival after,
   until it is renamed by hand or a copy comes that holds its
   messages.
 - A session that comes back to the folder it ran in is placed under
@@ -659,7 +672,7 @@ another quest that knows the session's name can write one for it.
   nowhere. Once a steer names it, the
   record keeps it under `told`, which is where a steer of more than
   five says the rest are named. That record lies in
-  the quest's scratch, so it is read only as a plain file, never
+  the hypha's scratch, so it is read only as a plain file, never
   through a link or a pipe, and only a name of that kind, of a
   plain file in pi's store whose header names no other session, is
   taken from it, at most twenty; one that can't be looked at is
@@ -668,7 +681,7 @@ another quest that knows the session's name can write one for it.
   earliest of what its arrival said, with how many were left out
   under `saidLeftOut`, so that what it names untold is still
   read. A record removed
-  or rewritten by the quest's own commands loses the word, and the
+  or rewritten by the hypha's own commands loses the word, and the
   log stays where it lies; so does the later of two arrivals of one
   session that write the record at once. Nothing asks first whether
   a pi here still writes the log at the placed path: pi writes its
@@ -723,7 +736,7 @@ another quest that knows the session's name can write one for it.
   says none until its pi records itself again under this harness, so
   on Linux a session whose pi was killed under an older harness keeps
   its older log until a reboot, or until it is renamed by hand. That
-  namespace stays in the session's record and out of the quest's
+  namespace stays in the session's record and out of the hypha's
   README, which other machines read. Nothing looks at a log left
   again: until it is renamed by hand to end otherwise than `.jsonl`,
   it opens in place of the one that came, and a carry of the session
@@ -806,7 +819,7 @@ another quest that knows the session's name can write one for it.
   logs was asked, where a stop puts none aside, and again once
   they are put aside; one told while they are being read is heard
   only after. The line is kept under
-  `arrivals/` in the quest's scratch until the session's next arrival
+  `arrivals/` in the hypha's scratch until the session's next arrival
   writes over it, after which a log's `.aside-<time>` name is all
   that says it was renamed. A log kept before a copy was written
   over it is named `.kept-<time>`, a name no log put aside takes,

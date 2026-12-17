@@ -421,14 +421,10 @@ async fn taking(given: &Given, take: &Take, by: Option<Passed>) -> Result<Value,
                 return Err(stays);
             }
             let profile = given.harness.profiles.join(profiled.name);
-            let linked = floored::named_by(&profile, &take.path, profiled.thing)?;
-            // What its unit takes it by, so root takes the build signed.
-            let described = fetched(given, &take.path, None, None).await?;
-            // Read only now: until nix found it signed, what the path
-            // holds is anyone's, the file its revision is said in too.
-            floored::of(take.kind).passes(&take.path, linked.as_deref(), floored::now())?;
-            let hash = harness::hash_said(&take.path, &described)?;
-            harness::ask(&given.harness.of(profiled), &take.path, &hash).await?;
+            let linked = floored::named_by(&profile, &given.store, &take.path, profiled.thing)?;
+            let linked = linked.as_deref();
+            let asked = harness::fetched_and_asked(given, take, profiled, linked).await;
+            asked.map_err(|untaken| given.untaken(profiled, untaken))?;
             let taken = Taken::now(take, TOOK, None);
             keep(&given.kept, &taken);
             Ok(taken.value())

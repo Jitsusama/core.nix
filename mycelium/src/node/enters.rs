@@ -68,13 +68,49 @@ pub(super) fn held_refusal(machine: &str, folder: &Path, barred: &Path) -> Strin
     barred_refusal(machine, folder, barred, Begin::Start)
 }
 
+/// What `why` comes to, the refusal of the start that begins a
+/// session again in `folder` on `machine`, this one, after a boot or
+/// at a regrow: said back as it is where it lasts as long as this
+/// boot, since the machine has no such folder, which no later ask
+/// mends; else an error, a refusal that may pass while the boot
+/// lasts. That is any other, as it is: no machine takes it now, the
+/// hour's limits on agents' starts hold it, a start of it is still
+/// going, or this node couldn't start what holds it. And it is one
+/// for a folder the machine is said not to have that a folder on the
+/// way there closes to the node's own account: a start counts a
+/// folder its node can't look at as none
+/// ([`start::begins_strictly`]), but one only closed may be opened,
+/// so it is said as closed ([`Begin::Again`]), behind whatever the
+/// refusal opened with.
+///
+/// # Errors
+///
+/// The refusal that may pass, in the words its line keeps.
+pub(super) fn lasts(why: String, machine: &str, folder: &Path) -> Result<String, String> {
+    let lacking = start::no_folder(machine, folder);
+    let wraps = |before: &&str| before.is_empty() || before.ends_with(": ");
+    let Some(before) = why.strip_suffix(lacking.as_str()).filter(wraps) else {
+        return Err(why);
+    };
+    // Where the folder itself is the first that stops the node, it
+    // could be looked at from the one above, so it is truly none.
+    let Some(barred) = bars_the_node(folder).filter(|barred| barred != folder) else {
+        return Ok(why);
+    };
+    let closed = barred_refusal(machine, folder, &barred, Begin::Again);
+    Err(format!("{before}{closed}"))
+}
+
 /// What a machine won't begin in a folder an account can't enter: a
-/// run, which may name a folder every account can enter, or a start,
-/// which names the folder its work lies in.
+/// run, which may name a folder every account can enter, a start,
+/// which names the folder its work lies in, or a session its node
+/// begins again of itself, after a boot or at a regrow, whose asker
+/// names no folder.
 #[derive(Clone, Copy)]
 pub(super) enum Begin {
     Run,
     Start,
+    Again,
 }
 
 impl Begin {
@@ -82,10 +118,18 @@ impl Begin {
     /// stopping an account on its way: for a run, on the call that
     /// works whether it named a folder or none; for a start, on what
     /// it may name, then on what mends it where that is nothing,
-    /// whose that is and who is told ([`crate::acts::TELLS`]). The
-    /// account is the node's own `too`, beside the launcher's, where
-    /// it is the one stopped.
+    /// whose that is and who is told ([`crate::acts::TELLS`]); for a
+    /// session begun again, on that alone, since nothing it could
+    /// ask again names a folder. The account is the node's own
+    /// `too`, beside the launcher's, where it is the one stopped.
     fn mends(self, machine: &str, barred: &Path, too: &str) -> String {
+        // One piece for both, so the two can't come to differ.
+        let opened = format!(
+            "opened to that account on {machine}, which is for whoever keeps {machine} to \
+             bring about: {}",
+            crate::acts::TELLS
+        );
+        let barred = barred.display();
         match self {
             Self::Run => format!(
                 "ask again naming a folder that account can enter{too}: --folder /var/empty \
@@ -94,11 +138,9 @@ impl Begin {
             Self::Start => format!(
                 "ask again naming a folder that account can enter{too}. Where the work lies \
                  in none, or the start named none and {machine} chose this one, what mends it \
-                 is {} opened to that account on {machine}, which is for whoever keeps \
-                 {machine} to bring about: {}",
-                barred.display(),
-                crate::acts::TELLS
+                 is {barred} {opened}"
             ),
+            Self::Again => format!("it is begun once {barred} is {opened}"),
         }
     }
 }
@@ -109,7 +151,7 @@ impl Begin {
 fn barred_refusal(machine: &str, folder: &Path, barred: &Path, begin: Begin) -> String {
     let does = match begin {
         Begin::Run => "starts",
-        Begin::Start => "holds",
+        Begin::Start | Begin::Again => "holds",
     };
     let uid = rustix::process::geteuid().as_raw();
     let account = match Account::of(uid).and_then(|own| own.name) {

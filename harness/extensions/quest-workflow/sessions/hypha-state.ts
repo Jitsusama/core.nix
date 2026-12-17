@@ -15,7 +15,21 @@
  *   or a load and no oftener than {@link LOOK_EVERY_MS} a machine. A
  *   hypha so found is said once in {@link SAID_AGAIN_MS}, and a look
  *   says {@link MOST_SAID_A_LOOK} at most, since every program of the
- *   machine shares one hour's lines.
+ *   machine shares one hour's lines. A machine that names a node's
+ *   worker socket holds copies of hyphae kept elsewhere, and a copy
+ *   reads `active` for good once its hypha was sealed at home (eight
+ *   of ten said on one worker, 17 December), so there the node is
+ *   asked what home says first, by the hypha's open view: a node
+ *   answers a record it holds by its own copy, and passes a view to the
+ *   machine it hangs from whatever it holds. One home reads as no
+ *   longer active is not said, and not asked after again inside
+ *   {@link SAID_AGAIN_MS}; one the node gave no record of, or a copy
+ *   on a machine beside where home said nothing, is left for the next
+ *   look; and one the node answers by its own copy is said as the copy
+ *   reads. One home reads as concluded or retired is sealed here as
+ *   well (`home-seal.ts`), so its copy reads as home's does and its
+ *   Journey names what this machine still holds for it; nothing of it
+ *   is removed.
  * - **A second live session**, said where a session loading a hypha
  *   finds another's process alive on it (`../peers.ts`), once in
  *   {@link SAID_AGAIN_MS} a hypha. A session attached by hand is meant
@@ -33,8 +47,11 @@
  * Where it is wrong: two processes that look in the same instant may
  * each say a hypha, so a count can run one high. A second session
  * started on purpose by a cell on its own hypha reads as any other,
- * since nothing in the record says it was meant. Nothing here throws,
- * and no list or load waits on it.
+ * since nothing in the record says it was meant. A node from before
+ * the ask, one that refuses a hypha, or a home that says nothing gives
+ * no word of home's, so a hypha truly left is not said on its machine
+ * while that lasts. Nothing here
+ * throws, and no list or load waits on it.
  */
 
 import { randomUUID } from "node:crypto";
@@ -57,9 +74,12 @@ import {
 	readRecordsSeen,
 } from "../../../lib/internal/quest/sessions/records-seen.ts";
 import { isRecord } from "../../../lib/internal/record.ts";
+import { askHypha, type Hypha } from "../../../lib/mesh/hyphae.ts";
 import { createPresences } from "../../../lib/mesh/presence.ts";
+import { workerSocket } from "../../../lib/mesh/worker-socket.ts";
 import { anyLeftOut } from "../claims.ts";
 import { defaultWorkspaceRoot, workspaceDirOf } from "../workspace.ts";
+import { type SealedAs, sealCopyAsHome, sealedAs } from "./home-seal.ts";
 
 /** The name the hypha tool's pains are kept under. */
 const PROGRAM = "hypha-state";
@@ -81,6 +101,12 @@ export const SAID_AGAIN_MS = 24 * 60 * 60 * 1000;
 
 /** The most hyphae one look says, of the thirty lines an hour the programs share. */
 export const MOST_SAID_A_LOOK = 10;
+
+/** How long the node is waited on for what home says of one hypha. */
+const HOME_PATIENCE_MS = 10_000;
+
+/** The word that asks a node for a hypha's open view (mycelium's `OPEN`). */
+const OPEN_VIEW = "open";
 
 /** A cell present on the mesh, and the hypha it has loaded. */
 export interface PresentCell {
@@ -104,6 +130,14 @@ export interface HyphaStateSight {
 	readonly say?: (pain: ProgramPain, now: Date) => Promise<{ kept: boolean }>;
 	/** The file that keeps what was said; {@link hyphaStateLedger} by default. */
 	readonly ledger?: string;
+	/**
+	 * What the node says the hypha `id`'s home holds of it, and nothing
+	 * on a machine with no node to ask, whose own files are every hypha
+	 * it has; this machine's worker socket by default.
+	 */
+	readonly home?: (
+		id: string,
+	) => Promise<Hypha | undefined> | Hypha | undefined;
 }
 
 /** What the ledger keeps: the last look, and each hypha said with when. */
@@ -111,6 +145,8 @@ interface Ledger {
 	readonly lookedAt?: string;
 	readonly nobodyAlive: Readonly<Record<string, string>>;
 	readonly secondLive: Readonly<Record<string, string>>;
+	/** Each hypha home read as no longer active, with when it was asked. */
+	readonly sealedAtHome: Readonly<Record<string, string>>;
 }
 
 /** Where the realm's sessions on this machine keep what the tool said. */
@@ -141,12 +177,13 @@ function ledgerAt(path: string): Ledger {
 					: {}),
 				nobodyAlive: saidIn(read.nobodyAlive),
 				secondLive: saidIn(read.secondLive),
+				sealedAtHome: saidIn(read.sealedAtHome),
 			};
 		}
 	} catch {
 		// None yet, or half of one: nothing was said that this can count on.
 	}
-	return { nobodyAlive: {}, secondLive: {} };
+	return { nobodyAlive: {}, secondLive: {}, sealedAtHome: {} };
 }
 
 /** `said` without what was said longer ago than is kept from saying again. */
@@ -172,6 +209,7 @@ function keepLedger(path: string, ledger: Ledger, now: number): void {
 			...ledger,
 			nobodyAlive: saidStill(ledger.nobodyAlive, now),
 			secondLive: saidStill(ledger.secondLive, now),
+			sealedAtHome: saidStill(ledger.sealedAtHome, now),
 		}),
 	);
 	renameSync(staged, path);
@@ -200,11 +238,72 @@ function presentOnMesh(): Promise<readonly PresentCell[]> {
 }
 
 /**
- * The active hyphae under `questsRoot` as the reading takes them, each
- * with whether this machine holds a tree or scratch of its; nothing
- * where a hypha was left out of the walk.
+ * What the node at this machine's worker socket answers for `id`'s
+ * open view, which it asks of the machine it hangs from whether or not
+ * it holds the hypha itself; nothing where the machine names no socket.
  */
-async function activeHyphae(
+export async function askedOfHome(
+	id: string,
+	socket: string | undefined = workerSocket(),
+	ask: typeof askHypha = askHypha,
+): Promise<Hypha | undefined> {
+	if (socket === undefined) return undefined;
+	return ask(socket, id, OPEN_VIEW, HOME_PATIENCE_MS);
+}
+
+/**
+ * What `answer` says of a hypha this machine reads as left: `sealed`
+ * where home's own record is no longer active, `left` where home's
+ * reads active too or the node answered by this machine's own copy,
+ * which says no more than the file read already, and `unheard` where
+ * no word of home's came: no record, one with no status, or a copy on
+ * a machine beside, home having said nothing.
+ */
+function byHome(answer: Hypha): "sealed" | "left" | "unheard" {
+	if (!("record" in answer) || answer.asked !== undefined) return "unheard";
+	if (answer.from === undefined) return "left";
+	const { status } = answer.record;
+	if (status === undefined) return "unheard";
+	return status === "active" ? "left" : "sealed";
+}
+
+/** The status the record in `answer` reads, where it holds one. */
+function statusAtHome(answer: Hypha | undefined): string | undefined {
+	return answer !== undefined && "record" in answer
+		? answer.record.status
+		: undefined;
+}
+
+/**
+ * Seal this machine's copy of the hypha `id` under `questsRoot` as its
+ * home reads, `as`. Nothing where the walk no longer holds it.
+ */
+async function sealedHere(
+	questsRoot: string,
+	id: string,
+	as: SealedAs,
+	stands: (path: string) => Promise<boolean> | boolean,
+): Promise<void> {
+	const entry = discoverQuests(questsRoot).index.quests.get(id);
+	if (entry === undefined) return;
+	const trees = (entry.doc.frontMatter.trees ?? []).map((tree) => tree.path);
+	const scratch = workspaceDirOf(defaultWorkspaceRoot(), id);
+	const copy = {
+		dir: entry.dir,
+		trees,
+		...(scratch === undefined ? {} : { scratch }),
+	};
+	await sealCopyAsHome(copy, as, stands);
+}
+
+/**
+ * The hyphae under `questsRoot` as the reading takes them, each active
+ * one with whether this machine holds a tree or scratch of its; nothing
+ * where a hypha was left out of the walk. One not active is kept for
+ * what it branches from alone, so a cell on a hypha under a sealed one
+ * still speaks for the hypha above both.
+ */
+async function everyHypha(
 	questsRoot: string,
 	stands: (path: string) => Promise<boolean> | boolean,
 ): Promise<HyphaOpen[] | undefined> {
@@ -213,14 +312,16 @@ async function activeHyphae(
 	const workspaces = defaultWorkspaceRoot();
 	const hyphae: HyphaOpen[] = [];
 	for (const entry of walk.index.quests.values()) {
-		const { id, status, parent, started, sessions, trees } =
+		const { id, status, priority, parent, started, sessions, trees } =
 			entry.doc.frontMatter;
-		if (status !== "active") continue;
 		const scratch = workspaceDirOf(workspaces, id);
-		const folders = [
-			...(trees ?? []).map((tree) => tree.path),
-			...(scratch === undefined ? [] : [scratch]),
-		];
+		const folders =
+			status === "active"
+				? [
+						...(trees ?? []).map((tree) => tree.path),
+						...(scratch === undefined ? [] : [scratch]),
+					]
+				: [];
 		let holdsHere = false;
 		for (const folder of folders) {
 			if (await stands(folder)) {
@@ -228,7 +329,7 @@ async function activeHyphae(
 				break;
 			}
 		}
-		hyphae.push({ id, status, parent, started, sessions, holdsHere });
+		hyphae.push({ id, status, priority, parent, started, sessions, holdsHere });
 	}
 	return hyphae;
 }
@@ -258,7 +359,7 @@ export async function lookAtHyphaState(
 		// listing at the same moment finds the look made.
 		const at = new Date(now).toISOString();
 		keepLedger(path, { ...before, lookedAt: at }, now);
-		const hyphae = await activeHyphae(questsRoot, sight.stands ?? standsHere);
+		const hyphae = await everyHypha(questsRoot, sight.stands ?? standsHere);
 		if (hyphae === undefined || !hyphae.some((one) => one.holdsHere)) return [];
 		const present = await (sight.present ?? presentOnMesh)();
 		// A mesh that doesn't show this session shows nobody it can count on.
@@ -272,11 +373,32 @@ export async function lookAtHyphaState(
 			present.flatMap((cell) => (cell.quest === undefined ? [] : [cell.quest])),
 			now,
 		);
-		const saidAlready = saidStill(before.nobodyAlive, now);
+		const saidAlready = {
+			...saidStill(before.nobodyAlive, now),
+			...saidStill(before.sealedAtHome, now),
+		};
 		const said: string[] = [];
+		const sealed: string[] = [];
 		for (const id of left) {
 			if (said.length >= MOST_SAID_A_LOOK) break;
 			if (saidAlready[id] !== undefined) continue;
+			const home = await (sight.home ?? ((of) => askedOfHome(of)))(id);
+			const read = home === undefined ? "left" : byHome(home);
+			// No word of home's, by a node that didn't answer, refused or is
+			// from before the ask: a later look asks again, so a node out of
+			// reach hides no hypha for a day.
+			if (read === "unheard") continue;
+			if (read === "sealed") {
+				sealed.push(id);
+				// Paused or blocked at home is still open: only an end at
+				// home ends the copy here.
+				const as = sealedAs(statusAtHome(home));
+				if (as !== undefined) {
+					const stands = sight.stands ?? standsHere;
+					await sealedHere(questsRoot, id, as, stands);
+				}
+				continue;
+			}
 			const became = await (sight.say ?? sayProgramPain)(
 				{ kind: "failed", name: PROGRAM, said: NOBODY_ALIVE_SAID },
 				new Date(now),
@@ -286,7 +408,7 @@ export async function lookAtHyphaState(
 			if (!became.kept) break;
 			said.push(id);
 		}
-		if (said.length > 0) {
+		if (said.length > 0 || sealed.length > 0) {
 			// Read again: a load may have said a second session meanwhile.
 			const after = ledgerAt(path);
 			keepLedger(
@@ -296,6 +418,10 @@ export async function lookAtHyphaState(
 					nobodyAlive: {
 						...after.nobodyAlive,
 						...Object.fromEntries(said.map((id) => [id, at])),
+					},
+					sealedAtHome: {
+						...after.sealedAtHome,
+						...Object.fromEntries(sealed.map((id) => [id, at])),
 					},
 				},
 				now,

@@ -50,10 +50,13 @@ export function heard(memory: Answering, at: number): void {
 /**
  * Whether the reply settling at `now` answers a line its person wrote
  * within the eight hours, taking the line as answered either way: by
- * this run, by one judged elsewhere, or not at all.
+ * this run, by one judged elsewhere, or not at all. A line written
+ * after `now` is neither answered nor taken: a reply judged as of
+ * when it ended, before they wrote, leaves it for the reply to them.
  */
 export function answersLine(memory: Answering, now: number): boolean {
 	const at = memory.heardAt;
+	if (at !== undefined && at > now) return false;
 	delete memory.heardAt;
 	return at !== undefined && now - at < ANSWERS_WITHIN_MS;
 }

@@ -7,6 +7,8 @@
 
 use super::*;
 
+mod names_shown;
+
 /// What the session `id` says on kestrel, titled `title`, written ten
 /// seconds before this is asked for less `second`, so a later
 /// `second` is a later writing, each field a harness moves as a

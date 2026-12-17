@@ -16,7 +16,8 @@ use serde_json::Value;
 use super::asked::Asking;
 use super::record::Record;
 use super::source::{Reads, counted};
-use super::{Held, Kept, Tray, at, let_go, machines, unsensed};
+use super::unsensed::{self, Said};
+use super::{Held, Kept, Tray, at, let_go, machines};
 use crate::sense::changes;
 use crate::sense::{Event, Unit};
 
@@ -278,7 +279,7 @@ impl Tray {
             if behind || (changed.is_empty() && was == Some(ends)) {
                 found.same += 1;
                 if let Some(kept) = units.get_mut(&said.unit) {
-                    (kept.said, kept.here) = (now, here);
+                    (kept.said, kept.here) = (kept.said.again(now), here);
                     *unrested = true;
                     if wakes && kept.lanes_alone {
                         kept.lanes_alone = false;
@@ -321,7 +322,7 @@ impl Tray {
             let kept = Kept {
                 fields: event.fields,
                 ended: ends,
-                said: now,
+                said: Said::after(units.get(&said.unit).map(|kept| kept.said), now),
                 moved: *seq,
                 lanes_alone: by == Sayer::Lanes,
                 here,

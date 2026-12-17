@@ -10,11 +10,23 @@
  * gives `asked`, the ask whole, and `choices`, the answers it offers;
  * both are kept, so a pick can show the want whole before it goes
  * anywhere.
+ *
+ * The listing's `since` is when the cell's session began, which the node
+ * makes from its id so a row never changes place: it orders the rows and
+ * is never an ask's age. When the ask began is the line's `asks_since`,
+ * which a node that writes it gives for every kind of want, a blocked
+ * cell's and one out of reach too: the start of the latest asking, so an
+ * ask ended and asked again says the wait of its last asking alone. A
+ * node from before that field says the time only in the line's `want`,
+ * as the want's kind, an @ and the time, and only for a question or an
+ * approval with a choice on a machine it reaches. A line with neither
+ * says no time its ask began.
  */
 
 import { isRecord } from "../internal/record.ts";
 import { oneLine } from "./one-line.ts";
 import { firstUnread } from "./unread-lines.ts";
+import { zonedTimeOf } from "./zoned-time.ts";
 
 /** The command line that lists every cell needing the person. */
 export const NEEDS_COMMAND = [
@@ -48,16 +60,25 @@ export interface Need {
 	readonly asked?: string;
 	/** The answers it offers, by their labels, where it offers any. */
 	readonly choices?: readonly string[];
-	/** When it began waiting, as an ISO time, where the node says. */
+	/**
+	 * When its session began, as an ISO time, where the node says: what
+	 * the rows are ordered by, and never how long its ask has waited.
+	 */
 	readonly since?: string;
+	/**
+	 * When its ask began, as an ISO time in UTC, where the line says one
+	 * that reads as a time, by itself or in its want; absent on every
+	 * other line.
+	 */
+	readonly askedSince?: string;
 	readonly machine?: string;
 	readonly quest?: string;
 }
 
 /**
- * The needs a listing's lines hold, the longest waiting first; a line
- * that is no cell, or names no cell, is skipped. Each text is held to one
- * line, since another session wrote it.
+ * The needs a listing's lines hold, the cell whose session began first
+ * at the top; a line that is no cell, or names no cell, is skipped. Each
+ * text is held to one line, since another session wrote it.
  */
 export function needsFrom(listing: string): Need[] {
 	return listing
@@ -99,6 +120,7 @@ function needOf(line: string): Need | undefined {
 			? oneLine(field)
 			: undefined;
 	const since = said(cell.since);
+	const askedSince = zonedTimeOf(cell.asks_since) ?? wantSinceOf(cell.want);
 	const machine = said(cell.machine);
 	const quest = said(cell.quest);
 	const asked = wholeOf(cell.asked);
@@ -112,6 +134,7 @@ function needOf(line: string): Need | undefined {
 		...(since !== undefined && Number.isFinite(Date.parse(since))
 			? { since }
 			: {}),
+		...(askedSince !== undefined ? { askedSince } : {}),
 		...(machine !== undefined ? { machine } : {}),
 		...(quest !== undefined ? { quest } : {}),
 	};
@@ -146,7 +169,21 @@ function labelsOf(field: unknown): string[] {
 		.slice(0, MOST_CHOICES);
 }
 
-/** When a need began, for ordering; one that doesn't say goes last. */
+/**
+ * When the ask a line's `want` names began: the text after its last @,
+ * kept only where it is a date and time with its zone. Nothing for a
+ * line with no want, or a want that ends on no such time.
+ */
+function wantSinceOf(want: unknown): string | undefined {
+	if (typeof want !== "string") return undefined;
+	const at = want.lastIndexOf("@");
+	return at < 0 ? undefined : zonedTimeOf(want.slice(at + 1));
+}
+
+/**
+ * When a need's session began, for ordering; one that doesn't say goes
+ * last.
+ */
 function sinceOf(need: Need): number {
 	return need.since === undefined
 		? Number.POSITIVE_INFINITY

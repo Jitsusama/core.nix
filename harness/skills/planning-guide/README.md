@@ -14,4 +14,4 @@ a writing project and an ops runbook all use the same shape.
 Pairs with the [quest-workflow extension](../../extensions/quest-workflow/),
 which keeps the stage state, paints the scoreboard and enforces
 the read-only guardrail while a plan is focused under a loaded
-quest.
+hypha.

@@ -89,8 +89,10 @@ impl Places {
     /// `siblings/<machine>/<quest>/`, so the record stands while that
     /// end can't be reached, and the same file taken away for every
     /// pair not among them, before any is written. Another word kept
-    /// in a pair's folder is let be, and the folder goes only once it
-    /// holds none. Each name must be one folder's, as
+    /// in a pair's folder is let be, but that machine's own for a
+    /// pair given ([`super::on_its_word::lifted_as_given`]), and the
+    /// folder goes only once it holds none. Each name must be one
+    /// folder's, as
     /// [`Exchange::keep_given`] holds them to. Only a folder is
     /// looked into, read without following a link, so none leads out
     /// of `siblings`. A mark that can't be taken away or written
@@ -160,8 +162,8 @@ impl Places {
                         _ => {}
                     }
                 }
-                // Refused while another word is kept there, and let be.
-                let _ = fs::remove_dir(quest.path());
+                let named = pair.as_ref().is_some_and(|pair| kept.contains(pair));
+                super::on_its_word::lifted_as_given(&quest.path(), named);
             }
             let _ = fs::remove_dir(machine.path());
         }

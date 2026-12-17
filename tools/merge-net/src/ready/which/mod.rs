@@ -579,22 +579,14 @@ fn own_lines(repo: &Path, head: (&str, &str), merge: (&str, &str), file: &str) -
 /// and names no tree then.
 ///
 /// The merge is the plain one the host makes, whatever the tree or
-/// its asker says of how a file merges (`earlier/under.rs`): git
-/// reads its attributes from a tree with no file in it, and the
-/// asker's own default and own list of them aren't heeded. A
+/// its asker says of how a file merges (`gits.rs`). A
 /// `.gitattributes` marking files `merge=union` had both sides'
 /// lines of a conflict laid one after the other, and the head told
-/// that git merges the two with none. What a repository's own
-/// `info/attributes` says is still heeded, which no head can write.
+/// that git merges the two with none.
 pub(super) fn merge_of(repo: &Path, main: &str, commit: &str) -> Result<Option<String>, String> {
     let asked = ["merge-tree", "--write-tree", main, commit];
     let failed = |why: &str| format!("git {} failed: {why}", asked.join(" "));
-    let empty = crate::git_at(repo, &["hash-object", "-t", "tree", "/dev/null"])?;
-    let ran = crate::gits::git()
-        .args(["-c", "merge.default=text", "-c", "core.attributesFile="])
-        .arg("-C")
-        .arg(repo)
-        .arg(format!("--attr-source={empty}"))
+    let ran = crate::gits::plain(repo)
         .args(asked)
         .output()
         .map_err(|error| failed(&error.to_string()))?;

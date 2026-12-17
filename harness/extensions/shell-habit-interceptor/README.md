@@ -12,7 +12,7 @@ test output with tail or head, 13 waited with sleep, and 5 ran
   saves the rest to a file, so the pipe only held the output back until
   the command ended, and hid the command's own exit status.
 - **`stash`** lets a `git stash` that saves work run, and its result
-  says that no other session and no quest can see a stash, how to bring
+  says that no other session and no hypha can see a stash, how to bring
   it back, and that work to be found later belongs on a branch. Until
   2026-12-08 it refused the command once and let the same command
   through when sent again, which held work the person asked for until
@@ -75,7 +75,11 @@ test output with tail or head, 13 waited with sleep, and 5 ran
   loop goes ahead, and so does a loop that waits on a file or a
   process, a retry of a fetch that failed (`until git fetch; do sleep
   5; done`, or a fetch followed by `&& break`), a fetch of each thing
-  a `for` list names, and a fetch from a folder on disk. It reads a
+  a `for` list names, a fetch from a folder on disk, and a fetch the
+  loop reaches only past a test of its own (after `||`, after a test
+  in brackets and `&&`, or in the body of an `if`), as a loop that
+  watches a file on its machine and fetches only a commit its checkout
+  lacks does. It reads a
   command substitution inside double quotes and the script handed to
   `bash -c`, which the other checks here drop as data. A loop in a
   script file is not read.

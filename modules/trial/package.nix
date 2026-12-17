@@ -18,6 +18,7 @@ let
       ./trial_ask.py
       ./trial_best.py
       ./trial_folder.py
+      ./trial_held.py
       ./trial_makes.py
       ./trial_panel.py
       ./trial_person.py

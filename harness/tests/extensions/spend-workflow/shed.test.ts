@@ -285,6 +285,81 @@ describe("the ledger's shedding, settled", () => {
 		});
 	});
 
+	it("rests while the apps wait on the disk, and goes on once they don't", async () => {
+		await aged(4);
+		const waits: (string | undefined)[] = [
+			"The disk waits.",
+			"The disk waits.",
+		];
+		const rested: number[] = [];
+
+		await run({
+			byHand: true,
+			pieceRows: 2,
+			waits: () => waits.shift(),
+			rest: async (ms: number) => {
+				rested.push(ms);
+			},
+		});
+
+		expect(rested).toEqual([1000, 1000]);
+		expect(record()).toMatchObject({
+			whole: true,
+			rests: { count: 2, ms: 2000 },
+		});
+		expect(await held()).toEqual(["young"]);
+	});
+
+	it("ends the run where a rest at its longest still reads past the bar", async () => {
+		await aged(4);
+		const why =
+			"The apps' disk wait reads 5%, past twice the 1% before the run.";
+
+		await run({
+			byHand: true,
+			pieceRows: 2,
+			waits: () => why,
+			rest: async () => undefined,
+		});
+
+		expect(record()).toMatchObject({
+			paused: `${why} A minute of rests left it there.`,
+			whole: false,
+			rests: { count: 60, ms: 60_000 },
+		});
+		expect((await held()).length).toBe(3);
+	});
+
+	it("ends for its minutes while it rests, and says the rests it took", async () => {
+		await aged(4);
+		let at = 0;
+
+		await run({
+			byHand: true,
+			pieceRows: 2,
+			atMostMs: 3000,
+			clock: () => at,
+			waits: () => "The disk waits.",
+			rest: async (ms: number) => {
+				at += ms;
+			},
+		});
+
+		expect(record()).toMatchObject({
+			paused: "Its 3000 ms were spent; the next run takes the rest.",
+			whole: false,
+			rests: { count: 4, ms: 4000 },
+		});
+	});
+
+	it("says no rests of a run that took none", async () => {
+		await aged(4);
+
+		await run({ byHand: true, pieceRows: 2 });
+
+		expect(record()).not.toHaveProperty("rests");
+	});
+
 	it("shrinks the ledger once at a whole shedding's end when asked", async () => {
 		await aged(4000);
 		const before = lstatSync(join(dir, "ledger.db")).size;

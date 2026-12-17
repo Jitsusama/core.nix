@@ -11,6 +11,12 @@
 //! hold asked from is its own return of that very session. And to
 //! refusing, in the words every hold that is no such start is
 //! refused in, each hold that lacks one of the three.
+//!
+//! A node that starts again begins every session it kept again, the
+//! lane's as the cell's, so the lane stands in a hold the book keeps
+//! as sprouted from none. The last case holds the node to the same
+//! three of the lane: the hold asked is its own return of the session
+//! that the hold the cell sprouted held last.
 
 use std::os::unix::fs::DirBuilderExt as _;
 
@@ -60,6 +66,12 @@ fn returned(machine: &Shared<Memory>, held: &str, ago: i64, session: &str) {
 /// `5e551011` held `session`, as its node writes it before it takes
 /// that hold's line away.
 fn kept_back(dir: &Path, session: &str) {
+    kept_of(dir, "5e551011", session);
+}
+
+/// Lays in `dir`, beside the lines of skiff's holds, that the hold
+/// `id` held `session`, as [`kept_back`] lays it of the cell's own.
+fn kept_of(dir: &Path, id: &str, session: &str) {
     let folder = dir.join("comes-back");
     fs::DirBuilder::new()
         .recursive(true)
@@ -67,7 +79,7 @@ fn kept_back(dir: &Path, session: &str) {
         .create(&folder)
         .expect("the folder its lines are kept in");
     let said = json!({"session": session, "when": jiff::Timestamp::now().to_string()});
-    fs::write(folder.join("5e551011.back"), said.to_string()).expect("what a node kept");
+    fs::write(folder.join(format!("{id}.back")), said.to_string()).expect("what a node kept");
 }
 
 /// Has the session `01a1`, answering to `4UHC5Q`, stand on `machine`
@@ -257,4 +269,91 @@ async fn a_cell_in_a_new_hold_ends_its_earlier_lane_only_by_what_its_node_keeps_
         "the node's return of a session that had a starter is its own as well: {ended}"
     );
     assert_eq!(asked_of(&wren).len(), 1, "asked of wren once");
+}
+
+// On that cloud machine the node had started again, and begun again
+// every session it kept: the cell's, and the lane's too. So the hold
+// the node told the cell to end was the one the lane came back in,
+// which the book keeps as sprouted from no hold, and the end was
+// refused though the cell asked from the hold its own session came
+// back in. The lane is still the cell's by the same three things the
+// node alone keeps, said of the lane: the hold it sprouted lies no
+// more, the node kept that hold as holding the lane's session, and
+// the book keeps the hold asked as the node's own return of that
+// session, with the cell its starter still. Each hold that lacks one
+// is refused as any hold that is no start of the cell's is.
+#[tokio::test]
+async fn a_cell_ends_the_lane_its_node_began_again_as_it_began_the_cell() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (mut machine, _given, _) = a_machine(dir.path(), "skiff");
+    machine.carries = dir.path().join("carries.jsonl");
+    // The cell sprouted the lane from its first hold, as c1c1c1c1.
+    let sprouted = json!({"sprouted_from": "5e551011"});
+    booked(&machine, "c1c1c1c1", 30, &sprouted);
+    // Both holds are gone. The cell's session stands in another, the
+    // node's own return of it, and the lane's is held as d2d2d2d2.
+    goes_unasked(&machine, "5e551011");
+    asks_from_the_hold_beside(dir.path());
+    stands_below(&machine, dir.path(), P4343);
+    kept_back(dir.path(), "01a1");
+    returned(&machine, "b0b0d1ce", 25, "01a1");
+    let (holder, program) = holds_for_real(&machine.held, "d2d2d2d2");
+    let _let_go = LetGo(vec![holder, program]);
+    kept_of(dir.path(), "c1c1c1c1", "1a4e");
+    assert_eq!(
+        ends(&machine, "d2d2d2d2").await,
+        no_lane_of_its("d2d2d2d2"),
+        "a hold the book keeps no start of, as a hand's is"
+    );
+    booked(&machine, "d2d2d2d2", 20, &json!({"resumes": "1a4e"}));
+    assert_eq!(
+        ends(&machine, "d2d2d2d2").await,
+        no_lane_of_its("d2d2d2d2"),
+        "a hold a cell's own start began on the lane's session"
+    );
+    let others = json!({"resumes": "1a4e", "left_started_by": "KESTRL"});
+    booked(&machine, "d2d2d2d2", 15, &others);
+    assert_eq!(
+        ends(&machine, "d2d2d2d2").await,
+        no_lane_of_its("d2d2d2d2"),
+        "the node's return of a session another cell started"
+    );
+    let its = json!({"resumes": "1a4e", "left_started_by": "4UHC5Q"});
+    booked(&machine, "d2d2d2d2", 10, &its);
+    kept_of(dir.path(), "c1c1c1c1", "0ther1");
+    assert_eq!(
+        ends(&machine, "d2d2d2d2").await,
+        no_lane_of_its("d2d2d2d2"),
+        "where the node kept the hold it sprouted as holding another session"
+    );
+    fs::remove_file(dir.path().join("comes-back").join("c1c1c1c1.back")).expect("it is unkept");
+    assert_eq!(
+        ends(&machine, "d2d2d2d2").await,
+        no_lane_of_its("d2d2d2d2"),
+        "where the node kept nothing of the hold it sprouted"
+    );
+    kept_of(dir.path(), "c1c1c1c1", "1a4e");
+    fs::write(machine.held.join("c1c1c1c1.sock"), "").expect("its socket stands");
+    assert_eq!(
+        ends(&machine, "d2d2d2d2").await,
+        no_lane_of_its("d2d2d2d2"),
+        "where a hold lies here still as the one it sprouted"
+    );
+    assert!(
+        machine.held.join("d2d2d2d2.json").exists(),
+        "and the lane is held through each"
+    );
+
+    fs::remove_file(machine.held.join("c1c1c1c1.sock")).expect("that hold is gone");
+    let ended = ends(&machine, "d2d2d2d2").await;
+
+    assert_eq!(
+        ended,
+        json!({"Ok": {"Ended": {"machine": "skiff", "held": "d2d2d2d2", "ending": "gently"}}}),
+        "with all three of the lane and of the cell, the lane is ended for it"
+    );
+    assert!(
+        !machine.held.join("d2d2d2d2.json").exists(),
+        "and the lane is held no more"
+    );
 }

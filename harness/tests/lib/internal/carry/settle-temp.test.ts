@@ -6,13 +6,14 @@
  */
 
 import * as disk from "node:fs";
-import { join } from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
+import { basename, join } from "node:path";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { doneFileOf } from "../../../../lib/internal/carry/handover.ts";
 import {
 	type Seats,
 	type Shedding,
 	seatedIn,
+	shedsHere,
 	shedTemp,
 	type TempLine,
 } from "../../../../lib/internal/carry/settle-temp.ts";
@@ -484,6 +485,140 @@ describe("a temporary folder on a machine that has named one", () => {
 	});
 });
 
+describe("a hypha's temporary folder that lies apart from its scratch", () => {
+	/** The folder temporary folders lie apart under, holding `hypha`'s with 4 bytes. */
+	function tempsWith(hypha: string) {
+		const temps = folder(made, "temps");
+		const apart = join(temps, hypha);
+		disk.mkdirSync(join(apart, "lab"), { recursive: true });
+		disk.writeFileSync(join(apart, "lab", "core"), "dump");
+		return { temps, apart };
+	}
+
+	it("is named with the scratch's own by a machine's first settle, as a line of its own kind, and left", async () => {
+		const at = machine();
+		const { temp, from } = await carriedHypha(at, A);
+		const { temps, apart } = tempsWith(A);
+
+		const lines = await shed(at, from, { temps });
+
+		expect(lines).toEqual([
+			{ kind: "scratch", path: temp, did: "listed", bytes: 5, why: FIRST },
+			{ kind: "temp", path: apart, did: "listed", bytes: 4, why: FIRST },
+		]);
+		expect(disk.existsSync(join(apart, "lab", "core")), "it stands").toBe(true);
+	});
+
+	it("goes whole, written down as going first, and the folder of the others' stands", async () => {
+		const at = await machineThatListed();
+		const { from } = await carriedHypha(at, A);
+		const { temps, apart } = tempsWith(A);
+		disk.mkdirSync(join(temps, B));
+
+		const lines = await shed(at, from, { temps });
+
+		expect(lines.at(-1)).toEqual({
+			kind: "temp",
+			path: apart,
+			did: "let go",
+			bytes: 4,
+		});
+		expect(disk.readdirSync(temps), "only the other hypha's is left").toEqual([
+			B,
+		]);
+		expect(recorded(at, A).slice(-2)).toEqual([
+			{ path: apart, did: "going", bytes: 4 },
+			{ path: apart, did: "let go", bytes: 4 },
+		]);
+	});
+
+	it("goes where its scratch holds no temporary folder of its own, as on a room", async () => {
+		const at = await machineThatListed();
+		const { temp, from } = await carriedHypha(at, A);
+		disk.rmSync(temp, { recursive: true });
+		const { temps, apart } = tempsWith(A);
+
+		const lines = await shed(at, from, { temps });
+
+		expect(lines).toEqual([
+			{ kind: "temp", path: apart, did: "let go", bytes: 4 },
+		]);
+	});
+
+	it("stays while a session of the hypha may run on the machine", async () => {
+		const at = await machineThatListed();
+		const { from } = await carriedHypha(at, A);
+		const { temps, apart } = tempsWith(A);
+
+		const lines = await shed(at, from, { temps, seated: () => MAY_RUN });
+
+		expect(lines.at(-1)).toEqual({
+			kind: "temp",
+			path: apart,
+			did: "stays",
+			why: MAY_RUN,
+		});
+		expect(disk.existsSync(join(apart, "lab", "core")), "it stands").toBe(true);
+	});
+
+	it("is left unsaid where its name, or the folder they lie under, is a link", async () => {
+		const at = await machineThatListed();
+		const { temp, from } = await carriedHypha(at, A);
+		disk.rmSync(temp, { recursive: true });
+		const { temps, apart } = tempsWith(B);
+		disk.symlinkSync(apart, join(temps, A));
+		const linked = join(folder(made, "links"), "temps");
+		disk.symlinkSync(temps, linked);
+
+		const byName = await shed(at, from, { temps });
+		disk.unlinkSync(join(temps, A));
+		disk.renameSync(apart, join(temps, A));
+		const byRoot = await shed(at, from, { temps: linked });
+
+		expect(byName, "a link at its name").toEqual([]);
+		expect(byRoot, "a link where the folder of them should be").toEqual([]);
+		expect(disk.existsSync(join(temps, A, "lab", "core")), "it stands").toBe(
+			true,
+		);
+	});
+
+	it("is said under the folder they lie in as the disk names the way to it", async () => {
+		const at = await machineThatListed();
+		const { temp, from } = await carriedHypha(at, A);
+		disk.rmSync(temp, { recursive: true });
+		const { temps, apart } = tempsWith(A);
+		const way = join(folder(made, "links"), "cache");
+		disk.symlinkSync(join(temps, ".."), way);
+
+		const lines = await shed(at, from, { temps: join(way, basename(temps)) });
+
+		expect(lines.map((line) => [line.path, line.did])).toEqual([
+			[apart, "let go"],
+		]);
+	});
+
+	it("is the first a machine names where no scratch holds one of its own, and the settle after takes its own", async () => {
+		const at = machine();
+		const first = await carriedHypha(at, A);
+		const second = await carriedHypha(at, B);
+		disk.rmSync(first.temp, { recursive: true });
+		disk.rmSync(second.temp, { recursive: true });
+		const { temps } = tempsWith(A);
+		disk.mkdirSync(join(temps, B));
+
+		const named = await shed(at, first.from, { temps });
+		const taken = await shed(at, second.from, { temps });
+
+		expect(named.map((line) => `${line.kind} ${line.did}`)).toEqual([
+			"temp listed",
+		]);
+		expect(taken).toEqual([
+			{ kind: "temp", path: join(temps, B), did: "let go", bytes: 0 },
+		]);
+		expect(disk.readdirSync(temps), "the first named stands").toEqual([A]);
+	});
+});
+
 describe("a session of the hypha that may run on the machine", () => {
 	/** How a record says its session ended, where it does. */
 	type Ended = { closedAt?: string; endReason?: string };
@@ -591,6 +726,22 @@ describe("a settle given a machine's way to shed", () => {
 		const temp = { roots: [at.root], state: at.state };
 		return (await settledSaid({ home: at.home, from }, { temp })).lines;
 	};
+
+	it("is given the folder temporary folders lie apart under, where the machine keeps one", () => {
+		const cache = folder(made, "cache");
+		const store = folder(made, "store");
+		vi.stubEnv("XDG_CACHE_HOME", cache);
+		vi.stubEnv("PI_QUEST_WORKSPACES", store);
+		const apart = shedsHere(store).temp.temps;
+		vi.stubEnv("PI_QUEST_WORKSPACES", "");
+		const within = shedsHere(store).temp.temps;
+		vi.unstubAllEnvs();
+
+		expect(apart, "a room's, under its own cache").toBe(
+			join(cache, "pi", "agentic-harness.pi", "quest-temp"),
+		);
+		expect(within, "where each is its scratch's own tmp").toBeUndefined();
+	});
 
 	it("lets its hypha's temporary folder go before it says it settled", async () => {
 		const at = await machineThatListed();

@@ -2710,7 +2710,7 @@ describe("merge-gate.sh", { timeout: GATE_TIMEOUT_MS }, () => {
 	// since it is the one the settings will never drop.
 	// A check the gates run by name passes whatever the name runs, and
 	// vitest whatever its lanes take in, so the rule beside it holds
-	// those: the last four show the gate runs that one too, and runs
+	// those: the last five show the gate runs that one too, and runs
 	// main's copy of it, whatever the head made of its own. A row that
 	// changes the config says its files only as it runs, so a config
 	// that has lost the line it changes fails that row alone.
@@ -2744,6 +2744,18 @@ describe("merge-gate.sh", { timeout: GATE_TIMEOUT_MS }, () => {
 			"takes a test out of the process lane",
 			() => ({ "vitest.config.ts": vitestConfig(PROCESS_TEST, "") }),
 			"vitest.config.ts is not as this rule holds it",
+		],
+		[
+			"names one more test at the process lane's end",
+			() => ({
+				"vitest.config.ts": processTestNamed(
+					"tests/host/fenced/one-more.test.ts",
+				),
+				"tests/host/fenced/one-more.test.ts":
+					'import { it } from "vitest";\n\nit("passes", () => {});\n',
+			}),
+			"tests/host/fenced/one-more.test.ts is a new line in PROCESS_TESTS, " +
+				"and that list takes none",
 		],
 		[
 			"empties a check and rewrites the rule to allow it",
@@ -2807,16 +2819,13 @@ describe("merge-gate.sh", { timeout: GATE_TIMEOUT_MS }, () => {
 		expect(answered.code, answered.said).toBe(0);
 	});
 
-	// The config is a file the hosts' tests are owed for, so the gates
-	// after this one take the change up: what is shown is that this
-	// gate's rules let it by.
-	it("lets a change by its rules that names one more test at the process lane's end", async () => {
+	// A test the hosts run is one their tests are owed for, so the
+	// gates after this one take the change up: what is shown is that
+	// this gate's rules let it by, as they don't a line in the list.
+	it("lets a change by its rules that adds a test named for the process lane", async () => {
 		const checkout = await harness();
 		const sha = await change(checkout, {
-			"vitest.config.ts": processTestNamed(
-				"tests/host/fenced/one-more.test.ts",
-			),
-			"tests/host/fenced/one-more.test.ts":
+			"tests/host/fenced/one-more.process.test.ts":
 				'import { it } from "vitest";\n\nit("passes", () => {});\n',
 		});
 

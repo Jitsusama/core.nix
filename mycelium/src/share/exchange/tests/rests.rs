@@ -357,7 +357,10 @@ fn a_state_with_no_ledger_yet_is_trusted_and_hears_the_first_kept() {
     keep(QUEST);
     let heard = table.waits_past(before, HEARD_WITHIN);
     assert!(heard, "the folder of ledgers is heard made");
-    let (_, after) = table.since(before).expect("it is told still");
+    let told = table.since(before);
+    assert_eq!(told, None, "that look is whole, to read the folder");
+    let after = table.count();
+    assert!(table.since(after).is_some(), "it is told again after");
     keep(BESIDE);
     let heard = table.waits_past(after, HEARD_WITHIN);
     assert!(heard, "a ledger kept in it after is heard");
