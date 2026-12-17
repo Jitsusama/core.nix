@@ -44,13 +44,14 @@ most of the verdict, is read by three readers. That is one page of
 each kind, and no calibration either.
 
 The first screen is taken where two of its three readers take the
-whole message. This file first asked all three, holding that a
-needless rewrite cost minutes. It cost rounds. On 17 December 2026 a
+whole message and the third gets none of it wrong outright. This
+file first asked all three, holding that a needless rewrite cost
+minutes. It cost rounds. On 17 December 2026 a
 trial outside this skill had one strong builder make twelve pages to
 it, each under a cap of a hundred minutes. None is recorded as
 passing its first read; two passed their second and one its fourth,
 after its builder narrowed the message. Seven had a third read
-marked, and that one alone of them passed; seven hit the cap. In the
+marked and none passed it; seven hit the cap. In the
 four records that kept every mark, the first read failed on a line
 its readers were short on together, most often Asks. The reads after
 a first rewrite turn on Matters: of 69 marks short of same in 37
@@ -69,8 +70,9 @@ line the page's strangers miss together, as on the page he couldn't
 read. What it takes away is the claim that a third and a fourth
 rewording buy a better page.
 
-So the count below takes the first screen from two of three, and
-After a Fail stops at three fails running. Counted again on the
+So the count below takes the first screen from two of three with no
+miss from the third, and After a Fail stops at three fails running,
+with one way to begin again. Counted again on the
 answers kept from earlier runs, that leaves the page he loved
 passing three reads of four and the build known to fail failing; of
 fourteen kept runs that failed it passes four, all of one page
@@ -504,8 +506,10 @@ same, miss where at least two wrote miss, and part otherwise. A
 reader not read again has no marks to count. A first-screen reader
 took the message where all three of their marks are same. The first
 screen is taken where at least two of its three readers took the
-message and the third has no miss: write it under the marks, as
-`FIRST SCREEN: took, short on matters, took -> taken`. The run
+message and the third has no miss. Write it under the marks, each
+reader as `took`, `short on` with the lines, or `missed` with the
+line, and then `taken` or `not taken`, as `FIRST SCREEN: took, short
+on matters, took -> taken`. The run
 passes where the message holds, the line leaks nothing, the first
 screen, where read, is taken, and the headings' mark and the whole
 page's three, where read, are same; on a re-read that is `PASS on a
@@ -550,9 +554,8 @@ doubt by its own lights.
   LOST is rewritten. A thing under NOT FOR YOU leaves the page or goes
   behind a fold. A heading under EMPTY is rewritten as a claim, but for
   the title: one with a turn may lean on its lede, which the headings'
-  reader isn't given and the first screen's readers, who by the count
-  took the
-  message, were. The record says so. A row's label is no heading: it's
+  reader isn't given and the first screen's readers were, on a screen
+  the count took. The record says so. A row's label is no heading: it's
   a term in the kit's `.entries`, which the headings' reader isn't
   given, and one set as a heading is answered as a heading. A place
   under STOPPED that isn't
@@ -632,14 +635,18 @@ named, the page is what's rewritten.
 
 Three fails running is the most a page's words are given: as built,
 and after each of two rewrites. A pass ends the run of them, and a
-fail on a re-read (What Passes) begins it again at one. No count of
-rewrites earns a showing, and past the third fail none is asked for:
-nobody reads that page again, and its builder doesn't reword it a
-fourth time to ask. Three is a bound on cost and no finding: in the
-trial of 17 December no page passed a third read, and the one that
-passed its fourth had narrowed its message first. The fault is above
-the words: read the five lines again (`situations.md`), since a page
-of the wrong kind fails here however it's worded. And
+fail on a re-read (What Passes) begins it again at one. A run failed
+on the message's rule or the reader's line before any reader was
+marked, and the one fail that is the message's own, are none of the
+three: neither found the page's words short. No count of rewrites
+earns a showing, and past the third fail none is asked for: nobody
+reads that page again, and its builder doesn't reword it a fourth
+time to ask. Three is a bound on cost and no finding: in the trial
+of 17 December no page passed a third read, and the one that passed
+its fourth had narrowed its message first. Past a third fail the
+fault is above the words: read the five lines again
+(`situations.md`), since a page of the wrong kind fails here however
+it's worded. And
 where readers can't square two things the page says, or can't say how
 to do what it asks, no wording will: look in the source for the fact
 that squares them, or find the hole in what the page knows and fill it
@@ -649,11 +656,15 @@ then passed on what its source had said all along: the rounds move,
 from after the approval to before it. Another asked an act its builder
 couldn't describe, and no rewrite passed while that was so. Until one
 passes, what he asked for is said to him in plain sentences, with the
-page named as unfinished. Once, a page may begin again: where a
-line of the five changed, or the fact that was missing was found in
-the source, the record quotes the line or the fact, and the page
-made from it has three fails of its own. After those its builder
-stops.
+page named as unfinished.
+
+Once in its life a page may begin again, before its third fail or
+after it: where a line of the five changed, or the fact that was
+missing was found in the source, the record quotes the line or the
+fact, and the page made from it has three fails of its own. After
+those its builder stops. A message narrowed or made vaguer is no
+such reason. That is a rewrite, counted among the three, and it is
+how the trial's one late pass was come by.
 
 ## The Record
 
@@ -674,12 +685,14 @@ fail one judge gave, from before it asked three, stands. A pass one
 judge gave stands until the page is next changed or a re-read is
 owed: then that run's kept answers go to two more judges first, and
 the count of the three, as it now stands, is the pass or its loss.
-A pass kept from
+A fail counted before this file took a first screen from two of
+three is none of a page's three. Where the page still answers that
+run's stamp, its kept marks may be counted again: that asks nobody
+twice, and where they pass, the run is a pass with its lists to
+answer and the record keeps both counts. Every other verdict stands
+as it was counted. A pass kept from
 before this file asked for the checkers stands until the page's words
-or its message next change: then the message is checked first. A
-verdict counted before this file took a first screen from two of
-three stands as it was counted, and a fail from before it is none
-of a page's three.
+or its message next change: then the message is checked first.
 Without that it isn't shown: not to him, not as a draft, not "to see if it's the
 right direction". Say it's unfinished, and what the readers took
 instead.

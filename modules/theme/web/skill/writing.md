@@ -35,10 +35,11 @@ here, and the cold read tests them (`cold-read.md`):
   and whatever else is largest on the first screen: alone they say the
   claim, and the ask stands under them where the kit puts it
   (`language.md`). In one trial of six kinds of page, two pages each and
-  read by models, writers told to fix both first, and to put the ask in
-  those words too, lifted what a reader took from the largest words in
-  five seconds from 31 to 45 in a hundred at a desk and 33 to 41 on a
-  phone, and moved nothing else.
+  read by models, writers told to fix the twenty words and then the
+  list before any paragraph lifted what a reader took from the largest
+  words in five seconds from 31 to 45 in a hundred at a desk and 33 to
+  41 on a phone, and moved nothing else. Their twenty words held the
+  ask too, which the kit keeps under them.
 - **One idea a part, and its first sentence is its point.** A reader who
   reads only first sentences still follows. A part that opens on its method,
   its history or a name has opened on the wrong thing.
