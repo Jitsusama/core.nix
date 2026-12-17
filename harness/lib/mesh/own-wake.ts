@@ -165,9 +165,29 @@ export function dropWill(dir: string, session: string): void {
 /**
  * Whether `session` starts, at `now`, on a wake at its time, asked
  * once: the note of that wake is taken as it is read, so no start
- * after it reads as one.
+ * after it reads as one. Where its node wakes it (`byNode`, on a
+ * worker machine) no note is written here, and the holder says
+ * nothing of why it starts a program: there a start at or after the
+ * time its own will names is read as that wake, and the will is
+ * spent. A start something else made after that time reads so too,
+ * and what it brought is read as flow since the wake.
  */
-export function takeWoken(dir: string, session: string, now: number): boolean {
+export function takeWoken(
+	dir: string,
+	session: string,
+	now: number,
+	byNode = false,
+): boolean {
+	if (noted(dir, session, now)) return true;
+	if (!byNode) return false;
+	const will = willOf(dir, session);
+	if (will === undefined || Date.parse(will.wakes_at) > now) return false;
+	dropWill(dir, session);
+	return true;
+}
+
+/** Whether a note of a wake at its time stood for `session`; taken. */
+function noted(dir: string, session: string, now: number): boolean {
 	const file = fileOf(dir, session, WOKEN);
 	if (file === undefined) return false;
 	let at: number;
