@@ -25,6 +25,7 @@ pub mod lines;
 pub mod refusals;
 pub mod resumed;
 pub mod sending;
+pub mod sends;
 pub mod unsent;
 
 #[cfg(test)]

@@ -1827,6 +1827,17 @@ areas sharing one would hide one from a reader:
   look, and regrown by when asked within the day; one laid aside is
   believed only as the node's own, and goes after a day, as a line
   names its session again, where it doesn't read and past 256.
+- `bulk_sent.rs`: a session's scratch parts sent as a node is asked
+  at its socket. A send whose carry is marked as going to the
+  machine is answered with its parts, nothing of them sent, and how
+  they fared is said after: given up in the sender's words where no
+  way reaches the machine. A send is refused in words where it
+  names what is no plain name, no mark names the machine, or the
+  node shares no hyphae, and how one fared where none was asked. A
+  stream's dial waits its turn among the node's dials, holds a place
+  among those in flight until its landing end answers or it ends,
+  and takes no turn where no way carries it. A send in hand is one
+  of the holds the node's record says.
 - `begun_died.rs`: a session begun again whose hold ended before it
   said it was here. One whose hold kept a failing end is marked as
   waiting at the next look, with the hold, the program it was begun

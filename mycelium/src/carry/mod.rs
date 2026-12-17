@@ -73,7 +73,7 @@ use crate::placement::Need;
 use crate::record::{Session, State};
 pub use crate::share::crossing::Uncrossed;
 use crate::timings::{Clock, Took, millis};
-use crate::wire::{Start, Started, Taking};
+use crate::wire::{BulkPart, Start, Started, Taking};
 
 /// The program the harness carries with and arrives with.
 pub const PI_CARRY: &str = "pi-carry";
@@ -614,6 +614,23 @@ pub trait Hands {
     /// ([`Self::done_owed`]) lacks that machine's word alone. Not
     /// so where that can't be told.
     fn done_stands(&mut self, quest: &str, done: &[Done]) -> bool;
+    /// Asks this machine's node to send `to` the scratch parts of
+    /// `session` by the bulk road, and says how many parts the node
+    /// read of the session's done file, each of which it then sends.
+    ///
+    /// # Errors
+    ///
+    /// The words the node takes no send in, or why it gave none.
+    fn bulk_send(&mut self, quest: &str, session: &str, to: &str) -> Result<usize, String>;
+    /// How each part of a send asked ([`Self::bulk_send`]) fares, in
+    /// the order the done file names them: a part `landed` with the
+    /// sum `to` hashed of it whole, or `refused` in words.
+    ///
+    /// # Errors
+    ///
+    /// The node's words where it holds no such send.
+    fn bulk_fared(&mut self, quest: &str, session: &str, to: &str)
+    -> Result<Vec<BulkPart>, String>;
     /// Says `line` as a log line of the process that carries too,
     /// the node's where the node carries, where these hands say any.
     fn note(&mut self, _line: &str) {}
@@ -2876,7 +2893,7 @@ mod tests {
     use crate::placement::Need;
     use crate::record::{Session, State};
     use crate::timings::{Clock, Took};
-    use crate::wire::{Start, Started, Taking};
+    use crate::wire::{BulkPart, Start, Started, Taking};
 
     mod arrival_ended;
     mod arrival_runs;
@@ -3662,6 +3679,12 @@ mod tests {
         }
         fn done_stands(&mut self, _quest: &str, _done: &[Done]) -> bool {
             true
+        }
+        fn bulk_send(&mut self, _: &str, _: &str, _: &str) -> Result<usize, String> {
+            Ok(0)
+        }
+        fn bulk_fared(&mut self, _: &str, _: &str, _: &str) -> Result<Vec<BulkPart>, String> {
+            Ok(Vec::new())
         }
         fn note(&mut self, line: &str) {
             self.noted.push(line.to_owned());

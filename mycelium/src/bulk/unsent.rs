@@ -106,3 +106,45 @@ pub fn chunk_refused(to: &str, file: &str) -> String {
          goes on from what is staged"
     )
 }
+
+/// What `here`'s node says of an ask that names no quest, session and
+/// machine as a bulk stream's line names them.
+#[must_use]
+pub fn no_send_said(here: &str) -> String {
+    todo!("{here}'s node reads no send in an ask")
+}
+
+/// What `here` says where no carry of `session` is marked as going
+/// to `to` for its done file as it stands.
+#[must_use]
+pub fn not_going(here: &str, session: &str, to: &str) -> String {
+    todo!("{here} sends no part of {session} to {to}")
+}
+
+/// What `here`'s node says where it has as many sends in hand as it
+/// takes.
+#[must_use]
+pub fn in_hand_most(here: &str) -> String {
+    todo!("{here}'s node has as many sends in hand as it takes")
+}
+
+/// What `here` says where it couldn't count a send among what it
+/// holds, with `why` as its system says it.
+#[must_use]
+pub fn uncounted(here: &str, why: &str) -> String {
+    todo!("{here} couldn't count a send ({why})")
+}
+
+/// What `here`'s node says of an ask after a send of `session` to
+/// `to` that it holds none of.
+#[must_use]
+pub fn none_asked(here: &str, session: &str, to: &str) -> String {
+    todo!("{here}'s node holds no send of {session} to {to}")
+}
+
+/// What `here`'s node says where it shares no quests, and so keeps no
+/// scratch a part could lie in.
+#[must_use]
+pub fn shares_none(here: &str) -> String {
+    todo!("{here}'s node shares no hyphae")
+}

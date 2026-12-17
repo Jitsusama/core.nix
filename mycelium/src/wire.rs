@@ -34,6 +34,8 @@ mod bearing;
 pub use bearing::{Bearing, LayBearing, TEXT_MOST, sum_of};
 mod bid;
 pub use bid::{Bid, Bidden};
+mod bulk;
+pub use bulk::{BulkAsked, BulkFared, BulkPart};
 mod by;
 pub use by::By;
 mod business;
@@ -298,6 +300,12 @@ pub enum Request {
     /// own records and watches nothing. A node from before it reads
     /// this as no request.
     Chemosense(Chemosense),
+    /// Send a carried session's scratch parts to a machine by the
+    /// bulk road ([`BulkAsked`]): answered with
+    /// [`Response::BulkFared`] once the send is taken.
+    BulkSend(BulkAsked),
+    /// How each part of such a send fared ([`Response::BulkFared`]).
+    BulkFared(BulkAsked),
     /// Run a command where placement chooses, as the node's own: answered
     /// with [`Response::Running`], then a [`Ran`] a line for as long as it
     /// runs, ending with its exit or why it couldn't run. A client that
@@ -2031,6 +2039,9 @@ pub enum Response {
     /// What each machine asked said of its own quests' words
     /// ([`Request::Chemosense`]).
     Chemosense(Chemosensed),
+    /// How each part a node sends of a session fares
+    /// ([`Request::BulkSend`], [`Request::BulkFared`]).
+    BulkFared(BulkFared),
     /// Where the work asked about goes.
     Placement(Placement),
     /// The program asked for, started, boxed so what it says may grow.
@@ -2470,6 +2481,7 @@ mod tests {
     mod asker;
     mod behind;
     mod bid;
+    mod bulk;
     mod chemosense;
     mod entries_as;
     mod event;

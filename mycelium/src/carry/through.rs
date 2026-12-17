@@ -27,8 +27,9 @@ use crate::placement::Placement;
 use crate::record::Session;
 use crate::share::exchange::Places;
 use crate::share::tree::content;
-use crate::wire::{Reply, Request, Response, Start, Started, Taking, Tell};
+use crate::wire::{BulkPart, Reply, Request, Response, Start, Started, Taking, Tell};
 
+mod bulk_asked;
 mod looks;
 mod may_be_given;
 mod pi_carry_said;
@@ -1502,6 +1503,19 @@ impl Hands for Through {
             .map(|(session, hash)| (*session, hash.as_deref()))
             .collect();
         crate::share::crossing::done_looked(&self.shares, quest, here, &read).unwrap_or(false)
+    }
+
+    fn bulk_send(&mut self, quest: &str, session: &str, to: &str) -> Result<usize, String> {
+        (self.bulk_asked(Request::BulkSend, quest, session, to)).map(|parts| parts.len())
+    }
+
+    fn bulk_fared(
+        &mut self,
+        quest: &str,
+        session: &str,
+        to: &str,
+    ) -> Result<Vec<BulkPart>, String> {
+        self.bulk_asked(Request::BulkFared, quest, session, to)
     }
 
     fn note(&mut self, line: &str) {
@@ -3358,6 +3372,7 @@ fn untaken(answer: Reply) -> Result<(), Untaken> {
 
 #[cfg(test)]
 mod tests {
+    mod bulk_asked;
     mod looks;
     mod unanswered;
     use std::collections::BTreeSet;

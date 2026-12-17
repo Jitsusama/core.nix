@@ -76,13 +76,14 @@ mod tests {
     use super::super::super::{Held, Program, Ssh};
     use super::{Asked, Unborne, Way};
 
-    /// A line of a file of SSH links to tern, as discovery makes one.
+    /// A line of a file of SSH links to tern, as discovery makes one,
+    /// over which tern has said its name.
     fn line() -> Ssh {
         Ssh {
             destination: "worker@tern.example".to_owned(),
             options: vec!["IdentityFile=/keys/kestrel".to_owned()],
             command: "/run/current-system/sw/bin/mycelium".to_owned(),
-            named: Some(Arc::default()),
+            named: Some(Arc::new("tern".to_owned().into())),
             held: None,
             lined: None,
         }
@@ -124,6 +125,11 @@ mod tests {
             named: None,
             ..line()
         };
+        // A line its machine has said no name over yet pins none.
+        let unsaid = Ssh {
+            named: Some(Arc::default()),
+            ..line()
+        };
         let keeps_copies = Ssh {
             held: Some(Held {
                 keys: PathBuf::from("/keys/known"),
@@ -134,6 +140,7 @@ mod tests {
         let program = Program::parse("moorage-link:tern").expect("a provider's way");
 
         assert_eq!(Way::Ssh(unnamed).bulk("work"), Err(Unborne::Unproved));
+        assert_eq!(Way::Ssh(unsaid).bulk("work"), Err(Unborne::Unproved));
         assert_eq!(
             Way::Ssh(keeps_copies).bulk("work"),
             Err(Unborne::KeepsCopies)

@@ -1,0 +1,31 @@
+//! The two asks a carry's hands put to their machine's node for a
+//! session's scratch parts: the send of them to the machine carried
+//! to, and how each part fares. The node sends them itself, by the
+//! bulk road, so these hands hold nothing of a send but its answer.
+
+use super::Through;
+use crate::wire::{BulkAsked, BulkPart, Request};
+
+impl Through {
+    /// What the node answers the bulk ask `ask` makes of `session`'s
+    /// parts and the machine `to`: each part as it fares.
+    ///
+    /// # Errors
+    ///
+    /// The node's refusal, in its words; that it gave no answer; or
+    /// what it answered where that is no answer to a bulk ask.
+    pub(super) fn bulk_asked(
+        &self,
+        ask: fn(BulkAsked) -> Request,
+        quest: &str,
+        session: &str,
+        to: &str,
+    ) -> Result<Vec<BulkPart>, String> {
+        let asked = BulkAsked {
+            quest: quest.to_owned(),
+            session: session.to_owned(),
+            to: to.to_owned(),
+        };
+        todo!("{:?} asked of the node of {}", ask(asked), self.quest)
+    }
+}

@@ -65,6 +65,7 @@ pub mod end;
 pub mod environment;
 pub mod fence;
 pub mod holder;
+pub mod in_hand;
 pub mod joins;
 pub mod journal;
 pub mod kept;
