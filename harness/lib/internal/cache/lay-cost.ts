@@ -139,14 +139,19 @@ function listOf(value: unknown): readonly unknown[] {
 	return Array.isArray(value) ? value : [];
 }
 
-/** A system prompt's text, sent as one string or as blocks of it. */
+/**
+ * A system prompt's text, sent as one string or as blocks of it. The
+ * blocks are read end to end: the provider reads its cache by the
+ * words, so a prompt sent as two blocks reads what the same words
+ * wrote as one (lib/compaction/folder-breakpoint.ts has the count).
+ */
 function textOf(system: unknown): string {
 	if (typeof system === "string") return system;
 	return listOf(system)
 		.map((block) =>
 			isRecord(block) && typeof block.text === "string" ? block.text : "",
 		)
-		.join("\n");
+		.join("");
 }
 
 /** A copy of `value` with no cache marker anywhere in it. */
