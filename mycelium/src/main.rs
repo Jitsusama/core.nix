@@ -360,8 +360,8 @@ enum Action {
     },
     /// Prints every session the node knows of.
     ///
-    /// Each is a JSON line, as the node holds it.
-    #[command(after_help = "Example:\n  mycelium sessions")]
+    /// At a terminal, a table; anywhere else, one line of JSON.
+    #[command(alias = "session", after_help = "Example:\n  mycelium sessions")]
     Sessions(Lines),
     /// Prints the sessions machines told of on machines beside them.
     ///
@@ -1011,11 +1011,11 @@ enum Action {
     Bearing(bearing::BearingAsked),
     /// Prints the latest messages on the mesh.
     ///
-    /// Each is a JSON line, the newest last.
+    /// At a terminal, a list, the newest last; else one line of JSON.
+    #[command(alias = "message")]
     #[command(after_help = "Example:\n  mycelium messages quest.* --limit 5")]
     Messages {
-        /// Which groups, such as `quest.*`, or as the mesh writes them:
-        /// `@4UHC5Q`, `#quest/*`.
+        /// Which groups, such as `quest.*` or the mesh's `@4UHC5Q`, `#quest/*`.
         #[arg(default_value = ">", value_parser = Pattern::said)]
         groups: Pattern,
         /// At most this many.
