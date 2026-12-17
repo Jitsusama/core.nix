@@ -97,8 +97,9 @@
 //! `CALL_TRANSCRIPTS_VOICES` (voices.rs), and aren't when it's unset.
 //! A voice is kept from a call with one other person, and a later call's
 //! voices named from those kept, only when `CALL_TRANSCRIPTS_KEEPS_VOICES`
-//! is 1, in `call-transcripts/voices.json` in the state folder; when it
-//! isn't, that file is removed as the service starts (kept/store.rs).
+//! is 1, in `call-transcripts/voices.json` in the state folder; when it's
+//! 0, that file is removed as the service starts, and when it's unset,
+//! as run by hand, none are kept and nothing is removed (kept/store.rs).
 
 mod apart;
 mod ask;

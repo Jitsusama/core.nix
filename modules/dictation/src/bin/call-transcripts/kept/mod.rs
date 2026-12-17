@@ -314,8 +314,8 @@ fn as_f64(n: usize) -> f64 {
     f64::from(u32::try_from(n).unwrap_or(u32::MAX))
 }
 
-/// The rule's cases, whose `sound`, `kept` and `far_end` the cases under
-/// kept/ share.
+/// The rule's cases, whose `sound`, `kept`, `from_a` and `far_end` the
+/// cases under kept/ and hear.rs's share.
 #[cfg(test)]
 pub(crate) mod tests {
     use super::*;
@@ -329,8 +329,9 @@ pub(crate) mod tests {
         largest(heard)?.alone()
     }
 
-    /// An embedding `apart` from A's and as far as can be from B's.
-    fn from_a(apart: f32) -> [f32; 3] {
+    /// An embedding `apart` from A's and as far as can be from B's, for
+    /// the cases here and under kept/.
+    pub(crate) fn from_a(apart: f32) -> [f32; 3] {
         let along = 1.0 - apart;
         [along, 0.0, (1.0 - along * along).sqrt()]
     }
@@ -351,6 +352,15 @@ pub(crate) mod tests {
 
     fn book() -> [Kept; 2] {
         [kept("A", &A), kept("B", &B)]
+    }
+
+    #[test]
+    fn a_sound_printed_says_its_pieces_and_none_of_its_numbers() {
+        assert_eq!(
+            format!("{:?}", sound(&[0.25, 0.5], 12)),
+            "a sound of 12 pieces",
+            "a sound printed, as in a failed case's message, holds what a voice is told by"
+        );
     }
 
     #[test]

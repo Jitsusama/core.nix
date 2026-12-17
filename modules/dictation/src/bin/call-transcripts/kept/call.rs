@@ -6,20 +6,25 @@
 //! (presence.rs). One that leaves numbered then takes the name of the
 //! person whose kept voice it clearly is (kept.rs): only where the
 //! call's people are known from the Meet or the Tuple call itself, so
-//! they're on it and not only asked, and never a name the Meet says the
-//! voice can't be. The transcript says which names came that way, and
-//! the journal how near each voice was to those kept, in numbers alone.
+//! they're on it and not only asked, never a name the Meet says the
+//! voice can't be, and never one another voice's lines are under
+//! already, since two voices that sound unlike aren't both one person's.
+//! The transcript says which names came that way, and the journal how
+//! near each voice was to those kept, in numbers alone.
 //!
 //! A call keeps a voice only where it's a Meet with one other person in
 //! it, whose far end is then theirs, which is what the measure keeps
-//! from. A voice named among several isn't kept, since voices told apart
-//! each hold a little of the others; nor is a Tuple call's, nor that of
-//! someone only invited, who may not be who came.
+//! from, and only from what was heard by the Meet's last look, since
+//! someone may have joined after it. A voice named among several isn't
+//! kept, since voices told apart each hold a little of the others; nor
+//! is a Tuple call's, nor that of someone only invited, who may not be
+//! who came; nor any of a call Joel stopped the transcribing of, which
+//! is how he honours someone asking not to be written down (hear.rs
+//! keeps those from here).
 //!
-//! Two people on a call under one name can't be told from one who shows
-//! twice, as from a second device, so a kept voice names its own under
-//! that name all the same. The name is right, and says less than it
-//! seems to.
+//! Someone in a Meet twice, as from a second device, is on its record
+//! twice, and can't be told from two people of one name, so on that
+//! call their kept voice names nobody (kept.rs).
 
 use dictation::transcript::Line;
 use dictation::voices::Heard;
@@ -41,8 +46,9 @@ pub struct FromKept<'a> {
 /// kept voice it clearly is (`kept::who`), of those the Meet or the
 /// Tuple call has on the call `record` is of, or the Meet was `seen` to
 /// have in; never a name the Meet says the voice can't be, by what
-/// `in_meet` holds of each voice, where the Meet says anything. Which
-/// voices took which names is given back.
+/// `in_meet` holds of each voice, where the Meet says anything, nor one
+/// another voice's lines are under already. Which voices took which
+/// names is given back.
 pub fn name(
     lines: &mut [Line],
     record: &Record,
@@ -69,9 +75,13 @@ pub fn name(
         let can_be = |name: &str| match in_meet.and_then(|in_meet| in_meet.get(voice)) {
             None => true,
             Some(Who::Is(sure) | Who::Likely(sure)) => sure == name,
-            Some(Who::MayBe(names)) => names.iter().any(|one| one == name),
+            Some(Who::MayBe(any)) => any.iter().any(|one| one == name),
         };
-        let name = who.filter(|&name| can_be(name));
+        let carried = |name: &str| {
+            let mut others = lines.iter().filter(|line| line.voice != Some(voice));
+            others.any(|line| line.name.as_deref() == Some(name))
+        };
+        let name = who.filter(|&name| can_be(name) && !carried(name));
         eprintln!("{}", weighed(sound, from.kept, name.is_some()));
         if let Some(name) = name {
             for line in lines.iter_mut().filter(|line| line.voice == Some(voice)) {
@@ -109,30 +119,29 @@ fn weighed(sound: &Sound, kept: &[Kept], named: bool) -> String {
 /// What the transcript says of the names kept voices gave, as `name`
 /// gives them back; none when they gave none.
 pub fn said_of(named: &[(usize, String)]) -> Option<String> {
-    let mut names: Vec<&str> = Vec::new();
+    let mut people: Vec<&str> = Vec::new();
     for (_, name) in named {
-        if !names.contains(&name.as_str()) {
-            names.push(name);
+        if !people.contains(&name.as_str()) {
+            people.push(name);
         }
     }
-    match names.as_slice() {
+    // Said apart from who was in the Meet, which the note over it gives
+    // as where a name comes from.
+    let how = "by how they sounded on earlier calls, not by who was in a Meet";
+    match people.as_slice() {
         [] => None,
-        [one] => Some(format!(
-            "{one} is named by how they sounded on an earlier call."
-        )),
-        [rest @ .., last] => Some(format!(
-            "{} and {last} are named by how they sounded on earlier calls.",
-            rest.join(", ")
-        )),
+        [one] => Some(format!("{one} is named {how}.")),
+        [rest @ .., last] => Some(format!("{} and {last} are named {how}.", rest.join(", "))),
     }
 }
 
 /// Keeps how the far end of the call `record` is of sounded, under the
 /// name of the one other person on it, for naming their voice on later
 /// calls: only for a Meet with one other person in it, whose name isn't
-/// Joel's, `me`, and whose far end `heard` was one voice, heard enough
-/// (`Largest::alone`). What came of it is said in the journal, with no
-/// name.
+/// Joel's, `me`, and whose far end `heard`, as far as the Meet's last
+/// look, was one voice, heard enough (`Largest::alone`). Nothing is kept
+/// where the voices kept before couldn't be read, so they aren't written
+/// over. What came of it is said in the journal, with no name.
 pub fn keep(keeps: &Keeps, record: &Record, me: &str, heard: &[Heard]) {
     let [name] = record.people.as_slice() else {
         return;
@@ -148,15 +157,17 @@ pub fn keep(keeps: &Keeps, record: &Record, me: &str, heard: &[Heard]) {
         return;
     };
     let pieces = sound.pieces();
-    let mut kept = keeps.read();
-    let came = match kept.keep(name, record.started, sound) {
+    let Some(mut kept) = keeps.read() else {
+        return;
+    };
+    let outcome = match kept.keep(name, record.started, sound) {
         Keeping::Kept => "kept",
         Keeping::Unlike => "not kept, unlike what several calls kept of them",
         Keeping::LetGo => "not kept, and the one call kept of them let go, the two unlike",
     };
     match keeps.write(&kept) {
         Ok(()) => eprintln!(
-            "call-transcripts: their side's voice, heard in {pieces} pieces, is {came}; {} \
+            "call-transcripts: their side's voice, heard in {pieces} pieces, is {outcome}; {} \
              people are kept, {key}",
             kept.people()
         ),
@@ -254,7 +265,9 @@ mod tests {
             (named, said_of(&[(0, "Ada".to_owned())]).as_deref()),
             (
                 vec![(0, "Ada".to_owned())],
-                Some("Ada is named by how they sounded on an earlier call.")
+                Some(
+                    "Ada is named by how they sounded on earlier calls, not by who was in a Meet."
+                )
             ),
             "the voice named wasn't given back, or the transcript's note doesn't say where from"
         );
@@ -331,6 +344,31 @@ mod tests {
     }
 
     #[test]
+    fn a_kept_voice_gives_no_name_another_voices_lines_are_under_or_two_go_by() {
+        let from = FromKept {
+            sounds: &[sound(&BO, 12), sound(&ADA, 12)],
+            kept: &[kept("Ada", &ADA)],
+        };
+        let seen = seen(&["Ada", "Bo"]);
+        let (mut under, mut twice) = (lines(&[0, 1]), lines(&[0, 1]));
+        under[0].name = Some("Ada".to_owned());
+        let once = call(&["Ada", "Bo"], Known::Meet);
+        let named = name(&mut under, &once, &seen, None, &from);
+        assert_eq!(
+            (names(&under), named),
+            (vec![Some("Ada"), None], Vec::new()),
+            "a second voice, unlike the first, was named Ada beside the one the Meet named her"
+        );
+        let both = call(&["Ada", "Ada", "Bo"], Known::Meet);
+        name(&mut twice, &both, &seen, None, &from);
+        assert_eq!(
+            names(&twice),
+            [None, None],
+            "a voice was named Ada on a call two are on as Ada, or one is on twice"
+        );
+    }
+
+    #[test]
     fn a_tuple_calls_voices_take_kept_voices_names_with_no_meet_to_say_who_was_in() {
         let mut lines = lines(&[0, 1]);
         let from = FromKept {
@@ -346,7 +384,10 @@ mod tests {
         );
         assert_eq!(
             said_of(&named).as_deref(),
-            Some("Ada and Bo are named by how they sounded on earlier calls."),
+            Some(
+                "Ada and Bo are named by how they sounded on earlier calls, not by who was in a \
+                 Meet."
+            ),
             "the transcript's note didn't say both names came from kept voices"
         );
     }
@@ -368,22 +409,58 @@ mod tests {
     }
 
     #[test]
+    fn the_journals_line_for_a_voice_weighed_holds_numbers_and_no_name() {
+        let both = [kept("Ada", &ADA), kept("Bo", &BO)];
+        let said = [
+            weighed(&sound(&ADA, 12), &[], false),
+            weighed(&sound(&ADA, 12), &both[..1], true),
+            weighed(&sound(&[0.6, 0.8, 0.0], 12), &both, false),
+        ];
+        let begins = "call-transcripts: a voice heard in 12 pieces,";
+        assert_eq!(
+            said,
+            [
+                format!("{begins} with no voice kept to hold it against, keeps its number"),
+                format!("{begins} 0.00 from the one person kept, takes their name"),
+                format!(
+                    "{begins} 0.20 from the nearest person kept and 0.40 from the next, keeps \
+                     its number"
+                ),
+            ],
+            "the journal's line for a voice weighed isn't its pieces and distances alone"
+        );
+    }
+
+    #[test]
     fn a_meet_with_one_other_person_keeps_their_voice_under_their_name() {
         let folder = tempfile::tempdir().unwrap();
         let keeps = keeps(folder.path());
-        keep(
-            &keeps,
-            &call(&["Ada"], Known::Meet),
-            "Joel",
-            &far_end(&[(&ADA, 12)]),
-        );
+        let ada = call(&["Ada"], Known::Meet);
+        keep(&keeps, &ada, "Joel", &far_end(&[(&ADA, 12)]));
+        let first = keeps.read().unwrap();
         assert_eq!(
-            keeps.read().naming(),
-            [Kept {
-                name: "Ada".to_owned(),
-                sound: sound(&ADA, 12)
-            }],
-            "the far end of a Meet with only Ada in it wasn't kept as her voice"
+            (first.people(), first.naming()),
+            (1, Vec::new()),
+            "the far end of a Meet with only Ada in it wasn't kept, or one call named from"
+        );
+        let again = Record {
+            started: STARTED + 1,
+            ..ada
+        };
+        keep(&keeps, &again, "Joel", &far_end(&[(&ADA, 14)]));
+        assert_eq!(
+            keeps.read().unwrap().naming(),
+            [
+                Kept {
+                    name: "Ada".to_owned(),
+                    sound: sound(&ADA, 12)
+                },
+                Kept {
+                    name: "Ada".to_owned(),
+                    sound: sound(&ADA, 14)
+                }
+            ],
+            "a second Meet with only Ada in it, sounding as the first, didn't give her voice"
         );
     }
 
@@ -400,14 +477,35 @@ mod tests {
         ];
         for (call, what) in not_kept {
             keep(&keeps, &call, "Joel", &one);
-            assert_eq!(keeps.read().people(), 0, "a voice was kept from {what}");
+            let kept = keeps.read().map(|kept| kept.people());
+            assert_eq!(kept, Some(0), "a voice was kept from {what}");
         }
         let shared = far_end(&[(&ADA, 14), (&BO, 10)]);
         keep(&keeps, &call(&["Ada"], Known::Meet), "Joel", &shared);
         assert_eq!(
-            keeps.read().people(),
-            0,
+            keeps.read().map(|kept| kept.people()),
+            Some(0),
             "a voice was kept from a far end two share"
+        );
+    }
+
+    #[test]
+    fn no_voice_is_kept_over_voices_that_couldnt_be_read() {
+        let folder = tempfile::tempdir().unwrap();
+        let keeps = keeps(folder.path());
+        // A link where the file goes isn't followed, so isn't read, and a
+        // write would put a file in its place.
+        std::fs::create_dir_all(keeps.file.parent().unwrap()).unwrap();
+        std::os::unix::fs::symlink(folder.path().join("elsewhere"), &keeps.file).unwrap();
+        keep(
+            &keeps,
+            &call(&["Ada"], Known::Meet),
+            "Joel",
+            &far_end(&[(&ADA, 12)]),
+        );
+        assert!(
+            keeps.file.is_symlink(),
+            "what couldn't be read of the voices kept was written over"
         );
     }
 }

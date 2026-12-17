@@ -6,6 +6,7 @@ use std::path::PathBuf;
 
 use super::*;
 use crate::book::Book;
+use crate::kept::store::tests::keeps;
 use crate::meet::Seen;
 use crate::meeting::Known;
 
@@ -1274,60 +1275,132 @@ fn a_voice_is_named_from_what_a_look_at_the_meet_saw() {
     );
 }
 
-/// A call of the Meet `people` were in from its start, heard whole as
-/// `takes`, and told apart where voices are kept in `keeps`, its folder
-/// beside them.
-fn told_apart(people: &[&str], takes: &[([f32; 2], bool)], keeps: &Keeps) -> Writing {
+#[test]
+fn a_kept_voice_names_no_voice_the_meet_says_cant_be_them() {
+    // The first voice spoke only before Cy was in, so may be Ada or Bo;
+    // the second after, so may be any of the three.
+    let mut lines = vec![
+        line(Side::Theirs, 10, Some(0)),
+        line(Side::Theirs, 600, Some(1)),
+    ];
+    let seen = seen(&[present("Ada", 0), present("Bo", 0), present("Cy", 300)]);
+    let sounds = [kept::tests::sound(&ADA, 12), kept::tests::sound(&BO, 12)];
+    let from = FromKept {
+        sounds: &sounds,
+        kept: &[kept::tests::kept("Cy", &ADA)],
+    };
+    let call = in_meet(&["Ada", "Bo", "Cy"]);
+    let guesses = give_names(&mut lines, &call, &seen, Some(&from));
+    assert_eq!(
+        names(&lines),
+        [None, None],
+        "a voice heard only before Cy was in the Meet was named Cy from a kept voice"
+    );
+    assert_eq!(
+        guesses.as_deref(),
+        Some("Voice 1 may be Ada or Bo. Voice 2 may be Ada, Bo or Cy."),
+        "what the Meet says of the voices wasn't said once a kept voice named none"
+    );
+}
+
+/// A book holding one call of the Meet `people` were in from its start,
+/// which began `after` seconds past `STARTED` and was last looked at
+/// `looked` seconds into it, its folder beside where `keeps` keeps
+/// voices.
+fn book_of(people: &[&str], keeps: &Keeps, after: u64, looked: u64) -> Shared {
+    let started = STARTED + after * 1000;
     let book = Shared::new(Book::default());
     book.lock().put(Record {
+        started,
         folder: keeps.file.with_file_name("call:e1"),
         ..in_meet(people)
     });
-    let look = Seen {
+    let seen = Seen {
         people: people.iter().map(|&name| name.to_owned()).collect(),
         known: Some(Known::Meet),
         present: people.iter().map(|name| present(name, 0)).collect(),
     };
-    book.lock().saw("call:e1", look, STARTED + HOUR);
+    book.lock().saw("call:e1", seen, started + looked * 1000);
+    book
+}
+
+/// What comes of hearing `takes` as the whole of the call in `book`, and
+/// telling it apart where voices are kept in `keeps`.
+fn told_apart(book: &Shared, takes: &[([f32; 2], bool)], keeps: &Keeps) -> Writing {
     let mut writing = Writing {
         whole: true,
         ..Writing::default()
     };
     hear_takes(&mut writing, takes);
-    tell_apart(&book, "call:e1", &mut writing, "Joel", Some(keeps));
+    tell_apart(book, "call:e1", &mut writing, "Joel", Some(keeps));
     writing
 }
 
 #[test]
-fn a_meet_alone_with_someone_keeps_their_voice_and_a_later_call_names_it() {
+fn two_meets_alone_with_someone_keep_their_voice_and_a_later_call_names_it() {
     let folder = tempfile::tempdir().unwrap();
-    let keeps = Keeps {
-        file: folder.path().join("voices.json"),
-        model: "/models/titanet".to_owned(),
-    };
+    let keeps = keeps(folder.path());
     let both: Vec<([f32; 2], bool)> = [(ADA, true), (BO, true)].repeat(10);
-    let before = told_apart(&["Ada", "Bo"], &both, &keeps);
+    let several = |after| told_apart(&book_of(&["Ada", "Bo"], &keeps, after, 3600), &both, &keeps);
+    let twelve = [(ADA, true); 12];
+    let alone = |after| told_apart(&book_of(&["Ada"], &keeps, after, 3600), &twelve, &keeps);
+    let people = || keeps.read().map(|kept| kept.people());
+    let before = several(0);
     assert_eq!(
-        (names(&before.lines)[..2].to_vec(), keeps.read().people()),
-        (vec![None, None], 0),
+        (names(&before.lines)[..2].to_vec(), people()),
+        (vec![None, None], Some(0)),
         "a voice was named with none kept, or a call of several kept one"
     );
-    told_apart(&["Ada"], &[(ADA, true); 12], &keeps);
+    alone(1);
+    let once = several(2);
     assert_eq!(
-        keeps.read().people(),
-        1,
-        "a Meet with only Ada in it didn't keep her voice"
+        (names(&once.lines)[..2].to_vec(), people()),
+        (vec![None, None], Some(1)),
+        "a Meet with only Ada in it didn't keep her voice, or that one call named it"
     );
-    let after = told_apart(&["Ada", "Bo"], &both, &keeps);
+    alone(3);
+    let after = several(4);
     assert_eq!(
         names(&after.lines)[..2],
         [Some("Ada"), None],
-        "Ada's voice wasn't named from the one kept, or Bo's, with none kept, was"
+        "Ada's voice wasn't named once two calls kept it, or Bo's, with none kept, was"
     );
     assert_eq!(
         after.guesses.as_deref(),
-        Some("Voice 2 may be Ada or Bo. Ada is named by how they sounded on an earlier call."),
+        Some(
+            "Voice 2 may be Ada or Bo. Ada is named by how they sounded on earlier calls, not by \
+             who was in a Meet."
+        ),
         "the transcript didn't say where Ada's name came from, or still guessed at her voice"
+    );
+}
+
+#[test]
+fn a_call_joel_stopped_the_transcribing_of_keeps_no_voice() {
+    let folder = tempfile::tempdir().unwrap();
+    let keeps = keeps(folder.path());
+    let book = book_of(&["Ada"], &keeps, 0, 3600);
+    book.lock().stop("call:e1");
+    told_apart(&book, &[(ADA, true); 12], &keeps);
+    assert_eq!(
+        keeps.read().map(|kept| kept.people()),
+        Some(0),
+        "a voice was kept of someone on a call whose transcribing Joel stopped"
+    );
+}
+
+#[test]
+fn what_was_said_after_the_meet_was_last_looked_at_keeps_no_voice() {
+    let folder = tempfile::tempdir().unwrap();
+    let keeps = keeps(folder.path());
+    // Ada's one take ends 25 s in, and the Meet was last looked at 27 s
+    // in, with only her in it; Bo's twelve come after.
+    let late = [&[(ADA, true)][..], &[(BO, true); 12][..]].concat();
+    told_apart(&book_of(&["Ada"], &keeps, 0, 27), &late, &keeps);
+    assert_eq!(
+        keeps.read().map(|kept| kept.people()),
+        Some(0),
+        "a voice heard after the Meet's last look was kept as whoever was in it by then"
     );
 }
 

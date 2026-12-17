@@ -743,25 +743,27 @@ fn speakers_loaded(took: Duration, kept: Option<bool>) -> String {
 /// they're grouped anew, each voice is named where who was in the Meet
 /// says so, and then, where this machine `keeps` voices, where a voice
 /// kept from an earlier call does. A call whose side is named keeps its
-/// voice there instead, for the calls after it (kept/call.rs).
+/// voice there instead, for the calls after it (kept/call.rs), unless
+/// Joel stopped its transcribing.
 fn tell_apart(book: &Shared, key: &str, writing: &mut Writing, me: &str, keeps: Option<&Keeps>) {
-    let (record, seen) = {
+    let (record, seen, stopped) = {
         let book = book.lock();
         let Some(record) = book.record(key).cloned() else {
             return;
         };
-        (record, book.attendance(key))
+        (record, book.attendance(key), book.stopped(key))
     };
     let TheirSide::Unnamed { people } = their_side(&record, me) else {
-        if let Some(keeps) = keeps {
-            call::keep(keeps, &record, me, &writing.heard);
+        if let Some(keeps) = keeps.filter(|_| !stopped) {
+            call::keep(keeps, &record, me, by_last_look(writing, &record, &seen));
         }
         return;
     };
     if !give_voices(writing, people) {
         return;
     }
-    let kept = keeps.map(|keeps| keeps.read().naming());
+    // None where they couldn't be read, as where none are kept.
+    let kept = keeps.and_then(Keeps::read).map(|kept| kept.naming());
     let sounds = kept::of_voices(&writing.heard, &writing.grouped);
     let from = kept.as_deref().map(|kept| FromKept {
         sounds: &sounds,
@@ -785,6 +787,21 @@ fn tell_apart(book: &Shared, key: &str, writing: &mut Writing, me: &str, keeps: 
         seen.present.len(),
         kept.as_ref().map_or(0, Vec::len),
     );
+}
+
+/// The pieces of theirs heard by the time the call's Meet was last
+/// looked at, for keeping a voice from: someone may have joined since,
+/// as `by_presence` leaves out what was said after it for the same
+/// cause. None for a Meet never looked at.
+fn by_last_look<'a>(writing: &'a Writing, record: &Record, seen: &Attendance) -> &'a [Heard] {
+    let ended = |piece: &Piece, heard: &Heard| {
+        let since = (piece.start + heard.samples) * 1000 / RATE;
+        let since = u64::try_from(since).unwrap_or(u64::MAX);
+        record.started.saturating_add(since)
+    };
+    let pieces = writing.pieces.iter().zip(&writing.heard);
+    let by = pieces.take_while(|(piece, heard)| ended(piece, heard) <= seen.looked);
+    &writing.heard[..by.count()]
 }
 
 /// Who the Meet says each voice is, and which of them it heard say words

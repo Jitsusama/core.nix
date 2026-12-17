@@ -26,11 +26,16 @@
 # One that does keeps how the other person sounded on a Meet of two, as
 # numbers under their name and never as sound, in the state folder's
 # call-transcripts/voices.json, which only Joel can read and no program
-# here copies anywhere; on a later call of several, a voice clearly like
-# one kept is written under that name, and any other stays a numbered
-# voice (../dictation/src/bin/call-transcripts/kept.rs says the rule and
+# here copies anywhere; never from a call he stopped the transcribing
+# of. Once two such calls with someone have sounded alike, a voice
+# clearly like theirs on a later call of several is written under their
+# name, and any other stays a numbered voice
+# (../dictation/src/bin/call-transcripts/kept.rs says the rule and
 # kept/store.rs what's kept). Unsaid again, the service removes the file
-# as it next starts, so the one setting forgets every voice.
+# as it next starts, so the one setting forgets every voice, and nothing
+# forgets one person's alone. A machine that drops this module, or goes
+# back to a generation from before voices were kept, leaves the file
+# where it is, for Joel to remove.
 #
 # Once a call is written down whole, it's summed up in its own words:
 # Gemma 4 E4B (summarizer-smaller.nix), or the model the machine names
@@ -163,7 +168,8 @@ in
       Whether this machine keeps how people sound on its calls, to name
       their voices on later ones. It differs by machine since whose calls
       a machine hears, and what may be kept of them, does. Where it's
-      false, no voice is kept and those kept before are removed.
+      false, no voice is kept, and those kept before are removed as the
+      service next starts.
     '';
   };
 
