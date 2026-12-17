@@ -110,7 +110,9 @@ no caller reads by.
   is answered (`begin-again.ts`), the asking of the room's own program
   where a carried seat's start begins (`begins-asked.ts`), and
   whether the tree a sprout's seat runs in is still the one that
-  start would take (`sprout-tree.ts`). The package may be its own
+  start would take (`sprout-tree.ts`). What a worker machine's
+  launcher says of such a start is read as it is asked, from the
+  file the machine lays (`launcher-says.ts`). The package may be its own
   checkout or one folder of a larger one (`head.ts` `repositoryOf`),
   and a version of an install may hold the package's files alone:
   its folder's name then says its commit, and the install's mirror
@@ -193,6 +195,11 @@ no caller reads by.
   pi-verbs' words ask, read before it looks for its socket.
 - **`verification/`**: a process-global check another extension can
   ask whether the code is failing.
+- **`void-line/`**: what becomes of a line the person says at the
+  launcher's talk line, decided by a program with no model's turn:
+  written down, sent to the live cell that claims it or answered as
+  held by none so a cell starts for it, and kept in the void's own
+  record with how long they waited, for `scripts/void-line.ts`.
 - **`web/`**: the token a page is lent as the package's config
   names its host, for a read and for a browser sent there, and what
   each says of one that went unsent.
@@ -272,7 +279,8 @@ no caller reads by.
 - **`void-owner.ts`**: who owns a line Joel says into the void, read
   from what he attached (a pi session, a pull request, a page, a
   window) and from the quests that claim it, for
-  `scripts/void-owner.ts`.
+  `scripts/void-owner.ts`, and which of those places a quest itself
+  claims, for `void-line/`.
 - **`work-records.ts`**: where the work broker writes down the trees
   it cut, and which trees each session holds, for the work extension
   and for carrying a session's work.

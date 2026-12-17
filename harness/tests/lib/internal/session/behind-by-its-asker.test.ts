@@ -58,9 +58,7 @@ describe("a session whose node says its asker said the person is behind it", () 
 		await node(() => [JSON.stringify(answers())]);
 
 		expect(await behind()).toEqual({
-			by: "start",
-			from: "this machine",
-			cell: "CELL42",
+			behind: { by: "start", from: "this machine", cell: "CELL42" },
 		});
 	});
 
@@ -71,9 +69,7 @@ describe("a session whose node says its asker said the person is behind it", () 
 		await node(() => [JSON.stringify(answers({ asked_of: bare }))]);
 
 		expect(await behind()).toEqual({
-			by: "start",
-			from: "this machine",
-			cell: "CELL42",
+			behind: { by: "start", from: "this machine", cell: "CELL42" },
 		});
 	});
 
@@ -83,9 +79,7 @@ describe("a session whose node says its asker said the person is behind it", () 
 		]);
 
 		expect(await behind()).toEqual({
-			by: "start",
-			from: "home",
-			cell: "CELL42",
+			behind: { by: "start", from: "home", cell: "CELL42" },
 		});
 	});
 
@@ -104,10 +98,17 @@ describe("a session whose node says its asker said the person is behind it", () 
 		],
 		["no second is stamped", { asked_of: { ...of, at: undefined } }],
 		["the machine's name holds a space", { asked_of: { ...of, from: "a b" } }],
-		["the start has no person", { unattended: true }],
-	])("is nobody's where %s", async (_what, more) => {
+	])("is nobody's, by its node's own word, where %s", async (_what, more) => {
 		await node(() => [JSON.stringify(answers(more))]);
 
-		expect(await behind()).toBeUndefined();
+		expect(await behind()).toEqual({ none: { node: "said-none" } });
+	});
+
+	it("is nobody's where the start has no person, which its node says", async () => {
+		await node(() => [JSON.stringify(answers({ unattended: true }))]);
+
+		expect(await behind()).toEqual({
+			none: { node: "said-none", unattended: true },
+		});
 	});
 });

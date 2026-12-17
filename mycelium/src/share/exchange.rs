@@ -3297,7 +3297,7 @@ pub enum Begun {
 /// administer, so what its word alone makes here has a bound, as many
 /// as it names on one link ([`MOST_NAMED`]) and more than a machine
 /// holds sessions. One stands while shared here and [`BEGUN_STANDS`] after.
-const MOST_BEGUN: usize = 1024;
+const MOST_BEGUN: usize = MOST_NAMED;
 
 /// What a quest's mark under `begun` holds once the quest was taken up
 /// whole ([`Places::begin_for`]): given to its worker to write, and

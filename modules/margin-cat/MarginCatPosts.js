@@ -141,7 +141,8 @@ function closes(to) {
 // has it doing from step `from` on, or a wag where it sits still (Joel,
 // 2026-12-16: "the puppy needs more attention on the quality of its
 // animations and natural flow of what it does"). The pile may not have
-// closed up yet (clears()), so they go under it where it lies. Stood at
+// closed up yet (clears()), and closes up with them, sliding as they
+// do, so they lie where the pile's next letters do. Stood at
 // the bag (`from` null) it flicks them out with a forepaw
 // (Follows.sweeps), and they slide on as it goes to sit.
 function slips(to, more, from) {
@@ -149,8 +150,15 @@ function slips(to, more, from) {
         return;
     }
     const lain = to.now.lie;
-    const first = lain.length > 0 ? lain[lain.length - 1] + Letters.FAN : Letters.FIRST;
+    // The pile closes up as they come, where what he dealt with went
+    // from its top with a letter in the puppy's jaws: laid under it
+    // where it lay, each coming was a letter's sliver further out,
+    // under the bag by the third and no place at all by the fifth,
+    // which threw (his laptop's journal, 2026-12-16 23:52Z).
+    const gap = lain.length > 0 ? lain[0] - Letters.FIRST : 0;
+    const first = lain.length > 0 ? lain[lain.length - 1] - gap + Letters.FAN : Letters.FIRST;
     const places = Array.from({ length: more }, (_, under) => first + under * Letters.FAN);
+    const closed = at => lain.map(place => Math.max(place - gap, place - Mail.PUSH * (at + 1)));
     const swept = to.steps.length + 1;
     if (from === null) {
         Follows.sweeps(to, null);
@@ -158,7 +166,8 @@ function slips(to, more, from) {
     } else if (to.steps.length === from) {
         Rests.wags(to, 2);
     }
-    Follows.amid(to, from ?? swept, Follows.spills(places).map(lie => lain.concat(lie)));
+    Follows.amid(to, from ?? swept,
+        Follows.spills(places, gap).map((lie, at) => closed(at).concat(lie)));
     to.steps[to.steps.length - 1].rest = true;
 }
 
@@ -276,8 +285,12 @@ function shows(from, wanted, at) {
     if (now.puppy === null) {
         now.side = 0;
     }
-    const ends = to.steps.reduce((ms, step) => ms + step.ms, 0);
-    return { steps: to.steps, ends, done: Mail.copied(now) };
+    // Dozing, its eyes open before the first thing it does.
+    const woken = Mail.script(from, at);
+    Rests.wakes(woken, to.steps[0]?.beat);
+    const steps = to.steps.length > 0 ? woken.steps.concat(to.steps) : to.steps;
+    const ends = steps.reduce((ms, step) => ms + step.ms, 0);
+    return { steps, ends, done: Mail.copied(now) };
 }
 
 // How the ledge stands as the puppy is `on` its way (Trots.read) in a
@@ -395,15 +408,15 @@ function seats(to) {
 // What it does next where it sits, by a `roll` in [0, 1), as a showing
 // (shows()): one of its own at ease or holding a letter out
 // (Rests.eases), a small one where it's `at.calm` after a larger;
-// lying, it lies on for half a minute or so (Rests.rouses), and then
-// is up and sat again. Null where there's nothing to play: it's
-// neither sat nor lying, lies on, or looks up at her.
+// lying, it dozes off and lies on for half a minute or so, and then
+// stirs and is up and sat again (Rests.dozes). Null where there's
+// nothing to play: it's neither sat nor lying, dozes on, or looks up
+// at her.
 function idles(from, roll, at) {
     const to = Mail.script(from, at);
     const set = to.now.puppy?.set;
-    if (set === "lying" && Rests.rouses(to, roll, at)) {
-        Mail.rises(to, "sits");
-        sits(to);
+    if (set === "lying") {
+        Rests.dozes(to, roll, at);
     } else if (set === "sat" || set === "offering") {
         Rests.eases(to, roll, at);
     }

@@ -675,7 +675,9 @@ reader.
   what the node's own spelling asks
 - `sprout/`: a home kept in git with a checkout in it, a node standing
   in that answers each ask in turn, and `mycelium sprout` as a worker's
-  session asks it, that `sprouted.rs` and `sprouted_named.rs` share
+  session asks it, that `sprouted.rs` and `sprouted_named.rs` share;
+  and that node's asks read as JSON (`asks.rs`), which
+  `sprouted_behind.rs` and `sprouted_surface.rs` share
 - `sprout_before/`: what the tests of a sprout asked of a node from
   before one of its words share. What a node answers a sprout that
   began at either socket, the one ask a node standing in kept, a node
@@ -745,7 +747,11 @@ reader.
   to begin with none only where no checkout here fetches from it;
   and a place nothing here names refused by the command itself, its
   node asked nothing, in words that end on the name to pick or on
-  there being none near, and that name no call
+  there being none near, and that name no call; and a name for its
+  start sent to the node's own socket, none where it names none, a
+  node from before the name asked once more under none with the
+  command saying so, and one refusing for anything else, or
+  answering nothing, asked once
 - `sprouted_quest.rs`: `mycelium sprout --quest`, which names the
   quest a sprouted session works. Said to the node's own socket and
   to a worker socket, below its hold and on a room beside, and by a
@@ -765,6 +771,12 @@ reader.
   before a socket is asked; and a node from before the word asked
   once, the command ending on what its asker can ask until then, and
   printing the same as a failure with `-o json`
+
+- `sprouted_surface.rs`: the surface `mycelium sprout` says asks
+  it. The one word `command` said to the node's own socket where
+  the person asks, and none to a worker socket nor where the command
+  says a cell asks; and a node from before a sprout said its surface
+  asked once more without the word alone, the command saying so once
 - `sprouted_typed.rs`: `mycelium sprout --typed` asked of a node's
   own socket. What its asker says was typed sent with the sprout;
   what is no JSON, or none a harness says, left out and said so, the

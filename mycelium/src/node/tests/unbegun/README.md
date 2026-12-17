@@ -3,6 +3,11 @@
 The tests of `../unbegun.rs` kept apart from it, as modules of it,
 since that file is long and takes no line more.
 
+- `carried_from.rs`: an arrival asked after once its session was
+  carried on from the machine it went to, which says no by its own
+  record of carries; and a carry whose session a machine said lives,
+  which is asked after by none, then and once that machine lets the
+  session go.
 - `ends_arrival.rs`: an arrival this node asks ended for a carry it
   carries on. The link with the machine it runs on is handed an end
   of the hold as the start's own cell asks one, and the log says what

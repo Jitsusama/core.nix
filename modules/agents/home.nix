@@ -36,6 +36,8 @@
 }:
 let
   package = pkgs.callPackage ./package.nix { };
+  # The harness's door for a line said into the void, from the store.
+  voidLine = pkgs.callPackage ../pi/void-line/package.nix { };
   # The slice the daemon's unit runs in, which is part of what names it to
   # the node.
   slice = "background.slice";
@@ -77,6 +79,29 @@ in
           ++ lib.optionals (realm != null) [
             "--node"
             "%t/mycelium/${realm}.sock"
+            # What does a line said into the void at his Return, with no
+            # session's turn (src/void.rs): the harness's own door from
+            # the store, and after its words every place it reads and
+            # writes, since the daemon runs it with none of a session's
+            # environment: the void's folder, whose answers the node
+            # serves the shell, the mesh's messages, the quests and the
+            # realm's node, whose cells are the live ones. Only in a
+            # realm: with no node no cell is live to claim a line, and
+            # the shell says it to the void's session as before.
+            "--void-with"
+            (builtins.toJSON (
+              voidLine.words
+              ++ [
+                "--record"
+                "${config.xdg.stateHome}/void"
+                "--messages"
+                "${config.xdg.stateHome}/pi/agentic-harness.pi/mesh-workflow/messages"
+                "--quests"
+                "${config.xdg.dataHome}/pi/agentic-harness.pi/quest-workflow/quests"
+                "--node"
+                "%t/mycelium/${realm}.sock"
+              ]
+            ))
           ]
           # The realm's map as local-sites serves it, which each session's
           # Map act opens its place on, at the address local-sites says it

@@ -339,8 +339,9 @@
     # once a minute has passed since the first it counts: how many of
     # each reached the screen, and the slowest's own line. `niri msg
     # action measure-frames 10` has each said in a line of its own again
-    # for ten minutes, for a measure, and 0 ends it sooner; it ends
-    # itself, so one forgotten can't bring the lines back. Buffers are
+    # for ten minutes, in the count's place, for a measure, and 0 ends it
+    # sooner, locked or not; it ends itself, after a day at the most, so
+    # one forgotten or mistyped can't bring the lines back. Buffers are
     # stamped and frames rendered as before. Its action is IPC's alone,
     # so it adds no setting.
     package = pkgs.niri.overrideAttrs (old: {

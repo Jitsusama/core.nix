@@ -22,7 +22,9 @@ an area, each a module of that `tests` that shares its helpers:
   two, or naming nothing by its key, does, each as a ledger that
   can't be read and never as one that isn't there; a ledger written
   or gone while it and its file were read is read again, four times
-  at most, and nothing is kept of a read that failed so; and a
+  at most, and nothing is kept of a read that failed so, as is one
+  written whole while its lines were read, which is read as the
+  whole that stands with no line of the one before it; and a
   stop's mark that names a file is taken without its parts, and
   said. A file no ledger names is opened by none, and one a ledger
   names stays where that ledger can't be taken away.
@@ -47,7 +49,9 @@ an area, each a module of that `tests` that shares its helpers:
   written into it; an end and a stop take the lines away, the
   stop's mark holding what they held; a change kept soon is
   written as a line; one held back is made again over a line
-  another process added; each whole names itself by a number no
+  another process added; a keep over lines that grew since its
+  hold read them writes the whole and takes them away; each
+  whole names itself by a number no
   whole before it had; and lines after another numbered whole
   are passed over and said by none. `kept_since/` holds the cases
   of a line that doesn't read, which share its helpers.

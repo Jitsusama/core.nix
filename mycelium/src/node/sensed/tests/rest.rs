@@ -86,6 +86,9 @@ fn a_change_rested_as_said_after_now_stands_a_day_from_now_and_no_longer() {
     assert_eq!(why, None, "the file is a tray's, whatever its times say");
     tray.stand(&one(&[TERN]), now);
     let kept = [12, 13, 14].map(|number| format!("{TERN}/{number}"));
+    // A sense is told what rested once a receptor says it again.
+    let again = [12, 13, 14].map(|number| line(number, json!({"draft": "no"})));
+    assert_eq!(found(&tray, &again, now / 1000).same, 3, "as each rested");
     assert_eq!(
         told(&tray, "aaaaaa", "AAAAAA"),
         kept,

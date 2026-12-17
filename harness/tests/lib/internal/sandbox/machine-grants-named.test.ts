@@ -87,15 +87,16 @@ describe("the grants file a session's launcher names", () => {
 		});
 	});
 
-	it("grants nothing where the named file isn't there, never the machine's own, and says so", () => {
+	it("grants nothing and closes the network where the named file isn't there, never the machine's own, and says so", () => {
 		const given = disk({ [MACHINE_GRANTS]: BOTH[MACHINE_GRANTS] });
 
 		expect(machineGrants(PLACE, STRANGER, given)).toEqual({
 			read: [],
 			write: [],
+			network: false,
 		});
 		expect(given.said.join(" ")).toMatch(
-			/strict-stranger-grants\.json: its launcher named it and it isn't there/u,
+			/strict-stranger-grants\.json: its launcher named it and it isn't there.*the network is closed/u,
 		);
 	});
 
@@ -109,14 +110,14 @@ describe("the grants file a session's launcher names", () => {
 		expect(given.said).toEqual([]);
 	});
 
-	it("grants nothing where the name read wrong, and says why", () => {
+	it("grants nothing and closes the network where the name read wrong, and says why", () => {
 		const given = disk(BOTH);
 
 		expect(
 			machineGrants(PLACE, grantsFile({ PI_STRICT_GRANTS: "../x" }), given),
-		).toEqual({ read: [], write: [] });
+		).toEqual({ read: [], write: [], network: false });
 		expect(given.said.join(" ")).toMatch(
-			/PI_STRICT_GRANTS names no grants file/u,
+			/PI_STRICT_GRANTS names no grants file.*the network is closed/u,
 		);
 	});
 });
@@ -145,7 +146,7 @@ describe("a grants file that closes the network", () => {
 		});
 	});
 
-	it("grants nothing where network is neither true nor false", () => {
+	it("grants nothing and closes the network where a named file's network is neither true nor false", () => {
 		const given = disk({
 			[STRANGER]: JSON.stringify({ read: ["/work/src"], network: "no" }),
 		});
@@ -153,7 +154,21 @@ describe("a grants file that closes the network", () => {
 		expect(machineGrants(PLACE, STRANGER, given)).toEqual({
 			read: [],
 			write: [],
+			network: false,
 		});
-		expect(given.said.join(" ")).toMatch(/network must be true or false/u);
+		expect(given.said.join(" ")).toMatch(
+			/network must be true or false.*the network is closed/u,
+		);
+	});
+
+	it("leaves the network as it was where the machine's own file is refused, which no launcher named", () => {
+		const given = disk({
+			[MACHINE_GRANTS]: JSON.stringify({ read: ["/work/src"], network: "no" }),
+		});
+
+		expect(machineGrants(PLACE, MACHINE_GRANTS, given)).toEqual({
+			read: [],
+			write: [],
+		});
 	});
 });
