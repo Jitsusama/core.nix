@@ -1,0 +1,170 @@
+//! What building each kind's records for its watches takes: how often
+//! a kind is asked for, how often it is built anew, and how long the
+//! building took, counted for the one process a node is. On 17
+//! December 2026 a quarter of one node's processor time went to
+//! building records for its watches (1,127 of 4,474 samples), and
+//! nothing it wrote said which kinds' watches woke or how often, so
+//! nobody cutting that cost could count what moved at rest.
+//!
+//! An ask is counted wherever a watch asks for a kind's records; a
+//! build only where the daemon is asked to make them, with the time
+//! from there until they stand ready to share. An ask answered from a
+//! build already made counts no build, so the two figures say how
+//! well the sharing holds. The node's count of itself reads what each
+//! kind rose by each minute ([`crate::itself`]), says it to its log
+//! in one line and keeps it beside its socket; none of it is on the
+//! wire.
+
+use std::collections::BTreeMap;
+use std::sync::{Arc, LazyLock, Mutex};
+use std::time::Duration;
+
+/// What building one kind's records has taken.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct Taken {
+    /// How often its records were asked for.
+    pub asks: u64,
+    /// How often they were built anew for an ask.
+    pub made: u64,
+    /// How long those builds took in all, in nanoseconds.
+    pub nanoseconds: u64,
+}
+
+/// What building each kind's records has taken since it began to
+/// count, by kind.
+#[derive(Debug, Default)]
+pub struct Building(Mutex<BTreeMap<String, Taken>>);
+
+impl Building {
+    /// The one count of this process, which every build made in it
+    /// is counted in and the node's count of itself reads.
+    #[must_use]
+    pub fn of_process() -> Arc<Self> {
+        static OF_PROCESS: LazyLock<Arc<Building>> = LazyLock::new(Arc::default);
+        Arc::clone(&OF_PROCESS)
+    }
+
+    /// Counts one ask for `kind`'s records.
+    pub fn asked(&self, _kind: &str) {
+        todo!("an ask is counted by its kind")
+    }
+
+    /// Counts one build of `kind`'s records, which took `took`.
+    pub fn made(&self, _kind: &str, _took: Duration) {
+        todo!("a build is counted by its kind, with its time")
+    }
+
+    /// What each kind has taken so far.
+    #[must_use]
+    pub fn taken(&self) -> BTreeMap<String, Taken> {
+        todo!("what each kind has taken is read")
+    }
+}
+
+/// What each kind took between two readings, `before` and `now`: a
+/// kind nothing asked for between them is left out.
+#[must_use]
+pub fn rose(
+    _before: &BTreeMap<String, Taken>,
+    _now: &BTreeMap<String, Taken>,
+) -> BTreeMap<String, Taken> {
+    todo!("a kind's rise between two readings is told")
+}
+
+/// The one line that says what a minute's builds took, `rose` being
+/// what each kind rose by in it, or none where nothing was built.
+#[must_use]
+pub fn said(_rose: &BTreeMap<String, Taken>) -> Option<String> {
+    todo!("a minute's builds are said in one line")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// What a kind took: `asks` asks, `made` builds and `milliseconds`.
+    const fn took(asks: u64, made: u64, milliseconds: u64) -> Taken {
+        Taken {
+            asks,
+            made,
+            nanoseconds: milliseconds * 1_000_000,
+        }
+    }
+
+    /// What each of `kinds` took, by its name.
+    fn by_kind<const N: usize>(kinds: [(&str, Taken); N]) -> BTreeMap<String, Taken> {
+        kinds.map(|(kind, taken)| (kind.to_owned(), taken)).into()
+    }
+
+    // The sharing is what the two figures are for: three watches asking
+    // at one change are three asks and one build.
+    #[test]
+    fn an_ask_answered_from_a_build_already_made_counts_no_build() {
+        let building = Building::default();
+        building.asked("session");
+        building.made("session", Duration::from_millis(5));
+        building.asked("session");
+        building.asked("session");
+        building.asked("machine");
+        assert_eq!(
+            building.taken(),
+            by_kind([("machine", took(1, 0, 0)), ("session", took(3, 1, 5))]),
+            "each kind's asks, its builds and their time, apart"
+        );
+    }
+
+    #[test]
+    fn what_a_kind_took_between_two_readings_is_what_it_rose_by() {
+        let before = by_kind([("machine", took(9, 3, 20)), ("session", took(40, 12, 340))]);
+        let now = by_kind([
+            ("cell", took(2, 1, 7)),
+            ("machine", took(9, 3, 20)),
+            ("session", took(45, 13, 400)),
+        ]);
+        assert_eq!(
+            rose(&before, &now),
+            by_kind([("cell", took(2, 1, 7)), ("session", took(5, 1, 60))]),
+            "a kind first asked for since is whole, and one nothing asked for is left out"
+        );
+    }
+
+    #[test]
+    fn a_minute_s_builds_are_said_in_one_line_costliest_first() {
+        let rose = by_kind([
+            ("hypha", took(4, 0, 0)),
+            ("machine", took(9, 3, 20)),
+            ("session", took(40, 12, 340)),
+        ]);
+        assert_eq!(
+            said(&rose).as_deref(),
+            Some(
+                "watches' records built in the last minute: session 12 of 40 asks in 340 ms, \
+                 machine 3 of 9 in 20 ms"
+            ),
+            "by the time each took, and a kind only asked for is not named"
+        );
+    }
+
+    // A node holds some thirty kinds, and its log stays a line a minute.
+    #[test]
+    fn a_line_names_six_kinds_and_counts_the_rest() {
+        let kinds = ["a", "b", "c", "d", "e", "f", "g", "h"];
+        let rose = (kinds.into_iter().zip(1..))
+            .map(|(kind, milliseconds)| (kind.to_owned(), took(2, 1, milliseconds)))
+            .collect();
+        assert_eq!(
+            said(&rose).as_deref(),
+            Some(
+                "watches' records built in the last minute: h 1 of 2 asks in 8 ms, \
+                 g 1 of 2 in 7 ms, f 1 of 2 in 6 ms, e 1 of 2 in 5 ms, d 1 of 2 in 4 ms, \
+                 c 1 of 2 in 3 ms; and 2 more"
+            ),
+        );
+    }
+
+    #[test]
+    fn a_minute_in_which_nothing_was_built_says_no_line() {
+        assert_eq!(said(&by_kind([("session", took(3, 0, 0))])), None);
+        assert_eq!(said(&BTreeMap::new()), None);
+    }
+}

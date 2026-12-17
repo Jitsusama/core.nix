@@ -13,8 +13,9 @@
 //! connection; what is asked is read in `ask`, a record's shape and its
 //! changes are `records`, a record's fields are told apart in its bytes
 //! in `split`, each kind's records built once for its watches is
-//! `built`, a record kept until what it was made of moves is `made`,
-//! and a running watch is `watching`.
+//! `built`, what that building takes is counted in `building`, a
+//! record kept until what it was made of moves is `made`, and a
+//! running watch is `watching`.
 
 use std::collections::{BTreeMap, HashMap};
 use std::sync::Arc;
@@ -25,6 +26,7 @@ use tokio::io::{AsyncBufRead, AsyncWrite, AsyncWriteExt, Lines};
 use tokio::sync::{mpsc, watch};
 
 mod ask;
+pub mod building;
 mod built;
 pub mod fields;
 mod made;

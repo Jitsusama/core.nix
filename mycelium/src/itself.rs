@@ -44,8 +44,10 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 use std::time::Duration;
 
+use crate::daemon::building::{self, Building};
 use crate::facts::{Count, Counted};
 use crate::link::tally::Tally;
 use crate::record::State;
@@ -91,6 +93,9 @@ pub struct Given<S> {
     pub state: PathBuf,
     /// Its kernel's folder of what it says, `/proc` or a stand-in.
     pub procs: PathBuf,
+    /// What building each kind's records for its watches has taken,
+    /// as its process counts it.
+    pub building: Arc<Building>,
 }
 
 /// Counts what the node this runs in takes, now and each
@@ -107,6 +112,7 @@ pub async fn keep<S: Store + Send + 'static>(given: Given<S>) {
             ..Counted::default()
         },
         links: Links::since(began.as_millisecond()),
+        built: BTreeMap::new(),
         round: 0,
         unkept: false,
         past_sizing: false,
@@ -131,6 +137,8 @@ struct Keeper<S> {
     given: Given<S>,
     counted: Counted,
     links: Links,
+    /// What building each kind's records had taken at its last count.
+    built: BTreeMap<String, building::Taken>,
     round: u32,
     /// Whether its last count couldn't be kept, and was said so.
     unkept: bool,
@@ -481,11 +489,13 @@ mod tests {
             record: nowhere.join("work.node.json"),
             state: nowhere.join("state"),
             procs: nowhere,
+            building: Arc::default(),
         };
         let keeper = Keeper {
             given,
             counted: Counted::default(),
             links: Links::since(ago(began)),
+            built: BTreeMap::new(),
             round: 0,
             unkept: false,
             past_sizing: false,
@@ -640,6 +650,50 @@ mod tests {
             counts(&mut keeper, tally(began, 1000, None)),
             (Some(0), None),
             "the same tally, of a link marked as standing a minute ago"
+        );
+    }
+
+    /// What `keeper` keeps of what building took in its last minute,
+    /// as its file beside the socket says it.
+    fn builds_kept(keeper: &Keeper<Memory>) -> Value {
+        serde_json::to_value(&keeper.counted).expect("its counts write")["builds"].take()
+    }
+
+    // What a node's watches cost it is read where the node counts
+    // itself: each minute's count keeps what building each kind's
+    // records rose by in that minute, and the first, made as the node
+    // starts, only reads where the figures stand.
+    #[test]
+    fn what_building_each_kind_s_records_took_in_a_minute_is_kept_by_kind() {
+        let (mut keeper, _linked) = skiff(&Memory::default(), 0);
+        let building = Arc::clone(&keeper.given.building);
+        building.asked("session");
+        building.made("session", Duration::from_millis(3));
+        keeper = keeper.counted();
+        assert_eq!(
+            builds_kept(&keeper),
+            Value::Null,
+            "no minute has passed as it starts"
+        );
+        for _ in 0..3 {
+            building.asked("session");
+        }
+        building.made("session", Duration::from_millis(40));
+        building.asked("machine");
+        keeper = keeper.counted();
+        assert_eq!(
+            builds_kept(&keeper),
+            json!({
+                "machine": {"asks": 1, "made": 0, "milliseconds": 0},
+                "session": {"asks": 3, "made": 1, "milliseconds": 40},
+            }),
+            "what each kind rose by in the minute, and nothing of before it"
+        );
+        keeper = keeper.counted();
+        assert_eq!(
+            builds_kept(&keeper),
+            Value::Null,
+            "a minute in which nothing was asked for keeps none"
         );
     }
 }

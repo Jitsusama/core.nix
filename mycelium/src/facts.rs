@@ -50,7 +50,7 @@ pub use hardware::{Accelerator, Cpu, Power, power};
 pub use keeps_unattended::KeepsUnattended;
 pub use kit::{Kit, kit};
 pub(crate) use known_here::{misshapen, shown};
-pub use own_node::{Bar, Count, Counted, OwnNode};
+pub use own_node::{Bar, Builds, Count, Counted, OwnNode};
 pub use runs_beside::RunsBeside;
 pub use sources::Sources;
 pub use stopped::Stopped;

@@ -152,6 +152,7 @@ mod tests {
     use serde_json::{Map, Value, json};
     use tokio::sync::watch;
 
+    use super::super::building::Building;
     use super::super::{Record, record};
     use super::*;
 
@@ -274,6 +275,69 @@ mod tests {
             ),
             (json!("wrote"), false),
             "and holds the change, owing nothing more"
+        );
+    }
+
+    /// A daemon holding one record of the kind it is named for.
+    struct One(&'static str);
+
+    impl Holds for One {
+        fn kinds(&self) -> BTreeMap<String, Vec<&'static str>> {
+            BTreeMap::from([(self.0.to_owned(), Vec::new())])
+        }
+
+        fn records(&self, kind: &str) -> Option<BTreeMap<String, Record>> {
+            (kind == self.0).then(|| {
+                let one = Record::from(record(kind, "a", 1, json!({})));
+                BTreeMap::from([(format!("{kind}:a"), one)])
+            })
+        }
+
+        fn told(&self, _: &str) -> Option<watch::Receiver<u64>> {
+            None
+        }
+
+        fn health(&self) -> Map<String, Value> {
+            Map::new()
+        }
+    }
+
+    /// How often `kind`'s records were asked for and built in this
+    /// process so far.
+    fn asks_and_builds(kind: &str) -> Option<(u64, u64)> {
+        let taken = Building::of_process().taken();
+        taken.get(kind).map(|taken| (taken.asks, taken.made))
+    }
+
+    // The process keeps one count, so these kinds are no other test's.
+    #[tokio::test(start_paused = true)]
+    async fn each_ask_for_a_kind_is_counted_and_a_build_only_where_one_is_made() {
+        let holds = One("counted-where-built");
+        let built = Built::default();
+        for _ in 0..3 {
+            built
+                .records(&holds, "counted-where-built", 1)
+                .expect("held");
+        }
+        assert_eq!(
+            asks_and_builds("counted-where-built"),
+            Some((3, 1)),
+            "three watches asking at one change share its one build"
+        );
+        tokio::time::advance(BETWEEN_SENDS).await;
+        built
+            .records(&holds, "counted-where-built", 2)
+            .expect("held");
+        assert_eq!(
+            asks_and_builds("counted-where-built"),
+            Some((4, 2)),
+            "and the next change is built once more"
+        );
+        assert!(built.records(&holds, "counted-and-not-held", 1).is_none());
+        assert_eq!(
+            asks_and_builds("counted-and-not-held"),
+            Some((1, 0)),
+            "an ask for a kind it doesn't hold is an ask, and builds nothing"
         );
     }
 }

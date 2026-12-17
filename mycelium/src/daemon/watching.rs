@@ -280,6 +280,7 @@ mod tests {
 
     use serde_json::{Map, json};
 
+    use super::super::building::Building;
     use super::super::{Built, record};
     use super::*;
 
@@ -713,6 +714,48 @@ mod tests {
             holds.builds(),
             2,
             "and catching every watch up to it builds the kind once more, not once each"
+        );
+    }
+
+    /// A daemon holding one record of the kind it is named for, which
+    /// shares no builds among its watches.
+    struct Unshared(&'static str);
+
+    impl Holds for Unshared {
+        fn kinds(&self) -> BTreeMap<String, Vec<&'static str>> {
+            BTreeMap::from([(self.0.to_owned(), Vec::new())])
+        }
+
+        fn records(&self, kind: &str) -> Option<BTreeMap<String, Record>> {
+            (kind == self.0).then(|| {
+                let one = Record::from(record(kind, "a", 1, json!({})));
+                BTreeMap::from([(format!("{kind}:a"), one)])
+            })
+        }
+
+        fn told(&self, _: &str) -> Option<watch::Receiver<u64>> {
+            None
+        }
+
+        fn health(&self) -> Map<String, Value> {
+            Map::new()
+        }
+    }
+
+    // The process keeps one count, so this kind is no other test's.
+    #[tokio::test]
+    async fn a_daemon_that_shares_no_builds_counts_a_build_for_each_ask() {
+        let holds = Arc::new(Unshared("counted-unshared"));
+        for _ in 0..2 {
+            held(&holds, "counted-unshared", 0).await.expect("built");
+        }
+        let taken = Building::of_process().taken();
+        assert_eq!(
+            taken
+                .get("counted-unshared")
+                .map(|taken| (taken.asks, taken.made)),
+            Some((2, 2)),
+            "each watch's ask builds the records for itself"
         );
     }
 }
