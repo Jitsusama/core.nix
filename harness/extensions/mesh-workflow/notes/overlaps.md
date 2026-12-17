@@ -67,7 +67,7 @@ two landings in 31 minutes each voided twenty gates begun before
 them. A session was told of another only while both edited one
 file within ten minutes on one machine's board.
 
-Other cells' branches are read two ways and joined. A session's
+Other cells' branches are read three ways and joined. A session's
 presence names the trees it asked for, by repository and branch,
 but a machine another made is told no other machine's trees, and
 a session working in a tree its hypha cut names none. So each
@@ -76,8 +76,17 @@ changes its sessions proposed, with the branch that holds each
 (`lib/mesh/heads-recorded.ts`), and a hypha's sessions are the
 cells of its open changes in the session's repository. A
 session's own trees are those it asked for and those its hypha's
-record names. A hypha this machine keeps no record of, and a
-branch nobody proposed a change from, are still unseen.
+record names.
+
+A machine another made keeps the record only of a hypha shared
+with it: on one (17 December) those two readings named the
+branch of 10 of the repository's 281 open changes. So the
+repository's host is asked too, once an asking, for the open
+changes that moved last and the branch of each
+(`lib/mesh/heads-proposed.ts`). It names no cell, so a head
+read that way alone is told by its change's number, with how
+its cell is found from it. A branch nobody proposed a change
+from is still unseen, and only GitHub is asked.
 
 The remote holds each pushed branch's head. So a session with
 unmerged commits asks the remote for the heads of those branches,
