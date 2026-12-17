@@ -15,9 +15,12 @@ fn far(address: &str, items: &Value) -> Value {
         "key": format!("session:s-{address}"), "address": address, "here": false,
         "machine": "harbour", "state": "running",
         "presence": {"session": format!("s-{address}"), "quest": "QEST-1-REEF",
-            "toDos": items},
+            "began": BEGAN, "toDos": items},
     })
 }
+
+/// When the process of each session heard here began.
+const BEGAN: &str = "2026-12-13T18:00:00Z";
 
 /// A session on this machine, which the node names laptop.
 fn home() -> Value {

@@ -122,6 +122,9 @@ fn steering(listener: &UnixListener, steers: &Sender<Value>) {
     }
 }
 
+/// When the process of the session on another machine began.
+const BEGAN: &str = "2026-12-17T03:00:00Z";
+
 /// A session on another machine, with QEST-F loaded, whose presence says
 /// `items`, beside one on this machine, which says no machine of its own:
 /// this machine's name is the node's to say, in its watch of machines.
@@ -129,7 +132,7 @@ fn elsewhere(items: &Value) -> Value {
     json!([{
         "key": "session:s-skiff", "kind": "session", "address": "SKIFF1", "here": false,
         "machine": "harbour", "state": "running",
-        "presence": {"session": "s-skiff", "quest": "QEST-F", "toDos": items},
+        "presence": {"session": "s-skiff", "quest": "QEST-F", "began": BEGAN, "toDos": items},
     }, {
         "key": "session:s-home", "kind": "session", "address": "HOME01", "here": true,
         "machine": "", "state": "running", "presence": {"session": "s-home"},
@@ -140,7 +143,8 @@ fn elsewhere(items: &Value) -> Value {
 /// presence said again, with QEST-F loaded, saying `items`.
 fn changed(items: &Value) -> Value {
     json!({"id": 2, "changed": [{"key": "session:s-skiff",
-        "presence": {"session": "s-skiff", "quest": "QEST-F", "toDos": items}}]})
+        "presence": {"session": "s-skiff", "quest": "QEST-F", "began": BEGAN,
+            "toDos": items}}]})
 }
 
 /// An item of QEST-F as a session says one, with `more` said of it.
@@ -447,6 +451,42 @@ fn one_whose_session_is_gone_is_told_still_by_a_daemon_started_after() {
 // the to-do as its own, the same count and the same words, his answer
 // was to what it asks: the done is its to take, and its row never
 // waits on him again.
+// The ordinary end of a session whose to-do is settled: it settles and
+// ends at once, in one writing of its presence, so it is never heard
+// to say its to-dos without it.
+#[test]
+fn one_its_session_settles_as_it_ends_leaves_with_that_one_writing() {
+    let dir = tempfile::tempdir().unwrap().keep();
+    let says = node(&dir.join("node.sock"));
+    let more = json!({"done": "person", "ready": true, "said": 1});
+    says.send(elsewhere(&json!([said("kept", &more)])))
+        .expect("the stand-in node runs");
+    let (daemon, journal) = following_heard(dir, &json!([]));
+    let mut client = daemon.client();
+    let mut held = BTreeMap::new();
+    take(&mut held, &client.ask(&json!({"id": 1, "ask": "watch"})));
+    told(&mut client, &mut held, |held| {
+        held.contains_key("to-do:QEST-F:kept")
+    });
+    let ended = json!({"id": 2, "changed": [{"key": "session:s-skiff", "state": "ended",
+        "presence": {"session": "s-skiff", "quest": "QEST-F", "began": BEGAN,
+            "ended": "2026-12-17T06:00:00Z", "toDosHeld": []}}]});
+    says.send(ended).expect("the stand-in node runs");
+    let lines = heard_until(&journal, "left the list");
+    assert_eq!(
+        lines.last().map(String::as_str),
+        Some(
+            "<6>the to-do kept of QEST-F left the list: the session SKIFF1, which said it, \
+             says which to-dos it still holds, and this is not one of them"
+        ),
+        "its session ended holding it no longer, and the journal is told so: {lines:?}"
+    );
+    told(&mut client, &mut held, |held| {
+        !held.contains_key("to-do:QEST-F:kept")
+    });
+    assert_eq!(held.get("to-do:QEST-F:kept"), None, "and no row stands");
+}
+
 #[test]
 fn his_done_resting_for_a_session_that_ended_goes_to_one_that_says_it_as_its_own() {
     let dir = tempfile::tempdir().unwrap().keep();

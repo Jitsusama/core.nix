@@ -11,7 +11,8 @@ const KEY: &str = "QEST-1-REEF:sign-in";
 
 /// What a session's presence reads as it says `items`, or none.
 fn presence(address: &str, items: Option<&Value>) -> Value {
-    let mut presence = json!({"session": format!("s-{address}"), "quest": "QEST-1-REEF"});
+    let mut presence =
+        json!({"session": format!("s-{address}"), "quest": "QEST-1-REEF", "began": BEGAN});
     if let Some(items) = items {
         presence["toDos"] = items.clone();
     }
@@ -166,6 +167,169 @@ fn one_saying_without_it_and_then_no_more_of_its_session_is_its_taking_back() {
         after(&says(Some(&json!([sign_in()])))),
         (alone(Value::Null), Vec::new()),
         "and said again after, it stays"
+    );
+}
+
+// A session says none in the moment it starts, before it has read what
+// it keeps. Followed by its parking, its end or its silence, that
+// saying read as a taking back, and the row rose anew when the session
+// was heard again: a second rise for one ask (DM2UB0 cc52c84a).
+#[test]
+fn a_sessions_first_saying_after_its_start_takes_nothing_back() {
+    const ANEW: &str = "2026-12-17T05:00:00Z";
+    let session = far("SKIFF1", &json!([sign_in()]));
+    let anew = |items: Option<&Value>| {
+        let mut more = presence("SKIFF1", items);
+        more["presence"]["began"] = json!(ANEW);
+        more["state"] = json!("running");
+        more
+    };
+    let mut parked = anew(None);
+    (parked["state"], parked["presence"]["state"]) = (json!("ended"), json!("parked"));
+    let mut ended = anew(None);
+    ended["presence"]["ended"] = json!("2026-12-17T05:01:00Z");
+
+    let mut said = Said::default();
+    let _ = said.heard(&whole(&session));
+    let _ = said.news();
+    let _ = said.heard(&change(&session, &anew(Some(&json!([])))));
+    let _ = said.heard(&change(&session, &parked));
+    let kept = "the to-do sign-in of QEST-1-REEF is kept on the list: the session SKIFF1, which \
+                said it, is parked, so nothing says whether it still waits";
+    assert_eq!(
+        (states(&said), said.news()),
+        (alone(Value::Null), vec![kept.to_owned()]),
+        "started anew, it says none and parks: the row stands as it stood"
+    );
+    let _ = said.heard(&change(&session, &anew(Some(&json!([sign_in()])))));
+    assert_eq!(
+        (states(&said), said.news()),
+        (alone(Value::Null), vec![AGAIN.to_owned()]),
+        "and said again it is the one row still, nothing listed anew"
+    );
+    let _ = said.heard(&change(&session, &anew(Some(&json!([])))));
+    let _ = said.heard(&change(&session, &parked));
+    assert_eq!(
+        (states(&said), said.news()),
+        (Vec::new(), vec![THEN_QUIET.to_owned()]),
+        "a later saying without it under that start, then its parking, takes it back"
+    );
+
+    let mut said = Said::default();
+    let _ = said.heard(&whole(&session));
+    let _ = said.news();
+    let _ = said.heard(&change(&session, &anew(Some(&json!([])))));
+    let _ = said.heard(&change(&session, &ended));
+    assert_eq!(
+        (states(&said), said.news()),
+        (alone(json!("ended")), vec![ENDED.to_owned()]),
+        "started anew, it says none and ends, naming nothing it holds: the row stands"
+    );
+
+    let mut said = Said::default();
+    let _ = said.heard(&whole(&session));
+    let bare = json!({"presence": {"session": "s-SKIFF1", "quest": "QEST-1-REEF", "toDos": []}});
+    for _ in 0..3 {
+        let _ = said.heard(&change(&session, &bare));
+    }
+    assert_eq!(
+        states(&said),
+        alone(Value::Null),
+        "a presence that says no start of its process is no saying to count"
+    );
+}
+
+const SETTLED: &str = "the to-do sign-in of QEST-1-REEF left the list: the session SKIFF1, which \
+                       said it, says which to-dos it still holds, and this is not one of them";
+
+/// SKIFF1's record as the node holds it, its presence naming `held` as
+/// the to-dos it holds and saying none.
+fn holding(held: &Value) -> Value {
+    let mut session = far("SKIFF1", &json!([]));
+    session["presence"]["toDosHeld"] = held.clone();
+    session
+}
+
+// A session that settles its to-do and ends in one writing of its
+// presence is never heard to say its to-dos without it, and this
+// machine may hear neither: what its presence names as held is a state
+// that outlasts both (DM2UB0 177c87e4, VRRDKC ab3c9408).
+#[test]
+fn where_its_session_names_what_it_holds_one_is_judged_by_that_alone() {
+    let session = far("SKIFF1", &json!([sign_in()]));
+    let after = |then: &Value| {
+        let mut said = Said::default();
+        let _ = said.heard(&whole(&session));
+        let _ = said.news();
+        let _ = said.heard(&whole(then));
+        (states(&said), said.news())
+    };
+    let ended = |held: &Value| {
+        let mut session = holding(held);
+        session["presence"]["ended"] = json!("2026-12-17T04:00:00Z");
+        session
+    };
+    let left = (Vec::new(), vec![SETTLED.to_owned()]);
+    assert_eq!(
+        after(&ended(&json!([]))),
+        left,
+        "ended holding none, heard only whole and after: no row stands"
+    );
+    let stands = (alone(json!("ended")), vec![ENDED.to_owned()]);
+    let many: Vec<String> = (0..65).map(|at| format!("QEST-1-REEF:item-{at}")).collect();
+    let mut unsaid = ended(&json!([]));
+    let _ = unsaid["presence"]
+        .as_object_mut()
+        .map(|presence| presence.remove("toDosHeld"));
+    assert_eq!(
+        [
+            after(&ended(&json!([KEY]))),
+            after(&unsaid),
+            after(&ended(&json!(many))),
+            after(&ended(&json!("none")))
+        ],
+        [stands.clone(), stands.clone(), stands.clone(), stands],
+        "ended holding it, or naming nothing, more than 64 or no list: it is kept"
+    );
+
+    let mut parked = holding(&json!([]));
+    (parked["state"], parked["presence"]["state"]) = (json!("ended"), json!("parked"));
+    let mut elsewhere = holding(&json!(["QEST-2-QUAY:mooring"]));
+    elsewhere["presence"]["quest"] = json!("QEST-2-QUAY");
+    assert_eq!(
+        [
+            after(&holding(&json!([]))),
+            after(&parked),
+            after(&elsewhere)
+        ],
+        [left.clone(), left.clone(), left],
+        "running, parked or extending another hypha, it holds it no longer: it leaves"
+    );
+
+    let mut said = Said::default();
+    let _ = said.heard(&whole(&session));
+    let _ = said.news();
+    let mut keeps = presence("SKIFF1", Some(&json!([])));
+    keeps["presence"]["toDosHeld"] = json!([KEY]);
+    for _ in 0..3 {
+        let _ = said.heard(&change(&session, &keeps));
+    }
+    assert_eq!(
+        (states(&said), said.news()),
+        (alone(Value::Null), Vec::new()),
+        "while it names it as held, no saying of its to-dos without it is counted"
+    );
+
+    let (_folder, path) = book();
+    let mut said = Said::keeping(path.clone());
+    let _ = said.heard(&whole(&session));
+    drop(said);
+    let mut said = Said::keeping(path);
+    let _ = said.heard(&whole(&ended(&json!([]))));
+    assert_eq!(
+        states(&said),
+        Vec::new(),
+        "a daemon started after, over what was kept, lets it go the same"
     );
 }
 
