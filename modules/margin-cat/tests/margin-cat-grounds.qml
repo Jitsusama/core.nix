@@ -182,7 +182,8 @@ QtObject {
         const sat = stood(Mail.posed(Mail.DRAWN.sits, 76, "sat"), null);
         const falls = Grounds.aloft(sat, 400);
         expect("sat side on as its ground goes: its seated fall, where it sat, the pile and "
-            + "the bag as they lay",
+            + "the bag as they lay, so a lying letter falls only with its ground gone, all "
+            + "of the row at one speed",
             [falls.puppy.pose, falls.puppy.x, falls.lie, falls.bag, falls.beat],
             ["puppySettlingFalling", 76, [14, 19], 51, "falls"]);
         const lain = stood(Mail.posed(Mail.DRAWN.lies, 76, "lying"), null);
