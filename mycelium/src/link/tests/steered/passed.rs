@@ -293,3 +293,23 @@ async fn words_for_another_machine_stay_here_whatever_the_other_end_passes_on() 
         );
     }
 }
+
+// A steer for a session of the other end's own machine crosses as
+// it did before a frame could name a machine: its frame says none,
+// so an end from before the word reads the line it always read.
+#[tokio::test]
+async fn a_steer_for_the_other_ends_own_machine_names_no_machine_on_its_frame() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (mut lines, _far_writing, asks) =
+        skiff_asking_tern(dir.path(), realm("tern").hello()).await;
+    let said = said_of(&mut lines, &asks, handed(true, Some("launcher"))).await;
+    let said = said.as_object().expect("a steer's frame is an object");
+    let mut words: Vec<&str> = said.keys().map(String::as_str).collect();
+    words.sort_unstable();
+    assert_eq!(
+        words,
+        ["address", "ask", "checked", "steer", "surface"],
+        "wanted a steer for tern's own session to say the words it said before, and no \
+         machine: {said:?}"
+    );
+}
