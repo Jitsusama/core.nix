@@ -198,6 +198,32 @@ fn following_heard(dir: PathBuf, items: &Value) -> (Daemon, Receiver<String>) {
     (Daemon::served(child, socket, dir), told)
 }
 
+/// A daemon following a stand-in node whose session on another machine
+/// says the one to-do `kept`, for him to do, once a watch of it has
+/// been told that to-do: the node's sender, the daemon, its journal,
+/// the watch and what it holds.
+fn kept_told() -> (
+    Sender<Value>,
+    Daemon,
+    Receiver<String>,
+    daemon_client::Client,
+    BTreeMap<String, Value>,
+) {
+    let dir = tempfile::tempdir().unwrap().keep();
+    let says = node(&dir.join("node.sock"));
+    let more = json!({"done": "person", "ready": true, "said": 1});
+    says.send(elsewhere(&json!([said("kept", &more)])))
+        .expect("the stand-in node runs");
+    let (daemon, journal) = following_heard(dir, &json!([]));
+    let mut client = daemon.client();
+    let mut held = BTreeMap::new();
+    take(&mut held, &client.ask(&json!({"id": 1, "ask": "watch"})));
+    told(&mut client, &mut held, |held| {
+        held.contains_key("to-do:QEST-F:kept")
+    });
+    (says, daemon, journal, client, held)
+}
+
 /// The journal's lines up to the first that holds `words`, that one
 /// the last, or every line heard where none does. The wait only bounds
 /// how long a daemon that never says it is waited on.
@@ -458,18 +484,7 @@ fn one_whose_session_is_gone_is_told_still_by_a_daemon_started_after() {
 // to say its to-dos without it.
 #[test]
 fn one_its_session_settles_as_it_ends_leaves_with_that_one_writing() {
-    let dir = tempfile::tempdir().unwrap().keep();
-    let says = node(&dir.join("node.sock"));
-    let more = json!({"done": "person", "ready": true, "said": 1});
-    says.send(elsewhere(&json!([said("kept", &more)])))
-        .expect("the stand-in node runs");
-    let (daemon, journal) = following_heard(dir, &json!([]));
-    let mut client = daemon.client();
-    let mut held = BTreeMap::new();
-    take(&mut held, &client.ask(&json!({"id": 1, "ask": "watch"})));
-    told(&mut client, &mut held, |held| {
-        held.contains_key("to-do:QEST-F:kept")
-    });
+    let (says, _daemon, journal, mut client, mut held) = kept_told();
     let ended = json!({"id": 2, "changed": [{"key": "session:s-skiff", "state": "ended",
         "presence": {"session": "s-skiff", "quest": "QEST-F", "began": BEGAN,
             "ended": "2026-12-17T06:00:00Z", "toDosHeld": []}}]});
@@ -494,18 +509,7 @@ fn one_its_session_settles_as_it_ends_leaves_with_that_one_writing() {
 // less than it holds.
 #[test]
 fn one_whose_session_is_carried_to_another_machine_stays_through_what_it_names_there() {
-    let dir = tempfile::tempdir().unwrap().keep();
-    let says = node(&dir.join("node.sock"));
-    let more = json!({"done": "person", "ready": true, "said": 1});
-    says.send(elsewhere(&json!([said("kept", &more)])))
-        .expect("the stand-in node runs");
-    let (daemon, journal) = following_heard(dir, &json!([]));
-    let mut client = daemon.client();
-    let mut held = BTreeMap::new();
-    take(&mut held, &client.ask(&json!({"id": 1, "ask": "watch"})));
-    told(&mut client, &mut held, |held| {
-        held.contains_key("to-do:QEST-F:kept")
-    });
+    let (says, _daemon, journal, mut client, mut held) = kept_told();
     let carried = json!({"id": 2, "changed": [{"key": "session:s-skiff", "machine": "quay",
         "presence": {"session": "s-skiff", "quest": "QEST-F", "began": BEGAN,
             "toDosHeld": []}}]});
