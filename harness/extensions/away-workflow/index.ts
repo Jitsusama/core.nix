@@ -130,9 +130,7 @@ import {
 	lastLine,
 	QUIET_MS,
 	shouldWait,
-	TAKEN_BACK_ENTRY,
-	type TakenBack,
-	takeBackOnNothingLeft,
+	takeBackSaid,
 } from "./carry-on.ts";
 import {
 	absenceEnded,
@@ -210,6 +208,7 @@ import {
 	freshSettleFirst,
 	SETTLE_FIRST_ENTRY,
 } from "./settle-first.ts";
+import { leftWhereItEnded, stopJudge, stoppedWhole } from "./stopped-whole.ts";
 import { takeBackAsked, takeBackSubject } from "./take-back.ts";
 import { sayWithTurn, tellOfAway } from "./told.ts";
 import { AWAY_COMMAND_DESCRIPTION, AWAY_TOOL } from "./tool-words.ts";
@@ -280,10 +279,6 @@ export default function awayWorkflow(pi: ExtensionAPI) {
 	});
 	const here = hereWants(wanting);
 	const asks = askJudge(pi, STOPPED_MESSAGE);
-	// What a `Needs you: nothing` line took back, said in the log.
-	const tookBack = (taken: TakenBack | undefined) => {
-		if (taken !== undefined) pi.appendEntry(TAKEN_BACK_ENTRY, taken);
-	};
 	let unlistenKeys: (() => void) | undefined;
 	let quiet: ReturnType<typeof setTimeout> | undefined;
 	let pendingCarry: Job | undefined;
@@ -461,7 +456,7 @@ export default function awayWorkflow(pi: ExtensionAPI) {
 	};
 
 	/** A run settled while away: send it back to work, or let it rest. */
-	const keepGoing = (finished: RunSummary, answers: boolean) => {
+	const keepGoing = (finished: RunSummary, answers: boolean, left = false) => {
 		const since = snapshot().since;
 		if (since === undefined) return;
 		const progress = planProgress();
@@ -476,7 +471,7 @@ export default function awayWorkflow(pi: ExtensionAPI) {
 						restingLine(finished.lastText),
 					)
 				: undefined;
-		const verdict = afterRun(
+		const sent = afterRun(
 			finished,
 			{
 				since,
@@ -487,6 +482,7 @@ export default function awayWorkflow(pi: ExtensionAPI) {
 			},
 			memory,
 		);
+		const verdict = left ? leftWhereItEnded(sent, finished, memory) : sent;
 		if (latest) judgeAbsent(here, latest, verdict, asks);
 		if (wakers?.length === 0) {
 			const unwoken: Unwoken = {
@@ -498,7 +494,7 @@ export default function awayWorkflow(pi: ExtensionAPI) {
 		// A Waiting: line says nothing left needs the person, so a Blocked:
 		// ask before it is taken back however the run goes on: sent back,
 		// resting or past the nudging. Its notice may then come again.
-		tookBack(takeBackOnNothingLeft(finished.lastText, wanting, carrying));
+		takeBackSaid(pi, finished.lastText, wanting, carrying);
 		// The absence's end no longer takes a `Blocked:` back, so a run
 		// that says nothing is left for them does, and its notice with
 		// it. One that ends unmarked is no ending: it is sent back.
@@ -709,6 +705,7 @@ export default function awayWorkflow(pi: ExtensionAPI) {
 			...asks,
 			sendBack: (ask) => weigh && !ran.aborted && settlesFirst(ctx, ask, true),
 		});
+	const stops = stopJudge({ pi, here, wanting, carrying, earlier: askBefore });
 
 	/** A run settled with the person here: wait for them, then carry on. */
 	const waitForAnswer = (ctx: ExtensionContext, finished: RunSummary) => {
@@ -868,20 +865,19 @@ export default function awayWorkflow(pi: ExtensionAPI) {
 		const ran = here.ran(run);
 		run = NOTHING_RUN;
 		const fromOutside = takeStoppedFromOutside();
+		// Stopped once its last reply was whole: judged by it (stopped-whole.ts).
+		const whole = stoppedWhole(event, ran);
 		// A stopped run answers no send-back: the next bare wait starts afresh.
 		if (settledAborted(event) || ran.aborted) {
 			Object.assign(jobWait, freshJobWait());
 			Object.assign(settleFirst, freshSettleFirst());
 		}
 		if (!isAway()) {
-			if (settledAborted(event)) {
-				askBefore(ctx, ran, false);
-				here.passed();
-				return;
-			}
+			if (settledAborted(event)) return stops.here(ctx, ran, whole);
+			// Before a bare wait is sent back, whose answer may be long coming.
+			takeBackSaid(pi, ran.lastText, wanting, carrying);
 			const finished = answerJobWait(ctx, ran);
 			if (!finished) return;
-			tookBack(takeBackOnNothingLeft(finished.lastText, wanting, carrying));
 			// An ask sent back to be settled first is not said to them, and
 			// the run that answers it is judged in its place.
 			if (askBefore(ctx, finished) || settlesFirst(ctx, finished)) return;
@@ -892,7 +888,11 @@ export default function awayWorkflow(pi: ExtensionAPI) {
 		}
 		// Their absence judges this run, which answers any line of theirs:
 		// words from the launcher, since a line typed here ended it.
-		const answers = here.passed(undefined, ran, settledAborted(event));
+		// Left where it ended: a run sent back may be one they stopped.
+		const left = whole && fromOutside;
+		const stopped = settledAborted(event) && !left;
+		const answers = here.passed(undefined, ran, stopped);
+		if (left) return stops.away(() => keepGoing(ran, answers, true));
 		if (settledAborted(event) || ran.aborted) {
 			// A steer stopped it, not the person: they are still away, and
 			// the run stays stopped, as the steer asked.
