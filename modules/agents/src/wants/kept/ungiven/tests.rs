@@ -210,6 +210,36 @@ fn a_yes_kept_for_reach_let_go_with_no_gate_left_stands_as_a_record_of_its_own()
     }
 }
 
+/// A yes kept for reach that the node holds, how it went not heard
+/// yet, may have gone: let go there, its record says so and never
+/// that it reached nobody for sure (DM2UB0 and VV0WMB, 2026-12-17).
+#[test]
+fn a_yes_on_its_way_as_it_is_let_go_stands_as_a_record_that_says_it_may_have_gone() {
+    let gate = asked("approval");
+    let yes = json!({"want": format!("approval@{AT}"), "value": "yes", "unreached": "out"});
+    let other = asks("SKIFF", "2026-12-15T12:30:00.000Z", "bb");
+    let holds = Heard::Holding { parked: true };
+    for said in [vec![], vec![other]] {
+        let mut kept = Kept::default();
+        let _ = served(&mut kept, std::slice::from_ref(&gate), Heard::Held, NOON);
+        assert!(kept.laid("SKIFF", &yes, NOON + 2).0, "his yes wasn't kept");
+        let _ = kept.heard(&[], |_| holds, NOON + 2_000);
+        assert_eq!(
+            kept.to_give(NOON + 2_000).len(),
+            1,
+            "his yes wasn't handed the node for a session that holds"
+        );
+        let _ = kept.heard(&said, |_| Heard::Without, NOON + 3_000);
+        let why = "it was on its way, and nothing says it arrived";
+        assert_eq!(
+            kept.ungiven().records(),
+            [record(&gate, why, NOON + 3_000, ("answerLabel", "Yes"))],
+            "a yes the node held as it was let go stands as a record that says it reached \
+             nobody for sure"
+        );
+    }
+}
+
 /// An answered ask let go as the oldest past the most kept stands as
 /// a record: his answer went with it.
 #[test]
