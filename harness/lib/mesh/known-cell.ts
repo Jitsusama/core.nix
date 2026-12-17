@@ -52,6 +52,8 @@ export interface CellHypha {
 	readonly status?: string;
 	/** The machine its newest session ran on, where its record names one. */
 	readonly machine?: string;
+	/** When that session started, in milliseconds. */
+	readonly ranAt?: number;
 }
 
 /** What stands of an address no presence holds. */
@@ -61,11 +63,16 @@ export interface KnownCell {
 	readonly hypha?: CellHypha;
 	/** The machine whose node names the record, where none is kept here. */
 	readonly keptOn?: string;
-	/** The machine the cell was last on. */
+	/**
+	 * The machine a node's record says its session went from, or else the
+	 * one its hypha's newest session ran on, which may be another cell's.
+	 */
 	readonly machine?: string;
+	/** Whether a node's record of its going names that machine. */
+	readonly went?: boolean;
 	/** How that machine stands; nothing where no node says. */
 	readonly stands?: MachineStands;
-	/** The live cells on its hypha, by the address each is written to. */
+	/** The other cells showing a presence on its hypha, each by its address. */
 	readonly on: readonly string[];
 }
 
@@ -100,14 +107,20 @@ interface Ran {
 	readonly machine: string;
 }
 
-/** The sessions `said` lists that name when they started and a machine. */
+/**
+ * The sessions `said` lists that name when they started and a machine:
+ * `machine`, the name a node knows the machine that kept the list by,
+ * or else the first label of the host a session says it ran on, which
+ * is what a machine with no name of its own goes by.
+ */
 function ranIn(said: unknown, machine?: string): Ran[] {
 	if (!Array.isArray(said)) return [];
 	return said.flatMap((one: unknown) => {
 		if (!isRecord(one) || typeof one.started !== "string") return [];
 		const started = Date.parse(one.started);
+		const ranOn = isRecord(one.process) ? one.process.hostId : undefined;
 		const host =
-			(isRecord(one.process) ? one.process.hostId : undefined) ?? machine;
+			machine ?? (typeof ranOn === "string" ? ranOn.split(".")[0] : undefined);
 		return Number.isNaN(started) || !isMachineName(host)
 			? []
 			: [{ started, machine: host }];
@@ -135,7 +148,8 @@ async function seatsRan(folder: string): Promise<Ran[]> {
 
 /**
  * The hypha under `hyphae` whose tag is `tag`, as its record says it:
- * its newest where more than one day's goes by the tag. Nothing where
+ * its newest by the day in its name where more than one goes by the
+ * tag. Nothing where
  * no folder is named for it; a record that won't read still names the
  * hypha, by its folder.
  */
@@ -146,7 +160,7 @@ export async function hyphaOfTag(
 	const names = await readdir(hyphae).catch(() => []);
 	const id = names
 		.filter((name) => HYPHA_FOLDER.exec(name)?.[1] === tag)
-		.sort()
+		.sort((a, b) => a.slice(5).localeCompare(b.slice(5)))
 		.pop();
 	if (id === undefined) return undefined;
 	const folder = join(hyphae, id);
@@ -162,7 +176,9 @@ export async function hyphaOfTag(
 		id,
 		...(heading ? { title: heading } : {}),
 		status: read.frontMatter.status,
-		...(newest === undefined ? {} : { machine: newest.machine }),
+		...(newest === undefined
+			? {}
+			: { machine: newest.machine, ranAt: newest.started }),
 	};
 }
 
@@ -213,15 +229,23 @@ function whereSaid(known: KnownCell): string {
 			? `no session goes by ${address}: its cell ended.`
 			: `no session goes by ${address}, and no record here names the machine it was on.`;
 	}
-	const was = `${machine}, the machine ${address} was last on,`;
-	if (ended || stands === "ready") {
-		return `${was} tells of no session by that address: its cell ended.`;
+	// A record's newest session may be another cell's on the same hypha,
+	// so only a node's record of the going says the address was there.
+	const went = known.went === true;
+	const was = went
+		? `${machine}, the machine ${address} was last on,`
+		: `${machine}, the machine the newest session on its hypha ran on,`;
+	const none = `tells of no session by ${went ? "that address" : address}`;
+	if (ended || (went && stands === "ready")) {
+		return `${was} ${none}: its cell ended.`;
 	}
 	if (stands === "unreachable" || stands === "stopped") {
 		const how = stands === "stopped" ? "stopped" : "out of reach";
 		return `${was} is ${how}, and no session here goes by ${address}.`;
 	}
-	return `${was} tells of no session by that address here: its cell ended or ${machine} is out of reach.`;
+	return went
+		? `${was} ${none} here: its cell ended, or ${machine} is stopped or out of reach.`
+		: `${was} ${none}: its cell ended, or the machine it was on is stopped or out of reach.`;
 }
 
 /** The way to a live cell that no record names. */
@@ -247,11 +271,11 @@ function waySaid(known: KnownCell): string {
 	const its = `Its hypha ${hypha.id}${title} ${stands}`;
 	const [first] = on;
 	if (first === undefined) {
-		return `${its} with no live cell on it: hypha show with ${hypha.id} reads how it stands, and ${BY_NEED}.`;
+		return `${its} with no other live cell on it: hypha show with ${hypha.id} reads how it stands, and ${BY_NEED}.`;
 	}
 	return on.length === 1
-		? `${its} and ${first} is on it now: send it to ${first}.`
-		: `${its} and ${on.join(", ")} are on it now: send it to one of them.`;
+		? `${its} and ${first} shows a presence on it: send it to ${first}.`
+		: `${its} and ${on.join(", ")} show a presence on it: send it to one of them.`;
 }
 
 /**

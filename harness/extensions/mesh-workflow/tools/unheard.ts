@@ -4,8 +4,9 @@
  * for one no record knows, that nobody in this realm goes by it.
  *
  * Such a send is refused and not written to be held: a cell whose
- * machine is only out of reach keeps its presence here and is written
- * to as any peer is (lib/mesh/liveness.ts), and one that spoke within
+ * machine is only out of reach is written to as any peer is for as
+ * long as its presence is kept here (lib/mesh/liveness.ts), and one
+ * that spoke within
  * the hour is written to and read when it is back (send.ts,
  * knownLately). An address reaches this refusal once neither holds,
  * so nothing says a session will ever read what is written to it, and
@@ -20,12 +21,12 @@
  */
 
 import { isMachineName } from "../../../lib/internal/machine/machine.ts";
+import { ROWS_MOST } from "../../../lib/mesh/chemosense.ts";
 import {
 	hyphaOfTag,
 	type KnownCell,
 	knownCellSaid,
 } from "../../../lib/mesh/known-cell.ts";
-import { wordsOf } from "../../../lib/mesh/need-route.ts";
 import type { Presence } from "../../../lib/mesh/presence.ts";
 import type { Local } from "./local.ts";
 import { NEED_WAIT_MS } from "./recall.ts";
@@ -36,6 +37,9 @@ type Looking = Pick<
 	Local,
 	"peer" | "quests" | "chemosense" | "goneElsewhere" | "machineStands" | "flows"
 >;
+
+/** An address that is a hypha's tag, which alone a hypha's id can end in. */
+const TAG = /^[A-Z0-9]{6}$/;
 
 /** `asked`, or nothing once `withinMs` has passed or it fails. */
 function within<T>(
@@ -54,8 +58,11 @@ function within<T>(
 /**
  * What the records know of `address`, which no presence holds: its
  * hypha's record here, or the one a node names where none is here,
- * and the machine its session was last on, the node's word of where
- * it went before the record's. Nothing where no record knows it. The
+ * and the machine its session was last on: the node's word of where
+ * it went, or the record's newest session's where that started since
+ * or no node says. Nothing where no record knows it. The node is asked
+ * the tag itself and for every row it gives, since a hypha that only
+ * says the tag may be named before the one that goes by it. The
  * node is waited on for what is left of {@link NEED_WAIT_MS} once the
  * folder is read, however many things it is asked.
  */
@@ -69,10 +76,13 @@ async function knownCell(
 		at.quests === undefined ? undefined : await hyphaOfTag(at.quests, address);
 	const left = Math.max(0, until - Date.now());
 	const gone = at.goneElsewhere?.(address);
-	const machine = [gone?.machine, here?.machine].find(isMachineName);
+	const since = gone !== undefined && (here?.ranAt ?? 0) > gone.at;
+	const from = since ? undefined : gone?.machine;
+	const went = isMachineName(from);
+	const machine = went ? from : here?.machine;
 	const [far, stands] = await Promise.all([
-		here === undefined
-			? within(farOf(at, wordsOf(address), 1, left), left)
+		here === undefined && TAG.test(address)
+			? within(farOf(at, [address.toLowerCase()], ROWS_MOST, left), left)
 			: undefined,
 		machine === undefined || at.machineStands === undefined
 			? undefined
@@ -102,7 +112,7 @@ async function knownCell(
 		...(here === undefined && named !== undefined
 			? { keptOn: named.machine }
 			: {}),
-		...(machine === undefined ? {} : { machine }),
+		...(machine === undefined ? {} : { machine, went }),
 		...(stands === undefined ? {} : { stands }),
 		on,
 	};

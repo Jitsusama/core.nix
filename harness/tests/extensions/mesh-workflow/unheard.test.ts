@@ -4,13 +4,14 @@
  * stands, and a node that says nothing in time.
  */
 
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Local } from "../../../extensions/mesh-workflow/tools/local.ts";
 import { unheardText } from "../../../extensions/mesh-workflow/tools/unheard.ts";
 import type { Chemosensed } from "../../../lib/mesh/chemosense.ts";
+import type { Presence } from "../../../lib/mesh/presence.ts";
 
 let hyphae: string;
 
@@ -31,26 +32,66 @@ function looking(over: Partial<Looking> = {}): Looking {
 	return { peer: peer as Local["peer"], quests: hyphae, ...over };
 }
 
-/** A node's answer naming one hypha another machine keeps. */
-const names = (quest: string): Chemosensed => ({
+/** A node's answer naming the hyphae another machine keeps, in order. */
+const names = (...quests: string[]): Chemosensed => ({
 	machines: [
 		{ machine: "kestrel", said: { rows: [], more: 0, quests: 3 } },
 		{
 			machine: "osprey",
 			said: {
-				rows: [
-					{
-						quest,
-						title: "Count the Sends Refused",
-						document: "README.md",
-						passage: "the sends refused",
-					},
-				],
+				rows: quests.map((quest) => ({
+					quest,
+					title: "Count the Sends Refused",
+					document: "README.md",
+					passage: "the sends refused",
+				})),
 				more: 0,
 				quests: 40,
 			},
 		},
 	],
+});
+
+/** A hypha's record on this machine whose one session ran on kestrel. */
+function record(id: string, started: string): void {
+	mkdirSync(join(hyphae, id));
+	writeFileSync(
+		join(hyphae, id, "README.md"),
+		[
+			"---",
+			`id: ${id}`,
+			"kind: quest",
+			"parent: null",
+			"status: active",
+			"priority: active",
+			"rank: 1",
+			"started: 2026-12-17",
+			"updated: 2026-12-17",
+			"sessions:",
+			"  - id: 01a240a3-81ec-77c3-9fe3-870ec8cb498c",
+			`    started: ${started}`,
+			"    status: detached",
+			"    process:",
+			"      hostId: kestrel",
+			"      pid: 2",
+			"      startToken: Thu Dec 17 09:00:00 2026",
+			"---",
+			"# Count the Sends Refused",
+			"",
+		].join("\n"),
+	);
+}
+
+/** A cell's presence on a hypha. */
+const presentOn = (quest: string, address: string): Presence => ({
+	session: `session-${address}`,
+	addresses: [address],
+	groups: [],
+	quest,
+	worksOn: "",
+	owns: [],
+	busy: false,
+	at: "2026-12-17T09:00:00.000Z",
 });
 
 const NOBODY =
@@ -70,9 +111,77 @@ describe("why a send leaves out an address no presence holds", () => {
 
 		expect(asked).toEqual([["zq7k2m"]]);
 		expect(said).toBe(
-			"no session goes by ZQ7K2M, and no record here names the machine it was on. Its hypha QEST-20261217-ZQ7K2M «Count the Sends Refused» is kept on osprey with no live cell on it: hypha show with QEST-20261217-ZQ7K2M reads how it stands, and mesh_send to need, with about saying what the send is about, finds the live cell that works on it.",
+			"no session goes by ZQ7K2M, and no record here names the machine it was on. Its hypha QEST-20261217-ZQ7K2M «Count the Sends Refused» is kept on osprey with no other live cell on it: hypha show with QEST-20261217-ZQ7K2M reads how it stands, and mesh_send to need, with about saying what the send is about, finds the live cell that works on it.",
 		);
 	});
+
+	// A hypha that only says the tag may be the first the node names.
+	it("finds the hypha that goes by the tag under another the node names first", async () => {
+		const said = names("QEST-20261101-XP2B6K", "QEST-20261217-ZQ7K2M");
+		const most: number[] = [];
+		const at = looking({
+			chemosense: async (_words, rows) => {
+				most.push(rows);
+				return said;
+			},
+		});
+
+		expect(await unheardText(at, ["@ZQ7K2M"], [])).toContain(
+			"Its hypha QEST-20261217-ZQ7K2M «Count the Sends Refused» is kept on osprey",
+		);
+		expect(most).toEqual([5]);
+	});
+
+	// A hypha's id ends in a tag, so no node is asked of a longer address.
+	it("asks no node of an address that is no hypha's tag", async () => {
+		const chemosense = vi.fn(async () => names("QEST-20261217-ZQ7K2M"));
+
+		await unheardText(looking({ chemosense }), ["@01A240A3"], []);
+
+		expect(chemosense).not.toHaveBeenCalled();
+	});
+
+	it("names no cell of the sender's own as one to send to", async () => {
+		const id = "QEST-20261217-ZQ7K2M";
+		const at = looking({ chemosense: async () => names(id) });
+
+		const said = await unheardText(
+			at,
+			["@ZQ7K2M"],
+			[presentOn(id, "7M6JKG"), presentOn(id, "XP2B6K")],
+		);
+
+		expect(said).toContain(
+			"is kept on osprey and XP2B6K shows a presence on it: send it to XP2B6K.",
+		);
+	});
+
+	// A cell taken up on another machine since the node's record of its
+	// going was last on that one, as far as any record says.
+	it.each([
+		[
+			"2026-12-17T08:00:00.000Z",
+			"osprey, the machine ZQ7K2M was last on, is stopped,",
+		],
+		[
+			"2026-12-17T10:00:00.000Z",
+			"kestrel, the machine the newest session on its hypha ran on, is stopped,",
+		],
+	])(
+		"says the machine of whichever is newer, the node's record of its going or its hypha's newest session: %s",
+		async (started, says) => {
+			record("QEST-20261217-ZQ7K2M", started);
+			const at = looking({
+				goneElsewhere: () => ({
+					machine: "osprey",
+					at: Date.parse("2026-12-17T09:00:00.000Z"),
+				}),
+				machineStands: async () => "stopped",
+			});
+
+			expect(await unheardText(at, ["@ZQ7K2M"], [])).toContain(says);
+		},
+	);
 
 	it("takes no hypha the node names that is another tag's", async () => {
 		const at = looking({
@@ -139,6 +248,26 @@ describe("why a send leaves out an address no presence holds", () => {
 		expect(done).toBe(NOBODY);
 	});
 
+	it("waits no longer on a node that never says how the machine stands", async () => {
+		vi.useFakeTimers();
+		const at = looking({
+			quests: undefined,
+			goneElsewhere: () => ({ machine: "osprey", at: 1 }),
+			machineStands: () => new Promise<undefined>(() => {}),
+		});
+
+		const said = unheardText(at, ["@ZQ7K2M"], []);
+		let done: string | undefined;
+		void said.then((text) => {
+			done = text;
+		});
+		await vi.advanceTimersByTimeAsync(2_900);
+		expect(done).toBeUndefined();
+		await vi.advanceTimersByTimeAsync(200);
+
+		expect(done).toContain("osprey, the machine ZQ7K2M was last on, tells");
+	});
+
 	it("says what stands though the node fails", async () => {
 		const at = looking({
 			goneElsewhere: () => ({ machine: "osprey", at: 1 }),
@@ -147,7 +276,7 @@ describe("why a send leaves out an address no presence holds", () => {
 		});
 
 		expect(await unheardText(at, ["@ZQ7K2M"], [])).toContain(
-			"osprey, the machine ZQ7K2M was last on, tells of no session by that address here: its cell ended or osprey is out of reach.",
+			"osprey, the machine ZQ7K2M was last on, tells of no session by that address here: its cell ended, or osprey is stopped or out of reach.",
 		);
 	});
 });

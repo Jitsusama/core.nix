@@ -396,7 +396,7 @@ describe("sending", () => {
 
 		// Refused as before, in what the node's record of its going says.
 		expect(answer).toContain(
-			"Not sent: room-a, the machine ZQ7K2M was last on, tells of no session by that address here: its cell ended or room-a is out of reach.",
+			"the machine ZQ7K2M was last on, tells of no session by that address here: its cell ended, or",
 		);
 	});
 
@@ -479,7 +479,7 @@ describe("sending", () => {
 
 	it.each([
 		[119_999, "It is written to ZQ7K2M, which shows no presence"],
-		[120_000, "Not sent: room-a, the machine ZQ7K2M was last on, tells of no"],
+		[120_000, "the machine ZQ7K2M was last on, tells of no session"],
 	])(
 		"holds a going the node kept to two minutes: %i ms",
 		async (kept, says) => {
@@ -599,7 +599,7 @@ describe("sending", () => {
 
 		// Its record knows it, so it is said as it stands and not as nobody's.
 		expect(above).toContain(
-			"Not sent: no session goes by 5GV2AH, and no record here names the machine it was on. Its hypha QEST-20261021-5GV2AH «QEST-20261021-5GV2AH» is growing with no live cell on it:",
+			"Not sent: no session goes by 5GV2AH, and no record here names the machine it was on. Its hypha QEST-20261021-5GV2AH «QEST-20261021-5GV2AH» is growing with no other live cell on it:",
 		);
 	});
 

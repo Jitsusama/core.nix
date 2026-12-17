@@ -84,7 +84,19 @@ describe("the hypha a tag names", () => {
 			title: "Count the Sends Refused",
 			status: "active",
 			machine: "kestrel",
+			ranAt: Date.parse("2026-12-17T09:00:00.000Z"),
 		});
+	});
+
+	// A node names a machine with no name of its own by its host's first
+	// label, and how a machine stands is asked by the node's name.
+	it("names the machine by the first label of the host its session ran on", async () => {
+		readme(
+			"QEST-20261217-ZQ7K2M",
+			ran("2026-12-17T09:00:00.000Z", "kestrel.lan"),
+		);
+
+		expect((await hyphaOfTag(hyphae, "ZQ7K2M"))?.machine).toBe("kestrel");
 	});
 
 	it("reads the sessions a machine keeps beside the README, by that machine", async () => {
@@ -94,7 +106,13 @@ describe("the hypha a tag names", () => {
 		writeFileSync(
 			join(attachments, "sessions-from-skiff.json"),
 			JSON.stringify({
-				sessions: [{ id: "s", started: "2026-12-17T10:00:00.000Z" }],
+				sessions: [
+					{
+						id: "s",
+						started: "2026-12-17T10:00:00.000Z",
+						process: { hostId: "skiff.lan" },
+					},
+				],
 				gone: [],
 			}),
 		);
@@ -119,6 +137,15 @@ describe("the hypha a tag names", () => {
 
 		expect((await hyphaOfTag(hyphae, "ZQ7K2M"))?.id).toBe(
 			"QEST-20261217-ZQ7K2M",
+		);
+	});
+
+	it("is the newest by its day, whichever word its folder's name opens with", async () => {
+		mkdirSync(join(hyphae, "HYPH-20270105-ZQ7K2M"));
+		readme("QEST-20261217-ZQ7K2M");
+
+		expect((await hyphaOfTag(hyphae, "ZQ7K2M"))?.id).toBe(
+			"HYPH-20270105-ZQ7K2M",
 		);
 	});
 
@@ -194,11 +221,12 @@ describe("what a sender is told of a known cell", () => {
 		address: "ZQ7K2M",
 		hypha,
 		machine: "kestrel",
+		went: true,
 		on: [],
 		...over,
 	});
 	const WAY =
-		"Its hypha QEST-20261217-ZQ7K2M «Count the Sends Refused» is growing with no live cell on it: hypha show with QEST-20261217-ZQ7K2M reads how it stands, and mesh_send to need, with about saying what the send is about, finds the live cell that works on it.";
+		"Its hypha QEST-20261217-ZQ7K2M «Count the Sends Refused» is growing with no other live cell on it: hypha show with QEST-20261217-ZQ7K2M reads how it stands, and mesh_send to need, with about saying what the send is about, finds the live cell that works on it.";
 
 	it("says a machine out of reach", () => {
 		expect(knownCellSaid(known({ stands: "unreachable" }))).toBe(
@@ -233,16 +261,32 @@ describe("what a sender is told of a known cell", () => {
 
 	it("says either where no node says how its machine stands", () => {
 		expect(knownCellSaid(known())).toBe(
-			`kestrel, the machine ZQ7K2M was last on, tells of no session by that address here: its cell ended or kestrel is out of reach. ${WAY}`,
+			`kestrel, the machine ZQ7K2M was last on, tells of no session by that address here: its cell ended, or kestrel is stopped or out of reach. ${WAY}`,
 		);
 	});
 
-	it("ends on the live cells on its hypha", () => {
+	// A record's newest session may be another cell's on the same hypha:
+	// its machine is said as that, and its standing ready ends no cell.
+	it("says a machine its record names as the one its hypha's newest session ran on", () => {
+		const was = "kestrel, the machine the newest session on its hypha ran on,";
+
+		expect(knownCellSaid(known({ went: false, stands: "ready" }))).toBe(
+			`${was} tells of no session by ZQ7K2M: its cell ended, or the machine it was on is stopped or out of reach. ${WAY}`,
+		);
+		expect(knownCellSaid(known({ went: false }))).toBe(
+			`${was} tells of no session by ZQ7K2M: its cell ended, or the machine it was on is stopped or out of reach. ${WAY}`,
+		);
+		expect(knownCellSaid(known({ went: false, stands: "stopped" }))).toBe(
+			`${was} is stopped, and no session here goes by ZQ7K2M. ${WAY}`,
+		);
+	});
+
+	it("ends on the other cells showing a presence on its hypha", () => {
 		expect(knownCellSaid(known({ on: ["XP2B6K"] }))).toContain(
-			"is growing and XP2B6K is on it now: send it to XP2B6K.",
+			"is growing and XP2B6K shows a presence on it: send it to XP2B6K.",
 		);
 		expect(knownCellSaid(known({ on: ["XP2B6K", "P9R1KI"] }))).toContain(
-			"is growing and XP2B6K, P9R1KI are on it now: send it to one of them.",
+			"is growing and XP2B6K, P9R1KI show a presence on it: send it to one of them.",
 		);
 	});
 
@@ -255,7 +299,7 @@ describe("what a sender is told of a known cell", () => {
 				on: [],
 			}),
 		).toBe(
-			"no session goes by ZQ7K2M, and no record here names the machine it was on. Its hypha QEST-20261217-ZQ7K2M «Count the Sends Refused» is kept on osprey with no live cell on it: hypha show with QEST-20261217-ZQ7K2M reads how it stands, and mesh_send to need, with about saying what the send is about, finds the live cell that works on it.",
+			"no session goes by ZQ7K2M, and no record here names the machine it was on. Its hypha QEST-20261217-ZQ7K2M «Count the Sends Refused» is kept on osprey with no other live cell on it: hypha show with QEST-20261217-ZQ7K2M reads how it stands, and mesh_send to need, with about saying what the send is about, finds the live cell that works on it.",
 		);
 	});
 

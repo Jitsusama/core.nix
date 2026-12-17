@@ -83,7 +83,7 @@ describe("a send to an address no presence holds that a hypha's record knows", (
 		expect(answer).not.toContain("mistyped");
 		expect(answer).not.toContain("no session in this realm goes by");
 		expect(answer).toContain(
-			"Not sent: kestrel, the machine ZQ7K2M was last on, tells of no session by that address here: its cell ended or kestrel is out of reach. Its hypha QEST-20261217-ZQ7K2M «Count the Sends Refused» is growing with no live cell on it: hypha show with QEST-20261217-ZQ7K2M reads how it stands, and mesh_send to need, with about saying what the send is about, finds the live cell that works on it.",
+			"Not sent: kestrel, the machine the newest session on its hypha ran on, tells of no session by ZQ7K2M: its cell ended, or the machine it was on is stopped or out of reach. Its hypha QEST-20261217-ZQ7K2M «Count the Sends Refused» is growing with no other live cell on it: hypha show with QEST-20261217-ZQ7K2M reads how it stands, and mesh_send to need, with about saying what the send is about, finds the live cell that works on it.",
 		);
 		expect(written()).toEqual([]);
 	});
@@ -96,7 +96,7 @@ describe("a send to an address no presence holds that a hypha's record knows", (
 		const answer = await send(tools, "zq7k2m", "fyi", "the line");
 
 		expect(answer).toContain(
-			"Its hypha QEST-20261217-ZQ7K2M «Count the Sends Refused» is growing and XP2B6K is on it now: send it to XP2B6K.",
+			"Its hypha QEST-20261217-ZQ7K2M «Count the Sends Refused» is growing and XP2B6K shows a presence on it: send it to XP2B6K.",
 		);
 		expect(answer).not.toContain("mistyped");
 	});
@@ -108,7 +108,7 @@ describe("a send to an address no presence holds that a hypha's record knows", (
 		const answer = await send(tools, "zq7k2m", "fyi", "the line");
 
 		expect(answer).toContain(
-			"Not sent: kestrel, the machine ZQ7K2M was last on, tells of no session by that address: its cell ended. Its hypha QEST-20261217-ZQ7K2M «Count the Sends Refused» is autolysed with no live cell on it:",
+			"Not sent: kestrel, the machine the newest session on its hypha ran on, tells of no session by ZQ7K2M: its cell ended. Its hypha QEST-20261217-ZQ7K2M «Count the Sends Refused» is autolysed with no other live cell on it:",
 		);
 	});
 
@@ -144,7 +144,7 @@ describe("a send to an address no presence holds that a hypha's record knows", (
 
 		expect(answer).toContain("Sent as");
 		expect(answer).toContain(
-			"Not written to @ZQ7K2M: kestrel, the machine ZQ7K2M was last on,",
+			"Not written to @ZQ7K2M: kestrel, the machine the newest session on its hypha ran on,",
 		);
 		expect(answer).not.toContain("mistyped");
 	});
@@ -169,7 +169,7 @@ describe("a send to an address the node let go that no hypha's record knows", ()
 		const answer = await send(tools, "zq7k2m", "fyi", "the line");
 
 		expect(answer).toContain(
-			"Not sent: osprey, the machine ZQ7K2M was last on, tells of no session by that address here: its cell ended or osprey is out of reach. No hypha's record here is its own: mesh_send to need, with about saying what the send is about, finds the live cell that works on it.",
+			"Not sent: osprey, the machine ZQ7K2M was last on, tells of no session by that address here: its cell ended, or osprey is stopped or out of reach. No hypha's record here is its own: mesh_send to need, with about saying what the send is about, finds the live cell that works on it.",
 		);
 		expect(answer).not.toContain("mistyped");
 	});
@@ -185,7 +185,9 @@ describe("a send to an address no record knows", () => {
 		expect(answer).toContain(
 			"no session in this realm goes by 16V6F4, there or ended. Realms are kept apart, so a session in another realm can't be reached from here, and a mistyped address reaches nobody. mesh_groups lists who is here; tell the person in your reply what it was for if it is meant for another realm.",
 		);
-		expect(answer).toContain("kestrel, the machine ZQ7K2M was last on,");
+		expect(answer).toContain(
+			"kestrel, the machine the newest session on its hypha ran on,",
+		);
 		expect(answer).not.toContain("goes by ZQ7K2M, there or ended");
 	});
 });
