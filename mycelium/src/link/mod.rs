@@ -1469,6 +1469,7 @@ async fn run_paced<S: Store>(
         marks: Arc::new(tokio::sync::Semaphore::new(MARKS_AT_ONCE)),
         marks_in_hand: Arc::new(tokio::sync::Semaphore::new(MARKS_IN_HAND)),
         away: node_away::Away::new(took),
+        going: presence::told::going::Going::default(),
         start_until: None,
         starts_read: reader.1.clone(),
         stood: stood::Turns::default(),
@@ -3090,6 +3091,8 @@ struct End<S: Store> {
     /// What holds a start the other end asks while this machine's
     /// node is away, until it is back ([`node_away::Away`]).
     away: node_away::Away,
+    /// What it keeps of its node's sessions, for that node's going.
+    going: presence::told::going::Going,
     /// When the asker of the start this end is answering stops
     /// waiting, as that start's frame said ([`Self::hear_start`]);
     /// none where it said no wait. Read as the start's handing is
@@ -3667,6 +3670,7 @@ impl<S: Store> End<S> {
         }
         self.told_first = left.into_iter().collect();
         let living = Some(living);
+        self.say_gone_first(writing).await?;
         send(writing, &Frame::Have { messages, living }).await?;
         self.send_machine(writing).await?;
         // What the end that made this machine told over an earlier link
@@ -5375,6 +5379,7 @@ impl<S: Store> End<S> {
         }
         self.say_twice().await;
         self.end_held();
+        self.say_going(writing).await?;
         self.follow_again(writing).await?;
         self.take_waiting(writing).await?;
         self.share(&Doing::Looking, Exchange::look, writing).await?;
@@ -6489,15 +6494,7 @@ impl<S: Store> End<S> {
             self.send_last_held(&ended, interest.as_ref(), writing)
                 .await?;
         }
-        for session in ended {
-            if self.sent.remove(&session).is_some() {
-                self.chosen.forget();
-            }
-            self.pacing.ended(&session);
-            self.cuts.ended(&session);
-            self.light.remove(&session);
-            send(writing, &Frame::Ended { session }).await?;
-        }
+        self.say_ended(ended, &reading, writing).await?;
         self.ask_starters(&living);
         let now = tokio::time::Instant::now();
         let (pass, mut due) = self.judging(interest.as_ref(), &carried, now);
@@ -8019,6 +8016,7 @@ mod tests {
     mod marks_ahead;
     mod nobody_attends;
     mod node_away;
+    mod node_goes;
     mod nodes_own;
     mod other_words;
     mod parks_ended;
