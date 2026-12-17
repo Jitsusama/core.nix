@@ -254,6 +254,7 @@ mod unattended;
 mod unbegun;
 mod uncounted;
 mod unfenced_asking;
+mod waited;
 mod waiting_here;
 mod watched;
 mod watches;
@@ -7389,6 +7390,7 @@ impl<S: Store + Clone + Send + Sync + 'static> daemon::Holds for Shared<S> {
             forage::KIND => Some(self.forage_records()),
             murmur::KIND => Some(self.murmur_records()),
             tie::KIND => return Some(self.tie_records()),
+            tie::spans::KIND => return Some(self.talked_records()),
             ended::KIND => Some(self.ended_records()),
             ended::every::KIND => Some(self.end_records()),
             ended::gone::KIND => Some(self.let_gone.records(&self.lock().state.sessions())),
@@ -7481,6 +7483,10 @@ impl<S: Store + Clone + Send + Sync + 'static> daemon::Holds for Shared<S> {
             starts::KIND => Some(self.starts.told()),
             _ => self.served.told(kind),
         }
+    }
+
+    fn unwatched(&self, kind: &str) -> Option<String> {
+        (kind == tie::spans::KIND).then(|| tie::spans::unwatched(&self.machine))
     }
 
     fn built(&self) -> Option<&daemon::Built> {
@@ -10437,49 +10443,6 @@ impl<S: Store> Shared<S> {
         // at the minute's look.
         self.keep_sessions_lines(&held);
         held
-    }
-
-    /// The questions waiting and holds standing on the mesh as the daemon
-    /// interface holds them, a peer going by each address its sessions'
-    /// presences give it.
-    fn unanswered_records(&self) -> BTreeMap<String, serde_json::Value> {
-        let now = jiff::Timestamp::now().as_millisecond();
-        let inner = self.lock();
-        let mut aliases: HashMap<String, Vec<String>> = HashMap::new();
-        for session in inner.state.each_session() {
-            let mut addresses: Vec<String> = session.presence["addresses"]
-                .as_array()
-                .into_iter()
-                .flatten()
-                .filter_map(serde_json::Value::as_str)
-                .map(str::to_ascii_uppercase)
-                .collect();
-            addresses.push(session.address.to_ascii_uppercase());
-            for address in &addresses {
-                aliases
-                    .entry(address.clone())
-                    .or_default()
-                    .extend(addresses.iter().cloned());
-            }
-        }
-        let open = inner.state.unanswered(
-            |address| {
-                aliases
-                    .get(&address.to_ascii_uppercase())
-                    .cloned()
-                    .unwrap_or_default()
-            },
-            now,
-        );
-        drop(inner);
-        open.iter()
-            .map(|open| {
-                let (id, fields) = open.fields();
-                let heard = millis_at(&open.message.at);
-                let record = daemon::record(unanswered::KIND, &id, heard, fields);
-                (daemon::key(unanswered::KIND, &id), record)
-            })
-            .collect()
     }
 
     /// The carries this node ordered over the last day, as the daemon
