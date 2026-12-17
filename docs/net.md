@@ -1095,6 +1095,16 @@ only that the tree stood 51 over. Main's count is read from the log of
 main's own build of the check, which nix keeps or says again by building
 it once more, and where it says neither the refusal ends as it did
 (`tools/merge-net/src/ready/merged/held.rs`).
+Where this machine never built the check at that main, it is built
+there alone for the first time, fifteen minutes at most, which is said
+before it: a refused head's main is built first, but as one build of
+every check, which nix ends at the first that fails.
+The check says nothing of a count that stands exactly at its figure,
+so a count main's log doesn't name is read as standing at the figure
+main's tree holds it at, and a head refused over such a main is told
+its whole rise and that main has no room.
+Where main's tree holds that count at another figure, or at none, the
+head moved the figure or brought the count, and is told no rise.
 
 That room is main's as `ready` reads it while it weighs the head, the
 main its yes names, and no other.
@@ -1110,9 +1120,12 @@ A head that adds nothing to a count main is over, or lowers it, merges
 with main's red named, as any head does that fails only what main
 fails.
 
-Main may still come to count over a figure: by two heads weighed on
-one main whose rises each fitted its room, or by a merge `ready` never
-weighed.
+Main may still come to count over a figure, three ways: by two heads
+weighed on one main whose rises each fitted its room; by a head whose
+yes stood past a move of main that left the head alone, and so was
+never weighed at the main it landed on, where that move took the room
+(`tools/merge-net/src/ready/weighed/apart.rs`); or by a merge `ready`
+never weighed.
 Main's own check of held counts then fails from the merge that crossed
 the figure, until a fold or the figure's keeper brings main back under.
 
