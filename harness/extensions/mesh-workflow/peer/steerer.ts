@@ -71,7 +71,6 @@ import {
 	steerDelivery,
 	steerText,
 	takenAtNextLook,
-	UNNAMED_ENTRY,
 	type WroteEarlier,
 } from "../steer.ts";
 import {
@@ -85,6 +84,7 @@ import {
 } from "../wait.ts";
 import { takeAgain } from "./again.ts";
 import type { MeshState } from "./mesh.ts";
+import { counts, countUnnamed } from "./steer-counts.ts";
 import { steerVouches } from "./steer-vouched.ts";
 import { noteToSession } from "./waits.ts";
 
@@ -263,18 +263,6 @@ export function createSteerer(m: MeshState) {
 	};
 
 	/**
-	 * Write a `type` entry to the session's log, to be counted. A log
-	 * that can't be written to costs a count, and nothing it counts.
-	 */
-	const counts = (type: string, data: Record<string, unknown>) => {
-		try {
-			m.pi.appendEntry(type, data);
-		} catch {
-			// The words or the refusal it counts went their way already.
-		}
-	};
-
-	/**
 	 * Whether the answer being given went on as the person's line: said
 	 * as their talk then, and taken by no look, whatever its want says.
 	 */
@@ -303,7 +291,7 @@ export function createSteerer(m: MeshState) {
 			const { want, raised } = one;
 			const asking = held?.handedOn() ?? to?.asking;
 			if (to !== undefined)
-				counts(EARLIER_ENTRY, { ...to, asking, want, raised });
+				counts(m.pi, EARLIER_ENTRY, { ...to, asking, want, raised });
 		};
 		// Words to an asking that gave way to another, or to none, answer
 		// nothing the session asks now: they lift no pause of the
@@ -367,15 +355,8 @@ export function createSteerer(m: MeshState) {
 		const taken = answerTaken(one, (onHisList) => {
 			why = onHisList;
 		});
-		// Counted where it named no asking and no ask took it: a pick of
-		// theirs that is not taken leaves them a row that looks unanswered.
-		if (why === ANSWER_UNNAMED_WHY) {
-			const picked = one.given !== undefined && "value" in one.given;
-			counts(UNNAMED_ENTRY, {
-				want: one.want,
-				gave: picked ? "pick" : "words",
-			});
-		}
+		// Counted where it named no asking and no ask took it.
+		if (why === ANSWER_UNNAMED_WHY) countUnnamed(m.pi, one);
 		// Under its talk, when the node gave it one, so the person's list
 		// tells an answer taken from one lost (WCJQSG's b49dc87a).
 		if (one.id) {
