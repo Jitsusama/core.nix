@@ -6,8 +6,11 @@
 # - It offers the 96-core room and nothing else.
 # - A make of a c3 shape, which its table still prices, is refused in
 #   words naming the one type, and asks the cloud for nothing.
+# - Started in LOCALE, the one a machine gives its units, it still
+#   holds a word to plain letters: a reason with an accented one is
+#   refused, as it is in C, where every other case here runs it.
 #
-#   bash a-provider-makes-one-machine-type.sh PROVIDER
+#   bash a-provider-makes-one-machine-type.sh PROVIDER LOCALE
 set -euo pipefail
 
 provider=$1
@@ -39,4 +42,20 @@ if grep -q $'^compute\tinstances\tcreate\t' "${ASKED}"; then
   fail "a refused c3 make asked the cloud to create one"
 fi
 
-echo "a-provider-makes-one-machine-type: it offers and makes n2-standard-96 alone"
+# The locale is in force when an accented letter is one letter, not C's
+# two bytes, and it tries the provider's own order only while its [a-z]
+# takes that letter in, as glibc's en_US.UTF-8 does.
+locale=${2:?the locale a machine gives its units}
+(
+  LC_ALL=${locale}
+  accented=ä
+  ((${#accented} == 1)) && [[ ${accented} =~ ^[a-z]$ ]]
+) || fail "${locale} isn't in force, or its [a-z] no longer takes in ä, so nothing here tries the provider's own order"
+if said=$(LC_ALL=${locale} MYCELIUM_ASKER=One-Type "${provider}" \
+  make n2-standard-96-room --lasting 600 --no-seats gäte 2>&1); then
+  fail "started in ${locale} it made a machine for a reason that isn't plain letters: ${said}"
+fi
+[[ "${said}" == *"--no-seats takes one word of why, of small letters, digits and dashes, once"* ]] ||
+  fail "started in ${locale} it didn't refuse a reason with an accented letter in those words: ${said}"
+
+echo "a-provider-makes-one-machine-type: it offers and makes n2-standard-96 alone, and holds a word to plain letters in ${locale}"

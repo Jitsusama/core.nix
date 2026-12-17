@@ -69,16 +69,57 @@ let
       ${lib.getExe (provider script)} 40 ${lib.getExe (providerReading true script)} 44
   '';
   # The check's commands for a provider making one machine type,
-  # n2-standard-96, given its script.
+  # n2-standard-96, given its script, and the locale a machine gives
+  # its units, which the provider is started in once there.
   oneType = script: ''
-    ${lib.getExe pkgs.bash} ${./a-provider-makes-one-machine-type.sh} \
-      ${lib.getExe (
-        providerOn false {
-          machineType = "n2-standard-96";
-          offered = [ "n2-standard-96-room" ];
-        } script
-      )}
+    LOCALE_ARCHIVE=${given.config.i18n.glibcLocales}/lib/locale/locale-archive \
+      ${lib.getExe pkgs.bash} ${./a-provider-makes-one-machine-type.sh} \
+      ${
+        lib.getExe (
+          providerOn false {
+            machineType = "n2-standard-96";
+            offered = [ "n2-standard-96-room" ];
+          } script
+        )
+      } ${given.config.i18n.defaultLocale}
   '';
+  # Settings the program refuses on every word it is asked, or offers
+  # nothing for, or a made machine refuses at its boot, each of which
+  # package.nix is to refuse as it's evaluated; and the first of them
+  # it takes, if any.
+  metOnAMachine = [
+    { offered = [ ]; }
+    { offered = [ "c3-standard-4-spott" ]; }
+    {
+      machineType = "n2-standard";
+      offered = [ "n2-standard-96-room" ];
+    }
+    { project = ""; }
+    { project = "a lab"; }
+    { actsAs = ""; }
+    { roomAccount = ""; }
+    { subnet = ""; }
+    { networkTag = ""; }
+    { image = ""; }
+    { labels = ""; }
+    { labels = "owner"; }
+    { imageFloor = 0; }
+    { imageFloor = 1000000; }
+    { placesAtMost = 10000; }
+    { sessionsAtMost = 1000; }
+    { realm = null; }
+    { realm = "-work"; }
+    { realm = "work,room-wake=off"; }
+    { zones = [ ]; }
+    { zones = [ "europe-west4-a" ]; }
+    { zones = [ "us-central1-a --quiet" ]; }
+    { feeders = [ "two words" ]; }
+    { gcloudPath = ""; }
+    { gcloudPath = "bin"; }
+    { gcloudPath = "/bin/$(id)"; }
+    { dataDisk = "read"; }
+  ];
+  taken = lib.findFirst (settings: !refusesDisk settings) null metOnAMachine;
   # The check's commands for a make's waits on the cloud, given the
   # provider's script, apart from `spot`'s so spot waits out none of
   # them: a provider whose makes have six seconds for the cloud, and
@@ -222,7 +263,21 @@ let
     ];
   };
 
-  # An account given the module with every setting it asks for, and the
+  # Every setting the module takes, each one that has a default given
+  # another value, so a setting the module didn't hand to the program
+  # would leave the program its default and show.
+  everySetting = removeAttrs madeUp [ "realm" ] // {
+    tokenFile = "/run/made-up/access-token";
+    roomReadsCache = true;
+    roomBar = "/etc/made-up/room-bar.sh";
+    machineType = "c3-standard-4";
+    offered = [ "c3-standard-4-spot" ];
+    diskType = "pd-ssd";
+    dataDisk = "kept";
+    dataType = "pd-ssd";
+    tunnelGcloud = standInGcloud;
+  };
+  # An account given the module with every setting it takes, and the
   # realm its node is of.
   given = bareNixos [
     self.nixosModules.workstation
@@ -231,7 +286,7 @@ let
         self.homeModules.gcp-provider
         {
           jitsusama.mycelium.realm = "made-up";
-          jitsusama.gcp-provider = removeAttrs madeUp [ "realm" ];
+          jitsusama.gcp-provider = everySetting;
         }
       ];
     }
@@ -242,7 +297,16 @@ let
   # with say each: the settings given above, not package.nix's own or
   # another account's.
   told = builtins.unsafeDiscardStringContext account.gcp-provider.package.text;
-  tells = name: value: lib.hasInfix "export ${name}='${value}'\n" told;
+  # The program built on those settings with no module between, the
+  # realm the account's and the gatherer where the module links it: the
+  # module's own is to be this one, whole.
+  asGiven = pkgs.callPackage ./package.nix (
+    everySetting
+    // {
+      realm = "made-up";
+      gather = "${given.config.home-manager.users.someone.xdg.configHome}/gcp-provider/necromass-gather";
+    }
+  );
 in
 # The provider's masters and tunnels are Linux's, as its checks' stand-ins
 # are.
@@ -302,6 +366,8 @@ onLinux {
   # package.nix refuses to offer a shape of another
   # (modules/gcp-provider/a-provider-makes-one-machine-type.sh).
   a-made-machine-is-spot-and-holds-no-account =
+    assert lib.assertMsg (taken == null)
+      "package.nix took ${builtins.toJSON taken}, which its program or a made machine refuses once it runs";
     assert lib.assertMsg (refusesDisk {
       machineType = "n2-standard-96";
       offered = [
@@ -438,17 +504,14 @@ onLinux {
     touch $out
   '';
 
-  # An account given the module, with the settings it asks for, gives its
-  # node the one provider, built on those settings.
+  # An account given the module, with every setting it takes, gives its
+  # node the one provider, built on each of those settings.
   gcp-provider-is-one-of-its-nodes-providers =
     holds "gcp-provider-is-one-of-its-nodes-providers"
-      "an account given gcp-provider's module names ${toString providers} as its node's providers, not the one gcp-provider"
+      "an account given gcp-provider's module names ${toString providers} as its node's providers, not the one gcp-provider, or its provider isn't the one each setting it gave builds"
       (
         providers == [ "${account.gcp-provider.package}/bin/gcp-provider" ]
-        && tells "GCP_PROVIDER_PROJECT" madeUp.project
-        && tells "GCP_PROVIDER_PREFIX" madeUp.namePrefix
-        && tells "GCP_PROVIDER_STATE" madeUp.stateFolder
-        && tells "GCP_PROVIDER_IMAGE_LANDED" madeUp.imageLandedAs
-        && tells "GCP_PROVIDER_REALM" "made-up"
+        && told == builtins.unsafeDiscardStringContext asGiven.text
+        && writtenIn "export GCP_PROVIDER_DATA_DISK='kept'\n" told
       );
 }
