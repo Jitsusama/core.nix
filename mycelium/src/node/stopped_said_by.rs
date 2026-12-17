@@ -204,7 +204,8 @@ impl Machines {
 
     /// Why an agent's keep of the record `id` on `machine`, asked at
     /// `here`, is not taken, or none where it is: the person's word
-    /// is kept as what kept one of that id there.
+    /// is kept as what kept one of that id there. It names no id:
+    /// the asker said it, and one may be long.
     pub(in crate::node) fn agent_keeps_none(
         &self,
         here: &str,
@@ -213,15 +214,15 @@ impl Machines {
     ) -> Option<String> {
         (self.whose(Of::Record(machine, id)) == Some(Asks::Person)).then(|| {
             format!(
-                "{here} keeps the person's word as what kept {id} on {machine}, and an agent \
-                 writes over no stop the person laid; keep it under another id"
+                "{here} keeps the person's word as what kept that record on {machine}, and \
+                 an agent writes over no stop the person laid; keep it under another id"
             )
         })
     }
 
     /// Why an agent's drop of the record `id` on `machine`, asked at
     /// `here`, is not taken, or none where it is: no agent's word is
-    /// kept as what kept it there.
+    /// kept as what kept it there. It names no id, as above.
     pub(in crate::node) fn agent_drops_none(
         &self,
         here: &str,
@@ -230,8 +231,9 @@ impl Machines {
     ) -> Option<String> {
         (self.whose(Of::Record(machine, id)) != Some(Asks::Unfenced)).then(|| {
             format!(
-                "{here} keeps no agent's word as what kept {id} on {machine}, so it is held \
-                 as the person's, which no agent lifts; keep what you need under another id"
+                "{here} keeps no agent's word as what kept that record on {machine}, so it \
+                 is held as the person's, which no agent lifts; keep what you need under \
+                 another id"
             )
         })
     }
