@@ -85,8 +85,9 @@
  * settling ended on is judged first (earlier-ask.ts), as a reply
  * that settled then would have been, and stands from when that
  * reply ended. Not where the last reply governs, nor where a line
- * of theirs came after the ask: the reply to that line settles it,
- * as it does one that stood.
+ * of theirs to the session as it asks now came after the ask: the
+ * reply to that line settles it, as it does one that stood. Words
+ * written to an asking that gave way are no such line.
  *
  * Nothing tells whether the line and the look ask one thing, so the
  * look is taken for the ask only where that costs least. A look
@@ -206,14 +207,16 @@ export interface HereWants {
 	 * is still to be judged before the last reply is: its reply, the
 	 * line it asks on, and whether a question stood on that line
 	 * already. Nothing where the last reply governs (keep-going.ts), or
-	 * a line of theirs was written since that reply ended.
+	 * a line of theirs to the session as it asks now was written since
+	 * that reply ended.
 	 */
 	earlier(ran: RunSummary): EarlierAsked | undefined;
 	/**
 	 * As {@link HereWants.earlier}, of the `Blocked:` an earlier reply
 	 * of the settling `ran` ended on: its whole line, mark and all, and
 	 * whether that line stood already. A line of theirs written since
-	 * ended it, as it ends any.
+	 * ended it, as it ends any; words to an asking that gave way to
+	 * another ask, or to none, end nothing.
 	 */
 	earlierBlocked(ran: RunSummary): EarlierAsked | undefined;
 	/**
@@ -324,7 +327,7 @@ export function hereWants(
 	const answering: Answering = freshAnswering();
 	/** When the run before this one ended: a look raised since is this run's. */
 	let ended = Date.now();
-	/** When their newest line was written, of any kind. */
+	/** When their newest line to the session as it asks now was written. */
 	let wroteAt: number | undefined;
 	/**
 	 * Whether a run since their last line may have changed something:
@@ -564,14 +567,17 @@ export function hereWants(
 	};
 	return {
 		wrote(at, awaited = true, toLook = false, to = undefined) {
-			wroteAt = Math.max(wroteAt ?? at, at);
 			// Written to an asking that gave way to another ask, or to
 			// none: they answer nothing asked now. The frame their words
 			// come under tells the session so (mesh-workflow's steer.ts).
+			// So they are no line to an ask an earlier reply of the run
+			// ended on either: left to the reply to them, which need not
+			// end on it, that ask is said to nobody.
 			if (to !== undefined && to.asking !== "again") {
 				if (awaited) heard(answering, at);
 				return [];
 			}
+			wroteAt = Math.max(wroteAt ?? at, at);
 			// Words written before it stood answer nothing it asks: before
 			// it first did, or for an ask taken back and asked again,
 			// before it was asked again, when nothing stood.

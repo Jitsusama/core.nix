@@ -130,8 +130,8 @@ function tellUnread(ask: EarlierAsk, by: AbsentJudge): void {
  * session rests on it in their absence, sent back no more. As of
  * when its reply ended and unweighed, since the send-backs before it
  * said what is the session's to settle; not where a line of theirs
- * came since, which the reply to it settles. A session nobody reads
- * lists nothing, and is told so.
+ * to the session as it asks now came since, which the reply to it
+ * settles. A session nobody reads lists nothing, and is told so.
  */
 function raiseAbsent(
 	here: Pick<HereWants, "earlier" | "earlierBlocked" | "settled">,
