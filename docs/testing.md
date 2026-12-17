@@ -251,8 +251,9 @@ list names, too, the longest of the checks every change moves: the
 formatting check and the shellcheck rule, 133 s each at the median on
 2026-12-17, two rules that read every source, and `commands-agree`,
 which waits on every command's package. A gate began those only once
-its tree was evaluated, a median 266 to 321 s in that day, so none
-ended sooner than about 135 s after. Only a run that has its base
+its ordinary checks were evaluated, a median 219 s into 21 gates of
+one machine that day, so none ended sooner than about 135 s after;
+listed, a run began them 50 s in. Only a run that has its base
 before it evaluates its tree builds so, since a check is built only
 where it moved from the base; the list judges nothing, and a tree
 without it builds as before
