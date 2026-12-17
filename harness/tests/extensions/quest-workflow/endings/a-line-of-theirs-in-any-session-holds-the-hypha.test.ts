@@ -14,12 +14,9 @@
 import {
 	appendFileSync,
 	mkdirSync,
-	mkdtempSync,
 	readFileSync,
-	rmSync,
 	writeFileSync,
 } from "node:fs";
-import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { automatedText } from "../../../../lib/internal/automated.ts";
@@ -33,6 +30,7 @@ import {
 	sessionFileName,
 } from "../../../../lib/internal/session/rollover.ts";
 import { WORKER_SOCKET_VARIABLE } from "../../../../lib/mesh/worker-socket.ts";
+import { scratchFolder } from "../../../support/firings-scratch.ts";
 import { aHomeEachCase } from "../../support/held-rows.ts";
 import { refused, succeeded } from "../_helpers.ts";
 import { theirSession } from "../support/their-session.ts";
@@ -51,15 +49,17 @@ const HARNESS_SAID = automatedText("a peer answered", "the gate is green");
 
 aHomeEachCase("any-session-");
 
+/** The folder each case keeps its hyphae under, made and removed for it. */
+const scratch = scratchFolder("any-session-hyphae-");
+
 let root: string;
 
 beforeEach(() => {
-	root = mkdtempSync(join(tmpdir(), "any-session-hyphae-"));
+	root = scratch();
 	vi.stubEnv("XDG_CACHE_HOME", join(root, "cache"));
 });
 
 afterEach(() => {
-	rmSync(root, { recursive: true, force: true });
 	vi.unstubAllEnvs();
 });
 
