@@ -677,6 +677,9 @@ dependency, and it is DuckDB doing the retrospecting either way.
   `carried.ts` keeps where each pass stopped in a log, over
   `lib/ledger/carry.ts`, which writes a scan's state as JSON.
 - `report.ts`: pure formatting, tested without loading pi.
+- `grouping.ts`: what the tool groups by and the word each is said
+  by: the ledger keeps a hypha under `quest`, the tool's `by` says
+  hypha, and a call that says the older word groups the same.
 - `quest-spent.ts`: what one hypha spent since a time, answered to a
   session's own reading; `quest-spent-here.sql` and
   `quest-spent-elsewhere.sql` are its two statements.

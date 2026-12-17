@@ -10,6 +10,7 @@ import type {
 } from "../../lib/core/observability/index.ts";
 import type { Bill } from "../../lib/internal/spend/spend-watch.ts";
 import type { FanOutSummary, FanOutView } from "./fanout.ts";
+import { saidGrouping } from "./grouping.ts";
 
 /** How many of the logs a pass read whole it names. */
 export const READ_WHOLE_SAID = 10;
@@ -247,7 +248,7 @@ export function formatFanOut(
 				? ` (${total} named, ${money(blank.cost)} unattributed, ` +
 					`${((blank.cost / summary.cost) * 100).toFixed(0)}%)`
 				: "";
-		lines.push("", `Fleets by ${view.dimension}${share}`);
+		lines.push("", `Fleets by ${saidGrouping(view.dimension)}${share}`);
 		for (const s of named) {
 			lines.push(
 				`  ${elide(s.key).padEnd(KEY_WIDTH)} ${money(s.cost).padStart(9)}` +
@@ -259,7 +260,7 @@ export function formatFanOut(
 		}
 	} else if (view?.unrecorded) {
 		lines.push(
-			`  not split by ${view.dimension}: the run store does not record it`,
+			`  not split by ${saidGrouping(view.dimension)}: the run store does not record it`,
 		);
 	}
 	return lines.join("\n");
