@@ -21,6 +21,7 @@ const CUT_SAID: Record<Cut, string> = {
 function homeLines(cut: readonly Cut[]): string[] {
 	const lines = [
 		"Read on the person's own machine, with the person's sign-in there, since this machine holds no browser profile of the person's.",
+		"Its DOM comes without the page's scripts, which that machine leaves out.",
 	];
 	if (cut.length > 0) {
 		const said = cut.map((one) => CUT_SAID[one]);

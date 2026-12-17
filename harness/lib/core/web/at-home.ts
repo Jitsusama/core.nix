@@ -239,15 +239,38 @@ function cutToFit(
 }
 
 /**
+ * A script element as a serialised DOM writes it, its opening tag's
+ * quoted values read whole, to its closing tag or, where it has none,
+ * the end.
+ */
+const SCRIPT =
+	/<script\b(?:[^>"']|"[^"]*"|'[^']*')*>[\s\S]*?(?:<\/script\s*>|$)/gi;
+
+/**
+ * `html` without its script elements. A page writes its tokens and
+ * signed addresses into them for its own code to read, and one of
+ * those is used with no cookie, so none leaves the machine that holds
+ * the person's sign-in. The page's text and article hold no script.
+ */
+function withoutScripts(html: string): string {
+	return html.replace(SCRIPT, "");
+}
+
+/**
  * A page as the program at home writes it: one JSON object of at most
- * `most` bytes. Where the whole page is more, the screenshot tiles are
+ * `most` bytes, its DOM without the page's scripts (`withoutScripts`
+ * says why). Where the whole page is more, the screenshot tiles are
  * left out first, then the DOM is cut short, then the text and the
  * article, and `cut` names each, so its reader says what is missing
  * rather than taking a part for the whole.
  */
 export function fitted(captured: Captured, most: number): string {
 	const { home: _home, ...page } = captured;
-	const answer: Written = { ...page, cut: [] };
+	const answer: Written = {
+		...page,
+		html: withoutScripts(page.html),
+		cut: [],
+	};
 	if (bytesOf(answer) > most) {
 		answer.tiles = [];
 		answer.cut.push("tiles");

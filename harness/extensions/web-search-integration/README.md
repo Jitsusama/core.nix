@@ -86,6 +86,9 @@ read. The cookie never crosses (`lib/core/web/at-home.ts`).
   page comes without its screenshot tiles, then with its DOM cut
   short, and the manifest says which. A page's scripts and styles
   from a host off the list don't load there.
+- **The page's own scripts stay there**: the DOM comes back without
+  its script elements, since a page writes tokens and signed
+  addresses into them and one of those is used with no cookie.
 
 ## Tokens
 

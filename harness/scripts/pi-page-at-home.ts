@@ -16,9 +16,9 @@
  *
  * The cookie never crosses: this reads the cookies of the URL's own
  * host from Chrome's cookie file, sets them into a headless Chrome of
- * its own and writes back the page alone, its DOM, text, article and
- * screenshot tiles, cut to `--most` bytes where it is more
- * (`fitted` says in what order).
+ * its own and writes back the page alone, its DOM without the page's
+ * scripts, its text, article and screenshot tiles, cut to `--most`
+ * bytes where it is more (`fitted` says in what order).
  *
  * It is written for the fence such an act runs in: no environment but
  * `CHROME_PATH` and the proxy's address in `HTTPS_PROXY`, the
