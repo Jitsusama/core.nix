@@ -40,19 +40,25 @@ impl<S: Store> End<S> {
     /// however old it is, and what the other end said in the last
     /// ten minutes. The first catch-up of the first link to a
     /// worker this end reached judges, of the two hours before it,
-    /// what names peers alone ([`Self::owed_from_before`]).
+    /// what names peers alone ([`Self::owed_from_before`]). A
+    /// minute's keep within ten minutes of a catch-up that read the
+    /// week reads from an hour before that one, with those held
+    /// back, and forgets nothing ([`FarHas::reads_near`]).
     ///
     /// [`REACH`]: crate::link::messages::sent::have::REACH
     /// [`FarHas::forget`]: crate::link::messages::sent::far_has::FarHas::forget
     /// [`FarHas::reads_from`]: crate::link::messages::sent::far_has::FarHas::reads_from
+    /// [`FarHas::reads_near`]: crate::link::messages::sent::far_has::FarHas::reads_near
     pub(in crate::link) async fn send_reached_or_held(
         &mut self,
         writing: &mut Counted<impl AsyncWrite + Unpin>,
     ) -> io::Result<()> {
         let week = self.has.reads_from();
+        let near = self.has.reads_near(now());
         let first = self.held_back.take_first_from();
         let mut ids = first.map_or_else(Vec::new, |from| self.owed_from_before(from.max(week)));
-        ids.extend(self.store.message_ids(self.reach.max(week)));
+        let from = near.map_or(week, |near| near.max(week));
+        ids.extend(self.store.message_ids(self.reach.max(from)));
         let within: HashSet<&String> = ids.iter().collect();
         // And what waited a minute for the other end's word that
         // it got it, which may be stamped before the reach.
@@ -68,8 +74,10 @@ impl<S: Store> End<S> {
         if !self.opens_unheard() {
             self.held_back.caught_up();
         }
-        let aged = &self.held_back.aged;
-        self.has.forget(week, |id| aged.contains(id));
+        if near.is_none() {
+            let aged = &self.held_back.aged;
+            self.has.forget(week, |id| aged.contains(id));
+        }
         Ok(())
     }
 
