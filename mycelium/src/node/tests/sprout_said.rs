@@ -683,7 +683,8 @@ fn an_asker_in(procs: &Path, cwd: &Path) -> (i32, u64) {
 
 /// What a sprout by `by`, asked from a checkout under `home` by a
 /// process that sees the whole disk, is judged as on osprey, where
-/// what osprey declares is `known`.
+/// what osprey declares is `known` and a cloud machine is in its
+/// reach.
 fn judged_on_osprey(
     by: By,
     home: &Path,
@@ -693,7 +694,7 @@ fn judged_on_osprey(
     fs::create_dir_all(rows.join(".git")).expect("a checkout");
     let connected = Some(an_asker_in(&procs, &rows));
     let (asked, processes) = (sprout_here(Some(&rows)), Processes::Folder(procs));
-    let known = (known, &Guarded::of(&[]));
+    let known = (known, &Guarded::of(&[]), true);
     sprouted::sprouted_known(&asked, by, connected, &processes, home, "osprey", known)
 }
 

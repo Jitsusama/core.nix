@@ -1,9 +1,15 @@
-//! A sprout that says where it may go, asked on one of the person's
-//! own machines outside the cloud, and one that says nothing of it
-//! on a machine with no cloud machine in its reach: each stands as
-//! asked. The first is judged on osprey from a checkout that fetches
-//! from nowhere, which osprey alone has; the second begins on skiff,
-//! at its socket.
+//! A sprout nothing names a machine for, asked on one of the person's
+//! own machines outside the cloud: with a cloud machine in that
+//! machine's reach it is judged as one needing the cloud, whoever
+//! asks and whether or not what the machine declares is known, says
+//! so in the log once it starts, and where no cloud machine takes it
+//! ends its refusal on the way to begin it on that machine, its own
+//! words giving way where the whole would run long. One that names
+//! the machine or a need, any on a machine that costs money, and
+//! any on a machine with no cloud machine in its reach, stands as
+//! asked. Each is judged on osprey from a checkout that fetches from
+//! nowhere, which osprey alone has; the refusal is skiff's own, at
+//! its socket, and so is the start with no cloud in reach.
 
 use super::*;
 use crate::declared::{Declared, NotKnown};
@@ -11,7 +17,8 @@ use crate::declared::{Declared, NotKnown};
 /// What a sprout by `by` is judged as on osprey, where what osprey
 /// declares is `known`: asked from a checkout under its home by a
 /// process that sees the whole disk, naming no machine and no need
-/// but what `says` lays on it.
+/// but what `says` lays on it, with a cloud machine in osprey's
+/// reach.
 fn judged_as(
     by: By,
     known: &Result<Option<Declared>, NotKnown>,
@@ -24,7 +31,7 @@ fn judged_as(
     let mut asked = sprout_here(Some(&rows));
     says(&mut asked);
     let processes = Processes::Folder(procs);
-    let known = (known, &Guarded::of(&[]));
+    let known = (known, &Guarded::of(&[]), true);
     sprouted::sprouted_known(&asked, by, connected, &processes, &home, "osprey", known)
         .expect("it is judged one that starts")
         .0
@@ -113,7 +120,7 @@ async fn a_sprout_nothing_names_a_machine_for_begins_here_with_no_cloud_in_reach
 // more session there. Such a sprout is judged as needing the cloud
 // and naming no machine: the person's and an agent's, on a machine
 // that declares nothing or no cost, and the person's where what the
-// machine declares isn't known.
+// machine declares isn't known, a cloud machine being in its reach.
 #[test]
 fn a_sprout_nothing_names_a_machine_for_needs_the_cloud_on_the_persons_own_machine() {
     let agent = By::Agent(crate::declared::Kind::Fence);
