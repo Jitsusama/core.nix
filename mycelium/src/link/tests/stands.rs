@@ -22,7 +22,7 @@ mod sessions_here;
 /// What skiff, a room kestrel made, answers each ask of `asks` that
 /// `carrier` makes by the lines `asked`, as JSON, and what its node
 /// was asked for them.
-async fn stands_asked_of_skiff(
+pub(super) async fn stands_asked_of_skiff(
     carrier: Carrier,
     asked: &str,
     asks: &[u64],

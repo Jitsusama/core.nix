@@ -1,0 +1,98 @@
+/* The scale of the day, at the map's left edge: a hair for each hour since
+   midnight, the first at its foot, so it grows through the day and now is
+   its head; the moment the map is drawn at is marked, at rest on now. It
+   stands in the edge the ground keeps clear of marks, over the foot's line,
+   as the scale of the view's steps does at the other edge (scale.css), and
+   is as tall as that one at a day's end (day.ts holds its pitch, and
+   zoom.ts clears the ground under it once the view is closer). No box, no
+   fill and no button: each tick is a hair in the quiet ink, the moment
+   shown longer and in the page's ink. Loaded after scale.css. */
+
+.day {
+  position: absolute;
+  z-index: 1;
+  inset-block-end: 64px;
+  inset-inline-start: 0;
+  inline-size: 30px;
+  block-size: var(--tall, 0);
+  /* The first hours of a day are still a pointer's target tall. */
+  min-block-size: 24px;
+  color: var(--muted);
+  font: 400 var(--step-small) / 1 var(--mono);
+  cursor: ns-resize;
+  touch-action: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* The ring stands inside the edge: outside it, the window would cut its near side. */
+.day:focus-visible {
+  outline-offset: -2px;
+}
+
+/* The hours stand up from the foot, each tick at the foot of its hour,
+   8 px apart, as far up as the day has run. They are painted, not written:
+   no hour is pressed alone, and a day's end would be two dozen elements.
+   Midnight, six, noon and six again are a little longer, so an hour is
+   found by counting from one of four and never from the foot: two ends
+   painted beside the hair, so no part of it is inked twice. */
+.day::before {
+  --hair: color-mix(in oklab, currentcolor 60%, transparent);
+  --hours: repeating-linear-gradient(to top, var(--hair) 0 1px, transparent 1px 8px);
+  --sixes: repeating-linear-gradient(to top, var(--hair) 0 1px, transparent 1px 48px);
+
+  content: "";
+  position: absolute;
+  inset-inline: 0;
+  inset-block-end: 0;
+  block-size: var(--tall, 0);
+  background:
+    var(--hours) 50% 100% / 9px 100% no-repeat,
+    var(--sixes) calc(50% - 5.5px) 100% / 2px 100% no-repeat,
+    var(--sixes) calc(50% + 5.5px) 100% / 2px 100% no-repeat;
+}
+
+/* The moment shown: a tick longer than any hour's, in the page's own ink
+   and a hair heavier, as the view he has is marked on the other scale. */
+.day > .at {
+  position: absolute;
+  inset-inline: 0;
+  inset-block-end: var(--up, 0);
+  block-size: 0;
+  display: grid;
+  place-items: center;
+}
+
+.day > .at::before {
+  content: "";
+  inline-size: 15px;
+  border-block-start: 1.5px solid var(--text);
+  translate: 0 50%;
+}
+
+/* Its time stands beside it, past the edge, only while it says something:
+   an earlier moment shown, or the pointer or the keys on the scale. It is
+   lifted off the web by a halo of the ground's own colour, never a block. */
+.day .when {
+  position: absolute;
+  inset-inline-start: 100%;
+  inset-block-start: 0;
+  translate: 0 -50%;
+  color: var(--text);
+  white-space: nowrap;
+  visibility: hidden;
+  text-shadow:
+    0 0 3px var(--background),
+    0 0 6px var(--background),
+    0 0 9px var(--background);
+}
+
+.day:is(.past, :hover, :focus-visible) .when {
+  visibility: visible;
+}
+
+/* A phone's edge has no room for a press, as for the other scale. */
+@media (max-width: 40rem) {
+  .day {
+    display: none;
+  }
+}

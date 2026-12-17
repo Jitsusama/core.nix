@@ -16,6 +16,11 @@ What proves the map, each in the cheapest tier that can show it.
 | `landed.test.ts`           | work landed today counted, kept, capped and said of a cell | `mycelium-site-holds`      |
 | `buds.test.ts`             | a cell just made: budded for ten minutes, drawn and said   | `mycelium-site-holds`      |
 | `strains.test.ts`          | a cell overloaded: read from its ties, chevroned and said  | `mycelium-site-holds`      |
+| `talked.test.ts`           | the day's talk read, and ties and waits at a moment of it  | `mycelium-site-holds`      |
+| `past.test.ts`             | a reading as it stood then: who was there, nothing of now  | `mycelium-site-holds`      |
+| `day.test.ts`              | the scale of the day: a moment's place, a step, its words  | `mycelium-site-holds`      |
+| `once.test.ts`             | one read of the node: what it asks, and each way it ends   | `mycelium-site-holds`      |
+| `lent.test.ts`             | places lent to a moment's marks, the web's own left alone  | `mycelium-site-holds`      |
 | `cells.test.ts`            | each cell's record read into what the page holds of it     | `mycelium-site-holds`      |
 | `names.test.ts`            | what each cell is called                                   | `mycelium-site-holds`      |
 | `web.test.ts`              | the web: radii, widths, freshness, husks, receptors        | `mycelium-site-holds`      |
@@ -78,6 +83,7 @@ What proves the map, each in the cheapest tier that can show it.
 | `landed-live-test.py`      | work landed today: one cap, said of its cell, let go       | `mycelium-site-reads-live` |
 | `buds-live-test.py`        | a cell just made: one bud, said of its cell, gone when old | `mycelium-site-reads-live` |
 | `strains-live-test.py`     | a cell overloaded: chevrons, said of it, gone once quiet   | `mycelium-site-reads-live` |
+| `day-plays-live-test.py`   | the day played back: its scale, a moment drawn, one read   | `mycelium-site-reads-live` |
 | `out-of-reach-live-test.py` | a cell out of reach: its mark, its words, where it stands | `mycelium-site-reads-live` |
 | `one-network-live-test.py` | the map opened on one network: fitted, dimmed, let go       | `mycelium-site-reads-live` |
 | `live-reach-test.py`       | the page this machine serves, asked whether it reaches all | `mycelium-map-check`       |

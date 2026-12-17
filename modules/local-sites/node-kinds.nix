@@ -99,4 +99,16 @@
     ];
     limit = 500;
   };
+  # The day's talk, which the node folds when it is asked and keeps
+  # nothing of after: the map plays its day back by it
+  # (modules/mycelium/site/talked.ts), asking once as its scale of the
+  # day is first moved. Of each ten minutes, only which pairs talked, how
+  # many messages each end sent the other, how strong the pair stood at
+  # its end, and who waited on whom for an answer since when: never a
+  # word said, a message's id, where it went or of what kind it was.
+  talked.fields = [
+    "at"
+    "pairs"
+    "waits"
+  ];
 }

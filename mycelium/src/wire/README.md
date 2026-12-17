@@ -24,6 +24,9 @@ What `../wire.rs` keeps apart from itself for its length:
   as it answers an ask for its business.
 - `by.rs`: who is behind an ask, as the node judges it: the person's
   own login, or an agent by how it is fenced.
+- `carried/`: what a socket and a link say of a carry, in a folder
+  of its own for how many files this one holds: the starts it
+  would ask, its arrival asked after, and its trees asked let go.
 - `carry_asked.rs`: a carry of a machine's one session that a
   program on the machine that made that one asks, and who asks it:
   the unit the program runs in, why, and how long its order stands.
@@ -55,6 +58,8 @@ What `../wire.rs` keeps apart from itself for its length:
   taken up, when its ledger last moved and the sessions that name
   it.
 - `joined.rs`: what a join says of itself to its machine's node.
+- `keeps.rs`: the folders a node was started with, as it answers
+  an ask for them.
 - `kept_hold.rs`: a session a node keeps a line of, so that it comes
   back after a boot, and how it stands now, with the words it
   stands in.
@@ -131,8 +136,6 @@ What `../wire.rs` keeps apart from itself for its length:
   of starts is asked to do.
 - `stay.rs`: a mark asked laid or lifted on a machine, as a socket
   and a link carry it.
-- `taking.rs`: the starts a carry would ask, as a node is asked
-  whether it would take them.
 - `tell.rs`: a steer as a socket is asked for it, which is the
   session it is for, what is said to it, and what its asker says of
   the asking.
@@ -145,8 +148,6 @@ What `../wire.rs` keeps apart from itself for its length:
   to it, and how that word is read.
 - `unattended.rs`: what a start says of who attends the session it
   starts, and how that word is read.
-- `unbegun.rs`: an arrival asked after, as a node is asked whether
-  it began no session, and the most bytes such an ask may name.
 - `watch.rs`: what a watch asks for, as a socket is asked for one:
   which groups' messages, how many first, and whether sessions too.
 - `words.rs`: a word another program said, read by the crate's one
