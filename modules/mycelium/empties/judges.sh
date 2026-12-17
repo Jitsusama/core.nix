@@ -156,16 +156,22 @@ judged() {
 		--argjson day "$day" --argjson typed "$typed" \
 		--arg to "$to" --argjson wants "$to_wants" '
 		# What a session has standing to the person, as its harness lays
-		# it in its presence (`wanting`): a question, an approval or a
-		# block of theirs to answer. `unread` where that is no list or
-		# holds what is no object, since it may be one of those.
-		def stands: (try .presence.wanting catch null)
+		# it in its presence: in a list (`wanting`), or as the one thing
+		# it wants (`wants`), which its record says too: a question, an
+		# approval or a block of theirs to answer, and something where
+		# the one it wants is of another kind. `unread` where the list
+		# is none or holds what is no object, or the one it wants is no
+		# object, since it may be one of those.
+		def kinds: {question: "a question", approval: "an approval", blocked: "a block"};
+		def stands: ((try .presence.wanting catch null)
 			| if . == null then null
 				elif type != "array" or any(.[]; type != "object") then "unread"
-				else [.[] | select(.forPerson == true) | .kind
-					| {question: "a question", approval: "an approval",
-						blocked: "a block"}[tostring] // empty][0]
-				end;
+				else [.[] | select(.forPerson == true) | .kind | kinds[tostring] // empty][0]
+				end) as $listed
+			| ((try .presence.wants catch null) // .wants) as $one
+			| if $listed != null or $one == null then $listed
+				elif ($one | type) != "object" then "unread"
+				else kinds[$one.kind | tostring] // "something" end;
 		# Whether a session is still there to carry: any but one that
 		# ended, and one that ended only where it waits parked for its
 		# holder to start it again. One ended for good is left where it
