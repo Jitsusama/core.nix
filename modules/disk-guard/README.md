@@ -2243,8 +2243,8 @@ parts live; it does not name every file.
   (`src/daemon/counting/lock.rs`), so whatever else reads the disk
   hard by night and locks the same file never reads beside a count.
   A count that finds the lock held waits, said as the wait begins and
-  each hour it goes on, with `lslocks` named as what tells the
-  holder; hours that end on the wait say, as a warning, that the
+  each hour it goes on, with the tool named that tells the holder
+  (`lslocks`, or `lsof` on a Mac); hours that end on the wait say, as a warning, that the
   night's count wasn't made, since a holder that never lets go, as a
   process left running with a job's lock, costs every night's.
   Whoever may read the file can hold a count off so. One that finds
@@ -4116,12 +4116,22 @@ disk of another kind, as ext4. There `sudo disk-guard account --count` walks eac
 a folder at a time and lays every file's bytes to the class whose root is nearest above it.
 `src/walked.rs` holds the walk and `src/walked/opened.rs` the machine's own folders, opened
 through no link. A Mac's reading of a folder is in `src/walked/bulk.rs`, parsed by
-`src/walked/records.rs`, and a Linux machine's in `src/walked/stat.rs`. Where a Linux machine
-asks for it (`account.walks`), its guard walks such a disk by night too, as it counts a Btrfs
-one: `src/counting/either.rs` is the one count the command and the night then both ask.
-Unasked, and on a Mac, no guard counts such a disk by night, so it is counted only when asked;
-where the night counts a Btrfs disk beside it, a walked count is let go thirty days on, as any
-disk's not counted since is.
+`src/walked/records.rs`, and a Linux machine's in `src/walked/stat.rs`. Where a machine asks
+for it (`account.walks`), its guard walks such a disk by night too, as a Linux machine's counts
+a Btrfs one: `src/counting/either.rs` is the one count the command and the night then both
+ask. Unasked, no guard counts such a disk by night, so it is counted only when asked; where the
+night counts a Btrfs disk beside it, a walked count is let go thirty days on, as any disk's not
+counted since is. A Mac's guard counts by night as a Linux machine's does, in the same hours,
+on the charger, under the same lock and holds, on a thread it lowers to the background band
+alone. It declares no classes of its own, so it counts nothing until its machine declares
+some and asks for the walk. No night has been run on a Mac: its count by hand is what has.
+Three things of a Mac's night are known and unmended. Its hours are the night's
+(`account.hours`), which a Mac asleep through them never meets, so a Mac that asks names
+hours it is awake in, or none. macOS keeps parts of a home, as its Documents, from a program
+its person hasn't let in, and the guard the system runs may be one where a count by hand from
+a terminal isn't: what a night's walk is refused it says unread, and its count takes the
+place of a fuller one made by hand. And a walk holds a folder open for each level it is deep
+in, up to 128, which by night are the guard's own, of the 256 a Mac starts it with.
 
 - **What a file takes.** One call to macOS answers for many entries of a folder: what each file
   takes of the disk, what of that it holds alone, and which clone it is a copy of, which no stat

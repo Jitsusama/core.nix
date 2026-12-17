@@ -103,6 +103,13 @@ impl Acting {
         true
     }
 
+    /// Whether an asking of `machine` is under way, so a start at
+    /// need begins none beside it.
+    pub(super) fn asks(&self, machine: &str) -> bool {
+        let asked = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        asked.asking.as_deref() == Some(machine)
+    }
+
     /// Ends the asking of `machine` at `now`.
     pub(super) fn end(&self, machine: &str, now: Instant) {
         let mut asked = self.0.lock().unwrap_or_else(PoisonError::into_inner);

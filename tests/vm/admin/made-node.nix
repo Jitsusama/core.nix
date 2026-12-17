@@ -4,8 +4,11 @@
 # them in the realm the metadata names, lend serve starts beside it, the
 # program the link's key runs stands on the system's path and follows
 # the node's take, the node's health line is kept where any account
-# reads it, nothing the machine starts fails, and the machine says its
-# host key and that its node is up by its guest attributes. The machine is core's gcp-node and what
+# reads it, a run given a level's launcher runs as worker in a scope of
+# its own, a builder's key reaches the Nix daemon and a signed
+# certificate opens worker only by the machine's name, nothing the
+# machine starts fails, and the machine says its host key and that its
+# node is up by its guest attributes. The machine is core's gcp-node and what
 # examples/cloud-node.nix says of its node, so nothing of a machine
 # repository's own is there to hold any of it up: until this test no
 # check booted such a machine, and a made machine was first seen to
@@ -23,7 +26,8 @@
 # attributes a provider writes for a machine and keeping what the
 # machine says back (made-node-metadata.py). No lender is reached: the
 # node starts with no link to the maker it is told, as on a made
-# machine before its maker dials.
+# machine before its maker dials. The builder's key and the signer's
+# are nixpkgs' own key for tests, which opens nothing anywhere else.
 #
 # The tests are made-node-vm-test.py, which pytest runs inside the
 # driver (tests/lib/vm_pytest.py).
@@ -35,14 +39,51 @@ let
   name = "made-gcp-machine-a";
   # The address every unit of the machine asks the metadata server at.
   address = "169.254.169.254";
+  # The one key pair nixpkgs keeps for its tests, here both the
+  # builder's key and the signer's.
+  keys = import "${pkgs.path}/nixos/tests/ssh-keys.nix" pkgs;
 in
 import ../../lib/pytest-vm-test.nix { inherit pkgs; } {
   name = "a-made-machine-starts-its-node";
 
   nodes.machine =
-    { pkgs, ... }:
+    { config, pkgs, ... }:
+    let
+      inherit (config.jitsusama.gcp-node) worker;
+      # A level of runs as a machine's repository lays one: the program
+      # sudo lets the node's account run as worker, and its launcher.
+      level = pkgs.writeShellScript "made-level" ''
+        ${worker.entered}
+        exec "$@"
+      '';
+    in
     {
       imports = [ self.nixosModules.gcp-node ];
+
+      security.sudo.extraRules = [
+        {
+          users = [ "mycelium" ];
+          runAs = "worker";
+          commands = [
+            {
+              command = "${level}";
+              options = [ "NOPASSWD" ];
+            }
+          ];
+        }
+      ];
+      environment.etc."made-key".source = keys.snakeOilEd25519PrivateKey;
+      # Every login of the tests comes from the machine itself, and
+      # sshd would soon take none from an address whose logins it had
+      # refused, so the refused ones would stand for nothing.
+      services.openssh.settings.PerSourcePenaltyExemptList = "127.0.0.1";
+      environment.etc."made-launcher".source = worker.launcher {
+        name = "made";
+        inherit level;
+        cut = level;
+        treeCut = "/no-cut";
+        treeOwn = "/no-own";
+      };
 
       jitsusama.gcp-node = {
         declared.agents = [ ];
@@ -50,6 +91,15 @@ import ../../lib/pytest-vm-test.nix { inherit pkgs; } {
         kit = "/etc/mycelium/kits/made";
         senses = pkgs.writeText "senses.json" (builtins.toJSON { open = [ ]; });
         lend.budget = "made";
+        worker = {
+          trees = "/srv/trees";
+          stops = "/var/lib/pineapple/stops";
+        };
+        signer = pkgs.writeText "made-signer.pub" keys.snakeOilEd25519PublicKey;
+        builders = {
+          keys = [ keys.snakeOilEd25519PublicKey ];
+          from = "127.0.0.1";
+        };
       };
       environment.etc."mycelium/kits/made".source = pkgs.buildEnv {
         name = "mycelium-kit-made";
