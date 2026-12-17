@@ -667,6 +667,19 @@
       # (modules/node-keys/src/lib.rs says what it lets in).
       lib.nodeKeys = pkgs: pkgs.callPackage ./modules/node-keys/package.nix { };
 
+      # How a repository built on core puts the image its provider's
+      # machines boot in its cloud project: `core.lib.gcpImage pkgs {
+      # prefix, landedAs }` is gcp-image, told what every image's name
+      # starts with and the field its log names a landed commit by
+      # (modules/gcp-image/src/lib.rs says how it sends one).
+      lib.gcpImage = pkgs: settings: pkgs.callPackage ./modules/gcp-image/program.nix settings;
+
+      # How it names and publishes that image, given the NixOS `machine`
+      # the image is of and the same `prefix`: the image, its `hashes`,
+      # its `name` and `publish`, the three as gcp-image's run lines read
+      # them (modules/gcp-image/image.nix).
+      lib.gcpImagePublished = import ./modules/gcp-image/image.nix;
+
       # How a repository built on core reads what the provider of cloud
       # machines is written to make, to hold it to a table of its own, as
       # a price for each machine type and kind of disk: the files
