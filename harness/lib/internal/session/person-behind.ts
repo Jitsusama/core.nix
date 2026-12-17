@@ -285,8 +285,18 @@ function commandLine(): readonly string[] {
 	return hosted() ? [] : process.argv.slice(2);
 }
 
+/** What a start kept of the words it was handed, and by which road. */
+interface Handed extends StartWords {
+	/**
+	 * They are the first words a pi host's open handed a conversation,
+	 * and not a command line's: words nobody vouched, which may be the
+	 * person's all the same.
+	 */
+	readonly open?: true;
+}
+
 /** What each {@link START_HANDED} entry of `branch` keeps, oldest first. */
-function handedIn(branch: readonly unknown[]): StartWords[] {
+function handedIn(branch: readonly unknown[]): Handed[] {
 	return branch.flatMap((entry) => {
 		if (
 			!isRecord(entry) ||
@@ -296,7 +306,7 @@ function handedIn(branch: readonly unknown[]): StartWords[] {
 		) {
 			return [];
 		}
-		const { first, files, later } = entry.data;
+		const { first, files, later, open } = entry.data;
 		return [
 			{
 				...(typeof first === "string" ? { first } : {}),
@@ -304,6 +314,7 @@ function handedIn(branch: readonly unknown[]): StartWords[] {
 				later: Array.isArray(later)
 					? later.filter((words) => typeof words === "string")
 					: [],
+				...(open === true ? { open } : {}),
 			},
 		];
 	});
@@ -372,21 +383,21 @@ function vouchedIn(branch: readonly unknown[]): Vouched[] {
  * What a start writes under {@link START_HANDED} to the log `branch`,
  * or nothing where the log keeps the same already: the words the
  * command line `args` handed it, or in a pi host, told no `args`, the
- * first words its open handed `session`. A log that holds no message
- * yet is written a start that handed nothing too, which says its
- * first line was no start's; one begun before starts were kept is
- * written none.
+ * first words its open handed `session`, said as an open's. A log
+ * that holds no message yet is written a start that handed nothing
+ * too, which says its first line was no start's; one begun before
+ * starts were kept is written none.
  */
 export function startHandedFor(
 	branch: readonly unknown[],
 	args?: readonly string[],
 	session?: SessionRef,
-): StartWords | undefined {
+): Handed | undefined {
 	const opened = args === undefined ? openedWith(session) : undefined;
-	const handed =
+	const handed: Handed =
 		opened === undefined
 			? startWords(args ?? commandLine())
-			: { first: opened, files: false, later: [] };
+			: { first: opened, files: false, later: [], open: true };
 	const kept = handedIn(branch);
 	const fresh = !branch.some(
 		(entry) => isRecord(entry) && entry.type === "message",
@@ -409,7 +420,9 @@ interface OwnLine {
  * The person's own lines in the log `branch`, oldest first. A line
  * `args`, pi's command line, handed it is whoever started pi's and is
  * none of theirs, nor is one an earlier start wrote down as handed,
- * nor one a page said unless `pages` asks for those too. A start's
+ * nor one a page said. With `unsure`, the lines that may be theirs
+ * are read as theirs too: a page's, and the first words a pi host's
+ * open handed the session, which nobody vouched. A start's
  * words are theirs all the same where the log keeps its node's vouch
  * of their sum ({@link vouchedIn}). With `doubted`, said where a node
  * can be asked of the start, a log that keeps no start has its first
@@ -425,10 +438,13 @@ function ownLines(
 	branch: readonly unknown[],
 	args: readonly string[],
 	doubted: boolean,
-	pages = false,
+	unsure = false,
 ): OwnLine[] {
 	const kept = handedIn(branch);
-	const starts = [startWords(args), ...kept];
+	const starts = [
+		startWords(args),
+		...kept.filter((start) => !(unsure && start.open)),
+	];
 	const vouched = new Set(vouchedIn(branch).map((start) => start.sha));
 	const handed = (text: string): boolean =>
 		starts.some((start) =>
@@ -441,7 +457,7 @@ function ownLines(
 		if (text === RESUMED_TEXT) return [];
 		const first = unread;
 		unread = false;
-		return first || (!pages && isPageLine(text)) || handed(text)
+		return first || (!unsure && isPageLine(text)) || handed(text)
 			? []
 			: [{ entry, text }];
 	});
@@ -452,9 +468,9 @@ function personsLines(
 	branch: readonly unknown[],
 	args: readonly string[],
 	doubted: boolean,
-	pages = false,
+	unsure = false,
 ): string[] {
-	return ownLines(branch, args, doubted, pages).map((line) => line.text);
+	return ownLines(branch, args, doubted, unsure).map((line) => line.text);
 }
 
 /**
@@ -559,11 +575,12 @@ export function personSpokeIn(
 
 /**
  * Whether the person wrote in the log `branch`, a line a page said
- * among theirs: {@link personSpokeIn}, or such a line there or in the
+ * and the first words a pi host's open handed it, unvouched, among
+ * theirs: {@link personSpokeIn}, or such a line there or in the
  * log it rolled from. Read only where their writing holds something
  * back for their word, as a hypha's seal is held, and never where it
- * lets something go in their name: a page's line may be theirs, and
- * unsure is theirs to decide.
+ * lets something go in their name: a page's line and an open's
+ * words may be theirs, and unsure is theirs to decide.
  */
 export function personWroteIn(
 	branch: readonly unknown[],
@@ -579,8 +596,9 @@ export function personWroteIn(
 
 /**
  * What a roll or a held log carries of `branch` under
- * {@link SPOKE_CARRY} and, only where a page's line is all it holds
- * of the person's, under {@link WROTE_CARRY}.
+ * {@link SPOKE_CARRY} and, only where a page's line or an open's
+ * unvouched words are all it holds of the person's, under
+ * {@link WROTE_CARRY}.
  */
 export function spokeCarry(
 	branch: readonly unknown[],
