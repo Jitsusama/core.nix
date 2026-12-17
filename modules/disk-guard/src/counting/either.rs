@@ -56,20 +56,15 @@ pub fn of_any_kind(
 mod tests {
     use super::*;
 
-    fn class(root: &Path) -> Class {
-        Class {
-            roots: vec![root.to_owned()],
-            ..Class::default()
-        }
-    }
-
     // /proc is no Btrfs disk on any machine, and its folders are any
     // account's to list.
     #[test]
     fn a_disk_of_another_kind_is_walked_and_a_path_through_a_link_is_none_to_count_through() {
         let state = tempfile::tempdir().unwrap();
         let root = Path::new("/proc/sys/vm");
-        let declared = BTreeMap::from([("the kernel's".to_owned(), class(root))]);
+        let mut class = Class::default();
+        class.roots.push(root.to_owned());
+        let declared = BTreeMap::from([("the kernel's".to_owned(), class)]);
         let count = |path: &Path| of_any_kind(path, &declared, &[], state.path(), &|| false);
         let counted = count(root).unwrap().unwrap();
         assert_eq!(
