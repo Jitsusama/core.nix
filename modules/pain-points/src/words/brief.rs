@@ -155,9 +155,9 @@ mod tests {
     use super::*;
 
     /// A placed note's zone, checkout and the rest, its opening aside.
-    const WREN: &str = "//areas/tools/wren, which isn't checked out in /home/kestrel/world, so \
+    const WREN: &str = "//banks/tools/wren, which isn't checked out in /home/kestrel/basin, so \
                         it begins at that checkout's top: work in a tree of your own that has \
-                        //areas/tools/wren checked out, rather than checking it out in this one.";
+                        //banks/tools/wren checked out, rather than checking it out in this one.";
 
     /// A moved note, its opening aside.
     const MOVES: &str = "~/src/rows, and begins in ~/src/rows/trees instead, where each machine \
@@ -176,7 +176,7 @@ mod tests {
             merge what passes its checks, and tell the person what it needs from them as it \
             comes, each line saying the work, why it exists, where it stands and what you \
             ask. Nobody else loads it. It was asked to begin in //a/wren, which isn't \
-            checked out in /home/k/world, so it begins at that checkout's top: work in a \
+            checked out in /home/k/basin, so it begins at that checkout's top: work in a \
             tree of your own that has //a/wren checked out, rather than checking it out in \
             this one. It was asked to begin in ~/src/rows, and begins in ~/src/rows/trees \
             instead, where each machine work like it would rather go to has its repository.";
@@ -255,7 +255,7 @@ mod tests {
             ),
             (
                 "his words within its note",
-                placed.replace("//areas/tools/wren", "wren\nwhy is this damn thing broken"),
+                placed.replace("//banks/tools/wren", "wren\nwhy is this damn thing broken"),
             ),
             (
                 "his words after it",

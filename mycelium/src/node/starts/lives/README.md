@@ -15,8 +15,9 @@ apart from it for its length:
   holder held it, and the code its program left with or the signal
   that ended it; the line of its own the book's file says each end
   by; the ends held for starts still landing, sixty-four at the
-  most; and the one look a node started again takes at the holds on
-  its machine that ended untold, read of what each holder kept.
+  most; and the look a node started again takes at the holds on its
+  machine whose ends nobody told, each asked of once, as soon as
+  its holder no longer runs, and read of what that holder kept.
 - `first.rs`: the hold a session named first, which a later naming
   gives way to unless its start says it brought the session in or
   back.

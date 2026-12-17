@@ -15,6 +15,7 @@
 mod acts;
 mod answering;
 mod asked;
+mod marked;
 mod waking;
 
 use std::fs::{self, OpenOptions};
@@ -30,8 +31,9 @@ use crate::hold;
 use crate::record::{Session, State};
 
 pub use acts::acts;
-use acts::{ACTS, AGAIN, ANSWERING, MACHINE, MOVES, PARK, WAKE};
+use acts::{ACTS, AGAIN, MACHINE, MOVES, PARK, WAKE};
 pub use asked::{Crossed, claims_the_person};
+pub use marked::{Named, Written, sum};
 pub use waking::wake;
 
 /// The fields of a steer the harness reads, which are all that is written:
@@ -135,11 +137,7 @@ impl Steer {
         {
             return Err("only words are said now, as `\"now\": true`".to_owned());
         }
-        if act == Some("answer") {
-            answering::answers(&body)?;
-        } else if ANSWERING.iter().any(|field| body.contains_key(*field)) {
-            return Err("only an answer names an ask, a look or a choice".to_owned());
-        }
+        answering::held_to(&body, act)?;
         names_its_writer(&body, act)?;
         if body.contains_key(TAKES) && act != Some(ordered::ACT) {
             return Err(
@@ -200,18 +198,6 @@ impl Steer {
     #[must_use]
     pub fn talk(&self) -> Option<&str> {
         self.body.get("id").and_then(Value::as_str)
-    }
-
-    /// Writes it into `inboxes`, making its address's folder if it isn't
-    /// there yet, and answers the name it was given.
-    pub fn deliver(&self, inboxes: &Path) -> io::Result<String> {
-        let folder = inboxes.join(&self.address);
-        fs::create_dir_all(&folder)?;
-        let name = format!("{}.json", named_now());
-        let writing = folder.join(format!("{name}.tmp"));
-        fs::write(&writing, Value::Object(self.body.clone()).to_string())?;
-        fs::rename(&writing, folder.join(&name))?;
-        Ok(name)
     }
 }
 
@@ -795,6 +781,7 @@ pub fn open_talks(inboxes: &Path) -> Vec<Talk> {
 mod tests {
     mod again;
     mod asleep;
+    mod laid;
     mod unread;
     use super::*;
     use serde_json::json;

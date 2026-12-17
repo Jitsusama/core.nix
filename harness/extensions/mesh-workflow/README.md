@@ -65,10 +65,9 @@ Pieces, so a change to one piece touches that piece's note.
   waiting to cross elsewhere (`forRealm`) is shown to nobody.
 - **Scope:** a group a peer is in because of its work rather
   than because it joined: its quest's, named down the parent
-  chain from the root (`#quest/5gv2ah/luq49e`), each
-  repository's its work is in (`#repo/agentic-harness-pi`),
-  and each orchestration's it is in
-  (`#orchestration/wcjqsg`). A message to `#quest/5gv2ah`
+  chain from the root (`#quest/5gv2ah/luq49e`), and each
+  repository's its work is in (`#repo/agentic-harness-pi`).
+  A message to `#quest/5gv2ah`
   reaches every peer on that quest or under it. Scopes follow
   the work and are not left while it is there.
 - **Orchestration:** a quest marked `orchestrator: true`, played
@@ -252,8 +251,33 @@ Pieces, so a change to one piece touches that piece's note.
     (`ends-unfinished-<address>`, a name mesh_wait refuses), and
     their say is their own answer to it, kept as it is taken
     (`wait.ts`): a row gone by any other hand is no say and is
-    laid anew, and one say stands for one end. On a cloud machine it counts as laid only where the
-    steward's relay reached. Then its remains (what its quest holds open by
+    laid anew, and one say stands for one end. A row they did not
+    settle, laid while the record named nobody, is the session's
+    own to take back once the record names a cell's address as who
+    asked for the work, by an `asker` line written since or the
+    cell its work split from, and nothing says the work may be
+    theirs: the call says so, the hypha's Journey keeps a line of
+    it where it can be written, and the end goes on as a cell's
+    ask does. What says it may be theirs is read as a hypha's seal
+    reads it: a line of their own in the session's log, a log
+    that can't be read, and on a machine with a node, a node that
+    names no cell as who asked the session's start. Such a session
+    holds on its row whatever its record has come to say, as does
+    one whose row was laid while the record named the person.
+    Nothing tells a held session its record changed, so whoever
+    writes the line asks it to call mesh_end again. No other row
+    is in its reach, a row it can't take back still holds it, and
+    word of the taking back goes to a steward as any settled row's
+    does, unawaited.
+    On a worker machine the row is written and said in the
+    session's presence, and the steward is told as a courtesy:
+    nothing confirms it is at the person's side, so the call says
+    so, says neither kept nor that it holds the session, and ends
+    nothing. The session puts the ask to them on its own
+    `Needs you:` line and rests until the row is answered or taken
+    back. Such a row is not taken back where no steward was told,
+    so their own answer by the presence still finds it. Then its
+    remains (what its quest holds open by
     kind, its own words of what it learnt and leaves undone, and
     what it asks the person, which leaves their list as it ends)
     go as one question to the cells live on its mission, three at
@@ -334,10 +358,25 @@ Pieces, so a change to one piece touches that piece's note.
   lane that did begin is joined and none begun twice. A start
   below its own hold is answered before the lane's program
   stands, so it is said to be asked, not begun, and the node's
-  finding says if it ends at once. A call that
+  finding says if it ends at once. Such a start names no folder:
+  its node takes one only within the folder the asking hold began
+  in, where a room cuts its trees, and only one its own account
+  can read, so a zone's path, the session's own tree and the
+  room's checkout are each refused. The answer to that refusal
+  says the node's words of the folder and then what to ask, the
+  folder left out or a room beside named with the zone, in place
+  of mycelium's own command and of the same ask again. A call that
   brings a name where none is taken starts nothing, since
   mycelium would drop it without a word and the start would read
-  as safe to ask again. Loaded on demand.
+  as safe to ask again. A call may ask for the strict fence
+  (`fence: "strict"`), for a session that will read, build or run
+  what a stranger wrote: it goes to mycelium as `--fence=strict`,
+  first of its flags, and where this machine's mycelium takes no
+  such word nothing starts, since a start asked strict is never
+  begun looser. The answer says the fence the node declared for
+  the lane, its `fence` key, and says of a lane asked strict and
+  declared anything else, or nothing, that no stranger's text
+  goes to it. Loaded on demand.
 - `mesh_sense`: ask for word of something outside the machine
   rather than polling it ([`mesh_sense`](notes/mesh-sense.md)).
   Loaded on demand.
@@ -345,8 +384,11 @@ Pieces, so a change to one piece touches that piece's note.
   waiting on the person that only they can do, or with `done`
   that it no longer waits ([`mesh_wait`](notes/mesh-wait.md)).
 - `show_person`: point the person at something to look at (a
-  pull request, a page, a file, a diff, a terminal) rather than
-  open it ([`show_person`](notes/show-person.md)).
+  pull request, a page, a file, a diff) rather than open it, or
+  ask them something with choices at the session's own window;
+  a look that asks nothing back and would open only a session's
+  window is refused ([`show_person`](notes/show-person.md)). It
+  loads on demand.
 - `person_needs`: read what waits on the person across the
   machine ([`person_needs`](notes/person-needs.md)).
 
@@ -359,7 +401,11 @@ Pieces, so a change to one piece touches that piece's note.
 - **finding:** for whoever owns what it is about, saying what
   the sender checked it against; the owner checks it against
   the source, then notes it in their plan or journal. No reply.
-  It wakes nobody: the owner reads it with its next turn.
+  It wakes nobody: the owner reads it with its next turn. The
+  one finding that starts a turn is a line the person typed,
+  carried as a need by the harness to one cell's address: idle,
+  that cell acts on it once the mesh settles, and parked it is
+  woken for it (`lib/mesh/attention.ts`).
 - **fyi:** context only, read with the next turn and waking
   nobody. No reply and no action.
 
@@ -458,6 +504,32 @@ the person is shown before ending it carries its words bare.
   shared host publishes its own presence; with how `mesh_end`
   closes its own, the move between plain pi and a host, and the
   `/host` command.
+
+## The Realm's Bearing
+
+What every session of a realm is to hold, the person's standing
+words among it, is no hypha's: the realm's node keeps it as one
+text, the realm's bearing, laid whole by `mycelium bearing lay
+FILE` at the machine no machine made, by the person or an
+unfenced session of theirs there, told to each machine that one
+makes, and written read-only beside the node's socket as
+`<realm>.bearing`. A session is told it as the realm's bearing and
+never as the person's own words, since a session may lay it: a
+line is theirs where it carries their words and their date.
+Every session on the mesh reads that file as a
+standing context (`lib/mesh/realm-bearing.ts`): its words are
+frozen into the system prompt at the session's first turn, with
+the opening of their sha256, and after a laying the session is
+told once which lines no longer stand and which are new, against
+the words in its prompt, or the words whole where that is
+shorter. That is about 9 KB in each session's prompt. A session
+reads the file beside the worker socket where its machine names
+one, else beside its realm's own socket, so a session of another
+realm reads another file, and none where that realm's node keeps
+none. A subagent reads none: it is its parent's hands. No file
+and no socket reads as not known, and what the session was told
+stands. A group's bearing (`mesh_bearing`) is another thing: a
+group's note, kept by a peer.
 
 ## Where the Mesh Lives
 
@@ -564,6 +636,15 @@ its allowance.
 
 ## Not Yet
 
+- A pi begun whole inside a fence that empties the runtime
+  folder sees no `<realm>.bearing` there and reads no standing
+  words. A session under way when its harness first reads the
+  bearing has no words in its prompt, so it is told them whole
+  once and whole again at each laying. On the machine no machine
+  made, the node and an unfenced session are one account, so any
+  unfenced session there can lay a bearing: the node's log and
+  the sum each session is told say that one was laid, not whose
+  hand laid it.
 - A group's bearing is kept only on machines where a peer laid
   it or heard it laid: a peer joining on a machine where nobody
   was in the group is handed none, and nothing asks the keeper

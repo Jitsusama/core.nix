@@ -10,13 +10,16 @@
 //! `{"source", "realm", "items": [...]}`. GitHub's keeps the changes
 //! whose review is asked of him and Slack's the changes a message
 //! waiting on him links to, each `{"repo", "number", "reason":
-//! "review-asked", "since"}`, GitHub's with a `by` where its receptor
-//! said the author; the reviews receptor keeps the changes whose review
-//! is asked of him on another host, each as GitHub's, its `by` the
-//! address that host gives its author; calls' keeps the calls a summary
-//! is written of, each
+//! "review-asked", "since"}`; the reviews receptor keeps the changes
+//! whose review is asked of him on another host, each as GitHub's;
+//! calls' keeps the calls a summary is written of, each
 //! `{"event", "reason": "summary-written", "since"}`. Never a title,
-//! so a row is worded from these alone.
+//! so a row is worded from these alone. A receptor may say more of an
+//! item or of its file, as GitHub's says a change's author (`by`) and
+//! how its review was asked (`asked`): those words are the node's, and
+//! a word this reader doesn't know is passed over, never kept and
+//! never told. It refused a file whole for one, twice (7 and 17 Dec
+//! 2026), and each time every item of that receptor left his list.
 //!
 //! A file is read as the node reads it: never through a link, a plain
 //! file only, of at most [`LARGEST_FILE`] bytes and [`MOST_ITEMS`]
@@ -24,8 +27,7 @@
 //! other is unsound, and what was last read of its source is kept
 //! rather than cleared, since what it holds can't be known. An item is
 //! left out once it was first read [`KEPT_FOR_DAYS`] whole days ago,
-//! or ahead of the clock. An author is never told on: `by` is the
-//! node's alone.
+//! or ahead of the clock.
 //!
 //! A record is `caught:<source>:<repo>#<number>`, or
 //! `caught:calls:<event>`: `source`; `item`, a `review`, a `slack-link`,
@@ -159,9 +161,9 @@ struct Item {
     at: Timestamp,
 }
 
-/// An items file as written.
+/// An items file as written, by the words read of it: any other it
+/// says is passed over.
 #[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
 struct Written {
     source: String,
     #[serde(rename = "realm")]
@@ -169,7 +171,8 @@ struct Written {
     items: Vec<WrittenItem>,
 }
 
-/// An item as written: a change's or a call's, and nothing of both.
+/// An item as written: a change's where it says all a change's words,
+/// else a call's, each by the words read of it alone.
 #[derive(Deserialize)]
 #[serde(untagged)]
 enum WrittenItem {
@@ -178,20 +181,14 @@ enum WrittenItem {
 }
 
 #[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
 struct WrittenChange {
     repo: String,
     number: u64,
     reason: String,
     since: String,
-    /// Its author, a login of GitHub's or another host's address, which
-    /// is the node's alone and never kept here.
-    #[serde(default, rename = "by")]
-    _by: Option<String>,
 }
 
 #[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
 struct WrittenEvent {
     event: String,
     reason: String,

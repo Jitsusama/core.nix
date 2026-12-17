@@ -43,10 +43,21 @@ edit to that script, or to one it sources or runs, to the test;
 proves what it follows, and `scripts-as-text-changed.test.ts`, in the
 process lane, that vitest's own `--changed` then runs the test.
 
+`xdg-sandbox.ts` also points what a machine's launcher says at a path
+where nothing is laid: a worker machine lays the real file, and a
+suite that gives its sessions an environment would else be judged by
+that machine's launcher.
+`tests/lib/internal/reload/launcher-says.test.ts` proves it holds.
+
 `lanes-start-together.test.ts`, in the process lane too, starts
 vitest itself on this repo's config: the unit and process lanes run in
 one run while the process lane is given files to run at once, as a
 lent check's first run starts them.
+
+`tests-have-one-lane.process.test.ts` is in the process lane by its
+own name, in no list, and asks vitest itself which lane it gives each
+test file: the process lane alone for a file so named, and one lane
+for every test file.
 
 `asked-twice.test.ts`, there too, starts vitest itself with the host
 suite's reporter on `fails-its-first-asking.test.ts`, a case that

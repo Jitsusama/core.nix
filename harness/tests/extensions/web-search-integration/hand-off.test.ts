@@ -25,6 +25,16 @@ vi.mock("../../../lib/core/web/reader.ts", () => ({
 	reapAbandonedBundles: vi.fn(),
 }));
 vi.mock("../../../lib/core/web/search.ts", () => ({ webSearch: vi.fn() }));
+// A read's lending reads the machine's config from disk where the
+// read asked it for no token, as none here does: no case is about
+// it, and a read that waits on the disk outlasts a faked clock's turn.
+vi.mock("../../../lib/internal/web/tokens.ts", () => ({
+	lending: () => ({
+		tokenFor: async () => undefined,
+		said: async (answer: string) => answer,
+	}),
+	tokenRules: async () => ({ rules: [] }),
+}));
 const browser = vi.hoisted(() => ({ closeBrowser: vi.fn(async () => {}) }));
 
 vi.mock("../../../lib/core/web/browser.ts", () => ({

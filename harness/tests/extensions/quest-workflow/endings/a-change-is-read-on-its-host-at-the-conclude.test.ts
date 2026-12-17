@@ -86,7 +86,8 @@ const quest = async (pulls: Readonly<Record<number, PullState>> | "down") => {
 	});
 	const { state, act, row } = theirSession(
 		place.root(),
-		["make it so"],
+		// The first is the words its start handed it, which a node doubts.
+		["You are started for calm water.", "make it so"],
 		true,
 		pi,
 	);
@@ -124,8 +125,8 @@ const quest = async (pulls: Readonly<Record<number, PullState>> | "down") => {
 const refusal = (result: { ok: boolean; guidance?: string }) =>
 	result.ok ? "" : (result.guidance ?? "");
 
-describe("concluding a quest of theirs whose change merged since it was last read", () => {
-	it("concludes on no word of theirs, and raises no row", async () => {
+describe("concluding a hypha of theirs whose change merged since it was last read", () => {
+	it("autolyses on no word of theirs, and raises no row", async () => {
 		const { state, concludes, row, readOpen, standing } = await quest({
 			51: "MERGED",
 		});
@@ -178,7 +179,7 @@ describe("concluding a quest of theirs whose change merged since it was last rea
 	});
 });
 
-describe("concluding a quest of theirs with a change that holds it", () => {
+describe("concluding a hypha of theirs with a change that holds it", () => {
 	it("is held where its host says the change is open, which is named", async () => {
 		const { state, concludes, row, proposes } = await quest({ 51: "OPEN" });
 		proposes(pull(51));
@@ -189,7 +190,7 @@ describe("concluding a quest of theirs with a change that holds it", () => {
 		expect(state.questStatus).toBe("active");
 		expect(row()).toMatchObject({
 			said: opening(
-				"Held for your word: concluding the quest Calm Water, with 1 open change it proposed (widgets#51)",
+				"Held for your word: autolysing the hypha Calm Water, with 1 open change it proposed (widgets#51)",
 			),
 		});
 	});
@@ -204,7 +205,7 @@ describe("concluding a quest of theirs with a change that holds it", () => {
 		expect(state.questStatus).toBe("active");
 		expect(row()).toMatchObject({
 			said: opening(
-				"Held for your word: concluding the quest Calm Water, with 1 change it proposed whose host gave no answer (widgets#51)",
+				"Held for your word: autolysing the hypha Calm Water, with 1 change it proposed whose host gave no answer (widgets#51)",
 			),
 		});
 	});
@@ -222,14 +223,14 @@ describe("concluding a quest of theirs with a change that holds it", () => {
 
 		// The row is cut to its width, so the whole is read where it is said.
 		expect(refusal(held)).toContain(
-			"it has 1 open change it proposed (widgets#51) and 1 change it proposed whose host gave no answer (widgets#52), so this session's word alone doesn't conclude it.",
+			"it has 1 open change it proposed (widgets#51) and 1 change it proposed whose host gave no answer (widgets#52), so this session's word alone doesn't autolyse it.",
 		);
 		expect(row()?.said).toContain(
 			"with 1 open change it proposed (widgets#51)",
 		);
 	});
 
-	it("concludes on no word once the change it was held on has merged", async () => {
+	it("autolyses on no word once the change it was held on has merged", async () => {
 		const pulls: Record<number, PullState> = { 51: "OPEN" };
 		const { state, concludes, row, proposes } = await quest(pulls);
 		proposes(pull(51));

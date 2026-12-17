@@ -23,7 +23,30 @@
  * id names it for good.
  */
 
+import { readFileSync } from "node:fs";
 import type { QuestKind, QuestPriority } from "../../quest/types.ts";
+
+/**
+ * The word said for each word a record keeps, as the package's
+ * `data/hypha-said.json` holds them: a hypha's kind, priority and
+ * status and a document's stage. They are data and not code so that
+ * mycelium, which says a record's words at a terminal as this tool
+ * does, keeps the same pairs in a copy of its own, and a check of the
+ * repository is red where the two part (KP0L6A, 16 December 2026).
+ */
+interface SaidWords {
+	readonly kind: Readonly<Record<QuestKind, string>>;
+	readonly priority: Readonly<Record<QuestPriority, string>>;
+	readonly status: Readonly<Record<string, string>>;
+	readonly stage: Readonly<Record<string, string>>;
+}
+
+const SAID = JSON.parse(
+	readFileSync(
+		new URL("../../../data/hypha-said.json", import.meta.url),
+		"utf8",
+	),
+) as SaidWords;
 
 /** The tool's name, and the name it had, which a call may still say. */
 export const HYPHA_TOOL = "hypha";
@@ -84,12 +107,20 @@ export function saidActions(kept: string): string[] {
 	return said.length > 0 ? said : [kept];
 }
 
+/**
+ * The word the tool takes for ending a hypha as the workflow keeps it,
+ * for a refusal that names the act: `autolyse` for a conclude and
+ * `regress` for a retire.
+ */
+export function saidSeal(kept: "conclude" | "retire"): string {
+	const said = Object.entries(SAID_ACTIONS).find(
+		([, action]) => action.kept === kept && action.ends === "quest",
+	);
+	return said?.[0] ?? kept;
+}
+
 /** The word an answer gives for each kind a record keeps. */
-const KIND_SAID: Readonly<Record<QuestKind, string>> = {
-	quest: "hypha",
-	subquest: "ramus",
-	sidequest: "anastomosis",
-};
+const KIND_SAID = SAID.kind;
 
 /** The words the tool takes for a kind, as a refusal lists them. */
 export const KIND_WORDS = "hypha, ramus or anastomosis";
@@ -117,19 +148,13 @@ export function aKind(kind: QuestKind): string {
  * sclerotial rests as a sclerotium does until conditions return; latent
  * is present and not yet growing.
  */
-const PRIORITY_SAID: Readonly<Record<QuestPriority, string>> = {
-	driving: "apical",
-	active: "vegetative",
-	queued: "primordial",
-	bench: "sclerotial",
-	someday: "latent",
-};
+const PRIORITY_SAID = SAID.priority;
 
-/** The priority a record keeps for `word`, old or new, or undefined for none. */
 /** The growths a refusal offers, from a hypha's front to its rest. */
 export const PRIORITY_WORDS =
 	"apical, vegetative, primordial, sclerotial or latent";
 
+/** The priority a record keeps for `word`, old or new, or undefined for none. */
 export function keptPriority(
 	word: string | undefined,
 ): QuestPriority | undefined {
@@ -142,13 +167,7 @@ export function saidPriority(priority: QuestPriority): string {
 }
 
 /** How an answer says the stage a document's record keeps. */
-const STAGE_SAID: Readonly<Record<string, string>> = {
-	think: "foraging",
-	draft: "colonising",
-	build: "fruiting",
-	concluded: "sporulated",
-	retired: "aborted",
-};
+const STAGE_SAID = SAID.stage;
 
 /** The word an answer gives for a document's `stage`. */
 export function saidStage(stage: string): string {
@@ -156,15 +175,66 @@ export function saidStage(stage: string): string {
 }
 
 /** How an answer says the status a hypha's record keeps, where it ended. */
-const STATUS_SAID: Readonly<Record<string, string>> = {
-	active: "growing",
-	concluded: "autolysed",
-	retired: "regressed",
-};
+const STATUS_SAID = SAID.status;
 
 /** The word an answer gives for a hypha's `status`. */
 export function saidStatus(status: string): string {
 	return STATUS_SAID[status] ?? status;
+}
+
+/**
+ * The status a record keeps for `word`, as kept or as said: a filter
+ * takes the word a row showed. A status said as it is kept is itself.
+ */
+export function keptStatus(word: string): string {
+	return keptFor(STATUS_SAID, word) ?? word;
+}
+
+/** What a hypha's record keeps of where it stands, as a row says it. */
+export interface Standing {
+	kind: QuestKind;
+	status: string;
+	priority: string;
+	parent: string | null;
+}
+
+/** The growth an answer gives for a `priority` read from a record. */
+export function saidGrowth(priority: string): string {
+	return (
+		(PRIORITY_SAID as Readonly<Record<string, string>>)[priority] ?? priority
+	);
+}
+
+/**
+ * Where a hypha stands, in the words the tool takes back: a session
+ * that reads `priority: apical` here can feed or find by that word.
+ */
+export function saidStanding(at: Standing): string {
+	return `kind: ${saidKind(at.kind)}  status: ${saidStatus(at.status)}  priority: ${saidGrowth(at.priority)}  leading: ${at.parent ?? "none"}`;
+}
+
+/**
+ * The heading a README's section is read under in the mycelium's
+ * words, by the words it was written under: what a hypha grows toward
+ * is its tropism, and those it lives with are its symbionts. Nothing
+ * writes these yet. A README is read under either first, on every
+ * machine, so that one written with the new headings later is read by
+ * every reader that meets it.
+ */
+const HEADING_SAID: ReadonlyMap<string, string> = new Map([
+	["purpose", "tropism"],
+	["cast", "symbionts"],
+]);
+
+/**
+ * The words a section's heading is kept under, for `words` as kept or
+ * as said, in lower case: `tropism` names the section `purpose` does.
+ */
+export function keptHeading(words: string): string {
+	for (const [kept, said] of HEADING_SAID) {
+		if (words === said) return kept;
+	}
+	return words;
 }
 
 /** The key of `said` that `word` names, as kept or as said, or undefined. */

@@ -118,6 +118,52 @@ fn sprouting(
     (node, given)
 }
 
+/// What `seen` first says once the sprout `asked` is asked at
+/// `socket`, the node's own, by a connection kept until then, so its
+/// asker stands the while. The node answers a sprout only once a
+/// session of it is present, which none here is, so no answer is
+/// waited on; one that comes before `seen` says anything is a
+/// refusal, and fails, naming `what` was looked for. Each look ends a
+/// short read of the socket, and the whole is bounded as any wait on
+/// a node here.
+#[cfg(target_os = "linux")]
+async fn asked_until<Seen: Send + 'static>(
+    socket: &Path,
+    asked: impl std::fmt::Display + Send + 'static,
+    what: &'static str,
+    seen: impl Fn() -> Option<Seen> + Send + 'static,
+) -> Seen {
+    use std::io::{Read as _, Write as _};
+    const PATIENCE: Duration = Duration::from_secs(30);
+    let socket = socket.to_owned();
+    let looked = move || {
+        let mut asking =
+            std::os::unix::net::UnixStream::connect(&socket).expect("the node's socket");
+        let line = format!("{asked}\n");
+        asking.write_all(line.as_bytes()).expect("it is asked");
+        let short = Some(Duration::from_millis(20));
+        asking.set_read_timeout(short).expect("a short read");
+        let began = Instant::now();
+        loop {
+            if let Some(seen) = seen() {
+                return seen;
+            }
+            let mut answer = [0_u8; 2048];
+            if let Ok(read @ 1..) = asking.read(&mut answer) {
+                let answer = String::from_utf8_lossy(&answer[..read]);
+                panic!("answered before {what}: {answer}");
+            }
+            assert!(
+                began.elapsed() < PATIENCE,
+                "wanted that {what} within the case's patience"
+            );
+        }
+    };
+    tokio::task::spawn_blocking(looked)
+        .await
+        .expect("the ask's run")
+}
+
 /// Each status the kernel keeps of a process a node can't tell is
 /// its session's harness, after how a case says it: one barred from
 /// gaining privileges, one of a kernel that says nothing of them, and
@@ -528,6 +574,7 @@ fn the_word_for_an_askers_own_hold_is_no_holders_id() {
 mod afar;
 mod answered;
 mod asker;
+mod begun_again;
 mod behind;
 mod below;
 pub(in crate::node::worker) mod beside;
@@ -538,6 +585,7 @@ mod ends_with;
 #[cfg(target_os = "linux")]
 mod hosted;
 mod kept;
+mod made_as;
 mod made_there;
 pub(in crate::node::worker) mod maker;
 pub(in crate::node::worker) mod named;
@@ -546,16 +594,22 @@ mod nobody_attends;
 mod own_runtime;
 mod placed;
 #[cfg(target_os = "linux")]
+mod realm_said;
+#[cfg(target_os = "linux")]
 mod refused;
 mod refused_early;
 mod regrows;
+mod regrows_refused;
 mod relayed_asker;
+mod relayed_told;
+mod repository;
 mod shown;
 mod sprouted_own;
 #[cfg(target_os = "linux")]
 mod start_behind;
 #[cfg(target_os = "linux")]
 mod started_again;
+mod told_own;
 mod tolerated;
 mod typed;
 pub(in crate::node::worker) mod unlike;

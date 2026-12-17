@@ -155,6 +155,46 @@ fn container(stat: &rustix::fs::StatFs) -> Option<u64> {
     apfs_container(&text(&stat.f_fstypename), &text(&stat.f_mntfromname))
 }
 
+/// The APFS container of what is mounted at `path`, none where that
+/// is in no container and so shares its room with nothing: read from
+/// the kernel's list of mounts as it last heard of each. The list asks
+/// nothing of a mount, so one whose server is gone is answered for as
+/// any other, where a question put to the mount itself would wait.
+///
+/// # Errors
+///
+/// Where the kernel lists no mount at `path`, or won't list its mounts.
+#[cfg(target_os = "macos")]
+pub fn container_mounted(path: &Path) -> io::Result<Option<u64>> {
+    use std::os::unix::ffi::OsStrExt;
+    // SAFETY: handed no buffer, the kernel only counts its mounts.
+    let listed = unsafe { libc::getfsstat(std::ptr::null_mut(), 0, libc::MNT_NOWAIT) };
+    let listed = usize::try_from(listed).map_err(|_| io::Error::last_os_error())?;
+    // SAFETY: a mount's entry is numbers and bytes, and all noughts is
+    // one.
+    let unsaid = unsafe { std::mem::zeroed::<libc::statfs>() };
+    // Room for a few made since they were counted.
+    let mut mounts = vec![unsaid; listed + 8];
+    let room = std::mem::size_of_val(mounts.as_slice());
+    let room = libc::c_int::try_from(room).unwrap_or(libc::c_int::MAX);
+    // SAFETY: the kernel writes whole entries into no more of the
+    // buffer than the room said.
+    let filled = unsafe { libc::getfsstat(mounts.as_mut_ptr(), room, libc::MNT_NOWAIT) };
+    let filled = usize::try_from(filled).map_err(|_| io::Error::last_os_error())?;
+    let named = path.as_os_str().as_bytes();
+    let at = |mount: &&libc::statfs| {
+        let on = mount.f_mntonname.iter().take_while(|&&c| c != 0);
+        on.map(|&c| c.cast_unsigned()).eq(named.iter().copied())
+    };
+    // The last listed is the one in sight where one lies over another.
+    match mounts.iter().take(filled).rev().find(at) {
+        Some(mount) => Ok(container(mount)),
+        None => Err(io::Error::other(
+            "a filesystem is mounted on it, and the machine lists no mount by its name",
+        )),
+    }
+}
+
 /// On macOS an APFS container counts once, whatever volumes it holds.
 #[cfg(target_os = "macos")]
 pub fn pool(path: &Path) -> io::Result<u64> {
@@ -175,6 +215,52 @@ pub fn pool_held(held: &OwnedFd) -> io::Result<u64> {
         Some(container) => Ok(container),
         None => Ok(std::fs::File::from(held.try_clone()?).metadata()?.dev()),
     }
+}
+
+/// The folder or file `path` names, held without reading it and
+/// through no link anywhere along the path: none for a path that is a
+/// link or reached through one. Never waited on, where a pipe's open
+/// would wait for a writer.
+///
+/// # Errors
+///
+/// Where nothing is there, or it can't be opened.
+#[cfg(target_os = "macos")]
+pub fn held_unlinked(path: &Path) -> io::Result<Option<OwnedFd>> {
+    use rustix::fs::{Mode, OFlags};
+    let how = OFlags::RDONLY | OFlags::NONBLOCK | OFlags::CLOEXEC | OFlags::NOFOLLOW_ANY;
+    match rustix::fs::open(path, how, Mode::empty()) {
+        Ok(held) => Ok(Some(held)),
+        Err(rustix::io::Errno::LOOP) => Ok(None),
+        Err(error) => Err(error.into()),
+    }
+}
+
+/// The pool `path` is on where a count may go through it, read through
+/// one handle taken without following a link: none for a path that is
+/// a link or reached through one, as `crate::linux::placed` answers on
+/// Linux.
+///
+/// # Errors
+///
+/// Where nothing is there, or it won't say its filesystem.
+#[cfg(target_os = "macos")]
+pub fn placed(path: &Path) -> io::Result<Option<u64>> {
+    held_unlinked(path)?
+        .map(|held| pool_held(&held))
+        .transpose()
+}
+
+/// The pool `path` is on where a count may go through it, read through
+/// one handle taken without following a link: none for a path that is
+/// a link or reached through one.
+///
+/// # Errors
+///
+/// Where nothing is there, or it won't say its filesystem.
+#[cfg(target_os = "linux")]
+pub fn placed(path: &Path) -> io::Result<Option<u64>> {
+    crate::linux::placed(path)
 }
 
 /// Anywhere else, the device.

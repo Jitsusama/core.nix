@@ -39,6 +39,21 @@ const GITHUB_TRUST = [
 	"NODE_EXTRA_CA_CERTS",
 ] as const;
 
+/**
+ * Every variable the door sets for a command inside, so nothing else
+ * the fence hands a command goes under one of them.
+ */
+export const GITHUB_DOOR_SETS: readonly string[] = [
+	"HTTPS_PROXY",
+	"https_proxy",
+	"http_proxy",
+	"NO_PROXY",
+	"no_proxy",
+	"GH_TOKEN",
+	"DEV_GITHUB_TOKEN",
+	...GITHUB_TRUST,
+];
+
 /** The hosts a fenced command reaches without the relay: this machine's. */
 const LOCAL_HOSTS = "localhost,127.0.0.1,::1";
 

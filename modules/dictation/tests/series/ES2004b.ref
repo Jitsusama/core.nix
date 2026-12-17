@@ -1,0 +1,84 @@
+# AMI ES2004b, its first 600 s: AMI Meeting Corpus, CC BY 4.0.
+0.20 4.83 B Help
+8.18 10.80 B It's up there That screen's black
+37.05 39.72 B Alright okay Okay that's fine
+48.39 49.18 D Oh God
+55.45 55.86 B Are we done
+66.81 78.86 B Right okay um this is our second meeting and I might be a bit all over the place Um right our agenda for today do you want us to give you a second
+80.31 81.52 D Uh no that's okay sorry
+81.27 83.40 B Okay um
+85.93 88.70 B I'll go over what we decided last meeting
+89.12 89.38 A Mm-hmm
+90.54 91.15 B um
+92.63 99.12 B we decided upon a universal control one handset for all T_V_ video
+100.62 114.56 B equipment Um that it was important that the product was accessible to a wide range of consumers wide age range not limiting anyone We decided it was important to reflect the company's image in
+100.70 100.94 A Sorry
+114.56 128.26 B our product we put fashion in electronics you know that kind of thing Um our budget would have to affect um try not to reflect our budget
+128.26 129.48 B um that we might
+131.42 144.13 B have a bit of oh oh you can see it okay Um dissonance between what our budget was and what we want it to look like Um
+144.85 158.79 B want it to look uncluttered undaunting to the customer We discussed a flip-open design um reducing the size of the control and an electronic panel um for further features like programming things
+158.79 159.36 B like that
+161.19 166.80 B Okay Um three presentations I've got written here so
+168.66 170.62 B shall we hear from Marketing first
+171.01 175.84 D Um is it okay if I postpone that til later I just want to get access to a little bit more information is that okay
+175.03 177.32 B No that's fine that's fine
+176.50 179.23 C Okay yeah I'll go first Can I grab the
+179.07 179.82 B Unplug me
+182.12 183.41 C Thanks
+191.55 193.32 C What do I have to press Oh F_ eight
+194.00 195.12 B Um F_N_
+195.96 197.26 B function F_ eight
+196.84 197.89 C Oh right yeah
+200.97 201.45 C Okay
+203.67 204.57 C Maybe
+209.34 209.78 A Yep
+209.98 210.62 C Yep there we go
+212.50 218.49 C Okay this is uh the working design presented by me the uh Industrial Designer extraordinaire
+219.96 233.82 C 'Kay this is where I went a bit mad with PowerPoint so What the first thing question I asked was what are we trying to design Well a device which basically just sends the signal to the T_V_ to change its state whether
+233.82 246.92 C that be the power or the channel um or the volume everything is just um some sort of signal to change the state of the T_V_ or other appliance that it's sending the signal to
+249.03 260.06 C Um so I decided I'd have a look at what other people have designed and try and take some inspiration from that But uh although we will want to be taking
+261.48 271.82 C ideas from other people we wanna make sure that our design stands out and I thought that was something that well it wasn't really my area because
+272.66 286.55 C I'm dealing with the inside really So um yeah I ran out of time so I couldn't do this one as fun as the last one Um and uh I found out that most uh controls use some form of
+286.55 300.44 C infrared to send signals to the T_V_ presumably because of the cost issue of uh something like uh the same thing that computers use wireless and you don't need to send very much information Um most of them are powered
+300.44 314.42 C by some form of battery Now our one I'm I'm not sure whether we want to look at the size issue because most of them are powered by triple A_ batteries but those can be quite bulky so I I didn't know if
+314.42 322.22 C you wanted to look at something else um so we could shrink down the size of the control Yeah sure
+319.15 326.75 D Mm-hmm Could I can I interject to ask a question there is that appropriate You're saying the triple A_ batteries are small or the surrounding it
+321.51 321.97 B Mm-hmm
+325.58 339.54 C Um no no if you if you look at if you look at most remote controls they're quite they're quite chunky and that's because of the size of the batteries they have to be obviously this certain size to fit those batteries in Yeah the the well you can you can get
+330.58 330.96 D Mm-hmm
+335.95 338.76 D Right the triple A_s are the smallest you can get are they not right
+338.28 338.73 B They are
+338.55 338.75 A Okay
+339.54 352.70 C the sort of circular round ones but I'm just wondering about power consumption and how much you need to send the data across Um and which leads sort of onto the next point about 'em being small and easy
+341.57 342.56 D Oh I see
+345.51 345.90 D Okay
+352.70 360.32 C to carry round Um now the ones at the moment are small but I was just wondering if we could look at something a bit smaller
+361.64 375.57 C Now the main components I came up with um were obviously the power source for the batteries 'cause otherwise it's not gonna work uh as I said about the which batteries we were gonna choose we can uh discuss that later and then
+375.57 389.49 C you obviously need something to decode the information that you're putting in from from the controller and to turn it into an uh infrared signal which we're going
+389.49 403.39 C to use to send the information Now these have a wireless range of up to about five metres which is sort of suitable for anyone who's watching the T_V_ unless they're in a cinema which not most people do so
+403.39 417.07 C as we're applying to the most audience that should be fine And then I was uh just had a quick look at the external design but I I left that mostly to the uh interface
+417.07 417.86 C designer
+419.18 433.07 C And so this is what I had as the basic idea of what we wanna do It's not a proper circuit I'm not sure if it'd work or not I'm not even confident that those are the real um the real way you'd wire it up but anyway
+433.07 441.80 C we've just got the the power going to the infrared bulb with the chip and the uh U_I_ interface um
+443.35 456.36 C which would basically when you when you pressed anything it would the chip would convert it into some form of I_R_ data which could be decoded by the T_V_ receiver which obviously means that we're gonna have to conform
+456.36 458.81 C to whatever
+459.92 473.88 C um whatever form of communication that the T_V_s are already using and since that that's another use and reason to use that infrared because that's what all T_V_s use at the moment And then finally
+473.88 487.72 C um we want uh the it to be available to a wide audience at a low cost so all the components that I've put forward are uh low in cost so that that should be good
+487.72 501.51 C Um it should should be different enough um from the alternative products to get a good consumer base we were talking about it before and also just something that I was thinking about uh because they're small they're also
+500.24 500.96 D Mm
+501.51 515.45 C easy to lose so if we could look into some way of dunno some anti-going down the side of the sofa thing that you could have I that was just sort of a general point
+509.72 510.23 D Mm
+515.45 519.03 C there And that's uh yeah
+515.94 523.58 D Mm That's a very important part it came up in our market research findings too so I can refer to that whenever you like me to present
+521.71 528.61 C Alright okay and yeah that's that's what I came up with there so if you wanna
+527.67 532.35 B Okay thank you very much Um would you like to continue on from that
+531.35 531.93 A Yep
+534.45 534.60 C Ooh
+535.76 538.99 A 'Kay It can be okay that's okay with me
+535.92 538.55 B Or maybe move the laptop over
+545.16 545.49 A further
+572.80 572.98 A Oops
+591.04 593.79 A Why's it not working F_ eight right
+594.77 596.31 B F_ function
+595.48 596.80 C Function F_ eight yeah
+596.59 597.13 A Okay

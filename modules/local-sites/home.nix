@@ -225,15 +225,17 @@ let
             "stop"
             "close"
             "talk"
+            "answer"
           ]
         );
         default = [ ];
         description = ''
           The acts a page may ask the feed's daemon to do to a session, named
-          by its address: each of these but talk as the steer of its name,
-          and talk as words said to it. The server writes each as a steer
-          from Joel (src/act.rs), so a feed naming any lets a page steer his
-          sessions as he does. Only a page on the acting name,
+          by its address: each of these but talk and answer as the steer
+          of its name, talk as words said to it, and answer as a pick of a
+          choice it offers, which the server asks of the feed `agents`. The
+          server writes each other as a steer from Joel (src/act.rs), so a
+          feed naming any lets a page steer his sessions as he does. Only a page on the acting name,
           http://${acting}:${toString port}, may ask one, since no document is
           served there; a page on any other name is refused, as is every
           act on a feed that names none.
@@ -533,7 +535,13 @@ in
       # on the acting name in a browser proven as his may ask it, and the
       # server keeps a line of each asked. A command in a fence reads
       # neither the word nor that browser's own copy of it, which the
-      # harness hides from one; no words can be said to a session yet.
+      # harness hides from one. A talk is his words, typed on the map's
+      # own line, and a cell that asks is answered by a pick of a choice
+      # it offers. The server hands both to the launcher's daemon, the
+      # feed `agents` below: it says a talk as a page's where it proves
+      # this server sent it (modules/agents/src/by_page.rs), finds an
+      # answer's want and keeps what bids on a change to a key of his
+      # own (modules/agents/src/wants.rs).
       node = {
         socket = "mycelium/${realm}.sock";
         acts = [
@@ -543,6 +551,8 @@ in
           "wake"
           "stop"
           "close"
+          "talk"
+          "answer"
         ];
         kinds = {
           forage.fields = [
@@ -609,6 +619,21 @@ in
       to-do = {
         socket = "daemons/to-do.sock";
         kinds.look.fields = [ "look" ];
+      };
+      # The launcher's daemon, asked a talk and an answer, and read for
+      # his talks with each session of this machine as it keeps them
+      # (modules/agents/src/inboxes.rs): the map draws, on the cell he
+      # said it to, the newest thing he said and how it stands or what
+      # the session said back (modules/mycelium/site/talks.ts), each as
+      # text. Only a session's address and its talks are named, so no
+      # other record of the daemon's reaches a page, and the server
+      # feeds it to none but a page that may act.
+      agents = {
+        socket = "daemons/agents.sock";
+        kinds.talks.fields = [
+          "address"
+          "talks"
+        ];
       };
     }
     // lib.optionalAttrs (roots != null) {

@@ -55,6 +55,7 @@ const SHARED: Readonly<Record<string, readonly string[]>> = {
 		"entries",
 		"carry",
 		"typed-line",
+		"run",
 		// Lines of the day's file that say no road and answer listed.
 		"unread",
 		// What the judge answered.
@@ -64,6 +65,7 @@ const SHARED: Readonly<Record<string, readonly string[]>> = {
 		"no-store",
 		"not-shown",
 		"kept-home",
+		"another-realm",
 	],
 	"runs-by-pair": [
 		// Its columns.
@@ -104,6 +106,9 @@ const SHARED: Readonly<Record<string, readonly string[]>> = {
 		"too-many-going",
 		"no-link",
 		"other",
+		// Why a machine's own node refused one, by the name it counted it under.
+		"asker-strict",
+		"worker-not-given-it",
 	],
 };
 

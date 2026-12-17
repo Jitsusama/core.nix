@@ -1,9 +1,9 @@
 //! A run as the socket reads it and writes it back: who a node that
-//! recast it says asked it, and where the machine that passes it on
-//! says it was asked.
+//! recast it says asked it, where the machine that passes it on says
+//! it was asked, and the words that lay one and ask of one laid.
 
 use crate::declared::Kind;
-use crate::wire::{By, Request, Run};
+use crate::wire::{By, Laid, LaidAs, LaidStands, OfLaid, Request, Run};
 
 // Followup 507(b): a run a node recast, saying who asked it, is read
 // and written as PROTOCOL.md says, so a node clearing it has it to
@@ -62,5 +62,369 @@ fn a_run_saying_where_it_was_asked_reads_and_writes_as_said() {
             .expect("a run writes")
             .contains("asked_on"),
         "a run no node passed on says nothing of it, as nodes before it wrote runs"
+    );
+}
+
+#[test]
+fn a_run_says_a_link_proved_it_only_where_one_did() {
+    let said = r#"{"Run":{"work":{},"command":["true"],"from":"tern"}}"#;
+    let Request::Run(run) = serde_json::from_str::<Request>(said).expect("a run reads") else {
+        panic!("a run: {said}");
+    };
+    assert!(
+        !run.proven,
+        "a run saying nothing of it is proven by no link"
+    );
+    assert!(
+        !serde_json::to_string(&run)
+            .expect("a run writes")
+            .contains("proven"),
+        "and says nothing of it, as nodes before it wrote runs"
+    );
+    let proven = Run {
+        proven: true,
+        ..run
+    };
+    let written = serde_json::to_string(&proven).expect("a run writes");
+    assert!(written.contains(r#""proven":true"#), "{written}");
+    assert_eq!(
+        serde_json::from_str::<Run>(&written).expect("it reads back"),
+        proven
+    );
+}
+
+// KP0L6A's ruling (915bf27f) on a run at a commit:
+// its word carries its command, so a node from before the word reads
+// a run that names none and runs nothing, where one that read the
+// command beside it would run it with no commit laid.
+#[test]
+fn a_run_at_a_commit_names_its_command_beside_the_commit_and_none_of_its_own() {
+    let said = r#"{"Run":{"work":{},"command":[],"commit":{"repository":"nest","id":"0123456789abcdef0123456789abcdef01234567","command":["true"]}}}"#;
+    let request = serde_json::from_str::<Request>(said).expect("a run reads");
+    let written = serde_json::to_value(&request).expect("a run writes");
+    assert_eq!(
+        written["Run"]["commit"],
+        serde_json::json!({
+            "repository": "nest",
+            "id": "0123456789abcdef0123456789abcdef01234567",
+            "command": ["true"],
+        }),
+        "the commit is written as it was read, its command inside it: {written}"
+    );
+    assert_eq!(
+        written["Run"]["command"],
+        serde_json::json!([]),
+        "and the run names no command of its own, which an older node refuses: {written}"
+    );
+    let plain = r#"{"Run":{"work":{},"command":["true"]}}"#;
+    let plain = serde_json::from_str::<Request>(plain).expect("a run reads");
+    assert!(
+        !serde_json::to_string(&plain)
+            .expect("a run writes")
+            .contains("commit"),
+        "a run at no commit says nothing of one, as nodes before it wrote runs"
+    );
+}
+
+// A word inside the commit that this build doesn't know may change
+// what is laid, so the whole run is refused, never read past.
+#[test]
+fn a_run_at_a_commit_saying_a_word_no_commit_holds_is_no_run() {
+    let said = r#"{"Run":{"work":{},"command":[],"commit":{"repository":"nest","id":"0123456789abcdef0123456789abcdef01234567","command":["true"],"depth":1}}}"#;
+    assert!(
+        serde_json::from_str::<Request>(said).is_err(),
+        "a commit holds its repository, its id and its command and no other word"
+    );
+}
+
+#[test]
+fn a_run_saying_its_quest_reads_and_writes_as_said_and_one_naming_none_says_nothing() {
+    let said =
+        r#"{"Run":{"work":{},"command":["true"],"from":"tern","quest":"QEST-20261201-HARBOR"}}"#;
+    let request = serde_json::from_str::<Request>(said).expect("a run reads");
+    let Request::Run(run) = &request else {
+        panic!("a run: {request:?}");
+    };
+    assert_eq!(run.quest.as_deref(), Some("QEST-20261201-HARBOR"));
+    let written = serde_json::to_string(&request).expect("a run writes");
+    assert!(
+        written.contains(r#""quest":"QEST-20261201-HARBOR""#),
+        "{written}"
+    );
+    let none = Run {
+        quest: None,
+        ..run.clone()
+    };
+    assert!(
+        !serde_json::to_string(&none)
+            .expect("a run writes")
+            .contains("quest"),
+        "a run of no quest says nothing of one, as nodes before it wrote runs"
+    );
+}
+
+// KP0L6A's 93b90d67, 6 December 2026: a room's node started where
+// no person works can't tell what the machine that made it relays
+// from a room beside it's, so it takes each as an agent's or not at
+// all. Its link's end says which its maker asked, in a word an
+// older node passes over.
+#[test]
+fn a_relay_and_a_run_say_their_maker_asked_only_where_it_did_so_an_older_node_reads_them() {
+    fn relay(made: bool) -> Request {
+        Request::Relayed {
+            from: "kestrel".to_owned(),
+            start: serde_json::from_str(r#"{"work":{},"command":["pi"]}"#).expect("a start"),
+            proven: true,
+            made,
+        }
+    }
+    fn run(made: bool) -> Request {
+        let run: Run = serde_json::from_str(r#"{"work":{},"command":["true"]}"#).expect("a run");
+        Request::Run(Run { made, ..run })
+    }
+    let holds = |kind: &str, said: fn(bool) -> Request| {
+        let unmade = serde_json::to_value(said(false)).expect("it writes");
+        assert_eq!(
+            unmade[kind].get("made"),
+            None,
+            "{kind}: one its maker didn't ask leaves the word out: {unmade}"
+        );
+        assert_eq!(
+            serde_json::from_value::<Request>(unmade).expect("it reads back"),
+            said(false),
+            "{kind}: and one that leaves it out reads as not its maker's"
+        );
+        let made = serde_json::to_value(said(true)).expect("it writes");
+        assert_eq!(
+            made[kind]["made"],
+            serde_json::Value::Bool(true),
+            "{kind}: one its maker asked says so: {made}"
+        );
+        assert_eq!(
+            serde_json::from_value::<Request>(made).expect("it reads back"),
+            said(true),
+            "{kind}: and reads back as said"
+        );
+    };
+    holds("Relayed", relay);
+    holds("Run", run);
+}
+
+// The person, 11 December 2026: "we need to support running
+// commands across machines connected to the mycelium", having just
+// run one by hand as root on a machine of his to let a cell use it.
+// A named act is asked of a node by its name and its machine and
+// by nothing else, so no word of an asker's is there to reach what
+// runs: an ask saying more, or less, is no request at all.
+#[test]
+fn an_act_is_asked_by_its_name_and_its_machine_and_by_no_other_word() {
+    let said = r#"{"Act":{"name":"wake-watcher","on":"tern"}}"#;
+    let request = serde_json::from_str::<Request>(said).expect("an act reads");
+    assert_eq!(
+        serde_json::to_string(&request).expect("an act writes"),
+        said,
+        "an act writes as it was said"
+    );
+    for other in [
+        r#"{"Act":{"name":"wake-watcher","on":"tern","command":["true"]}}"#,
+        r#"{"Act":{"name":"wake-watcher","on":"tern","folder":"/"}}"#,
+        r#"{"Act":{"name":"wake-watcher","on":"tern","asker":"K3STR1"}}"#,
+        r#"{"Act":{"name":"wake-watcher"}}"#,
+        r#"{"Act":{"on":"tern"}}"#,
+    ] {
+        assert!(
+            serde_json::from_str::<Request>(other).is_err(),
+            "an act saying more than its name and its machine, or less, is no request: \
+             {other}"
+        );
+    }
+}
+
+// Between nodes an act is a run that names no command and says
+// its act, with who asked it where a node proved a session asks.
+// A run that is none writes no such key, so a node from before the
+// word is sent every run as it was. What that node makes of a run
+// that says its act is shown where a node hears it
+// (`src/node/tests/acted.rs`), not here.
+#[test]
+fn a_run_says_the_act_it_is_only_where_it_is_one_and_any_other_writes_no_such_key() {
+    let act = r#""act":{"name":"wake-watcher","asker":"K3STR1"}"#;
+    let said = format!(r#"{{"Run":{{"work":{{}},"command":[],"from":"tern",{act}}}}}"#);
+    let request = serde_json::from_str::<Request>(&said).expect("a run saying its act reads");
+    let written = serde_json::to_string(&request).expect("a run writes");
+    assert!(
+        written.contains(act),
+        "its act and who asked it are written as said: {written}"
+    );
+    assert_eq!(
+        serde_json::from_str::<Request>(&written).expect("it reads back"),
+        request,
+        "what it writes reads back as the run it was, its act and asker among it"
+    );
+    let unasked = r#"{"Run":{"work":{},"command":[],"act":{"name":"wake-watcher"}}}"#;
+    let request = serde_json::from_str::<Request>(unasked).expect("an act of no asker reads");
+    let written = serde_json::to_string(&request).expect("a run writes");
+    assert!(
+        written.contains(r#""act":{"name":"wake-watcher"}"#),
+        "an act no session was proved to ask says no asker: {written}"
+    );
+    let plain = r#"{"Run":{"work":{},"command":["true"]}}"#;
+    let request = serde_json::from_str::<Request>(plain).expect("a run reads");
+    let written = serde_json::to_value(&request).expect("a run writes");
+    assert_eq!(
+        written["Run"].get("act"),
+        None,
+        "a run that is no act writes no such key, as nodes before the word wrote runs: {written}"
+    );
+}
+
+// WCJQSG's outcome: a run of code that is not the person's own gets
+// no sign-in, no network and no write to his disk. Between nodes
+// such a run says so, and one that is none writes no such key, so
+// a node from before the word is sent every other run as it was.
+#[test]
+fn a_run_says_it_is_a_strangers_only_where_it_is_one() {
+    let said = r#"{"Run":{"work":{},"command":["true"],"stranger":true}}"#;
+    let request = serde_json::from_str::<Request>(said).expect("a stranger's run reads");
+    let written = serde_json::to_value(&request).expect("a run writes");
+    assert_eq!(
+        written["Run"]["stranger"],
+        serde_json::json!(true),
+        "what it is is written as it was read: {written}"
+    );
+    for plain in ["", r#","stranger":false"#] {
+        let said = format!(r#"{{"Run":{{"work":{{}},"command":["true"]{plain}}}}}"#);
+        let request = serde_json::from_str::<Request>(&said).expect("a run reads");
+        let written = serde_json::to_value(&request).expect("a run writes");
+        assert_eq!(
+            written["Run"].get("stranger"),
+            None,
+            "a run that is no stranger's writes no such key: {written}"
+        );
+    }
+}
+
+/// The run `said` reads as.
+fn run_read(said: &str) -> Run {
+    match serde_json::from_str::<Request>(said).expect("a run reads") {
+        Request::Run(run) => run,
+        other => panic!("a run: {other:?}"),
+    }
+}
+
+// A run was a child of its machine's node, tied to its asker's
+// connection, and a check a session laid died with that session. A
+// run that is laid says so under a name of its own, with its command
+// inside, so a node from before the word is left a run that names no
+// command and refuses it before anything runs.
+#[test]
+fn a_run_that_is_laid_names_its_command_inside_its_laying_and_none_of_its_own() {
+    let said = r#"{"Run":{"work":{},"command":[],"laid":{"command":["nix","build"],"life":900,"word":"gate-1"}}}"#;
+    let run = run_read(said);
+    let laid = Laid {
+        command: vec!["nix".to_owned(), "build".to_owned()],
+        life: Some(900),
+        word: Some("gate-1".to_owned()),
+    };
+    assert_eq!(run.laid.as_deref(), Some(&laid), "{said}");
+    assert!(run.command.is_empty() && run.ran.is_none(), "{run:?}");
+    let written = serde_json::to_string(&Request::Run(run.clone())).expect("it writes");
+    assert_eq!(
+        run_read(&written),
+        run,
+        "it reads back as written: {written}"
+    );
+    let bare = r#"{"Run":{"work":{},"command":[],"laid":{"command":["true"]}}}"#;
+    let written = serde_json::to_string(&Request::Run(run_read(bare))).expect("it writes");
+    assert!(
+        !written.contains("life") && !written.contains("word") && !written.contains("ran"),
+        "a laying that says neither writes neither: {written}"
+    );
+    let tied = r#"{"Run":{"work":{},"command":[],"laid":{"command":["true"],"tied":true}}}"#;
+    assert!(
+        serde_json::from_str::<Request>(tied).is_err(),
+        "a word of a laying this build doesn't know is refused, never read past"
+    );
+    let plain = run_read(r#"{"Run":{"work":{},"command":["true"]}}"#);
+    let written = serde_json::to_string(&Request::Run(plain)).expect("it writes");
+    assert!(
+        !written.contains("laid") && !written.contains("ran"),
+        "a run that isn't laid says nothing of it, as nodes before it wrote runs: {written}"
+    );
+}
+
+#[test]
+fn an_ask_of_a_laid_run_names_it_and_nothing_to_run() {
+    let said = r#"{"Run":{"work":{},"command":[],"ran":{"name":"tern:abcdefghijklmnop","within":60,"output":true,"end":true}}}"#;
+    let run = run_read(said);
+    let of = OfLaid {
+        name: "tern:abcdefghijklmnop".to_owned(),
+        within: Some(60),
+        output: true,
+        end: true,
+    };
+    assert_eq!(run.ran.as_deref(), Some(&of), "{said}");
+    assert!(run.command.is_empty() && run.laid.is_none(), "{run:?}");
+    let bare = r#"{"Run":{"work":{},"command":[],"ran":{"name":"tern:abcdefghijklmnop"}}}"#;
+    let written = serde_json::to_string(&Request::Run(run_read(bare))).expect("it writes");
+    assert!(
+        written.contains(r#""ran":{"name":"tern:abcdefghijklmnop"}"#),
+        "an ask that waits for nothing, of how it stands alone, writes its name alone: {written}"
+    );
+    let more =
+        r#"{"Run":{"work":{},"command":[],"ran":{"name":"tern:abcdefghijklmnop","all":true}}}"#;
+    assert!(
+        serde_json::from_str::<Request>(more).is_err(),
+        "a word of the ask this build doesn't know is refused, never read past"
+    );
+}
+
+#[test]
+fn the_lines_a_laid_run_is_answered_write_as_the_page_says() {
+    let laid = LaidAs {
+        laid: "tern:abcdefghijklmnop".to_owned(),
+        machine: "tern".to_owned(),
+        began_at: 1_797_000_000,
+    };
+    assert_eq!(
+        serde_json::to_string(&laid).expect("it writes"),
+        r#"{"laid":"tern:abcdefghijklmnop","machine":"tern","began_at":1797000000}"#
+    );
+    let runs = LaidStands {
+        name: laid.laid.clone(),
+        machine: "tern".to_owned(),
+        state: "runs".to_owned(),
+        began_at: 1_797_000_000,
+        ended_at: None,
+        code: None,
+        signal: None,
+        how: None,
+        said: 12,
+        cut_bytes: None,
+    };
+    assert_eq!(
+        serde_json::to_string(&runs).expect("it writes"),
+        r#"{"name":"tern:abcdefghijklmnop","machine":"tern","state":"runs","began_at":1797000000,"said":12}"#,
+        "a run that still runs says no end, and one nothing cut says no cut"
+    );
+    let ended = LaidStands {
+        state: "ended".to_owned(),
+        ended_at: Some(1_797_000_060),
+        signal: Some(15),
+        how: Some("its life".to_owned()),
+        said: 20_000_000,
+        cut_bytes: Some(8_388_608),
+        ..runs
+    };
+    let written = serde_json::to_string(&ended).expect("it writes");
+    assert!(
+        written.ends_with(
+            r#""ended_at":1797000060,"signal":15,"how":"its life","said":20000000,"cut_bytes":8388608}"#
+        ),
+        "{written}"
+    );
+    assert_eq!(
+        serde_json::from_str::<LaidStands>(&written).expect("it reads"),
+        ended
     );
 }

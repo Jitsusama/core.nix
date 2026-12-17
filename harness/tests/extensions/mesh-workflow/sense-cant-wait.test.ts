@@ -1,7 +1,10 @@
 /**
  * mesh_sense waiting on a node that keeps the tray and can't yet wait
- * on it: the wait reads again and again in the node's place. And a
- * wait taken up whose node answers its first read nothing.
+ * on it: the wait reads again and again in the node's place, once the
+ * node has refused it twice running, each at once beside a read that
+ * answers; one such refusal may be a node that restarted as it was
+ * asked (sense-cut.test.ts). And a wait taken up whose node answers
+ * its first read nothing.
  */
 import { describe, expect, it } from "vitest";
 import { takeUpWait } from "../../../extensions/mesh-workflow/tools/sense.ts";
@@ -23,23 +26,29 @@ useCells();
 // refuses a wait, its command ending as where none is kept (J181AW).
 describe("on a node that keeps the tray and can't wait on it", () => {
 	const cantWait: TrayAnswer = {
-		unanswered: "no node here keeps a tray yet",
+		unanswered: "this node waits on no tray",
 		noTray: true,
 	};
 	const away: TrayAnswer = { unanswered: "no node answers", noTray: true };
-	/** The reads before any is made in the node's place: the want's and the wait's first. */
-	const BEFORE = [QUIET, QUIET];
+	/** The two refusals running that say a node can't wait. */
+	const TWICE = [cantWait, cantWait];
+	/**
+	 * The reads before any is made in the node's place: the want's, the
+	 * wait's first, and the one beside the first refusal.
+	 */
+	const BEFORE = [QUIET, QUIET, QUIET];
 
 	it("reads every record again each quarter minute, and says the word a read brings", async () => {
 		const one = cell({
-			// The read beside the wait it refused, then one each quarter minute.
+			// The read beside the second wait it refused, then one each
+			// quarter minute.
 			reads: [
 				...BEFORE,
 				holding(taken(2)),
 				holding(taken(2)),
 				holding(record({ seq: 3 })),
 			],
-			waits: [cantWait],
+			waits: TWICE,
 		});
 		await one.call({ action: "want", said: UNIT });
 		await one.call({ action: "wait", seconds: 600 });
@@ -51,7 +60,7 @@ describe("on a node that keeps the tray and can't wait on it", () => {
 			"and that it read in the node's place",
 		).toContain("read every quarter minute");
 		expect(one.finished[0]?.failed, "no failure").toBeUndefined();
-		expect(one.waited(), "asked to wait once").toHaveLength(1);
+		expect(one.waited(), "asked to wait twice, and no more").toHaveLength(2);
 		expect(one.paused, "two reads a quarter minute apart").toEqual([
 			15_000, 15_000,
 		]);
@@ -68,10 +77,10 @@ describe("on a node that keeps the tray and can't wait on it", () => {
 	it("says a record once, though every read holds it", async () => {
 		const told = holding(record({ seq: 3 }));
 		const one = cell({
-			reads: [QUIET, told, told, told],
+			reads: [QUIET, told, told, told, told],
 			// What stands from then on.
 			read: holding(record({ seq: 4, unread: 1 })),
-			waits: [cantWait],
+			waits: TWICE,
 		});
 		await one.call({ action: "want", said: UNIT });
 		await one.call({ action: "wait", seconds: 600 });
@@ -91,7 +100,7 @@ describe("on a node that keeps the tray and can't wait on it", () => {
 	});
 
 	it("ends with its time when no read brings word", async () => {
-		const one = cell({ waits: [cantWait] });
+		const one = cell({ waits: TWICE });
 		await one.call({ action: "want", said: UNIT });
 		await one.call({ action: "wait", seconds: 40 });
 		await until("the wait's end", () => one.finished.length > 0);
@@ -106,14 +115,14 @@ describe("on a node that keeps the tray and can't wait on it", () => {
 
 	it("reads on for the whole of the longest wait, and past it where no time is named", async () => {
 		const told = holding(record({ seq: 3 }));
-		const one = cell({ waits: [cantWait] });
+		const one = cell({ waits: TWICE });
 		await one.call({ action: "want", said: UNIT });
 		await one.call({ action: "wait", seconds: 3600 });
 		await until("the wait's end", () => one.finished.length > 0);
 
 		const on = cell({
 			reads: [...Array.from({ length: 300 }, () => QUIET), told],
-			waits: [cantWait],
+			waits: TWICE,
 		});
 		await on.call({ action: "want", said: UNIT });
 		await on.call({ action: "wait" });
@@ -124,21 +133,22 @@ describe("on a node that keeps the tray and can't wait on it", () => {
 		expect(on.finished[0]?.summary, "one of no named time reads on").toContain(
 			"checks=passing",
 		);
-		expect(
-			on.waited(),
-			"and asks its node to wait no second time",
-		).toHaveLength(1);
+		expect(on.waited(), "and asks its node to wait no third time").toHaveLength(
+			2,
+		);
 	});
 
 	it("asks the node once more in the session's next wait, which a node replaced since answers", async () => {
-		const one = cell({ waits: [cantWait, holding(record({ seq: 3 }))] });
+		const one = cell({ waits: [...TWICE, holding(record({ seq: 3 }))] });
 		await one.call({ action: "want", said: UNIT });
 		await one.call({ action: "wait", seconds: 20 });
 		await until("the first wait's end", () => one.finished.length > 0);
 		await one.call({ action: "wait", seconds: 20 });
 		await until("the second wait's end", () => one.finished.length > 1);
 
-		expect(one.waited(), "one ask a wait").toHaveLength(2);
+		expect(one.waited(), "two asks in the first, one in the next").toHaveLength(
+			3,
+		);
 		expect(one.paused, "reads under the first alone").toEqual([15_000, 5_000]);
 		expect(one.finished[1]?.summary).toContain("checks=passing");
 		expect(one.finished[1]?.summary).not.toContain("quarter minute");
@@ -147,7 +157,7 @@ describe("on a node that keeps the tray and can't wait on it", () => {
 	it("reads again a minute on when a read fails, and goes on once the node is back", async () => {
 		const one = cell({
 			reads: [...BEFORE, QUIET, away, holding(record({ seq: 3 }))],
-			waits: [cantWait],
+			waits: TWICE,
 		});
 		await one.call({ action: "want", said: UNIT });
 		await one.call({ action: "wait", seconds: 600 });
@@ -173,7 +183,7 @@ describe("on a node that keeps the tray and can't wait on it", () => {
 				away,
 				away,
 			],
-			waits: [cantWait],
+			waits: TWICE,
 		});
 		await one.call({ action: "want", said: UNIT });
 		await one.call({ action: "wait", seconds: 3600 });
@@ -187,7 +197,7 @@ describe("on a node that keeps the tray and can't wait on it", () => {
 	});
 
 	it("says nothing of a wait its job stopped between two reads", async () => {
-		const one = cell({ waits: [cantWait] });
+		const one = cell({ waits: TWICE });
 		await one.call({ action: "want", said: UNIT });
 		one.onPause(() => one.stop("j7"));
 		await one.call({ action: "wait", seconds: 600 });
@@ -197,8 +207,8 @@ describe("on a node that keeps the tray and can't wait on it", () => {
 		expect(one.finished, "nothing said").toEqual([]);
 		expect(
 			one.asked.filter(([what]) => what === "read"),
-			"and no read after it: the want's, the wait's first, the one beside the refusal",
-		).toHaveLength(3);
+			"and no read after it: the want's, the wait's first, the two beside the refusals",
+		).toHaveLength(4);
 	});
 });
 

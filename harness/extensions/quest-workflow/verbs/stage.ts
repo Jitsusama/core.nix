@@ -88,7 +88,7 @@ export function stageTransition(
 ): QuestResult {
 	if (!state.questDir) {
 		return refuse(
-			"Load a quest before driving the document machine. Try `quest load <id>` first.",
+			"Extend a hypha before driving the document machine. Try `hypha extend <id>` first.",
 		);
 	}
 	const terminal =
@@ -202,7 +202,9 @@ export function stageTransition(
 			scaffoldBody: body,
 		});
 		if (!path) {
-			return refuse("Failed to write the document; is a quest loaded?");
+			return refuse(
+				"Failed to write the document; does this session extend a hypha?",
+			);
 		}
 		state.documentId = id;
 		state.documentPath = path;
@@ -234,11 +236,11 @@ export function stageTransition(
 	if (action === "build") {
 		appendJourneyEntry(state, `Building against ${documentNamed(state)}.`);
 	} else if (action === "conclude") {
-		appendJourneyEntry(state, `Concluded ${documentNamed(state)}.`);
+		appendJourneyEntry(state, `Sporulated ${documentNamed(state)}.`);
 	} else if (action === "retire") {
 		appendJourneyEntry(
 			state,
-			`Retired ${documentNamed(state)}: ${params.reason ?? "no reason given"}.`,
+			`Aborted ${documentNamed(state)}: ${params.reason ?? "no reason given"}.`,
 		);
 	}
 	if (state.questDir) stampQuestUpdated(state);

@@ -247,8 +247,8 @@ impl<'a> Whose<'a> {
             return None;
         }
         Some(format!(
-            "{refused} held by {}, more sessions than the {SESSIONS_MOST} whose quests \
-             {machine}'s node reads as it judges one run, so what quest each works isn't \
+            "{refused} held by {}, more sessions than the {SESSIONS_MOST} whose hyphae \
+             {machine}'s node reads as it judges one run, so what hypha each works isn't \
              known. No run {asker} asks is let into that work tree while so many hold it: \
              {TELLS}",
             self.says(holders)
@@ -270,7 +270,7 @@ impl<'a> Whose<'a> {
         let (machine, held) = (self.of.machine, self.says(holders));
         if self.theirs.as_ref().is_some_and(Theirs::unquested) {
             return format!(
-                "{refused} held by {held}, whose quests {machine}'s node does not read, \
+                "{refused} held by {held}, whose hyphae {machine}'s node does not read, \
                  pi's records of its sessions not being believed there. What mends it is \
                  {machine}'s node reading those records again, which is for whoever keeps \
                  {machine} to bring about. No run {asker} asks is let into that work tree \
@@ -278,7 +278,7 @@ impl<'a> Whose<'a> {
             );
         }
         let loose = self.says(loose);
-        format!("{refused} held by {held}, where pi keeps no quest for {loose}")
+        format!("{refused} held by {held}, where pi keeps no hypha for {loose}")
     }
 
     /// `tree`, in which `folder` stands, as a line of the log names
@@ -348,8 +348,8 @@ pub(in crate::node) fn quest_asked_here(
     if trees.told.is_some() {
         return Err(format!(
             "pi's record of {session:?} is another account's to write, where {machine}'s node \
-             is told its sessions' harness keeps its state, so it names the run no quest"
+             is told its sessions' harness keeps its state, so it names the run no hypha"
         ));
     }
-    quest_of(session, &trees.sessions).ok_or_else(|| format!("pi keeps no quest for {session:?}"))
+    quest_of(session, &trees.sessions).ok_or_else(|| format!("pi keeps no hypha for {session:?}"))
 }

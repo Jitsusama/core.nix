@@ -249,51 +249,22 @@ async fn present_as_its_pi_says(store: &Memory, socket: &Path) {
 
 /// The line the book beside `socket` keeps of the start the sprout
 /// `asked` at that socket, the node's own, makes: the first line it
-/// gains. The node answers a sprout only once a session of it is
-/// present, which none here is, so no answer is waited on; one that
-/// comes before the line is a refusal, and fails. Held to Linux with
-/// the cases that ask so, the only ones a start is kept for at this
-/// socket.
+/// gains ([`asked_until`]). Held to Linux with the cases that ask
+/// so, the only ones a start is kept for at this socket.
 #[cfg(target_os = "linux")]
 pub(super) async fn kept_of(
     socket: &Path,
     asked: impl std::fmt::Display + Send + 'static,
 ) -> Value {
-    use std::io::{Read as _, Write as _};
     let book = socket.with_file_name("starts.jsonl");
-    let socket = socket.to_owned();
-    let kept = move || {
-        let lines = || -> Vec<Value> {
-            let book = fs::read_to_string(&book).unwrap_or_default();
-            let whole = book.lines().map(serde_json::from_str);
-            whole.map_while(Result::ok).collect()
-        };
-        let before = lines().len();
-        let mut asking =
-            std::os::unix::net::UnixStream::connect(&socket).expect("the node's socket");
-        let line = format!("{asked}\n");
-        asking.write_all(line.as_bytes()).expect("it is asked");
-        let short = Some(Duration::from_millis(20));
-        asking.set_read_timeout(short).expect("a short read");
-        let began = Instant::now();
-        loop {
-            if let Some(line) = lines().into_iter().nth(before) {
-                return line;
-            }
-            let mut answer = [0_u8; 2048];
-            if let Ok(read @ 1..) = asking.read(&mut answer) {
-                let answer = String::from_utf8_lossy(&answer[..read]);
-                panic!("answered before a start was kept: {answer}");
-            }
-            assert!(
-                began.elapsed() < Duration::from_secs(20),
-                "no start was kept"
-            );
-        }
+    let lines = move || -> Vec<Value> {
+        let book = fs::read_to_string(&book).unwrap_or_default();
+        let whole = book.lines().map(serde_json::from_str);
+        whole.map_while(Result::ok).collect()
     };
-    tokio::task::spawn_blocking(kept)
-        .await
-        .expect("the ask's run")
+    let before = lines().len();
+    let gained = move || lines().into_iter().nth(before);
+    asked_until(socket, asked, "a start was kept", gained).await
 }
 
 /// A sprout of a review of `change`, asked at the node's own socket
@@ -539,13 +510,13 @@ async fn a_sprout_at_the_nodes_own_socket_keeps_nothing_of_a_hold_its_cell_is_ow
     node.await.expect("the node's task").expect("the node ends");
 }
 
-// An agent's sprout is judged on the disk as its asker sees it, so
-// where the node can't read the asker's folders it is refused and
-// no start is kept, whatever it said was typed. Off Linux a node
-// reads no asker's folders at all, so every agent's sprout at its
-// own socket ends so, in the words held whole here: a Mac's run of
-// the two cases above, 11 December 2026, met them. On Linux the
-// asker here is left with no folder it stands in to be read.
+// An agent's sprout into a folder is judged on the disk as its
+// asker sees it, so where the node can't read the asker's folders it
+// is refused and no start is kept, whatever it said was typed. Off
+// Linux a node reads no asker's folders at all, so every such sprout
+// at its own socket ends so, in the words held whole here: a Mac's
+// run of the two cases above, 11 December 2026, met them. On Linux
+// the asker here is left with no folder it stands in to be read.
 #[tokio::test]
 async fn an_agents_sprout_at_the_nodes_own_socket_is_refused_where_its_folders_cant_be_read() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -562,16 +533,18 @@ async fn an_agents_sprout_at_the_nodes_own_socket_is_refused_where_its_folders_c
 
     let why = refused["Err"].as_str().unwrap_or_default();
     assert!(
-        why.starts_with("an agent's sprout is judged on the disk as it sees it, and ")
-            && why.ends_with("; the person can start it"),
+        why.contains(" judges an agent's sprout into a folder as its asker sees the disk, and ")
+            && why.ends_with("; nothing was started: `--in none` begins it with no repository"),
         "not refused as a sprout whose asker's folders can't be read: {refused}"
     );
     if cfg!(not(target_os = "linux")) {
-        assert_eq!(
-            why,
-            "an agent's sprout is judged on the disk as it sees it, and the asker's folders \
-             can't be read here; the person can start it",
-            "off Linux, in these words whole"
+        assert!(
+            why.ends_with(
+                " judges an agent's sprout into a folder as its asker sees the disk, and the \
+                 asker's folders can't be read here; nothing was started: `--in none` begins \
+                 it with no repository"
+            ),
+            "off Linux, in these words whole after its machine: {why}"
         );
     }
     let book = socket.with_file_name("starts.jsonl");

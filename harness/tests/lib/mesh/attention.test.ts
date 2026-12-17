@@ -17,7 +17,6 @@ import {
 import { ALL } from "../../../lib/mesh/group.ts";
 import { MOST_HOLD_MS } from "../../../lib/mesh/lease.ts";
 import { INTENTS, type Message } from "../../../lib/mesh/message.ts";
-import { orchestrationGroup } from "../../../lib/mesh/scope.ts";
 
 function message(over: Partial<Message> = {}): Message {
 	return {
@@ -664,12 +663,15 @@ describe("a classifier's concern", () => {
 describe("a peer that hears only what is put to it", () => {
 	const ROUTER = ["8GYNJ6", "E9DE8111"];
 	const ORCHESTRATOR = "WCJQSG";
+	// The group that address once headed, which a session on an older
+	// install is still in.
+	const ITS_GROUP = "#orchestration/wcjqsg";
 	const news = (over: Partial<Message> = {}): Message =>
 		message({
 			id: "1-5FWIUS-1-aaaa",
 			at: "2026-11-12T07:40:00.000Z",
 			from: "5FWIUS",
-			to: [orchestrationGroup(ORCHESTRATOR)],
+			to: [ITS_GROUP],
 			text: "merged core.nix #3570, the void's disk guard",
 			...over,
 		});

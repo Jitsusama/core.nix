@@ -8,7 +8,13 @@
 # manager and the kernel show these, which is why this is a VM test; the
 # unit's values, both hosts', are pi-hosts-start-with-the-session's, and that
 # a host killed as the watchdog kills one resumes everything it held is the
-# harness's own killed-host test. The stand-in, pi-hosts-recover-host.sh,
+# harness's own killed-host test. A host left down also starts the unit
+# that says its pain into the harness's count, by the drop-in every
+# service of the account's is given (modules/pi/unit-pain), which only
+# systemd's own manager shows too, and a line a program writes to the
+# journal with a pain in it is said into that count by the unit that
+# follows the journal (modules/pi/journal-pain), which only a real
+# journal shows. The stand-in, pi-hosts-recover-host.sh,
 # says ready and pings as the harness's host does, and records the entry it
 # was given. The tests are pi-hosts-recover-vm-test.py, which pytest runs
 # inside the driver.
@@ -51,6 +57,8 @@ import ../../lib/pytest-vm-test.nix { inherit pkgs; } {
       imports = [
         self.homeModules.pi-packages
         ../../../modules/pi/host.nix
+        ../../../modules/pi/journal-pain
+        ../../../modules/pi/unit-pain
       ];
       home.stateVersion = "26.05";
       jitsusama.pi.hosts.test = {

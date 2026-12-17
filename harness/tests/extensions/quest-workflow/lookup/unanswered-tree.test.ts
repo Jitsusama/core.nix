@@ -47,7 +47,7 @@ afterEach(() => {
 /** The next ask of the tree, as a disk that won't answer leaves it. */
 function nextReadUnanswered(): void {
 	vi.mocked(readyQuests).mockRejectedValueOnce(
-		new Error("the quest tree didn't answer a signing in time"),
+		new Error("the hypha tree didn't answer a signing in time"),
 	);
 }
 
@@ -65,7 +65,7 @@ async function twoQuests() {
 	return { state, ctx, readme: join(state.questDir ?? "", "README.md") };
 }
 
-it("lists from the last read when the quest folders don't answer", async () => {
+it("lists from the last read when the hypha folders don't answer", async () => {
 	const { state, ctx } = await twoQuests();
 	nextReadUnanswered();
 	const listed = await handle(state, fakePi(), ctx, { action: "list" });
@@ -73,7 +73,7 @@ it("lists from the last read when the quest folders don't answer", async () => {
 	expect(listed.ok ? "listed" : listed.guidance).toBe("listed");
 });
 
-it("refuses a write resting on other quests when the folders don't answer", async () => {
+it("refuses a write resting on other hyphae when the folders don't answer", async () => {
 	const { state, ctx, readme } = await twoQuests();
 	const before = readFileSync(readme, "utf8");
 	nextReadUnanswered();

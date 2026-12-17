@@ -3,10 +3,13 @@
 //! is a case of its own, replayed from the session it misled.
 
 use super::told::HEARD_FOR;
-use super::words::{UNLED_ASKS, UNLED_HEARS, read_by};
+use super::words::{UNLED_HEARS, asks, read_by};
 use super::*;
 
+mod asker;
+mod bounds;
 mod gone;
+mod hand;
 mod since;
 mod torn;
 mod waits;
@@ -99,6 +102,9 @@ fn quiet(idle: i64) -> Quiet {
         handed: None,
         starts: None,
         waits: None,
+        driven: None,
+        spoke: None,
+        asker: None,
     }
 }
 
@@ -155,11 +161,13 @@ fn a_session_naming_no_step_on_its_quest_is_woken_to_it() {
     assert!(
         tells[0].text.contains(
             "naming no next step: its last turn ended at t98860. Take up its next piece now, \
-             and focus a plan whose next item says it, so it can be woken to it. If it waits \
-             on someone, ask them with a question"
+             and focus a plan whose next item says it, so it can be woken to it; or, if nothing \
+             is its to do, say so in its answer and stop with nothing left running. No act of a \
+             session's own parks it: the harness parks one left so, where its machine's park \
+             switch is on. If it waits on someone, ask them with a question"
         ),
-        "one an orchestrator leads isn't told to take its work up, or how to be woken to a \
-         step: {}",
+        "one an orchestrator leads isn't told to take its work up, how to be woken to a \
+         step, or what to do with nothing to take up: {}",
         tells[0].text
     );
     assert!(
@@ -438,7 +446,7 @@ fn an_orchestrator_or_one_no_line_reaches_is_not_asked_as_one_no_one_leads() {
 }
 
 #[test]
-fn one_no_orchestrator_leads_is_asked_what_it_waits_on_and_promised_no_line() {
+fn one_no_orchestrator_leads_is_asked_to_step_or_stop_and_promised_no_line() {
     let stepped = Quiet {
         next: Some("Merge #12".into()),
         ..unled(NOW - UNLED_AFTER)
@@ -449,16 +457,19 @@ fn one_no_orchestrator_leads_is_asked_what_it_waits_on_and_promised_no_line() {
         tells[0].text,
         "8C7D8C31: this session has sat idle 24 h 00 min with a next step of its own, \"Merge \
          #12\": its last turn ended at t13600. No orchestrator is named for this session, so \
-         cadence asks it itself, a day idle: what does its work wait on? If on nothing, take it \
-         up; if on the person who drives this session, say so and leave it to them: cadence asks \
+         cadence asks it itself, a day idle: take its next step now; or, if nothing is its to do, \
+         say so in its answer and stop with nothing left running. No act of a session's own \
+         parks it: the harness parks one left so, where its machine's park switch is on. If it \
+         waits on the person who drives this session, say so and leave it to them: cadence asks \
          again a week on. If it waits on someone else, ask them with a question, or run `hypha \
          starve` with `priority: sclerotial` and a note saying on whom, which rests the hypha for \
          every session on it; if it waits on work it runs in the background, say when it ends and \
          leave the hypha moving; if it is another's, hand it to them by name. Cadence rests a \
          session by its hypha's growth or by the session's own park, which the harness makes once \
-         it is idle. A question it asked holds its wake while unanswered, and one its session \
-         listing marks detached, or whose hypha a live session on another machine carries on an \
-         anastomosis beneath it, is spared a wake. An answer's words change none of these, so a \
+         it is idle. A question it asked holds its wake while unanswered, a wait it names on its \
+         strip holds it two hours from that line, and one its session listing marks detached, or \
+         whose hypha a live session on another machine carries on an anastomosis beneath it, is \
+         spared a wake. An answer's words change none of these, so a \
          park said only in words rests nothing. Answer this with re, saying which. Send it to \
          CGFUHT, cadence's keeper, with re set: cadence reads it by its re, whoever it goes to. No \
          one else hears of this session idle: what it does with this is all that moves it."
@@ -472,15 +483,20 @@ fn one_no_orchestrator_leads_is_asked_what_it_waits_on_and_promised_no_line() {
     let text = &tells[0].text;
     assert!(
         text.contains(&format!(
-            "naming no next step: its last turn ended at t13600. {UNLED_ASKS} Where it has \
-             a next piece, focus a plan whose next item says it, so it can be woken to it. \
-             If it waits on someone else, ask them"
+            "naming no next step: its last turn ended at t13600. {} If it waits on someone \
+             else, ask them",
+            asks(false, true, true)
         )) && text.ends_with(UNLED_HEARS),
-        "naming no step, it wasn't asked what its work waits on: {text}"
+        "naming no step, it wasn't asked to take up its next piece or stop: {text}"
     );
     assert!(
-        !text.contains("Take up its next piece now") && !text.contains("its orchestrator"),
-        "it was told to take its work up, or of an orchestrator it hasn't: {text}"
+        text.contains(
+            "cadence asks it itself, a day idle: take up its next piece now, and focus a plan \
+             whose next item says it, so it can be woken to it; or, if nothing is its to do, say \
+             so in its answer and stop with nothing left running."
+        ) && !text.contains("its orchestrator"),
+        "its two ends aren't the ones kept for it, or it was told of an orchestrator it \
+         hasn't: {text}"
     );
 }
 
@@ -961,13 +977,17 @@ fn one_with_a_next_step_is_woken_itself_at_twenty_minutes_once() {
     assert_eq!(
         tells[0].text,
         "8C7D8C31: this session has sat idle 0 h 20 min with a next step of its own, \"Merge #12 \
-         once its gate passes\": its last turn ended at t98800. Take it up now. If it waits on \
+         once its gate passes\": its last turn ended at t98800. Take it up now; or, if nothing is \
+         its to do, say so in its answer and stop with nothing left running. No act of a \
+         session's own parks it: the harness parks one left so, where its machine's park switch \
+         is on. If it waits on \
          someone, ask them with a question, or run `hypha starve` with `priority: sclerotial` and \
          a note saying on whom, which rests the hypha for every session on it; if it waits on work \
          it runs in the background, say when it ends and leave the hypha moving; if it is \
          another's, hand it to them by name. Cadence rests a session by its hypha's growth or by \
          the session's own park, which the harness makes once it is idle. A question it asked \
-         holds its wake while unanswered, and one its session listing marks detached, or whose \
+         holds its wake while unanswered, a wait it names on its strip holds it two hours from \
+         that line, and one its session listing marks detached, or whose \
          hypha a live session on another machine carries on an anastomosis beneath it, is spared a \
          wake, though its orchestrator still hears of each at two hours. An answer's words change \
          none of these, so a park said only in words rests nothing. Answer this with re, saying \

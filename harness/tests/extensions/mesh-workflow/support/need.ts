@@ -15,8 +15,10 @@ import {
 import { join } from "node:path";
 import { expect } from "vitest";
 import { FIND_WHO_OWNS_IT } from "../../../../extensions/mesh-workflow/tools/need.ts";
+import type { Message } from "../../../../lib/mesh/message.ts";
+import { needPutIn, notMineOmni } from "../../../../lib/mesh/need-onward.ts";
 import { folderTransport } from "../../../../lib/mesh/transport.ts";
-import { fixture, peer, startSession } from "./mesh.ts";
+import { fixture, fromElsewhere, peer, startSession } from "./mesh.ts";
 import { node } from "./node.ts";
 
 /** The fixture's session, 7M6JKG, as the node keeps it. */
@@ -120,6 +122,29 @@ export function standInNode(): { path: string; asked: string } {
 	);
 	chmodSync(join(bin, "mycelium"), 0o755);
 	return { path: bin, asked };
+}
+
+/**
+ * `from` saying of `need`, one the fixture's session sent, that it is
+ * no work of its own, naming `holder` where it knows one. Answers its
+ * words.
+ */
+export function turnedAway(
+	need: Message,
+	from: string,
+	holder?: string,
+): string {
+	const text = `Not mine: ${from} holds nothing of a carry.`;
+	const id = needPutIn(need)?.id ?? "";
+	fromElsewhere({
+		from,
+		to: ["@7M6JKG"],
+		intent: "fyi",
+		text,
+		re: need.id,
+		omni: notMineOmni({ id, ...(holder ? { holder } : {}) }),
+	});
+	return text;
 }
 
 /** That nothing was written for any peer to read. */

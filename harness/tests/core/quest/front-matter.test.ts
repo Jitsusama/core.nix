@@ -52,8 +52,8 @@ describe("by folder", () => {
 		expect(setQuestParent(dir, null)).toEqual({ ok: true });
 		expect(questOnDisk(dir).parent).toBeNull();
 		const journey = readJourneyFile(dir).join("\n");
-		expect(journey).toContain(`Reparented to ${parent}.`);
-		expect(journey).toContain("Reparented to top level.");
+		expect(journey).toContain(`Rebranched to ${parent}.`);
+		expect(journey).toContain("Rebranched to top level.");
 	});
 
 	it("sets a field through its lens, refusing a word outside its vocabulary", () => {
@@ -112,7 +112,7 @@ describe("aliases", () => {
 
 describe("on the loaded quest", () => {
 	it("asks for a quest when none is loaded", () => {
-		const refusal = { ok: false, guidance: "Load a quest first." };
+		const refusal = { ok: false, guidance: "Extend a hypha first." };
 		expect(setLoadedKind(state(), "sidequest")).toEqual(refusal);
 		expect(setLoadedStatus(state(), "paused")).toEqual(refusal);
 	});
@@ -134,7 +134,7 @@ describe("on the loaded quest", () => {
 		expect(setLoadedKind(s, "subquest")).toEqual({
 			ok: false,
 			guidance:
-				"A subquest needs a parent to rank within; reparent it under a quest first.",
+				"A ramus needs a leading hypha to rank within; rebranch it under one first.",
 		});
 		expect(questOnDisk(dir).kind).toBe("quest");
 	});

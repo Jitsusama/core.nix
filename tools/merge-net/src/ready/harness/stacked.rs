@@ -35,8 +35,9 @@
 //! a line that names no file main holds: a judge mistyped or since
 //! renamed would else go unread.
 //!
-//! A pass read beside a merged run (`merged.rs`) is over an older
-//! main too, and is held to the same list ([`judged_alike`]).
+//! A merged run (`merged.rs`) is made with an older main too, and is
+//! held to the same list since that main ([`judged_alike`]); the pass
+//! read beside it is then held to no more than a base main holds.
 
 use std::path::Path;
 
@@ -157,7 +158,7 @@ fn judges_moved(repo: &Path, base: &str, main: &str, paths: &[&str]) -> Result<(
     }
 }
 
-/// Whether a pass over `base`, read beside a merged run, was judged
+/// Whether a merged run made with `base`, an older main, was judged
 /// as origin's `main` judges in the repository at `repo`: why not
 /// where main keeps no list, or has moved what it names since.
 pub(super) fn judged_alike(repo: &Path, base: &str, main: &str) -> Result<(), String> {
@@ -171,6 +172,64 @@ pub(super) fn judged_alike(repo: &Path, base: &str, main: &str) -> Result<(), St
     let judged =
         list_of(repo, main).and_then(|text| judges_moved(repo, base, main, &listed(&text)));
     judged.map_err(|why| why.unwrap_or_else(unlisted))
+}
+
+/// Why main's list can't say whether main moved what its gate
+/// judges by.
+#[derive(Debug, PartialEq, Eq)]
+pub enum Unlisted {
+    /// Main keeps no list.
+    Unkept,
+    /// Its list names no path.
+    Pathless,
+    /// This line of its list names no file main holds.
+    Stale(String),
+}
+
+impl Unlisted {
+    /// How a head is told of it.
+    pub(super) fn said(&self) -> String {
+        let untold = "so what its gate judges by, and whether main moved it, can't be told";
+        match self {
+            Self::Unkept => format!("main keeps no {LIST}, {untold}"),
+            Self::Pathless => format!("main's {LIST} names no path, {untold}"),
+            Self::Stale(line) => format!(
+                "main's {LIST} holds the line {}, which names no file main holds, so a \
+                 file its gate judges by may have moved unread",
+                super::super::plainly(line)
+            ),
+        }
+    }
+}
+
+/// The first path origin's main moved, from `at` to `is` in the
+/// repository at `repo`, that the list `is` keeps names, or why that
+/// list can't say: main keeps none, it names no path, or a line of
+/// it names no file main holds. A stacked pass is refused for each
+/// ([`judges_moved`]), and a head that stands by its paths is met
+/// by each, since a list that reads nothing would else pass every
+/// judge by unread. The list's own move is asked beside this by
+/// its name (`met.rs`).
+pub(super) fn moved_a_judge(
+    repo: &Path,
+    at: &str,
+    is: &str,
+) -> Result<Result<Option<String>, Unlisted>, String> {
+    let Some(list) = merged::kept_at(repo, is, LIST)? else {
+        return Ok(Err(Unlisted::Unkept));
+    };
+    let text = crate::said_at(repo, &["cat-file", "blob", &list])?;
+    let paths = listed(&text);
+    // Asked of no path, git would name every file main moved.
+    if paths.is_empty() {
+        return Ok(Err(Unlisted::Pathless));
+    }
+    let globs = paths.iter().map(|path| as_glob(path));
+    if let Some(file) = differing(repo, (at, is), globs)?.into_iter().next() {
+        return Ok(Ok(Some(file)));
+    }
+    let stale = unnamed(repo, is, &paths)?;
+    Ok(stale.map_or(Ok(None), |line| Err(Unlisted::Stale(line.to_owned()))))
 }
 
 /// How a pass over `based`, a base whose `harness` main no longer has,
@@ -244,7 +303,7 @@ fn within(repo: &Path, old: &str, new: &str) -> Result<bool, String> {
 
 /// Whether `base` is a commit origin's `main` was at past `fork` in
 /// the repository at `repo`: one of main's own line, by first parents.
-fn on_line(repo: &Path, base: &str, (fork, main): (&str, &str)) -> Result<bool, String> {
+pub(super) fn on_line(repo: &Path, base: &str, (fork, main): (&str, &str)) -> Result<bool, String> {
     let whole = crate::git_at(
         repo,
         &["rev-parse", "--verify", &format!("{base}^{{commit}}")],

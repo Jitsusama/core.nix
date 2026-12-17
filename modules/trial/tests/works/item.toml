@@ -1,0 +1,12 @@
+from = "Made up for the test: a tree whose answer file holds a question mark."
+scenario = "fix"
+ask = "Make answer.txt in {{TREE}} hold the answer."
+private = false
+
+[tree]
+prepare = "../../scripts/prepare.py"
+
+[tests]
+score = "../../scripts/score.py"
+expect = "../../scripts/expect.json"
+minutes = 5.0

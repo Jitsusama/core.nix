@@ -95,7 +95,7 @@
       ];
     in
     holds "the-mac-guards-its-disk"
-      "A Mac's guards don't run under launchd, their config names Linux's paths or systemd-run, a cache is looked for where a Mac's programs don't keep it, a Mac's own sources are missing, a keep holds off its snapshot thinning, the account's guard runs a Nix the machine's doesn't, or a Mac's guard measures what holds its disk only by night or Linux's at hours the modules name."
+      "A Mac's guards don't run under launchd, their config names Linux's paths or systemd-run, a Mac's guard links its store's files unasked, a cache is looked for where a Mac's programs don't keep it, a Mac's own sources are missing, a keep holds off its snapshot thinning, the account's guard runs a Nix the machine's doesn't, or a Mac's guard measures what holds its disk only by night or Linux's at hours the modules name."
       (
         builtins.elemAt daemon.ProgramArguments 1 == "system"
         && (user.nix.bin or null) == system.nix.bin
@@ -106,6 +106,7 @@
         && builtins.elemAt agent.config.ProgramArguments 1 == "user"
         && agent.config.ProcessType == "Background"
         && system.dedupe.systemd_run == null
+        && system.dedupe.every == null
         && system.sources.tmp.path == "/private/tmp"
         &&
           system.sources.nix-builds == {
@@ -164,6 +165,46 @@
       (
         builtins.head linux.systemd.user.services.disk-guard.Service.Environment == "PATH=${wanted linux}"
         && mac.launchd.agents.disk-guard.config.EnvironmentVariables.PATH == wanted mac
+      );
+
+  # The account's guard says a disk past its bound into the count the
+  # agents' harness keeps of a machine's own pains, by the harness's script
+  # in the account's own install. Where no file is at the path it is told,
+  # the guard says nothing and nothing is wrong (src/pain.rs), so a guard
+  # told of the harness where it isn't would say no disk, with nothing to
+  # show it. So the setting is held to the install the account says once
+  # (../pi-packages/home.nix), as it stands and again with the account told
+  # another source for the harness, and to a node of the name the module
+  # gives the one it starts in a scope of its own in background.slice. A
+  # Mac's account is given none: nothing has run the script from a Mac's
+  # guard.
+  disk-guard-says-its-pain-by-the-accounts-own-harness =
+    let
+      elsewhere = bareNixos [
+        self.nixosModules.workstation
+        {
+          home-manager.users.someone.jitsusama.pi-packages.harness.source =
+            "git:example.org/someone/elsewhere";
+        }
+      ];
+      told = machine: (account machine).jitsusama.disk-guard.settings.pain or null;
+      follows =
+        machine:
+        let
+          pain = told machine;
+          inherit ((account machine).jitsusama.pi-packages.harness) install;
+        in
+        pain != null
+        && pain.script == "${install}/current/scripts/own-pain.ts"
+        && lib.hasSuffix "-own-pain-in-the-background" pain.node;
+    in
+    holds "disk-guard-says-its-pain-by-the-accounts-own-harness"
+      "The account's disk guard isn't told to say a disk past its bound by the harness's own-pain script in the account's own install, so it would say none and nothing would show it; or an account told another source for the harness isn't followed there; or the node isn't the one the module starts in a scope in background.slice; or a Mac's guard is told to say one, which nothing has run."
+      (
+        follows workstation
+        && follows elsewhere
+        && lib.hasInfix "/pi-packages/example.org/someone/elsewhere/current/" (told elsewhere).script
+        && told macWorkstation == null
       );
 }
 // onLinux {

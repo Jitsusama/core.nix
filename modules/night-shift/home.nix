@@ -446,8 +446,9 @@ in
               IOAccounting = true;
               RuntimeMaxSec = job.longest;
               # A try that waited as long as it was let for the turn didn't
-              # fail; the next try comes as the timer says.
-              SuccessExitStatus = lib.mkIf (job.waitsAtMost != null) 75;
+              # fail, nor did one whose job ended 75 to ask for a later
+              # try; the next try comes as the timer says.
+              SuccessExitStatus = 75;
               # night-shift splits its cgroup, so the job's limits hold the job
               # and never the watcher beside it.
               Delegate = "memory io";

@@ -40,7 +40,7 @@ const AS_BEFORE = (what: string) =>
 	`This machine's heavy ${what} are read as the queue knew them before a config told any`;
 const SHAPE =
 	"the workplace section of this machine's package config isn't in the shape read, where";
-const NAMES = "`quest config` names the file.";
+const NAMES = "`hypha config` names the file.";
 
 describe("the heavy work a machine's queue reads", () => {
 	it("is what its config tells, and nothing the queue knew before", async () => {

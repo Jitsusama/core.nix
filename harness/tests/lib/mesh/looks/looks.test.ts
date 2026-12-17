@@ -325,8 +325,8 @@ describe("a look written for the person", () => {
 	it("names a quest's id as one", () => {
 		expect(
 			refusalOf({ ...pr, title: "QEST-20261025-123456's restart" }),
-			"read as a quest's id, not an address",
-		).toMatch(/a quest's or document's id/);
+			"read as a hypha's id, not an address",
+		).toMatch(/a hypha's or document's id/);
 	});
 
 	it("refuses a why past a sentence and an ask past a line", () => {
@@ -430,7 +430,7 @@ describe("a look written for the person", () => {
 		);
 		expect(byQuest["QEST-1"]).toMatchObject({
 			state: "resolved",
-			how: "its quest ended",
+			how: "its hypha ended",
 		});
 		expect(byQuest["QEST-2"]?.state, "a live quest's look stays").toBe(
 			"waiting",

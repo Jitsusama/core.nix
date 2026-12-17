@@ -335,6 +335,8 @@
         touch $out
       '';
 
+  the-said-words-are-equal-in-every-copy = import ./said-words.nix { inherit lib pkgs; };
+
   # No VM test grows past twenty subtests, where docs/testing.md says one
   # splits by area (tests/repository/every-vm-test-keeps-to-the-pyramid.py).
   # Those past it today are listed with their counts, which may only
@@ -557,13 +559,13 @@
         ];
         # A list of areas whose files moved away, whose check and whose VM
         # test were renamed, and whose input lock-after.txt doesn't hold,
-        # beside a file, an input and a test that are there, and `there`,
-        # which names no test.
+        # beside a file, an input and a test that are there, and `there`
+        # and `subtests`, which name no test.
         mustRun = [
           "# A comment's gone/* => vm-gone says nothing."
           "moved: gone/* flake.nix => vm-moved-* there"
           "a check: check:gone-* check:vm-moved-* => vm-gone"
-          "a lock: lock:gone lock:kept => vm-moved-here"
+          "a lock: lock:gone lock:kept => vm-moved-here subtests"
         ];
         checks = [ "vm-moved-here" ];
         lockAfter = [

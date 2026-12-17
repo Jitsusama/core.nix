@@ -4,6 +4,11 @@
 //! reading with the most cores busy. An hour of it is the figure a unit
 //! sends; a day of it says what size the realm should be.
 //!
+//! Some machines that cost money refuse work, and no reading starts or
+//! stops one, so a stretch says apart what those a verdict is said of
+//! carried ([`Weighed`]): a count of machines the work needed is of
+//! them.
+//!
 //! Only readings that say what paid machines carry count, so a minute
 //! the node missed, or one kept before readings said it, neither lowers
 //! a mean nor counts as an idle one. With none that says it there is
@@ -13,7 +18,8 @@ use std::fmt::Write as _;
 
 use serde::{Deserialize, Serialize};
 
-use super::{MEASURES, Paid, Reading};
+use super::pack::unplaced::Unplaced;
+use super::{MEASURES, Pack, Paid, Reading};
 
 /// What the machines that cost money carried over a stretch.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -47,6 +53,10 @@ pub struct Stretch {
     /// its machines weighed carry.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub needed: Option<Needed>,
+    /// What the machines weighed carried, where a reading says their
+    /// sums.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub weighed: Option<Weighed>,
 }
 
 /// The mean over a stretch of what each reading's [`Paid`] said, each to
@@ -107,6 +117,90 @@ impl Needed {
             at: reading.at.clone(),
             cores: pack.cores_taken? + f64::from(unplaced),
             unplaced,
+        })
+    }
+}
+
+/// What the machines weighed carried over a stretch: the stretch's
+/// figures of the machines a reading's verdict is said of, by the
+/// readings whose packs say their sums, and not the list of them a
+/// pack names so.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Weighed {
+    /// How many readings said their sums: no other is counted here.
+    pub readings: usize,
+    /// The mean of how many were weighed, to a hundredth.
+    pub machines: f64,
+    /// The mean of how many of those said their figures: the cores
+    /// are theirs.
+    pub saying: f64,
+    /// The mean of the cores work may use on those.
+    pub cores: f64,
+    /// The reading in which they had taken the most with the cores
+    /// held unplaced that asked for one more beside them, as its
+    /// verdict counted those ([`Unplaced::asking`]): the later of two
+    /// that tie, so a stretch read again says the same.
+    pub asked: Needed,
+    /// The reading in which a run had been held unplaced longest,
+    /// the later of two that tie: none where none said one held.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub waited: Option<Waited>,
+}
+
+/// The reading of a stretch in which a run had been held unplaced
+/// longest.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Waited {
+    /// When it was read.
+    pub at: String,
+    /// How long the run held longest had waited then, in seconds.
+    pub seconds: u64,
+    /// The cores of every run held then.
+    pub cores: u32,
+}
+
+impl Weighed {
+    /// What the packs of `readings` that say their sums carried, or
+    /// none where none says them.
+    fn over<'a>(readings: impl Iterator<Item = &'a Reading>) -> Option<Self> {
+        let sums = |reading: &'a Reading| {
+            let pack = reading.pack.as_deref()?;
+            Some((reading, pack, pack.cores?, pack.cores_taken?))
+        };
+        let said: Vec<(&Reading, &Pack, u32, f64)> = readings.filter_map(sums).collect();
+        let whole = |count: usize| f64::from(u32::try_from(count).unwrap_or(u32::MAX));
+        let mean = |of: &dyn Fn(&Pack, u32) -> f64| {
+            let sum: f64 = said
+                .iter()
+                .map(|(_, pack, cores, _)| of(pack, *cores))
+                .sum();
+            (sum / whole(said.len()) * 100.0).round() / 100.0
+        };
+        let asked = said.iter().map(|(reading, pack, _, taken)| {
+            let asks = |held: &&Unplaced| Unplaced::asking(Some(*held)) > 0.0;
+            let unplaced = pack.unplaced.as_ref().filter(asks);
+            let unplaced = unplaced.map_or(0, |held| held.cores);
+            Needed {
+                at: reading.at.clone(),
+                cores: taken + f64::from(unplaced),
+                unplaced,
+            }
+        });
+        let waited = said.iter().filter_map(|(reading, pack, ..)| {
+            let held = pack.unplaced.as_ref()?;
+            Some(Waited {
+                at: reading.at.clone(),
+                seconds: held.longest_seconds,
+                cores: held.cores,
+            })
+        });
+        Some(Self {
+            asked: asked.max_by(|one, other| one.cores.total_cmp(&other.cores))?,
+            waited: waited.max_by_key(|one| one.seconds),
+            readings: said.len(),
+            machines: mean(&|pack, _| whole(pack.machines)),
+            saying: mean(&|pack, _| whole(pack.saying().len())),
+            cores: mean(&|_, cores| f64::from(cores)),
         })
     }
 }
@@ -182,6 +276,7 @@ pub fn over(readings: &[Reading], since: jiff::Timestamp, hours: u16) -> Option<
             cores_busy: most.cores_busy,
         },
         needed: needed.max_by(|one, other| one.cores.total_cmp(&other.cores)),
+        weighed: Weighed::over(said.iter().map(|(reading, _)| *reading)),
     })
 }
 

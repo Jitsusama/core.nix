@@ -15,7 +15,7 @@ function kept(root: string, ...folder: string[]): string {
 	return at;
 }
 
-/** What a record says of its session, beyond when it opened. */
+/** What a record says of its session. */
 export interface RecordLeft {
 	sessionId: string;
 	/** The folder the session worked in. */
@@ -24,11 +24,15 @@ export interface RecordLeft {
 	closedAt?: string;
 	/** How it ended: `died`, `parked` and the rest. */
 	endReason?: string;
+	/** When it opened, as an ISO time; left out, three days ago. */
+	openedAt?: string;
+	/** The quest it was on, by id. */
+	quest?: string;
 }
 
 /**
- * Writes a session's record under `root`, opened three days ago. Its
- * file is dated `written` where given, as one nothing wrote since.
+ * Writes a session's record under `root`. Its file is dated `written`
+ * where given, as one nothing wrote since.
  */
 export function recordLeft(
 	root: string,
@@ -44,8 +48,8 @@ export function recordLeft(
 		file,
 		JSON.stringify({
 			instanceId: "instance",
-			openedAt: new Date(opened).toISOString(),
 			...record,
+			openedAt: record.openedAt ?? new Date(opened).toISOString(),
 		}),
 	);
 	if (written !== undefined) {

@@ -249,7 +249,7 @@ impl Walks {
                  again at its next walk"
             ),
             Untold::Unlisted(error) => said!(
-                "this node can't list its quests' folder, {}, so a quest made here that \
+                "this node can't list its hyphae's folder, {}, so a hypha made here that \
                  nothing shared stays unshared until it can: {error}",
                 places.quests.display()
             ),

@@ -1,0 +1,4 @@
+# Claude Fable 5.2 at high effort, under the written standard for replies.
+model = "fable"
+effort = "high"
+ask_add = ["texts/standing-agents.txt", "texts/standard.txt"]

@@ -19,15 +19,15 @@ export type QuestFileKind = "readme" | "document";
 /** Owned fields, by file, with the verb that changes each. */
 const OWNED: Record<QuestFileKind, Record<string, string>> = {
 	readme: {
-		id: "nothing: a quest's id never changes",
+		id: "nothing: a hypha's id never changes",
 		kind: "`reclassify`",
-		status: "`conclude`, `retire` or `reopen`",
+		status: "`autolyse`, `regress` or `regrow`",
 	},
 	document: {
 		id: "nothing: a document's id never changes",
 		kind: "`draft` with a kind, before the id is minted",
-		quest: "nothing: a document belongs to the quest it was drafted in",
-		stage: "`think`, `draft`, `build`, `conclude` or `retire`",
+		quest: "nothing: a document belongs to the hypha it was drafted in",
+		stage: "`forage`, `colonise`, `fruit`, `sporulate` or `abort`",
 	},
 };
 

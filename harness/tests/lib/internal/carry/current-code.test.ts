@@ -13,6 +13,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import {
 	BEHIND_FOR_MS,
 	behindItsInstall,
+	leftForAnotherAt,
 	unreadBehind,
 } from "../../../../lib/internal/carry/current-code.ts";
 import { folder, removeAll } from "./support/machines.ts";
@@ -496,5 +497,51 @@ describe("how far behind its install a session is, where that can't be read", ()
 			"nothing is there to come up to",
 		).toBeUndefined();
 		expect(unreadBehind(folder(made, "tree"), NOW)).toBeUndefined();
+	});
+});
+
+describe("when an install left the version a session runs", () => {
+	it("is its installer's own mark of the move, whatever the link says since", () => {
+		const root = install({
+			versions: {
+				[`versions/${OLD}`]: minutes(3000),
+				[`versions/${NEXT}`]: minutes(50),
+				[`versions/${LATEST}`]: minutes(5),
+			},
+			current: `versions/${LATEST}`,
+			moved: minutes(5),
+			retired: { [OLD]: minutes(45), [NEXT]: minutes(5) },
+		});
+
+		expect(leftForAnotherAt(join(root, "versions", OLD))).toBe(
+			NOW - minutes(45),
+		);
+	});
+
+	it("is the time of its link where it marked no leaving", () => {
+		const root = install({
+			versions: {
+				[`versions/${OLD}`]: minutes(3000),
+				[`versions/${LATEST}`]: minutes(30),
+			},
+			current: `versions/${LATEST}`,
+			moved: minutes(20),
+		});
+
+		expect(leftForAnotherAt(join(root, "versions", OLD))).toBe(
+			NOW - minutes(20),
+		);
+	});
+
+	it("is nothing where it names that version still, the version is gone or the code is no version of an install", () => {
+		const root = install({
+			versions: { [`versions/${LATEST}`]: minutes(30) },
+			current: `versions/${LATEST}`,
+			retired: { [OLD]: minutes(45) },
+		});
+
+		expect(leftForAnotherAt(join(root, "versions", LATEST))).toBeUndefined();
+		expect(leftForAnotherAt(join(root, "versions", OLD))).toBeUndefined();
+		expect(leftForAnotherAt(folder(made, "tree"))).toBeUndefined();
 	});
 });

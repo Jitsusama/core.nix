@@ -1,6 +1,7 @@
 /**
  * pi-carry, run as it stands, with a quest that has quests above it:
- * the machine it leaves gathers their READMEs from its own quests, and
+ * the machine it leaves gathers their READMEs from its own quests,
+ * those of its node's realm alone where nothing made the machine, and
  * only a room lays them where it arrives.
  */
 
@@ -34,6 +35,8 @@ const HUB = "QEST-20261102-HUBQQQ";
 const SESSION = "01a19111-pi-carry-above";
 /** What names a machine a room: its node's worker socket. */
 const ROOM = { MYCELIUM_WORKER_SOCKET: "/run/mycelium/work-worker.sock" };
+/** The realm the machine it leaves is asked in, and its READMEs name. */
+const REALM = "harbour";
 
 /**
  * A room's environment: its quests named under its own home, as a
@@ -49,9 +52,9 @@ const onRoomOf = (room: { home: string; env: NodeJS.ProcessEnv }) => ({
 const made: string[] = [];
 afterEach(() => removeAll(made));
 
-/** A quest's README naming `parent`. */
-function readme(id: string, parent?: string): string {
-	return `---\nid: ${id}\nkind: quest\n${parent ? `parent: ${parent}\n` : ""}status: active\npriority: active\nrank: 1\nstarted: 2026-11-01\nupdated: 2026-11-01\n---\n\n# ${id}\n`;
+/** A quest's README naming `parent`, and `realm` as its own. */
+function readme(id: string, parent?: string, realm = REALM): string {
+	return `---\nid: ${id}\nrealm: ${realm}\nkind: quest\n${parent ? `parent: ${parent}\n` : ""}status: active\npriority: active\nrank: 1\nstarted: 2026-11-01\nupdated: 2026-11-01\n---\n\n# ${id}\n`;
 }
 
 /** The scratches the machines share, under `cache`. */
@@ -60,22 +63,28 @@ const scratchesIn = (cache: string) =>
 
 /**
  * A session of QUEST carried off a machine whose quests hold it under
- * HUB, answering the scratches it went to.
+ * HUB, answering the scratches it went to: a machine nothing made,
+ * asked in REALM, unless `leaving` says otherwise, whose README of
+ * HUB is `hub`.
  */
-async function carriedUnderHub(cache: string): Promise<string> {
+async function carriedUnderHub(
+	cache: string,
+	hub = readme(HUB),
+	leaving: NodeJS.ProcessEnv = { MYCELIUM_REALM: REALM },
+): Promise<string> {
 	const from = await leavingWith(made, cache, QUEST, SESSION);
 	const quests = join(from.home, "quests");
-	for (const [id, parent] of [
-		[QUEST, HUB],
-		[HUB, undefined],
+	for (const [id, text] of [
+		[QUEST, readme(QUEST, HUB)],
+		[HUB, hub],
 	] as const) {
 		mkdirSync(join(quests, id), { recursive: true });
-		writeFileSync(join(quests, id, "README.md"), readme(id, parent));
+		writeFileSync(join(quests, id, "README.md"), text);
 	}
 	// Named as a room's node names it, so no store of the machine the
 	// test runs on is read in its place.
 	const carried = await piCarry(
-		{ ...from.env, PI_QUESTS_ROOT: quests },
+		{ ...from.env, ...leaving, PI_QUESTS_ROOT: quests },
 		QUEST,
 		"--to",
 		"elsewhere-machine",
@@ -96,7 +105,46 @@ const arriving = (env: NodeJS.ProcessEnv) =>
 		SESSION,
 	);
 
-describe("pi-carry, with a quest that has quests above it", () => {
+/** The READMEs the done file of the carry into `scratches` names. */
+const aboveCarried = (scratches: string): unknown =>
+	JSON.parse(
+		readFileSync(
+			join(scratches, QUEST, "handover", thisMachine(), `${SESSION}.done.json`),
+			"utf8",
+		),
+	).above;
+
+describe("pi-carry, leaving with a hypha above its own of another realm", () => {
+	const other = readme(HUB, undefined, "lighthouse");
+
+	// A person's machine keeps hyphae that are none of the realm's work,
+	// and any cell names what is above one.
+	it("takes no README of it off a machine nothing made", async () => {
+		const scratches = await carriedUnderHub(folder(made, "cache"), other);
+
+		expect(aboveCarried(scratches)).toEqual([]);
+	}, 60_000);
+
+	it("takes none where the machine names no realm to hold one to", async () => {
+		const cache = folder(made, "cache");
+
+		const scratches = await carriedUnderHub(cache, readme(HUB), {});
+
+		expect(aboveCarried(scratches)).toEqual([]);
+	}, 60_000);
+
+	// A machine made to work is emptied by carries, and holds only what
+	// its realm started there or what was judged as it left another.
+	it("takes it off a machine made to work, which is asked nothing", async () => {
+		const cache = folder(made, "cache");
+
+		const scratches = await carriedUnderHub(cache, other, ROOM);
+
+		expect(aboveCarried(scratches)).toEqual([{ quest: HUB, readme: other }]);
+	}, 60_000);
+});
+
+describe("pi-carry, with a hypha that has hyphae above it", () => {
 	it("lays their READMEs on a room, and none on a machine with the person's desk", async () => {
 		const cache = folder(made, "cache");
 		const scratches = await carriedUnderHub(cache);
@@ -107,7 +155,7 @@ describe("pi-carry, with a quest that has quests above it", () => {
 		expect(atDesk.code, "it arrived at the desk").toBe(0);
 		expect(
 			existsSync(join(scratches, ".above", QUEST)),
-			"a done file sets no session's rules where the person's quests live",
+			"a done file sets no session's rules where the person's hyphae live",
 		).toBe(false);
 
 		const onRoom = await arriving(onRoomOf(machineIn(made, "room", cache)));
@@ -138,7 +186,7 @@ describe("pi-carry, with a quest that has quests above it", () => {
 			"again",
 		);
 		expect(record.unlaid).toMatch(
-			/^The READMEs of the quests above QEST-20261107-CARRY7 weren't laid: .*is a link or no folder/,
+			/^The READMEs of the hyphae above QEST-20261107-CARRY7 weren't laid: .*is a link or no folder/,
 		);
 	}, 60_000);
 
@@ -158,7 +206,7 @@ describe("pi-carry, with a quest that has quests above it", () => {
 
 		expect(onRoom.code, "it still starts").toBe(0);
 		const why =
-			/^Its done file names no README of the quests above QEST-20261107-CARRY7, as a harness from before carries took them along writes one: /;
+			/^Its done file names no README of the hyphae above QEST-20261107-CARRY7, as a harness from before carries took them along writes one: /;
 		const record = JSON.parse(
 			readFileSync(
 				join(scratches, QUEST, "arrivals", `${SESSION}.json`),
@@ -178,7 +226,7 @@ describe("pi-carry, with a quest that has quests above it", () => {
 			"the session is told so once",
 		).toEqual([
 			expect.stringContaining(
-				`the READMEs of the quests above its own weren't laid. ${record.unlaid} Unless this machine holds those READMEs already, in its own quests or as an earlier carry laid them, it is in no orchestration here`,
+				`the READMEs of the hyphae above its own weren't laid. ${record.unlaid} Unless this machine holds those READMEs already, in its own hyphae or as an earlier carry laid them, it is in no orchestration here`,
 			),
 		]);
 		const home = JSON.parse(
@@ -220,7 +268,7 @@ describe("pi-carry, with a quest that has quests above it", () => {
 
 		expect(onRoom.code, "it still starts").toBe(0);
 		expect(onRoom.stderr).toContain(
-			`pi-carry: couldn't tell ${SESSION} that the READMEs of the quests above its own weren't laid: `,
+			`pi-carry: couldn't tell ${SESSION} that the READMEs of the hyphae above its own weren't laid: `,
 		);
 		expect(onRoom.stderr, "and where its record lies").toMatch(
 			/weren't laid: [^\n]+; its arrival's record says what it wasn't told, \S+\/arrivals\/01a19111-pi-carry-above\.json\n/,
@@ -237,7 +285,7 @@ describe("pi-carry, with a quest that has quests above it", () => {
 
 	// No share of a session's quest brings a machine the quests above
 	// it: each is held only where it was shared there by name.
-	it("says which quests above it reads from carried copies, in its record, to the session and home", async () => {
+	it("says which hyphae above it reads from carried copies, in its record, to the session and home", async () => {
 		const cache = folder(made, "cache");
 		const scratches = await carriedUnderHub(cache);
 		const room = machineIn(made, "room", cache);
@@ -249,7 +297,7 @@ describe("pi-carry, with a quest that has quests above it", () => {
 
 		expect(onRoom.code, "it arrived on the room").toBe(0);
 		expect(onRoom.stderr, "it says so on its own line").toContain(
-			`pi-carry: ${SESSION} reads the README of each of ${HUB} from a copy a carry brought, since this machine's quests hold none; sharing each with ${thisMachine()} by name cures it.\n`,
+			`pi-carry: ${SESSION} reads the README of each of ${HUB} from a copy a carry brought, since this machine's hyphae hold none; sharing each with ${thisMachine()} by name cures it.\n`,
 		);
 		const record = JSON.parse(
 			readFileSync(
@@ -286,7 +334,7 @@ describe("pi-carry, with a quest that has quests above it", () => {
 		expect(home).toMatchObject({ whole: true, copied: [HUB] });
 	}, 60_000);
 
-	it("says nothing of copies where the room's quests hold each quest above", async () => {
+	it("says nothing of copies where the room's hyphae hold each hypha above", async () => {
 		const cache = folder(made, "cache");
 		const scratches = await carriedUnderHub(cache);
 		const room = machineIn(made, "room", cache);
@@ -367,7 +415,7 @@ describe("pi-carry, with a quest that has quests above it", () => {
 
 	// A session's pi reads the quests root its config names, where no
 	// node names one for it.
-	it("walks the quests root the session's own pi reads, where its config names one", async () => {
+	it("walks the hyphae root the session's own pi reads, where its config names one", async () => {
 		const cache = folder(made, "cache");
 		const scratches = await carriedUnderHub(cache);
 		const room = machineIn(made, "room", cache);
@@ -435,11 +483,11 @@ describe("pi-carry, with a quest that has quests above it", () => {
 			QUEST,
 		],
 		[
-			"a session whose own file didn't come, which lays its quest's copy",
+			"a session whose own file didn't come, which lays its hypha's copy",
 			SESSION,
 		],
 	])(
-		"says nothing of the quests above for %s",
+		"says nothing of the hyphae above for %s",
 		async (_, asked) => {
 			const cache = folder(made, "cache");
 			const scratches = scratchesIn(cache);
@@ -479,7 +527,7 @@ describe("pi-carry, with a quest that has quests above it", () => {
 			expect(onRoom.code, "it arrived on the room").toBe(0);
 			expect(
 				existsSync(join(copy, "README.md")),
-				"the quest's copy stands",
+				"the hypha's copy stands",
 			).toBe(true);
 			const record = JSON.parse(
 				readFileSync(
@@ -519,12 +567,12 @@ describe("pi-carry, with a quest that has quests above it", () => {
 		[
 			"they couldn't be laid",
 			[{ quest: HUB, readme: readme(HUB) }],
-			/^The READMEs of the quests above QEST-20261107-CARRY7 weren't laid: .*is a link or no folder/,
+			/^The READMEs of the hyphae above QEST-20261107-CARRY7 weren't laid: .*is a link or no folder/,
 		],
 		[
 			"its done file names none, as an older pi writes",
 			undefined,
-			/^Its done file names no README of the quests above QEST-20261107-CARRY7/,
+			/^Its done file names no README of the hyphae above QEST-20261107-CARRY7/,
 		],
 	])(
 		"keeps why none was laid for a session whose own file didn't come, where %s",

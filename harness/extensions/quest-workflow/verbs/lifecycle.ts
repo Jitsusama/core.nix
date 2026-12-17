@@ -18,6 +18,7 @@ import {
 	PRIORITY_WORDS,
 	saidId,
 	saidKind,
+	saidStanding,
 } from "../../../lib/core/quest/said.ts";
 import { hosted } from "../../../lib/core/session/host.ts";
 import { sessionRealmName } from "../../../lib/internal/machine/realm.ts";
@@ -76,7 +77,7 @@ import {
 	showLoaded,
 	showQuestById,
 } from "../lookup.ts";
-import { livePeers, peersSaid } from "../peers.ts";
+import { countSecondLive, livePeers, peersSaid } from "../peers.ts";
 import { startedWith, trackSession } from "../session-registry.ts";
 import { splitAtBirth, splitWasSaid } from "../sessions/split-at-birth.ts";
 import { budgetAtBirth } from "./budget.ts";
@@ -115,6 +116,7 @@ import {
 	renderRowBrief,
 } from "../render-rows.ts";
 import type { QuestState } from "../state.ts";
+import { tiesSaid } from "../ties/tie.ts";
 import { subdirForDocumentId } from "./queries.ts";
 import {
 	currentSessionId,
@@ -200,6 +202,7 @@ export async function create(
 	ctx: ExtensionContext,
 	params: QuestToolParams,
 	signal?: AbortSignal,
+	under?: string,
 ): Promise<QuestResult> {
 	const kind = (params.kind ?? "sidequest") as QuestKind;
 	if (!QUEST_KINDS_SET.has(kind)) {
@@ -248,7 +251,7 @@ export async function create(
 		);
 	}
 	ensureQuestsRoot(state);
-	const id = mintId("QEST");
+	const id = under ?? mintId("QEST");
 
 	const parent = params.parent ?? null;
 	// Validate the priority before it reaches disk: an unchecked cast
@@ -508,7 +511,9 @@ export async function load(
 	const priorSessions = loaded?.frontMatter.sessions ?? [];
 	// Read before this session attaches, since attaching writes this
 	// process's identity over the record it finds.
-	const peers = peersSaid(state.questId ?? "", livePeers(priorSessions));
+	const alive = livePeers(priorSessions);
+	const peers = peersSaid(state.questId ?? "", alive);
+	if (state.questId) countSecondLive(state.questId, priorSessions, alive);
 
 	const { sid, attached, reconciled } = moveSessionOnto(state, ctx, {
 		questId: priorQuestId,
@@ -592,9 +597,9 @@ function renderShow(
 	const fm = projection.frontMatter;
 	const lines: string[] = [];
 	lines.push(`${fm.id}: ${projection.title ?? "(untitled)"}`);
-	lines.push(
-		`  kind: ${fm.kind}  status: ${fm.status}  priority: ${fm.priority}  parent: ${fm.parent ?? "none"}  updated: ${fm.updated}`,
-	);
+	lines.push(`  ${saidStanding(fm)}  updated: ${fm.updated}`);
+	const ties = tiesSaid(fm);
+	if (ties) lines.push(`  ties: ${ties}`);
 	if (projection.summary) lines.push(`  summary: ${projection.summary}`);
 	if (projection.purpose) lines.push(`  purpose: ${projection.purpose}`);
 	if (projection.cast.length > 0) {

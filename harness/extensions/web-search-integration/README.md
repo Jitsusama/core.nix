@@ -38,6 +38,25 @@ hosted conversation, no host holds it; unknown ownership is kept
 rather than guessed from age. The old temp-dir layouts are still
 swept.
 
+A capture also goes a week after anything was last written in it,
+whoever owns its folder (`lib/core/web/aging.ts`): a conversation a
+host holds for weeks would else keep every page it read. A session's
+start runs the pass, awaited by nothing and at most once a day for
+the machine, by a stamp in the root. It takes whole captures only,
+the folders a read makes, never a session's folder or its ownership
+record, and at most 20,000 entries or 256 MiB a pass, the rest an
+hour on. The cost is a manifest's path, cited over a week ago in a
+session still open, naming a file that is gone: read the page again.
+A browser session idle for the week loses its capture's folder so
+too, and its sink makes the folder again at its next write. A
+capture past the bound that won't go is counted in the pass's stamp.
+A machine takes nothing until a pass of it has counted a capture
+past the bound: that pass counts them and the bytes they hold, the
+work sweep's journal says both, and the pass after it takes them.
+Nothing takes a hosted conversation's captures when its host closes
+it, since a closed conversation is opened again, by its host or in
+plain pi, and cites them still.
+
 ## Tokens
 
 Some pages let a reader in by a token a command on the machine hands
@@ -100,11 +119,17 @@ sends nothing, and the read goes on without one. The token is the
 command's once it exits, so one that leaves something running with
 its output held open still gives it. Where none is given, the read's
 answer, a manifest or a failure, ends on a note that names the host
-and the program. A rule that
+and the program. Where this account's home folder, in which the
+command is run, can't be had, no command is asked and the note says
+the folder, not the program. A rule that
 can't be taken as written, a key of the section that is not read, or
 a section written beside `sections` sends no token anywhere, so a
 slip sends one nowhere it wasn't meant for: the window is told as a
-session starts, and each read's answer says so while it lasts. A
+session starts, and each read's answer says so while it lasts,
+though it failed before it asked for a token. A config that can't be
+read at all sends none either and each read says so, since one that
+stops being readable while a session runs is told to no window; one
+that isn't there says nothing. A
 token that was given and did not let the read in gets no note, and
 the page read is then most often a sign-in page. While a page is
 sent a token the browser's cache is off for it

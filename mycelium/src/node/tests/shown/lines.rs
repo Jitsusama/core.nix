@@ -24,14 +24,18 @@ fn laid_by(store: &Memory, from: &str, also: &Value) -> String {
 
 /// What `shared`'s node marks of a message from `from` that says
 /// `also`, once it has read it as one that landed, and its id.
-fn read_from(shared: &Shared<Memory>, from: &str, also: &Value) -> (Option<bool>, String) {
+pub(super) fn read_from(
+    shared: &Shared<Memory>,
+    from: &str,
+    also: &Value,
+) -> (Option<bool>, String) {
     let id = laid_by(&shared.store, from, also);
     shared.read_message(&id);
     (shared.store.marked_leaves(&id), id)
 }
 
 /// What a message says that bears a line its person typed.
-fn typed() -> Value {
+pub(super) fn typed() -> Value {
     json!({"bears": "typed-line"})
 }
 
@@ -87,7 +91,7 @@ async fn a_typed_line_leaves_a_machine_only_from_a_session_shown_to_be_its_realm
         );
         let told = format!(
             "skiff sends your line {} to no other machine: its node finds your session on \
-             no quest its realm shares, so nothing shows its words may leave: say it to a \
+             no hypha its realm shares, so nothing shows its words may leave: say it to a \
              cell here instead",
             first.1
         );

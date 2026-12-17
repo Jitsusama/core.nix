@@ -59,7 +59,9 @@ describe("answersOf", () => {
 			kept("entries", "may-leave"),
 			kept("entries", "no-quest"),
 			kept("entries", "no-quest", "s-quay"),
+			kept("entries", "another-realm"),
 			kept("carry", "persons-word"),
+			kept("run", "not-shown"),
 			JSON.stringify({
 				...JSON.parse(kept("typed-line", "not-shown")),
 				message: "m1",
@@ -76,9 +78,11 @@ describe("answersOf", () => {
 				[
 					["may-leave", 1],
 					["no-quest", 2],
+					["another-realm", 1],
 				],
 			],
 			["carry", [["persons-word", 1]]],
+			["run", [["not-shown", 1]]],
 			["typed-line", [["not-shown", 1]]],
 		]);
 	});
@@ -130,8 +134,10 @@ describe("formatLeft", () => {
 		keeps(home, [
 			kept("entries", "may-leave"),
 			kept("entries", "no-quest"),
+			kept("entries", "another-realm"),
 			kept("carry", "not-shown"),
 			kept("carry", "persons-word"),
+			kept("run", "may-leave"),
 		]);
 
 		const said = formatLeft(leftOn(DAY, nodesUnder(home)), DAY);
@@ -140,10 +146,14 @@ describe("formatLeft", () => {
 			`## What the Judge Let Leave This Machine, on ${DAY}\n`,
 		);
 		expect(said).toContain(
-			"gave 4 answers here: 2 let a session or its words leave, and 2 kept them on this machine.",
+			"gave 6 answers here: 3 let a session or its words leave, and 3 kept them on this machine.",
 		);
-		expect(said).toContain("| work | entries | 1 | 0 | 1 | 0 | 0 | 0 |");
-		expect(said).toContain("| work | carry | 0 | 1 | 0 | 0 | 1 | 0 |");
+		expect(said).toContain(
+			"| Realm | Road | Let leave | By the person's word | On no hypha | No store | Not shown work | Kept home | Of another realm |",
+		);
+		expect(said).toContain("| work | entries | 1 | 0 | 1 | 0 | 0 | 0 | 1 |");
+		expect(said).toContain("| work | carry | 0 | 1 | 0 | 0 | 1 | 0 | 0 |");
+		expect(said).toContain("| work | run | 1 | 0 | 0 | 0 | 0 | 0 | 0 |");
 		expect(said).not.toContain("typed-line |");
 	});
 
@@ -203,7 +213,9 @@ describe("leftCounted", () => {
 		});
 		const rows = "rows" in counted ? counted.rows : [];
 		expect(notHeld(rows, wordsOf(LEFT_COUNT) ?? [], new Set())).toBeUndefined();
-		expect(section).toContain("| personal | carry | 0 | 0 | 0 | 0 | 0 | 1 |");
+		expect(section).toContain(
+			"| personal | carry | 0 | 0 | 0 | 0 | 0 | 1 | 0 |",
+		);
 	});
 
 	it("offers nothing where no work realm's node keeps the record", () => {

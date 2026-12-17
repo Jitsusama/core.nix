@@ -404,12 +404,13 @@ let
   );
   askingUnlisted = toString asking.systemd.user.services.tells-unlisted-machines.Service.ExecStart;
   # A machine whose cells may sense the main branch of a repository it
-  # names.
+  # names, a branch of it by its name, and a ref it keeps beside them.
   refsReading = linux (
     both
     // {
       senses.open = [ "refs/library" ];
       readers.refs.repositories.library = "https://git.example/someone/library.git";
+      readers.refs.others = [ "judged/main" ];
     }
   );
   # A machine whose cells in no fence may sense that the person typed a
@@ -1092,9 +1093,16 @@ onLinux {
   # wait, asking nothing until it is over (readers/refs-git.sh). The script is
   # held to each case in tests/refs-git.sh with a stand-in git, which
   # the program the unit runs would put behind its own, so the script
-  # is run as it is kept. Then the program a machine's reader is told
-  # for its word, with the real git, reads a repository made here, at
-  # the path the machine named for it, as that branch's commit
+  # is run as it is kept, and to those of a branch asked by its name
+  # and a ref beside the branches in tests/refs-git-names.sh, the same
+  # way: read by that one ls-remote, a named branch that isn't there
+  # said with no commit, an answer that lists nothing a read that
+  # failed, a unit above a ref beside the branches read as each the
+  # machine names beneath it, and three hundred named branches read by
+  # the same few programs as one. Then the program a machine's reader
+  # is told for its word, with the real git, reads a repository made
+  # here, at the path the machine named for it, as each ref's commit,
+  # and the ref the machine names for a unit above it
   # (tests/refs-reads-a-repository.sh).
   mycelium-refs-git-reads-each-head =
     let
@@ -1105,6 +1113,7 @@ onLinux {
         // {
           senses.open = [ "refs/library" ];
           readers.refs.repositories.library = "library.git";
+          readers.refs.others = [ "judged/main" ];
         }
       );
     in
@@ -1118,13 +1127,16 @@ onLinux {
       }
       ''
         bash ${./tests/refs-git.sh} ${./readers/refs-git.sh}
+        bash ${./tests/refs-git-names.sh} ${./readers/refs-git.sh}
         bash ${./tests/refs-reads-a-repository.sh} "$reader"
         touch "$out"
       '';
 
   # A line the person typed to a wanted session is said once, with when,
-  # how many characters, the sum of its words, how it came and its
-  # quest, and never a word of it; a line that came another way, one
+  # how many characters, a sum naming that one line, keyed by a secret
+  # the script keeps and held here to openssl's making of the same,
+  # how it came and its quest, and never a word of it or its plain
+  # sha256; a line that came another way, one
   # carried back, one typed too long ago or to a session nobody wanted is
   # passed by; and of two lines to one session the second waits for the
   # next round (readers/typed-lines.sh). The script is held to each case
@@ -1136,7 +1148,10 @@ onLinux {
   mycelium-typed-reader-hands-on-what-was-typed =
     pkgs.runCommandLocal "mycelium-typed-reader-hands-on-what-was-typed"
       {
-        nativeBuildInputs = [ pkgs.jq ];
+        nativeBuildInputs = [
+          pkgs.jq
+          pkgs.openssl
+        ];
         reader = toString typedReading.systemd.user.services.sense-reader-typed.Service.ExecStart;
       }
       ''
@@ -1223,6 +1238,66 @@ onLinux {
         (builtins.toJSON {
           unit = "typed/osprey/3022594A";
           fields = line "typed" "NONE";
+        })
+      ];
+    };
+
+  # The refs reader's grammar is refs.nix's own, so it is held to the
+  # node the same way: the node of the mycelium locked here, started on
+  # the table a machine naming a repository gives it, takes a line of
+  # the main branch, of a branch by its name of one part to four, with
+  # a commit and with none, and of a ref beside the branches. A table
+  # that node won't start on, as one saying a level it reads none of,
+  # fails here and not on a machine, where it shuts every unit. And no
+  # line of a branch deeper than the table says, of what is above every
+  # branch, of a ref the machine didn't name, or holding anything but a
+  # head is taken, the node still taking a sound line after
+  # (../slack/tests/locked-node-takes-senses.sh says how it is run, and
+  # what the build's sandbox must allow).
+  mycelium-says-the-refs-as-the-locked-node-takes-them =
+    let
+      head = "0123456789abcdef0123456789abcdef01234567";
+      inherit
+        (import ./readers/lines.nix { inherit lib; } {
+          beneath = [
+            "refs"
+            "library"
+          ];
+          grammar = { };
+          plain = { };
+          longest = { };
+        })
+        said
+        ;
+      at = ref: said ref { inherit head; };
+    in
+    import ./readers/taken.nix { inherit lib pkgs self; } {
+      name = "mycelium-says-the-refs-as-the-locked-node-takes-them";
+      inherit (refsReading.systemd.user) services;
+      source = "refs";
+      reads = "the branch heads";
+      sound = [
+        (at "main")
+        (at "judged/main")
+        (at "heads/a-branch")
+        (at "heads/someone/A_branch.2")
+        (at "heads/one/two/three/${lib.concatStrings (lib.replicate 100 "n")}")
+        (said "heads/someone/gone" { head = "0000000000000000000000000000000000000000"; })
+      ];
+      # Lines no reader may hand on, each alone.
+      unsound = [
+        (at "heads")
+        (at "next")
+        (at "judged/next")
+        (at "heads/one/two/three/four/five")
+        (said "heads/a-branch" { head = "planted words"; })
+        (said "heads/a-branch" {
+          inherit head;
+          branch = "a-branch";
+        })
+        (builtins.toJSON {
+          unit = "refs/archive/heads/a-branch";
+          fields = { inherit head; };
         })
       ];
     };
@@ -2134,7 +2209,7 @@ onLinux {
         let
           asker = [
             "${builtins.storeDir}/a-node/bin/node"
-            "${builtins.storeDir}/a-harness/scripts/pi-room-ask.ts"
+            "${builtins.storeDir}/a-harness/scripts/pi-machine-ask.ts"
             "file"
           ];
           feeds = {
@@ -4816,6 +4891,7 @@ onLinux {
           ];
           costs_money = false;
           inherit (declaring) taints;
+          takes_bulk = true;
         }
         &&
           map baseNameOf (declared linux).probes.call.run == [
@@ -4979,6 +5055,67 @@ onLinux {
         && refusesAgents (saying {
           elsewhere = "an-agent";
         })
+      );
+
+  # A machine says its node takes a bulk stream only where the end a link
+  # key's `bulk` ask reaches lands one: a session carried to a machine
+  # that says so packs its scratch in parts, and a road that ended in a
+  # refusal there would leave them nowhere. So the word is read from the
+  # sources of the two builds, never said by a machine's own option: the
+  # one its nodes start as and the one its link keys run, core's where
+  # it names none. Core's own source is one of the cases, so a change to
+  # the arm declaration.nix looks for fails here rather than leaving
+  # every machine silent.
+  mycelium-declares-that-its-node-takes-a-bulk-stream =
+    let
+      # What a workstation's account declares where its system says
+      # `system` of mycelium.
+      under =
+        bare: role: system:
+        saidBy (
+          account (bare [
+            role
+            { home-manager.users.someone.jitsusama.mycelium.declares = declaring; }
+            { jitsusama.mycelium = system; }
+          ])
+        );
+      nixos = under bareNixos self.nixosModules.workstation;
+      darwin = under bareDarwin self.darwinModules.workstation;
+      # What one declares whose nodes start as `source`.
+      started =
+        bare: source:
+        saidBy (bare {
+          declares = declaring;
+          nodeFrom = source;
+        });
+      says = said: said.takes_bulk or null == true;
+      silent = said: !(said ? takes_bulk);
+      before = [
+        (standIn "asks-no-bulk")
+        (standIn "older")
+      ];
+    in
+    holds "mycelium-declares-that-its-node-takes-a-bulk-stream"
+      "A machine whose nodes and link keys run core's own mycelium doesn't declare that its node takes a bulk stream, on Linux or on a Mac, or one that names for its nodes or for its link keys a source whose ssh.rs lets no bulk ask through, or holds the arm only in a comment, or that has no such file, declares it all the same."
+      (
+        says (declared linux)
+        && says (declared mac)
+        && says (nixos { })
+        && says (nixos {
+          linkEndFrom = self.lib.myceliumNamed;
+        })
+        && says (started linux self.lib.myceliumNamed)
+        && lib.all (
+          source:
+          silent (started linux source)
+          && silent (started mac source)
+          && silent (nixos {
+            linkEndFrom = source;
+          })
+          && silent (darwin {
+            linkEndFrom = source;
+          })
+        ) before
       );
 
   # A machine names, with what it declares, the one unit whose asking
@@ -5954,7 +6091,8 @@ onLinux {
   # The person's desks reach every realm's node in that same store file,
   # each for a review asked, its repositories left out where it names
   # none, since the node refuses the whole table over a desk saying them
-  # empty. A machine naming no desk is given the table as it was, which
+  # empty, and `starts` said only of a desk that starts its cells, since
+  # a node from before starts refuses a table naming it. A machine naming no desk is given the table as it was, which
   # the check above holds. A desk naming no author, an author that is no
   # person's login and no address as another host gives one, a quest or
   # a repository out of shape, or the source that says its authors left
@@ -5963,7 +6101,7 @@ onLinux {
   # nothing failing.
   mycelium-node-reads-its-desks-from-the-store =
     holds "mycelium-node-reads-its-desks-from-the-store"
-      "A node of a machine naming desks isn't given them in the store file saying its sources, each for a review asked and with no empty list of repositories, or a desk the node would refuse is built."
+      "A node of a machine naming desks isn't given them in the store file saying its sources, each for a review asked, with no empty list of repositories and `starts` only where a desk starts its cells, or a desk the node would refuse is built."
       (
         let
           desk = {
@@ -5973,6 +6111,7 @@ onLinux {
               "Heron7"
             ];
           };
+          # A desk whose node starts its cells where none runs.
           narrowed = {
             quest = "QEST-20260102-DEF456";
             by = [ "osprey-dev" ];
@@ -5980,6 +6119,7 @@ onLinux {
               "jsama/tern"
               "kestrel-co/tool.kit"
             ];
+            starts = true;
           };
           # A desk naming an author of another host beside GitHub's.
           addressed = desk // {
@@ -6803,16 +6943,23 @@ onLinux {
       );
 
   # A machine naming a repository says the `refs` source to its node, a
-  # unit for each word with `main` its one branch and the head its one
-  # field, and reads it with the changes reader's rounds while a cell
+  # unit for each word with `main`, each ref it names beside the
+  # branches and, where its nodes read a name, a branch by a name of one
+  # part to four, the head its one field, and reads it with the changes
+  # reader's rounds while a cell
   # may sense it; their timer begins each round on the second of the
   # minute the machine's identity sets rather than on the minute's edge,
   # so many machines reading one repository don't ask it at once. One
   # naming none says and reads nothing, so no machine's units change
-  # until it names one.
+  # until it names one. One whose nodes are built from a mycelium that
+  # reads no name says no branch by its name, which that node would
+  # shut every unit over, and is warned at its switch, whether that
+  # source lacks the file or holds the line only in a comment. One
+  # naming the most refs beside the branches says the eight shapes a
+  # table may say of one source, and no more.
   mycelium-refs-reader-reads-the-heads-named =
     holds "mycelium-refs-reader-reads-the-heads-named"
-      "A Linux machine naming a repository and opening it to its cells' senses doesn't say the refs source as a unit for each word with main its branch and a hex head, has no reader of its own state on a timer each minute at a second its identity sets, or one naming none says the source or has a reader, one opening none has a reader, a Mac has one, a word no table takes or a URL holding a password or token isn't refused, or an ssh user or a plain URL is, or a minute isn't the least between reads."
+      "A Linux machine naming a repository and opening it to its cells' senses doesn't say the refs source as a unit for each word with main, each ref named beside the branches and a branch by a name of one part to four, and a hex head, one naming three refs beside the branches doesn't say eight shapes, one whose nodes read no name says a branch by its name or isn't warned, a ref beside the branches that is no two words, is under heads, is named twice or is a fourth isn't refused, has no reader of its own state on a timer each minute at a second its identity sets, or one naming none says the source or has a reader, one opening none has a reader, a Mac has one, a word no table takes or a URL holding a password or token isn't refused, or an ssh user or a plain URL is, or a minute isn't the least between reads."
       (
         let
           inherit (refsReading.systemd.user) services timers;
@@ -6837,6 +6984,30 @@ onLinux {
               !check.assertion
               && lib.hasPrefix "jitsusama.mycelium.readers.refs.repositories gives a URL holding a password or token for library:" check.message
             ) (named { readers.refs.repositories.library = url; }).assertions;
+          refusesOthers =
+            others:
+            lib.any (
+              check:
+              !check.assertion
+              && lib.hasPrefix "jitsusama.mycelium.readers.refs.others names what no table takes as a ref beside the branches: " check.message
+            ) (withOthers others).assertions;
+          # The library's machine naming `others` beside its repository.
+          withOthers =
+            others:
+            named {
+              readers.refs = library.readers.refs // {
+                inherit others;
+              };
+            };
+          fullest = withOthers [
+            "a/b"
+            "c/d"
+            "e-2/f"
+          ];
+          # A machine whose nodes are built from a source that reads no
+          # name: what it says of the library, and whether it is warned.
+          older = name: named (library // { nodeFrom = standIn name; });
+          warned = home: lib.any (lib.hasInfix "reads no level said as `name`") home.warnings;
           typeRefuses =
             refs:
             let
@@ -6849,7 +7020,56 @@ onLinux {
             [ "library" ]
             [ "main" ]
           ]
+          [
+            [ "library" ]
+            [ "judged" ]
+            [ "main" ]
+          ]
         ]
+        ++ lib.genList (
+          at:
+          [
+            [ "library" ]
+            [ "heads" ]
+          ]
+          ++ lib.genList (_: "name") (at + 1)
+        ) 4
+        &&
+          lib.all
+            (
+              name:
+              (older name).jitsusama.mycelium.senses.sources.refs.units == [
+                [
+                  [ "library" ]
+                  [ "main" ]
+                ]
+              ]
+              && warned (older name)
+            )
+            [
+              "without"
+              "reads-no-name"
+            ]
+        && !warned refsReading
+        && !warned bothOn
+        && lib.all refusesOthers [
+          [ "judged" ]
+          [ "judged/main/more" ]
+          [ "Judged/main" ]
+          [ "heads/main" ]
+          [
+            "judged/main"
+            "judged/main"
+          ]
+          [
+            "a/b"
+            "c/d"
+            "e/f"
+            "g/h"
+          ]
+        ]
+        && lib.all (check: check.assertion) fullest.assertions
+        && lib.length fullest.jitsusama.mycelium.senses.sources.refs.units == 8
         && refsReading.jitsusama.mycelium.senses.sources.refs.fields == { head = "hex"; }
         && services.sense-reader-refs.Service.StateDirectory == "sense-reader/refs"
         && lib.hasInfix "sense-reader-refs.json" (toString services.sense-reader-refs.Service.ExecStart)
@@ -7037,7 +7257,7 @@ onLinux {
   # and systemd splits an unquoted one at whitespace.
   mycelium-changes-reader-asks-gh-for-the-owners-named-alone =
     holds "mycelium-changes-reader-asks-gh-for-the-owners-named-alone"
-      "A machine naming owners for GitHub's changes to be read through gh doesn't hand the reader exactly those owners and its account's gh, or one naming none hands it either or leaves either to the user manager's own environment."
+      "A machine naming owners for GitHub's changes to be read through gh doesn't hand the reader exactly those owners and its account's gh, or one naming none hands it either or leaves either to the user manager's own environment, or either leaves it a word of a tool gateway."
       (
         let
           sensing = both // {
@@ -7055,18 +7275,24 @@ onLinux {
           service = home: home.systemd.user.services.sense-reader-changes.Service;
           environment = home: (service home).Environment or [ ];
           unset = home: (service home).UnsetEnvironment or [ ];
+          gateway = [
+            "CHANGES_GITHUB_THROUGH_GATEWAY"
+            "CHANGES_GITHUB_GATEWAY"
+            "CHANGES_GITHUB_GATEWAY_TOKEN"
+          ];
         in
         environment named == [
           "CHANGES_GITHUB_THROUGH_GH=Someone,other-one"
           "CHANGES_GITHUB_GH=${lib.getExe named.programs.gh.package}"
         ]
-        && unset named == [ ]
+        && unset named == gateway
         && environment (linux sensing) == [ ]
         &&
           unset (linux sensing) == [
             "CHANGES_GITHUB_THROUGH_GH"
             "CHANGES_GITHUB_GH"
           ]
+          ++ gateway
       );
 
   # What a machine lends reaches its home realm's node from the store, as the
@@ -13906,6 +14132,57 @@ onLinux {
         # mycelium 2ecf2e1c, where it came in, and again at 067520f6, the
         # lock it is named with.
         "ask attach-on"
+        # Another machine sending parts of a carried session's scratch,
+        # raw bytes over a stream of its own that carries nothing else.
+        # The ask holds no word but the realm, and a part's line names a
+        # quest, a session and a file's bare name, never a path: this
+        # machine alone chooses where a part lies, under that quest's
+        # scratch in a folder by the asker's name, opened through no
+        # link. It takes a part only as a done file names it, with those
+        # bytes and that sum, which this machine already holds in the
+        # handover of the machine its key's line names with --from; so a
+        # key drops here no file a share of that quest didn't say first,
+        # and no more of one than its done file says. It reads its disk
+        # before it takes a byte and refuses what would fill it, lands
+        # two such streams at once and one from any machine, and what it
+        # lays is its group's to read. Read at mycelium/src/bulk, where it
+        # came in; mycelium/protocol/the-bulk-road.md says the whole.
+        "ask bulk"
+        # The lines a pinned key may say on the stream its `bulk` ask
+        # opened, each one line of JSON under 1024 bytes, read by the
+        # process sshd started for it and never by its node. A `part`
+        # and a `chunk` are a sender's, and reach what `ask bulk` above
+        # says and no more. A `fetch` is a stream's first line and no
+        # line after it: it names a hypha and a session, never a path
+        # or a machine, and has this machine send the key's machine that
+        # session's parts in place of landing any. It is sent only the
+        # parts a done file in this machine's own handover of that hypha
+        # names, the session's own, each a plain file of one name read
+        # through no link from the folder this machine keeps its own
+        # parts in; and only where the carry that wrote that done file
+        # is marked beside it as going to the machine the key's line
+        # names with --from, by a mark no older than the done file and
+        # naming its hash, which a node lays once its judge of what
+        # leaves a machine let the carry be made. Whatever is unlike is
+        # refused in one sentence, which says nothing of what is held.
+        # Once a fetch is served the key's lines are a landing end's
+        # answers, which move only where in those parts the sending goes
+        # on from. A stream that fetches is counted among those this machine
+        # lands: two at once, one a machine. So by a `fetch` a key reads
+        # from here what a send of that carry would have sent its
+        # machine, and no other file. The mark and the done file lie in
+        # folders the hypha's sessions write, so a session that writes
+        # both has parts it laid itself read by the machine it marked,
+        # unjudged: it waits on a record of its carries that the node
+        # alone writes. Read: `Sent` and `Fetch` of
+        # mycelium/src/bulk/lines.rs, `land` of
+        # mycelium/src/bulk/landing.rs, mycelium/src/bulk/serving.rs,
+        # `goes_to` of mycelium/src/bulk/going.rs and `opened` of
+        # mycelium/src/bulk/sending.rs; mycelium/protocol/the-bulk-road.md
+        # says the whole. Not read: the tests.
+        "bulk part"
+        "bulk chunk"
+        "bulk fetch"
         "frame Hello"
         "frame Have"
         # Another machine saying a message. What this machine's
@@ -18280,6 +18557,45 @@ onLinux {
         # Read: src/link/frames/kinds.rs where it is laid out, and the
         # files named here. Not read: the tests.
         "frame Arrangement"
+        # A linked end telling how holds ended on its machine, those
+        # of the starts this machine relayed to it: each hold's id
+        # there, how many milliseconds it was held and the code or
+        # the signal it ended by, 64 holds a frame at the most, for
+        # this machine's node, whose book counted those starts. An
+        # end asks its own node of them as it says its presences and
+        # at each keep, no oftener than each 45 s and one ask at a
+        # time: at the node's socket where the other machine dialled
+        # the link, which the node answers only to an end it proves
+        # the end of that link, and by the book its node handed its
+        # links where the node keeps the end, asking nothing while
+        # none is handed (`ask_ended`, `Ends` and `ends_read_of` of
+        # src/link/asks/relayed_ends.rs, `ask_starters` of
+        # src/link/presence/told/started.rs). It tells an answer
+        # whole where it holds an end it hasn't told, and once more
+        # at its next ask, only to an end whose hello says
+        # `ended_here` that is proved the machine it says or is its
+        # machine's worker (`tells_ends` there). One that hears it
+        # takes it from the same ends alone, a worker's passed to
+        # that judgement (`refused_of_worker` of src/link/mod.rs),
+        # drops whole one past the wire's bounds (`amiss` of
+        # src/wire/relayed_ended.rs), says each cause it dropped one
+        # for once a link, and gives its node the last taken, the
+        # same two ways (`take_ended` and `giving` there). The node
+        # keeps an end only on the newest start its book holds of
+        # that hold on that machine, where that start keeps no
+        # session and says no end yet (`ended_from` of
+        # src/node/starts/lives/relayed.rs). So by this frame a
+        # machine proved the one it says, or a worker whatever proved
+        # its link, can have this machine's book say that a hold of a
+        # start relayed to it ended, how long after and how; it names
+        # no hold of another machine, and starts and ends nothing. It
+        # crosses no link with the machine that keeps copies
+        # (`crosses` of src/link/frames/copies.rs), and a body that
+        # can't be read is let go, said once a link (`LET_GO_UNREAD`
+        # of src/link/frames/unread.rs).
+        # Read: src/link/frames/kinds.rs where it is laid out, and the
+        # files named here. Not read: the tests.
+        "frame EndedHere"
         # A linked end asking this machine's node which of its quests'
         # records say a need's words, twelve words at the most, for a
         # session of its own, and answered at most five rows: a
@@ -18322,6 +18638,48 @@ onLinux {
         # Read: src/link/frames/kinds.rs where it is laid out, and the
         # files named here. Not read: the tests.
         "frame Chemosense"
+        # Another machine's node asking this one's to regrow a session
+        # this machine keeps a line of: to end the hold it lay in,
+        # where the program there isn't presenting, and begin it
+        # again in a new hold, on the same conversation. The asker's
+        # words are the session, by its id or address within 128
+        # bytes, who asked on its machine as that machine's node
+        # judged them, and that asker's address where it is one; they
+        # pick a line this node keeps and nothing else, so the
+        # folder, the fence and the command that run are the kept
+        # line's own. The end hands it on only over a link something
+        # proved the other end of: a worker machine beside this one,
+        # the machine that made it, a line this node's own dial
+        # reached. A worker of this machine's own is refused, so no
+        # machine this one made regrows a session here
+        # (`regrow_refused` and `regrow` of src/link/asks/regrows.rs,
+        # the first reached from `refused_of_worker` of
+        # src/link/mod.rs). The node then believes only the end of
+        # its link with the machine named, which it can tell only
+        # where its sessions run as an account apart from its own:
+        # a machine whose sessions run as the node's account refuses
+        # each, so by this frame nothing is regrown on a person's own
+        # machine. It refuses an asker said to run strictly fenced,
+        # weighs every other as a cell's ask whatever the frame
+        # says, so the person's word carried here ends no hold a
+        # cell's wouldn't, and holds it to the judge's bound of a
+        # program that isn't presenting, three regrows an hour a
+        # session, one at a time, and the stop of agents' starts
+        # (`regrow_for` of src/node/regrown/elsewhere.rs, `regrow`
+        # and `begins_within` of src/node/regrown.rs). So by this
+        # frame a proved machine beside a worker machine, or the
+        # machine that made it, can have that machine's node end a
+        # hold whose program stands still and start its session
+        # again, as any cell on that machine can, and learn by the
+        # refusal whether a session is kept there: which is the
+        # frame's purpose. The session regrown is told which machine
+        # asked and whom that machine says asked it. It is carried
+        # on to no third machine, and it crosses no link with the
+        # machine that keeps copies (`crosses` of
+        # src/link/frames/copies.rs).
+        # Read: src/link/frames/kinds.rs where it is laid out, and the
+        # files named here. Not read: the tests.
+        "frame Regrow"
         "share Shares"
         "share Holds"
         "share Want"

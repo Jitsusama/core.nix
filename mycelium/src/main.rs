@@ -127,11 +127,22 @@ macro_rules! tell {
 // Declared below the macro it says its lines with.
 #[path = "main/acting.rs"]
 mod acting;
+#[path = "main/running.rs"]
+mod running;
+use running::Running;
 #[path = "main/hyphae_asked.rs"]
 mod hyphae_asked;
 use hyphae_asked::{HyphaeAsked, hyphae};
+#[path = "main/bearing.rs"]
+mod bearing;
 #[path = "main/made_said.rs"]
 mod made_said;
+#[path = "main/worker_reads.rs"]
+mod worker_reads;
+use worker_reads::worker_socket_for_reads;
+#[path = "main/stands_asked.rs"]
+mod stands_asked;
+use stands_asked::StandsAsked;
 #[path = "main/starts_asked.rs"]
 mod starts_asked;
 use starts_asked::starts_of;
@@ -140,10 +151,13 @@ mod forking;
 use forking::{Forking, fork};
 #[path = "main/glimpsing.rs"]
 mod glimpsing;
+#[path = "main/laying.rs"]
+mod laying;
 #[path = "main/regrowing.rs"]
 mod regrowing;
 use glimpsing::{glimpse_said, glimpses_given};
 use mycelium::node::glimpse::Daemon;
+use running::{DIDNT_RUN, Went, run_where_taken};
 #[path = "main/keeper.rs"]
 mod keeper;
 use keeper::{Copies, Keeper, keeper_said};
@@ -171,9 +185,14 @@ use held_own::own_held;
 #[path = "main/keeps.rs"]
 mod keeps;
 use keeps::{WAYS, keeps};
+#[path = "main/node_awaited.rs"]
+mod node_awaited;
+use node_awaited::{REALM_AWAITED, unserved};
 #[path = "main/tabled.rs"]
 mod tabled;
 use tabled::{print_line, write_line};
+#[path = "main/bulk_landing.rs"]
+mod bulk_landing;
 #[path = "main/helped.rs"]
 mod helped;
 #[path = "main/reader.rs"]
@@ -341,8 +360,8 @@ enum Action {
     },
     /// Prints every session the node knows of.
     ///
-    /// Each is a JSON line, as the node holds it.
-    #[command(after_help = "Example:\n  mycelium sessions")]
+    /// At a terminal, a table; anywhere else, one line of JSON.
+    #[command(alias = "session", after_help = "Example:\n  mycelium sessions")]
     Sessions(Lines),
     /// Prints the sessions machines told of on machines beside them.
     ///
@@ -392,6 +411,20 @@ enum Action {
     /// each fails, saying why.
     #[command(after_help = "Example:\n  mycelium rests")]
     Rests(Lines),
+    /// Prints the hyphae this node took up from workers.
+    ///
+    /// One JSON line: `made` is when the node answered, and `quests`
+    /// names each hypha a worker began that this node took up whole
+    /// with the worker (`began_on`), when it was taken up
+    /// (`taken_up`), when the node's ledger of it last moved
+    /// (`last_write`, null where it keeps none) and the address of
+    /// each session that names it and lives or is parked
+    /// (`named_by`). The node says these and judges no hypha left
+    /// behind. Nothing is moved by asking. In a session, it is this
+    /// machine's own node that answers. A node from before this word
+    /// refuses it, which fails saying nothing was read.
+    #[command(after_help = "Example:\n  mycelium taken-up")]
+    TakenUp(Lines),
     /// Prints the questions and holds the mesh waits on.
     ///
     /// Each question of the last two hours still waiting on a peer it
@@ -704,14 +737,16 @@ enum Action {
     /// node's answer, each id with how it `is`. It changes nothing.
     /// A session on a worker machine asks its node's worker socket, and
     /// what runs there in no session names that socket with `--socket`.
+    ///
+    /// `--on MACHINE` asks of that machine's sessions: this machine's
+    /// node asks it once over the link reaching it now, dialling
+    /// none, and each line opens with the machine, since what is
+    /// said is the word of the machine a link here reaches under
+    /// that name. A machine no link reaches, or one being asked
+    /// already, is refused, saying what to do. A node's own socket
+    /// takes it, and no worker socket.
     #[command(after_help = "Example:\n  mycelium stands 0199b7e4-5d6f-7a3c-9e21-4f0c8d2a6b1e")]
-    Stands {
-        /// Each session's id, 256 at most
-        #[arg(required = true)]
-        sessions: Vec<String>,
-        #[command(flatten)]
-        output: Output,
-    },
+    Stands(StandsAsked),
     /// Says which trees cut for sessions are still claimed.
     ///
     /// It reads each claim in FOLDER, a file of JSON a harness
@@ -969,13 +1004,18 @@ enum Action {
     /// For a provider's program, once after each stop, start or release.
     #[command(override_usage = made_said::USAGE, after_help = made_said::EXAMPLE)]
     Made(made_said::MadeAsked),
+    /// Lays or prints the realm's bearing.
+    ///
+    /// The person's standing words to every session of the realm.
+    #[command(after_help = "Example:\n  mycelium bearing show")]
+    Bearing(bearing::BearingAsked),
     /// Prints the latest messages on the mesh.
     ///
-    /// Each is a JSON line, the newest last.
+    /// At a terminal, a list, the newest last; else one line of JSON.
+    #[command(alias = "message")]
     #[command(after_help = "Example:\n  mycelium messages quest.* --limit 5")]
     Messages {
-        /// Which groups, such as `quest.*`, or as the mesh writes them:
-        /// `@4UHC5Q`, `#quest/*`.
+        /// Which groups, such as `quest.*` or the mesh's `@4UHC5Q`, `#quest/*`.
         #[arg(default_value = ">", value_parser = Pattern::said)]
         groups: Pattern,
         /// At most this many.
@@ -1080,6 +1120,18 @@ enum Action {
     /// `cloud`, which holds it to the paid ones.
     #[command(after_help = "Example:\n  mycelium run --need machine=kestrel -- nix flake check")]
     Run(Running),
+    /// Says how a run laid before stands, by its name.
+    ///
+    /// One line, `{"name", "machine", "state", "began_at", "ended_at",
+    /// "code"|"signal", "how", "said", "cut_bytes"}`, and an end that
+    /// says the same with no words read: 0 where it ended 0, its own
+    /// code otherwise, 3 while it runs, 4 where nothing is kept under
+    /// the name, 75 to ask again.
+    #[command(after_help = "Example:\n  mycelium ran kestrel:qwertyuiopasdfgh --wait --output")]
+    Ran(laying::RanAsked),
+    /// Holds a laid run, as its node starts it, in a process of its own.
+    #[command(hide = true)]
+    RunHolder(laying::Holding),
     /// Runs an act a machine declares, by its name, and waits on it.
     ///
     /// An act is a fixed command a machine's configuration declares
@@ -1169,14 +1221,14 @@ enum Action {
     /// an `id` to open a talk whose replies come back. Or it does something,
     /// as its `act`: pause, resume, stop or close; fill, putting its `text`
     /// in the prompt; park, saying when it was asked as `at` and nothing but
-    /// who it is `from`; again, said as a park is, asking it to begin again on
-    /// its own conversation; wake, saying nothing; answer, naming its `want` or
-    /// `look` and a choice's `value`, or a want's words as `other`; move, `to`
-    /// attended, background or pi; or carry, `to` a machine. An ordered-carry,
-    /// an orchestrator's, says `why` and may name sessions going `with` it; the
-    /// node names who it is `by` from its own record, and takes it only from
-    /// the orchestrating session, on the machine both run on. A self-carry is
-    /// a session's own, `to` a machine and saying `why`, taken only from it.
+    /// who it is `from`; again, said as a park is, asking it to begin again on its own
+    /// conversation; wake, saying nothing; answer, naming its `want` or `look` and a
+    /// choice's `value`, or a want's words as `other`; laid, naming the `want` now at the
+    /// person's side; move, `to` attended, background or pi; or carry, `to` a machine. An
+    /// ordered-carry, an orchestrator's, says `why` and may name sessions going `with` it;
+    /// the node names who it is `by` from its own record, and takes it only from the
+    /// orchestrating session, on the machine both run on. A self-carry is a session's
+    /// own, `to` a machine and saying `why`, taken only from it.
     #[command(after_help = "Example:\n  echo '{\"text\": \"ship it\"}' | mycelium steer HARBOR")]
     Steer {
         /// The session's address.
@@ -2658,32 +2710,6 @@ struct Shared<'a> {
 }
 
 #[derive(clap::Args)]
-struct Running {
-    /// What the machine must be, as for `place`.
-    #[command(flatten)]
-    work: Asked,
-    /// The folder it runs in, found as for `start`. An agent's run a
-    /// launcher there runs as another account is refused one that
-    /// machine hasn't.
-    #[arg(long)]
-    folder: Option<PathBuf>,
-    /// Feeds the command this command's own standard input, read
-    /// whole before anything is asked: 16777216 bytes at most, and a
-    /// longer one is refused with nothing asked. The command reads
-    /// its end once every byte came; a run sent fewer than its ask
-    /// said is stopped and says so, never left to read an early end.
-    /// It is asked once, and of no other machine after one turned it
-    /// away. A node from before the option starts nothing, and this
-    /// command says so. Nothing else of the run changes: its folder
-    /// is found as without it. Without it, a run reads nothing.
-    #[arg(long)]
-    input: bool,
-    /// The command and its arguments, after `--`.
-    #[arg(last = true, required = true)]
-    command: Vec<String>,
-}
-
-#[derive(clap::Args)]
 struct Acted {
     /// The act's name, as its machine declares it: small letters,
     /// digits and dashes.
@@ -3939,8 +3965,10 @@ fn run(realm: Option<String>, socket: Option<PathBuf>, action: Action) -> io::Re
         // reads alone, and this is none of them.
         Action::Shown(Lines) => print_read(&socket, &Request::Shown),
         // The node's own socket too: only the node knows its links.
-        Action::Business(Lines) => print_business(&socket),
+        Action::Business(Lines) => tabled::business(&socket),
         Action::Rests(Lines) => print_rests(&socket),
+        // Whichever socket reads: a worker's answers of its own node.
+        Action::TakenUp(Lines) => tabled::taken_up(reads),
         Action::Unanswered(output) => unanswered(reads, &output),
         Action::Vita(asked) => vita(reads, &realm, &asked),
         Action::Said(Lines) => print_records(&socket, mycelium::words::KIND),
@@ -3980,7 +4008,7 @@ fn run(realm: Option<String>, socket: Option<PathBuf>, action: Action) -> io::Re
             machine,
             lines: Lines,
         } => print_stood(reads, via_worker.is_some(), machine),
-        Action::Stands { sessions, output } => print_stands(reads, &sessions, output.json()),
+        Action::Stands(asked) => stands_asked::print(reads, &asked),
         Action::Claims {
             folder,
             grace,
@@ -4043,6 +4071,7 @@ fn run(realm: Option<String>, socket: Option<PathBuf>, action: Action) -> io::Re
             print_reply(&socket, &Request::Rooms { act, machine })
         }
         Action::Made(asked) => return made_said::say(&socket, asked),
+        Action::Bearing(asked) => return bearing::asked(&socket, worker.as_deref(), &realm, asked),
         Action::Start(asked) => start(&socket, asked),
         Action::Sprout(asked) => sprout(
             &socket,
@@ -4053,7 +4082,10 @@ fn run(realm: Option<String>, socket: Option<PathBuf>, action: Action) -> io::Re
         Action::Fork(asked) => fork(&socket, asked),
         Action::Regrow(asked) => return regrowing::regrow(&socket, worker.as_deref(), &asked),
         Action::Places { output } => places(&socket, &output),
+        Action::Run(asked) if asked.laying.lay => return laying::lay(&socket, via_worker, asked),
         Action::Run(asked) => return run_there(&socket, via_worker, asked),
+        Action::Ran(asked) => return laying::ran(&socket, via_worker, asked),
+        Action::RunHolder(holding) => return laying::hold(&holding),
         Action::Act(asked) => return acting::act_there(&socket, via_worker, asked),
         Action::Lend {
             act: LendAct::Serve { listen, budget },
@@ -5204,15 +5236,6 @@ fn kept_by_node(
     }
 }
 
-/// Whether `error` says no node serves at a socket yet: none stands
-/// there, or what stood there has gone.
-fn unserved(error: &io::Error) -> bool {
-    matches!(
-        error.kind(),
-        io::ErrorKind::NotFound | io::ErrorKind::ConnectionRefused
-    )
-}
-
 /// Runs this machine's end of a link over this process's own input and
 /// output, as SSH carries it, handing the starts the other end asks of
 /// this machine to its node at `socket`, which runs in its person's login
@@ -5523,7 +5546,7 @@ const FROM_A_WAY: &str = "MYCELIUM_FROM_A_WAY";
 /// shared with it and that its key came from a way passed on
 /// ([`Keyed::pinned`]): which of the two it read, and why, so a line
 /// written wrongly is found in the log.
-const WAY_KEEPS_NO_COPIES: &str = " keeps copies of the quests shared with it and that its key \
+const WAY_KEEPS_NO_COPIES: &str = " keeps copies of the hyphae shared with it and that its key \
                                    came from a way passed on: a way's key is never read as that \
                                    of a machine that keeps copies";
 
@@ -5836,6 +5859,7 @@ fn run_as_asked(
             let keyed = Keyed::pinned(from, way, copies);
             run_link(here, realm, socket, &keyed, REALM_AWAITED, this).map(|()| ExitCode::SUCCESS)
         }
+        Ok(KeyAsked::Bulk) => bulk_landing::run(here, &socket, &from, this),
         Ok(KeyAsked::Attach(id)) => {
             attach(&place::held(&realm), &id, Joining::OverALink).map(|()| ExitCode::SUCCESS)
         }
@@ -6528,7 +6552,7 @@ fn copies_dialling_in<'told>(
     if name.eq_ignore_ascii_case(here) {
         tell!(
             "mycelium: --copies-link-in {name} is not taken: it is this machine's own \
-             name, and the machine that keeps copies of the quests shared with this \
+             name, and the machine that keeps copies of the hyphae shared with this \
              machine is another"
         );
         return None;
@@ -6537,7 +6561,7 @@ fn copies_dialling_in<'told>(
         Ok(false) => {}
         Ok(true) => tell!(
             "mycelium: the record an earlier link left of {name} is taken away: this node \
-             is told {name} is the machine that keeps copies of the quests shared with \
+             is told {name} is the machine that keeps copies of the hyphae shared with \
              this machine, of which no record is kept, so no work is placed on it and no \
              session is carried to it; a link of {name} that stands from before this start \
              keeps what {name} says of its machine as ready until that link ends, so it is \
@@ -6553,16 +6577,6 @@ fn copies_dialling_in<'told>(
     }
     Some(name)
 }
-
-/// How long a dialled link waits for this machine's node to settle its
-/// realm, and how often it looks: under the thirty seconds its dialler
-/// waits on a hello, which began before SSH connected, so a link that
-/// joins in time is heard.
-const REALM_AWAITED: (std::time::Duration, std::time::Duration) = (
-    std::time::Duration::from_secs(20),
-    std::time::Duration::from_millis(250),
-);
-const _: () = assert!(REALM_AWAITED.0.as_secs() < link::dial::HELLO_WITHIN.as_secs());
 
 /// Opens the realm's store for a dialled link. A link is let in under a
 /// key that pins its realm, so it joins only the realm this machine's node
@@ -6990,22 +7004,6 @@ fn drawn_networks(
     networks::network(&mycelium, &name, &look, asked.all).map_err(not_found)
 }
 
-/// The worker socket a read of the realm goes through in place of the
-/// node's socket `node`: the one the node named to this process, as it
-/// names it to a session it holds on a worker machine, where that session runs as
-/// an account of its own with no node socket, and only where none is
-/// `named` and no node's socket is there.
-fn worker_socket_for_reads(
-    named: bool,
-    node: &Path,
-    worker: Option<std::ffi::OsString>,
-) -> Option<PathBuf> {
-    if named || node.exists() {
-        return None;
-    }
-    worker.map(PathBuf::from)
-}
-
 /// The `worker` socket told, where it is asked past what stands at
 /// `node` and is no node's ([`own_socket_passed_over`]); asked of a
 /// realm the process is held in, with no socket named.
@@ -7081,54 +7079,9 @@ fn print_read(socket: &Path, request: &Request) -> io::Result<()> {
     print_line(&read_reply(Client::connect(socket)?.ask(request)?)?)
 }
 
-/// Prints what the node at `socket` has on each machine it links
-/// ([`Request::Business`]), a line of JSON, or nothing where it
-/// answers none, which fails saying why. A node started before it
-/// took the word refuses it as no request, and this is run first on
-/// such a node, right after a build is taken: so that refusal says to
-/// restart the node, and ends as a failure a pipe can't read as an
-/// answer. A node of a later build may weigh what this one reads
-/// none of: printed through this build's words its rows would lose
-/// that, beside a `weighs` that still named it, so a machine with
-/// something on it would read as weighed and empty. That fails too,
-/// naming the words this build reads none of, as does an answer that
-/// names nothing it weighed, of which no row can be told whole.
-fn print_business(socket: &Path) -> io::Result<()> {
-    use mycelium::wire::Linked;
-    let unread = |said: &mycelium::wire::Business| -> Vec<String> {
-        let unknown = |one: &&String| !Linked::WEIGHS.contains(&one.as_str());
-        said.weighs.iter().filter(unknown).cloned().collect()
-    };
-    match Client::connect(socket)?.ask(&Request::Business)? {
-        Ok(Response::Business(said)) if said.weighs.is_empty() => Err(io::Error::other(
-            "the node here names nothing it weighed, so no row of its answer can be told \
-             whole: ask it with the build it runs",
-        )),
-        Ok(Response::Business(said)) if !unread(&said).is_empty() => {
-            Err(io::Error::other(format!(
-                "the node here weighs {}, more than this build of mycelium reads: it reads \
-                 none of {}, so ask the node with the build it runs",
-                said.weighs.join(", "),
-                unread(&said).join(", ")
-            )))
-        }
-        answer @ Ok(Response::Business(_)) => print_line(&answer),
-        Ok(_) => Err(io::Error::other(
-            "the node answered something other than what it has on its links",
-        )),
-        Err(why) if why.starts_with("not a request: unknown variant") => {
-            Err(io::Error::other(format!(
-                "the node here was started before it said what it has on its links: \
-                 restart it on this build ({why})"
-            )))
-        }
-        Err(why) => Err(io::Error::other(why)),
-    }
-}
-
 /// Prints which links the node at `socket` would let rest
 /// ([`Request::Rests`]), a line of JSON, failing as
-/// [`print_business`] does and for the same reasons: at a node
+/// [`tabled::business`] does and for the same reasons: at a node
 /// started before it took the word, saying to restart it; at an
 /// answer that names nothing it weighed; and at one that weighs what
 /// this build reads none of, naming those words, since a machine
@@ -7517,12 +7470,6 @@ fn given_as(
         Gift::Stands | Gift::Session if writes_it(shares, to, quest) => {
             writing_stays(shares, (to, quest), gift);
         }
-        // The seat's mark is written over the attachments', a seat
-        // being sent what a plain reader is.
-        Gift::Session if shares.given_attachments(to, quest) => tell!(
-            "mycelium: {quest}'s attachments are given to {to} whole no longer, as it is \
-             given a seat: those over 256 KiB stay on this machine from now"
-        ),
         _ => {}
     }
     // Its attachments are given by the one mark: the quest is shared,
@@ -7616,7 +7563,7 @@ fn scratch_left(reached: &Reached, writing: Option<&str>, socket: &Path) {
         "--write sends a worker the scratch as well"
     } else {
         "--write sends a worker the scratch, and takes home what it writes of the \
-         quest's record"
+         hypha's record"
     };
     match worker {
         Some((true, _)) => tell!(
@@ -7627,7 +7574,7 @@ fn scratch_left(reached: &Reached, writing: Option<&str>, socket: &Path) {
         Some((false, true)) => {}
         _ => tell!(
             "mycelium: {to} is given {how}, and whether it is a worker \
-             isn't known here: a worker given a quest so is sent nothing of its scratch \
+             isn't known here: a worker given a hypha so is sent nothing of its scratch \
              unasked, so what the answer lists as shared would stay on this machine: \
              {folders}. {writes}"
         ),
@@ -7710,7 +7657,7 @@ fn shared_within(
                 format!(
                     "{quest} is shared with {to}, but the wait for {to} to hold it hadn't \
                  ended {} seconds past the {secs} it was given: it still waited on this \
-                 machine's node to answer a look, or on the quest's ledger",
+                 machine's node to answer a look, or on the hypha's ledger",
                     SHARE_SAYS_PAST.as_secs()
                 )
             } else {
@@ -7718,7 +7665,7 @@ fn shared_within(
                     "{quest} wasn't yet shared whole with {to} {} seconds past the {secs} \
                  it was given: it still waited on this machine, as it does while \
                  another here holds its ledger, which the node's link does while it \
-                 reads the quest's files. What was done of it stands",
+                 reads the hypha's files. What was done of it stands",
                     SHARE_SAYS_PAST.as_secs()
                 )
             };
@@ -7978,9 +7925,6 @@ fn sprout(
     if let Some(worker) = below {
         return sprout_below(worker, asked);
     }
-    if asked.once.is_some() {
-        return Err(sprouting::once_names_none());
-    }
     let _saying = sprout_drawn::begun(asked.output.json());
     let cwd = std::env::current_dir()?;
     let folder = match asked
@@ -7993,6 +7937,8 @@ fn sprout(
         named => named.and_then(Result::ok),
     };
     let mut sprouting = asked.asks(folder, &cwd);
+    // Under the name it was given, which the node joins a second ask by.
+    sprouting.once.clone_from(&asked.once);
     // Judged first here, where this process stands and sees the disk as
     // the node will judge it, so a sprout it would refuse is refused at
     // once, with no node needed; the node judges it again for itself.
@@ -8186,7 +8132,7 @@ fn refusing(output: &Output, refused: mycelium::flow::Refusal) -> io::Result<()>
 /// starts.
 const BEFORE_QUEST: &str = "the node here is older than --quest, so nothing was started: \
                             `mycelium sprout -- WORDS`, with no --quest, starts a lane that \
-                            makes a quest of its own";
+                            makes a hypha of its own";
 
 /// Whether `answer` is how a node from before a sprout named its
 /// quest refuses, at its own socket, the sprout that names one: as a
@@ -8587,117 +8533,6 @@ fn lend_serve(listen: &Path, node: PathBuf, budget: Option<String>) -> io::Resul
     })
 }
 
-/// What `mycelium run` ends with when its command couldn't run, as SSH
-/// does.
-const DIDNT_RUN: u8 = 255;
-
-/// What a run ends with when the machine it was sent to turned it away,
-/// as a machine's queue does a run past its cores (sysexits'
-/// `EX_TEMPFAIL`), and so what `mycelium run` ends with once every
-/// machine that could take it has, or where the node sent it nowhere
-/// only for cores taken now ([`node::CORES_TAKEN_NOW`]) or memory held
-/// now ([`node::MEMORY_HELD_NOW`]).
-const TURNED_AWAY: u8 = 75;
-
-/// How one asking of a run went.
-#[derive(Debug, Clone, PartialEq, Eq)]
-enum Went {
-    /// It was sent to `machine`, and ended there with `code`.
-    Ended { machine: String, code: u8 },
-    /// The node sent it nowhere, saying why.
-    Refused(String),
-    /// No node could be asked, so no machine has it: the kind of fault
-    /// and its words.
-    Unanswered { kind: io::ErrorKind, why: String },
-}
-
-/// Asks for a run of `work` by `ask` until a machine takes it, and
-/// answers what `mycelium run` ends with, telling `say` each machine
-/// that turned it away. A run turned away ([`TURNED_AWAY`]) is asked
-/// again, needing another machine than each that did, only where its
-/// work needs cores or memory, since only such a run was sent where
-/// they were free and goes on only to machines that say them free, and
-/// needs no
-/// machine by name, since one named has no second. It ends when a run
-/// ends any other way, as the machine that ran it or couldn't ended
-/// it; and turned away where the node, asked again, answers anything
-/// but a machine that hasn't turned it away yet, in the node's words,
-/// which may be of no machine at all, or can't be reached to be asked,
-/// said with why. A run no machine turned away that the node sends
-/// nowhere couldn't run, unless the node's words open by saying that
-/// only the cores it needs are taken now ([`node::CORES_TAKEN_NOW`]) or
-/// the memory it needs held now ([`node::MEMORY_HELD_NOW`]), which ends
-/// it turned away too; and one whose first asking no node
-/// could be reached for fails with that. An asking that fails once
-/// the node was
-/// asked fails with that whatever came before, since a machine may
-/// have the run.
-fn run_where_taken(
-    mut work: Work,
-    mut ask: impl FnMut(&Work) -> io::Result<Went>,
-    mut say: impl FnMut(String),
-) -> io::Result<u8> {
-    let named = |one: &Need| matches!(one, Need::Machine(_));
-    let counted = |one: &Need| matches!(one, Need::Cores(_) | Need::Memory(_));
-    let again = work.needs.iter().any(counted) && !work.needs.iter().any(named);
-    let mut turned: Vec<String> = Vec::new();
-    loop {
-        let went = ask(&work)?;
-        match went {
-            // A node that sends it back where it was turned away is not
-            // asked a third time. None is known to: one too old to read
-            // the need refuses the whole request, and ends it below.
-            Went::Ended { machine, code }
-                if again && code == TURNED_AWAY && turned.contains(&machine) =>
-            {
-                say(format!(
-                    "turned away by {}, and the node sent it to {machine} again",
-                    turned.join(", ")
-                ));
-                return Ok(TURNED_AWAY);
-            }
-            Went::Ended { machine, code } if again && code == TURNED_AWAY => {
-                say(format!(
-                    "{machine} turned the run away; asking for another machine"
-                ));
-                work.needs.push(Need::Other(machine.clone()));
-                turned.push(machine);
-            }
-            Went::Ended { code, .. } => return Ok(code),
-            // Sent nowhere only for cores taken now, or memory held
-            // now, as the node's words open by saying, it may be asked
-            // again later, as a run a machine's queue turned away may.
-            Went::Refused(why) if turned.is_empty() => {
-                let later = [node::CORES_TAKEN_NOW, node::MEMORY_HELD_NOW]
-                    .iter()
-                    .any(|words| why.starts_with(words));
-                say(why);
-                return Ok(if later { TURNED_AWAY } else { DIDNT_RUN });
-            }
-            Went::Refused(why) => {
-                say(format!(
-                    "turned away by {}; asked again, the node answered: {why}",
-                    turned.join(", ")
-                ));
-                return Ok(TURNED_AWAY);
-            }
-            Went::Unanswered { kind, why } if turned.is_empty() => {
-                return Err(io::Error::new(kind, why));
-            }
-            // A machine's queue gave it 75, and that is still how it
-            // ended: its asker may ask again later, as before any asking
-            // again there was. No node was asked, so no machine has it.
-            Went::Unanswered { why, .. } => {
-                say(format!(
-                    "turned away by {}; asked again, the node didn't answer: {why}",
-                    turned.join(", ")
-                ));
-                return Ok(TURNED_AWAY);
-            }
-        }
-    }
-}
-
 /// Asks the node to run `command` where placement says `work` should go,
 /// writing what it writes as it comes, and ends as it ended, or as
 /// [`run_where_taken`] says where a machine turned it away. A worker machine's
@@ -8706,6 +8541,14 @@ fn run_where_taken(
 /// for the realm it is held in, `below` ([`run_below`]); any other asks
 /// `socket`, a refusal there said as [`taken::run_refused`] reads it.
 fn run_there(socket: &Path, below: Option<&Path>, asked: Running) -> io::Result<ExitCode> {
+    if let Some(why) = running::unasked_a_strangers(socket, below, &asked)? {
+        tell!("mycelium: {why}");
+        return Ok(ExitCode::from(DIDNT_RUN));
+    }
+    let stranger = asked.stranger;
+    if let Some(at) = asked.commit.clone() {
+        return running::run_at_commit(socket, below, asked, &at);
+    }
     if let Some(worker) = below
         && let Some(machine) = sessions_machine(&asked)
     {
@@ -8713,54 +8556,25 @@ fn run_there(socket: &Path, below: Option<&Path>, asked: Running) -> io::Result<
             tell!("mycelium: {}", mycelium::run::fed::not_by_a_worker_socket());
             return Ok(ExitCode::from(DIDNT_RUN));
         }
-        let ask = serde_json::json!({"on": machine, "command": asked.command});
+        let ask = running::below(&machine, &asked.command, stranger);
         return run_below(worker, &ask, ("mycelium", "took a run"));
     }
     let folder = said_within_home(asked.folder)?;
     let command = asked.command;
     if asked.input {
-        return run_fed(socket, asked.work.into(), folder, command);
+        return running::run_fed(socket, asked.work.into(), folder, (command, stranger));
     }
     let ask = |work: &Work| {
         let run = mycelium::run::asked(work.clone(), folder.clone(), command.clone());
-        run_once(socket, &run)
+        run_once(
+            socket,
+            &Run {
+                stranger: stranger.into(),
+                ..run
+            },
+        )
     };
     let code = run_where_taken(asked.work.into(), ask, taken::tells_run)?;
-    Ok(ExitCode::from(code))
-}
-
-/// Asks the node for a run of `command`, as [`run_there`] asks one,
-/// fed this command's standard input, which it reads whole first: one
-/// longer than a run is fed is refused with nothing asked. It is
-/// asked once, since its asker's input is read once: a run a machine
-/// turned away ends so ([`TURNED_AWAY`]), for its asker to ask again,
-/// as does one sent nowhere only for cores or memory busy now.
-fn run_fed(
-    socket: &Path,
-    work: Work,
-    folder: Option<PathBuf>,
-    command: Vec<String>,
-) -> io::Result<ExitCode> {
-    use mycelium::run::fed;
-    let input = match fed::whole(io::stdin().lock())? {
-        Ok(input) => input,
-        Err(why) => {
-            tell!("mycelium: {why}");
-            return Ok(ExitCode::from(DIDNT_RUN));
-        }
-    };
-    // Work that needs nothing is asked for once, whatever answers:
-    // the run itself is asked with all its work needs.
-    let once = Work {
-        needs: Vec::new(),
-        ..work.clone()
-    };
-    let run = Request::Run(fed::asked(work, folder, command, input.len() as u64));
-    let mut input = Some(input);
-    let ask = |_: &Work| asked_once(socket, &run, input.take());
-    let code = run_where_taken(once, ask, |said| {
-        tell!("mycelium: {}", fed::refused(taken::run_refused(said)));
-    })?;
     Ok(ExitCode::from(code))
 }
 
@@ -10670,8 +10484,8 @@ fn print_reply(socket: &Path, request: &Request) -> io::Result<()> {
 /// and says that nothing joins it from here, since the worker socket
 /// answers no words to join one by. A folder named is made whole
 /// here, where its asker stands, but for the word that asks for no
-/// repository where nothing there is so named ([`says_none`]), which
-/// goes as said. Where a
+/// repository, or a repository's spelling, where nothing there is so
+/// named ([`says_none`]), which goes as said. Where a
 /// machine is named, one beside this one as the node judges it,
 /// `--in` names the zone that machine cuts a tree for, as `places` names
 /// one or bare, and goes as said: no folder here is one there. Such a
@@ -10679,9 +10493,9 @@ fn print_reply(socket: &Path, request: &Request) -> io::Result<()> {
 /// an ask that fails or hears no answer says it, so asking again under
 /// it joins the lane that began rather than beginning a second; one
 /// below its own hold goes under a name only where `--once` gives one.
-/// What `--typed` and `--behind` say goes with it, and where the node
-/// is from before it took one and refuses the ask for it, the ask goes
-/// once more without ([`sprouting::below_before_word`]). The quest `--quest` names
+/// What `--typed`, `--behind` and `--quest-as` say goes with it, and where
+/// the node is from before it took one and refuses the ask for it, the ask
+/// goes once more without ([`sprouting::below_before_word`]). The quest `--quest` names
 /// goes with it too, and a node from before it took one is asked
 /// nothing more ([`before_quest`]): the command refuses, saying so,
 /// as it does of one from before `--unattended`, whose word goes
@@ -10718,8 +10532,8 @@ fn sprout_below(worker: &Path, asked: Sprouting) -> io::Result<()> {
         };
         serde_json::json!({"Sprout": {"words": asked.words, "on": on, "zone": zone}})
     } else {
-        // The word for no repository goes as said, for the node to
-        // judge, where no folder here is so named.
+        // The word for no repository, or a repository's spelling,
+        // goes as said for the node, where no folder here is so named.
         let folder = match asked.folder {
             Some(word) if says_none(&word) => Some(word),
             folder => folder
@@ -10793,12 +10607,12 @@ fn answered_below(
 }
 
 /// What the node at `socket` answers the sprout `asked`. Where it
-/// says what was typed or that the person is behind its asker, and
-/// that node is from before a sprout at its own socket said so, it
-/// refuses the ask as one it can't read, naming that key, so nothing
-/// of it began: it is asked once more without the key, and that is
-/// said ([`sprouting::before_word`]). No other refusal is asked
-/// again, nor this one of an ask that said no such word.
+/// says what was typed, that the person is behind its asker, which
+/// surface asks, its name or the id its hypha is made under, and that
+/// node is from before a sprout said so, it refuses the ask as one it
+/// can't read, naming that key, so nothing began: it is asked once
+/// more without the key, and that is said ([`sprouting::before_word`]).
+/// No other refusal is asked again, nor this one of an ask that said no such word.
 fn sprout_asked(socket: &Path, mut asked: Sprout) -> io::Result<Answer> {
     let mut answer = Client::connect(socket)?.answer(&Request::Sprout(asked.clone()))?;
     while let Some(without) = sprouting::before_word(&mut asked, &answer) {
@@ -10821,13 +10635,13 @@ fn before_quest(ask: &serde_json::Value, answer: &serde_json::Value) -> bool {
 }
 
 /// Whether `folder`, as `--in` names it from a worker's session, is
-/// the word that asks for no repository ([`mycelium::sprout::NONE`]),
-/// in any case and nothing more, where nothing is so named in the
-/// folder its asker stands in: a folder so named there is meant
-/// before the word, as the person's own sprout means one.
+/// a word that goes as said ([`sprouting::goes_as_said`]), the one
+/// for no repository or a repository's spelling, where nothing is so
+/// named in the folder its asker stands in: a folder so named there
+/// is meant before the word, as the person's own sprout means one.
 fn says_none(folder: &Path) -> bool {
     let word = folder.to_str();
-    word.is_some_and(|word| word.eq_ignore_ascii_case(mycelium::sprout::NONE))
+    word.is_some_and(sprouting::goes_as_said)
         && std::fs::symlink_metadata(folder)
             .is_err_and(|error| error.kind() == io::ErrorKind::NotFound)
 }
@@ -11049,7 +10863,7 @@ fn carry_own(worker: &Path, (quest, to): (&str, &str), why: &str) -> io::Result<
 fn share_own(worker: &Path, sharing: &Sharing) -> io::Result<()> {
     if !sharing.scratch.is_empty() {
         return Err(io::Error::other(
-            "a seat's share of a quest made on its room names no folder of its scratch: \
+            "a seat's share of a hypha made on its room names no folder of its scratch: \
              its node shares the handover alone",
         ));
     }
@@ -11208,30 +11022,6 @@ fn print_stood(socket: &Path, held: bool, machine: String) -> io::Result<()> {
                  ({why})"
             )))
         }
-        Err(why) => Err(io::Error::other(why)),
-    }
-}
-
-/// Prints how each of `sessions` stands, as the node at `socket`
-/// answers it: a line each in the order asked, or, as `json`, its
-/// answer in one line. A node from before it knew the ask refuses
-/// it in its own words, which are said as they came.
-fn print_stands(socket: &Path, sessions: &[String], json: bool) -> io::Result<()> {
-    match Client::connect(socket)?.ask(&Request::Stands(sessions.to_vec()))? {
-        Ok(Response::Stands(stands)) if json => print_line(&stands),
-        Ok(Response::Stands(stands)) => {
-            let mut out = io::stdout().lock();
-            for session in sessions {
-                let stands = stands
-                    .get(session)
-                    .unwrap_or(&mycelium::wire::Stands::Unknown);
-                writeln!(out, "{} {stands}", session.escape_debug())?;
-            }
-            Ok(())
-        }
-        Ok(_) => Err(io::Error::other(
-            "the node answered something other than how sessions stand",
-        )),
         Err(why) => Err(io::Error::other(why)),
     }
 }

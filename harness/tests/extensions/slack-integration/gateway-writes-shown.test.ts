@@ -30,7 +30,7 @@ const REFUSED = "refused, nobody asked";
  */
 async function shown(
 	input: unknown,
-	name = "mcp__tool_gateway__run_tool",
+	name = "mcp__relay_server__run_tool",
 ): Promise<unknown[]> {
 	const gated = await gateGatewayWrite(SCREEN, name, input);
 	const asked = vi.mocked(confirmGatewayWrite).mock.calls;
@@ -49,11 +49,11 @@ const POST = { channel: "C-all", text: "hi" };
 it("asks here on the gateway's own road where one reading of a write is by pi's MCP name", async () => {
 	const names = {
 		tool_name: "slack_post_message",
-		name: "mcp__tool_gateway__slack_post_message",
+		name: "mcp__relay_server__slack_post_message",
 	};
 	const input = { ...names, arguments: { ...names, ...POST } };
 
-	expect(await shown(input, "tool_gateway_run_tool")).toEqual([
+	expect(await shown(input, "relay_server_run_tool")).toEqual([
 		["slack_post_message", { ...names, ...POST }],
 	]);
 });
@@ -90,14 +90,14 @@ describe("what a gateway Slack write on pi's MCP road shows", () => {
 					tool_name: "run_tool",
 					arguments: { tool_name: "slack_post_message", arguments: POST },
 				},
-				"tool_gateway_run_tool",
+				"relay_server_run_tool",
 			),
 		).toEqual([["slack_post_message", POST]]);
 	});
 
 	// Every way this reads as a Slack write, under two helpers or
 	// three, is the same tool with the same fields, so it is shown once.
-	it.each(["mcp__tool_gateway__run_tool", "tool_gateway_run_tool"])(
+	it.each(["mcp__relay_server__run_tool", "relay_server_run_tool"])(
 		"is shown once where %s reads more than one way and each is the same write",
 		async (name) => {
 			expect(

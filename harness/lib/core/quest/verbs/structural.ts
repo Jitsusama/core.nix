@@ -79,12 +79,12 @@ export function reparent(
 	const targets = commaList(params.id);
 	if (targets.length === 0) {
 		return refuse(
-			"Pass the quest id to move in `id`, comma-separated for a batch.",
+			"Pass the hypha id to move in `id`, comma-separated for a batch.",
 		);
 	}
 	if (params.parent === undefined) {
 		return refuse(
-			"Pass the new `parent` quest id, or `null` to move to top level.",
+			"Pass the new `leading` hypha's id, or `null` to move to top level.",
 		);
 	}
 	const newParent = params.parent === "null" ? null : params.parent.trim();
@@ -94,7 +94,7 @@ export function reparent(
 	if (plan.errors.length > 0) return refusedBatch(plan.errors, "moved");
 	if (plan.changes.length === 0) {
 		return nothingToChange(
-			"Nothing to reparent; every target is already there.",
+			"Nothing to rebranch; every target is already there.",
 			params,
 		);
 	}
@@ -107,7 +107,7 @@ export function reparent(
 			)
 			.join("\n");
 		return ok(
-			`Dry run: would reparent ${count(plan.changes.length, "quest")}.\n${lines}`,
+			`Dry run: would rebranch ${count(plan.changes.length, "hypha", "hyphae")}.\n${lines}`,
 			{ changes: plan.changes, dryRun: true },
 		);
 	}
@@ -173,7 +173,7 @@ export function reparent(
 		}
 	}
 	recordStructuralOp(state.questsRoot, "reparent", applied);
-	return ok(`Reparented ${count(plan.changes.length, "quest")}.`, {
+	return ok(`Rebranched ${count(plan.changes.length, "hypha", "hyphae")}.`, {
 		changes: plan.changes,
 		dryRun: false,
 	});
@@ -194,12 +194,12 @@ export function bulkConcludeOrRetire(
 ): QuestResult {
 	const targets = commaList(params.id);
 	if (targets.length === 0) {
-		return refuse("Pass the quest ids to sweep in `id`, comma-separated.");
+		return refuse("Pass the hypha ids to sweep in `id`, comma-separated.");
 	}
 	const reason = params.reason?.trim();
 	if (action === "retire" && !reason) {
 		return refuse(
-			"Bulk retire needs a `reason`: why are these being abandoned?",
+			"Bulk regress needs a `reason`: why are these being abandoned?",
 		);
 	}
 	const newStatus = action === "conclude" ? "concluded" : "retired";
@@ -219,15 +219,15 @@ export function bulkConcludeOrRetire(
 			.map((c) => `  ${c.id}: ${c.oldStatus} -> ${c.newStatus}`)
 			.join("\n");
 		return ok(
-			`Dry run: would ${action} ${count(plan.changes.length, "quest")}.\n${lines}`,
+			`Dry run: would ${action} ${count(plan.changes.length, "hypha", "hyphae")}.\n${lines}`,
 			{ changes: plan.changes, dryRun: true },
 		);
 	}
 
 	const journey =
 		action === "conclude"
-			? "Concluded the quest (bulk)."
-			: `Retired the quest (bulk): ${reason}.`;
+			? "Autolysed the hypha (bulk)."
+			: `Regressed the hypha (bulk): ${reason}.`;
 	const applied: JournalChange[] = [];
 	for (const change of plan.changes) {
 		const entry = index.quests.get(change.id);
@@ -285,7 +285,7 @@ export function bulkConcludeOrRetire(
 	}
 	const warning =
 		liveChildren.length > 0
-			? ` Warning: ${count(liveChildren.length, "live child quest")} ${verb(liveChildren.length, "remains", "remain")} under a sealed parent: ${liveChildren.join(", ")}.`
+			? ` Warning: ${count(liveChildren.length, "live hypha it leads", "live hyphae it lead")} ${verb(liveChildren.length, "remains", "remain")} under an ended leading hypha: ${liveChildren.join(", ")}.`
 			: "";
 	// Name every quest sealed: a sweep is final, and a count alone leaves
 	// the person to find out which ones it was.
@@ -296,7 +296,7 @@ export function bulkConcludeOrRetire(
 		})
 		.join(", ");
 	return ok(
-		`${action === "conclude" ? "Concluded" : "Retired"} ${count(plan.changes.length, "quest")}: ${named}.${warning}`,
+		`${action === "conclude" ? "Autolysed" : "Regressed"} ${count(plan.changes.length, "hypha", "hyphae")}: ${named}.${warning}`,
 		{
 			changes: plan.changes,
 			dryRun: false,
@@ -352,7 +352,7 @@ function revertField(
 	// Reparenting announces itself in the Journey, and undoing one has
 	// to say so too, or the original line stands uncontradicted.
 	if (change.field === "parent") {
-		appendJourneyByPath(dir, `Reparented to ${change.old ?? "top level"}.`);
+		appendJourneyByPath(dir, `Rebranched to ${change.old ?? "top level"}.`);
 	}
 	return { ok: true };
 }
@@ -389,7 +389,7 @@ export function undo(state: QuestState): QuestResult {
 	const since = changedSince(state.questsRoot, last);
 	if (since.length > 0) {
 		return refuse(
-			`Nothing was undone: this session's newest change is ${described(last)}, and another session has changed the same quests since (${since.map(described).join("; ")}). Reverting it would undo what that change built on, so set what you want with the verbs that set it.`,
+			`Nothing was undone: this session's newest change is ${described(last)}, and another session has changed the same hyphae since (${since.map(described).join("; ")}). Reverting it would undo what that change built on, so set what you want with the verbs that set it.`,
 		);
 	}
 	const { index } = discoverQuests(state.questsRoot);
@@ -432,12 +432,15 @@ export function undo(state: QuestState): QuestResult {
 	dropStructuralOp(state.questsRoot, last.entry, skippedChanges);
 	const note =
 		skipped.size > 0
-			? ` (skipped ${count(skipped.size, "quest")} missing or changed since: ${[...skipped].join(", ")})`
+			? ` (skipped ${count(skipped.size, "hypha", "hyphae")} missing or changed since: ${[...skipped].join(", ")})`
 			: "";
-	return ok(`Undid ${last.op} of ${count(reverted.size, "quest")}${note}.`, {
-		op: last.op,
-		changes: last.changes,
-		reverted: [...reverted],
-		skipped: [...skipped],
-	});
+	return ok(
+		`Undid ${last.op} of ${count(reverted.size, "hypha", "hyphae")}${note}.`,
+		{
+			op: last.op,
+			changes: last.changes,
+			reverted: [...reverted],
+			skipped: [...skipped],
+		},
+	);
 }

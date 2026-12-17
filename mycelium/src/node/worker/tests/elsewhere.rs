@@ -87,7 +87,7 @@ async fn a_quest_read_from_another_machine_is_said_and_listed_with_that_machine(
     // Osprey can't answer now, so tern, beside it, does.
     let mut read = asking(&machine, json!({"Hyphae": {"quest": BOTH}}));
     let asked = handed(&mut osprey.0, &mut read).await;
-    let cant = json!({"Err": "osprey's node gave no answer for the quest; ask again"});
+    let cant = json!({"Err": "osprey's node gave no answer for the hypha; ask again"});
     said(&mut osprey.1, &json!({"ask": asked["ask"], "reply": cant})).await;
     let asked = handed(&mut tern.0, &mut read).await;
     let answer = json!({"Ok": {"Hypha": {"record": record_of(BOTH)}}});
@@ -197,7 +197,7 @@ async fn a_quest_is_listed_as_last_read_up_to_sixteen_kibibytes_as_written() {
     terns["title"] = json!("Tern Keeps Its Own Copy");
     let mut read = asking(&machine, json!({"Hyphae": {"quest": BOTH}}));
     let asked = handed(&mut osprey.0, &mut read).await;
-    let cant = json!({"Err": "osprey's node gave no answer for the quest; ask again"});
+    let cant = json!({"Err": "osprey's node gave no answer for the hypha; ask again"});
     said(&mut osprey.1, &json!({"ask": asked["ask"], "reply": cant})).await;
     let asked = handed(&mut tern.0, &mut read).await;
     let answer = json!({"Ok": {"Hypha": {"record": terns}}});
@@ -213,7 +213,7 @@ async fn a_quest_is_listed_as_last_read_up_to_sixteen_kibibytes_as_written() {
     // Osprey refuses the quest since: the list says it as last read.
     let mut read = asking(&machine, json!({"Hyphae": {"quest": BOTH}}));
     let asked = handed(&mut osprey.0, &mut read).await;
-    let refusal = json!({"Err": "osprey answers skiff no such quest"});
+    let refusal = json!({"Err": "osprey answers skiff no such hypha"});
     said(
         &mut osprey.1,
         &json!({"ask": asked["ask"], "reply": refusal}),

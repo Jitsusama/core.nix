@@ -47,6 +47,46 @@ fn a_link_or_an_attach_in_its_realm_is_let_through() {
     );
 }
 
+// The parts of a carried session's scratch cross by a stream of
+// their own, which a pinned key asks as it asks a link: the same
+// words with `bulk` where a link says `link`, and nothing after, so
+// no word of the ask names a folder or a file.
+#[test]
+fn a_bulk_stream_in_its_realm_is_let_through_and_no_words_after_it() {
+    assert_eq!(
+        asked(Some("mycelium bulk --realm work"), "work"),
+        Ok(Asked::Bulk),
+        "a node's end of a bulk stream"
+    );
+    assert_eq!(
+        asked(
+            Some("/run/current-system/sw/bin/mycelium bulk --realm work"),
+            "work"
+        ),
+        Ok(Asked::Bulk),
+        "by whatever path the dialler names it"
+    );
+    assert_eq!(
+        asked(Some("mycelium bulk --realm personal"), "work"),
+        Err("a link key of realm work can't ask in realm personal".to_owned()),
+        "another realm's is refused as its link is"
+    );
+    for more in [
+        "mycelium bulk --realm work /srv/scratch",
+        "mycelium bulk --realm work --state /tmp/elsewhere",
+        "mycelium --realm work bulk",
+        "evil/mycelium-not bulk --realm work",
+    ] {
+        assert_eq!(
+            asked(Some(more), "work"),
+            Err(format!(
+                "{more:?} isn't a link, an attach or a bulk stream, all a link key may ask"
+            )),
+            "{more:?} is no ask a key makes"
+        );
+    }
+}
+
 // A view from another machine may be an agent's there, and an
 // agent's view is nobody's. So the words a link key's client asks
 // in may say whose the view is, after the session's id.
@@ -84,7 +124,7 @@ fn a_hosted_attach_says_whose_view_it_is_in_those_words_alone() {
         assert_eq!(
             asked(Some(&original), "work"),
             Err(format!(
-                "{original:?} isn't a link or an attach, all a link key may ask"
+                "{original:?} isn't a link, an attach or a bulk stream, all a link key may ask"
             )),
             "{more} says whose view it is in no words a key may"
         );
@@ -106,6 +146,7 @@ fn the_acts_a_pinned_key_reaches_are_these_alone() {
             machine: "tern".to_owned(),
             id: "7bf12940".to_owned(),
         },
+        Asked::Bulk,
     ];
     assert_eq!(
         asked.iter().map(Asked::name).collect::<Vec<_>>(),
@@ -123,6 +164,7 @@ fn the_acts_a_pinned_key_reaches_are_these_alone() {
         "Back",
         "Bidding",
         "Arrangement",
+        "EndedHere",
         "Share",
         "Machine",
         "Start",
@@ -136,6 +178,7 @@ fn the_acts_a_pinned_key_reaches_are_these_alone() {
         "Entered",
         "Unentries",
         "Unbegun",
+        "Regrow",
         "Weigh",
         "Stands",
         "Secret",
@@ -164,9 +207,12 @@ fn the_acts_a_pinned_key_reaches_are_these_alone() {
         "Carries",
     ];
     let says = ["Shares", "Holds", "Want", "Name", "Piece", "File"];
+    // What a key says on the stream its `bulk` ask opened.
+    let lines = ["part", "chunk", "fetch"];
     let named: Vec<String> = ASKS
         .iter()
         .map(|name| format!("ask {name}"))
+        .chain(lines.iter().map(|name| format!("bulk {name}")))
         .chain(frames.iter().map(|name| format!("frame {name}")))
         .chain(says.iter().map(|name| format!("share {name}")))
         .collect();
@@ -248,7 +294,8 @@ fn a_session_on_another_machine_is_asked_in_no_words_but_a_machines_and_a_holds(
         "mycelium --realm work holds 7bf12940 attach --on tern",
     ] {
         assert!(
-            asked(Some(more), "work").is_err_and(|why| why.contains("isn't a link or an attach")),
+            asked(Some(more), "work")
+                .is_err_and(|why| why.contains("isn't a link, an attach or a bulk stream")),
             "{more:?} is no ask a key makes"
         );
     }
@@ -315,7 +362,8 @@ fn anything_else_is_refused_saying_why() {
         "evil/mycelium-not link --realm work",
     ] {
         assert!(
-            refused(Some(other)).is_some_and(|why| why.contains("isn't a link or an attach")),
+            refused(Some(other))
+                .is_some_and(|why| why.contains("isn't a link, an attach or a bulk stream")),
             "{other:?} is refused"
         );
     }
@@ -473,7 +521,8 @@ fn an_attach_of_a_held_session_ends_in_no_other_words() {
             assert_eq!(
                 asked(Some(&original), "work"),
                 Err(format!(
-                    "{original:?} isn't a link or an attach, all a link key may ask"
+                    "{original:?} isn't a link, an attach or a bulk stream, all a link key may \
+                     ask"
                 )),
                 "{attach:?} ends in no words such as {more:?}"
             );
@@ -483,7 +532,7 @@ fn an_attach_of_a_held_session_ends_in_no_other_words() {
     assert_eq!(
         asked(Some(hosted), "work"),
         Err(format!(
-            "{hosted:?} isn't a link or an attach, all a link key may ask"
+            "{hosted:?} isn't a link, an attach or a bulk stream, all a link key may ask"
         )),
         "and a conversation a pi host holds is asked with none"
     );

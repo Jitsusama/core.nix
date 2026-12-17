@@ -14,13 +14,12 @@ outside it to read from the install, so the two can't drift.
   name: `lib/mesh/need-start.ts` and `SEED_MOST_BYTES` make
   `clocks/lib+mesh+need-start.ts+SEED_MOST_BYTES.json`. So two changes
   that each add a clock add two files, and git joins them with nothing
-  to settle.
-- `clocks.json`: the rows of that table written before a row was a
-  file, one sorted array, by `where`, then `name`. The rule reads them
-  with the files, and a clock said in both fails. Add no row here: two
-  changes that do meet at one line, and one goes back to its writer.
-  A row moves to a file of its own in any change that touches it.
-  What follows is so of a row wherever it is kept.
+  to settle. The table began as one sorted array in `clocks.json`,
+  where two changes that each added a row met at one line and one
+  went back to its writer. That file is gone and nothing reads it:
+  where a change begun before it went brings it back, the rule fails
+  until each row it holds is a file under `clocks/` and it is out
+  again.
   `tests/package/runtime/every-clock-has-its-row.test.ts` fails where
   a row and its constant say different numbers, where a row's constant
   is gone, and where a constant named `_MS`, `_AN_HOUR` or `_A_DAY`
@@ -39,8 +38,14 @@ outside it to read from the install, so the two can't drift.
   added beside a new constant does not. A bound named another way has
   a row only where somebody wrote one, and that row can leave with its
   number changed and nothing said. A row's `why` is prose nothing
-  checks. `clocks.json`'s `version` changes only when a field changes
-  meaning, and the rule reads version 1 alone.
+  checks.
+- `hypha-said.json`: the word the hypha tool says for each word a
+  quest's record keeps, by `kind`, `priority`, `status` and a
+  document's `stage`, read by `lib/core/quest/said.ts`. The record's
+  word is the key and the said word its value. Mycelium keeps the same
+  pairs in a copy of its own, since neither builds from the other's
+  folder. `tests/core/quest/said.test.ts` fails where the file names a
+  kind or a priority the record's types don't, or leaves one out.
 - `fence-hidden.json`: what the agent fence keeps from every command,
   read by `lib/internal/fence/fence-hidden.ts`. Core's secret asks read it
   through the install's current link, to hide the same paths from a

@@ -26,8 +26,9 @@
  * parts (scratch-parts-laid.ts): it is this harness's word of what
  * it lays and never of a road, so a node passes it on unread, and a
  * machine a session leaves packs parts only where its node says of
- * its own road that it reaches here as well. A pi-carry older than
- * the key says none, and lays one archive. Whatever else the
+ * its own road that it reaches here as well
+ * ({@link scratchPartsSaid}, scratch-parts-packed.ts). A pi-carry
+ * older than the key says none, and lays one archive. Whatever else the
  * line holds is passed over, so a later pi-carry may say more. A
  * reader vouches for nothing it can't read: a word of another
  * number, one that is no such line, one longer than any pi-carry
@@ -113,17 +114,36 @@ export function takesKept(takes: unknown): string {
 export function roomTreesSaid(said: string): RoomTreesSaid {
 	const word = said.trim();
 	if (word === UNSAID || word === "") return "unsaid";
-	if (said.length > MOST) return "unread";
+	const line = lineIn(said);
+	if (line === undefined) return "unread";
+	const made = madeIn(line);
+	if (made === undefined) return "unread";
+	return made ? "made" : "not made";
+}
+
+/**
+ * Whether `said`, a room's word as an order holds it, says its
+ * arrival lays a scratch that came in parts: only a line this reader
+ * reads that says so in as many words. No word, the word for none,
+ * one unread and a line from before the key all say it doesn't.
+ */
+export function scratchPartsSaid(said: string | undefined): boolean {
+	const line = said === undefined ? undefined : lineIn(said);
+	return (
+		line !== undefined && "scratchParts" in line && line.scratchParts === true
+	);
+}
+
+/** `said` as a line of the shape this reader knows, or nothing. */
+function lineIn(said: string): object | undefined {
+	if (said.length > MOST) return undefined;
 	let line: unknown;
 	try {
 		line = JSON.parse(said);
 	} catch {
 		// No JSON is no line, as the word for one an order couldn't keep.
-		return "unread";
+		return undefined;
 	}
-	if (typeof line !== "object" || line === null) return "unread";
-	if (!("takes" in line) || line.takes !== 1) return "unread";
-	const made = madeIn(line);
-	if (made === undefined) return "unread";
-	return made ? "made" : "not made";
+	if (typeof line !== "object" || line === null) return undefined;
+	return "takes" in line && line.takes === 1 ? line : undefined;
 }

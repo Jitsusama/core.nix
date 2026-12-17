@@ -63,19 +63,19 @@ fn its_lanes() -> Value {
 
 /// What skiff's worker socket answers this process's cell of the
 /// lanes it sprouted.
-async fn told(skiff: &Shared<Memory>) -> Value {
+pub(super) async fn told(skiff: &Shared<Memory>) -> Value {
     let mut answered = answers_each(skiff, &[&its_lanes()]).await;
     answered.pop().expect("the read is answered")
 }
 
 /// The answer that tells `lanes` and nothing else.
-fn lanes(lanes: &Value) -> Value {
+pub(super) fn lanes(lanes: &Value) -> Value {
     json!({"Ok": {"SproutedOwn": {"lanes": lanes}}})
 }
 
 /// Has 4UHC5Q, in hold 5e551011 on `skiff`, sprout a lane on tern,
 /// which begins it as 7e7e7e7e, where one session answers to T7E7E7.
-async fn sprouts_on_tern(skiff: &Shared<Memory>) {
+pub(super) async fn sprouts_on_tern(skiff: &Shared<Memory>) {
     let _ends = skiff.asks.ending_as("tern", "7e7e7e7e", None);
     let on_tern = json!({"words": ["Look"], "on": "tern", "zone": "areas/rows"});
     sprouts(skiff, on_tern).await.expect("it sprouts on tern");
@@ -494,5 +494,72 @@ async fn an_ask_from_a_hold_that_lists_two_sessions_is_refused_in_the_line_of_mo
             "more than one session is listed in 5e551011, so which cell asks can't be told"
         ),
         "each in the one line"
+    );
+}
+
+/// What skiff's worker socket tells this process's cell of its lanes,
+/// with how many times the node's thread took hold of a book of
+/// starts to tell it.
+async fn told_holding_the_book(skiff: &Shared<Memory>) -> (Value, usize) {
+    use crate::node::starts::Starts;
+    let before = Starts::held_by_this_thread();
+    let answered = told(skiff).await;
+    (answered, Starts::held_by_this_thread() - before)
+}
+
+// U30BT9 01fdfc55: the read took hold of the book once for who
+// started each hold, once for each machine a lane landed on and
+// once more for every lane, on the node's thread, so a cell with
+// many starts held the book that many times in one answer. The
+// book is read once for the whole answer, however many lanes.
+#[tokio::test]
+async fn a_read_of_its_lanes_holds_the_book_once_however_many_lanes_it_tells() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (skiff, _given, _book) = skiff_beside_machines(dir.path());
+    sprouts_on_tern(&skiff).await;
+    let (one, for_one) = told_holding_the_book(&skiff).await;
+    for n in 0..12 {
+        lane(&skiff, &format!("c{n:07}"), "5e551011");
+    }
+
+    let (thirteen, for_thirteen) = told_holding_the_book(&skiff).await;
+
+    let told_of = |answered: &Value| {
+        let lanes = answered.pointer("/Ok/SproutedOwn/lanes");
+        lanes.and_then(Value::as_array).map(Vec::len)
+    };
+    assert_eq!(
+        (told_of(&one), told_of(&thirteen)),
+        (Some(1), Some(13)),
+        "tern's lane alone, then it and twelve held here: {thirteen}"
+    );
+    assert_eq!(
+        (for_one, for_thirteen),
+        (1, 1),
+        "the book is held once to tell one lane, and once to tell thirteen"
+    );
+}
+
+// The same finding: whether each lane ended is looked for among the
+// held sessions, a file at a time, and that was done on the node's
+// thread, which every other ask waits on. It is done apart from it.
+#[tokio::test]
+async fn a_read_of_its_lanes_looks_for_each_lanes_end_apart_from_the_nodes_thread() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (skiff, _given, _book) = skiff_beside_machines(dir.path());
+    lane(&skiff, "c1c1c1c1", "5e551011");
+
+    let answered = told(&skiff).await;
+
+    assert_eq!(
+        answered,
+        lanes(&json!([{"machine": "skiff", "held": "c1c1c1c1"}])),
+        "its lane here, which was looked for"
+    );
+    let on = lanes::looked_from(&skiff.held);
+    // A test's runtime has one thread, this one, which is the node's.
+    assert!(
+        on.is_some_and(|on| on != std::thread::current().id()),
+        "wanted the look made on a thread apart from the node's, and it was on {on:?}"
     );
 }

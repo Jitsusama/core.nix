@@ -37,13 +37,16 @@ export const AWAY_TOOL = {
 		goal: Type.Optional(
 			Type.String({
 				description:
-					"What the user asked to have done while they are away, in their words, e.g. 'work through the remaining subquests'.",
+					"What the user asked to have done while they are away, in their words, e.g. 'work through the remaining hyphae'.",
 			}),
 		),
 		withdraw: Type.Optional(
-			Type.Number({
+			// A number or a name: a build from before, which knew only the
+			// number, refuses a name at its schema, where a field of its own
+			// would pass it unread and start an absence.
+			Type.Union([Type.Number(), Type.String()], {
 				description:
-					"The number of a call held for the user (the 2 of 'Held as #2') that is no longer wanted: it stops waiting on them. Nothing else changes, and the call is not made.",
+					"What is held for the user and no longer wanted, sent alone: the number of a held call (the 2 of 'Held as #2'), or the name of an act held for their word, whole, as its refusal quoted it. It stops waiting on them. Nothing else changes: the call or the act is not made, nothing is closed and away mode is not switched on.",
 			}),
 		),
 		back: Type.Optional(

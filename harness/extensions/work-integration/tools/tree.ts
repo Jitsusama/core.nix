@@ -90,7 +90,7 @@ export function registerWorkTool(pi: ExtensionAPI): void {
 			action: Type.Optional(
 				StringEnum(WORK_ACTIONS, {
 					description:
-						"tree: cut a worktree at a branch; snapshot: pin one at a commit; trees: list what is held (the default); release: give one back; status: what changed in it. tidy: report what is spent, removing nothing; reclaim: take back the unowned trees tidy found. record: stage and commit; branch: make and check out a branch; push: publish it; carry: bundle what a leaving machine can't push into the quest's scratch handover/. rebase onto a ref, halting on a conflict; resume or abandon a halted one. stack: what sits on what; track, untrack, reparent and reorder (lowest first) shape it; restack replays it onto trunk; sync fetches trunk first.",
+						"tree: cut a worktree at a branch; snapshot: pin one at a commit; trees: list what is held (the default); release: give one back; status: what changed in it. tidy: report what is spent, removing nothing; reclaim: take back the unowned trees tidy found. record: stage and commit; branch: make and check out a branch; push: publish it; carry: bundle what a leaving machine can't push into the hypha's scratch handover/. rebase onto a ref, halting on a conflict; resume or abandon a halted one. stack: what sits on what; track, untrack, reparent and reorder (lowest first) shape it; restack replays it onto trunk; sync fetches trunk first.",
 				}),
 			),
 			repo: Type.Optional(
@@ -135,7 +135,7 @@ export function registerWorkTool(pi: ExtensionAPI): void {
 			tree: Type.Optional(
 				Type.String({
 					description:
-						"Which held tree to act on, by key or path; a path inside a quest's tree works too, except for release, which is quest tree-release. Every action but tree, snapshot and trees needs one. Leave it out only when you hold exactly one; holding several, it is refused, since these commit and push.",
+						"Which held tree to act on, by key or path; a path inside a hypha's tree works too, except for release, which is hypha tree-release. Every action but tree, snapshot and trees needs one. Leave it out only when this session itself asked for exactly one worktree (action tree), whatever else the machine holds; having asked for several, it is refused, since these commit and push. A snapshot, a carried tree, a hypha's tree or another session's is always named.",
 				}),
 			),
 			subject: Type.Optional(

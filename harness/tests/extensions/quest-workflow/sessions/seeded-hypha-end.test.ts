@@ -53,6 +53,7 @@ import {
 	clearRefTypes,
 	registerBuiltinRefTypes,
 } from "../../../../lib/refs/index.ts";
+import { socketFolder } from "../../../setup/temp-root.ts";
 import { type FakePi, fakePi } from "../../../support/fake-pi.ts";
 import { createEnvGuard } from "../_helpers.ts";
 
@@ -70,10 +71,14 @@ const TIES = /^(PI_|MYCELIUM_|XDG_STATE_HOME$)/u;
 let savedTies: [string, string][] = [];
 /** A stand-in for the machine's node, closed after each test. */
 let node: Server | undefined;
+/** Where that node's socket lies, short enough to be listened on. */
+let sockets = "";
 
 beforeEach(() => {
 	registerBuiltinRefTypes();
 	envGuard.enter();
+	// Made before the ties go, the run's short folder being named by one.
+	sockets = socketFolder("she-");
 	savedTies = Object.entries(process.env).flatMap(([name, value]) =>
 		TIES.test(name) && value !== undefined && value !== "off"
 			? [[name, value] as [string, string]]
@@ -97,6 +102,7 @@ afterEach(async () => {
 	const serving = node;
 	node = undefined;
 	if (serving) await new Promise((closed) => serving.close(closed));
+	rmSync(sockets, { recursive: true, force: true });
 	if (savedHome !== undefined) process.env.HOME = savedHome;
 	else delete process.env.HOME;
 	if (savedCache !== undefined) process.env.XDG_CACHE_HOME = savedCache;
@@ -119,7 +125,7 @@ const cellAsked = (): Record<string, unknown> => ({
 
 /** Serve `said` as the node's answer of who started this process's hold. */
 async function nodeSays(said: () => Record<string, unknown>): Promise<void> {
-	const socket = join(tmpRoot, "worker.sock");
+	const socket = join(sockets, "worker.sock");
 	const serving = createServer((client) => {
 		client.setEncoding("utf8");
 		client.on("data", () => {

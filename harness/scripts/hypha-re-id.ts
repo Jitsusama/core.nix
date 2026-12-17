@@ -1,0 +1,206 @@
+/**
+ * Give every ended hypha this machine keeps its new long id, `HYPH-`
+ * where it was `QEST-`, with its day and tag kept, once.
+ *
+ * Joel, 16 December 2026: "we will want to re-id our quests into the
+ * new vernacular, same with associated documents as part of this".
+ * A record's folder takes the new id as its name, and every file of
+ * the record that reads as text says it: the README, each document,
+ * the Journey and the attachments. A hypha's tag, the name a session
+ * types, is as it was, and the tool finds a record by its old long id
+ * through that tag.
+ *
+ * Only an ended hypha moves, and each machine moves its own copy. The
+ * node shares a record between machines by its id, so a folder renamed
+ * under a live share reads there as every file deleted, on every
+ * machine sharing it; an ended record is shared no longer. So a record
+ * the node still shares is left, as is one a session is still on, one
+ * still growing, and one that a record left behind names in its front
+ * matter. A scratch folder an ended record still keeps is renamed
+ * after it. The share carrying a rename of a growing hypha is the
+ * node's to build (G2E0EI, 16 December 2026).
+ *
+ * Run it bare for what it would do. It writes only where this
+ * machine's node says it reads a hypha's id under `HYPH-`, since a
+ * node that doesn't passes a renamed record over: the node says
+ * `takes_hyph` of its own machine in `mycelium machines`, from what
+ * its own build reads, and no hand vouches for it. Where the node
+ * keeps its shares it finds itself when it runs as the node's account:
+ * the `shared` folder of each realm's mycelium state folder there. On
+ * a machine whose node runs as another account it is told them
+ * (`--shared DIR`, once a realm), or that the machine runs no node
+ * (`--no-node`), which asks none. Keep the printout: it is the record
+ * of what moved.
+ *
+ *   node scripts/hypha-re-id.ts [--shared DIR]... [--no-node] [--write]
+ */
+
+import { execFileSync } from "node:child_process";
+import { existsSync, readdirSync } from "node:fs";
+import { homedir, hostname } from "node:os";
+import { join } from "node:path";
+import { everyRealmsDir } from "../lib/internal/paths.ts";
+import { formatPass, reIdPass } from "../lib/internal/quest/re-id/pass.ts";
+import { questsSessionsAreOn } from "../lib/internal/quest/sessions/loaded.ts";
+import {
+	cacheWorkspacesRoot,
+	questWorkspacesRoot,
+} from "../lib/internal/quest/workspace/workspace-root.ts";
+
+const USAGE =
+	"Usage: node scripts/hypha-re-id.ts [--shared DIR]... [--no-node] [--write]";
+
+/** How long the node is given to list its machines. */
+const LIST_MS = 20_000;
+
+const NODE_UNSAID =
+	"Nothing is renamed: this machine's node doesn't say it reads a hypha's id under HYPH (no takes_hyph of this machine in `mycelium machines`), and a node that doesn't passes a renamed record over.";
+
+/** What the command line asked, or why it can't be done as asked. */
+export interface Asked {
+	readonly write: boolean;
+	readonly shared: readonly string[];
+	/** Whether the machine was said to run no node, so none is asked. */
+	readonly noNode: boolean;
+	readonly refused?: string;
+}
+
+/**
+ * The folders a node running as this account keeps its shares in, one
+ * a realm, under the state home `state`: the first realm's is
+ * `mycelium/shared` and each other realm's is `mycelium/REALM/shared`.
+ * Only the ones that are there are given, so an account no node runs
+ * as gives none.
+ */
+export function nodesShares(state: string): string[] {
+	const kept = join(state, "mycelium");
+	let realms: string[] = [];
+	try {
+		realms = readdirSync(kept, { withFileTypes: true })
+			.filter((entry) => entry.isDirectory() && entry.name !== "shared")
+			.map((entry) => join(kept, entry.name, "shared"))
+			.sort();
+	} catch {
+		return [];
+	}
+	return [join(kept, "shared"), ...realms].filter((dir) => existsSync(dir));
+}
+
+/** The state home of the account this runs as. */
+function stateHome(): string {
+	return process.env.XDG_STATE_HOME || join(homedir(), ".local", "state");
+}
+
+/**
+ * Read the command line's words. Where they name no folder of the
+ * node's shares, the ones `found` under this account are taken.
+ */
+export function asked(
+	args: readonly string[],
+	found: readonly string[] = [],
+): Asked {
+	const named: string[] = [];
+	const flags = new Set<string>();
+	for (let at = 0; at < args.length; at += 1) {
+		const word = args[at] ?? "";
+		const folder = args[at + 1];
+		if (word === "--shared" && folder !== undefined) {
+			named.push(folder);
+			at += 1;
+		} else if (["--write", "--no-node"].includes(word)) flags.add(word);
+		else return { write: false, shared: named, noNode: false, refused: USAGE };
+	}
+	const write = flags.has("--write");
+	const noNode = flags.has("--no-node");
+	if (noNode && named.length > 0)
+		return { write, shared: named, noNode, refused: USAGE };
+	const shared = named.length > 0 || noNode ? named : [...found];
+	if (write && shared.length === 0 && !noNode)
+		return {
+			write,
+			shared,
+			noNode,
+			refused:
+				"Nothing is renamed: this account's state folder holds no folder of a node's shares, so name the one the node keeps with --shared, once a realm, or say --no-node on a machine that runs none.",
+		};
+	return { write, shared, noNode };
+}
+
+/**
+ * Whether the node's list of machines says the machine `host` reads a
+ * hypha's id under `HYPH-`: its `takes_hyph` is `true`. A list that
+ * can't be read, one that names no such machine, and a machine that
+ * says nothing or any other word are all a no, as a node from before
+ * the word says nothing.
+ */
+export function nodeTakesHyph(listed: string | undefined, host: string) {
+	if (listed === undefined) return false;
+	let machines: unknown;
+	try {
+		machines = JSON.parse(listed)?.Ok?.Machines;
+	} catch {
+		return false;
+	}
+	if (!Array.isArray(machines)) return false;
+	const short = host.split(".")[0];
+	return machines.some(
+		(machine) =>
+			(machine?.name === host || machine?.name === short) &&
+			machine?.takes_hyph === true,
+	);
+}
+
+/** What this machine's node lists of its machines, or undefined where it lists none. */
+function machinesListed(): string | undefined {
+	try {
+		return execFileSync("mycelium", ["machines", "-o", "json"], {
+			encoding: "utf8",
+			maxBuffer: 64 * 1024 * 1024,
+			stdio: ["ignore", "pipe", "ignore"],
+			timeout: LIST_MS,
+		});
+	} catch {
+		return undefined;
+	}
+}
+
+async function main(): Promise<void> {
+	const said = asked(process.argv.slice(2), nodesShares(stateHome()));
+	if (said.refused !== undefined) {
+		console.error(said.refused);
+		process.exit(2);
+	}
+	if (
+		said.write &&
+		!said.noNode &&
+		!nodeTakesHyph(machinesListed(), hostname())
+	) {
+		console.error(NODE_UNSAID);
+		process.exit(2);
+	}
+	// The printout is the record, so it says which shares it held to.
+	for (const dir of said.shared)
+		console.log(`A record the node shares is read from ${dir}.`);
+	const registries = everyRealmsDir("state", "quest-workflow").map((dir) =>
+		join(dir, "sessions"),
+	);
+	const sessionsOn = await questsSessionsAreOn(registries);
+	// A scratch folder an ended record still keeps is renamed after it.
+	const beside = [...new Set([questWorkspacesRoot(), cacheWorkspacesRoot()])];
+	for (const dir of everyRealmsDir("data", "quest-workflow")) {
+		const root = join(dir, "quests");
+		const pass = reIdPass({
+			root,
+			sessionsOn,
+			beside,
+			shared: said.shared,
+			write: said.write,
+		});
+		process.stdout.write(formatPass(root, pass));
+	}
+	if (!said.write) console.log("Nothing was renamed; --write does it.");
+}
+
+if (import.meta.main) {
+	await main();
+}

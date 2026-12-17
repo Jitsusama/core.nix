@@ -22,6 +22,12 @@ What `../run.rs` keeps apart from itself:
 - `tests/`: the tests `tests.rs` keeps apart, each by what it holds
   (`tests/README.md`).
 
+An ask may lay a run in its command's place, or ask of one laid
+before, which `../run.rs` itself reads and asks as it asks a run.
+
 An ask may name an act in its command's place, which `../run.rs`
 itself reads: asked by the same roads as the act's name, its machine
-and the asking session's address alone.
+and the asking session's address alone. Beside its command it may
+name a commit, which `../run.rs` reads too: asked by the same roads
+as the run the node's own socket takes, its command inside its
+commit, and kept in the record of runs with that commit.

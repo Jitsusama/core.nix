@@ -82,6 +82,38 @@
 let
   sorter = pkgs.callPackage ./jobs-sorter/package.nix { };
   myceliumProgram = lib.getExe mycelium.packages.${pkgs.stdenv.hostPlatform.system}.default;
+  # What the sorter says a give-up of the kernel's reclaim by, into the count
+  # the agents' harness keeps of a machine's own pains: for each account
+  # that holds the harness, the script that takes a program's pain and the
+  # node that runs it, as `--pain` takes them (jobs-sorter/src/pain.rs).
+  # Where the harness is installed is the account's own setting, said once
+  # (modules/pi-packages/home.nix), and the sorter's unit is every account's,
+  # so each script is named from its account's home, `%h`: an account runs
+  # only what lies under its own home, an install outside it is given none,
+  # and an account with no harness there finds no file and says nothing.
+  # node starts in a scope of its own in background.slice, as the call
+  # summarizer's model does (modules/call-transcripts/barred.nix), not in
+  # the sorter's own session.slice, whose floor is the desktop's: a give-up
+  # is said when it is over or a minute old, but memory may still be short.
+  painBy = lib.unique (
+    lib.concatMap (
+      home:
+      let
+        packages = home.jitsusama.pi-packages or null;
+        folder = "${home.home.homeDirectory}/";
+        inBackground = pkgs.writeShellScript "own-pain-in-the-background" ''
+          exec ${lib.getExe' config.systemd.package "systemd-run"} --user --scope --quiet \
+            --collect --slice=background.slice -- ${lib.getExe packages.node} "$@"
+        '';
+      in
+      lib.optional (packages != null && lib.hasPrefix folder packages.harness.install) (
+        # systemd would read a lone % in the path as a specifier.
+        "%h/"
+        + lib.replaceStrings [ "%" ] [ "%%" ] (lib.removePrefix folder packages.harness.install)
+        + "/current/scripts/own-pain.ts=${inBackground}"
+      )
+    ) (lib.attrValues (config.home-manager.users or { }))
+  );
   asks = pkgs.callPackage ./agents-ask.nix { inherit (config.jitsusama.slices) agentsMayRepeat; };
   openFiles = "524288:524288";
   limits = {
@@ -164,6 +196,9 @@ let
   plainDisk = disk: builtins.match "[a-z0-9]+" disk != null;
   throttled = lib.filterAttrs (disk: _: plainDisk disk) writebackThrottle;
   writebackGoal = pkgs.callPackage ./writeback-goal.nix { };
+  # A word the sorter takes as an evaluator's program or verb: no space,
+  # slash, comma or equals sign in it, and no dash at its start.
+  plainWord = word: builtins.match "[^-/=,[:space:]][^/=,[:space:]]*" word != null;
 
   # The programs Joel works in, and agents' sessions beside them, keep their
   # memory while a build fills the rest. With a build taking all but 2 GiB
@@ -531,6 +566,35 @@ in
     type = lib.types.attrsOf (lib.types.ints.between 1 100);
   };
 
+  options.jitsusama.slices.evaluators = lib.mkOption {
+    description = ''
+      The programs of a place's own that evaluate or build as Nix's do,
+      each by its name with the verbs it does so by. jobs-sorter holds a
+      new start of one at its door while memory is short, as it holds
+      Nix's own (jobs-sorter/src/door.rs), and knows no program but Nix's
+      and those named here. A program is a name, never a path, and a verb
+      a plain word: any other is refused as the machine is evaluated. A
+      machine that names any names every one it runs, since what it gives
+      stands in place of the default.
+    '';
+    # What the door knew by name before a machine could say so here, kept
+    # until each machine that runs one names it itself: then this is empty.
+    default = {
+      tec = [
+        "eval"
+        "instantiate"
+        "build"
+      ];
+    };
+    example = {
+      dex = [
+        "eval"
+        "build"
+      ];
+    };
+    type = lib.types.attrsOf (lib.types.nonEmptyListOf lib.types.str);
+  };
+
   options.jitsusama.slices.writebackThrottle = lib.mkOption {
     description = ''
       The kernel's writeback throttle's latency goal on each disk named, by
@@ -586,6 +650,17 @@ in
           "jitsusama.slices.callBrake names ${slice}, which no call brakes: "
           + "it's jobs.slice, build.slice or agents.slice.";
       }) config.jitsusama.slices.callBrake
+      # The sorter refuses an evaluator it can't know a command by as it
+      # starts, as it refuses a slice no call brakes: so a program and each
+      # verb is what door.rs's `Evaluator::told` takes, a word with no
+      # space, slash, comma or equals sign that doesn't open with a dash.
+      ++ lib.mapAttrsToList (program: verbs: {
+        assertion = lib.all plainWord ([ program ] ++ verbs);
+        message =
+          "jitsusama.slices.evaluators names ${program} with the verbs "
+          + "${lib.concatStringsSep " " verbs}: a program is a name, never a path, "
+          + "and a verb a plain word, as dex with eval and build.";
+      }) config.jitsusama.slices.evaluators
       # The name goes into units' names and a path under /sys/block, so it's
       # a plain name, never a pattern or a path; and it's never a disk
       # io.cost shares, whose throttle the unit's stop would turn back on.
@@ -1347,6 +1422,21 @@ in
             "--orchestrators"
             "%h/.local/state/pi/agentic-harness.pi/mesh-workflow/presence"
           ]
+          # Each give-up of the kernel's reclaim is said into the count the
+          # harness keeps of the machine's own pains, by the script of each
+          # account that holds the harness: until it was, a give-up was found
+          # only by whoever read the sorter's journal. It is said once the
+          # give-up is over or a minute old, and no oftener than a minute
+          # apart (jobs-sorter/src/revive/watch.rs).
+          + lib.optionalString (painBy != [ ]) (
+            " "
+            + lib.escapeShellArgs (
+              lib.concatMap (by: [
+                "--pain"
+                by
+              ]) painBy
+            )
+          )
           # The share of the processors a call holds a slice to, where the
           # machine gives one other than the sorter's quarter.
           + lib.optionalString (config.jitsusama.slices.callBrake != { }) (
@@ -1357,6 +1447,19 @@ in
                   "--brake"
                   "${slice}=${toString share}"
                 ]) config.jitsusama.slices.callBrake
+              )
+            )
+          )
+          # The programs of a place's own the door holds as it holds Nix's,
+          # which only the machine can name.
+          + lib.optionalString (config.jitsusama.slices.evaluators != { }) (
+            " "
+            + lib.escapeShellArgs (
+              lib.concatLists (
+                lib.mapAttrsToList (program: verbs: [
+                  "--evaluator"
+                  "${program}=${lib.concatStringsSep "," verbs}"
+                ]) config.jitsusama.slices.evaluators
               )
             )
           )

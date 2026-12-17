@@ -5,11 +5,16 @@
  * on a laptop on 16 December, 130 of them with the very same bytes.
  * Each pi read and parsed them all again, and the parses it had kept
  * for a minute were what its next collection of the whole heap found.
+ *
+ * A presence is scrubbed as it is parsed, by the credentials the
+ * process knows then, so one kept stands only while those do.
  */
+import { randomBytes } from "node:crypto";
 import { mkdtempSync, rmSync, statSync, utimesSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { scrubbedMark } from "../../../../lib/internal/secrets/secrets.ts";
 import {
 	createPresences,
 	type Presence,
@@ -46,6 +51,7 @@ describe("a presence file replaced", () => {
 
 	afterEach(() => {
 		rmSync(dir, { recursive: true, force: true });
+		delete process.env.KESTREL_TOKEN;
 	});
 
 	it("reads as the presence it was, once weighed, where its time alone moved", async () => {
@@ -85,5 +91,30 @@ describe("a presence file replaced", () => {
 		expect(next?.at).toBe("2026-12-16T20:02:00.000Z");
 		expect(next?.worksOn).toBe("its tests");
 		expect(next?.footer).toEqual(footer);
+	});
+
+	it("is scrubbed of a credential the process learnt after it was read", () => {
+		// Made as the case runs, so the repository holds no credential.
+		const token = `z9${randomBytes(19).toString("hex")}`;
+		const presences = createPresences(dir);
+		publish(said({ strip: { now: { text: `sends ${token}`, at } } }), 0);
+		presences.all();
+		touch(1);
+		const [before] = presences.all();
+		touch(2);
+		const [kept] = presences.all();
+
+		process.env.KESTREL_TOKEN = token;
+		touch(3);
+		const [after] = presences.all();
+		touch(4);
+		const [held] = presences.all();
+
+		expect(kept).toBe(before);
+		expect(before?.strip?.now?.text).toBe(`sends ${token}`);
+		expect(after?.strip?.now?.text).toBe(
+			`sends ${scrubbedMark("KESTREL_TOKEN")}`,
+		);
+		expect(held).toBe(after);
 	});
 });

@@ -38,7 +38,7 @@ import { asksHeldTrue } from "../tools/asks-true.ts";
 import { loggedIn } from "../tools/logged.ts";
 import { needSentOn } from "../tools/need-sent-on.ts";
 import { hasADoorToStartAt, startCellFor } from "../tools/need-start.ts";
-import { strainHearer } from "../tools/strain-need.ts";
+import { overloadPassed, strainHearer } from "../tools/strain-need.ts";
 import { type Local, registerTools } from "../tools.ts";
 import type { Hearing } from "./hearing.ts";
 import type { MeshState } from "./mesh.ts";
@@ -92,8 +92,6 @@ export function registerLocal(m: MeshState, f: Waits & Hearing) {
 							m.peer?.addresses ?? [],
 						),
 					onARoom: workerSocket(m.env) !== undefined,
-					keptHub: (gone) => m.hub?.current(gone),
-					nodeAnswered: () => m.hub?.nodeAnswered(),
 					need: (asked, live, stopped) =>
 						needAt(nodeSocket(m.env), asked, {
 							live,
@@ -214,7 +212,9 @@ export function registerLocal(m: MeshState, f: Waits & Hearing) {
 		const at = local();
 		if (!at || stopStands()) return undefined;
 		try {
-			return await needSentOn(at, message, sentOn);
+			return await needSentOn(at, message, sentOn, Date.now(), (need, now) =>
+				overloadPassed(at, m.paths.mesh, need, now),
+			);
 		} catch {
 			// A need that could not be sent on is left to its asker, which
 			// reads the cell's word as it would have without this.

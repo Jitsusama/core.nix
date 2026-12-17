@@ -52,6 +52,19 @@
  * still waits, as do a finding, which no hour or cap holds, and one from
  * any other peer.
  *
+ * One finding does take a turn: a line the person typed, carried as a
+ * need to this peer by its address ({@link Heed.carried}). It is his
+ * ask, not a peer's news, and it went to this cell alone, so no turn
+ * another starts will read it sooner: on 17 December such a line reached
+ * the idle cell that works on it as a note, "sent to this peer", and
+ * started nothing. It acts where the peer is idle and is a note mid-run.
+ * Only the harness's own road says a message bears one, never a model's
+ * send (see `bears` in message.ts), and that road sends a line once, to
+ * one cell, eight an hour a session at most. Known wrong: this peer
+ * holds such turns to no hour of its own (damping.ts), so lines from
+ * several sessions cost it a turn for each batch the mesh settles. Each
+ * is counted by its why in the delivery that started the turn.
+ *
  * What a message is worth is held to what the peer can afford by
  * damping (see damping.ts), which this module knows nothing of.
  *
@@ -82,7 +95,12 @@
 
 import type { ClassifierContext } from "@earendil-works/pi-ai";
 import { MOST_HOLD_MS } from "./lease.ts";
-import { isHomeTo, isPutTo, type Message } from "./message.ts";
+import {
+	BEARS_TYPED_LINE,
+	isHomeTo,
+	isPutTo,
+	type Message,
+} from "./message.ts";
 import type { Presence } from "./presence.ts";
 import { readsAsReceptor } from "./receptor.ts";
 
@@ -196,6 +214,12 @@ export interface Heed {
 	 * of it is what the mesh hands over that it need not (load.ts).
 	 */
 	readonly beside?: boolean;
+	/**
+	 * A line the person typed, carried as a need to this peer by its
+	 * address. Nobody else was handed it, so an idle peer acts on it and a
+	 * parked one is woken for it (parked.ts).
+	 */
+	readonly carried?: boolean;
 }
 
 /**
@@ -211,6 +235,13 @@ export const OTHER_AT_LEAST = 0.6;
  * what it told has moved on; Skynet's register gives fyis an hour.
  */
 export const FYI_MS = 60 * 60 * 1000;
+
+/**
+ * Why a line the person typed starts a turn, as each delivery's details
+ * keep it: the turns it costs are the deliveries that started one for
+ * this why.
+ */
+const CARRIED_LINE = "a line the person typed, carried as a need";
 
 /** The attention one message gets from a peer standing like this. */
 export function attend(message: Message, at: Standing): Heed {
@@ -248,6 +279,16 @@ function judged(message: Message, at: Standing, put: boolean): Heed {
 		at.now - Date.parse(message.at) > MOST_HOLD_MS
 	) {
 		return { attention: "glance", why: "a hold past the longest one stands" };
+	}
+	// His ask, sent to this cell alone: it waits on no turn another starts.
+	// Mid-run it is noted below as anything sent to this peer is.
+	if (
+		at.idle &&
+		message.intent === "finding" &&
+		message.bears === BEARS_TYPED_LINE &&
+		isPutTo(message, at.receiver.addresses)
+	) {
+		return { attention: "act", why: CARRIED_LINE, carried: true };
 	}
 	// On 7 November three orchestrators sat on their sessions' findings and
 	// landings, noted with no turn, until they parked, and Joel woke each
@@ -463,7 +504,7 @@ function names(
 /** The glance a peer hearing only what is put to it gives the rest. */
 function overheard(receiver: Receiver): Heed | undefined {
 	return receiver.hears === "addressed"
-		? { attention: "glance", why: "its quest hears only what is put to it" }
+		? { attention: "glance", why: "its hypha hears only what is put to it" }
 		: undefined;
 }
 

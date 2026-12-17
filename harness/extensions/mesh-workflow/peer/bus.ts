@@ -40,9 +40,15 @@ import {
 	PARK_UNDONE,
 	PARKING,
 	RESTART_ASK,
+	readParked,
 	SESSION_WOKEN,
 } from "../../../lib/internal/session/park.ts";
 import { onPersonWord } from "../../../lib/internal/session/person-word.ts";
+import {
+	isSealedParksAsk,
+	SEALED_PARKS_ASK,
+	wakesByFile,
+} from "../../../lib/internal/session/sealed-parks.ts";
 import {
 	isSigningAsk,
 	SIGNING_ASK,
@@ -79,12 +85,15 @@ import { putHereUnanswered, waitsNamed } from "../../../lib/mesh/own-record.ts";
 import { holderSteers } from "../../../lib/mesh/parked.ts";
 import type { Peer } from "../../../lib/mesh/peer.ts";
 import { takenBy } from "../../../lib/mesh/remains.ts";
+import { soughtOf } from "../../../lib/mesh/strain.ts";
 import { sentBy } from "../../../lib/mesh/thread.ts";
+import type { Transport } from "../../../lib/mesh/transport.ts";
 import {
 	aliasesIn,
 	UNANSWERED_WITHIN_MS,
 } from "../../../lib/mesh/unanswered.ts";
 import { waitingOf } from "../../../lib/mesh/waiting.ts";
+import { wakeSealed } from "../../../lib/mesh/wake-sealed.ts";
 import { wantFrom } from "../../../lib/mesh/want.ts";
 import { tellRepository } from "../landing-notes.ts";
 import { ended } from "../talks.ts";
@@ -128,7 +137,7 @@ export function keepOwnChanges(m: MeshState, urls: readonly string[]): void {
 	m.peer.refresh();
 	const quest = m.presences.of(m.peer.session)?.quest;
 	const owners = [
-		...(quest ? [{ owner: quest, what: `quest ${quest}'s record` }] : []),
+		...(quest ? [{ owner: quest, what: `hypha ${quest}'s record` }] : []),
 		{ owner: m.peer.session, what: "this session's own record" },
 	];
 	for (const { owner, what } of owners) {
@@ -338,8 +347,8 @@ export function onBus(m: MeshState, f: Handing) {
 		});
 	}
 
-	// A session on no model answers nothing it is sent, so its
-	// orchestrator hears it from the mesh rather than from its window.
+	// A session on no model answers nothing it is sent, so the person's
+	// steward hears it from the mesh rather than from its window.
 	if (m.pi.events) onNoModel(m.pi.events, f.tellNoModel);
 	// A review round owed to another session failed to start or is past
 	// its promised time: the start line says so once, and the asker hears
@@ -352,8 +361,8 @@ export function onBus(m: MeshState, f: Handing) {
 			if (message) m.seen.add(message.id);
 		});
 	}
-	// A model chosen since: a finding still kept for want of a hub to
-	// hear it would now be false, so it is dropped rather than told late.
+	// A model chosen since: a finding still kept for want of a peer to
+	// say it would now be false, so it is dropped rather than told late.
 	m.pi.on("model_select", async () => {
 		m.onNoModelUntold = undefined;
 	});
@@ -363,17 +372,35 @@ export function onBus(m: MeshState, f: Handing) {
 	// word said on it.
 	if (m.pi.events) onSessionQuest(m.pi.events, () => m.peer?.refresh());
 
-	// A quest or document ended: its orchestrator hears it from the mesh,
-	// not from whether the session remembers to say so.
+	// A hypha or document ended: the mesh tells no cell above, since its
+	// record says so to any that reads it.
 	if (m.pi.events) {
 		onConcluded(m.pi.events, (event) => {
-			f.tellConcluded(event);
-			// And the talk that asked for it hears what came of it.
+			// The talk that asked for it hears what came of it.
 			for (const ref of event.ids) m.talks.came(ended(ref, event.how), ref);
 			// What the quest asked of the person ends with it.
 			endLooksOfQuests(m.paths.looks, (quest) => event.ids.includes(quest));
 		});
 	}
+
+	// A sealer asks that what is parked on what it sealed, out of a wake
+	// file's reach, be woken to end: each is sent its ending's ask, which
+	// its node wakes it for. A marker here that names a wake file is one
+	// the sealer woke by it already, and one gone is a park that ended
+	// with its boot.
+	m.pi.events?.on(SEALED_PARKS_ASK, (data: unknown) => {
+		if (!isSealedParksAsk(data)) return;
+		const send: Transport["send"] = (draft) => {
+			const message = m.transport.send(draft);
+			m.seen.add(message.id);
+			return message;
+		};
+		wakeSealed(m.peer, { send }, data, m.presences.all(), (session) => {
+			const parked = readParked(session);
+			if (parked === undefined) return undefined;
+			return wakesByFile(parked) ? "by-file" : "by-message";
+		});
+	});
 
 	// A restart in place is asked on the bus before its quit, and its
 	// ask says by the shutdown whether it restarts (park-workflow).
@@ -505,7 +532,8 @@ export function onBus(m: MeshState, f: Handing) {
 
 	// A session's own reading asks what the mesh holds of the session
 	// itself: the address it signs with, who asked each question put to
-	// it and unanswered, and how many waits it names.
+	// it and unanswered, how many waits it names, and what asked
+	// something of it in the last hour.
 	m.pi.events?.on(OWN_ON_MESH_ASK, (data: unknown) => {
 		if (!isOwnOnMeshAsk(data) || !m.peer || data.session !== m.peer.session)
 			return;
@@ -519,6 +547,7 @@ export function onBus(m: MeshState, f: Handing) {
 			now,
 		);
 		data.waits = waitsNamed(own.leases, now);
+		data.sought = soughtOf(own.messages, own.addresses, now);
 	});
 
 	// A session's flow reading asks the same of its flow: the cells live

@@ -208,22 +208,29 @@ through landrun:
   unfenced session until an account that only reads is named for the
   fence. The strict profile below does hand a token, so the account a
   machine names for its agents (`gcloud-broker`) must only read too.
-- **Delta from mint.** mint answers only outside the fence, and dev's
-  token cache is hidden, so pi asks `mint token HOST` itself, at
-  most once a quarter hour, and hands each command the token as
-  `WGH_TOKEN` with `WGH_HOST=HOST`, in place of any your shell names.
-  HOST is the change host the home folder's own config names,
-  `changeHost` in its `workplace` section
-  (`lib/internal/workplace/change-host.ts`): a machine that names
-  none, one that can't be read, or one whose config is reached
-  through a link that strays from the home's settings, asks mint for
-  nothing and hands no token, and `quest config` says which. `dt` and
-  the workplace's CI command then read and push through Delta as you.
-  It is a day-long token that writes as
-  you: less than an unfenced session holds, more than the GitHub door
-  gives, which keeps GitHub's token outside. Only Linux's fence hands
-  it: a Mac's fence, and a machine without mint in `/usr/local/bin`,
-  hand none. The strict profile never gets it.
+- **A change host's token, asked for outside.** Where a place of work
+  keeps its changes on a host of its own, the program that prints a
+  token for it answers only outside the fence, and the place's token
+  cache is hidden, so pi runs that program itself, at most once a
+  quarter hour, and hands each command the token and the host in two
+  variables, in place of any your shell names. The host is the one
+  the home folder's own config names, `changeHost` in its `workplace`
+  section (`lib/internal/workplace/change-host.ts`), and the program,
+  its words and the two variables are the ones `changeHostToken`
+  tells there (`lib/internal/workplace/change-host-token.ts`): a
+  machine that tells none is asked as every machine was before a
+  config could say. A machine that names no host, one whose host or
+  way of asking can't be read, or one whose config is reached through
+  a link that strays from the home's settings, runs nothing and hands
+  no token, and `quest config` says which. The place's tools then
+  read and push through that host as you. It is a day-long token that
+  writes as you: less than an unfenced session holds, more than the
+  GitHub door gives, which keeps GitHub's token outside. Only Linux's
+  fence hands it: a Mac's fence, a machine without the program in
+  `/usr/local/bin`, the one folder it is looked for in, and one whose
+  program prints anything but a JWT that names its expiry, hand none;
+  nor is it handed under a name the fence itself sets or leaves out
+  for a command. The strict profile never gets it.
 
 Everything else is as it was: the home folder's hidden entries, the
 work, the network and the rest of the environment. The strict profile below is for text a
@@ -663,11 +670,12 @@ when its timer was due and spends no turn on its move.
   the landing machine's clock against a start the first machine's
   clock wrote, so the two are trusted to agree: a machine whose
   clock runs a minute fast wakes its timer a minute early.
-- **Only an ordered carry leaves it.** The person's own Carry of a
-  session to another machine goes by another road, which writes no
-  such record yet: it still stops a timer, unsaid. And where an
-  ordered carry can leave nothing, as for a session nobody can name,
-  the timer is named in the carry's note as a wait it stopped.
+- **Either carry leaves it.** An ordered carry and the person's own
+  Carry of a session to another machine both ask for the record
+  before the log is copied. Where a carry can leave nothing, as for
+  a session nobody can name, an ordered carry names the timer in its
+  note as a wait it stopped; the person's own Carry writes no such
+  note, and names it only on their screen and in its journal.
 - **Within its machine** it moves as any kept command does, still
   sleeping in the shell it had, with the timer beside its shell's
   record so its next carry may be to another machine.

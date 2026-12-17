@@ -140,7 +140,7 @@ describe("the level a pi starts at on a cloud room", () => {
 		);
 		expect(outcome.ok, "it is refused").toBe(false);
 		expect(!outcome.ok && outcome.refusal).toContain(
-			`Nothing was started: ${ROOM} is a cloud room, which starts every session at its own fence level and none strict: handed strict, it either ends the session as it begins, though its start still answers as started, or starts it at fence all the same. This one would start strict: it was declared so, or nothing was declared and its spawner is strict. Declare fence: "fence" on the spawn, or on its quest with need-add.`,
+			`Nothing was started: ${ROOM} is a cloud room, which starts every session at its own fence level and none strict: handed strict, it either ends the session as it begins, though its start still answers as started, or starts it at fence all the same. This one would start strict: it was declared so, or nothing was declared and its spawner is strict. Declare fence: "fence" on the spawn, or on its hypha with need-add.`,
 		);
 		expect(
 			!outcome.ok && outcome.refusal,
@@ -627,7 +627,7 @@ describe("the quest a room's lane is given", () => {
 			making().make,
 		);
 		expect(outcome.ok && outcome.message).toContain(
-			`Its quest was shared there to read only, since this machine's mycelium has neither share --for-a-session nor its older --seat, so what the session writes of its record stays on ${ROOM}.`,
+			`Its hypha was shared there to read only, since this machine's mycelium has neither share --for-a-session nor its older --seat, so what the session writes of its record stays on ${ROOM}.`,
 		);
 	});
 
@@ -643,7 +643,7 @@ describe("the quest a room's lane is given", () => {
 			making().make,
 		);
 		expect(asked[0]?.command).toContain(
-			`${FIRST_TEXT_VARIABLE}=Say hello.\n\nYour quest is shared with this room to read only, since the machine that started you has a mycelium that knows neither share --for-a-session nor its older --seat. What you write of its record here, a tick or a journal line, stays on this room and reaches no other machine.`,
+			`${FIRST_TEXT_VARIABLE}=Say hello.\n\nYour hypha is shared with this room to read only, since the machine that started you has a mycelium that knows neither share --for-a-session nor its older --seat. What you write of its record here, a tick or a journal line, stays on this room and reaches no other machine.`,
 		);
 	});
 

@@ -121,12 +121,13 @@ function deliveryComes(questsRoot: string): Promise<string[]> {
  * the hypha's id, its conclude, which says why, another change it
  * proposed as its host last read it, the keys of the rows its
  * session keeps, and whether the hypha is open. Its log holds the
- * lines they `wrote`, and `becomesACells` has its record name a cell
+ * lines they `wrote` after the words its start handed it, and `becomesACells` has its record name a cell
  * as the one that asked for it.
  */
 async function theirHypha(wrote: string[] = ["make it so"]) {
 	await kestrelIsBehind();
-	const session = theirSession(root, wrote, true);
+	const lines = ["You are started for calm water.", ...wrote];
+	const session = theirSession(root, lines, true);
 	const { state, ctx, act } = session;
 	succeeded(await act({ action: "create", title: "Calm Water" }));
 	const id = state.questId ?? "";
@@ -211,7 +212,7 @@ describe("a hypha of theirs whose conclude was held by its merge alone", () => {
 			what: stood?.said ?? "concluding it",
 			at: NOON,
 			typed: false,
-			yes: "Conclude It",
+			yes: "Autolyse It",
 		});
 		writeKeptRows("gone", [
 			gone(`seal:conclude:${id}`),
@@ -231,7 +232,7 @@ describe("a hypha of theirs whose conclude was held by its merge alone", () => {
 // they wrote in only by what a conclude of it was asked and answered.
 describe("a cell's hypha whose session they wrote in", () => {
 	const theyWroteIn = async () => {
-		const made = await theirHypha(["make it so", "and mind the tide"]);
+		const made = await theirHypha(["and mind the tide"]);
 		made.becomesACells();
 		return made;
 	};
@@ -247,7 +248,7 @@ describe("a cell's hypha whose session they wrote in", () => {
 		expect(await deliveryComes(state.questsRoot)).toEqual([id]);
 	});
 
-	it("stays open where its conclude is held on a row with another change open", async () => {
+	it("stays open where its autolyse is held on a row with another change open", async () => {
 		const { state, concludes, proposed, row, open } = await theyWroteIn();
 		proposed("open");
 		expect(await concludes(), "it went on as a cell's").toMatchObject({
@@ -324,7 +325,7 @@ describe("a hypha of theirs whose held conclude they answered Keep It Open", () 
 		vi.spyOn(Date, "now").mockReturnValue(Date.now() + 13 * 60 * MINUTE);
 		await concludes();
 		const left = leftOpen(changes, id);
-		expect(picks("Conclude It"), "the pick was taken").toBe(true);
+		expect(picks("Autolyse It"), "the pick was taken").toBe(true);
 
 		expect(await concludes()).toMatchObject({ ok: true });
 

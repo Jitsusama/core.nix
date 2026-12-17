@@ -79,8 +79,10 @@ impl<S: Store> End<S> {
         let here = self.here.clone();
         tokio::spawn(async move {
             let id = held.clone();
+            // Only the person's end comes this far, and is kept as theirs.
+            let person = hold::end::Asker::Person;
             let ended = tokio::task::spawn_blocking(move || {
-                crate::node::end_with_its_sprouts(&folder, &id)
+                crate::node::end_asked(&folder, &id, &person, false)
             })
             .await;
             let reply = match ended {

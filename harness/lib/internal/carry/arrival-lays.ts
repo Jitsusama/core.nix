@@ -12,6 +12,7 @@ import { isQuest } from "../quest/workspace/above.ts";
 import { aboveIn, layAbove } from "./above.ts";
 import { carryOf } from "./arrival-holds.ts";
 import type { Arriving } from "./arrive.ts";
+import { absentSaid } from "./crossing.ts";
 import type { Handover } from "./handover.ts";
 import { messageOf } from "./message.ts";
 import {
@@ -56,10 +57,11 @@ export function layBeside(
  * says nothing of a
  * scratch, as an older harness's and a resting session's do, or
  * says one in another shape, is told nothing of. The
- * arrival waited for the archive as for any file its done file names
- * and came on without it once that wait passed (crossing.ts), so one
- * that isn't beside it by now is told as not laid. It waits for no
- * part: the node asks no start here until it holds each.
+ * arrival waited for the archive while its session's file and its
+ * trees' were still to come and a short while after, then came on
+ * without it (crossing.ts), so one that isn't beside it by now is
+ * told as not laid, with the size its done file gives it. It waits
+ * for no part: the node asks no start here until it holds each.
  */
 function scratchLaid(arriving: Arriving, handover: Handover): void {
 	const name = archiveNamedIn(handover);
@@ -77,6 +79,7 @@ function scratchLaid(arriving: Arriving, handover: Handover): void {
 					archive: join(arriving.from, name),
 					scratch,
 					now,
+					absent: absentSaid(handover, name),
 					unlaid: partsBeside(parts),
 				});
 	if (laid === undefined) return;
@@ -116,16 +119,16 @@ function aboveLaid(arriving: Arriving, handover: Handover): void {
 		// Every session's carry says which it took, none among them, since
 		// they were taken along: only a done file from before says nothing.
 		left?.(
-			`Its done file names no README of the quests above ${arrivedFor}, as a harness from before carries took them along writes one: a pi runs the harness it was started or last reloaded with, whatever was laid on its machine since. So none was laid; a carry of it from a machine that holds them, by a pi started or reloaded since, brings them.`,
+			`Its done file names no README of the hyphae above ${arrivedFor}, as a harness from before carries took them along writes one: a pi runs the harness it was started or last reloaded with, whatever was laid on its machine since. So none was laid; a carry of it from a machine that holds them, by a pi started or reloaded since, brings them.`,
 		);
 		return;
 	}
 	if (handover.quest !== arrivedFor) {
 		const named = isQuest(handover.quest)
 			? handover.quest
-			: "another quest, by a name that is no quest's id and so isn't said here";
+			: "another hypha, by a name that is no hypha's id and so isn't said here";
 		left?.(
-			`Its done file names ${named}, not ${arrivedFor} it arrived for, so the READMEs of the quests above it weren't laid.`,
+			`Its done file names ${named}, not ${arrivedFor} it arrived for, so the READMEs of the hyphae above it weren't laid.`,
 		);
 		return;
 	}
@@ -134,7 +137,7 @@ function aboveLaid(arriving: Arriving, handover: Handover): void {
 		if (above !== undefined) layAbove(aboveInto, arrivedFor, above);
 	} catch (error) {
 		left?.(
-			`The READMEs of the quests above ${arrivedFor} weren't laid: ${messageOf(error)}`,
+			`The READMEs of the hyphae above ${arrivedFor} weren't laid: ${messageOf(error)}`,
 		);
 	}
 }

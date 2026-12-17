@@ -21,10 +21,10 @@
 import { existsSync, realpathSync, renameSync } from "node:fs";
 import type { Exec, ExecResult } from "../../core/exec/index.ts";
 import { within } from "../sandbox/tree-git.ts";
-import { placeJudged, placeRefused } from "./arrival-place.ts";
+import { placedFor, placeRefused } from "./arrival-place.ts";
 import { andLeft, claimed, letGoOf } from "./clone-aside.ts";
 import { type Cut, cutFrom, holderOf, uncut } from "./cut.ts";
-import { flagIn, type HandedTree, underHome } from "./handover.ts";
+import { flagIn, type HandedTree, helperIn, underHome } from "./handover.ts";
 import { messageOf } from "./message.ts";
 import {
 	BOUNDED,
@@ -40,7 +40,7 @@ import {
 import { type Room, roomTree } from "./room-tree.ts";
 import { standOnBranch, standsAsCarried, takeBundle } from "./settle-tree.ts";
 import type { InTurn } from "./several-at-once.ts";
-import { standSparse } from "./sparse.ts";
+import { openWhereStood, standSparse } from "./sparse.ts";
 import { cloningAt, guardedCheckoutOf, twinOf } from "./twin.ts";
 
 /**
@@ -86,6 +86,16 @@ export interface TreeLine {
 	 * to be put aside, and not moved back.
 	 */
 	readonly stranded?: string;
+	/**
+	 * For a tree made as a folder's `src` on a room, why that folder
+	 * bears no mark of its hypha (tree-mark.ts).
+	 */
+	readonly unmarked?: string;
+	/**
+	 * For a tree made on a room, why its top couldn't be laid for
+	 * another account to enter (tree-top.ts).
+	 */
+	readonly topShut?: string;
 }
 
 /**
@@ -150,16 +160,12 @@ const OUT_OF_TIME = `the ${CATCHING_UP} seconds its tree had to reach origin all
 export function ownInRoom(
 	tree: Pick<HandedTree, "path">,
 	here: Pick<Here, "home" | "trees" | "room">,
+	from?: string,
 ): boolean {
 	if (here.room === undefined) return false;
 	const path = underHome(tree.path, here.home);
-	const placed = placeJudged(
-		path,
-		here.home,
-		here.trees,
-		undefined,
-		here.room.trees,
-	);
+	const { home, trees, room } = here;
+	const placed = placedFor(path, home, trees, room.trees, from);
 	return !("refused" in placed) && placed.lies === "room";
 }
 
@@ -181,8 +187,16 @@ export async function arriveTree(
 			why: `Its done file names ${flag}, which git could read as an option, so it isn't given to git.`,
 		};
 	}
+	const helper = helperIn(tree);
+	if (helper !== undefined) {
+		return {
+			...line,
+			did: "refused",
+			why: `Its done file names an origin git would hand to a program named for ${helper}, so it isn't given to git.`,
+		};
+	}
 	const judge = () =>
-		placeJudged(path, here.home, here.trees, undefined, here.room?.trees);
+		placedFor(path, here.home, here.trees, here.room?.trees, from);
 	const placed = judge();
 	if ("refused" in placed) {
 		return { ...line, did: "refused", why: placed.refused };
@@ -225,7 +239,12 @@ export async function arriveTree(
 		made && tree.sparse !== undefined
 			? await standSparse(git.run, tree.sparse)
 			: undefined;
-	const why = unsparse ?? (await settleTree(git, tree, from, here.left));
+	const why =
+		unsparse ??
+		(await settleTree(git, tree, from, here.left)) ??
+		(made && tree.sparse?.cone === true
+			? await openWhereStood(git.run, git.said, path)
+			: undefined);
 	if (why === undefined) {
 		if (readied.kind === "cut") return { ...line, did: "cloned" };
 		return readied.kind === "cloned" && readied.unsure !== undefined

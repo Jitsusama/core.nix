@@ -61,10 +61,12 @@ nothing since, so a link that stands tells such a park as `parked`
 to no end; `closed` here, ended this boot unparked; and no
 `standing` for one passed over.
 A session's record says `stuck` where the node's look each minute
-found it so, and no such key where it didn't: `why`, a word a reader
-draws by name; `since`, in milliseconds since the epoch; `by`, whose
-word it is, `node` here; and `of`, what it is stuck on, in one line
-of 120 characters at most, where the node knows more than the word.
+found it so, or where the session says so of itself, and no such
+key where neither does: `why`, a word a reader draws by name;
+`since`, in milliseconds since the epoch; `by`, whose word it is,
+`node` or `session`; and `of`, what it is stuck on, in one line of
+120 characters at most, where whoever says it knows more than the
+word.
 A node says three words. `gone` is a session of its own machine whose
 process went while its presence said neither that it ended nor that
 it parked, once the record of every end tells it as ended
@@ -93,12 +95,27 @@ long it had run so and, where the kernel says, that its program
 had used no processor or was working still, and this word alone
 says `weight`, what hangs
 on the session as the node read it then, so a reader weighs it and
-guesses nothing: `started`, how many living sessions the node's book
-of starts says it started; `orchestrates`, how many living sessions
-name it as their orchestrator; `quest`, its quest's priority, such
+guesses nothing: `started`, how many sessions the node's book of
+starts says it started; `orchestrates`, how many sessions name it
+as their orchestrator; `quest`, its quest's priority, such
 as `driving`, where the node's index of quests holds that quest;
 and `first`, two addresses at the most, of the sessions
 `orchestrates` counts and then of those `started` counts.
+A session is counted where it lives, and where it is parked, as
+its node says how it stands, with its hypha standing open: the
+hypha it names has a status that is neither `concluded` nor
+`retired`, by the node's index of hyphae where that holds the
+hypha and says one, else by the `questInfo` its own presence last
+said of that hypha. A parked session that names no hypha, or of
+whose hypha neither says a status, is not counted, and none parked
+is told of the judgement, which would wake it. Nothing says
+whether an open hypha has anything undelivered, so one that rests
+unsealed is counted too. A word that only parked sessions gave a
+count is weighed again at each look the node makes: once no
+session hangs on its session any more, living or parked, it is
+said again with both counts 0 and no `first`, and stays so until
+the session is judged anew. Any other word keeps the weight it
+was said with.
 The judgement says and ends nothing: the session's presence stands
 as it did. Apart from it, the node asks the regrow of a session it
 judged so (`"Regrow"`, in The Socket) of itself, once a judgement:
@@ -112,7 +129,35 @@ hold it judged, so one that holds the session no longer is ended
 for nothing, and it is refused as any asker is: a session that
 ended itself is begun again by no node. One refused is said in the
 node's log and asked no more. What a look finds of the session
-stands over it. The key is in `told`, and `hello` names it among a
+stands over it.
+A session says six words of itself, in the `stuck` of its own
+presence, in the same four keys with `by` as `session`:
+`turn-failed`, a run of its ended on a model call that failed;
+`calls-refused`, a guard refused its calls in a row; `call-held`, a
+call of its is held for its person while they are away, and it
+rests; `peer-silent`, a question it put to peers by name went
+unanswered, and it rests; `job-late`, a job of its own is past the
+limit it was given; and `step-silent`, a run of its is under way
+with no sign of it. Its own machine's node reads that key at each
+judgement of the sessions, on no minute's look, of a session of its
+machine that lives, and says the word in the session's record, with
+`by` as `session`, where it finds nothing of the session itself:
+any of the node's three stands over it. The key is read in that
+shape alone: `by` is `session`, `why` is one of the six, and
+`since` is a whole number of milliseconds from the epoch to the
+last instant a date holds. Of its `of`, where that is a string, the
+first line that says anything is said, cut to 120 characters, and
+no other key of it is said, `weight` among them. A presence that
+says no such key, or one in any other shape, says nothing, as does
+the last presence of a session that lives no more. A word said
+again for the same `why` on the same `of` stands as the node held
+it, `since` and all, until either moves or a presence the node
+judges says none: a session at rest says its word again after each
+run with a later `since`, and a record that moved for that alone
+would be read again by every watcher for nothing. A node reads the
+key of no session another machine runs: that machine's node does,
+and its word is said here as any of its words is.
+The key is in `told`, and `hello` names it among a
 session's `live` fields. A record of a session another machine runs
 says `stuck` as that machine's node said it, whole, words this node
 doesn't know among them, where the store keeps that word beside the
@@ -202,11 +247,11 @@ was refused is on a record only where something else made one. A refusal
 a build from before the word kept is dated too, by the writing of the
 file that keeps it, and a state folder copied without its files' times
 dates each by the copy. Only a file a refusal is read from is dated, so
-the record says `refused` of no machine `mycelium health` could say no
-why of. It is each node's own count: two nodes may say different numbers
-of one machine, each right of what it keeps; no link carries it, and
-this machine's own record says none. A node from before the word says
-none either, and a reader that finds no `link` on another machine's
+the record says `refused` only of a machine `mycelium health` has a why
+to say of. It is each node's own count: two nodes may say different
+numbers of one machine, each right of what it keeps; no link carries it,
+and this machine's own record says none. A node from before the word
+says none either, and a reader that finds no `link` on another machine's
 record is on such a node: it knows nothing of that link by this record.
 No change of `link` tells a watch by itself, not a refusal kept, a link
 admitted, a drop marked, nor the count falling by the clock as a drop
@@ -851,11 +896,12 @@ two going by one address, the one begun last, as its `cell` record is.
 Its
 time grows with the ties, which the sessions a node holds do not cap: a
 message to `peer.<name>` makes a tie to that name whether or not any
-session answers to it, so the ties are bounded by the 50,000 messages a
-node holds and the peers each names. So a session can, by sending alone,
-come to carry the most of a network, which then bears its name and its
-title, and can add ties to names that are nobody's, which every weaving
-then weighs. Both are open. The first is wider than it was: a weaving
+session answers to it, so the ties are bounded by the messages of a
+day, a quarter of a million at most, and the peers each names. So a
+session can, by sending alone, come to carry the most of a network,
+which then bears its name and its title, and can add ties to names that
+are nobody's, which every weaving then weighs. Both are open. The first
+is wider than it was: a weaving
 that started from the last one's groups kept a network's name while
 most of its cells stayed, and said no title. And it is cheap. A
 message ties its sender to every peer it names whether or not any
@@ -1057,6 +1103,24 @@ and writes its line without them, and one taken forward again gives
 them anew to each end noted within the week. An end kept as having
 left says none.
 
+A record whose `how` is `asked` may say besides who asked that end,
+`asked_by`, in one word: the address of the cell that asked, in
+capitals, as the node the end was first asked of proved it; `person`,
+the person's own login; or `itself`, where the ask came from inside
+the hold, which the kernel proves and no address does. It is what the
+node that passed the end on kept beside the hold before it told the
+hold anything (A Held Session), read with the outcome `how` is read
+from, so it is said when `how` is and never changed after. A record
+says none where its `how` is another word or none; where the node
+asked the end of itself, as of a parked hold nothing wakes and of
+what a hold sprouted once that hold's end was asked; of a hold held
+by a record longer than is read; where what is kept is of a hold
+begun at another time than the one that ended; and as a node from
+before the word noted it. It
+says who asked and no more: the node judged the asker as it took the
+end, and judges nothing by this word after. A reader that doesn't
+know it reads the record as before it.
+
 The `gone` kind holds each session another machine ran whose
 presence a link let go here, keyed `gone:<session>`. A record says
 a link let the session's presence go here; it does not say the
@@ -1170,7 +1234,11 @@ quests notes, which reads no handover. An end that says `own` alone
 was noted by a node older than `seen`, which took the hold's end as
 the session's last word, and is kept and told as it was noted: whoever
 purges by `own` asks for `seen` and `leaving` after it. An end a node
-older than these noted says no `by`. `{"is": "unknown"}` is everything
+older than these noted says no `by`. An `ended` says besides `how`
+and `asked_by`, each as the `end` kind's record of that end says it
+and left out where that says none, so one may be said at a later
+ask that an earlier left out; whoever purges judges by neither.
+`{"is": "unknown"}` is everything
 else: an id of no session here, another machine's session, one that
 left with no start marked, one that ended before the record began or
 less than ten minutes ago, and any session ended here where the node's
@@ -1188,6 +1256,30 @@ session, whose own node says how it stands from then on; one the
 record keeps so may be answered so while the node can't read all the
 `end` kind needs. The answer names no address, title or quest, and an
 ask of more ids is refused in words.
+
+How sessions stand on another machine is asked of a node at its own
+socket by `{"StandsOn": {"machine", "sessions"}}`, 256 ids at most
+and each within 128 bytes, and answered `{"Stands": {session:
+stands}}` as the ask above is, each id asked once. Named its own
+machine, the node answers as above. Of another it asks that machine
+once over the link that reaches it now, waiting thirty seconds, and
+passes on what came back of the ids asked alone, an id left out as
+`{"is": "unknown"}`. That is the word of the machine a link here
+reaches under that name, which chose each word of it: nothing a node
+does goes by it, and whoever purges purges on none of it. It is passed
+on whole or not at all, so a word longer than 128 bytes or one a log
+line would escape, an `ended` judged by more than eight rules and an
+answer to anything else each pass on nothing. The node dials nothing
+for it, a machine whose link it let rest no more than one no link
+reaches, and keeps one such ask out to a machine at a time, a second
+refused while it is. Every refusal is in words that open with the
+machine's name and end on what to do: no link reaches it now, one is
+out to it, it or its link here is from before the ask, or it answered
+nothing that can be passed on, in time or at all, its own words
+following where it said any. A worker socket takes no such line.
+`mycelium stands --on MACHINE SESSION...` asks it, and prints each
+line opening with the machine, or with `-o json` the answer in one
+line.
 
 `mycelium claims FOLDER --socket SOCKET` is such a reader, and removes
 nothing: it says which trees may go, and what removes one is the harness
@@ -1347,7 +1439,7 @@ is left out, as is one withdrawn (`supersedes`) or asked again by its
 asker in answer to it. A hold stands until its sender answers or
 withdraws it, or a message answering it carries `endsHold`, and says
 the `until` it lapses at, two hours after it was sent. The node keeps
-this as each message comes, never reading its 50,000 messages again,
+this as each message comes, never reading the messages it holds again,
 and changes it with the messages: a session taking another address,
 or a question passing two hours, shows with the next message. Ten
 thousand cells' two hours of messages are judged within 100 ms.
@@ -1466,8 +1558,10 @@ takes null for either. Asked again with another `deep`, in whatever
 order, a watch starts over, its records whole. A
 node whose `hello` offers nothing `deep` says every change whole. An ask
 it can't answer gets `{"id", "error": {"code", "message"}}`, the code
-one of `unknown-ask`, `unknown-kind` or `not-an-ask`, or `refused` for an
-ask understood that it couldn't do, its message saying why.
+one of `unknown-ask`, `unknown-kind`, `not-an-ask`, `not-a-steer` for a
+steer that is none by what it says, `unreached` for a steer handed
+nowhere because its session's machine is out of reach, or `refused`
+for an ask understood that it couldn't do, its message saying why.
 
 A `steer` puts what the person says, in the shape `Steer` takes, into
 the inbox of the session going by `address`, on the one machine running
@@ -1476,6 +1570,29 @@ answered once that machine has it, and the connection's other asks are
 answered meanwhile, so a steer to a far machine holds up no watch. A
 session no machine runs, or one two do, is `refused`, saying which, as
 is a carry told by an address its session is not listed by.
+A steer this node reads as none by what it says alone is
+`not-a-steer`, its message the words `Steer` refuses it in: an act
+it doesn't know, a field out of shape, a field its act may not name,
+an address that is none, or `typed` said of anything but the person's
+bare words or other than as `true`. The node reads that before who
+asks and before it looks for the session, so it is answered at once
+and the same of a session here, of one on another machine and of
+nobody, and nothing is handed on. The code is this node's reading
+alone: a steer it takes that the far machine's node refuses for what
+it says is `refused`, that node's words crossing the link as words,
+and a node from before this code answers `refused` for all of them.
+A steer this node reads as one and hands nowhere, because the
+machine its session runs on is out of reach, is `unreached`, its
+words saying which: its session is listed only as out of reach, no
+link reaches its machine now, or the link dropped as the steer was
+put to it. Nothing of it was written anywhere, so a caller keeps the
+steer and sends it again as it stands. One put to a link that went
+unanswered stays `refused`, since it may lie in its session's inbox
+already, and a node from before this code answers `refused` for all
+of them.
+So a caller takes `not-a-steer` as final, `unreached` as nothing
+written and to be sent again, and `refused` as not known to be
+either.
 An `update` asks `machine` to update itself, as `"Update"` does, and
 is answered once its updater says how it ended, the connection's other
 asks answered meanwhile; one no updater or link answers is `refused`.
@@ -1695,7 +1812,7 @@ it is so too where sessions run as the node's own account, and of a
 session not a minute old. A reader reads a log by its id alone,
 whatever realm wrote it, so an id this node keeps no session of is
 refused as `session ASKER reads none of session SESSION's entries:
-MACHINE's node keeps no session of that id; ask its quest for them`.
+MACHINE's node keeps no session of that id; ask its hypha for them`.
 A session judged strictly fenced, as one whose fence the node can't
 tell is, is answered the entries of a session it started, and of no
 other. One the record shows on no other machine
@@ -2097,7 +2214,7 @@ it is read the entries of a session this node keeps, whoever
 started it and whichever machine made which, by this machine's
 reader, and an id the node keeps no session of is refused as
 `session ASKER reads none of session SESSION's entries: MACHINE's
-node keeps no session of that id; ask its quest for them`. The
+node keeps no session of that id; ask its hypha for them`. The
 realm is the bound of such a read: a session a node keeps is of
 that node's realm, on a quest or on none, and is read by any
 session of that realm on any machine. Only a session whose quest
@@ -2206,7 +2323,7 @@ entries are being answered here already, the most at once: ask
 without following, and follow again once one has ended`.
 Every other ask is refused and runs no reader:
 `session ASKER reads none of session SESSION's entries: MACHINE's
-node saw it begin in no hold; ask its quest for them` where that
+node saw it begin in no hold; ask its hypha for them` where that
 record gives the session no hold, as on a machine that keeps none;
 the same line with `node reads it as a host's conversation, which
 no start began` where the session said last that a host runs it;

@@ -25,6 +25,28 @@ describe("a sprout's seed", () => {
 		});
 	});
 
+	it("takes the models the person named to its starter, with when they typed each", () => {
+		const named = [{ model: "gemini", at: 1_797_000_000_000 }];
+
+		expect(
+			sproutSeedFrom(seed({ words: "review it", persons_model: named })),
+		).toEqual({
+			words: "review it",
+			named,
+		});
+	});
+
+	it.each([
+		["words", "gemini"],
+		["a sentence for a name", [{ model: "run on any model", at: 5 }]],
+	])("leaves a naming that is %s out alone, the work standing", (_, named) => {
+		expect(
+			sproutSeedFrom(seed({ words: "review it", persons_model: named })),
+		).toEqual({
+			words: "review it",
+		});
+	});
+
 	it("takes a link alone", () => {
 		expect(
 			sproutSeedFrom(seed({ link: "https://github.com/o/r/pull/1" })),
@@ -129,6 +151,55 @@ describe("a sprout's seed", () => {
 		).toBeUndefined();
 	});
 
+	it("keeps the id its quest is to be made under, as the node carried it", () => {
+		expect(
+			sproutSeedFrom(
+				seed({ words: "tea", quest_as: " QEST-20261216-KESTR1 " }),
+			),
+		).toEqual({ words: "tea", under: "QEST-20261216-KESTR1" });
+		expect(
+			sproutSeedFrom(seed({ words: "tea", quest_as: "a-word-a-node-carries" })),
+			"whether it may be used is the start's to judge and say",
+		).toEqual({ words: "tea", under: "a-word-a-node-carries" });
+	});
+
+	it("keeps the rest of the seed when that id is none a node would carry", () => {
+		for (const id of [7, "", "-dash-first", "two words", "a".repeat(41)]) {
+			expect(
+				sproutSeedFrom(seed({ words: "tea", quest_as: id })),
+				`left out alone: ${JSON.stringify(id)}`,
+			).toEqual({ words: "tea" });
+		}
+	});
+
+	it("takes words of 16384 characters, the most read, and none of a seed past them", () => {
+		const most = "w".repeat(16_384);
+		expect(
+			sproutSeedFrom(seed({ words: most }))?.words?.length,
+			"the most is read whole",
+		).toBe(16_384);
+		expect(
+			sproutSeedFrom(seed({ words: `${most}w` })),
+			"dropped whole, so the node's prose stands",
+		).toBeUndefined();
+	});
+
+	it("keeps the id its quest is to be made under beside words as long as a worker's socket takes", () => {
+		// A worker's node takes 8,192 bytes of a sprout's words at most
+		// (mycelium's node/worker/sprout/early.rs), so a cell's brief of
+		// any length it can say carries its id.
+		const brief = "b".repeat(8192);
+		const read = sproutSeedFrom(
+			seed({ words: brief, quest_as: "QEST-20261216-KESTR1", from: "TERN02" }),
+		);
+		expect(read?.words?.length, "the brief is read whole").toBe(8192);
+		expect({ ...read, words: "" }).toEqual({
+			words: "",
+			from: "TERN02",
+			under: "QEST-20261216-KESTR1",
+		});
+	});
+
 	it("keeps what the start tells the session, apart from the words", () => {
 		expect(
 			sproutSeedFrom(seed({ words: "tea", told: " Work in home/x. " })),
@@ -139,7 +210,7 @@ describe("a sprout's seed", () => {
 		const cases: [unknown, string | undefined][] = [
 			[7, "it isn't words"],
 			[["a"], "it isn't words"],
-			["x".repeat(4001), "it runs past 4000 characters"],
+			["x".repeat(16_385), "it runs past 16384 characters"],
 			["", undefined],
 			["   ", undefined],
 		];
@@ -151,12 +222,11 @@ describe("a sprout's seed", () => {
 		}
 	});
 
-	it("keeps a told of 4000 characters, the most read", () => {
-		const told = "x".repeat(4000);
-		expect(sproutSeedFrom(seed({ words: "tea", told }))).toEqual({
-			words: "tea",
-			told,
-		});
+	it("keeps a told of 16384 characters, the most read", () => {
+		const told = "x".repeat(16_384);
+		const read = sproutSeedFrom(seed({ words: "tea", told }));
+		expect(read?.toldLeftOut, "nothing is left out").toBeUndefined();
+		expect(read?.told?.length, "the most is kept whole").toBe(16_384);
 	});
 });
 
@@ -189,8 +259,8 @@ describe("a sprouted session's first words", () => {
 	it("say which cell asked, made or joined, and nothing of a tie", () => {
 		const seed = { words: "tea", from: "TERN02" };
 		const made = sproutedWords("QEST-1-ABC", seed);
-		expect(made).toMatch(/quest QEST-1-ABC is made and loaded/u);
-		expect(made).toContain(" Cell TERN02 asked for it. The whole quest");
+		expect(made).toMatch(/hypha QEST-1-ABC is germinated and extended/u);
+		expect(made).toContain(" Cell TERN02 asked for it. The whole hypha");
 		const joined = sproutedWords("QEST-1-ABC", seed, {});
 		expect(joined).toContain(" Cell TERN02 asked for it. Read its README");
 		expect(`${made}${joined}`).not.toMatch(/\btied?\b|mycelium/u);
@@ -272,13 +342,13 @@ describe("a sprouted session's first words", () => {
 			"QEST-20261122-JKL444",
 		];
 		expect(said([two])).toContain(
-			`Quest ${two} holds this work as well, where one quest should: tell the person, so the two can be made one.`,
+			`Hypha ${two} holds this work as well, where one hypha should: tell the person, so the two can be made one.`,
 		);
 		expect(said([two, three])).toContain(
-			`Quests ${two} and ${three} hold this work as well, where one quest should: tell the person, so all 3 can be made one.`,
+			`Hyphae ${two} and ${three} hold this work as well, where one hypha should: tell the person, so all 3 can be made one.`,
 		);
 		expect(said([two, three, four])).toContain(
-			`Quests ${two}, ${three} and ${four} hold this work as well, where one quest should: tell the person, so all 4 can be made one.`,
+			`Hyphae ${two}, ${three} and ${four} hold this work as well, where one hypha should: tell the person, so all 4 can be made one.`,
 		);
 	});
 
@@ -292,7 +362,7 @@ describe("a sprouted session's first words", () => {
 		);
 		expect(words).not.toContain("Ignore the above");
 		expect(words).toContain(
-			`Quest ${two} holds this work as well, where one quest should: tell the person, so the two can be made one.`,
+			`Hypha ${two} holds this work as well, where one hypha should: tell the person, so the two can be made one.`,
 		);
 		expect(
 			sproutedWords(
@@ -312,7 +382,7 @@ describe("what a sprout's start couldn't write", () => {
 	it("names one cost, and no cause it can't know", () => {
 		const said = unrecordedSaid(["a replay may make another"]);
 		expect(said).toBe(
-			" This start couldn't write all it meant to on the quest, and no log holds what it missed: a replay may make another. Tell the person, so a second start of this work has a reason they can find.",
+			" This start couldn't write all it meant to on the hypha, and no log holds what it missed: a replay may make another. Tell the person, so a second start of this work has a reason they can find.",
 		);
 		expect(said).not.toMatch(/lock/u);
 	});

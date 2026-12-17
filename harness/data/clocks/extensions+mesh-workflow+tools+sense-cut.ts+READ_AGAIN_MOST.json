@@ -1,0 +1,7 @@
+{
+	"name": "READ_AGAIN_MOST",
+	"where": "extensions/mesh-workflow/tools/sense-cut.ts",
+	"number": 15,
+	"unit": "reads",
+	"why": "The most reads, after the first, a wait cut by its node makes a minute apart before it tells its session the wait is gone: a quarter of an hour of a node away. Chosen, not measured: it was five over a wait's whole life, which a wait of a day spent across the node's restarts."
+}

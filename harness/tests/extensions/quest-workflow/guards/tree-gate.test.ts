@@ -187,7 +187,7 @@ describe("the gate, with git asked off the loop", () => {
 			guard: "quest-plan-stage",
 			block: true,
 			reason:
-				"Quest workflow (plan draft): this edits already-tracked code. Move to build to implement, or keep planning notes in the plan, the quest's attachments/ or its scratch folder.",
+				"Hypha workflow (plan colonising): this edits already-tracked code. `fruit` to implement, or keep planning notes in the plan, the hypha's attachments/ or its scratch folder.",
 		});
 		expect(turned, "the loop turned while git answered").toBe(true);
 	});
@@ -209,7 +209,7 @@ describe("the gate, with git asked off the loop", () => {
 			guard: "quest-untracked-tree",
 			adopt: repoRoot,
 			block: true,
-			reason: `Quest workflow: this write lands in ${repoRoot}, a git tree this quest does not track yet. Register it so the quest accounts for it: run the quest tree-adopt action with cwd set to a path inside ${repoRoot}. You do not need to change your session's directory; the cwd parameter is the adoption target. Adopted trees are tracked and never auto-pruned. Do not unload the quest to bypass this.`,
+			reason: `Hypha workflow: this write lands in ${repoRoot}, a git tree this hypha does not track yet. Register it so the hypha accounts for it: run the hypha tool's tree-adopt with cwd set to a path inside ${repoRoot}. You do not need to change your session's directory; the cwd parameter is the adoption target. Adopted trees are tracked and never auto-pruned. Do not retract the hypha to bypass this.`,
 		});
 	});
 });
@@ -527,6 +527,64 @@ describe("workspace funnel", () => {
 
 		expect(dir).toBe(join(linkRoot, `pi-quest-${state.questId}`));
 		expect(verdict).toBeUndefined();
+	});
+
+	describe("where temporary folders lie apart from the scratches", () => {
+		const judged: (
+			state: ReturnType<typeof buildState>,
+			tool: string,
+			input: Record<string, unknown>,
+			cwd: string,
+			options: { tempRoots?: string[]; tempsRoot: string },
+		) => ReturnType<typeof enforceQuest> = enforceQuest;
+
+		it("lets a write in the quest's temporary folder through, as in its scratch", async () => {
+			const state = buildState();
+			await createQuestWithPlan(state);
+			await handle(state, fakePi(), fakeCtx(repoRoot), { action: "build" });
+			const tempsRoot = join(tmpRoot, "quest-temp");
+			const linkRoot = join(tmpRoot, "t");
+			mkdirSync(linkRoot);
+			const dir = questTempDir(
+				defaultWorkspaceRoot(),
+				state.questId,
+				linkRoot,
+				undefined,
+				undefined,
+				tempsRoot,
+			);
+
+			for (const path of [
+				join(dir ?? "", "run.log"),
+				join(tempsRoot, state.questId ?? "", "run.log"),
+			]) {
+				expect(
+					await judged(state, "write", { path }, repoRoot, {
+						tempRoots: [linkRoot],
+						tempsRoot,
+					}),
+					path,
+				).toBeUndefined();
+			}
+		});
+
+		it("names that folder to a write in system temp", async () => {
+			const state = buildState();
+			await createQuestWithPlan(state);
+			const tempsRoot = join(tmpRoot, "quest-temp");
+
+			const verdict = await judged(
+				state,
+				"write",
+				{ path: "/tmp/draft-repro.log" },
+				repoRoot,
+				{ tempsRoot },
+			);
+
+			expect(verdict).toMatchObject({ block: true });
+			expect(verdict?.reason).toContain(join(tempsRoot, state.questId ?? ""));
+			expect(verdict?.reason).not.toContain(join(workspaceOf(state), "tmp"));
+		});
 	});
 
 	it("funnels system temp in draft too", async () => {

@@ -4,7 +4,10 @@
 //! refused saying why. The kernel's folder of processes, the program
 //! and what the machine declares are the stand-ins a sprout's surface
 //! is proved against (`sprout_said::surface`). What it keeps of an
-//! arrangement a link's end hands it is in `arrange_asked/heard.rs`.
+//! arrangement a link's end hands it is in `arrange_asked/heard.rs`,
+//! and what it keeps of the realm's bearing, which is kept beside its
+//! arrangements and told over the same links, in
+//! `arrange_asked/bearing.rs`.
 
 use super::sprout_said::surface::{UNIT, grouped, skiff_proving};
 use super::*;
@@ -12,6 +15,7 @@ use crate::node::arrangements::Arrangements;
 use crate::record::arrangement::{Arrangement, Mode, State};
 use crate::wire::{Arrange, Reply};
 
+mod bearing;
 mod heard;
 
 /// What the person arranges with wren for `harbour/tide`, in `state`,
@@ -313,6 +317,36 @@ async fn an_arrangement_the_record_cant_hold_is_refused_naming_its_field_or_its_
         );
         assert!(why.chars().count() < 240, "a refusal runs long: {why}");
     }
+}
+
+// What root's list declares posts with no press, and the next list
+// that drops its name ends it. A press that could say the list made
+// it would be ended by a list that never named it, and anything that
+// reaches a proved surface could lay what only root's file may.
+#[tokio::test]
+async fn no_ask_at_the_socket_makes_an_arrangement_that_says_roots_list_declared_it() {
+    let (skiff, _, _dir) = proving(By::Person);
+    let why = refused(&skiff, asked(&skiff, with("by", json!("declared"))).await);
+    let here = &skiff.machine;
+    assert_eq!(
+        why,
+        format!(
+            "{here} keeps no arrangement: `by` says `declared`, which only root's list on \
+             a machine makes; say what the person did, as `press`"
+        ),
+        "an ask that says the list made it"
+    );
+    assert!(why.chars().count() < 240, "a refusal runs long: {why}");
+    let why = refused(&skiff, asked(&skiff, with("repository", json!("*"))).await);
+    assert_eq!(
+        why,
+        format!(
+            "{here} keeps no arrangement: `repository` says `*`, every repository, which \
+             only root's list on a machine arranges; name the one repository"
+        ),
+        "an ask for every repository, which a press never arranges"
+    );
+    assert!(why.chars().count() < 240, "a refusal runs long: {why}");
 }
 
 // A disk that takes no write while he ends one: answered as kept, the

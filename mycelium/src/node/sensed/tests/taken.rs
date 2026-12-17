@@ -70,6 +70,11 @@ async fn a_change_a_file_at_rest_held_merged_and_going_on_is_told_in_a_line_its_
     fs::write(folder.join("sensed.json"), rested.to_string()).expect("written");
     let shared = asked_by_its_link(dir.path());
 
+    // What rested is told a worker once a receptor says it again,
+    // and a line that says no state leaves it as the file held it.
+    assert_eq!(told_to(&shared, "wren", &[TERN], 0), [json!(null); 0]);
+    let again = found(&shared.sensing.tray, &[line(12, json!({"draft": "no"}))], 2);
+    assert_eq!((again.same, again.moved), (1, 0), "as it rested");
     let lines = told_to(&shared, "wren", &[TERN], 0);
 
     let change = format!("{TERN}/12");

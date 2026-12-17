@@ -1,0 +1,114 @@
+# AMI ES2004c, its first 600 s: AMI Meeting Corpus, CC BY 4.0.
+0.02 2.03 B I'll wait until you're all um hooked up
+17.57 19.13 D Oh good grief
+22.85 23.19 D 'Kay
+29.76 30.24 B Okay
+50.13 50.55 D Oh
+52.39 54.75 B Put it on in that way Thanks
+54.23 54.43 A Oops
+78.08 78.56 B Okay
+79.22 79.60 A Mm
+80.08 83.87 B Welcome back everybody hope you've had fun
+82.47 83.27 A After lunch
+85.13 85.36 A Yeah
+85.44 93.52 B Right um this is our conceptual design meeting um I think we're slightly ahead of ourselves
+89.18 89.94 A Mm-hmm
+94.77 96.92 B from the last meeting I
+96.01 98.26 C Yeah yeah I was getting that impression as well
+96.42 96.63 A Mm-hmm
+97.49 99.69 B I I think yeah um
+98.28 98.41 D Mm
+101.04 111.60 B This is where we talk about um properties materials user-interface and trend-watching
+109.85 110.42 C Etcetera
+111.92 112.28 D Mm-hmm
+112.69 115.01 B So I think we've touched on a few things
+116.64 118.91 B to do with that already but we'll just go over it
+120.40 121.07 B Um
+122.98 136.74 B the minutes from the last time Um we had a couple of um changes in our plans in that we couldn't use teletext it wasn't gonna be a control for everything
+136.74 143.36 B um and that we had to incorporate the image of the company into it somehow Um
+144.72 158.55 B we have decided on a leaving out the voice recognition we've decided on there being a flip design and um a different shape
+158.55 165.39 B from what's normal We were thinking a shell but something along those lines just a different shape from what's normal um
+168.97 172.10 B You were going to look into the rechargeable batteries
+172.32 172.65 C Yeah
+173.31 187.15 B and we were gonna think about the port and an alarm for getting it lost things like that um and our market was going to be young business kind of
+177.68 178.07 C Yeah
+187.15 192.81 B range Okay so shall we start with the first presentation Yes if you feel
+188.10 188.36 A 'Kay
+191.24 194.51 D Shall I Okay We just connect up
+191.78 192.17 A Yep
+201.10 201.44 D Thank you
+217.91 228.53 D There we go Okay um so we decided on our market and so this feedback from the marketing department is really about trend watching Um
+229.82 232.39 D the methods we used to decide on uh
+234.60 248.36 D current trends and so on market trends were that we did our traditional uh our usual market research study uh with a hundred subjects and the the general feedback from them is that the most uh I'm sorry I'm slightly
+248.36 262.20 D tongue-tied after lunch sorry Project Manager Um we decided on the most important aspect uh required in a remote control device and we'll come to that later So that was one of the first things we did Also with our company um being forerunners in uh putting fashion
+249.46 250.60 B It's okay
+262.20 269.09 D into technology we also looked at a fashion update um using our consultants on fashion and design in Paris and Milan
+270.29 284.27 D Uh so the general findings from that was uh in the market trends the most important aspect for remote controls were people want a fancy look and feel rather than the the current functional look and feel of
+284.27 289.55 D remote controls They also also want a remote control to be technologically innovative
+290.90 304.67 D and of course as we predicted that it should be easy to use Now I should point out that the first of those findings fancy look and feel is the most important is twice as important as the second technologically innovative which is in turn twice as
+304.67 306.40 D important as being easy to use
+307.84 321.38 D So possibly that the feature that we put first is actually third is still important but it's third in order of preference for the the subject group we looked at Okay um now the fashion update which relates to very
+316.02 316.31 B Yeah
+321.38 335.33 D personal preferences among our subject group um we found from our um consultants in Paris and Milan who attended all the design and fashion fairs there that fruit and vegetables are going to be the theme for clothes shoes and furniture So should
+335.33 339.12 D we be thinking of using something like that in our remote control design too
+340.13 353.21 D There also seems to be um a trend towards a spongy feel to materials uh again in contrast to last year So a lot of interesting feedback there both from our market research departments and from our people in Paris and
+353.21 356.54 D Milan Be interesting to see what our design people make of that
+356.94 357.17 A 'Kay
+357.29 360.19 B Okay thank you very much Um
+360.73 360.82 A Yep
+361.49 363.91 B let's start from the inside and work our way out
+363.56 364.99 A Fine It's okay with me
+364.29 365.82 C Yeah okay
+365.43 369.44 D Unless anyone has any questions about that Not yet 'Kay
+367.55 369.49 B I don't think so not yet
+371.04 373.09 B Um yes thank you
+380.97 383.52 C That screwed in
+381.15 381.79 D Okay
+388.56 389.72 B I hate those little things
+389.94 390.29 C Yeah
+390.96 395.96 B especially if you do them on too tight and you can't get the leverage on them to undo them
+395.41 395.90 D I know
+403.02 404.54 C 'Kay
+410.79 411.24 B Okay
+410.83 424.35 C Okay Um this is uh all about the design of the actual components and the availability of the components we have in stock at the moment Okay first uh
+424.35 425.01 C the
+426.23 431.05 C Into the method The the main idea of the whole thing is just so you
+431.72 445.66 C you just press buttons and it should activate things on the T_V_ and we discussed last meeting that it should be easy to find Um also in this study I've looked into the availability of some of the materials 'cause some of the things
+445.66 450.55 C that we looked at last time aren't unfortunately aren't available
+451.06 451.40 B 'Kay
+452.66 466.51 C Um findings I've got my nice little picture there This is uh the chip called the T_A_ double one eight three five which is what's used in pretty much every remote control 'cause it sends out standard signals based on
+466.51 478.53 C your input and um it's pretty much used for all all T_V_ remotes at the moment Um and then we we're looking into battery options
+472.18 472.33 B 'Kay
+479.86 493.70 C There's um actually no rechargeable option available so we I saw the um the standard double A_ and triple A_ which we thought were a bit bit too bulky at the moment
+493.70 506.64 C dynamo charging I thought that that might be a bit silly to be to be honest people won't it's it's basically like wind-up radio So you wind up your remote control before you use it It might
+497.99 498.86 B can you explain that
+500.12 502.60 B Like a right okay
+504.94 512.55 B How what kind of how long can you get out of that I mean can you pick it up and then wind it for two minutes and then that's it for the night Or
+508.76 509.16 C You
+512.15 525.96 C Yeah yeah oh yeah I you wouldn't have to wind it for very long but I don't I don't think it's really sort of necessary when you you think of the next two options like the the solar
+525.96 533.17 C charging 'cause most people have the light on in the room anyway so they could get when when you got T_V_
+531.46 532.94 B That doesn't count though does it
+532.32 535.71 D Does does light charge as as sunlight does Artificial light
+533.78 537.80 B I thought it was U_V_ like
+535.19 535.53 C No
+536.91 538.83 C Is it Alright
+539.17 539.99 D Has to be solar
+539.61 540.83 B Any any
+540.57 552.17 A Yep Regarding those sizes which one you think will be light because we we have to take into consideration size also so maybe a standard triple A_ might take lesser space or and dynamo might take more space
+551.03 557.25 C Yeah it would the yeah the dynamo would take more space 'cause you actually need a physical sort of handle to wind up
+557.01 559.69 B I'm pretty sure that solar is from the sun
+559.77 560.85 C Yeah okay
+560.34 560.68 D Mm
+560.54 573.00 B Uh I don't think it counts electric lights no but I mean not many you don't want to limit your market I mean people who live in basement flats there's not that many people but there are people
+561.91 563.03 D Artificial light no
+565.27 566.02 D That's going to
+571.17 575.32 D I know different parts of the world too if we're if we're marketing internationally
+571.57 571.74 A Uh
+571.73 571.93 C But
+575.14 580.39 C Yeah and most people most people also watch T_V_ in the in the night anyway
+575.70 575.93 A Right
+579.56 580.19 A Night
+580.59 588.72 B Mm but then it would be charging through the day I think the point is that it charges through the day and then you've got it charged for the evening
+587.25 600.00 C But I I think I think the the next one's the best anyway The the kinetic charging which is like you get it in you get it in wrist watches and you you don't even notice it I mean the amount the amount
+590.12 590.60 B Okay
+595.40 596.24 B Yeah I've seen

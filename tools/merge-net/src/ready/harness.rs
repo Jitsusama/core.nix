@@ -96,8 +96,9 @@ pub(super) const JUDGES: &str = "the folder harness, judged";
 const PROGRAM: &str = "harness/scripts/merge-gate.sh";
 
 mod by_rules;
-mod join;
+pub(in crate::ready) mod join;
 pub mod merged;
+pub mod met;
 mod stacked;
 
 /// What a pass's log says of the base its run judged the head
@@ -256,8 +257,8 @@ pub fn passed(
 /// head against, in the repository at `repo`: why the pass doesn't
 /// stand where it doesn't. A merged run weighs what lands whatever
 /// main the pass met, but a base of no main's line is no run of the
-/// gate against this repository's main at all, and one main has since
-/// moved a judge past is asked of main's list besides (`stacked.rs`).
+/// gate against this repository's main at all. Whether main has moved
+/// a judge is asked from the merged run's own main (`merged.rs`).
 fn on_main(repo: &Path, base: &str, main: &str) -> Result<(), String> {
     crate::git_at(repo, &["merge-base", "--is-ancestor", base, main])
         .map(|_| ())
@@ -470,9 +471,7 @@ pub fn here(
                     join.over(based.name)?;
                 }
                 if weighed {
-                    on_main(repo, based.name, main)
-                        .and_then(|()| stacked::judged_alike(repo, based.name, main))
-                        .map(|()| String::new())
+                    on_main(repo, based.name, main).map(|()| String::new())
                 } else {
                     unmoved(repo, based, (main, commit))
                 }

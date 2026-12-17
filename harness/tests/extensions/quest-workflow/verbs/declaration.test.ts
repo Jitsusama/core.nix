@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { QUEST_PARAMETERS } from "../../../../extensions/quest-workflow/wiring/parameters.ts";
+import {
+	HYPHA_ACTIONS,
+	RANK_ACTIONS,
+} from "../../../../extensions/quest-workflow/actions.ts";
+import {
+	KEPT_PARAMETERS,
+	QUEST_PARAMETERS,
+} from "../../../../extensions/quest-workflow/wiring/parameters.ts";
 
 /**
  * The most characters the quest tool's parameters may declare. Every
@@ -11,6 +18,12 @@ import { QUEST_PARAMETERS } from "../../../../extensions/quest-workflow/wiring/p
  */
 const MOST_DECLARED = 6_300;
 
+/** What the declaration says of the argument `name`. */
+function said(name: keyof typeof QUEST_PARAMETERS.properties): string {
+	const property: object = QUEST_PARAMETERS.properties[name];
+	return "description" in property ? String(property.description) : "";
+}
+
 describe("the quest tool's declaration", () => {
 	it(`declares its parameters in at most ${MOST_DECLARED} characters`, () => {
 		const declared = JSON.stringify(QUEST_PARAMETERS).length;
@@ -21,12 +34,31 @@ describe("the quest tool's declaration", () => {
 		).toBeLessThanOrEqual(MOST_DECLARED);
 	});
 
-	it("says what a spawn, a forced release and a conclude risk", () => {
-		const said = (name: keyof typeof QUEST_PARAMETERS.properties) => {
-			const property: object = QUEST_PARAMETERS.properties[name];
-			return "description" in property ? String(property.description) : "";
-		};
+	// A cell that reads the declaration to state its mission gave the end
+	// in `reason`, which said only «mission: the word» while `until` said
+	// only find's date, and was refused: 5 times in 5 sessions on one
+	// machine in the day to 17 December 2026.
+	it("says what a mission reads of its end and of the word that changes it", () => {
+		expect(said("until")).toContain("mission: what ends it.");
+		expect(said("role")).toContain(
+			"mission: keeper, owner or lead, for no end.",
+		);
+		expect(said("reason")).toContain(
+			"mission: the word that changes one stated.",
+		);
+	});
 
+	// A cell that read the declaration to add a section to a README read
+	// only «the heading to replace or add», gave a heading of its own and
+	// learned the four a README gains by being refused, on 17 December
+	// 2026.
+	it("says which headings a README gains", () => {
+		expect(said("title")).toContain(
+			"a README adds only Milestones, Spirit, Outcomes, Context.",
+		);
+	});
+
+	it("says what a spawn, a forced release and a conclude risk", () => {
 		expect(said("command")).toContain("past every guard");
 		expect(said("force")).toContain(
 			"tree-release: only after it refuses, by whose say the refusal names; it loses uncommitted work.",
@@ -36,5 +68,30 @@ describe("the quest tool's declaration", () => {
 		);
 		expect(said("dryRun")).toContain("doing nothing");
 		expect(said("id")).toContain("trees pruned");
+	});
+
+	it("offers no act that ranks one hypha above another", () => {
+		const offered = RANK_ACTIONS.filter((act) => HYPHA_ACTIONS.includes(act));
+
+		expect(offered).toEqual([]);
+		expect(Object.keys(QUEST_PARAMETERS.properties)).not.toContain("target");
+	});
+
+	it("takes a rank's acts under the name the tool had", () => {
+		const action: object = KEPT_PARAMETERS.properties.action;
+
+		expect(action).toMatchObject({
+			enum: expect.arrayContaining([...RANK_ACTIONS]),
+		});
+		expect(Object.keys(KEPT_PARAMETERS.properties)).toContain("target");
+	});
+
+	it("offers the acts that tie hyphae, and says how a tie is named", () => {
+		const ref: object = QUEST_PARAMETERS.properties.ref;
+
+		expect(HYPHA_ACTIONS).toEqual(expect.arrayContaining(["tie", "untie"]));
+		expect(ref).toMatchObject({
+			description: expect.stringContaining("fuses, nourishes or draws"),
+		});
 	});
 });

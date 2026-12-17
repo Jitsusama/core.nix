@@ -15,7 +15,7 @@ use super::{
 };
 use crate::node::demand::{MOST_NAME_BYTES, names_a_machine};
 use crate::swarm::{BOLD, FAINT, RESET, drawn_width, fit, padded, unmarked};
-use flags::{flagged, listed, refusing, shorts};
+use flags::{flagged, laden, listed, refusing, shorts};
 
 /// The table's columns after the machine's name and how it stands, each
 /// as wide as its header or its widest figure.
@@ -110,8 +110,10 @@ pub fn said(reading: &Reading, realm: &str, width: usize, colour: bool) -> Strin
         })
         .count();
     let mut header = format!("  {:named$}  {:STANDS$}", "", "");
+    // A head is in capitals, as every table's is; the line naming what
+    // was left out is a sentence, and says each as it is named.
     for (column, wide) in COLUMNS.iter().zip(&wides).take(shown) {
-        let _ = write!(header, "  {column:>wide$}");
+        let _ = write!(header, "  {:>wide$}", column.to_ascii_uppercase());
     }
     // With no column fitting, the header would be a blank line.
     if shown > 0 {
@@ -261,7 +263,11 @@ fn sentences(reading: &Reading) -> Vec<(&'static str, String)> {
             ),
         ));
     }
-    if let Some(said) = reading.pack.as_deref().and_then(packs) {
+    if let Some(said) = reading
+        .pack
+        .as_deref()
+        .and_then(|pack| packs(pack, &reading.at))
+    {
         sentences.push(("pack", said));
     }
     sentences
@@ -332,8 +338,10 @@ fn passed_over(loads: &[Load]) -> Option<String> {
 
 /// Whether the machines that cost money and take work pack, as a
 /// person reads it: this minute's verdict with the reason and the
-/// figures the pack holds for it, then what a follower's watch holds
-/// of it, since a verdict is of its minute alone; then, or with no
+/// figures the pack holds for it, the runs held unplaced and those
+/// nodes turned away as of `at`, when it was read
+/// ([`Pack::turned_away`]), then what a follower's watch holds of
+/// it, since a verdict is of its minute alone; then, or with no
 /// verdict, the machines that don't say their figures and what they
 /// lack ([`lacking`]), one fewer said beside them being said of as
 /// many as do say, and no verdict beside them saying where those
@@ -342,7 +350,7 @@ fn passed_over(loads: &[Load]) -> Option<String> {
 /// is weighed. No reason is made up: one more wanted for neither
 /// reason the pack shows is said plainly, and figures it doesn't
 /// hold aren't said as none.
-fn packs(pack: &Pack) -> Option<String> {
+fn packs(pack: &Pack, at: &str) -> Option<String> {
     if pack.machines == 0 {
         let refusing = refusers(pack)?;
         return Some(format!(
@@ -431,6 +439,8 @@ fn packs(pack: &Pack) -> Option<String> {
         }
     };
     said.push_str(&unplaced_of(pack));
+    said.push_str(&pack.turned_away(pack.roomy, at));
+    said.push_str(&laden(pack));
     if let Some(held) = &pack.held {
         said.push_str(&watched(held));
     }

@@ -1,8 +1,8 @@
 # A Carry's Ground: The Cases of Doors and Starts
 
-`doors.rs` holds the cases of the doors a carry gains on the ground
-it lands on, of the machines an agent is offered and may start on,
-of a Mac's fence, of a fence that holds no agent, of an arrival
-that turns strict and of how a refusal quotes a machine's word, a
-module of `../tests.rs` that shares its helpers and makes three of
-its own.
+The cases of a carry's ground that `../tests.rs` keeps apart, each
+a module of it that shares its helpers.
+
+Each file is named for what its cases share and says what it holds
+in its own opening comment. This note lists no file and no case,
+so a new one adds no line here.

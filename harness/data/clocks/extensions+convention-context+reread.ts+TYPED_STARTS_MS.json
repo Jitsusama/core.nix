@@ -1,0 +1,7 @@
+{
+	"name": "TYPED_STARTS_MS",
+	"where": "extensions/convention-context/reread.ts",
+	"number": 10,
+	"unit": "s",
+	"why": "How long after a line the person typed a run's start is taken as that line's, so the run's long reply is read again before they see it. A typed line and the run it starts are milliseconds apart unless another extension holds the line for an answer; ten seconds allows for that on a loaded machine. It bounds the other way too: a typed line that starts no run, as a command's, must not mark a run a peer or a finished job wakes later as the person's. Past it the run is left as it was, which costs only that one reply's second reading."
+}

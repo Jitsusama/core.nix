@@ -44,7 +44,10 @@ left Landed naming the change before.
   window whose session is doing nothing. The changes the quest's
   sessions proposed on other machines are among them, where those
   machines wrote them beside the quest's record
-  (`lib/mesh/looks/changes-shared.ts`). A change closed unmerged is
+  (`lib/mesh/looks/changes-shared.ts`). A change a carry brought
+  with its session stands as those machines said until its host
+  answers here (`lib/mesh/looks/as-left.ts`), so a session arrives
+  to the count it left. A change closed unmerged is
   in neither figure, and one merged beneath another change counts
   as proposed until the change it went into, among the quest's own,
   reaches trunk. What the count doesn't know it says: "last seen
@@ -93,7 +96,9 @@ left Landed naming the change before.
     ledger, over pi's bus (`lib/internal/session/quest-spent.ts`),
     once a count has moved, and waited on for at most four tenths of
     those two seconds. It is the ledger as its last pass left it, so
-    it trails the newest turns. Where no ledger answers in time the
+    it trails the newest turns. Where no ledger answers in time, or
+    the ledger holds no turn of the quest here in those seven days,
+    as before the pass that reads the log a carry brought, the
     sentence is left out and the line keeps no amount: no spend is
     never said for spend not known. What was spent is no count the
     saying is compared by, since it moves with every turn.
@@ -118,13 +123,25 @@ left Landed naming the change before.
   landings its quest's record holds in that day, the cells with a
   question put to it and unanswered, its plan's unchecked items and
   the live quests under its own, the cells it started in that day,
-  and then the start rule whole and the tool that starts a cell.
-  - Three signs, each a named number with its reason: three or more
+  the questions and findings put to it by address in the last hour
+  with the cells that put them, and then the start rule whole and
+  the tool that starts a cell.
+  - Four signs, each a named number with its reason: three or more
     compactions in a day and more of them than landings; three or
     more cells with a question put to it unanswered in two hours;
-    more than seven live quests under its own. Nothing is told while
-    none holds, and landings or live quests that could not be read
-    are said as not known and hold no sign. The second and third are
+    more than seven live quests under its own; fifteen or more
+    questions and findings put to it by address in an hour by five
+    cells or more. The last is not the second counted over an hour:
+    a desk answers each ask as it comes, none waits behind it, and
+    it is a funnel all the same, which spends its turns on answers.
+    On 16 December eleven cells of one cloud machine were put that
+    many in an hour; what many cells ask of one is that cell's own
+    work to split.
+    Nothing is told while none holds, and landings, live quests or
+    asks that could not be read are said as not known and hold no
+    sign. A count is said to six figures at the most, which no day
+    reaches, so every sentence fits the block's fixed length; the
+    record keeps each whole. The second, third and fourth are
     other cells' to move, by putting a question or filing a quest
     under this one; cells are counted and not questions so that no
     one cell brings the block about alone. A cell is the address a
@@ -229,8 +246,14 @@ left Landed naming the change before.
     before that. Each wake is a line (`kind: "wake"`, `why:
     "its-time"`). A session lets its will go as it starts, so it is
     woken once and never after something else woke it. A seat in a
-    room names no file to be woken by, so its will waits for its
-    node to read.
+    room names no file to be woken by, and only its node wakes it:
+    so its will is kept as it is asked whether it may park, before
+    its node is asked to mark the hold, and that ask names the time
+    (`wakes_at` of `ParkOwn`, `lib/mesh/own-hold.ts`). Its node
+    wakes it once at that time, under bounds of its own. The holder
+    says nothing of why it starts a program, so a start there at or
+    after the will's time is read as that wake; one something else
+    made by then reads so too, and what it brought is flow.
   - The stretch is a day, or the whole hours its quest's README
     states as `fallow-after` (1 to 720), and none for a mission that
     stands by design, for a quest that can't be read, or for a

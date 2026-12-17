@@ -73,6 +73,7 @@ import {
 } from "./sweep-call.ts";
 import { holdsAsked } from "./sweep-holds.ts";
 import { commonest, held, writeKept } from "./sweep-kept.ts";
+import { saySweepPain } from "./sweep-pain.ts";
 import { logSetAsideTaken, setAsideCounted } from "./sweep-set-aside.ts";
 import { tellOrKeep, tellWaiting } from "./sweep-untold.ts";
 import { tendLeftFolders } from "./tree-taken.ts";
@@ -602,6 +603,8 @@ export async function sweepAndLog(asks: SweepAsks): Promise<SweepEnd> {
 	}
 	// Last, in a line of its own, so a long take holds nothing above.
 	if (swept !== undefined && whole) await logSetAsideTaken(asks, logSweep);
+	// Said into the machine's count where the run was a pain (sweep-pain.ts).
+	await saySweepPain(end, swept);
 	return end;
 }
 
@@ -669,6 +672,16 @@ function said(outcome: SweepOutcome): Record<string, unknown> {
 		// keptFor counts a refused git as one reason too, so which kinds of
 		// refusal kept trees, and one tree of each, are said here.
 		...keptForGit(outcome.gitWouldntRun),
+		// Moved whole and removed by nothing here, so they are said apart
+		// from `taken`, which a reader counts as room given back.
+		...(outcome.goneAside === undefined
+			? {}
+			: { goneAside: outcome.goneAside }),
+		// The same of those pi won't run git in, each kind under its own
+		// name, so the two are counted apart.
+		...(outcome.gitWouldntRunAside === undefined
+			? {}
+			: { gitWouldntRunAside: outcome.gitWouldntRunAside }),
 		dropped: outcome.dropped,
 		// Each named with its commit, so a wrong one can be put back; a
 		// sweep takes at most 500 a checkout, so a first one's line is long

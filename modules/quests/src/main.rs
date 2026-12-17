@@ -405,6 +405,15 @@ fn waited(at: i64, now: i64) -> Duration {
     Duration::from_millis(wait.saturating_add(1)).min(DUE_EVERY)
 }
 
+/// Whether a date What Moved shows is owed as the loop wakes at `now`:
+/// the wait for `due` ran out, or something was said once `due` had
+/// passed, however much is said after it. Something said in the date's own
+/// millisecond owes nothing, since a record made then still shows it and
+/// the wait for it goes on.
+fn date_owed(waited_out: bool, due: Option<i64>, now: i64) -> bool {
+    waited_out || due.is_some_and(|at| at < now)
+}
+
 /// Follows the node's quests and serves their rows for as long as it
 /// runs.
 fn serve_quests(args: &Args) -> Result<(), Failure> {
@@ -458,10 +467,8 @@ fn serve_quests(args: &Args) -> Result<(), Failure> {
         .is_none();
     let mut due = None;
     while let Ok(first) = next_heard(&heard, due) {
-        // A date What Moved shows came due, or may have while asleep. One
-        // that passed while something was being said is owed all the
-        // same, however much is said after it.
-        if first.is_none() || due.is_some_and(|at| at <= now_ms()) {
+        // A date What Moved shows came due, or may have while asleep.
+        if date_owed(first.is_none(), due, now_ms()) {
             making.owes_what_moved();
         }
         // Everything said meanwhile is taken before anything is made, so
@@ -517,6 +524,23 @@ mod tests {
             DUE_EVERY,
             "ten hours waits a while"
         );
+    }
+
+    #[test]
+    fn a_date_passed_is_owed_at_every_word_and_one_ahead_only_as_its_wait_runs_out() {
+        let at = 1_000_000;
+        assert!(date_owed(true, Some(at), at - 5), "the wait ran out");
+        assert!(date_owed(true, None, at), "as it does with no date");
+        assert!(
+            date_owed(false, Some(at), at + 1),
+            "a word heard once the date has passed"
+        );
+        assert!(
+            !date_owed(false, Some(at), at),
+            "a word in the date's own millisecond, when a record still shows it"
+        );
+        assert!(!date_owed(false, Some(at), at - 5), "a word before it");
+        assert!(!date_owed(false, None, at), "a word with no date shown");
     }
 
     #[test]

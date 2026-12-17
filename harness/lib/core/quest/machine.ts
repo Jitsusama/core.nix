@@ -93,7 +93,7 @@ export function transition(
 			return retire(state, input);
 		default:
 			return refuse(
-				"Unknown action. Use think, draft, build, conclude or retire.",
+				"Unknown action. Use forage, colonise, fruit, sporulate or abort.",
 			);
 	}
 }
@@ -109,7 +109,7 @@ function think(state: DocumentLoop, input: TransitionInput): TransitionResult {
 	}
 	if (state.stage === "concluded" || state.stage === "retired") {
 		return refuse(
-			"This document is terminal; thinking would silently reopen it. Draft a fresh document, or reopen the quest if the whole thing is resuming.",
+			"This document is terminal; foraging would silently reopen it. Colonise a fresh document, or regrow the hypha if the whole thing is resuming.",
 		);
 	}
 	return advance("think");
@@ -135,17 +135,17 @@ function build(state: DocumentLoop): TransitionResult {
 
 function conclude(state: DocumentLoop): TransitionResult {
 	if (!isActive(state.stage)) {
-		return refuse("No active document to conclude.");
+		return refuse("No active document to sporulate.");
 	}
 	return advance("concluded");
 }
 
 function retire(state: DocumentLoop, input: TransitionInput): TransitionResult {
 	if (!isActive(state.stage)) {
-		return refuse("No active document to retire.");
+		return refuse("No active document to abort.");
 	}
 	if (!input.reason?.trim()) {
-		return refuse("Give a reason for retiring the document.");
+		return refuse("Give a reason for aborting the document.");
 	}
 	return advance("retired");
 }

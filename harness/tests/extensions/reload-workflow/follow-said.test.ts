@@ -155,7 +155,8 @@ async function started({
 			root: current ? now : was,
 			install: swapped ? join(install, "elsewhere", "versions", "cccc") : now,
 		}),
-		{ env, quietMs: QUIET_MS, spreadMs: 0, extensions, startedAt },
+		// No rest: these cases are about what is said alone.
+		{ env, quietMs: QUIET_MS, spreadMs: 0, restMs: 0, extensions, startedAt },
 	);
 	return { follower, said, times, loads };
 }

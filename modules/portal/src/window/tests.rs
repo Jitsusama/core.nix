@@ -228,7 +228,7 @@ fn opens_on(script: &str, came: Came) -> Opens {
         shut: Vec::new(),
         tells: true,
         // The mirror, which needs him from the start, says no time.
-        waits: Some(Waits::new()),
+        waits: Some((Waits::new(), Vec::new())),
         last: Last::default(),
         shows: Shows::default(),
         seen: Seen::default(),
@@ -578,7 +578,7 @@ impl Opened {
             .iter()
             .map(|(address, since)| ((*address).to_owned(), (*since).to_owned()))
             .collect();
-        let answered = Answered::Waited(asked, Some(since));
+        let answered = Answered::Waited(asked, Some(since), Vec::new());
         self.window.hear(Told::Reach(answered)).expect("it hears");
     }
 }

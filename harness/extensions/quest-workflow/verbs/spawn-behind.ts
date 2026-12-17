@@ -47,10 +47,10 @@ export const startSaying =
 	(session: ExtensionContext, ask: StartOnNode = askTheNode): StartOnNode =>
 	async (start) => {
 		if (strict(start)) return ask(start);
-		const behind = handsOn(
-			await personBehind(session, { branch: logOf(session) }),
-		);
-		return ask(behind ? { ...start, behind: true } : start);
+		const { behind } = await personBehind(session, {
+			branch: logOf(session),
+		});
+		return ask(handsOn(behind) ? { ...start, behind: true } : start);
 	};
 
 /**

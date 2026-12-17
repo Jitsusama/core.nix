@@ -88,7 +88,7 @@ async function clockHeldAt<T>(at: number, run: () => Promise<T>): Promise<T> {
 }
 
 describe("sending", () => {
-	it("signs with the quest the session has loaded, and the mesh stamps it", async () => {
+	it("signs with the hypha the session has loaded, and the mesh stamps it", async () => {
 		peer("session-p", ["P9R1KI"], []);
 		const { tools } = await startSession();
 
@@ -128,7 +128,7 @@ describe("sending", () => {
 		expect(answer).not.toContain("the long text the sender already holds");
 	});
 
-	it("signs as its session while another live peer has its quest, and both are told", async () => {
+	it("signs as its session while another live peer has its hypha, and both are told", async () => {
 		// Two sessions on one quest both signed with its address, so each
 		// took the other's messages for its own and heard none of them.
 		peer("session-x", ["7M6JKG"], []);
@@ -144,7 +144,7 @@ describe("sending", () => {
 			.map((id) => transport.read(id))
 			.find((one) => one?.to.includes("@7M6JKG"));
 		expect(told).toMatchObject({ from: "24B025FE", intent: "fyi" });
-		expect(told?.text).toContain("has quest 7M6JKG loaded too");
+		expect(told?.text).toContain("extends hypha 7M6JKG too");
 		expect(sent.map(({ message }) => message.content)).toContainEqual(
 			expect.stringMatching(/^Another live session, 7M6JKG/),
 		);
@@ -157,7 +157,7 @@ describe("sending", () => {
 		);
 	});
 
-	it("does not tell the peer holding its quest again after a reload", async () => {
+	it("does not tell the peer holding its hypha again after a reload", async () => {
 		peer("session-x", ["7M6JKG"], []);
 		const said = {
 			type: "custom_message",
@@ -173,7 +173,7 @@ describe("sending", () => {
 		);
 	});
 
-	it("gives its quest's address back to a peer heard later that has held it longer", async () => {
+	it("gives its hypha's address back to a peer heard later that has held it longer", async () => {
 		// On 25 November a session resumed before the holder on another
 		// machine was heard, took the quest's address, and kept it once
 		// the holder was heard, for having the lower session id.
@@ -211,7 +211,7 @@ describe("sending", () => {
 	const heldFrom = "2026-11-21T20:47:00.000Z";
 	const takenAt = "2026-11-25T13:53:49.000Z";
 
-	it("keeps its quest's address through its own restart, over a peer that took it since", async () => {
+	it("keeps its hypha's address through its own restart, over a peer that took it since", async () => {
 		holding(session, heldFrom);
 		holding(taker, takenAt);
 		peer("session-p", ["P9R1KI"], []);
@@ -227,7 +227,7 @@ describe("sending", () => {
 		).toBe(heldFrom);
 	});
 
-	it("keeps its quest's address through a restart in place, which says it ended a moment before", async () => {
+	it("keeps its hypha's address through a restart in place, which says it ended a moment before", async () => {
 		// A restart in place and a rollover end the old process as a quit does.
 		holding(session, heldFrom, new Date(Date.now() - 30_000).toISOString());
 		holding(taker, takenAt);
@@ -239,7 +239,7 @@ describe("sending", () => {
 		);
 	});
 
-	it("starts afresh, leaving its quest's address, when it ended an hour before", async () => {
+	it("starts afresh, leaving its hypha's address, when it ended an hour before", async () => {
 		holding(session, heldFrom, new Date(Date.now() - 3_600_000).toISOString());
 		holding(taker, takenAt);
 		peer("session-p", ["P9R1KI"], []);
@@ -250,7 +250,7 @@ describe("sending", () => {
 		);
 	});
 
-	it("starts afresh, leaving its quest's address, when killed an hour after it last said anything", async () => {
+	it("starts afresh, leaving its hypha's address, when killed an hour after it last said anything", async () => {
 		const hourAgo = new Date(Date.now() - 3_600_000).toISOString();
 		holding(session, heldFrom, undefined, hourAgo);
 		holding(taker, takenAt);
@@ -262,7 +262,7 @@ describe("sending", () => {
 		);
 	});
 
-	it("keeps its quest's address from a peer that held it and ended", async () => {
+	it("keeps its hypha's address from a peer that held it and ended", async () => {
 		peer("session-x", ["7M6JKG"], [], true);
 		peer("session-p", ["P9R1KI"], []);
 		const { tools } = await startSession();
@@ -274,7 +274,7 @@ describe("sending", () => {
 		expect(transport.ids()).toHaveLength(1);
 	});
 
-	it("takes its quest's address back once the peer holding it ends", async () => {
+	it("takes its hypha's address back once the peer holding it ends", async () => {
 		peer("session-x", ["7M6JKG"], []);
 		peer("session-p", ["P9R1KI"], []);
 		const { tools } = await startSession(
@@ -590,7 +590,7 @@ describe("sending", () => {
 
 	// A quest above whose session is gone for good is better said as
 	// nobody than waited on, so only its words speak for it.
-	it("still refuses the quest above its own where that has no presence and hasn't spoken", async () => {
+	it("still refuses the hypha above its own where that has no presence and hasn't spoken", async () => {
 		onQuest();
 		const { tools } = await startSession();
 
@@ -811,7 +811,7 @@ describe("sending", () => {
 		).not.toContain("No peer goes by");
 	});
 
-	it("reaches a peer that once held this peer's quest", async () => {
+	it("reaches a peer that once held this peer's hypha", async () => {
 		// Its presence still lists the address this peer signs with.
 		peer("session-s", ["5GV2AH", "7M6JKG"], []);
 		const { tools } = await startSession();
@@ -1258,16 +1258,33 @@ describe("sending", () => {
 		);
 	});
 
-	it("refuses a send to an orchestrator nobody is, and drops the word beside other groups", async () => {
+	// Until 16 December the word reached the session a mark on a quest
+	// above named, or with no mark the live cell above this one talked
+	// with most, so a session took its questions to a cell above it
+	// without knowing which. No session answers to one above it now, so
+	// the word names nobody, marked above or not, and no node is asked:
+	// alone it is refused, and beside other groups it is left out.
+	it.each([
+		["a mark on the quest above", "orchestrator: true\n"],
+		["no mark above", ""],
+	])("sends `orchestrator` to nobody under %s", async (_under, mark) => {
 		onQuest();
+		writeFileSync(
+			join(fixture.paths.quests, "QEST-20261021-5GV2AH", "README.md"),
+			`---\nid: QEST-20261021-5GV2AH\nkind: quest\nparent: null\nstatus: active\npriority: active\nrank: 1\nstarted: 2026-10-21\nupdated: 2026-10-21\n${mark}---\n# QEST-20261021-5GV2AH\n`,
+		);
 		peer("session-q", ["5GV2AH"], ["#quest/5gv2ah/7m6jkg", "#harness"]);
 		const { tools } = await startSession(noNode());
 		const transport = folderTransport(join(fixture.paths.mesh, "messages"));
 
 		const refused = await send(tools, "orchestrator", "question", "May I?");
 		expect(refused).toContain(
-			"Not sent: no orchestrator is above this peer's quest",
+			"Not sent: `orchestrator` names nobody, since no session answers to one above it.",
 		);
+		for (const road of ["by address", "`need`", "`person`"]) {
+			expect(refused, road).toContain(road);
+		}
+		expect(refused).not.toMatch(/hub from use|5GV2AH/);
 		expect(transport.ids()).toEqual([]);
 
 		const narrowed = await send(
@@ -1279,10 +1296,12 @@ describe("sending", () => {
 		expect(transport.read(transport.ids().at(-1) ?? "")?.to).toEqual([
 			"#harness",
 		]);
-		expect(narrowed).toContain("`orchestrator` reached nobody");
+		expect(narrowed).toContain(
+			"`orchestrator` names nobody, since no session answers to one above it, so it was left out",
+		);
 	});
 
-	it("sends `person` to the person's steward, counting his acts as an orchestrator would", async () => {
+	it("sends `person` to the person's steward, counting his acts first", async () => {
 		onQuest();
 		writeFileSync(
 			join(fixture.paths.quests, "QEST-20261021-5GV2AH", "README.md"),
@@ -1310,12 +1329,32 @@ describe("sending", () => {
 		);
 	});
 
-	it("reads `person` as `orchestrator` where no steward is set", async () => {
+	// Until 16 December the word then read as `orchestrator`, so what
+	// needed the person went to whichever cell sat above the sender.
+	it("sends `person` to nobody where no steward is set, marked above or not", async () => {
 		onQuest();
+		writeFileSync(
+			join(fixture.paths.quests, "QEST-20261021-5GV2AH", "README.md"),
+			"---\nid: QEST-20261021-5GV2AH\nkind: quest\nparent: null\nstatus: active\npriority: active\nrank: 1\nstarted: 2026-10-21\nupdated: 2026-10-21\norchestrator: true\n---\n# QEST-20261021-5GV2AH\n",
+		);
+		peer("session-o", ["5GV2AH"], []);
 		const { tools } = await startSession(noNode());
+		const transport = folderTransport(join(fixture.paths.mesh, "messages"));
 
-		expect(await send(tools, "person", "question", "May I?")).toContain(
-			"Not sent: no orchestrator is above this peer's quest",
+		const refused = await send(tools, "person", "question", "May I?");
+
+		expect(refused).toContain(
+			"Not sent: no steward is live for the person here, so `person` reaches nobody. Tell the person in your reply.",
+		);
+		expect(refused).not.toMatch(/orchestrat|5GV2AH/);
+		expect(transport.ids()).toEqual([]);
+
+		const narrowed = await send(tools, "person, #harness", "fyi", "Landed.");
+		expect(transport.read(transport.ids().at(-1) ?? "")?.to).toEqual([
+			"#harness",
+		]);
+		expect(narrowed).toContain(
+			"No steward is live for the person here, so `person` reached nobody and was left out: tell the person in your reply",
 		);
 	});
 
@@ -1403,17 +1442,17 @@ describe("sending", () => {
 			expect(sections["mesh-advisory"]).toContain("passed on by 5GV2AH");
 		});
 		expect(sections["mesh-advisory"]).toContain(
-			"with show_person and its choices, which reaches their launcher as a row of your own",
+			"with show_person (load it with tool_search) and its choices, which reaches their launcher as a row of your own",
 		);
 		expect(sections["mesh-advisory"]).not.toContain(
 			"as a question (mesh_send to: person)",
 		);
 	});
 
-	// A steward whose window closed carries nothing, so `person` falls
-	// back as if none were set, rather than reaching nobody; nor does one
-	// that only lists the steward's address among older ones, not signing.
-	it("reads `person` as `orchestrator` while no live session signs with the steward's address", async () => {
+	// A steward whose window closed carries nothing, so `person` is read
+	// as if none were set; nor does one that only lists the steward's
+	// address among older ones, not signing, carry anything.
+	it("sends `person` to nobody while no live session signs with the steward's address", async () => {
 		onQuest();
 		writeFileSync(
 			join(fixture.paths.quests, "QEST-20261021-5GV2AH", "README.md"),
@@ -1425,12 +1464,12 @@ describe("sending", () => {
 		const { tools } = await startSession(noNode());
 
 		expect(await send(tools, "person", "question", "May I?")).toContain(
-			"Not sent: no orchestrator is above this peer's quest",
+			"Not sent: no steward is live for the person here, so `person` reaches nobody.",
 		);
 	});
 
 	// The steward's own session tells the person in its reply, so the
-	// word reaches nobody from it, never its orchestrator.
+	// word reaches nobody from it, whatever is marked above it.
 	it("sends nothing to `person` from the steward's own session", async () => {
 		onQuest();
 		writeFileSync(
@@ -1453,7 +1492,7 @@ describe("sending", () => {
 			"refused, then only the group",
 		).toEqual([
 			expect.stringContaining(
-				"Not sent: your quest is the person's steward, so `person` names nobody past you.",
+				"Not sent: your hypha is the person's steward, so `person` names nobody past you.",
 			),
 			expect.stringContaining("`person` was left out"),
 			[["#harness"]],
@@ -1496,19 +1535,21 @@ describe("sending", () => {
 	});
 
 	// CADENCE's miss of 15 November [9a1c301e]: a sitting asked of the
-	// person spread one paste over four approvals, uncounted.
-	it("refuses a question asking the orchestrator for the person's hands until it counts his acts", async () => {
+	// person spread one paste over four approvals, uncounted. The count
+	// is asked on the road that takes a question to him, his steward, by
+	// the word or by its address.
+	it("refuses a question asking the steward for the person's hands until it counts his acts", async () => {
 		onQuest();
 		writeFileSync(
 			join(fixture.paths.quests, "QEST-20261021-5GV2AH", "README.md"),
-			"---\nid: QEST-20261021-5GV2AH\nkind: quest\nparent: null\nstatus: active\npriority: active\nrank: 1\nstarted: 2026-10-21\nupdated: 2026-10-21\norchestrator: true\n---\n# QEST-20261021-5GV2AH\n",
+			"---\nid: QEST-20261021-5GV2AH\nkind: quest\nparent: null\nstatus: active\npriority: active\nrank: 1\nstarted: 2026-10-21\nupdated: 2026-10-21\nsteward: true\n---\n# QEST-20261021-5GV2AH\n",
 		);
-		peer("session-o", ["5GV2AH"], []);
+		peer("session-s", ["5GV2AH"], []);
 		const { tools } = await startSession();
 		const transport = folderTransport(join(fixture.paths.mesh, "messages"));
 		const asking = "May Joel touch the key at 02:00?";
 
-		for (const to of ["orchestrator", "5GV2AH"]) {
+		for (const to of ["person", "5GV2AH"]) {
 			expect(await send(tools, to, "question", asking), to).toContain(
 				'Not sent: this asks for the person\'s hands ("May Joel touch the key at 02:00?") without a line saying "his acts: N; the fewest: M"',
 			);
@@ -1517,23 +1558,47 @@ describe("sending", () => {
 
 		await send(
 			tools,
-			"orchestrator",
+			"person",
 			"question",
 			`${asking} His acts: 1; the fewest: 1.`,
 		);
-		await send(tools, "orchestrator", "fyi", asking);
+		await send(tools, "person", "fyi", asking);
 		expect(transport.ids()).toHaveLength(2);
 	});
 
-	// WCJQSG's miss of 16 November at 19:24: Joel was asked for an act
-	// he had already done at 19:18, since nothing read the record first.
-	it("refuses a question asking the orchestrator for an act its record says is done", async () => {
+	// A mark on a quest made its session the one that took a question to
+	// the person, so a question to it counted his acts. It takes none to
+	// him now: a question to it is a question to a peer.
+	it("counts no acts of the person's on a question to a marked quest's session", async () => {
 		onQuest();
 		writeFileSync(
 			join(fixture.paths.quests, "QEST-20261021-5GV2AH", "README.md"),
 			"---\nid: QEST-20261021-5GV2AH\nkind: quest\nparent: null\nstatus: active\npriority: active\nrank: 1\nstarted: 2026-10-21\nupdated: 2026-10-21\norchestrator: true\n---\n# QEST-20261021-5GV2AH\n",
 		);
 		peer("session-o", ["5GV2AH"], []);
+		const { tools } = await startSession(noNode());
+		const transport = folderTransport(join(fixture.paths.mesh, "messages"));
+
+		const sent = await send(
+			tools,
+			"5GV2AH",
+			"question",
+			"May Joel touch the key at 02:00?",
+		);
+
+		expect(sent).toMatch(/^Sent as /);
+		expect(transport.ids()).toHaveLength(1);
+	});
+
+	// WCJQSG's miss of 16 November at 19:24: Joel was asked for an act
+	// he had already done at 19:18, since nothing read the record first.
+	it("refuses a question asking the steward for an act its record says is done", async () => {
+		onQuest();
+		writeFileSync(
+			join(fixture.paths.quests, "QEST-20261021-5GV2AH", "README.md"),
+			"---\nid: QEST-20261021-5GV2AH\nkind: quest\nparent: null\nstatus: active\npriority: active\nrank: 1\nstarted: 2026-10-21\nupdated: 2026-10-21\nsteward: true\n---\n# QEST-20261021-5GV2AH\n",
+		);
+		peer("session-s", ["5GV2AH"], []);
 		const merged = new Date(Date.now() - 60_000).toISOString();
 		const asked: string[][] = [];
 		fixture.exec = async (command, args) => {
@@ -1558,14 +1623,14 @@ describe("sending", () => {
 		const asking = (number: number) =>
 			`Can you ask Joel to merge https://github.com/acme/widgets/pull/${number}? His acts: 1; the fewest: 1.`;
 
-		expect(await send(tools, "orchestrator", "question", asking(7))).toContain(
+		expect(await send(tools, "person", "question", asking(7))).toContain(
 			"Not sent: already done at",
 		);
 		expect(transport.ids()).toEqual([]);
 		expect(asked[0]?.slice(0, 3)).toEqual(["gh", "api", "graphql"]);
 
-		await send(tools, "orchestrator", "question", asking(8));
-		await send(tools, "orchestrator", "fyi", asking(7));
+		await send(tools, "person", "question", asking(8));
+		await send(tools, "person", "fyi", asking(7));
 		expect(transport.ids()).toHaveLength(2);
 	});
 

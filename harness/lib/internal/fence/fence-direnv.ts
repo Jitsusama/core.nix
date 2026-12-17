@@ -197,7 +197,7 @@ function writeWhole(path: string, text: string): void {
 
 /** The line a refused `.envrc` gains. */
 export const DIRENV_ROUTE =
-	"pi: direnv's allow list is read-only in the agent fence, so nothing approved inside runs in the person's own shell. An .envrc in a work tree (`work tree` cuts one) or a quest's scratch folder runs without approval: `direnv exec <tree> <command>`. For one elsewhere, run the checkout's from inside it: `direnv exec ~/src/<repo> <command>`.";
+	"pi: direnv's allow list is read-only in the agent fence, so nothing approved inside runs in the person's own shell. An .envrc in a work tree (`work tree` cuts one) or a hypha's scratch folder runs without approval: `direnv exec <tree> <command>`. For one elsewhere, run the checkout's from inside it: `direnv exec ~/src/<repo> <command>`.";
 
 /** direnv's words for an `.envrc` it won't run, or a list it couldn't write. */
 const REFUSED =

@@ -27,6 +27,10 @@
  * an unread answer would go as soon as it came.
  */
 
+import {
+	documentKindOf,
+	opensAsHyphaId,
+} from "../../lib/internal/quest/creation/id.ts";
 import type { Steer } from "../../lib/mesh/steer.ts";
 import {
 	overTalks,
@@ -392,15 +396,6 @@ function textAs(message: unknown, role: string): string {
 		.join("");
 }
 
-const KINDS: Record<string, string> = {
-	QEST: "quest",
-	PLAN: "plan",
-	HYPH: "quest",
-	RSCH: "research",
-	BRIF: "brief",
-	RPRT: "report",
-};
-
 /** What the session's screen says of a talk whose lines can't be written. */
 export function talkUnwritten(id: string, inbox: string, why: string): string {
 	return `Talk: ${id} was heard, but a line of it couldn't be written back to ${inbox} (${why}), so whoever sent it may not read how it went.`;
@@ -408,7 +403,7 @@ export function talkUnwritten(id: string, inbox: string, why: string): string {
 
 /** What ending a quest or document reads as in a talk: "plan concluded". */
 export function ended(id: string, how: string): string {
-	const kind = KINDS[id.split("-")[0] ?? ""];
+	const kind = opensAsHyphaId(id) ? "quest" : documentKindOf(id);
 	return kind ? `${kind} ${how}` : how;
 }
 

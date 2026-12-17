@@ -47,6 +47,7 @@ pub(super) fn session(id: &str, machine: &str, state: State, presence: Value) ->
         held_before: Vec::new(),
         joined: None,
         unjoined_since: None,
+        uses: None,
         attach: None,
         host: None,
         conversation: None,
@@ -303,7 +304,7 @@ fn a_session_running_on_two_quests_works_each() {
             (&[], &[])
         ),
         [],
-        "whichever of its quests it works, HARBOR's work goes on"
+        "whichever of its hyphae it works, HARBOR's work goes on"
     );
 }
 

@@ -20,7 +20,7 @@
 
 use serde_json::{Value, json};
 
-use crate::act::{ACTS, Act, TALK, TALK_MOST};
+use crate::act::{ACTS, ANSWER, Act, Answers, NAMED_MOST, RAISED_MOST, TALK, TALK_MOST};
 use crate::config::{Feed, Kind};
 
 /// What one line from a page comes to.
@@ -146,8 +146,9 @@ pub fn act_said(line: &str) -> Option<(String, String)> {
 
 /// The act `said` asks, where the page may ask it of `feed`, or why not:
 /// the first of who asks, what the feed takes, whom it is for and what a
-/// talk says that doesn't hold. Only the act's name, its address and a
-/// talk's words are read, so nothing else `said` holds is passed on.
+/// talk says or an answer gives that doesn't hold. Only the act's name,
+/// its address, a talk's words and what an answer answers and gives are
+/// read, so nothing else `said` holds is passed on.
 fn act(feed: &Feed, barred: Option<&str>, said: &Value) -> Result<Act, String> {
     if let Some(why) = barred {
         return Err(why.to_owned());
@@ -175,6 +176,15 @@ fn act(feed: &Feed, barred: Option<&str>, said: &Value) -> Result<Act, String> {
     if address.len() > ADDRESS_MOST || !address.bytes().all(|byte| byte.is_ascii_alphanumeric()) {
         return Err(misshaped(name));
     }
+    if name == ANSWER {
+        let (answers, gives) = answer(said)?;
+        return Ok(Act {
+            name,
+            address: address.to_ascii_uppercase(),
+            text: Some(gives),
+            answers: Some(answers),
+        });
+    }
     let text = said.get("text").and_then(Value::as_str);
     let text = match text.filter(|_| name == TALK) {
         Some(text) if text.trim().is_empty() => None,
@@ -193,7 +203,54 @@ fn act(feed: &Feed, barred: Option<&str>, said: &Value) -> Result<Act, String> {
         name,
         address: address.to_ascii_uppercase(),
         text: text.map(str::to_owned),
+        answers: None,
     })
+}
+
+/// Why an answer names no raising by what it says as `raised`.
+const NO_COUNT: &str = "an answer's `raised` is the count its ask was shown by";
+
+/// Why a page's answer in the person's own words is taken from none.
+const OWN_WORDS: &str = "an answer from a page picks a choice, as `value`: one in his own \
+                         words is taken from no page yet, so answer it in the launcher";
+
+/// What the answer `said` asks answers and the value of the choice it
+/// picks, or why it is none: it names its want as `want`, the raising
+/// the page was shown as `raised` where it was shown one, and the
+/// choice as `value`, each held to what the node keeps of it. His own
+/// words, `other`, are taken from no page: they are a line of his, and
+/// no steer says yet that one came by a page.
+fn answer(said: &Value) -> Result<(Answers, String), String> {
+    let words = |field: &str| {
+        let said = said.get(field).and_then(Value::as_str);
+        said.filter(|it| !it.trim().is_empty())
+    };
+    if said.get("other").is_some_and(|other| !other.is_null()) {
+        return Err(OWN_WORDS.to_owned());
+    }
+    let Some(want) = words("want") else {
+        return Err("an answer names the want it answers, as `want`".to_owned());
+    };
+    let raised = match said.get("raised") {
+        None | Some(Value::Null) => None,
+        Some(raised) => {
+            let count = raised.as_u64().filter(|it| (1..=RAISED_MOST).contains(it));
+            Some(count.ok_or(NO_COUNT)?)
+        }
+    };
+    let Some(picks) = words("value") else {
+        return Err("an answer picks a choice the session offered, as `value`".to_owned());
+    };
+    if [want, picks]
+        .iter()
+        .any(|it| it.chars().count() > NAMED_MOST)
+    {
+        return Err(format!(
+            "an answer's want and its choice say {NAMED_MOST} characters at most"
+        ));
+    }
+    let want = want.to_owned();
+    Ok((Answers { want, raised }, picks.to_owned()))
 }
 
 /// Why `name` isn't asked for an address that has no address's shape.
@@ -287,6 +344,7 @@ mod tests {
             ]),
             silent: None,
             acts: Vec::new(),
+            answers: None,
         }
     }
 
@@ -447,7 +505,8 @@ mod tests {
                 Ok(Act {
                     name,
                     address: "SKIFF7".to_owned(),
-                    text: None
+                    text: None,
+                    answers: None
                 }),
                 "{name} for an address in small letters goes in its capitals"
             );
@@ -459,8 +518,77 @@ mod tests {
             Ok(Act {
                 name: "talk",
                 address: "SKIFF7".to_owned(),
-                text: Some("what now?".to_owned())
+                text: Some("what now?".to_owned()),
+                answers: None
             })
+        );
+    }
+
+    #[test]
+    fn an_answer_is_passed_with_its_want_and_the_choice_it_picks() {
+        let want = "question@2026-12-14T07:02:03.456Z";
+        let ask = |fields: Value| {
+            let mut asked = json!({"id": 1, "ask": "act", "act": "answer", "address": "skiff7"});
+            for (name, value) in fields.as_object().into_iter().flatten() {
+                asked[name.as_str()] = value.clone();
+            }
+            acted(&taking(&ACTS), &asked)
+        };
+        let passed = |raised| {
+            let want = want.to_owned();
+            Ok(Act {
+                name: "answer",
+                address: "SKIFF7".to_owned(),
+                text: Some("yes".to_owned()),
+                answers: Some(Answers { want, raised }),
+            })
+        };
+        assert_eq!(
+            ask(json!({"want": want, "raised": 3, "value": "yes", "text": "and more"})),
+            passed(Some(3)),
+            "a pick goes with its want and the raising the page was shown"
+        );
+        assert_eq!(
+            ask(json!({"want": want, "value": "yes", "other": null})),
+            passed(None),
+            "and with no raising where it was shown none"
+        );
+        let unnamed = "an answer names the want it answers, as `want`";
+        let unpicked = "an answer picks a choice the session offered, as `value`";
+        let long = "an answer's want and its choice say 200 characters at most";
+        for (fields, why) in [
+            (json!({"value": "yes"}), unnamed),
+            (json!({"want": " ", "value": "yes"}), unnamed),
+            (json!({"want": want, "value": "yes", "raised": 0}), NO_COUNT),
+            (
+                json!({"want": want, "value": "yes", "raised": "3"}),
+                NO_COUNT,
+            ),
+            (
+                json!({"want": want, "value": "yes", "raised": RAISED_MOST + 1}),
+                NO_COUNT,
+            ),
+            (json!({"want": want}), unpicked),
+            (json!({"want": want, "value": " "}), unpicked),
+            (json!({"want": want, "other": "not yet"}), OWN_WORDS),
+            (
+                json!({"want": want, "value": "yes", "other": "no"}),
+                OWN_WORDS,
+            ),
+            (
+                json!({"want": "w".repeat(NAMED_MOST + 1), "value": "yes"}),
+                long,
+            ),
+            (
+                json!({"want": want, "value": "v".repeat(NAMED_MOST + 1)}),
+                long,
+            ),
+        ] {
+            assert_eq!(ask(fields.clone()), Err(why.to_owned()), "of {fields}");
+        }
+        assert!(
+            OWN_WORDS.len() < 240 && OWN_WORDS.ends_with("answer it in the launcher"),
+            "a refusal a page says whole is short and ends on a way: {OWN_WORDS}"
         );
     }
 
@@ -475,7 +603,8 @@ mod tests {
             Ok(Act {
                 name: "stop",
                 address: "SKIFF7".to_owned(),
-                text: None
+                text: None,
+                answers: None
             }),
             "a page's own from, by, steer or words reached an act that isn't a talk"
         );
@@ -516,14 +645,8 @@ mod tests {
             "then whether the feed takes any"
         );
         let one_of = "an act is one of pause, resume, wake, park, stop, close, talk, \
-                      named as `act`";
-        for other in [
-            json!("carry"),
-            json!("answer"),
-            json!("move"),
-            json!("fill"),
-            json!(7),
-        ] {
+                      answer, named as `act`";
+        for other in [json!("carry"), json!("move"), json!("fill"), json!(7)] {
             assert_eq!(
                 acted(
                     &taking(&ACTS),

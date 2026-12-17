@@ -273,7 +273,7 @@ describe("the host's key, resolved by the launcher's command", () => {
 	// one word of something else is kept only until the gateway
 	// refuses that, and the config is asked again then. One that
 	// printed its usage is never kept: no gateway would be asked.
-	it("asks for a command told late at each resolve until one prints, keeps that one, and asks again once the gateway refuses what it printed", async () => {
+	it("asks for a command told late at each resolve until one prints, keeps that one, and asks again once the gateway refuses what it printed, though not for a late refusal of a key from before", async () => {
 		const program = join(dir, "print-key.mjs");
 		await writeFile(program, 'console.log("the-key");\n');
 		const usage = join(dir, "print-usage.mjs");
@@ -309,10 +309,7 @@ describe("the host's key, resolved by the launcher's command", () => {
 			"names, printed more than a key, which is one word of at most 4096 plain ASCII characters and opens with no exclamation mark, and said nothing of why; it is for the person to run by hand, as the host's user, to see why",
 		);
 		expect(await key.current()).toBe("not-the-key");
-		expect(
-			await key.current(),
-			"the command that printed is kept while nothing refuses it",
-		).toBe("not-the-key");
+		expect(await key.current(), "that command is kept").toBe("not-the-key");
 		expect(asked).toBe(4);
 		expect(letGo, "nothing is let go while nothing refuses").toBe(0);
 		key.refused();
@@ -322,10 +319,13 @@ describe("the host's key, resolved by the launcher's command", () => {
 			await key.current(),
 			"the config is asked again once the gateway refuses what was printed",
 		).toBe("the-key");
-		expect(await key.current(), "and the command it then tells is kept").toBe(
-			"the-key",
-		);
+		// A request still out on the key before is refused late.
+		key.refused("not-the-key");
+		expect(letGo, "the gateway never saw the key held, so it stays").toBe(1);
+		expect(await key.current(), "and its command is kept").toBe("the-key");
 		expect(asked).toBe(5);
+		key.refused("the-key");
+		expect(letGo, "a refusal of the key held lets its command go").toBe(2);
 	});
 
 	// A kept command that fails brings no key the gateway could
@@ -656,7 +656,7 @@ describe("the host's key, resolved by the launcher's command", () => {
 		);
 		expect(late).not.toContain("word for word");
 		expect(refused).toBe(
-			`A request's error named a 401, which the host reads as the gateway refusing the key the launcher's command ${path} names printed. The host started told none, so it lets that command go and reads ${path} again at its next request: a command named wrongly is mended there with no restart, and one named rightly is kept again once it prints a key. A request still out with an older key may say this once more, where a command was kept again before its own refusal comes.`,
+			`A request's error named a 401, which the host reads as the gateway refusing the key the launcher's command ${path} names printed. The host started told none, so it lets that command go and reads ${path} again at its next request: a command named wrongly is mended there with no restart, and one named rightly is kept again once it prints a key.`,
 		);
 		expect(said.join("\n")).not.toMatch(/print-|tern-key/u);
 		// Eleven commands are started, each a node of its own.

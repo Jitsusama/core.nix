@@ -44,11 +44,18 @@ import {
 	isQuest,
 	readmeFor,
 } from "../../../lib/internal/quest/workspace/above.ts";
+import { HOST_TOKEN_BEFORE } from "../../../lib/internal/sandbox/host-token-told-before.ts";
 import { SANDBOX_NAMES } from "../../../lib/internal/sandbox/sandbox.ts";
 import {
 	settledChangeHost,
 	whyNoChangeHost,
 } from "../../../lib/internal/workplace/change-host.ts";
+import {
+	HOST_TOKEN_FOLDER,
+	type HostTokenTold,
+	settledHostToken,
+	whyNoHostToken,
+} from "../../../lib/internal/workplace/change-host-token.ts";
 import { settledHeavy } from "../../../lib/internal/workplace/heavy.ts";
 import {
 	ownConfig,
@@ -102,17 +109,17 @@ import {
 
 /** How the report says a quest's hearing is set, and the refusal too. */
 const HEARS_USAGE =
-	"config with id and ref hears=addressed or hears=all sets how a quest's sessions hear the mesh: addressed hears in full only what is put to them, all as every peer does.";
+	"config with id and ref hears=addressed or hears=all sets how a hypha's sessions hear the mesh: addressed hears in full only what is put to them, all as every peer does.";
 
 /** How the report says a quest's subjects are set, and the refusal too. */
-const SUBJECTS_USAGE = `config with id and ref subjects=a,b sets the subjects a quest's sessions say they work on, after the owner prefixes the machine's config names its address for, ${MOST_SUBJECTS} places in all, so a need on the mesh finds them by those; subjects= clears them.`;
+const SUBJECTS_USAGE = `config with id and ref subjects=a,b sets the subjects a hypha's sessions say they work on, after the owner prefixes the machine's config names its address for, ${MOST_SUBJECTS} places in all, so a need on the mesh finds them by those; subjects= clears them.`;
 
 /** The ref that sets a quest's subjects, before its list. */
 const SUBJECTS_REF = "subjects=";
 
 /** How the report says a quest is made the person's steward. */
 const STEWARD_USAGE =
-	"config with id and ref steward=true makes a quest the person's steward, whose session carries what needs the person from every quest below it, up to the next steward, and nothing else; steward=false clears it.";
+	"config with id and ref steward=true makes a hypha the person's steward, whose session carries what needs the person from every hypha below it, up to the next steward, and nothing else; steward=false clears it.";
 
 /** The ref that says whether a quest is the person's steward. */
 const STEWARD_REF = "steward=";
@@ -121,7 +128,7 @@ const STEWARD_REF = "steward=";
 const WORKS_TO_REF = `${WORKS_TO}=`;
 
 /** How the report says a quest names the Context it works to. */
-const WORKS_TO_USAGE = `config with id and ref ${WORKS_TO_REF}QEST-… names the quest whose Context section a quest's sessions read in their prompt, any quest at all, which is told nothing and orders nothing by it; ${WORKS_TO_REF} clears it.`;
+const WORKS_TO_USAGE = `config with id and ref ${WORKS_TO_REF}QEST-… names the hypha whose Context section a hypha's sessions read in their prompt, any hypha at all, which is told nothing and orders nothing by it; ${WORKS_TO_REF} clears it.`;
 
 /** Every setting a quest's own `ref` can name, for a refusal or report. */
 const USAGE = `${HEARS_USAGE} ${SUBJECTS_USAGE} ${STEWARD_USAGE} ${WORKS_TO_USAGE}`;
@@ -162,7 +169,7 @@ function questNamed(
 	if ("refusal" in target) return target;
 	if (target.documentId) {
 		return {
-			refusal: `${target.documentId} is a document; a quest hears the mesh. Name its quest, ${target.questId}, instead.`,
+			refusal: `${target.documentId} is a document; a hypha hears the mesh. Name its hypha, ${target.questId}, instead.`,
 		};
 	}
 	return target;
@@ -421,12 +428,12 @@ function setSteward(state: QuestState, params: QuestToolParams): QuestResult {
 	});
 	if (!outcome.ok) return refuse(outcome.guidance);
 	const what = next
-		? "is the person's steward, carrying what needs the person from every quest below it"
+		? "is the person's steward, carrying what needs the person from every hypha below it"
 		: "is not the person's steward";
 	if (!changed) return ok(`${target.questId} already ${what}.`);
 	appendJourneyByPath(target.questDir, `It now ${what}.`);
 	return ok(
-		`${target.questId} now ${what}, from each session's next refresh of its quest.`,
+		`${target.questId} now ${what}, from each session's next refresh of its hypha.`,
 	);
 }
 
@@ -441,14 +448,14 @@ function setWorksTo(state: QuestState, params: QuestToolParams): QuestResult {
 	const said = (params.ref?.trim() ?? "").slice(WORKS_TO_REF.length).trim();
 	if (said !== "" && !isQuest(said)) {
 		return refuse(
-			`Nothing changed: ${JSON.stringify(said)} is no quest's id. ${WORKS_TO_USAGE}`,
+			`Nothing changed: ${JSON.stringify(said)} is no hypha's id. ${WORKS_TO_USAGE}`,
 		);
 	}
 	const target = questNamed(state, params);
 	if ("refusal" in target) return refuse(target.refusal);
 	if (said === target.questId) {
 		return refuse(
-			`Nothing changed: ${said} is the quest itself. Its own Context stands in its sessions' prompts where its README says context-stands: true.`,
+			`Nothing changed: ${said} is the hypha itself. Its own Context stands in its sessions' prompts where its README says context-stands: true.`,
 		);
 	}
 	// Read where its sessions' prompts read it: the quests root, or the
@@ -476,7 +483,7 @@ function setWorksTo(state: QuestState, params: QuestToolParams): QuestResult {
 	if (!outcome.ok) return refuse(outcome.guidance);
 	const what =
 		said === ""
-			? "names no quest whose Context it works to"
+			? "names no hypha whose Context it works to"
 			: `works to ${said}'s Context`;
 	if (!changed) return ok(`${target.questId} already ${what}.`);
 	appendJourneyByPath(target.questDir, `It now ${what}.`);
@@ -495,7 +502,7 @@ function worksToSaid(fm: QuestFrontMatter): string {
 	if (named !== undefined) return ` It works to ${named}'s Context.`;
 	const stray = fm._extra?.[WORKS_TO];
 	if (stray === undefined) return "";
-	return ` Its front matter says ${WORKS_TO}: ${JSON.stringify(stray)}, which names no other quest, so it works to no quest's Context.`;
+	return ` Its front matter says ${WORKS_TO}: ${JSON.stringify(stray)}, which names no other hypha, so it works to no hypha's Context.`;
 }
 
 /**
@@ -609,23 +616,26 @@ function hiddenSaid(
 }
 
 /**
- * The host this machine's changes live on and the command its launcher
- * resolves a gateway key by, as the config tells them, so the person
- * who set them can see they took. One told nothing says what the
- * machine then does without; a config that tried to tell one and
+ * The host this machine's changes live on, how that host's token is
+ * asked for and handed to a fenced command, and the command its
+ * launcher resolves a gateway key by, as the config tells them, so the
+ * person who set them can see they took. One told nothing says what
+ * the machine then does without; a config that tried to tell one and
  * can't be read says so, in the reader's fixed words, rather than pass
- * for one that never named any. Both are read from the home folder's
+ * for one that never named any. Each is read from the home folder's
  * own config (`own`), as the fence and a host read them, whatever
  * config home pi was started with, so the lines say what those two go
  * by; a host told a command as it starts keeps it until it restarts,
- * and one told none reads it at its next request. The command is
- * said by its program and how many words follow, never the words.
+ * and one told none reads it at its next request. A command is said
+ * by its program and how many words follow, never the words.
  */
 function launcherFactsSaid(own: ConfigLoadResult): string[] {
 	const host = settledChangeHost(own);
+	const token = settledHostToken(own);
 	const command = settledTokenCommand(own);
 	const why = (unread: string | false | undefined) =>
 		strayed(own) ? STRAYED : unread || undefined;
+	const whyNoToken = why(token.unread && whyNoHostToken(token.unread));
 	const said = (
 		label: string,
 		told: string | undefined,
@@ -644,6 +654,7 @@ function launcherFactsSaid(own: ConfigLoadResult): string[] {
 			"a fenced command is handed no token for one",
 			why(host.unread && whyNoChangeHost(host.unread)),
 		),
+		hostTokenSaid(token.value, whyNoToken, host.value !== undefined),
 		said(
 			"The launcher's key command",
 			command.value && commandNamed(command.value),
@@ -651,6 +662,34 @@ function launcherFactsSaid(own: ConfigLoadResult): string[] {
 			why(command.unread && whyNoTokenCommand(command.unread)),
 		),
 	];
+}
+
+/**
+ * How the change host's token is asked, on its line: the program,
+ * never its words, the one folder it is looked for in and the two
+ * names a command is handed. Untold, it says so of what was asked
+ * before a config could say
+ * (`lib/internal/sandbox/host-token-told-before.ts`), since that is
+ * what then runs as the person; unread for `why`, that no token is
+ * handed on; and where the machine isn't `hosted`, no change host
+ * read, that nothing is asked whatever is told.
+ */
+function hostTokenSaid(
+	told: HostTokenTold | undefined,
+	why: string | undefined,
+	hosted: boolean,
+): string {
+	const label = "How the change host's token is asked";
+	const how = ({ command, variables }: HostTokenTold) =>
+		`by ${commandNamed(command)}, looked for in ${HOST_TOKEN_FOLDER} alone, and handed on as ${variables.token} and ${variables.host}`;
+	const unasked = hosted
+		? ""
+		: ", though nothing is asked while no change host is read";
+	if (told !== undefined) return `${label}: ${how(told)}${unasked}`;
+	if (why !== undefined) {
+		return `${label}: none read, since ${why}, so a fenced command is handed no token for one`;
+	}
+	return `${label}: none told, so as it was before a config could say, ${how(HOST_TOKEN_BEFORE)}${unasked}`;
 }
 
 /** Report the resolved config path and effective values. */
@@ -668,7 +707,7 @@ async function configReport(): Promise<QuestResult> {
 
 	const lines = [
 		`Config file: ${summary.configPath}`,
-		`Quests root: ${summary.questsRoot} (${summary.questsRootSource})`,
+		`Hyphae root: ${summary.questsRoot} (${summary.questsRootSource})`,
 		`Auto-load from cwd: ${summary.autoloadFromCwd} (${summary.autoloadFromCwdSource})`,
 		`Spawn into a host: ${summary.spawnHost} (${summary.spawnHostSource})`,
 		`Start into a host: ${summary.startHost} (${summary.startHostSource})`,
@@ -687,7 +726,7 @@ async function configReport(): Promise<QuestResult> {
 		...launcherFactsSaid(ownConfig()),
 	);
 	if (section.warning) lines.push(`Warning: ${section.warning}`);
-	lines.push(`A quest's own: ${USAGE}`);
+	lines.push(`A hypha's own: ${USAGE}`);
 
 	return ok(lines.join("\n"), { summary, warning: section.warning });
 }

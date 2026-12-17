@@ -89,7 +89,7 @@ impl Asks {
         tokio::spawn(async move {
             while let Some(Ask { asked, answer, .. }) = asked.recv().await {
                 let Asked::Hypha { quest, .. } = asked else {
-                    let _ = answer.send(Err("only a quest is asked here".to_owned()));
+                    let _ = answer.send(Err("only a hypha is asked here".to_owned()));
                     continue;
                 };
                 if hand.send((quest, answer)).is_err() {
@@ -212,6 +212,42 @@ impl Asks {
             drop(reaching);
         });
         starts
+    }
+}
+
+impl Asks {
+    /// Stands in for a link reaching `machine`, whose far end answers
+    /// each steer asked of it as delivered there, and refuses
+    /// anything else. What this answers holds each steer it was
+    /// handed, in order, as this machine's node handed it. The link
+    /// stands for as long as these asks do.
+    pub(crate) fn steering_as(&self, machine: &str) -> Arc<Mutex<Vec<crate::steer::Steer>>> {
+        let there: There = Arc::new(|_: &str, words: &[String]| words.to_vec());
+        let (mut asked, reaching) = self.reach(machine, there);
+        let steers = Arc::new(Mutex::new(Vec::new()));
+        let (kept, machine) = (steers.clone(), machine.to_owned());
+        tokio::spawn(async move {
+            while let Some(Ask { asked, answer, .. }) = asked.recv().await {
+                let Asked::Steer(steer) = asked else {
+                    let _ = answer.send(Err("only a steer is answered here".to_owned()));
+                    continue;
+                };
+                // Kept before it is answered, so the asker never reads
+                // an answer to a steer not kept yet.
+                kept.lock()
+                    .unwrap_or_else(PoisonError::into_inner)
+                    .push(steer);
+                let _ = answer.send(Ok(Response::Steered {
+                    machine: machine.clone(),
+                    by: None,
+                    carries_on: false,
+                    carries_with: false,
+                    surface: None,
+                }));
+            }
+            drop(reaching);
+        });
+        steers
     }
 }
 

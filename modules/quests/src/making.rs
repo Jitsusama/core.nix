@@ -168,7 +168,7 @@ impl Making {
         !(self.rows_owed || self.moved_owed || !self.held_anew.is_empty())
     }
 
-    /// The soonest date still owed of any ask, after `now`.
+    /// The soonest date a record made at `now` shows as still owed.
     #[must_use]
     pub fn next_due(&self, now: i64) -> Option<i64> {
         moved::next_due(&self.asks, now)
@@ -452,13 +452,27 @@ mod tests {
             !making.rests(),
             "a date that may have come due owes what moved"
         );
+        assert!(!making.rows_owed, "and owes no row");
         assert!(
             making.made(&Looked::new(), NOW).is_empty(),
             "which reads as it did before the date, so no watch is told"
         );
+        assert!(making.rests(), "and once made, nothing is owed");
         assert_eq!(making.next_due(NOW), Some(due));
-        making.owes_what_moved();
-        assert!(!making.rows_owed, "a date come due owes no row");
+        assert_eq!(
+            making.next_due(due),
+            Some(due),
+            "a record made in the date's own millisecond still waits for it"
+        );
+        assert!(
+            making.made(&Looked::new(), due).is_empty(),
+            "which still shows it, as before"
+        );
+        assert_eq!(
+            making.next_due(due + 1),
+            None,
+            "passed, it's waited for no more"
+        );
         let told = making.made(&Looked::new(), due + 1);
         assert_eq!(keys(&told), ["moved:quests"], "what moved alone: {told:?}");
         assert_eq!(side(&told), json!([]), "a date passed is no longer owed");

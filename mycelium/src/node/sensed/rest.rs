@@ -19,6 +19,7 @@
 
 use std::collections::BTreeSet;
 use std::fs;
+use std::hash::{DefaultHasher, Hash as _, Hasher as _};
 use std::io::{self, Read as _, Write as _};
 use std::os::fd::OwnedFd;
 use std::path::Path;
@@ -86,21 +87,25 @@ fn records(held: &Held, mut room: usize) -> Vec<String> {
 /// counts units moved at rest by unit apart from what the units
 /// hold, since a node built before them reads each unit's line as a
 /// receptor's and would take none that held another word.
-pub(super) fn resting(held: &Held) -> String {
+///
+/// Beside it, a mark of all of it but when each unit was last said:
+/// two that rest alike apart from those times bear one mark, so a
+/// tray only said the same again is known from one that moved
+/// ([`super::resting`]).
+pub(super) fn resting(held: &Held) -> (String, u64) {
     let all = || held.units.iter().chain(&held.unjudged);
     let moved: Map<String, Value> = all()
         .map(|(unit, kept)| (unit.to_string(), json!(kept.moved)))
         .collect();
+    let mut alike = DefaultHasher::new();
     let units: Vec<Value> = all()
         .map(|(unit, kept)| {
-            json!({
-                "unit": unit.to_string(),
-                "fields": shown(unit, &kept.fields),
-                "ends": kept.ended,
-                "said": kept.said,
-            })
+            let (unit, fields) = (unit.to_string(), shown(unit, &kept.fields));
+            (&unit, &fields, kept.ended).hash(&mut alike);
+            json!({"unit": unit, "fields": fields, "ends": kept.ended, "said": kept.said.last})
         })
         .collect();
+    (held.seq, &moved, held.lanes).hash(&mut alike);
     let rests = json!({"seq": held.seq, "units": units, "moved": moved, "lanes": held.lanes});
     let mut rests = rests.to_string();
     let largest = usize::try_from(LARGEST).unwrap_or(usize::MAX);
@@ -109,8 +114,9 @@ pub(super) fn resting(held: &Held) -> String {
     // was measured is what is written: the object's closing brace
     // gives way to its last word, the records.
     let records = records(held, left.min(RECORDS_TAKE)).join(",");
+    records.hash(&mut alike);
     rests.truncate(rests.len() - 1);
-    rests + ",\"records\":[" + &records + "]}"
+    (rests + ",\"records\":[" + &records + "]}", alike.finish())
 }
 
 /// Holds each unit of `held` as having moved at the count `counts`
@@ -278,10 +284,13 @@ pub(super) fn rested(file: &Path) -> Result<Option<Held>, String> {
         let kept = Kept {
             fields: said.fields,
             ended,
-            said: at,
+            said: super::unsensed::Said::once(at),
             moved: 0,
             lanes_alone: false,
             here: None,
+            // Nothing read it while no node ran ([`super::unsensed`]).
+            unsensed: true,
+            said_anew: 0,
         };
         Some((said.unit, kept))
     };

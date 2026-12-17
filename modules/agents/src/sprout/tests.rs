@@ -7,6 +7,8 @@ use std::thread;
 
 use super::*;
 
+mod made_as;
+
 /// The surfaces a sprout is asked from, as asker.rs proves them.
 const LAUNCHER: &str = "launcher";
 const PORTAL: &str = "portal";
@@ -43,7 +45,7 @@ fn what_joel_said_is_the_sprout_the_node_takes() {
         ),
         "a machine named goes as said"
     );
-    for place in ["core.nix", "//system/reef"] {
+    for place in ["core.nix", "//shoals/reef"] {
         assert_eq!(
             request_of(&ask(&json!({"folder": place, "needs": ["cloud"]}))),
             Ok(

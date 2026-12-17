@@ -436,6 +436,37 @@ describe("this session's peer on a quest that keeps its documents home", () => {
 		expect(ITS_WORDS.filter((word) => row.includes(word))).toEqual([]);
 	});
 
+	// A step waits its time with the words a presence holds
+	// (lib/mesh/presence-pace.ts), so it is taken with no telling.
+	it("says no word of a step taken while its words waited their time, when the quest is put down", () => {
+		loaded("documents: home\n");
+		let clock = Date.now();
+		const meter = (text: string) => ({
+			drawn: true,
+			left: [],
+			right: [{ text, rank: 10 }],
+		});
+		const at = around(undefined, { now: () => clock });
+		const peer = localPeer(at);
+		peer.setBusy(true);
+		peer.setFooter(meter("11%"));
+		peer.setFooter(meter("12%"));
+		clock += 1000;
+		peer.setFooter(meter("13%"));
+		clock += 1000;
+		peer.setStep("quest", "tick the errand for Robin");
+		clock += 1000;
+
+		putDown(peer);
+		peer.dispose();
+
+		expect(at.presences.of(session), "it still says the step").toMatchObject({
+			step: "quest",
+		});
+		const row = written();
+		expect(ITS_WORDS.filter((word) => row.includes(word))).toEqual([]);
+	});
+
 	it("says what the session says after the quest is put down, and still none of what it said on it", () => {
 		loaded("documents: home\n");
 		let clock = Date.now();
@@ -523,7 +554,7 @@ describe("this session's peer on a quest that keeps its documents home", () => {
 		const said = at.presences.of(session);
 		peer.dispose();
 		expect(said?.refusesRooms).toBe(
-			"its quest holds ~/src/app, which no room takes, and a carry takes its quest's trees too",
+			"its hypha holds ~/src/app, which no room takes, and a carry takes its hypha's trees too",
 		);
 		expect(said?.worksOn, "and still its id alone").toBe(HOME);
 		for (const word of ITS_WORDS) {

@@ -105,9 +105,11 @@ import {
 import { roomLeftFor } from "../../lib/internal/carry/room-git.ts";
 import {
 	type Going,
+	goingTo,
 	type LeavingFrom,
 	roomRefusesOrdered,
 } from "../../lib/internal/carry/room-takes.ts";
+import { partsFor } from "../../lib/internal/carry/scratch-parts-packed.ts";
 import {
 	byHand,
 	leftUnsaid,
@@ -119,7 +121,7 @@ import {
 	saidOnScreen,
 	saidUnseen,
 } from "../../lib/internal/carry/stayed-said.ts";
-import { scratchOf } from "../../lib/internal/carry/stays-scratch.ts";
+import { scratchHere } from "../../lib/internal/carry/stays-scratch.ts";
 import { tellOfUnnamedBy } from "../../lib/internal/carry/stays-unnamed.ts";
 import { toldWhatStays } from "../../lib/internal/carry/stays-unsaid.ts";
 import {
@@ -217,10 +219,6 @@ export interface CarryingPlaces extends StandsFrom {
 	/** The time each look at its carries reads; this machine's clock by default. */
 	readonly now?: () => number;
 }
-
-/** `going` as a machine and its word, where only its name was given. */
-const goingTo = (going: string | Going): Going =>
-	typeof going === "string" ? { to: going } : going;
 
 /**
  * What the session `id` holds that the machine `going` names wouldn't
@@ -345,7 +343,7 @@ async function carryOut(
 	// nothing: what the room takes, and the checkout it was started in.
 	const untaken = await untakenBy(id, going, from);
 	if (untaken !== undefined) throw new Error(`${untaken}.`);
-	await startGoesFor(id, sessions.getCwd(), leavingFrom(places));
+	await startGoesFor(id, sessions, leavingFrom(places));
 	// Its run is ended from here, so it takes nothing until the carry
 	// fails or its hold lapses; once it has carried, nothing for as long
 	// as it stays open, unless its node says it never left.
@@ -561,8 +559,8 @@ function standsYet(stood: Stood, next: string | undefined): string {
 	if (stood.unsaid) return ` Of its done file: ${leftUnsaid(stood)}`;
 	const then =
 		next === undefined
-			? `so a later carry of its quest would push it again: ${byHand(stood)}`
-			: `and the carry under way writes its own under that name, so leave it as it is while that carry goes; should that carry be refused before it writes one, a later carry of its quest would push this one again: ${byHand(stood)}`;
+			? `so a later carry of its hypha would push it again: ${byHand(stood)}`
+			: `and the carry under way writes its own under that name, so leave it as it is while that carry goes; should that carry be refused before it writes one, a later carry of its hypha would push this one again: ${byHand(stood)}`;
 	return ` Its done file, ${file}, couldn't be set aside, ${then}. What moving it said: ${why}`;
 }
 
@@ -579,7 +577,7 @@ async function carriedOut(
 	const quest = await questLoadedIn(id);
 	if (quest === undefined) {
 		throw new Error(
-			"no quest is loaded, and a carry goes in its quest's handover.",
+			"this session extends no hypha, and a carry goes in its hypha's handover.",
 		);
 	}
 	// Its handover is timed as pi-carry times a resting session's, so the
@@ -604,23 +602,23 @@ async function carriedOut(
 		from,
 	);
 	if (late !== undefined) throw new Error(`${late}.`);
-	// Before its log is carried, so the session reads it where it
-	// arrives, and taken back where the carry then doesn't go, or is
-	// found later never to have left.
+	// Before its log is carried, so the session reads it where it arrives,
+	// and taken back where the carry doesn't go or is found never to have left.
 	return toldWhatStays(
 		{
 			exec: spawnExec(),
 			trees: goesWith(gathered),
+			start: gathered.start,
 			room: roomShared(),
 			to,
 			here: thisMachine(),
 			folder: ctx.sessionManager.getCwd(),
 			loose: places.loose,
-			scratch: scratchOf(questWorkspacesRoot(), quest),
+			scratch: scratchHere(quest),
 		},
 		places.note,
 		async (didntGo) => ({
-			file: await carriedOnceTold(ctx, to, places, gathered, handover),
+			file: await carriedOnceTold(ctx, going, places, gathered, handover),
 			didntGo,
 		}),
 		await tellOfStart(gathered.start, leavingFrom(places).home, places.note),
@@ -634,11 +632,12 @@ async function carriedOut(
  */
 async function carriedOnceTold(
 	ctx: CarriedContext,
-	to: string,
+	going: Going,
 	places: CarryingPlaces,
 	gathered: Gathered,
 	handover: Act,
 ): Promise<string> {
+	const { to } = going;
 	const { id, quest } = gathered;
 	await tellOfLeft(gathered.left, places.note);
 	const staying = checksStaying(waitingAlong(id, quest, places.waitingFrom));
@@ -659,7 +658,7 @@ async function carriedOnceTold(
 	const carried = await timedAct(
 		Date,
 		(timed) => keepTiming(WHO, handover, timed),
-		(watch) => carryWatched(ctx, gathered, places, watch, to, harness),
+		(watch) => carryWatched(ctx, gathered, places, watch, going, harness),
 	);
 	// What stays now: its quest's trees left here, one of those refused
 	// as it was carried, and a skipped tree: on no branch, gone from
@@ -702,7 +701,7 @@ async function gatheredFor(
 				quest,
 				places.home ?? homedir(),
 				handoverOf(questWorkspacesRoot(), quest, thisMachine()),
-				{ cwd: ctx.sessionManager.getCwd(), trees: leavingFrom(places).trees },
+				{ by: ctx.sessionManager, trees: leavingFrom(places).trees },
 			);
 			const along = await alongTaken(taken.along, refuses);
 			const above = (places.above ?? aboveOnThisMachine)(quest);
@@ -759,7 +758,7 @@ async function carryWatched(
 	{ id, quest, trees, along, notes, above, start }: Gathered,
 	places: CarryingPlaces,
 	watch: Stopwatch,
-	to: string,
+	going: Going,
 	harness: RanBehind | undefined,
 ) {
 	const sessions = ctx.sessionManager;
@@ -770,7 +769,7 @@ async function carryWatched(
 		into: handoverOf(questWorkspacesRoot(), quest, thisMachine()),
 		home: places.home ?? homedir(),
 		quest,
-		scratch: scratchOf(questWorkspacesRoot(), quest).folder,
+		scratch: scratchHere(quest).folder,
 		session: {
 			id,
 			cwd: sessions.getCwd(),
@@ -782,7 +781,8 @@ async function carryWatched(
 		optional: along,
 		// On a room a fenced command writes a tree's own settings, which
 		// this git, run outside every fence, puts aside.
-		room: roomLeftFor(to, roomShared()),
+		room: roomLeftFor(going.to, roomShared()),
+		...partsFor(going, thisMachine()),
 		// A snapshot git reads no tree in stays here and keeps nothing back.
 		pinned: keptSnapshots(),
 		fence: fenceKindOf(places.env ?? process.env),

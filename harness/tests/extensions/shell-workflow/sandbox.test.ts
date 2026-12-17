@@ -27,10 +27,20 @@ import {
 import { homedir, tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import {
+	afterAll,
+	afterEach,
+	beforeAll,
+	beforeEach,
+	describe,
+	expect,
+	it,
+	vi,
+} from "vitest";
 import { TEMP_LINK_PREFIX as QUESTS_LINK_PREFIX } from "../../../extensions/quest-workflow/scratch.ts";
 import { agentBash } from "../../../extensions/shell-workflow/agent-bash.ts";
 import { TEMP_LINK_PREFIX } from "../../../lib/internal/fence/fence-quest-temp.ts";
+import * as questFolders from "../../../lib/internal/sandbox/quest-folders.ts";
 import {
 	CARRY_STAGING,
 	direnvTrusts,
@@ -130,9 +140,11 @@ describe("what a session asks for", () => {
 		).toEqual({
 			kind: "strict",
 			landrun: "/bin/landrun",
+			// This finder answers one path for every program: bubblewrap's,
+			// which closes the network where the grants do, and the logger's.
+			bwrap: "/bin/landrun",
 			github,
 			gcloud,
-			// This finder answers one path for every program, the logger's too.
 			logger: "/bin/landrun",
 		});
 	});
@@ -599,6 +611,104 @@ describe("a session's quest scratch folder", () => {
 		} finally {
 			rmSync(base, { recursive: true, force: true });
 		}
+	});
+});
+
+describe("a session's quest temporary folder, where those lie apart from the scratches", () => {
+	const folders = questFolders as typeof questFolders & {
+		questTemp: (
+			scratch: { own?: string },
+			root?: string,
+		) => { root: string; own?: string } | undefined;
+	};
+	const named: (
+		temporary: string,
+		root: string,
+		temps: string,
+	) => { root: string; own?: string } = questScratch;
+	const made: (root: string, temps: string) => void = makeScratches;
+	let base: string;
+	let scratches: string;
+	let temps: string;
+
+	beforeEach(() => {
+		base = realpathSync(mkdtempSync(join(tmpdir(), "sandbox-temp-")));
+		scratches = join(base, "store/quest-workspace");
+		temps = join(base, "cache/quest-temp");
+		mkdirSync(join(scratches, "QEST-1"), { recursive: true });
+		mkdirSync(join(temps, "QEST-1"), { recursive: true });
+	});
+
+	afterEach(() => {
+		vi.unstubAllEnvs();
+		rmSync(base, { recursive: true, force: true });
+	});
+
+	it("is none on a machine whose scratches are the cache's own", () => {
+		expect(folders.questTemp({ own: join(scratches, "QEST-1") })).toBe(
+			undefined,
+		);
+	});
+
+	it("is the cache's own, named as its scratch is, where the machine names another store", () => {
+		vi.stubEnv("XDG_CACHE_HOME", join(base, "cache"));
+		vi.stubEnv("PI_QUEST_WORKSPACES", scratches);
+		const root = join(base, "cache/pi/agentic-harness.pi/quest-temp");
+		mkdirSync(join(root, "QEST-1"), { recursive: true });
+
+		expect(folders.questTemp({ own: join(scratches, "QEST-1") })).toEqual({
+			root,
+			own: join(root, "QEST-1"),
+		});
+	});
+
+	it("is the quest's own only where a folder itself stands there, and none without a scratch", () => {
+		symlinkSync(join(temps, "QEST-1"), join(temps, "QEST-2"));
+
+		expect(
+			folders.questTemp({ own: join(scratches, "QEST-1") }, temps),
+		).toEqual({ root: temps, own: join(temps, "QEST-1") });
+		expect(
+			folders.questTemp({ own: join(scratches, "QEST-2") }, temps),
+			"a link there",
+		).toEqual({ root: temps });
+		expect(
+			folders.questTemp({ own: join(scratches, "QEST-3") }, temps),
+			"nothing there",
+		).toEqual({ root: temps });
+		expect(folders.questTemp({}, temps), "no quest").toEqual({ root: temps });
+	});
+
+	it("takes no own folder under a root that is a link", () => {
+		const linked = join(base, "cache/linked-temp");
+		symlinkSync(temps, linked);
+
+		expect(
+			folders.questTemp({ own: join(scratches, "QEST-1") }, linked),
+		).toEqual({ root: linked });
+	});
+
+	it("names the session's quest by a TMPDIR written as its folder, where no link could be made", () => {
+		expect(named(join(temps, "QEST-1"), scratches, temps)).toEqual({
+			root: scratches,
+			own: join(scratches, "QEST-1"),
+		});
+		expect(
+			named(join(temps, "QEST-1/build/x"), scratches, temps),
+			"or as a folder within it",
+		).toEqual({ root: scratches, own: join(scratches, "QEST-1") });
+		expect(named(temps, scratches, temps), "the root is no quest's").toEqual({
+			root: scratches,
+		});
+	});
+
+	it("has its root made before any command runs, its owner's alone", () => {
+		const root = join(base, "cache/not-made-yet");
+
+		made(scratches, root);
+
+		expect(lstatSync(root).isDirectory(), "a folder, no link").toBe(true);
+		expect(statSync(root).mode & 0o777).toBe(0o700);
 	});
 });
 

@@ -12,6 +12,12 @@
  */
 const SESSIONLESS_HYPHA_DAYS = 7;
 
+/**
+ * The row {@link SWEEP_NUMBERS.keptWorkDays}, named here so the same
+ * rule can read {@link KEPT_WORK_HOLDS_MS} from it.
+ */
+const KEPT_WORK_DAYS = 30;
+
 export const SWEEP_NUMBERS = {
 	/**
 	 * How many days from its park a parked session's folder keeps the
@@ -58,6 +64,14 @@ export const SWEEP_NUMBERS = {
 	 * file claim any length.
 	 */
 	hashedFileMb: 100,
+	/**
+	 * How many ended trees git can't read, whose repository is gone or
+	 * that pi won't run git in, one sweep sets aside whole, the two kinds
+	 * together: each is a move under its record's lock, and a machine
+	 * that kept 141 of them is through them in a working day of hourly
+	 * runs, on a thread a host's sessions share.
+	 */
+	goneAsides: 20,
 	/**
 	 * How many trees set aside one sweep reads whole to take back,
 	 * whether or not each goes: the trees that stood before the rule did
@@ -117,6 +131,28 @@ export const SWEEP_NUMBERS = {
 	 * none it can cut again by asking.
 	 */
 	sessionlessHyphaDays: SESSIONLESS_HYPHA_DAYS,
+	/**
+	 * How many days work kept for a session that ended stands, counted
+	 * from its making, before a sweep that paces its removals takes it
+	 * for good (`kept-work/goes.ts`): a ref under `refs/pi-aside/`, or a
+	 * folder of what a tree set aside held that was no checkout's.
+	 * Thirty, as a bundle of an ended lane's commits is kept: long
+	 * enough that work picked up after a month away is still there, and
+	 * short enough that a machine holds a month of it and no more.
+	 */
+	keptWorkDays: KEPT_WORK_DAYS,
+	/**
+	 * How many pieces of kept work one sweep takes: what stood before
+	 * the rule did is all past its days at once, and each taking is a
+	 * line the journal must carry whole, so a backlog goes a few a run.
+	 */
+	keptWorkTakes: 5,
+	/**
+	 * How many minutes one sweep spends on kept work before it begins
+	 * no other taking: a tree's removal may run ten, and the run must
+	 * end, logged and stamped, inside its unit's two hours.
+	 */
+	keptWorkMinutes: 10,
 } as const;
 
 /** {@link SWEEP_NUMBERS.parkedFolderDays} in milliseconds. */
@@ -126,3 +162,6 @@ export const PARKED_FOLDER_HOLDS_MS =
 /** {@link SWEEP_NUMBERS.sessionlessHyphaDays} in milliseconds. */
 export const SESSIONLESS_HYPHA_MS =
 	SESSIONLESS_HYPHA_DAYS * 24 * 60 * 60 * 1000;
+
+/** {@link SWEEP_NUMBERS.keptWorkDays} in milliseconds. */
+export const KEPT_WORK_HOLDS_MS = KEPT_WORK_DAYS * 24 * 60 * 60 * 1000;

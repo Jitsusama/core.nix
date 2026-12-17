@@ -445,8 +445,8 @@ fn since_when_the_cells_that_need_him_have_is_read_from_the_node_s_sessions() {
         cell("QUIET1", "π - A Room at Rest - world", "quiet"),
     ]);
     // A session's record is hundreds of fields; the node is asked for
-    // the one, and the stand-in gives what it is asked for: every
-    // field where none is named.
+    // its wait and what its want points him at, and the stand-in
+    // gives what it is asked for: every field where none is named.
     let sessions = json!([
         {"key": "session:id-GATE01", "held": "h1",
             "wants": {"kind": "question", "since": "2026-12-08T09:30:00.250Z", "said": "Which?"}},
@@ -458,8 +458,8 @@ fn since_when_the_cells_that_need_him_have_is_read_from_the_node_s_sessions() {
     let listed = node::waits(&node).expect("the stand-in lists them");
     assert_eq!(
         listed[0],
-        json!({"key": "session:id-GATE01", "kind": "session",
-            "wants": {"since": "2026-12-08T09:30:00.250Z"}})
+        json!({"key": "session:id-GATE01", "kind": "session", "wants": {"kind": "question",
+            "since": "2026-12-08T09:30:00.250Z", "said": "Which?"}})
     );
     let held = node::cells(&node, |_| {}).expect("the stand-in answers");
     // The mirror's session says no time, and the room at rest doesn't
@@ -468,18 +468,18 @@ fn since_when_the_cells_that_need_him_have_is_read_from_the_node_s_sessions() {
         "GATE01".to_owned(),
         "2026-12-08T09:30:00.250000000".to_owned(),
     )];
-    assert_eq!(reach::waits(&node, &held), Some(cells::Waits::from(read)));
-    // A node that isn't there gives none, which isn't waits read as
-    // empty; and where no cell needs him none is asked for.
+    let since = |node: &Node, held: &_| reach::waits(node, held).map(|read| read.0);
+    assert_eq!(since(&node, &held), Some(cells::Waits::from(read)));
+    // No node gives none, not waits read as empty; none is asked where none needs him.
     let folder = Folder::new();
     let nowhere = Node {
         socket: folder.0.join("node.sock"),
         realm: None,
     };
-    assert_eq!(reach::waits(&nowhere, &held), None);
+    assert_eq!(since(&nowhere, &held), None);
     let resting = start(json!([gate("quiet")]), json!({}));
     let held = node::cells(&node_of(&resting), |_| {}).expect("the stand-in answers");
-    assert_eq!(reach::waits(&nowhere, &held), Some(cells::Waits::new()));
+    assert_eq!(since(&nowhere, &held), Some(cells::Waits::new()));
     // An answer with no list of them is no word that none says a time.
     let unlisting = start(
         json!([gate("needs-you")]),
@@ -489,7 +489,7 @@ fn since_when_the_cells_that_need_him_have_is_read_from_the_node_s_sessions() {
     let failure = node::waits(&node).expect_err("it read waits out of no list");
     assert_eq!(failure.code(), Exit::Refused.code(), "{failure:?}");
     let held = node::cells(&node, |_| {}).expect("the stand-in answers");
-    assert_eq!(reach::waits(&node, &held), None);
+    assert_eq!(since(&node, &held), None);
 }
 
 #[test]
@@ -623,16 +623,17 @@ fn how_every_session_stands_is_read_from_the_node_s_sessions() {
     // The stand-in gives what it is asked for: each session's state,
     // its machine, when its record last changed, since when its
     // machine hasn't been reached, whether its node brings it
-    // back, whole, and the address it went by, and nothing else of
-    // it.
+    // back, whole, when its run began, and the address it went by,
+    // and nothing else of it.
     let since = 1_796_731_020_000_i64;
+    let began = "2026-12-08T11:40:00.000Z";
     let returning = json!({"state": "waits", "was": "h1",
         "why": "its start was refused for now, and it is asked again"});
     let sessions = json!([
         {"key": "session:id-GATE01", "state": "ended", "machine": "kestrel",
             "at": "2026-12-08T11:48:00.000Z", "held": "h1", "address": "GATE01",
             "returning": returning,
-            "presence": {"cwd": "/home/joel/src/core.nix"}},
+            "presence": {"cwd": "/home/joel/src/core.nix", "began": began}},
         {"key": "session:id-MIRROR", "state": "unreachable", "machine": "room-7",
             "presence": {"unreachableSince": since, "cwd": "/world"}},
     ]);
@@ -641,7 +642,8 @@ fn how_every_session_stands_is_read_from_the_node_s_sessions() {
     let listed = node::states(&node).expect("the stand-in lists them");
     let ended = json!({"key": "session:id-GATE01", "kind": "session",
         "state": "ended", "machine": "kestrel", "at": "2026-12-08T11:48:00.000Z",
-        "address": "GATE01", "returning": returning});
+        "address": "GATE01", "returning": returning,
+        "presence": {"began": began}});
     let unreached = json!({"key": "session:id-MIRROR", "kind": "session",
         "state": "unreachable", "machine": "room-7",
         "presence": {"unreachableSince": since}});

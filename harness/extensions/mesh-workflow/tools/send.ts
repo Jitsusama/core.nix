@@ -21,13 +21,11 @@ import {
 	MACHINE,
 	MOST_GROUP_CHARS,
 	machineTakes,
-	namesOrchestrator,
 	needNamed,
-	orchestratorNamed,
+	orchestratorLeftOut,
 	personLeftOut,
 	personNamed,
 } from "../../../lib/mesh/group.ts";
-import { lists, onQuestAbove } from "../../../lib/mesh/hub-from-use.ts";
 import { isCurrent } from "../../../lib/mesh/lease.ts";
 import type { Census } from "../../../lib/mesh/liveness.ts";
 import {
@@ -63,7 +61,6 @@ import {
 	unaskedLimit,
 } from "../../../lib/orchestration/unasked-limits.ts";
 import { handsRefusal } from "../joels-hands.ts";
-import { type Found, findAbove, orKept } from "./above.ts";
 import { questionAsk } from "./ask.ts";
 import {
 	type Answer,
@@ -194,24 +191,27 @@ export function answeringIntent(
 }
 
 /**
- * Whether these groups reach the orchestrator above the sender's quest,
- * by any address its presence goes by, in any letters: a group named is
- * always upper case, and a presence may list its address otherwise. A
- * presence lists what addresses it likes, so every one that lists the
- * orchestrator's counts, not the first: a check that fails closed counts
- * a question to an impostor's other address too, where taking the first
- * would let an impostor that sorts early hide the real one's.
+ * Whether these groups reach the person's steward, by any address its
+ * presence goes by, in any letters: a group named is always upper
+ * case, and a presence may list its address otherwise. A presence
+ * lists what addresses it likes, so every one that lists the steward's
+ * counts, not the first: a check that fails closed counts a question
+ * to an impostor's other address too, where taking the first would let
+ * an impostor that sorts early hide the real one's.
  */
-function toOrchestrator(
+function toSteward(
 	named: readonly string[],
-	orchestratedBy: string | undefined,
+	stewardedBy: string | undefined,
 	present: readonly Presence[],
 ): boolean {
-	if (orchestratedBy === undefined) return false;
+	if (stewardedBy === undefined) return false;
+	const wanted = stewardedBy.toUpperCase();
 	const addresses = [
-		orchestratedBy,
+		stewardedBy,
 		...present
-			.filter((one) => lists(one, orchestratedBy))
+			.filter((one) =>
+				one.addresses.some((listed) => listed.toUpperCase() === wanted),
+			)
 			.flatMap((one) => one.addresses),
 	];
 	return addresses.some((address) =>
@@ -220,47 +220,20 @@ function toOrchestrator(
 }
 
 /**
- * Whether these groups reach this peer's hub from use by an address:
- * found afresh when the send named no `orchestrator` to find it by, so
- * a question for the person's hands is counted the same way whichever
- * it was sent by, kept hub or none. A find that can't be finished, with
- * no answer from the node, can't say the address isn't the hub's, so it
- * counts as reaching it and the check is made rather than skipped,
- * whether the send's own `orchestrator` asked for it or this did. A
- * send naming no address that a live cell on a quest above this peer's
- * holds can't reach its hub, which is only ever found there, so it
- * waits on no find: a question to a peer's owner by address, the
- * common case, then costs no second census and no wait on the node.
+ * Why `orchestrator` in `to` reaches nobody, and what a sender names in
+ * its place. Until 16 December the word reached the session a mark on
+ * a quest above named, or with no mark the live cell above the sender
+ * talked with most, found over the node.
  */
-async function toHubByAddress(
-	at: Local,
-	asked: Found | undefined,
-	named: readonly string[],
-	present: readonly Presence[],
-): Promise<boolean> {
-	const byAddress = named.some((group) => group.startsWith(homeOf("")));
-	if (!byAddress || at.peer.orchestratedBy !== undefined) return false;
-	if (asked !== undefined) return !asked.settled;
-	const self = present.find((one) => one.session === at.peer.session);
-	if (
-		self !== undefined &&
-		!present.some(
-			(one) =>
-				onQuestAbove(self, one) &&
-				one.addresses.some((address) =>
-					named.includes(homeOf(address.toUpperCase())),
-				),
-		)
-	) {
-		return false;
-	}
-	const found = await findAbove(at);
-	if (!found.settled) return true;
-	return (
-		"address" in found.above &&
-		toOrchestrator(named, found.above.address, present)
-	);
-}
+const NO_CELL_ABOVE =
+	"`orchestrator` names nobody, since no session answers to one above it";
+
+/** The roads that stand where `orchestrator` did. */
+const IN_ITS_PLACE =
+	"Put a question about work to the cell that holds it, by address, or to `need` with `about` saying what it is about, which finds the one live cell that works on it. What needs the person goes to `person`, or is told in your reply.";
+
+/** Why `person` in `to` reaches nobody while no steward is live. */
+const NO_STEWARD = "no steward is live for the person here";
 
 /** Whether the mesh's own routing, not the sender, picked the groups. */
 function routedWide(
@@ -501,36 +474,22 @@ export async function send(here: Local, params: SendParams): Promise<Answer> {
 	const ended = endedOnWord(at, params.endsHold, answersNamed);
 	const needed = await needRead(at, params);
 	if ("refused" in needed) return needed.refused;
-	// Only a send naming the word asks who is above, since a quest with
-	// no mark finds its hub from use over the node. A send can wait for
-	// the node, so it finds the hub afresh rather than reading the one
-	// this peer keeps, which may be minutes old, unless the node gives it
-	// no answer in time. `person` reaches the steward, or reads as
-	// `orchestrator` while no steward is set, so it is read first. The
+	// `person` reaches the steward, and nobody while none is live. The
 	// steward's own session tells the person in its reply, so the word
-	// reaches nobody from it rather than its orchestrator.
+	// reaches nobody from it. `orchestrator` names nobody (group.ts).
 	const steward = at.peer.stewardedBy;
 	const stewarding = at.peer.stewards !== undefined;
 	const rest = stewarding ? personLeftOut(needed.to) : needed.to;
 	if (rest === undefined) {
 		return answer(
-			"Not sent: your quest is the person's steward, so `person` names nobody past you. Tell the person in your reply.",
+			"Not sent: your hypha is the person's steward, so `person` names nobody past you. Tell the person in your reply.",
 			{ sent: false } satisfies SendDetails,
 		);
 	}
-	const written = personNamed(rest, steward);
-	const asksPerson = written !== rest;
-	const fresh = namesOrchestrator(written) ? await findAbove(at) : undefined;
-	if (fresh?.settled === true) at.nodeAnswered?.();
-	const found = fresh === undefined ? undefined : orKept(fresh, at.keptHub);
-	const above = found?.above;
-	const orchestrator =
-		above === undefined
-			? at.peer.orchestratedBy
-			: "address" in above
-				? above.address
-				: undefined;
-	const named = groupsNamed(orchestratorNamed(written, orchestrator).to);
+	const person = personNamed(rest, steward);
+	const asksPerson = person.to !== rest;
+	const word = orchestratorLeftOut(person.to);
+	const named = groupsNamed(word.to);
 	const unnamed = named.filter((group) => groupNamed(group) === undefined);
 	// Whether it names nowhere a peer hears: nothing, or only what can
 	// be no group.
@@ -538,22 +497,27 @@ export async function send(here: Local, params: SendParams): Promise<Answer> {
 	const asker = answersNamed ? at.transport.read(answersNamed) : undefined;
 	const toNode = nodeAnswerRefused(asker, toNowhere);
 	if (toNode) return toNode;
-	const nobody =
-		above !== undefined && "none" in above ? above.none : undefined;
 	// Meant for one recipient that is not there, with nothing that can be
 	// a group beside it: routed by rule, it would land in a group that
 	// may have nobody listening.
-	if (nobody !== undefined && toNowhere) {
+	const nobody = [
+		word.named ? `${NO_CELL_ABOVE}. ${IN_ITS_PLACE}` : "",
+		person.missing
+			? `${NO_STEWARD}, so \`person\` reaches nobody. Tell the person in your reply.`
+			: "",
+	].filter(Boolean);
+	if (nobody.length > 0 && toNowhere) {
+		const [first, ...others] = nobody;
 		return answer(
-			`Not sent: ${nobody}. Tell the person in your reply, or name the peers it is for by address.`,
+			[`Not sent: ${first}`, ...others.map(capitalized)].join(" "),
 			{ sent: false } satisfies SendDetails,
 		);
 	}
 	const said = [
 		rest !== needed.to
-			? "`person` was left out, since your quest is the person's steward: tell the person in your reply"
+			? "`person` was left out, since your hypha is the person's steward: tell the person in your reply"
 			: "",
-		steward !== undefined && written !== rest
+		steward !== undefined && asksPerson
 			? personRead(
 					steward,
 					intent.intent === "question" &&
@@ -562,14 +526,10 @@ export async function send(here: Local, params: SendParams): Promise<Answer> {
 					at.onARoom === true,
 				)
 			: "",
-		nobody !== undefined
-			? `${nobody}, so \`orchestrator\` reached nobody and was left out`
+		person.missing
+			? `${NO_STEWARD}, so \`person\` reached nobody and was left out: tell the person in your reply`
 			: "",
-		above !== undefined && "by" in above && above.by === "use"
-			? found?.kept === true
-				? `\`orchestrator\` was read as ${above.address}, the hub from use this peer last found: the node gave no answer it could use in time to find it afresh, and as only an address it grants nothing an orchestrator's mark does`
-				: `\`orchestrator\` was read as ${above.address}, this peer's hub from use: its quest has no orchestrator, and of the live cells on the quests above it, it talks with that one most, and as only an address it grants nothing an orchestrator's mark does`
-			: "",
+		word.named ? `${NO_CELL_ABOVE}, so it was left out` : "",
 		params.re && !answersNamed
 			? `no message has the id ${params.re}, so it answers nothing`
 			: "",
@@ -611,15 +571,12 @@ export async function send(here: Local, params: SendParams): Promise<Answer> {
 		...(asker && toNowhere ? [homeOf(asker.from)] : []),
 	]);
 	const everyone = standing.present;
-	// A question for the person's hands, put to the orchestrator that
-	// takes it to him, counts his acts first (joels-hands.ts). One sent
-	// to the hub by its address rather than the word counts the same,
-	// kept hub or none, so the hub is found for it.
+	// A question for the person's hands, put to the steward that takes
+	// it to him, by the word or by its address, counts his acts first
+	// (joels-hands.ts). A question to any other session is a question to
+	// a peer: none takes one to him.
 	const forHisHands =
-		intent.intent === "question" &&
-		(toOrchestrator(named, orchestrator, everyone) ||
-			toOrchestrator(named, steward, everyone) ||
-			(await toHubByAddress(at, found, named, everyone)));
+		intent.intent === "question" && toSteward(named, steward, everyone);
 	const hands = forHisHands ? handsRefusal(params.text) : undefined;
 	if (hands !== undefined) {
 		return answer(`Not sent: ${hands}`, {
@@ -910,11 +867,10 @@ export async function send(here: Local, params: SendParams): Promise<Answer> {
 	// that answers or replaces another message opens none, and neither
 	// does one whose carrier to the person was left out of where it
 	// goes: the word alone asks nobody (#2891's round, F21).
-	const carrier = steward ?? orchestrator;
 	const asking =
 		asksPerson &&
-		carrier !== undefined &&
-		to.includes(homeOf(carrier)) &&
+		steward !== undefined &&
+		to.includes(homeOf(steward)) &&
 		intent.intent === "question" &&
 		re === undefined &&
 		supersedes === undefined

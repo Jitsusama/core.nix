@@ -712,6 +712,10 @@ BUILDER = {
 # A quest nothing orchestrates and no session has, whose step in offers to orchestrate it.
 UNSTARTED = "Chart the harbour"
 WORKFLOW = "~/.local/state/pi/agentic-harness.pi/quest-workflow"
+# Where the realm's holds keep their records, the realm being the one tests/desktop/desktop.nix
+# gives, and where its node keeps its book of starts and the name it goes by.
+HOLDS = "$XDG_RUNTIME_DIR/mycelium/harbour.held"
+NODES = "$HOME/.local/state/mycelium"
 
 
 def window_of(address: str, title: str) -> str:
@@ -722,9 +726,10 @@ def window_of(address: str, title: str) -> str:
 def orchestrated(desktop: Desktop) -> None:
     """Start the orchestration's sessions, each in a window of its own, saying whom it's under."""
     desktop.pi_session()
-    for address, title, under, stands in ORCHESTRATION:
-        if address != "TESTQA":
-            desktop.pi_window(address, window_of(address, title))
+    for address, title, _, _ in ORCHESTRATION[1:]:
+        desktop.pi_window(address, window_of(address, title))
+    booked(desktop)
+    for address, _, under, stands in ORCHESTRATION:
         desktop.presence_says(record_of(address, under, stands, LANDINGS), address)
     desktop.as_account(
         f"mkdir -p $XDG_RUNTIME_DIR/spend-watch && echo '{json.dumps(SPENT)}'"
@@ -732,6 +737,44 @@ def orchestrated(desktop: Desktop) -> None:
         " && mv $XDG_RUNTIME_DIR/spend-watch/.c $XDG_RUNTIME_DIR/spend-watch/collection.json"
     )
     closed_listed(desktop)
+
+
+def booked(desktop: Desktop) -> None:
+    """Have the node's book of starts say which cell started each session under one.
+
+    A cell's page lists those it started from the node's record of each alone (`started_by`),
+    never from what a session writes of itself, and the node says that from its book of
+    starts, of the hold it finds the session's process in. So each session under another
+    stands in a hold, as the parked one in desktop-launcher-finds-sessions does, its record
+    naming the process its window runs and a holder that lasts the test, and the book keeps a
+    line for that hold: an agent's start, for the cell over it. The node reads its book once,
+    as it starts, so it starts again over the lines. A held session is in the window joined
+    to its hold and in no other, so each hold says its session's own window joined, which
+    keeps Go To among its acts.
+    """
+    machine = desktop.as_account(f"cat {NODES}/machine 2>/dev/null || uname -n").strip()
+    holder = int(desktop.as_account("pgrep -o -u jitsusama -x systemd").strip())
+    began = desktop.machine.succeed("date -u +%Y-%m-%dT%H:%M:%SZ").strip()
+    at = int(desktop.as_account("date +%s%3N"))
+    laid = [f"mkdir -p {HOLDS} {NODES}"]
+    for address, _, under, _ in ORCHESTRATION[1:]:
+        name = address.lower()
+        pid, scope, window = desktop.as_account(f"cat $XDG_RUNTIME_DIR/{name}-owner").split()
+        hold = {
+            "id": name, "command": ["pi"], "folder": "/home/jitsusama", "holder": holder,
+            "pid": int(pid), "since": began, "joined": 1,
+            "windows": [{"terminal": "kitty", "id": window, "within": scope}],
+        }  # fmt: skip
+        line = {
+            "at": at, "by": {"Agent": "fence"}, "started_by": under, "machine": machine,
+            "held": name,
+        }  # fmt: skip
+        laid += [
+            f"printf '%s\\n' {shlex.quote(json.dumps(hold))} > {HOLDS}/{name}.json",
+            f"touch {HOLDS}/{name}.sock",
+            f"printf '%s\\n' {shlex.quote(json.dumps(line))} >> {NODES}/starts.jsonl",
+        ]
+    desktop.as_account(" && ".join([*laid, "systemctl --user restart mycelium"]))
 
 
 def record_of(address: str, under: str | None, stands: str, landings: list[Json]) -> Json:
@@ -782,7 +825,12 @@ def unorchestrated(desktop: Desktop) -> None:
     for address, title, _, _ in ORCHESTRATION[1:]:
         window = desktop.window_titled(window_of(address, title))
         desktop.as_account(f"niri msg action close-window --id {window['id']}")
-        desktop.as_account(f"rm -f {desktop_session.PI_PRESENCE}/{address.lower()}.json")
+        # Its hold with it; the book's line for a hold that is gone names nobody.
+        name = address.lower()
+        desktop.as_account(
+            f"rm -f {desktop_session.PI_PRESENCE}/{name}.json {HOLDS}/{name}.json"
+            f" {HOLDS}/{name}.sock"
+        )
     desktop.as_account(
         "rm -f $XDG_RUNTIME_DIR/spend-watch/collection.json"
         f" {WORKFLOW}/orchestrators.json {WORKFLOW}/quests.json {WORKFLOW}/ended.json"
@@ -952,9 +1000,11 @@ def figures_in_the_drawer(desktop: Desktop, title: str, shot: str) -> None:
     desktop.down_to(title)
     # Its glance holds six facts at most, in VKCF3Z's order (2b03e43c), its step first; here,
     # with no sessions of its own, it stops at four, what its quest is about the prose under
-    # them (a2101591). The rest is folded under z a.
+    # them (a2101591). The rest is folded under z a, what it uses of its machine last: its
+    # hold here is kept by the account's own manager, in no group named for it, so the node
+    # says no figure of it, the fold says why in Footprint's place and names no Processes.
     glance = ["Doing", "Last Turn", "Spent Today", "Context"]
-    folded = ["Model", "Session", "Context Rebuilt", "Hypha", "Machine"]
+    folded = ["Model", "Session", "Context Rebuilt", "Hypha", "Machine", "Footprint"]
     desktop.launcher_until(
         lambda shown: (
             shown["drawer"]["shown"]
@@ -1136,11 +1186,11 @@ def after_the_sessions(desktop: Desktop, shot: str) -> None:
     """Shoot what Agents holds beside its cells: the closed, Landed and Start New Work."""
     closed_stand_at_rest(desktop, shot)
     landed_lists_what_sessions_landed(desktop, shot)
-    a_quest_offers_to_orchestrate(desktop, shot)
+    a_quest_steps_in_to_start_here(desktop, shot)
 
 
-def a_quest_offers_to_orchestrate(desktop: Desktop, shot: str) -> None:
-    """Shoot a quest's step in from Start New Work's On a Quest: Start Here, then Orchestrate.
+def a_quest_steps_in_to_start_here(desktop: Desktop, shot: str) -> None:
+    """Shoot a quest's step in from Start New Work's On a Quest: Start Here, then its facts.
 
     Normal's foot keeps : and Space ?, since the mode's word holds room only for what it
     says in normal, never for visual's count (VKCF3Z, 2026-11-07: held for "N chosen", it
@@ -1156,7 +1206,7 @@ def a_quest_offers_to_orchestrate(desktop: Desktop, shot: str) -> None:
     desktop.launcher_until(lambda shown: UNSTARTED in shown["rows"])
     desktop.down_to(UNSTARTED)
     desktop.follow()
-    desktop.launcher_until(lambda shown: shown["rows"][:2] == ["Start Here", "Orchestrate"])
+    desktop.launcher_until(lambda shown: shown["rows"][:2] == ["Start Here", "ID"])
     hints = desktop.showing()["hints"]
     assert {": commands", "Space ? keys"} <= set(hints), f"at {shot}: {hints}"
     desktop.shoot(f"launcher-agents-start-quest-at-{shot}")

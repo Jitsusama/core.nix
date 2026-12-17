@@ -97,6 +97,12 @@ import {
 } from "./sweep-aside-why.ts";
 import { dropSettledBranches } from "./sweep-branches.ts";
 import {
+	GONE,
+	GONE_ASIDE_PER_SWEEP,
+	type GoneAside,
+	setGoneAside,
+} from "./sweep-gone-aside.ts";
+import {
 	checkoutOf,
 	eachIdleSnapshot,
 	eachIdleWorktree,
@@ -155,7 +161,8 @@ import {
 	pacing,
 } from "./sweep-paced.ts";
 import { putAside } from "./sweep-put-aside.ts";
-import type { GitRefusal } from "./sweep-refused.ts";
+import { GIT_WONT_RUN, type GitRefusal } from "./sweep-refused.ts";
+import { type RefusedTree, setRefusedAside } from "./sweep-refused-aside.ts";
 import { markEnded, restingSince, STOOD_DOWN_REST_MS } from "./sweep-rest.ts";
 import {
 	keptBeforeOrAsked,
@@ -632,6 +639,16 @@ export interface SweepOutcome {
 	refused: LeftTree[];
 	/** Reclaim's rules keep it, or it couldn't be judged. */
 	kept: LeftTree[];
+	/**
+	 * The ended trees whose repository is gone that it set aside whole,
+	 * removing nothing, and where each stands (sweep-gone-aside.ts).
+	 */
+	goneAside?: GoneAside[];
+	/**
+	 * The ended trees pi won't run git in that it set aside whole,
+	 * removing nothing, and where each stands (sweep-refused-aside.ts).
+	 */
+	gitWouldntRunAside?: GoneAside[];
 	/** Trees whose dev-shell roots went, nobody having entered them. */
 	dropped: DroppedRoots[];
 	/**
@@ -1450,6 +1467,24 @@ export async function sweepEndedTrees(given: SweepDeps): Promise<SweepOutcome> {
 			if (past()) leftForTheNextRun(tree, outcome, left);
 			else await takeOrphan(deps, facts, tree, outcome);
 		}
+		const unread = { claimed: [...remembered, ...spendable], past, left };
+		const goneMoved = await setGoneAside(
+			deps,
+			facts,
+			repositories.gone,
+			unread,
+			outcome,
+		);
+		// One number a run for both kinds: each move is made under a
+		// record's lock on the same thread, whichever kind it is.
+		await setRefusedAside(
+			deps,
+			facts,
+			repositories.refused,
+			unread,
+			outcome,
+			GONE_ASIDE_PER_SWEEP - goneMoved,
+		);
 		stepEnds("orphans");
 		if (deps.treesDir !== undefined) {
 			// Every recorded tree and every claim is somebody's, whatever
@@ -1820,7 +1855,7 @@ export async function sweepEndedTrees(given: SweepDeps): Promise<SweepOutcome> {
 				if (!keptStood.some((path) => !existsSync(path))) return false;
 				outcome.kept.push({
 					path: tree.path,
-					why: "a tree its holders kept went during this sweep, so this one may be its quest's only one now",
+					why: "a tree its holders kept went during this sweep, so this one may be its hypha's only one now",
 				});
 				return true;
 			};
@@ -2155,42 +2190,49 @@ async function dropIdleRoots(
 }
 
 /**
- * Each repository's main checkout, with its ended trees, and the trees
- * whose repository went with finished work.
+ * Each repository's main checkout, with its ended trees, the trees
+ * whose repository went with finished work, and those whose repository
+ * went any other way or that pi won't run git in, which the run sets
+ * aside whole.
  */
 async function byRepository(
 	deps: SweepDeps,
 	trees: readonly HeldTree[],
 	outcome: SweepOutcome,
-): Promise<{ byMain: Map<string, HeldTree[]>; orphans: HeldTree[] }> {
+): Promise<{
+	byMain: Map<string, HeldTree[]>;
+	orphans: HeldTree[];
+	gone: HeldTree[];
+	refused: RefusedTree[];
+}> {
 	const repositories = new Map<string, HeldTree[]>();
 	const orphans: HeldTree[] = [];
+	const gone: HeldTree[] = [];
+	const refused: RefusedTree[] = [];
 	for (const tree of trees) {
 		const found = await checkoutOf(deps.exec, tree.path);
 		if ("unread" in found) {
 			const gitDir = goneGitDir(tree.path);
 			if (gitDir !== undefined && deps.wentWithFinishedWork?.(gitDir)) {
 				orphans.push(tree);
+			} else if (unreadWhy(found.unread, gitDir) === GONE) {
+				gone.push(tree);
+			} else if (found.unread === "refused" && gitDir === undefined) {
+				// Only where the refusal is the reason said: a tree whose
+				// repository is gone is refused too, and is said as gone.
+				refused.push({ tree, said: found.said });
 			} else {
 				outcome.kept.push({
 					path: tree.path,
 					why: unreadWhy(found.unread, gitDir),
 				});
-				// Only where the refusal is the reason said: a tree whose
-				// repository is gone is refused too, and is said as gone.
-				if (found.unread === "refused" && gitDir === undefined) {
-					outcome.gitWouldntRun = [
-						...(outcome.gitWouldntRun ?? []),
-						{ path: tree.path, said: found.said },
-					];
-				}
 			}
 			continue;
 		}
 		const { main } = found;
 		repositories.set(main, [...(repositories.get(main) ?? []), tree]);
 	}
-	return { byMain: repositories, orphans };
+	return { byMain: repositories, orphans, gone, refused };
 }
 
 /**
@@ -2210,11 +2252,11 @@ function unreadWhy(
 	if (lostGitDir !== undefined) {
 		const repository = standingRepository(lostGitDir);
 		return repository === undefined
-			? "its repository is gone"
+			? GONE
 			: `git's entry for it in ${repository} is gone, though the repository stands`;
 	}
 	return unread === "refused"
-		? "pi won't run git there, so it can't be judged"
+		? GIT_WONT_RUN
 		: "git couldn't name its repository";
 }
 
@@ -2507,8 +2549,8 @@ async function removeMarked(
 }
 
 /**
- * Take a snapshot another provider cut that a live session holds and
- * nothing has used since `idle.usedAt`, through its provider, unless a
+ * Take a snapshot another provider cut that a live session or nobody
+ * holds, unused since `idle.usedAt`, through its provider, unless a
  * session asks for it meanwhile. Marked going first, under this run's
  * `lock`, since its provider's removal outlasts what a record's lock may
  * be held for: a session asking for it then waits and cuts it afresh.
@@ -2544,7 +2586,7 @@ async function takeIdleProvided(
 			? { sessions: [...tree.sessions] }
 			: {}),
 		commit,
-		why: `unasked for ${hours} h while its session stayed open`,
+		why: `unasked for ${hours} h${heldAs(tree)}`,
 	};
 	// Who works in it is read again just before the mark, since the takes
 	// before it may have taken minutes. A reading that can't say keeps it.
@@ -3332,7 +3374,7 @@ async function sweepRepository(
 				left: () => left,
 				why: () =>
 					regained !== undefined
-						? `its quest claims it again: ${regained}`
+						? `its hypha claims it again: ${regained}`
 						: left && offer.unpushed
 							? "it left the branch and head it was read at"
 							: undefined,

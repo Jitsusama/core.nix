@@ -24,7 +24,7 @@
  * that isn't the folder judged. Nothing is lost by it.
  */
 
-import { lstatSync } from "node:fs";
+import { fstatSync, lstatSync } from "node:fs";
 
 /**
  * Which folder stands at `path`, by the disk's own number for it and
@@ -41,6 +41,16 @@ export function standsAs(path: string): string | undefined {
 		// Nothing there can be looked at, so nothing there was judged.
 		return undefined;
 	}
+}
+
+/**
+ * Which folder is open as `file`, said as {@link standsAs} says the
+ * one at a path, so the two are the same words for the same folder
+ * whatever name it has by now; nothing where what is open is no folder.
+ */
+export function openStandsAs(file: number): string | undefined {
+	const found = fstatSync(file, { bigint: true });
+	return found.isDirectory() ? `${found.ino}:${found.birthtimeNs}` : undefined;
 }
 
 /**

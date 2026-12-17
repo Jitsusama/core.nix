@@ -183,7 +183,7 @@ is answered the same.
 | `document` | What it says |
 | --- | --- |
 | `{"Said": text}` | the document whole |
-| `{"Kept": "Home"}` | its quest keeps its documents home |
+| `{"Kept": "Home"}` | its hypha keeps its documents home |
 | `{"Kept": "Token"}` | it holds something shaped like a token |
 | `{"Kept": "Long"}` | it is longer than an answer may be |
 | `{"Piece": piece}` | one piece of it, to an ask for a piece |
@@ -220,7 +220,14 @@ one is asked for:
   or not, is answered `{"Kept": "Home"}` with its record, and its
   record asked alone is answered as any quest's is. Over a link
   such a quest is answered only to an end it was given ([A
-  Link](../a-link.md#a-link)). The
+  Link](../a-link.md#a-link)). A quest whose README says a realm
+  that is not its node's keeps them as one so marked does, whatever
+  it says of the mark, in its node's own answers and in what the
+  node's links and its share read of the store: what follows
+  `realm:` on any line that begins so, in a front matter that opens
+  on the README's first line, closed or not, is read to the letter,
+  and a README that says the key on no such line, or names its
+  node's realm on each, is read by its mark alone. For the mark, the
   front matter is found where a person reading the README sees one:
   it opens at the first line that isn't blank where that line is
   `---`, each read with what can't be seen taken off it: a control
@@ -627,7 +634,8 @@ every way one is asked:
   with each mark that turns it taken out, so none hides a token
   written around it.
 - A quest that keeps its documents home (`documents: home` in its
-  README's front matter) has none of them opened or named: its view
+  README's front matter, or a realm said there that is not its
+  node's) has none of them opened or named: its view
   says `home` and nothing else, naming no holder, and the record
   beside it says the quest's id alone, with the `key` and `kind`
   that say no more than the id does: no title, status, priority or

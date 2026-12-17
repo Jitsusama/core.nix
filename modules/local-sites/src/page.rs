@@ -48,11 +48,6 @@ const CROWDED: &str = "too many asks already wait on the daemon";
 /// Why a second act for a session is refused while the first waits.
 const ALREADY: &str = "already asked";
 
-/// What an act is told of a node whose socket took no connection, and of
-/// one that took the steer and said nothing, in the time an act has.
-const UNTAKEN: &str = "the node's socket didn't take the connection in five seconds";
-const SILENT: &str = "the node gave none in five seconds";
-
 /// One page's feed: its name, what it declares, why its page may not
 /// act, in the words it is refused in, or none where it may, the origin
 /// of the pages that may, where the page's own name bars it and the
@@ -229,7 +224,11 @@ fn acted(
     upstreams: &Arc<Upstreams>,
     to: &Sender<Value>,
 ) -> Option<Value> {
-    let socket = opened.feed.socket.clone();
+    // What speaks as the person is asked of the launcher's daemon, every
+    // other act of the feed's own.
+    let (feed, road) = (opened.feed, act.road());
+    let socket = feed.answers.as_ref().filter(|_| road == &act::DAEMON);
+    let socket = socket.unwrap_or(&feed.socket).clone();
     let (origin, name, address) = (opened.origin.clone(), act.name, act.address.clone());
     let unasked = |code, why| {
         Some(keeps(
@@ -245,11 +244,11 @@ fn acted(
     let Some(leave) = upstreams.leave_to_ask(opened.name) else {
         return unasked("unavailable", CROWDED);
     };
-    let (steer, talk) = act.steer(upstreams.acted_at(upstream::now()));
+    let steer = act.steer(upstream::now());
     let (to, told) = (to.clone(), id.clone());
     let asking = thread::Builder::new().spawn(move || {
-        let said = steered(socket, &steer, leave);
-        let answer = act.answer(&told, talk.as_deref(), said);
+        let said = steered(socket, &steer, leave, road);
+        let answer = act.answer(&told, said);
         let answer = keeps(&origin, act.name, &act.address, answer);
         // Let go before the page is told, so that an act it asks on
         // hearing this one answered isn't refused as asked already.
@@ -273,15 +272,20 @@ fn keeps(origin: &str, act: &str, address: &str, answer: Value) -> Value {
 }
 
 /// Asks the node at `socket` for `steer` and gives its answer, or why
-/// there is none and whether the steer had left by then. The node has
-/// [`act::PATIENCE`] from now for both: to take the connection, which is
+/// there is none and whether the steer had left by then. It has what its
+/// `road` gives from now for both: to take the connection, which is
 /// made on a thread of its own holding `leave`, since a socket that takes
 /// none keeps a connect for as long as it likes and nothing here can give
 /// one up; and then to answer. A connection taken too late finds nobody
 /// waiting and is let go with nothing written, so no steer leaves after
 /// the page was told it never did.
-fn steered(socket: PathBuf, steer: &Value, leave: Leave) -> Result<Value, Missed> {
-    let until = Instant::now() + act::PATIENCE;
+fn steered(
+    socket: PathBuf,
+    steer: &Value,
+    leave: Leave,
+    road: &act::Road,
+) -> Result<Value, Missed> {
+    let until = Instant::now() + road.patience;
     let (connected, connecting) = mpsc::channel();
     thread::Builder::new()
         .spawn(move || {
@@ -292,12 +296,12 @@ fn steered(socket: PathBuf, steer: &Value, leave: Leave) -> Result<Value, Missed
     let (mut stream, _leave) = match connecting.recv_timeout(left()) {
         Ok((Ok(stream), leave)) => (stream, leave),
         Ok((Err(why), _)) => return Err(Missed::unsent(why)),
-        Err(_) => return Err(Missed::unsent(UNTAKEN)),
+        Err(_) => return Err(Missed::unsent(road.untaken)),
     };
     asks(&mut stream, steer).map_err(Missed::unsent)?;
     let waits = || Some(left()).filter(|left| !left.is_zero());
     answered(stream, waits).map_err(|why| match why.kind() {
-        io::ErrorKind::WouldBlock | io::ErrorKind::TimedOut => Missed::sent(SILENT),
+        io::ErrorKind::WouldBlock | io::ErrorKind::TimedOut => Missed::sent(road.silent),
         _ => Missed::sent(why),
     })
 }

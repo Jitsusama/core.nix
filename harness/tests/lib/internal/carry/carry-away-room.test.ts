@@ -275,6 +275,7 @@ async function letGoAfter(
 		home: room.home,
 		runsHere: false,
 		holderOf: async () => undefined,
+		seated: () => undefined,
 		forget: () => undefined,
 		say: (line) => lines.push(line),
 		...(onRoom ? { room } : {}),

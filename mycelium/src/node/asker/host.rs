@@ -1,12 +1,10 @@
 //! The pi host at a connection's other end, proved.
 //!
-//! A node takes a pi host at its word of two things: the spawner it
-//! started for a session ([`super::Spawners::register`]), and which
-//! conversation it holds as it asks who is joined to it at the worker
-//! socket. Both go by one proof, kept here so the two can't come to
-//! differ: the kernel names the process, the session's presence and
-//! the owners this node proves say that process holds it, and no
-//! other process of its user can make it speak.
+//! A node takes a pi host at its word of one thing: the spawner it
+//! started for a session ([`super::Spawners::register`]). It goes by
+//! one proof, kept here: the kernel names the process, the session's
+//! presence and the owners this node proves say that process holds
+//! it, and no other process of its user can make it speak.
 
 use std::path::Path;
 

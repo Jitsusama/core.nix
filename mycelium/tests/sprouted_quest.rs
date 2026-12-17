@@ -27,7 +27,7 @@ const QUEST: &str = "QEST-20261207-K3STR1";
 /// named its quest.
 const BEFORE_QUEST: &str = "the node here is older than --quest, so nothing was started: \
                             `mycelium sprout -- WORDS`, with no --quest, starts a lane that \
-                            makes a quest of its own";
+                            makes a hypha of its own";
 
 /// Runs the call `words` say between their backticks, letter for
 /// letter, from `cwd` as a worker's session held in the realm `work`
@@ -100,11 +100,11 @@ fn a_sprout_naming_no_quest_says_no_such_key_to_either_socket() {
 a_sprout_read_before!(
     /// At a node's own socket, before a sprout said what was typed
     /// or named its quest.
-    OwnBeforeTyped { words, folder, from, on, needs, cwd, model }
+    OwnBeforeTyped { words, folder, from, on, needs, cwd, model, surface }
 );
 a_sprout_read_before!(
     /// At a node's own socket, before a sprout named its quest.
-    OwnBeforeQuest { words, folder, from, on, needs, cwd, model, typed }
+    OwnBeforeQuest { words, folder, from, on, needs, cwd, model, typed, surface }
 );
 a_sprout_read_before!(
     /// At a worker socket, before a sprout named its quest.

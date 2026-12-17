@@ -1,0 +1,15 @@
+# What scripts/code_change.py reads of this change: where it starts and
+# ends, which of the merge's files are its tests, and how they are run.
+pr = 12369
+parent = "abde838c8d998502912193896498949927cb523d"
+merge = "a93e7993f5a4f1bae08da7d593bfe204af6bb417"
+area = "portal"
+# Whether the merge's tests lie in the tree a session starts in, or are kept from it.
+tests_given = true
+hidden = ["modules/portal/src/window/tests", ":(exclude)*.md"]
+
+[[scope]]
+kind = "cargo"
+cwd = "modules/portal"
+name = "lib"
+args = ["--lib"]
