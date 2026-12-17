@@ -4,13 +4,12 @@
 # waiting on a meeting senses `calendar/WORD/events/ID`, or the calendar
 # whole as `calendar/WORD/events`, and is told when it starts, moves, is
 # cancelled or gains a person, in times, counts and fixed words alone
-# (src/sense.rs). One that may be told only whether a meeting is near,
-# as a cell on a machine the person's own made, senses
+# (src/sense.rs). One that wants only whether a meeting is near senses
 # `calendar/WORD-near`: yes or no and since when, or unknown where the
 # calendar can't be read, no count, id or other
-# time. Its second part is a word of its own because a table keeps
-# units at home by that part and no finer, so this one can leave where
-# `calendar/WORD` stays. One waiting on mail senses `mail/WORD/inbox`, the mail
+# time. Its second part is a word of its own because a table opens
+# units by that part and no finer, so a machine can open this one to a
+# cell it opens no meeting to. One waiting on mail senses `mail/WORD/inbox`, the mail
 # that wants Joel, or a conversation as `mail/WORD/threads/ID`, and is
 # told when a piece comes, in a time, a count, fixed words and Gmail's
 # own id of a conversation alone (src/sense/mail.rs). It then reads the
@@ -35,12 +34,11 @@
 # cells. A reader says nothing of itself as its source's receptor, which
 # is the daemon's to say, with what it counts for Joel (src/receptor.rs).
 #
-# Both stay on the machine that reads them: the account's word is said
-# to stay of each (mycelium's `stays`), so its node tells a meeting or
-# a piece of mail to its own cells and to no machine it made, whatever
-# that machine asks (the person's steward, WCJQSG 9c40a9ad, 16 Dec
-# 2026). A unit that may leave takes a first word of its own, said
-# beside the account's and left out of those that stay.
+# Neither is said to stay on the machine that reads it (mycelium's
+# `stays`): a cell of the realm on a machine this one made is told what
+# a cell here is, since a realm's cells are to hold the same wherever
+# they run (the person, 17 Dec 2026). That machine's node has no reader
+# of its own and asks this one, so the sign-in still never leaves here.
 #
 # Saying a source opens nothing. Which units cells may sense is the
 # machine's to say (mycelium's `senses`), since each is a reading of the
@@ -225,7 +223,6 @@ in
           inherit (source.said) fields;
         }) sources
       );
-      jitsusama.mycelium.stays = lib.mkIf senses (lib.mapAttrs (_: _: [ senseAccount ]) sources);
     })
     # Each reader, where a cell may sense a unit of its source read here.
     (lib.mkIf (senses && sensed "calendar") { systemd.user = units "calendar"; })
