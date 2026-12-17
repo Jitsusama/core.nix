@@ -118,49 +118,26 @@ describe("a session's log rolled for a carry", () => {
 	});
 
 	it("names the parent so it sorts behind the rolled log, which a share that asks by name then takes first", async () => {
-		const { file } = logOf([line("a", null), line("b", "a")]);
-
-		for (const bounds of [{}, { gzippedTo: 0 }]) {
-			const stage = folder(made, "stage");
-			const laid = await rolledBeside(file, stage, keeping("b"), {
-				rolledPast: 0,
-				...bounds,
-			});
-
-			expect(
-				[laid?.sessionParent.file, laid?.sessionFile].sort(),
-				"the log's name first",
-			).toEqual([laid?.sessionFile, laid?.sessionParent.file]);
-		}
-	});
-
-	it("lays a parent past the size one goes gzipped to as it is", async () => {
-		const whole = [line("a", null), line("b", "a")];
-		const { file, stage } = logOf(whole);
+		const { file, stage } = logOf([line("a", null), line("b", "a")]);
 
 		const laid = await rolledBeside(file, stage, keeping("b"), {
 			rolledPast: 0,
-			gzippedTo: statSync(file).size - 1,
 		});
 
-		const parent = join(stage, `${NAME}${PARENT}`);
-		expect(laid?.sessionParent).toEqual({
-			file: `${NAME}${PARENT}`,
-			bytes: statSync(file).size,
-			sha256: sumOf(file),
-		});
-		expect(readFileSync(parent, "utf8")).toBe(readFileSync(file, "utf8"));
+		expect(
+			[laid?.sessionParent.file, laid?.sessionFile].sort(),
+			"the log's name first",
+		).toEqual([laid?.sessionFile, laid?.sessionParent.file]);
 	});
 
 	// A session that ran for days writes a log past what the share
 	// takes, and it leaves all the same where gzipped it is within it.
-	it("lays a parent past what the share takes gzipped, whatever size one goes gzipped to", async () => {
+	it("lays a parent past what the share takes where gzipped it is within it", async () => {
 		const whole = [line("a", null, "x".repeat(4000))];
 		const { file, stage } = logOf(whole);
 
 		const laid = await rolledBeside(file, stage, keeping("a"), {
 			rolledPast: 0,
-			gzippedTo: 0,
 			largest: 1000,
 		});
 
@@ -182,7 +159,6 @@ describe("a session's log rolled for a carry", () => {
 		await expect(
 			rolledBeside(file, stage, keeping("a"), {
 				rolledPast: 0,
-				gzippedTo: 0,
 				largest: 1000,
 			}),
 		).rejects.toThrow(

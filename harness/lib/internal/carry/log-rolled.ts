@@ -44,12 +44,14 @@
  * and a log gzips about four to one.
  *
  * The parent is read once, as it is summed and gzipped, at the
- * fastest setting: it is on the way of the session's start, and a log
- * crosses behind that start however long it takes. One past
- * {@link PARENT_GZIPPED_TO} goes as it is, so the longest log costs a
- * carry a copy and a sum and no more. Its done file says the bytes
- * and the sum of the file as it lies beside it, which is what the
- * machine it lands on can hold it to.
+ * fastest setting: it is on the way of the session's start, where a
+ * log of 48 MB gzipped to 19 MB in under a second, and what it saves
+ * is the time the machine left must keep the log for, since a share
+ * carries a large file slowly. Every parent goes gzipped, the longest
+ * too: one past what the share takes as it stands may be within it
+ * gzipped, and stays only where it isn't. Its done file says the
+ * bytes and the sum of the file as it lies beside it, which is what
+ * the machine it lands on can hold it to.
  *
  * The parent's name is the log's with more after it, so it sorts
  * behind the log's: mycelium's share asks a handover's files by name
@@ -92,13 +94,6 @@ export const PARENT = ".parent";
  * rolled one would, and stays in one file.
  */
 export const ROLLED_PAST = 1024 * 1024;
-
-/**
- * The size a parent goes gzipped up to: at the fastest setting a log
- * of 48 MB gzipped to 19 MB in under a second, so one this long holds
- * a carry little over one, and a longer one goes as it is.
- */
-export const PARENT_GZIPPED_TO = 64 * 1024 * 1024;
 
 /**
  * The size a log that goes whole is gzipped past, to a machine whose
@@ -151,7 +146,6 @@ export interface Rolls {
 /** The sizes a roll is held to; each its constant unless a test names one. */
 export interface RollBounds {
 	readonly rolledPast?: number;
-	readonly gzippedTo?: number;
 	/** The largest file the share takes. */
 	readonly largest?: number;
 	/**
@@ -339,8 +333,8 @@ function bytesOf(whole: Whole): number {
 
 /**
  * Stages `whole` in `stage` as the parent of the log named `name`,
- * summed as it is written: gzipped where it holds no more than the
- * size one goes gzipped to, and as it is past that.
+ * gzipped, and summed as it is written. Thrown where gzipped it is
+ * past what the share takes.
  */
 async function parentStaged(
 	whole: Whole,
@@ -350,13 +344,7 @@ async function parentStaged(
 ): Promise<ParentSaid> {
 	const largest = bounds.largest ?? SHARE_TAKES;
 	const bytes = bytesOf(whole);
-	const zipped = bytes <= (bounds.gzippedTo ?? PARENT_GZIPPED_TO);
-	if (!zipped && bytes > largest) {
-		throw new Error(
-			`the whole of its log ${name} is ${sized(bytes)}, over the ${sized(largest)} the share carries, so it stays here until the share takes larger files`,
-		);
-	}
-	const file = `${name}${PARENT}${zipped ? ZIPPED : ""}`;
+	const file = `${name}${PARENT}${ZIPPED}`;
 	const sum = createHash("sha256");
 	let written = 0;
 	const summed = async function* (source: AsyncIterable<Buffer>) {
@@ -366,16 +354,12 @@ async function parentStaged(
 			yield chunk;
 		}
 	};
-	const read = () => readOf(whole);
-	const into = createWriteStream(join(stage, file), { flags: "wx" });
-	await (zipped
-		? pipeline(
-				read,
-				createGzip({ level: constants.Z_BEST_SPEED }),
-				summed,
-				into,
-			)
-		: pipeline(read, summed, into));
+	await pipeline(
+		() => readOf(whole),
+		createGzip({ level: constants.Z_BEST_SPEED }),
+		summed,
+		createWriteStream(join(stage, file), { flags: "wx" }),
+	);
 	if (written > largest) {
 		throw new Error(
 			`the whole of its log ${name} is ${sized(bytes)}, and ${sized(written)} gzipped, still over the ${sized(largest)} the share carries, so it stays here until the share takes larger files`,
