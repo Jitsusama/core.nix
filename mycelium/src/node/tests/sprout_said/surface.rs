@@ -100,7 +100,8 @@ pub(in crate::node::tests) fn hearing<Dir, Kept>(
 /// tern, which no link reaches, so it is refused once its asker is
 /// judged.
 async fn said_of(skiff: &Shared<Memory>, dir: &Path, surface: Option<&str>) -> Vec<String> {
-    let mut asked = json!({"words": ["make tea"], "folder": dir.join("harbour"), "on": "tern"});
+    let mut asked = json!({"words": ["make tea"], "folder": dir.join("harbour"), "on": "tern",
+                           "from": "HARBOR"});
     if let (Some(surface), Some(asked)) = (surface, asked.as_object_mut()) {
         asked.insert("surface".to_owned(), json!(surface));
     }
@@ -407,15 +408,15 @@ async fn a_surface_named_in_no_lowercase_word_is_dropped_and_never_said_back() {
     }
 }
 
-/// What skiff's book of starts under `dir` keeps of who asked, of
-/// each line that keeps it, once skiff has begun there, by a holder
-/// that runs for real, a sprout that says `surface` asks it, and has
-/// waited a moment for a session of it, which is never present.
-async fn kept_of(skiff: &Shared<Memory>, dir: &Path, surface: Option<&str>) -> Vec<Value> {
-    let asked = Sprout {
-        surface: surface.map(str::to_owned),
-        ..sprout_on_skiff(dir)
-    };
+/// What a holder under `dir` that runs for real was handed of the
+/// start `skiff` begins there for the sprout `asked`, with what lets
+/// its hold go, once skiff has waited a moment for a session of it,
+/// which is never present, and answered.
+pub(in crate::node::tests) async fn handed(
+    skiff: &Shared<Memory>,
+    dir: &Path,
+    asked: Sprout,
+) -> (Vec<String>, LetGo) {
     let sprouting = skiff.sprouted_within(asked, Duration::from_millis(20));
     tokio::pin!(sprouting);
     let given = holder_given(dir, &mut sprouting).await;
@@ -425,6 +426,19 @@ async fn kept_of(skiff: &Shared<Memory>, dir: &Path, surface: Option<&str>) -> V
     let _never_present = tokio::time::timeout(PATIENCE, sprouting)
         .await
         .expect("it answers once its patience is spent");
+    (given, let_go)
+}
+
+/// What skiff's book of starts under `dir` keeps of who asked, of
+/// each line that keeps it, once skiff has begun there, by a holder
+/// that runs for real, a sprout that says `surface` asks it, and has
+/// waited a moment for a session of it, which is never present.
+async fn kept_of(skiff: &Shared<Memory>, dir: &Path, surface: Option<&str>) -> Vec<Value> {
+    let asked = Sprout {
+        surface: surface.map(str::to_owned),
+        ..sprout_on_skiff(dir)
+    };
+    let _held = handed(skiff, dir, asked).await;
     let book = fs::read_to_string(dir.join("starts.jsonl")).expect("a book of starts");
     book.lines()
         .map(|line| serde_json::from_str::<Value>(line).expect("the book's line"))

@@ -15,20 +15,29 @@
 
 import { type FSWatcher, watch } from "node:fs";
 import { withSession } from "../../lib/core/session/index.ts";
+import {
+	ANSWER_ASKED_ANEW,
+	ANSWER_UNVOUCHED,
+	APPROVAL_ASKED_ANEW,
+	APPROVAL_UNVOUCHED,
+} from "../../lib/guardian/approval-vouch.ts";
 import { automatedHeader } from "../../lib/internal/automated.ts";
 import { coalescing } from "../../lib/internal/process/single-flight.ts";
 import { type Earlier, unshown } from "../../lib/internal/session/askings.ts";
+import { askedGiver, givenBy } from "../../lib/internal/session/given-by.ts";
 import { LINE } from "../../lib/internal/session/line-ask.ts";
 import {
 	GONE,
 	UNNAMED,
 	UNREAD,
 	UNTOLD,
+	UNVOUCHED,
 } from "../../lib/internal/session/took.ts";
 import {
 	answerWant,
 	HOME_ASK_WANT,
 	SEEN,
+	sessionWants,
 	wantId,
 } from "../../lib/internal/session/wants.ts";
 import {
@@ -58,9 +67,6 @@ import {
 } from "../../lib/mesh/steer-who.ts";
 import { ownWordsIn } from "../../lib/mesh/words-want.ts";
 import { earlierFrame, unshownFrame } from "./peer/steer-unshown.ts";
-
-/** What an answer's talk says the session made of it, said where talks are marked. */
-export { ANSWER_NOT_TAKEN, ANSWER_TAKEN } from "./talks.ts";
 
 /** What steering needs from the session it delivers to. */
 export interface SteeringHost {
@@ -376,6 +382,9 @@ export const UNNAMED_ENTRY = "mesh-answer-named-no-asking";
 /** How the id of a want that is a secret ask sent home opens. */
 const HOME_ASK = wantId(HOME_ASK_WANT, "");
 
+/** How the id of a want that is an approval opens. */
+const APPROVAL = wantId("approval", "");
+
 /**
  * Whether `steer` is an answer a want may take: the person's own, or
  * the machine's to a secret ask sent home, whose ending is the home
@@ -420,6 +429,13 @@ function mayAnswerWant(steer: Pick<Steer, "want" | "from">): boolean {
  * said written to it ({@link OVER}): a pick means nothing apart from
  * the asking it chose among, but their words are never dropped.
  *
+ * An approval's take is told who gives the answer (`givenBy`), since a
+ * gate said with no screen takes a pick only on the node's vouch. Their
+ * own words to such a gate's raising answer none and run no call, so
+ * they go to `line` whatever became of it; words to a row held for
+ * their word are taken by nothing, as before. A pick nothing took,
+ * while the session asks an approval, says that one still waits.
+ *
  * An answer that names no asking, for a want that has said more than
  * one ask, is taken by none of them (wants.ts): their own words are
  * handed to `line` as naming none, and a pick, or words under their
@@ -439,17 +455,29 @@ export function answerSteered(
 		mayAnswerWant(steer) &&
 		want !== undefined &&
 		given !== undefined &&
-		withSession(session, () => answerWant(want, given, undefined, raised));
+		withSession(session, () =>
+			givenBy(steer, () => answerWant(want, given, undefined, raised)),
+		);
+	const approval = took !== true && want?.startsWith(APPROVAL) === true;
+	const gate = approval && withSession(session, () => askedGiver(want, raised));
 	const own = line ? ownWordsIn(steer) : undefined;
 	const gaveWay = took === false && own !== undefined && want !== undefined;
 	const over = took === GONE && own !== undefined ? OVER : undefined;
 	const named = gaveWay ? earlier?.(want, raised) : over;
 	const to = took === UNNAMED && want !== undefined ? unshown(want) : named;
-	const words = took === LINE || to !== undefined ? own : undefined;
+	const handed = took === LINE || to !== undefined || gate;
+	const words = handed ? own : undefined;
 	if (words !== undefined) line?.(words, to);
 	const taken = took === true || words !== undefined;
 	const said = typeof took === "string" && !taken ? UNTAKEN[took] : undefined;
+	const anew =
+		approval &&
+		took === false &&
+		given !== undefined &&
+		"value" in given &&
+		withSession(session, () => sessionWants().stands?.("approval") === true);
 	if (said) tell(...said);
+	else if (anew && !taken) tell(APPROVAL_ASKED_ANEW, ANSWER_ASKED_ANEW);
 	else if (took === UNNAMED && !taken) tell(ANSWER_UNNAMED, ANSWER_UNNAMED_WHY);
 	else if (!taken) tell(ANSWER_GONE);
 	return taken;
@@ -497,6 +525,7 @@ const UNTAKEN: Partial<Record<string, readonly [string, string]>> = {
 	[UNTOLD]: [HELD_UNTOLD, ANSWER_UNTOLD],
 	[GONE]: [HELD_OVER, ANSWER_OVER],
 	[UNREAD]: [HELD_UNREAD, ANSWER_UNREAD],
+	[UNVOUCHED]: [APPROVAL_UNVOUCHED, ANSWER_UNVOUCHED],
 };
 
 /** What the window says of an answer that came for a look now gone. */

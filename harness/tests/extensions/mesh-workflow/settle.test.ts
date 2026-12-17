@@ -59,6 +59,24 @@ async function live(
 	});
 }
 
+/** Keep that a session's own harness told it of these cells, about that. */
+function toldBy(
+	by: string,
+	cell: string,
+	about: string,
+	of: readonly string[],
+): void {
+	keepOverlap(questDir(), {
+		kind: "told",
+		at: new Date().toISOString(),
+		quest: QUEST,
+		cell,
+		session: by,
+		about,
+		with: [...of],
+	});
+}
+
 /** What a prompt's note on overlaps says: its section, and any change. */
 async function prompted(fire: Started["fire"]) {
 	const sections: Record<string, string> = {};
@@ -268,6 +286,28 @@ describe("mesh_settle on a session's own quest", () => {
 		expect(overlapsOf(questDir()).at(-1)).toMatchObject({ found: "cells" });
 	});
 
+	it("says its harness found it where another session's harness told that one of this", async () => {
+		onQuest();
+		await live("session-tern", "TERN0001");
+		const { tools } = await startSession();
+		toldBy("session-tern", "TERN0001", ABOUT_QUEST, ["7M6JKG"]);
+
+		await settle(tools, { how: "part", holds: "the tests", found: "hub" });
+
+		expect(overlapsOf(questDir()).at(-1)).toMatchObject({ found: "harness" });
+	});
+
+	it("takes a telling of something else as no word that its harness found this", async () => {
+		onQuest();
+		await live("session-tern", "TERN0001");
+		const { tools } = await startSession();
+		toldBy(session, "7M6JKG", "outcome", []);
+
+		await settle(tools, { how: "part", holds: "the tests" });
+
+		expect(overlapsOf(questDir()).at(-1)).toMatchObject({ found: "cells" });
+	});
+
 	it("reads what each has said, the other's words quoted, and that it is settled", async () => {
 		onQuest();
 		await live("session-tern", "TERN0001");
@@ -311,6 +351,23 @@ describe("mesh_settle on a session's own quest", () => {
 });
 
 describe("mesh_settle on work shared with a cell on another quest", () => {
+	it("says its harness found it where its harness told the session of that cell", async () => {
+		onQuest();
+		await live("session-tern", "TERN0001", "QEST-20261021-5GV2AH");
+		const { tools } = await startSession();
+		toldBy(session, "7M6JKG", "heads", ["TERN0001"]);
+
+		await settle(tools, {
+			with: "TERN0001",
+			about: "the keel's lines",
+			how: "whole",
+			holds: "the keel",
+			found: "hub",
+		});
+
+		expect(overlapsOf(questDir()).at(-1)).toMatchObject({ found: "harness" });
+	});
+
 	it("writes the session's side, and tells the other cell once without a turn", async () => {
 		onQuest();
 		await live("session-tern", "TERN0001", "QEST-20261021-5GV2AH");

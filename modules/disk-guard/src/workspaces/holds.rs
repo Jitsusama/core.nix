@@ -23,16 +23,19 @@ pub struct Holds {
     /// Each tree a record names a holder of that still runs, or a
     /// session of that a host holds or a marker parks.
     pub held: Vec<PathBuf>,
-    /// Each folder that is there and wouldn't list, and each file in
-    /// one that wouldn't read as what it holds, quoted, with why: a
-    /// tree it named a holder of reads as held by nobody.
+    /// Each folder that is there and wouldn't list, the markers'
+    /// among them, and each file in one that wouldn't read as what it
+    /// holds, quoted, with why: a tree it named a holder of reads as
+    /// held by nobody.
     pub unread: Vec<String>,
 }
 
 /// The trees the broker's records in `records` name a holder of that
 /// is still `running`, or a session of that a host's roster in
 /// `rosters` holds or `parks` says is parked, as `held_trees` reads
-/// them for the guard; and each record and roster that wouldn't read.
+/// them for the guard; and each record and roster that wouldn't read,
+/// with why the markers' listing was short where it was: it told of
+/// no session parked, and a parked session runs no process.
 /// The guard leaves a torn one out, which keeps what it would clear;
 /// an account that did would say a tree had ended whose holder it
 /// never read.
@@ -41,7 +44,7 @@ pub fn holds(
     (rosters, parks): (Option<&Path>, &Parks),
     running: impl Fn(u32, f64) -> bool,
 ) -> Holds {
-    let mut unread = Vec::new();
+    let mut unread: Vec<String> = parks.short.iter().cloned().collect();
     let mut resting: HashSet<String> = parks.sessions.iter().cloned().collect();
     if let Some(rosters) = rosters {
         let hosted = each::<Roster>(rosters, &mut unread)

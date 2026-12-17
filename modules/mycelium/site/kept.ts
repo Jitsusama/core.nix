@@ -15,6 +15,7 @@ import {
   move,
   openGround,
   type Place,
+  Placed,
   part,
   pullOf,
   push,
@@ -49,7 +50,7 @@ function settle(
     return held === undefined ? [] : [[held, spring.weight]];
   });
   if (pulls.length === 0) {
-    openGround(mark, placed, frame, random);
+    openGround(mark, new Placed(placed, frame), frame, random);
     return { x: mark.x, y: mark.y };
   }
   const spacing = spacingOf(frame, placed.length + 1);

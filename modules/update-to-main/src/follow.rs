@@ -186,6 +186,14 @@ pub fn keep_runs(file: &Path, runs: &Runs) -> Result<(), String> {
         .map_err(named)
 }
 
+/// Now, in seconds since 1970, as what the follower tells counts its age.
+/// A clock before 1970 reads as 1970 itself.
+pub fn wall() -> u64 {
+    SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |since| since.as_secs())
+}
+
 /// The system the machine runs, as its profile leads to it; none when the
 /// profile can't be followed.
 pub fn system(profile: &Path) -> Option<PathBuf> {
@@ -455,6 +463,30 @@ impl Follower {
             return false;
         }
         self.built_ahead = Some(heads.clone());
+        true
+    }
+
+    /// Counts what the daemon said holds (`crate::held::HOLDS`), asked
+    /// before a look ahead at `heads`, and says whether a pause stops it.
+    /// A pause is kept as an ask refused for it would be, so the follower
+    /// waits as it would after one, looking ahead at no heads until an
+    /// ask of its own goes through; anything else leaves it looking.
+    pub fn paused_ahead(
+        &mut self,
+        heads: &Followed,
+        said: &Line,
+        ended: &str,
+        now: Instant,
+        wall: u64,
+    ) -> bool {
+        let Line::Refused { why, .. } = said else {
+            return false;
+        };
+        if crate::held::paused_by(why).is_none() {
+            return false;
+        }
+        let system = self.system.clone();
+        self.answered(heads.clone(), said, ended, system, now, wall);
         true
     }
 
@@ -2375,6 +2407,43 @@ pub(crate) mod tests {
             Some(Look::Ask),
             "heads looked at ahead weren't asked for once the spacing ended"
         );
+    }
+
+    #[test]
+    fn a_pause_heard_before_a_look_ahead_keeps_it_from_building() {
+        use crate::held::{By, Held, said_of};
+        let holds = |held: &Held| Line::Refused {
+            commit: None,
+            why: said_of(held),
+        };
+        let mut f = Follower::default();
+        let t = Instant::now();
+        f.saw_switch(t);
+        let soon = t + LOOK_EVERY;
+        assert!(
+            !f.paused_ahead(&at("a"), &holds(&Held::default()), "", soon, 0),
+            "updates that run stopped a look ahead"
+        );
+        assert_eq!(
+            f.look(&at("a"), "", soon, EVERY, true),
+            Some(Look::Ahead),
+            "updates that run kept the spacing after a switch from looking ahead"
+        );
+        let paused = Held {
+            paused: Some(By { uid: 1000, at: 1 }),
+            commits: Vec::new(),
+        };
+        assert!(
+            f.paused_ahead(&at("a"), &holds(&paused), "", soon, 0),
+            "a pause didn't stop a look ahead"
+        );
+        for heads in ["a", "b"] {
+            assert_eq!(
+                f.look(&at(heads), "", soon + LOOK_EVERY, EVERY, true),
+                None,
+                "a paused follower looked ahead at {heads}"
+            );
+        }
     }
 
     #[test]

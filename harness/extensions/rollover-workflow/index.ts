@@ -49,6 +49,7 @@ import type {
 } from "@earendil-works/pi-coding-agent";
 import { hosted, sessionEnv } from "../../lib/core/session/index.ts";
 import { stoppingFromOutside } from "../../lib/internal/away/state.ts";
+import { rollsWith } from "../../lib/internal/carry/rolls-here.ts";
 import { carryHoldsYet } from "../../lib/internal/carry/under-way.ts";
 import { whileCurrent } from "../../lib/internal/errors/stale.ts";
 import { formatSize } from "../../lib/internal/quest/workspace/footprint.ts";
@@ -85,6 +86,7 @@ import {
 	noteInRolled,
 	ROLLOVER_BYTES,
 	ROLLOVER_CARRY,
+	type Rolled,
 	rollOver,
 	rolloverAsked,
 	writeRolled,
@@ -205,13 +207,18 @@ export async function rollOverNow(
 	}
 }
 
-/** Write the fresh log and switch to it, once nothing else is switching. */
-async function switchToRolled(
+/**
+ * The fresh log a roll of `sessions` writes, its record naming
+ * `parent` and holding what each extension gathers for it on the
+ * session's bus; nothing where its branch holds no compaction to
+ * start one from. A carry rolls a session's log by it too
+ * (lib/internal/carry/rolls-here.ts), writing its own files of it.
+ */
+function freshLogOf(
 	pi: ExtensionAPI,
-	ctx: ExtensionCommandContext,
+	sessions: ExtensionContext["sessionManager"],
 	parent: string,
-): Promise<string> {
-	const sessions = ctx.sessionManager;
+): Rolled | undefined {
 	const carry: Carry = { carried: {} };
 	pi.events.emit(ROLLOVER_CARRY, carry);
 	// Whether the person spoke in this log, since the fresh one holds
@@ -221,12 +228,22 @@ async function switchToRolled(
 	// log keeps each take-back and not the line after it.
 	const freed = freedIn(sessions.getEntries());
 	if (freed) carry.carried[FREED_CARRY] = freed;
-	const rolled = rollOver(sessions.getBranch() as unknown as Entry[], {
+	return rollOver(sessions.getBranch() as unknown as Entry[], {
 		parentSession: parent,
 		cwd: sessions.getCwd(),
 		version: sessions.getHeader()?.version,
 		carried: carry.carried,
 	});
+}
+
+/** Write the fresh log and switch to it, once nothing else is switching. */
+async function switchToRolled(
+	pi: ExtensionAPI,
+	ctx: ExtensionCommandContext,
+	parent: string,
+): Promise<string> {
+	const sessions = ctx.sessionManager;
+	const rolled = freshLogOf(pi, sessions, parent);
 	if (!rolled) {
 		return "Nothing to roll over: this session has no compaction to start a fresh log from.";
 	}
@@ -658,6 +675,8 @@ export default function rolloverWorkflow(pi: ExtensionAPI) {
 	// the roll took and has yet to use (lib/internal/session/still.ts).
 	let dueFor: string | undefined;
 	let took: string | undefined;
+	// Takes back how this session's log is rolled for a carry.
+	let unrolls: (() => void) | undefined;
 
 	const dispatch = () => {
 		due = false;
@@ -673,6 +692,13 @@ export default function rolloverWorkflow(pi: ExtensionAPI) {
 		// still says what was due.
 		due = event.reason === "reload" && compacted(ctx) && wantsRoll(ctx);
 		dueFor = ctx.sessionManager.getSessionId();
+		// A carry of this session rolls its log as a rollover would, from
+		// the session manager the carry itself holds.
+		unrolls?.();
+		unrolls = rollsWith<ExtensionContext["sessionManager"]>(
+			dueFor,
+			(sessions, parent) => freshLogOf(pi, sessions, parent),
+		);
 		restoreLostBuiltIns(pi, ctx);
 		restoreToolsOfBrokenChain(pi, ctx);
 		await restoreCarriedModel(pi, ctx, event.reason);
@@ -740,6 +766,7 @@ export default function rolloverWorkflow(pi: ExtensionAPI) {
 	// listens for itself.
 	pi.on("session_shutdown", async () => {
 		unlistenStill();
+		unrolls?.();
 	});
 
 	pi.registerCommand(COMMAND, {

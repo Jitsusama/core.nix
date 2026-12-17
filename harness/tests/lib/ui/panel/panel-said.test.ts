@@ -5,7 +5,10 @@
  * is what the session says on its bus and what the prompt answers its
  * caller; the node and whatever draws the panel are stood in for by
  * the answer they would send. A prompt that names no choices, a gate,
- * is not said, and answers as cancelled.
+ * is not said by `promptSingle`, and answers as cancelled; a gate its
+ * asker has said as an approval offers going ahead and each of its own
+ * actions, and answers as its panel would to Enter or that action's
+ * key.
  */
 
 import {
@@ -16,6 +19,7 @@ import {
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { boundWithNoScreen } from "../../../../lib/internal/session/no-screen.ts";
 import { PANEL_BODY_CHARS } from "../../../../lib/internal/session/said-panel.ts";
+import { UNVOUCHED } from "../../../../lib/internal/session/took.ts";
 import {
 	answerWant,
 	type GivenAnswer,
@@ -24,6 +28,7 @@ import {
 } from "../../../../lib/internal/session/wants.ts";
 import { renderMarkdown } from "../../../../lib/ui/content-renderer.ts";
 import { closeEveryPanel } from "../../../../lib/ui/panel/panel-registry.ts";
+import { approvalSaid } from "../../../../lib/ui/panel/panel-said.ts";
 import { promptSingle } from "../../../../lib/ui/panel.ts";
 import { HSCROLL_CONTENT_WIDTH } from "../../../../lib/ui/scroll-region.ts";
 import type { SinglePromptConfig } from "../../../../lib/ui/types.ts";
@@ -279,6 +284,135 @@ describe("a question in a session bound with no screen", () => {
 		parked.abort();
 
 		await expect(asked).resolves.toBeNull();
+	});
+});
+
+/** A gate over `more`: a panel of key actions, as a guard's is. */
+function gate(more: Partial<SinglePromptConfig> = {}): SinglePromptConfig {
+	return {
+		title: "Risky Command",
+		content: () => ["git rebase main"],
+		actions: [{ key: "r", label: "Reject" }],
+		...more,
+	};
+}
+
+/** What a gate of one action, Reject, offers its person. */
+const GATE_CHOICES = [
+	{ value: "approve", label: "Approve" },
+	{ value: "r", label: "Reject" },
+];
+
+describe("a gate said as an approval in a session bound with no screen", () => {
+	it("says what it asks whole at once, and going ahead answers as Enter does", async () => {
+		boundWithNoScreen();
+		const whole = "Runs `git rebase main`.\n\nIt rewrites what is pushed.";
+		const asked = approvalSaid(screenless(), gate(), whole);
+
+		expect(standing(), "said with all its person judges it by").toEqual({
+			kind: "approval",
+			since: expect.any(String),
+			said: "Risky Command",
+			asked: whole,
+			ask: { choices: GATE_CHOICES, raised: expect.any(Number) },
+			panel: { title: "Risky Command", body: ["git rebase main"] },
+		});
+		expect(answer({ value: "approve" }), "the gate takes it").toBe(true);
+		await expect(asked, "as Enter on its panel").resolves.toEqual({
+			type: "action",
+			key: "__enter__",
+		});
+		expect(heard.at(-1), "the want ends").toEqual({
+			kind: "approval",
+			said: null,
+		});
+	});
+
+	it("answers one of the gate's own actions as its key would", async () => {
+		boundWithNoScreen();
+		const asked = approvalSaid(screenless(), gate());
+
+		expect(answer({ value: "r" }), "a no is an answer too").toBe(true);
+		await expect(asked).resolves.toEqual({ type: "action", key: "r" });
+	});
+
+	it("takes no value the gate didn't name, no words, and no answer naming no raising", async () => {
+		boundWithNoScreen();
+		const asked = approvalSaid(screenless(), gate());
+		const want = standing();
+		const id = wantId(want.kind, want.since);
+
+		expect(answer({ value: "yes" }), "a value it didn't name").toBe(false);
+		expect(answer({ other: "go on" }), "words").toBe(false);
+		expect(answerWant(id, { value: "approve" }), "no raising").toBe(false);
+		expect(standing(), "and it still stands").toBe(want);
+		answer({ value: "r" });
+		await asked;
+	});
+
+	it("takes no answer nobody gave at a window of the person's own, and still stands", async () => {
+		boundWithNoScreen();
+		const asked = approvalSaid(screenless(), gate());
+		const want = standing();
+		const yes = { value: "approve" };
+
+		expect(answerStanding(heard, yes, {}), "read by its name").toBe(UNVOUCHED);
+		expect(
+			answerStanding(heard, yes, { asked: {} }),
+			"his login, at no window",
+		).toBe(UNVOUCHED);
+		expect(
+			answerStanding(heard, yes, { asked: { surface: "page" }, page: true }),
+			"a page, which proves no key of his",
+		).toBe(UNVOUCHED);
+		expect(standing(), "and it still stands").toBe(want);
+		expect(answer(yes), "given at his window").toBe(true);
+		await asked;
+	});
+
+	it("says how many lines of its panel it left out", async () => {
+		boundWithNoScreen();
+		const line = "x".repeat(999);
+		const fit = Math.floor(PANEL_BODY_CHARS / (line.length + 1));
+		const asked = approvalSaid(
+			screenless(),
+			gate({ content: () => Array.from({ length: fit + 3 }, () => line) }),
+		);
+
+		expect(standing().panel?.cut, "what he approves unseen").toBe(3);
+		answer({ value: "r" });
+		await asked;
+	});
+
+	it("comes down unanswered when its asker takes it back, and is raised anew if asked again", async () => {
+		boundWithNoScreen();
+		const back = new AbortController();
+		const closer = { signal: back.signal, verdict: "taken back" };
+		const asked = approvalSaid(screenless(), gate({ closer }));
+		const first = standing();
+
+		back.abort();
+
+		await expect(asked, "as Escape would").resolves.toBeNull();
+		expect(heard.at(-1)).toEqual({ kind: "approval", said: null });
+		expect(
+			answerWant(
+				wantId(first.kind, first.since),
+				{ value: "approve" },
+				undefined,
+				first.ask?.raised,
+			),
+			"nothing takes a yes to the one taken back",
+		).toBe(false);
+
+		// The same call made again is another raising, so a yes that
+		// named the first is no yes to it.
+		const again = approvalSaid(screenless(), gate());
+		expect(standing().ask?.raised, "a raising of its own").not.toBe(
+			first.ask?.raised,
+		);
+		answer({ value: "r" });
+		await again;
 	});
 });
 

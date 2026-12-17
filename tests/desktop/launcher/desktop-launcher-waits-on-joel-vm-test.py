@@ -1155,9 +1155,10 @@ def test_a_session_wanting_joel_waits_on_him_as_the_session(desktop: Desktop) ->
     Now opens on For You, which counts it, and Return steps in to Needs You and then
     to Agents, never a session loose there (Joel, 2026-11-25 21:52: "it also makes no
     sense for the agents to be top level"). Its Return steps in to the session, selected under its
-    cell's heading, which says where it stands in the agents daemon's own words, and the
-    session's Return steps into what it asks, whose first goes to its window. With the
-    launcher shut the puppy holds it out as a letter by the cat, after her walk and its round.
+    cell's heading, which says where it stands in the agents daemon's own words. What it asks
+    serves no answers, so its row says it's answered in its window and the session's Return
+    goes there (VV0WMB, 2026-12-17). With the launcher shut the puppy holds it out as a letter
+    by the cat, after her walk and its round.
     """
     machine = desktop.machine
     desktop.pi_session()
@@ -1219,30 +1220,18 @@ def test_a_session_wanting_joel_waits_on_him_as_the_session(desktop: Desktop) ->
                 shown["held"] == ["now", "For You", NEEDS, AGENTS]
                 and shown["rows"][:2] == [WANTS_HEADING, "A quest of its own & whole"]
                 and (shown["selected"] or {}).get("name") == "A quest of its own & whole"
-                and shown["selected"]["verb"] == "more"
+                and shown["selected"]["verb"] == "go to"
+                and shown["selected"]["side"] == "needs your answer \u00b7 in its window"
             )
         )
-        # Return steps into what it asks, never straight into the session, and
-        # dealing with it there leads.
-        machine.send_key("ret")
-        desktop.launcher_until(
-            lambda shown: (
-                shown["held"] == ["now", "For You", NEEDS, AGENTS, "A quest of its own & whole"]
-                and shown["rows"] == ["Deal With It", "Its Cell", "Go To", "Put It Off"]
-            )
-        )
+        # It serves no answers, so nothing here can answer it: Return goes to its
+        # window, where its panel stands, and the launcher shuts.
         machine.send_key("ret")
         machine.wait_until_succeeds(
             desktop.in_session("niri msg --json focused-window | grep -q TESTQA"),
             timeout=dt.timedelta(seconds=10),
         )
         desktop.launcher_until(lambda shown: not shown["open"])
-        # Deal With It told the session which ask by the line the agents daemon's row
-        # serves, the one place that row and the shell's row of an ask meet.
-        machine.wait_until_succeeds(
-            desktop.in_session(f"cat {INBOX}/*.json | grep -q 'ready to deal with .*Which way'"),
-            timeout=dt.timedelta(seconds=10),
-        )
         answered_in_place(desktop, since)
     finally:
         desktop.presence_says({"addresses": ["TESTQA"], "busy": True})

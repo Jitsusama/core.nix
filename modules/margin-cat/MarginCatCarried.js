@@ -56,6 +56,17 @@ function scrolledOff(before, after) {
     return kept && Math.abs(across) >= 0.5 ? { x: across, y: 0 } : null;
 }
 
+// Whether the keys' `column` gives no seat only because niri tells it at or
+// under the foot of a screen `down` high (MarginCat.sits), which it does
+// until the row over it has shrunk, however long that window's program
+// takes: the cat holds where it is for all of that (MarginCatScreen.qml's
+// leaving), since gone after a moment it was put on its seat with no walk
+// as the true word came. A column with a seat, none, or a screen going
+// away, its height not said, answers false.
+function footed(column, down) {
+    return !!column && typeof down === "number" && column.top >= down;
+}
+
 // What follow() takes of how niri moved the windows from `saw`, as it last
 // heard them, to `now` (MarginCatTiles.js's of), for the cat as `at` has
 // it: `going` null while it sits, "" on a walk to `goingTo`, or the kind
