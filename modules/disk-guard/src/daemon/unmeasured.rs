@@ -339,6 +339,12 @@ impl Watched {
         }
     }
 
+    /// Whether a measure of it failed with nothing having said that
+    /// over, which its going then says.
+    pub(super) fn unmeasured_open(&self) -> bool {
+        self.unmeasured.outage.unread().is_some()
+    }
+
     /// What its going says of a measure of it that failed, where
     /// nothing has said that over: the last said of it was that it is
     /// held, and its row is gone. Unmeasured still only where the last
@@ -351,25 +357,43 @@ impl Watched {
     /// `Missing::went` gives. A beat that read with none failing
     /// since the last write is in no record of what they missed, so
     /// `read` is the measure that read the room the beats' row says,
-    /// where that row says the disk measured: one after the step's
-    /// last failure is the last heard of it.
+    /// where that row says the disk measured and is this disk's
+    /// still: the beats' last word of it then. Where a step's own
+    /// measure failed, only such a read after it is newer: one the
+    /// record holds may be from before it, a step that failed short
+    /// of its write leaving the record unemptied. Where none did,
+    /// the beats began the outage, and their row says how it stands,
+    /// or their record where the row says nothing: weighed against a
+    /// step's failure alone, a read after an outage the beats began
+    /// went as unmeasured still. Row and record are both words of
+    /// the place, so a read in either is heeded only where the disk
+    /// is `here`, at its place still: the record's heeded of a disk
+    /// that had left, a beat that failed and then read the folder
+    /// left behind had it go as measuring. Its failures are the
+    /// disk's own and counted wherever it is.
     pub(super) fn went_unmeasured(
         &mut self,
         missing: &mut Missing,
-        read: Option<Moment>,
+        (here, read): (bool, Option<Moment>),
     ) -> Option<String> {
         let outage = &mut self.unmeasured.outage;
         outage.unread()?;
+        let read = read.filter(|_| here);
         if let Some(missed) = missing.0.remove(&self.path) {
-            let (beats, read) = ((missed.since, missed.failed), missed.read.is_some());
+            let read = here && missed.read.is_some();
+            let beats = (missed.since, missed.failed);
             outage.found(beats, read, &missed.why, missed.since);
         }
         let failed = self.unmeasured.said.as_ref().map(|said| said.last);
-        let read_since = (read.zip(failed)).is_some_and(|(read, failed)| read.after(failed));
-        let how = if outage.failing() && !read_since {
-            "unmeasured still"
-        } else {
+        let reads = match (failed, read) {
+            (Some(failed), read) => read.is_some_and(|read| read.after(failed)),
+            (None, Some(_)) => true,
+            (None, None) => !outage.failing(),
+        };
+        let how = if reads {
             "measuring it"
+        } else {
+            "unmeasured still"
         };
         let over = outage.ends()?;
         Some(format!("{how}, {}", lasted(&over, "step")))
@@ -547,11 +571,12 @@ mod tests {
         let began = disk.missed_by_beats(&two_missed(None), true, 10.0);
         let mut missing = Missing::default();
         beat(&mut missing, Some("short"), 150.0);
-        let went = disk.went_unmeasured(&mut missing, None);
+        let went = disk.went_unmeasured(&mut missing, (true, None));
         let untold = missing.0.len();
         // With no outage open the beats' line is the going's only one.
         beat(&mut missing, Some("short"), 150.0);
-        let unopened = watched_at("/", Band::Healthy, None).went_unmeasured(&mut missing, None);
+        let unopened =
+            watched_at("/", Band::Healthy, None).went_unmeasured(&mut missing, (true, None));
         let first = format!("the first at {}", crate::clock::stamp(100.0));
         assert_eq!(
             (began, went, untold, unopened, missing.0.len()),
@@ -594,10 +619,32 @@ mod tests {
         beat(&mut missing, None, 160.0);
         let first = format!("the first at {}", crate::clock::stamp(100.0));
         assert_eq!(
-            disk.went_unmeasured(&mut missing, None),
+            disk.went_unmeasured(&mut missing, (true, None)),
             Some(format!("measuring it, 3 beats went unread, {first}")),
             "a disk a beat measured after the last that couldn't went as unmeasured still"
         );
+    }
+
+    /// Has a step's measure of `disk` fail, and gives that failure's
+    /// place among the measures.
+    fn failed_by_its_step(disk: &mut super::Watched) -> Moment {
+        let tick = Tick {
+            wall: 100.0,
+            monotonic: 100.0,
+            suspended: 0.0,
+            boot: String::new(),
+        };
+        disk.measured(&tick, Err(io::Error::other("short")));
+        disk.unmeasured.said.as_ref().unwrap().last
+    }
+
+    /// The place of the measure `turns` after the one before `failed`:
+    /// none on is before it, two on after.
+    fn turns_from(failed: Moment, turns: u64) -> Moment {
+        Moment {
+            turn: failed.turn - 1 + turns,
+            wall: 0.0,
+        }
     }
 
     // A beat that reads with none failing since the step's last write
@@ -609,19 +656,9 @@ mod tests {
     fn a_disk_the_beats_row_says_read_since_its_steps_failure_goes_as_measuring() {
         let went = |read: Option<u64>| {
             let mut disk = watched_at("/", Band::Healthy, None);
-            let tick = Tick {
-                wall: 100.0,
-                monotonic: 100.0,
-                suspended: 0.0,
-                boot: String::new(),
-            };
-            disk.measured(&tick, Err(io::Error::other("short")));
-            let failed = disk.unmeasured.said.as_ref().unwrap().last;
-            let read = read.map(|turns| Moment {
-                turn: failed.turn - 1 + turns,
-                wall: 0.0,
-            });
-            let went = disk.went_unmeasured(&mut Missing::default(), read);
+            let failed = failed_by_its_step(&mut disk);
+            let read = read.map(|turns| turns_from(failed, turns));
+            let went = disk.went_unmeasured(&mut Missing::default(), (true, read));
             went.map(|went| went.split_once(',').unwrap().0.to_owned())
         };
         assert_eq!(
@@ -630,6 +667,50 @@ mod tests {
             "a disk whose row the beats keep says a read after its step's last failure \
              went as unmeasured still; or one whose row says a read from before that \
              failure, or says it unmeasured, went as measuring"
+        );
+    }
+
+    // An outage the beats began has no failure of a step's to weigh a
+    // read against: the row the beats keep says it measured only once
+    // a beat has read, so its word stands. And a read the record
+    // holds is no newer than a step's failure after it, which a step
+    // that failed short of its write leaves beside it.
+    #[test]
+    fn a_going_weighs_the_beats_row_alone_and_no_read_from_before_a_steps_failure() {
+        let how = |went: Option<String>| went.unwrap().split_once(',').unwrap().0.to_owned();
+        let begun_by_beats = |read: Option<Moment>| {
+            let mut disk = watched_at("/", Band::Healthy, None);
+            disk.missed_by_beats(&two_missed(None), true, 10.0);
+            how(disk.went_unmeasured(&mut Missing::default(), (true, read)))
+        };
+        let failed_after_a_read = |read: Option<u64>| {
+            let mut missing = Missing::default();
+            beat(&mut missing, Some("short"), 50.0);
+            beat(&mut missing, None, 60.0);
+            let mut disk = watched_at("/", Band::Healthy, None);
+            let failed = failed_by_its_step(&mut disk);
+            let read = read.map(|turns| turns_from(failed, turns));
+            how(disk.went_unmeasured(&mut missing, (true, read)))
+        };
+        assert_eq!(
+            [
+                begun_by_beats(Some(Moment::default())),
+                begun_by_beats(None),
+                failed_after_a_read(None),
+                failed_after_a_read(Some(0)),
+                failed_after_a_read(Some(2))
+            ],
+            [
+                "measuring it",
+                "unmeasured still",
+                "unmeasured still",
+                "unmeasured still",
+                "measuring it"
+            ],
+            "a disk whose outage the beats began, its row saying it measured, went as \
+             unmeasured still, or as measuring with its row unmeasured; or a read the \
+             record held from before a step's failure, with no row or a row's read from \
+             before it, went as measuring; or a row's read after that failure didn't"
         );
     }
 }

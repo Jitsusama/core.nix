@@ -1,0 +1,7 @@
+{
+	"name": "SHOWN_WAIT_MS",
+	"where": "lib/internal/session/held-review.ts",
+	"number": 20,
+	"unit": "s",
+	"why": "How long a publish that was held waits for the mesh to lay the review's row. The row is kept in files and raised through a node, which a loaded machine slows; past this the refusal says no row was laid, and one that lands later has no showing kept for it."
+}

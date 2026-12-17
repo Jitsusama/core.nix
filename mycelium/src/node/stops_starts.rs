@@ -47,6 +47,8 @@
 //! machine's record beside when it looked, for every node that
 //! hears it to turn new work from them too. How long a start or a
 //! stop it asked took is a line of the node's timings ([`timed`]).
+//! A machine whose link is let in is filled, by a program a third
+//! file of root's names ([`fills`]).
 //! Each look's line of such a node says, for every machine the
 //! file names, the one thing that kept the look from stopping it
 //! ([`whys`]), and of one that reads stopped the one thing that
@@ -283,6 +285,12 @@ pub(super) struct Line {
     /// by the node's own acts and kept in no line.
     #[serde(skip)]
     turned: bool,
+    /// The machines its reading says are kept by their own word:
+    /// none of them is one to empty or to stop, so a cordon on one
+    /// comes off ([`cordons`]). Read by the node's own acts and
+    /// kept in no line.
+    #[serde(skip)]
+    stays: Vec<String>,
 }
 
 /// Whether `count` is none of its kind, which a kept line leaves
@@ -349,6 +357,8 @@ impl Looking {
             held.and_then(|held| held.verdict),
             Some(Verdict::OneMore | Verdict::AsIs)
         );
+        let stays = reading.pack.as_deref().map(|pack| pack.kept.clone());
+        let stays = stays.unwrap_or_default();
         let line = Line {
             at: reading.at,
             machine: own.to_owned(),
@@ -360,6 +370,7 @@ impl Looking {
             unknown_more,
             would: reading.pack.and_then(|pack| pack.would),
             turned,
+            stays,
         };
         (line, said)
     }
@@ -617,9 +628,12 @@ impl<S: Store> Shared<S> {
     /// changes ([`Self::acts_by`]). Between two looks, where the last
     /// was armed and the one to act, it reads the realm's balance
     /// each [`needs::READ_EVERY`] and starts what that says is
-    /// wanted now ([`Self::reads_need`]). An armed node reads the
-    /// balance past the machines it may never stop, so none of
-    /// them holds back a stop of another ([`passes`]). Where root
+    /// wanted now ([`Self::reads_need`]), and at each look and each
+    /// such reading it fills the machines whose link was let in
+    /// ([`Self::fills_named`], [`Self::fills_let_in`]). An armed
+    /// node reads the balance past the machines it may never stop,
+    /// so none of them holds back a stop of another ([`passes`]).
+    /// Where root
     /// armed it to ask for its own machine's stop, a look that would
     /// stop that machine judges it and may lay the request
     /// ([`Self::stops_itself_by`]): never a look of a node armed to
@@ -638,6 +652,7 @@ impl<S: Store> Shared<S> {
                     if let Some(may) = &acting {
                         let held = (&hands.stopping, &mut hands.starting);
                         self.reads_need(may, held, &folder).await;
+                        self.fills_let_in(&hands, &folder);
                     }
                     continue;
                 }
@@ -656,6 +671,7 @@ impl<S: Store> Shared<S> {
                 asking = stops_itself::Asking::default();
                 acting = None;
                 self.acts_no_more(&hands);
+                self.fills_named(None, &hands, &folder).await;
                 continue;
             };
             let read = tokio::task::spawn_blocking(|| armed::armed(Path::new(armed::ARMED_AT)));
@@ -695,6 +711,7 @@ impl<S: Store> Shared<S> {
                 acting = None;
                 self.acts_no_more(&hands);
             }
+            self.fills_named(acting.as_ref(), &hands, &folder).await;
             self.stops_itself_by(&line, went, &mut asking, &folder)
                 .await;
             let line = whys::Said::of(line, machines).past(passed, more);

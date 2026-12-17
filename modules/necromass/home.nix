@@ -28,7 +28,9 @@
 # found, and `omni necromass gather` does it when asked. A machine the
 # node lists as taking work again, after it was stopped or out of reach,
 # is gathered as it comes back, once an hour at most, since no pass could
-# read it meanwhile; what each machine's last pass came to is kept in
+# read it meanwhile. The node lists no machine it finds stopped, so one the
+# watch hasn't met is come back where a line or a pass of it is kept here,
+# and first met where nothing is, which is passed the once too; what each machine's last pass came to is kept in
 # counts beside what is kept of its logs, for whoever would let it go.
 #
 # What it asks of such a machine is held to numbers (gather.py names
@@ -44,11 +46,12 @@
 # longer than is left of them, so a busy machine or a long log costs it
 # that pass and never its end, and ends itself, 70,
 # where one machine's part of a pass took over sixty seconds of asks or
-# answered over a mebibyte, where a run was refused, and where the node
-# refuses the watch, saying which; it is then started no more until
+# answered over a mebibyte, where a run was refused for anything but
+# what its machine minds, which is asked again as tolerating it, and
+# where the node refuses the watch, saying which; it is then started no more until
 # someone has read why and starts it. Each pass is said there as it begins,
 # by what began it: the watch starting, a day gone, a pass that failed,
-# or so many ends the node told of and machines come back, with which of
+# or so many ends the node told of and machines come back or first met, with which of
 # an end's three passes this is; so every pass in the journal can be held to its cause, and a
 # node that stops answering is said once, and once more when it answers,
 # with the tries between. The one program a machine must hold is

@@ -55,6 +55,7 @@ import {
 	SCRIPTED,
 } from "./support/scripted-model.ts";
 import { type Seal, seal } from "./support/seal.ts";
+import { endTakeUps } from "./support/take-ups.ts";
 import { startTerminalPi, type TerminalPi } from "./support/terminal-pi.ts";
 
 const ROOT = resolve(import.meta.dirname, "../../..");
@@ -86,8 +87,12 @@ beforeEach(async () => {
 	plain = undefined;
 });
 afterEach(async () => {
-	await plain?.stop();
-	await host?.kill();
+	try {
+		await plain?.stop();
+		await host?.kill();
+	} finally {
+		await endTakeUps(sealed);
+	}
 	// A case that failed before releasing the follow leaves it running.
 	const follow = followIn(sealed.home);
 	if (follow !== undefined) {

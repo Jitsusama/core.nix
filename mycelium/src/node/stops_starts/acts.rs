@@ -47,7 +47,7 @@ use tokio::time::Instant;
 use super::super::{Shared, rests, still_asked};
 use super::armed::{ARMED, May, Outside};
 use super::{Line, keep_as, starts, timed};
-use crate::balance::Act;
+use crate::balance::{self, Act};
 use crate::facts::{self, Readiness};
 use crate::link;
 use crate::made;
@@ -72,6 +72,10 @@ const AHEAD_MOST: i64 = 60;
 /// What a record gone old, or said by a machine out of reach, is
 /// named among what keeps a machine up.
 pub(super) const OLD: &str = "old";
+
+/// What a machine that says it is kept is named among what keeps
+/// it up: by its own word it is never software's to stop.
+pub(super) const SAYS_KEPT: &str = "kept";
 
 /// Why a line isn't kept in a day's file that holds all it may.
 pub(super) const FULL: &str = "its day's file is full";
@@ -235,8 +239,11 @@ pub(super) fn said_now(one: &facts::Machine, now: Timestamp) -> bool {
 impl<S: Store> Shared<S> {
     /// What keeps `machine` up as of `now`, none where nothing is
     /// there: what this node holds of it and its own record weighed
-    /// as a link that would rest is ([`rests::kept`]), and [`OLD`]
-    /// where that record wasn't said within [`SAID_WITHIN`].
+    /// as a link that would rest is ([`rests::kept`]), [`OLD`]
+    /// where that record wasn't said within [`SAID_WITHIN`], and
+    /// [`SAYS_KEPT`] where it says the machine is kept, however
+    /// long ago: an asking is judged as it is made, so a machine
+    /// that says so after a look chose it is left up all the same.
     pub(super) fn keeps_up(&self, machine: &str, now: Timestamp) -> Vec<String> {
         let claimed = self.store.claimed_here();
         let one = BTreeSet::from([machine.to_owned()]);
@@ -247,6 +254,9 @@ impl<S: Store> Shared<S> {
         let mut keeps = rests::kept(seen, own, now);
         if !own.is_some_and(|own| said_now(own, now)) {
             keeps.push(OLD.to_owned());
+        }
+        if own.is_some_and(balance::kept) {
+            keeps.push(SAYS_KEPT.to_owned());
         }
         keeps
     }

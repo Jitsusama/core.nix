@@ -6,9 +6,9 @@
  *
  * A working folder that lies in a git folder, or holds its own, is
  * refused outright (unfenced-folder.ts). One a level or two above a
- * repository is not: a World node starts its lanes in `/world`, beside
- * `world.git` and the trees cut from it (ISXEG8's
- * R-strict-cwd-above-world-git). Strict's rules on Linux are Landlock's,
+ * repository is not: a cloud machine starts its lanes in its root, beside
+ * its bare repository and the trees cut from it (ISXEG8's rule on a
+ * strict folder above a bare one). Strict's rules on Linux are Landlock's,
  * which only ever add, so no later rule can close the git folder inside
  * a folder granted whole. The folder is granted read and run instead,
  * and write goes to each entry beside the way down to each git folder,
@@ -21,7 +21,7 @@
  * The same holds for a folder a machine grants write to, as a World
  * node grants `/world` whatever folder a lane starts in.
  *
- * Strict keeps only a bare repository so, as `world.git` is: a working
+ * Strict keeps only a bare repository so, as a room's own is: a working
  * clone's commits write its index, `HEAD` and lock files beside its
  * settings, which Landlock can't part, so closing it would stop a
  * command committing in a clone below its folder, as it does on a
@@ -35,7 +35,7 @@
  * there fail for its arguments' length.
  *
  * Neither way out holds for a bare repository the machine's grants name
- * (`namedBare`), as a World node's name `world.git`: a command can plant
+ * (`namedBare`), as a cloud machine's name its own: a command can plant
  * a `.git` or five hundred files in a folder it writes, and so lift the
  * keep for every command after it, but not edit the root-written grants
  * file. Such a repository is kept below any folder, however deep, even
@@ -100,7 +100,7 @@ const GIT_PARTS = new Set(["objects", "refs", "reftable", "logs", "worktrees"]);
 /**
  * The bare repositories the machine's grants name: each path granted
  * read that is one, and the folder holding a write grant to one of its
- * own folders, as a World node grants `/world/world.git` read and its
+ * own folders, as a cloud machine grants its bare repository read and its
  * `objects` write, and a bare repository granted write whole whose name
  * says it is one (`*.git`). Any other folder granted write is never named
  * itself, nor the folder holding it, since a command there could plant a

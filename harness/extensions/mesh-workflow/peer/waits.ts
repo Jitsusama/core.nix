@@ -9,7 +9,10 @@ import type {
 } from "@earendil-works/pi-coding-agent";
 import { sessionKeyOf } from "../../../lib/core/session/identity.ts";
 import { sandboxFor } from "../../../lib/internal/sandbox/sandbox.ts";
+import { unlaidTold, unlaidToTell } from "../../../lib/mesh/waiting-laid.ts";
+import { workerSocket } from "../../../lib/mesh/worker-socket.ts";
 import { NOTED } from "../delivery.ts";
+import { yesAwaitedOn } from "../tools/end-typed.ts";
 import { settledText } from "../wait.ts";
 import type { MeshState } from "./mesh.ts";
 import { type RunsCheck, rememberedGuard, sessionCheck } from "./own-checks.ts";
@@ -18,17 +21,20 @@ import { type RunsCheck, rememberedGuard, sessionCheck } from "./own-checks.ts";
 export type WaitsOn = Pick<
 	MeshState,
 	"settleWatch" | "waitClock" | "settleClock" | "turnAsked" | "waitCheckMs"
-> & {
-	readonly pi: Pick<ExtensionAPI, "sendMessage">;
-	readonly ctx:
-		| (Pick<ExtensionContext, "isIdle"> &
-				Partial<Pick<ExtensionContext, "cwd" | "sessionManager">>)
-		| undefined;
-	readonly pausing: { readonly paused: boolean };
-	readonly leasing: Pick<MeshState["leasing"], "lapsed">;
-	readonly own: Pick<NonNullable<MeshState["own"]>, "leases"> | undefined;
-	readonly resumes: Pick<NonNullable<MeshState["resumes"]>, "add"> | undefined;
-};
+> &
+	Partial<Pick<MeshState, "waiting" | "env">> & {
+		readonly pi: Pick<ExtensionAPI, "sendMessage">;
+		readonly ctx:
+			| (Pick<ExtensionContext, "isIdle"> &
+					Partial<Pick<ExtensionContext, "cwd" | "sessionManager" | "hasUI">>)
+			| undefined;
+		readonly pausing: { readonly paused: boolean };
+		readonly leasing: Pick<MeshState["leasing"], "lapsed">;
+		readonly own: Pick<NonNullable<MeshState["own"]>, "leases"> | undefined;
+		readonly resumes:
+			| Pick<NonNullable<MeshState["resumes"]>, "add">
+			| undefined;
+	};
 
 /**
  * Hand the session `content` as a note of the mesh's: a turn of its
@@ -90,6 +96,39 @@ export function createWaits(m: WaitsOn) {
 		}
 		if (gone.length > 0) noteToSession(m, settledText(gone), idle);
 	};
+	/**
+	 * Tell this session, once, of the row for the person's say it wrote
+	 * that stands unmarked two minutes on, the word `laid` not come for
+	 * it (lib/mesh/waiting-laid.ts): a turn of its own when idle, since
+	 * nothing else wakes a session at rest on a row nothing confirms,
+	 * and after the run under way if not. It rings nothing, and nothing ends.
+	 */
+	const tellUnlaid = async (now = Date.now()) => {
+		const { waiting, ctx } = m;
+		if (!waiting || !ctx) return;
+		let row: Awaited<ReturnType<typeof unlaidToTell>>;
+		try {
+			const far = workerSocket(m.env) !== undefined;
+			row = await unlaidToTell(waiting, far, now);
+		} catch {
+			// A file being replaced or a lock not had: the next tick looks again.
+			return;
+		}
+		if (row === undefined || !m.ctx) return;
+		const message = {
+			customType: NOTED,
+			// The run this begins tells them, so their yes is awaited from its end.
+			content: unlaidTold(row.id, yesAwaitedOn(m.ctx)),
+			display: true,
+		};
+		if (!(m.ctx.isIdle?.() ?? false)) {
+			m.pi.sendMessage(message, { deliverAs: "followUp" });
+			return;
+		}
+		const turn = !m.turnAsked && !m.pausing.paused;
+		if (turn) m.turnAsked = true;
+		m.pi.sendMessage(message, { triggerTurn: turn });
+	};
 	// The fence its commands run in, drawn once, when a check first runs.
 	let drawn: ReturnType<typeof sandboxFor> | undefined;
 	const fence = () => {
@@ -116,6 +155,7 @@ export function createWaits(m: WaitsOn) {
 	const tickSettled = async () => {
 		await m.settleWatch?.own?.tick(runs);
 		await tellSettled();
+		await tellUnlaid();
 	};
 	const watchSettled = () => {
 		if (m.settleClock || !m.settleWatch?.watching()) return;
@@ -131,7 +171,14 @@ export function createWaits(m: WaitsOn) {
 		m.waitClock.unref?.();
 	};
 
-	return { checkWaits, judgeOwn, tellSettled, watchSettled, watchWaits };
+	return {
+		checkWaits,
+		judgeOwn,
+		tellSettled,
+		tellUnlaid,
+		watchSettled,
+		watchWaits,
+	};
 }
 
 /** What createWaits gives the modules after it. */

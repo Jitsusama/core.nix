@@ -1,72 +1,56 @@
 /**
  * The ledger's shedding as one run settles it (the library's shed.ts
- * says what is taken and left): in one place, the daily measure's
- * unit, never in a session, and on these terms.
+ * says what is kept and what is left): by hand, in no session, and on
+ * these terms.
  *
- * It takes nothing by itself until a first run by hand has left its
- * record, so that the first shedding of a ledger is one somebody
- * watches. It refuses without room beside the ledger for three times
- * what the ledger keeps and a spare: a shrink's working copy, the
- * write-ahead log and the rows it captures can each come to that. It
- * runs under the keepers' lease, so no pass indexes beside it, and
- * leaves the ledger to a pass that holds it.
+ * It is told before it runs how many bytes the machine's drives may
+ * write while it does (drives.ts), and ends itself past that with the
+ * ledger as it was: the count is read at each chunk of rows and each
+ * index, what the new file holds written out first so that the count
+ * is no less than the run gave the drives, and before the ledger
+ * changes what is still to be written is added to it. Past that the
+ * new file is put in with nothing asked, the ledger held against
+ * writers the while. It is refused with no cap, and where the machine
+ * doesn't count what its drives write, and ends where the machine
+ * stops saying.
  *
- * Every piece's rows are written to a compressed file beside the
- * ledger before they are taken, a line a row under the table's name,
- * each piece a gzip member of its own and on the disk before its rows
- * go. A capture goes thirty days after it was written, swept by every
- * run.
+ * It refuses without room beside the ledger for three times what the
+ * ledger keeps and a spare: the new file, the log it is put in by and
+ * the sort files of its indexes can each come to that. It runs under
+ * the keepers' lease, so no pass indexes beside it, and leaves the
+ * ledger to a pass that holds it.
  *
- * At each piece's end the run asks whether to pause: its time spent,
- * the lease lost, or the machine's own stops (shed-stops.ts). What it
- * did is said in one record beside the ledger, read by the next run
- * and by whoever weighs the first.
+ * At each of those moments the run also asks whether to end: its time
+ * spent, the lease lost, or the machine's own stops (shed-stops.ts);
+ * and whether to rest, while the apps wait on the disk. A run that
+ * ends before the ledger changed has shed nothing and has written up
+ * to its cap for it; the next begins anew. What it did is said in one
+ * record beside the ledger.
  *
- * Asked to, a run that shed everything old enough ends with one
- * shrink, whatever share of the file is free; where that shrink cost
- * the apps more than its bar, the keeper's own shrink is held back
- * until somebody has read why.
+ * Nothing sheds by itself. Writing the ledger anew is worth its bytes
+ * only when enough of it is old, and where that line lies, and under
+ * what cap, is not ruled yet.
  */
 
-import {
-	closeSync,
-	existsSync,
-	fsyncSync,
-	mkdirSync,
-	openSync,
-	readFileSync,
-	writeFileSync,
-} from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { gzipSync } from "node:zlib";
 import {
 	openTurnStore,
 	type ShedTable,
-	type ShedTableName,
 	shedLedger,
-	shrinkLedger,
 } from "../../lib/core/observability/ledger/index.ts";
 import { stateDir } from "../../lib/internal/paths.ts";
 import { writeWhole } from "../../lib/internal/write-whole.ts";
+import { drivesNamed, drivesWrote } from "./drives.ts";
 import { claimLease, LEDGER_NAME, ledgerBytes } from "./keeper.ts";
-import { DAY_MS, sweepSamples } from "./resources.ts";
 import { homeStops, type StopsRead } from "./shed-stops.ts";
-import { freeBeside, SHRINK_HELD_NAME, SHRINK_SPARE_BYTES } from "./shrink.ts";
+import { freeBeside, SHRINK_SPARE_BYTES } from "./shrink.ts";
 
 /** The record of the last shedding, beside the ledger. */
 export const SHED_NAME = "ledger-shed.json";
 
-/** The folder beside the ledger that holds what sheddings took. */
-export const CAPTURES_FOLDER = "ledger-shed";
-
-/** What a capture's file is named by, after the time of its run. */
-const CAPTURE_SUFFIX = ".jsonl.gz";
-
-/** How long a capture is kept after it was written. */
-export const CAPTURES_KEPT_MS = 30 * DAY_MS;
-
-/** How long one run sheds before it leaves the rest to the next. */
-export const SHED_AT_MOST_MS = 5 * 60_000;
+/** How long one run goes on before it ends with the ledger as it was. */
+export const SHED_AT_MOST_MS = 20 * 60_000;
 
 /** How long a shedding rests before it reads the apps' disk wait again. */
 const REST_MS = 1000;
@@ -77,8 +61,17 @@ const REST_AT_MOST_MS = 60_000;
 /** What the ledger's file and its log may hold: 4 GiB, as the disk's owner ruled. */
 export const BOUND_BYTES = 4 * 1024 ** 3;
 
-/** How long a shrink may stall the apps' memory before the keeper's own is held back. */
-export const SHRINK_STALL_US = 10_000;
+/** What a run with no cap is told. */
+const NO_CAP =
+	"A shedding is told before it runs how many bytes the drives may write, and this one was not.";
+
+/** What a run is told where the machine stops saying what its drives write. */
+const NO_COUNT_NOW =
+	"The machine stopped saying what its drives write, so the run's cap could no longer hold.";
+
+/** What a run is told where its cap could not be held. */
+const NO_COUNT =
+	"This machine doesn't say what its drives write, so a shedding's cap could not hold.";
 
 /** What a run is given. */
 export interface ShedDeps {
@@ -87,20 +80,20 @@ export interface ShedDeps {
 	readonly clock?: () => number;
 	/** Bytes free beside the ledger. */
 	readonly room?: (dir: string) => number;
-	/** The machine's stops, asked at each piece's end and again after each rest. */
+	/** How many bytes the drives may write while the run goes on. */
+	readonly capBytes?: number;
+	/** What the machine's drives have written, in bytes; nothing where it doesn't say. */
+	readonly drivesWrote?: () => number | undefined;
+	/** The drives that count is over, by name. */
+	readonly drivesNamed?: () => readonly string[];
+	/** The machine's stops, asked wherever the run may end and again after each rest. */
 	readonly pause?: () => string | undefined;
-	/** Why the run rests before its next piece, asked until it says nothing. */
+	/** Why the run rests before it goes on, asked until it says nothing. */
 	readonly waits?: () => string | undefined;
 	/** Rests the run this many milliseconds. */
 	readonly rest?: (ms: number) => Promise<void>;
 	/** The stops as last read, for the record. */
 	readonly stops?: () => StopsRead;
-	/** How long the apps' memory has stalled, read before and after a shrink. */
-	readonly appsStallUs?: () => number | undefined;
-	/** A run somebody started and watches, which may be a ledger's first. */
-	readonly byHand?: boolean;
-	/** End a whole shedding with one shrink. */
-	readonly shrink?: boolean;
 	readonly atMostMs?: number;
 	readonly pieceRows?: number;
 	readonly boundBytes?: number;
@@ -110,11 +103,11 @@ export interface ShedDeps {
 export interface ShedRecord {
 	readonly at: string;
 	readonly before: { readonly calls: string; readonly turns: string };
+	/** Each table's rows shed; none where the run ended before the ledger changed. */
 	readonly tables: readonly ShedTable[];
-	/** Whether every table was walked to rows young enough to keep. */
+	/** Whether the ledger was shed, which it is whole or not at all. */
 	readonly whole: boolean;
 	readonly paused?: string;
-	readonly capture?: { readonly file: string; readonly bytes: number };
 	/** The ledger's file and its log, before and after. */
 	readonly bytes: {
 		readonly ledger: readonly [number, number];
@@ -124,7 +117,18 @@ export interface ShedRecord {
 	readonly kept: readonly [number, number];
 	/** The room the run asked for, and what the disk had. */
 	readonly room: { readonly needed: number; readonly had: number };
+	/**
+	 * The bytes the drives might write, what they wrote while it ran,
+	 * and the drives that was counted over, by name.
+	 */
+	readonly drives: {
+		readonly cap: number;
+		readonly wrote: number;
+		readonly counted: readonly string[];
+	};
 	readonly ms: number;
+	/** How long the ledger was held against writers while the new file went in. */
+	readonly heldMs?: number;
 	/** The most memory the run's process held. */
 	readonly peakRssBytes: number;
 	/** What the run's process wrote to the disk, where the kernel says. */
@@ -132,12 +136,7 @@ export interface ShedRecord {
 	/** How often it rested for the apps' disk wait, and for how long in all. */
 	readonly rests?: { readonly count: number; readonly ms: number };
 	readonly stops?: StopsRead;
-	readonly shrink?: {
-		readonly ms: number;
-		readonly truncated: boolean;
-		readonly appsStallUs?: number;
-	};
-	/** What the ledger keeps with all shed, where that is over its bound. */
+	/** What the ledger keeps once shed, where that is over its bound. */
 	readonly overBound?: number;
 }
 
@@ -147,15 +146,6 @@ export type ShedSettled =
 	| { readonly kind: "held" }
 	| { readonly kind: "refused"; readonly why: string }
 	| { readonly kind: "shed"; readonly record: ShedRecord };
-
-/** Remove the captures in `dir` written more than `keptMs` before `now`. */
-export function sweepCaptures(
-	dir: string,
-	now: number,
-	keptMs = CAPTURES_KEPT_MS,
-): { files: number; bytes: number } {
-	return sweepSamples(dir, now, keptMs, CAPTURE_SUFFIX);
-}
 
 /** What this process has written to the disk, by the kernel's count. */
 function wroteSoFar(): number | undefined {
@@ -181,45 +171,6 @@ async function keptBytes(dir: string): Promise<number> {
 	}
 }
 
-/** Writes each piece's rows to one compressed file, made at the first. */
-function capturing(dir: string, at: number) {
-	const folder = join(dir, CAPTURES_FOLDER);
-	const file = `${new Date(at).toISOString().replace(/[-:]|\.\d+/g, "")}${CAPTURE_SUFFIX}`;
-	let fd: number | undefined;
-	let bytes = 0;
-	let written: { file: string; bytes: number } | undefined;
-	return {
-		take(
-			table: ShedTableName,
-			rows: readonly Readonly<Record<string, unknown>>[],
-		): void {
-			if (fd === undefined) {
-				mkdirSync(folder, { recursive: true });
-				fd = openSync(join(folder, file), "a", 0o600);
-			}
-			const lines = rows
-				.map((row) => `${JSON.stringify({ table, ...row })}\n`)
-				.join("");
-			const member = gzipSync(lines);
-			// Every byte or a throw: one write may stop short on a full
-			// disk without saying so, and a member cut short hides those
-			// after it.
-			writeFileSync(fd, member);
-			// On the disk before the rows go, or it captured nothing.
-			fsyncSync(fd);
-			bytes += member.length;
-		},
-		close(): { file: string; bytes: number } | undefined {
-			if (fd !== undefined) {
-				closeSync(fd);
-				fd = undefined;
-				written = { file, bytes };
-			}
-			return written;
-		},
-	};
-}
-
 /**
  * The record beside the ledger in `dir` as it stands, less what an
  * earlier refusal or failure said; nothing where none reads.
@@ -241,15 +192,6 @@ function recordKept(dir: string): Record<string, unknown> {
 	}
 }
 
-/**
- * Whether a shedding has taken the ledger in `dir` before, by the
- * tables its record says it walked. A refusal's record or a failure's
- * alone opens nothing: the first shedding is the one somebody watched.
- */
-function shedBefore(dir: string): boolean {
-	return Array.isArray(recordKept(dir).tables);
-}
-
 /** Add `note` to the record in `dir`, what a shedding said there kept. */
 function noteRecord(dir: string, note: Record<string, unknown>): void {
 	writeWhole(
@@ -258,30 +200,57 @@ function noteRecord(dir: string, note: Record<string, unknown>): void {
 	);
 }
 
+/** Say in the record why a run was refused, and answer with it. */
+function refused(dir: string, now: number, why: string): ShedSettled {
+	noteRecord(dir, {
+		...(Array.isArray(recordKept(dir).tables)
+			? {}
+			: { at: new Date(now).toISOString() }),
+		refused: why,
+	});
+	return { kind: "refused", why };
+}
+
 /** Shed the ledger in `dir` on the terms above, and say what was done. */
 export async function settleShed(
 	dir: string,
 	deps: ShedDeps = {},
 ): Promise<ShedSettled> {
 	const now = (deps.now ?? Date.now)();
-	sweepCaptures(join(dir, CAPTURES_FOLDER), now);
 	const ledger = join(dir, LEDGER_NAME);
 	if (!existsSync(ledger)) return { kind: "none" };
-	if (!deps.byHand && !shedBefore(dir)) return { kind: "none" };
+
+	const cap = deps.capBytes;
+	if (cap === undefined) return refused(dir, now, NO_CAP);
+	const wrote = deps.drivesWrote ?? drivesWrote;
+	const drivesBefore = wrote();
+	if (drivesBefore === undefined) return refused(dir, now, NO_COUNT);
+	const counted = (deps.drivesNamed ?? drivesNamed)();
+	let drivesTook = 0;
+	/**
+	 * What the drives have written since the run began; nothing once
+	 * the machine stops saying, or says less than it did.
+	 */
+	const took = (): number | undefined => {
+		const now = wrote();
+		if (now === undefined || now - drivesBefore < drivesTook) return undefined;
+		drivesTook = now - drivesBefore;
+		return drivesTook;
+	};
 
 	const keptBefore = await keptBytes(dir);
 	const needed = 3 * keptBefore + SHRINK_SPARE_BYTES;
 	const had = (deps.room ?? freeBeside)(dir);
 	if (had < needed) {
-		const why = `A shedding needs ${needed} bytes free beside the ledger, and ${had} are.`;
-		noteRecord(dir, {
-			...(shedBefore(dir) ? {} : { at: new Date(now).toISOString() }),
-			refused: why,
-		});
-		return { kind: "refused", why };
+		return refused(
+			dir,
+			now,
+			`A shedding needs ${needed} bytes free beside the ledger, and ${had} are.`,
+		);
 	}
 
 	let lost = false;
+	let changed = false;
 	// By the machine's own clock, as the lease's file is stamped, not
 	// the time rows are aged against.
 	const release = claimLease(
@@ -301,53 +270,56 @@ export async function settleShed(
 		const atMost = deps.atMostMs ?? SHED_AT_MOST_MS;
 		const bytesBefore = ledgerBytes(dir);
 		const wroteBefore = wroteSoFar();
-		const capture = capturing(dir, now);
 		const rest =
 			deps.rest ??
 			((ms: number) => new Promise<void>((done) => setTimeout(done, ms)));
 		const rests = { count: 0, ms: 0 };
-		let shed: Awaited<ReturnType<typeof shedLedger>>;
-		try {
-			shed = await shedLedger(ledger, {
-				now,
-				...(deps.pieceRows === undefined ? {} : { pieceRows: deps.pieceRows }),
-				capture: capture.take,
-				// Asked with the piece's hold of the ledger let go, so a rest
-				// keeps no writer out.
-				pause: async () => {
-					for (let rested = 0; ; rested += REST_MS) {
-						if (lost) return "The keepers' lease was lost to another pass.";
-						if (clock() - began > atMost) {
-							return `Its ${atMost} ms were spent; the next run takes the rest.`;
-						}
-						const paused = deps.pause?.();
-						if (paused !== undefined) return paused;
-						const waits = deps.waits?.();
-						if (waits === undefined) return undefined;
-						// The run's own deletes make the apps wait, and a rest
-						// lets that pass; a wait that outlasts a minute of rests
-						// is somebody else's, and the run leaves the disk to it.
-						if (rested >= REST_AT_MOST_MS) {
-							return `${waits} A minute of rests left it there.`;
-						}
-						await rest(REST_MS);
-						rests.count += 1;
-						rests.ms += REST_MS;
+		const shed = await shedLedger(ledger, {
+			now,
+			...(deps.pieceRows === undefined ? {} : { pieceRows: deps.pieceRows }),
+			// Asked with no statement of the run's under way, so a rest
+			// holds nothing.
+			pause: async () => {
+				for (let rested = 0; ; rested += REST_MS) {
+					if (lost) return "The keepers' lease was lost to another pass.";
+					if (clock() - began > atMost) {
+						return `Its ${atMost} ms were spent before the ledger was shed.`;
 					}
-				},
-			});
-		} finally {
-			capture.close();
-		}
+					const drives = took();
+					if (drives === undefined) return NO_COUNT_NOW;
+					if (drives > cap) {
+						return `The drives wrote ${drives} bytes, past the cap of ${cap}.`;
+					}
+					const paused = deps.pause?.();
+					if (paused !== undefined) return paused;
+					const waits = deps.waits?.();
+					if (waits === undefined) return undefined;
+					// The run's own writes make the apps wait, and a rest
+					// lets that pass; a wait that outlasts a minute of rests
+					// is somebody else's, and the run leaves the disk to it.
+					if (rested >= REST_AT_MOST_MS) {
+						return `${waits} A minute of rests left it there.`;
+					}
+					await rest(REST_MS);
+					rests.count += 1;
+					rests.ms += REST_MS;
+				}
+			},
+			ahead: (bytes) => {
+				if (lost) return "The keepers' lease was lost to another pass.";
+				const sofar = took();
+				if (sofar === undefined) return NO_COUNT_NOW;
+				const drives = sofar + bytes;
+				return drives > cap
+					? `Putting the new file in the ledger's place would take the drives to ${drives} bytes written, past the cap of ${cap}.`
+					: undefined;
+			},
+		});
 		const whole = shed.paused === undefined;
-		const shrink =
-			whole && deps.shrink && !lost
-				? await shrinkOnce(dir, ledger, deps)
-				: undefined;
+		changed = whole;
 		const keptAfter = await keptBytes(dir);
 		const bytesAfter = ledgerBytes(dir);
 		const wroteAfter = wroteSoFar();
-		const captured = capture.close();
 		const bound = deps.boundBytes ?? BOUND_BYTES;
 		const stops = deps.stops?.();
 		const record: ShedRecord = {
@@ -356,21 +328,21 @@ export async function settleShed(
 			tables: shed.tables,
 			whole,
 			...(shed.paused === undefined ? {} : { paused: shed.paused }),
-			...(captured === undefined ? {} : { capture: captured }),
 			bytes: {
 				ledger: [bytesBefore.ledger, bytesAfter.ledger],
 				wal: [bytesBefore.wal, bytesAfter.wal],
 			},
 			kept: [keptBefore, keptAfter],
 			room: { needed, had },
+			drives: { cap, wrote: took() ?? drivesTook, counted },
 			ms: clock() - began,
+			...(shed.heldMs === undefined ? {} : { heldMs: shed.heldMs }),
 			peakRssBytes: process.resourceUsage().maxRSS * 1024,
 			...(wroteBefore === undefined || wroteAfter === undefined
 				? {}
 				: { wroteBytes: wroteAfter - wroteBefore }),
 			...(rests.count === 0 ? {} : { rests }),
 			...(stops === undefined ? {} : { stops }),
-			...(shrink === undefined ? {} : { shrink }),
 			...(whole && keptAfter + bytesAfter.wal > bound
 				? { overBound: keptAfter + bytesAfter.wal }
 				: {}),
@@ -378,12 +350,13 @@ export async function settleShed(
 		writeWhole(join(dir, SHED_NAME), `${JSON.stringify(record)}\n`);
 		return { kind: "shed", record };
 	} catch (error) {
-		// A run that failed says so where the next reads it: pieces it
-		// took before it failed are gone, and nothing else would say.
+		// A run that failed says so where the next reads it, and whether
+		// the failure came before the ledger changed or after.
 		noteRecord(dir, {
 			failed: {
 				at: new Date(now).toISOString(),
 				why: error instanceof Error ? error.message : String(error),
+				ledger: changed ? "shed" : "as it was",
 			},
 		});
 		throw error;
@@ -393,50 +366,16 @@ export async function settleShed(
 }
 
 /**
- * Shrink the ledger once, whatever share of it is free, and hold the
- * keeper's own shrink back where this one stalled the apps' memory
- * past its bar.
- */
-async function shrinkOnce(
-	dir: string,
-	ledger: string,
-	deps: ShedDeps,
-): Promise<NonNullable<ShedRecord["shrink"]>> {
-	const stalledBefore = deps.appsStallUs?.();
-	const began = performance.now();
-	const { truncated } = await shrinkLedger(ledger, { tempDir: dir });
-	const ms = Math.round(performance.now() - began);
-	const stalledAfter = deps.appsStallUs?.();
-	const stalled =
-		stalledBefore === undefined || stalledAfter === undefined
-			? undefined
-			: stalledAfter - stalledBefore;
-	// Weighed whole against a minute's bar: a shrink of a minute or
-	// less is its own worst minute, and a longer one that passes the
-	// bar in all is read before another runs by itself.
-	if (stalled !== undefined && stalled > SHRINK_STALL_US) {
-		writeWhole(
-			join(dir, SHRINK_HELD_NAME),
-			`${JSON.stringify({
-				at: new Date().toISOString(),
-				why: `A shrink of ${ms} ms stalled the apps' memory ${stalled} us.`,
-			})}\n`,
-		);
-	}
-	return {
-		ms,
-		truncated,
-		...(stalled === undefined ? {} : { appsStallUs: stalled }),
-	};
-}
-
-/**
- * Shed the ledger in `dir`, the package's own unless given, pausing as
- * this machine's stops say. By itself it takes nothing before a first
- * run by hand has left its record.
+ * Shed the ledger in `dir`, the package's own unless given, under the
+ * cap it is told and ending or resting as this machine's stops say.
  */
 export async function shedHere(
-	asked: { byHand?: boolean; shrink?: boolean; minutes?: number } = {},
+	asked: {
+		capBytes?: number;
+		minutes?: number;
+		/** What the drives have written, where it is not the machine's own count. */
+		drivesWrote?: () => number | undefined;
+	} = {},
 	dir = stateDir("observability"),
 ): Promise<ShedSettled> {
 	const stops = homeStops();
@@ -444,9 +383,10 @@ export async function shedHere(
 		pause: stops.pause,
 		waits: stops.waits,
 		stops: stops.reads,
-		appsStallUs: stops.stallUs,
-		...(asked.byHand ? { byHand: true } : {}),
-		...(asked.shrink ? { shrink: true } : {}),
+		...(asked.capBytes === undefined ? {} : { capBytes: asked.capBytes }),
+		...(asked.drivesWrote === undefined
+			? {}
+			: { drivesWrote: asked.drivesWrote }),
 		...(asked.minutes === undefined
 			? {}
 			: { atMostMs: asked.minutes * 60_000 }),

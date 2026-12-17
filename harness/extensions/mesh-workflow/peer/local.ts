@@ -22,6 +22,7 @@ import { goneElsewhere } from "../../../lib/mesh/gone-elsewhere.ts";
 import { machineStandsAt } from "../../../lib/mesh/known-cell.ts";
 import { isCurrent, ownerOf } from "../../../lib/mesh/lease.ts";
 import { answeredByName } from "../../../lib/mesh/named-answer.ts";
+import { passingBy } from "../../../lib/mesh/need-passes-by.ts";
 import { keepNeedOnce, needAt } from "../../../lib/mesh/need-route.ts";
 import { nodeSocket, servedAt, tiesAmong } from "../../../lib/mesh/node.ts";
 import { wakeParked } from "../../../lib/mesh/parked.ts";
@@ -93,10 +94,11 @@ export function registerLocal(m: MeshState, f: Waits & Hearing) {
 							m.peer?.addresses ?? [],
 						),
 					onARoom: workerSocket(m.env) !== undefined,
-					need: (asked, live, stopped) =>
+					need: (asked, live, stopped, rest) =>
 						needAt(nodeSocket(m.env), asked, {
 							live,
 							stopped,
+							over: (reach, ties) => passingBy(asked, reach, ties, rest),
 							keep: m.paths.mesh,
 							worker: workerSocket(m.env),
 						}),
@@ -262,6 +264,8 @@ export function registerLocal(m: MeshState, f: Waits & Hearing) {
 				? { folder, ended: (quest: string) => questEnded(quests, quest) }
 				: undefined;
 		},
+		// Heard in the session's one end handler, as a run's end is in its.
+		(end) => m.atLoadEnd.push(end),
 	);
 	openNeedRoad(m.pi, local);
 }

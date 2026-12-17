@@ -14,6 +14,7 @@ import {
 import { arrivedFrom } from "../../../lib/internal/carry/arrival-from.ts";
 import { CARRY_FAILED_STEPS } from "../../../lib/internal/carry/carry-failed.ts";
 import { fenceKindOf } from "../../../lib/internal/carry/fence.ts";
+import { CARRY_LEAVES } from "../../../lib/internal/carry/older-files.ts";
 import { thisMachine } from "../../../lib/internal/machine/machine.ts";
 import { questWorkspacesRoot } from "../../../lib/internal/quest/workspace/workspace-root.ts";
 import {
@@ -256,6 +257,10 @@ export function presenceAtStart(
 		// Which steps a node may write in a word that a carry of this
 		// session failed, since this harness believes no other.
 		carryFailedSteps: CARRY_FAILED_STEPS,
+		// What this harness's carry leaves where it lies, for whoever
+		// moves the session: it is carried by this harness, whichever is
+		// laid beside the mover.
+		carryLeaves: CARRY_LEAVES,
 		// Its background commands hold heavy leases (leases/heavy-calls.ts),
 		// so a node can tell an idle session from one an older harness runs.
 		leases: { background: true },
@@ -264,6 +269,8 @@ export function presenceAtStart(
 		owners: () => ownerLinesAt(ownersFile(m.env)),
 		// The areas its quest led in the machine's landings, kept beside them.
 		ledAreas: (quest) => ledAreasAt(m.paths.mesh, quest),
+		// Where it reads which to-dos of its own it still holds.
+		...(m.waiting ? { waiting: m.waiting.folder } : {}),
 		...(carried && takesSensesUp(carried)
 			? { carriedSenses: carried.senses }
 			: {}),

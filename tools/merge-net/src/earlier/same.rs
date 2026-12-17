@@ -11,7 +11,7 @@ use std::path::Path;
 use super::patch::added_pins;
 use super::{critical, pins, seen, under};
 use crate::gits::patch_of;
-use crate::{candidates, candidates_at, git_at, ready, short};
+use crate::{candidates_at, git_at, ready, short};
 
 /// How a change from a base to a head, in a repo, is told from others.
 pub type PatchId = fn(&Path, &str, &str) -> Option<String>;
@@ -229,14 +229,16 @@ fn added_pin(repo: &Path, commit: &str, main: &str) -> Result<Option<String>, St
 /// here and of their findings. A head changing one waits for a round
 /// at itself, which gives its writer that nothing deciding whether a
 /// pin was read changes unread. The trees a pass is carried by are
-/// asked in the same file as the ids and judge no round.
-pub(super) const THE_GATE: [&str; 7] = [
+/// asked in the same file as the ids and judge no round. The merge
+/// they and a round standing in are asked by is refused in one more.
+pub(super) const THE_GATE: [&str; 8] = [
     "tools/merge-net/src/earlier/critical.rs",
     "tools/merge-net/src/earlier/patch.rs",
     "tools/merge-net/src/earlier/pins.rs",
     "tools/merge-net/src/earlier/same.rs",
     "tools/merge-net/src/earlier/seen.rs",
     "tools/merge-net/src/earlier/under.rs",
+    "tools/merge-net/src/earlier/unpinned.rs",
     "tools/merge-net/src/gits.rs",
 ];
 
@@ -534,24 +536,18 @@ fn on_main_at<'a>(repo: &'a Path, main: &'a str) -> impl FnMut(&str) -> bool + '
 }
 
 /// The earlier commits of `commit`'s change among `records` touching
-/// `files` whose own change, against their base on main, is the same patch
-/// as `commit`'s, by `id`.
+/// `files`, in the repo at `repo`, whose own change, against their base
+/// on main, is the same patch as `commit`'s, by `id`.
 pub fn same_change(
+    repo: &Path,
     commit: &str,
     main: &str,
     files: &[String],
     records: &[String],
     id: PatchId,
 ) -> Vec<String> {
-    let candidates = candidates(commit, main, files, records).unwrap_or_default();
-    same_patch(
-        Path::new("."),
-        commit,
-        main,
-        candidates,
-        &HashMap::new(),
-        id,
-    )
+    let candidates = candidates_at(repo, commit, main, files, records).unwrap_or_default();
+    same_patch(repo, commit, main, candidates, &HashMap::new(), id)
 }
 
 /// The witnesses each stack round of `rounds` read a commit over, by the

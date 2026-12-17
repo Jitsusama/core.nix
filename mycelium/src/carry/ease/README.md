@@ -8,7 +8,8 @@ What `../ease.rs` keeps apart from itself for its length:
   and its pressure moves nothing, and which machines have space for
   it; and that a machine with more work than cores, as its node
   judged its processors saturated, carries one at its second such
-  look on end. Its cases go through the whole look
+  look on end, its line saying where that was judged by its load
+  alone. Its cases go through the whole look
   (`../easing/tests/crowded.rs`).
 
 - `empties.rs`: what the look of a machine told to empty says of each

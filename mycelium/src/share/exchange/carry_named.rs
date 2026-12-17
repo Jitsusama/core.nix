@@ -1,7 +1,8 @@
 //! What a carry's done file names beside it: its session's file, the
-//! bundle and patch of each of its trees, and the archive of its
-//! quest's scratch. A worker is sent a large file of a handover only
-//! where a carry it needs names it so.
+//! log that file was rolled from where it was, the bundle and patch
+//! of each of its trees, and the archive of its quest's scratch. A
+//! worker is sent a large file of a handover only where a carry it
+//! needs names it so.
 
 use std::collections::BTreeSet;
 use std::io;
@@ -21,12 +22,17 @@ struct Carried {
     /// The file it says holds its quest's scratch ([`file_said`]).
     #[serde(default, deserialize_with = "file_said")]
     scratch: Option<String>,
+    /// The log it says its session's file was rolled from
+    /// ([`file_said`]): a session leaves with a short log holding what
+    /// it needs to go on, and the whole one follows it.
+    #[serde(default, rename = "sessionParent", deserialize_with = "file_said")]
+    session_parent: Option<String>,
 }
 
-/// The `file` that `said`, a done file's word of its quest's scratch,
-/// names, where that is text: none for a word of any other shape, so
-/// a done file that says its scratch otherwise still names what its
-/// trees need.
+/// The `file` that `said`, a done file's word of its quest's scratch
+/// or of its session's parent, names, where that is text: none for a
+/// word of any other shape, so a done file that says either otherwise
+/// still names what its trees need.
 fn file_said<'de, D: serde::Deserializer<'de>>(said: D) -> Result<Option<String>, D::Error> {
     let said = crate::heard::word(said)?;
     Ok(said.get("file").and_then(Value::as_str).map(str::to_owned))
@@ -74,6 +80,10 @@ pub(super) fn names_read(quest: &Quest, done: &Shared) -> Result<BTreeSet<String
     })?;
     let trees = carried.trees.into_iter();
     let named = trees.flat_map(|tree| [tree.bundle, tree.patch]);
-    let beside = [carried.session_file, carried.scratch];
+    let beside = [
+        carried.session_file,
+        carried.session_parent,
+        carried.scratch,
+    ];
     Ok(named.chain(beside).flatten().collect())
 }

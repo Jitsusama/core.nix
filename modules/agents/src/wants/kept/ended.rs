@@ -1,0 +1,395 @@
+//! His answer kept for a session that ended: when the keep ends.
+//!
+//! An answer is kept in silence only for a session that may yet take
+//! it: one on a machine out of reach, parked, or being carried. One
+//! the node's listing says chose its end, or names nowhere though
+//! its machine is in reach, takes nothing, and before this its
+//! answer was kept without end, off his list, he believing it given
+//! (DM2UB0, 2026-12-17). Such an answer is let go once the listing
+//! has read so for `ENDED_FOR_MS` without a break, as any answer let
+//! go is (`let_go.rs`): its ask stands again saying when he answered
+//! and why.
+//!
+//! An end not chosen is a session carried, signalled or beginning
+//! again, which says it will be back: it is not read as ended while
+//! the node lists it, and is as one named nowhere once the node
+//! lists it no more. An address named nowhere is ended only where
+//! the machines its sessions were last listed on are each listed in
+//! reach: with one of them out of reach or unlisted, that is a
+//! matter of reach, and reach never ends a keep.
+
+use std::collections::HashMap;
+
+use super::{Kept, LastWord};
+
+/// Why an answer is let go where its session ended, as its row says
+/// it to him.
+pub(super) const ENDED: &str = "its session ended";
+
+/// How long an address must read as ended before its answers are let
+/// go: as long as a refusal that says nothing of reach must stand
+/// (`let_go::REFUSED_FOR_MS`), so a node or a machine starting again,
+/// which lists nothing for seconds, never meets it.
+const ENDED_FOR_MS: i64 = 360_000;
+
+/// What one record of the node's listing says of a session's end.
+#[derive(Clone, Debug)]
+pub struct Listed {
+    /// An address the session goes by, in capitals.
+    pub address: String,
+    /// The machine it is on, as the node names it.
+    pub machine: String,
+    /// Whether it says it ended, an end it chose.
+    pub chose_end: bool,
+    /// Whether its machine is in reach.
+    pub near: bool,
+}
+
+/// What was read of one address: the machines its sessions were last
+/// listed on, and since when it reads as ended without a break.
+#[derive(Clone, Debug, Default)]
+struct Read {
+    machines: Vec<String>,
+    since: Option<i64>,
+}
+
+/// What was read of each address an ask is kept under. Held in
+/// memory alone, as `let_go::Handing` is: a daemon started again
+/// reads anew, and knows no machine of an address named nowhere.
+#[derive(Clone, Debug, Default)]
+pub(super) struct Reading(HashMap<String, Read>);
+
+impl PartialEq for Reading {
+    fn eq(&self, _: &Self) -> bool {
+        true
+    }
+}
+
+impl Reading {
+    /// Takes what the listing says of `address` at `now_ms`, and
+    /// gives whether it has read as ended for `ENDED_FOR_MS`.
+    fn read(&mut self, address: &str, whole: bool, listed: &[Listed], now_ms: i64) -> bool {
+        let near = |machine: &String| {
+            let mut on = listed.iter().filter(|one| one.machine == *machine);
+            on.clone().next().is_some() && on.all(|one| one.near)
+        };
+        let read = self.0.entry(address.to_owned()).or_default();
+        let mut named = listed.iter().filter(|one| one.address == address);
+        let ended = if named.clone().next().is_some() {
+            read.machines = named.clone().map(|one| one.machine.clone()).collect();
+            named.all(|one| one.chose_end && one.near)
+        } else {
+            !read.machines.is_empty() && read.machines.iter().all(near)
+        };
+        read.since = (whole && ended).then(|| read.since.unwrap_or(now_ms));
+        read.since
+            .is_some_and(|since| now_ms - since >= ENDED_FOR_MS)
+    }
+}
+
+impl Kept {
+    /// Takes what the node's listing says of ends at `now_ms`: each
+    /// record of a session (`listed`), whether the listing was read
+    /// `whole`, and the last `words` of sessions that chose their
+    /// end, by address. Gives the journal's lines of each answer let
+    /// go.
+    #[must_use = "its lines are the journal's"]
+    pub fn ended(
+        &mut self,
+        whole: bool,
+        listed: &[Listed],
+        words: &HashMap<String, LastWord>,
+        now_ms: i64,
+    ) -> Vec<String> {
+        let Self {
+            asks, ended, gone, ..
+        } = self;
+        ended.0.retain(|address, _| {
+            let kept = |one: &super::Stood| one.address == *address;
+            asks.iter().any(kept)
+        });
+        let mut read: HashMap<String, bool> = HashMap::new();
+        let mut lines = Vec::new();
+        for one in asks.iter_mut() {
+            let over = *read
+                .entry(one.address.clone())
+                .or_insert_with(|| ended.read(&one.address, whole, listed, now_ms));
+            // One in the node's hands may yet be said taken.
+            if !over || !one.owed() || one.flying(now_ms) {
+                continue;
+            }
+            let took = words.get(&one.address).is_some_and(|word| {
+                one.askers.0.contains(&word.session) && word.takes_back(&one.record)
+            });
+            let bore = one.unborne();
+            let stands = one.let_go(ENDED, now_ms);
+            gone.counted(ENDED, now_ms);
+            // Its row says it where the ask stands; where its session
+            // takes the ask back, nothing does but this line.
+            lines.push(if took {
+                format!(
+                    "agents: the person's answer kept for {} is let go, never given: its \
+                     session ended and took back what it asked{bore}",
+                    one.address
+                )
+            } else {
+                stands
+            });
+        }
+        self.unwritten |= !lines.is_empty();
+        lines
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use serde_json::{Value, json};
+
+    use super::super::tests::{AT, NOON, answered_unheard, asks, served};
+    use super::super::{GIVEN_AGAIN_MS, Heard};
+    use super::*;
+
+    const SIX_MINUTES: i64 = 360_000;
+
+    /// A record of a session under `address` on the machine skiff, in
+    /// reach: whether it `chose` its end.
+    fn on_skiff(address: &str, chose: bool) -> Listed {
+        Listed {
+            address: address.to_owned(),
+            machine: "skiff".to_owned(),
+            chose_end: chose,
+            near: true,
+        }
+    }
+
+    /// The same of one out of reach.
+    fn lost(address: &str, chose: bool) -> Listed {
+        Listed {
+            near: false,
+            ..on_skiff(address, chose)
+        }
+    }
+
+    /// No session's last word.
+    fn unsaid() -> HashMap<String, LastWord> {
+        HashMap::new()
+    }
+
+    /// What is served of SKIFF's ask at `now_ms`, its session unheard:
+    /// nothing while his answer is kept for it.
+    fn shown(kept: &mut Kept, now_ms: i64) -> Vec<Value> {
+        served(kept, &[], Heard::Unheard, now_ms)
+    }
+
+    /// The ruled line of an answer let go whose ask stands again.
+    fn stands_again() -> String {
+        "agents: the person's answer kept for SKIFF is let go, never given, and what it \
+         asks stands again saying so: \"its session ended\""
+            .to_owned()
+    }
+
+    /// An answer kept for a session that chose its end reaches
+    /// nobody: six minutes of that reading and it is let go, said in
+    /// the ruled line, its ask standing again with when he answered
+    /// and why, and counted by that why.
+    #[test]
+    fn an_answer_kept_for_a_session_that_chose_its_end_is_let_go_six_minutes_on() {
+        let listed = [on_skiff("SKIFF", true)];
+        let mut kept = answered_unheard("aa");
+        let first = kept.ended(true, &listed, &unsaid(), NOON + 1_000);
+        let early = kept.ended(true, &listed, &unsaid(), NOON + 999 + SIX_MINUTES);
+        let hidden = shown(&mut kept, NOON + 999 + SIX_MINUTES);
+        let lines = kept.ended(true, &listed, &unsaid(), NOON + 1_000 + SIX_MINUTES);
+        let back = shown(&mut kept, NOON + 1_000 + SIX_MINUTES);
+        assert_eq!(
+            (first, early, hidden.len(), lines),
+            (vec![], vec![], 0, vec![stands_again()]),
+            "an answer kept for a session that chose its end, as (the lines at first, a \
+             millisecond short of six minutes, how many asks are shown then, the lines \
+             at six minutes)"
+        );
+        assert_eq!(
+            (
+                back.len(),
+                back.first().map(|one| &one["answeredAt"]),
+                back.first().map(|one| &one["answerRefused"]),
+                back.first().map(|one| &one["answerRefusedBy"]),
+                kept.to_give(NOON + 1_000 + SIX_MINUTES).len()
+            ),
+            (
+                1,
+                Some(&json!(NOON + 2)),
+                Some(&json!(ENDED)),
+                Some(&json!("ended")),
+                0
+            ),
+            "its ask didn't stand again saying when he answered, why and the why's kind, \
+             or the answer was handed on"
+        );
+        let hour = kept.heard(&[], |_| Heard::Unheard, NOON + 3_700_000 + SIX_MINUTES);
+        assert!(
+            hour.iter()
+                .any(|line| line.contains("1 \"its session ended\"")),
+            "the answer let go wasn't counted by its why: {hour:?}"
+        );
+    }
+
+    /// A session that may yet take the answer keeps it: one out of
+    /// reach, one whose end was not chosen, another under the address
+    /// that runs, and a listing not read whole, which says nothing.
+    /// Six minutes begin anew with each such reading.
+    #[test]
+    fn an_answer_is_kept_while_a_session_may_yet_take_it() {
+        let ended = [on_skiff("SKIFF", true)];
+        let both = vec![on_skiff("SKIFF", true), on_skiff("SKIFF", false)];
+        let breaks = [
+            (false, ended.to_vec()),
+            (true, vec![on_skiff("SKIFF", false)]),
+            (true, vec![lost("SKIFF", true)]),
+            (true, both),
+        ];
+        for (whole, listed) in breaks {
+            let mut kept = answered_unheard("aa");
+            let _ = kept.ended(true, &ended, &unsaid(), NOON + 1_000);
+            let broken = kept.ended(whole, &listed, &unsaid(), NOON + 200_000);
+            let again = kept.ended(true, &ended, &unsaid(), NOON + 1_000 + SIX_MINUTES);
+            let hidden = shown(&mut kept, NOON + 1_000 + SIX_MINUTES);
+            let then = kept.ended(true, &ended, &unsaid(), NOON + 1_000 + 2 * SIX_MINUTES);
+            assert_eq!(
+                (broken, again, hidden.len(), then.len()),
+                (vec![], vec![], 0, 1),
+                "a reading broken by (whole {whole}, {listed:?}) as (the lines at the \
+                 break, six minutes from the first reading, how many asks are shown \
+                 then, how many lines six minutes on from that)"
+            );
+        }
+    }
+
+    /// An address the listing names nowhere is ended only where the
+    /// machine its session was last listed on is listed in reach:
+    /// with that machine out of reach, named by no record, or never
+    /// known, it is a matter of reach and the answer is kept.
+    #[test]
+    fn an_address_named_nowhere_is_ended_only_with_its_machine_in_reach() {
+        let near = vec![on_skiff("BUOY", false)];
+        let cases = [
+            (true, near.clone(), 1),
+            (true, vec![lost("BUOY", false)], 0),
+            (true, vec![], 0),
+            (false, near, 0),
+        ];
+        for (known, listed, let_go) in cases {
+            let mut kept = answered_unheard("aa");
+            if known {
+                let _ = kept.ended(true, &[on_skiff("SKIFF", false)], &unsaid(), NOON + 500);
+            }
+            let _ = kept.ended(true, &listed, &unsaid(), NOON + 1_000);
+            let lines = kept.ended(true, &listed, &unsaid(), NOON + 1_000 + SIX_MINUTES);
+            assert_eq!(
+                lines.len(),
+                let_go,
+                "an address named nowhere, its machine known {known} and the listing \
+                 {listed:?}: {lines:?}"
+            );
+        }
+    }
+
+    /// Where its session's last word names the ask no more, the ask
+    /// is taken back at that making and nothing stands to say it: the
+    /// line says so and ends on what was asked and chosen.
+    #[test]
+    fn an_answer_whose_ask_its_session_took_back_says_so_and_what_was_chosen() {
+        let mut kept = Kept::default();
+        let said = [asks("SKIFF", AT, "aa")];
+        let _ = served(&mut kept, &said, Heard::Held, NOON);
+        kept.said_by("SKIFF", &["skiff-1".to_owned()]);
+        let _ = shown(&mut kept, NOON + 1);
+        let yes = json!({"want": format!("question@{AT}"), "value": "yes"});
+        assert!(
+            kept.answered("SKIFF", &yes, NOON + 2),
+            "his yes wasn't kept"
+        );
+        let word = LastWord {
+            session: "skiff-1".to_owned(),
+            ended_ms: NOON + 1,
+            still: Vec::new(),
+        };
+        let words = HashMap::from([("SKIFF".to_owned(), word.clone())]);
+        let listed = [on_skiff("SKIFF", true)];
+        let _ = kept.ended(true, &listed, &words, NOON + 1_000);
+        let lines = kept.ended(true, &listed, &words, NOON + 1_000 + SIX_MINUTES);
+        let taken = kept.taken_back("SKIFF", &word);
+        assert_eq!(
+            (
+                lines,
+                taken.len(),
+                shown(&mut kept, NOON + 2_000 + SIX_MINUTES)
+            ),
+            (
+                vec![format!(
+                    "agents: the person's answer kept for SKIFF is let go, never given: its \
+                     session ended and took back what it asked. It was asked (question) at \
+                     {AT}. The person answered at 2026-12-15T12:00:00.002Z: chose \"Yes\""
+                )],
+                1,
+                vec![]
+            ),
+            "an answer whose ask its session took back, as (the lines, how many lines its \
+             taking back says, what is shown after)"
+        );
+    }
+
+    /// He may answer a row whose session ended long since: nothing
+    /// is let go while nothing is owed, and his answer is let go at
+    /// the next making, so the row comes back at once saying why.
+    #[test]
+    fn an_answer_to_a_row_long_read_ended_is_let_go_at_the_next_making() {
+        let listed = [on_skiff("SKIFF", true)];
+        let mut kept = Kept::default();
+        let _ = served(&mut kept, &[asks("SKIFF", AT, "aa")], Heard::Unheard, NOON);
+        let _ = shown(&mut kept, NOON + 1);
+        let _ = kept.ended(true, &listed, &unsaid(), NOON + 1_000);
+        let unowed = kept.ended(true, &listed, &unsaid(), NOON + 1_000 + SIX_MINUTES);
+        let late = NOON + 2 * SIX_MINUTES;
+        let yes = json!({"want": format!("question@{AT}"), "value": "yes"});
+        assert!(kept.answered("SKIFF", &yes, late), "his yes wasn't kept");
+        let lines = kept.ended(true, &listed, &unsaid(), late + 1_000);
+        let back = shown(&mut kept, late + 1_000);
+        assert_eq!(
+            (
+                unowed,
+                lines,
+                back.first().map(|one| &one["answeredAt"]),
+                back.first().map(|one| &one["answerRefused"])
+            ),
+            (
+                vec![],
+                vec![stands_again()],
+                Some(&json!(late)),
+                Some(&json!(ENDED))
+            ),
+            "an answer to a row long read ended, as (the lines while nothing was owed, \
+             the lines once he answered, and when and why its row says)"
+        );
+    }
+
+    /// An answer in the node's hands is let go only once its time
+    /// there is past: the node may yet say it took it.
+    #[test]
+    fn an_answer_in_the_nodes_hands_is_not_let_go_that_second() {
+        let listed = [on_skiff("SKIFF", true)];
+        let mut kept = answered_unheard("aa");
+        let _ = kept.ended(true, &listed, &unsaid(), NOON + 1_000);
+        let handed = NOON + 1_000 + SIX_MINUTES;
+        let _ = served(&mut kept, &[asks("SKIFF", AT, "aa")], Heard::Held, handed);
+        assert_eq!(kept.to_give(handed).len(), 1, "his answer wasn't handed");
+        let flying = kept.ended(true, &listed, &unsaid(), handed + 10);
+        let landed = kept.ended(true, &listed, &unsaid(), handed + GIVEN_AGAIN_MS);
+        assert_eq!(
+            (flying, landed.len()),
+            (vec![], 1),
+            "an answer in the node's hands, as (the lines while it was, how many once \
+             its time was past)"
+        );
+    }
+}

@@ -21,10 +21,7 @@ import {
 	askWithdrawn,
 	WITHDRAW,
 } from "../../../lib/internal/session/approvals.ts";
-import {
-	askingsOf,
-	type Earlier,
-} from "../../../lib/internal/session/askings.ts";
+import { askingsOf } from "../../../lib/internal/session/askings.ts";
 import { userTextOf } from "../../../lib/internal/session/driven.ts";
 import { raiseHeldAsks } from "../../../lib/internal/session/held-asks.ts";
 import { isMoveTarget } from "../../../lib/internal/session/move.ts";
@@ -58,6 +55,7 @@ import {
 	orderedAsWritten,
 	takenFrom,
 } from "../../../lib/mesh/steer-who.ts";
+import { laidTaken } from "../../../lib/mesh/waiting-laid.ts";
 import { lowerLook } from "../look-want.ts";
 import { sayEndedLooks, stands } from "../looks-clock.ts";
 import { leavesPaused } from "../pausing.ts";
@@ -72,6 +70,7 @@ import {
 	steerDelivery,
 	steerText,
 	takenAtNextLook,
+	type WroteEarlier,
 } from "../steer.ts";
 import {
 	answerToDo,
@@ -273,11 +272,11 @@ export function createSteerer(m: MeshState) {
 		one: Steer,
 		words: string,
 		idle: boolean,
-		to?: Earlier,
+		to?: WroteEarlier["to"],
 	) => {
 		const talk = { text: words, from: one.from, now: one.now };
 		const framed = { ...one, ...talk, act: undefined };
-		// Counted: which of the three it was, and for which asking. Their
+		// Counted: which of the four it was, and for which asking. Their
 		// words are handed on whether or not the count can be written.
 		const counted = () => {
 			if (to === undefined) return;
@@ -293,7 +292,8 @@ export function createSteerer(m: MeshState) {
 		// person's, and the frame they come under says what they were
 		// written to and what is asked now in its place.
 		const answers = to === undefined || to.asking === "again";
-		const stands = to && !answers ? m.wanting.get(to.kind) : undefined;
+		const gaveWay = to && !answers && to.asking !== "over";
+		const stands = gaveWay ? m.wanting.get(to.kind) : undefined;
 		const asks = stands?.ask === undefined ? undefined : stands.said;
 		const wrote = to === undefined ? undefined : { to, asks };
 		// A session they hold paused stays paused: handed over with no
@@ -634,6 +634,7 @@ export function createSteerer(m: MeshState) {
 					answerFromAway(one, inbox);
 					return;
 				}
+				if (laidTaken(m.waiting, one)) return;
 				// An ask to begin again is its seat's follower's to weigh, and
 				// says nothing of whether the person is at the desk.
 				if (one.act === "again") {

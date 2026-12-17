@@ -55,6 +55,44 @@ in
       clockBuilt = pkgs.callPackage ../../modules/quickshell/key-times/package.nix { };
       lint = self.lib.qmllintCounted pkgs;
       lintBuilt = pkgs.callPackage ./qmllint-counted.nix { };
+      # Each file the flake gives for its text, by where it lies in core
+      # and a line its reader looks for, so a file that moves or loses
+      # the line fails here and not in a machine's check.
+      writtenIn = {
+        builderRoomWrittenIn = {
+          lies = "modules/linux-builder/room.sh";
+          holds = "<offered> <state folder> <floor %> <hold s> <log>";
+        };
+        staleListMeasureWrittenIn = {
+          lies = "modules/cadence/src/hour/measures/listed.rs";
+          holds = "pub const KEY: &str = \"";
+        };
+        shaperLanesWrittenIn = {
+          lies = "modules/shaper/src/lanes.rs";
+          holds = "pub const NODE_CLASS: &str = \"1:";
+        };
+      };
+      # A row for each of those. The line is found by a split, since
+      # hasInfix runs a pattern over the whole file and the shaper's
+      # lanes are long enough to overflow the evaluator's stack.
+      writtenRow =
+        name:
+        let
+          inherit (writtenIn.${name}) holds lies;
+          file = ../.. + "/${lies}";
+          given = (self.lib.${name} or null) == file && builtins.pathExists file;
+          found = builtins.split (pkgs.lib.escapeRegex holds) (builtins.readFile file);
+        in
+        {
+          name = "lib.${name} is ${lies}, which holds `${holds}`";
+          value = given && builtins.length found > 1;
+        };
+      heldLies = self.lib.heldCountsLieIn;
+      heldRead = import ../rules/held-counts-name-their-days.nix (import (../.. + "/${heldLies}"));
+      spend = self.lib.spendWatch pkgs;
+      spendBuilt = pkgs.callPackage ../../modules/spend-watch/package.nix { };
+      empties = self.lib.emptiesAMachine pkgs;
+      emptiesBuilt = pkgs.callPackage ../../modules/mycelium/empties/package.nix { };
       # Each name of the shell's source the flake gives, by where it lies in
       # core, so a file that moves fails here and not in a machine's check.
       shellLies = {
@@ -117,20 +155,31 @@ in
           builtins.attrNames shell == builtins.attrNames shellLies;
         "lib.qmllintCounted of a package set is tests/lib's package, its command qmllint-counted" =
           lint.drvPath == lintBuilt.drvPath && hasSuffix "/bin/qmllint-counted" (getExe lint);
-        "lib.carryBrings gives three texts: says, ends and folder" =
+        "lib.heldCountsLieIn is the file lib.heldCounts is read from, by its path from core's top" =
+          heldLies == "tests/rules/held-counts.nix" && heldRead == self.lib.heldCounts;
+        "lib.carryBrings gives five texts: says, ends, folder, leaves and presence" =
           builtins.attrNames brings == [
             "ends"
             "folder"
+            "leaves"
+            "presence"
             "says"
           ];
       }
-      # The key clock builds on Linux alone, and its derivation can't be so
-      # much as read for another system, so only Linux holds its row.
+      # The key clock, spend-watch and the program that empties a machine
+      # build on Linux alone, and such a derivation can't be so much as
+      # read for another system, so only Linux holds their rows.
       // pkgs.lib.optionalAttrs pkgs.stdenv.hostPlatform.isLinux {
         "lib.keyTimes of a package set is the shell's key clock built on that set's Qt" =
           clock.drvPath == clockBuilt.drvPath;
+        "lib.spendWatch of a package set is modules/spend-watch's package and command" =
+          spend.drvPath == spendBuilt.drvPath && hasSuffix "/bin/spend-watch" (getExe spend);
+        "lib.emptiesAMachine of a package set is modules/mycelium/empties' package and command" =
+          empties.drvPath == emptiesBuilt.drvPath
+          && hasSuffix "/bin/mycelium-empties-a-machine" (getExe empties);
       }
       // builtins.listToAttrs (map shellRow (builtins.attrNames shellLies))
+      // builtins.listToAttrs (map writtenRow (builtins.attrNames writtenIn))
       // builtins.listToAttrs [
         (believed "says" "brings its checkout, ")
         (believed "says" "leaves nothing of it behind. ")
@@ -139,6 +188,10 @@ in
         (believed "ends" "export const BRINGS_UNREAD = 66;")
         (believed "ends" "export const BRINGS_BY_FENCE = 2;")
         (believed "folder" "never added among them")
+        (believed "says" "go as a tree of that session's own")
+        (believed "says" "go whole by the work tool's record of it")
+        (believed "leaves" "CARRY_LEAVES: readonly string[] = [\"older-files\"]")
+        (believed "presence" "? { carryLeaves: leaves } : {}")
       ];
       untrue = builtins.filter (thing: !said.${thing}) (builtins.attrNames said);
     in
@@ -342,4 +395,38 @@ in
     name = "a-mac-check-runs-macos-own-tools";
     script = ./macos-tools-test.sh;
   };
+}
+# Held where Nix lays a flake's tree in the store before it evaluates it, as
+# the cloud machines' does, whose roots the second copies filled. The Mac's
+# reads a tree lazily (its `lazy-trees` read true on 17 December 2026), and
+# a tree read so need not lie in the store at all, so the first line below
+# is promised of no head there.
+// onLinux {
+  # A check that reads the whole tree reads the copy its flake made
+  # (tests/rules/as-stored.nix), where a path put in a string writes a
+  # second. Each line is one way the helper could go wrong: handing over
+  # another copy, handing a build a path it was never told to read first,
+  # renaming a folder's copy, building what it was only to pass on, or
+  # changing a word. Without it a helper that stopped finding the tree's
+  # entry would cost each head its tree twice again with nothing to say so.
+  # Decided as it is evaluated, so a head it holds of builds nothing.
+  a-tree-read-whole-is-in-the-store-once =
+    let
+      asStored = import ../rules/as-stored.nix;
+      whole = "${asStored ../..}";
+      came = builtins.unsafeDiscardStringContext whole;
+      lies = toString ../..;
+      unbuilt = pkgs.writeText "handed-on-unbuilt" "";
+      said = {
+        "the whole tree comes to ${lies}, where it lies, not ${came}" = came == lies;
+        "a build handed the tree is told to read it first" = builtins.hasContext whole;
+        "a folder inside the tree is copied under its own name" = "${asStored ./.}" == "${./.}";
+        "a derivation is handed on as it came, unbuilt" = asStored unbuilt == unbuilt;
+        "a word that is no path is handed on as it came" = asStored "a word" == "a word";
+      };
+      untrue = builtins.filter (thing: !said.${thing}) (builtins.attrNames said);
+    in
+    holds "a-tree-read-whole-is-in-the-store-once"
+      "Untrue of a tree read whole: ${builtins.concatStringsSep "; " untrue}."
+      (untrue == [ ]);
 }

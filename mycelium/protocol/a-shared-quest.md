@@ -220,12 +220,14 @@ the quest only to read is sent none of it, nor of any folder named,
 as said below. A worker is sent no
 scratch file over 16 MiB but one a carry it needs names: a file
 in `handover/<machine>/` that a done file beside it,
-`<session>.done.json`, says is its session's file, the bundle or patch
-of one of its trees, or the archive of its quest's scratch, where a
-mark beside that done file names the worker. The archive is what the
-done file's `scratch` says as `file`, read only where that is text;
-each file a done file names is a name alone, so one said as a path
-names no file. There are two: `<session>.going`, which a carry writes
+`<session>.done.json`, says is its session's file, the log that file
+was rolled from, the bundle or patch of one of its trees, or the
+archive of its quest's scratch, where a mark beside that done file
+names the worker. The archive is what the done file's `scratch` says
+as `file`, and the log is what its `sessionParent` says as `file`,
+each read only where that is text; each file a done file names is a
+name alone, so one said as a path names no file. There are two:
+`<session>.going`, which a carry writes
 before it shares the quest for the machine it goes to, and
 `<session>.started`, written once its session has started there.
 Either is of at most 1,024 bytes and no older than the done file,
@@ -1508,27 +1510,41 @@ a look reads of one, and never written over one that stands. One
 not taken is said in the log each time it is sent: `MACHINE, a
 worker beside this one, sent a README of QUEST that is no text or
 says nothing a look reads, so it isn't taken: this machine holds
-none, and that hypha's other files cross as ever`. Taking the quest
+none, and that hypha's other files cross as ever`. A worker says
+what it holds once. So what a worker said of a quest's record to a
+worker beside it that takes no record from it yet is kept on their
+link, as what it said of a handover is (above): only of a quest it
+names as shared, 10,000 files in all at most, and none of them
+asked for or written. None is kept where the worker beside it says
+that quest's record to the first worker itself. It is heard at the
+first look after the worker beside it comes to take the record from
+it, by the maker's word or by its `on-its-word` mark, or at the
+first worker's next word of the record, whichever comes first.
+Taking the quest
 back on either worker (`mycelium unshare --from`) ends it there,
 and once the maker says the worker landed on was given the quest
 the worker left says the record by that word, as above. What the
 worker landed on writes of the quest reaches the machine that made
-the two once that machine hears of the carry and gives that worker
-the quest (Carrying a Quest). Known wrong: what either worker
-writes in the README after that first copy reaches the other by no
-road; what the worker landed on writes reaches the machine that
-made the two by none where that machine never hears of the carry;
-an attachment past a worker's sizes stays where it was written.
+the two once that machine hears of the carry, from the worker left
+or by the line it swore to the worker landed on, and gives that
+worker the quest (Carrying a Quest). Known wrong: what either
+worker writes in the README after that first copy reaches the other
+by no road; what the worker landed on writes reaches the machine
+that made the two by none where that machine hears of the carry
+neither way; an attachment past a worker's sizes stays where it was
+written.
 
 A lane a worker's session sprouts of its own quest on a worker
 beside it (The Worker Socket) is brought the record the same way
 and on the same two words: the worker that sprouted it gave the
 quest to write for the lane, and the worker it begins on holds the
 quest on that worker's word before the lane starts (A Link). No
-handover crosses for it. Known wrong: what the lane writes of the
-quest reaches neither the worker that sprouted it nor the machine
-that made the two, until that machine gives the worker it runs on
-the quest.
+handover crosses for it. What the lane writes of the quest reaches
+the machine that made the two once that machine gives the worker
+it runs on the quest, which it does on hearing of the gift from
+the worker that sprouted it, told as a carry that left that worker
+(Carrying a Quest). Known wrong: it reaches the worker that
+sprouted it by no road but that machine.
 
 Any end that dials in can say `releases` in its hello, so a machine
 keeps as the one that made it the first that does over a link a
@@ -1792,25 +1808,39 @@ The second counts from a look's end so that a look which runs long
 still leaves the link that second to hear and to send in. It is a
 second of
 time and no measure of work: hearing one share that takes as long
-spends it. A look that finds nothing moved rests: it asks nothing
+spends it. A look that finds nothing stirred rests: it asks nothing
 of the disk and says nothing. Each machine keeps, for its state
 folder, what moved of the quests it shares, in order: each ledger
 and each mark of who was given what as any program writes it,
 heard by one watch of the folders that hold them. Where that
 watch can't hear them all, no look rests and the log says so
-once. A look rests where its link's last whole
-look said nothing, nothing was heard on the link since, nothing it
-asked, owes or put off is left, no ledger it minds is held back
-unwritten, both that watch and the watch of the quests' files hear, the
-machines the node's links reach are the same, and nothing moved
-since that the link minds: a link with a worker minds any mark
-and the ledgers of the quests it said to that worker or passed
-over, those given to it and those it began; a link with another
-machine minds every ledger. A
-whole look comes a minute after the last whole one all the same,
-and where it finds something to say that a rest would have kept
-back, the log says so once a link, since something moved that
-told nothing. A look that does not rest walks a quest's
+once. A look that is not whole looks only at the hyphae
+something named since its link's last look. Those are the hypha
+a word heard on the link names, the hypha of an ask out or
+waiting its turn and of what is unsaid, the hypha whose ledger is
+held back unwritten or moved since, where the link minds it, and
+the hypha whose record or named folder the watch of the hyphae's
+files heard change. A link with a worker minds the ledgers of
+the hyphae it said to that worker or passed over, those given to
+it and those it began; a link with another machine minds every
+ledger. What the link says of every other hypha stands as its
+last look said it, and who was given each is told as it last
+was. Where nothing was named, the look rests. A look is whole
+where it can't tell which hyphae those are: until its link has
+taken a whole look, where a word heard names no hypha or comes
+after 64 were named since its last look, and where a hypha named
+is one the link didn't say at its last look or serves no longer. It
+is whole too where something waits that is no one hypha's, where
+a mark moves, where the machines the node's links reach change,
+and where that watch or the watch of the hyphae's files can't
+say what moved. A whole look comes a minute after the last whole
+one all the same, and where it finds something to say that the
+looks before it kept back, the log says so once a link, since
+something moved that told nothing. KNOWN WRONG: a whole look
+walks every hypha its link serves and reads each gift's mark and
+the README of each hypha kept above one, and one comes each
+minute and at each mark that moves on the machine. A look that
+does not rest walks a quest's
 record, or a named scratch folder, only when a watch heard it change,
 when it is first looked at or newly named, or when it can't be watched;
 a watch that fails or overflows has every record and folder walked.
@@ -2022,7 +2052,21 @@ A change found while hearing the other end is said at the next look:
   names it, that end takes its own scratch away, as concluding did
   where the quest ended, then stops sharing it and isn't taken up
   again, its record left as it is, but for a quest shared again for
-  a machine that missed its end, below. Where the README that ended
+  a machine that missed its end, below. On a machine whose sessions
+  run as another account than its node, a folder a session made for
+  itself alone is one the node can neither enter nor make writable,
+  and a temporary folder kept apart from the scratches is one it
+  can't see. So once its own taking of the scratch has ended,
+  whatever came of it, the node asks that account to take what is
+  left, with `pi-carry shed`, by the quest's id and never a path.
+  It asks of one quest at a time, and no link waits on the ask,
+  and believes an answer only of its own scratch of the quest. A
+  scratch only
+  listed is asked of again at once; one that stays, or whose
+  removal is unfinished, a minute on; and after five asks the log
+  says that it stays and why, and it is asked of no more. The asks
+  are kept in memory alone, so a node started afresh asks of no
+  quest it stopped sharing before. Where the README that ended
   it is
   one a worker given the quest to write wrote, taken as its writing
   is or merged with the one here, over a README here that didn't say

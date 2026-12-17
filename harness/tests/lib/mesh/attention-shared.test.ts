@@ -1,11 +1,12 @@
 /**
  * The attention news gets from a peer for naming a repository it shares
  * with every peer working there: no more than news naming nothing of
- * its own.
+ * its own, and one line where the repository's group is all it went to.
  */
 import { describe, expect, it } from "vitest";
 import {
 	attend,
+	REPOSITORY_NEWS,
 	type Standing,
 	showsOwn,
 } from "../../../lib/mesh/attention.ts";
@@ -33,12 +34,43 @@ const sharing: Standing = {
 };
 
 describe("a peer sharing a repository with every peer working there", () => {
-	it("takes news naming only the repository as beside its work", () => {
+	it("glances at news to the repository's group alone that names nothing it holds, room or no room", () => {
 		expect(attend(landing, sharing)).toEqual({
+			attention: "glance",
+			why: REPOSITORY_NEWS,
+		});
+		expect(
+			attend({ ...landing, to: ["#repo/core-nix", "#repo/world"] }, sharing)
+				.attention,
+			"two repositories' groups",
+		).toBe("glance");
+	});
+
+	it("notes what a glance would cost someone: a finding, news to a group it joined, news judged its own", () => {
+		const beside = {
 			attention: "note",
 			why: "not judged, so noted",
 			beside: true,
-		});
+		};
+		expect(attend({ ...landing, intent: "finding" }, sharing)).toEqual(beside);
+		expect(
+			attend({ ...landing, to: ["#repo/core-nix", "#harness"] }, sharing),
+		).toEqual(beside);
+		expect(
+			attend(landing, { ...sharing, concern: "receiver" }),
+			"judged this peer's by the classifier",
+		).toEqual({ attention: "note", why: "about this peer's work" });
+		expect(
+			attend(landing, { ...sharing, concern: "machine" }).attention,
+			"judged the whole machine's",
+		).toBe("note");
+		expect(
+			attend({ ...landing, to: ["#repo/core-nix", "@5GV2AH"] }, sharing),
+			"put to this peer by address beside the group",
+		).toEqual({ attention: "note", why: "sent to this peer", put: true });
+	});
+
+	it("takes news naming only the repository as beside its work", () => {
 		// Spelled out to a long list, it is no more this peer's own.
 		const others = ["@WCJQSG", "@P9R1KI", "@LUQ49E", "@2AF2DH", "@J6OCG0"];
 		expect(

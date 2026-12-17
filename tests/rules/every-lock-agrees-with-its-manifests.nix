@@ -18,6 +18,6 @@
   name ? "every-lock-agrees-with-its-manifests",
 }:
 runCommandLocal name { } ''
-  ${lib.getExe python3} ${./every-lock-agrees-with-its-manifests.py} ${src} ${writeText "waiting.json" (builtins.toJSON waiting)}
+  ${lib.getExe python3} ${./every-lock-agrees-with-its-manifests.py} ${import ./as-stored.nix src} ${writeText "waiting.json" (builtins.toJSON waiting)}
   touch $out
 ''

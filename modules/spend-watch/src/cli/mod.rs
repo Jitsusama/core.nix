@@ -15,7 +15,7 @@ use std::path::{Path, PathBuf};
 use terminal_kit::{Context, Exit, Failure, Format, Help, flags};
 
 /// What follows the week at a glance, for a person, to say what else to ask.
-const MORE: &str = "Ask for more: spend-watch report last week by quest; report today by model; \
+const MORE: &str = "Ask for more: spend-watch report last week by hypha; report today by model; \
                     report waste; report caps; report outliers; report forecast.";
 
 /// The periods a report covers, in its own words.
@@ -31,7 +31,7 @@ const PERIODS: [&str; 7] = [
 
 /// The ways a report is cut.
 const CUTS: [&str; 10] = [
-    "quest", "model", "agent", "repo", "session", "tool", "day", "source", "budget", "machine",
+    "hypha", "model", "agent", "repo", "session", "tool", "day", "source", "budget", "machine",
 ];
 
 /// Its own flags, beside the kit's.
@@ -346,8 +346,10 @@ fn report_words(rest: &[&str]) -> Result<Words, Failure> {
 }
 
 /// The focused reports, by the word that asks for each; nothing asks for
-/// the week at a glance.
-const FOCUSES: [&str; 6] = ["waste", "caps", "quests", "outliers", "forecast", ""];
+/// the week at a glance, and the hyphae's answers to its older word too.
+const FOCUSES: [&str; 7] = [
+    "waste", "caps", "hyphae", "quests", "outliers", "forecast", "",
+];
 
 /// `report`: the week at a glance, one focus, or a period cut one way.
 fn report_command(
@@ -370,7 +372,7 @@ fn report_command(
     let focused = match joined.as_str() {
         "waste" => Some(report::waste(&picture)),
         "caps" => Some(report::caps(&picture)),
-        "quests" => Some(report::quests(&picture, Period::Days30)),
+        "hyphae" | "quests" => Some(report::quests(&picture, Period::Days30)),
         "outliers" => Some(report::outliers(
             &picture,
             config.detectors.false_discovery,

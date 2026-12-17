@@ -55,7 +55,7 @@ const MAX_EXAMPLES = 3;
 /**
  * Colours closer than this delta E are treated as one intent.
  *
- * Delta E rather than contrast ratio. Contrast compares relative
+ * It is delta E, not a contrast ratio. Contrast compares relative
  * luminance only and is blind to hue, so it called pure red and
  * a mid grey the same colour: their ratio is about 1.001, well
  * inside any sameness threshold. That is the right measure for

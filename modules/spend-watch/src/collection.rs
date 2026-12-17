@@ -464,8 +464,12 @@ fn cut_line(id: &str, cut: Cut, report: &Report) -> Option<Line> {
     if count < 2 {
         return None;
     }
-    let plural = cut.words().get(1).copied().unwrap_or(cut.id());
-    let mut made = line(id, format!("By {}", cut.id()), format!("{count} {plural}"));
+    let plural = cut.words().get(1).copied().unwrap_or(cut.said());
+    let mut made = line(
+        id,
+        format!("By {}", cut.said()),
+        format!("{count} {plural}"),
+    );
     made.note = if cut == Cut::Day {
         format!("the most on {}", top.name)
     } else {
@@ -858,7 +862,7 @@ fn reports(
     );
     keep(
         "quests".into(),
-        "quests outcomes pull requests",
+        "hyphae quests outcomes pull requests",
         report::quests(picture, Period::Days30),
     );
     keep(
@@ -1263,7 +1267,7 @@ pub fn collection(
             })
             .collect(),
         examples: [
-            "spend last week by quest",
+            "spend last week by hypha",
             "spend today by model",
             "spend this month by agent",
             "spend waste",

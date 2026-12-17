@@ -27,12 +27,14 @@
  * an unread answer would go as soon as it came.
  */
 
+import { saidStage, saidStatus } from "../../lib/core/quest/said.ts";
 import {
 	documentKindOf,
 	opensAsHyphaId,
 } from "../../lib/internal/quest/creation/id.ts";
 import type { Steer } from "../../lib/mesh/steer.ts";
 import {
+	isTalkId,
 	overTalks,
 	pruneTalks,
 	sayTalk,
@@ -79,7 +81,9 @@ export interface TalksHost {
 export interface Talks {
 	/**
 	 * A steer was delivered as this message: open its talk, when it
-	 * carries an id.
+	 * carries an id. One that bears an answer turned back says under
+	 * that answer's talk that it failed, and why, so the person's list
+	 * reads that what it answers still waits.
 	 */
 	opened(steer: Steer, inbox: string, message: string): void;
 	/**
@@ -107,7 +111,7 @@ export interface Talks {
 	settled(aborted: boolean): void;
 	/**
 	 * Something came of the talks answered since the last one opened,
-	 * within CAME_MS, such as a plan concluded: one answered early in a
+	 * within CAME_MS, such as a plan sporulated: one answered early in a
 	 * run and those its run's end closed alike.
 	 */
 	came(what: string, ref?: string): void;
@@ -217,6 +221,15 @@ export function createTalks(host: TalksHost): Talks {
 
 	return {
 		opened(steer, inbox, message) {
+			const back = steer.turnedBack;
+			if (back !== undefined && isTalkId(back.talk)) {
+				try {
+					const failed = { stage: "failed", why: back.why } as const;
+					sayTalk(inbox, back.talk, failed, new Date(now()));
+				} catch {
+					// Its mark only tells his list: the answer is untaken either way.
+				}
+			}
 			if (!steer.id) return;
 			try {
 				pruneTalks(inbox, now());
@@ -401,10 +414,14 @@ export function talkUnwritten(id: string, inbox: string, why: string): string {
 	return `Talk: ${id} was heard, but a line of it couldn't be written back to ${inbox} (${why}), so whoever sent it may not read how it went.`;
 }
 
-/** What ending a quest or document reads as in a talk: "plan concluded". */
+/**
+ * What ending a hypha or document reads as in a talk, in the words the
+ * hypha tool says for the ending its record keeps: "plan sporulated".
+ */
 export function ended(id: string, how: string): string {
-	const kind = opensAsHyphaId(id) ? "quest" : documentKindOf(id);
-	return kind ? `${kind} ${how}` : how;
+	if (opensAsHyphaId(id)) return `hypha ${saidStatus(how)}`;
+	const kind = documentKindOf(id);
+	return kind ? `${kind} ${saidStage(how)}` : how;
 }
 
 /** How long, as the desktop says it: seconds under a minute, then minutes. */

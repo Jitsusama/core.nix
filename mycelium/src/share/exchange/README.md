@@ -37,11 +37,13 @@ in its own `tests`, under `tests/`, and:
   word of the worker beside it that carried one there, both made by
   this machine: given only of a quest the worker that tells was
   given here to write or as a session, never over a person's taking
-  back, and marked as a carry's own.
+  back, and marked as a carry's own. `carried_beside/` holds how
+  that word outlives a worker gone before this machine hears it.
 - `carry_named.rs`: what a carry's done file names beside it, which
   is what a worker the carry goes to is sent of a handover's large
-  files: its session's file, each tree's bundle and patch, and the
-  archive of its quest's scratch.
+  files: its session's file, the log that file was rolled from,
+  each tree's bundle and patch, and the archive of its quest's
+  scratch.
 - `emptied.rs`: a worker's copy of a record's file that holds
   nothing, where this end's holds something: never taken, and let
   be, nothing laid beside it here and nothing over the worker's.
@@ -68,6 +70,11 @@ in its own `tests`, under `tests/`, and:
   kept between asks by the stamp the system gives it, one keeping a
   state folder, so a look opens a mark or lists a folder only where
   it moved.
+- `kept_beside.rs`: what a worker beside this one said it holds
+  before this machine took it from that worker, kept on their link
+  for the mark made after. Its handover's files and its record's,
+  at most 10,000 of each across its quests, none asked for or
+  written until the mark stands.
 - `kept_word.rs`: what a worker says it holds of a quest, kept on its
   link to hear at a later look.
 - `known_there.rs`: the quests a worker names as shared, judged as
@@ -107,11 +114,16 @@ in its own `tests`, under `tests/`, and:
   quest lives on that worker, only workers ever changed the file and
   the worker removed the copy this end holds; and otherwise left,
   which the log says once a link a quest.
-- `rests.rs`: a look that rests: one that finds nothing moved
-  since its link's last whole look, and nothing waiting on it,
-  asks nothing of the disk and says nothing; a whole look comes
-  a minute after the last all the same, and says in the log
-  once a link what a rest would have kept back.
+- `rests.rs`: a look that rests, and a look of those hyphae
+  alone that something named since its link's last look. A look
+  that finds nothing stirred asks nothing of the disk and says
+  nothing; a whole look comes where it can't be told which
+  hyphae stirred, and a minute after the last all the same, and
+  says in the log once a link what the looks before kept back.
+- `scratch_swept.rs`: an ended quest's scratch on this machine,
+  taken away by this node's own hand and then, where the machine's
+  sessions run as another account, by that account at the node's
+  asking.
 - `session_sent.rs`: what a worker given a session on a quest is
   sent of the quest's attachments: each whole, as one given them
   whole is.

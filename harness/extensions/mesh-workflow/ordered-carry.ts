@@ -20,9 +20,9 @@
  * hands, no rebase halted part-way in a tree it holds, no tree the room
  * it would go to doesn't take, by its name or by the room's own word in
  * the order (lib/internal/carry/room-takes.ts), no message waiting, no
- * prompt open for the person, no words typed and unsent, and, for a
- * carry its node chose, no window open on its conversation
- * (peer/ordered-holds.ts).
+ * prompt open for the person, no ask of theirs lost where it lands,
+ * no words typed and unsent, and, for a carry its node chose, no
+ * window open on its conversation (peer/ordered-holds.ts).
  * Any of those refuses at once, the run under way untouched. A run under
  * way alone is let finish the turn it is on, as Pause does, and any other
  * run that starts meanwhile is ended; once it has ended, what holds is
@@ -575,9 +575,9 @@ export function createOrderedCarrying(host: OrderedCarryHost): OrderedCarrying {
 		}
 		const after = await host.holds(true, ordered);
 		if (after !== undefined) return refuse(taken, ordered, after);
-		// A seat on another harness than its node laid starts again on that
-		// one first, where it can, and its start takes the order up. It is
-		// asked with its doors let go: a start waits on a carry's hold.
+		// A seat its node laid another harness for past the bar starts again
+		// on that one first, where it can, and its start takes the order up.
+		// It is asked with its doors let go: a start waits on a carry's hold.
 		if (back && host.again && host.followed?.() !== false) {
 			taken.held.release();
 			const put = () => back(taken.ended);

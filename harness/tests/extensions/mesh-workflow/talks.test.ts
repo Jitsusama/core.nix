@@ -71,6 +71,37 @@ function stages(id: string): Record<string, unknown>[] {
 		.map(({ at: _at, ...rest }) => rest);
 }
 
+describe("an answer turned back, as its steer is delivered", () => {
+	it("says under the answer's talk that it failed and why, and opens no talk for its words", () => {
+		const following = talks();
+		const why = "it still waits, so answer it again";
+		const back: Steer = {
+			text: "An answer lay here. It was not taken.",
+			from: "unvouched",
+			unvouched: "its node didn't say",
+			turnedBack: { talk: "a1", why },
+			file: "1-a.json",
+		};
+
+		take(following, back);
+		following.wrote("Noted.");
+		following.settled(false);
+
+		expect(stages("a1"), "no reply is said as the answer taken").toEqual([
+			{ stage: "failed", why },
+		]);
+	});
+
+	it("says nothing under a name that is no talk's", () => {
+		const back = { talk: "../a1", why: "it still waits" };
+		talks().opened({ text: "x", file: "f", turnedBack: back }, inbox, "x");
+		expect(
+			existsSync(join(inbox, "..", "a1")),
+			"a file outside the inbox's talks, by a name its writer chose",
+		).toBe(false);
+	});
+});
+
 describe("a talk a session follows", () => {
 	// An inbox the session can't write to left its sender reading
 	// nothing, with no word on the session of why.
@@ -285,19 +316,22 @@ describe("a talk a session follows", () => {
 			"PLAN-20261026-ABCDEF",
 		);
 		clock += CAME_MS;
-		following.came("quest concluded", "QEST-20261026-LATERQ");
+		following.came(
+			ended("QEST-20261026-LATERQ", "concluded"),
+			"QEST-20261026-LATERQ",
+		);
 		take(following, { text: "b", id: "t2", file: "f" });
-		following.came("quest retired");
+		following.came(ended("HYPH-20261026-LATERQ", "retired"));
 
 		expect(stages("t1").at(-1)).toEqual({
 			stage: "came",
-			what: "plan concluded",
+			what: "plan sporulated",
 			ref: "PLAN-20261026-ABCDEF",
 		});
 		expect(stages("t1")).toHaveLength(3);
 		expect(stages("t2").at(-1)).toEqual({
 			stage: "came",
-			what: "quest retired",
+			what: "hypha regressed",
 		});
 	});
 

@@ -20,6 +20,8 @@ use crate::sprout;
 use crate::store::Store;
 use crate::wire::{Answer, By, Response, Sprout, Start};
 
+mod off_home;
+
 /// `start`, sprouted by `by`, declaring the fence it runs in where it
 /// goes: a worker machine takes a start relayed to it as an agent's,
 /// strict where it declares none, and a strict session there can't
@@ -104,7 +106,11 @@ fn fenced_as_asked(strictly: bool, mut start: Start) -> Start {
 /// might have moved it with nobody told. The person's is judged as
 /// on a machine that declares nothing, since he named where it
 /// begins, and keeps for the log, once it has started, that no rule
-/// moved it ([`sprout::LeftOut::judged_unruled`]).
+/// moved it ([`sprout::LeftOut::judged_unruled`]). One that nothing
+/// says a machine for, on one of the person's own machines outside
+/// the cloud, is judged again as needing the cloud
+/// ([`off_home::needing_the_cloud`]), so it begins on that machine
+/// only where it names it, and what it is refused then says so.
 pub(super) fn sprouted_known(
     asked: &Sprout,
     by: By,
@@ -121,7 +127,14 @@ pub(super) fn sprouted_known(
         }
         (Err(NotKnown), By::Person) => (None, guarded),
     };
-    let (mut judged, moved) = sprouted(asked, by, connected, processes, home, here, declared)?;
+    let (judged, moved) = sprouted(asked, by, connected, processes, home, here, declared)?;
+    let (mut judged, moved) = match off_home::needing_the_cloud(asked, &judged, declared) {
+        Some(cloud) => {
+            let judged = sprouted(&cloud, by, connected, processes, home, here, declared);
+            off_home::asked_of_the_cloud(judged, here)?
+        }
+        None => (judged, moved),
+    };
     if known.is_err() {
         judged.left_out.judged_unruled(here);
     }
@@ -310,10 +323,10 @@ impl<S: Store> Shared<S> {
         let says = asking_hold::Words {
             typed: asked.typed.take(),
             behind: std::mem::take(&mut asked.behind),
+            models: std::mem::take(&mut asked.persons_model),
             ask: asking_hold::Ask::Sprout,
         };
-        let surface = asked.surface.take();
-        let held = self.held.clone();
+        let (surface, held) = (asked.surface.take(), self.held.clone());
         // Its name is laid on the start it makes once that is judged,
         // and read as that start is counted, so an ask again is judged
         // as any sprout is before it is answered the first's start.
@@ -329,24 +342,24 @@ impl<S: Store> Shared<S> {
             let known = crate::declared::known(&declared_at);
             let peer = (client, started);
             let surface = super::asker::surface::of_a_sprout(surface, by, peer, &processes, &known);
+            let login = super::marks::started::Login::of(&asked, by, client, &processes);
             let connected = client.zip(started);
             let known = (&known, &guarded);
             let judged = sprouted_known(&asked, by, connected, &processes, &home, &here, known);
+            let judged = judged.and_then(|judged| login.refused().map_or(Ok(judged), Err));
             let asking = client.map(|client| (client, started));
             let stood = asking_hold::of_client(&held, asking, (&processes, &among), says);
-            (surface, (judged, stood))
+            ((surface, login), (judged, stood))
         })
         .await
-        .map(|(surface, judged)| {
+        .map(|((surface, login), judged)| {
             // Said whether the sprout starts or not: what is proved
             // is its asker, and a word dropped is dropped either way.
             if let Some(surface) = &surface {
                 said!("{}", surface.line());
             }
-            (
-                surface.and_then(super::asker::surface::OfASprout::proved),
-                judged,
-            )
+            let surface = surface.and_then(super::asker::surface::OfASprout::proved);
+            ((surface, login), judged)
         });
         let (
             (
@@ -358,7 +371,7 @@ impl<S: Store> Shared<S> {
                 moved,
             ),
             (stood, dropped),
-            surface,
+            (surface, login),
         ) = match judged {
             Ok((surface, (Ok(sprouted), stood))) => (sprouted, stood, surface),
             Ok((_, (Err(refused), _))) => return self.refused_said(refused),
@@ -370,6 +383,9 @@ impl<S: Store> Shared<S> {
         if let Some(why) = DeskStart::untold(fed.as_ref(), &mut start.command, &self.machine) {
             return self.refused_said(Answer::Err(why));
         }
+        // Its start's mark is laid before the start is asked, of the
+        // first words as its command now hands them.
+        let laid = (self.marks).start_laid(&login, surface.clone(), &start.command);
         // Said once the sprout is judged one that starts, so a sprout
         // refused says nothing of what it would have kept.
         if let Some(dropped) = dropped {
@@ -405,8 +421,9 @@ impl<S: Store> Shared<S> {
         let start = Start { once, ..start };
         let start = fenced_as_asked(strictly, fenced_for_the_cloud(by, start));
         let reply = asking.start(start).await;
+        self.marks.start_asked(laid, &reply, &self.machine);
         self.logs(|log| left_out.tell_began(&reply, log));
-        match reply {
+        match reply.map_err(|why| left_out.unbegun(why)) {
             Ok(Response::Started(started)) => {
                 // The proof takes the start, and its line is said of
                 // that start whichever way the proof ends.
@@ -435,7 +452,8 @@ impl<S: Store> Shared<S> {
         }
         // Held to what a sprout may name before who asks is read, so
         // one that names too much costs no reading and logs no key.
-        let why = sprout::keys_refused(&asked.tolerates, &self.realm)?;
+        let typed = || super::marks::started::of_a_link(asked).map(str::to_owned);
+        let why = sprout::keys_refused(&asked.tolerates, &self.realm).or_else(typed)?;
         self.logs(|log| here.tell(&why, log));
         Some(Answer::Err(why))
     }
@@ -469,10 +487,11 @@ impl<S: Store> Shared<S> {
         let _ = write(&mut *log);
     }
 
-    /// `command` as this node's own starter is told it. Where a
-    /// session this node proved asks it as a sprout at its own
-    /// socket ([`asking_hold::Asking`]) says in its presence here
-    /// that a starter chose its realm
+    /// `command` as this node's own starter is told it. Where the
+    /// session that asks it as a sprout, one this node proved at its
+    /// own socket ([`asking_hold::Asking`]) or one a worker socket
+    /// read below a hold of this node's ([`Vouched::sprouted_from`]),
+    /// says in its presence here that a starter chose its realm
     /// ([`document::chosen::by_a_starter`]), the sprout's own command
     /// says a sprout chose its session's ([`sprout::says_chosen`]):
     /// the sprout begins in its asker's realm, and its session says
@@ -480,11 +499,14 @@ impl<S: Store> Shared<S> {
     /// no asker this node proved, and what an asker's presence says
     /// is its own machine's to read.
     pub(super) fn tells_its_realm(&self, mut command: Vec<String>) -> Vec<String> {
-        let asker = (self.sprout_asking.as_deref()).and_then(|read| read.session.as_ref());
+        let proved = (self.sprout_asking.as_deref()).and_then(|read| read.session.as_ref());
+        let below = (self.vouched.as_deref()).filter(|vouched| vouched.sprouted_from.is_some());
+        let asker = proved
+            .map(|(session, _)| session.as_str())
+            .or_else(|| below.and_then(|vouched| vouched.charged.as_deref()));
         // A presence the reading left out says nothing chosen.
-        let chosen = asker.is_some_and(|(session, _)| {
-            document::chosen::by_a_starter(&self.store.reading(), session)
-        });
+        let chosen = asker
+            .is_some_and(|session| document::chosen::by_a_starter(&self.store.reading(), session));
         if chosen {
             sprout::says_chosen(&mut command);
         }

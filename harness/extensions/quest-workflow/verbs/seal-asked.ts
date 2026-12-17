@@ -134,7 +134,6 @@ import { sessionSlot } from "../../../lib/core/session/index.ts";
 import {
 	dropWanted,
 	leftOnItsRow,
-	noteWanted,
 	takeBackDoor,
 	waitsOnWord,
 	yesTo,
@@ -179,10 +178,13 @@ import {
 } from "../sessions/cell-asked-at-birth.ts";
 import { HELD_AS_THEIRS } from "../sessions/held-as-theirs.ts";
 import {
+	askedAnew,
 	backRefused,
 	closeOnTypedYes,
+	heldAgain,
 	KEEP_IT_OPEN,
 	leftRefused,
+	yesForWhatItShowed,
 } from "../sessions/left-close.ts";
 import { wroteOnHypha } from "../sessions/wrote-on-hypha.ts";
 import type { QuestState } from "../state.ts";
@@ -693,6 +695,15 @@ export function sealHeld(
 					? HELD_AS_THEIRS.start
 					: written();
 	if (why === undefined && !nobodys) return goesOn();
+	const named = state.questTitle ? `the hypha ${state.questTitle}` : quest;
+	const with_ = (whom: string) => SAID_TOGETHER.format(open(whom));
+	// What their yes would be a yes to, apart from why the session asks.
+	const asked =
+		action === "conclude"
+			? `autolysing ${named}, with ${with_("you")}`
+			: `regressing ${named}${closing ? `, and closing ${count(closing, "draft")} of yours that nobody else touched` : ""}`;
+	// A yes they gave on a row that came back is for what it showed.
+	yesForWhatItShowed(state, session, key, asked);
 	const yes = yesTo(session, key, Date.now());
 	if (yes !== undefined) {
 		closeOnTypedYes(state, yes);
@@ -706,7 +717,6 @@ export function sealHeld(
 	) {
 		return undefined;
 	}
-	const named = state.questTitle ? `the hypha ${state.questTitle}` : quest;
 	if (why === undefined) {
 		// Nothing shows whose it is: it stays open and nothing rings. A
 		// row that stood from before goes, but for one they answered.
@@ -716,7 +726,6 @@ export function sealHeld(
 		return refuse(namesNobody(named, action, onIt));
 	}
 	const theirs = why.opens(named);
-	const with_ = (whom: string) => SAID_TOGETHER.format(open(whom));
 	// Said to the session after what is open, never on the person's row.
 	const reach = reachReadSaid(undelivered?.machines, true);
 	const reached = reach === "" ? "" : ` ${reach}`;
@@ -744,42 +753,34 @@ export function sealHeld(
 	// them to type a yes in, which takes it as it took a row's.
 	const asks = reason !== "";
 	const typed = session.hasUI === true;
-	// What their yes would be a yes to, apart from why the session asks.
-	const asked =
-		action === "conclude"
-			? `autolysing ${named}, with ${with_("you")}`
-			: `regressing ${named}${closing ? `, and closing ${count(closing, "draft")} of yours that nobody else touched` : ""}`;
 	const says = action === "conclude" ? "Autolyse It" : "Regress It";
-	// A row a line of theirs lowered is back for their press where the
-	// call comes inside a run a line of theirs began.
-	const back = asks
-		? backRefused(state, session, key, action, named, says)
+	const what =
+		action === "conclude"
+			? `${asked}${asks ? `; its session says: ${reason}` : ""}`
+			: `${asked}: ${reason}`;
+	const row = asks
+		? {
+				yes: says,
+				leave: KEEP_IT_OPEN,
+				since: why.since,
+				typed,
+				asks: asked,
+			}
+		: undefined;
+	// A row they lowered, by a line or on its row, is back for their
+	// press where the call comes inside a run a line of theirs began.
+	const back = row
+		? backRefused(state, session, key, action, named, says, { what, row })
 		: undefined;
 	if (back) return back;
 	// Asked before their leaving is read: an act they left is asked anew
 	// once it has waited half a day, so a quest is not kept from closing
 	// for the life of the session by one answer.
-	const fresh =
-		(asks || typed) &&
-		noteWanted(
-			session,
-			key,
-			action === "conclude"
-				? `${asked}${asks ? `; its session says: ${reason}` : ""}`
-				: `${asked}: ${reason}`,
-			Date.now(),
-			asks
-				? {
-						yes: says,
-						leave: KEEP_IT_OPEN,
-						since: why.since,
-						typed,
-						asks: asked,
-					}
-				: undefined,
-		);
+	const fresh = (asks || typed) && heldAgain(state, session, key, what, row);
+	// A row that stood again and asks another thing now says so, counted.
+	if (fresh) askedAnew(state, session, key, asked);
 	if (!fresh && leftOnItsRow(session, key)) {
-		return leftRefused(state, session, key, action, named);
+		return leftRefused(state, session, key, action, named, asked);
 	}
 	if (!asks) {
 		return refuse(

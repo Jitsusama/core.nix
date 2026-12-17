@@ -24,9 +24,9 @@ no caller reads by.
 - **`calls/`**: asking `a-call-is-on` whether the person is on a
   call, one way for the queue and a cache's warm, and telling each
   caller why when it can't be asked.
-- **`carry/`**: carrying a quest's work to another of the person's
+- **`carry/`**: carrying a hypha's work to another of the person's
   machines: a session's trees, as bundles and patches, its file, its
-  fence and its quest's remembered facts put in the quest's handover
+  fence and its hypha's remembered facts put in the hypha's handover
   with a done file saying so, what `pi-carry` carries of the rest
   and what its help says,
   arriving with it on the other machine, and letting the old place
@@ -93,7 +93,7 @@ no caller reads by.
 - **`process/`**: one process's shared state and how its callers
   take turns: singletons across module instances, a FIFO mutex and
   one flight per key.
-- **`quest/`**: everything behind the quest tool: discovery, the
+- **`quest/`**: everything behind the hypha tool: discovery, the
   documents' fields and edits, sessions and trees, in folders by what
   changes together, its own note naming each.
 - **`refs/`**: the built-in reference types: GitHub issues, pull
@@ -106,7 +106,9 @@ no caller reads by.
   process started, which only a new process loads afresh; and, on a
   room, where its node's harness link leads and the asks that have
   the node start a seat's hold again, at once or at its next wake,
-  or end it (`laid.ts`), what an ask from outside to begin again
+  or end it (`laid.ts`), when a seat's follower saw the first lay
+  it lacks land, which places it against the bar a carry goes
+  inside (`lacked.ts`), what an ask from outside to begin again
   is answered (`begin-again.ts`), the asking of the room's own program
   where a carried seat's start begins (`begins-asked.ts`), and
   whether the tree a sprout's seat runs in is still the one that
@@ -230,7 +232,7 @@ no caller reads by.
 - **`automated.ts`**: the turns the harness starts itself, through
   pi's prompt path.
 - **`boot-token.ts`**: the token a machine mints as it boots, which
-  quest liveness, the machine queue and a park's marker judge an
+  hypha liveness, the machine queue and a park's marker judge an
   earlier boot's leftovers by, since a clock that steps moves a boot
   worked out from uptime.
 - **`gateway-key-variables.ts`**: the variables the model gateway's
@@ -244,7 +246,7 @@ no caller reads by.
   reads it.
 - **`nearest.ts`**: the known word nearest one typed wrongly, by
   edit distance, which a command or tool says back when it doesn't
-  know a word: the quest tool's actions, pi-verbs' commands.
+  know a word: the hypha tool's actions, pi-verbs' commands.
 - **`paths.ts`**: the package's configuration, data, state and cache
   paths, by the XDG base directories.
 - **`process-ticks.ts`**: a process's start in the kernel's ticks
@@ -291,8 +293,8 @@ no caller reads by.
   relays from mycelium.
 - **`void-owner.ts`**: who owns a line Joel says into the void, read
   from what he attached (a pi session, a pull request, a page, a
-  window) and from the quests that claim it, for
-  `scripts/void-owner.ts`, and which of those places a quest itself
+  window) and from the hyphae that claim it, for
+  `scripts/void-owner.ts`, and which of those places a hypha itself
   claims, for `void-line/`.
 - **`work-records.ts`**: where the work broker writes down the trees
   it cut, and which trees each session holds, for the work extension
