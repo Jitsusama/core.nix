@@ -6,9 +6,11 @@ use std::collections::HashMap;
 
 use serde_json::{Value, json};
 
+use super::super::super::ended::Listed;
 use super::super::*;
 use super::{
-    AT, Gave, Heard, Kept, NOON, WORDS_AGAIN_MS, YES_STANDS_MS, answered, asked, record, served,
+    AT, Gave, Heard, Kept, NOON, WORDS_AGAIN_MS, YES_STANDS_MS, answered, asked, record, scratch,
+    served,
 };
 
 /// The record `ask`'s answer makes where it may have gone, let go at
@@ -89,6 +91,47 @@ fn a_yes_let_go_once_another_session_began_says_whether_it_may_have_gone() {
              or as one that says the wrong thing of whether it may have gone"
         );
     }
+}
+
+/// No row says `sent`: the word is a record's alone. A yes the node
+/// was handed and never answered for, its session ended and its
+/// record not to be written, leaves its ask standing again, and
+/// that row says the why it was let go for, `ended`, though the
+/// yes may have gone (KP0L6A and DM2UB0, 2026-12-17).
+#[test]
+fn an_ask_that_stands_again_for_a_yes_that_may_have_gone_says_no_sent() {
+    let folder = scratch("no-sent");
+    let folder = folder.parent().expect("the case's folder");
+    // A file where the records' folder would be: none is written.
+    std::fs::write(folder.join("file"), "").expect("a file in the way");
+    let gate = asked("approval");
+    let mut kept = answered(&gate, json!({"value": "yes"}));
+    kept.ungiven = Ungiven::kept_at(&folder.join("file").join(FILE)).0;
+    let holds = Heard::Holding { parked: true };
+    let _ = kept.heard(&[], |_| holds, NOON + 1_000);
+    assert_eq!(
+        kept.to_give(NOON + 1_000).len(),
+        1,
+        "his yes wasn't handed the node for a session that holds"
+    );
+    let listed = [Listed {
+        address: "SKIFF".to_owned(),
+        machine: "skiff".to_owned(),
+        chose_end: true,
+        near: true,
+    }];
+    let _ = kept.ended(true, &listed, &HashMap::new(), NOON + 10_000);
+    let _ = kept.ended(true, &listed, &HashMap::new(), NOON + 370_000);
+    let rows = served(&mut kept, &[], Heard::Unheard, NOON + 370_000);
+    assert_eq!(
+        (
+            rows.first().map(|row| &row["answerRefusedBy"]),
+            kept.ungiven().records()
+        ),
+        (Some(&json!("ended")), Vec::<Value>::new()),
+        "an ask that stands again for a yes that may have gone says `sent`, or no kind, \
+         on its row, or a record was made beside it"
+    );
 }
 
 /// His words handed five times, the fifth never answered: they may
