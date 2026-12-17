@@ -11,13 +11,7 @@
  * so a writer that changes its file's name or type fails here first.
  */
 
-import {
-	mkdirSync,
-	mkdtempSync,
-	readFileSync,
-	rmSync,
-	writeFileSync,
-} from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, relative } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -168,12 +162,10 @@ describe("a hypha's folder holding only what the harness writes there", () => {
 	it("still reads the lines of an overlaps file a session put back", () => {
 		layAll();
 		const path = overlapsPath(questDir, MACHINE);
-		const moved = join(workspaceRoot, QUEST, "overlaps-from-kestrel.jsonl");
-		lay(moved, readFileSync(path, "utf8"));
 		rmSync(path);
 		expect(overlapsOf(questDir), "moved away, no machine reads it").toEqual([]);
 
-		lay(path, readFileSync(moved, "utf8"));
+		lay(path, `${JSON.stringify(TOLD)}\n`);
 
 		expect(overlapsOf(questDir)).toEqual([TOLD]);
 	});
