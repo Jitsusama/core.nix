@@ -47,6 +47,8 @@
 # `carry-goes.QUEST` beside `carry-refuses.QUEST` refuses and then
 # lands all the same, as many sleeps later as the mark counts, as a
 # session does that kept its order and went once nothing held it. A
+# case may say what the list of sessions holds once a quest's carry
+# was refused so (`after-refusal.QUEST`, a jq filter over the list). A
 # carry said `--withdrawn` carries nothing: it answers the sessions of
 # the quest on kestrel as those told that their order is taken back,
 # or, marked `withdrawn-refused.QUEST`, is refused in the mark's words.
@@ -234,6 +236,10 @@ carry)
 					why: "it is in a turn"}
 				else . end)' "$WORK/sessions" >"$WORK/sessions.next"
 		mv "$WORK/sessions.next" "$WORK/sessions"
+		if [[ -e "$WORK/after-refusal.$quest" ]]; then
+			jq -c -f "$WORK/after-refusal.$quest" "$WORK/sessions" >"$WORK/sessions.next"
+			mv "$WORK/sessions.next" "$WORK/sessions"
+		fi
 		if [[ -s "$WORK/carry-goes.$quest" ]]; then
 			mkdir -p "$WORK/arrivals/$quest/outbox.from-$to"
 			goes=$(($(wc -l <"$WORK/sleeps") + $(cat "$WORK/carry-goes.$quest")))

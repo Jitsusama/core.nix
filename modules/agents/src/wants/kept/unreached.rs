@@ -581,21 +581,21 @@ mod tests {
              its line says otherwise"
         );
         let _ = kept.heard(&made, |_| Heard::Held, NOON + 1_500);
+        // This why has no word of its kind (`let_by.rs`), so the ask
+        // says none: his row then offers no key that sends his words
+        // to a raising nothing proves they were typed to.
+        let mut again = let_go_at(made[0].clone(), NOON + 1_000, let_go::ASKED_AGAIN);
+        let _ = again
+            .as_object_mut()
+            .and_then(|said| said.remove("answerRefusedBy"));
         assert_eq!(
             (
                 kept.to_give(NOON + 1_500).len(),
                 kept.standing(made.to_vec())
             ),
-            (
-                0,
-                vec![let_go_at(
-                    made[0].clone(),
-                    NOON + 1_000,
-                    let_go::ASKED_AGAIN
-                )]
-            ),
+            (0, vec![again]),
             "his answer was handed another raising, or that raising doesn't stand saying \
-             when he answered and why it is asked again"
+             when he answered and why it is asked again, with no kind of why"
         );
         let (laid, _) = kept.laid("SKIFF", &pressed_on(unreached(), 2), NOON + 2_000);
         assert!(
