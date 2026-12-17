@@ -26,7 +26,7 @@ use crate::placement::CORDONED;
 use crate::store::Store as _;
 
 /// `names`, each its own.
-fn names(names: &[&str]) -> Vec<String> {
+pub(super) fn names(names: &[&str]) -> Vec<String> {
     names.iter().map(|&one| one.to_owned()).collect()
 }
 
@@ -280,7 +280,7 @@ fn a_look_may_start_a_machine_another_stopped_twenty_minutes_ago_or_more() {
 /// `machine` as the node holds it with the taint `key` on it, after
 /// one that only prefers not, refusing work as hard as `effect`
 /// says.
-fn marked(mut machine: facts::Machine, key: &str, effect: Effect) -> facts::Machine {
+pub(super) fn marked(mut machine: facts::Machine, key: &str, effect: Effect) -> facts::Machine {
     let taint = |key: &str, effect| Taint {
         key: key.to_owned(),
         effect,

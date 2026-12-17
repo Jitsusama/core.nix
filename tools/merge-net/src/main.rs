@@ -132,6 +132,7 @@ fn main() -> ExitCode {
         Asked::Ready { commit } => ready::stands::asked(&commit, &ready),
         Asked::Status => Ok(status::say()),
         Asked::RunAgain { commit } => rerun::again(&commit),
+        Asked::Read { commit, id } => ready::pull::his_side::write(&commit, &id),
     };
     done.unwrap_or_else(|why| {
         // Written: printed to a full log it panicked, ending 101, not failed.
@@ -305,6 +306,10 @@ fn ready(commit: &str, main: &str) -> Result<ExitCode, String> {
     }
     if let Some(held) = ready::pull::held::told(commit, main)? {
         eprintln!("merge-net: {held}");
+        return Ok(ExitCode::FAILURE);
+    }
+    if let Some(unread) = ready::pull::his_side::told(Path::new("."), commit, main)? {
+        eprintln!("merge-net: {unread}");
         return Ok(ExitCode::FAILURE);
     }
     let on_main = |base: &str| holds(base, main);

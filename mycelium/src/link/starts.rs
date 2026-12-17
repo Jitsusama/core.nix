@@ -549,7 +549,7 @@ pub(super) type Moved = super::asks::biddings::Woke;
 /// What tells a link begun with `starting` that what its machine
 /// says of itself moved ([`Asks::machine_moved`]): none but for a
 /// link the node keeps in its own process, the one kind the node
-/// can wake.
+/// wakes by this.
 pub(super) fn moves_of(starting: Option<&Starting>) -> Option<watch::Receiver<Moved>> {
     match starting?.asking.as_ref()? {
         Asking::Kept(asks, _) => Some(asks.moves()),
@@ -572,16 +572,16 @@ pub(super) async fn moved(moves: &mut Option<watch::Receiver<Moved>>) -> Moved {
 }
 
 impl Asks {
-    /// Tells each link the node keeps in its own process that what
-    /// this machine says of itself moved, so each says its machine
-    /// again now rather than at its next keep: one frame a link, and
-    /// nothing dialled. The node says it as the file that marks
-    /// whether the person is here changes
-    /// ([`super::here_watch`]), which paces it and reads the file
-    /// once for them all: `here` is the word it holds now, or none,
-    /// and a link that said that word last measures nothing. So it
-    /// is no way to have a link say its machine for another reason:
-    /// what moved is that word alone.
+    /// Tells each link of the node that what this machine says of
+    /// itself moved, so each says its machine again now rather than
+    /// at its next keep: one frame a link, and a line to the end of
+    /// each link another machine dialled that reads one. The node
+    /// says it as the file that marks whether the person is here
+    /// changes ([`super::here_watch`]), which paces it and reads the
+    /// file once for them all: `here` is the word it holds now, or
+    /// none, and a link that said that word last measures nothing.
+    /// So it is no way to have a link say its machine for another
+    /// reason: what moved is that word alone.
     pub fn machine_moved(&self, here: Option<Here>) {
         self.moves_said().send_modify(|woke| woke.moved(here));
     }

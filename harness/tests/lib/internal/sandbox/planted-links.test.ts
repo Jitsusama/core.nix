@@ -41,6 +41,7 @@ import {
 	git,
 	withoutGitSettings,
 } from "../../../support/git-fixture.ts";
+import { roomAt } from "../../../support/room-disk.ts";
 
 let home: string;
 let trees: string;
@@ -80,7 +81,7 @@ const fenced = (): GitRules => ({
 	home,
 	fenced: true,
 	trees,
-	room: join(home, "no-room"),
+	room: roomAt(join(home, "no-room")),
 });
 
 /** The environment a git of these cases runs in: no settings but the repository's. */
@@ -451,7 +452,7 @@ describe("a named pipe in the parts of a git folder a sandboxed command writes",
 		const room = join(home, "room");
 		const lent = join(room, "src", "r");
 		mkdirSync(join(room, "trees"), { recursive: true });
-		mkdirSync(join(room, "world.git", "objects"), { recursive: true });
+		mkdirSync(join(room, "reef.git", "objects"), { recursive: true });
 		mkdirSync(lent, { recursive: true });
 		cpSync(template, lent, { recursive: true });
 		const cut = join(room, "trees", "r");
@@ -461,7 +462,7 @@ describe("a named pipe in the parts of a git folder a sandboxed command writes",
 		const made = spawnSync("mkfifo", [pipe]).status;
 
 		const began = Date.now();
-		const run = gitRun(cut, ["status"], { ...fenced(), room });
+		const run = gitRun(cut, ["status"], { ...fenced(), room: roomAt(room) });
 		const took = Date.now() - began;
 
 		expect(made, "mkfifo").toBe(0);

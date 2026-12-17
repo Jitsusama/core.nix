@@ -38,7 +38,7 @@
 import { randomBytes } from "node:crypto";
 import { readFileSync, statSync } from "node:fs";
 import { hostname } from "node:os";
-import { join, posix, relative, resolve } from "node:path";
+import { dirname, join, posix, relative, resolve } from "node:path";
 import { stripVTControlCharacters } from "node:util";
 import { type Exec, spawnExec } from "../../../lib/core/exec/index.ts";
 import { shellQuote } from "../../../lib/core/internal/terminal/drivers/shared.ts";
@@ -56,6 +56,12 @@ import {
 	FIRST_WORDS_VARIABLE,
 } from "../../../lib/internal/quest/sessions/first-words.ts";
 import type { SessionView } from "../../../lib/internal/quest/sessions/session-liveness.ts";
+import {
+	type RoomLayout,
+	roomCheckouts,
+	roomLayout,
+	roomTrees,
+} from "../../../lib/internal/room/layout.ts";
 import { uuidv7 } from "../../../lib/internal/session/uuidv7.ts";
 import {
 	type SettledWorkplace,
@@ -636,7 +642,9 @@ export function makeFolderThrough(exec: Exec): MakeRoomFolder {
 			"--need",
 			`machine=${machine}`,
 			"--folder",
-			ROOM_TREES,
+			// The trees the lane's folder was named under, by the one
+			// layout the start was resolved with.
+			dirname(folder),
 			"--",
 			ROOM_SHELL,
 			"-c",
@@ -972,22 +980,13 @@ export function isThisMachine(
 }
 
 /**
- * Where a room lays what every room holds alike, its repositories, and
- * World's checkout itself, which a start may name as it is.
+ * Whether `folder` is one a room laid out as `room` holds: its root,
+ * under which it lays what every room holds alike, or a path beneath.
+ * A start may name such a folder as it is.
  */
-const ROOM_ROOT = "/world";
-
-/** What a folder under the room's root opens with. */
-const ROOM_FOLDERS = `${ROOM_ROOT}/`;
-
-/** Where a room keeps each repository's own checkout, by its name. */
-const ROOM_CHECKOUTS = "/world/src";
-
-/**
- * Where a room keeps each lane's own folder, the room's worker's, which
- * the node's account can enter though it can't enter the worker's home.
- */
-const ROOM_TREES = "/world/trees";
+function underRoom(folder: string, room: RoomLayout): boolean {
+	return folder === room.root || folder.startsWith(`${room.root}/`);
+}
 
 /** Where repositories are checked out under a home here. */
 const HOME_CHECKOUTS = "src";
@@ -1058,11 +1057,12 @@ export function roomFolderFor(
 	cwd: string,
 	home: string,
 	gitFile?: (path: string) => string | undefined,
+	room: RoomLayout = roomLayout(),
 ): string | undefined {
 	const repository = repositoryOf(cwd, home, gitFile);
 	return repository === undefined
 		? undefined
-		: `${ROOM_CHECKOUTS}/${repository}`;
+		: `${roomCheckouts(room)}/${repository}`;
 }
 
 /**
@@ -1073,7 +1073,11 @@ export function roomFolderFor(
  * kind of id, so a start asked again under its kept name names the same
  * folder. Only lowercase letters, digits and hyphens reach the name.
  */
-export function roomLaneFor(questId: string, once: string): string {
+export function roomLaneFor(
+	questId: string,
+	once: string,
+	room: RoomLayout = roomLayout(),
+): string {
 	const plain = (word: string) => word.toLowerCase().replace(/[^a-z0-9]/g, "");
 	const hex = once.replace(/-/g, "");
 	const at = new Date(Number.parseInt(hex.slice(0, 12), 16));
@@ -1094,22 +1098,22 @@ export function roomLaneFor(questId: string, once: string): string {
 		stamp,
 		plain(hex.slice(-8)),
 	].filter((part) => part !== "");
-	return `${ROOM_TREES}/${parts.join("-") || "lane"}`;
+	return `${roomTrees(room)}/${parts.join("-") || "lane"}`;
 }
 
 /** Whether `folder` is one a room holds: its root, or a path beneath it. */
-function isRoomFolder(folder: string | undefined): folder is string {
-	return (
-		folder !== undefined &&
-		(folder === ROOM_ROOT || folder.startsWith(ROOM_FOLDERS))
-	);
+function isRoomFolder(
+	folder: string | undefined,
+	room: RoomLayout,
+): folder is string {
+	return folder !== undefined && underRoom(folder, room);
 }
 
 /** Whether `folder` is a lane's own on a room: a path beneath its trees. */
-function isRoomLane(folder = ""): boolean {
-	return (
-		folder.startsWith(`${ROOM_TREES}/`) && folder.length > ROOM_TREES.length + 1
-	);
+function isRoomLane(folder: string | undefined, room: RoomLayout): boolean {
+	const trees = roomTrees(room);
+	const named = folder ?? "";
+	return named.startsWith(`${trees}/`) && named.length > trees.length + 1;
 }
 
 /** A word a shell reads as itself, so it is the same told word for word. */
@@ -1196,7 +1200,7 @@ function ownMachine(asked: HeldSpawn): {
  * The folder a start names for `machine`: this machine's own folder as
  * it is, or for another the folder's place within home, since that
  * machine's home is elsewhere (/home/joel here is /Users/joel on a
- * Mac). A room's own folder, under `/world`, is the same on every room,
+ * Mac). A room's own folder, under its root, is the same on every room,
  * so it is named as it is, though a lane's own under a room's trees is
  * one room's alone and is the caller's to leave out (spawnHeld). Any
  * other folder outside home names nothing there, so its node begins
@@ -1206,12 +1210,11 @@ export function folderFor(
 	cwd: string,
 	home: string,
 	here: boolean,
+	room: RoomLayout = roomLayout(),
 ): string | undefined {
 	if (here) return cwd;
 	const resolved = posix.normalize(cwd);
-	if (resolved === ROOM_ROOT || resolved.startsWith(ROOM_FOLDERS)) {
-		return resolved;
-	}
+	if (underRoom(resolved, room)) return resolved;
 	const within = relative(home, cwd);
 	if (within === "" || within.startsWith("..") || within.startsWith("/")) {
 		return undefined;
@@ -1290,16 +1293,19 @@ export async function spawnHeld(
 			return { ok: false, refusal };
 		}
 	}
+	const room = roomLayout();
 	const resolved =
-		(onRoom ? roomFolderFor(asked.cwd, asked.home) : undefined) ??
-		folderFor(asked.cwd, asked.home, here);
+		(onRoom
+			? roomFolderFor(asked.cwd, asked.home, undefined, room)
+			: undefined) ?? folderFor(asked.cwd, asked.home, here, room);
 	// A lane's folder under a room's trees is one room's alone, so one
 	// spawn resolved here is the asker's own, which no other machine
 	// holds: a room's node began a pi in the worker's home for it and
 	// answered as started, and a node that refuses a folder it hasn't
 	// starts nothing. Only a lane the call itself chose is named as it is.
 	const chose = asked.cwdSource === "given" || asked.cwdSource === "reopened";
-	const asks = !here && !chose && isRoomLane(resolved) ? undefined : resolved;
+	const asks =
+		!here && !chose && isRoomLane(resolved, room) ? undefined : resolved;
 	// Said, since a command written for that folder runs elsewhere.
 	const aside =
 		asks === resolved
@@ -1312,16 +1318,17 @@ export async function spawnHeld(
 	// 4 December). And a room begins a session only in a folder under its
 	// trees, in the worker's home otherwise (its pi-session-home), while a
 	// repository's checkout there is one the room may not hold: a start
-	// naming one under /world/src fell to the worker's home the same
+	// naming one under the room's checkouts fell to the worker's home the same
 	// day (85PKB2 [955c7747]). So a pi on a room begins in the folder it
 	// asks for only where that is under the room's trees, and otherwise in
 	// a lane's folder of its own made there. Any other command begins in
 	// the folder it asks for where that is the room's, else in the trees.
 	const pi = startsPi(asked.command);
-	const makes = onRoom && pi && !isRoomLane(asks);
-	const begins = onRoom && (makes || !isRoomFolder(asks)) ? ROOM_TREES : asks;
+	const trees = roomTrees(room);
+	const makes = onRoom && pi && !isRoomLane(asks, room);
+	const begins = onRoom && (makes || !isRoomFolder(asks, room)) ? trees : asks;
 	const where = makes
-		? `a folder of its own made under ${ROOM_TREES}`
+		? `a folder of its own made under ${trees}`
 		: (begins ?? "its home");
 	const window = here;
 	// A room's lane writes its own quest's record, which comes home.
@@ -1453,18 +1460,18 @@ export async function spawnHeld(
 	// The lane's folder is made once the start is sure to be asked. One
 	// that can't be made leaves the start in the room's trees, which the
 	// node's account can enter too, and the lane told to make its own.
-	const lane = makes ? roomLaneFor(asked.questId, once) : undefined;
+	const lane = makes ? roomLaneFor(asked.questId, once, room) : undefined;
 	const made =
 		lane === undefined ? undefined : await makeFolder(asked.machine, lane);
 	const unmade =
 		lane === undefined || made === undefined || made.ok
 			? ""
-			: ` Its folder ${lane} couldn't be made there (${made.reason}), so it begins in ${ROOM_TREES} and is told to make its own.`;
+			: ` Its folder ${lane} couldn't be made there (${made.reason}), so it begins in ${trees} and is told to make its own.`;
 	const folder = lane !== undefined && unmade === "" ? lane : begins;
 	const begun =
 		unmade === "" || asked.firstText === undefined
 			? asked.firstText
-			: `${asked.firstText}\n\nNo folder of your own could be made on this room before you started. As your first act make one under ${ROOM_TREES} (mkdir ${lane}), work only in it, and name it in your hello.`;
+			: `${asked.firstText}\n\nNo folder of your own could be made on this room before you started. As your first act make one under ${trees} (mkdir ${lane}), work only in it, and name it in your hello.`;
 	// A session given first words is told itself where its quest came to
 	// read only: its ticks and journal lines would stay on the room unsaid.
 	// And it is told which files stand empty there by that machine's own
