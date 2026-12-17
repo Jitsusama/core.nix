@@ -719,6 +719,10 @@ class Ask:
     tolerates: dict[str, tuple[str, ...]] = field(default_factory=dict)
     # Whether each machine's part of a pass is said as it is done: the watch's, in words.
     as_it_goes: bool = False
+    # What was last said became of each log of each machine, by a pass said as it goes: a
+    # watch passes a machine at every end on it, and says a log left alone again only once
+    # what became of it changes.
+    fates: dict[str, dict[str, tuple[str, str]]] = field(default_factory=dict)
     # What is told the machines of a pass once the node has named them, before any is asked.
     named: Callable[[list[str]], None] | None = None
     # What runs the machine's count of its own pains, and the count: none where none is said.
@@ -1659,7 +1663,7 @@ def done_with(ask: Ask, one: From) -> From:
     else:
         ask.bare.discard(one.machine)
     if ask.as_it_goes and not (one.why == BARE and known_bare):
-        print(in_words([one]), flush=True)
+        print(in_words([one], ask.fates), flush=True)
     ask.holds(one.machine)
     return one
 
@@ -1704,11 +1708,29 @@ def gather(ask: Ask) -> list[From]:
     return sorted(machines, key=lambda one: one.machine)
 
 
-def in_words(machines: list[From]) -> str:
+def anew(one: From, fates: dict[str, dict[str, tuple[str, str]]] | None) -> list[Became]:
+    """Give the logs of a machine's part to say: all, or those not said so the pass before.
+
+    A line written is said each time it is. What is kept of a machine is its last part's
+    alone, so a log it no longer lists is forgotten with it.
+    """
+    if fates is None:
+        return one.logs
+    before = fates.get(one.machine, {})
+    fates[one.machine] = {log.log: (log.did, log.why) for log in one.logs}
+    return [
+        log for log in one.logs if log.did == WROTE or before.get(log.log) != (log.did, log.why)
+    ]
+
+
+def in_words(
+    machines: list[From], fates: dict[str, dict[str, tuple[str, str]]] | None = None
+) -> str:
     """Say a pass for a person: each line written, what was left and why, then the counts.
 
     With each machine's counts, how many bytes its answers came to, in how many asks, and
-    how long those took.
+    how long those took. Given what was last said of each machine's logs, it says of a
+    machine only the logs that became something else since, and keeps what it says.
     """
     said: list[str] = []
     for one in machines:
@@ -1717,7 +1739,7 @@ def in_words(machines: list[From]) -> str:
             continue
         said += [
             f"{log.did}  {log.session}  {one.machine}  {log.why}"
-            for log in one.logs
+            for log in anew(one, fates)
             if log.did not in {HELD, LIVES}
         ]
         said += [f"{day.did}  {day.day}  {one.machine}  {day.why}" for day in one.sums]

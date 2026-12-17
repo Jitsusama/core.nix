@@ -144,7 +144,7 @@ import {
 	moveWaits,
 	sendOnHeldBack,
 } from "./held-back.ts";
-import { hereWants } from "./here.ts";
+import { hereWants, judgeEarlier } from "./here.ts";
 import { afterJobWait, freshJobWait } from "./job-wait.ts";
 import {
 	afterRun,
@@ -695,20 +695,17 @@ export default function awayWorkflow(pi: ExtensionAPI) {
 	};
 
 	/**
-	 * Judge the ask an earlier reply of the settling ended on, before
-	 * its last reply is (here.ts): weighed as a first ask is, unless a
-	 * stopped run takes no send-back, and else said as of when its reply
-	 * ended. The log says which; answers whether it was sent back.
+	 * Judge the ask and the `Blocked:` earlier replies of the settling
+	 * ended on, before its last reply is (here.ts): an ask is weighed as
+	 * a first ask is, unless a stopped run takes no send-back. Answers
+	 * whether it was sent back.
 	 */
-	const askBefore = (ctx: ExtensionContext, ran: RunSummary, weigh = true) => {
-		const earlier = ctx.hasUI || hosted() ? here.earlier(ran) : undefined;
-		if (earlier === undefined) return false;
-		const back = weigh && !ran.aborted && settlesFirst(ctx, earlier, true);
-		const fate = back ? "sent-back" : "judged";
-		pi.appendEntry(EARLIER_ASK_ENTRY, carriedAsk(earlier, fate));
-		if (!back) here.settled(ctx, earlier.lastText, earlier.endedAt);
-		return back;
-	};
+	const askBefore = (ctx: ExtensionContext, ran: RunSummary, weigh = true) =>
+		(ctx.hasUI || hosted()) &&
+		judgeEarlier(here, ctx, ran, {
+			sendBack: (ask) => weigh && !ran.aborted && settlesFirst(ctx, ask, true),
+			log: (entry) => pi.appendEntry(EARLIER_ASK_ENTRY, entry),
+		});
 
 	/** A run settled with the person here: wait for them, then carry on. */
 	const waitForAnswer = (ctx: ExtensionContext, finished: RunSummary) => {

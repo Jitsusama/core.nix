@@ -98,3 +98,28 @@ fn a_refusal_of_a_service_a_command_started_stays_under_240_however_it_is_named(
         );
     }
 }
+
+// What the person's own login runs in stays theirs: a service the
+// machine declares, as a launcher's is; a scope a command started,
+// as a terminal's is, which keeps the forebears of what runs in it;
+// and a service that goes by a name no command started.
+#[test]
+fn a_service_the_machine_declares_and_a_scope_a_command_started_stay_the_persons_own() {
+    for (below, started) in [
+        ("session.slice/quickshell.service", "lane-run.service"),
+        ("app.slice/kitty-41-0.scope", "kitty-41-0.scope"),
+        ("app.slice/lane-run.service", "lane-ran.service"),
+    ] {
+        let (_root, processes) = machine(below, &[started]);
+        assert_eq!(
+            persons_own_or_agents(Some(41), &processes, "carry a quest"),
+            Ok(()),
+            "what runs in {below} carries a quest as the person"
+        );
+        assert_eq!(
+            may_say(Some(41), &processes, &as_the_person()),
+            Ok(true),
+            "and speaks as the person, seen to be theirs"
+        );
+    }
+}

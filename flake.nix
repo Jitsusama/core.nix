@@ -220,6 +220,7 @@
         ghostty = moduleFrom ./modules/ghostty/home.nix { inherit wallpapers; };
         gimp = moduleFrom ./modules/gimp/home.nix { inherit (self.homeModules) niri quickshell; };
         git = ./modules/git/home.nix;
+        git-upkeep = ./modules/git-upkeep/home.nix;
         github-broker = ./modules/github-broker/home.nix;
         gnupg = ./modules/gnupg/home.nix;
         google = moduleFrom ./modules/google/home.nix {
@@ -691,6 +692,12 @@
       lib.nodeStarts =
         pkgs: settings: import ./modules/gcp-node/node-starts.nix ({ inherit pkgs; } // settings);
       lib.nodeStartsWrittenIn = ./modules/gcp-node/node-starts.sh;
+
+      # When the kit such a machine's node is given says it was made:
+      # `core.lib.kitMade [ input ... ]` is the newest date among the
+      # locked sources its programs are built from, in seconds, refused
+      # where none says a date (modules/gcp-node/kit-made.nix).
+      lib.kitMade = sources: import ./modules/gcp-node/kit-made.nix { inherit sources; };
 
       # How a repository built on core reads what the provider of cloud
       # machines is written to make, to hold it to a table of its own, as

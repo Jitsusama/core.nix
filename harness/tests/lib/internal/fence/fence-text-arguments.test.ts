@@ -1,5 +1,5 @@
 /**
- * A fence's text can hold Delta's token, so the bash that runs it is
+ * A fence's text can hold Ridge's token, so the bash that runs it is
  * handed the text in a variable, never as an argument: `/proc` shows a
  * process's arguments to every user on the machine, its variables only
  * to its own. Both places that run a fence's text are held to it.

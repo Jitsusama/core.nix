@@ -124,14 +124,14 @@ describe("the review integration", () => {
 	it("accepts a provider that arrives over the bus", () => {
 		const { fire } = activate();
 		fire(REVIEW_REGISTER_PROVIDER, {
-			id: "meteorite",
+			id: "elsewhere",
 			priority: 50,
 			claimReference: () => null,
 			claimRepo: () => null,
 			capabilities: () => ({}),
 		});
 		expect(listReviewProviders().map((provider) => provider.id)).toEqual([
-			"meteorite",
+			"elsewhere",
 			"github",
 			"git",
 		]);
@@ -151,12 +151,12 @@ describe("the review integration", () => {
 	it("lets a downstream provider out-claim the built-ins", () => {
 		const { fire } = activate();
 		fire(REVIEW_REGISTER_PROVIDER, {
-			id: "meteorite",
+			id: "elsewhere",
 			priority: 50,
 			claimReference: () => null,
 			claimRepo: () => null,
 			capabilities: () => ({}),
 		});
-		expect(listReviewProviders()[0]?.id).toBe("meteorite");
+		expect(listReviewProviders()[0]?.id).toBe("elsewhere");
 	});
 });

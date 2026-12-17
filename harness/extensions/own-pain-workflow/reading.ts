@@ -50,7 +50,7 @@ import type {
 	ToolResultEvent,
 } from "@earendil-works/pi-coding-agent";
 import { type Pain, painsFolder } from "../../lib/internal/pain/kept.ts";
-import { painOf, plainWords } from "../../lib/internal/pain/met.ts";
+import { haltOf, painOf, plainWords } from "../../lib/internal/pain/met.ts";
 import {
 	countPain,
 	markKept,
@@ -207,6 +207,8 @@ export function registerOwnPain(pi: ExtensionAPI): OwnPain {
 	const told = new Map<string, Strained>();
 	/** When this session last looked for a program's pain. */
 	let looked = 0;
+	/** Where this session's replay last halted at a conflict, if it stands. */
+	let halted: string | undefined;
 
 	/** Do `next` once all before it is kept; what it throws is dropped. */
 	const then = (next: () => Promise<void>) => {
@@ -292,7 +294,7 @@ export function registerOwnPain(pi: ExtensionAPI): OwnPain {
 	};
 
 	pi.on("tool_execution_end", async (event, ctx) => {
-		const met = painOf({
+		const call = {
 			tool: event.toolName,
 			isError: event.isError,
 			ran: event.durationMs !== undefined,
@@ -300,7 +302,11 @@ export function registerOwnPain(pi: ExtensionAPI): OwnPain {
 			text: openingOf(
 				isRecord(event.result) ? event.result.content : undefined,
 			),
-		});
+		};
+		const met = painOf(call, halted);
+		// Whatever the work tool answers next is where its replay stands:
+		// a halt to be known again, or anything else, which ends that halt.
+		if (event.toolName === "work") halted = haltOf(call);
 		const puts = canPut(pi);
 		const now = Date.now();
 		// A call that went as asked is the moment to look for a program's

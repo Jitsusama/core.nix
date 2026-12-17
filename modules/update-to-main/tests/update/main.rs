@@ -1073,10 +1073,9 @@ fn a_marker_that_wont_read_still_switches_again() {
     );
 }
 
-#[test]
-fn a_specialisation_going_back_leaves_the_profile_at_its_system() {
-    // A specialisation's own system holds none, so a failed switch goes
-    // back to the system it belongs to, which the machine boots.
+/// A world updated to main's first system and then left running that
+/// system's specialisation, docked: the world, and the system.
+fn running_a_specialisation() -> (World, PathBuf) {
     let world = World::new();
     let one = world.signed("one");
     let system = world.system(&one);
@@ -1085,6 +1084,14 @@ fn a_specialisation_going_back_leaves_the_profile_at_its_system() {
     fs::create_dir_all(&docked).unwrap();
     fs::remove_file(world.root.join("running")).unwrap();
     std::os::unix::fs::symlink(&docked, world.root.join("running")).unwrap();
+    (world, system)
+}
+
+#[test]
+fn a_specialisation_going_back_leaves_the_profile_at_its_system() {
+    // A specialisation's own system holds none, so a failed switch goes
+    // back to the system it belongs to, which the machine boots.
+    let (world, system) = running_a_specialisation();
     let two = world.signed("two");
     fs::write(world.system(&two).join("breaks"), "").unwrap();
     let (_, ending) = world.update();
@@ -1103,14 +1110,8 @@ fn a_specialisation_going_back_leaves_the_profile_at_its_system() {
 fn a_machine_running_a_specialisation_of_main_switches_nothing() {
     // NixOS runs a specialisation in its system's stead when switched to
     // one, so the running system is that, not what main builds.
-    let world = World::new();
-    let one = world.signed("one");
-    let system = world.system(&one);
-    world.update();
+    let (world, system) = running_a_specialisation();
     let docked = system.join("specialisation/docked");
-    fs::create_dir_all(&docked).unwrap();
-    fs::remove_file(world.root.join("running")).unwrap();
-    std::os::unix::fs::symlink(&docked, world.root.join("running")).unwrap();
     let two = world.signed("two");
     std::os::unix::fs::symlink(&system, world.root.join("systems").join(&two)).unwrap();
     let (_, ending) = world.update();
@@ -2272,18 +2273,7 @@ fn asks_while_an_update_runs_join_it() {
     let main = world.signed("one");
     world.system(&main);
     // The build waits for a file, so both asks come while it runs.
-    let gate = world.root.join("gate");
-    let nix = world.config.tools.nix.clone();
-    let text = fs::read_to_string(&nix).unwrap();
-    let waiting = text.replacen(
-        "\nfor a;",
-        &format!(
-            "\nwhile [ ! -e {} ]; do sleep 0.05; done\nfor a;",
-            gate.display()
-        ),
-        1,
-    );
-    write_program(&nix, &waiting);
+    let gate = builds_wait_for_a_gate(&world);
 
     let config = world.config.clone();
     thread::spawn(move || serve::serve(config));
@@ -2670,22 +2660,7 @@ fn the_socket_is_only_its_groups_to_write() {
 #[test]
 fn a_token_that_cant_see_main_lifts_no_hold_of_main_s_commit() {
     let world = api_on(World::hosted_from(following(), blinded_token));
-    let pinned = world.core_commit("pinned", true);
-    let zero = world.hosted_commit("zero", Some(&pinning(&pinned)));
-    let one = world.hosted_commit("one", Some(&pinning(&pinned)));
-    world.answer();
-    world.system(&one);
-    assert_eq!(world.update().1, following_done(&one, &pinned));
-    // Core's copy holds main's history, as a push of it into core's
-    // repository would leave it, so the hold is one an input's copy has.
-    let origin = format!("file://{}", world.origin.display());
-    let copy = world.config.follows_folder().join("core.git");
-    git(&copy, &["fetch", "--quiet", &origin, "main"]);
-    held::ask(&world.config, &format!("hold {zero}"), Some(1000));
-    let two = world.hosted_commit("two", Some(&pinning(&pinned)));
-    world.answer();
-    world.system(&two);
-    let kept = world.config.reads().join(&two);
+    let (zero, two, kept) = a_hold_an_input_s_copy_has(&world);
     let blind = format!("{zero} {two} {}", kept.display());
     fs::write(world.root.join("blind"), blind).unwrap();
     let Line::Refused { why, .. } = world.update().1 else {
@@ -2709,20 +2684,7 @@ fn a_token_that_cant_see_main_lifts_no_hold_of_main_s_commit() {
 fn a_host_timing_out_on_a_hold_says_so_rather_than_blaming_the_token() {
     let mut world = api_on(World::hosted_from(following(), counted_token));
     world.config.tools.curl = slowed_curl(&world.root);
-    let pinned = world.core_commit("pinned", true);
-    let zero = world.hosted_commit("zero", Some(&pinning(&pinned)));
-    let one = world.hosted_commit("one", Some(&pinning(&pinned)));
-    world.answer();
-    world.system(&one);
-    assert_eq!(world.update().1, following_done(&one, &pinned));
-    let origin = format!("file://{}", world.origin.display());
-    let copy = world.config.follows_folder().join("core.git");
-    git(&copy, &["fetch", "--quiet", &origin, "main"]);
-    held::ask(&world.config, &format!("hold {zero}"), Some(1000));
-    let two = world.hosted_commit("two", Some(&pinning(&pinned)));
-    world.answer();
-    world.system(&two);
-    let kept = world.config.reads().join(&two);
+    let (_, _, kept) = a_hold_an_input_s_copy_has(&world);
     fs::write(world.root.join("slow"), kept.display().to_string()).unwrap();
     let Line::Refused { why, .. } = world.update().1 else {
         panic!("a host that timed out lifted the hold of main's own commit")
@@ -2751,20 +2713,7 @@ fn a_host_refusing_the_token_on_a_hold_says_so() {
     for code in ["401", "403"] {
         let mut world = api_on(World::hosted_from(following(), counted_token));
         world.config.tools.curl = refusing_curl(&world.root, code, UNLIMITED);
-        let pinned = world.core_commit("pinned", true);
-        let zero = world.hosted_commit("zero", Some(&pinning(&pinned)));
-        let one = world.hosted_commit("one", Some(&pinning(&pinned)));
-        world.answer();
-        world.system(&one);
-        assert_eq!(world.update().1, following_done(&one, &pinned));
-        let origin = format!("file://{}", world.origin.display());
-        let copy = world.config.follows_folder().join("core.git");
-        git(&copy, &["fetch", "--quiet", &origin, "main"]);
-        held::ask(&world.config, &format!("hold {zero}"), Some(1000));
-        let two = world.hosted_commit("two", Some(&pinning(&pinned)));
-        world.answer();
-        world.system(&two);
-        let kept = world.config.reads().join(&two);
+        let (_, two, kept) = a_hold_an_input_s_copy_has(&world);
         fs::write(world.root.join("refuse"), kept.display().to_string()).unwrap();
         let Line::Refused { why, .. } = world.update().1 else {
             panic!("a host that refused the token with {code} lifted the hold of main's commit")
@@ -2792,20 +2741,7 @@ fn a_host_limiting_the_token_on_a_hold_says_so_and_spares_the_token() {
     for limit in ["remaining=0 retry-after=", "remaining= retry-after=60"] {
         let mut world = api_on(World::hosted_from(following(), counted_token));
         world.config.tools.curl = refusing_curl(&world.root, "403", limit);
-        let pinned = world.core_commit("pinned", true);
-        let zero = world.hosted_commit("zero", Some(&pinning(&pinned)));
-        let one = world.hosted_commit("one", Some(&pinning(&pinned)));
-        world.answer();
-        world.system(&one);
-        assert_eq!(world.update().1, following_done(&one, &pinned));
-        let origin = format!("file://{}", world.origin.display());
-        let copy = world.config.follows_folder().join("core.git");
-        git(&copy, &["fetch", "--quiet", &origin, "main"]);
-        held::ask(&world.config, &format!("hold {zero}"), Some(1000));
-        let two = world.hosted_commit("two", Some(&pinning(&pinned)));
-        world.answer();
-        world.system(&two);
-        let kept = world.config.reads().join(&two);
+        let (_, two, kept) = a_hold_an_input_s_copy_has(&world);
         fs::write(world.root.join("refuse"), kept.display().to_string()).unwrap();
         let Line::Refused { why, .. } = world.update().1 else {
             panic!("a host that limited the token with {limit} lifted the hold of main's commit")
@@ -2822,6 +2758,29 @@ fn a_host_limiting_the_token_on_a_hold_says_so_and_spares_the_token() {
             "a host's rate limit with {limit} was blamed on the token: {why}"
         );
     }
+}
+
+/// Holds main's commit zero on a hosted world that follows core, and
+/// gives it, then main's commit two, answered and with its system made,
+/// and where what the host says of two is kept.
+fn a_hold_an_input_s_copy_has(world: &World) -> (String, String, PathBuf) {
+    let pinned = world.core_commit("pinned", true);
+    let zero = world.hosted_commit("zero", Some(&pinning(&pinned)));
+    let one = world.hosted_commit("one", Some(&pinning(&pinned)));
+    world.answer();
+    world.system(&one);
+    assert_eq!(world.update().1, following_done(&one, &pinned));
+    // Core's copy holds main's history, as a push of it into core's
+    // repository would leave it, so the hold is one an input's copy has.
+    let origin = format!("file://{}", world.origin.display());
+    let copy = world.config.follows_folder().join("core.git");
+    git(&copy, &["fetch", "--quiet", &origin, "main"]);
+    held::ask(&world.config, &format!("hold {zero}"), Some(1000));
+    let two = world.hosted_commit("two", Some(&pinning(&pinned)));
+    world.answer();
+    world.system(&two);
+    let kept = world.config.reads().join(&two);
+    (zero, two, kept)
 }
 
 /// What a host's rate-limit headers say when they say nothing is spent.
@@ -5881,14 +5840,7 @@ fn an_input_asked_for_moves_only_when_asked_and_stays_till_the_lock_passes_it() 
     let world = asking_nested(World::new());
     let pinned = world.commit_in("mycelium", "pinned", true);
     let wanted = world.commit_in("mycelium", "wanted", true);
-    let core = "c".repeat(40);
-    fs::write(
-        world.origin.join("flake.lock"),
-        pinning_nested(&core, &pinned),
-    )
-    .unwrap();
-    git(&world.origin, &["add", "flake.lock"]);
-    let head = world.signed("one");
+    let head = main_pinning_mycelium(&world, &pinned);
     world.system(&head);
     assert_eq!(
         world.update().1,
@@ -5922,12 +5874,7 @@ fn an_input_asked_for_moves_only_when_asked_and_stays_till_the_lock_passes_it() 
     );
     // A lock caught up with what was asked rules again, while the ask is
     // still kept, so it is the lock's pin that lets it go.
-    fs::write(
-        world.origin.join("flake.lock"),
-        pinning_nested(&core, &wanted),
-    )
-    .unwrap();
-    git(&world.origin, &["add", "flake.lock"]);
+    lock_pinning_mycelium(&world, &wanted);
     let caught_up = world.signed("two");
     world.system(&caught_up);
     assert_eq!(
@@ -5947,12 +5894,7 @@ fn an_input_asked_for_moves_only_when_asked_and_stays_till_the_lock_passes_it() 
     git(&mycelium, &["checkout", "--quiet", "-b", "side", &pinned]);
     let side = world.commit_in("mycelium", "side", true);
     git(&mycelium, &["checkout", "--quiet", "main"]);
-    fs::write(
-        world.origin.join("flake.lock"),
-        pinning_nested(&core, &side),
-    )
-    .unwrap();
-    git(&world.origin, &["add", "flake.lock"]);
+    lock_pinning_mycelium(&world, &side);
     let aside = world.signed("aside");
     world.system(&aside);
     assert_eq!(
@@ -6042,20 +5984,9 @@ fn an_input_asked_for_is_let_go_once_the_lock_no_longer_has_it() {
     let world = asking_nested(World::new());
     let pinned = world.commit_in("mycelium", "pinned", true);
     let wanted = world.commit_in("mycelium", "wanted", true);
+    let head = main_pinning_mycelium(&world, &pinned);
+    asks_for_mycelium(&world, &head, &wanted);
     let core = "c".repeat(40);
-    fs::write(
-        world.origin.join("flake.lock"),
-        pinning_nested(&core, &pinned),
-    )
-    .unwrap();
-    git(&world.origin, &["add", "flake.lock"]);
-    let head = world.signed("one");
-    world.system(&format!("{head}+{wanted}"));
-    assert_eq!(
-        world.update_at(NESTED, &wanted),
-        done_following(&head, &[(NESTED, &wanted)]),
-        "the ask at mycelium wasn't built"
-    );
     fs::write(world.origin.join("flake.lock"), pinning(&core)).unwrap();
     git(&world.origin, &["add", "flake.lock"]);
     let dropped = world.signed("two");
@@ -6105,14 +6036,7 @@ fn an_ask_waiting_for_a_hold_is_kept_by_the_next_update_and_switched_when_grante
     hold_the_daemon(&mut world, "old");
     let pinned = world.commit_in("mycelium", "pinned", true);
     let wanted = world.commit_in("mycelium", "wanted", true);
-    let core = "c".repeat(40);
-    fs::write(
-        world.origin.join("flake.lock"),
-        pinning_nested(&core, &pinned),
-    )
-    .unwrap();
-    git(&world.origin, &["add", "flake.lock"]);
-    let one = world.signed("one");
+    let one = main_pinning_mycelium(&world, &pinned);
     daemon_unit(&world.system(&format!("{one}+{wanted}")), "new");
     let Line::Refused { why, .. } = world.update_at(NESTED, &wanted) else {
         panic!("an ask restarting a held daemon didn't wait for a hold")
@@ -6190,33 +6114,7 @@ fn an_ask_whose_switch_was_left_unended_is_kept_by_the_next_update() {
 /// repository's commits.
 #[test]
 fn a_hold_on_an_input_left_at_its_pin_is_judged_in_its_own_repository() {
-    let world = asking_nested(World::new());
-    let pinned = world.commit_in("mycelium", "pinned", true);
-    let wanted = world.commit_in("mycelium", "wanted", true);
-    let later = world.commit_in("mycelium", "later", true);
-    let core = "c".repeat(40);
-    fs::write(
-        world.origin.join("flake.lock"),
-        pinning_nested(&core, &pinned),
-    )
-    .unwrap();
-    git(&world.origin, &["add", "flake.lock"]);
-    let one = world.signed("one");
-    world.system(&format!("{one}+{wanted}"));
-    assert_eq!(
-        world.update_at(NESTED, &wanted),
-        done_following(&one, &[(NESTED, &wanted)]),
-        "the ask at mycelium wasn't built"
-    );
-    fs::write(
-        world.origin.join("flake.lock"),
-        pinning_nested(&core, &later),
-    )
-    .unwrap();
-    git(&world.origin, &["add", "flake.lock"]);
-    let two = world.signed("two");
-    world.system(&two);
-    held::ask(&world.config, &format!("hold {wanted}"), Some(1000));
+    let (world, two) = held_under_a_later_pin();
     let Line::Refused { why, .. } = world.update().1 else {
         panic!("a hold of mycelium's commit, under a pin that holds it, let main through")
     };
@@ -6293,20 +6191,8 @@ fn a_hold_on_main_s_commit_pushed_into_an_input_s_repository_still_stops_main() 
     let world = asking_nested(World::new());
     let pinned = world.commit_in("mycelium", "pinned", true);
     let wanted = world.commit_in("mycelium", "wanted", true);
-    let core = "c".repeat(40);
-    fs::write(
-        world.origin.join("flake.lock"),
-        pinning_nested(&core, &pinned),
-    )
-    .unwrap();
-    git(&world.origin, &["add", "flake.lock"]);
-    let one = world.signed("one");
-    world.system(&format!("{one}+{wanted}"));
-    assert_eq!(
-        world.update_at(NESTED, &wanted),
-        done_following(&one, &[(NESTED, &wanted)]),
-        "the ask at mycelium wasn't built"
-    );
+    let one = main_pinning_mycelium(&world, &pinned);
+    asks_for_mycelium(&world, &one, &wanted);
     held::ask(&world.config, &format!("hold {one}"), Some(1000));
     let mycelium = world.root.join("mycelium");
     let origin = world.origin.display().to_string();
@@ -6347,33 +6233,7 @@ fn a_hold_on_main_s_commit_pushed_into_an_input_s_repository_still_stops_main() 
 /// get it past the hold either.
 #[test]
 fn a_hold_on_an_input_s_commit_main_s_copy_also_has_still_stops_main() {
-    let world = asking_nested(World::new());
-    let pinned = world.commit_in("mycelium", "pinned", true);
-    let wanted = world.commit_in("mycelium", "wanted", true);
-    let later = world.commit_in("mycelium", "later", true);
-    let core = "c".repeat(40);
-    fs::write(
-        world.origin.join("flake.lock"),
-        pinning_nested(&core, &pinned),
-    )
-    .unwrap();
-    git(&world.origin, &["add", "flake.lock"]);
-    let one = world.signed("one");
-    world.system(&format!("{one}+{wanted}"));
-    assert_eq!(
-        world.update_at(NESTED, &wanted),
-        done_following(&one, &[(NESTED, &wanted)]),
-        "the ask at mycelium wasn't built"
-    );
-    fs::write(
-        world.origin.join("flake.lock"),
-        pinning_nested(&core, &later),
-    )
-    .unwrap();
-    git(&world.origin, &["add", "flake.lock"]);
-    let two = world.signed("two");
-    world.system(&two);
-    held::ask(&world.config, &format!("hold {wanted}"), Some(1000));
+    let (world, two) = held_under_a_later_pin();
     let mycelium = world.root.join("mycelium").display().to_string();
     git(
         &world.config.repository_copy(),
@@ -6396,14 +6256,7 @@ fn a_hold_on_what_an_ask_waited_for_lets_the_ask_go_and_main_through() {
     hold_the_daemon(&mut world, "old");
     let pinned = world.commit_in("mycelium", "pinned", true);
     let wanted = world.commit_in("mycelium", "wanted", true);
-    let core = "c".repeat(40);
-    fs::write(
-        world.origin.join("flake.lock"),
-        pinning_nested(&core, &pinned),
-    )
-    .unwrap();
-    git(&world.origin, &["add", "flake.lock"]);
-    let one = world.signed("one");
+    let one = main_pinning_mycelium(&world, &pinned);
     daemon_unit(&world.system(&one), "old");
     daemon_unit(&world.system(&format!("{one}+{wanted}")), "new");
     let Line::Refused { why, .. } = world.update_at(NESTED, &wanted) else {
@@ -6427,14 +6280,7 @@ fn an_ask_back_at_the_pin_calls_off_one_that_waited_for_a_hold() {
     hold_the_daemon(&mut world, "old");
     let pinned = world.commit_in("mycelium", "pinned", true);
     let wanted = world.commit_in("mycelium", "wanted", true);
-    let core = "c".repeat(40);
-    fs::write(
-        world.origin.join("flake.lock"),
-        pinning_nested(&core, &pinned),
-    )
-    .unwrap();
-    git(&world.origin, &["add", "flake.lock"]);
-    let one = world.signed("one");
+    let one = main_pinning_mycelium(&world, &pinned);
     let ran = world.system(&one);
     daemon_unit(&ran, "old");
     assert_eq!(world.update().1, done(&one), "main wasn't built");
@@ -6506,14 +6352,7 @@ fn an_ask_may_step_behind_one_that_only_waited_for_a_hold() {
     let pinned = world.commit_in("mycelium", "pinned", true);
     let earlier = world.commit_in("mycelium", "earlier", true);
     let wanted = world.commit_in("mycelium", "wanted", true);
-    let core = "c".repeat(40);
-    fs::write(
-        world.origin.join("flake.lock"),
-        pinning_nested(&core, &pinned),
-    )
-    .unwrap();
-    git(&world.origin, &["add", "flake.lock"]);
-    let one = world.signed("one");
+    let one = main_pinning_mycelium(&world, &pinned);
     daemon_unit(&world.system(&format!("{one}+{wanted}")), "new");
     let Line::Refused { why, .. } = world.update_at(NESTED, &wanted) else {
         panic!("an ask restarting a held daemon didn't wait for a hold")
@@ -6536,25 +6375,9 @@ fn a_kept_ask_whose_lock_and_repository_drop_it_fails_no_update() {
     let world = asking_nested(World::new());
     let pinned = world.commit_in("mycelium", "pinned", true);
     let wanted = world.commit_in("mycelium", "wanted", true);
-    let core = "c".repeat(40);
-    fs::write(
-        world.origin.join("flake.lock"),
-        pinning_nested(&core, &pinned),
-    )
-    .unwrap();
-    git(&world.origin, &["add", "flake.lock"]);
-    let one = world.signed("one");
-    world.system(&format!("{one}+{wanted}"));
-    assert_eq!(
-        world.update_at(NESTED, &wanted),
-        done_following(&one, &[(NESTED, &wanted)]),
-        "the ask at mycelium wasn't built"
-    );
-    fs::write(world.origin.join("flake.lock"), pinning(&core)).unwrap();
-    git(&world.origin, &["add", "flake.lock"]);
-    fs::remove_dir_all(world.root.join("mycelium")).unwrap();
-    let two = world.signed("two");
-    world.system(&two);
+    let one = main_pinning_mycelium(&world, &pinned);
+    asks_for_mycelium(&world, &one, &wanted);
+    let two = main_dropping_mycelium(&world);
     assert_eq!(
         world.update().1,
         done(&two),
@@ -6570,28 +6393,12 @@ fn a_hold_on_an_input_the_lock_dropped_stops_no_update() {
     let world = asking_nested(World::new());
     let pinned = world.commit_in("mycelium", "pinned", true);
     let wanted = world.commit_in("mycelium", "wanted", true);
-    let core = "c".repeat(40);
-    fs::write(
-        world.origin.join("flake.lock"),
-        pinning_nested(&core, &pinned),
-    )
-    .unwrap();
-    git(&world.origin, &["add", "flake.lock"]);
-    let one = world.signed("one");
-    world.system(&format!("{one}+{wanted}"));
-    assert_eq!(
-        world.update_at(NESTED, &wanted),
-        done_following(&one, &[(NESTED, &wanted)]),
-        "the ask at mycelium wasn't built"
-    );
+    let one = main_pinning_mycelium(&world, &pinned);
+    asks_for_mycelium(&world, &one, &wanted);
     held::ask(&world.config, &format!("hold {wanted}"), Some(1000));
     let gone = world.commit_in("mycelium", "gone", true);
     held::ask(&world.config, &format!("hold {gone}"), Some(1000));
-    fs::write(world.origin.join("flake.lock"), pinning(&core)).unwrap();
-    git(&world.origin, &["add", "flake.lock"]);
-    fs::remove_dir_all(world.root.join("mycelium")).unwrap();
-    let two = world.signed("two");
-    world.system(&two);
+    let two = main_dropping_mycelium(&world);
     assert_eq!(
         world.update().1,
         done(&two),
@@ -6606,25 +6413,13 @@ fn a_hold_on_an_input_the_lock_dropped_stops_no_update() {
 fn a_hold_on_a_commit_a_stale_copy_lacks_is_judged_in_its_own_repository() {
     let world = asking_nested(World::new());
     let pinned = world.commit_in("mycelium", "pinned", true);
-    let core = "c".repeat(40);
-    fs::write(
-        world.origin.join("flake.lock"),
-        pinning_nested(&core, &pinned),
-    )
-    .unwrap();
-    git(&world.origin, &["add", "flake.lock"]);
-    let one = world.signed("one");
+    let one = main_pinning_mycelium(&world, &pinned);
     world.system(&one);
     assert_eq!(world.update().1, done(&one), "main wasn't built");
     let later = world.commit_in("mycelium", "later", true);
     held::ask(&world.config, &format!("hold {later}"), Some(1000));
     let after = world.commit_in("mycelium", "after", true);
-    fs::write(
-        world.origin.join("flake.lock"),
-        pinning_nested(&core, &after),
-    )
-    .unwrap();
-    git(&world.origin, &["add", "flake.lock"]);
+    lock_pinning_mycelium(&world, &after);
     let two = world.signed("two");
     world.system(&two);
     let Line::Refused { why, .. } = world.update().1 else {
@@ -6643,14 +6438,7 @@ fn a_hold_on_a_commit_a_stale_copy_lacks_is_judged_in_its_own_repository() {
 fn a_held_commit_planted_in_main_s_copy_still_fetches_the_stale_input() {
     let world = asking_nested(World::new());
     let pinned = world.commit_in("mycelium", "pinned", true);
-    let core = "c".repeat(40);
-    fs::write(
-        world.origin.join("flake.lock"),
-        pinning_nested(&core, &pinned),
-    )
-    .unwrap();
-    git(&world.origin, &["add", "flake.lock"]);
-    let one = world.signed("one");
+    let one = main_pinning_mycelium(&world, &pinned);
     world.system(&one);
     assert_eq!(world.update().1, done(&one), "main wasn't built");
     let later = world.commit_in("mycelium", "later", true);
@@ -6661,12 +6449,7 @@ fn a_held_commit_planted_in_main_s_copy_still_fetches_the_stale_input() {
         &["fetch", "--quiet", &mycelium, "main:refs/heads/planted"],
     );
     let after = world.commit_in("mycelium", "after", true);
-    fs::write(
-        world.origin.join("flake.lock"),
-        pinning_nested(&core, &after),
-    )
-    .unwrap();
-    git(&world.origin, &["add", "flake.lock"]);
+    lock_pinning_mycelium(&world, &after);
     let two = world.signed("two");
     world.system(&two);
     let Line::Refused { why, .. } = world.update().1 else {
@@ -6690,12 +6473,84 @@ fn mycelium_aside(world: &World) -> (String, String) {
     (first, second)
 }
 
-/// Commits a signed main whose lock pins core's mycelium at `pin`.
-fn main_pinning_mycelium(world: &World, pin: &str) -> String {
+/// Stages main's lock pinning core's mycelium at `pin`, for main's next
+/// commit to carry.
+fn lock_pinning_mycelium(world: &World, pin: &str) {
     let lock = pinning_nested(&"c".repeat(40), pin);
     fs::write(world.origin.join("flake.lock"), lock).unwrap();
     git(&world.origin, &["add", "flake.lock"]);
+}
+
+/// Commits a signed main whose lock pins core's mycelium at `pin`.
+fn main_pinning_mycelium(world: &World, pin: &str) -> String {
+    lock_pinning_mycelium(world, pin);
     world.signed("one")
+}
+
+/// Holds a commit no repository has: forty of `letter`.
+fn hold_forty(world: &World, letter: &str) {
+    held::ask(
+        &world.config,
+        &format!("hold {}", letter.repeat(40)),
+        Some(1000),
+    );
+}
+
+/// Has the world's git write the words of each fetch it is asked for, a
+/// line each, to the world's `fetches`, and then run as git does.
+fn counting_fetches(world: &mut World) {
+    let fetches = world.root.join("fetches");
+    let counting = world.root.join("counting-git");
+    write_program(
+        &counting,
+        &format!(
+            "{}\ncase \" $* \" in *\" fetch \"*) echo \"$*\" >> {};; esac\nexec {} \"$@\"\n",
+            stand_in_head(),
+            fetches.display(),
+            program("git").display()
+        ),
+    );
+    world.config.tools.git = counting;
+}
+
+/// Asks for mycelium at `wanted` over main at `head`, whose system with
+/// it is made first, and holds the ask to having switched to it.
+fn asks_for_mycelium(world: &World, head: &str, wanted: &str) {
+    world.system(&format!("{head}+{wanted}"));
+    assert_eq!(
+        world.update_at(NESTED, wanted),
+        done_following(head, &[(NESTED, wanted)]),
+        "the ask at mycelium wasn't built"
+    );
+}
+
+/// Commits a signed main whose lock no longer has mycelium, the
+/// repository of it gone as well, and gives the commit, its system made.
+fn main_dropping_mycelium(world: &World) -> String {
+    let core = "c".repeat(40);
+    fs::write(world.origin.join("flake.lock"), pinning(&core)).unwrap();
+    git(&world.origin, &["add", "flake.lock"]);
+    fs::remove_dir_all(world.root.join("mycelium")).unwrap();
+    let two = world.signed("two");
+    world.system(&two);
+    two
+}
+
+/// A world running mycelium at a commit asked for, which is held once
+/// main's lock has moved its pin to a later commit: the world, and the
+/// main that pins the later one, its system made.
+fn held_under_a_later_pin() -> (World, String) {
+    let world = asking_nested(World::new());
+    let pinned = world.commit_in("mycelium", "pinned", true);
+    let wanted = world.commit_in("mycelium", "wanted", true);
+    let later = world.commit_in("mycelium", "later", true);
+    let one = main_pinning_mycelium(&world, &pinned);
+    asks_for_mycelium(&world, &one, &wanted);
+    lock_pinning_mycelium(&world, &later);
+    let two = world.signed("two");
+    world.system(&two);
+    held::ask(&world.config, &format!("hold {wanted}"), Some(1000));
+    (world, two)
 }
 
 /// A lock may pin an input at a commit off its main, as one taken from a
@@ -6783,24 +6638,9 @@ fn an_input_s_copy_looks_for_held_commits_once_however_many_it_lacks() {
     let pinned = world.commit_in("mycelium", "pinned", true);
     let one = main_pinning_mycelium(&world, &pinned);
     world.system(&one);
-    held::ask(
-        &world.config,
-        &format!("hold {}", "d".repeat(40)),
-        Some(1000),
-    );
+    hold_forty(&world, "d");
     assert_eq!(world.update().1, done(&one), "main wasn't built");
-    let fetches = world.root.join("fetches");
-    let counting = world.root.join("counting-git");
-    write_program(
-        &counting,
-        &format!(
-            "{}\ncase \" $* \" in *\" fetch \"*) echo \"$*\" >> {};; esac\nexec {} \"$@\"\n",
-            stand_in_head(),
-            fetches.display(),
-            program("git").display()
-        ),
-    );
-    world.config.tools.git = counting;
+    counting_fetches(&mut world);
     let mycelium = world.root.join("mycelium");
     fs::rename(&mycelium, world.root.join("mycelium-gone")).unwrap();
     for held in ["e", "f"] {
@@ -6841,23 +6681,8 @@ fn an_input_s_copy_looks_for_held_commits_once_an_update() {
     let pinned = world.commit_in("mycelium", "pinned", true);
     let one = main_pinning_mycelium(&world, &pinned);
     world.system(&one);
-    held::ask(
-        &world.config,
-        &format!("hold {}", "d".repeat(40)),
-        Some(1000),
-    );
-    let fetches = world.root.join("fetches");
-    let counting = world.root.join("counting-git");
-    write_program(
-        &counting,
-        &format!(
-            "{}\ncase \" $* \" in *\" fetch \"*) echo \"$*\" >> {};; esac\nexec {} \"$@\"\n",
-            stand_in_head(),
-            fetches.display(),
-            program("git").display()
-        ),
-    );
-    world.config.tools.git = counting;
+    hold_forty(&world, "d");
+    counting_fetches(&mut world);
     assert_eq!(world.update().1, done(&one), "main wasn't built");
     let tried = world.read("fetches");
     let of_mycelium = tried
@@ -6880,18 +6705,7 @@ fn a_hold_asked_between_judgements_looks_in_an_input_s_copy_again() {
     let one = main_pinning_mycelium(&world, &pinned);
     world.system(&one);
     assert_eq!(world.update().1, done(&one), "main wasn't built");
-    let fetches = world.root.join("fetches");
-    let counting = world.root.join("counting-git");
-    write_program(
-        &counting,
-        &format!(
-            "{}\ncase \" $* \" in *\" fetch \"*) echo \"$*\" >> {};; esac\nexec {} \"$@\"\n",
-            stand_in_head(),
-            fetches.display(),
-            program("git").display()
-        ),
-    );
-    world.config.tools.git = counting;
+    counting_fetches(&mut world);
     let mut copies = held::Copies::default();
     let mut judged = |held: &str| {
         held::ask(
@@ -6947,11 +6761,7 @@ fn an_input_s_copy_behind_its_pin_is_fetched_before_a_hold_is_judged() {
     let pinned = world.commit_in("mycelium", "pinned", true);
     let one = main_pinning_mycelium(&world, &pinned);
     world.system(&one);
-    held::ask(
-        &world.config,
-        &format!("hold {}", "d".repeat(40)),
-        Some(1000),
-    );
+    hold_forty(&world, "d");
     assert_eq!(world.update().1, done(&one), "main wasn't built");
     let copy = world.config.follows_folder().join("core/mycelium.git");
     assert!(copy.exists(), "judging a hold made no copy of mycelium");
@@ -6980,11 +6790,7 @@ fn a_copy_behind_its_pin_out_of_reach_is_tried_once_an_update() {
     let pinned = world.commit_in("mycelium", "pinned", true);
     let one = main_pinning_mycelium(&world, &pinned);
     world.system(&one);
-    held::ask(
-        &world.config,
-        &format!("hold {}", "d".repeat(40)),
-        Some(1000),
-    );
+    hold_forty(&world, "d");
     assert_eq!(world.update().1, done(&one), "main wasn't built");
     let later = world.commit_in("mycelium", "later", true);
     let two = main_pinning_mycelium(&world, &later);
@@ -6995,18 +6801,7 @@ fn a_copy_behind_its_pin_out_of_reach_is_tried_once_an_update() {
         two,
         "main's copy wasn't brought to two"
     );
-    let fetches = world.root.join("fetches");
-    let counting = world.root.join("counting-git");
-    write_program(
-        &counting,
-        &format!(
-            "{}\ncase \" $* \" in *\" fetch \"*) echo \"$*\" >> {};; esac\nexec {} \"$@\"\n",
-            stand_in_head(),
-            fetches.display(),
-            program("git").display()
-        ),
-    );
-    world.config.tools.git = counting;
+    counting_fetches(&mut world);
     fs::rename(
         world.root.join("mycelium"),
         world.root.join("mycelium-gone"),
