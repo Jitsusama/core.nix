@@ -68,7 +68,7 @@ pub(super) fn roots<'a>(classes: &'a BTreeMap<String, Class>, placing: &Placing)
             Ok(Some(disk)) => found.placed.push((root, disk)),
             Ok(None) => found.linked.push(root),
             Err(error) if crate::pool::is_away(&error) => {
-                found.away.push((root, error.to_string()))
+                found.away.push((root, error.to_string()));
             }
             Err(_) => found.absent.push(root),
         }
