@@ -113,10 +113,11 @@ import { SEND_SNIPPET } from "./tools/send-words.ts";
 import {
 	carriedCell,
 	type SenseParams,
+	type SenseState,
 	sense,
 	takeUpWait,
 } from "./tools/sense.ts";
-import { keepStood, senseSlot } from "./tools/sense-stood-kept.ts";
+import { keepStood, senseSlot } from "./tools/sense-carried.ts";
 import { SENSE_SAYS } from "./tools/sense-words.ts";
 import { SETTLE_TOOL, settle } from "./tools/settle.ts";
 import {
@@ -662,7 +663,7 @@ export function registerTools(
 		// Named now: the wait reads the tray long after this call, when no
 		// session is the one running.
 		const session = ambientSession();
-		const state = senseSlot();
+		const state = senseSlot<SenseState>();
 		const taking = takeUpWait(work, {
 			tray: commandTray(
 				() => carriedCell(work),
@@ -716,7 +717,7 @@ export function registerTools(
 						() => cell,
 						() => session,
 					),
-					state: keepStood(senseSlot(ctx), pi, ctx),
+					state: keepStood(senseSlot<SenseState>(ctx), pi, ctx),
 					hold: (label, carry) =>
 						findJobHost(pi.events)?.start({ kind: "sense", label, carry }),
 					watched: (id) => findSenseWatcher(pi.events)?.reads(id) ?? false,

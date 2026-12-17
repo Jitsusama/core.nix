@@ -105,8 +105,7 @@ and no move made meanwhile is missed
 The session's log keeps the same digests, written when they differ
 from what it last kept, so a wait laid after a start that carried
 none, as when the last ended on word just before, says nothing
-either where nothing moved
-([`extensions/mesh-workflow/tools/sense-stood-kept.ts`](../tools/sense-stood-kept.ts)).
+either where nothing moved (`keepStood`, in the same file).
 A watch another extension runs, as of a change's checks, asks
 through the session's sense watcher ([`peer/sensing.ts`](../peer/sensing.ts),
 `lib/mesh/sense-watch.ts`), which says a sense of its own, marked

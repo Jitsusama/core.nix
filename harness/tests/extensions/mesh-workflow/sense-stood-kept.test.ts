@@ -17,32 +17,19 @@ import {
 	STOOD_KEPT,
 	stoodKeptIn,
 	takeStoodUp,
-} from "../../../extensions/mesh-workflow/tools/sense-stood-kept.ts";
+} from "../../../extensions/mesh-workflow/tools/sense-carried.ts";
 import { until } from "../../support/until.ts";
 import {
 	cell,
 	FIRST,
 	holding,
 	record,
+	stands,
 	UNIT,
 	useCells,
 } from "./support/sense.ts";
 
 useCells();
-
-/** The first want's record at `seq`, naming no change, its checks as said. */
-const stands = (seq: number, checks = "passing") =>
-	record({
-		seq,
-		told: [
-			{
-				unit: UNIT,
-				at: "2026-12-04T23:39:00Z",
-				changed: [],
-				fields: { checks: [checks] },
-			},
-		],
-	});
 
 /** A session's log, and what writes an entry of what was read into it. */
 function logOf() {
@@ -64,15 +51,21 @@ async function readOnce() {
 	return { log, write, first };
 }
 
-/** The cell as its pi starts again with no wait out, over what `log` kept. */
-function startedAgain(
+/**
+ * The cell as its pi starts again with no wait out, over what `log`
+ * kept, its want said anew and a wait laid on what `read` answers.
+ */
+async function waitsAgain(
 	log: unknown[],
 	write: (stood: unknown) => void,
 	read: ReturnType<typeof holding>,
 ) {
 	const state: SenseState = {};
 	takeStoodUp(state, log, write);
-	return cell({ read, waits: [new Promise(() => {})] }, state);
+	const next = cell({ read, waits: [new Promise(() => {})] }, state);
+	await next.call({ action: "want", said: UNIT });
+	await next.call({ action: "wait", seconds: 120 });
+	return next;
 }
 
 describe("what a cell has read, kept in its log", () => {
@@ -117,9 +110,7 @@ describe("a wait laid after a start that carried none", () => {
 	it("says nothing of a sense its node took anew that holds what the log kept", async () => {
 		const { log, write } = await readOnce();
 
-		const next = startedAgain(log, write, holding(stands(9)));
-		await next.call({ action: "want", said: UNIT });
-		await next.call({ action: "wait", seconds: 120 });
+		const next = await waitsAgain(log, write, holding(stands(9)));
 		await until("it waits on", () => next.waited().length > 0);
 
 		expect(next.finished, "no turn for a start").toEqual([]);
@@ -128,9 +119,7 @@ describe("a wait laid after a start that carried none", () => {
 	it("is told once how the sense stands where it holds something else", async () => {
 		const { log, write } = await readOnce();
 
-		const next = startedAgain(log, write, holding(stands(9, "failing")));
-		await next.call({ action: "want", said: UNIT });
-		await next.call({ action: "wait", seconds: 120 });
+		const next = await waitsAgain(log, write, holding(stands(9, "failing")));
 		await until("the word is said", () => next.finished.length > 0);
 
 		expect(next.finished.length, "said once").toBe(1);
@@ -140,9 +129,7 @@ describe("a wait laid after a start that carried none", () => {
 	it("is told how each stands where its log kept nothing, as before", async () => {
 		const { log, write } = logOf();
 
-		const next = startedAgain(log, write, holding(stands(9)));
-		await next.call({ action: "want", said: UNIT });
-		await next.call({ action: "wait", seconds: 120 });
+		const next = await waitsAgain(log, write, holding(stands(9)));
 		await until("the word is said", () => next.finished.length > 0);
 
 		expect(next.finished[0]?.summary).toContain("checks=passing");
