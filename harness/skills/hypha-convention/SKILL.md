@@ -280,7 +280,9 @@ checkout adopted by several hyphae cannot say which you
 meant; extend such a hypha by id. For the same reason
 `tree-adopt` warns and requires `force: true` before tying
 a hypha to a repository's main checkout or to a path
-another hypha already tracks. Adoption stays first-class:
+another hypha already tracks. A main checkout this session
+asked the work tool for is shared with nobody, so it is
+adopted, and expanded, without force. Adoption stays first-class:
 it is the deliberate way to account for a shared checkout,
 and the guard only stops it happening by accident.
 

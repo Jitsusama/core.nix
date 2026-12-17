@@ -24,10 +24,12 @@ import {
 	type TreeProvider,
 } from "../../../../lib/core/tree/index.ts";
 import type { HeldTree } from "../../../../lib/core/work/broker.ts";
+import { WORK_READY, WORK_REQUEST } from "../../../../lib/core/work/events.ts";
 import { createTreeMemory } from "../../../../lib/core/work/memory.ts";
 import { parseQuestFrontMatter } from "../../../../lib/internal/quest/documents/frontmatter.ts";
 import { addTreeToQuest } from "../../../../lib/internal/quest/workspace/trees.ts";
 import { treeRecordDir } from "../../../../lib/internal/work-records.ts";
+import { fakePi } from "../../../support/fake-pi.ts";
 import { git } from "../../../support/git-fixture.ts";
 import { HEADLESS } from "../../support/review-extension.ts";
 import {
@@ -199,6 +201,54 @@ describe("tree-adopt of a main working tree the work tool cut", () => {
 
 		expect(result.guidance).toContain("is already tracked by");
 		expect(treesOf(state)).toEqual([]);
+	});
+});
+
+describe("tree-adopt where the working layer can't be believed", () => {
+	/** A pi whose working layer answers `own` when asked whose trees. */
+	function layerSaying(own: () => Promise<{ path: string }[]>) {
+		const heard: Array<(data: unknown) => void> = [];
+		return fakePi({
+			events: {
+				on(event: string, handler: (data: unknown) => void) {
+					if (event === WORK_READY) heard.push(handler);
+					return () => heard.splice(0);
+				},
+				emit(event: string) {
+					if (event !== WORK_REQUEST) return;
+					for (const one of [...heard]) one({ ownWorktrees: own });
+				},
+			} as never,
+		});
+	}
+
+	it("refuses a session it can't name, though the layer calls the tree its own", async () => {
+		const pi = layerSaying(async () => [{ path: checkout() }]);
+		const state = await hypha("Refuse the Unnamed");
+		const unnamed = { cwd: scratchDir() } as Parameters<typeof handle>[2];
+		const adopt = { action: "tree-adopt", cwd: checkout() } as const;
+
+		const result = refused(await handle(state, pi, unnamed, adopt));
+
+		expect(result.guidance).toContain(MAIN_CHECKOUT);
+		// Named, the same layer's word is taken, so the refusal was the name's.
+		succeeded(await handle(state, pi, fakeCtx(scratchDir(), "named"), adopt));
+	});
+
+	it("refuses, and does not throw, where the layer fails to answer", async () => {
+		const pi = layerSaying(async () => {
+			throw new Error("the records can't be read");
+		});
+		const state = await hypha("Refuse the Unread");
+
+		const result = refused(
+			await handle(state, pi, fakeCtx(scratchDir(), "named"), {
+				action: "tree-adopt",
+				cwd: checkout(),
+			}),
+		);
+
+		expect(result.guidance).toContain(MAIN_CHECKOUT);
 	});
 });
 

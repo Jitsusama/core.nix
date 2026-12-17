@@ -351,7 +351,17 @@ shipped and tested.
   a git tree the quest has no record of adopts it first, as
   `tree-adopt` would, refusing one another quest holds or a
   repository's main checkout, since adding a zone changes nothing
-  already checked out.
+  already checked out. Neither verb asks force for a main checkout
+  the session asked the work tool for, which is what that tool's
+  tree is wherever it is a clone of its own, as on a cloud machine:
+  nobody shares it, and the guard cost such sessions 5 refusals in
+  2 of them in a day, to 17 December. The working layer says whose
+  a tree is, over the bus (`own-tree.ts`), by the reading a
+  `work` call that names no tree chooses among; a snapshot, a
+  carried tree, another session's tree and any other main checkout
+  are refused unforced as before, and so is one another quest
+  holds. The write gate's own adoption does not ask, so a write
+  into such a tree the quest has not adopted goes ahead untracked.
 - **Terminal spawn**: `spawn`, `spawn-tab`, `spawn-pane`,
   `spawn-window`, and `reopen-sessions` with `force`. Each takes
   `terminal`, `layout` and `nesting` for the call and
