@@ -53,7 +53,7 @@ import { isRecord } from "../record.ts";
 import { newestArrival } from "./arrival-from.ts";
 import { sayArrivalHome } from "./arrival-home.ts";
 import { type ArrivalRecord, recordArrival } from "./arrival-record.ts";
-import { doneFileOf, handoverOf, readHandover } from "./handover.ts";
+import { doneOf } from "./handover.ts";
 import { parentNamedIn } from "./log-rolled.ts";
 import { messageOf } from "./message.ts";
 import {
@@ -110,11 +110,9 @@ export function awaitsParent(
 	if (!isRecord(record.parent) || record.parentLaid !== undefined) {
 		return undefined;
 	}
-	const dir = handoverOf(workspaces, under, from);
-	const handover = readHandover(doneFileOf(dir, session));
-	if (handover?.session !== session || handover.quest !== under) {
-		return undefined;
-	}
+	const done = doneOf(workspaces, under, from, session);
+	if (done === undefined) return undefined;
+	const { dir, handover } = done;
 	const named = parentNamedIn(handover);
 	const { file, bytes, sha256, place } = record.parent;
 	if (

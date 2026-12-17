@@ -69,6 +69,16 @@ function said(id: string, text: string) {
 	};
 }
 
+/** A roll's record naming the log it rolled from and that log's leaf. */
+function rolledOver(parentSession: string, parentLeaf = "old1", more = {}) {
+	return {
+		...said("r1", ""),
+		type: "custom",
+		customType: ROLLOVER_RECORD,
+		data: { parentSession, parentLeaf, ...more, carried: {} },
+	};
+}
+
 function ctxWith(branch: unknown[]) {
 	return {
 		sessionManager: {
@@ -108,19 +118,7 @@ describe("the session recall tool", () => {
 			parent,
 			`${[header, said("old1", "the ancient flake")].map((line) => JSON.stringify(line)).join("\n")}\n`,
 		);
-		const record = {
-			type: "custom",
-			id: "r1",
-			parentId: null,
-			timestamp: "2026-09-30T12:00:00.000Z",
-			customType: ROLLOVER_RECORD,
-			data: {
-				parentSession: parent,
-				parentLeaf: "old1",
-				dropped: 1,
-				carried: {},
-			},
-		};
+		const record = rolledOver(parent, "old1", { dropped: 1 });
 		const write = vi
 			.spyOn(process.stderr, "write")
 			.mockImplementation(() => true);
@@ -159,14 +157,7 @@ describe("the session recall tool", () => {
 			parent,
 			`${[header, said("old1", twice)].map((line) => JSON.stringify(line)).join("\n")}\n`,
 		);
-		const record = {
-			type: "custom",
-			id: "r1",
-			parentId: null,
-			timestamp: "2026-09-30T12:00:00.000Z",
-			customType: ROLLOVER_RECORD,
-			data: { parentSession: parent, parentLeaf: "old1", carried: {} },
-		};
+		const record = rolledOver(parent);
 		const ref = paragraphRef(unitsOf(said("x", twice) as never)[0]?.hash ?? "");
 		const write = vi
 			.spyOn(process.stderr, "write")
@@ -192,14 +183,7 @@ describe("the session recall tool", () => {
 
 	it("names in one journal line a parent it could not read", async () => {
 		const gone = join(tmpdir(), "recall-gone\nsession-recall-workflow: forged");
-		const record = {
-			type: "custom",
-			id: "r1",
-			parentId: null,
-			timestamp: "2026-09-30T12:00:00.000Z",
-			customType: ROLLOVER_RECORD,
-			data: { parentSession: gone, parentLeaf: "old1", carried: {} },
-		};
+		const record = rolledOver(gone);
 		const write = vi
 			.spyOn(process.stderr, "write")
 			.mockImplementation(() => true);
@@ -229,14 +213,7 @@ describe("the session recall tool", () => {
 	it("tells a carried session its whole log has yet to be laid here, and says no such thing of any other parent gone", async () => {
 		const asked = async (parentSession: string) => {
 			const { tool } = activate();
-			const record = {
-				type: "custom",
-				id: "r1",
-				parentId: null,
-				timestamp: "2026-09-30T12:00:00.000Z",
-				customType: ROLLOVER_RECORD,
-				data: { parentSession, parentLeaf: "old1", carried: {} },
-			};
+			const record = rolledOver(parentSession);
 			const answer = await tool.execute(
 				"t1",
 				{ query: "flake" },
@@ -293,14 +270,6 @@ describe("the session recall tool", () => {
 				.map((line) => JSON.stringify(line))
 				.join("\n")}\n`,
 		);
-		const rolled = (leaf: string) => ({
-			type: "custom",
-			id: "r1",
-			parentId: null,
-			timestamp: "2026-09-30T12:00:00.000Z",
-			customType: ROLLOVER_RECORD,
-			data: { parentSession: parent, parentLeaf: leaf, carried: {} },
-		});
 		const write = vi
 			.spyOn(process.stderr, "write")
 			.mockImplementation(() => true);
@@ -312,7 +281,7 @@ describe("the session recall tool", () => {
 					{ query: "flake" },
 					undefined,
 					undefined,
-					ctxWith([rolled(leaf), said("a1", "now")]),
+					ctxWith([rolledOver(parent, leaf), said("a1", "now")]),
 				);
 			}
 			const lines = write.mock.calls.map(([text]) => String(text));

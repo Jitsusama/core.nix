@@ -232,6 +232,24 @@ export function doneFileOf(dir: string, name: string): string {
 	return join(dir, `${name}${DONE}`);
 }
 
+/**
+ * The done file the machine `from` wrote of `session` under `quest`,
+ * with the folder it lies in; nothing where none is there or the one
+ * there names another session or quest.
+ */
+export function doneOf(
+	workspaces: string,
+	quest: string,
+	from: string,
+	session: string,
+): { readonly dir: string; readonly handover: Handover } | undefined {
+	const dir = handoverOf(workspaces, quest, from);
+	const handover = readHandover(doneFileOf(dir, session));
+	return handover?.session === session && handover.quest === quest
+		? { dir, handover }
+		: undefined;
+}
+
 /** The names of the done files in a handover folder's listing. */
 export function doneNames(listing: readonly string[]): string[] {
 	return listing

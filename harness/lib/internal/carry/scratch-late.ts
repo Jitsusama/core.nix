@@ -105,13 +105,7 @@ import {
 	recordRead,
 	scratchSaid,
 } from "./arrival-record.ts";
-import {
-	doneFileOf,
-	type Handover,
-	handoverOf,
-	readHandover,
-	sizeIn,
-} from "./handover.ts";
+import { doneOf, type Handover, sizeIn } from "./handover.ts";
 import { ASKED_WRONGLY } from "./help.ts";
 import { messageOf } from "./message.ts";
 import { PI_CARRY } from "./ordered.ts";
@@ -239,11 +233,9 @@ function awaitedBy(
 	) {
 		return undefined;
 	}
-	const dir = handoverOf(workspaces, under, from);
-	const handover = readHandover(doneFileOf(dir, session));
-	if (handover?.session !== session || handover.quest !== under) {
-		return undefined;
-	}
+	const done = doneOf(workspaces, under, from, session);
+	if (done === undefined) return undefined;
+	const { dir, handover } = done;
 	const scratch = join(workspaces, under);
 	if (inParts) {
 		const parts = partsNamedIn(handover);

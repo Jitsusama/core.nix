@@ -19,7 +19,7 @@ import { createGunzip } from "node:zlib";
 import { tidyTree } from "../files/remove-tree.ts";
 import { placeTakenOver, sessionFolderOf } from "../quest/reopening/carried.ts";
 import { LARGEST_UNZIPPED, ZIPPED } from "./log-copy.ts";
-import { namesParentAt, parentPlaceOf } from "./parent-laid.ts";
+import { atMost, namesParentAt, parentPlaceOf } from "./parent-laid.ts";
 
 /** Where a session is placed, and how far its file may unzip. */
 export interface Placing {
@@ -73,10 +73,14 @@ export async function placeSession(
 			zipped ? name.slice(0, -ZIPPED.length) : name,
 		);
 		if (zipped) {
+			const largest = placing.largestUnzipped ?? LARGEST_UNZIPPED;
 			await pipeline(
 				createReadStream(file),
 				createGunzip(),
-				atMost(placing.largestUnzipped ?? LARGEST_UNZIPPED),
+				atMost(
+					largest,
+					`it unzips to more than ${mib(largest)} MiB, the most arriving unzips, so it wasn't unzipped further`,
+				),
 				createWriteStream(plain),
 			);
 		} else copyFileSync(file, plain);
@@ -102,27 +106,6 @@ const SESSION_LOG = ".jsonl";
  */
 export function isReadForm(name: string): boolean {
 	return name.endsWith(SESSION_LOG) || name.endsWith(`${SESSION_LOG}${ZIPPED}`);
-}
-
-/**
- * A step of a pipeline that passes on what it is given until that
- * passes `largest` bytes, and then fails, saying so.
- */
-function atMost(
-	largest: number,
-): (source: AsyncIterable<Buffer>) => AsyncGenerator<Buffer> {
-	return async function* (source) {
-		let passed = 0;
-		for await (const chunk of source) {
-			passed += chunk.length;
-			if (passed > largest) {
-				throw new Error(
-					`it unzips to more than ${mib(largest)} MiB, the most arriving unzips, so it wasn't unzipped further`,
-				);
-			}
-			yield chunk;
-		}
-	};
 }
 
 /** `bytes` in MiB, whole when it is whole. */

@@ -254,7 +254,10 @@ export async function layParent(
 		rmSync(laying, { force: true });
 		read = createReadStream(source, { fd });
 		const into = createWriteStream(laying, { flags: "wx", mode: 0o600 });
-		const bounded = atMost(largestUnzipped);
+		const bounded = atMost(
+			largestUnzipped,
+			`it holds more than ${sized(largestUnzipped)} unzipped, the most arriving unzips`,
+		);
 		await (parent.file.endsWith(ZIPPED)
 			? pipeline(read, summed, createGunzip(), bounded, into)
 			: pipeline(read, summed, bounded, into));
@@ -283,20 +286,17 @@ export async function layParent(
 
 /**
  * A step of a pipeline that passes on what it is given until that
- * passes `largest` bytes, and then fails, saying so.
+ * passes `largest` bytes, and then fails, saying `over`.
  */
-function atMost(
+export function atMost(
 	largest: number,
+	over: string,
 ): (source: AsyncIterable<Buffer>) => AsyncGenerator<Buffer> {
 	return async function* (source) {
 		let passed = 0;
 		for await (const chunk of source) {
 			passed += chunk.length;
-			if (passed > largest) {
-				throw new Error(
-					`it holds more than ${sized(largest)} unzipped, the most arriving unzips`,
-				);
-			}
+			if (passed > largest) throw new Error(over);
 			yield chunk;
 		}
 	};
