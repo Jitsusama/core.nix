@@ -4,19 +4,13 @@
  * it was, and what reads it.
  */
 
-import {
-	mkdirSync,
-	mkdtempSync,
-	readdirSync,
-	readFileSync,
-	realpathSync,
-	rmSync,
-	writeFileSync,
-} from "node:fs";
+import { mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { QuestResult } from "../../../../../lib/core/quest/verbs/shared.ts";
+import type { HeldTree } from "../../../../../lib/core/work/broker.ts";
+import { createTreeMemory } from "../../../../../lib/core/work/memory.ts";
 import {
 	holdAddedTree,
 	withAddedHeld,
@@ -37,24 +31,16 @@ let tree: string;
 beforeEach(() => {
 	root = realpathSync(mkdtempSync(join(tmpdir(), "added-tree-")));
 	records = join(root, "records");
-	tree = join(root, "trees", "w-added");
-	mkdirSync(tree, { recursive: true });
+	tree = mkdtempSync(join(root, "w-added-"));
 });
 afterEach(() => rmSync(root, { recursive: true, force: true }));
 
 /** Where these cases write a tree down. */
 const places = () => ({ records, home: root });
 
-/** The records there are, each as it reads, by file name. */
-const filed = (): Record<string, Record<string, unknown>> =>
-	Object.fromEntries(
-		readdirSync(records)
-			.filter((name) => name.endsWith(".json"))
-			.map((name) => [
-				name,
-				JSON.parse(readFileSync(join(records, name), "utf8")),
-			]),
-	);
+/** The records there are, as the work tool reads them. */
+const filed = (): readonly HeldTree[] =>
+	createTreeMemory(records, { sessions: () => [] }).recall();
 
 /** A `tree-add` answer naming the tree. */
 const answer: QuestResult = {
@@ -67,7 +53,7 @@ describe("a tree a hypha added is written down", () => {
 	it("for the session that added it, as the hypha's own cut, naming no process", async () => {
 		expect(await holdAddedTree(tree, ADDER, places())).toBeUndefined();
 
-		const [record, ...more] = Object.values(filed());
+		const [record, ...more] = filed();
 		expect(more, "more records than the one").toEqual([]);
 		expect(record).toMatchObject({
 			path: tree,
@@ -75,10 +61,10 @@ describe("a tree a hypha added is written down", () => {
 			sessions: [ADDER],
 			identity: {
 				shareable: false,
-				key: expect.stringMatching(/^hypha-trees-w-added-[0-9a-f]{32}$/),
+				key: expect.stringMatching(/^hypha-w-added-\w+-[0-9a-f]{32}$/),
 			},
 		});
-		expect(record?.owners, "the processes it names").toBeUndefined();
+		expect(record?.owners ?? [], "the processes it names").toEqual([]);
 	});
 
 	it("once, however often it is asked", async () => {
@@ -93,14 +79,15 @@ describe("a tree a hypha added is written down", () => {
 	// As where a tree was given back and one cut at its place again.
 	it("on the record that names its folder already, which gains the session", async () => {
 		await holdAddedTree(tree, "an-earlier-session", places());
-		const [name] = Object.keys(filed());
+		const [before] = filed();
 
 		expect(await holdAddedTree(tree, ADDER, places())).toBeUndefined();
 
-		expect(Object.keys(filed())).toEqual([name]);
-		expect(filed()[name ?? ""]?.sessions).toEqual([
-			"an-earlier-session",
-			ADDER,
+		expect(filed()).toMatchObject([
+			{
+				identity: before?.identity,
+				sessions: ["an-earlier-session", ADDER],
+			},
 		]);
 	});
 

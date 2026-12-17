@@ -1,10 +1,4 @@
-import {
-	mkdirSync,
-	mkdtempSync,
-	realpathSync,
-	rmSync,
-	writeFileSync,
-} from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -89,12 +83,10 @@ describe("tree-add writes the tree down", () => {
 			cwd: repoRoot,
 		});
 		if (!added.ok) throw new Error(added.guidance);
-		const { path } = (added.details ?? {}).tree as { path: string };
+		const tree = added.details?.tree as { path: string } | undefined;
 
-		const held = await treesHeldByNow(id);
-		expect(held.map((tree) => realpathSync(tree))).toEqual([
-			realpathSync(path),
-		]);
+		expect(tree?.path, "the tree it answered").toBeTypeOf("string");
+		expect(await treesHeldByNow(id)).toEqual([tree?.path]);
 	});
 });
 
