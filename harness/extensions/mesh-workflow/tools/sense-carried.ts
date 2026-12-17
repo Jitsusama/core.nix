@@ -45,6 +45,7 @@ import {
 	type Held,
 	heldOf,
 	markOf,
+	markSaidSomething,
 	news,
 	type Sensed,
 	saysSomething,
@@ -95,7 +96,7 @@ export function readNow(
 	const seen: Seen = whole ? {} : { ...reading.seen };
 	const stood: Stood = { ...reading.stood };
 	for (const one of records) {
-		seen[one.want] = markOf(one);
+		seen[one.want] = markKept(reading.seen?.[one.want], one);
 		if (saysSomething(one)) stood[one.want] = heldOf(one);
 	}
 	const { own } = reading;
@@ -106,6 +107,18 @@ export function readNow(
 			: stood;
 	reading.keep?.(reading.stood);
 	return word;
+}
+
+/**
+ * The mark a cell keeps of `record`, having marked its want `before`:
+ * the record's own, except that one saying nothing leaves a mark that
+ * said something. A want its node takes anew, told nothing yet, is so
+ * still read as said where no digest of its units is kept, and the
+ * telling that follows is word only where it names a change.
+ */
+function markKept(before: string | undefined, record: Sensed): string {
+	if (saysSomething(record) || before === undefined) return markOf(record);
+	return markSaidSomething(before) ? before : markOf(record);
 }
 
 /** Keep nothing more of the want `id`, which its cell lowered. */
