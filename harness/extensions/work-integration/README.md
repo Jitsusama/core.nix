@@ -1128,6 +1128,36 @@ says them all the same. The claims go through the same handle: a
 sweep whose first ask of them throws fails with nothing taken, and
 its second, before the idle phase, lets none of the holders' let-go
 trees go.
+A sweep that failed, or left trees unjudged, says so into the
+machine's count of its own pains too, once a run (`sweep-pain.ts`):
+its log and its runner's journal are read by nobody until a disk
+hurts, and on 10 December one machine's sweep took 16 trees in
+thirteen runs and left 52 ended trees unjudged, found only by a
+cell that watched that machine's logs. It says one of two sentences
+as the program `tree-sweep`, each sore at its own five in a day, when
+the next session on the machine is told to put it to the network
+(`own-pain-workflow`). «A sweep failed before its end» is a run that
+threw, whose line holds `failed`, and the outside runner's that
+would not sweep at all: git that won't run, processes it can't all
+see, quests it can't find or read. «A sweep left trees unjudged» is
+a run that ended partly, its line holding `idleUnjudged` or
+`othersUnjudged`, and one that stopped judging with ended trees
+left, its line holding `endedLeft` and no `stoodDownFor`. Nothing is
+said of a run that rested, found another running, stood down for a
+call or an armed act, or kept trees by rule, a host's `pacedLeft`
+among them: a sweep that took none is most machines' every run. It
+is said in the sweep's own process, so the runner's unit needs no
+node or script on its PATH for it, and kept where the account and
+realm the sweep runs as keep theirs; as root it says nothing. It
+waits two seconds at most on the count and fails no sweep: a line
+the count won't take is lost. What it leaves unsaid: a run that
+ended whole with trouble beside it, as a provider module passed over
+or a provider that couldn't judge every tree; a sweep that never
+starts, or is killed before its end; and a run that kept every tree
+for a reason that is itself the fault, as each refused git was until
+16 December, which reads here as a sweep that took none. A machine
+whose runs fail some days and leave trees on others, under five of
+either, is told of neither.
 The log's line counts the commonest reasons trees were kept in
 `keptFor`. A tree pi's git wouldn't run in is one reason there
 whatever the refusal, so `keptForGit` says which kinds of refusal
