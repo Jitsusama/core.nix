@@ -43,7 +43,7 @@ import {
 	type WantEvent,
 	wantId,
 } from "../../../lib/internal/session/wants.ts";
-import { wantsMadeAt } from "../../support/heard-wants.ts";
+import { rowsAt } from "../../support/heard-wants.ts";
 
 const NOON = 1_800_000_000_000;
 const MINUTE = 60_000;
@@ -61,7 +61,7 @@ const heardOfPick: string[] = [];
 let clock = NOON + MINUTE;
 
 /** A process's wants, made at the clock's time. */
-const rows = () => wantsMadeAt(clock);
+const rows = () => rowsAt(clock);
 
 /** Hold the close of a hypha on a row of `wants`, since noon. */
 const holdsClose = (wants: ReturnType<typeof createWants>) =>

@@ -61,32 +61,6 @@ export function rowsAt(at: number) {
 }
 
 /**
- * A process's wants, made at `at` and bound to a bus as the mesh
- * binds them: the row that stands, and a pick of the answer it offers
- * as `label`, which answers nothing where no row offers it.
- */
-export function wantsMadeAt(at: number) {
-	const bus = createEventBus();
-	const heard: WantEvent[] = [];
-	onWants(bus, (want) => heard.push(want));
-	const wants = createWants(at);
-	wants.bind(bus);
-	const standing = () => {
-		const last = heard.at(-1);
-		return last?.kind === "approval" && last.said !== null ? last : undefined;
-	};
-	const pick = (label: string) => {
-		const row = standing();
-		const choice = row?.ask?.choices.find((one) => one.label === label);
-		if (row === undefined || choice === undefined) return false;
-		return wants.answer?.(wantId("approval", row.since), {
-			value: choice.value,
-		});
-	};
-	return { wants, standing, pick };
-}
-
-/**
  * The close of a hypha held for the person's word since `since`, as
  * its session's wants say the row while it stands, raised `raised`
  * times.
