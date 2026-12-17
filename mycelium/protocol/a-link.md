@@ -6456,6 +6456,12 @@ Three seams shape a link:
   this machine stops its share of that quest neither as one that
   ended nor on its maker's word that it knows the quest, so what
   the carry hands over meanwhile crosses to it (A Shared Quest).
+  While the file stands and the quest hasn't ended here, its
+  maker's `known` never ends this machine's share of the quest,
+  however old the file, so what that machine hands over later
+  crosses too. The share standing so sends what is written here to
+  no machine: the record crosses from that machine to this one, and
+  nothing of it back.
   What that session writes of the quest here is taken by the
   machine that made this one once it gives this machine the quest,
   as it does on hearing of the carry from the machine the session
