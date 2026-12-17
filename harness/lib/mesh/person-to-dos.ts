@@ -26,9 +26,7 @@
 import { isRecord } from "../internal/record.ts";
 import { oneLine } from "./one-line.ts";
 import { type SaidToDo, toDosHeldSaid, toDosSaid } from "./presence-to-dos.ts";
-
-/** The command line that prints every session the node knows of. */
-export const TO_DOS_COMMAND = ["sessions", "-o", "json"] as const;
+import { sessionsOf } from "./sessions-listed.ts";
 
 /** The most to-dos listed of every session's, sixteen sessions' worth. */
 const MOST_TO_DOS = 256;
@@ -48,25 +46,6 @@ export interface PersonToDo {
 	readonly since?: string;
 	/** The to-do as its session's presence says it. */
 	readonly toDo: SaidToDo;
-}
-
-/**
- * The sessions a node's answer holds: none where it printed nothing,
- * as a listing with no line holds no cell, or nothing known where what
- * it printed is no list of sessions.
- */
-function sessionsOf(listing: string): readonly unknown[] | undefined {
-	if (listing.trim() === "") return [];
-	let answer: unknown;
-	try {
-		answer = JSON.parse(listing);
-	} catch {
-		// What is no JSON is no answer this reads, which its caller says.
-		return undefined;
-	}
-	const ok = isRecord(answer) ? answer.Ok : undefined;
-	const sessions = isRecord(ok) ? ok.Sessions : undefined;
-	return Array.isArray(sessions) ? sessions : undefined;
 }
 
 /** The to-dos one session's record says now, each under its key. */
