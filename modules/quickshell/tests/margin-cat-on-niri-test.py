@@ -129,6 +129,10 @@ FAN = 5
 # How long the puppy may take to bring a letter or lay it out again where she now sits: the
 # keys' rest, her way there, its own after her and its unpacking, on a loaded builder.
 LAYS = timedelta(seconds=90)
+# The nearest the screen's edge, in logical pixels, a top's end may be for the puppy to
+# have no way over that edge but a bound: past its jump between two tops and a letter's
+# width (MarginCatRounds.js's LEAPS, of 48).
+BOUNDS_FROM = 100
 
 
 @pytest.fixture(scope="module")
@@ -2436,7 +2440,7 @@ def bounds_to_a_lone_window(shell: Shell, window: Json, since: int) -> list[str]
     has the puppy drawn dropping or springing.
     """
     lone = seat(shell, window, since)["seat"]
-    assert lone["left"] > 100, f"a window alone on its workspace isn't set mid-glass: {lone}"
+    assert lone["left"] > BOUNDS_FROM, f"a window alone on its workspace isn't mid-glass: {lone}"
     came = shell.mark()
     with shell.told("held Pat"):
         shell.as_account("notify-send --expire-time=1000 'Pat' 'are you in?'")
