@@ -906,12 +906,16 @@ So main may stand over a figure by the rises of the heads in flight:
 each fitted the room at its own gate's main, and two joined on one main
 each have that main's whole room. A head joined on a main already over
 has no room, and merges only by raising nothing. Main's own check of
-held counts fails from the merge that crossed the figure, which the net
-tells as it tells any broken check, until a fold or the figure's keeper
-brings main back under. No second block stands over a figure: its keeper
+held counts fails from the merge that crossed the figure, until a fold
+or the figure's keeper brings main back under. No second block stands
+over a figure: its keeper
 sets it to main's count and 100 whenever main counts more than 100 under
 it, and a head joined before such a set is judged as before, against
 the room origin's main has.
+
+The net tells the merge that crossed and holds nothing for it (What
+Holds Nothing). A yes that took main over a figure is kept there, in
+the net's finding for that merge's pull, and nowhere by `ready`.
 
 Two heads asked of at the same main still pass each other, and the net after the
 merge is what sees those.
@@ -1280,6 +1284,44 @@ code broke it. So is one that passes at main's newest head, since a fix
 forward has landed: the net asks beside the search's first step, stops the
 search if it was, and asks again before it holds, running nothing at a head
 that builds the test unchanged.
+
+A main that counts over a held figure holds nothing either. `ready`
+merges a head whose own rise fitted the room at the main its gate was
+joined on, so main may cross a figure by rises that each fitted, and a
+hold on the merge that crossed would keep every machine at an older
+main for lines no one head was wrong to add. So where the check of held
+counts fails at a round's head as code-health ends for a count over its
+figure, naming one, the round doesn't fail for it: the head is the next
+round's base and no switch is held. The failure is read as `ready`
+reads it, from the newest run the log of the check's second run holds
+(`tools/merge-net/src/watch/over.rs`).
+
+The merge its search finds is told once: a finding of the kind
+`held-count-over` for its pull, naming each count over, its figure and
+the head it fails at, and a line of the net's log for the figure's
+keeper. A search runs nothing at the last merge to move its check, so
+there the head's run is read as that merge's where the check builds the
+same at both. While main stays over, a later round finds the check
+failing at its base too: it tells none of its own merges for it, holds
+nothing and lists the check as quarantined by nothing.
+
+A head that passed but for such a count is never said to have passed,
+or to be green, bare. The round's line and the green's each end in the
+words the merge was told in: the count, its figure, how far over it
+main stands, the merge it is from, or that the search hasn't named the
+merge yet, and that nothing is held. What each of the
+newest eight such heads' lines say is kept in
+`~/.local/state/net/over.json`, and the merge is carried to the next
+head only while main stayed over from one round's head to the next.
+
+Nothing else is loosened. The check failing any other way, a merge the
+check failed at another way, and a file that can't be kept each hold as
+any broken check. A hold that already stands on the check, as one an
+earlier build made or one a search that couldn't tell which merge left,
+stands until the check passes, and under it the check fails its rounds
+as before. A finding names the pull that crossed and no keeper: who
+keeps a figure is read from no file, so the keeper learns of it from
+the net's log.
 
 ## Flaky Tests and Quarantine
 
