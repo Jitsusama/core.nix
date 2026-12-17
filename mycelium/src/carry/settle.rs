@@ -26,7 +26,7 @@ use std::fs::{self, File, OpenOptions};
 use std::io::{self, Read, Write};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::AtomicBool;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError, mpsc};
 use std::thread;
 use std::time::{Duration, Instant};
@@ -35,6 +35,8 @@ use serde_json::{Value, json};
 
 use super::kept::{self, Kept, State};
 use super::{PI_CARRY, shown};
+
+mod seen;
 
 /// How long the node waits on one settling before it says in its log that
 /// it is waiting on it still.
@@ -607,28 +609,6 @@ impl Settler {
         match outcome {
             Outcome::Held(_) if back.contains(&carry.id) => came_back(carry.said("from")),
             outcome => outcome,
-        }
-    }
-
-    /// Keeps `id`'s carry for good, since its session came back here, or
-    /// says in the log that it can't, to be tried again at the next look.
-    /// A look is made on the node's loop, so it waits on the lines' lock
-    /// [`LOCK_WAITED`] and no more; and once one gave up on it, each
-    /// after asks for it once, until one keeps or fails another way, so
-    /// a lock stuck held costs the loop that wait once, not at each
-    /// carry seen back nor at each look.
-    fn close_held(&self, carry: &Kept) {
-        let stuck = self.lock_stuck.load(Ordering::Relaxed);
-        let waited = if stuck { Duration::ZERO } else { LOCK_WAITED };
-        let kept = self.keep_within(&carry.id, &came_back(carry.said("from")), waited);
-        self.lock_stuck
-            .store(kept.as_ref().is_err_and(gave_up), Ordering::Relaxed);
-        if let Err(error) = kept {
-            said!(
-                "{}'s carry, its session back here, can't be kept for good ({error}); it is \
-                 tried again at the next look",
-                carry.said("address").escape_debug()
-            );
         }
     }
 
