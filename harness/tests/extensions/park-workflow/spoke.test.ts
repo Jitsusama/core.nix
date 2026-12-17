@@ -15,6 +15,7 @@ import {
 	wroteLately,
 } from "../../../extensions/park-workflow/spoke.ts";
 import type { IdleWait } from "../../../lib/internal/session/idle-wait.ts";
+import { NAMED_PARK_AFTER_MS } from "../../../lib/internal/session/park.ts";
 
 const NOW = Date.parse("2026-12-05T05:00:00.000Z");
 const MINUTE = 60 * 1000;
@@ -219,6 +220,19 @@ describe("the idle wait of a session its person wrote to", () => {
 			at(NOW - MINUTE, usual("the switch keeps it awake")).kept(),
 			"kept by its switch too",
 		).toBe("the switch keeps it awake");
+	});
+
+	// The host's own tests prove parking so: they name a conversation
+	// in the switch and type to it as its person.
+	it("leaves one the switch names its two minutes, which whoever named it chose", () => {
+		const named = at(NOW - MINUTE, {
+			due: () => NAMED_PARK_AFTER_MS,
+			kept: () => undefined,
+		});
+
+		expect(named.due()).toBe(NAMED_PARK_AFTER_MS);
+		expect(named.due(true)).toBe(NAMED_PARK_AFTER_MS);
+		expect(named.kept()).toBeUndefined();
 	});
 
 	it("says nothing keeps it where parking is off", () => {

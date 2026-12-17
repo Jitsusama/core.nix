@@ -1153,9 +1153,9 @@ export function watch(
 		}
 	};
 	// A park that judged it ends what its person's line gave it, said in
-	// its log so no later start reads the line back: their own Park or
-	// an ask to ease. One its host's drain or roll made, waiting no
-	// idle time at all, judged nothing and leaves it standing.
+	// its log so no later start reads the line back: their own Park, an
+	// ask to ease or the switch naming it. One its host's drain or roll
+	// made, waiting no idle time at all, judged nothing and leaves it.
 	const judge = (asked: boolean, afterMs: number | undefined): void => {
 		const moved = !asked && afterMs === 0 && moving();
 		if (moved || !wroteLately(spokeAt, now())) return;

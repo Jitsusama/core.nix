@@ -15,26 +15,31 @@
  * So for a day after a line the person wrote, typed to it or sent
  * from the launcher, the idle clock parks the session not at all: a
  * plain pi, an attended host's conversation and a background one
- * alike, on a machine they work at and on a worker machine, whatever
- * wait the switch gives it, the two minutes of one it names too.
- * Outside the day its usual waits are as they are. This bounds the
- * idle clock alone: the switch's `off`, a park they ask by hand, a
- * rollover and a start again are as they were.
+ * alike, on a machine they work at and on a worker machine. Outside
+ * the day its usual waits are as they are. This bounds the clock the
+ * switch's `on` sets over every session, and nothing else: the
+ * switch's `off`, a park they ask by hand, a rollover and a start
+ * again are as they were, and so are the two minutes of a session
+ * the switch names, which whoever wrote its id there chose for that
+ * one session. The host's own tests prove parking so, naming a
+ * conversation they then type to as its person.
  *
  * The time is kept in the session's log, so a reload or a wake starts
  * its watch knowing it, and a log from before every session kept it
  * is read by their own last line in it. A park that judged the line
  * ends it, and the log says that too, so a message that wakes the
  * session afterwards doesn't find their earlier line still holding it
- * awake. Two judges are left: their own Park, and an ask to ease,
- * which is the machine short of memory. The idle rule is one no
- * longer, since inside the day it parks nothing. A park its host's
+ * awake. Three judges are left: their own Park, an ask to ease,
+ * which is the machine short of memory, and the switch naming the
+ * session. The idle rule is one no longer, since inside the day it
+ * parks nothing it wasn't named to. A park its host's
  * drain or roll made judged nothing and leaves the line standing, as
  * does a process that ended with no park at all.
  */
 
 import { isRecord } from "../../lib/internal/record.ts";
 import type { IdleWait } from "../../lib/internal/session/idle-wait.ts";
+import { NAMED_PARK_AFTER_MS } from "../../lib/internal/session/park.ts";
 import {
 	personLastSpoke,
 	startDoubted,
@@ -147,19 +152,25 @@ export function wroteLately(spokeAt: number | undefined, now: number): boolean {
  * `now` reads the time: within the day their line counts for the idle
  * clock parks it not at all, and says so, after whatever else keeps it
  * from the clock. Their own Park is answered as `wait` answers it, and
- * where parking is off nothing keeps it. `line` is asked each time, so
- * a line written since, or one a park judged, is read at the next look.
+ * where parking is off nothing keeps it. Nor does their line keep one
+ * the switch names, which alone waits {@link NAMED_PARK_AFTER_MS}
+ * (park.ts). `line` is asked each time, so a line written since, or
+ * one a park judged, is read at the next look.
  */
 export function keptByLine(
 	wait: IdleWait,
 	line: () => number | undefined,
 	now: () => number,
 ): IdleWait {
-	const kept = () =>
-		wait.kept() ??
-		(wait.due(true) !== undefined && wroteLately(line(), now())
-			? KEPT_BY_LINE
-			: undefined);
+	const held = () => {
+		const usual = wait.due(true);
+		return (
+			usual !== undefined &&
+			usual !== NAMED_PARK_AFTER_MS &&
+			wroteLately(line(), now())
+		);
+	};
+	const kept = () => wait.kept() ?? (held() ? KEPT_BY_LINE : undefined);
 	return {
 		due: (asked = false) =>
 			asked || kept() === undefined ? wait.due(asked) : undefined,

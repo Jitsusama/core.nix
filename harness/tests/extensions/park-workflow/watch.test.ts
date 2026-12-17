@@ -2112,7 +2112,7 @@ describe("why a session stays awake", () => {
 			).toBe(DAY - 2 * MINUTE + OLD_PARK_AFTER_MS);
 		});
 
-		it("gives way to an ask to ease, and not to the switch naming it", () => {
+		it("gives way to an ask to ease and to the switch naming it", () => {
 			askToEase();
 			expect(parksAt(wrote).at, "asked to ease, memory outranks the line").toBe(
 				EASED_PARK_AFTER_MS,
@@ -2120,8 +2120,12 @@ describe("why a session stays awake", () => {
 			rmSync(easePath(SESSION, folder), { force: true });
 			expect(
 				parksAt(wrote, { line: SESSION }),
-				"named to prove parking, the clock leaves it its day all the same",
-			).toEqual({ at: DAY, afterMs: NAMED_PARK_AFTER_MS });
+				"named to prove parking, it keeps its two minutes",
+			).toEqual({ at: NAMED_PARK_AFTER_MS, afterMs: NAMED_PARK_AFTER_MS });
+			expect(
+				parksAt(wrote, { line: `on\n${SESSION}` }).at,
+				"named under a switch that is on",
+			).toBe(NAMED_PARK_AFTER_MS);
 		});
 
 		it("says in its awake note that their line keeps it, from its first look and through a run", () => {
@@ -2270,7 +2274,14 @@ describe("why a session stays awake", () => {
 			}
 		};
 
-		it("is ended in its log by a park that judged it: its person's own, under a drain too, or an ask to ease", () => {
+		it("is ended in its log by a park that judged it: its person's own, under a drain too, an ask to ease or the switch naming it", () => {
+			expect(
+				judgedBy(() => writeFileSync(parkSwitch(folder), `${SESSION}\n`)),
+				"the switch naming it",
+			).toEqual({
+				parkedAt: NAMED_PARK_AFTER_MS,
+				judged: [NAMED_PARK_AFTER_MS],
+			});
 			expect(
 				judgedBy((_host, watched) => {
 					expect(watched.parkNow(), "their own Park").toBeUndefined();
