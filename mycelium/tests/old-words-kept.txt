@@ -47,6 +47,7 @@ src/carry/easing.rs refusesRooms a key a harness says, read while any says it
 src/carry/easing.rs room how much more a machine or a day's lines can take
 src/carry/easing/refused.rs refusesRooms a key a harness says, read while any says it
 src/carry/easing/tests/crowded.rs room how much more a machine can take
+src/carry/easing/tests/crowded/saturated.rs room how much more a machine can take
 src/carry/easing/tests/refused.rs refusesRooms a key a harness says, read while any says it
 src/carry/kept.rs room when there is space for a carry's start
 src/carry/kept/untold.rs room when there is space for a carry's start
