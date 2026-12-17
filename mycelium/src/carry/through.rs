@@ -29,10 +29,12 @@ use crate::share::exchange::Places;
 use crate::share::tree::content;
 use crate::wire::{Reply, Request, Response, Start, Started, Taking, Tell};
 
+mod looks;
 mod may_be_given;
 mod pi_carry_said;
 
-/// How long between looks at what a carry waits for.
+/// How long between looks at what a carry waits for, once a wait
+/// has run a while ([`looks::Looks`]).
 const LOOK_EVERY: Duration = Duration::from_secs(2);
 
 /// How long the node may take to list its ties.
@@ -106,6 +108,8 @@ pub struct Through {
     /// them.
     handover: PathBuf,
     until: Instant,
+    /// How long the next look of the wait in hand is slept for.
+    looks: looks::Looks,
     /// When no wait begun afresh ends later than: [`ANSWERED_AT_MOST`]
     /// from the first, and none until then.
     afresh_by: Option<Instant>,
@@ -209,6 +213,7 @@ impl Through {
             quest: quest.to_owned(),
             handover,
             until: Instant::now() + patience,
+            looks: looks::Looks::default(),
             afresh_by: None,
             held: None,
             first: None,
@@ -1218,6 +1223,7 @@ impl Hands for Through {
     fn share(&mut self, quest: &str, to: &str) -> Result<(), String> {
         debug_assert_eq!(quest, self.quest, "a carry shares its own quest");
         self.gave = Gave::Nothing;
+        self.looks.anew();
         let scratch = ["handover".to_owned()];
         // Asked again, since the node may have opened again since the
         // carry found `to` in reach, and knows no worker till it is back.
@@ -1337,6 +1343,7 @@ impl Hands for Through {
     }
 
     fn start(&mut self, start: Start) -> Result<Started, String> {
+        self.looks.anew();
         match self.ask(&Request::Start(start))? {
             Response::Started(started) => Ok(*started),
             other => Err(format!("the node answered {other:?} for a start")),
@@ -1362,12 +1369,17 @@ impl Hands for Through {
         if Instant::now() >= self.until || self.stopped() {
             return false;
         }
-        thread::sleep(LOOK_EVERY);
+        self.looks.sleep();
         true
     }
 
     fn wait_afresh(&mut self) {
         let now = Instant::now();
+        // The first is the answer's wait beginning; each after it is
+        // that same wait going on, whose looks stay as far apart.
+        if self.afresh_by.is_none() {
+            self.looks.anew();
+        }
         let most = *self.afresh_by.get_or_insert(now + ANSWERED_AT_MOST);
         self.until = (now + ANSWERED_WITHIN).min(most);
     }
@@ -1401,10 +1413,9 @@ impl Hands for Through {
         if ended || self.stopped() {
             return false;
         }
-        thread::sleep(LOOK_EVERY);
         // What the other machine took to hold them is none of the
         // time the sessions here have to carry and to end.
-        self.until += LOOK_EVERY;
+        self.until += self.looks.sleep();
         true
     }
 
@@ -3347,6 +3358,7 @@ fn untaken(answer: Reply) -> Result<(), Untaken> {
 
 #[cfg(test)]
 mod tests {
+    mod looks;
     mod unanswered;
     use std::collections::BTreeSet;
     use std::fs;
@@ -8576,75 +8588,6 @@ mod tests {
     /// it begun afresh ending later than `most`.
     fn held_set(hands: &mut super::Through, until: std::time::Instant, most: std::time::Instant) {
         hands.held = Some((until, most));
-    }
-
-    // The second council on the wait for done files (000002 of 8
-    // December 2026): nothing ran the hands' own wait, where its
-    // bounds and what it gives back to the carry's live. It found
-    // too that four hours of it could put a carry back's starts past
-    // the hour the machine that asked lets them in, by the link's
-    // `CARRIES_BACK_WITHIN`, read there and tied to it by this test
-    // alone; and that five minutes of it failed a carry whose done
-    // file an arrival would have waited ten for.
-    #[test]
-    fn the_wait_for_done_files_is_bounded_and_gives_back_what_it_slept() {
-        use std::time::Instant;
-        let (within, most) = held_spans();
-        assert_eq!(
-            within,
-            Duration::from_secs(10 * 60),
-            "as long as an arrival waits for its done file"
-        );
-        assert!(
-            most > within && super::PATIENCE + most < Duration::from_secs(60 * 60),
-            "with the sessions' time to carry, inside the hour a carry back's starts \
-             are let in: {most:?}"
-        );
-        let (_dir, _at, mut hands) = hands_at("QEST-20261208-HELD02");
-        assert_eq!(held_of(&hands), None, "no wait until it first waits");
-        let before = Instant::now();
-        hold_afresh(&mut hands);
-        let after = Instant::now();
-        let (until, by) = held_of(&hands).expect("begun");
-        assert!(
-            until >= before + within && until <= after + within,
-            "it lasts its span from when it began"
-        );
-        assert!(
-            by >= before + most && by <= after + most,
-            "and none begun afresh ends later than its most from the first"
-        );
-        let near = Instant::now() + Duration::from_secs(1);
-        held_set(&mut hands, near, near);
-        hold_afresh(&mut hands);
-        assert_eq!(
-            held_of(&hands),
-            Some((near, near)),
-            "one begun afresh near its most ends at it, and the most stays"
-        );
-        let carrys = hands.until;
-        let slept = Instant::now();
-        assert!(hold_wait(&mut hands), "a look within the wait");
-        assert!(slept.elapsed() >= super::LOOK_EVERY, "which waits a look");
-        assert_eq!(
-            hands.until,
-            carrys + super::LOOK_EVERY,
-            "and gives the carry's own wait back what it slept"
-        );
-        let past = Instant::now();
-        held_set(&mut hands, past, past);
-        let asked = Instant::now();
-        assert!(!hold_wait(&mut hands), "none once it has ended");
-        assert!(asked.elapsed() < super::LOOK_EVERY, "nor is a look slept");
-
-        let (_dir, _at, hands) = hands_at("QEST-20261208-HELD03");
-        let stopped = Arc::new(std::sync::atomic::AtomicBool::new(true));
-        let mut hands = hands.stopping(stopped);
-        let asked = Instant::now();
-        assert!(
-            !hold_wait(&mut hands) && asked.elapsed() < super::LOOK_EVERY,
-            "and none, slept for no look, once whoever carries has stopped"
-        );
     }
 
     /// What `hands` took back of the gift its share made `to`
