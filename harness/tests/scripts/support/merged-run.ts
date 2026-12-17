@@ -7,6 +7,10 @@
 
 import { join } from "node:path";
 import { git } from "../../support/git-fixture.ts";
+// Imported only to be named: the gate and the rules a ruled machine's
+// main holds a stand-in for, each by its name.
+import "../../../scripts/lent-check.sh";
+import "../../../scripts/merged-rules.sh";
 import {
 	CHECK,
 	type Kept,
@@ -31,9 +35,7 @@ export const rulesOf = (whose: string): string =>
 export const LONG = `${Array.from({ length: 12 }, (_, at) => `line ${at}`).join("\n")}\n`;
 
 /** What one side brings: files by their paths, or what it does there. */
-type Brought =
-	| Record<string, string>
-	| ((checkout: string) => Promise<void>);
+type Brought = Record<string, string> | ((checkout: string) => Promise<void>);
 
 /** Does in `on`'s checkout what `brought` is, and names what to write. */
 async function bring(
@@ -96,6 +98,13 @@ export const rules = (on: Kept, main: string, folder = ""): Promise<string> =>
 /** The line a run leaves for the repository's gate, or nothing. */
 export const line = (on: Kept, head: string): string =>
 	read(join(on.run, "out", `merged-${head.slice(0, 8)}.log`));
+
+/**
+ * How a run opens the sentence it stops on where main and the head
+ * both moved one path, `such`, that nothing of main's speaks for.
+ */
+export const stoppedAt = (main: string, left: string, such: string): string =>
+	`stopped: origin's main ${main} and the head both moved 1 path(s) of the package since the head left main at ${left}, such as ${such}, and the rules alone don't speak for a file two changes made: `;
 
 /** Every one of `paths` holding LONG with its line `over` written by `whose`. */
 export const wrote = (paths: string[], over: string, whose: string) =>

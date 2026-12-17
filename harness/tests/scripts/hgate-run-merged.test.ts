@@ -44,6 +44,7 @@ import {
 	ruled,
 	rules,
 	rulesOf,
+	stoppedAt,
 	weighed,
 	wrote,
 } from "./support/merged-run.ts";
@@ -250,8 +251,6 @@ describe(
 				[LIST]: `# what the rules alone speak for\n\n${lines.join("\n")}\n`,
 				...Object.fromEntries(paths.map((path) => [path, LONG])),
 			});
-		const stoppedAt = (main: string, left: string, such: string): string =>
-			`stopped: origin's main ${main} and the head both moved 1 path(s) of the package since the head left main at ${left}, such as ${such}, and the rules alone don't speak for a file two changes made: `;
 
 		it.each([
 			["a README.md in any folder", "docs/README.md", "**/README.md"],

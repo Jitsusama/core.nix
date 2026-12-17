@@ -38,6 +38,7 @@ import {
 	ruled,
 	rules,
 	rulesOf,
+	stoppedAt,
 	weighed,
 	wrote,
 } from "./support/merged-run.ts";
@@ -54,11 +55,7 @@ const KEPT = readFileSync(
 
 /** Has `on`'s pnpm run the stand-in for the tests. */
 function standsIn<At extends Kept>(on: At): At {
-	program(
-		on.bin,
-		"pnpm",
-		`#!/usr/bin/env bash\nexec bash ${STAND_IN} "$@"\n`,
-	);
+	program(on.bin, "pnpm", `#!/usr/bin/env bash\nexec bash ${STAND_IN} "$@"\n`);
 	return on;
 }
 
@@ -95,10 +92,6 @@ const words = (on: Kept, paths: string[], folder = ""): string =>
 		`--outputFile.json=${join(on.run, "out", "related.json")}`,
 		...paths.map((path) => join(on.run, "work", folder, path)),
 	].join(" ");
-
-/** The sentence a run stops on at a path both moved that nothing speaks for. */
-const stoppedAt = (main: string, left: string, such: string): string =>
-	`stopped: origin's main ${main} and the head both moved 1 path(s) of the package since the head left main at ${left}, such as ${such}, and the rules alone don't speak for a file two changes made: `;
 
 /** The line that opens the paths the tests speak for, `count` of them. */
 const theirs = (main: string, count: number): string =>
