@@ -487,10 +487,11 @@ impl<S: Store> Shared<S> {
         let _ = write(&mut *log);
     }
 
-    /// `command` as this node's own starter is told it. Where a
-    /// session this node proved asks it as a sprout at its own
-    /// socket ([`asking_hold::Asking`]) says in its presence here
-    /// that a starter chose its realm
+    /// `command` as this node's own starter is told it. Where the
+    /// session that asks it as a sprout, one this node proved at its
+    /// own socket ([`asking_hold::Asking`]) or one a worker socket
+    /// read below a hold of this node's ([`Vouched::sprouted_from`]),
+    /// says in its presence here that a starter chose its realm
     /// ([`document::chosen::by_a_starter`]), the sprout's own command
     /// says a sprout chose its session's ([`sprout::says_chosen`]):
     /// the sprout begins in its asker's realm, and its session says
@@ -498,11 +499,14 @@ impl<S: Store> Shared<S> {
     /// no asker this node proved, and what an asker's presence says
     /// is its own machine's to read.
     pub(super) fn tells_its_realm(&self, mut command: Vec<String>) -> Vec<String> {
-        let asker = (self.sprout_asking.as_deref()).and_then(|read| read.session.as_ref());
+        let proved = (self.sprout_asking.as_deref()).and_then(|read| read.session.as_ref());
+        let below = (self.vouched.as_deref()).filter(|vouched| vouched.sprouted_from.is_some());
+        let asker = proved
+            .map(|(session, _)| session.as_str())
+            .or_else(|| below.and_then(|vouched| vouched.charged.as_deref()));
         // A presence the reading left out says nothing chosen.
-        let chosen = asker.is_some_and(|(session, _)| {
-            document::chosen::by_a_starter(&self.store.reading(), session)
-        });
+        let chosen = asker
+            .is_some_and(|session| document::chosen::by_a_starter(&self.store.reading(), session));
         if chosen {
             sprout::says_chosen(&mut command);
         }

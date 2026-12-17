@@ -14,7 +14,11 @@
  * arrival here came whole but for an archive that wasn't there, and
  * that archive now stands beside its done file, it asks `pi-carry
  * lays` for the session and holds the run two seconds for it at the
- * most. The laying is a program of its own because it reads and
+ * most. A run that goes on while the laying still writes is told,
+ * once, that its scratch isn't whole yet and where it reads that the
+ * laying has ended (scratch-late-parts.ts): gigabytes are laid over
+ * many seconds, and a run that listed them meanwhile found a part.
+ * The laying is a program of its own because it reads and
  * writes on its caller's thread, up to the bounds a scratch crosses
  * within, and a pi's thread is every conversation's under a host.
  *
@@ -121,6 +125,7 @@ import {
 import {
 	lacksParts,
 	lateNamed,
+	layingSaid,
 	partsBytes,
 	partsLaidLate,
 	partsLaidWithin,
@@ -133,6 +138,9 @@ import { scratchLacks, scratchLacksSaid } from "./scratch-told.ts";
 
 /** What a note of a scratch's archive read late is typed as in a session's log. */
 export const LAID_LATE_TOLD = "carry-scratch-laid-late";
+
+/** What a note of a scratch still being laid as a run goes on is typed as there. */
+export const LAYING_TOLD = "carry-scratch-laying";
 
 /**
  * How long a run's beginning is held for `pi-carry lays`: a scratch
@@ -353,8 +361,10 @@ function saidHome(
  * it gives one. Parts it names are laid once every one has landed,
  * and the record then says how many, as `scratchParts`. Laid or
  * not, the arrival's record is written anew with what the laying
- * said, under `scratchLate` where it was laid
- * to its end and `scratchTried` where not, and, on a `room`, the
+ * said, under `scratchLate` where it was laid to its end and
+ * `scratchTried` where not, each the second the laying ended by
+ * `at.ended`, since gigabytes are laid over many seconds and the
+ * session is told that time; and, on a `room`, the
  * same is said home; what of that couldn't be done is answered and
  * fails nothing, and nothing is said home that the record here
  * doesn't bear out.
@@ -362,7 +372,11 @@ function saidHome(
 export function layLanded(
 	awaited: Awaited,
 	session: string,
-	at: { readonly now: number; readonly room: boolean },
+	at: {
+		readonly now: number;
+		readonly room: boolean;
+		readonly ended?: () => number;
+	},
 ): LaidLate | undefined {
 	if (!landed(awaited)) return undefined;
 	const { parts } = awaited;
@@ -376,7 +390,7 @@ export function layLanded(
 			: partsLaidLate(parts, { ...landingOf(awaited), now: at.now }),
 		awaited.handover,
 	);
-	const when = new Date(at.now).toISOString();
+	const when = new Date(at.ended?.() ?? at.now).toISOString();
 	// As it was read, but for the scratch: what else it says, and what
 	// a later harness wrote there, is the arrival's still.
 	const anew = {
@@ -421,6 +435,8 @@ export function laysLate(at: {
 	readonly session: string;
 	readonly now: number;
 	readonly room: boolean;
+	/** The clock a laying's end is read from; `now` where none is given. */
+	readonly ended?: () => number;
 }): Lays | undefined {
 	const { workspaces, session, now, room } = at;
 	const newest = newestArrival(session, workspaces, now);
@@ -432,7 +448,7 @@ export function laysLate(at: {
 		return { did: "home", unsaid: saidHome(scratch, session, anew) };
 	}
 	const awaited = awaitedBy(newest, workspaces, session, true);
-	const late = awaited && layLanded(awaited, session, { now, room });
+	const late = awaited && layLanded(awaited, session, at);
 	return late && { did: "read", late };
 }
 
@@ -468,7 +484,7 @@ export function laysAsked(
 		process.stdout.write(`${JSON.stringify({ kind: "failed", why: HOW })}\n`);
 		process.exit(ASKED_WRONGLY);
 	}
-	const did = laysLate({ ...at, session, now: Date.now() });
+	const did = laysLate({ ...at, session, now: Date.now(), ended: Date.now });
 	const took = takesLaid({ ...at, session, now: Date.now() });
 	const lines = [
 		did === undefined
@@ -604,6 +620,8 @@ interface Watched {
 	stands: boolean;
 	/** The asking under way. */
 	laying: Promise<void> | undefined;
+	/** What that asking lays, by its parts if any, until a run is told so. */
+	untold: { readonly parts?: number } | undefined;
 	/** Whether a run is held for that asking: for one that lays or says home. */
 	held: boolean;
 	/** Whether the record may name a late reading not yet looked at. */
@@ -633,6 +651,7 @@ function watchedOf(
 		owed: newest.record.scratchOwed === true,
 		stands: standsLaid(newest, workspaces, session, false) !== undefined,
 		laying: undefined,
+		untold: undefined,
 		held: false,
 		fresh:
 			lateOf(newest.record) !== undefined ||
@@ -663,9 +682,10 @@ async function within(asked: Promise<void>, forMs: number): Promise<void> {
  * the pi runs and again as an asking ends; the archive is looked for
  * at each run until it is asked for, which is once; and the run is
  * held {@link HELD_FOR_MS} at the most, `heldMs` where said, for an
- * asking under way that lays an archive or says a word home. `told`
- * says whether the session's log already holds the telling of a
- * time. An archive the scratch was laid whole from is asked for the
+ * asking under way that lays an archive or says a word home; the
+ * first run to go on past that while one is laid is told so, with
+ * no time. `told` says whether the session's log already holds the
+ * telling of a time. An archive the scratch was laid whole from is asked for the
  * same way, to be taken away, which holds no run: it tells one
  * nothing where it goes well, and a run that begins meanwhile is
  * told what the record already says. One the record says was kept
@@ -685,7 +705,7 @@ export function lateArchives(at: {
 }): (
 	session: string,
 	told: (at: string) => boolean,
-) => Promise<Said | undefined> {
+) => Promise<{ readonly said: string; readonly at?: string } | undefined> {
 	const lays = at.lays ?? laysByName;
 	let looked: string | undefined;
 	let watched: Watched | undefined;
@@ -704,8 +724,11 @@ export function lateArchives(at: {
 				watch.awaited = undefined;
 				watch.owed = false;
 				watch.stands = false;
+				// A word home or a taking away lays nothing to tell a run of.
+				if (lands) watch.untold = parts ? { parts: parts.length } : {};
 				const ended = () => {
 					watch.laying = undefined;
+					watch.untold = undefined;
 					watch.fresh = true;
 				};
 				const asked =
@@ -716,7 +739,11 @@ export function lateArchives(at: {
 			}
 			if (watch.laying !== undefined && watch.held) {
 				await within(watch.laying, at.heldMs ?? HELD_FOR_MS);
-				if (watch.laying !== undefined) return undefined;
+				if (watch.laying !== undefined) {
+					const { untold } = watch;
+					watch.untold = undefined;
+					return untold && { said: layingSaid(session, untold.parts) };
+				}
 			}
 			if (watch.fresh) {
 				watch.fresh = false;

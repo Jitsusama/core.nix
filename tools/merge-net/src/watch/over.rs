@@ -1,13 +1,13 @@
 //! A main that counts over a held figure is told, and holds nothing.
 //!
-//! `merge-net ready` merges a head whose own rise in a held count
-//! fitted the room at the main its gate was joined on
-//! (`ready/merged/held/fits.rs`), so main may come to count over a
-//! figure by the rises of heads that each fitted. Main's own check of
-//! held counts fails from the merge that crossed the figure, and the
-//! net held switches on that merge as on any that broke a check: every
-//! machine would stand at an older main for lines no one head was
-//! wrong to add.
+//! `merge-net ready` refuses a head whose rise in a held count fits
+//! no room at the main it weighs the head on (`ready/merged/held.rs`),
+//! and main may come to count over a figure all the same: by two
+//! heads weighed on one main, each fitting its room, or by a merge
+//! `ready` never weighed. Main's own check of held counts fails from
+//! the merge that crossed the figure, and the net held switches on
+//! that merge as on any that broke a check: every machine would
+//! stand at an older main for lines no one head was wrong to add.
 //!
 //! So a failure of that check for a count over its figure and nothing
 //! else, read as `ready` reads it, fails no round and holds no switch.

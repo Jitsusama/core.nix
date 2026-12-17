@@ -251,6 +251,7 @@ builds, each document still loading a script file of its own.
 | [`disk.nix`][disk-nix]              | the disk's page: its mount, its row and its feed        |
 | [`disk-fields.nix`][disk-fields]    | what that feed passes of a record, and what it holds    |
 | [`house.nix`][house-nix]            | the house's page: its mount and its row                 |
+| [`node-kinds.nix`][node-kinds]      | what the node's feed passes the map of each kind        |
 | [`look-words.nix`][look-words]      | what a switch refuses in the launcher's words for a look |
 | [`package.nix`][package]            | the server's build, its tests run as it builds          |
 | [`rows-homes.nix`][rows-homes]      | what a switch refuses in the declared rows' homes       |
@@ -305,6 +306,7 @@ head that replaces it where the page is named redrawn.
 [main]: ./src/main.rs
 [module]: ./home.nix
 [network]: ../net/site
+[node-kinds]: ./node-kinds.nix
 [package]: ./package.nix
 [rows-homes]: ./rows-homes.nix
 [site]: ./site.nix
