@@ -764,14 +764,24 @@ unread, counts all the same. Such a head wants a commit status named
 which a reader writes with `merge-net his-side-read SHA ID`, the commit by
 its forty hex digits and the id of the message that says it was read. The
 yes stands on the head, or on a commit under it that main doesn't hold
-where none of the listed files the head moves differs between the two, so
-taking main in loses a read only where main moved one of those files. The
+where none of the listed files the head moves differs between the two. A
+read covers what its reader saw: where main has moved one of those files
+since the commit read left it, the read stands no more, whether the head
+is behind that main or took it in and kept its own side, and the head that
+holds main's move is read. The
 newest commit that bears a status speaks, so a reader's no on a later
 commit isn't passed over. The refusal names the files and the command, and
 `ready` says `his-side: asked` with the count of files, and the commit a
 yes stands on where one does. Nothing is asked of a head that moves no
-listed file, which the list itself isn't, nor of one whose every commit over
-main undoes a merge main holds by exactly what that merge changed.
+listed file, nor of one whose every commit over
+main undoes a merge main holds by exactly what that merge changed. A head
+that adds lines to the list is asked nothing; one that strikes or changes
+a line is asked a read as for a listed file, since the file the line named
+is asked of no more once it lands. The list is held to the tree where a
+head moves it or a file on it: a line the head adds, or whose file it takes
+away, must name a path the head holds, or end with a `~` of its own that
+marks it as still to come, and the head is refused with the lines that
+wouldn't.
 Statuses that can't be read are no yes. What this gives up: a head made
 again on a newer main is a new commit and is read again, and a checkout
 whose origin isn't the watched repository reads no status, so such a head
