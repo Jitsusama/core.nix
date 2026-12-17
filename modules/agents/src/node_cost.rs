@@ -20,13 +20,14 @@
 //! least by the node's own word, so it wears the plus wherever said.
 //!
 //! A node over its bar wears the warning on its own row while half the
-//! nodes read or fewer are over, or one alone is. Where more than half
-//! are, a warning on every row tells him nothing: each row keeps its
-//! words and wears no hue, and Footprint's one row for the node itself
-//! says how many of those read are over and wears the warning once
-//! (his lead cell's rule, 17 December, when 35 of 36 read over). A
-//! node read that says no bar yet, or no rate, isn't over, and is one
-//! of those read all the same.
+//! nodes that say a bar or fewer are over, or one alone is. Where more
+//! than half are, a warning on every row tells him nothing: each row
+//! keeps its words and wears no hue, and Footprint's one row for the
+//! node itself says how many of those that say a bar are over and
+//! wears the warning once (his lead cell's rule, 17 December, when 35
+//! of 36 read over). A node that says no bar yet can't be over its
+//! bar, so it is in neither number; one that says its bar and no rate
+//! yet isn't over and is one of those counted.
 
 use std::cmp::Ordering;
 
@@ -90,6 +91,13 @@ impl<'a> Cost<'a> {
         held.max_by(|one, other| one.2.total_cmp(&other.2))
     }
 
+    /// Whether its record says a bar it is held to, of any figure.
+    fn barred(&self) -> bool {
+        let bar = &self.node["bar"];
+        let held = |key: &str| amount(bar, key).is_some_and(|bar| bar > 0.0);
+        BARRED.iter().any(|(key, _)| held(key))
+    }
+
     /// The figure furthest over its bar, where one is over: the bar is
     /// the most a node may take, so one at its bar isn't over.
     fn over(&self) -> Option<(&'static str, &'static str)> {
@@ -114,7 +122,7 @@ impl<'a> Cost<'a> {
     }
 
     /// Its row's side: what is over its bar first, in warning unless
-    /// `most` of the nodes read are over theirs, then its four figures,
+    /// `most` of the nodes that say a bar are over theirs, then its four figures,
     /// the unread mark for one its record leaves out.
     fn side(&self, spoken: &Spoken, most: bool) -> Vec<Value> {
         let over = self.over().map(|(key, _)| key);
@@ -182,14 +190,32 @@ impl<'a> Cost<'a> {
     }
 }
 
-/// How many of `costs` are over their bar, and whether a warning on
-/// each would tell him nothing: more than one is over, and those are
-/// more than half of them. Where that is so, no row wears the warning
-/// but Footprint's one; a node over alone keeps it on its own row,
-/// where it is one warning already.
-fn over_of(costs: &[Cost]) -> (usize, bool) {
-    let over = costs.iter().filter(|cost| cost.over().is_some()).count();
-    (over, over > 1 && over * 2 > costs.len())
+/// How the nodes read stand to their bars.
+#[derive(Clone, Copy)]
+struct Over {
+    /// How many are over their bar.
+    over: usize,
+    /// How many say a bar, those over among them: one that says none
+    /// yet can't be over its bar, so it is counted in neither.
+    barred: usize,
+}
+
+impl Over {
+    fn of(costs: &[Cost]) -> Self {
+        Self {
+            over: costs.iter().filter(|cost| cost.over().is_some()).count(),
+            barred: costs.iter().filter(|cost| cost.barred()).count(),
+        }
+    }
+
+    /// Whether a warning on each row would tell him nothing: more than
+    /// one is over, and those are more than half of the nodes that say
+    /// a bar. Where that is so, no row wears the warning but
+    /// Footprint's one; a node over alone keeps it on its own row,
+    /// where it is one warning already.
+    fn most(self) -> bool {
+        self.over > 1 && self.over * 2 > self.barred
+    }
 }
 
 /// The nodes of the machines the node reaches whose record says `node`.
@@ -316,7 +342,7 @@ fn summed(spoken: &Spoken, costs: &[Cost], reached: usize) -> Vec<Value> {
 
 /// Footprint's part for the node itself, `part` being the row Footprint
 /// names it by: what the nodes of the `reached` machines take together,
-/// led in warning by how many are over their bar, of how many read
+/// led in warning by how many are over their bar, of how many say one
 /// where those are more than half, with the three furthest over named
 /// under it. It steps to the list of them
 /// all; where no machine's record says `node` it says the unread mark
@@ -330,10 +356,11 @@ pub fn part(spoken: &Spoken, reached: &[&Value], part: Row) -> Vec<Row> {
     if costs.is_empty() {
         return vec![part.side(vec![said(spoken.unread())]).acts(Vec::new())];
     }
-    let (over, most) = over_of(&costs);
+    let stand = Over::of(&costs);
+    let most = stand.most();
     let mut side: Vec<Value> = Vec::new();
-    if over > 0 {
-        let (count, all) = (spoken.whole(over), spoken.whole(costs.len()));
+    if stand.over > 0 {
+        let (count, all) = (spoken.whole(stand.over), spoken.whole(stand.barred));
         let over = if most {
             let parts = [("count", count.as_str()), ("all", all.as_str())];
             spoken.say("agents:footprint/nodesOverOf", &parts)
@@ -365,7 +392,7 @@ pub fn place(survey: &Survey) -> Made {
     let spoken = survey.spoken;
     let place = ready::named(&PLACE);
     let costs = read(survey);
-    let (_, most) = over_of(&costs);
+    let most = Over::of(&costs).most();
     let rows = in_order(costs)
         .into_iter()
         .map(|cost| {
@@ -389,7 +416,7 @@ pub fn place(survey: &Survey) -> Made {
 /// record says no `node` or the node doesn't reach the machine: what a
 /// machine out of reach last said isn't what its node takes now. It
 /// wears the warning as its row in the list does: not where more than
-/// half the nodes `survey` read are over their bar.
+/// half the nodes `survey` read that say a bar are over theirs.
 #[must_use]
 pub fn on_page(survey: &Survey, machine: &Value, row: Row) -> Row {
     let spoken = survey.spoken;
@@ -397,7 +424,7 @@ pub fn on_page(survey: &Survey, machine: &Value, row: Row) -> Row {
     let Some(cost) = reached else {
         return row;
     };
-    let (_, most) = over_of(&read(survey));
+    let most = Over::of(&read(survey)).most();
     let title = spoken.name("agents:footprint:node");
     row.side(cost.side(spoken, most))
         .acts(vec![page::peek()])

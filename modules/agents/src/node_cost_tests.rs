@@ -281,8 +281,8 @@ fn past_half_the_nodes_read_over_only_footprints_part_wears_the_warning() {
             worn.clone(),
             worn
         ],
-        "with half of those read over, each over wears the warning on its own row and on \
-         its machine's page"
+        "with half of those that say a bar over, each over wears the warning on its own \
+         row and on its machine's page"
     );
     let mut most = half;
     most[2].1 = over;
@@ -293,20 +293,20 @@ fn past_half_the_nodes_read_over_only_footprints_part_wears_the_warning() {
             json!({"said": words, "keep": 5}),
             json!({"said": words, "keep": 5}),
         ],
-        "with more than half over, the part says how many of those read and warns once; \
-         each row keeps its words and wears no hue"
+        "with more than half over, the part says how many of those that say a bar and \
+         warns once; each row keeps its words and wears no hue"
     );
 }
 
 #[test]
-fn one_node_over_alone_keeps_its_warning_and_a_node_unrated_is_one_of_those_read() {
+fn one_node_over_alone_keeps_its_warning_and_only_a_node_that_says_a_bar_is_counted() {
     let (over, under) = (node(0.12, 40_000, 0), node(0.004, 40_000, 0));
     let words = "12.0% of a core, over its bar of 5.00%";
     let worn = json!({"said": words, "hue": "warning", "keep": 5});
     let alone = json!({"said": "1 over the bar", "hue": "warning", "keep": 5});
     assert_eq!(
         warned(&[("harbour", over.clone())]),
-        [alone, worn.clone(), worn.clone()],
+        [alone.clone(), worn.clone(), worn.clone()],
         "the one node read is over: it is said once on its row already, so the row keeps \
          its warning and the part counts it as it does half or fewer"
     );
@@ -337,12 +337,22 @@ fn one_node_over_alone_keeps_its_warning_and_a_node_unrated_is_one_of_those_read
     assert_eq!(
         warned(&mixed),
         [
-            json!({"said": "2 over the bar", "hue": "warning", "keep": 5}),
-            worn.clone(),
-            worn
+            json!({"said": "2 of 3 over their bar", "hue": "warning", "keep": 5}),
+            json!({"said": words, "keep": 5}),
+            json!({"said": words, "keep": 5}),
         ],
-        "a node read that says no bar or no rate isn't over and is one of those read: \
-         two of four is half, and each over keeps its warning"
+        "a node that says no bar can't be over its bar and is in neither number, and one \
+         that says its bar and no rate isn't over and is counted: two of three"
+    );
+    let halved = [
+        ("harbour", over.clone()),
+        ("heron", under.clone()),
+        ("osprey", unbarred.clone()),
+    ];
+    assert_eq!(
+        warned(&halved),
+        [alone, worn.clone(), worn],
+        "one over of the two that say a bar is half and one alone: it keeps its warning"
     );
     let most = [
         ("harbour", over.clone()),
@@ -353,8 +363,8 @@ fn one_node_over_alone_keeps_its_warning_and_a_node_unrated_is_one_of_those_read
     ];
     assert_eq!(
         warned(&most)[0],
-        json!({"said": "3 of 5 over their bar", "hue": "warning", "keep": 5}),
-        "and the part says them of all it read, the one that says no bar among them"
+        json!({"said": "3 of 4 over their bar", "hue": "warning", "keep": 5}),
+        "and the part says them of those that say a bar, the one that says none left out"
     );
 }
 

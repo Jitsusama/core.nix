@@ -1505,10 +1505,11 @@ wears the plus ("0.326+ cores"); one no machine says is "…"; and while
 some reached say no `node` the side ends with how many do ("4 of 5
 machines read"). Where any node is over its bar the side leads, in
 `warning`, with how many ("2 over the bar"), and where more than one
-is over and those are more than half of the nodes read, with how many
-of those read ("35 of 36 over their bar"): the one warning said of
-them, since each row's own then tells him nothing. A node read that
-says no bar yet, or no rate, isn't over and is one of those read. The
+is over and those are more than half of the nodes that say a bar, with
+how many of those ("35 of 36 over their bar"): the one warning said of
+them, since each row's own then tells him nothing. A node that says no
+bar yet can't be over its bar, so it is in neither number; one that
+says its bar and no rate yet isn't over and is counted. The
 three furthest
 over are figures under the part, `row:footprint:node:machine:<name>`,
 each saying what is furthest over ("10.7 MB written a minute, over its
@@ -1522,8 +1523,8 @@ that says `node`, fifty at most as every list: those that say a bar
 and a figure it holds first, the furthest over or nearest it leading,
 then the rest, by name. A row's side is its processor ("1.20% of a core"),
 memory, sent and disk, led by what is furthest over its bar where one
-is: in `warning` while half the nodes read or fewer are over theirs,
-or one alone is, and in no hue where more than half are, which the
+is: in `warning` while half the nodes that say a bar or fewer are over
+theirs, or one alone is, and in no hue where more than half are, which the
 part alone then warns of. A machine's page says its own node's row the same way. Its acts are a step to the machine's page and
 `verb:details`, and its `drawer` holds every figure: Processor, Memory,
 Read, Written, Read Calls, Sent, Received (a least as Sent is, and "…"
