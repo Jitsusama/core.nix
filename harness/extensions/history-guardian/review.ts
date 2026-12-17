@@ -45,6 +45,7 @@ import { count } from "../../lib/ui/count.ts";
 import { type SetAside, setAside } from "./aside.ts";
 import {
 	type StoreUpkeep,
+	startsWith,
 	storeUpkeep,
 	upkeepNamed,
 	upkeepRefused,
@@ -261,7 +262,7 @@ export const destructiveHistoryGuardian: CommandGuardian<HistoryFindings> = {
 
 	parse(command, ctx) {
 		const cwd = ctx?.cwd;
-		const upkeep = storeUpkeep(command, cwd);
+		const upkeep = storeUpkeep(command, cwd, startsWith(ctx));
 		const found = findingsOf(command, "irrecoverable");
 		if (!found && !upkeep && setAside(command, [], cwd) === null) return null;
 		return {
