@@ -75,9 +75,8 @@ fn answer(base: &str, touched: bool) -> Result<ExitCode, String> {
     // evaluation, which only a change touching an area or a VM test's
     // files pays, and none whose gate already passed at its head.
     if wider::owed(kept.is_some(), gated::asked_by_ready()) {
-        let owed = wide.by_subtests(&owning);
-        let early = (&wide, owed.as_slice(), known.is_some());
-        print!("{}", wider::said(early, base, lock_moved, touched));
+        let early = (&wide, owning.as_slice(), known.is_some());
+        print!("{}", wider::said(early, &areas, base, lock_moved, touched));
         if touched {
             return Ok(ExitCode::SUCCESS);
         }
@@ -114,10 +113,8 @@ fn answer(base: &str, touched: bool) -> Result<ExitCode, String> {
         return Ok(ExitCode::SUCCESS);
     }
     println!("yes:");
-    print!("{}", by_subtests::owners(&owners, base, &list));
-    let said_so: Vec<String> = owners.iter().chain(&found.tests).cloned().collect();
-    let by_area = found.by_area(&areas, &said_so);
-    print!("{}", by_subtests::areas(&by_area, base, &list));
+    let told = by_subtests::said(&owners, (&found, areas.as_slice()), base, &list);
+    print!("{told}");
     if !found.whole {
         return Ok(ExitCode::SUCCESS);
     }

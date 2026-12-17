@@ -32,8 +32,7 @@ use crate::guarded::{Guarded, Guards};
 use crate::handover::{self, Sleeping, Told};
 use crate::hold::{self, start, start::Starter};
 use crate::hosted_attach;
-use crate::lend::lender::STOPPING;
-use crate::lend::{Lend, Lent};
+use crate::lend::{Lend, Lent, lender::STOPPING};
 use crate::link::dial::{Dial, Program};
 use crate::link::discovery::{Discovery, Found, Named};
 use crate::link::refused::{self, Refusals};
@@ -215,6 +214,7 @@ mod signals;
 mod spares;
 mod spawned;
 mod sprouted;
+mod taken_up;
 mod tends;
 pub use spares::{Trees, records_believed};
 pub(crate) mod standing;
@@ -240,6 +240,7 @@ pub use tie::{
     HALF_LIFE as TIE_HALF_LIFE, KIND as TIE_KIND, Talk, aliases as tie_aliases,
     records as tie_records, talk,
 };
+mod laid_run;
 mod run_asked;
 mod run_at_commit;
 mod run_launcher;
@@ -13703,8 +13704,8 @@ impl<S: Store> Shared<S> {
     /// Each other machine of the realm that hasn't left, as its links last
     /// carried it, held for agents where this node names it a room
     /// ([`made::Book::agent_machines`]), reaching and refusing as its maker
-    /// marked it ([`demand::Demand::mark`]), and refusing too what the
-    /// taints file gives it ([`demand::Demand::tainted`]). One stopped
+    /// marked it ([`demand::Demand::mark`]), and tainted as its taints
+    /// file and the cordons it hears say (`demand/heard.rs`). One stopped
     /// reads so only where [`Shared::stop_stands`], else out of reach, so
     /// placement and a start waiting for a redial judge a stop as health
     /// does. One no way in names any more ([`given::Unnamed`]) is left
@@ -13718,10 +13719,10 @@ impl<S: Store> Shared<S> {
         let booked =
             |name: &String| shared.contains(name) || until.contains_key(name) || doubt.of(name);
         let mut unnamed = self.run.unnamed(&self.store);
-        let tainted = self.demand.tainted();
         // Its own and those that left are the store's to leave out,
         // which copies no row it doesn't answer.
-        (self.store.machines_staying(&self.machine, now).into_iter())
+        let (staying, tainted) = self.tainted(self.store.machines_staying(&self.machine, now));
+        (staying.into_iter())
             .filter(|one| booked(&one.name) || !unnamed.leaves_out(&one.name))
             .map(|mut one| {
                 // Held as the node names it, set both ways, so a carry
@@ -14443,18 +14444,6 @@ impl<S: Store> Shared<S> {
         (self.shown).beside(&held, &self.machine, || self.store.claimed_here())
     }
 
-    /// What this node has on each machine whose claim its own process
-    /// holds ([`business::of`]): read from the store's claims, the
-    /// sessions held and each machine's mark as a worker, so asking
-    /// it moves nothing. The three are read one after another, so an
-    /// answer made as a link comes or goes may hold two moments. The
-    /// sessions are counted under the node's lock and none copied.
-    fn business(&self) -> crate::wire::Business {
-        let linked = self.store.claimed_here();
-        let held = business::counted(self.lock().state.each_session());
-        business::of(&linked, &held, |machine| self.store.is_worker(machine))
-    }
-
     /// Which of the machines whose claim its own process holds this
     /// node would let its link with rest ([`rests::of`]): read from
     /// the store's claims, the sessions held and the starts placed,
@@ -14639,6 +14628,7 @@ impl<S: Store> Shared<S> {
             Request::Chemosense(_) => Err("answered by `chemosense`".into()),
             Request::Keeps {} => self.keeps().map(|keeps| Response::Keeps(Box::new(keeps))),
             Request::Guarded {} => Ok(Response::Guarded(self.guarded.word().said().to_vec())),
+            Request::TakenUp {} => Ok(Response::TakenUp(self.taken_up())),
             Request::ReadsAsHere(asked) => Ok(self.reads_as_here(&asked)),
             Request::Run(_) | Request::Act(_) => Err("a run is answered by `run`".to_owned()),
             Request::Lend(_) | Request::LendBeside { .. } => Err(Self::LEND_BY.into()),
@@ -14674,7 +14664,8 @@ impl<S: Store> Shared<S> {
             | Request::Stops(_)
             | Request::StartsOf(_)
             | Request::RelayedEnded(_)
-            | Request::EndedFrom(_) => Err("answered by `of_an_end`".to_owned()),
+            | Request::EndedFrom(_)
+            | Request::RegrowFor(_) => Err("answered by `of_an_end`".to_owned()),
             Request::Take { .. } => Err("a take is answered by `take_build`".to_owned()),
             Request::Carry { .. } => Err("carrying is answered by `carried`".to_owned()),
             Request::Health => Err("health is answered by `own_health::tell`".to_owned()),
@@ -23524,11 +23515,9 @@ impl<S: Store> Shared<S> {
             // is counted until this ends, which is once that group is
             // gone, not once it is asked to stop: one that goes on past
             // that word keeps its place until it is killed.
-            tokio::spawn(async move {
-                let told = (session, temporary);
-                run::fed::here(words, folder, told, by, (unset, bounds), input, ran).await;
-                drop(beside);
-            });
+            let run = (words, folder, (session, temporary));
+            let (how, to) = ((by, unset, bounds), (ran, beside));
+            self.begins(asked.laid.take(), run, how, input, to, &mut started);
             run_at_commit::ends(laid, said)
         } else if bounds {
             // Its needs pin it here ([`run_beside::misses`]), where it
@@ -25968,6 +25957,7 @@ mod tests {
     pub(super) use kept_beside::runs_of;
     use kept_beside::{held_of, inboxes, parks_of, procs_of};
     // And a run fed its asker's input at a node's socket.
+    mod laid_run;
     mod run_fed;
     // And a start that waits for a machine to be fed.
     mod fed_wait;
@@ -26225,6 +26215,8 @@ mod tests {
     mod chemosense;
     // And which networks it says it was started to guard.
     mod guards;
+    // And which hyphae it says it took up from the workers that began them.
+    pub(in crate::node) mod taken_up;
     // And whether it says a hold on another machine reads as here.
     mod reads_as_here;
     // And a document past one answer, asked of it a piece an ask.
@@ -43498,12 +43490,12 @@ esac
         );
         assert_eq!(
             asked("QEST-20261116-SKIFFS", "memory/chart.md").await,
-            Err("the quest's hypha names no such document".to_owned()),
+            Err("the hypha's record names no such document".to_owned()),
             "a file of its memory is never sent"
         );
         assert_eq!(
             asked("QEST-20261116-ABSENT", "README.md").await,
-            Err("this node holds no such quest".to_owned()),
+            Err("this node holds no such hypha".to_owned()),
         );
         let Ok(Response::Hypha(kept)) = asked("QEST-20261116-TERNS1", "README.md").await else {
             panic!("the node answers with the record alone");
@@ -43514,7 +43506,7 @@ esac
                 &json!("Fish"),
                 &Some(crate::wire::Document::Kept(crate::wire::Kept::Home))
             ),
-            "a quest that keeps its documents home is answered by its record"
+            "a hypha that keeps its documents home is answered by its record"
         );
     }
 

@@ -7,6 +7,11 @@
 //! 540,000 characters is an answer to a program and none to a person.
 //! The cases are `tests/tabled.rs`'s, which run the command at a
 //! terminal and through a pipe.
+//!
+//! Two reads draw nothing for a person and print their line whoever
+//! reads it, each the answer of a node asked one thing, or the reason
+//! none of it can be told whole: what a node has on its links, and
+//! the hyphae it took up from workers.
 
 use std::collections::BTreeMap;
 use std::io::{self, Write};
@@ -14,7 +19,7 @@ use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use mycelium::client::Client;
-use mycelium::wire::Request;
+use mycelium::wire::{Request, Response};
 use serde_json::Value;
 use terminal_kit::layout::{hung, joined, paragraph, table_in, width};
 use terminal_kit::{Align, Colour, Environment, Ink, Pen, Room};
@@ -95,6 +100,77 @@ pub(super) fn read(socket: &Path, request: &Request) -> io::Result<()> {
         None => print_line(&reply),
     }
 }
+
+/// Prints what the node at `socket` has on each machine it links
+/// ([`Request::Business`]), a line of JSON, or nothing where it
+/// answers none, which fails saying why. A node started before it
+/// took the word refuses it as no request, and this is run first on
+/// such a node, right after a build is taken: so that refusal says to
+/// restart the node, and ends as a failure a pipe can't read as an
+/// answer. A node of a later build may weigh what this one reads
+/// none of: printed through this build's words its rows would lose
+/// that, beside a `weighs` that still named it, so a machine with
+/// something on it would read as weighed and empty. That fails too,
+/// naming the words this build reads none of, as does an answer that
+/// names nothing it weighed, of which no row can be told whole.
+pub(super) fn business(socket: &Path) -> io::Result<()> {
+    use mycelium::wire::Linked;
+    let unread = |said: &mycelium::wire::Business| -> Vec<String> {
+        let unknown = |one: &&String| !Linked::WEIGHS.contains(&one.as_str());
+        said.weighs.iter().filter(unknown).cloned().collect()
+    };
+    match Client::connect(socket)?.ask(&Request::Business)? {
+        Ok(Response::Business(said)) if said.weighs.is_empty() => Err(io::Error::other(
+            "the node here names nothing it weighed, so no row of its answer can be told \
+             whole: ask it with the build it runs",
+        )),
+        Ok(Response::Business(said)) if !unread(&said).is_empty() => {
+            Err(io::Error::other(format!(
+                "the node here weighs {}, more than this build of mycelium reads: it reads \
+                 none of {}, so ask the node with the build it runs",
+                said.weighs.join(", "),
+                unread(&said).join(", ")
+            )))
+        }
+        answer @ Ok(Response::Business(_)) => print_line(&answer),
+        Ok(_) => Err(io::Error::other(
+            "the node answered something other than what it has on its links",
+        )),
+        Err(why) if why.starts_with(BEFORE_THE_WORD) => Err(io::Error::other(format!(
+            "the node here was started before it said what it has on its links: restart it on \
+             this build ({why})"
+        ))),
+        Err(why) => Err(io::Error::other(why)),
+    }
+}
+
+/// Prints the hyphae the node behind `socket` took up from the
+/// workers that began them ([`Request::TakenUp`]), the answer's own
+/// object as one line of JSON and no wrapping of a reply: the program
+/// that draws a list of hyphae and tells one left behind on a worker
+/// from live work reads `made` and `quests` and nothing else, and a
+/// line it can't read as those is no reading to it. A node from
+/// before the word refuses it as no request, which fails saying that
+/// nothing was read and when the node answers, so a reader takes no
+/// line of that as an empty answer. It names no restart: whoever
+/// reads it in a session can restart no node.
+pub(super) fn taken_up(socket: &Path) -> io::Result<()> {
+    match Client::connect(socket)?.ask(&Request::TakenUp {})? {
+        Ok(Response::TakenUp(said)) => print_line(&said),
+        Ok(_) => Err(io::Error::other(
+            "the node answered something other than the hyphae it took up",
+        )),
+        Err(why) if why.starts_with(BEFORE_THE_WORD) => Err(io::Error::other(format!(
+            "the node here is from before it said which hyphae it took up, so nothing was \
+             read; it answers once a build of mycelium that holds the word runs here ({why})"
+        ))),
+        Err(why) => Err(io::Error::other(why)),
+    }
+}
+
+/// How a node's refusal begins where it is from before it took the
+/// word asked of it, and so reads the ask as no request.
+const BEFORE_THE_WORD: &str = "not a request: unknown variant";
 
 /// Prints `line`, how the realm's network stands, for a person as
 /// [`health`] sets it, and otherwise the line of JSON.

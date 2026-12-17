@@ -491,7 +491,9 @@ describe("the reply to a line written to an ask", () => {
 		const { later, ends, writes, anew } = session();
 		ends(WHOLE);
 		const other = "Done that.\n\nNeeds you: which room carries the release?";
-		expect(anew(other), "while it stands unwritten").toBeUndefined();
+		expect(anew(other), "another ask, over it unwritten").toBe(
+			"which room carries the release?",
+		);
 		later(1);
 		writes();
 

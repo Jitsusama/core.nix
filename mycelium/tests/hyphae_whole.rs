@@ -227,7 +227,7 @@ fn the_call_a_read_cut_short_ends_on_reads_the_document_whole_as_lettered() {
 /// What a node answers an ask for a name that is no document of a
 /// quest, and a node from before attachments were read an ask for
 /// them.
-const UNNAMED: &str = "the quest's hypha names no such document";
+const UNNAMED: &str = "the hypha's record names no such document";
 
 /// The one call `said`, a refusal, names between backticks, as the
 /// words after `mycelium`, and what follows it.
@@ -271,7 +271,7 @@ fn a_list_of_attachments_a_node_from_before_refuses_is_said_in_the_commands_word
         "wanted it to say what is not listed: {said}"
     );
     assert!(
-        said.contains("as a node from before a quest's attachments were listed answers"),
+        said.contains("as a node from before a hypha's attachments were listed answers"),
         "wanted it to say a node is from before: {said}"
     );
     let (call, rest) = call_in(&said);
@@ -279,9 +279,9 @@ fn a_list_of_attachments_a_node_from_before_refuses_is_said_in_the_commands_word
         (call.as_slice(), rest),
         (
             ["hyphae", "show", QUEST, "--open"].as_slice(),
-            " reads what the quest leaves open"
+            " reads what the hypha leaves open"
         ),
-        "wanted it to end on the read of the quest's open view"
+        "wanted it to end on the read of the hypha's open view"
     );
 }
 

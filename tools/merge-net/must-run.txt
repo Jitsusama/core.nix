@@ -69,16 +69,21 @@
 # on the writer's pick: the cases that walk to what the change words,
 # as the closed orchestrator resumed from its row and the cell listed
 # on the page of the cell that started it were for #13451. The line
-# names what the daemon is compiled from (modules/agents/package.nix),
-# not its own source alone: its manifest and lock, and the source of
-# the four crates it reads, which serve its rows, give them their form,
+# names the Rust the daemon is compiled from, not its own source alone:
+# its manifest and lock, and the source and manifest of each of the
+# four crates it reads, which serve its rows, give them their form,
 # judge the Health row the looks test walks and say its dates. #13451
 # moved the serving crate too, and a row reworded through any of them
 # is the same change by another door; none moved in a merge of that
-# day but the serving crate, twice, each time beside the daemon's own
-# source, so the 36 stand. The launcher's words, which the daemon is
-# built with too, are left to the net: 21 of that day's merges moved
-# them, 13 with none of the source, and no red on record came of one.
+# day but the serving crate's source, twice, each time beside the
+# daemon's own, so the 36 stand. Those four are read by other programs
+# too, so a change to one may be walked by no subtest of either test:
+# `needs` says what its writer does then. What else the daemon is
+# built with (modules/agents/package.nix) the line leaves to the net:
+# a spend-watch's contract and its own files beside its source, which
+# no merge of that day moved without the source; the theme's marks,
+# which 15 did; and the launcher's words, which 21 moved, 13 with none
+# of the source, and no red on record came of one.
 boot: modules/plymouth/* modules/console/* modules/kmscon/* modules/systemd/* tests/vm/boot/plymouth* tests/vm/boot/shutdown* => vm-boot-* vm-reboot-cannot-hang
 a machine's initrd: check:example-*-initrd => vm-boot-* vm-hibernation-*
 initrd: modules/bluetooth-disk-prompt/* tests/vm/boot/bluetooth-disk-prompt* => vm-boot-* vm-bluetooth-types-at-the-disk-prompt
@@ -91,5 +96,5 @@ greeter and lock: modules/greetd/* modules/swayidle/* modules/quickshell/Lock.qm
 desktop pace: modules/quickshell/* modules/chrome/*.qml modules/chrome/*.js modules/inkscape/*.qml modules/inkscape/*.js modules/neovim/*.qml modules/neovim/*.js modules/passwords/*.qml modules/passwords/*.js modules/people/*.qml modules/people/*.js modules/reader/*.qml modules/reader/*.js modules/slices/*.nix modules/nix-daemon/nixos.nix tests/desktop/desktop.nix tests/desktop/desktop_session.py tests/desktop/desktop-keeps-pace* tests/desktop/keeps_pace.py tests/desktop/stand-ins/keyboard.py tests/desktop/stand-ins/window-storm.py => vm-desktop-keeps-pace vm-desktop-keeps-pace-in-places
 flake.lock: flake.lock => vm-*
 mycelium: mycelium/* => vm-desktop-moves-keep-their-window
-agents' rows: modules/agents/src/* modules/agents/Cargo.* modules/daemon-serve/src/* modules/ready-rows/src/* modules/system/src/* modules/terminal-kit/src/* => vm-desktop-launcher-finds-sessions vm-desktop-looks subtests
+agents' rows: modules/agents/src/* modules/agents/Cargo.* modules/daemon-serve/src/* modules/daemon-serve/Cargo.toml modules/ready-rows/src/* modules/ready-rows/Cargo.toml modules/system/src/* modules/system/Cargo.toml modules/terminal-kit/src/* modules/terminal-kit/Cargo.toml => vm-desktop-launcher-finds-sessions vm-desktop-looks subtests
 nix-offload: modules/nix-offload/* => vm-* there

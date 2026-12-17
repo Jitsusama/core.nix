@@ -224,6 +224,6 @@ fn older(quest: &str, name: &str) -> String {
     format!(
         "{name} of {quest} is longer than one answer holds, and the node asked is from before \
          a long document was read in pieces, so none of it is printed: `mycelium hyphae show \
-         {quest} --open` reads what the quest leaves open"
+         {quest} --open` reads what the hypha leaves open"
     )
 }

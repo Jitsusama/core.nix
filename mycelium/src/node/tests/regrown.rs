@@ -195,7 +195,11 @@ async fn a_session_gone_is_regrown_by_its_line_and_answered_once_present_and_tol
         panic!("it is told once that it was regrown: {told:?}");
     };
     let text = told["text"].as_str().unwrap_or_default();
-    assert_eq!(told["from"], json!("machine"), "by the machine: {told}");
+    assert_eq!(
+        (&told["from"], &told["act"]),
+        (&json!("machine"), &json!("regrown")),
+        "by the machine, saying what it tells of: {told}"
+    );
     assert!(
         text.contains("regrew you")
             && text.contains("asked by the person")
@@ -245,7 +249,8 @@ async fn a_session_regrown_names_the_maker_its_line_keeps() {
 
 // A regrow begins a session by what a line says of it and nothing
 // else, so it says why where no one line does: none names it here,
-// its node is another machine's, or two holds each keep it.
+// its node is another machine's that no link reaches, or two holds
+// each keep it.
 #[tokio::test]
 async fn a_regrow_names_one_line_kept_here_or_says_why_none_is() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -270,8 +275,11 @@ async fn a_regrow_names_one_line_kept_here_or_says_why_none_is() {
     let elsewhere = refused(&skiff, dir.path(), "FAR001").await;
     assert_eq!(
         elsewhere.as_deref(),
-        Ok("FAR001 is a session of tern, whose own node regrows it: ask it there"),
-        "a session of another machine"
+        Ok(
+            "FAR001 is a session of tern, whose node wasn't asked: no link reaches tern \
+             now. Ask it there"
+        ),
+        "a session of another machine that no link reaches"
     );
 
     let ran = json!({"ran": "none"});
@@ -708,3 +716,6 @@ async fn a_line_laid_aside_is_believed_as_the_nodes_own_alone_and_goes_within_a_
         "of 258 the two that ended first go"
     );
 }
+
+mod carried;
+mod under_way;

@@ -417,7 +417,7 @@ pub(crate) mod tests {
             ("unit:google.service", "RTOIMQ"),
             ("unstamped:google.service", "OTHER1"),
             ("unstamped:slack-unreads.service", "RCTRF8"),
-            ("failed:world-git-maintenance-", "2AF2DH"),
+            ("failed:wharf-git-maintenance-", "2AF2DH"),
         ]
         .into_iter()
         .map(|(k, v)| (k.to_owned(), v.to_owned()))
@@ -433,7 +433,7 @@ pub(crate) mod tests {
             "its readiness owner"
         );
         assert_eq!(
-            owner("world-git-maintenance-health.service", &owners, &known()).as_deref(),
+            owner("wharf-git-maintenance-health.service", &owners, &known()).as_deref(),
             Some("2AF2DH"),
             "its failures' owner"
         );
@@ -520,7 +520,7 @@ pub(crate) mod tests {
     fn the_tick_tells_a_failure_by_the_days_key_then_its_own_name() {
         let owners: BTreeMap<String, String> = [
             ("unstamped:world-", "OTHER1"),
-            ("failed:world-git-maintenance-", "2AF2DH"),
+            ("failed:wharf-git-maintenance-", "2AF2DH"),
             ("failed:serve-a-*.service", "RTOIMQ"),
             ("unit:google.service", "RCTRF8"),
             ("unit:user@1000.service", "B8RBNW"),
@@ -532,8 +532,8 @@ pub(crate) mod tests {
         let known = known();
         for (unit, day_key, held_by) in [
             (
-                "world-git-maintenance-health.service",
-                "failed:world-git-maintenance-health.service",
+                "wharf-git-maintenance-health.service",
+                "failed:wharf-git-maintenance-health.service",
                 "2AF2DH",
             ),
             ("serve-a-1234.service", "failed:serve-a-*.service", "RTOIMQ"),

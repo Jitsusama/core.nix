@@ -72,7 +72,9 @@ async fn a_session_carries_itself_on_its_machines_word_to_a_machine_its_maker_ga
         "told to carry itself to heron: {steer}"
     );
     let kept = fs::read_to_string(dir.path().join("carries.jsonl")).expect("the carry is kept");
-    let line: Value = serde_json::from_str(kept.trim_end()).expect("one JSON line");
+    // The carry goes on by itself and may have kept how it went since.
+    let first = kept.lines().next().expect("the carry's own line");
+    let line: Value = serde_json::from_str(first).expect("a JSON line");
     assert_eq!(
         (&line["from"], &line["to"], &line["quest"], &line["itself"]),
         (
@@ -96,7 +98,7 @@ async fn a_session_carries_itself_on_its_machines_word_to_a_machine_its_maker_ga
 // machine's own, and the machine beside is asked nothing of it.
 #[tokio::test]
 async fn a_quest_not_shown_to_be_its_realms_goes_on_no_machines_own_word_and_asks_nothing() {
-    let stays = "skiff doesn't carry 7WRKR1: its node finds it on no quest its realm shares, so \
+    let stays = "skiff doesn't carry 7WRKR1: its node finds it on no hypha its realm shares, so \
                  nothing shows its words may leave: start a new session on heron instead";
     for readme in [
         None,

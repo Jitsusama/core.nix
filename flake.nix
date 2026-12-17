@@ -718,6 +718,32 @@
       # leaves out).
       lib.aCallIsOn = pkgs: pkgs.callPackage ./modules/calls/package.nix { };
 
+      # How a repository built on core runs git's own clean-up from a unit
+      # of its own, on a machine the night's job doesn't fit
+      # (homeModules.git-upkeep), as one a provider made:
+      # `lib.getExe (core.lib.gitUpkeep pkgs)` is git-upkeep, built with the
+      # pkgs the machine is. The command alone comes with it: the unit
+      # that runs it gives the bounds the home module gave its own, on
+      # its time, its memory and what it runs beside, and names as roots
+      # to keep only those where no fenced command can write a clone's
+      # config, which git reads, and no root to name inside one of them,
+      # which the module refuses and the command doesn't.
+      # modules/git-upkeep/README.md says which roots those are.
+      lib.gitUpkeep = pkgs: pkgs.callPackage ./modules/git-upkeep/package.nix { };
+
+      # What `pi-carry brings` says of a folder, for a repository built on
+      # core whose unit believes that command by the harness's own line and
+      # end: the text of the three files that word it. `says` words each
+      # line (harness/lib/internal/carry/brings.ts), `ends` names each end
+      # (help.ts) and `folder` reads the folder asked of (start-folder.ts).
+      # A check there holds the lines its unit believes to these, so core
+      # wording one anew fails there rather than keeping every session.
+      lib.carryBrings = {
+        says = builtins.readFile ./harness/lib/internal/carry/brings.ts;
+        ends = builtins.readFile ./harness/lib/internal/carry/help.ts;
+        folder = builtins.readFile ./harness/lib/internal/carry/start-folder.ts;
+      };
+
       # The terminal kit's crate, for a repository built on core whose
       # commands take their shape from it: its Rust package lays this folder
       # beside its own crate, whose Cargo.toml names the kit by a path beside

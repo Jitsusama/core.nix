@@ -172,6 +172,32 @@ def test_workers_model_calls_alone_reach_the_nodes_lend(made: BaseMachine) -> No
     assert away in {"52", "56"}, f"with no lend serve, worker's call was still held: {away}"
 
 
+def test_a_gateway_answers_the_nodes_account_alone(
+    made: BaseMachine, values: dict[str, Any]
+) -> None:
+    """Under the table a machine naming a gateway lays, only the bridge's account dials it."""
+    address, port = values["gateway"]["address"], values["gateway"]["port"]
+    made.wait_for_open_port(port, addr=address)
+    call = f"curl -q --noproxy '*' -sS --max-time 5 -o /dev/null http://{address}:{port}/"
+    dial = f"{call} 2>/dev/null; echo $?"
+    # This machine names no gateway, so before the table is loaded worker is answered (0):
+    # what refuses it after is the table, not what stands in for the gateway.
+    open_to = as_account(made, dial, account="worker", runtime=WORKER).strip()
+    assert open_to == "0", f"with no table, what stands in for the gateway refused: {open_to}"
+    made.succeed("nft -f /etc/made-gated.nft")
+    try:
+        node = as_account(made, dial, account="mycelium").strip()
+        worker = as_account(made, dial, account="worker", runtime=WORKER).strip()
+        # Root's is read as curl ends, the driver's shell ending at a command that fails.
+        root = str(made.execute(call)[0])
+    finally:
+        made.succeed("nft delete table inet made-gated")
+    assert node == "0", f"the node's account, which the bridge runs as, was kept out: {node}"
+    # Every other account is refused before it connects (7), root among them.
+    assert worker == "7", f"worker dialled the gateway past its own port: {worker}"
+    assert root == "7", f"root dialled the gateway itself: {root}"
+
+
 def refused(made: BaseMachine, entering: str) -> None:
     """Fail unless sshd took the connection and then refused what it was shown."""
     ended, said = made.execute(f"{entering} 2>&1")
