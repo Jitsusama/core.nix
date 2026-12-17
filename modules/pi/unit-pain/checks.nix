@@ -11,7 +11,8 @@
   workstation,
   ...
 }:
-# They read the Linux workstation's own units, which a Mac can't evaluate.
+# A failed unit's saying is systemd's to start, so these read the units
+# of the Linux workstation's account, which a Mac can't evaluate.
 onLinux {
   # Every service of the account's starts the saying unit as it fails, by
   # a drop-in for the kind; the saying unit is kept out of it by a file of
