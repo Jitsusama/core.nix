@@ -337,9 +337,15 @@ closes "passes over skiff: it refused its carry to osprey, and nothing moved: it
 # waits out its bound and stops at 1 as for any carry not read back.
 # CASE, what the list lays over skiff during the first wait, what
 # skiff said from the start, and what the line of the bound ends on.
+# Where `from_before` is set, kestrel's node is from before it
+# answers of its own sessions.
+from_before=""
 waited_out() {
 	local skiff
 	fresh
+	if [[ -n "$from_before" ]]; then
+		echo "mycelium: kestrel's node is from before the ask" >"$WORK/older-there"
+	fi
 	skiff=$(session skiff kestrel Q-ONE "${3:-{\}}")
 	listing "$skiff" "$other"
 	touch "$WORK/carry-lost.Q-ONE"
@@ -382,12 +388,18 @@ waited_out "a carry said to wait" "$lays" '{}' \
 lays=$(carry_said carrying)
 waited_out "a carry said under way" "$lays" '{}' \
 	"the list has it on kestrel; it says its carry is under way since 2026-01-02T03:04:06.000Z"
+# A machine's own node says no carry whose `since` names no instant,
+# so one that does is read only from the list of the node asked,
+# where the machine left runs a node from before it answers of its
+# own sessions.
+from_before=1
 lays=$(carry_said carrying osprey '{"since": "a\u001b[2Jb"}')
 waited_out "a carry under way since a word with an escape" "$lays" '{}' \
 	"the list has it on kestrel; it says its carry is under way since a [2Jb"
 lays=$(carry_said carrying osprey '{"since": null}')
 waited_out "a carry under way that says no since" "$lays" '{}' \
 	"the list has it on kestrel; it says its carry is under way"
+from_before=""
 
 # One read back whose arrival's file says it didn't come whole, is
 # older than the asking, isn't there or holds no record stops the run

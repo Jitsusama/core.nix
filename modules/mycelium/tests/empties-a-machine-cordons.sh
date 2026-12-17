@@ -50,7 +50,9 @@ first_asked() {
 }
 
 # The machine left is cordoned before anything else is asked of the
-# node but the two machines' fitness: its own act, then its line.
+# node but the two machines' fitness and, once, whether the machine
+# left answers of its own sessions, which reads none it is judged
+# by: its own act, then its line.
 case="a machine cordoned first"
 fresh
 listing "$one"
@@ -62,9 +64,10 @@ says "$laid act cordon ran, and $file names it" "$case"
 before "cordons kestrel before anything is asked" "moved 1" "$case"
 holds "$case" "$others" "$own"
 ordered "share Q-ONE carry Q-ONE" "$case"
-if ! awk '/^act cordon /{a = NR} /^(share|carry|sessions)/{if (!b) b = NR}
-	END {exit !(a && b && a < b)}' "$WORK/calls"; then
-	fail "$case: the act was not asked before the sessions, a share or a carry"
+if ! awk '/^act cordon /{a = NR} /^sessions --on /{there++}
+	/^(share|carry|sessions -o)/ || (/^sessions --on / && there > 1) {if (!b) b = NR}
+	END {exit !(a && b && a < b && there > 1)}' "$WORK/calls"; then
+	fail "$case: the act was not asked before the sessions judged by, a share or a carry"
 fi
 
 # A line another laid for the machine stands as it is, and none is
