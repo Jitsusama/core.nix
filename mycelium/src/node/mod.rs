@@ -235,6 +235,8 @@ use start_refused::{
 };
 mod starts;
 mod starts_of;
+mod stopping;
+use stopping::Stops;
 mod stops;
 mod stops_starts;
 mod stuck;
@@ -2895,6 +2897,8 @@ where
             }
         }
     };
+    // Each run's asker is told the node stops while its socket is held.
+    shared.stopped.tell_runs().await;
     // A link stopped mid-step can't say its sessions are out of reach, so
     // once every one has stopped and given up its claim, the node says so
     // for them.
@@ -5301,16 +5305,6 @@ struct Kept {
     judged: mpsc::UnboundedReceiver<bool>,
 }
 
-/// Sets its flag as it drops: held by the node's loop, so the flag says
-/// the node has stopped however it ends.
-struct Stops(Arc<std::sync::atomic::AtomicBool>);
-
-impl Drop for Stops {
-    fn drop(&mut self) {
-        self.0.store(true, std::sync::atomic::Ordering::Relaxed);
-    }
-}
-
 /// The person's carry of a room's seat to a room beside it, which the
 /// room's node carries on itself ([`Shared::carries_beside`]).
 struct CarriedBeside {
@@ -6447,7 +6441,7 @@ struct Shared<S> {
     carry_starts: Option<Arc<CarryStarts>>,
     /// Set once the node stops, so what it carries on in the background
     /// waits no longer.
-    stopped: Arc<std::sync::atomic::AtomicBool>,
+    stopped: Arc<stopping::Stopped>,
     /// Where it keeps each carry an orchestrator ordered.
     carries: PathBuf,
     /// What lets go of the trees a carry ordered from here left, once it
@@ -22282,7 +22276,8 @@ impl<S: Store> Shared<S> {
             said
         };
         let said = while_it_runs(said, (counted, handed, lent));
-        let said = run::journaled(self.runs.journal.clone(), (id, taken), said);
+        let let_go = self.stopped.let_go();
+        let said = run::journaled(self.runs.journal.clone(), (id, taken), said, let_go);
         Ok((machine, said))
     }
 
@@ -24704,6 +24699,7 @@ mod tests {
     // And a run fed its asker's input at a node's socket.
     mod laid_run;
     mod run_fed;
+    mod runs_at_stop;
     // And a start that waits for a machine to be fed.
     mod fed_wait;
     // And a start asked beside one that waits for a machine to be fed.
