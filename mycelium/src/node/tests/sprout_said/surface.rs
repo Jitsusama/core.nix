@@ -82,6 +82,16 @@ pub(in crate::node::tests) fn skiff_proving(dir: &Path, by: By) -> Shared<Memory
     skiff
 }
 
+/// `proved`, a skiff with what its maker laid beside it, asked by its
+/// own process, as a link it keeps there asks it.
+pub(in crate::node::tests) fn hearing<Dir, Kept>(
+    proved: (Shared<Memory>, Dir, Kept),
+) -> (Shared<Memory>, Dir, Kept) {
+    let (mut skiff, dir, kept) = proved;
+    skiff.client = i32::try_from(std::process::id()).ok();
+    (skiff, dir, kept)
+}
+
 /// The lines skiff's log says of a surface once it has answered a
 /// sprout that says `surface` asks it, where it says one, asked for
 /// tern, which no link reaches, so it is refused once its asker is

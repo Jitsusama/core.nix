@@ -24,6 +24,7 @@ import {
 	type GoingMark,
 	waitWhileGoing,
 } from "./going.ts";
+import { heldByOthers } from "./holders.ts";
 import { TreeGoing, TreeHalfGone, type TreeMemory } from "./memory.ts";
 import { chooseTreeProvider, type TreeProviderInfo } from "./provider.ts";
 import { StuckAside } from "./stranded.ts";
@@ -59,8 +60,8 @@ export interface HeldTree {
 	 * Optional because a record written before this existed has none,
 	 * and because a machine that will not report a start time gives
 	 * half an identity, which is worse than none: a pid alone reads as
-	 * whoever holds that number next. Absent means "nobody can say",
-	 * which every reader here treats as still held.
+	 * whoever holds that number next. Absent means "nobody can say": no
+	 * rule reads it as ended, and the idle rules judge it by its use.
 	 */
 	owners?: Owner[];
 	/**
@@ -92,12 +93,11 @@ export interface HeldTree {
 	 * What whoever put the tree in place without cutting it says of how
 	 * it came, kept for that writer: nothing here reads what it says,
 	 * though a listing reads that it is there, to tell a session's own
-	 * carried tree from an earlier session's. Its
-	 * writer changes it under the record's lock
-	 * (`rememberHeldByUs`'s `how.arrived`), and every other write of the
-	 * record keeps what the disk says of it then, never a caller's copy
-	 * read before the lock, which would write an older word back over a
-	 * newer. Absent from every record nothing wrote one on.
+	 * carried tree from an earlier session's. Its writer changes it under
+	 * the record's lock (`rememberHeldByUs`'s `how.arrived`), and every
+	 * other write of the record keeps what the disk says of it then, never
+	 * a caller's copy read before the lock, which would write an older word
+	 * back over a newer. Absent from every record nothing wrote one on.
 	 */
 	arrived?: unknown;
 }
@@ -117,9 +117,8 @@ export interface TreeCallOptions {
 /** Something that can cut a tree and take it back. */
 export interface TreeProvider extends TreeProviderInfo {
 	/**
-	 * Cut a tree for this request. The broker has already decided
-	 * that no held tree answers it, so a provider does not need to
-	 * dedupe.
+	 * Cut a tree for this request. The broker has already decided that
+	 * no held tree answers it, so a provider does not need to dedupe.
 	 */
 	ensure(
 		request: TreeRequest,
@@ -156,6 +155,8 @@ export interface TreeProvider extends TreeProviderInfo {
 		held: HeldTree,
 		options?: TreeEndedOptions,
 	): Promise<string | undefined>;
+	/** Whether `why`, a keep of its own, only waits a turn (`keep-waits.ts`). */
+	waitsItsTurn?(why: string): boolean;
 }
 
 /**
@@ -541,10 +542,7 @@ export function createTreeBroker(
 				if (!found.identity.shareable && !ours) {
 					const others = await memory.otherHolders(found.path);
 					if (others.length > 0) {
-						const pids = others.map((owner) => `pid ${owner.pid}`).join(", ");
-						throw new Error(
-							`${found.path} is the worktree for this branch, and another running session (${pids}) is working in it. A worktree is one session's at a time, so name a different branch for this work.`,
-						);
+						throw new Error(heldByOthers(found.path, others));
 					}
 				}
 				// Taking a tree is holding it, however it was obtained. A

@@ -1,5 +1,6 @@
 //! What the person arranges with an author, as a surface asks the
-//! node to keep it.
+//! node to keep it, and as a link's end hands its node one another
+//! machine told.
 
 use serde::{Deserialize, Serialize};
 
@@ -40,4 +41,27 @@ pub struct Arrange {
     /// Which of the person's surfaces asks it, in one word, such as
     /// `launcher`.
     pub surface: String,
+}
+
+/// An arrangement a link heard from the machine at its other end, for
+/// [`super::Request::Arranged`], as the link's end hands it to its
+/// node: answered the arrangement the node then holds by its key
+/// ([`super::Response::Arrangement`]), which is this one, with `from`,
+/// where it takes the place of the one held. The node takes it only
+/// from its own process, where it keeps its links, and from the end
+/// of its link with the machine that made it.
+///
+/// The socket reads any text in `from`, and the node refuses one that
+/// is no machine's name. The socket reads anything in `arrangement`.
+/// The node reads it as an arrangement, so one a later node writes in
+/// a shape this one doesn't know is refused saying so, never as an
+/// ask that can't be read.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Arranged {
+    /// The machine at the other end of the link that heard it.
+    pub from: String,
+    /// The arrangement as that machine told it.
+    #[serde(deserialize_with = "crate::heard::word")]
+    pub arrangement: serde_json::Value,
 }

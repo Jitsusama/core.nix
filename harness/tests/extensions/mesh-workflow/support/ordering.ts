@@ -1,13 +1,14 @@
 /**
  * What the ordered carry's tests share: an order as a node's steer
  * gives it, and an idle session holding nothing that keeps what its
- * carry did, refused and noted.
+ * carry did, refused and noted, and what its log kept of a refusal.
  */
 
 import {
 	createOrderedCarrying,
 	type OrderedCarryHost,
 } from "../../../../extensions/mesh-workflow/ordered-carry.ts";
+import type { RefusalKept } from "../../../../extensions/mesh-workflow/peer/refusal-kept.ts";
 
 /** An order to carry the session to another machine. */
 export const ORDER = {
@@ -21,6 +22,7 @@ export function session(over: Partial<OrderedCarryHost> = {}) {
 	const did: string[] = [];
 	const refused: string[] = [];
 	const noted: string[] = [];
+	const logged: RefusalKept[] = [];
 	const ordering = createOrderedCarrying({
 		session: () => "s-ordered",
 		idle: () => true,
@@ -41,7 +43,10 @@ export function session(over: Partial<OrderedCarryHost> = {}) {
 			did.push("note");
 			noted.push(text);
 		},
+		kept: (refusal) => {
+			logged.push(refusal);
+		},
 		...over,
 	});
-	return { ordering, did, refused, noted };
+	return { ordering, did, refused, noted, logged };
 }

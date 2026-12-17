@@ -42,3 +42,7 @@ its length, each a module of it:
   a line kept before the list was reads by its count, and work
   that prefers keeps which preferences each machine met, in the
   order they weigh.
+- `heard.rs`: a declared fence is taken by the crate's one reader of
+  a heard word: one that can't be read at all, or one keyed by the
+  name the library's reader of a value keeps to itself, declares no
+  fence, and the work that holds it is read.

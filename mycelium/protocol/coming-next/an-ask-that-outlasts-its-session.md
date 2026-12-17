@@ -325,7 +325,7 @@ cases a node's record must hold before it takes that program's
 place, and none of them reaches an ask whose machine was released
 or a person at a second machine.
 
-| What stands, from December 2026 | What it does | What it leaves |
+| What stands | What it does | What it leaves |
 | --- | --- | --- |
 | An unheard session's ask keeps its row | The daemon keeps what a session asked while no node says that session, and the row takes an answer or a putting off; the answer is given once the session is heard again | Kept on the one machine, 64 answers at the most, by a program that is no node |
 | His own words for an ask that offers no answers | The row of an unheard session's ask with no choices takes what he types, and says it is kept until the session is heard again | The same keep, and the same bound |

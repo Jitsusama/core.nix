@@ -209,7 +209,7 @@ describe("the sessions parked on this machine", () => {
 		);
 	});
 
-	it("are none where the boot can't be told, as on a Mac", async () => {
+	it("are none where the boot can't be told, as with no /proc and no sysctl", async () => {
 		presence(join(home(), "mesh-workflow"), "slept", "parked");
 		writeParked(markerOf("slept"));
 

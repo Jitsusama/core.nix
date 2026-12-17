@@ -6,6 +6,8 @@
 //! it pins: split by record, the readers would sit apart from the
 //! formats they share, such as the follower's lines.
 
+use std::collections::{BTreeMap, BTreeSet};
+
 use serde::Deserialize;
 
 /// One merge to core's main.
@@ -64,14 +66,117 @@ impl Merge {
     }
 }
 
-/// What git is asked for the files a merge changed, those `main` and
-/// `merge` differ by. A file moved is named where it was and where it
-/// went: git's one name for a move, where it went, would read a file
-/// moved out of what a system builds as one the harness's install alone
-/// brings, and one moved out of a test as never having run.
+/// What git is asked for the files each merge to main changed, those
+/// the merge and main before it differ by, of the merges `since`, the
+/// `--since=` word they were listed with, picks: one log for them all,
+/// a NUL and a merge's name before its files. A file moved is named
+/// where it was and where it went: git's one name for a move, where it
+/// went, would read a file moved out of what a system builds as one the
+/// harness's install alone brings, and one moved out of a test as never
+/// having run. Asked of each merge by a git of its own, a day's merges
+/// were as many gits every tick.
 #[must_use]
-pub fn changed<'a>(main: &'a str, merge: &'a str) -> [&'a str; 5] {
-    ["diff", "--no-renames", "--name-only", main, merge]
+pub fn changed_each(since: &str) -> [&str; 9] {
+    [
+        "log",
+        "--first-parent",
+        "--merges",
+        since,
+        "--diff-merges=first-parent",
+        "--no-renames",
+        "--name-only",
+        "--format=%x00%H",
+        "main",
+    ]
+}
+
+/// Each merge's files from [`changed_each`]'s log, by the merge's name:
+/// a merge that changed no file is there with none.
+#[must_use]
+pub fn parse_changed(log: &str) -> BTreeMap<String, Vec<String>> {
+    log.split('\0')
+        .filter_map(|merge| {
+            let mut lines = merge.lines().filter(|line| !line.is_empty());
+            let sha = lines.next()?.to_owned();
+            Some((sha, lines.map(str::to_owned).collect()))
+        })
+        .collect()
+}
+
+/// When each commit was made, by its name, from `git log --format='%H
+/// %ct'`.
+#[must_use]
+pub fn parse_times(log: &str) -> BTreeMap<String, i64> {
+    log.lines()
+        .filter_map(|line| {
+            let (sha, at) = line.split_once(' ')?;
+            Some((sha.to_owned(), at.parse().ok()?))
+        })
+        .collect()
+}
+
+/// What git is asked for the merges to main `core` doesn't hold, of
+/// those `since`, the `--since=` word they were listed with, picks:
+/// each of them `core` doesn't descend from, by name. The core is
+/// given to git as it comes, so this is for one that names a commit:
+/// [`landed_on`] asks git of no other.
+#[must_use]
+pub fn lacked<'a>(since: &'a str, core: &'a str) -> [&'a str; 8] {
+    [
+        "log",
+        "--first-parent",
+        "--merges",
+        since,
+        "--format=%H",
+        "main",
+        "--not",
+        core,
+    ]
+}
+
+/// Whether `core` is a commit's name in hex, all git is ever asked of: a
+/// look's core is a word from a journal, and one that opens with a dash
+/// is an option to git's log, which writes a file where `--output=`
+/// says.
+fn names_a_commit(core: &str) -> bool {
+    !core.is_empty() && core.bytes().all(|byte| byte.is_ascii_hexdigit())
+}
+
+/// For each of `merges`, the first of `looks`, at or after the merge,
+/// whose core holds it. `lacked` says which of the merges a core doesn't
+/// hold, none where git couldn't say, and is asked once for each core a
+/// look that could count built, however many merges and looks name it;
+/// a core it couldn't say of holds nothing, and neither does one that
+/// names no commit, which it is never asked of. Asked of each merge and
+/// look in turn, each ask walked main's history, and that was most of
+/// what a tick cost.
+#[must_use]
+pub fn landed_on(
+    merges: &[Merge],
+    looks: &[Look],
+    mut lacked: impl FnMut(&str) -> Option<BTreeSet<String>>,
+) -> Vec<Option<Look>> {
+    let mut said: BTreeMap<&str, Option<BTreeSet<String>>> = BTreeMap::new();
+    merges
+        .iter()
+        .map(|merge| {
+            looks
+                .iter()
+                .find(|&look| {
+                    look.at >= merge.at
+                        && said
+                            .entry(look.core.as_str())
+                            .or_insert_with(|| {
+                                names_a_commit(&look.core)
+                                    .then(|| lacked(&look.core))
+                                    .flatten()
+                            })
+                            .as_ref()
+                            .is_some_and(|without| !without.contains(&merge.sha))
+                })
+                .cloned()
+        })
+        .collect()
 }
 
 fn tests_or_docs(path: &str) -> bool {
@@ -876,18 +981,41 @@ mod tests {
         git(dir, &["init", "-q", "-b", "main"]);
         git(dir, &["add", was]);
         git(dir, &["commit", "-q", "-m", "the first"]);
+        // The move is a branch's, merged, as each change to main is, and
+        // a merge that changes no file follows it.
+        git(dir, &["checkout", "-q", "-b", "moves"]);
         git(dir, &["mv", was, went]);
         git(dir, &["commit", "-q", "-m", "moved"]);
+        git(dir, &["checkout", "-q", "main"]);
+        git(dir, &["merge", "-q", "--no-ff", "-m", "the move", "moves"]);
+        let moved = git(dir, &["rev-parse", "HEAD"]);
+        git(dir, &["checkout", "-q", "-b", "nothing"]);
+        git(dir, &["commit", "-q", "--allow-empty", "-m", "nothing"]);
+        git(dir, &["checkout", "-q", "main"]);
+        git(dir, &["merge", "-q", "--no-ff", "-m", "nothing", "nothing"]);
+        let empty = git(dir, &["rev-parse", "HEAD"]);
+        // A stamp of nine digits: git reads `@0` as now, which keeps a
+        // merge only where the log is asked in the second it was made.
+        let log = git(dir, &changed_each("--since=@100000000"));
+        let mut files = parse_changed(&log);
+        assert_eq!(
+            files.remove(&empty),
+            Some(Vec::new()),
+            "a merge that changed no file wasn't in the one log with none: {log:?}"
+        );
         let merge = Merge {
-            sha: "a".into(),
+            sha: moved.clone(),
             at: 0,
             pr: None,
             last_commit: None,
-            files: git(dir, &changed("HEAD~1", "HEAD"))
-                .lines()
-                .map(str::to_owned)
-                .collect(),
+            files: files
+                .remove(&moved)
+                .unwrap_or_else(|| panic!("the merge of the move, {moved}, isn't in {log:?}")),
         };
+        assert!(
+            files.is_empty(),
+            "the log named more than main's two merges"
+        );
         assert_eq!(
             merge.files,
             [went, was],
@@ -896,6 +1024,141 @@ mod tests {
         assert!(
             merge.switched_on(),
             "a merge that took a file out of what a system builds waited on no switch"
+        );
+    }
+
+    #[test]
+    fn each_merge_s_files_are_read_from_the_one_log_by_the_merge_s_name() {
+        let files = parse_changed("\0aa\n\nx/y.rs\nz.md\n\n\0bb\n\0cc\n\nw\n");
+        let of = |sha: &str| files.get(sha).map(|files| files.join(" "));
+        assert_eq!(
+            (of("aa"), of("bb"), of("cc"), files.len()),
+            (
+                Some("x/y.rs z.md".into()),
+                Some(String::new()),
+                Some("w".into()),
+                3
+            ),
+            "each merge's files weren't read under its own name"
+        );
+    }
+
+    #[test]
+    fn a_commit_s_time_is_read_by_its_name_and_a_line_that_gives_none_is_passed_over() {
+        let times = parse_times("aa 100\nbb\ncc soon\ndd 7\n");
+        assert_eq!(
+            times.into_iter().collect::<Vec<_>>(),
+            [("aa".to_owned(), 100), ("dd".to_owned(), 7)]
+        );
+    }
+
+    fn merged(sha: &str, at: i64) -> Merge {
+        Merge {
+            sha: sha.into(),
+            at,
+            pr: None,
+            last_commit: None,
+            files: Vec::new(),
+        }
+    }
+
+    fn looked(at: i64, core: &str) -> Look {
+        Look {
+            at,
+            core: core.into(),
+            switched: true,
+        }
+    }
+
+    // Asked of each merge and look in turn, each ask walked main's
+    // history: most of what a tick cost on a day of many merges.
+    #[test]
+    fn a_core_is_asked_of_once_however_many_merges_and_looks_name_it() {
+        let merges: Vec<Merge> = (0..40).map(|n| merged(&format!("m{n}"), 100 + n)).collect();
+        let looks: Vec<Look> = (0..60)
+            .map(|n| looked(200 + n, if n < 30 { "aaaa" } else { "bbbb" }))
+            .collect();
+        let mut asked = Vec::new();
+        // The first core holds the first ten merges, the second them all.
+        let on = landed_on(&merges, &looks, |core| {
+            asked.push(core.to_owned());
+            let held = if core == "aaaa" { 10 } else { merges.len() };
+            Some(merges[held..].iter().map(|m| m.sha.clone()).collect())
+        });
+        assert_eq!(
+            asked,
+            ["aaaa", "bbbb"],
+            "a core wasn't asked of exactly once for the day's 40 merges and 60 looks"
+        );
+        assert!(
+            on[..10].iter().all(|look| look.as_ref() == Some(&looks[0]))
+                && on[10..]
+                    .iter()
+                    .all(|look| look.as_ref() == Some(&looks[30])),
+            "a merge wasn't on from the first look of the first core that holds it: {on:?}"
+        );
+    }
+
+    #[test]
+    fn a_merge_is_on_from_the_first_look_at_or_after_it_whose_core_holds_it() {
+        let merges = [merged("last", 500), merged("new", 300), merged("old", 100)];
+        let looks = [
+            looked(50, "c0"),
+            looked(100, "c1"),
+            looked(250, "c2"),
+            looked(300, "c3"),
+            looked(400, "c4"),
+        ];
+        let mut asked = Vec::new();
+        let on = landed_on(&merges, &looks, |core| {
+            asked.push(core.to_owned());
+            let without: &[&str] = match core {
+                "c1" => &["old", "new", "last"],
+                "c2" | "c3" => &["new", "last"],
+                _ => &["last"],
+            };
+            Some(without.iter().map(|&sha| sha.to_owned()).collect())
+        });
+        assert_eq!(
+            on,
+            [None, Some(looks[4].clone()), Some(looks[2].clone())],
+            "a merge wasn't on from the first look at or after it whose core holds it"
+        );
+        assert_eq!(
+            asked,
+            ["c3", "c4", "c1", "c2"],
+            "a core was asked of that no look at or after a merge built, or one was asked \
+             of twice"
+        );
+    }
+
+    // A look's core is a word from a journal. Handed to git's log, one
+    // that opens with a dash is an option, and `--output=` writes a
+    // file.
+    #[test]
+    fn a_core_git_couldnt_say_of_holds_nothing_and_one_naming_no_commit_is_never_asked_of() {
+        let merges = [merged("m", 100)];
+        let looks = [
+            looked(100, "--output=written"),
+            looked(110, ""),
+            looked(120, "main"),
+            looked(130, "dead"),
+            looked(140, "beef"),
+        ];
+        let mut asked = Vec::new();
+        let on = landed_on(&merges, &looks, |core| {
+            asked.push(core.to_owned());
+            (core == "beef").then(BTreeSet::new)
+        });
+        assert_eq!(
+            asked,
+            ["dead", "beef"],
+            "git was asked of a core that names no commit, or not of each that does"
+        );
+        assert_eq!(
+            on,
+            [Some(looks[4].clone())],
+            "a core git couldn't say of, or one naming no commit, held the merge"
         );
     }
 

@@ -475,6 +475,37 @@
         && alone == [ (builtins.head shared) ]
       );
 
+  # A machine says how long a quest keeps its tmp/ in one line, and the
+  # account's workspaces source stays whole around it. The source was one
+  # default, which a line said of it replaced: its kind and its folders
+  # were gone, and the guard refused the config it was given.
+  disk-guard-takes-one-term-of-a-hyphas-source =
+    let
+      saying =
+        workspaces:
+        account (bareNixos [
+          self.nixosModules.workstation
+          {
+            home-manager.users.someone.jitsusama.disk-guard.settings.sources = {
+              inherit workspaces;
+            };
+          }
+        ]);
+      source = home: home.jitsusama.disk-guard.settings.sources.workspaces;
+      plain = source (account workstation);
+    in
+    holds "disk-guard-takes-one-term-of-a-hyphas-source"
+      "A machine that says how long a hypha keeps its tmp/ loses the rest of its workspaces source, or the term it said; or one that forces the source to null still has it."
+      (
+        !(plain ? temp_keeps)
+        && plain.kind == "workspaces"
+        &&
+          source (saying {
+            temp_keeps = "2d";
+          }) == plain // { temp_keeps = "2d"; }
+        && source (saying (lib.mkForce null)) == null
+      );
+
   # The marks the guard reads as a carry's are the going mark mycelium's
   # carry writes and the done file a session writes, and a machine's
   # folder of handovers goes by the name its writers give it: a session

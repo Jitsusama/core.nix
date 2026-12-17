@@ -212,8 +212,8 @@ fn a_run_of_another_head_main_rules_or_folder_lets_no_head_by() {
     let unruled = ask("rules", &good.replace(&rules, &name("d")), &two.main);
     let unmade = ask("made", &good.replace(&made, &name("c")), &two.main);
     let unknown = ask("main", &good.replace(&two.main, &name("b")), &two.main);
-    // Main moves the harness again, and its rules: a run with the
-    // main before weighed a folder that no longer lands.
+    // Main moves its rules: a run with the main before ran rules
+    // main no longer has.
     fs::write(two.repo.join("harness/scripts/merged-rules.sh"), "false\n").unwrap();
     let moved = kept(&two.repo);
     let stale = ask("stale", &good, &moved);
@@ -231,7 +231,7 @@ fn a_run_of_another_head_main_rules_or_folder_lets_no_head_by() {
         (unknown, "the main it names, bbbbbbbbbbbb, wasn't read here"),
         (
             stale,
-            "origin's main has moved harness/ since, so it weighed a folder",
+            "it ran the rules git names 27ba77ddaf61, and origin's main's copy is",
         ),
     ] {
         assert!(
@@ -415,13 +415,18 @@ fn a_head_main_moved_the_harness_under_merges_on_its_pass_and_a_merged_run_read_
     let both = ask(&[(gate::FOLDER, &pass), (FOLDER, &merged)]);
     let unpassed = ask(&[(gate::FOLDER, &merged), (FOLDER, &merged)]);
     let unheld = ask(&[(gate::FOLDER, &foreign), (FOLDER, &merged)]);
-    // Main moves one of its judges past the pass's base.
-    fs::write(two.repo.join("harness/scripts/merged-rules.sh"), "false\n").unwrap();
+    // Main moves one of its judges past the pass's base: a run merged
+    // with the main that holds the move met it, and the run before
+    // did not.
+    let list = two.repo.join("harness/scripts/judged-by-main.txt");
+    fs::write(list, "# The gate's own scripts.\nharness/scripts/**\n").unwrap();
     let later = kept(&two.repo);
     let rerun = laid("here-later", &two.head, &two.line(&later));
-    let rejudged = gate::here(&two.repo, &two.head, &later, &files, &|word| {
-        let folder = if word == gate::FOLDER { &pass } else { &rerun };
-        (word == gate::FOLDER || word == FOLDER).then(|| OsString::from(folder))
+    let [rejudged, unmet] = [&rerun, &merged].map(|run| {
+        gate::here(&two.repo, &two.head, &later, &files, &|word| {
+            let folder = if word == gate::FOLDER { &pass } else { run };
+            (word == gate::FOLDER || word == FOLDER).then(|| OsString::from(folder))
+        })
     });
     for folder in [&pass, &foreign, &merged, &rerun] {
         fs::remove_dir_all(folder).unwrap();
@@ -460,8 +465,238 @@ fn a_head_main_moved_the_harness_under_merges_on_its_pass_and_a_merged_run_read_
         "a pass over a base main doesn't hold stood beside a merged run: {unheld:?}"
     );
     assert!(
-        rejudged.as_ref().is_err_and(|why| why
-            .contains("origin's main has moved 1 path(s) its gate judges by main's own copy")),
-        "a pass made by judges main has since moved stood beside a merged run: {rejudged:?}"
+        matches!(&rejudged, Ok(Some(told)) if told.contains("and main's rules passed over")),
+        "a judge main moved before the merged run's own main kept the head back: {rejudged:?}"
     );
+    let of = format!(
+        "lets it by on no such run: origin's main has moved 1 path(s) its gate judges by \
+         main's own copy (harness/scripts/judged-by-main.txt) since {}, such as \
+         harness/scripts/judged-by-main.txt; {} is the main it was merged with",
+        short(&two.main),
+        short(&two.main)
+    );
+    assert!(
+        unmet.as_ref().is_err_and(|why| why.contains(&of)),
+        "a merged run made before main moved a judge let the head by: {unmet:?}"
+    );
+}
+
+/// What a run that weighed `two`'s head with `older` says to `main`,
+/// a main past it, its file laid in a folder named for `case`.
+fn past(two: &Two, case: &str, (older, main): (&str, &str)) -> Result<String, Unweighed> {
+    let folder = laid(case, &two.head, &two.line(older));
+    let said = lets(&two.repo, &two.head, main, Some(&folder));
+    fs::remove_dir_all(&folder).unwrap();
+    said
+}
+
+#[test]
+fn a_run_with_an_older_main_stands_where_main_has_since_moved_no_path_the_head_moved() {
+    let two = two("merged-past", true);
+    // Main moves the harness again, twice, beside what the head moved.
+    fs::write(two.repo.join("harness/b.ts"), "main's again\n").unwrap();
+    let next = kept(&two.repo);
+    fs::write(two.repo.join("harness/b.ts"), "main's once more\n").unwrap();
+    let later = kept(&two.repo);
+    let told = past(&two, "past", (&two.main, &later));
+    let between = past(&two, "past-between", (&next, &later));
+    // A run names the folder git made of the head and its own main.
+    let text = two
+        .line(&two.main)
+        .replace(&two.made(&two.main), &two.made(&later));
+    let folder = laid("past-made", &two.head, &text);
+    let unmade = lets(&two.repo, &two.head, &later, Some(&folder));
+    fs::remove_dir_all(&folder).unwrap();
+    // A main the head left main at or before weighed nothing of main's.
+    let before = past(&two, "past-before", (&two.left, &later));
+    // A pull's own commit, which main took in, was never main.
+    git_in(&two.repo, &["checkout", "-q", "-b", "pull", &two.left]);
+    fs::write(two.repo.join("beside.ts"), "a pull's\n").unwrap();
+    let pull = kept(&two.repo);
+    git_in(&two.repo, &["checkout", "-q", "main"]);
+    git_in(&two.repo, &["merge", "-q", "--no-ff", "-m", "p", "pull"]);
+    let took = git_in(&two.repo, &["rev-parse", "main"]);
+    let never = past(&two, "past-never", (&pull, &took));
+    let (made, at) = (two.made(&two.main), short(&two.main).to_owned());
+    fs::remove_dir_all(&two.repo).unwrap();
+    let told = told.expect("a run with an older main let no head by");
+    assert!(
+        told.contains(&format!(
+            "main's rules passed over the folder git makes of main {at} and the head, {} (",
+            short(&made)
+        )) && told.contains(
+            "), since which origin's main has moved 1 path(s) of harness/, none of them the \
+             head's nor what its gate judges by; that main's copies ran"
+        ),
+        "a head let by on a run with an older main isn't told which main, or what main \
+         moved since: {told}"
+    );
+    assert!(
+        between.is_ok(),
+        "a run with a main between the two let no head by: {between:?}"
+    );
+    for (said, of) in [
+        (
+            unmade,
+            "what git makes here of the main it names and the head holds harness/ as",
+        ),
+        (
+            before,
+            "is no commit origin's main was at since the head left it",
+        ),
+        (
+            never,
+            "is no commit origin's main was at since the head left it",
+        ),
+    ] {
+        assert!(
+            matches!(&said, Err(Unweighed::Not(why)) if why.contains(of)),
+            "a run with an older main that should let no head by, as {of}, was read as: \
+             {said:?}"
+        );
+    }
+}
+
+#[test]
+fn a_run_with_an_older_main_lets_no_head_by_where_main_has_since_moved_a_path_of_the_heads() {
+    // Both wrote to a list main gives to the rules alone, which the
+    // run weighed; main then writes to it again.
+    let two = crossed("merged-past-given", Some("data/*.txt\n"), None);
+    let list = two.repo.join("harness/data/list.txt");
+    fs::write(list, "one\ntwo\nthree\nmain's again\nfive\nmain's\n").unwrap();
+    let later = kept(&two.repo);
+    let said = past(&two, "past-given", (&two.main, &later));
+    let of = format!(
+        "it was merged with the main {}, and origin's main has since moved 1 path(s) of \
+         harness/ that the head moved too, such as harness/data/list.txt, which no rules \
+         read beside the head's: lay the run again",
+        short(&two.main)
+    );
+    fs::remove_dir_all(&two.repo).unwrap();
+    assert!(
+        matches!(&said, Err(Unweighed::Not(why)) if why.ends_with(&of)),
+        "a path main gives to the rules alone, moved since the run by main and before it \
+         by the head, was let by on that run: {said:?}"
+    );
+}
+
+/// A repository whose main and whose head each wrote to one file of
+/// the harness since the head left main, a list among its data, where
+/// git makes one file of the two that neither left: main
+/// holding `mains` as what it gives to the rules alone, and the head
+/// `heads` as its own word for the same.
+fn crossed(case: &str, mains: Option<&str>, heads: Option<&str>) -> Two {
+    let repo = scratch(case);
+    fs::create_dir_all(repo.join("harness/scripts")).unwrap();
+    fs::create_dir_all(repo.join("harness/data")).unwrap();
+    fs::write(repo.join("harness/scripts/merged-rules.sh"), "true\n").unwrap();
+    let judges = repo.join("harness/scripts/judged-by-main.txt");
+    fs::write(judges, "harness/scripts/*.sh\n").unwrap();
+    let (list, given) = (
+        repo.join("harness/data/list.txt"),
+        repo.join("harness/scripts/both-moved-by-rules.txt"),
+    );
+    fs::write(&list, "one\ntwo\nthree\nfour\nfive\nsix\n").unwrap();
+    git_in(&repo, &["add", "harness"]);
+    let left = kept(&repo);
+    let wrote = |text: &str, gives: Option<&str>| {
+        fs::write(&list, text).unwrap();
+        if let Some(gives) = gives {
+            fs::write(&given, gives).unwrap();
+            git_in(&repo, &["add", "harness"]);
+        }
+        kept(&repo)
+    };
+    git_in(&repo, &["checkout", "-q", "-b", "change"]);
+    let head = wrote("the head's\ntwo\nthree\nfour\nfive\nsix\n", heads);
+    git_in(&repo, &["checkout", "-q", "-"]);
+    let main = wrote("one\ntwo\nthree\nfour\nfive\nmain's\n", mains);
+    Two {
+        repo,
+        left,
+        head,
+        main,
+    }
+}
+
+#[test]
+fn a_path_both_moved_is_weighed_only_where_mains_own_list_gives_it_to_the_rules() {
+    let ask = |case: &str, mains: Option<&str>, heads: Option<&str>| {
+        let two = crossed(case, mains, heads);
+        let folder = laid(case, &two.head, &two.line(&two.main));
+        let said = lets(&two.repo, &two.head, &two.main, Some(&folder));
+        fs::remove_dir_all(&folder).unwrap();
+        fs::remove_dir_all(&two.repo).unwrap();
+        said
+    };
+    let named = "# lists a rule reads whole\n\n  data/*.txt  \n";
+    let given = [
+        ask("given-named", Some(named), None),
+        ask("given-deep", Some("**/*.txt\n"), None),
+    ];
+    // A star stops at a slash, by git's own glob, and the head's word
+    // for what the rules hold gives nothing.
+    let kept_back = [
+        ask("given-none", None, None),
+        ask("given-other", Some("notes/*.txt\n"), None),
+        ask("given-shallow", Some("*.txt\n"), None),
+        ask("given-heads", None, Some("**/*.txt\n")),
+    ];
+    for said in given {
+        let told = said.expect("a path main gives to the rules alone kept a run from weighing");
+        assert!(
+            told.starts_with(
+                "origin's main has moved harness/ since the head left it, 1 path(s) of it \
+                 the head moved too, each given to the rules alone by main's \
+                 harness/scripts/both-moved-by-rules.txt, and no other, and main's rules \
+                 passed over the folder git makes of the two, "
+            ),
+            "a head let by over a path both moved isn't told how many the rules alone \
+             hold: {told}"
+        );
+    }
+    for said in kept_back {
+        assert!(
+            matches!(&said, Err(Unweighed::Never(why))
+                if why == "both moved 1 path(s) of harness/ since the head left main, such \
+                           as harness/data/list.txt"),
+            "a path main's list doesn't name was given to the rules alone: {said:?}"
+        );
+    }
+}
+
+#[test]
+fn a_list_naming_a_path_beside_the_harness_or_a_pathspecs_magic_is_read_by_nothing() {
+    for pattern in [
+        "/harness/data/list.txt",
+        "../beside.ts",
+        "data/../../beside.ts",
+        ":(glob)**",
+        "!data/list.txt",
+        "^data",
+    ] {
+        let two = crossed(
+            "given-outside",
+            Some(&format!("data/*.txt\n{pattern}\n")),
+            None,
+        );
+        let folder = laid("given-outside", &two.head, &two.line(&two.main));
+        let said = lets(&two.repo, &two.head, &two.main, Some(&folder));
+        fs::remove_dir_all(&folder).unwrap();
+        fs::remove_dir_all(&two.repo).unwrap();
+        let Err(unweighed) = &said else {
+            panic!("a list holding the pattern {pattern} let a head by: {said:?}");
+        };
+        let of = format!(
+            "origin's main's harness/scripts/both-moved-by-rules.txt holds the pattern \
+             {pattern}, which is no path under harness/, so the list is read by nothing"
+        );
+        assert!(
+            matches!(unweighed, Unweighed::Never(why) if *why == of)
+                && unweighed
+                    .said()
+                    .starts_with("; no kept run told `MERGED=1` can weigh"),
+            "a list holding the pattern {pattern} wasn't refused whole: {unweighed:?}"
+        );
+    }
 }

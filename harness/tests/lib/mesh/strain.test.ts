@@ -20,6 +20,7 @@ import {
 	forgetStrains,
 	heardBy,
 	keepStrain,
+	MOST_FROM_ONE,
 	medianHeard,
 	notOffered,
 	OFFERED_UNDER,
@@ -30,6 +31,7 @@ import {
 	overloadSaid,
 	putToEach,
 	type StrainLine,
+	soughtOf,
 	standsIn,
 	standsOverloaded,
 	strainFile,
@@ -156,13 +158,82 @@ describe("what a cell was put, weighed against the other cells", () => {
 			live,
 		);
 
-		expect(cell).toEqual({ heard: 0, by: 0, median: 1, cells: 0 });
+		expect(cell).toEqual({ heard: 0, spread: 0, by: 0, median: 1, cells: 0 });
+	});
+
+	it("counts for nobody what a node or the person said, which no cell's address signs", () => {
+		const cell = weighed(
+			[
+				sent("mycelium@osprey", ["@KESTRL"]),
+				sent("person", ["@KESTRL"]),
+				sent("mycelium@osprey", ["@TERN01"]),
+			],
+			["KESTRL"],
+			live,
+		);
+
+		expect(cell).toMatchObject({ heard: 0, by: 0, cells: 0 });
+	});
+
+	it("counts toward the bar no more of one sender's lines than a funnel's share", () => {
+		const cell = weighed(
+			[
+				...many(200, "OSPREY", "KESTRL"),
+				...many(2, "TERN01", "KESTRL"),
+				...many(MOST_FROM_ONE, "SKIFF1", "KESTRL"),
+			],
+			["KESTRL"],
+			live,
+		);
+
+		expect(cell).toMatchObject({
+			heard: 202 + MOST_FROM_ONE,
+			spread: 2 * MOST_FROM_ONE + 2,
+			by: 3,
+		});
+	});
+});
+
+describe("what asks something of a cell in an hour", () => {
+	const own = ["AAAAAA"];
+	const asks = (from: string, intent: string, more = {}) =>
+		sent(from, ["@AAAAAA"], { intent, ...more });
+
+	it("counts the questions and findings put to it by address, and the cells that put them", () => {
+		const hour = [
+			asks("BBBBBB", "question"),
+			asks("BBBBBB", "finding"),
+			asks("CCCCCC", "question"),
+		];
+
+		expect(soughtOf(hour, own, AT)).toEqual({ count: 3, by: 2 });
+	});
+
+	it("counts no news, none put to a group or to another, and none of its own or a node's", () => {
+		const hour = [
+			asks("BBBBBB", "fyi"),
+			sent("BBBBBB", ["#repo/core"], { intent: "question" }),
+			sent("BBBBBB", ["@CCCCCC"], { intent: "question" }),
+			asks("AAAAAA", "question"),
+			asks("mycelium@skiff", "question"),
+			asks("BBBBBB", "question", { fromRealm: "home" }),
+		];
+
+		expect(soughtOf(hour, own, AT)).toEqual({ count: 0, by: 0 });
+	});
+
+	it("counts none stamped over an hour before", () => {
+		const stamped = (at: number) =>
+			asks("BBBBBB", "question", { at: new Date(at).toISOString() });
+		const hour = [stamped(AT - 3_600_001), stamped(AT - 3_599_000)];
+
+		expect(soughtOf(hour, own, AT)).toEqual({ count: 1, by: 1 });
 	});
 });
 
 describe("where a cell stands overloaded", () => {
-	const at = (heard: number, median: number, by = OVERLOADED_BY) => ({
-		heard,
+	const at = (spread: number, median: number, by = OVERLOADED_BY) => ({
+		spread,
 		median,
 		by,
 	});
@@ -193,6 +264,10 @@ describe("where a cell stands overloaded", () => {
 			standsOverloaded(at(OVERLOADED_FROM * 3, 1, OVERLOADED_BY - 1)),
 			"three times the floor from one sender too few",
 		).toBe(false);
+	});
+
+	it("takes a funnel's share to be the floor shared among the fewest senders", () => {
+		expect(MOST_FROM_ONE * OVERLOADED_BY).toBe(OVERLOADED_FROM);
 	});
 
 	it("eases only under half the floor", () => {

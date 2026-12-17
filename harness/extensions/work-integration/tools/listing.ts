@@ -284,6 +284,15 @@ export async function releaseTree(
 			`${GLYPH.refused} ${found.identity.key} was cut by ${gone.wanted}, which is not registered here, so nothing can remove it. Registered: ${who}. The tree is still at ${displayPath(gone.path)} and still listed, so this can be retried once that provider loads.`,
 		);
 	}
+	if (gone.kept !== undefined) {
+		// Only this session's share went: said so, since «Released» alone
+		// once had a session report 0.9 GB given back by a tree that stood.
+		const holders = gone.kept === 1 ? "holder" : "holders";
+		return say(
+			`${GLYPH.named} Released ${found.identity.key} for this session only: its record names ${gone.kept} other ${holders} not seen to have ended, so nothing was removed: its folder at ${displayPath(found.path)}, its record and its provider's entry for it, as git's worktree list, all stand. It is no longer held here.`,
+			{ ok: true, released: found.identity.key, kept: gone.kept },
+		);
+	}
 	return say(`${GLYPH.named} Released ${found.identity.key}.`, {
 		ok: true,
 		released: found.identity.key,

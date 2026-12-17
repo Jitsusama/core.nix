@@ -19,7 +19,13 @@
 //! rests on the other's dial. Given each other as a maker is given
 //! its workers ([`By::Program`]), which no machine of a fleet is,
 //! each holds the other as its own and the pair never rests.
+//!
+//! Run as one part of several ([`Parts`]), only the workers of this
+//! part's machine have a node here, a way to any other dials the
+//! machine it runs on, and the person's node runs on the first part
+//! alone: the links between parts then cross a real network.
 
+use std::cmp::Reverse;
 use std::fs;
 use std::io::{self, Read, Seek, SeekFrom};
 use std::os::unix::fs::PermissionsExt;
@@ -32,8 +38,9 @@ use std::time::{Duration, Instant};
 use serde_json::json;
 
 use crate::bounds::Measure;
-use crate::crossed::{self, Crossed};
+use crate::crossed::{self, Crossed, link_gone, taken_over};
 use crate::home::{self, Home, MACHINE, NOT_INHERITED, Node, SAMPLED_EVERY, TICKS_A_SECOND, mb};
+use crate::parts::{self, Parts};
 
 /// How long the person's node is waited on to hold every cell of the
 /// realm, each told to it over its worker's link.
@@ -58,12 +65,85 @@ pub enum By {
     Program,
 }
 
-/// The person's node, and a worker's node for each machine of cells.
+/// The person's node, and a worker's node for each machine of cells:
+/// of a realm run as parts, those of this part.
 pub struct Spread {
     home: Home,
-    person: Node,
+    /// None on a part that is not the first.
+    person: Option<Node>,
     workers: Vec<(Home, Node)>,
+    /// Each machine's socket for its sessions, none where its
+    /// worker's node runs on another part's machine.
+    sockets: Vec<Option<PathBuf>>,
     begun: Instant,
+}
+
+/// The words that give the node of worker `machine`, whose home is
+/// `far`, the `beside` workers named next after it, the last going
+/// round to the first: `by` a program, each one's way of `vias`; by
+/// lines, a file of their `names`, reached through `ways`.
+fn given_beside(
+    (far, machine): (&Home, usize),
+    ways: &Path,
+    (beside, by): (usize, By),
+    (vias, names): (&[String], &[String]),
+) -> io::Result<Vec<String>> {
+    let machines = names.len();
+    let next = (1..=beside.min(machines.saturating_sub(1))).map(|step| (machine + step) % machines);
+    Ok(match by {
+        By::Program => next
+            .filter_map(|at| vias.get(at))
+            .flat_map(|via| ["--via".to_owned(), via.clone()])
+            .collect(),
+        By::Lines if beside == 0 => Vec::new(),
+        By::Lines => {
+            let lines = lined(far, ways, next.filter_map(|at| names.get(at)))?;
+            vec!["--ssh-file".to_owned(), lines.display().to_string()]
+        }
+    })
+}
+
+/// Waits until the node of each of `workers` has a link standing
+/// with every other worker it dials or is dialled by, of `machines`
+/// each given the `beside` named next, and says how long that took:
+/// a part's first dial of another part's machine finds no command
+/// laid there yet, and is dialled again a while later. None where
+/// no worker is here or none is given another.
+fn linked(
+    workers: &[(Home, Node)],
+    mycelium: &Path,
+    (machines, beside): (usize, usize),
+) -> io::Result<Option<Measure>> {
+    let others = machines.saturating_sub(1);
+    let want = (beside.min(others) * 2).min(others);
+    if workers.is_empty() || want == 0 {
+        return Ok(None);
+    }
+    let homes: Vec<&Home> = workers.iter().map(|(home, _)| home).collect();
+    let begun = Instant::now();
+    loop {
+        let fewest = crossed::read(None, &homes, mycelium).fewest_beside();
+        if fewest.is_some_and(|fewest| fewest >= want) {
+            break;
+        }
+        if begun.elapsed() > parts::READY_WITHIN {
+            return Err(io::Error::other(format!(
+                "a worker's node here had a link standing with {fewest:?} of {want} other \
+                 workers after {} s",
+                parts::READY_WITHIN.as_secs()
+            )));
+        }
+        thread::sleep(Duration::from_secs(1));
+    }
+    Ok(Some(
+        Measure::said(
+            "rig",
+            "every worker's node here linked with each beside it",
+            begun.elapsed().as_secs_f64(),
+            "s",
+        )
+        .noted(format!("{want} other workers each")),
+    ))
 }
 
 impl Spread {
@@ -72,34 +152,53 @@ impl Spread {
     /// Each worker's node is given, `by` lines or a program, the
     /// `beside` workers named next after it, the last going round to
     /// the first, so with one fewer than there are machines every
-    /// worker links every other.
+    /// worker links every other. As one of `parts`, it starts the
+    /// nodes of this part's workers alone, and the person's node only
+    /// as the first part, once every part's workers' nodes are linked.
     pub fn started(
         within: Option<&Path>,
         mycelium: &Path,
         machines: usize,
         (beside, by): (usize, By),
+        parts: Option<&Parts>,
     ) -> io::Result<(Self, Vec<Measure>)> {
         let begun = Instant::now();
         let home = Home::laid(within)?;
         let ways = home.root().join("ways");
-        fs::create_dir(&ways)?;
+        // The ways of the workers here, which alone a dial from
+        // another part's machine may run.
+        let here = ways.join("here");
+        fs::create_dir_all(&here)?;
         let installed = installed_as(&ways, mycelium)?;
         let account = rustix::process::geteuid().as_raw().to_string();
         let mut homes = Vec::with_capacity(machines);
         let mut vias = Vec::with_capacity(machines);
         for machine in 0..machines {
             let name = format!("tern-{machine:04}");
-            let far = Home::laid(within)?;
-            declared_a_worker(&far)?;
             let way = ways.join(&name);
-            fs::write(&way, way_to(&far, mycelium, &installed, &name))?;
+            let far = if let Some(parts) = parts.filter(|parts| !parts.here(machine)) {
+                fs::write(&way, parts.way_to(machine, &name))?;
+                None
+            } else {
+                let far = Home::laid(within)?;
+                declared_a_worker(&far)?;
+                fs::write(&way, way_to(&far, mycelium, &installed, &name))?;
+                std::os::unix::fs::symlink(&way, here.join(&name))?;
+                Some(far)
+            };
             fs::set_permissions(&way, fs::Permissions::from_mode(0o700))?;
             vias.push(format!("{}:{name}", way.display()));
             homes.push((far, name));
         }
         let names: Vec<String> = homes.iter().map(|(_, name)| name.clone()).collect();
         let mut workers = Vec::with_capacity(machines);
+        let mut sockets = Vec::with_capacity(machines);
         for (machine, (far, name)) in homes.into_iter().enumerate() {
+            let Some(far) = far else {
+                sockets.push(None);
+                continue;
+            };
+            sockets.push(Some(far.worker_socket()));
             let mut words = vec![
                 "--unattended".to_owned(),
                 "--worker-socket".to_owned(),
@@ -107,46 +206,54 @@ impl Spread {
                 "--worker-uid".to_owned(),
                 account.clone(),
             ];
-            let next = (1..=beside.min(machines.saturating_sub(1)))
-                .map(|step| (machine + step) % machines);
-            match by {
-                By::Program => {
-                    let next = next.filter_map(|at| vias.get(at));
-                    words.extend(next.flat_map(|via| ["--via".to_owned(), via.clone()]));
-                }
-                By::Lines if beside == 0 => {}
-                By::Lines => {
-                    let next = next.filter_map(|at| names.get(at));
-                    let lines = lined(&far, &ways, next)?;
-                    words.extend(["--ssh-file".to_owned(), lines.display().to_string()]);
-                }
-            }
+            words.extend(given_beside(
+                (&far, machine),
+                &ways,
+                (beside, by),
+                (&vias, &names),
+            )?);
             let node = Node::started(&far, mycelium, &name, &words, 0)?;
             workers.push((far, node));
         }
         let started = begun.elapsed();
-        let vias: Vec<String> = (vias.into_iter())
-            .flat_map(|via| ["--via".to_owned(), via])
-            .chain(home.serves()?)
-            .collect();
-        let person = Node::started(&home, mycelium, MACHINE, &vias, 0)?;
-        let measures = vec![
+        let mut measures = vec![
             Measure::said("rig", "workers' nodes started", started.as_secs_f64(), "s").noted(
                 format!(
-                    "{machines} machines, each given the {beside} named next {}",
+                    "{} of {machines} machines here, each given the {beside} named next {}",
+                    workers.len(),
                     match by {
                         By::Lines => "as lines of a file of SSH links",
                         By::Program => "as a provider's program, each so a worker of its own",
                     }
                 ),
             ),
-            person.took_to_answer(),
         ];
+        let person = match parts {
+            Some(parts) => {
+                parts.far_link_laid(&here)?;
+                measures.extend(linked(&workers, mycelium, (machines, beside))?);
+                parts.ready()?;
+                parts.first()
+            }
+            None => true,
+        };
+        let person = if person {
+            let vias: Vec<String> = (vias.into_iter())
+                .flat_map(|via| ["--via".to_owned(), via])
+                .chain(home.serves()?)
+                .collect();
+            let person = Node::started(&home, mycelium, MACHINE, &vias, 0)?;
+            measures.push(person.took_to_answer());
+            Some(person)
+        } else {
+            None
+        };
         Ok((
             Self {
                 home,
                 person,
                 workers,
+                sockets,
                 begun: Instant::now(),
             },
             measures,
@@ -158,36 +265,40 @@ impl Spread {
         &self.home
     }
 
-    /// The person's node's process.
-    pub fn person(&self) -> u32 {
-        self.person.pid()
+    /// The person's node's process, where it runs here.
+    pub fn person(&self) -> Option<u32> {
+        self.person.as_ref().map(Node::pid)
     }
 
-    /// How many workers' machines the realm is spread over.
+    /// How many workers the realm is spread over, here or on another
+    /// part's machine.
     pub fn machines(&self) -> usize {
-        self.workers.len()
+        self.sockets.len()
     }
 
-    /// What every node says it has sent over its links, read now.
+    /// What every node here says it has sent over its links, read now.
     pub fn crossed(&self, mycelium: &Path) -> Crossed {
         let workers: Vec<&Home> = self.workers.iter().map(|(home, _)| home).collect();
-        crossed::read(&self.home, &workers, mycelium)
+        let person = self.person.as_ref().map(|_| &self.home);
+        crossed::read(person, &workers, mycelium)
     }
 
-    /// Each worker's socket for its sessions.
-    pub fn sockets(&self) -> Vec<PathBuf> {
-        self.workers
-            .iter()
-            .map(|(home, _)| home.worker_socket())
-            .collect()
+    /// Each machine's socket for its sessions, none where its
+    /// worker's node runs on another part's machine.
+    pub fn sockets(&self) -> Vec<Option<PathBuf>> {
+        self.sockets.clone()
     }
 
     /// Waits for the person's node to hold each of `cells` cells as
     /// living, every one told to it over a link, and says how long
     /// that took from when the nodes had started. It has no bound: a
     /// node starts its dials half a second apart (the link's
-    /// `STARTS_APART`), so it grows by that for each machine.
-    pub fn held(&self, cells: usize) -> io::Result<Measure> {
+    /// `STARTS_APART`), so it grows by that for each machine. None
+    /// where the person's node runs on another part's machine.
+    pub fn held(&self, cells: usize) -> io::Result<Option<Measure>> {
+        if self.person.is_none() {
+            return Ok(None);
+        }
         let socket = self.home.socket();
         loop {
             let living = home::living(&socket);
@@ -204,7 +315,7 @@ impl Spread {
             }
             thread::sleep(Duration::from_millis(100));
         }
-        Ok(Measure::said(
+        let held = Measure::said(
             "links",
             "every cell held by the person's node",
             self.begun.elapsed().as_secs_f64(),
@@ -212,8 +323,9 @@ impl Spread {
         )
         .noted(format!(
             "{} ways, each dialled half a second after the last",
-            self.workers.len()
-        )))
+            self.sockets.len()
+        ));
+        Ok(Some(held))
     }
 
     /// How many of the realm's `cells` a worker's machine holds a
@@ -279,17 +391,35 @@ impl Spread {
 
     /// How many links the person's node says ended, and what its log
     /// said just before the first: a link that ends takes its
-    /// machine's cells out of reach until another is dialled.
-    pub fn ended(&self) -> Measure {
+    /// machine's cells out of reach until another is dialled. None
+    /// where the person's node runs on another part's machine, whose
+    /// table says it.
+    pub fn ended(&self) -> Option<Measure> {
+        self.person.as_ref()?;
         let (ended, why) = self.links_ended();
         let count = u32::try_from(ended).unwrap_or(u32::MAX);
-        Measure::said("links", "links that ended", f64::from(count), "")
-            .within(
-                0.0,
-                "a link that ends takes its machine's cells out of reach until another \
-                 is dialled in its place",
-            )
-            .noted(why.trim_start_matches(", ").to_owned())
+        Some(
+            Measure::said("links", "links that ended", f64::from(count), "")
+                .within(
+                    0.0,
+                    "a link that ends takes its machine's cells out of reach until another \
+                     is dialled in its place",
+                )
+                .noted(why.trim_start_matches(", ").to_owned()),
+        )
+    }
+
+    /// Each worker whose node runs here, by its number, and its home.
+    fn numbered(&self) -> impl Iterator<Item = (usize, &Home)> {
+        let here = self.sockets.iter().enumerate();
+        let here = here.filter_map(|(machine, socket)| socket.as_ref().map(|_| machine));
+        here.zip(self.workers.iter().map(|(home, _)| home))
+    }
+
+    /// The home of worker `machine`'s node, where it runs here.
+    fn worker(&self, machine: usize) -> Option<&Home> {
+        let mut numbered = self.numbered();
+        numbered.find_map(|(worker, home)| (worker == machine).then_some(home))
     }
 
     /// The count of links the person's node's log says ended or
@@ -318,33 +448,52 @@ impl Spread {
         (count, why)
     }
 
-    /// Whether the person's node's log says any link ended or failed.
+    /// Whether some worker's node runs on another part's machine.
+    fn apart(&self) -> bool {
+        self.sockets.iter().any(Option::is_none)
+    }
+
+    /// Whether the person's node's log says any link ended or failed,
+    /// or the realm runs as parts, where the workers' logs alone say
+    /// what a link between two machines did.
     pub fn any_ended(&self) -> bool {
-        self.links_ended().0 > 0
+        self.apart() || self.links_ended().0 > 0
     }
 
     /// Keeps in `folder` the end of the person's node's log, and of
     /// the log of each of the first few workers whose links it says
     /// ended or failed: a run on a machine nobody reads afterwards
     /// has its homes gone with it, and its table says only the one
-    /// line before the first link went.
+    /// line before the first link went. Of a realm run as parts, the
+    /// few workers' here too whose logs say the most links ended or
+    /// failed, which the person's node's log knows nothing of.
     pub fn logs_kept(&self, folder: &Path) -> io::Result<()> {
         fs::create_dir_all(folder)?;
-        end_copied(&self.home.log(), &folder.join("person.log"))?;
-        // A node that wrote no log named no worker whose link went.
-        let log = fs::read_to_string(self.home.log()).unwrap_or_default();
         let mut went: Vec<usize> = Vec::new();
-        for worker in log
-            .lines()
-            .filter(|line| link_gone(line))
-            .filter_map(worker_in)
-        {
-            if !went.contains(&worker) {
-                went.push(worker);
+        if self.person.is_some() {
+            end_copied(&self.home.log(), &folder.join("person.log"))?;
+            // A node that wrote no log named no worker whose link went.
+            let log = fs::read_to_string(self.home.log()).unwrap_or_default();
+            let named = log.lines().filter(|line| link_gone(line));
+            for worker in named.filter_map(worker_in) {
+                if !went.contains(&worker) {
+                    went.push(worker);
+                }
             }
+            went.truncate(WORKERS_KEPT);
         }
-        for worker in went.into_iter().take(WORKERS_KEPT) {
-            if let Some((home, _)) = self.workers.get(worker) {
+        if self.apart() {
+            let mut most: Vec<(Reverse<(usize, usize)>, usize)> = (self.numbered())
+                .map(|(worker, home)| (Reverse(crossed::gone_in(&home.log())), worker))
+                .collect();
+            most.sort();
+            let most = most.into_iter().take(WORKERS_KEPT);
+            went.extend(most.map(|(_, worker)| worker));
+            went.sort_unstable();
+            went.dedup();
+        }
+        for worker in went {
+            if let Some(home) = self.worker(worker) {
                 end_copied(&home.log(), &folder.join(format!("tern-{worker:04}.log")))?;
             }
         }
@@ -356,36 +505,34 @@ impl Spread {
     /// its own, and says what they took between them.
     pub fn sampled_until(&self, done: Arc<AtomicBool>) -> thread::JoinHandle<Vec<Measure>> {
         let nodes: Vec<u32> = self.workers.iter().map(|(_, node)| node.pid()).collect();
-        let person = self.person.pid();
+        let person = self.person();
         thread::spawn(move || {
             let mut measures = many_until("workers", "a worker's node", &nodes, &done);
             // A way is ended by its age and another dialled in its
             // place, so the links are those that stand at the end.
-            measures.extend(read_once("links", "a link's process", &children(person)));
+            if let Some(person) = person {
+                measures.extend(read_once("links", "a link's process", &children(&[person])));
+            }
+            // What the workers dial each other by is no node's own
+            // time, and with every pair linked it is most of the links.
+            measures.extend(read_once(
+                "links",
+                "a worker's own link's process",
+                &children(&nodes),
+            ));
             measures
         })
     }
 
-    /// Stops every node, the person's first, and says how long that
-    /// one took.
-    pub fn stopped(self) -> io::Result<Measure> {
-        let stopped = self.person.stopped()?;
+    /// Stops every node here, the person's first, and says how long
+    /// that one took.
+    pub fn stopped(self) -> io::Result<Option<Measure>> {
+        let stopped = self.person.map(Node::stopped).transpose()?;
         for (_, node) in self.workers {
             node.stopped()?;
         }
         Ok(stopped)
     }
-}
-
-/// Whether `line` of a node's log says a link ended or failed.
-fn link_gone(line: &str) -> bool {
-    line.starts_with("the link over ") && (line.ends_with(" ended") || line.contains(" failed: "))
-}
-
-/// Whether `line` of a node's log says a newer link with a machine
-/// took over the one it held with it.
-fn taken_over(line: &str) -> bool {
-    line.contains(" failed: a newer link with ") && line.ends_with(" took over")
 }
 
 /// Which worker `line` names, by the number its machine is named
@@ -488,8 +635,8 @@ fn lined<'a>(
     Ok(file)
 }
 
-/// The processes `parent` started that still run.
-fn children(parent: u32) -> Vec<u32> {
+/// The processes any of `parents` started that still run.
+fn children(parents: &[u32]) -> Vec<u32> {
     let Ok(processes) = fs::read_dir("/proc") else {
         return Vec::new();
     };
@@ -504,7 +651,7 @@ fn children(parent: u32) -> Vec<u32> {
                     let after = stat.rsplit_once(')')?.1.to_owned();
                     after.split_whitespace().nth(1)?.parse::<u32>().ok()
                 })
-                == Some(parent)
+                .is_some_and(|parent| parents.contains(&parent))
         })
         .collect()
 }
