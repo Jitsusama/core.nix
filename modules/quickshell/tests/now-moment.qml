@@ -5729,13 +5729,14 @@ ShellRoot {
             heardWhyless.side === heardLost.side, String(heardWhyless.side));
         // His own words of an answer let go come back on the ask they were given to
         // (wants/kept/let_words.rs's `answerWords`), where he would else type them anew.
-        // Known whole (`answerWordsCut` false), they are first inside its row, one Return
-        // sending them as they are, line breaks his own; they are a line of its drawer,
-        // and In Your Own Words opens on them, to change them.
+        // Known whole (`answerWordsCut` false) and let go for a kind of why that leaves
+        // what it asks as it was (`answerRefusedBy`, any word but `reworded`), they are
+        // first inside its row, one Return sending them as they are, line breaks his own;
+        // they are a line of its drawer, and In Your Own Words opens on them, to change.
         const typedBefore = "the blue key,\nnot the red one";
         const letGo = more => Object.assign({ answers: twoWays, answeredAt: heardLostAt,
             answerRefused: "its session asked this again before your answer reached it",
-            answerWords: typedBefore }, more);
+            answerRefusedBy: "raised", answerWords: typedBefore }, more);
         const ownOf = row => row.verbs().find(act => act.key.startsWith("verb:on:waiting:own:"));
         agents.wants = { WANTB: letGo({ answerWordsCut: false }) };
         const wordsBack = forYou().find(row => row.key === "on:waiting:want:WANTB");
@@ -5776,6 +5777,21 @@ ShellRoot {
                 [actsOf(heardAsking), typedBefore,
                     "what you typed before is laid in \u00b7 it may not be all of it"]]),
             JSON.stringify(laidSaid));
+        // Where what it asks changed after he answered (`reworded`), his words were typed
+        // to what it asked before; where no kind is said, as by a daemon from before the
+        // mark, nothing says they were not. Known whole all the same, no one Return sends
+        // them: they are laid in, to send once he has read what is asked now (DM2UB0,
+        // 2026-12-17).
+        const typedToOldSaid = ["reworded", undefined, " ", 7].map(kind => {
+            agents.wants = { WANTB: letGo({ answerWordsCut: false, answerRefusedBy: kind }) };
+            const row = forYou().find(one => one.key === "on:waiting:want:WANTB");
+            return [actsOf(row).includes("verb:on:waiting:sendAgain"), ownOf(row).offered(),
+                ownOf(row).side];
+        });
+        expect("words typed to what it asked before, or to none knows what, go at no one Return",
+            JSON.stringify(typedToOldSaid) === JSON.stringify([0, 1, 2, 3].map(() => [false,
+                typedBefore, "what you typed before is laid in"])),
+            JSON.stringify(typedToOldSaid));
         // Words beside no why, or that say nothing, are none: the daemon says them only
         // of an answer it let go, and the row is as it was. An ask that takes no words
         // of his offers none back, whatever its record bears.
@@ -6062,8 +6078,8 @@ ShellRoot {
         // heard one's: first inside it, one Return asking them kept again as they are.
         const goneTyped = "take the north road,\nthen wait";
         Sessions.unheardAsks = [Object.assign({}, goneAsk, { answeredAt: lostAt,
-            answerRefused: "no reason was given", answerWords: goneTyped,
-            answerWordsCut: false })];
+            answerRefused: "no reason was given", answerRefusedBy: "node",
+            answerWords: goneTyped, answerWordsCut: false })];
         const typedGone = goneRow();
         Sessions.unheardAnswered = [];
         Sessions.unheardReply = { kept: "GONEA" };

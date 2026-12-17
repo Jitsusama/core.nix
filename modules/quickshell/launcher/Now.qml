@@ -3631,7 +3631,7 @@ Provider {
             [made, asked, resting, session.title, JSON.stringify(answers),
                 Sessions.wantKnown(session.address), session.presence?.wants?.kind,
                 Sessions.notReached(session), before.whole, before.words,
-                before.wordsCut, put],
+                before.wordsCut, before.sameAsk, put],
             () => madeWantRow(made, session, asked, resting, answers, undefined, before, put));
     }
     // Whether the node has put his answer to what the session at `address` asks in its
@@ -4130,7 +4130,11 @@ Provider {
     // whether they are all he typed (`answerWordsCut`): false says they are, true
     // that they are not, and nothing, as a daemon from before that mark says, that
     // it is not known (`wordsCut`, null). Words beside no why, or that say nothing,
-    // are none.
+    // are none. Beside the why the daemon says its kind, one word of its own set
+    // (`answerRefusedBy`), `reworded` where what it asks changed after he answered.
+    // Only a kind said, and not that one, says his words were typed to what it
+    // asks now (`sameAsk`): a daemon from before the mark says none, and an
+    // unknown is held as changed, since a yes is only ever to the same thing asked.
     function gaveBefore(record) {
         const said = Words.of("on:waiting").said ?? {};
         const clock = (record?.answeredAt ?? null) === null ? ""
@@ -4144,11 +4148,13 @@ Provider {
             return { side, whole: clock === "" ? side
                 : filledIn(said.answerRefusedWhole ?? "", { clock, why }),
                 words: typed, wordsCut: typed === "" ? null
-                    : typeof record.answerWordsCut === "boolean" ? record.answerWordsCut : null };
+                    : typeof record.answerWordsCut === "boolean" ? record.answerWordsCut : null,
+                sameAsk: typeof record.answerRefusedBy === "string"
+                    && !["", "reworded"].includes(record.answerRefusedBy.trim()) };
         }
         const lost = words => clock === "" ? "" : filledIn(words ?? "", { clock });
         return { side: lost(said.answerLost), whole: lost(said.answerLostWhole),
-            words: "", wordsCut: null };
+            words: "", wordsCut: null, sameAsk: false };
     }
     // His words of an answer let go (gaveBefore's), on one line, as a side and a
     // drawer's line say them.
@@ -4158,11 +4164,12 @@ Provider {
     // The row that sends his words of an answer let go again as they are, first
     // inside the ask they were given to (answerRow's and unheardRow's), under `key`,
     // that row's; `of` is answerChoice's. None where the ask takes no words of his,
-    // where he gave none, and where they are not known to be all he typed, which
-    // no one Return sends: those are laid in his own words' line (laidBefore). It's
+    // where he gave none, where they are not known to be all he typed and where
+    // nothing says it asks what it asked then, which no one Return sends: those are
+    // laid in his own words' line (laidBefore), to send once he has read it. It's
     // the answer verb's row, as a choice's is, and as any answer it refuses a walk.
     function sendAgain(before, key, of) {
-        if (before.words === "" || before.wordsCut !== false)
+        if (before.words === "" || before.wordsCut !== false || !before.sameAsk)
             return [];
         const name = Words.name("on:waiting:sendAgain");
         return [thing(Object.assign(waitingVerb("answer"), {
