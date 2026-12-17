@@ -30,7 +30,8 @@
 //! another session began, the yes stands owed that session and,
 //! let go, is said as one that may have gone (`Stood::may_have_gone`;
 //! DM2UB0, 2026-12-17). So is one the node took before its session
-//! went unheard or ended, and one the node said nothing of. And a
+//! went unheard or ended, and one the node said nothing of, each
+//! where it is let go for its age too (`Stood::old_yes_gone`). And a
 //! yes that is with the node is let go by nothing its session says
 //! until the node's word of it is heard (`Stood::with_the_node`).
 //!
@@ -86,6 +87,10 @@ pub(super) enum Went {
     AsBegan,
 }
 
+/// How a yes that may have gone ended, its session heard without the
+/// gate: past the time a yes stays owed (kept.rs's `YES_STANDS_MS`).
+pub(super) const OLD: &str = "it was more than twelve hours old";
+
 /// How a yes kept for reach ended: its session raises the gate under
 /// another id, or another raising, than the one his row showed him.
 pub(super) const ANEW: &str = "its session raises that gate anew, another raising than the one \
@@ -121,7 +126,8 @@ impl Stood {
     /// The journal's line as that yes is let go at `now_ms`, `how`
     /// saying what its session does now: whose it was, the gate's
     /// kind and since when it stood, and how long the yes was kept.
-    /// It says never given only of one that never went.
+    /// It says never given only of one that never went, and that
+    /// its machine was out of reach only of one kept for reach.
     pub(super) fn yes_let_go(&self, how: &str, now_ms: i64) -> String {
         let at = self
             .answer
@@ -133,13 +139,26 @@ impl Stood {
         } else {
             "never given"
         };
+        let reach = if self.reach == Reach::Beyond {
+            " while its machine was out of reach"
+        } else {
+            ""
+        };
         format!(
-            "agents: the person's yes kept for {} while its machine was out of reach is let \
-             go, {went}: {how}. It was to what it asked (approval) at {}, and was kept \
-             {kept} s",
+            "agents: the person's yes kept for {}{reach} is let go, {went}: {how}. It was \
+             to what it asked (approval) at {}, and was kept {kept} s",
             self.address,
             quoted(self.record["since"].as_str().unwrap_or(""))
         )
+    }
+
+    /// The journal's line as his yes, twelve hours old or more, is
+    /// let go at `now_ms`, its session heard without the gate, where
+    /// it may have gone: none where it never went, which the keep
+    /// says in the line it had (`Kept::heard`).
+    pub(super) fn old_yes_gone(&self, now_ms: i64) -> Option<String> {
+        self.may_have_gone()
+            .then(|| self.yes_let_go(OLD, now_ms) + &self.unborne())
     }
 
     /// Whether that yes, let go now, may have gone to a session all
@@ -407,7 +426,7 @@ mod tests {
     use serde_json::json;
 
     use super::super::tests::{AT, NOON, asks, beside, let_go_at, served};
-    use super::super::{FILE, Gave, Heard, let_go};
+    use super::super::{FILE, Gave, Heard, YES_STANDS_MS, let_go};
     use super::*;
 
     const OUT: &str = "skiff is out of reach, so SKIFF can't be told now";
@@ -1117,6 +1136,107 @@ mod tests {
             ),
             "his yes the node took before its session went wasn't let go as one that may \
              have gone: its session unheard, then back, {back:?}; another begun {begun:?}"
+        );
+    }
+
+    /// A yes twelve hours old is let go as its session is heard
+    /// without the gate, and that line too said never given. Of one
+    /// the node took before its session went unheard, nothing knows
+    /// that: kept for reach, it is said in the words of a yes kept
+    /// for reach that may have gone; kept for a session unheard, in
+    /// words that say nothing of reach. One never handed is said
+    /// never given, as it was (DM2UB0, 2026-12-17).
+    #[test]
+    fn a_yes_twelve_hours_old_that_may_have_gone_is_never_said_never_given() {
+        let old = NOON + 1_000 + YES_STANDS_MS;
+        let mut reach = taken_by_the_node();
+        let _ = reach.heard(&[], |_| Heard::Unheard, NOON + 3_000);
+        assert_eq!(
+            reach.heard(&[], |_| Heard::Without, old),
+            vec![
+                "agents: the person's yes kept for SKIFF while its machine was out of reach \
+                 is let go, and may have gone: it was more than twelve hours old. It was to \
+                 what it asked (approval) at 2026-12-15T12:00:00.000Z, and was kept 43200 \
+                 s. It was asked (approval) at 2026-12-15T12:00:00.000Z. The person \
+                 answered at 2026-12-15T12:00:01.000Z: chose \"Yes\""
+                    .to_owned()
+            ],
+            "an old yes kept for reach, which the node took, wasn't let go as one that \
+             may have gone"
+        );
+        let mut gate = asks("SKIFF", AT, "aa");
+        gate["wants"] = json!("approval");
+        let made = std::slice::from_ref(&gate);
+        let mut unheard = Kept::default();
+        let _ = served(&mut unheard, made, Heard::Unheard, NOON);
+        let _ = served(&mut unheard, &[], Heard::Unheard, NOON + 1);
+        let yes = json!({"want": format!("approval@{AT}"), "value": "yes"});
+        assert!(unheard.answered("SKIFF", &yes, NOON + 1_000), "no yes kept");
+        let _ = served(&mut unheard, made, Heard::Held, NOON + 2_000);
+        let _ = unheard.given("SKIFF", &Gave::Took);
+        let _ = unheard.heard(&[], |_| Heard::Unheard, NOON + 3_000);
+        assert_eq!(
+            unheard.heard(&[], |_| Heard::Without, old),
+            vec![
+                "agents: the person's yes kept for SKIFF is let go, and may have gone: it \
+                 was more than twelve hours old. It was to what it asked (approval) at \
+                 2026-12-15T12:00:00.000Z, and was kept 43200 s. It was asked (approval) at \
+                 2026-12-15T12:00:00.000Z. The person answered at \
+                 2026-12-15T12:00:01.000Z: chose \"Yes\""
+                    .to_owned()
+            ],
+            "an old yes kept for a session unheard, which the node took, wasn't let go \
+             as one that may have gone, in words that say nothing of reach"
+        );
+        let (mut never, _) = yes_kept_for_reach();
+        let lines = never.heard(&[], |_| Heard::Without, old);
+        assert!(
+            lines.len() == 1
+                && lines[0].contains("is let go, never given: his yes to what it asked at"),
+            "an old yes never handed wasn't said never given, as it was: {lines:?}"
+        );
+    }
+
+    /// The hold reaches a yes let go for its age: one that is with
+    /// the node as it turns twelve hours old stands until the node
+    /// says how the handing went. Taken, it leaves as any taken yes
+    /// does; the node saying nothing, it is let go as one that may
+    /// have gone. Let go at once, a yes its session had read was
+    /// said never given.
+    #[test]
+    fn a_yes_twelve_hours_old_with_the_node_waits_the_nodes_word() {
+        let old = NOON + 1_000 + YES_STANDS_MS;
+        let handed = || {
+            let (mut kept, gate) = yes_kept_for_reach();
+            let made = std::slice::from_ref(&gate);
+            let _ = served(&mut kept, made, Heard::Held, old - 1_000);
+            let held = kept.heard(&[], |_| Heard::Without, old);
+            (kept, held)
+        };
+        let (mut took, held) = handed();
+        assert_eq!(
+            held,
+            Vec::<String>::new(),
+            "an old yes with the node was let go before the node said how it went"
+        );
+        let _ = took.given("SKIFF", &Gave::Took);
+        assert_eq!(
+            took.heard(&[], |_| Heard::Without, old + 500),
+            vec![format!(
+                "agents: SKIFF's approval at {AT} left: answered by the person and taken"
+            )],
+            "an old yes the node took didn't leave as one taken"
+        );
+        let (mut unsaid, _) = handed();
+        let lines = unsaid.heard(&[], |_| Heard::Without, old + 4_000);
+        assert!(
+            lines.len() == 1
+                && lines[0].contains(
+                    "while its machine was out of reach is let go, and may have gone: it \
+                     was more than twelve hours old. It was to"
+                ),
+            "an old yes the node said nothing of wasn't let go as one that may have gone: \
+             {lines:?}"
         );
     }
 
