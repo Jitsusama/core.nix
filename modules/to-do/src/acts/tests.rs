@@ -412,6 +412,53 @@ fn an_act_that_names_nobody_is_on_the_folders_and_goes_in_the_file() {
 }
 
 #[test]
+fn a_put_off_on_the_folders_is_kept_with_how_its_to_do_is_known_done() {
+    let folder = tempfile::tempdir().unwrap();
+    let path = folder.path().join("settled.json");
+    let todos = in_file(
+        r#"{"quest":"Q","items":[
+        {"id":"his","title":"His to say","ready":true,"doneWhen":{"by":"person"}},
+        {"id":"checked","title":"Checked","ready":true,"doneWhen":{"check":"test -e /x"}},
+        {"id":"heard","title":"Heard","ready":true,"doneWhen":{"signal":"boot"}},
+        {"id":"unsaid","title":"Unsaid","ready":true}]}"#,
+    );
+    let acts = Acts::new(Some(path.clone()), None, unwoken());
+    let mut told: Vec<Value> = todos.iter().map(told_as).collect();
+    acts.tell(&mut told, &BTreeMap::new());
+    for todo in &todos {
+        assert_eq!(
+            asked(&acts, "notNow", &todo.key, None),
+            (json!(true), Value::Null),
+            "his put-off on {} is taken",
+            todo.key
+        );
+    }
+    let kept: Value = serde_json::from_str(&fs::read_to_string(&path).unwrap()).unwrap();
+    let known = |key: &str| kept["notNow"][key].get("done").cloned();
+    assert_eq!(
+        [
+            known("Q:his"),
+            known("Q:checked"),
+            known("Q:heard"),
+            known("Q:unsaid")
+        ],
+        [
+            Some(json!("person")),
+            Some(json!("check")),
+            Some(json!("signal:boot")),
+            None
+        ],
+        "how each is known done is kept in one word beside what it said, never a check's \
+         command, and nothing for one that doesn't say, as Waiting.js's settle keeps it"
+    );
+    assert_eq!(
+        kept["notNow"]["Q:his"]["said"],
+        json!(said(&todos[0].item)),
+        "with what it said, whole, as before"
+    );
+}
+
+#[test]
 fn the_journal_hears_once_a_run_of_an_act_on_nobodys_and_of_one_unread() {
     let folder = tempfile::tempdir().unwrap();
     let (acts, _) = told_both(&folder.path().join("settled.json"));

@@ -547,6 +547,205 @@ mod tests {
         );
     }
 
+    /// The to-dos of Q in `items`, told with his word `word`
+    /// (settled.json's text): each one's state and his word on it.
+    fn told_with(items: &str, word: &Value) -> Vec<(String, Value)> {
+        let todos = in_file(&format!(r#"{{"quest":"Q","items":{items}}}"#));
+        let settled = settled(&word.to_string()).expect("Joel's word reads");
+        let records = records(&todos, &BTreeMap::new(), &[], &settled, None);
+        let listed: Vec<Value> = serde_json::from_str(items).expect("the items read");
+        let each = listed.iter().map(|item| {
+            let told = records.iter().find(|told| told["item"]["id"] == item["id"]);
+            let told = told.expect("each to-do is told");
+            let state = told["state"].as_str().unwrap_or_default();
+            (state.to_owned(), told["joel"].clone())
+        });
+        each.collect()
+    }
+
+    #[test]
+    fn his_put_off_holds_to_what_a_to_do_asks_and_to_nothing_else_it_says() {
+        let at = 1_794_000_000_001_u64;
+        let was = json!({"title": "Send it", "why": "Only you can.", "minutes": 3,
+            "ready": true, "steps": ["Read it", "Send it"], "at": "2026-11-10T09:00:00Z"});
+        let put = |done: Option<&str>| {
+            let mut word = json!({"said": said(&was), "at": at});
+            if let Some(done) = done {
+                word["done"] = json!(done);
+            }
+            word
+        };
+        // Each to-do is the one he put off with one thing said
+        // otherwise, under a word that names how it was known done.
+        let said_otherwise = |name: &str, value: Value| {
+            let mut item = was.clone();
+            item["id"] = json!(name);
+            item["doneWhen"] = json!({"by": "person"});
+            item[name] = value;
+            item
+        };
+        let reworded = [
+            said_otherwise("why", json!("Nobody else may.")),
+            said_otherwise("detail", json!("More of it.")),
+            said_otherwise("when", json!("tonight")),
+            said_otherwise("minutes", json!(9)),
+            said_otherwise("window", json!("A Window")),
+            said_otherwise("ready", json!(false)),
+        ];
+        let word: Map<String, Value> = reworded
+            .iter()
+            .map(|item| {
+                (
+                    format!("Q:{}", item["id"].as_str().unwrap()),
+                    put(Some("person")),
+                )
+            })
+            .collect();
+        let told = told_with(&json!(reworded).to_string(), &json!({"notNow": word}));
+        let holding = json!({"said": "not now", "at": at, "current": true});
+        for (item, (state, joel)) in reworded.iter().zip(&told) {
+            assert_eq!(
+                (state.as_str(), joel),
+                ("later", &holding),
+                "one whose {} alone is said otherwise stays put off, his word holding",
+                item["id"]
+            );
+        }
+        let asking = [
+            (
+                said_otherwise("title", json!("Send the other")),
+                json!(["title"]),
+            ),
+            (
+                said_otherwise("steps", json!(["Send it"])),
+                json!(["steps"]),
+            ),
+            (
+                said_otherwise("at", json!("2026-11-11T09:00:00Z")),
+                json!(["at"]),
+            ),
+            (
+                said_otherwise("deadline", json!("2026-11-12T09:00:00Z")),
+                json!(["deadline"]),
+            ),
+            (
+                said_otherwise("doneWhen", json!({"check": "true"})),
+                json!(["done"]),
+            ),
+        ];
+        let word: Map<String, Value> = asking
+            .iter()
+            .map(|(item, _)| {
+                (
+                    format!("Q:{}", item["id"].as_str().unwrap()),
+                    put(Some("person")),
+                )
+            })
+            .collect();
+        let items: Vec<&Value> = asking.iter().map(|(item, _)| item).collect();
+        let told = told_with(&json!(items).to_string(), &json!({"notNow": word}));
+        for ((item, changed), (state, joel)) in asking.iter().zip(&told) {
+            assert_eq!(
+                (state.as_str(), joel),
+                (
+                    "now",
+                    &json!({"said": "not now", "at": at, "current": false, "changed": changed})
+                ),
+                "one whose {} is said otherwise asks something else, and is back saying what",
+                item["id"]
+            );
+        }
+    }
+
+    #[test]
+    fn a_put_off_kept_before_it_named_how_one_is_known_done_holds_as_it_held() {
+        let at = 1_794_000_000_001_u64;
+        let was = json!({"title": "Send it", "why": "Only you can.", "ready": true});
+        let items = json!([
+            {"id": "a", "title": "Send it", "why": "Nobody else may.", "ready": true,
+                "doneWhen": {"check": "true"}},
+            {"id": "b", "title": "Send it", "why": "Only you can.", "ready": true},
+            {"id": "c", "title": "Send it", "why": "Only you can.", "ready": true},
+        ]);
+        let word = json!({"notNow": {
+            "Q:a": {"said": said(&was), "at": at},
+            "Q:b": {"said": said(&was), "done": "person", "at": at},
+            "Q:c": {"said": "not what a to-do says", "at": at}}});
+        let told = told_with(&items.to_string(), &word);
+        let states: Vec<&str> = told.iter().map(|(state, _)| state.as_str()).collect();
+        assert_eq!(
+            states,
+            ["later", "later", "now"],
+            "a word that names no way it was known done, or whose to-do names none, holds \
+             by the rest; one that can't be read holds nothing"
+        );
+        assert_eq!(
+            told[2].1,
+            json!({"said": "not now", "at": at, "current": false, "changed": []}),
+            "and its to-do is back saying no more than that"
+        );
+    }
+
+    #[test]
+    fn one_of_the_folders_raised_anew_after_his_done_waits_again() {
+        let done = 1_794_000_000_000_u64;
+        let items = json!([
+            {"id": "a", "title": "Before", "ready": true, "raisedAt": "2026-10-01T00:00:00.000Z"},
+            {"id": "b", "title": "After", "ready": true, "raisedAt": "2026-12-01T00:00:00.000Z"},
+            {"id": "c", "title": "Unsaid", "ready": true},
+            {"id": "d", "title": "Put off since", "ready": true,
+                "raisedAt": "2026-12-01T00:00:00.000Z"},
+            {"id": "e", "title": "Put off before", "ready": true,
+                "raisedAt": "2026-12-01T00:00:00.000Z"},
+        ]);
+        let put = |title: &str, at: u64| json!({"said": said(&json!({"title": title, "ready": true})), "at": at});
+        let word = json!({
+            "done": {"Q:a": done, "Q:b": done, "Q:c": done, "Q:d": done, "Q:e": done},
+            "notNow": {"Q:d": put("Put off since", done + 1),
+                "Q:e": put("Put off before", done - 1)}});
+        let told = told_with(&items.to_string(), &word);
+        let anew = json!({"said": "done", "at": done, "anew": true});
+        assert_eq!(
+            told,
+            [
+                ("done".to_owned(), json!({"said": "done", "at": done})),
+                ("now".to_owned(), anew.clone()),
+                ("done".to_owned(), json!({"said": "done", "at": done})),
+                (
+                    "later".to_owned(),
+                    json!({"said": "not now", "at": done + 1, "current": true})
+                ),
+                ("now".to_owned(), anew),
+            ],
+            "his done stands until its to-do is raised after it, which waits again saying \
+             so; put off since, it is put off, and a put-off from before his done is his \
+             word no longer"
+        );
+    }
+
+    #[test]
+    fn his_done_on_one_said_elsewhere_stands_whenever_its_machine_says_it_was_raised() {
+        let todos = in_file(
+            r#"{"quest":"Q","items":[
+            {"id":"far","title":"Said elsewhere","ready":true,
+             "raisedAt":"2026-12-01T00:00:00.000Z"}]}"#,
+        );
+        let mut far = Settled::default();
+        far.say("done", "Q:far", &said(&todos[0].item), 1_794_000_000_000);
+        let afar = BTreeMap::from([("Q:far".to_owned(), "its sayer")]);
+        let word = Settled::default().beside(&far, &afar);
+        let records = records(&todos, &BTreeMap::new(), &[], &word, None);
+        assert_eq!(
+            (&records[0]["state"], &records[0]["joel"]),
+            (
+                &json!("done"),
+                &json!({"said": "done", "at": 1_794_000_000_000_u64})
+            ),
+            "another machine's clock, which says when it was raised, never brings back one \
+             he said done here: only the saying it was given on tells that (acts.rs)"
+        );
+    }
+
     #[test]
     fn each_look_is_held_whole_and_counted_by_its_state() {
         let looks = [
