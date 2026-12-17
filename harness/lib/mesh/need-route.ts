@@ -61,9 +61,11 @@ import { createHash, randomBytes } from "node:crypto";
 import { readdirSync, rmSync } from "node:fs";
 import { appendFile, mkdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
+import { thisMachine } from "../internal/machine/machine.ts";
 import { isRecord } from "../internal/record.ts";
 import { isAddress } from "./address.ts";
 import { MOST_NOT_MINE } from "./need-onward.ts";
+import { serveNeed } from "./needs-served.ts";
 import { listAt, TIE_HALF_LIFE_MS } from "./node.ts";
 import { MOST_SUBJECTS } from "./subjects.ts";
 
@@ -1541,6 +1543,10 @@ export async function keepNeedOnce(
 		}
 	}
 	await keepNeed(dir, record);
+	// The day's file holds the line by now, so a record the node can't
+	// be served (a lock held, a full disk) costs the count one need and
+	// the asker nothing.
+	await serveNeed(dir, record, thisMachine()).catch(() => undefined);
 }
 
 /** Whether `file` holds `record`'s ask, kept within `NEED_AGAIN_MS`. */

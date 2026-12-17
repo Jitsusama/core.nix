@@ -46,7 +46,7 @@ export const LEFT_COUNT = "judge-answers";
 const SHARED_REALM = "work";
 
 /** The roads the judge is asked on, as a day's file names them. */
-export const ROADS = ["entries", "carry", "typed-line"] as const;
+export const ROADS = ["entries", "carry", "typed-line", "run"] as const;
 
 /** The judge's answers, as a day's file names them: the two that let go first. */
 export const ANSWERS = [
@@ -56,6 +56,7 @@ export const ANSWERS = [
 	"no-store",
 	"not-shown",
 	"kept-home",
+	"another-realm",
 ] as const;
 
 /** How many of {@link ANSWERS}, from the first, let a session or its words leave. */
@@ -69,6 +70,7 @@ const HEADS: Readonly<Record<(typeof ANSWERS)[number], string>> = {
 	"no-store": "No store",
 	"not-shown": "Not shown work",
 	"kept-home": "Kept home",
+	"another-realm": "Of another realm",
 };
 
 /** A realm's name, as a node's folder or its file says it. */

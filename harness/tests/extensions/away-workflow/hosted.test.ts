@@ -413,7 +413,7 @@ describe("what a hosted reply needs its person for, when they aren't away", () =
 		});
 	});
 
-	it("takes both back at their words from the launcher", async () => {
+	it("keeps the question and takes the Blocked: back at their words from the launcher", async () => {
 		const a = activate("a");
 		await a.fire("session_start");
 		await a.runEnds("Needs you: say whether to deploy tonight.");
@@ -422,7 +422,7 @@ describe("what a hosted reply needs its person for, when they aren't away", () =
 		a.talk();
 
 		expect(said(a.wants).slice(2)).toEqual([
-			["question", null],
+			["question", "say whether to deploy tonight."],
 			["blocked", null],
 		]);
 	});
@@ -741,7 +741,7 @@ describe("what a hosted reply needs its person for, when they aren't away", () =
 		expect(a.wants, "words from before it asked").toHaveLength(1);
 
 		a.talk(new Date(Date.now() + 1_000));
-		expect(said(a.wants).at(-1)).toEqual(["question", null]);
+		expect(a.wants.at(-1), "words since").toHaveProperty("writtenTo");
 
 		await a.runEnds("Blocked: the token has to be yours");
 		const blocked = a.wants.length;
@@ -887,10 +887,10 @@ describe("what a hosted reply needs its person for, when they aren't away", () =
 			}),
 		]);
 		woken.talk();
-		expect(said(woken.wants).at(-1), "answered since").toEqual([
-			"question",
-			null,
-		]);
+		expect(woken.wants.at(-1), "written to since").toMatchObject({
+			since: (a.wants[0] as { since: string }).since,
+			writtenTo: expect.any(String),
+		});
 	});
 });
 

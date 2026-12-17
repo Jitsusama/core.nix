@@ -83,7 +83,10 @@ given those commands built, and runs on Linux, where the first builds. It
 reads the scripts Nix wrappers build as well as the crates' programs, and
 `commands-agree-refuses-an-unlisted-unit-option` sees its reading of what
 starts a command fail on stand-in units and a Mac's stand-in jobs, and on
-the levels of `commands-agree-stand-in.sh` it can't reach.
+the levels of `commands-agree-stand-in.sh` it can't reach. It plants
+`commands-agree-planted.nix` too, wrappers whose names Nix works out or
+never spells, and sees the check hold the programs given it of one, each
+opening with `commands-agree-planted-act.sh`, and fail on the rest.
 `every-rules-file-can-be-said-whole` holds each folder's AGENTS.md to the
 16 KB core's harness says to a session whole, since every session working in
 a folder reads its rules first and nothing but a limit takes a rule out; its

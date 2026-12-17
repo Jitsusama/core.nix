@@ -10,7 +10,7 @@
 //! (263,634, home's on 2026-12-12) over `PICTURE_SESSIONS` sessions
 //! (57,000) and reads the picture `PICTURE_PASSES` times (8), handing
 //! each read what the one before kept (`Kept`: every hour's turns, the
-//! weeks' waste and work, the shares rebuilt and the minutes a burn is
+//! hours waste and work are summed from and the minutes a burn is
 //! judged on), as a daemon's pass does. Before each read after the first
 //! a minute passes
 //! and one session spends a turn, so that read takes the newest hour

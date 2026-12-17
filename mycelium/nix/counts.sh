@@ -41,7 +41,12 @@
 # not, it says nothing of them. A line that is no path and a count
 # above 0 is summed on neither side, main's or the head's, and main's
 # is held at 0, so a head's line over it is named as risen; a path
-# main's list names twice is summed once, as its last line.
+# main's list names twice is summed once, as its last line. A fourth,
+# tests/leaves-unjudged.txt, names the kinds of frame that bear a
+# session's words past no judge of what leaves a machine, a kind a line,
+# as a case of tests/sources classes them: it is read whole, as the long
+# files' is, and each line main's list lacks is said the same way, so a
+# head may take a kind off that list and never lay one on it.
 # After the lists it holds one count that has none: the comment lines
 # of the Rust under src, tests and benches that name a day, since a
 # comment says why in the present and when a thing came about is its
@@ -103,9 +108,11 @@ export LC_ALL=C
 long_list=nix/long-files-waiting.txt
 suppression_list=nix/suppressions-waiting.txt
 old_words_list=tests/old-words.txt
+unjudged_list=tests/leaves-unjudged.txt
 
 # Each line of a list against the list as it was, read as the lists are
-# below: the long list's whole, as one path, and the suppressions' and
+# below: the long list's and the unjudged kinds' whole, as one path or
+# one kind, and the suppressions' and
 # the old words' as "path count". Such a line that isn't a path and a
 # count above 0 is said as it stands, as is a line with a space at either
 # end, which is read below as another path than the one it is keyed by
@@ -114,13 +121,13 @@ old_words_list=tests/old-words.txt
 # never taken for the second.
 raised_rows() {
   local list before after whole rises summed
-  for list in "${long_list}" "${suppression_list}" "${old_words_list}"; do
+  for list in "${long_list}" "${suppression_list}" "${old_words_list}" "${unjudged_list}"; do
     before=""
     if [[ -f ${was}/${list} ]]; then before=$(< "${was}/${list}"); fi
     after=""
     if [[ -f ${list} ]]; then after=$(< "${list}"); fi
     whole=0
-    if [[ ${list} == "${long_list}" ]]; then whole=1; fi
+    if [[ ${list} == "${long_list}" || ${list} == "${unjudged_list}" ]]; then whole=1; fi
     rises=0
     if [[ ${list} == "${suppression_list}" ]]; then rises=1; fi
     summed=0

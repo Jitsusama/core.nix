@@ -87,8 +87,15 @@ export interface EngineScreens {
 	 * session is disposed, so a screen stops before the session it watches
 	 * goes. `why` is the reason its close gave, such as "released, asked by
 	 * ...", so a screen can tell its viewers a release apart from a close.
+	 * `forGood` is false when the conversation hasn't ended: its host
+	 * stops or restarts, it parks with no screen to park, or another
+	 * holder takes it. Left out, it ended for good.
 	 */
-	closed(sessionId: string, why?: string): void | Promise<void>;
+	closed(
+		sessionId: string,
+		why?: string,
+		forGood?: boolean,
+	): void | Promise<void>;
 	/**
 	 * A conversation is parking, called where `closed` would be: its
 	 * screen stops, but its viewers stay, shown that it is parked, and the

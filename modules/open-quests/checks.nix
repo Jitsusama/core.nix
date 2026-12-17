@@ -225,14 +225,17 @@ onLinux {
   # A pass lists each open quest that leaves lines open with no cell on it
   # that is up to take a turn, under how it is marked and the last
   # touched first, with three of its lines and a count of the rest, and
-  # says what cell is on it dormant or out of reach and where; holds a
+  # says what cell is on it out of reach and where; counts and lists
+  # apart, after those, each whose own cell is dormant or that cells
+  # live and dormant are kept as carrying, and settles by a dormant
+  # taker what an ended quest left; holds a
   # quest a live cell is on, or is kept as carrying while that cell
   # lives, or several are kept as carrying between them while every one
   # lives, and names one held by such a word alone; holds for half an
   # hour the quest of a cell that went out of reach; lists apart one its
   # owner put down and counts by its id one whose documents stay home;
   # lists what a quest that ended left, ten lines of it, until a word
-  # settles it or while its taker sleeps, and shows a word that settles
+  # settles it or while its taker is gone, and shows a word that settles
   # nothing; lists what the person said to a quest no live cell holds;
   # lists a quest marked open that leaves nothing and has no live cell
   # on it or under it; says what the list left unread; opens with the

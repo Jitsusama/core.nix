@@ -263,7 +263,10 @@ The harness mesh's messages and presence, carried between machines:
   go. Those are named in `kept`, in order, whatever else is said
   and whether weighed or refusing,
   and where every one is kept the `emptiest` is null and the verdict
-  `as_is`, unless they want one more. A machine's word reaches the
+  `as_is`, unless they want one more. The emptiest's `in_hand` is
+  how many heavy runs its room says it has in hand, running and
+  waiting summed; only a line kept by a build from before it says
+  none of it. A machine's word reaches the
   reading only through builds that say it, so `kept` is where to
   check that it arrived, and a machine that runs within another
   keeps nothing by it: its host says it. Work
@@ -300,6 +303,8 @@ The harness mesh's messages and presence, carried between machines:
   count whole beside the cores taken wherever `one_fewer` is
   weighed, and toward `one_more` only once the longest has waited
   900 seconds: a burst the next pass places asks for no machine.
+  Nor do they where the lists said are short of no machine, however
+  long a run has waited: it waits on what a machine more won't give.
   `cores_taken` stays what the machines weighed carry. No
   `one_fewer` is said while the longest has waited 900 seconds or
   more, or while a machine said it more than 600 seconds from now,
@@ -408,15 +413,20 @@ The harness mesh's messages and presence, carried between machines:
   in every line since one read twenty minutes before or earlier:
   `stop` where the pack's emptiest, that machine, holds no session
   and has under one core taken in each of those lines, and `empty`
-  where it holds some in each, which would move first. Its
+  where it holds some in each, which would move first, and says no
+  heavy run `in_hand` in any of them: a session with a run out is
+  carried nowhere, and a machine emptied about a run is refused its
+  stop and filled again. Its
   `since` is the `at` of the first of those lines. A line that holds
   nothing, holds `as_is`, names another machine, says no time, is
   dated before the one it follows or more than two and a half
   minutes after it begins the twenty minutes again, and so does one
   in which the machine holds sessions where it held none, or none
-  where it held some, or holds none and has a core or more taken, as
-  by a run lent to it: a machine just emptied, or just done with its
-  work, is quiet for twenty minutes before it would stop. One line
+  where it held some, or holds none and has a core or more taken or
+  says a run in hand, as by a run lent to it, or holds some and says
+  a run in hand or no count of its runs: a machine just emptied, or
+  just done with its work, is quiet for twenty minutes before it
+  would stop or be emptied. One line
   that holds nothing doesn't begin them again: a line whose `held`
   says no verdict, fewer than eight `readings` and no `taken`, while
   its own `verdict` is `one_fewer` and its emptiest that machine,

@@ -253,7 +253,7 @@ export function markOwnerRunning(waiting: Waiting, running: boolean): void {
  * answered "The launcher shows it in Needs You now".
  */
 function unreachedSaid(ready: boolean): string {
-	return `It is kept on this machine alone, where no launcher reads it, and the person's steward was told nothing of it as it now stands, so it has reached nobody: ${ready ? "" : "once it is ready, "}lay it with show_person and its choices, in one look with all else that is open, since their list shows one look of a session at a time. Settle this one with done: true.`;
+	return `It is kept on this machine alone, where no launcher reads it, and the person's steward was told nothing of it as it now stands, so it has reached nobody: ${ready ? "" : "once it is ready, "}lay it with show_person (load it with tool_search) and its choices, in one look with all else that is open, since their list shows one look of a session at a time. Settle this one with done: true.`;
 }
 
 /** What an item's answer says where its steward's line is its one road. */
@@ -415,7 +415,7 @@ export function waitOnPerson(
 	const quest = waiting.quest();
 	if (!quest) {
 		return refused(
-			"Nothing was kept: what waits on the person is kept under a quest, and this session has none loaded. Tell the person in your reply instead.",
+			"Nothing was kept: what waits on the person is kept under a hypha, and this session extends none. Tell the person in your reply instead.",
 		);
 	}
 	const id = params.id.trim();
@@ -617,7 +617,7 @@ function saidOf(knowing: Knowing): string {
 
 function remaining(items: readonly WaitingItem[]): string {
 	return items.length === 0
-		? "Nothing else waits on him from this quest."
+		? "Nothing else waits on him from this hypha."
 		: `Still waiting: ${items.map((one) => one.id).join(", ")}.`;
 }
 

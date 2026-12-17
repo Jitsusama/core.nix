@@ -54,6 +54,7 @@ import type { QuestPriority } from "../../lib/quest/index.ts";
 import { isQuestAction, suggestAction } from "./actions.ts";
 import { refuseIgnoredDryRun, refuseUndoElsewhere } from "./dry-run.ts";
 import { logOf } from "./lifecycle.ts";
+import { sealedNow, withFarParksAsked } from "./sessions/far-parks-asked.ts";
 import type { QuestState } from "./state.ts";
 import { addressOf } from "./verbs/address.ts";
 import { aliasAdd, aliasRemove } from "./verbs/alias.ts";
@@ -102,9 +103,11 @@ import { priorityJump, priorityShift, reorder } from "./verbs/reorder.ts";
 import { reopenQuest } from "./verbs/seal.ts";
 import {
 	changesAskedAtSeal,
+	draftsAtRetire,
 	rewordedAtSeal,
 	saidWithSeal,
 	sealHeld,
+	startTheirsAtSeal,
 	undeliveredAtSeal,
 } from "./verbs/seal-asked.ts";
 import { spawn } from "./verbs/session.ts";
@@ -185,6 +188,7 @@ export async function handle(
 					// Read before it ends: a sealed quest is put down. Only an
 					// ending says anything past this session, so only one reads it.
 					const kept = ends(params) && keepsHome(state, actedOn);
+					const sealed = ends(params) ? sealedNow(state, actedOn) : undefined;
 					const was = state.questId;
 					const result = await dispatch(state, pi, ctx, params, signal);
 					// Said before anything else of this call, so whoever tells of
@@ -194,7 +198,8 @@ export async function handle(
 					}
 					tellConcluded(pi, params, actedOn, result, kept);
 					tellLanded(pi, params, result);
-					return result;
+					if (!sealed) return result;
+					return withFarParksAsked(state, pi, params, actedOn, sealed, result);
 				},
 				{ signal },
 			);
@@ -247,11 +252,11 @@ async function ready(
 
 /** Why an action that writes can't go ahead while the disk is slow. */
 const QUESTS_UNREAD =
-	"the quest folders didn't answer a read in time, and what this writes rests on them.";
+	"the hypha folders didn't answer a read in time, and what this writes rests on them.";
 
 /** Why nothing can answer while the disk has never given a walk. */
 const NEVER_READ =
-	"the quest folders haven't answered a first read yet. Try again in a moment.";
+	"the hypha folders haven't answered a first read yet. Try again in a moment.";
 
 /** Whether a call writes nothing: a listing, or a dry run of any action. */
 function writesNothing(params: QuestToolParams): boolean {
@@ -349,7 +354,7 @@ function lines(state: QuestState, params: QuestToolParams): QuestResult {
 	if ("refusal" in target) return refuse(target.refusal);
 	if (target.documentId) {
 		return refuse(
-			`${target.documentId} is a document; a quest holds the person's lines. Name its quest, ${target.questId}, instead.`,
+			`${target.documentId} is a document; a hypha holds the person's lines. Name its hypha, ${target.questId}, instead.`,
 		);
 	}
 	const answer = linesAnswer(target.questId, target.questDir, params, {
@@ -585,6 +590,12 @@ async function dispatch(
 				params,
 				signal,
 			);
+			// A record that names a cell only by the cell its work split from
+			// says nothing of who asked the start, so its node is asked.
+			const startTheirs = await startTheirsAtSeal(state, params);
+			// What a retire would close is said on the row that holds it for
+			// their word, so it is counted before the row is raised.
+			const closing = await draftsAtRetire(state, params.action, params);
 			// Their "Keep It Open" is kept before the seal may ask them anew.
 			const row = sealActKey("conclude", state.questId ?? "");
 			const before = leftOnItsRow(ctx, row) ? "left" : keptRowOf(row);
@@ -596,6 +607,8 @@ async function dispatch(
 				params,
 				undelivered,
 				askedAt,
+				startTheirs,
+				closing,
 			);
 			// A conclude held by the merge alone is kept, so delivery gives it.
 			keepAwaitedAtSeal(state, params.action, held, undelivered);
@@ -697,12 +710,12 @@ async function dispatch(
 		case "reopen-sessions":
 			if (params.machine !== undefined || params.needs !== undefined) {
 				return refuse(
-					"reopen-sessions reopens sessions on this machine, where pi saved their history, so it can't take a machine or needs. To start a quest's session on another machine, use spawn with machine or needs.",
+					"reopen-sessions reopens sessions on this machine, where pi saved their history, so it can't take a machine or needs. To start a hypha's session on another machine, use inoculate with machine or needs.",
 				);
 			}
 			if (params.host !== undefined) {
 				return refuse(
-					"reopen-sessions reopens sessions in terminals, so it can't take host. To bring a quest's session back in the shared host, use spawn with host.",
+					"reopen-sessions reopens sessions in terminals, so it can't take host. To bring a hypha's session back in the shared host, use inoculate with host.",
 				);
 			}
 			// Listing is the default and acting needs force: reopening a

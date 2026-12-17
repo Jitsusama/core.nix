@@ -92,6 +92,10 @@ struct Tally {
     /// sent once open.
     feed_first_bytes: AtomicU64,
     feed_bytes: AtomicU64,
+    /// Messages heard before they were written, as two machines'
+    /// clocks have it, and the furthest any was, in microseconds.
+    early: AtomicU64,
+    earliest: AtomicU64,
 }
 
 /// A watch's lines, read a chunk at a time: what is kept of the line
@@ -138,17 +142,21 @@ pub struct Hearing {
     all: bool,
     /// How many cells keep a feed of sessions beside their watch.
     feeds: usize,
+    /// Whether the person's node is watched here for how long a
+    /// presence takes to be told.
+    tells: bool,
 }
 
 impl Hearing {
-    /// Opens each cell of `realm`'s watch where the realm says it is
-    /// asked, read on `readers` threads, each message's time counted
-    /// from `start`, and a watch of the sessions on the person's node
-    /// at `socket`, for how long a presence takes to be told there.
-    /// Where `hosted`, each cell on a person's machine keeps a feed of
+    /// Opens the watch of each cell of `realm` held here where the
+    /// realm says it is asked, read on `readers` threads, each
+    /// message's time counted from `start`, and a watch of the
+    /// sessions on the person's node at `socket`, where it runs here,
+    /// for how long a presence takes to be told there. Where
+    /// `hosted`, each cell on a person's machine keeps a feed of
     /// sessions too.
     pub fn begun(
-        socket: &Path,
+        socket: Option<&Path>,
         realm: &Realm,
         readers: usize,
         hosted: bool,
@@ -161,6 +169,7 @@ impl Hearing {
         for reader in 0..readers {
             let cells: Vec<(PathBuf, String, Vec<Vec<u8>>)> = (reader..realm.len())
                 .step_by(readers)
+                .filter(|&n| realm.here(n))
                 .map(|n| {
                     let (socket, asked) = realm.watch(n, RECENT);
                     (socket, asked, needles(realm, n))
@@ -204,7 +213,9 @@ impl Hearing {
         }
         let changed = Arc::new(Mutex::new(Written::default()));
         let told = Arc::new(Mutex::new(Vec::new()));
-        told_as_changed(socket, Arc::clone(&changed), Arc::clone(&told))?;
+        if let Some(socket) = socket {
+            told_as_changed(socket, Arc::clone(&changed), Arc::clone(&told))?;
+        }
         Ok(Self {
             tally,
             heard: Mutex::new(hearing),
@@ -215,6 +226,7 @@ impl Hearing {
             took: Mutex::default(),
             all: realm.hears_all(),
             feeds: feed.map_or(0, |_| realm.len()),
+            tells: socket.is_some(),
         })
     }
 
@@ -335,6 +347,9 @@ impl Hearing {
     /// saying whether it is in a turn. A writing that says what the
     /// node last told has nothing to be told, and is not timed.
     pub fn changing(&self, session: &str, busy: bool) {
+        if !self.tells {
+            return;
+        }
         if let Ok(mut changed) = self.changed.lock() {
             if changed.told.get(session) == Some(&busy) {
                 changed.awaited.remove(session);
@@ -427,6 +442,19 @@ impl Hearing {
         }
     }
 
+    /// How many messages were heard before they were written: none on
+    /// one machine, and across two as many as their clocks' disagreeing
+    /// put there, each read as heard at once.
+    pub fn early(&self) -> Measure {
+        let furthest = self.tally.earliest.load(Ordering::Relaxed) / 1000;
+        let early = figure(self.tally.early.load(Ordering::Relaxed));
+        let named = "heard before written, by two clocks";
+        Measure::said("delivery", named, early, "").noted(format!(
+            "the furthest {furthest} ms before: no time from written to heard \
+             between parts is truer than the clocks agree"
+        ))
+    }
+
     /// What the watches heard of `played`, as measures.
     pub fn measures(&self, played: &Played, lost: usize, spread: bool) -> Vec<Measure> {
         let (told_within, told_since) = told_within(spread);
@@ -435,7 +463,8 @@ impl Hearing {
             |took| {
                 took.iter()
                     .zip(&played.posts)
-                    .filter(|((heard, _), post)| *heard >= post.hearers)
+                    // One no cell here was to hear took no time here.
+                    .filter(|((heard, _), post)| post.hearers > 0 && *heard >= post.hearers)
                     .map(|((_, longest), _)| *longest)
                     .collect()
             },
@@ -450,7 +479,7 @@ impl Hearing {
         let unsent = self
             .owed(played)
             .saturating_sub(self.tally.messages.load(Ordering::Relaxed));
-        vec![
+        let mut measures = vec![
             Measure::said(
                 "delivery",
                 "written to heard, p50",
@@ -509,20 +538,26 @@ impl Hearing {
                 mb(self.tally.session_bytes.load(Ordering::Relaxed)),
                 "MB",
             ),
-            Measure::said(
-                "presence",
-                "written to told, p50",
-                bounds::at(&told, 500),
-                "ms",
-            ),
-            Measure::said(
-                "presence",
-                "written to told, p99",
-                bounds::at(&told, 990),
-                "ms",
-            )
-            .within(told_within, told_since),
-        ]
+        ];
+        // Told at the person's node, which a later part doesn't run.
+        if self.tells {
+            measures.extend([
+                Measure::said(
+                    "presence",
+                    "written to told, p50",
+                    bounds::at(&told, 500),
+                    "ms",
+                ),
+                Measure::said(
+                    "presence",
+                    "written to told, p99",
+                    bounds::at(&told, 990),
+                    "ms",
+                )
+                .within(told_within, told_since),
+            ]);
+        }
+        measures
     }
 }
 
@@ -667,8 +702,14 @@ fn heard_in(
     let Some((index, written)) = opening(kept) else {
         return;
     };
+    let now = start.elapsed();
+    if let Some(before) = written.checked_sub(now) {
+        let before = u64::try_from(before.as_micros()).unwrap_or(u64::MAX);
+        tally.early.fetch_add(1, Ordering::Relaxed);
+        tally.earliest.fetch_max(before, Ordering::Relaxed);
+    }
     // Nobody hears once the run is done.
-    let _ = heard.send((index, start.elapsed().saturating_sub(written)));
+    let _ = heard.send((index, now.saturating_sub(written)));
 }
 
 /// Whether `line` holds `needle`.

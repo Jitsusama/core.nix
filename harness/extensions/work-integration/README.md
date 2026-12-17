@@ -88,6 +88,14 @@ by, every commit the base lacks is replayed, and the answer says
 so. `restack` still replays each branch as git does; it isn't
 judged by trunk.
 
+A replay that halts counts the commits still to replay that
+change a file now in conflict, and names them, since git replays
+a commit at a time and each may halt there again. On 16 December
+a branch of several commits, replayed onto a main that had gained
+about 250, halted five times over a list both had added to, and
+no halt said that more were to come. A resumed halt says the
+same of what is left, and so does a `restack`'s.
+
 The tool is marked sequential, so pi runs any batch holding a
 `work` call one call at a time, in the order written. Side by side,
 a resume once read the tree before the `git add` written ahead of
@@ -1128,6 +1136,50 @@ says them all the same. The claims go through the same handle: a
 sweep whose first ask of them throws fails with nothing taken, and
 its second, before the idle phase, lets none of the holders' let-go
 trees go.
+A sweep that failed, or left trees unjudged, says so into the
+machine's count of its own pains too, once a run (`sweep-pain.ts`):
+its log and its runner's journal are read by nobody until a disk
+hurts, and on 10 December one machine's sweep took 16 trees in
+thirteen runs and left 52 ended trees unjudged, found only by a
+cell that watched that machine's logs. It says one of two sentences
+as the program `tree-sweep`, each sore at its own five in a day, when
+the next session on the machine is told to put it to the network
+(`own-pain-workflow`). «A sweep failed before its end» is a run that
+threw, whose line holds `failed`, and the outside runner's that
+would not sweep at all: git that won't run, processes it can't all
+see, quests it can't find or read. «A sweep left trees unjudged» is
+a run that ended partly, its line holding `idleUnjudged` or
+`othersUnjudged`, and one that stopped judging with ended trees
+left, its line holding `endedLeft` or `othersLeft`, worktrees or
+another provider's, and no `stoodDownFor`. A run whose lock another
+sweep took says it too: it left trees unjudged. A machine whose
+runs stop at their five minutes with trees left five times in a day
+is told so, whether its backlog shrinks or not, and once a week at
+most, which is how long a sore mark lasts. Nothing is said of a run
+that rested, found another running, stood down for a call or an
+armed act, though it had left trees before it did, or kept trees by
+rule, a host's `pacedLeft` among them, or left idle ones, whose
+share is bounded by count on purpose: a sweep that took none is most
+machines' every run. The sentences are fixed words: what a run met,
+an error's text or a path, stays in its log and never goes into the
+count, whose words a session is told. It is said in the sweep's own
+process, so the runner's unit needs no node or script on its PATH
+for it, and kept where the account and realm the sweep runs as keep
+theirs; as root it says nothing. It waits two seconds at most on the
+count and fails no sweep: a line the count won't take is lost, and
+one still being kept at the two seconds lands behind the run or not
+at all. What it leaves unsaid: a run that
+ended whole with trouble beside it, as a provider module passed over
+or a provider that couldn't judge every tree; a sweep that never
+starts, or is killed before its end; and a run that kept every tree
+for a reason that is itself the fault, as each refused git was until
+16 December, which reads here as a sweep that took none. A machine
+whose runs fail some days and leave trees on others, under five of
+either, is told of neither. The count is kept by realm and the
+sweep's lock is the machine's, so on a machine in two realms whose
+sessions run the sweep, its failures split between two counts and
+may reach five in neither; the outside runner, started in no realm,
+says into home's.
 The log's line counts the commonest reasons trees were kept in
 `keptFor`. A tree pi's git wouldn't run in is one reason there
 whatever the refusal, so `keptForGit` says which kinds of refusal
@@ -1553,6 +1605,33 @@ holder in another seat reads, and a session re-owning its trees
 still drops such a holder from a record it shares. A half-removed
 tree such a holder joined is kept and counted in neither.
 
+A session started anew in another seat (a park woken, a harness
+laid anew) runs in a new pi, in a pid namespace of its own, and
+the records of its trees still name the pi it ran in before, which
+it can't see ended. Asked by name, that row counted as another
+holder: on 16 December a release of a clean, pushed worktree gave
+up only the session's share, took its id off the record and said
+«Released» of a folder, a git entry and a row that all stood, 906
+MB of them; an hour on the session was refused that worktree as
+«another running session (pid 2)», pid 2 being its own pi. A
+plain pi's row now says which session it ran, and a row that says
+the asking conversation's own session, started before the asker
+in a pid namespace the asker can't see, and not seen running, is
+read as the session's own earlier pi and no holder
+(`lib/core/work/holders.ts`). So the session releases its tree
+whole and takes it up again, and the sweep's log says each row so
+set aside (`ownEarlier`). A release that leaves a tree for other
+holders says how many and that nothing was removed, and a refusal
+says a holder counted in another pid namespace is not seen to
+have ended, never that it runs. A row written before rows said
+their session, as on every tree cut before this, still counts,
+since nothing says whose it was, until the sweep outside every
+fence ends it, as the next paragraph says; and a sweep sets no row
+aside by this rule, since it asks nothing by name. Not known from
+a fence: that the earlier pi ended. The rule rests on a session's
+log being one pi's at a time; of two pis on one session in two
+fences, the later reads the earlier as ended.
+
 A holder whose record does name a pid namespace reads «unknown»
 from every other seat, running or gone: a seat sees no process of
 another. So a row whose pi had ended still counted as a holder to a
@@ -1771,7 +1850,17 @@ own word of a reason its `whyKept` gave) is logged the same and
 remembered by nothing, so the next run asks of the tree again
 (`keep-waits.ts`): a provider that reads a few trees a run answers
 the rest so, and on 11 December 24 snapshots told once to wait were
-never asked of again. They go last, oldest
+never asked of again. One whose record
+names no holder is judged the same way, as a git snapshot's is, and
+its line says "its record naming no holder": kept for that alone it
+stood for good and no line of any run named it, as a session on a
+Mac read of one hypha's snapshots on 16 December. Where a folder has
+several records the line is read off one that names a holder, if any
+does. Should its removal fail with the tree standing, its record
+names whoever tried: the sweeping process, or in a host the
+conversation the sweep ran in, which then lists the snapshot among its
+own until it closes. The ended rules judge it once that has ended.
+They go last, oldest
 first, with a share of their own as large as the others' together,
 and `idleProvidedLeft` says how many a run left.
 

@@ -85,12 +85,12 @@ fn a_session_naming_no_step_is_left_unwoken_while_its_wait_holds() {
     assert_eq!(
         told_at(&stepless(None), NOW),
         [("8C7D8C31".to_owned(), true)],
-        "one naming no step and no wait wasn't woken to its quest"
+        "one naming no step and no wait wasn't woken to its hypha"
     );
     assert_eq!(
         told_at(&stepless(Some(NOW - 1860)), NOW),
         Vec::<(String, bool)>::new(),
-        "one naming no step was woken to its quest while the wait it named held"
+        "one naming no step was woken to its hypha while the wait it named held"
     );
 }
 

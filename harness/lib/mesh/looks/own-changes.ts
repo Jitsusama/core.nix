@@ -390,7 +390,7 @@ export function proposingQuest(dir: string, url: string): string | undefined {
 }
 
 /** What a session is told when it points the person at its own change. */
-export const OWN_CHANGE_REFUSED = `This session or its quest proposed that change. ${OWN_CHANGE_INSTEAD}`;
+export const OWN_CHANGE_REFUSED = `This session or its hypha proposed that change. ${OWN_CHANGE_INSTEAD}`;
 
 /**
  * What to do with a change nobody could say the author of: it may be

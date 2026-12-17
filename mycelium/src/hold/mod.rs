@@ -50,6 +50,7 @@
 //! - [`stood`]: the mark that a hold's run began with no tree
 //! - [`turn`]: a resuming program's wait for its node to give it a turn
 //! - [`unheld`]: whether the hold a wake file wakes has lost its holder
+//! - [`uses`]: what a hold's scope uses, as the kernel counts it
 //! - [`viewers`]: what a hold's record says its viewers draw
 //! - `went`: what the node's log says of a hold's starting line going
 //!
@@ -81,6 +82,7 @@ pub mod stood;
 pub mod title;
 pub mod turn;
 pub mod unheld;
+pub mod uses;
 pub mod viewers;
 mod went;
 

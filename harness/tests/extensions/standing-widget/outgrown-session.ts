@@ -50,7 +50,15 @@ export const world = {} as {
 	/** Where the machine keeps what the signs are counted from. */
 	places: LandingPlaces;
 	/** What the mesh answers of the session, or nothing where no mesh is loaded. */
-	mesh: { cell: string; unanswered: string[]; waits: number } | undefined;
+	mesh:
+		| {
+				cell: string;
+				unanswered: string[];
+				waits: number;
+				/** What asked something of it in the hour, where the mesh counts. */
+				sought?: { count: number; by: number };
+		  }
+		| undefined;
 	/** The quests the machine holds. */
 	questState: ReturnType<typeof useQuestsRoot>;
 };
@@ -127,6 +135,7 @@ export const bus = {
 		data.cell = world.mesh.cell;
 		data.unanswered = [...world.mesh.unanswered];
 		data.waits = world.mesh.waits;
+		if (world.mesh.sought) data.sought = { ...world.mesh.sought };
 	},
 	on: (channel: string, hear: (data: unknown) => void) => {
 		listening.set(channel, [...(listening.get(channel) ?? []), hear]);

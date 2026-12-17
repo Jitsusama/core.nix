@@ -8,7 +8,7 @@
  * as that is their newest word on it.
  */
 
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createServer, type Server } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -120,11 +120,13 @@ function deliveryComes(questsRoot: string): Promise<string[]> {
  * kestrel, made in a session whose rows they are shown: the session,
  * the hypha's id, its conclude, which says why, another change it
  * proposed as its host last read it, the keys of the rows its
- * session keeps, and whether the hypha is open.
+ * session keeps, and whether the hypha is open. Its log holds the
+ * lines they `wrote`, and `becomesACells` has its record name a cell
+ * as the one that asked for it.
  */
-async function theirHypha() {
+async function theirHypha(wrote: string[] = ["make it so"]) {
 	await kestrelIsBehind();
-	const session = theirSession(root, ["make it so"], true);
+	const session = theirSession(root, wrote, true);
 	const { state, ctx, act } = session;
 	succeeded(await act({ action: "create", title: "Calm Water" }));
 	const id = state.questId ?? "";
@@ -146,7 +148,21 @@ async function theirHypha() {
 		/^status: active$/m.test(
 			readFileSync(join(state.questDir ?? "", "README.md"), "utf8"),
 		);
-	return { ...session, id, changes, concludes, proposed, kept, open };
+	const becomesACells = () => {
+		const readme = join(state.questDir ?? "", "README.md");
+		const record = readFileSync(readme, "utf8").replace(/^asker: .*\n/mu, "");
+		writeFileSync(readme, record.replace(/^id: /mu, "asker: K7RNQD\nid: "));
+	};
+	return {
+		...session,
+		id,
+		changes,
+		concludes,
+		proposed,
+		kept,
+		open,
+		becomesACells,
+	};
 }
 
 /**
@@ -195,7 +211,7 @@ describe("a hypha of theirs whose conclude was held by its merge alone", () => {
 			what: stood?.said ?? "concluding it",
 			at: NOON,
 			typed: false,
-			yes: "Conclude It",
+			yes: "Autolyse It",
 		});
 		writeKeptRows("gone", [
 			gone(`seal:conclude:${id}`),
@@ -208,6 +224,40 @@ describe("a hypha of theirs whose conclude was held by its merge alone", () => {
 
 		expect(concluded).toEqual([id]);
 		expect(readKeptRows("gone"), "a start of it raises a row").toEqual([]);
+	});
+});
+
+// Delivery's turn has no session to read, so it holds a cell's hypha
+// they wrote in only by what a conclude of it was asked and answered.
+describe("a cell's hypha whose session they wrote in", () => {
+	const theyWroteIn = async () => {
+		const made = await theirHypha(["make it so", "and mind the tide"]);
+		made.becomesACells();
+		return made;
+	};
+
+	it("is concluded by delivery where its conclude was held as theirs by the merge alone", async () => {
+		const { state, id, concludes, row } = await theyWroteIn();
+		expect(await concludes(), "it went on as a cell's").toMatchObject({
+			ok: false,
+		});
+		expect(row(), "a row was raised over a merge alone").toBeUndefined();
+		processEnds();
+
+		expect(await deliveryComes(state.questsRoot)).toEqual([id]);
+	});
+
+	it("stays open where its conclude is held on a row with another change open", async () => {
+		const { state, concludes, proposed, row, open } = await theyWroteIn();
+		proposed("open");
+		expect(await concludes(), "it went on as a cell's").toMatchObject({
+			ok: false,
+		});
+		expect(row(), "they were asked nothing").toBeDefined();
+		processEnds();
+
+		expect(await deliveryComes(state.questsRoot)).toEqual([]);
+		expect(open(), "it was concluded without their word").toBe(true);
 	});
 });
 
@@ -274,7 +324,7 @@ describe("a hypha of theirs whose held conclude they answered Keep It Open", () 
 		vi.spyOn(Date, "now").mockReturnValue(Date.now() + 13 * 60 * MINUTE);
 		await concludes();
 		const left = leftOpen(changes, id);
-		expect(picks("Conclude It"), "the pick was taken").toBe(true);
+		expect(picks("Autolyse It"), "the pick was taken").toBe(true);
 
 		expect(await concludes()).toMatchObject({ ok: true });
 

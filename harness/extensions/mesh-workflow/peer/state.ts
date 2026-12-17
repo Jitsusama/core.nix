@@ -64,6 +64,7 @@ import {
 import { inboxOf, RESUMED_TEXT } from "../../../lib/mesh/steer.ts";
 import { toldIn } from "../../../lib/mesh/told.ts";
 import { folderTransport } from "../../../lib/mesh/transport.ts";
+import { announceTypedSayer } from "../../../lib/mesh/typed-mark.ts";
 import type { Want, WantKind } from "../../../lib/mesh/want.ts";
 import { offeringAgain } from "../../../lib/mesh/worker-given-up.ts";
 import {
@@ -196,6 +197,8 @@ export function createState(
 		? watchHands(handsDir, linked.leasesChanged, () => m.peer?.session)
 		: undefined;
 	const unwatchLines = linked ? handLines.watch() : undefined;
+	// Whatever asks over the bus says a line typed on the link (lib/mesh/typed-mark.ts).
+	const untyped = linked && announceTypedSayer(pi.events, () => linked.typed);
 	const workerLink: WorkerLink | undefined =
 		linked && unwatchHands
 			? {
@@ -203,6 +206,7 @@ export function createState(
 					close() {
 						unwatchHands();
 						unwatchLines?.();
+						untyped?.();
 						linked.close();
 					},
 				}
@@ -444,6 +448,7 @@ export function createState(
 			else if (failed) throw new Error("the session has no context to close");
 		},
 		carriedHandOver,
+		...carryJobs(pi.events, waitingCalls, sessionOf),
 		carry: async (to) => {
 			if (!m.ctx) throw new Error("the session isn't there to carry.");
 			// Judged by `behind` before its run was ended.

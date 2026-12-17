@@ -241,5 +241,5 @@ export function refusesRooms(
 	const others = named(untaken(quest, from), from);
 	return others === undefined
 		? undefined
-		: `its quest holds ${others}, which no room takes, and a carry takes its quest's trees too`;
+		: `its hypha holds ${others}, which no room takes, and a carry takes its hypha's trees too`;
 }

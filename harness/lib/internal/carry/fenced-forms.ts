@@ -1,0 +1,201 @@
+/**
+ * `pi-carry reads FOLDER` and `pi-carry packs FOLDER`: a checkout
+ * read, and its bundle and patch made, by the pi-carry a session's
+ * own carry runs inside that session's fence (fenced-run.ts).
+ *
+ * A carry starts no git of its own in a checkout whose settings a
+ * fenced command can write (start-folder.ts). It runs these two
+ * there instead, as that session's commands run, and takes what
+ * they say as a stranger's (start-fenced.ts). Neither is for a
+ * person or a unit to ask, and neither judges where a folder lies:
+ * the carry has, before it asks, and each is asked of the top of a
+ * checkout of its own.
+ *
+ * `reads` prints one JSON line, what {@link checkoutRead} says the
+ * carry would do with the checkout. `packs` prints one JSON line and
+ * then bytes. Where the checkout can't go, the line is its read's,
+ * saying why. Where it can, the line is `{"kind": "packed"}` with its
+ * origin, branch, head, what its bundle needs and its sparse
+ * checkout, as a done file's tree names them, and `bundle` and
+ * `patch`, the size in bytes of each, 0 for one it has none of; the
+ * bundle's bytes follow, then the patch's, and nothing after. Both
+ * are made as any tree's are (carry-away.ts), in a folder of this
+ * run's own under the temporary folder a fence gives its commands,
+ * which is taken away as the run ends. A run its carry stopped at
+ * its clock is killed and takes nothing away, so each `packs` first
+ * takes away such folders older than any run may be.
+ *
+ * Each exits 0 once it has said its line, whatever the line says,
+ * and with what an asking that is wrong gets otherwise: whoever
+ * reads it takes a line only from a run that ended 0.
+ */
+
+import { createReadStream, mkdtempSync, readdirSync, statSync } from "node:fs";
+import { homedir, tmpdir } from "node:os";
+import { isAbsolute, join } from "node:path";
+import { spawnExec } from "../../core/exec/index.ts";
+import { tidyTree } from "../files/remove-tree.ts";
+import { carryTreeAway } from "./carry-away.ts";
+import { ASKED_WRONGLY } from "./help.ts";
+import { FENCED_PACK_MS } from "./start-fenced.ts";
+import { checkoutRead, startReads } from "./start-folder.ts";
+
+/** The session a pack made here is named for: it names files only this run reads. */
+const PACKED_FOR = "packed";
+
+/** What the folder a `packs` makes its files in is named by, under the temporary folder. */
+const PACKS = "pi-carry-packs-";
+
+/**
+ * Takes away the folders earlier `packs` left under `temporary`: a
+ * carry stops a pack at its clock by killing it, which takes nothing
+ * away, and every try of that carry would leave another bundle. One
+ * twice as old as that clock is no run's still going; a younger one
+ * may be a pack of another session of the same hypha, and stays.
+ */
+export function stalePacksGone(temporary: string, now = Date.now()): void {
+	let names: string[] = [];
+	try {
+		names = readdirSync(temporary);
+	} catch {
+		// A folder that can't be listed holds nothing this can take away.
+	}
+	for (const name of names) {
+		if (!name.startsWith(PACKS)) continue;
+		try {
+			const folder = join(temporary, name);
+			if (now - statSync(folder).mtimeMs > 2 * FENCED_PACK_MS) tidyTree(folder);
+		} catch {
+			// Another run took it away first.
+		}
+	}
+}
+
+/** Writes `said` to standard output, answering once its reader took it. */
+function written(said: string | Buffer): Promise<void> {
+	return new Promise((resolve, reject) => {
+		process.stdout.write(said, (error) => (error ? reject(error) : resolve()));
+	});
+}
+
+/** Writes `said` as one JSON line. */
+function line(said: Record<string, unknown>): Promise<void> {
+	return written(`${JSON.stringify(said)}\n`);
+}
+
+/** The top asked of by `positionals` and `values`; nothing where it was asked wrongly, which is said. */
+async function topAsked(
+	positionals: readonly string[],
+	values: Readonly<Record<string, string | undefined>>,
+): Promise<string | undefined> {
+	const top = positionals[1];
+	const more = Object.values(values).some((word) => word !== undefined);
+	if (
+		positionals.length === 2 &&
+		!more &&
+		top !== undefined &&
+		isAbsolute(top)
+	) {
+		return top;
+	}
+	await line({
+		kind: "failed",
+		why: `Say one folder, named whole, and nothing else: pi-carry ${positionals[0]} <folder>.`,
+	});
+	return undefined;
+}
+
+/** What `pi-carry reads` exits with, having printed its line. */
+export async function readsAnswered(
+	positionals: readonly string[],
+	values: Readonly<Record<string, string | undefined>>,
+): Promise<number> {
+	const top = await topAsked(positionals, values);
+	if (top === undefined) return ASKED_WRONGLY;
+	await line({ ...(await checkoutRead(startReads(), top)) });
+	return 0;
+}
+
+/** What `pi-carry packs` exits with, having printed its line and the bytes it names. */
+export async function packsAnswered(
+	positionals: readonly string[],
+	values: Readonly<Record<string, string | undefined>>,
+): Promise<number> {
+	const top = await topAsked(positionals, values);
+	if (top === undefined) return ASKED_WRONGLY;
+	const read = await checkoutRead(startReads(), top);
+	if (read.kind !== "brought") {
+		await line({ ...read });
+		return 0;
+	}
+	stalePacksGone(tmpdir());
+	const scratch = mkdtempSync(join(tmpdir(), PACKS));
+	// What git and the carry's own reads make as they go lies in it
+	// too, so one folder holds all a killed run leaves.
+	process.env.TMPDIR = scratch;
+	try {
+		const carried = await carryTreeAway(
+			spawnExec(),
+			top,
+			scratch,
+			homedir(),
+			PACKED_FOR,
+			undefined,
+			undefined,
+			{ folder: top, place: top, inside: read.inside },
+		);
+		if (carried.kind !== "carried") {
+			await line({ kind: "refused", why: carried.why });
+			return 0;
+		}
+		const { origin, branch, head, needs, sparse, bundle, patch } = carried.tree;
+		const files = [bundle, patch].map((name) =>
+			name === undefined ? undefined : join(scratch, name),
+		);
+		const [bundled = 0, patched = 0] = files.map((file) =>
+			file === undefined ? 0 : statSync(file).size,
+		);
+		await line({
+			kind: "packed",
+			origin,
+			branch,
+			head,
+			needs,
+			...(sparse === undefined ? {} : { sparse }),
+			bundle: bundled,
+			patch: patched,
+		});
+		// Each piece waited for, as the line is: the exit that follows
+		// drops what the reader hasn't taken, and the sizes then don't
+		// add up to what it read.
+		for (const file of files) {
+			if (file === undefined) continue;
+			for await (const piece of createReadStream(file)) {
+				await written(piece as Buffer);
+			}
+		}
+		return 0;
+	} finally {
+		tidyTree(scratch);
+	}
+}
+
+/** Answers `reads` or `packs` and exits, where `positionals` ask one; else nothing. */
+export async function fencedFormAsked(
+	positionals: readonly string[],
+	values: Readonly<Record<string, string | undefined>>,
+): Promise<void> {
+	const form = positionals[0];
+	if (form !== "reads" && form !== "packs") return;
+	let code = 1;
+	try {
+		code = await (form === "reads" ? readsAnswered : packsAnswered)(
+			positionals,
+			values,
+		);
+	} catch (error) {
+		// Its reader takes nothing from a run that didn't end 0.
+		process.stderr.write(`pi-carry: ${String(error)}\n`);
+	}
+	process.exit(code);
+}

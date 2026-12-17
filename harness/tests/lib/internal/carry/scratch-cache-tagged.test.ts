@@ -82,7 +82,7 @@ describe("a folder a cache's tag marks, in a scratch a carry packs", () => {
 
 		expect((await packed(at))?.stayed).toEqual([
 			{ path: "target/", why: "build output", needed: false, bytes: 300 },
-			{ path: "tmp/", why: "the quest's temporary folder", needed: false },
+			{ path: "tmp/", why: "the hypha's temporary folder", needed: false },
 		]);
 	});
 
@@ -213,7 +213,15 @@ describe("a folder a cache's tag marks, in a scratch a carry packs", () => {
 			laid: true,
 			files: 4,
 			bytes: 6 + 15 + 5 + 5,
-			stayed: [{ path: "wt-target/", why: CACHE, needed: false }],
+			// The tag and the two files after it: what came and was not laid.
+			stayed: [
+				{
+					path: "wt-target/",
+					why: CACHE,
+					needed: false,
+					bytes: TAG.length + 6 + 6,
+				},
+			],
 			stayedNeeded: 0,
 		});
 		// What sorted before the tag in its folder was laid already.
@@ -251,6 +259,30 @@ describe("a folder a cache's tag marks, in a scratch a carry packs", () => {
 		expect(laid.stayed.map((one) => one.why)).toEqual([
 			`entry 3 of the archive can't be laid (past 2 entries in all), so nothing after it was read`,
 			CACHE,
+		]);
+	});
+
+	// The bytes said of such a folder are counted from headers, so one
+	// that says more than the archive holds ends the laying, as it
+	// does for a file that is laid.
+	it("ends at an entry of that folder whose header says more than the archive holds", () => {
+		const at = places();
+		const archive = archiveOf(join(at.into, NAME), [
+			{ path: "wt-target/", type: "5" },
+			{ path: "wt-target/CACHEDIR.TAG", holds: TAG },
+			{ path: "wt-target/x", holds: "built\n", says: 1024 ** 2 },
+		]);
+
+		const laid = layScratch({ archive, scratch: at.scratch, now: Date.now() });
+
+		expect(laid.laid, "the laying ended before the archive's end").toBe(false);
+		expect(laid.stayed).toEqual([
+			{
+				path: NAME,
+				why: "entry 3 of the archive can't be laid (it ends inside a file), so nothing after it was read",
+				needed: true,
+			},
+			{ path: "wt-target/", why: CACHE, needed: false, bytes: TAG.length },
 		]);
 	});
 

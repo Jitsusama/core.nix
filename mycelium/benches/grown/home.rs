@@ -353,6 +353,9 @@ pub struct Sampled {
     /// When this bench's own process was first read and last, and the
     /// processor time it had taken at each, in clock ticks.
     own: Option<((Instant, f64), (Instant, f64))>,
+    /// Whether no node was read, as on a part of a realm whose
+    /// person's node runs on another part's machine.
+    alone: bool,
 }
 
 impl Sampled {
@@ -380,19 +383,12 @@ impl Sampled {
         let moved = self
             .moved
             .map_or(0, |(first, last)| last.saturating_sub(first));
-        let mut measures = vec![
-            Measure::said("node", "read and written, whole hold", mb(moved), "MB"),
-            Measure::said("node", "memory held, most", mb(self.held), "MB"),
-            Measure::said("node", "memory, high water", mb(self.high_water), "MB"),
-            Measure::said("node", "files open, most", to_f64(self.open_files), ""),
-            Measure::said("node", "processor, mean", mean * 100.0, "% of one"),
-            Measure::said("node", "processor, busiest 5 s", most * 100.0, "% of one")
-                .within(
-                    90.0,
-                    "a node answers its asks on one thread, so near a whole processor every \
-                     answer waits",
-                )
-                .noted(self.busiest()),
+        let mut measures = if self.alone {
+            Vec::new()
+        } else {
+            self.of_the_node(moved, mean, most)
+        };
+        measures.extend([
             Measure::said(
                 MACHINE_PART,
                 "processors in use, mean",
@@ -411,7 +407,7 @@ impl Sampled {
                  to spare each waits on the others and the row's times are the machine's \
                  (this bench's bar)",
             ),
-        ];
+        ]);
         if let Some(own) = own {
             measures.push(
                 Measure::said(
@@ -428,6 +424,25 @@ impl Sampled {
             );
         }
         measures
+    }
+
+    /// What the node held and took: `moved` bytes read and written,
+    /// and its `mean` and `most` share of one processor.
+    fn of_the_node(&self, moved: u64, mean: f64, most: f64) -> Vec<Measure> {
+        vec![
+            Measure::said("node", "read and written, whole hold", mb(moved), "MB"),
+            Measure::said("node", "memory held, most", mb(self.held), "MB"),
+            Measure::said("node", "memory, high water", mb(self.high_water), "MB"),
+            Measure::said("node", "files open, most", to_f64(self.open_files), ""),
+            Measure::said("node", "processor, mean", mean * 100.0, "% of one"),
+            Measure::said("node", "processor, busiest 5 s", most * 100.0, "% of one")
+                .within(
+                    90.0,
+                    "a node answers its asks on one thread, so near a whole processor every \
+                     answer waits",
+                )
+                .noted(self.busiest()),
+        ]
     }
 
     /// When the five busiest readings began, counted from the first,
@@ -452,9 +467,14 @@ impl Sampled {
     }
 }
 
-/// Reads process `pid` every few seconds until `done`.
-pub fn sampled_until(pid: u32, done: &AtomicBool) -> Sampled {
-    let mut sampled = Sampled::default();
+/// Reads the node's process `pid`, where there is one, the machine's
+/// processors and this bench's own process every few seconds until
+/// `done`.
+pub fn sampled_until(pid: Option<u32>, done: &AtomicBool) -> Sampled {
+    let mut sampled = Sampled {
+        alone: pid.is_none(),
+        ..Sampled::default()
+    };
     let mut last: Option<(Instant, f64)> = None;
     let mut machine = machine_ticks();
     let mut due = Instant::now();
@@ -465,7 +485,7 @@ pub fn sampled_until(pid: u32, done: &AtomicBool) -> Sampled {
         }
         due += SAMPLED_EVERY;
         let now = Instant::now();
-        if let Some(ticks) = ticks(pid) {
+        if let Some(ticks) = pid.and_then(ticks) {
             if let Some((then, before)) = last {
                 let seconds = now.duration_since(then).as_secs_f64();
                 if seconds > 0.0 {
@@ -489,6 +509,9 @@ pub fn sampled_until(pid: u32, done: &AtomicBool) -> Sampled {
             let first = sampled.own.map_or((now, taken), |(first, _)| first);
             sampled.own = Some((first, (now, taken)));
         }
+        let Some(pid) = pid else {
+            continue;
+        };
         sampled.held = sampled.held.max(status(pid, "VmRSS:").unwrap_or(0));
         sampled.high_water = sampled.high_water.max(status(pid, "VmHWM:").unwrap_or(0));
         let open = fs::read_dir(format!("/proc/{pid}/fd")).map_or(0, Iterator::count);

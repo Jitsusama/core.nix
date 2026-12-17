@@ -13,7 +13,7 @@
 use std::collections::{HashMap, HashSet};
 use std::path::Path;
 use std::sync::{Arc, Mutex, PoisonError};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use daemon_serve::watch::Held;
 use serde_json::Value;
@@ -27,6 +27,7 @@ use crate::clock;
 use crate::closed;
 use crate::drawer;
 use crate::feedback;
+use crate::floor::Floor;
 use crate::inboxes;
 use crate::joels::JoelCan;
 use crate::kept_places::KeptPlaces;
@@ -35,9 +36,9 @@ use crate::portals;
 use crate::receipts;
 use crate::recent;
 use crate::reopen::{self, Kept};
-use crate::row::{self, Known, Row, Shown, Words};
+use crate::row::{self, Known, Laying, Row, Shown, Words};
 use crate::seen::Seen;
-use crate::served;
+use crate::served::{self, Served};
 use crate::session::{self, Lives, Session};
 use crate::shape;
 use crate::shut;
@@ -184,7 +185,7 @@ pub struct Inputs {
     /// (seen.rs).
     pub seen: Seen,
     /// The node's `quest` records, which say how a closed orchestrator
-    /// reopens.
+    /// reopens and which hypha each branches from.
     pub quests: Held,
     /// What of those Joel has read.
     pub read: Reading,
@@ -201,6 +202,12 @@ pub struct Inputs {
     /// as a watch not yet heard: this tells the two apart, for a name
     /// asked of them (named.rs).
     pub networks_read: bool,
+    /// How many of that watch's answers moved a network. Only the
+    /// places read the networks (realm.rs), so one moving calls for no
+    /// making of the rows: the places keep the count they were last
+    /// made at and are made where it reads otherwise (watching.rs's
+    /// `serve_moved`).
+    pub networks_moved: u64,
     /// The node's `carry` records, each carry an orchestrator ordered
     /// over the last day, as it stands.
     pub carries: Held,
@@ -533,7 +540,7 @@ impl Inputs {
             workspaces: &self.workspaces,
             screens: &screens,
         };
-        let now = arrangement::now(sessions.iter().copied(), &paired, &desk);
+        let now = arrangement::now(sessions.iter().copied(), &self.quests, &paired, &desk);
         let unwindowed = arrangement::unwindowed(sessions.iter().copied(), &paired, &desk);
         let kept = self.arrangement.kept(
             &self.boot,
@@ -1027,14 +1034,98 @@ impl Inputs {
         self.knowing(now_ms, |known| self.made_knowing(known, now_ms))
     }
 
+    /// The making the floor last let run (floor.rs): every record where
+    /// it's a whole one, and else only those told at once. A light one
+    /// that finds a row to come, which `served` lacks, gives way to a
+    /// whole one, and the floor is told so.
+    pub fn made_by(&self, floor: &mut Floor, served: &Served) -> served::Made {
+        if floor.whole() {
+            return self.made();
+        }
+        if let Some(light) = self.made_light(clock::now_ms(), served) {
+            return light;
+        }
+        floor.made_whole(Instant::now());
+        self.made()
+    }
+
+    /// The records every making makes (served.rs's `LIGHT`), judged at
+    /// `now_ms`. No row is made for it, nor a drawer drawn, which is
+    /// what a making costs; the tree alone is laid, for who orchestrates
+    /// and for the rows there would be. None where `served` lacks one
+    /// of those: how a session stands, which a light making is made
+    /// for, folds it once it only waits, and its orchestration's first
+    /// fold is a row to come.
+    pub fn made_light(&self, now_ms: u128, served: &Served) -> Option<served::Made> {
+        let sessions = self.in_order();
+        let joel_can = self.joel_can(now_ms);
+        let jobs: Vec<Value> = self.jobs.records().map(|(_, job)| job.clone()).collect();
+        let put_off = |one: Session| self.put_off.holds_for(one, now_ms);
+        let listed = |address: &str| self.listed(address).is_some();
+        let by = Laying {
+            joel_can: &joel_can,
+            jobs: &jobs,
+            put_off: &put_off,
+            listed: &listed,
+        };
+        let (rows, orchestrating) = row::laid(&sessions, &by);
+        if served.lacks(&rows) {
+            return None;
+        }
+        let mut reopens = self.reopens();
+        reopens.extend(self.placed());
+        let made = served::light().with_reopens(reopens);
+        Some(self.told_at_once(made, &sessions, &orchestrating, (&joel_can, now_ms)))
+    }
+
+    /// The sessions running or parked, in the order the rows list them.
+    fn in_order(&self) -> Vec<Session<'_>> {
+        let used = self.used();
+        let last_used = |address: &str| used.get(address).copied().unwrap_or(0);
+        session::in_order(
+            self.sessions.records().map(|(_, one)| Session(one)),
+            &last_used,
+        )
+    }
+
+    /// What Joel can do at `now_ms`, which a want of his is judged by.
+    fn joel_can(&self, now_ms: u128) -> JoelCan {
+        JoelCan::from_to_dos(self.to_dos.records().map(|(_, record)| record))
+            .at(i64::try_from(now_ms).unwrap_or(i64::MAX))
+            .joining(&self.joined)
+            .reaching(&self.reached)
+    }
+
+    /// Gives `made` what a watch is told of at once, which a light
+    /// making makes as a whole one does: which window each of `sessions`
+    /// is in, which session each cell is now, what each asks Joel and
+    /// the starts that ended untold.
+    fn told_at_once(
+        &self,
+        made: served::Made,
+        sessions: &[Session],
+        orchestrating: &HashSet<&str>,
+        (joel_can, now_ms): (&JoelCan, u128),
+    ) -> served::Made {
+        // Every session, ended ones too, since a look's cell has most
+        // often ended; in_order keeps only those running or parked.
+        let all: Vec<Session> = self
+            .sessions
+            .records()
+            .map(|(_, one)| Session(one))
+            .collect();
+        let wants = wants::records(sessions, joel_can, (&self.put_off, now_ms));
+        made.with_windows(windows::records(sessions, &self.windows, orchestrating))
+            .with_cells(cells::records(&all))
+            .with_wants(self.kept_wants.standing(wants))
+            .with_starts(self.starts.records())
+    }
+
     /// Hands `read` what every row is made knowing at `now_ms`, beyond a
     /// session's own record, so the mycelium's places (ready.rs) judge a
     /// cell by what these rows do.
     pub fn knowing<R>(&self, now_ms: u128, read: impl FnOnce(&Known) -> R) -> R {
-        let joel_can = JoelCan::from_to_dos(self.to_dos.records().map(|(_, record)| record))
-            .at(i64::try_from(now_ms).unwrap_or(i64::MAX))
-            .joining(&self.joined)
-            .reaching(&self.reached);
+        let joel_can = self.joel_can(now_ms);
         let jobs: Vec<Value> = self.jobs.records().map(|(_, job)| job.clone()).collect();
         let named = self.named_today(now_ms);
         let spent = |id: &str| {
@@ -1072,12 +1163,7 @@ impl Inputs {
         let recent = self.recent(&reopens);
         // With them, the boot they're of, and the places kept.
         reopens.extend(self.placed());
-        let used = self.used();
-        let last_used = |address: &str| used.get(address).copied().unwrap_or(0);
-        let sessions = session::in_order(
-            self.sessions.records().map(|(_, one)| Session(one)),
-            &last_used,
-        );
+        let sessions = self.in_order();
         let mut rows = row::rows(&sessions, known, &self.words);
         let answers = self.answers();
         let answering: HashSet<&str> = answers
@@ -1099,28 +1185,13 @@ impl Inputs {
         let mut orchestrating = HashSet::new();
         orchestrators(&rows, &mut orchestrating);
         let drawers = self.drawers(&sessions, &orchestrating, (&answers, &waiting));
-        served::made(&rows)
+        let made = served::made(&rows)
             .with_drawers(drawers)
             .with_recent(recent)
             .with_reopens(reopens)
             .with_landed(self.landed().0)
-            .with_windows(windows::records(&sessions, &self.windows, &orchestrating))
-            // Every session, ended ones too, since a look's cell has most
-            // often ended; in_order keeps only those running or parked.
-            .with_cells(cells::records(
-                &self
-                    .sessions
-                    .records()
-                    .map(|(_, one)| Session(one))
-                    .collect::<Vec<_>>(),
-            ))
-            .with_wants(self.kept_wants.standing(wants::records(
-                &sessions,
-                joel_can,
-                (&self.put_off, now_ms),
-            )))
-            .with_talks(self.talks_served())
-            .with_starts(self.starts.records())
+            .with_talks(self.talks_served());
+        self.told_at_once(made, &sessions, &orchestrating, (joel_can, now_ms))
     }
 
     /// Each session's talks as served, with how its answers went beside
@@ -1731,6 +1802,187 @@ mod tests {
             (&record["window"], &record["kitty"]["id"]),
             (&json!("window:7"), &json!("2")),
             "the window opened with its app id, in its kitty's pane"
+        );
+    }
+
+    // The shut launcher is told of the rows once in ten seconds, and
+    // every making between made each of them for it (journal,
+    // 2026-12-16).
+    #[test]
+    fn a_light_making_makes_what_is_told_at_once_and_leaves_the_rest_served() {
+        let now = 1_800_000_000_000;
+        let mut inputs = inputs();
+        // Each in a window, which says the orchestration it is under.
+        let window = |id: u64| {
+            json!({"terminal": "kitty", "within": "unix:@kitty-4", "id": id,
+                "app_id": format!("pi-session.{id}")})
+        };
+        inputs.sessions.took(&json!({"changed": [
+            {"key": "session:o", "window": window(1)},
+            {"key": "session:p", "window": window(2)}
+        ]}));
+        inputs.windows.took(&json!({"records": [
+            {"key": "window:7", "id": 7, "pid": 4, "opened": "pi-session.1"},
+            {"key": "window:8", "id": 8, "pid": 5, "opened": "pi-session.2"}
+        ]}));
+        let mut served = served::Served::default();
+        let whole = served.take(inputs.made_as(now));
+        let under = |served: &served::Served| {
+            let window = served.get("agent-window:agents:P");
+            window.map(|one| one["orchestration"]["address"].clone())
+        };
+        assert_eq!(
+            under(&served),
+            Some(json!("O")),
+            "a whole making says whose orchestration a session's window is under"
+        );
+        let kinds = |moved: &served::Moved| -> Vec<String> {
+            let kinds = moved.changed.iter().map(|one| one["kind"].as_str());
+            let mut kinds: Vec<String> = kinds.flatten().map(str::to_owned).collect();
+            kinds.sort_unstable();
+            kinds.dedup();
+            kinds
+        };
+        let known = |kind: &String| {
+            served::LIGHT.contains(&kind.as_str()) || served::WHOLE.contains(&kind.as_str())
+        };
+        assert!(
+            kinds(&whole).iter().all(known),
+            "each kind a whole making makes is one a light one makes or leaves: {:?}",
+            kinds(&whole)
+        );
+        let again = inputs
+            .made_light(now, &served)
+            .map(|made| served.take(made));
+        assert_eq!(
+            again,
+            Some(served::Moved::default()),
+            "a light making of the same inputs reads as the whole one did"
+        );
+        // O parks asking Joel, P's step moves and the closed X is gone.
+        inputs.sessions.took(&json!({"records": [
+            {"key": "session:o", "standing": "parked", "here": true, "window": window(1),
+             "presence": {"addresses": ["O"], "session": "s-o", "quest": "QEST-O",
+                "wants": {"kind": "question", "said": "which tide?",
+                    "since": "2026-11-13T05:00:00Z"}}},
+            {"key": "session:p", "standing": "running", "here": true, "window": window(2),
+             "presence": {"addresses": ["P"], "session": "s-p", "orchestratedBy": "O"}}
+        ]}));
+        let row_was = served.get("row:agents:O").cloned();
+        let light = inputs
+            .made_light(now, &served)
+            .map(|made| served.take(made));
+        let light = light.expect("no row to come, so a light making");
+        assert_eq!(
+            (
+                kinds(&light)
+                    .iter()
+                    .all(|kind| served::LIGHT.contains(&kind.as_str())),
+                light
+                    .changed
+                    .iter()
+                    .any(|one| one["key"] == "want:agents:O"),
+                &light.gone,
+                served.get("row:agents:O").cloned() == row_was,
+                under(&served),
+            ),
+            (
+                true,
+                true,
+                &vec!["agent-cell:agents:X".to_owned()],
+                true,
+                Some(json!("O"))
+            ),
+            "its want is told at once and the ended cell let go, its row left as served, \
+             and its worker's window still under it, the tree laid to say so"
+        );
+        let rest = served.take(inputs.made_as(now));
+        assert_eq!(
+            (
+                kinds(&rest)
+                    .iter()
+                    .any(|kind| served::LIGHT.contains(&kind.as_str())),
+                rest.changed.iter().any(|one| one["key"] == "row:agents:O"),
+                &rest.gone,
+            ),
+            (false, true, &vec!["recent:agents:x".to_owned()]),
+            "the whole making after it moves the rows, lets Recent's go and moves \
+             nothing a light one made"
+        );
+    }
+
+    // A light making leaves as served every record only a whole one
+    // makes, so no field it is made for may bring one of those but a
+    // fold, which it looks for.
+    #[test]
+    fn how_a_session_does_brings_no_record_a_light_making_leaves_but_a_fold() {
+        let now = 1_800_000_000_000;
+        // The fixture's sessions and one elsewhere that asks Joel, whose
+        // reach and standing decide the most.
+        let held = || {
+            let mut inputs = inputs();
+            inputs.sessions.took(&json!({"changed": [
+                {"key": "session:e", "standing": "running", "here": false, "machine": "reef",
+                 "presence": {"addresses": ["E"], "session": "s-e", "machine": "reef",
+                    "wants": {"kind": "question", "said": "which tide?",
+                        "since": "2026-11-13T05:00:00Z"}}}
+            ]}));
+            inputs
+        };
+        let keys = |inputs: &Inputs| {
+            let mut served = served::Served::default();
+            let made = served.take(inputs.made_as(now));
+            let whole = |one: &&Value| served::WHOLE.contains(&one["kind"].as_str().unwrap_or(""));
+            let keys = made.changed.iter().filter(whole);
+            let keys = keys.filter_map(|one| one["key"].as_str());
+            let kept = keys.filter(|key| !key.starts_with("row:agents:fold:"));
+            let mut kept: Vec<String> = kept.map(str::to_owned).collect();
+            kept.sort_unstable();
+            kept
+        };
+        let as_they_were = keys(&held());
+        assert!(
+            as_they_were.contains(&"row:agents:E".to_owned()),
+            "the one elsewhere has its row: {as_they_were:?}"
+        );
+        // Each word a reader of these fields branches on (session.rs,
+        // standing.rs), and what none knows.
+        let said = ["unreachable", "ended", "parked", "paused", "busy", "tide"].map(Value::from);
+        let others = [json!(true), json!(false), json!({"now": 9}), Value::Null];
+        let mut brought = Vec::new();
+        for (field, session) in served::DOING
+            .iter()
+            .flat_map(|field| ["session:p", "session:e"].map(|session| (*field, session)))
+        {
+            for value in said.iter().chain(&others) {
+                // A session going out of reach, or coming back, is named
+                // `reach` by the weighing and made whole (turns.rs).
+                if field == "state" && value == "unreachable" {
+                    continue;
+                }
+                let mut inputs = held();
+                let mut record = json!({"key": session});
+                match field.strip_prefix("presence.") {
+                    Some(under) => {
+                        let mut presence =
+                            inputs.sessions.get(session).expect("held")["presence"].clone();
+                        presence[under] = value.clone();
+                        record["presence"] = presence;
+                    }
+                    None => record[field] = value.clone(),
+                }
+                inputs.sessions.took(&json!({"changed": [record]}));
+                if keys(&inputs) != as_they_were {
+                    brought.push((field, session, value.clone()));
+                }
+            }
+        }
+        assert_eq!(
+            brought,
+            Vec::new(),
+            "each field a light making is made for, said each way of a session here \
+             and of one elsewhere that asks, leaves every record only a whole making \
+             makes, but a fold, as there as it was"
         );
     }
 
@@ -2346,6 +2598,60 @@ mod tests {
         assert_eq!(
             inputs.arrangement.others["this-one"], slack,
             "the other windows' places aren't wiped by a desktop said empty"
+        );
+        // Only this case's own folder, which the next run makes afresh.
+        let _ = std::fs::remove_dir_all(&folder);
+    }
+
+    #[test]
+    fn a_place_kept_names_the_cell_its_sessions_hypha_branches_from() {
+        let mut inputs = inputs();
+        inputs.boot = "this-one".into();
+        // Neither says who leads it: what holds what is the hyphae's own.
+        let session = |address: &str, at: u64| {
+            json!({"key": format!("session:{address}"), "standing": "running", "here": true,
+                "window": {"terminal": "kitty", "within": "unix:@kitty-4", "id": at,
+                    "app_id": format!("pi-session.{at}")},
+                "presence": {"addresses": [address], "session": format!("s-{address}"),
+                    "quest": format!("QEST-20261201-{address}")}})
+        };
+        let window = |id: u64, at: u64| {
+            json!({"key": format!("window:{id}"), "id": id, "pid": 4, "app_id": "kitty",
+                "opened": format!("pi-session.{at}"), "workspace": 1, "column": at,
+                "down": 1, "floating": false})
+        };
+        inputs
+            .sessions
+            .took(&json!({"records": [session("REEF01", 1), session("KELP01", 2)]}));
+        inputs.quests.took(&json!({"records": [
+            {"key": "quest:QEST-20261201-REEF01", "id": "QEST-20261201-REEF01",
+             "address": "REEF01"},
+            {"key": "quest:QEST-20261201-KELP01", "id": "QEST-20261201-KELP01",
+             "address": "KELP01", "parent": "QEST-20261201-REEF01"}
+        ]}));
+        inputs.workspaces.took(&json!({"records": [
+            {"key": "workspace:1", "id": 1, "idx": 2, "output": "eDP-1"}
+        ]}));
+        inputs
+            .windows
+            .took(&json!({"records": [window(7, 1), window(8, 2)]}));
+        let folder =
+            std::env::temp_dir().join(format!("agents-inputs-branches-{}", std::process::id()));
+        // Only this case's own folder, left by a run that failed.
+        let _ = std::fs::remove_dir_all(&folder);
+        inputs.keep_places(&folder.join("arrangement.json"));
+        let kept = &inputs.arrangement.boots["this-one"];
+        assert_eq!(
+            (
+                (&kept["s-REEF01"]["leads"], kept["s-REEF01"].get("under")),
+                (&kept["s-KELP01"]["leads"], kept["s-KELP01"].get("under")),
+            ),
+            (
+                (&json!(true), None),
+                (&json!(false), Some(&json!("REEF01")))
+            ),
+            "the node's quest records say KELP01's hypha branches from REEF01's, so KELP01's \
+             place names REEF01's cell and REEF01's says it begins first: {kept}"
         );
         // Only this case's own folder, which the next run makes afresh.
         let _ = std::fs::remove_dir_all(&folder);

@@ -134,6 +134,7 @@ import {
 	type TakenBack,
 	takeBackOnNothingLeft,
 } from "./carry-on.ts";
+import { FOLDED_ENTRY } from "./folded.ts";
 import { hearFromAway } from "./from-away.ts";
 import {
 	HELD_BACK_ENTRY,
@@ -202,9 +203,10 @@ import {
 	SETTLE_FIRST_ENTRY,
 } from "./settle-first.ts";
 import { takeBackAsked, takeBackSubject } from "./take-back.ts";
-import { tellOfAway } from "./told.ts";
+import { sayWithTurn, tellOfAway } from "./told.ts";
 import { AWAY_COMMAND_DESCRIPTION, AWAY_TOOL } from "./tool-words.ts";
 import { wakersOf } from "./wakers.ts";
+import { tellWritten } from "./written-to.ts";
 
 /**
  * How long an ending session waits on the desktop to take its notices
@@ -260,6 +262,10 @@ export default function awayWorkflow(pi: ExtensionAPI) {
 		// Said in the log, so a launcher that stayed quiet for an ask
 		// can be explained afterwards.
 		askedAgain: (again) => pi.appendEntry(ASKED_AGAIN_ENTRY, again),
+		// Said with their line, in the turn that answers it (written-to.ts).
+		written: (ask) => tellWritten(pi, latest, ask),
+		// A question kept under a look, or said beside some (folded.ts).
+		folded: (fold) => pi.appendEntry(FOLDED_ENTRY, fold),
 	});
 	// A roll's fresh log has another name, so what stands goes in its
 	// record for the session that starts on it (kept-wants.ts).
@@ -359,22 +365,6 @@ export default function awayWorkflow(pi: ExtensionAPI) {
 		}
 	});
 
-	/**
-	 * Say something to the model with the person's next message, or
-	 * alongside the run under way when there is one, so it is read now
-	 * rather than a turn late.
-	 */
-	const sayWithTurn = (
-		ctx: ExtensionContext,
-		customType: string,
-		content: string,
-	) => {
-		pi.sendMessage(
-			{ customType, content, display: true },
-			{ deliverAs: ctx.isIdle() ? "nextTurn" : "steer" },
-		);
-	};
-
 	/** The person is here: end the absence and say what waited, and how. */
 	const endAway = (ctx: ExtensionContext, how: ReturnHow = "everywhere") => {
 		// A nudge not yet said would tell the model they are still away.
@@ -383,7 +373,7 @@ export default function awayWorkflow(pi: ExtensionAPI) {
 		const back = comeBack();
 		if (!back) return;
 		const text = returnMessage(back, how);
-		if (text) sayWithTurn(ctx, RETURN_MESSAGE, text);
+		if (text) sayWithTurn(pi, ctx, RETURN_MESSAGE, text);
 	};
 
 	const {
@@ -823,12 +813,11 @@ export default function awayWorkflow(pi: ExtensionAPI) {
 	pi.on("input", async (event, ctx) => {
 		latest = ctx;
 		const theirs = personsOwnLine(event.source, event.text);
-		if (theirs === "handed") here.wrote(Date.now());
+		if (theirs !== undefined) here.wrote(Date.now());
 		if (theirs !== "typed") return;
 		// The person answered: nothing carries on in their place, and
 		// nothing waits on them any more.
 		stopWaiting();
-		here.wrote(Date.now());
 		void withdrawNotices(EVERY_NOTICE);
 		pendingCarry?.withdraw();
 		pendingCarry = undefined;
@@ -844,7 +833,7 @@ export default function awayWorkflow(pi: ExtensionAPI) {
 		sawTyping();
 		typedHere(ctx, event.text);
 		if (readsLikeDeparture(event.text)) {
-			sayWithTurn(ctx, HINT_MESSAGE, DEPARTURE_HINT);
+			sayWithTurn(pi, ctx, HINT_MESSAGE, DEPARTURE_HINT);
 		}
 	});
 
@@ -897,12 +886,13 @@ export default function awayWorkflow(pi: ExtensionAPI) {
 			// the run that answers it is judged in its place.
 			if (settlesFirst(ctx, finished)) return;
 			if (ctx.hasUI || hosted()) here.settled(ctx, finished.lastText);
+			else here.unjudged(finished);
 			waitForAnswer(ctx, finished);
 			return;
 		}
 		// Their absence judges this run, which answers any line of theirs:
 		// words from the launcher, since a line typed here ended it.
-		const answers = here.passed();
+		const answers = here.passed(undefined, ran);
 		if (settledAborted(event) || ran.aborted) {
 			// A steer stopped it, not the person: they are still away, and
 			// the run stays stopped, as the steer asked.

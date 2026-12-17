@@ -10,4 +10,6 @@ a reader can hold:
   of its socket is refused, as is a name that is no
   machine's, one that reads as no arrangement and one of another
   person, each refusal opening `no arrangement is kept:` and under
-  240 letters.
+  240 letters; and one that says root's list declared it is kept
+  from this node's maker alone, and refused from any other in words
+  that open with this machine.

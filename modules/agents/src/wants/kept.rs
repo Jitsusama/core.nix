@@ -46,15 +46,23 @@
 //! them from when he wrote them. Where it says the line no more they
 //! go under the header, as an answer to a question does.
 //!
-//! His answer is held in this daemon's memory alone, never in the
-//! file: a program he runs may write there, and an answer read from
-//! it would be handed to a session as his with no press of his. So a
-//! daemon started again holds each ask and no answer, and one he had
-//! answered whose session is still unheard is his to answer again.
-//! That is no silent loss: the file says that he answered and when,
-//! never what, so the ask comes back saying when he answered it, and
-//! the journal says the loss once. A mark laid there by another hand
-//! makes a row say he answered before, and grants nothing.
+//! His answer is never in the file: a program he runs may write
+//! there, and an answer read from it would be handed to a session as
+//! his with no press of his. It is held in this daemon's memory, and
+//! handed at each change to the service manager, sealed, which hands
+//! it back to the daemon it starts next (`owed`): so a start of the
+//! daemon inside his login leaves an ask he answered as it was, off
+//! his list and owed its session. The manager's store ends with his
+//! login. Past a log-out or a reboot the daemon holds each ask and no
+//! answer, and one he had answered whose session is still unheard is
+//! his to answer again. That is no silent loss: the file says that
+//! he answered and when, never what, so the ask comes back saying
+//! when he answered it, and the journal says the loss once. A mark
+//! laid there by another hand makes a row say he answered before,
+//! and grants nothing. The page an answer in his words was pressed
+//! on is held with it, in memory and in what the manager is handed,
+//! so the answer is handed as a page's past a start too
+//! (`by_page.rs`).
 //!
 //! Long because near half of it is its cases, which reach the fields
 //! no other file may: when an ask stands and when it is let go are one
@@ -68,7 +76,10 @@ use std::time::Duration;
 use serde_json::{Value, json};
 
 use crate::address::capitals;
+use crate::by_page;
 use crate::clock;
+
+mod owed;
 
 /// The file beside the daemon's others that keeps the asks, so a daemon
 /// started again still holds each one standing.
@@ -279,13 +290,15 @@ pub enum Gave {
 }
 
 /// An answer to hand the node now: the session's address, the ask the
-/// daemon's socket takes of an answer (wants.rs's `answer_of`), and
-/// the record it answers.
+/// daemon's socket takes of an answer (wants.rs's `answer_of`), the
+/// record it answers, and the surface it was pressed on where that
+/// was kept with it (`by_page.rs`).
 #[derive(Clone, Debug, PartialEq)]
 pub struct Give {
     pub address: String,
     pub ask: Value,
     pub record: Value,
+    pub surface: Option<&'static str>,
 }
 
 /// The asks kept, each by its session's address and its want's id.
@@ -294,6 +307,9 @@ pub struct Kept {
     asks: Vec<Stood>,
     /// Whether what the file should hold moved since it was written.
     unwritten: bool,
+    /// What the service manager was last handed of his answers, which
+    /// it keeps past a start of the daemon (owed.rs).
+    stored: owed::Store,
 }
 
 /// When what a record asks was first asked: where its session asks
@@ -457,7 +473,17 @@ fn raised(record: &Value) -> &Value {
 /// Whether two records of one session are one raising of one ask:
 /// the same id, saying the same, raised the same time.
 fn same(kept: &Value, made: &Value) -> bool {
-    id(kept) == id(made) && kept["sum"] == made["sum"] && raised(kept) == raised(made)
+    id(kept) == id(made) && sums_alike(kept, made) && raised(kept) == raised(made)
+}
+
+/// Whether the record `made` now sums as `kept` did: by the sum it
+/// has, or by the one it says it had (`sumWas`, wants/summed.rs),
+/// which is what was kept of an ask before the daemon summed it
+/// otherwise. Held to the sum it has alone, such an ask read as
+/// worded anew at the update that changed the summing, and an answer
+/// of his still owed it was let go.
+fn sums_alike(kept: &Value, made: &Value) -> bool {
+    kept["sum"] == made["sum"] || (made["sumWas"].is_string() && kept["sum"] == made["sumWas"])
 }
 
 /// Whether two records of one ask show him the same: its kind, its
@@ -547,7 +573,7 @@ impl Stood {
     /// answer is let go unsaid.
     fn said_again(&mut self, record: &Value, busy: &mut bool, now_ms: i64) -> Option<String> {
         let id = id(record);
-        let reworded = self.record["sum"] != record["sum"] || !shows_alike(&self.record, record);
+        let reworded = !sums_alike(&self.record, record) || !shows_alike(&self.record, record);
         if reworded {
             self.lost_at = None;
         }
@@ -613,8 +639,9 @@ impl Stood {
     /// stands on, with the journal's line where his answer is let go.
     ///
     /// Where the record says its thing beside its first, found under
-    /// its id saying the same, else by what it says (its `sum`), since
-    /// a session moved or started again names what it asks anew, else
+    /// its id saying the same, else by what it says (its `sum`, or the
+    /// one it says it had, `sums_alike`), since a session moved or
+    /// started again names what it asks anew, else
     /// under its id saying otherwise, it is kept as that thing
     /// (`beside_of`) and ends as an answer to a first does
     /// (`said_again`): it stands while an answer of his is owed it,
@@ -629,7 +656,7 @@ impl Stood {
         now_ms: i64,
     ) -> (bool, Option<String>) {
         let things = record["also"].as_array().map_or(&[][..], Vec::as_slice);
-        let alike = |thing: &&Value| thing["sum"] == self.record["sum"];
+        let alike = |thing: &&Value| sums_alike(&self.record, thing);
         let named = things.iter().find(|thing| id(thing) == id(&self.record));
         let found = named
             .filter(alike)
@@ -691,8 +718,19 @@ impl Kept {
     /// What `path` keeps, or none where it isn't there, with the
     /// journal's line where a file that is there can't be read, or
     /// holds entries that are no ask, so each says why none stands.
+    /// Each ask is read with the answer of his the service manager
+    /// hands this daemon back for it (owed.rs), as it stood before
+    /// the start.
     #[must_use = "its lines are the journal's"]
     pub fn read(path: &Path) -> (Self, Vec<String>) {
+        let (answers, mut lines) = owed::handed();
+        let (kept, read) = Self::read_with(path, answers.as_ref());
+        lines.extend(read);
+        (kept, lines)
+    }
+
+    /// As `read`, with the `answers` handed back, or none.
+    fn read_with(path: &Path, answers: Option<&Value>) -> (Self, Vec<String>) {
         let file = path.display();
         let bytes = match fs::read(path) {
             Ok(bytes) => bytes,
@@ -716,10 +754,12 @@ impl Kept {
         let entries = said["asks"].as_array().map_or(&[][..], Vec::as_slice);
         let mut read: Vec<(Stood, bool)> = entries.iter().filter_map(entry).collect();
         let left = entries.len() - read.len();
+        let unmatched = owed::given_back(&mut read, answers);
         // One kept beside a first says only that he answered a thing:
-        // with no such mark, as where the node had taken his answer,
-        // it has nothing to say, and it is served as no ask.
-        read.retain(|(one, _)| !one.beside() || one.lost_at.is_some());
+        // with no such mark and no answer handed back, as where the
+        // node had taken his answer before a log-out, it has nothing
+        // to say, and it is served as no ask.
+        read.retain(|(one, _)| !one.beside() || one.lost_at.is_some() || one.answer.is_some());
         let mut lines: Vec<String> = (left > 0)
             .then(|| {
                 format!(
@@ -744,24 +784,37 @@ impl Kept {
                 quoted(one.record["since"].as_str().unwrap_or(""))
             )
         }));
+        // An answer dropped is still in the manager's hands until the
+        // answers are handed it again, so they are at the next write.
         let kept = Self {
-            unwritten: read.iter().any(|(_, anew)| *anew),
+            unwritten: read.iter().any(|(_, anew)| *anew) || unmatched.is_some(),
             asks: read.into_iter().map(|(one, _)| one).collect(),
+            stored: owed::Store::holding(answers.filter(|_| unmatched.is_none())),
         };
+        lines.extend(unmatched);
         (kept, lines)
     }
 
     /// Writes the asks to `path` whole, renamed into place, where what
-    /// it should hold moved since it was last written.
+    /// it should hold moved since it was last written, his answers
+    /// handed to the service manager first (owed.rs): a daemon stopped
+    /// between the two is handed an answer the file doesn't mark,
+    /// which it takes, and never a mark with no answer behind it.
     ///
     /// # Errors
     ///
-    /// Why the file couldn't be written; it is written again at the
-    /// next move.
+    /// Why the file couldn't be written, or the manager not handed his
+    /// answers; each is done again at the next move.
     pub fn write(&mut self, path: &Path) -> io::Result<()> {
         if !self.unwritten {
             return Ok(());
         }
+        let said = self.answers_said();
+        let stored = self.stored.keep(&said).map_err(|why| {
+            io::Error::other(format!(
+                "his answers aren't kept past a start of this daemon: {why}"
+            ))
+        });
         if let Some(folder) = path.parent() {
             fs::create_dir_all(folder)?;
         }
@@ -794,7 +847,7 @@ impl Kept {
         fs::write(&writing, json!({"v": 1, "asks": asks}).to_string())?;
         fs::rename(&writing, path)?;
         self.unwritten = false;
-        Ok(())
+        stored
     }
 
     /// Takes what the sessions ask now, `made` (wants.rs's `records`),
@@ -972,7 +1025,7 @@ impl Kept {
         let owed = self.asks.iter().find(|one| {
             one.address == address
                 && (one.owed() || one.lost_at.is_some())
-                && one.record["sum"] == record["sum"]
+                && sums_alike(&one.record, record)
         });
         let kept = owed.map_or_else(|| id.clone(), |one| self::id(&one.record));
         let mut busy = self
@@ -1417,6 +1470,7 @@ impl Kept {
                     address: one.address.clone(),
                     ask,
                     record: one.record.clone(),
+                    surface: by_page::kept_on(answer),
                 })
             })
             .collect()
@@ -1681,7 +1735,7 @@ mod tests {
 
     /// The record wants.rs makes of a question `address` asks, begun
     /// at `since` and summing as `sum`.
-    fn asks(address: &str, since: &str, sum: &str) -> Value {
+    pub(super) fn asks(address: &str, since: &str, sum: &str) -> Value {
         json!({
             "key": format!("want:agents:{address}"),
             "kind": "want",
@@ -1697,12 +1751,12 @@ mod tests {
         })
     }
 
-    const NOON: i64 = 1_797_336_000_000;
-    const AT: &str = "2026-12-15T12:00:00.000Z";
+    pub(super) const NOON: i64 = 1_797_336_000_000;
+    pub(super) const AT: &str = "2026-12-15T12:00:00.000Z";
 
     /// What is served of `made` once `kept` has heard it at `now_ms`
     /// with every other address standing as `heard` says.
-    fn served(kept: &mut Kept, made: &[Value], heard: Heard, now_ms: i64) -> Vec<Value> {
+    pub(super) fn served(kept: &mut Kept, made: &[Value], heard: Heard, now_ms: i64) -> Vec<Value> {
         let _ = kept.heard(made, |_| heard, now_ms);
         kept.standing(made.to_vec())
     }
@@ -1781,7 +1835,7 @@ mod tests {
 
     /// SKIFF's ask of `sum` kept, its session gone unheard a millisecond
     /// past noon and his yes to it kept a millisecond after that.
-    fn answered_unheard(sum: &str) -> Kept {
+    pub(super) fn answered_unheard(sum: &str) -> Kept {
         let mut kept = Kept::default();
         let _ = served(&mut kept, &[asks("SKIFF", AT, sum)], Heard::Unheard, NOON);
         let _ = served(&mut kept, &[], Heard::Unheard, NOON + 1);
@@ -2344,6 +2398,40 @@ mod tests {
         );
     }
 
+    /// A thing beside the first whose sum moved with the daemon's own
+    /// summing says the sum it had (`sumWas`), as a first does, and
+    /// his answer kept under that sum is its answer still: under the
+    /// name it was kept by, and under a name its session gives it
+    /// anew, where it is found by the sum it had. Each is handed after
+    /// the first's, with no line of a loss.
+    #[test]
+    fn an_answer_kept_under_the_sum_a_thing_beside_had_is_given_to_it() {
+        let (kept, second, third) = two_of_three_answered();
+        let mut moved = second.clone();
+        moved["sum"] = json!("zz");
+        moved["sumWas"] = second["sum"].clone();
+        let mut named_anew = moved.clone();
+        named_anew["since"] = json!("2026-12-15T12:00:06.000Z");
+        for (how, thing) in [("the name it had", &moved), ("a name anew", &named_anew)] {
+            let mut kept = kept.clone();
+            let asked = skiff_back(&[thing, &third]);
+            let mut lines = Vec::new();
+            let mut handed = Vec::new();
+            for at in [NOON + 5_000, NOON + 6_000, NOON + 7_000] {
+                lines.extend(kept.heard(&asked, |_| Heard::Unheard, at));
+                handed.push(kept.to_give(at).len());
+                let _ = kept.given("SKIFF", &Gave::Took);
+            }
+            assert_eq!(
+                (lines.len(), handed),
+                (0, vec![1, 1, 0]),
+                "a thing beside the first that sums anew under {how} and says the sum it \
+                 had, his answer kept under that sum, over three makings, as (the lines \
+                 said of an answer let go, how many answers are handed at each): {lines:?}"
+            );
+        }
+    }
+
     /// A daemon started again holds no answer: each one he gave an
     /// unheard session is said lost once, and the record is served
     /// whole as one, its first saying when he answered it; answered
@@ -2792,6 +2880,41 @@ mod tests {
         );
     }
 
+    /// An ask whose sum moved with the daemon's own summing, and not
+    /// with what it says, is served the sum it had beside the one it
+    /// has (`sumWas`, wants/summed.rs). His answer kept under the sum
+    /// it had is its answer still: given as its session says it again,
+    /// with no line of a loss, and the ask stays off his list. One that
+    /// had another sum than the one kept is worded anew, as ever.
+    #[test]
+    fn an_answer_kept_under_the_sum_an_ask_had_is_given_to_it() {
+        let anew = |was: &str| {
+            let mut made = asks("SKIFF", AT, "bb");
+            made["sumWas"] = json!(was);
+            [made]
+        };
+        let mut kept = answered_unheard("aa");
+        let lines = kept.heard(&anew("aa"), |_| Heard::Unheard, NOON + 3);
+        assert_eq!(
+            (lines.len(), kept.to_give(NOON + 3).len()),
+            (0, 1),
+            "the lines said of an answer let go, and the answers to give, once the ask it \
+             was kept for sums anew and says the sum it had: {lines:?}"
+        );
+        assert!(
+            kept.standing(anew("aa").to_vec()).is_empty(),
+            "an ask he answered stood on his list again once it summed anew"
+        );
+        let mut other = answered_unheard("aa");
+        let lines = other.heard(&anew("cc"), |_| Heard::Unheard, NOON + 3);
+        assert_eq!(
+            (lines.len(), other.to_give(NOON + 3).len()),
+            (1, 0),
+            "the lines said of an answer let go, and the answers to give, once its ask \
+             sums anew and had another sum than the one kept: {lines:?}"
+        );
+    }
+
     /// A session moved or started again raises its gate anew, under
     /// another id and count, so a yes owed goes to the gate that says
     /// the same; but only for half a day, a gate of the same words
@@ -2959,7 +3082,7 @@ mod tests {
         let _ = fs::remove_dir_all(&folder);
     }
 
-    /// His answer lives in the daemon's memory alone. The file is one a
+    /// His answer is never read from the file. The file is one a
     /// program he runs may write, so an answer found in it is no press
     /// of his: none is written there and none is taken from there, and
     /// an ask read with one stands unanswered (HBZALA's read of

@@ -14,7 +14,10 @@ walks wait in that gate's own line and so hold no place
 a command tells the queue through a variable its step sees
 (`step-variable.ts`),
 which steps walk a heavy checkout's objects, by the folder each runs
-in (`walk-steps.ts`), and what kind of walk each is (`heavy-walks.ts`),
+in (`walk-steps.ts`), what kind of walk each is (`heavy-walks.ts`), the
+word such a walk is queued under and the word that follows it, which
+every reader of the queue's records takes as the same kind
+(`walk-kind.ts`),
 which are heavy builds the person's machine sends away
 (`builds-away.ts`), which machine that is, which projects' runs are
 timed and which builders and checkouts are heavy, as its config tells

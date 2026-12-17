@@ -225,6 +225,8 @@ onLinux {
           && lib.elem "harbour" started;
         "its reader is told how often its rounds come, so it would say itself the receptor" =
           !(lib.elem "--every" started);
+        "its reader isn't told how far apart its rounds come, so a daemon starting would fail a round" =
+          lib.hasInfix " --apart 60" (toString round.Service.ExecStart);
         "its reader has a unit to say it off, or its rounds are part of one" =
           !(services sensing ? sense-reader-calendar-stands)
           && !(round.Unit ? PartOf)
@@ -473,6 +475,8 @@ onLinux {
           && lib.elem "harbour" started;
         "its reader is told how often its rounds come, so it would say itself the receptor" =
           !(lib.elem "--every" started);
+        "its reader isn't told how far apart its rounds come, so a daemon starting would fail a round" =
+          lib.hasInfix " --apart 60" (toString round.Service.ExecStart);
         "its reader has a unit to say it off, or its rounds are part of one" =
           !(services sensing ? sense-reader-mail-stands) && !(round.Unit ? PartOf) && !(timer.Unit ? PartOf);
         "its reader isn't told the account alone, or runs outside the daemons' slice" =

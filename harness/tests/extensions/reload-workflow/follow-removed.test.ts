@@ -90,6 +90,8 @@ async function ranFrom(root: string, link: string) {
 			env: {},
 			quietMs: QUIET_MS,
 			spreadMs: 0,
+			// No rest: these cases are about the move alone.
+			restMs: 0,
 			extensions: "/nonexistent/extensions",
 			startedAt: Date.now(),
 		},

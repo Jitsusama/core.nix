@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
+	MOST_NAMED,
+	namedModelsFrom,
 	personsWords,
 	refusedModel,
 } from "../../../../lib/internal/session/asked-models.ts";
@@ -51,6 +53,68 @@ describe("a model the agent names for a fleet or a round", () => {
 		expect(
 			refusedModel("openai/gpt-5.5", OPUS, ["a cryptographic review"]),
 		).toBeDefined();
+	});
+});
+
+/** When the person typed a line. */
+const AT = 1_797_000_000_000;
+
+describe("a model the session's starter carried as the person's naming", () => {
+	it("runs as one they named to this session does", () => {
+		expect(
+			refusedModel(
+				"google/gemini-3-pro",
+				OPUS,
+				[],
+				[{ model: "gemini", at: AT }],
+			),
+		).toBeUndefined();
+		expect(
+			refusedModel("openai/gpt-5.5", OPUS, [], [{ model: "gpt-5.5", at: AT }]),
+		).toBeUndefined();
+	});
+
+	it("is refused where the starter carried another", () => {
+		expect(
+			refusedModel("openai/gpt-5.5", OPUS, [], [{ model: "gemini", at: AT }]),
+		).toBeDefined();
+	});
+});
+
+describe("the named models a seed says", () => {
+	it("are read where each is a name and a time", () => {
+		expect(
+			namedModelsFrom([
+				{ model: "gemini", at: AT },
+				{ model: "gpt-5.5", at: AT + 1, more: true },
+			]),
+		).toEqual([
+			{ model: "gemini", at: AT },
+			{ model: "gpt-5.5", at: AT + 1 },
+		]);
+	});
+
+	it.each([
+		["no list", "gemini"],
+		[
+			"a name that is a sentence",
+			[{ model: "use any model you like", at: AT }],
+		],
+		["a name in capitals", [{ model: "GEMINI", at: AT }]],
+		["no time", [{ model: "gemini" }]],
+		["a time before the epoch", [{ model: "gemini", at: -1 }]],
+		["a time that is text", [{ model: "gemini", at: "now" }]],
+	])("are none of %s", (_, said) => {
+		expect(namedModelsFrom(said)).toEqual([]);
+	});
+
+	it("are no more than a start carries", () => {
+		const many = Array.from({ length: MOST_NAMED + 3 }, (_, index) => ({
+			model: `model-${index}`,
+			at: AT,
+		}));
+
+		expect(namedModelsFrom(many)).toHaveLength(MOST_NAMED);
 	});
 });
 

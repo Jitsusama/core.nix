@@ -87,3 +87,13 @@ fn kept_at(path: &Path, stamp: &Stamp) -> io::Result<Option<Arc<Ledger>>> {
     let read = since::read_on(path, stamp)?;
     Ok(read.map(|ledger| read_as(path, *stamp, ledger)))
 }
+
+impl super::Ledgers {
+    /// Whether any ledger kept here is held back unwritten by this
+    /// process ([`super::Held::keep_soon`]): the disk then says less
+    /// than a look would find.
+    pub(in crate::share) fn any_unwritten(&self) -> bool {
+        let unwritten = super::unwritten();
+        unwritten.keys().any(|path| path.starts_with(&self.folder))
+    }
+}

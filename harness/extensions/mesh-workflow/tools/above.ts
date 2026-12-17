@@ -142,7 +142,7 @@ export async function findAbove(at: HubReading): Promise<Found> {
 	if (at.peer.questHeads !== undefined) {
 		return {
 			above: {
-				none: `this peer's quest heads its own orchestration, whose head is ${at.peer.questHeads}, so nothing is above it for \`orchestrator\` to reach; write to ${at.peer.questHeads} by its address`,
+				none: `this peer's hypha heads its own orchestration, whose head is ${at.peer.questHeads}, so nothing is above it for \`orchestrator\` to reach; write to ${at.peer.questHeads} by its address`,
 			},
 			settled: true,
 			gone: [],

@@ -16,16 +16,17 @@ What `../asker.rs` keeps apart from itself:
   and the fence a session at rest showed, which stands until any
   word of its presence moves.
 - `host.rs`: the pi host at a connection's other end, proved: the
-  one proof by which a host's word for its spawner is taken and by
-  which a host is told of a conversation it holds, why a process
-  isn't taken as one, and how a refusal names a session.
+  one proof by which a host's word for its spawner is taken, why a
+  process isn't taken as one, and how a refusal names a session.
 - `persons.rs`: what only the person's own login does, judged by
   what the machine tells of the process that asks, and the words
   each such ask is refused in.
 - `surface.rs`: which of the person's surfaces asks, as a sprout
   says it by one word: kept only of an asker proved to be the
   program its machine declares as proving its surfaces, in the unit
-  declared for it, and dropped of any other, its log saying why.
+  declared for it, and dropped of any other, its log saying why;
+  and the one word `command` of a sprout, kept of any asker that
+  is the person's own and still the process that connected.
 - `unit.rs`: the unit of the person's service manager a process
   runs in, as the kernel's control group of that process names it.
 - `tests/spoken.rs`: why a pi host's word for its spawner isn't

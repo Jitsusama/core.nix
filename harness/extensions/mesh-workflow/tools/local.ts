@@ -6,6 +6,7 @@
 import type { QueueRecord } from "../../../lib/internal/priority/folder.ts";
 import type { TickedOwner } from "../../../lib/internal/process-ticks.ts";
 import { answeringTo } from "../../../lib/mesh/address.ts";
+import type { Chemosensed } from "../../../lib/mesh/chemosense.ts";
 import type { CrossAnswer, Crossing } from "../../../lib/mesh/flow.ts";
 import type { GoneElsewhere } from "../../../lib/mesh/gone-elsewhere.ts";
 import { homeOf } from "../../../lib/mesh/group.ts";
@@ -138,6 +139,17 @@ export interface Local {
 	readonly bearings?: string;
 	/** The folder whose recalls/ keeps a day's recalls each (lib/mesh/recall-kept.ts). */
 	readonly recalls?: string;
+	/**
+	 * Asks this machine's node which quests' records say a need's words,
+	 * its own and those of the machine it hangs from
+	 * (lib/mesh/chemosense.ts); without it a recall reads this machine's
+	 * records alone.
+	 */
+	readonly chemosense?: (
+		words: readonly string[],
+		most: number,
+		patience: number,
+	) => Promise<Chemosensed>;
 	/**
 	 * What this session remembers of telling its asks for as long as it
 	 * runs (tools/ask.ts): whose turn it is to tell of each thing, so a

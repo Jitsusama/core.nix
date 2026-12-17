@@ -332,7 +332,7 @@ describe("what the machine hands an arrival on a room", () => {
 
 		expect(here.laid()).toEqual({ scratch: laid });
 		expect(warned).toEqual([
-			"its quest's scratch was laid but for these, which stay as they stand here: notes.md (newer here)",
+			"its hypha's scratch was laid but for these, which stay as they stand here: notes.md (newer here)",
 		]);
 	});
 

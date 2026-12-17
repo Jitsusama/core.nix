@@ -129,6 +129,7 @@ pub mod opens;
 #[path = "unwatched.rs"]
 pub mod opens;
 pub mod pace;
+pub mod pain;
 pub mod parks;
 pub mod pass;
 pub mod places;

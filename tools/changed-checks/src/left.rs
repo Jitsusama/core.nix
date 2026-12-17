@@ -25,10 +25,15 @@
 //! holds no folder: `merge-net ready` holds the gate's pass, and that
 //! it built the library (`src/ready/writers.rs` there), and the set
 //! laid at each main builds the checks on what merged.
+//!
+//! A run that builds leaves unbuilt, too, each check main leaves to
+//! the net, whatever the change moves (`left/net.rs`).
 
 use std::path::Path;
 use std::process::{Command, Stdio};
 use std::sync::OnceLock;
+
+mod net;
 
 /// The system the writers' gate builds for.
 const GATED: &str = "x86_64-linux";
@@ -85,11 +90,11 @@ fn builds(file: &str) -> bool {
         || parts.any(|part| part == CONFIGURED)
 }
 
-/// The list at `base` in the repository at `root`, where git reads
-/// one. What git says of a base that holds none, as each before the
-/// list is, is kept off this run's standard error.
-fn list_at(root: &str, base: &str) -> Option<String> {
-    let list = format!("{base}:{LIST}");
+/// The list `path` names at `base` in the repository at `root`, where
+/// git reads one. What git says of a base that holds none, as each
+/// before the list is, is kept off this run's standard error.
+pub fn list_at(root: &str, base: &str, path: &str) -> Option<String> {
+    let list = format!("{base}:{path}");
     let read = Command::new("git")
         .args(["-C", root, "cat-file", "blob", &list])
         .stderr(Stdio::null())
@@ -216,6 +221,8 @@ pub struct Left<'a> {
     commit: Option<&'a str>,
     names: Vec<String>,
     gate: OnceLock<Gate>,
+    /// What main leaves to the net, whatever the change moves.
+    net: net::Net<'a>,
 }
 
 impl<'a> Left<'a> {
@@ -227,7 +234,7 @@ impl<'a> Left<'a> {
         // can't read, and so does a run for a system the gate builds
         // nothing for: every check is built.
         let names = (system == GATED)
-            .then(|| list_at(root, base))
+            .then(|| list_at(root, base, LIST))
             .flatten()
             .map(|text| named(&text))
             .unwrap_or_default();
@@ -237,6 +244,7 @@ impl<'a> Left<'a> {
             commit,
             names,
             gate: OnceLock::new(),
+            net: net::Net::read(root, base, commit),
         }
     }
 
@@ -265,14 +273,15 @@ impl<'a> Left<'a> {
     }
 
     /// Those of `moved`, checks a comparison names, that are left to
-    /// the gate; none where the list names none of them, which asks
-    /// git nothing.
+    /// the net or to the gate; none where neither list names one of
+    /// them, which asks git nothing.
     pub fn of(&self, moved: &[&str]) -> Vec<String> {
+        let mut left = self.net.of(moved);
         let listed = self.listed(moved);
-        if listed.is_empty() || !matches!(self.gate(), Gate::Speaks(_)) {
-            return Vec::new();
+        if !listed.is_empty() && matches!(self.gate(), Gate::Speaks(_)) {
+            left.extend(listed.into_iter().map(str::to_owned));
         }
-        listed.into_iter().map(str::to_owned).collect()
+        left
     }
 
     /// Those of `moved` the list names, in the order given.
@@ -285,9 +294,10 @@ impl<'a> Left<'a> {
     }
 
     /// `targets`, the checks a run is to build, without those left to
-    /// the gate, saying which are left, or why the listed ones among
-    /// them are built here.
+    /// the net or to the gate, saying which are left, or why the
+    /// listed ones among them are built here.
     pub fn apart(&self, targets: Vec<String>) -> Vec<String> {
+        let targets = self.net.apart(targets);
         let names: Vec<&str> = targets.iter().map(String::as_str).collect();
         let listed = self.listed(&names);
         if listed.is_empty() {
