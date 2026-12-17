@@ -15,6 +15,12 @@
  * person's. Nor does a cell a need started start one for a need of its
  * own: one need starts one cell, and what that cell can't hold it says
  * to its asker.
+ *
+ * A start asked at a node's own socket that names no machine begins
+ * on the machine its asker sits at, which may be the person's own. So
+ * there it says it needs a cloud machine, by the function mesh_sprout
+ * says it by, and unlike mesh_sprout it is never asked again without
+ * the need: where no cloud machine takes it, no cell begins.
  */
 
 import { existsSync } from "node:fs";
@@ -37,8 +43,13 @@ import { nodeSocket } from "../../../lib/mesh/node.ts";
 import {
 	type RunProgram,
 	runProgram,
+	type Sprouting,
 	sprout,
 } from "../../../lib/mesh/sprout.ts";
+import {
+	askedOfACloudMachine,
+	tookNoNeed,
+} from "../../../lib/mesh/sprout-cloud.ts";
 import { workerSocket } from "../../../lib/mesh/worker-socket.ts";
 
 /**
@@ -195,10 +206,15 @@ function notStarted(
 		: { went: "held", by: weighed.why };
 }
 
+/** Why a need's start began nothing where this machine's mycelium takes no need on a sprout. */
+export const TAKES_NO_NEED =
+	"this machine's mycelium takes no need on a sprout, so nothing was started: a need's cell begins on a cloud machine or not at all, never on the machine its asker sits at. Ask again once this machine's mycelium takes --need";
+
 /**
  * Asks the node to sprout the need's cell: from a worker's seat as its
  * node knows the asker, and at a node's own socket naming the asker,
- * so neither tells the cell the person asked.
+ * so neither tells the cell the person asked. The node's own socket is
+ * asked for a cloud machine, once: a refusal of that is the answer.
  */
 async function asksTheNode(
 	asked: NeedStartAsked,
@@ -208,10 +224,11 @@ async function asksTheNode(
 	const run = how.run ?? runProgram;
 	const { env } = how;
 	const words = needSeed(asked);
+	const sprouting: Sprouting = startsAtAWorkersDoor(env ?? process.env)
+		? { words, worker: true }
+		: { words, asker: asked.asker };
 	const answer = await sprout(
-		startsAtAWorkersDoor(env ?? process.env)
-			? { words, worker: true }
-			: { words, asker: asked.asker },
+		askedOfACloudMachine(sprouting) ?? sprouting,
 		cwd,
 		env === undefined
 			? run
@@ -223,6 +240,7 @@ async function asksTheNode(
 			"sprouted" in answer ? answer.sprouted : answer.started;
 		return { went: "started", machine, held };
 	}
+	if (tookNoNeed(answer)) return { went: "unstarted", reason: TAKES_NO_NEED };
 	return answer.mayLand
 		? { went: "may-have", reason: answer.reason }
 		: { went: "unstarted", reason: answer.reason };

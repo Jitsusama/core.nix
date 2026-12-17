@@ -159,11 +159,15 @@ impl<S: Store> Shared<S> {
     /// view, where it holds one ([`open::holders`]): never of a quest
     /// that keeps its documents home, since a session's own row says
     /// its quest's title, so naming who works on one would name it.
+    /// A session names its quest by its whole id, which the answer's
+    /// record says where the quest was asked for by its tag.
     fn held_by(&self, quest: &str, mut hypha: Hypha) -> Hypha {
-        if let Some(Document::Open(view)) = &mut hypha.document
+        let held = crate::link::hyphae::tagged::id_answered(quest, &hypha.record);
+        let quest = held.map(str::to_owned);
+        if let (Some(Document::Open(view)), Some(quest)) = (&mut hypha.document, quest)
             && !view.home
         {
-            let works_on = |session: &&Session| session.quest.as_deref() == Some(quest);
+            let works_on = |session: &&Session| session.quest.as_deref() == Some(quest.as_str());
             let inner = self.lock();
             let sessions: Vec<&Session> = inner.state.each_session().filter(works_on).collect();
             (view.holders, view.more) = open::holders(&sessions, view.more);

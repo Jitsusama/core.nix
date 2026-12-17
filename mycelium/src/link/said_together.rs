@@ -22,6 +22,16 @@
 //! it runs in a process of its own, as SSH starts it, and what
 //! was last said is held by the process, so it is counted behind
 //! no link and none behind it.
+//!
+//! One kind is of the other end's sessions, a line a session: a
+//! word let go as of a session this node holds. A link says a few
+//! whole in ten minutes and counts the rest
+//! ([`super::presence::heard::past_few`]), and every link of a
+//! node hears them as a machine's node goes, so these are said
+//! together over those ten minutes, not one: each line, whole or
+//! a count, and, unlike the kinds above, the count a link leaves
+//! as it ends, since a node whose links end by the score would
+//! say a line for each.
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -31,6 +41,7 @@ use std::time::Duration;
 use tokio::time::Instant;
 
 use super::messages::sent::paths::PATH_MOST;
+use super::presence::heard::past_few::SAID_EVERY;
 use super::{End, Paths};
 use crate::store::Store;
 
@@ -48,6 +59,21 @@ pub(super) enum Kind {
     Unkept,
     /// What a link's keeps set aside (`End::keep_held_back`).
     SetAside,
+    /// A word of a session let go as one this node holds, or a
+    /// count of them (`End::shown_or_dropped`).
+    Held,
+}
+
+impl Kind {
+    /// How long after one link's line of this kind another link's
+    /// is counted and not said: the time a link counts its own few
+    /// over, for a kind it says a few of.
+    const fn within(self) -> Duration {
+        match self {
+            Self::Paths | Self::Unkept | Self::SetAside => WITHIN,
+            Self::Held => SAID_EVERY,
+        }
+    }
 }
 
 /// What the links of one node last said of one kind.
@@ -66,9 +92,9 @@ static SAID: LazyLock<Mutex<HashMap<(PathBuf, Kind), Last>>> = LazyLock::new(Mut
 /// `line` as the log is to say it at `at`, a line of `kind` that
 /// counts `count`, written by the link with `other` that runs
 /// beside the node at `node`: nothing where another link of that
-/// node said one of the kind within [`WITHIN`], and then it is
-/// counted; else the line, ending with what was counted so since
-/// the last, where anything was.
+/// node said one of the kind within its time ([`Kind::within`]),
+/// and then it is counted; else the line, ending with what was
+/// counted so since the last, where anything was.
 fn together(
     (node, kind): (&Path, Kind),
     (other, count): (&str, usize),
@@ -79,7 +105,7 @@ fn together(
     let key = (node.to_owned(), kind);
     if let Some(last) = said.get_mut(&key)
         && last.said.1 != other
-        && at.saturating_duration_since(last.said.0) < WITHIN
+        && at.saturating_duration_since(last.said.0) < kind.within()
     {
         let (lines, all, _) = (last.unsaid).get_or_insert_with(|| (0, 0, other.to_owned()));
         *lines += 1;
@@ -99,23 +125,32 @@ fn together(
     ))
 }
 
+/// Says `line` in the log, a line of `kind` that counts `count`,
+/// written by the link with `other`, as the links beside the node
+/// at `node` say that kind together ([`together`]): counted and not
+/// said where another of them said one within the kind's time. A
+/// link that runs beside no node says it as it is.
+pub(super) fn say_beside(
+    node: Option<&Path>,
+    kind: Kind,
+    (other, count): (&str, usize),
+    line: String,
+) {
+    let line = match node {
+        Some(node) => together((node, kind), (other, count), line, Instant::now()),
+        None => Some(line),
+    };
+    if let Some(line) = line {
+        said!("{line}");
+    }
+}
+
 impl<S: Store> End<S> {
     /// Says `line` in the log, a line of `kind` that counts `count`,
     /// as the links of this end's node say that kind together
-    /// ([`together`]): counted and not said where another of them
-    /// said one within the minute. An end that runs beside no node
-    /// says it as it is.
+    /// ([`say_beside`]).
     pub(super) fn say_together(&self, kind: Kind, count: usize, line: String) {
-        let line = match &self.node {
-            Some(node) => {
-                let other = (self.other.as_str(), count);
-                together((node.as_path(), kind), other, line, Instant::now())
-            }
-            None => Some(line),
-        };
-        if let Some(line) = line {
-            said!("{line}");
-        }
+        say_beside(self.node.as_deref(), kind, (&self.other, count), line);
     }
 
     /// Says in the log whose word of its lines' paths this end took

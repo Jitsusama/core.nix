@@ -37,9 +37,8 @@
 //! fails from the merge that crossed the figure until a fold or the
 //! figure's keeper brings it back under. That fold is the writer's
 //! of the head that merged over the figure, which the line beside
-//! its yes says: on 17 December a head's rise of 28 took main over
-//! and its writer folded them within the hour, by a line that named
-//! a fold and not whose it was.
+//! its yes says: a line that names a fold and not whose it is leaves
+//! the writer to learn it from main's red check.
 //!
 //! Nothing else the check holds is given up. A figure that differs at
 //! any of the three commits, a count or a main that can't be read,

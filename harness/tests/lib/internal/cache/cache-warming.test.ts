@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
 	cacheLifetimeOf,
+	hourWarm,
+	MAX_IDLE_WARMS,
+	nextWarm,
 	prefixMissed,
 	replayable,
 	warmDeadline,
@@ -58,6 +61,29 @@ describe("when a warm falls due", () => {
 
 	it("may run late by half of what was left before expiry, three minutes for an hour", () => {
 		expect(warmDeadline(1_000, HOUR)).toBe(1_000 + 3 * MINUTE);
+	});
+});
+
+describe("the next warm of a warming kept while no pi runs its session", () => {
+	const hourly = { system: [marked({ type: "ephemeral", ttl: "1h" })] };
+	const kept = { payload: hourly, refreshedAt: 1_000, warms: 0 };
+	const window = { dueAt: 1_000 + 54 * MINUTE, deadline: 1_000 + 57 * MINUTE };
+
+	it("falls due 54 minutes after its hour's entry was refreshed, and is late three on", () => {
+		expect(hourWarm(1_000)).toEqual(window);
+		expect(nextWarm(kept, 1_000), "just refreshed").toEqual(window);
+		expect(nextWarm(kept, window.deadline), "at the latest").toEqual(window);
+	});
+
+	it("is none once it is too late, its warms are done or it asked no hour", () => {
+		expect(nextWarm(kept, window.deadline + 1), "too late").toBeUndefined();
+		const done = { ...kept, warms: MAX_IDLE_WARMS };
+		expect(nextWarm(done, 1_000), "warms done").toBeUndefined();
+		const short = {
+			...kept,
+			payload: { system: [marked({ type: "ephemeral" })] },
+		};
+		expect(nextWarm(short, 1_000), "five minutes' cache").toBeUndefined();
 	});
 });
 

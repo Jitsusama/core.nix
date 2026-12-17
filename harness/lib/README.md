@@ -14,7 +14,7 @@ under `exports` in [`package.json`](../package.json), and its
 barrel, never from a file behind it.
 
 - **[`budget/`](budget/)**: the contract a budget provider
-  registers over the bus to say what a quest's budget means: the
+  registers over the bus to say what a hypha's budget means: the
   variables a session drawing on it runs with, and a label; and
   the `budget` entry a session writes into its log, saying which
   budget its requests drew on; and the bus ask (`capped.ts`) a
@@ -66,7 +66,7 @@ barrel, never from a file behind it.
 - **[`prompt/`](prompt/)**: the resident system prompt, frozen once
   per session, and standing context said as messages when it
   changes.
-- **[`quest/`](quest/)**: the quest data model: ids, frontmatter,
+- **[`quest/`](quest/)**: the hypha data model: ids, frontmatter,
   scaffolding and URL hints.
 - **[`refs/`](refs/)**: a registry of reference types (an issue, a
   pull request, a Slack thread) found in text and turned into URLs.

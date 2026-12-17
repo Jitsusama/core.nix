@@ -1,0 +1,7 @@
+{
+	"name": "GIT_WITHIN_MS",
+	"where": "extensions/mesh-workflow/peer/overlap/heads.ts",
+	"number": 1,
+	"unit": "min",
+	"why": "The longest one git call of an asking about clashing heads may take, a fetch of other cells' heads among them. Past it the asking gives no answer and what was said last stands, since the asking runs beside the session's work and must not hold a busy remote open."
+}

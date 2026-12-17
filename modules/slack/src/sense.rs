@@ -20,7 +20,7 @@
 //! (`unit.rs`). Every reading is made with the person's own sign-in, which
 //! no cell holds, so a unit a machine opens is a reading it grants.
 //!
-//! A direct message's is never granted, one person's or a group's. Which
+//! A direct message's is never granted by it, one person's or a group's. Which
 //! conversations are direct is Slack's to say and never read from an id's
 //! letters, and a conversation is read as a channel only on Slack's own
 //! word that it is one: `conversations.info`, asked once before anything of
@@ -28,9 +28,11 @@
 //! (`sorts.rs`). The list `client.counts` gives each round of the person's
 //! direct messages only ever shuts one, and the list it files a
 //! conversation in opens none. A conversation Slack says is direct is asked
-//! nothing of and told to a cell only as direct (`direct.rs`), one it won't
-//! say the sort of is read as no channel, and of a message that waits on
-//! the person in either a cell is told only that one more waits.
+//! nothing of and told to a cell only as direct, save where what is read
+//! with is lent to the machine, as a cloud machine's token is, which its
+//! cells read with too (`direct.rs`); one it won't say the sort of is read
+//! as no channel, and of a message that waits on the person in either a
+//! cell is told only that one more waits.
 //!
 //! Only stamps, counts, ids and the word `direct` leave: each is read from
 //! Slack's answer by its own letters and dropped where it isn't of them, so
@@ -254,6 +256,9 @@ pub struct Sense {
     /// What waits on the person, as cells are told of it.
     waits: Waits,
     told: Told,
+    /// Whether what is read with is lent to the machine, so a unit of a
+    /// direct message is read for its cell (`direct.rs`).
+    lent: bool,
 }
 
 impl Sense {
@@ -295,6 +300,7 @@ impl Sense {
             sorts: Sorts::default(),
             waits: Waits::default(),
             told: Told::default(),
+            lent: false,
         })
     }
 
@@ -394,7 +400,7 @@ impl Sense {
                 handed.insert(0, (unit, fields));
             }
         }
-        handed.extend(self.direct(&shaped, listed));
+        self.tell_direct(&mut handed, &shaped, listed);
         self.sorts.tells(notes);
         let lines: String = handed
             .into_iter()
@@ -472,21 +478,6 @@ impl Sense {
         }
         self.answers(notes);
         true
-    }
-
-    /// Those of `shaped`, the units of a shape read here, that are read
-    /// for cells: every one but a unit of a conversation Slack says is
-    /// a direct message.
-    fn read_for_cells(&self, shaped: &[(Unit, Wanted)], listed: &Listed) -> Vec<(Unit, Wanted)> {
-        shaped
-            .iter()
-            .filter(|(_, wanted)| {
-                wanted
-                    .conversation()
-                    .is_none_or(|id| self.sorts.of(id, listed) != Some(Sort::Direct))
-            })
-            .cloned()
-            .collect()
     }
 
     /// Whether the sign-in is of the workspace read for cells, said once
@@ -591,7 +582,7 @@ impl Sense {
             Some(sort) => sort,
             None => self.sorts.asked(slack, account, channel)?,
         };
-        if sort == Sort::Direct {
+        if sort == Sort::Direct && !self.lent {
             return Err(Short::Direct);
         }
         let asked = match wanted {

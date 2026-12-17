@@ -1077,7 +1077,7 @@ fn append(path: &Path, value: &Value) -> Result<(), String> {
 /// Add `line` to the end of `path` in one write. Two tests ending at once
 /// append from two threads, and a line written in pieces, as `writeln!`
 /// writes a JSON value, comes out woven into the other.
-fn append_line(path: &Path, line: &str) -> std::io::Result<()> {
+pub fn append_line(path: &Path, line: &str) -> std::io::Result<()> {
     fs::OpenOptions::new()
         .create(true)
         .append(true)

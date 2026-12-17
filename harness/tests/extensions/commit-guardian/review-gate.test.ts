@@ -18,6 +18,10 @@ import {
 	GUARDS,
 } from "../../../lib/internal/guardian/guards.ts";
 import {
+	boundWithNoScreen,
+	forgetNoScreen,
+} from "../../../lib/internal/session/no-screen.ts";
+import {
 	provideVerificationCheck,
 	type VerificationScope,
 } from "../../../lib/internal/verification/signal.ts";
@@ -62,6 +66,7 @@ afterEach(() => {
 	restoreSessionModes({});
 	setGuardReportSink(undefined);
 	forgetRedirects();
+	forgetNoScreen();
 });
 
 describe("commit guardian review gate", () => {
@@ -233,12 +238,37 @@ describe("commit guardian review gate", () => {
 		);
 	});
 
-	it("allows a clean commit headlessly without stalling", async () => {
+	it("allows a clean commit headlessly without stalling, and reports nothing where nobody reads it", async () => {
+		setSessionMode(GUARDS.commit.name, "block");
+		const seen: GuardReport[] = [];
+		setGuardReportSink((r) => seen.push(r));
+
 		const result = await review(
 			"docs: clarify setup\n\nThis explains the steps.",
 			fakeCtx(false),
 		);
 
 		expect(result).toBeUndefined();
+		expect(seen).toEqual([]);
+	});
+
+	// Its person reads the session from another window, and would have
+	// been shown this commit on pi's screen.
+	it("reports the commit it lets through in a session bound with no screen of pi's", async () => {
+		setSessionMode(GUARDS.commit.name, "block");
+		boundWithNoScreen();
+		const seen: GuardReport[] = [];
+		setGuardReportSink((r) => seen.push(r));
+
+		const result = await review(
+			"docs: clarify setup\n\nThis explains the steps.",
+			fakeCtx(false),
+		);
+
+		expect(result).toBeUndefined();
+		expect(seen).toMatchObject([
+			{ guard: "commit", kind: "shown", title: "Commit" },
+		]);
+		expect(seen[0]?.body).toContain("docs: clarify setup");
 	});
 });

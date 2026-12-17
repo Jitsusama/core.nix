@@ -124,8 +124,9 @@ pub(super) struct Way {
     line: u64,
 }
 
-/// One run of a node: when it began, the ways in it keeps, and the
-/// sends it has in hand over them.
+/// One run of a node: when it began, the ways in it keeps, the
+/// sends it has in hand over them, and the orders of a carry it
+/// told that stand.
 #[derive(Clone)]
 pub(super) struct Run {
     /// When it began, in milliseconds since the epoch.
@@ -135,6 +136,10 @@ pub(super) struct Run {
     /// ([`super::bulk_sent`]): kept in its memory alone, so a node
     /// started again holds none and is asked each again.
     pub(super) sends: Arc<crate::bulk::sends::Sends>,
+    /// The orders of a carry it told that stand through a refusal
+    /// ([`super::carried::order_stands`]): kept in its memory alone,
+    /// so a node started again waits none out.
+    pub(super) orders: Arc<super::carried::order_stands::Orders>,
 }
 
 impl Run {
@@ -144,6 +149,7 @@ impl Run {
             began: jiff::Timestamp::now().as_millisecond(),
             ways: Arc::default(),
             sends: Arc::default(),
+            orders: Arc::default(),
         }
     }
 }

@@ -37,11 +37,11 @@ localhost for the redirect an OAuth login ends in.
 - `oauth-pages/`: the HTML and CSS a login's browser tab is shown
   when its redirect lands, filled in by `oauth-redirect.ts` with the
   service's name and any error.
-- `quest/`: a quest's record and its workspace: which files the
+- `quest/`: a hypha's record and its workspace: which files the
   record holds, the gate and the audit that keep it so, and the
   workspace outside it for everything else. Beside them, what a
-  write or a shell command touches, for the quest phase gate.
-  The quest store's own types and I/O are in `lib/internal/quest`.
+  write or a shell command touches, for the hypha phase gate.
+  The hypha store's own types and I/O are in `lib/internal/quest`.
 - `review/`: the process-global registry of review providers.
 - `sqlite/`: the promise wrapper over the sqlite3 driver, and SQL
   read from `.sql` files, for the local stores. A store that must

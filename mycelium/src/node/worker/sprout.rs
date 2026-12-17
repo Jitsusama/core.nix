@@ -179,7 +179,7 @@ pub(super) async fn sprout<S: Store>(
             Err(why)
         }
     };
-    gift.settled(began).await.map(|lane| (lane, fence))
+    gift.settled(shared, began).await.map(|lane| (lane, fence))
 }
 
 /// Answers the sprout `asked` on the connection it was asked on:

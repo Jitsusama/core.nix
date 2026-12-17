@@ -105,8 +105,8 @@ scheduled=$(grep "^compute	instances	set-scheduling	${theirs}	" "${ASKED}")
 for word in --provisioning-model=STANDARD --no-preemptible --clear-max-run-duration --clear-instance-termination-action; do
   grep -qF "	${word}	" <<<"${scheduled}	" || fail "its scheduling was set without ${word}: ${scheduled}"
 done
-grep -qFe '--metadata=mycelium-leaves-at=none' "${ASKED}" ||
-  fail "its end wasn't put off in the metadata"
+grep -qFe '--metadata=mycelium-leaves-at=none,room-keep=yes' "${ASKED}" ||
+  fail "its end wasn't put off in the metadata, with its own room-keep saying yes"
 grep -qFe '--labels=mycelium-machine=joel' "${ASKED}" || fail "it wasn't labelled as the person's"
 
 # Asked again, it goes on: started, answered, scheduled once.

@@ -24,6 +24,8 @@ impl<S: Store> End<S> {
     /// Keeps the presence the other end sent of `session`, with the leases
     /// it holds and the id the link holds it by, unless it is one more
     /// than a worker keeps of another worker's ([`Self::past_few`]).
+    /// One this machine's viewers show that this end has yet to name
+    /// to the other end is then named ([`Self::shown_heard`]).
     pub(in crate::link) fn hear_presence(
         &mut self,
         session: &str,
@@ -45,6 +47,7 @@ impl<S: Store> End<S> {
         } else if put.is_err_and(|error| !store::waits_behind(&error)) {
             self.refusals.unsaid(&self.other);
         }
+        self.shown_heard(session);
     }
 
     /// `frame` listing, where it is a presence a worker sent, only the

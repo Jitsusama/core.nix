@@ -193,6 +193,9 @@ pub(super) enum Asked {
     /// Whether the node saw the person ask a steer sent to an address
     /// the session this connection holds goes by, answered once.
     WasSteered(marked::Said<marked::WasSteered>),
+    /// Whether the node began for the person the start of the
+    /// session this connection holds, answered once.
+    WasStarted(marked::Said<marked::WasStarted>),
     /// The messages its session hears ([`Holding::hears`]), on a
     /// connection of its own.
     ///
@@ -358,6 +361,8 @@ pub(super) enum Said {
     /// The mark of the steer asked of, dropped as it is answered, or
     /// none where none is held.
     WasSteered(Option<marked::SteerMark>),
+    /// The mark of the start asked of, as a steer's is answered.
+    WasStarted(Option<marked::SteerMark>),
 }
 
 /// A worker socket, as a line of the node's log names it.

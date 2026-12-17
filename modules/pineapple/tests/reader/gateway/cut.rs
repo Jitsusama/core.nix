@@ -201,24 +201,30 @@ fn a_search_cut_again_when_asked_for_as_many_as_it_gave_is_asked_again() {
     );
 }
 
+/// What a fake gateway says where the phrase's search can't be read, so
+/// a row is told, and the search for Joel tagged finds the stop, said in
+/// a thread, and two older words, of which it gives `kept`; any other
+/// tool says what it says to all.
+pub(super) fn a_stop_and_two_older(tool: &str, asked: &Value, now: u64, kept: usize) -> String {
+    if tool != "slack_search_public_and_private" {
+        return said(tool, now);
+    }
+    if asked["query"] == "pineapple" {
+        return poisoned();
+    }
+    let stop = stop();
+    let found = [
+        (now - 60, stop.as_str()),
+        (now - 7200, "an older word"),
+        (now - 7300, "the oldest word"),
+    ];
+    tags(asked, &found, kept)
+}
+
 #[test]
 fn a_search_cut_short_is_read_when_it_reaches_back_before_anything_judged() {
     let came = hearing(
-        |tool, asked, now| {
-            if tool != "slack_search_public_and_private" {
-                return said(tool, now);
-            }
-            if asked["query"] == "pineapple" {
-                return poisoned();
-            }
-            let stop = stop();
-            let found = [
-                (now - 60, stop.as_str()),
-                (now - 7200, "an older word"),
-                (now - 7300, "the oldest word"),
-            ];
-            tags(asked, &found, 2)
-        },
+        |tool, asked, now| a_stop_and_two_older(tool, asked, now, 2),
         &Until {
             judging: 1,
             asks: 0,

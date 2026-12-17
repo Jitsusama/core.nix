@@ -350,7 +350,7 @@ impl Places {
     pub fn given_by_a_person(&self, worker: &str, id: &str) -> bool {
         let mark = || self.mark_of(worker, id);
         let theirs =
-            |mark: Vec<u8>| mark.is_empty() || [SEATED, WRITES, ATTACHED].contains(&&mark[..]);
+            |mark: Vec<u8>| mark.is_empty() || [SESSION, WRITES, ATTACHED].contains(&&mark[..]);
         may_be_machine(worker) && is_quest(id) && mark().is_ok_and(theirs)
     }
 
@@ -1420,7 +1420,7 @@ impl Places {
         }
         self.keep_above(worker, id)?;
         self.give_held(worker, id)?;
-        fs::write(self.given_to(worker).join(id), SEATED)
+        fs::write(self.given_to(worker).join(id), SESSION)
     }
 
     /// Whether worker `worker` was given a session on quest `id`, by hand
@@ -1431,7 +1431,7 @@ impl Places {
     #[must_use]
     pub fn given_a_session(&self, worker: &str, id: &str) -> bool {
         let mark = || self.mark_of(worker, id);
-        let marks_one = |mark: Vec<u8>| mark == SEATED || mark == ASKED;
+        let marks_one = |mark: Vec<u8>| mark == SESSION || mark == ASKED;
         may_be_machine(worker) && is_quest(id) && mark().is_ok_and(marks_one)
     }
 
@@ -1485,7 +1485,7 @@ impl Places {
         if !self.given_a_session_for_a_carry(worker, id) {
             return Ok(());
         }
-        fs::write(self.given_to(worker).join(id), SEATED)?;
+        fs::write(self.given_to(worker).join(id), SESSION)?;
         said!(
             "{worker}'s seat on {id} is a person's gift from now, where it was seated \
              for a carry: it stands whatever comes of that carry, until the hypha \
@@ -2705,7 +2705,7 @@ const ATTACHED: &[u8] = b"attachments\n";
 
 /// What a quest's mark under `given` holds when its worker was given
 /// a session on it ([`Places::give_a_session`]).
-const SEATED: &[u8] = b"seat\n";
+const SESSION: &[u8] = b"seat\n";
 
 /// What a quest's mark under `given` holds when its worker was given
 /// a session on it for a carry this node asked another to make there

@@ -536,7 +536,7 @@
       "reach": { "targets": ["pr:Jitsusama/core.nix#4215"], "fell_back": false }
     },
     {
-      "name": "on Delta, the tag ending a sentence",
+      "name": "on a markdown host, the tag ending a sentence",
       "platform": "markdown",
       "author": "someone@example.com",
       "text": "Please stop, @joel.example. Pineapple override.",

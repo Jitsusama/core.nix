@@ -417,13 +417,19 @@ pub fn merges(
     let root = State::from_env().root;
     let heads = (here.commit, here.main);
     let through = |weighed_at: &str, moved: &str| {
-        heard_through(&root, heads, (weighed_at, "weighing"), moved, now());
+        heard_through(&root, heads, (weighed_at, "weighing"), (moved, None), now());
     };
     // A pass that stands is used at once, so it is kept as heard
     // here, and why one doesn't is said here.
     let pass = || match pass::at(Path::new("."), &root, here, stands, now()) {
         Ok(stood) => {
-            heard_through(&root, heads, (&stood.base, "pass"), &stood.moved, now());
+            heard_through(
+                &root,
+                heads,
+                (&stood.base, "pass"),
+                (&stood.moved, None),
+                now(),
+            );
             Some(stood)
         }
         Err(why) => {

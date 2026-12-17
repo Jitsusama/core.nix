@@ -41,7 +41,7 @@ It isn't a mesh message, since peers read those as
 another agent's context. The session takes each file by
 renaming it, so it's delivered once, and sets one with no text
 aside as `.bad`. It settles which folders it watches at every
-look, since a quest's address comes and goes with the quest
+look, since a hypha's address comes and goes with the hypha
 ([`lib/mesh/steer.ts`](../../../lib/mesh/steer.ts)).
 
 One word of the machine's doesn't wait for a run's end: what
@@ -80,9 +80,9 @@ since what follows is the run's own work; one that starts its
 run is replied by its first text too, then again by the last
 text that run writes when that differs, and a reader takes the
 last. A reply so far
-is said again only once it changes. A quest or document that ends
+is said again only once it changes. A hypha or document that ends
 afterwards, before the next talk opens, adds `came`, such as
-`{"stage": "came", "what": "plan concluded", "ref": "PLAN-..."}`.
+`{"stage": "came", "what": "plan sporulated", "ref": "PLAN-..."}`.
 A replied talk gets `over`, with `why`, once the session moves
 on from it: a newer talk to its address is replied (`a newer
 talk was answered`), even after a reload or a rollover, or it
