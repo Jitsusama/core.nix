@@ -157,19 +157,24 @@ comes_in() {
 }
 
 # One look at each carry out: after a second while one of them has
-# been looked at for under two minutes, and after five else.
+# been looked at for under two minutes, and after five else. The
+# node is asked its list once a look, however many carries are out,
+# and each is read from that one list: none where it can't be read
+# this once, which the next look may mend.
 looks() {
-	local id pace=5
+	local id pace=5 listed
 	for id in "${out[@]}"; do
 		((out_waited[$id] >= 120)) || pace=1
 	done
 	sleep "$pace"
+	listed=$("${asks[@]}" sessions -o json </dev/null) || listed=""
 	for id in "${out[@]}"; do
-		looks_at "$id" "$pace"
+		looks_at "$id" "$pace" "$listed"
 	done
 }
 
-# One look at the carry of an id, a pace of seconds after its last.
+# One look at the carry of an id, a pace of seconds after its last,
+# in the list this look read.
 # What the session says of this carry is read from the same list as
 # where it stands: one that says it refused it moved nothing and is
 # waited for no longer. Where a folder of arrivals is named its
@@ -180,7 +185,7 @@ looks() {
 # no longer.
 looks_at() {
 	local id=$1 look stood its whole
-	look=$(stands_on "$id")
+	look=$(stands_on "$id" "$3")
 	stood=${look%%"$tab"*}
 	its=$(of_this_carry "${out_before[$id]}" "${look#*"$tab"}")
 	if [[ "$stood" == "$to" || "$its" == refused"$tab"* ]]; then
