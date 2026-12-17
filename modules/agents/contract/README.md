@@ -1525,7 +1525,8 @@ then the rest, by name. A row's side is its processor ("1.20% of a core"),
 memory, sent and disk, led by what is furthest over its bar where one
 is: in `warning` while half the nodes that say a bar or fewer are over
 theirs, or one alone is, and in no hue where more than half are, which the
-part alone then warns of. A machine's page says its own node's row the same way. Its acts are a step to the machine's page and
+part alone then warns of. A machine's page says its own node's row the
+same way. Its acts are a step to the machine's page and
 `verb:details`, and its `drawer` holds every figure: Processor, Memory,
 Read, Written, Read Calls, Sent, Received (a least as Sent is, and "…"
 of a node that doesn't count it), Disk, Busy Sessions, Measured Over
