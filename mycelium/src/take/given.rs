@@ -110,9 +110,18 @@ impl Given {
     }
 
     /// Why a build of `profile` its unit left `untaken` stays so, as
-    /// whoever asked the take is told.
+    /// whoever asked the take is told. One the unit itself refused is
+    /// counted first, in the file of the node's realm beside the last
+    /// take's ending ([`crate::unlike::kept_in`]): the machine's
+    /// sessions go on under what it had, and nothing else a program
+    /// reads says the machine is refusing its takes. A node that said
+    /// no realm counts none.
     pub(super) fn untaken(&self, profile: &harness::Profiled, untaken: harness::Untaken) -> String {
-        let _named = (profile.name, &self.kept);
+        let kept = (self.kept.parent().zip(self.realm.as_deref()))
+            .map(|(state, realm)| crate::unlike::kept_in(state, realm));
+        if let Some(kept) = kept.filter(|_| untaken.refused) {
+            crate::unlike::count_in(&kept, profile.counted, None);
+        }
         untaken.why
     }
 }

@@ -2414,7 +2414,9 @@ the person is given, counted as each was refused: `day`, the UTC day counted, as
 of a day with none; `bar`, how many of one kind in a day is a strain,
 3; `kinds`, each kind refused that day under its name, absent where
 none was; and `before`, the `day` and `kinds` of the day before,
-absent where no count was kept then. A kind's name says where it is
+absent where no count was kept then. It counts too each take of a
+harness or of pi that the machine's own unit refused its node, as
+`take:harness` and `take:pi`. A kind's name says where it is
 refused and what, as `link:start`, `lend:model` or
 `socket:say-to-machine`: lower-case letters, digits and `:._-`, 64
 bytes at the most, and the list of them is the build's own
@@ -2428,9 +2430,20 @@ machine for itself reads the count then from the realm's file in
 mycelium's own state folder, `work.unlike.json` for the realm `work`:
 the nodes of a machine's realms share that folder and each keeps its
 own count. The node's worker socket, its lend and the end of a link
-that hears a worker add to the file as they refuse, so no clock keeps
+that hears a worker add to the file as they refuse, and the node as
+its machine's unit refuses it a take, so no clock keeps
 it. A machine that counts and refused nothing says `day` and `bar`
-alone. A refusal whose count can't be written within 20 tries of the
+alone. As a node answers what the realm's machines are, its own
+machine's `unlike` says too, under `left`, what each machine that has
+left last counted, by that machine's name: `at`, the second it left
+or, where its record says no leaving, the second it was last
+measured; and its `day`, `kinds` and `before` as they read on the day
+of the answer, each of the last two absent where empty. A machine is
+said there while it counted anything that day or the day before, 64
+machines at the most, those that left last. It is read as the node
+answers from the records it keeps, so it is what each machine's link
+last carried, and no link carries it onward. A refusal whose count
+can't be written within 20 tries of the
 file's lock, a millisecond apart, is refused all the same and left
 out, so the count is a floor. The refusal that makes a kind's count of
 the day 3 is said in the log, once that day: `mycelium: NAME was

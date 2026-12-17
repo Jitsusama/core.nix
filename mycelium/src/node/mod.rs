@@ -14552,7 +14552,7 @@ impl<S: Store> Shared<S> {
             // A carry's hands read the realm through this, so it answers
             // each machine as a carry reads it.
             Request::Machines => Ok(Response::Machines(
-                self.with_makes_marked(self.as_carried(self.as_heard(self.machines()))),
+                self.with_makes_marked(self.as_carried(self.as_heard(self.machines_and_left()))),
             )),
             Request::Builders => Ok(Response::Builders(self.builders.builders())),
             Request::Fared(_) => Err("how lines fared is answered by `fared`".to_owned()),

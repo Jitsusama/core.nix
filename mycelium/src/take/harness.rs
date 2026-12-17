@@ -53,6 +53,10 @@ pub struct Profiled {
     pub noun: &'static str,
     /// What a sentence calls it where there is none, after `no`.
     pub thing: &'static str,
+    /// What a build of it the unit refuses is counted as, a thing a
+    /// machine made for the person, which has no such unit, never
+    /// meets ([`crate::unlike`]).
+    pub counted: crate::unlike::Kind,
 }
 
 /// The harness's profile.
@@ -60,6 +64,7 @@ pub static HARNESS: Profiled = Profiled {
     name: NAME,
     noun: "the harness",
     thing: "harness",
+    counted: crate::unlike::Kind::TakeHarness,
 };
 
 /// Pi's profile: the pi a session on the machine starts, over the one
@@ -68,6 +73,7 @@ pub static PI: Profiled = Profiled {
     name: "node-pi",
     noun: "pi",
     thing: "pi",
+    counted: crate::unlike::Kind::TakePi,
 };
 
 /// How long the unit has to read an ask before it is taken as not

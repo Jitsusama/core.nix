@@ -54,8 +54,23 @@ impl Unlike {
     /// most, those that left last, and of two that left in one second
     /// the one whose name sorts first.
     pub fn says_left(&mut self, gone: impl IntoIterator<Item = (String, i64, Self)>, now: i64) {
-        let _unsaid = (gone.into_iter().count(), now);
-        self.left = BTreeMap::new();
+        let said = |(name, at, counted): (String, i64, Self)| {
+            let counted = counted.rolled_to(now);
+            let before = counted.before.filter(|before| !before.kinds.is_empty());
+            let (day, kinds) = (counted.day, counted.kinds);
+            let any = !kinds.is_empty() || before.is_some();
+            let left = Left {
+                at,
+                day,
+                kinds,
+                before,
+            };
+            any.then_some((name, left))
+        };
+        let mut left: Vec<(String, Left)> = gone.into_iter().filter_map(said).collect();
+        left.sort_by(|one, other| (other.1.at, &one.0).cmp(&(one.1.at, &other.0)));
+        left.truncate(LEFT_MOST);
+        self.left = left.into_iter().collect();
     }
 }
 

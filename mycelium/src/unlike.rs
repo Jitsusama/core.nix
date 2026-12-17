@@ -8,8 +8,9 @@
 //! session gets, and nothing is counted that isn't on it. Whatever
 //! refuses so counts it as it refuses ([`count_in`]): the node at its
 //! worker socket, where a session's harness says what it refused
-//! itself, its lend, and each end of a link, a process of its
-//! own where another machine dialled it, all into one file of their
+//! itself, its lend, each end of a link, a process of its own where
+//! another machine dialled it, and the node as its machine's own unit
+//! refuses it a take ([`crate::take`]), all into one file of their
 //! realm's in mycelium's own folder ([`kept_in`]), which the nodes of
 //! a machine's realms share. A refusal is rare beside all a node
 //! does, so each is written as it is made, under a lock, and no clock
@@ -135,7 +136,7 @@ pub struct Unlike {
     /// What each machine that has left counted, by its name, where
     /// the node that leaves it out of an answer says it there
     /// ([`Unlike::says_left`]): read as it answers and never kept.
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub left: BTreeMap<String, Left>,
 }
 
