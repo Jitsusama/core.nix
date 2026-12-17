@@ -11,7 +11,9 @@ use jiff::Timestamp;
 use serde_json::json;
 use tokio::time::Instant;
 
-use super::acts::{asked, line, may, osprey, outside, skiff_beside_osprey, skiff_that_made_osprey};
+use super::acts::{
+    asked, line, may, osprey, outside, outside_made_by, skiff_beside_osprey, skiff_that_made_osprey,
+};
 use super::empties::{looks, only_kept_line};
 use crate::balance::Act;
 use crate::facts::{self, Readiness};
@@ -421,6 +423,48 @@ async fn a_machine_another_stopped_is_started_only_where_its_record_says_this_no
         !started.settled(now) && !asking.begin("osprey", now),
         "no other start begins yet, nor is the machine asked of again"
     );
+}
+
+// A machine another node made, that another stopped, is this
+// node's to start where root's file names that maker as its line's
+// fourth word and the record the node keeps of the machine names
+// the same, as for a stop. A record that names no maker or this
+// node leaves it stopped, in words of the maker the file names, its
+// provider asked nothing.
+#[tokio::test]
+async fn a_machine_another_node_made_is_started_where_the_file_names_its_maker() {
+    let by_kestrel = outside_made_by("kestrel");
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let mut said = reads_stopped("osprey", 3_000, TERMINATED);
+    said.made_by = Some("kestrel".to_owned());
+    let skiff = skiff_beside_osprey(dir.path(), &said, "exit 0");
+    let ended = skiff
+        .starts("osprey", Some(&by_kestrel), By::Provider)
+        .await;
+    assert_eq!(
+        ended,
+        Begun::Started,
+        "a record and a file that name one maker"
+    );
+    assert_eq!(
+        asked(dir.path()).as_deref(),
+        Some("start osprey-vm TERN02\n"),
+        "its provider is asked to start the place, told the asker, root's file names"
+    );
+    for maker in [None, Some("skiff")] {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let mut said = reads_stopped("osprey", 3_000, TERMINATED);
+        said.made_by = maker.map(str::to_owned);
+        let skiff = skiff_beside_osprey(dir.path(), &said, "exit 0");
+        let ended = skiff
+            .starts("osprey", Some(&by_kestrel), By::Provider)
+            .await;
+        assert!(
+            matches!(&ended, Begun::NotOurs(why) if why.contains("made by kestrel")),
+            "a record that says {maker:?} made it: {ended:?}"
+        );
+        assert_eq!(asked(dir.path()), None, "its provider is asked nothing");
+    }
 }
 
 // A make of the node's own book is started for whom it was made, by

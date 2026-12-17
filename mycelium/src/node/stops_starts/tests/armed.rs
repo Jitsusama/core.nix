@@ -88,6 +88,7 @@ fn a_line_says_the_place_and_the_asker_of_a_machine_outside_the_book() {
     let outside = Outside {
         place: "zone-a/osprey-vm".to_owned(),
         asker: "TERN01".to_owned(),
+        maker: None,
     };
     let mut may = booked(["kestrel"]);
     may.insert("osprey".to_owned(), Some(outside));
@@ -97,7 +98,6 @@ fn a_line_says_the_place_and_the_asker_of_a_machine_outside_the_book() {
         "osprey  osprey-vm TERN01",
         "osprey osprey-vm  TERN01",
         "osprey osprey-vm TERN01 ",
-        "osprey osprey-vm TERN01 more",
         "osprey -osprey-vm TERN01",
         "osprey osprey;vm TERN01",
         "osprey osprey-vm person",
@@ -110,6 +110,38 @@ fn a_line_says_the_place_and_the_asker_of_a_machine_outside_the_book() {
             matches!(armed_as(&file, me()), Armed::Untaken(_)),
             "the line {said:?} is {:?}",
             armed_as(&file, me())
+        );
+    }
+}
+
+// A line of a machine outside the book may say a fourth word, the
+// machine whose node made it, where that isn't this node: three
+// words say none. A fourth word that could be no machine's name,
+// and a word after it, leave the file untaken, in words of the
+// maker.
+#[test]
+fn a_line_may_say_the_maker_of_a_machine_outside_the_book_as_its_fourth_word() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let file = folder(dir.path());
+    lay(&file, "armed\nosprey zone-a/osprey-vm TERN01 kestrel\n");
+    let outside = Outside {
+        place: "zone-a/osprey-vm".to_owned(),
+        asker: "TERN01".to_owned(),
+        maker: Some("kestrel".to_owned()),
+    };
+    let may = May::from([("osprey".to_owned(), Some(outside))]);
+    assert_eq!(armed_as(&file, me()), Armed::On(may));
+    for said in [
+        "osprey osprey-vm TERN01 kes/trel",
+        "osprey osprey-vm TERN01  kestrel",
+        "osprey osprey-vm TERN01 kestrel ",
+        "osprey osprey-vm TERN01 kestrel harbour",
+    ] {
+        lay(&file, &format!("armed\n{said}\n"));
+        let read = armed_as(&file, me());
+        assert!(
+            matches!(&read, Armed::Untaken(why) if why.contains("a maker that could be none")),
+            "the line {said:?} is {read:?}"
         );
     }
 }

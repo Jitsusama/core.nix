@@ -174,6 +174,16 @@ pub(super) fn outside() -> Outside {
     Outside {
         place: "osprey-vm".to_owned(),
         asker: "TERN02".to_owned(),
+        maker: None,
+    }
+}
+
+/// What an arming file says of osprey where the book doesn't hold
+/// it and the node of the machine `maker` made it.
+pub(super) fn outside_made_by(maker: &str) -> Outside {
+    Outside {
+        maker: Some(maker.to_owned()),
+        ..outside()
     }
 }
 
@@ -346,6 +356,44 @@ async fn a_machine_outside_its_book_is_stopped_as_the_arming_file_says() {
         Some("stop osprey-place TERN01\n"),
         "it is stopped as the book says"
     );
+}
+
+// A machine another node made is this node's to stop where root's
+// file names that maker as its line's fourth word and the machine's
+// own record names the same: the file's word and the machine's
+// still must meet. A record that names no maker, this node or a
+// third machine leaves it up, in words of the maker the file names,
+// and its provider asked nothing.
+#[tokio::test]
+async fn a_machine_another_node_made_is_stopped_where_the_file_names_its_maker() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let mut said = osprey(Some(0), 0, 0);
+    said.made_by = Some("kestrel".to_owned());
+    let skiff = skiff_beside_osprey(dir.path(), &said, "exit 0");
+    let by_kestrel = outside_made_by("kestrel");
+    let ended = skiff.stop_held_nothing("osprey", Some(&by_kestrel)).await;
+    assert_eq!(
+        ended,
+        Ended::Stopped,
+        "a record and a file that name one maker"
+    );
+    assert_eq!(
+        asked(dir.path()).as_deref(),
+        Some("stop osprey-vm TERN02\n"),
+        "the node's provider is asked to stop the place, told the asker, the file names"
+    );
+    for maker in [None, Some("skiff"), Some("harbour")] {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let mut said = osprey(Some(0), 0, 0);
+        said.made_by = maker.map(str::to_owned);
+        let skiff = skiff_beside_osprey(dir.path(), &said, "exit 0");
+        let ended = skiff.stop_held_nothing("osprey", Some(&by_kestrel)).await;
+        assert!(
+            matches!(&ended, Ended::NotOurs(why) if why.contains("made by kestrel")),
+            "a machine that says {maker:?} made it: {ended:?}"
+        );
+        assert_eq!(asked(dir.path()), None, "no provider is asked");
+    }
 }
 
 // A provider that refuses leaves the machine up, and the asking's

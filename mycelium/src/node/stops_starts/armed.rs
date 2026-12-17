@@ -73,6 +73,9 @@ pub(super) struct Outside {
     /// Whom it was made for, as its provider knows them, whom the
     /// provider is told asks.
     pub(super) asker: String,
+    /// The machine whose node made it, which its own record must
+    /// name too; none where this node did.
+    pub(super) maker: Option<String>,
 }
 
 /// The machines a node may stop, by name, each with what the file
@@ -259,6 +262,7 @@ fn outside(said: &str) -> Result<Outside, String> {
     Ok(Outside {
         place: place.to_owned(),
         asker: asker.to_owned(),
+        maker: None,
     })
 }
 
