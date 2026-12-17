@@ -15,11 +15,13 @@
 //! The token is read from its file at each ask, never kept, so a token
 //! lent anew is taken at the next ask and one taken back is asked with
 //! no more. It is sent only to a gateway named by https, or one on
-//! this machine, so it never crosses a network in the clear, whatever
-//! proxy the environment names. No word of what the gateway or GitHub
-//! says is said on: a
-//! failed read is said by its kind, in this program's words, and at
-//! most the three digits GitHub answered with.
+//! this machine, so it never crosses a network in the clear: one on
+//! this machine is asked through no proxy the environment names, and
+//! one named by https only through a tunnel a proxy can't read. The
+//! address is said in this program's errors, so it holds no secret.
+//! No word of what the gateway or GitHub says is said on: a failed
+//! read is said by its kind, in this program's words, and at most the
+//! three digits GitHub answered with.
 
 use std::path::PathBuf;
 use std::time::Duration;
@@ -115,15 +117,22 @@ pub enum Refused {
 }
 
 /// Whether `origin` is an address a token may be sent to: one asked by
-/// https, or one on this machine, which no network carries.
+/// https, or one on this machine, which no network carries. One on
+/// this machine is its name, then a port of digits or none, then a
+/// path or nothing, so a name that only opens an address whose host
+/// follows an `@` is none.
 #[must_use]
 pub fn sealed(origin: &str) -> bool {
     let here = ["http://127.0.0.1", "http://localhost", "http://[::1]"];
     origin.starts_with("https://")
         || here.iter().any(|here| {
-            origin
-                .strip_prefix(here)
-                .is_some_and(|rest| rest.is_empty() || rest.starts_with([':', '/']))
+            origin.strip_prefix(here).is_some_and(|rest| {
+                let path = rest.strip_prefix(':').map_or(rest, |port| {
+                    port.trim_start_matches(|digit: char| digit.is_ascii_digit())
+                });
+                let port = rest.len() - path.len();
+                port != 1 && (path.is_empty() || path.starts_with('/'))
+            })
         })
 }
 
@@ -167,7 +176,11 @@ pub fn said(body: &str) -> Result<Value, Refused> {
         .collect();
     if answer.pointer("/result/isError") == Some(&Value::Bool(true)) {
         // GitHub refuses for rate with 429, or with 403 and words that
-        // say so, and goes on refusing every read until it rests.
+        // say so, and goes on refusing every read until it rests. The
+        // words of a tool that failed were seen of a change that isn't
+        // there (`GitHub API error: GitHub API 404: {..}`); those of a
+        // refusal for rate are GitHub's documented ones, seen of no
+        // gateway yet.
         let rate = text.to_ascii_lowercase().contains("rate limit");
         return Err(match status(&text) {
             Some(404) => Refused::Gone,
@@ -226,9 +239,17 @@ impl Gateway {
         let agent = ureq::Agent::config_builder()
             .http_status_as_error(false)
             .max_redirects(0)
-            .user_agent("changes-github")
-            .build()
-            .into();
+            .user_agent("changes-github");
+        // ureq takes a proxy from the environment, and one asked for a
+        // plain http address reads all it carries, the token with it:
+        // a gateway on this machine is asked through none. An https
+        // one is left the proxy a machine may need, which only tunnels.
+        let agent = if origin.starts_with("https://") {
+            agent
+        } else {
+            agent.proxy(None)
+        };
+        let agent = agent.build().into();
         sealed(&origin).then(|| Self {
             agent,
             origin,

@@ -166,6 +166,11 @@ fn a_token_is_sent_only_by_https_or_to_this_machine() {
         "http://gateway.example/mcp",
         "http://127.0.0.1.example/mcp",
         "http://localhost.example",
+        // This machine's name as the sign-in of an address elsewhere.
+        "http://127.0.0.1:80@gateway.example/mcp",
+        "http://localhost:@gateway.example",
+        "http://[::1]@gateway.example/mcp",
+        "http://127.0.0.1:",
         "gateway.example",
         "ftp://127.0.0.1",
         "",

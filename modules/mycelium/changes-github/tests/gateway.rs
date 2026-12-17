@@ -9,7 +9,7 @@ use std::time::Duration;
 use changes_github::asking::{LEAST, OUT_OF_TIME, TIME};
 use changes_github::ending::ending;
 use changes_github::gateway::reading::{
-    AT_ONCE, HANGS, LONGEST_READ, NO_REPOSITORY, RAN_OUT, SLOW, Time, read,
+    AT_ONCE, HANGS, LONGEST_READ, NO_REPOSITORY, RAN_OUT, SLOW, Time, read, turn,
 };
 use changes_github::gateway::{Pull, Read, Refused};
 use changes_github::read::{Ended, Reading};
@@ -371,6 +371,20 @@ fn a_slow_read_is_its_change_s_alone_until_a_few_have_been_slow() {
         let why = line["refused"].as_str().expect("a refusal");
         assert!([SLOW, "GitHub couldn't be asked"].contains(&why), "{why}");
     }
+
+    // It is the fourth slow read that stops the asking: the three
+    // beside one change don't, and one more of another change does.
+    let beside_slow = |pull: &Pull, read: &Read| match (pull.number, read) {
+        (12, Read::Change) => Ok(untouched(pull, read)),
+        _ => Err(Refused::Slow),
+    };
+    let (reading, _) = read_of(&[&format!("{TERN}/12")], whole(), beside_slow);
+    assert_eq!(reading.unasked, None, "three slow reads stopped the asking");
+    assert_eq!(reading.answered, 1);
+    let wanted = [format!("{TERN}/12"), format!("{TERN}/13")];
+    let wanted: Vec<&str> = wanted.iter().map(String::as_str).collect();
+    let (reading, _) = read_of(&wanted, whole(), beside_slow);
+    assert_eq!(reading.unasked.as_deref(), Some(HANGS), "four did not");
 }
 
 #[test]
@@ -478,5 +492,29 @@ fn which_change_is_asked_after_first_turns_and_their_lines_keep_their_order() {
             .map(|number| json!(format!("{TERN}/{number}")))
             .collect();
         assert_eq!(units, ordered, "turn {turn}");
+    }
+    // Whatever the turn, a change's line says that change: the one
+    // GitHub says isn't there is refused on its own line and no other.
+    for turn in 0..8 {
+        let ask = |pull: &Pull, read: &Read, _: Duration| match pull.number {
+            5 => Err(Refused::Gone),
+            _ => Ok(untouched(pull, read)),
+        };
+        let reading = read(changes(1..=8), &ask, whole(), turn);
+        for (line, number) in reading.lines.iter().zip(1..=8) {
+            assert_eq!(line["unit"], format!("{TERN}/{number}"), "turn {turn}");
+            assert_eq!(
+                line.get("refused").is_some(),
+                number == 5,
+                "turn {turn} said {line} of {number}"
+            );
+        }
+    }
+}
+
+#[test]
+fn a_reading_s_turn_is_its_minute() {
+    for (seconds, minute) in [(0, 0), (59, 0), (60, 1), (119, 1), (3_600, 60)] {
+        assert_eq!(turn(Duration::from_secs(seconds)), minute, "{seconds} s");
     }
 }

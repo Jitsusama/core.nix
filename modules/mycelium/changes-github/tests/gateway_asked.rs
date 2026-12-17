@@ -12,7 +12,7 @@ use std::sync::{Arc, Mutex};
 use std::thread;
 use std::time::Duration;
 
-use changes_github::gateway::reading::NO_REPOSITORY;
+use changes_github::gateway::reading::{LEFT_OUT, NO_REPOSITORY, NO_SHAPE};
 use changes_github::gateway::{Gateway, Pull, Read, Refused};
 use sense_reader::line::Line;
 use serde_json::{Value, json};
@@ -29,6 +29,11 @@ const WITHIN: Duration = Duration::from_secs(20);
 
 /// How long a gateway that never answers is waited for.
 const UNANSWERED: Duration = Duration::from_millis(300);
+
+/// How long a late gateway takes to answer: several times what the
+/// read it answers is given, so an ask that kept to its time has
+/// long left, and one that didn't is answered and seen to wait.
+const LATE: Duration = Duration::from_secs(3);
 
 /// What a stand-in gateway was sent in one request.
 #[derive(Debug, Clone)]
@@ -152,6 +157,14 @@ fn lent(token: &str) -> (tempfile::TempDir, std::path::PathBuf) {
     (folder, file)
 }
 
+/// What a gateway answered one read it was recorded at
+/// (answers/recorded.json).
+fn recorded(read: &str) -> Value {
+    let all: Value =
+        serde_json::from_str(include_str!("answers/recorded.json")).expect("the record");
+    all[read].clone()
+}
+
 /// The gateway at `address`, asked with the token `token` holds.
 fn gateway(address: &str, token: &std::path::Path) -> Gateway {
     Gateway::new(address, token).expect("an address a token may be sent to")
@@ -255,6 +268,48 @@ fn a_gateway_that_never_answers_is_left_as_slow_once_the_read_s_time_is_up() {
     let (_folder, token) = lent(TOKEN);
     let answer = gateway(&address, &token).ask(&tern(12), &Read::Change, UNANSWERED);
     assert_eq!(answer, Err(Refused::Slow));
+
+    // One that answers late, with the change whole: an ask that
+    // waited past the time it was given would be answered, not slow.
+    let late = StandIn::answering(|_| {
+        thread::sleep(LATE);
+        (200, tool_said(&open(12).to_string(), false))
+    });
+    let answer = gateway(&late.address, &token).ask(&tern(12), &Read::Change, UNANSWERED);
+    assert_eq!(answer, Err(Refused::Slow));
+}
+
+#[test]
+fn a_gateway_that_isn_t_reached_is_said_so_and_stops_the_asking() {
+    // A port nothing listens on: one a listener held and let go.
+    let address = {
+        let listener = TcpListener::bind("127.0.0.1:0").expect("a port");
+        format!("http://{}/mcp", listener.local_addr().expect("its port"))
+    };
+    let (_folder, token) = lent(TOKEN);
+    let failed = gateway(&address, &token)
+        .ask(&tern(12), &Read::Change, WITHIN)
+        .expect_err("nothing listens");
+    let Refused::Unasked(why) = failed else {
+        panic!("{failed:?} would be read as one change's failure");
+    };
+    assert!(
+        why.starts_with("the tool gateway wasn't reached: "),
+        "{why}"
+    );
+    assert!(!why.contains(TOKEN), "{why}");
+
+    let ran = run(&told(&address, &token), &[&format!("{TERN}/12")]);
+    assert_eq!(ran.code, Some(69), "{}", ran.errors);
+    assert_eq!(
+        ran.lines,
+        [refused(&format!("{TERN}/12"), "GitHub couldn't be asked")]
+    );
+    assert!(
+        ran.errors.contains("the tool gateway wasn't reached"),
+        "{}",
+        ran.errors
+    );
 }
 
 /// How the command ended and what it said.
@@ -364,16 +419,13 @@ fn the_command_reads_an_owner_s_changes_through_the_gateway_and_asks_no_broker()
 fn what_a_gateway_answered_of_a_change_is_said_as_it_stood() {
     // The four answers as a gateway sent them, each key and shape kept.
     let stand_in = StandIn::of(|tool, method, _| {
-        let all: Value =
-            serde_json::from_str(include_str!("answers/recorded.json")).expect("the record");
-        let read = match (tool, method) {
+        recorded(match (tool, method) {
             ("github_pull_request_read", Some("get")) => "change",
             ("github_pull_request_read", Some("get_reviews")) => "reviews",
             ("github_checks_read", None) => "checks",
             ("github_review_threads_read", Some("list")) => "threads",
             other => panic!("{other:?} is no read of a change"),
-        };
-        all[read].clone()
+        })
     });
     let (_folder, token) = lent(TOKEN);
     let ran = run(&told(&stand_in.address, &token), &[&format!("{TERN}/12")]);
@@ -393,6 +445,41 @@ fn what_a_gateway_answered_of_a_change_is_said_as_it_stood() {
         })]
     );
     assert_eq!(stand_in.sent().len(), 4, "it held no second page of any");
+}
+
+#[test]
+fn the_threads_a_gateway_answered_of_a_change_are_counted_as_they_stood() {
+    // The review threads a gateway sent of another change, one of them
+    // and unresolved, with a mark for a next page it says there isn't.
+    let stand_in = StandIn::of(|tool, method, number| match (tool, method) {
+        ("github_review_threads_read", Some("list")) => recorded("threads_of_another"),
+        ("github_pull_request_read", Some("get")) => open(number),
+        ("github_pull_request_read", Some("get_reviews")) => json!([]),
+        _ => passing(),
+    });
+    let (_folder, token) = lent(TOKEN);
+    let ran = run(&told(&stand_in.address, &token), &[&format!("{TERN}/13")]);
+    assert_eq!(ran.code, Some(0), "{}", ran.errors);
+    assert_eq!(ran.lines[0]["fields"]["threads"], 1);
+    assert_eq!(ran.errors, "");
+    assert_eq!(stand_in.sent().len(), 4, "no page follows a mark alone");
+}
+
+#[test]
+fn a_gateway_on_this_machine_is_asked_through_no_proxy_the_environment_names() {
+    let stand_in = StandIn::of_tern();
+    // A proxy would be sent the ask whole, the token with it.
+    let proxy = StandIn::answering(|_| (502, String::new()));
+    let proxy_at = proxy.address.trim_end_matches("/mcp").to_owned();
+    let (_folder, token) = lent(TOKEN);
+    let mut told = told(&stand_in.address, &token).to_vec();
+    for name in ["HTTP_PROXY", "http_proxy", "ALL_PROXY", "all_proxy"] {
+        told.push((name, &proxy_at));
+    }
+    let ran = run(&told, &[&format!("{TERN}/12")]);
+    assert_eq!(ran.code, Some(0), "{}", ran.errors);
+    assert_eq!(stand_in.sent().len(), 4, "the gateway was asked itself");
+    assert!(proxy.sent().is_empty(), "a proxy was sent the token");
 }
 
 #[test]
@@ -420,6 +507,36 @@ fn a_read_beside_the_change_that_fails_is_said_on_a_line_of_its_errors() {
     assert_eq!(
         ran.errors.trim(),
         "changes-github: jsama/tern#12: its checks went unread: GitHub answered 502"
+    );
+
+    // Reads answered, in no shape read: threads by another key, and
+    // checks the tool sums in a word of no meaning here.
+    let stand_in = StandIn::of(|tool, method, number| match (tool, method) {
+        ("github_review_threads_read", _) => json!({
+            "api_total_count": 1, "threads": [{"isResolved": false}],
+            "page_info": {"has_next_page": false},
+        }),
+        ("github_checks_read", _) => {
+            let mut checks = passing();
+            checks["check_runs_total"] = json!(140);
+            checks["overall_state"] = json!("unknown");
+            checks
+        }
+        (_, Some("get")) => open(number),
+        _ => json!([]),
+    });
+    let ran = run(&told(&stand_in.address, &token), &[&format!("{TERN}/12")]);
+    assert_eq!(ran.code, Some(0), "{}", ran.errors);
+    let fields = &ran.lines[0]["fields"];
+    assert_eq!((fields.get("threads"), fields.get("checks")), (None, None));
+    assert_eq!(fields["review"], "asked");
+    let said: Vec<&str> = ran.errors.lines().collect();
+    assert_eq!(
+        said,
+        [
+            format!("changes-github: jsama/tern#12: its review threads went unread: {NO_SHAPE}"),
+            format!("changes-github: jsama/tern#12: its checks went unread: {LEFT_OUT}"),
+        ]
     );
 }
 

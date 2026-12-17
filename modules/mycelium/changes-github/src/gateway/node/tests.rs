@@ -226,8 +226,21 @@ fn more_checks_than_were_read_say_failing_where_one_read_failed_and_else_the_too
         checks: Some(checks(HEAD, runs, 0, read, more)),
         ..untouched()
     };
-    // A page that says more follow, and one whose count runs past it.
-    for beside in [beside(&failed, 2, true), beside(&failed, 140, false)] {
+    // A page that says more follow, one whose count runs past it, and
+    // each of the two words of a page that isn't the whole by itself:
+    // any one of them leaves the checks uncounted.
+    let mut unfinished = beside(&failed, 2, false);
+    let mut following = beside(&failed, 2, false);
+    if let (Some(unfinished), Some(following)) = (&mut unfinished.checks, &mut following.checks) {
+        unfinished["pagination"] = json!({"has_more": false, "complete": false});
+        following["pagination"] = json!({"has_more": true, "complete": true});
+    }
+    for beside in [
+        beside(&failed, 2, true),
+        beside(&failed, 140, false),
+        unfinished,
+        following,
+    ] {
         let said = fields(&pull(), &beside);
         assert_eq!(said["checks"], "failing");
         assert_eq!(said["failed"], json!(["lint"]));

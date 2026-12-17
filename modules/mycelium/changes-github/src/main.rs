@@ -207,8 +207,7 @@ fn reading() -> Result<(), Failure> {
     // are more changes than a reading's time reads, each has its turn.
     let turn = SystemTime::now()
         .duration_since(UNIX_EPOCH)
-        .map_or(0, |since| since.as_secs() / 60);
-    let turn = usize::try_from(turn).unwrap_or_default();
+        .map_or(0, through_gateway::turn);
     // The gateway is asked on a thread of its own while the broker and
     // gh are, and its lines follow theirs.
     let through = gateway.map(|gateway| {

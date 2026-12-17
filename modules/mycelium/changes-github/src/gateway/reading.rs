@@ -21,9 +21,15 @@
 //! the reading, as a gateway that hangs would cost each change its
 //! longest wait. Which change is asked after first turns with each
 //! reading, so where there are more than its time reads, each has its
-//! turn. A read beside the change that fails leaves unsaid what it
-//! would have said, says why on a line of the program's errors, and
-//! the rest is said.
+//! turn. A read beside the change that fails, or is answered in no
+//! shape read here, leaves unsaid what it would have said, says why
+//! on a line of the program's errors, and the rest is said.
+//!
+//! Nothing is remembered between readings, so each open change costs
+//! its four reads every reading: a reading a minute is 240 of the
+//! gateway's calls an hour for each, against whatever GitHub allows
+//! the one the gateway asks as. A machine with many open changes
+//! wanted this way reads them less often, by its reader's own pace.
 
 use std::collections::BTreeSet;
 use std::sync::Mutex;
@@ -80,6 +86,24 @@ pub const NO_REPOSITORY: &str = "a repository's changes aren't read through a to
 /// How a change GitHub says isn't there is refused, as the direct
 /// asking refuses one.
 const GONE: &str = "not there, or not readable here";
+
+/// Why a read beside the change says nothing where it was answered and
+/// the answer isn't one this program reads.
+pub const NO_SHAPE: &str = "answered in no shape read here";
+
+/// Why a change's reviews say nothing past the pages read of them.
+pub const MANY_REVIEWS: &str = "there are more of them than are read";
+
+/// Why what was read beside a change is left out of its line.
+pub const LEFT_OUT: &str = "what was answered is not all of them, or is of another head";
+
+/// The turn a reading begun `since` the epoch has: the minute, the
+/// least there is between two readings, so each reading begins a
+/// change on from the last one's.
+#[must_use]
+pub fn turn(since: Duration) -> usize {
+    usize::try_from(since.as_secs() / 60).unwrap_or_default()
+}
 
 /// How long a reading has, and the least a change is begun with.
 #[derive(Debug, Clone, Copy)]
@@ -182,13 +206,7 @@ impl Asking<'_> {
             Err(Refused::Gone) => GONE.to_owned(),
             Err(Refused::Unread(why)) => why,
         };
-        let Pull {
-            owner,
-            name,
-            number,
-        } = pull;
-        eprintln!("changes-github: {owner}/{name}#{number}: its {what} went unread: {why}");
-        None
+        unread(pull, what, &why)
     }
 
     /// What GitHub says of `pull`.
@@ -215,12 +233,23 @@ impl Asking<'_> {
                 threads: self.threads(pull),
             }
         };
-        Change::read(&node(&change, &beside))
-            .filter(|change| change.number == pull.number)
-            .map_or_else(
-                || Said::Refused("GitHub said nothing of it".to_owned()),
-                Said::Change,
-            )
+        let Some(said) =
+            Change::read(&node(&change, &beside)).filter(|change| change.number == pull.number)
+        else {
+            return Said::Refused("GitHub said nothing of it".to_owned());
+        };
+        // What was read and is on no line is said too, or a field that
+        // stops moving would look like one that stands.
+        for (read, field, what) in [
+            (beside.reviews.is_some(), "review", "reviews"),
+            (beside.checks.is_some(), "checks", "checks"),
+            (beside.threads.is_some(), "threads", "review threads"),
+        ] {
+            if read && !said.fields.contains_key(field) {
+                unread::<()>(pull, what, LEFT_OUT);
+            }
+        }
+        Said::Change(said)
     }
 
     /// Every review of `pull`, oldest first, or none where a page
@@ -229,7 +258,7 @@ impl Asking<'_> {
         let mut all = Vec::new();
         for page in 1..=MOST_REVIEW_PAGES {
             let Value::Array(reviews) = self.beside(pull, &Read::Reviews(page), "reviews")? else {
-                return None;
+                return unread(pull, "reviews", NO_SHAPE);
             };
             let full = u64::try_from(reviews.len()).is_ok_and(|read| read >= PAGE);
             all.extend(reviews);
@@ -237,7 +266,7 @@ impl Asking<'_> {
                 return Some(all);
             }
         }
-        None
+        unread(pull, "reviews", MANY_REVIEWS)
     }
 
     /// The checks of the head of `pull` as the gateway's tool answers
@@ -252,10 +281,14 @@ impl Asking<'_> {
             }
             let more = self.beside(pull, &Read::Checks(page), "checks")?;
             if more["head_sha"] != all["head_sha"] {
-                return None;
+                return unread(pull, "checks", LEFT_OUT);
             }
-            let read = more["checks"].as_array()?.clone();
-            all["checks"].as_array_mut()?.extend(read);
+            let (Some(read), Some(kept)) =
+                (more["checks"].as_array(), all["checks"].as_array_mut())
+            else {
+                return unread(pull, "checks", NO_SHAPE);
+            };
+            kept.extend(read.iter().cloned());
             all["pagination"] = more["pagination"].clone();
         }
         Some(all)
@@ -271,17 +304,39 @@ impl Asking<'_> {
         let pages = u64::try_from(EACH).ok()?.div_ceil(THREADS);
         for _ in 0..pages {
             let page = self.beside(pull, &Read::Threads(after.take()), "review threads")?;
-            threads.all = page["api_total_count"].as_u64()?;
-            for thread in page["threads"].as_array()? {
-                threads.resolved.push(thread["is_resolved"].as_bool()?);
-            }
+            let resolved = page["threads"].as_array().and_then(|threads| {
+                threads
+                    .iter()
+                    .map(|thread| thread["is_resolved"].as_bool())
+                    .collect::<Option<Vec<bool>>>()
+            });
+            let (Some(all), Some(resolved)) = (page["api_total_count"].as_u64(), resolved) else {
+                return unread(pull, "review threads", NO_SHAPE);
+            };
+            threads.all = all;
+            threads.resolved.extend(resolved);
             if page["page_info"]["has_next_page"] != true {
                 break;
             }
-            after = Some(page["page_info"]["next_after"].as_str()?.to_owned());
+            let Some(mark) = page["page_info"]["next_after"].as_str() else {
+                return unread(pull, "review threads", NO_SHAPE);
+            };
+            after = Some(mark.to_owned());
         }
         Some(threads)
     }
+}
+
+/// Says on a line of the program's errors that `what` of `pull` went
+/// unread and `why`, and gives the nothing that was read of it.
+fn unread<Of>(pull: &Pull, what: &str, why: &str) -> Option<Of> {
+    let Pull {
+        owner,
+        name,
+        number,
+    } = pull;
+    eprintln!("changes-github: {owner}/{name}#{number}: its {what} went unread: {why}");
+    None
 }
 
 /// Reads `wanted` by asking a gateway with `ask`, inside `time`. The

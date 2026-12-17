@@ -3,10 +3,15 @@
 //! refusal is said on.
 //!
 //! recorded.json, beside this, is what a gateway answered the four
-//! reads of one open change on 17 December 2026, with every key and
-//! shape as it was answered and each name, address and word in it
-//! blanked: what the reading is held to read as the gateway sends it,
-//! where every other answer here was written beside the code.
+//! reads of one open change on 17 December 2026, and the review
+//! threads read of another, with every key and shape as it was
+//! answered: what the reading is held to read as the gateway sends
+//! it, where every other answer here was written beside the code.
+//! Nothing in it is its repository's own: each name, address and word
+//! is blanked, each commit is another's hash, each id and each count
+//! of the repository's is 1 or 0, and each date but the change's last
+//! is one day. A reviewer's `user.id` is among the ids, so a record of
+//! two reviewers would need theirs kept apart.
 
 use serde_json::{Value, json};
 

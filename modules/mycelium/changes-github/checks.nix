@@ -25,11 +25,13 @@ onLinux {
   # through a tool gateway instead, against a stand-in one: a change's
   # own unit alone, by reads that are each one of three of its tools
   # with the arguments written in the program, the token read from its
-  # file at each ask and sent only by https or to this machine; an
+  # file at each ask and sent only by https or to this machine, and
+  # there through no proxy; an
   # ended change by one read; the same fields by the same rules but the
   # queue, as answers a gateway sent are read, a review heard only from
-  # the repository's own reviewers, and what a failed read would say
-  # left unsaid; a read that fails or is slow is its change's alone,
+  # the repository's own reviewers, and what a read that failed or
+  # was answered in no shape read would say left unsaid, and said
+  # why on a line of its errors; a read that fails or is slow is its change's alone,
   # and a gateway that can't be asked, or hangs, is asked no more.
   changes-github-says-how-each-change-stands = pkgs.callPackage ./package.nix { };
 
