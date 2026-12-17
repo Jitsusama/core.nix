@@ -26188,6 +26188,7 @@ mod tests {
     mod carry_stopped;
     // And an orchestrator's ordered carry under that stop.
     mod ordered_stopped;
+    mod ordered_by_none;
     // And the room beside asked before a seat is told its carry.
     mod weighed;
     // And what its maker gave that room, unread, said at a pace.

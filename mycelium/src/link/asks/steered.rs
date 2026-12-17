@@ -346,11 +346,11 @@ mod tests {
             assert_eq!(
                 following.deliver("SAK9FZ", &ordered, Crossed::seen(checked)),
                 Err(
-                    "a carry is ordered only on the machine its session runs on, where its \
-                     orchestrator is proved"
+                    "a session carries only itself, so SAK9FZ is carried at no other \
+                     session's order: tell it to carry itself"
                         .to_owned()
                 ),
-                "the far end can't prove who ordered it, checked or not"
+                "no session orders another's carry, checked or not"
             );
         }
         assert_eq!(held(dir.path(), "SAK9FZ"), Vec::<String>::new());
