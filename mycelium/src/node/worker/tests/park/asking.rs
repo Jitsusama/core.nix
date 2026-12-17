@@ -295,3 +295,46 @@ async fn a_session_a_worker_besides_proven_relay_began_is_told_which_cell_asked(
         "wanted its record drawn with no asker of an agent's relay"
     );
 }
+
+// What such a line is told rests on the link's key and on a session
+// named: a line no key proved as its link's own end's, and one that
+// names no session that asked, tell nothing of who asked, as a hand
+// that wrote either into a book would find. A hold that named
+// another program to start next is told nothing of it either.
+#[tokio::test]
+async fn a_relay_from_beside_unproven_or_naming_no_session_tells_nothing_of_who_asked() {
+    let words = "0a".repeat(32);
+    let named = json!({"by": {"cell": "HERON1"}, "at": AT, "words": words, "asker": "01b2"});
+    let unnamed = json!({"by": {"cell": "HERON1"}, "at": AT, "words": words});
+    for (proven, who) in [(false, &named), (true, &unnamed)] {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let machine = worker_machine(dir.path(), None);
+        let line = relayed_from_beside(proven, who);
+        booked(&machine, line, "skiff", "5e551011");
+        let answer = told(&machine).await;
+        let own = &answer["Ok"]["StartedOwn"];
+        assert_eq!(
+            own["relayed_from"],
+            json!("tern"),
+            "wanted its own start told as the relay it is: {answer}"
+        );
+        assert_eq!(
+            own.get("asked"),
+            None,
+            "proven {proven}, of {who}: wanted nothing told of who asked: {answer}"
+        );
+    }
+
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let session = worker_machine(dir.path(), Some("\"fence\""));
+    let line = relayed_from_beside(true, &named);
+    booked(&session, line, "skiff", "5e551011");
+    let naming = json!({"AgainOwn": {"command": ["pi", "--session", "another"]}});
+    let (_, said) = asked(client_with(&session, &Holdings::default()), naming).await;
+    let answer = told(&session).await;
+    assert_eq!(
+        answer["Ok"]["StartedOwn"].get("asked"),
+        None,
+        "wanted nothing told of who asked once it named another ({said}): {answer}"
+    );
+}
