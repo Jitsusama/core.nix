@@ -26,6 +26,7 @@ import {
 	removeAll,
 } from "./support/machines.ts";
 
+/** The folders a case makes, each removed once it ends. */
 const made: string[] = [];
 afterEach(() => removeAll(made));
 
