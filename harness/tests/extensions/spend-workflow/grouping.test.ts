@@ -36,6 +36,7 @@ describe("a grouping as the tool says it", () => {
 			"session",
 			"kind",
 			"thinking",
+			"role",
 			"budget",
 		]);
 	});

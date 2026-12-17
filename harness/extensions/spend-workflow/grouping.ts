@@ -21,7 +21,28 @@ export const DIMENSIONS: readonly CostDimension[] = [
 	"session",
 	"kind",
 	"thinking",
+	"role",
 ];
+
+/** The heading each of the ledger's groupings is answered under. */
+export const HEADINGS: Readonly<Record<CostDimension, string>> = {
+	repo: "Cost by repo",
+	quest: "Cost by hypha",
+	document: "Cost by document",
+	model: "Cost by model",
+	day: "Cost by day",
+	session: "Cost by session",
+	kind: "Cost by kind",
+	thinking: "Cost by thinking level",
+	role: "Cost by role",
+};
+
+/**
+ * The heading of the section that follows spend by role: each role
+ * with each model that answered under it, which the role's own slice
+ * can't say.
+ */
+export const ROLE_AND_MODEL = "Cost by role and model";
 
 /**
  * The grouping only spend-watch's bill answers: pi's ledger holds no
