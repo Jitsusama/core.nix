@@ -27,7 +27,7 @@ use super::aside::{
 };
 use super::clones::{Clone, Cloning};
 use super::disk::{BESIDE_AT_MOST, Locked, Put, local};
-use super::ended::{Processes, Removal, Users, take_away_keeping_aside};
+use super::ended::{Processes, Users};
 use super::landed::{WEIGHED_BYTES, WEIGHED_PLACES, Weighed};
 use super::ledger::{
     Entry, Held, Ledger, Ledgers, Scan, Sight, Unseen, clock, is_quest, key_of, lasting,
@@ -55,11 +55,13 @@ mod beside_record;
 mod carried_beside;
 mod carry_named;
 mod emptied;
+mod ended_given;
 mod ended_here;
 mod ended_owed;
 mod failed_named;
 mod gifts_moved;
 mod given_kept;
+mod kept_beside;
 mod kept_word;
 mod known_there;
 mod made_here;
@@ -70,6 +72,7 @@ mod passed_by;
 mod quest_looked;
 mod removed;
 mod rests;
+mod scratch_swept;
 mod session_sent;
 mod session_shared;
 mod spent;
@@ -349,7 +352,7 @@ impl Places {
     pub fn given_by_a_person(&self, worker: &str, id: &str) -> bool {
         let mark = || self.mark_of(worker, id);
         let theirs =
-            |mark: Vec<u8>| mark.is_empty() || [SEATED, WRITES, ATTACHED].contains(&&mark[..]);
+            |mark: Vec<u8>| mark.is_empty() || [SESSION, WRITES, ATTACHED].contains(&&mark[..]);
         may_be_machine(worker) && is_quest(id) && mark().is_ok_and(theirs)
     }
 
@@ -1419,7 +1422,7 @@ impl Places {
         }
         self.keep_above(worker, id)?;
         self.give_held(worker, id)?;
-        fs::write(self.given_to(worker).join(id), SEATED)
+        fs::write(self.given_to(worker).join(id), SESSION)
     }
 
     /// Whether worker `worker` was given a session on quest `id`, by hand
@@ -1430,7 +1433,7 @@ impl Places {
     #[must_use]
     pub fn given_a_session(&self, worker: &str, id: &str) -> bool {
         let mark = || self.mark_of(worker, id);
-        let marks_one = |mark: Vec<u8>| mark == SEATED || mark == ASKED;
+        let marks_one = |mark: Vec<u8>| mark == SESSION || mark == ASKED;
         may_be_machine(worker) && is_quest(id) && mark().is_ok_and(marks_one)
     }
 
@@ -1484,7 +1487,7 @@ impl Places {
         if !self.given_a_session_for_a_carry(worker, id) {
             return Ok(());
         }
-        fs::write(self.given_to(worker).join(id), SEATED)?;
+        fs::write(self.given_to(worker).join(id), SESSION)?;
         said!(
             "{worker}'s seat on {id} is a person's gift from now, where it was seated \
              for a carry: it stands whatever comes of that carry, until the hypha \
@@ -2704,7 +2707,7 @@ const ATTACHED: &[u8] = b"attachments\n";
 
 /// What a quest's mark under `given` holds when its worker was given
 /// a session on it ([`Places::give_a_session`]).
-const SEATED: &[u8] = b"seat\n";
+const SESSION: &[u8] = b"seat\n";
 
 /// What a quest's mark under `given` holds when its worker was given
 /// a session on it for a carry this node asked another to make there
@@ -4434,6 +4437,10 @@ struct Beside {
     /// What it said it holds of the handover of each it shares that
     /// wasn't marked then, [`MOST_FILES`] of each at most.
     holds: BTreeMap<String, BTreeMap<String, State>>,
+    /// What it said it holds of the record of each it shares while
+    /// this end took none of it from it, [`MOST_FILES`] in all at
+    /// most ([`Exchange::keep_record`]).
+    record: BTreeMap<String, BTreeMap<String, State>>,
     /// The quests it spoke of that this end takes from it for no
     /// carry, and those it asked a file of that it wasn't given, each
     /// said once, [`MOST_NAMED`] at most ([`Exchange::refuse_stray`]).
@@ -5600,10 +5607,12 @@ impl Exchange {
     /// ([`Places::give_to_write`]) or as a session
     /// ([`Places::give_a_session`]), so what it writes of the quest's
     /// record is asked for ([`Self::written_by_worker`]) and taken
-    /// ([`Self::take_whole`]).
+    /// ([`Self::take_whole`]); or was, and keeps the quest for its
+    /// end alone ([`Self::writes_to_its_end`]).
     fn writes(&self, id: &str) -> bool {
-        let to = &self.other;
-        self.lent() && (self.places.given_to_write(to, id) || self.places.given_a_session(to, id))
+        let (to, places) = (&self.other, &self.places);
+        let given = || places.given_to_write(to, id) || places.given_a_session(to, id);
+        self.lent() && (given() || self.writes_to_its_end(id))
     }
 
     /// Whether quest `id` was given to the other end, a worker, whole
@@ -6997,86 +7006,6 @@ impl Exchange {
         self.untaken.keeper.is_none() && self.theirs.as_ref().is_some_and(ended)
     }
 
-    /// Stops sharing quest `id`, ended here and at the other end, once
-    /// its scratch here is taken away ([`Self::swept`]), saying whether
-    /// this look is done with it. One a worker's README ended
-    /// ([`Ledger::ended_by`]) stops at once with none of its scratch
-    /// here taken away, said with where that is: a worker given a quest
-    /// to write may end it, never have this machine's files of it swept
-    /// at its word. Whose end it is is read holding the ledger, as the
-    /// take of a worker's README holds it from before the README is
-    /// written, so a look between the two reads both or neither; one
-    /// another link stopped since this look began is let be, its ledger
-    /// gone with whose end it was. Either end takes the quest back from
-    /// every worker it was given to once its sharing has stopped
-    /// ([`Self::takes_back_ended`]).
-    fn stops_ended(&mut self, ledgers: &Ledgers, id: &str) -> io::Result<bool> {
-        let ended_by = {
-            let held = ledgers.hold_to_look(id)?;
-            if !ledgers.shares(id) {
-                return Ok(true);
-            }
-            if !self.places.ended(id) {
-                return Ok(false);
-            }
-            held.ledger.ended_by.clone()
-        };
-        let Some(worker) = ended_by else {
-            if !self.swept(id) {
-                return Ok(false);
-            }
-            let why = format!("has ended here and on {}", self.other);
-            self.stop(ledgers, id, &why)?;
-            self.takes_back_ended(id);
-            return Ok(true);
-        };
-        let scratch = self.places.scratch.join(id);
-        if scratch.exists() {
-            said!(
-                "{id}'s scratch here is kept, at {}, since what {worker}, a worker, wrote \
-                 of it ended it, and no worker's word takes this machine's files away",
-                scratch.display()
-            );
-        }
-        let why = format!("was ended by what {worker}, a worker, wrote of it");
-        self.stop(ledgers, id, &why)?;
-        self.takes_back_ended(id);
-        Ok(true)
-    }
-
-    /// Takes quest `id`, ended and just stopped, back from every worker
-    /// it was given to ([`Places::take_back_from_all`]), saying which.
-    /// Nothing but an unshare naming the worker took a gift away, so a
-    /// quest that ended, opened and shared again was its worker's to
-    /// write again, unasked.
-    ///
-    /// Once the stop has gone through, never before: a worker's link
-    /// looks only at what its worker is given, so a gift taken ahead of
-    /// a stop that then failed would leave that link never to try the
-    /// stop again. And it fails nothing: a gift that can't be taken
-    /// away is said, with why, and stands. Failing
-    /// the look would keep the link from saying anything of any quest
-    /// for as long as the mark stood, which no later look would mend.
-    fn takes_back_ended(&self, id: &str) {
-        let (taken, left) = self.places.take_back_from_all(id);
-        let escaped = |names: &[String]| crate::declared::controls_escaped(&names.join(", "));
-        if !taken.is_empty() {
-            said!(
-                "{id} has ended, so it is taken back from each worker it was given \
-                 to: {}",
-                escaped(&taken)
-            );
-        }
-        if !left.is_empty() {
-            said!(
-                "{id} has ended, but it couldn't be taken back from {}: each such \
-                 gift stands and isn't tried again, for `mycelium unshare {id} \
-                 --from MACHINE`, naming the worker, to take once that is mended",
-                escaped(&left)
-            );
-        }
-    }
-
     /// Forgets whose writing ended quest `id`, whose README here says it
     /// is live: a worker's end stands only while the quest stays ended,
     /// so one a person set live again and ends later is the person's to
@@ -7136,51 +7065,6 @@ impl Exchange {
             held.keep()?;
         }
         Ok(())
-    }
-
-    /// Takes ended quest `id`'s scratch away on this machine, as
-    /// concluding it did where it ended, saying whether it is gone, but
-    /// for this machine's own copies moved aside in it before it was
-    /// shared, which are kept ([`take_away_keeping_aside`]). One a
-    /// process works inside is let be, and tried again a minute on, with
-    /// the quest still shared meanwhile; one that can't be removed is left
-    /// and said, since trying again won't help.
-    fn swept(&mut self, id: &str) -> bool {
-        if self
-            .sweep_again
-            .get(id)
-            .is_some_and(|again| Instant::now() < *again)
-        {
-            return false;
-        }
-        let scratch = self.places.scratch.join(id);
-        match take_away_keeping_aside(&scratch, self.users.as_ref()) {
-            Removal::Removed => {
-                said!("{id} has ended, so its scratch here is taken away");
-            }
-            Removal::Kept(kept) => {
-                let kept: Vec<String> =
-                    kept.iter().map(|path| path.display().to_string()).collect();
-                said!(
-                    "{id} has ended, so its scratch here is taken away, but for this machine's own copies moved aside before it was shared, kept at {}",
-                    kept.join(", ")
-                );
-            }
-            Removal::Absent => {}
-            Removal::InUse => {
-                self.sweep_again
-                    .insert(id.to_owned(), Instant::now() + SWEEP_AGAIN);
-                return false;
-            }
-            Removal::Stuck(error) => {
-                said!(
-                    "{id} has ended, but its scratch at {} couldn't be taken away: {error}",
-                    scratch.display()
-                );
-            }
-        }
-        self.sweep_again.remove(id);
-        true
     }
 
     /// Whether this end leaves a copy of file `key` written apart to
@@ -7317,6 +7201,7 @@ impl Exchange {
         self.says_let_go();
         self.read_beside();
         turns.extend(self.hear_marked_since());
+        turns.extend(self.hear_record_kept());
         self.tells_anew();
         // A quest made here that nothing shared is shared before
         // the look, which then says it with the rest.
@@ -9857,6 +9742,7 @@ impl Exchange {
                     .collect();
                 if let Some(beside) = self.beside.as_mut() {
                     beside.holds.retain(|id, _| quests.contains(id));
+                    beside.record.retain(|id, _| quests.contains(id));
                     beside.shares = Some((quests, handed));
                 }
                 Some(self.shares_of_sibling(true))
@@ -9971,33 +9857,6 @@ impl Exchange {
             beside.taken = quests.iter().cloned().collect();
         }
         handovers_named(quests, scratch)
-    }
-
-    /// Keeps `files`, what the other end, a worker beside this one,
-    /// says it holds of the handover of quest `id`, which isn't marked
-    /// as taken from it for a carry, for a mark made after
-    /// ([`Self::hear_marked_since`]): only of a quest its shares name,
-    /// and [`MOST_FILES`] at most of all the quests it names, since
-    /// the names are its own to choose and this end's memory isn't.
-    fn keep_of_sibling(&mut self, id: String, files: BTreeMap<String, State>) {
-        let Some(beside) = self.beside.as_mut() else {
-            return;
-        };
-        let named = |(quests, _): &(Vec<String>, BTreeSet<String>)| quests.contains(&id);
-        if !beside.shares.as_ref().is_some_and(named) {
-            return;
-        }
-        let mut in_all: usize = beside.holds.values().map(BTreeMap::len).sum();
-        let kept = beside.holds.entry(id).or_default();
-        for (file, state) in files {
-            let full = u64::try_from(in_all).map_or(true, |len| len >= MOST_FILES);
-            if full && !kept.contains_key(&file) {
-                continue;
-            }
-            if kept.insert(file, state).is_none() {
-                in_all += 1;
-            }
-        }
     }
 
     /// Hears again, at a look, what the other end, a worker beside
@@ -10373,6 +10232,7 @@ impl Exchange {
         if self.lent() && !self.undeclared {
             self.begin_theirs(&say);
         }
+        self.hears_live(&say);
         let say = self.over_ungiven(say);
         let say = self.over_stopped(say);
         self.above_again |= match &say {
@@ -10572,11 +10432,12 @@ impl Exchange {
             // Stopped since it was taken up, as another link may stop
             // it: what was heard is kept nowhere.
             let Some(mut held) = held else {
-                return Ok(());
+                return Ok(Vec::new());
             };
             // A link carrying the README alone never says it holds another
             // file, so no deletion of one waits on it.
             let alone = self.quest(id, &held.ledger).readme_alone;
+            let back = self.holds_back(&held.ledger, files);
             // A worker beside this one is no machine a deletion waits
             // on: its word is kept apart, as a worker's is.
             let heard = if self.sibling() {
@@ -10588,11 +10449,10 @@ impl Exchange {
             if heard {
                 held.keep()?;
             }
-            Ok(())
+            Ok(self.let_go(&held.ledger, back))
         });
-        if let Err(error) = heard {
-            self.unask(id, &wants);
-            return Err(error);
+        for key in heard.inspect_err(|_| self.unask(id, &wants))? {
+            self.unsay(id, &key);
         }
         Ok(wants)
     }
@@ -15522,6 +15382,7 @@ mod tests {
     mod above_named;
     mod beside_record;
     mod emptied_then_written;
+    mod ended_given;
     mod ended_owed;
     mod ended_unread;
     mod failed_named;
@@ -15542,6 +15403,7 @@ mod tests {
     mod rests;
     mod scratch_named;
     mod session_sent;
+    mod shed_asked;
     mod took_said;
     mod watcher_asked;
     mod watcher_failed;
@@ -30929,8 +30791,8 @@ mod tests {
             "the two are merged: {merged}"
         );
         // The worker says the quest ended there, as its README says.
-        let theirs = near.theirs.as_mut().expect("the worker said its shares");
-        theirs.ended.insert(QUEST.to_owned());
+        let heard = near.hear(ended_given::ended_at_tern());
+        heard.expect("the worker's shares are heard");
         for _ in 0..2 {
             near.look().expect("it looks");
         }
@@ -30988,8 +30850,8 @@ mod tests {
             "the two are merged: {merged}"
         );
         // The worker says the quest ended there, as its README says.
-        let theirs = near.theirs.as_mut().expect("the worker said its shares");
-        theirs.ended.insert(QUEST.to_owned());
+        let heard = near.hear(ended_given::ended_at_tern());
+        heard.expect("the worker's shares are heard");
         near.look().expect("it looks");
         assert!(
             !skiff.places.ledgers().shares(QUEST),
@@ -31026,15 +30888,18 @@ mod tests {
             "ended here, it is shared no longer"
         );
         assert!(
-            !given.given("tern", QUEST) && !given.given("heron", QUEST),
-            "and given to no worker, to write or to read"
+            !given.given("tern", QUEST) && given.given("heron", QUEST),
+            "and tern's no longer, while heron, not linked, keeps it for its end alone"
         );
         assert!(given.given("tern", other), "another quest's gift stands");
 
         skiff.write("README.md", &readme("active"));
         share(&skiff, QUEST);
+        let heron = Machine::new("heron");
+        let mut beside = skiff.exchange(&heron).for_worker();
+        beside.look().expect("skiff looks on its link to heron");
         assert!(
-            !given.given("tern", QUEST),
+            !given.given("tern", QUEST) && !given.given("heron", QUEST),
             "opened and shared again, it is no worker's until given again"
         );
     }
@@ -31055,18 +30920,30 @@ mod tests {
         let places = &skiff.places;
         assert!(!places.ledgers().shares(QUEST), "it is shared no longer");
         assert!(
-            !places.given("tern", QUEST) && !places.given("heron", QUEST),
-            "and given to no worker, the one that ended it or another"
+            !places.given("tern", QUEST) && places.given("heron", QUEST),
+            "and tern's no longer, while heron, not linked, keeps it for its end alone"
         );
         assert!(
             notes.exists(),
             "its scratch is kept, as at any worker's end"
         );
         let said = crate::lines::said()[before..].to_vec();
+        let names = |how: &str, who: &str| {
+            let named = |line: &String| line.contains(how) && line.ends_with(who);
+            said.iter().any(named)
+        };
         assert!(
-            said.iter()
-                .any(|line| line.contains("taken back") && line.contains("heron, tern")),
-            "the log names each it was taken back from: {said:?}"
+            names("taken back", ": tern") && names("for its end alone", ": heron"),
+            "the log names the one it was taken back from and the one that keeps it: {said:?}"
+        );
+        let heron = Machine::new("heron");
+        let mut beside = skiff.exchange(&heron).for_worker();
+        let heard = beside.hear(ended_given::shares_nothing());
+        heard.expect("heron's shares are heard");
+        beside.look().expect("skiff looks on its link to heron");
+        assert!(
+            !places.given("heron", QUEST),
+            "nor is it heron's once its link finds that heron names the quest no more"
         );
     }
 

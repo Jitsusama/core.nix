@@ -40,7 +40,7 @@ fn held_open(asked: &Asked) -> io::Result<crate::bulk::dialled::Stream> {
 
 /// A way in to `machine`, which said its name over it this run, that
 /// carries a bulk stream, or says why it carries none.
-fn line_to(machine: &str, carries: Result<(), Unborne>) -> given::Line {
+pub(super) fn line_to(machine: &str, carries: Result<(), Unborne>) -> given::Line {
     let (said, to) = (machine.to_owned(), machine.to_owned());
     let asked = move |_: &str| {
         carries.map(|()| Asked {

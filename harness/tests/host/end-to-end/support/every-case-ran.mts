@@ -20,7 +20,13 @@
  * the reporter names each in one block, last, with how its first asking
  * failed, and the gate says that block in its own lines and keeps it
  * (scripts/gate-here.sh), so a case that needs asking twice often is
- * counted and mended.
+ * counted and mended. That line keeps 160 characters of the failure,
+ * and vitest prints nothing of a failure a later asking passed: from
+ * 16 to 17 December six gates asked a reload's case twice for a 90 s
+ * wait that ran out, and none kept what the host had written, which
+ * was the only thing that said why. So what each first asking failed
+ * with is said whole too, in a block of its own before that one, which
+ * the gate's run keeps as a file (scripts/hgate-run.sh).
  */
 import { relative } from "node:path";
 import type { Reporter, TestModule } from "vitest/node";
@@ -107,6 +113,54 @@ function firstOf(
 	return ` (first: ${kept})`;
 }
 
+/** What one case asked twice failed with at its first asking, whole. */
+export interface FirstWhole {
+	/** The case, as its line in the block of names opens. */
+	readonly named: string;
+	/** What each error its first asking kept said, whole. */
+	readonly failed: readonly string[];
+}
+
+/**
+ * What each case asked twice failed with first, whole, where vitest
+ * kept any of it, each named by its file (from `root`, when given)
+ * and its name.
+ */
+export function firstWholeIn(modules: readonly Ran[], root = ""): FirstWhole[] {
+	const whole: FirstWhole[] = [];
+	for (const module of modules)
+		for (const test of module.children.allTests()) {
+			if (test.diagnostic()?.flaky !== true) continue;
+			const failed = (test.result().errors ?? [])
+				.map((error) => error.message?.trimEnd() ?? "")
+				.filter((message) => message !== "");
+			if (failed.length === 0) continue;
+			const from = root ? relative(root, module.moduleId) : module.moduleId;
+			whole.push({ named: `${from}: ${test.fullName}`, failed });
+		}
+	return whole;
+}
+
+/**
+ * The block that says what each first asking failed with, `whole`.
+ * Every line under its first is indented, a failure's own blank lines
+ * too, so the block ends at the first line that is not: a room's gate
+ * run cuts it out of the run's log by that (scripts/hgate-run.sh), so
+ * the two change together.
+ */
+export function saidFirstWhole(whole: readonly FirstWhole[]): string {
+	const cases = whole.map(({ named, failed }) =>
+		[
+			`  ${named}:`,
+			...failed
+				.join("\n")
+				.split("\n")
+				.map((line) => `    ${line}`),
+		].join("\n"),
+	);
+	return `pnpm test:host kept what ${whole.length} first asking(s) failed with, whole:\n${cases.join("\n")}`;
+}
+
 /**
  * The block that names the cases asked `twice`. A room's gate finds it
  * in the run's log by its first line, whole (`gate_here_twice`,
@@ -121,8 +175,12 @@ export default class EveryCaseRan implements Reporter {
 	onTestRunEnd(modules: readonly TestModule[]): void {
 		const { refused, elsewhere } = skipsIn(modules, process.cwd());
 		const twice = twiceIn(modules, process.cwd());
-		// What passed, though not plainly: each a block of its own.
+		const whole = firstWholeIn(modules, process.cwd());
+		// What passed, though not plainly: each a block of its own. The
+		// names come after what failed whole, since the gate reads the last
+		// block of names and shows the run's end.
 		const letBy: string[] = [];
+		if (whole.length > 0) letBy.push(saidFirstWhole(whole));
 		if (twice.length > 0) letBy.push(saidTwice(twice));
 		if (elsewhere.length > 0)
 			letBy.push(

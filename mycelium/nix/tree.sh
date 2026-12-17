@@ -49,6 +49,7 @@ for file in "${files[@]}"; do
     tests/library-readers.txt) ;;     # paths, counts and keepers, read by tests/sources/heard.rs
     tests/old-words.txt) ;;           # paths and counts, read by tests/sources/old.rs
     tests/old-words-kept.txt) ;;      # paths and words, read by tests/sources/old.rs
+    tests/quest-said.txt) ;;          # paths and counts, read by tests/sources/quest_said.rs
     src/wire/tests/entries_as.jsonl) ;;   # lines of JSON, read by the cases that take it
     src/hyphae/said.json) ;;              # pairs of words, read by src/hyphae/said.rs and held whole by tests/hyphae_listed.rs
     *)

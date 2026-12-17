@@ -53,7 +53,8 @@
 //!   weighing made again refuses the gate's pass, whatever the list
 //!   says.
 //! - The pass is read at a join in the head's place (`join.rs`) and
-//!   the main that join was made with can't be read from its file.
+//!   that join's file names no main the one weighed holds for this
+//!   head.
 //!   A join that names its main is asked no more than a pass read at
 //!   the head: the weighing that passed answered for every move up
 //!   to the main weighed, and asking from the join's main had one
@@ -88,12 +89,30 @@ pub enum Met {
     Read(String),
     /// Main moved this path, which its list of judges names.
     Judge(String),
-    /// Main's list of judges can't say whether it moved one, and
-    /// whether main moved a path under the harness's folder.
-    Unlisted(Unlisted, bool),
-    /// The pass is read at a join whose main couldn't be read.
+    /// Main's list of judges can't say whether it moved one.
+    Unlisted {
+        /// Why the list can't say.
+        why: Unlisted,
+        /// Whether the weighing made again may ask something of the
+        /// head: main moved a path under the harness's folder, or
+        /// the head's own paths don't stand past the move
+        /// ([`Met::asked`]).
+        asks: bool,
+    },
+    /// The pass is read at a join whose file names no main that can
+    /// be held to: it isn't the file a join lays, it names another
+    /// head, or it names a main the one weighed doesn't hold, as
+    /// where a kept run laid the join again while the ask weighed.
     Joined,
 }
+
+/// How a head met by a list that can't say is sent to look for a
+/// mend of it before it makes one. The command is given a limit:
+/// unasked it names thirty heads, and on a night of more the open
+/// mend is past them, so each head so met would put up its own.
+const LOOK: &str = "Look first for an open head that moves that list and keeps each judge \
+                    (gh pr list --state open --limit 1000 --json number,files names each \
+                    open head's files), and put one up only where there is none";
 
 impl Met {
     /// The word a line of `through.jsonl` keeps for it.
@@ -103,8 +122,12 @@ impl Met {
             Self::Installed(_) => "met-install",
             Self::Read(_) => "met-read",
             Self::Judge(_) => "met-judge",
-            Self::Unlisted(why, _) => why.word(),
-            Self::Joined => "met-join",
+            Self::Unlisted { why, .. } => why.word(),
+            // Until 17 December `met-join` was kept for every pass
+            // read at a join, which stopped such a head at each
+            // move; this is the one cause left of those, under a
+            // word of its own so the two aren't added together.
+            Self::Joined => "met-unjoined",
         }
     }
 
@@ -115,7 +138,21 @@ impl Met {
     /// Past a main that moved the folder that weighing refuses the
     /// pass, and the writer gates again.
     pub fn asks(&self) -> bool {
-        !matches!(self, Self::Unlisted(_, false))
+        !matches!(self, Self::Unlisted { asks: false, .. })
+    }
+
+    /// It, of a head whose own paths don't stand past the move: the
+    /// weighing made again may then ask something of it whatever
+    /// the list says, as where the head took a file main moved into
+    /// the harness's folder and its gate's pass is refused as
+    /// crossed. Until 17 December such a head was told its gate
+    /// asks nothing of it.
+    #[must_use]
+    pub fn asked(self) -> Self {
+        match self {
+            Self::Unlisted { why, .. } => Self::Unlisted { why, asks: true },
+            other => other,
+        }
     }
 
     /// What a head met by a list that can't say is told beside how
@@ -124,12 +161,15 @@ impl Met {
     /// change to the head cures that. The mend is said as what it
     /// must keep, since the line that ends the meeting soonest is
     /// the one that drops a judge, and each head so met reads this,
-    /// so it is sent to look for a mend before it makes one.
+    /// so it is sent to look for a mend before it makes one: for
+    /// one that keeps each judge, with the command that names each
+    /// open head's files, since the host searches no head by a
+    /// path it moves.
     pub fn cure(&self) -> Option<String> {
-        let Self::Unlisted(why, folder) = self else {
+        let Self::Unlisted { why, asks } = self else {
             return None;
         };
-        let opens = if *folder {
+        let opens = if *asks {
             "Each"
         } else {
             "The harness's gate asks nothing of this head: each"
@@ -139,8 +179,7 @@ impl Met {
             "{opens} move of main{reach} meets a harness head until a head that mends \
              that list lands on origin's main: each line of it is to name a file the \
              gate judges by, and a line goes only where the gate judges by its file no \
-             more. Look for an open head that moves that list, and put one up where \
-             there is none"
+             more. {LOOK}"
         ))
     }
 
@@ -161,13 +200,13 @@ impl Met {
                 "main moved {}, which the harness's gate reads from main for every head",
                 plainly(file)
             ),
-            Self::Unlisted(why, _) => why.said(),
+            Self::Unlisted { why, .. } => why.said(),
             Self::Judge(file) => {
                 format!("main moved {}, which its gate judges by", plainly(file))
             }
-            Self::Joined => "the gate's pass is read at a join, and the main that join was \
-                             made with couldn't be read from its file, so what main moved \
-                             since it can't be told"
+            Self::Joined => "the gate's pass is read at a join, and that join's file names \
+                             no main the one weighed holds for this head, so what main \
+                             moved since the join can't be told"
                 .to_owned(),
         }
     }
@@ -235,8 +274,8 @@ pub fn by_main(
     match stacked::moved_a_judge(repo, at, is)? {
         Ok(Some(file)) => return Ok(Some(Met::Judge(file))),
         Err(why) if why.may_hide(moved) => {
-            let folder = super::asked_of(moved).is_some();
-            return Ok(Some(Met::Unlisted(why, folder)));
+            let asks = super::asked_of(moved).is_some();
+            return Ok(Some(Met::Unlisted { why, asks }));
         }
         Ok(None) | Err(_) => {}
     }
@@ -284,6 +323,12 @@ mod tests {
         let head = commit(&repo, "the head");
         git_in(&repo, &["checkout", "-q", "main"]);
         (repo, main, head)
+    }
+
+    /// A list that can't say, `why`, met at a move after which the
+    /// weighing made again `asks` something of the head or doesn't.
+    fn unlisted(why: Unlisted, asks: bool) -> Met {
+        Met::Unlisted { why, asks }
     }
 
     /// What [`by_main`] says of [`gated`]'s head once its main laid
@@ -390,6 +435,7 @@ mod tests {
         let list = "harness/scripts/judged-by-main.txt";
         let (within, astray) = ("harness/gone.txt", "gone.txt");
         let (alike, masked) = ("harnessed/gone.txt", "harness/gone.txt\ngone.txt");
+        let stepped = "harness/../gone.txt";
         let holding = |line: &str| Some(format!("harness/scripts/*.sh\n{line}\n"));
         let stale = |line: &str| Some(Unlisted::Stale(line.to_owned()));
         let (inside, page) = ("harness/c.ts", "page.md");
@@ -406,28 +452,35 @@ mod tests {
             ("met-astray", holding(astray), page, stale(astray)),
             ("met-astray-alike", holding(alike), page, stale(alike)),
             ("met-astray-masked", holding(masked), page, stale(astray)),
+            // Councils 000061, F15, and 000064, F8: a line that opens
+            // on the folder and steps up out of it may name any file.
+            ("met-astray-stepped", holding(stepped), page, stale(stepped)),
             ("met-unkept-page", None, page, None),
             ("met-pathless-page", Some("# none\n".to_owned()), page, None),
             ("met-stale-page", holding(within), page, None),
         ] {
-            let (repo, _, head) = gated(name);
+            let (repo, ..) = gated(name);
             let at = if let Some(text) = text {
                 lay(&repo, list, &text)
             } else {
                 git_in(&repo, &["rm", "-q", list]);
                 commit(&repo, "main keeps no list")
             };
+            // Council 000061, F9: the head is cut where the list
+            // stands as the case lays it, so its pass stands at the
+            // main weighed, and what refuses it at the next is the
+            // weighing's own reading.
+            git_in(&repo, &["checkout", "-q", "-b", "later"]);
+            let head = lay(&repo, "harness/d.ts", "a\n");
+            git_in(&repo, &["checkout", "-q", "main"]);
             let is = lay(&repo, file, "another\n");
             // The page is named ahead of the file main moved, so a
             // move is read whole and not by its first file.
             let moved = ["other.md".to_owned(), file.to_owned()];
             let said = by_main(&repo, &head, (&at, &is), &moved, None);
-            // What the weighing made again refuses a pass by: main's
-            // folder, as it was where the head was weighed and as it
-            // is. A head is told that weighing asks something of it
-            // where the two differ.
-            let folder = |main: &str| super::super::folder_at(&repo, main);
-            let refused = folder(&at) != folder(&is);
+            // A head is told the weighing made again asks something
+            // of it where that weighing refuses its gate's pass.
+            let refused = super::super::uncut(&repo, &head, &is).is_err();
             let _ = fs::remove_dir_all(&repo);
             assert_eq!(
                 refused,
@@ -437,7 +490,7 @@ mod tests {
             );
             assert_eq!(
                 said,
-                Ok(why.map(|why| Met::Unlisted(why, refused))),
+                Ok(why.map(|why| Met::Unlisted { why, asks: refused })),
                 "a harness head stood past a main that moved {file} under a list of \
                  judges that can't say what it moved ({name}), so a count rule main \
                  moved goes by unread, or was met by a move that list could name no \
@@ -455,9 +508,9 @@ mod tests {
             Met::Installed(file()),
             Met::Read(file()),
             Met::Judge(file()),
-            Met::Unlisted(Unlisted::Unkept, true),
-            Met::Unlisted(Unlisted::Pathless, true),
-            Met::Unlisted(Unlisted::Stale(file()), false),
+            unlisted(Unlisted::Unkept, true),
+            unlisted(Unlisted::Pathless, true),
+            unlisted(Unlisted::Stale(file()), false),
             Met::Joined,
         ];
         assert_eq!(
@@ -499,10 +552,10 @@ mod tests {
                         .to_owned()
                 ),
                 (
-                    "met-join",
-                    "the gate's pass is read at a join, and the main that join was made \
-                     with couldn't be read from its file, so what main moved since it \
-                     can't be told"
+                    "met-unjoined",
+                    "the gate's pass is read at a join, and that join's file names no main \
+                     the one weighed holds for this head, so what main moved since the \
+                     join can't be told"
                         .to_owned()
                 ),
             ],
@@ -519,19 +572,23 @@ mod tests {
     // of it.
     #[test]
     fn a_head_met_by_a_list_that_cant_say_is_told_what_ends_it_and_whether_its_gate_asks() {
-        let stale = |line: &str, folder| Met::Unlisted(Unlisted::Stale(line.to_owned()), folder);
+        let stale = |line: &str, asks| unlisted(Unlisted::Stale(line.to_owned()), asks);
         let each = [
             Met::Judge("a/b".to_owned()),
-            Met::Unlisted(Unlisted::Unkept, true),
+            unlisted(Unlisted::Unkept, true),
             stale("harness/a", true),
             stale("a/b", true),
             stale("a/b", false),
-            Met::Joined,
+            // Council 000061, F1: a head whose own paths don't stand.
+            stale("a/b", false).asked(),
+            Met::Joined.asked(),
         ];
         let mend = "until a head that mends that list lands on origin's main: each line of \
                     it is to name a file the gate judges by, and a line goes only where \
-                    the gate judges by its file no more. Look for an open head that moves \
-                    that list, and put one up where there is none";
+                    the gate judges by its file no more. Look first for an open head that \
+                    moves that list and keeps each judge (gh pr list --state open --limit \
+                    1000 --json number,files names each open head's files), and put one up \
+                    only where there is none";
         let under = format!("Each move of main under harness/ meets a harness head {mend}");
         let every = format!("move of main meets a harness head {mend}");
         assert_eq!(
@@ -547,6 +604,7 @@ mod tests {
                         "The harness's gate asks nothing of this head: each {every}"
                     ))
                 ),
+                (true, Some(format!("Each {every}"))),
                 (true, None),
             ],
             "a head met by a list that can't say isn't told what cures it, one met past \

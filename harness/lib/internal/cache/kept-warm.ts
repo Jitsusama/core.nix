@@ -17,7 +17,8 @@
  * each extension as its own module instance, so what one says and
  * another reads is kept in a cell of the session's. A conversation a
  * pi host runs says and reads nothing: its host warms its parked
- * carry on, so ending its process costs its cache nothing.
+ * carry on, so ending its process costs its cache nothing. Nor does
+ * the clock wait where a live neighbour warms the parked (neighbours.ts).
  */
 
 import { hosted, sessionCell } from "../../core/session/index.ts";

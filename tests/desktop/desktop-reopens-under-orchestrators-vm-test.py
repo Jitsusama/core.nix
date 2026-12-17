@@ -918,7 +918,7 @@ def test_new_work_from_a_link_opens_its_session_focused(desktop: Desktop) -> Non
         # The stand-in writes the first words before pi-opened, so they're there by now.
         told = desktop.as_account(f"cat {first} 2>/dev/null; true")
         assert f"sprouted this session from {link}" in told, f"pi wasn't told the link: {told!r}"
-        assert "quest create" in told, f"pi wasn't told to make a quest: {told!r}"
+        assert "hypha germinate" in told, f"pi wasn't told to make a hypha: {told!r}"
         # Its session says its record once it's up, as pi does, and the node, finding its
         # holder by the process, names the holder's id on it, which the shell opens it by.
         machine.wait_until_succeeds(
@@ -1165,7 +1165,7 @@ def test_new_work_in_a_zone_by_its_name_begins_at_its_checkouts_top(desktop: Des
     """
     machine = desktop.machine
     checkout = "/home/jitsusama/src/github.com/harbour/basin"
-    zone = "//system/beacon"
+    zone = "//shoals/beacon"
     row = f"In {zone}"
     opened = "$XDG_RUNTIME_DIR/pi-opened"
     first = "$XDG_RUNTIME_DIR/pi-first-text"

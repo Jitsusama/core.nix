@@ -486,13 +486,36 @@ name.
   marker named for it that names its quest, until a message or a key
   wakes it. On 10 December a guard took 2,511 entries a quest
   had left beside its `tmp/` while its session was parked and no roster
-  held it. A marker holds from the boot it was written in, as the
+  held it. A marker holds from the boot it was made in, as the
   harness reads one, since what would wake its session goes with the
-  machine, and for a week awake from its writing, so a session parked
-  and forgotten still ages out, and a machine asleep through the week
-  wakes with its sessions as parked as it left them; a Mac says of no
-  boot, to the guard as to the harness, so there the week alone ends
-  one. What a marker holds is its quest's scratch, the trees its quest
+  machine. One that names its boot, in `boot`, is this boot's where
+  the name is the kernel's token for this boot, whenever the clock
+  says the boot began; one that names none is this boot's where its file was written
+  since the boot began. The boot's time is the wall clock less the
+  time since boot, so a clock stepped forward by more than a park's
+  age dates the boot after the marker, and a guard that judged every
+  marker by its time then read as nobody's the quest of a session the
+  harness still held parked. While this boot's token can't be read, a
+  marker that names one holds, and is counted among those that told
+  less. One written since this boot that names another boot is let go
+  and counted with them, since the clock went back or the harness
+  reads another token than the guard. Either kind holds for a week
+  awake from its writing, so a session parked and forgotten still ages
+  out, and a machine asleep through the week wakes with its sessions
+  as parked as it left them; a Mac's guard asks for no token and its
+  boot is its clock's zero, so there the week alone ends one. Known
+  and left: the week is counted on the wall clock, so a clock stepped
+  forward by a week less a park's age still ends a park the harness
+  holds. A marker that a fault of the moment keeps from being opened,
+  the guard out of open files say, says nothing of itself: it holds
+  whatever its time, until its week, and is counted with those that
+  told less, as the harness's reading of a marker's boot leaves one
+  untold. It holds the trees cut for its session; its quest is held
+  only where the session's own record reads. Known and left: the same
+  fault at the folder's listing reads no marker at all, so the guard
+  keeps what one that read none kept. What
+  a marker holds
+  is its quest's scratch, the trees its quest
   lists and the trees cut for its session, and it stays held five
   minutes past the first reading that finds the marker gone or its
   week ended, however long after the last that held it, since a survey
@@ -2810,7 +2833,12 @@ name.
   that fails after a pass of any length keeps the fill, as a row
   that never failed does, and steps that fail for two hours drop
   it. Where a beat read between two of a step's failures the row
-  is dated from the later, and what the step set aside with it.
+  is dated from the later, and what the step set aside with it
+  where that beat still said the fill: one it dropped as too old
+  stays dropped. So a disk the beats go on reading through steps
+  that fail says its fill for as long as they do, as it does
+  through a pass, though the fill is as old as the last step to
+  read.
   A step sets them aside as of the
   measure that read the room it holds, so a pass on another disk,
   which keeps the next step hours away, leaves the beats that
@@ -2906,9 +2934,27 @@ name.
   plainly, with no answer after. Either is said of the first
   folder the step looks up and of the first disk it measures,
   and once more of each as it comes to the silent disk: its
-  measure, and the first folder the step looks up at or under
-  that disk's path, which is as likely on it and so the one the
-  step is held at. After either, none beside it is named of
+  measure, and the first folder the step looks up that it
+  last found on that disk, the one the step is held at. The
+  step notes at each watch which watched disk each folder lay
+  on, and a pass's probe which one the guard's state does, so
+  a folder is on the silent disk by where it was found and not
+  by its path: by the two paths, every folder was said on a
+  silent disk mounted at the root, and none that a link led
+  onto one was. Each watch notes its folders anew, so one it
+  found gone, or on another disk, is said on its old disk no
+  longer, and a probe that finds the state on a disk watched
+  nowhere notes it on none. A measure behind the heartbeat's
+  write into a state so found is said of the disk the state
+  lies on, and a folder looked up behind it as on the same
+  disk. What was found on no disk is said as beside the
+  silent disk, which holds whichever disk it lies on: every
+  folder at a guard's first watch, the state until a pass
+  first rests after the guard starts, the state on a Mac,
+  where no probe is made, and any path another program hands
+  the guard, which is noted nowhere so the notes stay as few
+  as the config's folders. After either, none beside it is
+  named of
   that kind: four lines at the most of each kind of asking
   behind one measure of the heartbeat's, and no plain line once
   any was a warning, since said of each thing asked a disk slow at
@@ -2937,12 +2983,21 @@ name.
   keepers are told, so its wait for a status the step is
   writing reads as no write, and it is said back from its
   write as it is let go, not answered: a keeper says its own
-  failure. The step is looked for once, as the keepers
+  failure. Its keepers done, the thread says so before it
+  waits for the status to be let go in, and is out on no
+  write from then: the step holds the status through its own
+  write of it and may take it again first, and found the
+  thread listed still, it warned of a write that had
+  returned. Its measure of a disk says itself answered the
+  same way, before the thread waits for the status to take
+  the answer in: found out until then, a disk that had
+  answered was warned of as silent and left unmeasured by a
+  pacer's beat. The step is looked for once, as the keepers
   begin: one that goes out as they keep finds them writing
   still. What a pass at rest syncs there, and the opening of
   that probe, is the step's own asking, held as out as its
-  measures are, and said as under the silent disk where the
-  state lies under its path: the heartbeat's thread names a
+  measures are, and said as on the silent disk where a probe
+  found the state there: the heartbeat's thread names a
   state that takes no write at its second beat, and keeps
   nothing meanwhile, so on a disk whose syncs take seconds a
   pass at rest leaves most of that thread's beats keeping
@@ -2955,7 +3010,14 @@ name.
   any, and each look is held as out as a measure is, said as a
   lookup of the folder: one that won't be looked up holds the
   step there, the status goes unstamped, and the folder is
-  named. Held as out by nothing, the disk above such a folder
+  named. One that was said out and then finds no folder
+  where the last watch found one is warned of as a folder no
+  longer, and not said to have answered: where no other
+  folder of the guard's lies on its disk, that disk is watched
+  no longer from that step, and with no failure of it open it
+  goes with no line of its own. A folder the last watch found
+  none at didn't go, and its look answers as any does. Held as
+  out by nothing, the disk above such a folder
   answered the heartbeat's thread, and the status was stamped
   all the while. Each asking is out by itself, so the
   heartbeat's beats that find the step out, the step's thread
@@ -3148,7 +3210,20 @@ name.
   open, and unmeasured still only
   where its last measure failed, a step's or a beat's, whichever
   came last: a beat's read is known by the row the beats keep,
-  where none failed since the last write. A pass is
+  where none failed since the last write. That row is the word of
+  a place, as the beats' record of what they missed is, so a
+  read either says is heeded only while the disk still answers
+  there: a disk that failed and was unmounted goes as unmeasured
+  still, whatever a beat read of the folder left behind. The
+  place is asked as the disk goes, through the one door and only
+  where a failure is open, and one that won't answer isn't known
+  to hold the disk. Known and left: a disk the beats truly read
+  after its step failed, unmounted before the watch that finds
+  it gone, goes as unmeasured still too, since the row can't
+  tell a read of the disk from one of the folder left. After a
+  step's own failure only a read that row says is newer, since a
+  step that fails short of its write leaves the beats' record
+  holding a read from before it. A pass is
   `passing` from its start, the survey before it included, with its
   disk, band and why, since one reaching for room runs up to two hours,
   and on a fuller disk to its last offer; it's cleared in what the beats

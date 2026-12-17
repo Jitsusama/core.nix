@@ -39,13 +39,16 @@
 //!
 //! Usage: `to-do WAITING VERDICTS SIGNINS CORE [--own OWN] [--root DIR]
 //! [--follower UNIT] [--git GIT] [--journalctl JOURNALCTL] [--systemctl
-//! SYSTEMCTL] [--node NODE] [--socket SOCKET [--looks LOOKS] [--settled SETTLED]
+//! SYSTEMCTL] [--node NODE [--far FAR]] [--socket SOCKET [--looks LOOKS] [--settled SETTLED]
 //! [--words WORDS] [--caught CAUGHT [--reviews-at PLACE]]]`. CAUGHT is
 //! the folder the mycelium's receptors keep their items in, read and
 //! never written; PLACE is where a change of the reviews receptor's
 //! opens, `https://` and a host's name, none told as opening without it.
 //! OWN is a folder it alone writes, its verdicts kept
 //! there as `verdicts.json` beside VERDICTS, none kept without it.
+//! FAR is the file it keeps each to-do a session on another machine
+//! said in, so one stays listed while its session isn't heard; without
+//! it they are held in memory alone (far/kept.rs).
 //! SOCKET is where it answers, none served without it; LOOKS
 //! the harness's folder of looks, each of which it writes as Joel opens
 //! or clears it; SETTLED the file of Joel's word, which it writes as he
@@ -131,6 +134,10 @@ use verdicts::{For, State, Verdict};
 /// How often the devices are read while a to-do waits on one, in seconds.
 const DEVICES_EVERY: i64 = 10;
 
+/// How often, in seconds, the journal is told how many of his dones on
+/// far to-dos rest (acts/passed.rs).
+const COUNT_EVERY: i64 = 60 * 60;
+
 /// What wakes the daemon: a change to judge again, which runs only a new
 /// to-do's check, as a to-do file or a file waited on does; a signal, a
 /// sign-in or a switch, which may change what every check finds, so each
@@ -185,6 +192,8 @@ struct Paths {
     caught: Option<PathBuf>,
     /// Where a change of the reviews receptor's opens, for the shell.
     reviews_at: Option<String>,
+    /// The file the to-dos said on other machines are kept in.
+    far: Option<PathBuf>,
 }
 
 struct Daemon {
@@ -262,6 +271,9 @@ struct Daemon {
     shared: Option<(Arc<Shared>, Arc<Acts>)>,
     /// The words each to-do is said in for For You, where it's given them.
     words: Option<words::Words>,
+    /// When the journal was last told how many of his dones rest
+    /// (acts/passed.rs), in seconds of the epoch.
+    counted: Option<i64>,
 }
 
 fn now() -> i64 {
@@ -687,6 +699,11 @@ impl Daemon {
         let mut todos: Vec<ToDo> = here
             .map(|todo| todo.judged_at(|named| self.far.judges(named)))
             .collect();
+        // A key the folder says is the folder's: one kept of a session
+        // that says it no longer is let go, never to come back as the
+        // folder's settles.
+        self.far.ceded(&todos);
+        self.tell_afar();
         let far = far::beside(self.far.todos(), &todos);
         let afar: BTreeSet<String> = far.iter().map(|todo| todo.key.clone()).collect();
         todos.extend(far);
@@ -773,6 +790,7 @@ impl Daemon {
             .chain(devices)
             .chain(self.fetch_again)
             .chain(self.history.due())
+            .chain(self.counted.map(|counted| counted + COUNT_EVERY))
             .min()
     }
 
@@ -795,9 +813,7 @@ impl Daemon {
     /// read otherwise by it.
     fn heard_afar(&mut self, heard: &far::Heard) -> bool {
         let moved = self.far.took(heard);
-        for line in self.far.told() {
-            eprintln!("<4>{line}");
-        }
+        self.tell_afar();
         // A session elsewhere said again is reached: a done owed it is
         // sent sooner.
         if let Some((_, acts)) = &self.shared {
@@ -806,6 +822,18 @@ impl Daemon {
             }
         }
         moved
+    }
+
+    /// Tells the journal what there is to tell of the to-dos said on
+    /// other machines: what went wrong at warning, and each that came,
+    /// is kept or went as news.
+    fn tell_afar(&mut self) {
+        for line in self.far.told() {
+            eprintln!("<4>{line}");
+        }
+        for line in self.far.news() {
+            eprintln!("<6>{line}");
+        }
     }
 
     /// Tells the shell every record as it stands, where a socket is
@@ -831,6 +859,14 @@ impl Daemon {
             .filter(|todo| self.afar.contains(&todo.key));
         let afar = afar.map(|todo| (todo.key.clone(), acts::sayer(&todo.item)));
         let afar: acts::Afar = afar.collect();
+        // A done resting for a session that has ended goes to the one
+        // that says that saying as its own, before his word is read;
+        // and each done that stands is kept beside its to-do.
+        // One that still rests is owed the session that has its
+        // to-do's hypha loaded and says no such to-do (acts/passed.rs).
+        acts.inherit(&afar);
+        acts.pass_on(&afar, self.far.holds());
+        self.far.answered(&acts.answered());
         let settled = acts.word(&self.beside.settled, &afar);
         let mut records = stream::records(
             &self.todos,
@@ -847,6 +883,19 @@ impl Daemon {
         records.extend(self.caught.records(jiff::Timestamp::now()));
         acts.tell(&mut records, &afar);
         shared.change(records, sources);
+        // Once the to-dos are told, so what rests is as that telling
+        // left it.
+        let at = now();
+        if self
+            .counted
+            .is_none_or(|counted| at >= counted + COUNT_EVERY)
+        {
+            self.counted = Some(at);
+            let now = u64::try_from(now_ms()).unwrap_or_default();
+            for line in acts.resting(&afar, now) {
+                eprintln!("{line}");
+            }
+        }
     }
 
     /// A signal may change what a check finds, so each runs again.
@@ -1146,6 +1195,14 @@ fn run(
             found.remove(&todo.key);
         }
     }
+    // Those kept of sessions on other machines stand from the start,
+    // before the node is heard (far/kept.rs).
+    let far = (paths.far.clone()).map_or_else(far::Said::default, far::Said::keeping);
+    // His done on one of them is his word again before the first is
+    // told, so a row he answered never comes back with a start.
+    if let Some((_, acts)) = &shared {
+        acts.restore(&far.dones());
+    }
     let mut daemon = Daemon {
         paths,
         core: sources::Core {
@@ -1173,7 +1230,7 @@ fn run(
         kept: None,
         systemctl: tools.systemctl,
         tell,
-        far: far::Said::default(),
+        far,
         afar: BTreeSet::new(),
         todos: Vec::new(),
         beside: stream::Beside::default(),
@@ -1181,6 +1238,7 @@ fn run(
         caught: heard,
         shared,
         words: vocabulary,
+        counted: None,
     };
     daemon.read_beside();
     daemon.read_caught();
@@ -1333,6 +1391,10 @@ fn help() -> Help {
             "--node NODE",
             "the mycelium node's socket, for to-dos said on other machines",
         )
+        .option(
+            "--far FAR",
+            "the file it keeps those to-dos in, with --node",
+        )
         .option("--socket SOCKET", "where it answers the shell")
         .option("--looks LOOKS", "the harness's looks, with --socket")
         .option(
@@ -1370,6 +1432,7 @@ fn serve(args: &[String]) -> Result<(), Failure> {
     let mut socket = None;
     let mut node = None;
     let mut own = None;
+    let mut far = None;
     let mut looks = None;
     let mut settled = None;
     let mut words = None;
@@ -1398,6 +1461,7 @@ fn serve(args: &[String]) -> Result<(), Failure> {
             "--socket" => socket = rest.next().map(PathBuf::from),
             "--node" => node = rest.next().map(PathBuf::from),
             "--own" => own = rest.next().map(PathBuf::from),
+            "--far" => far = rest.next().map(PathBuf::from),
             "--looks" => looks = rest.next().map(PathBuf::from),
             "--settled" => settled = rest.next().map(PathBuf::from),
             "--words" => words = rest.next().map(PathBuf::from),
@@ -1438,6 +1502,8 @@ fn serve(args: &[String]) -> Result<(), Failure> {
         words: words.filter(|_| socket.is_some()),
         caught: caught.filter(|_| socket.is_some()),
         reviews_at: reviews_at.filter(|_| socket.is_some()),
+        // What a session elsewhere said is heard only through a node.
+        far: far.filter(|_| node.is_some()),
     };
     run(
         paths,

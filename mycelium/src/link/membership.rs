@@ -102,13 +102,6 @@ pub struct Hello {
     /// than this can't read who asks, and would end a link that asked.
     #[serde(default)]
     pub ends_starts: bool,
-    /// Whether it carries the end a starting cell's orchestrator asks of
-    /// that cell's start once the cell has ended, asking its node, which
-    /// ends it as a starter's end, but not while the session it holds is
-    /// at work or has steers unread; an end older than this can't read
-    /// who asks, and would end a link that asked.
-    #[serde(default)]
-    pub ends_orphans: bool,
     /// Whether its node judges a reopening relayed to it, taking pi's
     /// bare resume of a session only where that session ended there; an
     /// end older than this takes one as any start, so none is asked of it.
@@ -208,6 +201,12 @@ pub struct Hello {
     /// answer that never comes, and none is asked of it.
     #[serde(default)]
     pub stands: bool,
+    /// Whether it hands its node the other end's ask what sessions
+    /// use here ([`Frame::Uses`](super::Frame::Uses)), or refuses
+    /// it saying why; an end older than this skips the frame, as
+    /// one it can't read, so none is asked of it.
+    #[serde(default)]
+    pub uses: bool,
     /// Whether it hands its node a secret's value the other end's
     /// machine sends it ([`Frame::Secret`](super::Frame::Secret)),
     /// or refuses it saying why; an end older than this skips the
@@ -320,6 +319,11 @@ pub struct Hello {
     /// skips the frame, as one it can't read, so none is sent it.
     #[serde(default)]
     pub watched: bool,
+    /// How many names of a [`Frame::Watched`](super::Frame::Watched)
+    /// this end takes. An end that says none takes eight and is never
+    /// said a view.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub watched_most: Option<usize>,
     /// Whether it reads which session asks a session's entries (the
     /// key `asker` of [`Frame::Entries`](super::Frame::Entries)) and
     /// hands such an ask to its node as that session's
@@ -562,7 +566,6 @@ impl Membership for Realm {
             shows: true,
             ends: true,
             ends_starts: true,
-            ends_orphans: true,
             reopens: true,
             lends: true,
             parks: true,
@@ -578,6 +581,7 @@ impl Membership for Realm {
             regrows: true,
             weighs: true,
             stands: true,
+            uses: true,
             secrets: true,
             stops: true,
             starts_of: true,
@@ -593,6 +597,7 @@ impl Membership for Realm {
             lists: true,
             unattended: true,
             watched: true,
+            watched_most: Some(super::presence::told::watched::WATCHED_MOST),
             entries_as: true,
             away: true,
             biddings: true,

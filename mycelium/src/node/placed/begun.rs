@@ -474,6 +474,10 @@ impl<S: Store> Shared<S> {
         }
         let attach = start::attach_here(&self.realm, &held);
         Ok(Response::Started(Box::new(Started {
+            // As it stands beside the hold, so the answer says the
+            // fence this node judges the hold by, and none where it
+            // couldn't be said there.
+            fence: hold::fenced_in(&self.held, &held),
             folder: own.map_or(folder, |own| home.join(own)),
             // Said only of a launcher that runs it as another account,
             // under whose home its folder was found: where it then

@@ -98,7 +98,7 @@ the files of a planted tree that are too long, grown or no longer waiting.
 Every rule but `every-ruff-exception-hides-a-finding`,
 `every-rules-file-can-be-said-whole` and `every-timed-step-allows-for-load`,
 which are core's alone, is also given to other
-repositories built on core, through `core.lib` in `flake.nix`, each but
+repositories built on core, through `core.lib` in `lib-outputs.nix`, each but
 `every-script-finds-what-it-imports` and `no-change-raises-a-held-count`
 with a waiting list of their own. The first judges only what their treefmt
 hands mypy, so it phases in by their excludes, and nothing fails an exclude

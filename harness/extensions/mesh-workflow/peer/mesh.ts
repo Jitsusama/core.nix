@@ -14,6 +14,7 @@ import {
 import type { SaidCode } from "../../../lib/internal/session/code.ts";
 import type { SessionEvent } from "../../../lib/internal/session/events.ts";
 import type { SaidFooter } from "../../../lib/internal/session/footer.ts";
+import type { HeldAsk } from "../../../lib/internal/session/held-asks.ts";
 import type { Landing } from "../../../lib/internal/session/landings.ts";
 import type { NoModelEvent } from "../../../lib/internal/session/no-model.ts";
 import type { RestartAsk } from "../../../lib/internal/session/park.ts";
@@ -52,12 +53,12 @@ import type { createGlances } from "../glances.ts";
 import type { handOverOf } from "../in-place.ts";
 import type { createLeasing, HoldEnd, TakenCall } from "../leases.ts";
 import type { createMoving } from "../moving.ts";
-import type { createOrderedCarrying } from "../ordered-carry.ts";
 import type { createPausing } from "../pausing.ts";
 import type { ScreenSaying } from "../screen.ts";
 import type { Steering } from "../steer.ts";
 import type { createTalks } from "../talks.ts";
 import type { Waiting, watchSettling } from "../wait.ts";
+import type { OrderStanding } from "./order-stands.ts";
 import type { createStuckSaying } from "./stuck.ts";
 
 /**
@@ -318,6 +319,8 @@ export interface MeshState {
 	prompts: number;
 	// What waits for this run's end, heard with the rest of it (runs.ts).
 	readonly atRunEnd: (() => void)[];
+	// What waits for this load's end, heard as the session shuts down.
+	readonly atLoadEnd: (() => void)[];
 	// When a key was last pressed in this window, which a move in place
 	// waits to go quiet.
 	keyedAt: number;
@@ -396,6 +399,13 @@ export interface MeshState {
 	 * few sessions, one more at each rollover, so none is dropped.
 	 */
 	codes?: Map<string, SaidCode>;
+	/**
+	 * The asks each session holds for its person's word and says no
+	 * more, as last said on the bus, by session: held until the peer is
+	 * made, which takes its own in place of what its last presence
+	 * named.
+	 */
+	heldAsks?: Map<string, readonly HeldAsk[]>;
 	readonly unlanded: Landing[];
 	readonly undone: SessionEvent[];
 	/** What this session proposed before its peer was made, kept once it is. */
@@ -404,7 +414,7 @@ export interface MeshState {
 	readonly talks: ReturnType<typeof createTalks>;
 	readonly pausing: ReturnType<typeof createPausing>;
 	readonly handOver: () => ReturnType<typeof handOverOf> | undefined;
-	readonly ordering: ReturnType<typeof createOrderedCarrying>;
+	readonly ordering: OrderStanding;
 	readonly moving: ReturnType<typeof createMoving>;
 	/** What says the session's own stuck word in its presence (stuck.ts). */
 	readonly stuck: ReturnType<typeof createStuckSaying>;

@@ -97,11 +97,9 @@ pub use stands::{Stands, StandsOn};
 mod start;
 pub use start::{Start, TITLE_LONGEST, title_refused};
 mod started;
-pub use started::{CutTree, NOTHING_STARTED, Started, nothing_started};
+pub use started::{CutTree, NOTHING_STARTED, Started, StartsAct, nothing_started};
 mod stay;
 pub use stay::Stay;
-mod starts_act;
-pub use starts_act::StartsAct;
 mod taking;
 pub use taking::Taking;
 mod tell;
@@ -114,6 +112,8 @@ mod unattended;
 pub use unattended::Unattended;
 mod unbegun;
 pub use unbegun::Unbegun;
+pub mod uses;
+pub use uses::UsesOn;
 mod watch;
 pub use watch::Watch;
 mod words;
@@ -177,6 +177,9 @@ pub enum Request {
     /// it by this node over the link that reaches it now, once
     /// ([`StandsOn`]). A node takes it at its own socket alone.
     StandsOn(StandsOn),
+    /// What each session named uses on the machine named, asked of
+    /// it as [`Request::StandsOn`] is, at a node's own socket alone.
+    UsesOn(UsesOn),
     /// How each line the end of a link judged fared there, said by an
     /// end that runs apart from this node, as one another machine
     /// dialled does, whose notes of its far end the node can't read.
@@ -284,8 +287,7 @@ pub enum Request {
     /// [`Response::Guarded`].
     Guarded {},
     /// The hyphae this node took up from the workers that began
-    /// them, for a reader that tells one left behind on a worker
-    /// from live work: answered with [`Response::TakenUp`].
+    /// them: answered with [`Response::TakenUp`].
     TakenUp {},
     /// Whether a session in a hold on another machine reads a quest
     /// here as it would here, as an end of a link asks before it
@@ -710,16 +712,15 @@ pub enum Request {
     /// from the hold it runs in, kept while the connection stays open
     /// ([`Tends`]); see PROTOCOL.md's A Session's Tender.
     Tends(Tends),
-    /// A pi's word that the person typed a line at its own terminal
-    /// ([`marked::TypedLine`]); see the protocol's The Person's Marks.
+    /// A pi's word that the person typed a line at its own terminal; see The Person's Marks.
     Typed(marked::Said<marked::TypedLine>),
     /// Whether a line of a sum was said typed ([`marked::WasTyped`]).
     WasTyped(marked::Said<marked::WasTyped>),
-    /// Whether this node saw the person ask a steer a session took
-    /// from its inbox ([`marked::WasSteered`]), answered once.
+    /// Whether this node saw the person ask a steer a session took, answered once.
     WasSteered(marked::Said<marked::WasSteered>),
-    /// A link's end having its node mark a steer that crossed its
-    /// link, before it names the file in ([`marked::SteerCrossed`]).
+    /// Whether it began a session's start for the person, answered once.
+    WasStarted(marked::Said<marked::WasStarted>),
+    /// A link's end having its node mark a steer it carried ([`marked::SteerCrossed`]).
     SteerCrossed(marked::Said<marked::SteerCrossed>),
     /// What this node asks of `machine`, handed to the connection one ask
     /// a line for as long as it stays, each answered on a line of its own:
@@ -803,6 +804,10 @@ pub enum Request {
         /// is handed none.
         #[serde(default)]
         stands: bool,
+        /// Whether the link carries a node's ask what sessions use on
+        /// the machine it reaches; a link that doesn't say is handed none.
+        #[serde(default)]
+        uses: bool,
         /// Whether the link carries a node's ask that a stop's record
         /// be kept or dropped ([`Request::Stops`]), which one older
         /// than that can't read; a link that doesn't say is handed
@@ -1135,23 +1140,23 @@ pub struct ByAProgram {
     pub unit: String,
     /// Why it asks, in its own words.
     pub why: String,
+    /// How long its order stands, or that it takes one back.
+    #[serde(flatten)]
+    pub standing: crate::carry::Standing,
 }
 
-/// A carry of a room's one seat that a program on the machine that
-/// made the room asks ([`Request::CarryAsked`]).
+/// A carry a program on this machine's maker asks ([`Request::CarryAsked`]).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct CarryAsked {
     /// The quest whose seat is carried.
     pub quest: String,
     /// The room beside this one it goes to.
     pub to: String,
-    /// The machine whose program asks, as the end of its link with
-    /// this one says.
+    /// The machine whose program asks, as its link's end here says.
     pub from: String,
-    /// The unit that program runs in.
-    pub unit: String,
-    /// Why it asks.
-    pub why: String,
+    /// The unit that program runs in, why it asks and for how long.
+    #[serde(flatten)]
+    pub asked: ByAProgram,
 }
 
 /// A secret's value on its way to the one command the person
@@ -1393,6 +1398,9 @@ pub enum Response {
     /// How each session asked of stands here, by its id
     /// ([`Request::Stands`]).
     Stands(BTreeMap<String, Stands>),
+    /// What each session asked of uses, by its id; one its machine
+    /// says none of is left out ([`Request::UsesOn`]).
+    Uses(BTreeMap<String, crate::hold::uses::Uses>),
     /// What the node's providers offer.
     Offers(Offers),
     /// The places work can begin in ([`crate::places::on`]).
@@ -1582,9 +1590,10 @@ pub enum Response {
     Typed,
     /// The mark of the line asked of, or none where none is held.
     WasTyped(Option<marked::TypedMark>),
-    /// The mark of the steer asked of, dropped as it is answered, or
-    /// none where none is held.
+    /// The mark of the steer asked of, dropped as answered; none where none is held.
     WasSteered(Option<marked::SteerMark>),
+    /// The mark of the start asked of, as a steer's is answered.
+    WasStarted(Option<marked::SteerMark>),
     /// The steer that crossed is marked.
     SteerCrossed,
     /// Asks follow, one per line, each to be answered on a line back.
@@ -1661,33 +1670,4 @@ pub enum Response {
 }
 
 #[cfg(test)]
-mod tests {
-    mod arrange;
-    mod as_said;
-    mod asker;
-    mod behind;
-    mod bid;
-    mod bulk;
-    mod chemosense;
-    mod document;
-    mod entries_as;
-    mod event;
-    mod folders;
-    mod made_said;
-    mod marked;
-    mod offers;
-    mod proved;
-    mod recall;
-    mod regrow;
-    mod relayed_ended;
-    mod returns;
-    mod runs;
-    mod secret;
-    mod senses;
-    mod spawned;
-    mod sprouts;
-    mod starts;
-    mod steer;
-    mod takes;
-    mod watch;
-}
+mod tests;

@@ -10,7 +10,7 @@ no framework, and nothing found by scanning the file tree.
 | Path                | Holds                                                     |
 | ------------------- | --------------------------------------------------------- |
 | `flake.nix`         | the index: every module, role and input, by module system |
-| `home-modules.nix`, `darwin-modules.nix`, `nixos-modules.nix` | the lists `flake.nix` reads: a module system's modules, roles and hardware |
+| `home-modules.nix`, `darwin-modules.nix`, `nixos-modules.nix`, `lib-outputs.nix` | what `flake.nix` reads: a module system's modules, roles and hardware, and `lib` |
 | `modules/<tool>/`   | one tool: a module per system, its config files, checks   |
 | `roles/<role>/`     | what a machine is for: imports only, one file per system  |
 | `hardware/<model>/` | one machine model's needs, and the kernel it runs         |
@@ -150,7 +150,9 @@ it the ask
 (`tools/merge-net/src/ready/handed.rs`): one crate, in seconds where the store
 holds it and minutes where it doesn't, stopped at fifteen, again where main moves
 merge-net under the ask, four times at the most, and only in a checkout
-whose origin is the repository merge-net watches. Where no `needs` line kept names what
+whose origin is the repository merge-net watches. One built before 7 December 2026 can't
+hand over: it refuses with the `nix build` to run (`docs/net.md`). Where no `needs` line
+kept names what
 a head runs, it asks `merge-net needs` of the head itself, stopped at a minute
 (`tools/merge-net/src/ready/own/asks.rs`). Asked of a head whose run of changed-checks
 it started itself, from the tree that run goes in, it builds nothing and waits for the

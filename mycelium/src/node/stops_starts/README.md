@@ -15,10 +15,12 @@ What `../stops_starts.rs` keeps in files of their own:
   say nothing is there.
 - `cordons.rs`: how an armed node cordons a machine its watch
   would empty before it empties it: which look cordons one and
-  that it moves nothing then, that one machine is cordoned at a
-  time, which later look begins the emptying, once the machine
-  says no heavy run in hand, what the node's record says of it,
-  and when the cordon comes off.
+  that it moves nothing then, that one machine is cordoned to be
+  emptied at a time, which later look begins the emptying, once
+  the machine says no heavy run in hand, what the node's record
+  says of it, and when the cordon comes off; and that a machine
+  its watch would stop where it stands is cordoned three minutes
+  before its stop is asked.
 - `empties.rs`: how an armed node empties a machine it cordons:
   the second file of root's that says which program moves a
   machine's sessions, where they land, and how a machine emptied
@@ -56,12 +58,16 @@ What `../stops_starts.rs` keeps in files of their own:
   need, its file of the machines it stopped and the records it
   keeps of the others, and said in the look's line beside why
   the machine isn't stopped.
+- `passes.rs`: which machines an armed node's look reads the
+  balance past, so that one it may never stop holds back no
+  stop of another: its own and each root's file doesn't name;
+  and what its kept line says of those its reading passed.
 - `stops_itself.rs`: how a node asks for its own machine to be
   stopped: the file of root's that arms it by naming its machine,
   which look has it judge, what keeps the machine up, that one
   machine goes at a time, and the asking itself, a line of the
   day's file and then one request for root to read.
-- `tests/`: the cases of those eleven.
+- `tests/`: the cases of those twelve.
 - `tests.rs`: the cases of a node's dry look at the machines that
   cost money: when it is the one to act and how long it listens
   first, what its line says, how its log is told that it stood back

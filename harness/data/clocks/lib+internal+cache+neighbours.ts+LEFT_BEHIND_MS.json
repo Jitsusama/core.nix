@@ -1,0 +1,7 @@
+{
+	"name": "LEFT_BEHIND_MS",
+	"where": "lib/internal/cache/neighbours.ts",
+	"number": 1,
+	"unit": "h",
+	"why": "How long the file of a session that went without taking it away lies before it is swept. It stopped counting after two minutes, so the hour only bounds how many dead names a folder listing reads."
+}

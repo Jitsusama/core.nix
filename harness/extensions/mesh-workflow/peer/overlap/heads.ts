@@ -1,0 +1,280 @@
+/**
+ * A session told where its unmerged head clashes with other cells', by
+ * its own harness, as a standing note (lib/mesh/heads.ts).
+ *
+ * The asking runs beside the session, never in its way: it is begun
+ * before a run and as one ends, off the prompt's path, and what it
+ * found is said at the next prompt. It is begun again only once the
+ * session's head has moved or a quarter of an hour has passed, since
+ * each asking of a branch with unmerged commits is a call to the
+ * remote, and a fleet's worth of sessions share one.
+ *
+ * The first time a session is told of a cell, that is a line of its
+ * quest's record, as for a shared quest (overlaps.ts), so a measure
+ * reads that the harness found the clash before a merge did.
+ *
+ * Other cells' branches are read two ways and joined: from the trees
+ * each presence names, and from the open changes each hypha's record
+ * holds (lib/mesh/heads-recorded.ts), which reaches a cell on another
+ * machine. The session's own trees are those it asked for and those
+ * its hypha's record names on this machine.
+ *
+ * A fenced session writes its tree's git settings and the record that
+ * names the tree, and git runs what those settings name. So where the
+ * session has a fence, the git of its trees runs inside it, as an
+ * arrival's does (lib/internal/carry/fenced-git.ts): it reaches what
+ * the session's own commands reach and no more. Where the fence can't
+ * be laid nothing is asked out here, and the note says nothing.
+ */
+
+import { join } from "node:path";
+import { type Exec, spawnExec } from "../../../../lib/core/exec/index.ts";
+import { arrivalFence } from "../../../../lib/internal/carry/arrival-fence.ts";
+import {
+	type FenceAt,
+	fencedExec,
+} from "../../../../lib/internal/carry/fenced-git.ts";
+import { keptTreesHeldBy } from "../../../../lib/internal/work-records.ts";
+import {
+	ABOUT_HEADS,
+	clashingCells,
+	type HeadsFound,
+	headsFound,
+	headsSaid,
+	joinedHeads,
+	type KeptClashes,
+	otherHeads,
+} from "../../../../lib/mesh/heads.ts";
+import {
+	recordedBranches,
+	recordedHeads,
+	recordedTrees,
+} from "../../../../lib/mesh/heads-recorded.ts";
+import {
+	keepOverlap,
+	MOST_WITH,
+	overlapsOf,
+} from "../../../../lib/mesh/overlap.ts";
+import type { Presence } from "../../../../lib/mesh/presence.ts";
+import { heldTreeAt } from "../../../../lib/mesh/scope.ts";
+import type { StandingContextWording } from "../../../../lib/prompt/standing.ts";
+
+/** How the note reads in the prompt and as a change. */
+export const HEADS_STAND: StandingContextWording = {
+	customType: "mesh-heads",
+	inPrompt: (text) => `\n\n[Heads] ${text}`,
+	changed: (text) =>
+		`[Heads] Now: ${text ?? "git joins this session's unmerged work with main and with every other cell's head it could read."} This supersedes what was said of heads earlier.`,
+};
+
+/** How long an asking stands while the session's heads haven't moved. */
+export const HEADS_ASKED_EVERY_MS = 15 * 60 * 1000;
+
+/** How long one git command of an asking may take. */
+const GIT_WITHIN_MS = 60 * 1000;
+
+/** The most trees of one session an asking weighs. */
+const MOST_TREES = 4;
+
+/** What a session's reading of its heads gives the wiring. */
+export interface Heads {
+	/** Begin an asking where one is due; never waits on it. */
+	look(): void;
+	/** The asking under way, if any, for a test to wait on. */
+	looking(): Promise<void> | undefined;
+	/** What the session is told now, or nothing. */
+	said(): string | null;
+}
+
+/** What of a peer's state an asking reads. */
+export interface HeadsOf {
+	readonly peer:
+		| {
+				readonly session: string;
+				readonly quest?: string;
+				readonly signature: string;
+		  }
+		| undefined;
+	readonly paths: { readonly quests?: string; readonly trees?: string };
+	readonly presences: { listed(): Promise<Presence[]> };
+}
+
+/** What an asking is made with, which a test stands in for. */
+export interface HeadsAsked {
+	/** The git of a session with no fence; a test's own, which asks for no fence either. */
+	readonly exec?: Exec;
+	/** The runs inside a session's fence, or nothing where it has none. */
+	readonly fenceOf?: (session: string) => FenceAt | undefined;
+	/** The checkouts a session holds, or nothing while they aren't read yet. */
+	readonly trees?: (session: string) => readonly string[] | undefined;
+	readonly now?: () => number;
+}
+
+/** This session's reading of where its heads stand. */
+export function createHeads(m: HeadsOf, asked: HeadsAsked = {}): Heads {
+	const plain = asked.exec ?? spawnExec({ timeoutMs: GIT_WITHIN_MS });
+	const fenceOf =
+		asked.fenceOf ??
+		(asked.exec === undefined
+			? (session: string) => arrivalFence(session, undefined)?.at
+			: () => undefined);
+	// One git a folder, kept: a fence is laid at its first command.
+	const gits = new Map<string, Exec>();
+	const gitAt = (session: string, folder: string): Exec => {
+		const known = gits.get(folder);
+		if (known !== undefined) return known;
+		const fence = fenceOf(session);
+		const git =
+			fence === undefined
+				? plain
+				: fencedExec(fence, folder, GIT_WITHIN_MS / 1000);
+		gits.set(folder, git);
+		return git;
+	};
+	const trees =
+		asked.trees ??
+		// No folder of records named, as in a test's machine: no trees,
+		// never the machine's own records.
+		((session: string) =>
+			m.paths.trees === undefined
+				? undefined
+				: keptTreesHeldBy(session, m.paths.trees));
+	const now = asked.now ?? Date.now;
+	const kept: KeptClashes = new Map();
+	let said: string | null = null;
+	let under: Promise<void> | undefined;
+	let last: { readonly at: number; readonly heads: string } | undefined;
+
+	/** Keep, once a cell, that this session was told of it. */
+	const record = (found: readonly HeadsFound[]) => {
+		const peer = m.peer;
+		const quest = peer?.quest;
+		if (peer === undefined || quest === undefined || !m.paths.quests) return;
+		const questDir = join(m.paths.quests, quest);
+		const told = new Set(
+			overlapsOf(questDir)
+				.filter(
+					(line) => line.session === peer.session && line.about === ABOUT_HEADS,
+				)
+				.flatMap((line) => line.with),
+		);
+		const untold = [...new Set(found.flatMap(clashingCells))].filter(
+			(address) => !told.has(address),
+		);
+		if (untold.length === 0) return;
+		keepOverlap(questDir, {
+			kind: "told",
+			at: new Date(now()).toISOString(),
+			quest,
+			cell: peer.signature,
+			session: peer.session,
+			about: ABOUT_HEADS,
+			with: untold.slice(0, MOST_WITH),
+		});
+	};
+
+	const ask = async () => {
+		const peer = m.peer;
+		if (peer === undefined) return;
+		const hyphae = m.paths.quests;
+		const cut =
+			hyphae === undefined || peer.quest === undefined
+				? []
+				: recordedTrees(hyphae, peer.quest);
+		const folders = [...new Set([...(trees(peer.session) ?? []), ...cut])];
+		const held = folders.flatMap((path) => {
+			const tree = heldTreeAt(path);
+			return tree?.branch === undefined
+				? []
+				: [{ path, repo: tree.repo, branch: tree.branch }];
+		});
+		if (held.length === 0) {
+			said = null;
+			return;
+		}
+		// Where each tree's head is, asked of the checkout alone: the
+		// remote is asked only once one has moved or the last asking aged.
+		const ids: string[] = [];
+		for (const tree of held) {
+			const at = await gitAt(peer.session, tree.path)("git", [
+				"-C",
+				tree.path,
+				"rev-parse",
+				"HEAD",
+			]);
+			ids.push(`${tree.path}@${at.stdout.trim()}`);
+		}
+		const heads = ids.join(" ");
+		if (
+			last !== undefined &&
+			last.heads === heads &&
+			now() - last.at < HEADS_ASKED_EVERY_MS
+		) {
+			return;
+		}
+		const everyone = await m.presences.listed();
+		const own = new Set(held.map((one) => one.branch));
+		const self = { session: peer.session, hypha: peer.quest };
+		const found: HeadsFound[] = [];
+		let unasked = false;
+		// Other cells' branches in a repository, read once an asking.
+		const read = new Map<string, ReturnType<typeof joinedHeads>>();
+		const othersIn = (repo: string) => {
+			const known = read.get(repo);
+			if (known !== undefined) return known;
+			// The branches of this hypha's own open changes are its own too:
+			// a stack's other branches are no other cell's.
+			const mine =
+				hyphae === undefined || peer.quest === undefined
+					? own
+					: new Set([
+							...own,
+							...recordedBranches(hyphae, peer.quest, repo, now()),
+						]);
+			// A branch a change was proposed from is pushed, where one a
+			// tree is on may never have been: the records' go first.
+			const others = joinedHeads(
+				hyphae === undefined
+					? []
+					: recordedHeads(self, hyphae, repo, mine, everyone, now()),
+				otherHeads(self, repo, mine, everyone),
+			);
+			read.set(repo, others);
+			return others;
+		};
+		for (const tree of held.slice(0, MOST_TREES)) {
+			const one = await headsFound(
+				gitAt(peer.session, tree.path),
+				tree.path,
+				tree.branch,
+				othersIn(tree.repo),
+				kept,
+			);
+			if (one === undefined) unasked = true;
+			else found.push(one);
+		}
+		last = { at: now(), heads };
+		// A tree whose remote gave no answer is no word that it joins:
+		// what was said stands until an asking reads every tree.
+		if (unasked) return;
+		const notes = found.flatMap((one) => headsSaid(one) ?? []);
+		said = notes.length > 0 ? notes.join(" ") : null;
+		record(found);
+	};
+
+	return {
+		look() {
+			if (under !== undefined) return;
+			under = ask()
+				.catch(() => {
+					// Git or the record out of reach now: what was said stands,
+					// and a later asking reads again.
+				})
+				.finally(() => {
+					under = undefined;
+				});
+		},
+		looking: () => under,
+		said: () => said,
+	};
+}

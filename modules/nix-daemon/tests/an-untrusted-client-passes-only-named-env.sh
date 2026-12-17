@@ -1,7 +1,7 @@
 # shellcheck shell=bash
 # Runs the untrusted door's own daemon command, as its socket unit runs it,
 # over a store of its own in the build's folder, and has a client that isn't
-# trusted hand it impure-env entries, as dev and tec do with the credentials
+# trusted hand it impure-env entries, as a place's own tools do with the credentials
 # for private downloads. A fixed-output build must get the variable the
 # daemon's unit names in untrusted-impure-env-names, through NIX_CONFIG as
 # the module sets it, and no other, however the client asks; and no value may
@@ -64,7 +64,7 @@ case_() {
 }
 
 case_ named-by-nix-config NIX_LISTED named-by-nix-config:letmein \
-  "a named variable set through NIX_CONFIG, as dev and tec set it, never reached the build" \
+  "a named variable set through NIX_CONFIG, as a place's tools set it, never reached the build" \
   --option extra-impure-env NIX_LISTED=letmein
 case_ named-by-impure-env NIX_LISTED named-by-impure-env:letmein \
   "a named variable set as impure-env never reached the build" \

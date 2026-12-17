@@ -4,7 +4,7 @@
 mod first;
 
 use super::outage::{Told, lasted};
-use super::status::{Asking, held_as_out};
+use super::status::{Asking, held_as_out, looked_as_out};
 use super::{Guard, Watched};
 use crate::WARNING_LEVEL;
 use crate::band::Band;
@@ -95,13 +95,17 @@ impl Watched {
     /// measure since the last write, in `missing`, is counted in a
     /// measure's outage still open, and said in a line of its own
     /// where none is.
-    fn goes(&mut self, missing: &mut super::unmeasured::Missing, read: Option<super::Moment>) {
+    fn goes(
+        &mut self,
+        missing: &mut super::unmeasured::Missing,
+        word: (bool, Option<super::Moment>),
+    ) {
         let unfound = self.lookups.ends();
         let unfound = unfound.map(|over| {
             let lasted = lasted(&over, "step");
             format!("looking up its folders, {lasted}")
         });
-        let unmeasured = self.went_unmeasured(missing, read);
+        let unmeasured = self.went_unmeasured(missing, word);
         let said: Vec<String> = unfound.into_iter().chain(unmeasured).collect();
         if !said.is_empty() {
             say!(
@@ -193,9 +197,8 @@ impl Guard {
             // nothing that guard read as at work, the disk above the
             // folder answering the heartbeat's thread all the while.
             let lookup = &*self.lookup;
-            let looked = held_as_out(&self.beaten, (path, Asking::Place), || {
-                lies_on(path, lookup)
-            });
+            let was = (path, lay_on.contains_key(path));
+            let looked = looked_as_out(&self.beaten, was, || lies_on(path, lookup));
             // A folder that can't be looked up is held to lie where it
             // last did, so its disk stays watched with all that is
             // held of it, and the step's measure says what the disk
@@ -244,12 +247,26 @@ impl Guard {
         for (device, watched) in &mut seen {
             watched.looked_up(tick, unfound.get(device).map(String::as_str));
         }
-        // What is left went. The beats' record is had behind no
-        // more than a beat's write, as at each write of the status.
+        // What is left went. The beats measure a disk by its place,
+        // and one whose disk has left it is a folder of the disk
+        // beneath, which a beat reads: so a read the beats' row or
+        // their record says is heeded only of a disk that answers
+        // at its place still, looked up before the beats' record is
+        // had, and only where its going has a failure to say.
+        // Heeded of any, a failing disk unmounted went as one a
+        // beat had measured since. A place that won't answer isn't
+        // known to hold the disk, which goes as its failure says.
+        let here: BTreeSet<u64> = (self.watched.iter())
+            .filter(|(_, went)| went.unmeasured_open())
+            .filter(|(device, went)| self.lies(&went.path).is_ok_and(|now| now == **device))
+            .map(|(device, _)| *device)
+            .collect();
+        // The beats' record is had behind no more than a beat's
+        // write, as at each write of the status.
         let mut beaten = self.beaten.lock().unwrap_or_else(PoisonError::into_inner);
-        for watched in self.watched.values_mut() {
-            let read = beaten.read_of(&watched.path);
-            watched.goes(&mut beaten.missed, read);
+        for (device, watched) in &mut self.watched {
+            let word = (here.contains(device), beaten.read_of(&watched.path));
+            watched.goes(&mut beaten.missed, word);
             // Its row goes with it, where no disk is watched there
             // now: left until the step's write, a beat before it, or
             // after one that failed, measured the place again and
@@ -258,6 +275,11 @@ impl Guard {
                 beaten.forgets(&watched.path);
             }
         }
+        // Where each folder lay at this watch is what a step
+        // that goes out behind the heartbeat's thread says a
+        // folder's disk by.
+        let lay = seen.values().map(|seen| (seen.path.as_path(), &seen.under));
+        beaten.lay.watched(lay);
         drop(beaten);
         // A guard started with spent builds unjudged knows only that some
         // disk holds them, so every disk it watches judges its own again;
@@ -273,7 +295,7 @@ impl Guard {
 
 #[cfg(test)]
 mod tests {
-    use super::{lies_on, still_at};
+    use super::{Asking, lies_on, still_at};
     use crate::band::{Band, Space};
     use crate::clock::Tick;
     use crate::config::{Dedupe, Garbage, System};
@@ -618,12 +640,68 @@ mod tests {
         );
     }
 
+    // A watch notes which watched disk each folder lay on, and
+    // a pass's probe, made on Linux alone, which one the guard's
+    // state does: what a step that goes out behind the
+    // heartbeat's thread says a folder's disk by. Noted by
+    // neither, a folder was on a silent disk by its path alone,
+    // as every folder is on one mounted at the root. A probe
+    // that finds the state on a disk the guard watches nowhere
+    // notes it on none.
+    #[test]
+    fn a_watch_and_a_probe_note_which_disk_a_folder_and_the_state_lie_on() {
+        let home = tempfile::tempdir().unwrap();
+        let scratch = home.path().join("scratch");
+        let mut guard = crate::daemon::tests::watching(home.path());
+        let state = guard.state().to_owned();
+        fs::create_dir_all(&state).unwrap();
+        let tick = Tick {
+            wall: 0.0,
+            monotonic: 0.0,
+            suspended: 0.0,
+            boot: String::new(),
+        };
+        let on_its_disk = |guard: &crate::daemon::Guard, asked: (&Path, Asking)| {
+            let disk = guard.watched.values().next().map(|disk| disk.path.clone());
+            let beaten = guard.beaten.lock().unwrap();
+            disk.is_some_and(|disk| beaten.lay.shared((&disk, Asking::Room), asked).is_some())
+        };
+        let (folder, written) = ((scratch.as_path(), Asking::Place), (&*state, Asking::Write));
+        guard.watch(&tick);
+        let watched = [on_its_disk(&guard, folder), on_its_disk(&guard, written)];
+        drop(guard.probe(home.path()));
+        let probed = on_its_disk(&guard, written);
+        guard.watch(&tick);
+        let kept = on_its_disk(&guard, written);
+        let disk = guard.watched.values().next().map(|disk| disk.path.clone());
+        guard.watched.clear();
+        drop(guard.probe(home.path()));
+        let let_go = disk.is_some_and(|disk| {
+            let beaten = guard.beaten.lock().unwrap();
+            beaten.lay.shared((&disk, Asking::Room), written).is_none()
+        });
+        let linux = cfg!(target_os = "linux");
+        assert_eq!(
+            (watched, probed, kept, let_go),
+            ([true, false], linux, linux, true),
+            "a watch didn't note its folder as on the disk it watches there, or \
+             noted the guard's state, no folder of a source's; or a pass's probe \
+             didn't note the state on that disk, where one is made; or the watch \
+             after let it go; or a probe that found the state on a disk watched \
+             nowhere left it noted"
+        );
+    }
+
     // The beats measure each disk the status they keep says, and a
     // disk that goes leaves it as it goes: its row left there until
     // the step's write, a beat before that write, or after one that
     // failed, measured the place again and said a second going. A
     // place another disk is watched at now keeps its row for that
-    // write to say anew.
+    // write to say anew. The place of one that goes with a measure's
+    // failure open is asked which disk it is, once and with the
+    // step held as out, and of one that goes with none nothing is
+    // asked: asked past the door, a place that won't answer held a
+    // step no beat could name.
     #[test]
     fn a_disk_that_goes_takes_its_row_and_what_its_beats_missed_with_it() {
         let home = tempfile::tempdir().unwrap();
@@ -642,9 +720,12 @@ mod tests {
             free: 50,
             btrfs: None,
         };
-        let places = [mounted.to_str().unwrap(), "/gone"];
+        let places = [mounted.to_str().unwrap(), "/gone", "/went"];
         for (disk, path) in (here.wrapping_add(1)..).zip(places) {
-            let watched = watched_at(path, Band::Healthy, Some(room));
+            let mut watched = watched_at(path, Band::Healthy, Some(room));
+            if path == "/gone" {
+                watched.measured(&tick, Err(io::Error::other("short")));
+            }
             guard.watched.insert(disk, watched);
         }
         let status = guard.status(0.0);
@@ -658,7 +739,11 @@ mod tests {
             beaten.missed.beat(path, Some(&short), 5.0);
         }
         drop(beaten);
+        let looks = looks_of(&mut guard);
         guard.watch(&tick);
+        let went = |path: &Path| path.starts_with("/gone") || path.starts_with("/went");
+        let looks = std::mem::take(&mut *looks.lock().unwrap());
+        let looks: Vec<_> = (looks.into_iter().filter(|(path, _)| went(path))).collect();
         let beaten = guard.beaten.lock().unwrap();
         let rows = |beaten: &crate::daemon::status::Beaten| -> Vec<PathBuf> {
             let rows = beaten.status.iter().flat_map(|status| &status.filesystems);
@@ -666,10 +751,17 @@ mod tests {
         };
         assert_eq!(
             (said, rows(&beaten), beaten.missed == Missing::default()),
-            (2, vec![mounted], true),
+            (3, vec![mounted], true),
             "a disk watched no longer kept its row in the status the beats measure by, \
              or took the row of a place another disk is watched at now, or left what \
              its beats missed to be told at the step's write"
+        );
+        assert_eq!(
+            looks,
+            vec![(PathBuf::from("/gone"), true)],
+            "the place of a disk that went with a measure's failure open wasn't asked \
+             once which disk it is, with the step held as out; or the place of one \
+             that went with none was asked"
         );
     }
 }

@@ -353,3 +353,100 @@ async fn an_ask_past_a_bound_is_refused_whole_naming_the_bound() {
         );
     }
 }
+
+/// What skiff's node at `socket` says of its own records to an ask
+/// for `words`, five rows at the most, of the quests that name its
+/// realm alone: its whole answer, a refusal where it gave one.
+async fn said_of_the_realm(socket: &Path, words: &[&str]) -> Value {
+    let ask = json!({"Chemosense": {"words": words, "most": 5, "of_realm": true}});
+    let reply = answers(socket, ask).await;
+    match reply["Ok"]["Chemosense"]["machines"].get(0) {
+        Some(own) => own["said"].clone(),
+        None => reply,
+    }
+}
+
+/// The quest each row of `said` names, in the order of their ids.
+fn named_in(said: &Value) -> Vec<&str> {
+    let mut named: Vec<&str> = (said["rows"].as_array().into_iter().flatten())
+        .filter_map(|row| row["quest"].as_str())
+        .collect();
+    named.sort_unstable();
+    named
+}
+
+// A link asks for an end it proves alone, a machine this one gave
+// nothing: no word shows a quest to be the realm's but the quest's
+// own. So an ask that says so reads the quests whose README names
+// this node's realm and no others, and counts each other quest as
+// one it reads for nobody, whatever was asked.
+#[tokio::test]
+async fn an_ask_of_the_realm_reads_only_the_quests_whose_readme_names_this_nodes_realm() {
+    let ours = format!("---\nrealm: work\n---\n{STOPPED}");
+    let unnamed = "# Ospreys Dive\n\nThe night repack is theirs to dive under.\n";
+    let anothers = format!("---\nrealm: personal\n---\n{STOPPED}");
+    let home = format!("---\nrealm: work\ndocuments: home\n---\n{STOPPED}");
+    let (_dir, _node, socket) = sharing(&[
+        (&format!("{KESTRL}/README.md"), &ours),
+        (&format!("{OSPREY}/README.md"), unnamed),
+        ("QEST-20261118-TERNS1/README.md", &anothers),
+        ("QEST-20261119-SKIFF1/README.md", &home),
+    ]);
+
+    let any = said(&socket, &["night", "repack"], 5).await;
+    let realms = said_of_the_realm(&socket, &["night", "repack"]).await;
+    let other = said_of_the_realm(&socket, &["unsaid", "anywhere"]).await;
+
+    assert_eq!(
+        (named_in(&any), &any["quests"], &any["kept_home"]),
+        (vec![KESTRL, OSPREY], &json!(2), &json!(2)),
+        "an ask of all it reads names the quest that names no realm too: {any}"
+    );
+    assert_eq!(
+        (named_in(&realms), &realms["quests"], &realms["saying"]),
+        (vec![KESTRL], &json!(1), &json!([1, 1])),
+        "an ask of the realm reads the one quest that names it: {realms}"
+    );
+    assert_eq!(
+        (
+            &realms["kept_home"],
+            &other["kept_home"],
+            realms.get("more")
+        ),
+        (&json!(3), &json!(3), None),
+        "and counts each other quest as read for nobody, alike whatever is asked"
+    );
+}
+
+// Whoever reads the node's log reads a count with its noun, so one
+// word is a word and one row a row, of either ask.
+#[tokio::test]
+async fn the_log_says_one_word_and_one_row_of_an_ask_that_asked_and_was_answered_one() {
+    let ours = format!("---\nrealm: work\n---\n{STOPPED}");
+    let (_dir, _node, socket) = sharing(&[(&format!("{KESTRL}/README.md"), &ours)]);
+    let before = crate::lines::said().len();
+
+    let any = said(&socket, &["repack"], 1).await;
+    let realms = said_of_the_realm(&socket, &["repack"]).await;
+
+    assert_eq!(
+        (named_in(&any), named_in(&realms)),
+        (vec![KESTRL], vec![KESTRL]),
+        "each ask of one word is answered the one row"
+    );
+    let said = crate::lines::said();
+    let logged = |ends: &str| said[before..].iter().any(|line| line.ends_with(ends));
+    assert!(
+        logged(" asked which of this node's hyphae say 1 word, and was answered 1 row"),
+        "an ask of all it reads is said with its counts' nouns: {:?}",
+        &said[before..]
+    );
+    assert!(
+        logged(
+            " asked which of this node's hyphae that name its realm say 1 word, and was \
+             answered 1 row"
+        ),
+        "and an ask of the realm says which quests it read: {:?}",
+        &said[before..]
+    );
+}

@@ -2,7 +2,10 @@
  * A session's reading of its own calls: each one that ends is read for
  * a pain and counted, the session is told where its call makes a pain
  * sore, and what it then sends is read for the pain's signature, which
- * says the pain was put to the network.
+ * says the pain was put to the network. A need the mesh answers by
+ * naming a hypha that holds the pain already went to nobody: the pain
+ * is kept as held by that hypha, which ends it here as a put does, and
+ * the answer is no pain of the send's (`met.ts`).
  *
  * pi says every call's end with `tool_execution_end`, a call stopped
  * before it ran included, which has no `tool_result`. What a send or a
@@ -50,7 +53,13 @@ import type {
 	ToolResultEvent,
 } from "@earendil-works/pi-coding-agent";
 import { type Pain, painsFolder } from "../../lib/internal/pain/kept.ts";
-import { haltOf, painOf, plainWords } from "../../lib/internal/pain/met.ts";
+import {
+	cellStarted,
+	haltOf,
+	heldOf,
+	painOf,
+	plainWords,
+} from "../../lib/internal/pain/met.ts";
 import {
 	countPain,
 	markKept,
@@ -178,7 +187,11 @@ function canPut(pi: ExtensionAPI): boolean {
 /** The words a put's call sent, by the fields either tool sends them in. */
 function sentWords(input: unknown): string {
 	if (!isRecord(input)) return "";
-	return [input.text, input.words]
+	// The mesh carries what a send is about only for a need.
+	const toNeed =
+		typeof input.to === "string" &&
+		input.to.split(",").some((one) => one.trim() === "need");
+	return [input.text, toNeed ? input.about : undefined, input.words]
 		.filter((one): one is string => typeof one === "string")
 		.join("\n");
 }
@@ -256,16 +269,34 @@ export function registerOwnPain(pi: ExtensionAPI): OwnPain {
 		told.clear();
 	};
 
-	/** Keep `put` as the send that put the pain `sign`, where it is sore. */
+	/**
+	 * Keep `put` as the send that put the pain `sign`, where it is sore.
+	 * One the mesh answered by naming the hypha that holds the pain
+	 * already went to nobody, and is kept as held by it.
+	 */
 	const putKept = async (
 		sign: string,
-		put: { at: string; session: string; to: string[] },
+		put: {
+			at: string;
+			session: string;
+			to: string[];
+			held?: string;
+			cell?: string;
+		},
 	) => {
 		const before = await markKept(painsFolder(), sign);
 		if (!(await painPut(painsFolder(), sign, put))) return;
 		told.delete(sign);
 		// The first send is the put; one after it says nothing new.
 		if (before === undefined || before.put !== undefined) return;
+		if (put.held !== undefined) {
+			await keepPainMove(before, {
+				moved: "unneeded",
+				held: true,
+				why: `hypha ${put.held} holds it already`,
+			});
+			return;
+		}
 		const took = put.to[0];
 		await keepPainMove(before, {
 			moved: "needed",
@@ -352,24 +383,35 @@ export function registerOwnPain(pi: ExtensionAPI): OwnPain {
 
 	pi.on("tool_result", async (event, ctx) => {
 		if (event.toolName === SAYS) return ownSaid(event, ctx);
-		if (!PUTS.has(event.toolName) || event.isError) return undefined;
-		const signs = sentWords(event.input).match(SIGNS) ?? [];
+		if (!PUTS.has(event.toolName)) return undefined;
+		const signs: readonly string[] = sentWords(event.input).match(SIGNS) ?? [];
 		const session = sessionOf(ctx);
 		if (signs.length === 0 || session === undefined) return undefined;
-		// A send that was refused put nothing; its end is read as a pain.
-		const refused = painOf({
+		const sent = {
 			tool: event.toolName,
 			isError: false,
 			ran: true,
 			stopped: false,
 			text: openingOf(event.content),
-		});
-		if (refused) return undefined;
-		const put = {
-			at: new Date().toISOString(),
-			session,
-			to: reachedBy(event.details),
 		};
+		// A need the mesh sent to nobody because a hypha holds its pain
+		// already is that pain's answer, and of no other the text names.
+		// The mesh answers it as an error, as any send that went nowhere.
+		const held = heldOf(sent);
+		const at = new Date().toISOString();
+		if (held !== undefined) {
+			if (!signs.includes(held.sign)) return undefined;
+			const { hypha, cell } = held;
+			const put = { at, session, to: [], held: hypha, ...(cell && { cell }) };
+			then(() => putKept(held.sign, put));
+			return undefined;
+		}
+		// A need the mesh started a cell for was put, to that cell, though
+		// the mesh gives its answer as an error since no live cell was sent
+		// it. Any other send that went nowhere put nothing.
+		const started = cellStarted(sent);
+		if (!started && (event.isError || painOf(sent))) return undefined;
+		const put = { at, session, to: started ? [] : reachedBy(event.details) };
 		for (const sign of new Set(signs)) then(() => putKept(sign, put));
 		return undefined;
 	});

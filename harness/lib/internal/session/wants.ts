@@ -80,6 +80,8 @@ import { scrubSecrets } from "../secrets/secrets.ts";
 import { noPersonHere } from "./no-person.ts";
 import { isSaidNoticeKind, type SaidNoticeKind } from "./notice-kind.ts";
 import { panelSaid, type SaidPanel } from "./said-panel.ts";
+import { type Took, tookAs } from "./took.ts";
+import { choiceFrom, choiceSaid, type WantChoice } from "./want-choice.ts";
 import { partsOf, sameParts, type WantParts } from "./want-parts.ts";
 
 /** Said on the bus when a want starts, changes or ends. */
@@ -188,13 +190,6 @@ export function firstSinceOf(
 	return Number.isFinite(at) && at < Date.parse(since)
 		? new Date(at).toISOString()
 		: undefined;
-}
-
-/** One answer an ask offers. */
-export interface WantChoice {
-	readonly value: string;
-	readonly label: string;
-	readonly description?: string;
 }
 
 /**
@@ -408,20 +403,9 @@ export function askFrom(value: unknown): WantAsk | undefined {
 	if (!Array.isArray(choices)) return undefined;
 	const read: WantChoice[] = [];
 	for (const one of choices) {
-		if (typeof one !== "object" || one === null) return undefined;
-		const {
-			value: chosen,
-			label,
-			description,
-		} = one as Record<string, unknown>;
-		if (typeof chosen !== "string" || typeof label !== "string") {
-			return undefined;
-		}
-		read.push({
-			value: chosen,
-			label,
-			...(typeof description === "string" ? { description } : {}),
-		});
+		const choice = choiceFrom(one);
+		if (!choice) return undefined;
+		read.push(choice);
 	}
 	// A kind stands only beside the one answer that it was seen: a
 	// record that says one beside a choice, or beside words of the
@@ -669,14 +653,13 @@ export interface Wants {
 	/** Whether a want of this kind stands. */
 	stands?(kind: WantKind): boolean;
 	/**
-	 * Give the want `id` names an answer from away from its panel,
-	 * answering whether a panel took it. Nothing takes one for a want
-	 * that has ended, that is no ask, or whose ask offers no such answer,
-	 * nor one naming a raising the want doesn't say now, nor one naming
-	 * none where the ask says its panel. Wants a copy
-	 * from before raisings still holds after a reload read none named.
+	 * Give the want `id` names an answer from away from its panel, and
+	 * say what became of it. Nothing takes one for a want that has ended,
+	 * that is no ask, or whose ask offers no such answer, nor one naming
+	 * a raising the want doesn't say now, nor one naming none where the
+	 * ask says its panel. A copy from before raisings read none named.
 	 */
-	answer?(id: string, given: GivenAnswer, raised?: number): boolean | "line";
+	answer?(id: string, given: GivenAnswer, raised?: number): Took;
 	/** Say the wants on this bus from now on, and say those standing on it. */
 	bind(bus: EventBus): void;
 	/** Stop saying anything on this bus, if it is the one bound. */
@@ -777,13 +760,7 @@ function sameSaid(one: Said | undefined, other: Said | undefined): boolean {
  */
 function choicesOf(ask: AskedWant, raised: number | undefined): WantAsk {
 	return {
-		choices: ask.choices.map((one) => ({
-			value: one.value,
-			label: one.label,
-			...(one.description === undefined
-				? {}
-				: { description: one.description }),
-		})),
+		choices: ask.choices.map(choiceSaid),
 		...(ask.recommended === undefined ? {} : { recommended: ask.recommended }),
 		...(ask.allowOther === undefined ? {} : { allowOther: ask.allowOther }),
 		...lookPart(unscrubbed(ask.look)),
@@ -1058,7 +1035,7 @@ export function createWants(from = Date.now()): Wants {
 				// be one to a panel said before it, and is refused.
 				if (ask?.panel !== undefined && raised === undefined) return false;
 				if (!(ask && offers(ask, given))) return false;
-				return ask.take(given) === "line" ? "line" : true;
+				return tookAs(ask.take(given));
 			}
 			return false;
 		},
@@ -1292,6 +1269,6 @@ export function answerWant(
 	given: GivenAnswer,
 	wants: Wants = sessionWants(),
 	raised?: number,
-): boolean | "line" {
+): Took {
 	return wants.answer?.(id, given, raised) ?? false;
 }

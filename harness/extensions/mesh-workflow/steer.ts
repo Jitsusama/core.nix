@@ -18,6 +18,7 @@ import { automatedHeader } from "../../lib/internal/automated.ts";
 import { coalescing } from "../../lib/internal/process/single-flight.ts";
 import type { Earlier } from "../../lib/internal/session/askings.ts";
 import { LINE } from "../../lib/internal/session/line-ask.ts";
+import { UNTOLD } from "../../lib/internal/session/took.ts";
 import {
 	answerWant,
 	HOME_ASK_WANT,
@@ -410,11 +411,16 @@ function mayAnswerWant(steer: Pick<Steer, "want" | "from">): boolean {
  * asked again or asked something else, and words written to what it
  * asked before are still theirs to it (askings.ts). A pick, and
  * anyone else's words, are taken by nothing as before.
+ *
+ * An ask that read the answer and could tell its session nothing of
+ * it stands as it was (`lib/internal/session/took.ts`): the answer
+ * is not taken, and `tell` is given the why their list says, since
+ * what it answers still waits.
  */
 export function answerSteered(
 	steer: Steer,
 	session: string | undefined,
-	tell: (text: string) => void,
+	tell: (text: string, onTheirList?: string) => void,
 	line?: (words: string, to?: Earlier) => void,
 	earlier?: (want: string, raised: number | undefined) => Earlier | undefined,
 ): boolean {
@@ -430,9 +436,24 @@ export function answerSteered(
 	const words = took === LINE || to !== undefined ? own : undefined;
 	if (words !== undefined) line?.(words, to);
 	const taken = took === true || words !== undefined;
-	if (!taken) tell(ANSWER_GONE);
+	if (took === UNTOLD) tell(HELD_UNTOLD, ANSWER_UNTOLD);
+	else if (!taken) tell(ANSWER_GONE);
 	return taken;
 }
+
+/**
+ * What the window says of an answer its ask read and could tell the
+ * session nothing of: the ask stands as it was.
+ */
+export const HELD_UNTOLD =
+	"An answer from outside this window came for something this session holds for the person's word before it could be told of an answer, so nothing was answered and it still waits.";
+
+/**
+ * Why such an answer's talk says it failed: what it answers still
+ * stands, and the person's list must not say it was taken.
+ */
+export const ANSWER_UNTOLD =
+	"this session could not yet be told of an answer to what it holds for the person's word, so nothing took the answer: it still waits, so answer it again in a moment";
 
 /** What the window says of an answer that came for a look now gone. */
 export const LOOK_GONE =
@@ -444,6 +465,13 @@ export const LOOK_GONE =
  */
 export const LOOK_TAKES_CHOICES =
 	"An answer from outside this window came in words for something on the person's look list that takes only its choices, so nothing was answered and it still waits for a pick.";
+
+/**
+ * Why such words' talk says it failed: the look still waits, and the
+ * person's list must not say nothing does.
+ */
+export const ANSWER_TAKES_CHOICES =
+	"it takes one of its choices, not words, so nothing took the answer: it still waits for a pick";
 
 /**
  * What the window says of an answer that named another showing of its
@@ -541,11 +569,9 @@ export function answerLookSteered(
 				? answerLateLook(looks, look.id, given, undefined, raised)
 				: undefined;
 		if (late) say(lateAnswerText(late, steer.from, steer.page));
-		tell(
-			ours && waits && given !== undefined && "other" in given
-				? LOOK_TAKES_CHOICES
-				: LOOK_GONE,
-		);
+		const words = ours && waits && given !== undefined && "other" in given;
+		if (words) tell(LOOK_TAKES_CHOICES, ANSWER_TAKES_CHOICES);
+		else tell(LOOK_GONE);
 		return late !== undefined;
 	}
 	say(lookAnswerText(answered, steer.from, steer.page));
@@ -626,6 +652,16 @@ export const ANSWER_TAKEN = "Taken: this session has the answer.";
 /** Why an answer's talk says it failed, when nothing took it. */
 export const ANSWER_NOT_TAKEN =
 	"nothing here waits for it any more, so nothing took it";
+
+/**
+ * Why an answer's talk says it failed where its session is being
+ * carried, or was, and takes nothing here: what it answers goes with the
+ * session and waits where it lands, so the person's list must not
+ * say nothing does. Said under no other failure, so the talks that
+ * hold it are the answers of theirs turned back at a carry.
+ */
+export const ANSWER_CARRIED =
+	"this session is moving, or has moved, to another machine and takes nothing here, so nothing took the answer: it still waits with the session, so answer it again in a moment, where it now shows";
 
 /**
  * Mark an answer under the talk the node gave it, as a talk is marked,

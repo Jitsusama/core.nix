@@ -17666,6 +17666,40 @@ onLinux {
         # node's `stands` calls (`parked`, `kept_of`, `standing`)
         # was not read.
         "frame Stands"
+        # Another machine's node asking what each session it names by
+        # id uses here: when it was read, since when its hold stands,
+        # and six counts of that hold's scope as the kernel says them
+        # (processor time, memory now and at its most, bytes read and
+        # written, processes). Each end says `uses` in its hello
+        # (`Realm::hello` of src/link/membership.rs), and none is
+        # sent to an end that never said it. The end hands the ask to
+        # its node on the terms of `frame Stands` above: only where
+        # something proved which machine the other end is, and only
+        # where it names at most 256 ids of at most 128 bytes each;
+        # a worker's end and a machine beside this one, so proved,
+        # are answered as its maker is. A refusal is in the end's own
+        # words and is said once a reason in its log while the link
+        # stands (`uses` of src/link/asks/uses.rs). The node is asked
+        # `UsesOn` naming this machine, the end's own name for it and
+        # never a word of the asker's, so it answers from its own
+        # holds and asks no third machine (`uses_on` of
+        # src/node/ended/asked_there/uses.rs, `uses_of` of
+        # src/node/held_here.rs). It says figures only of a session
+        # of this machine's that a hold of its own keeps in a scope
+        # named for that hold, and leaves every other id out, so an
+        # id of no session here and one of another machine's read
+        # alike. It changes nothing here: a reading is kept five
+        # seconds, so however often it is asked a hold's files are
+        # read at most once in that long (src/hold/uses.rs). So a
+        # proved machine learns, of any id it can name, whether such
+        # a session is held here in a scope of its own, since when,
+        # and what that scope costs this machine; no title, folder,
+        # command or word of the session crosses by it. The frame
+        # is sent only when an asker at the other machine's own
+        # socket asks, one ask out to a machine at a time.
+        # Read: src/link/frames/kinds.rs where it is laid out, and
+        # the files named here. Not read: the tests.
+        "frame Uses"
         # The machine that made this one handing its node a secret's
         # value, with the one command the person approved for it.
         # No end of this build sends one: a search of src at
@@ -18446,8 +18480,10 @@ onLinux {
         "frame Unentries"
         # A linked end naming the sessions of this machine that a viewer
         # on its own machine shows now, by their ids: whole each time,
-        # eight at most. Read in mycelium/ as the change that brings it
-        # in holds it, whole: src/link/presence/told/watched.rs
+        # sixty-four at most, the number this end's hello says
+        # (`WATCHED_MOST`, once eight). Read in mycelium/ as the change
+        # that brings it in holds it, whole:
+        # src/link/presence/told/watched.rs
         # (`hear_watched` and its two bounds), `Cuts::of` and
         # `Cuts::watches` of src/link/presence/told/interest.rs,
         # `Pacing::read` and `Pacing::watches` of src/link/paced.rs, the
@@ -18477,14 +18513,19 @@ onLinux {
         # did, named or not. A frame has no pace of its own: an end that
         # turns its names over is sent each session it is told whole
         # that says a `footer`, its step with it, as often as it names
-        # it or names it no more. A frame of more than eight is dropped
+        # it or names it no more. A frame of more than sixty-four is dropped
         # whole, what was named before standing, and the log says so
         # once a link, saying no name; a name past 128 bytes is left
-        # out, and counts toward the eight. So a pinned key that is told
+        # out, and counts toward the number. So a pinned key that is told
         # a session whole can also be told its status line as written,
-        # of eight sessions at one time at most, and the rest of a
+        # of sixty-four sessions at one time at most, and the rest of a
         # session that says such a line sooner: of each one it is told
-        # whole, in turn.
+        # whole, in turn. An end says the frame itself now, of what
+        # programs on its node's socket say they show
+        # (src/link/presence/told/shown.rs, read whole): the ids of the
+        # other machine's sessions alone, as that machine said them
+        # over the same link, so a frame tells its reader no name it
+        # didn't say.
         # Not read: what a harness puts in a `footer`, and the tests but
         # that one case.
         "frame Watched"

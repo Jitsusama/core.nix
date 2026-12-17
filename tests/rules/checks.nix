@@ -617,6 +617,7 @@ import ./waiting-checks.nix { inherit pkgs self waitingLists; }
         google-rows = google;
         google-senses = google;
         guide = pkgs.callPackage ../../modules/guide/package.nix { };
+        hardware-report = pkgs.callPackage ../../modules/hardware-report/package.nix { };
         health = pkgs.callPackage ../../modules/health/package.nix { };
         hibernate-unlock = pkgs.callPackage ../../modules/hibernate/unlock/package.nix { };
         house-report = pkgs.callPackage ../../modules/house-report/package.nix { };
@@ -711,6 +712,7 @@ import ./waiting-checks.nix { inherit pkgs self waitingLists; }
         timers = pkgs.callPackage ../../modules/quickshell/timers/package.nix { };
         to-do = pkgs.callPackage ../../modules/to-do/package.nix { };
         transcripts-people = pkgs.callPackage ../../modules/call-transcripts/package.nix { };
+        try-lines = pkgs.callPackage ../../modules/try-lines/try-lines.nix { };
         tuple-call = pkgs.callPackage ../../modules/tuple/call/package.nix { };
         update-to-main = pkgs.callPackage ../../modules/update-to-main/package.nix { };
         vm-first = pkgs.callPackage ../../modules/nix-daemon/vm-first/package.nix { };

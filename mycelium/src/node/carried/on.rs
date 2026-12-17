@@ -216,6 +216,7 @@ impl<S: Store> Shared<S> {
         // own asks are answered: as who asked it.
         let (starting, again) = (node.clone(), runtime.clone());
         let guarded = self.guarded.word().clone();
+        let standing = self.run.orders.of(&quest, began);
         // Whether a start not seen to run still arrives is the other
         // machine's node's to say, and its arrival that node's to
         // end, each asked through this node's link.
@@ -250,7 +251,8 @@ impl<S: Store> Shared<S> {
                     .arriving(arriving)
                     .guarding(guarded)
                     .stopping(stopped)
-                    .since(began);
+                    .since(began)
+                    .standing(standing);
             let names = sessions
                 .iter()
                 .map(|one| one.address.as_str())

@@ -158,19 +158,32 @@ fn a_head_that_holds_main_is_weighed_as_itself() {
 
 #[test]
 fn a_head_that_conflicts_with_main_is_refused_and_nothing_is_built() {
-    let (repo, main, head) = apart("conflicts", ("first", "main's\n"), ("first", "its\n"));
-    let (weighed, asked) = weighed_with(&repo, &head, &main, &Ok(()));
-    assert_eq!(
-        asked,
-        Vec::new(),
-        "checks were built for a merge that can't be made"
-    );
-    let said = weighed.expect_err("a head that conflicts with main passed");
-    assert!(
-        said.contains("conflicts in first, so it can't merge as it stands: take origin/main in"),
-        "the refusal doesn't say the two conflict, or in which file: {said}"
-    );
-    fs::remove_dir_all(&repo).unwrap();
+    for (name, marked) in [("conflicts", false), ("conflicts-union", true)] {
+        let (repo, main, head) = apart(name, ("first", "main's\n"), ("first", "its\n"));
+        // Council 000061, F2, F7 and F18: a head that marks the file
+        // to merge by union is weighed by the plain merge all the
+        // same, though the asker's own git makes a tree of the two.
+        let head = if marked {
+            let head = add(&repo, ".gitattributes", "first merge=union\n");
+            git_in(&repo, &["merge-tree", "--write-tree", &main, &head]);
+            head
+        } else {
+            head
+        };
+        let (weighed, asked) = weighed_with(&repo, &head, &main, &Ok(()));
+        assert_eq!(
+            asked,
+            Vec::new(),
+            "checks were built for a merge that can't be made ({name})"
+        );
+        let said = weighed.expect_err("a head that conflicts with main passed");
+        let clash = "conflicts in first, so it can't merge as it stands: take origin/main in";
+        assert!(
+            said.contains(clash),
+            "the refusal doesn't say the two conflict, or in which file ({name}): {said}"
+        );
+        fs::remove_dir_all(&repo).unwrap();
+    }
 }
 
 #[test]

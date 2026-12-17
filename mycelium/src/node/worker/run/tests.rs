@@ -352,7 +352,7 @@ async fn a_run_names_a_machine_on_that_machines_own_word_of_its_maker() {
         refused(&machine, on("tern")).await,
         "\"tern\" is no room beside skiff that a run here may name, since its node says a \
          person works there, and what the machine that made this one said of those beside \
-         it names it under no quest this machine is served or reaches, and its node says \
+         it names it under no hypha this machine is served or reaches, and its node says \
          \"heron\" made it, where \"kestrel\" made this one, so 5e551011 runs nothing \
          there: no such room is in reach",
     );
@@ -361,7 +361,7 @@ async fn a_run_names_a_machine_on_that_machines_own_word_of_its_maker() {
         refused(&machine, on("tern")).await,
         "\"tern\" is no room beside skiff that a run here may name, since its node says a \
          person works there, and what the machine that made this one said of those beside \
-         it names it under no quest this machine is served or reaches, nor does its node \
+         it names it under no hypha this machine is served or reaches, nor does its node \
          say which machine made it, so 5e551011 runs nothing there: no such room is in \
          reach",
     );

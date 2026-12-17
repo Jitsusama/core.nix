@@ -583,6 +583,7 @@ mod cut_here;
 mod emptied;
 mod ended;
 mod ends_with;
+mod gives;
 #[cfg(target_os = "linux")]
 mod hosted;
 mod kept;

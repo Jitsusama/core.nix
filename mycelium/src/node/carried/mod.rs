@@ -9,6 +9,10 @@
 //! - `on.rs`: a carry carried on in the background, and how it ended.
 //! - `moved.rs`: what such a carry's line says of each session it
 //!   carried, and the copy of the line laid for this machine's maker.
+//! - `owed_home.rs`: a carry a made machine's node made to a worker
+//!   beside it, owed the machine that made it past its day: which
+//!   that machine heard, and those laid apart for the end that tells
+//!   it, until it has heard them and a day after.
 //! - `together.rs`: the sessions of one quest a program's asking
 //!   carries together, judged all first, then each kept and told.
 //! - `told.rs`: who is told of a carry: the cell that orchestrates its
@@ -17,6 +21,8 @@
 //!   says in the handover of each session's done file.
 //! - `dated_before.rs`: what is told of a told session at rest here
 //!   whose done file is dated before its carry was ordered.
+//! - `judged.rs`: the words a node lays on what a session is told as
+//!   its carry is ordered, its own to say whatever the asker gave.
 //! - `kept.rs`: what is kept beside a failed carry's line, and the
 //!   telling an earlier run of the node left untold.
 //! - `stopped.rs`: a failed carry a stopped run of the node left, done
@@ -39,17 +45,26 @@
 //! - `told_beside.rs`: a carry a worker this node made told it of,
 //!   made to a worker beside it: the session on its quest the node
 //!   gives the worker it went to, each minute, by the marks.
+//! - `gave_beside.rs`: a quest a sprout of this node's gave the
+//!   worker beside it, kept and told as a carry that left for it.
+//! - `order_stands.rs`: an order that stands through its session's
+//!   refusal: what the session is told, what the node holds of it
+//!   while it carries the carry on, and how it is taken back.
 
 mod arrival_said;
 mod back;
 pub(super) mod counted;
 mod dated_before;
 mod failed;
+mod gave_beside;
+pub(super) mod judged;
 mod kept;
 mod looked_at;
 mod moved;
 mod on;
+pub(super) mod order_stands;
 mod ordered;
+mod owed_home;
 mod own_failed;
 pub(super) mod paced;
 mod shared_from;

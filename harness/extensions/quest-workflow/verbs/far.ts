@@ -21,17 +21,20 @@
  * searched in its Journey too, asked for file by file
  * (lib/internal/quest/documents/far-journey.ts).
  *
- * A node is asked for a quest by its long id alone, and the tool names
- * a hypha by its tag, which says nothing of the day the long id holds.
- * On 17 December a session on a room showed ten hyphae by the tags its
- * peers go by and was told of nine that no hypha had the id, each kept
- * by the machine the room hangs from (CWDIDP's need, pain-68dff3c773).
- * So a tag no folder here ends in is given its long id from what the
- * session holds without asking anything: a hypha it was shown this
- * way, the leading hypha such a record named, and the hypha a cell the
- * mesh shows extends. Where exactly one ends in the tag it is read as
- * its long id is; else the refusal says to give the long id, since no
- * ask of a node's resolves a tag.
+ * The tool names a hypha by its tag, which says nothing of the day
+ * the long id holds. On 17 December a session on a room showed ten
+ * hyphae by the tags its peers go by and was told of nine that no
+ * hypha had the id, each kept by the machine the room hangs from
+ * (CWDIDP's need, pain-68dff3c773). So a tag no folder here ends in
+ * is given its long id from what the session holds, asking nothing:
+ * a hypha it was shown this way, the leading hypha such a record
+ * named, and the hypha a cell the mesh shows extends. Where exactly
+ * one ends in the tag it is read as its long id is, and where
+ * several do the refusal names them. Where none does the node is
+ * asked by the tag itself, which it answers where one hypha it knows
+ * of ends in it, the record saying the long id (Jitsusama/core.nix
+ * #14188); its no is said with the long id to give instead, as a
+ * node from before that ask refuses a tag as an id it doesn't hold.
  *
  * A machine whose node serves no worker socket, as a person's laptop,
  * holds only the hyphae it was given too, and the realm bounds what a
@@ -229,11 +232,21 @@ async function endingIn(
 /** Ids said as one phrase: one and another, or a list. */
 const SAID_TOGETHER = new Intl.ListFormat("en-GB", { type: "conjunction" });
 
-/** What is said of a tag that names no one hypha to ask a node for. */
-function noneByTag(tag: string, ending: readonly string[]): string {
-	return ending.length > 1
-		? `${ending.length} hyphae the mesh shows cells on end in ${tag}, ${SAID_TOGETHER.format(ending)}: show the one meant by its long id.`
-		: `This ${placeSaid()}'s node is asked for a hypha by its long id alone, and nothing this session was shown, and no cell the mesh shows, names one ending in ${tag}. If ${tag} is the tag of a hypha another machine keeps, show it by its long id, as mesh_recall names a record: QEST-YYYYMMDD-${tag}, with the day it germinated.`;
+/**
+ * What is said of a tag the session holds no long id for, once the
+ * node asked by it gave `heard`, which is no record of such a hypha.
+ */
+function noneByTag(tag: string, heard: Hypha): string {
+	const node = `This ${placeSaid()}'s node`;
+	const ending = `a hypha whose id ends in ${tag}`;
+	const give = `If ${tag} is the tag of a hypha another machine keeps, show it by its long id, as mesh_recall names a record: QEST-YYYYMMDD-${tag}, with the day it germinated.`;
+	if ("refused" in heard) {
+		return `${node} was asked for ${ending} and says: ${heard.refused.replace(/\.$/u, "")}. ${give}`;
+	}
+	if ("unanswered" in heard) {
+		return `${node} couldn't be asked for ${ending}: ${heard.unanswered}. ${give}`;
+	}
+	return `${node}, asked for ${ending}, named none, and nothing this session was shown, and no cell the mesh shows, names one. ${give}`;
 }
 
 /** Keeps `record`'s tags and its documents' ids for the session. */
@@ -302,49 +315,98 @@ function recordLines(record: HyphaRecord, from: string | undefined): string[] {
 	];
 }
 
+/** How a tag is given its long id: the node's ask, the mesh's cells and a stop. */
+interface Finding {
+	readonly ask: FarAsk;
+	readonly present: FarPresent;
+	readonly signal: AbortSignal | undefined;
+}
+
 /**
  * The id `given` names to a node: itself, or for a tag the one long id
  * ending in it that the session holds, `present` giving those the
- * mesh's cells extend. Where it holds none or several, `here` with
- * what to give instead said after it.
+ * mesh's cells extend, or else the one the node's record says when
+ * asked by the tag. Where the session holds several, or the node
+ * names none, `here` with what to give instead said after it.
  */
 async function longIdOf(
 	state: QuestState,
 	given: string,
 	here: QuestResult,
-	present: FarPresent,
-	signal?: AbortSignal,
+	{ ask, present, signal }: Finding,
 ): Promise<string | QuestResult> {
 	if (!isTag(given)) return given;
 	const ending = await endingIn(state, given, present);
 	signal?.throwIfAborted();
 	const [only] = ending;
-	return ending.length === 1 && only !== undefined
-		? only
-		: saidAfter(here, noneByTag(given, ending));
+	if (only !== undefined) {
+		return ending.length === 1
+			? only
+			: saidAfter(
+					here,
+					`${ending.length} hyphae the mesh shows cells on end in ${given}, ${SAID_TOGETHER.format(ending)}: show the one meant by its long id.`,
+				);
+	}
+	const heard = await ask(given, undefined, signal);
+	// The record is another machine's writing: its id is taken only
+	// where it is a hypha's and ends in the tag asked by.
+	if (
+		"record" in heard &&
+		isQuestId(heard.record.id) &&
+		tagOf(heard.record.id) === given
+	) {
+		remember(state, heard.record);
+		return heard.record.id;
+	}
+	return saidAfter(here, noneByTag(given, heard));
+}
+
+/** What a verb reads of another machine's hypha with: the long `id` asked for, and its call. */
+interface Far {
+	readonly state: QuestState;
+	readonly params: QuestToolParams;
+	readonly here: QuestResult;
+	readonly ask: FarAsk;
+	readonly signal: AbortSignal | undefined;
+	readonly id: string;
 }
 
 /**
- * Show the quest or document `params.id` names by asking this
- * machine's node, where `here` is the machine's own refusal of it. A
- * tag is read as the one long id ending in it that the session holds,
- * `present` giving those the mesh's cells extend, and is refused with
- * what to give instead where it holds none or several. It answers
- * `here` where the id is none a node is asked for or the node is one
- * from before the ask.
+ * A verb's reading of what `params.id` names on another machine, where
+ * `here` is this machine's own refusal of it. A tag is read as the one
+ * long id ending in it that the session holds, `present` giving those
+ * the mesh's cells extend, or that the node names when asked by the
+ * tag, and is refused with what to give instead where neither names
+ * one; `read` is given the long id. It answers `here` where no id is
+ * named.
  */
-export async function showFar(
-	state: QuestState,
-	params: QuestToolParams,
-	here: QuestResult,
-	ask: FarAsk = askNode,
-	signal?: AbortSignal,
-	present: FarPresent = onMesh,
-): Promise<QuestResult> {
-	const given = params.id?.trim();
-	if (!given) return here;
-	const id = await longIdOf(state, given, here, present, signal);
-	if (typeof id !== "string") return id;
+const ofLongId =
+	(read: (far: Far) => Promise<QuestResult>) =>
+	async (
+		state: QuestState,
+		params: QuestToolParams,
+		here: QuestResult,
+		ask: FarAsk = askNode,
+		signal?: AbortSignal,
+		present: FarPresent = onMesh,
+	): Promise<QuestResult> => {
+		const given = params.id?.trim();
+		if (!given) return here;
+		const finding = { ask, present, signal };
+		const id = await longIdOf(state, given, here, finding);
+		return typeof id === "string"
+			? read({ state, params, here, ask, signal, id })
+			: id;
+	};
+
+/**
+ * Show the quest or document `params.id` names by asking this
+ * machine's node, where `here` is the machine's own refusal of it. It
+ * answers `here` where the id is none a node is asked for or the node
+ * is one from before the ask.
+ */
+export const showFar = ofLongId(async (far) => {
+	const { state, params, here, ask, signal, id } = far;
 	const quest = isQuestId(id);
 	const named: Named | undefined = quest
 		? { quest: id, name: "README.md" }
@@ -416,7 +478,7 @@ export async function showFar(
 		...(from === undefined ? {} : { from }),
 		readOnly: true,
 	});
-}
+});
 
 /**
  * `here`, the machine's own refusal to load `id`, saying too where a
@@ -443,7 +505,7 @@ export function loadFar(
 	}
 	return saidAfter(
 		here,
-		`If another machine keeps it, \`hypha show\` reads it through this room's node. Working on it here takes a share of it given to this room for its seat: a session on the machine that keeps it gives one with \`hypha inoculate\`, or by hand with \`mycelium share ${named} --to ${machine} --seat\`. Shared without \`--seat\`, the hypha is here to read only.`,
+		`If another machine keeps it, \`hypha show\` reads it through this room's node. Working on it here takes a share of it given to this room for its seat: a session on the machine that keeps it gives one with \`hypha inoculate\`, or by hand with \`mycelium share ${named} --to ${machine} --for-a-session\` (\`--seat\` where its mycelium knows only that). Shared without it, the hypha is here to read only.`,
 	);
 }
 
@@ -505,18 +567,8 @@ function traced(
  * node's own no. A tag is read as `show` reads one. It answers `here`
  * where the id is no hypha's or the node is one from before the ask.
  */
-export async function readFar(
-	state: QuestState,
-	params: QuestToolParams,
-	here: QuestResult,
-	ask: FarAsk = askNode,
-	signal?: AbortSignal,
-	present: FarPresent = onMesh,
-): Promise<QuestResult> {
-	const given = params.id?.trim();
-	if (!given) return here;
-	const id = await longIdOf(state, given, here, present, signal);
-	if (typeof id !== "string") return id;
+export const readFar = ofLongId(async (far) => {
+	const { state, params, here, ask, signal, id } = far;
 	if (!isQuestId(id)) return here;
 	const heard = await ask(id, undefined, signal);
 	if (!("record" in heard)) return failed(id, heard) ?? here;
@@ -527,7 +579,7 @@ export async function readFar(
 	return refuse(
 		`${id}${title ? ` («${title}»)` : ""} is ${keptOn(heard.from)}, and this ${place}'s files hold no record of it, so ${NOT_LISTED[params.action] ?? "it isn't read here"}. \`hypha show ${id}\` reads its record and its README through this ${place}'s node.`,
 	);
-}
+});
 
 /** Whether `here` is `locate`'s answer that no hypha owns what it named. */
 function ownedByNone(here: QuestResult): here is QuestResult & { ok: true } {
@@ -540,9 +592,9 @@ function ownedByNone(here: QuestResult): here is QuestResult & { ok: true } {
  * of in this machine's files: the hypha as the node's record gives
  * it, with where it is kept and the call that reads it, or `here`
  * with the node's no said after it. A tag is read as the one long id
- * the session holds for it, and anything else it was asked to locate,
- * an alias, a session or a tag it holds no hypha for, asks the node
- * nothing.
+ * the session holds for it or the node names by it, and anything else
+ * it was asked to locate, an alias or a session, asks the node
+ * nothing; a tag the node names no hypha by is left as `here`.
  */
 export async function locateFar(
 	state: QuestState,
@@ -554,7 +606,7 @@ export async function locateFar(
 ): Promise<QuestResult> {
 	const given = (params.id ?? params.query ?? "").trim();
 	if (!ownedByNone(here) || !given) return here;
-	const id = await longIdOf(state, given, here, present, signal);
+	const id = await longIdOf(state, given, here, { ask, present, signal });
 	if (typeof id !== "string" || !isQuestId(id)) return here;
 	const heard = await ask(id, undefined, signal);
 	const place = placeSaid();

@@ -11,7 +11,7 @@ extensions/mesh-workflow/tools.ts 1
 extensions/review-integration/roster.ts 1
 extensions/review-integration/tools/ask-tool.ts 1
 extensions/spend-workflow/audit.ts 2
-extensions/spend-workflow/index.ts 3
+extensions/spend-workflow/index.ts 2
 extensions/spend-workflow/resources.ts 4
 host/service/roster.ts 2
 lib/core/observability/ledger/shape.ts 1
@@ -28,7 +28,6 @@ skills/github-pr-format/SKILL.md 1
 skills/hypha-convention/SKILL.md 3
 skills/hypha-format/SKILL.md 9
 skills/planning-guide/SKILL.md 2
-skills/result-query-guide/SKILL.md 1
 skills/review-guide/SKILL.md 1
 skills/session-log-guide/SKILL.md 1
 skills/subagent-fleet-guide/SKILL.md 1

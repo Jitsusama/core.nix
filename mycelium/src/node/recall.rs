@@ -82,6 +82,10 @@ pub const TEXT_MOST: usize = 1024 * 1024;
 /// doing, and each runs a reader over every log it names.
 pub(super) const AFAR_AT_ONCE: usize = 4;
 
+/// What the node's plain answer says of a recall asked over a link,
+/// which is answered before it.
+pub(super) const ANSWERED_BY: &str = "a recall asked over a link is answered by `recall_for`";
+
 /// What a node refuses a recall asked over a link by while it reads
 /// [`AFAR_AT_ONCE`] of them: a line of its own, which the node that
 /// asked may tell from any other.

@@ -41,6 +41,13 @@ import { type Doing, readDoing } from "../internal/quest/sessions/doing.ts";
 import type { SaidCode } from "../internal/session/code.ts";
 import { recentEvents, type SessionEvent } from "../internal/session/events.ts";
 import type { SaidFooter } from "../internal/session/footer.ts";
+import { type HeldAsk, heldAsksFrom } from "../internal/session/held-asks.ts";
+import {
+	type LandingTakeBack,
+	type LandingWithdrawn,
+	takeBackLanding,
+	withdrawnAmong,
+} from "../internal/session/landing-withdrawn.ts";
 import {
 	type Landing,
 	standing,
@@ -228,10 +235,28 @@ export interface Peer {
 	landed(landing: Landing): void;
 	/** Take back what landed as `ref`, when it did. */
 	unlanded(ref: string): void;
+	/**
+	 * The landings it took back from its person's list, of those it
+	 * holds, newest first (internal/session/landing-withdrawn.ts).
+	 */
+	readonly landingsWithdrawn: readonly LandingWithdrawn[];
+	/**
+	 * Take the landing it said as `ref` back from its person's list,
+	 * answering what became of it: the landing stays, said withdrawn.
+	 */
+	withdrawLanding(ref: string): LandingTakeBack;
 	/** Say it waits on its person for this, in place of any of its kind. */
 	want(want: Want): void;
 	/** Say it no longer waits for this kind; answers whether it did. */
 	settle(kind: WantKind): boolean;
+	/**
+	 * Say which asks it holds for its person's word and says no more,
+	 * at once, in place of those it named before; none says it holds
+	 * none (see Presence's `heldAsks`). What its last presence named
+	 * stands until this is first said, so a session that wakes names
+	 * them until it has raised them again.
+	 */
+	holds(held: readonly HeldAsk[]): void;
 	/** What it wants word of from outside, oldest first (see sense.ts). */
 	readonly senses: readonly Sense[];
 	/** Say it wants word of this, in place of any sense of its id. */
@@ -617,6 +642,12 @@ export function localPeer(at: Surroundings): Peer {
 	let stops: Stop[] = [...(before?.stops ?? [])];
 	const now = at.now ?? Date.now;
 	let landings: Landing[] = standing(before?.landings ?? [], now());
+	// Which of them it took back from its person's list, as it last said:
+	// a start says them again, and one whose landing is gone is let go.
+	let withdrawn: LandingWithdrawn[] = withdrawnAmong(
+		landings,
+		before?.landingsWithdrawn ?? [],
+	);
 	let events: SessionEvent[] = recentEvents(before?.events ?? [], now());
 	// The trees it holds, read again at each publish (scope.ts), those it
 	// said before standing until the process has read the records.
@@ -859,6 +890,11 @@ export function localPeer(at: Surroundings): Peer {
 	};
 	// Every want standing, the person's or not; presence says which.
 	const wanting = new Map<WantKind, Want>();
+	// The asks it holds and says no more, as its last presence named
+	// them: a session its person's pick woke holds its rows unraised
+	// until its start raises them, and a record that named none would
+	// read as the asks taken back. Whoever keeps the rows says them anew.
+	let heldAsks: readonly HeldAsk[] = heldAsksFrom(before?.heldAsks);
 	const forPerson = (want: Want) => wantsThePerson(want.kind);
 	const personal = () => [...wanting.values()].filter(forPerson);
 	// What it wants word of from outside, as its last presence said it,
@@ -943,6 +979,7 @@ export function localPeer(at: Surroundings): Peer {
 		const lines = Object.fromEntries(
 			Object.entries(strip ?? {}).filter(([, line]) => !kept(line.at)),
 		);
+		const landingsSaid = landings.filter((landing) => !kept(landing.at));
 		const said: Omit<Presence, "at"> = {
 			session: at.session,
 			addresses,
@@ -985,6 +1022,8 @@ export function localPeer(at: Surroundings): Peer {
 						],
 					}
 				: {}),
+			// An ended session holds nothing for its person's word.
+			...(heldAsks.length > 0 && !ended ? { heldAsks } : {}),
 			...(usage ? { usage } : {}),
 			...(loadSaid ? { load: loadSaid } : {}),
 			// An ended session runs nothing, whatever its job host last said.
@@ -1014,10 +1053,10 @@ export function localPeer(at: Surroundings): Peer {
 			...listed("toDos", toDosNow(toDos, quest, Boolean(ended) || home)),
 			// An ended session runs nothing, whatever it last said.
 			...(code && !ended ? { code } : {}),
-			...listed(
-				"landings",
-				landings.filter((landing) => !kept(landing.at)),
-			),
+			...listed("landings", landingsSaid),
+			// Those of them it took back from its person's list, said for as
+			// long as the landing is.
+			...listed("landingsWithdrawn", withdrawnAmong(landingsSaid, withdrawn)),
 			...listed(
 				"events",
 				events.filter((event) => !kept(event.at)),
@@ -1433,6 +1472,8 @@ export function localPeer(at: Surroundings): Peer {
 		},
 		landed(landing) {
 			landings = withLanding(landings, landing, now());
+			// A ref said again is another landing, which nothing took back.
+			withdrawn = withdrawnAmong(landings, withdrawn);
 			publish();
 			// The history is a file the node serves whole, for a month: what
 			// a quest kept home lands stays in this session's own memory.
@@ -1446,8 +1487,22 @@ export function localPeer(at: Surroundings): Peer {
 		},
 		unlanded(ref) {
 			landings = withoutLanding(landings, ref);
+			withdrawn = withdrawnAmong(landings, withdrawn);
 			publish();
 			at.history?.unlanded(at.session, ref);
+		},
+		get landingsWithdrawn() {
+			return withdrawnAmong(landings, withdrawn);
+		},
+		withdrawLanding(ref) {
+			const took = takeBackLanding(landings, withdrawn, ref, now());
+			if (took.how !== "taken") return took;
+			// Only the marks of landings it holds are kept, so they stay as
+			// few as the landings. The history is told nothing: the landing
+			// stands there as it was said.
+			withdrawn = withdrawnAmong(landings, [...withdrawn, took.mark]);
+			publish();
+			return took;
 		},
 		want(want) {
 			wanting.set(want.kind, want);
@@ -1457,6 +1512,10 @@ export function localPeer(at: Surroundings): Peer {
 			if (!wanting.delete(kind)) return false;
 			publish();
 			return true;
+		},
+		holds(held) {
+			heldAsks = heldAsksFrom(held);
+			publish();
 		},
 		sense(sense) {
 			senses.set(sense.id, sense);

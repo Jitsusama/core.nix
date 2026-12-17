@@ -631,16 +631,19 @@ export function section(
  * where every listing reads a title from. The old title goes into the
  * quest's Journey, so a rename can be read back and undone by hand.
  *
- * It takes no default target: a title is the one thing a person
- * recognises a record by, so a rename always says what it renames.
+ * With no `id` it renames the hypha this session extends, which is
+ * what a cell with a hypha of its own means by it. A title is the one
+ * thing a person recognises a record by, so it never guesses between
+ * two: while a document is focused, where every other verb here would
+ * take the document, it refuses and names both.
  */
 export function retitle(
 	state: QuestState,
 	params: QuestToolParams,
 ): QuestResult {
-	if (!params.id?.trim()) {
+	if (!params.id?.trim() && state.questId && state.documentId) {
 		return refuse(
-			"Pass the hypha or document to retitle as `id`: a rename always names what it renames.",
+			`This session extends ${state.questId} with ${state.documentId} focused, and a rename never guesses between two: pass \`id\` ${state.questId} to retitle the hypha, or \`id\` ${state.documentId} to retitle the document.`,
 		);
 	}
 	const title = params.title?.trim();

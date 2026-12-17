@@ -81,7 +81,7 @@ export interface Remains {
 	/** What its quest's record holds open, by kind, where it is on one. */
 	readonly open?: Pick<
 		OpenOnQuest,
-		"planUnchecked" | "liveChildren" | "changes" | "waiting"
+		"planUnchecked" | "liveChildren" | "changes" | "waiting" | "undelivered"
 	>;
 	/** What it learnt that no record says, in its own words. */
 	readonly learnt: readonly string[];
@@ -149,10 +149,16 @@ function ownWords(remains: Remains): string {
  */
 export function remainsSaid(remains: Remains): string {
 	const open = remains.open;
+	// Said only where the realm's builds were read: unread, nothing is
+	// known of it, and a count of none would say it was all delivered.
+	const unreached =
+		open?.undelivered === undefined
+			? ""
+			: `, with ${counted(open.undelivered, "change merged and on no machine of the person's", "changes merged and on no machine of the person's")}`;
 	const record =
 		remains.quest === undefined
 			? "It is on no hypha, so no record holds anything of it."
-			: `Its hypha ${remains.quest} holds open ${counted(open?.planUnchecked, "unchecked plan item", "unchecked plan items")}, ${counted(open?.liveChildren, "live hypha under it", "live hyphae under it")}, ${counted(open?.changes, "open change", "open changes")} and ${counted(open?.waiting, "row waiting on the person", "rows waiting on the person")}; the hypha is left open, not sealed.`;
+			: `Its hypha ${remains.quest} holds open ${counted(open?.planUnchecked, "unchecked plan item", "unchecked plan items")}, ${counted(open?.liveChildren, "live hypha under it", "live hyphae under it")}, ${counted(open?.changes, "open change", "open changes")} and ${counted(open?.waiting, "row waiting on the person", "rows waiting on the person")}${unreached}; the hypha is left open, not sealed.`;
 	return [
 		`${REMAINS_OPEN}${remains.cell} means to end itself with its work unfinished: nothing flows to it and nothing holds it.`,
 		record,

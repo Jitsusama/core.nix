@@ -2271,10 +2271,17 @@ PanelWindow {
 
         anchors.fill: parent
         // What lies beside her goes aside with her as a gesture drags her
-        // window's view.
+        // window's view, and rides her window with her as niri scrolls it,
+        // her lag short of where it's laid and rounded as she's drawn, so
+        // it's a piece with her to the pixel (Letters.reads; Joel,
+        // 2026-12-16 06:19Z: "same with the dog & mail &etc").
         transform: Translate {
-            x: window.snapped(window.aside)
-            y: window.snapped(window.lifted + window.rodeOff)
+            x: window.snapped(window.aside) + (window.place
+                ? window.snapped(window.place.x + window.lag.x) - window.snapped(window.place.x)
+                : 0)
+            y: window.snapped(window.lifted + window.rodeOff) + (window.place
+                ? window.snapped(window.place.y + window.lag.y) - window.snapped(window.place.y)
+                : 0)
         }
         pixel: window.pixel
         ratio: window.ratio
@@ -2297,6 +2304,17 @@ PanelWindow {
             });
         }
         column: window.seatedOn
+        // The tile of the window its seat is counted from, as niri's layout
+        // says it with its id, null where `seatedOn` is: `sat` read once
+        // and the tile taken from it, so the two are never read apart.
+        sat: {
+            void window.scene.settled;
+            void Niri.revision;
+            const id = window.sat;
+            if (window.scene.shared || Niri.overview || window.tile(id) === null)
+                return null;
+            return window.tilesOf(Niri.windows[id].workspace_id).find(one => one.id === id) ?? null;
+        }
         doing: ({
             place: window.place,
             sitting: window.going === null,

@@ -7,6 +7,7 @@
 use super::*;
 
 mod fenced;
+mod off_home;
 pub(super) mod surface;
 
 /// Keeps what `skiff` logs from here on in memory, and answers what
@@ -463,13 +464,13 @@ async fn a_sprout_refused_for_its_quest_says_one_line_and_no_letter_of_the_word(
     assert!(
         refused
             .why
-            .starts_with("\"Typed;By its asker\" isn't a quest's id"),
+            .starts_with("\"Typed;By its asker\" isn't a hypha's id"),
         "its asker is told the word back: {}",
         refused.why
     );
     assert_eq!(
         logged(),
-        "a sprout is refused at the node's socket: the quest it names isn't a quest's id\n",
+        "a sprout is refused at the node's socket: the hypha it names isn't a hypha's id\n",
         "the log says one line, the socket and a clause, and no letter of the word"
     );
 }
@@ -481,12 +482,12 @@ async fn a_sprout_refused_for_its_quest_says_one_line_and_no_letter_of_the_word(
 // a clause in the refusal's place.
 #[tokio::test]
 async fn a_sprout_refused_for_the_id_its_quest_is_made_under_says_one_line_and_no_letter_of_it() {
-    let line = "a sprout is refused at the node's socket: the id it names for its quest to be \
+    let line = "a sprout is refused at the node's socket: the id it names for its hypha to be \
                 made under isn't one it may name\n";
     for (more, opens) in [
         (
             json!({"quest_as": "Typed;By its asker"}),
-            "skiff makes no quest under \"Typed;By its asker\", so nothing was started: ",
+            "skiff makes no hypha under \"Typed;By its asker\", so nothing was started: ",
         ),
         (
             json!({"quest_as": "QEST-20261207-K3STR1", "quest": "QEST-20261116-42P0R4"}),

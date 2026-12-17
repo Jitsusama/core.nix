@@ -2,7 +2,7 @@
 //! starts is held first. A unit nothing starts again stays down once it
 //! has failed, so it's told at once. One a timer starts is run again
 //! whatever its last run did: on 13 December merge-asks.service failed
-//! once at 11:23, on a connection Delta reset, and was told as failed
+//! once at 11:23, on a connection its host reset, and was told as failed
 //! and staying down four minutes on, six before its timer ran it clean;
 //! at 02:23 that day a Wi-Fi drop of 76 seconds had done the same. So
 //! such a unit is told only once it has failed again, or has read failed

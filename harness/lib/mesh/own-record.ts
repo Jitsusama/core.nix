@@ -273,11 +273,14 @@ export function ownRecordCounted(
  * What a session that ends unfinished leaves on `quest`, as the
  * records in `places` hold it (remains.ts): what stands open by kind,
  * as the seal counts it, with the quest's folder and title where the
- * machine holds the quest.
+ * machine holds the quest. Where `reach` is given, what it merged
+ * that is not on a machine of the person's is counted beside the
+ * rest, as {@link ownRecordCounted} counts it.
  */
 export function ownLeft(
 	places: OwnRecordPlaces,
 	quest: string,
+	reach?: ReachKept,
 ): {
 	readonly open: OpenOnQuest;
 	readonly dir?: string;
@@ -285,6 +288,7 @@ export function ownLeft(
 } {
 	const { held, index } = questHeld(places.quests, quest);
 	const title = index?.quests.get(quest)?.doc.title;
+	const changes = reach ? changesOf(places.ownChanges, quest) : [];
 	return {
 		open: openOnQuest(
 			{
@@ -294,6 +298,9 @@ export function ownLeft(
 				waiting: places.waiting,
 			},
 			quest,
+			reach
+				? undeliveredOf(changes, machinesKept(reach, trunksOf(changes)))
+				: undefined,
 		),
 		...(held ? { dir: held.dir } : {}),
 		...(title === undefined ? {} : { title }),

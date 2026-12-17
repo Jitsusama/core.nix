@@ -8,6 +8,7 @@
 use std::borrow::Borrow;
 use std::collections::HashSet;
 
+use super::carried::order_stands;
 use super::{SessionState, Shared, stands};
 use crate::carry::{kept, through};
 use crate::record::Session;
@@ -21,6 +22,8 @@ impl<S: Store> Shared<S> {
     /// hold its arrival started in still runs there. A carry kept as
     /// failed is asked after only at its answer step, and a node
     /// started again knows no answer until it has asked once more.
+    /// A refusal of an order that stood is read only where its
+    /// session didn't then go ([`order_stands::went`]).
     pub(super) fn handed(&self, carry: &kept::Kept) -> kept::Seen {
         let arriving = self.unbegun.arriving(&carry.id);
         let session = carry.said("session");
@@ -34,10 +37,14 @@ impl<S: Store> Shared<S> {
                 ..kept::Seen::default()
             };
         };
-        kept::Seen {
-            refused: through::refused(&handover, session, carry.at, &self.unreadable, |error| {
+        let refused = || {
+            through::refused(&handover, session, carry.at, &self.unreadable, |error| {
                 said!("a carry's refusal couldn't be read: {error}");
-            }),
+            })
+        };
+        let went = order_stands::went(carry, through::left_at(&handover, session));
+        kept::Seen {
+            refused: if went { None } else { refused() },
             left: through::left(&handover, session, carry.at),
             arriving,
             ..kept::Seen::default()

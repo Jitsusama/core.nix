@@ -45,6 +45,11 @@ in its own `tests`, under `tests/`, and:
 - `emptied.rs`: a worker's copy of a record's file that holds
   nothing, where this end's holds something: never taken, and let
   be, nothing laid beside it here and nothing over the worker's.
+- `ended_given.rs`: a quest that ends here while a worker is given
+  it: its share stops on that worker's link once the worker's own
+  word says it ended there too or names it no more, a stop leaves
+  each other worker the quest for its end alone, and that worker's
+  link takes it back or shares the quest again, as ended.
 - `ended_here.rs`: whether a quest has ended on this machine, as its
   README and its ledger say.
 - `ended_owed.rs`: a quest ended here and shared here no longer that
@@ -63,6 +68,11 @@ in its own `tests`, under `tests/`, and:
   kept between asks by the stamp the system gives it, one keeping a
   state folder, so a look opens a mark or lists a folder only where
   it moved.
+- `kept_beside.rs`: what a worker beside this one said it holds
+  before this machine took it from that worker, kept on their link
+  for the mark made after. Its handover's files and its record's,
+  at most 10,000 of each across its quests, none asked for or
+  written until the mark stands.
 - `kept_word.rs`: what a worker says it holds of a quest, kept on its
   link to hear at a later look.
 - `known_there.rs`: the quests a worker names as shared, judged as
@@ -73,8 +83,9 @@ in its own `tests`, under `tests/`, and:
   ever shared, which its node shares itself as its link to the
   machine that made it looks.
 - `marking.rs`: the mark an arrival judged let is made on, kept to
-  be made away from where it was judged, and what it keeps first
-  for one let on the asking machine's own word.
+  be made away from where it was judged, what it keeps first
+  for one let on the asking machine's own word, and that alone for
+  a start on that word that brings no handover.
 - `on_its_word.rs`: a quest this machine holds on the word of a
   worker machine beside it, the machine that made both having said
   nothing of it: the mark that says so, read as that maker's word by
@@ -106,6 +117,10 @@ in its own `tests`, under `tests/`, and:
   asks nothing of the disk and says nothing; a whole look comes
   a minute after the last all the same, and says in the log
   once a link what a rest would have kept back.
+- `scratch_swept.rs`: an ended quest's scratch on this machine,
+  taken away by this node's own hand and then, where the machine's
+  sessions run as another account, by that account at the node's
+  asking.
 - `session_sent.rs`: what a worker given a session on a quest is
   sent of the quest's attachments: each whole, as one given them
   whole is.

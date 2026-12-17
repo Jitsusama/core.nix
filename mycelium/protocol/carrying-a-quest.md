@@ -320,10 +320,12 @@ in order and says each step:
    carry gave by the time it answers, and of one that gives after,
    the carry's own line is the only word. Where a link's look stops
    the sharing of a quest that ended, by a person's end or by what
-   a worker wrote, the quest is then taken back from every worker
-   it was given to, to read or to write, the one that ended it and
-   any other, and the node's log names each: so one opened and
-   shared again after that is no worker's until it is given again.
+   a worker wrote, the quest is then taken back from the worker
+   that link serves and from each whose gift is no person's. Each
+   other worker a person gave it, to read or to write, keeps it for
+   its end alone until its own link takes it back (A Shared Quest),
+   and the node's log names each, so one opened and shared again
+   after that is served to no worker until it is given again.
    A mark that can't be taken away stands, and the log says whose
    and why: so does one in a worker's folder that is a link, which
    serving the worker follows and taking a gift away doesn't. It is
@@ -639,9 +641,50 @@ or while its handover here names a secret. The node judges each told
 carry again every minute by what it keeps then, so a quest the teller
 is given after is given then. Its log says each gift, and how it is
 taken back, and once each thing that withholds one. A made machine
-gone before the one that made it hears it tells nothing, and one
-tells of a carry for a day: where the machine that made it hears
-nothing of it for longer, the carry gives nothing.
+gone before the one that made it hears it tells nothing. One tells
+every link of a carry for a day, and the machine that made it for
+as long as that machine has yet to hear it: a carry that left it
+for a machine beside it, its session left and nothing refused, its
+node lays apart as owed that machine once the carry's day ends
+(`carries-owed-home.jsonl` in mycelium's own state, a told carry a
+line, open to its account alone), and its end tells that machine
+of it over each link to it, after the day's. The node reads the
+carry as heard once the link it was told over has stood three
+minutes past the telling, keeps that beside the carry's line in
+its record (`{"heard": "<session>:<at>", "said"}`), and it is
+told for a day more: a clock ends the telling only of a carry that
+was heard. Heard is the
+teller's own judgement, by what its end kept of the telling
+(`carries-told-home.jsonl` beside it, `{"told": "<session>:<at>",
+"link", "at"}` a line, the two times in milliseconds) and its
+marks of that link, since no frame answers a telling: a machine
+that keeps nothing of what it is told, as a node from before this
+does and one that doesn't keep the teller as a machine it made,
+reads as having heard. Of the carries a machine made to a machine
+beside it and owes so, the newest 64 are looked at, their sessions
+left or not, so the looks a minute at their handovers stay
+bounded and what is told at once stays under a third of what a
+machine may tell; an older one gives nothing. A trim of the record
+(below) lets go of one ordered over a week back that is neither
+its session's newest carry nor its newest from this machine, heard
+or not. A machine that keeps no record of one that made it owes
+nothing.
+
+A made machine tells so too of a quest a sprout of its gave a made
+machine beside it on its own word, for a lane begun there (A Shared
+Quest). Once the lane's start is answered in any words but that
+nothing started, and that machine is given the quest to write, its
+node keeps a line in `carries-given.jsonl` beside `carries.jsonl`,
+as `carries-asked.jsonl` is kept and let go: `at` when it was kept,
+`sprout` the name the gift was noted under, where a carry's line
+names its `session`, the `quest`, `from` this machine, `to` the
+machine given, and `left` true. It tells the line among its carries
+for a day, the newest alone of each machine and quest. The machine
+that made both gives by it as by a carry that left its teller, under
+the same marks, and its log says a sprout of it and the sprout's
+name. Nothing that reads a carry by its session reads such a line,
+and a node from before this gives by it as by a carry or drops it as
+it drops a carry told.
 
 A step that fails says why, the
 command exits non-zero, and nothing after it runs; what was done stays
@@ -1791,6 +1834,18 @@ of another act that names it is refused, so the person's `carry`
 never says it. Every ordered carry a node tells a session says it,
 asked, eased or a session's of itself.
 
+The steer says too, as `bulk`, that this node sends the parts of the
+session's scratch to the machine it goes to (The Bulk Road): `true`,
+only where that machine declares `takes_bulk` (The Socket) and a way
+this node keeps to it carries a bulk stream as the carry is judged,
+and nothing otherwise: a `bulk` the client gave is dropped. It is
+for the session's harness, which packs a scratch past one archive
+in parts only where it reads it. An ordered carry with no `bulk`
+was ordered by a node from before the field or by one that keeps no
+such way, and goes with one archive. Only an ordered carry carries
+`bulk`: on a steer of another act, and in any shape but `true`, it
+is passed over and refuses nothing.
+
 `mycelium carry QEST-... --to <machine> --why <reason>`, typed where
 every session of the quest that runs or is parked is on one other
 machine, or on this one where no session runs the command (no pi
@@ -1853,6 +1908,29 @@ that step's line is the last, and a line before their push said
 which wasn't told; but where the node carries others on and theirs
 failed before any start, the last line is at `answer` and says they
 weren't carried on.
+
+Typed with `--stands SECONDS` beside `--why`, from 1 to 3600, the
+carry is always its node's to ask, whoever runs the command, and
+the order each session is told stands that long through a refusal
+(The Daemon Interface, `carry` said with `stands`). The steer says
+until when as `standsUntil`. A session that refuses it writes its
+refusal as of any carry, keeps the order, and takes it up again at
+its first look that finds nothing holding it, leaving its done file
+beside the refusal: the done file is then the later word. The node
+carrying it on waits the refusal out until ten minutes past the
+time, which is how long a session that took the order up a moment
+before its time may still be ending a turn, and fails the carry as
+refused only then. A session whose harness is from before this
+reads the order as spent, and the node waits its time for nothing.
+`mycelium carry QEST-... --to <machine> --withdrawn`, typed with no
+`--why`, takes that order back: this machine's node is asked the
+daemon's `carry-withdrawn`, each session of the quest still running
+where the order was told is told `ordered-carry-withdrawn` and keeps
+the order no more, and the last line names those told, `{"step":
+"withdrawn", "sessions": [ADDRESS, ...]}`. A session that already
+left goes on. `--stands` is refused with `--itself` or
+`--though-unshown`, and `--withdrawn` with `--why`, `--stands`,
+`--itself` or `--though-unshown`.
 
 A machine may declare one unit its sessions leave by (`leaves_by`,
 The Socket). A program in that unit, typing the carry with `--why`
