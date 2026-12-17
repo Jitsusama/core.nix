@@ -7,12 +7,13 @@
   # past its largest size or with such a one in its closure, and ends 0
   # with one line whatever the push or the store does
   # (share-built-test.sh, over stand-ins for nix-store, nix and the push).
-  # util-linux gives it flock, which a machine's own path holds.
+  # util-linux gives it flock, which a machine's own path holds. The test
+  # is run from the whole folder, since it sources the kit beside it.
   share-built-hands-on-what-this-store-built =
     pkgs.runCommandLocal "share-built-hands-on-what-this-store-built"
       { nativeBuildInputs = [ pkgs.util-linux ]; }
       ''
-        ${lib.getExe pkgs.bash} ${./share-built-test.sh} ${./share-built.sh}
+        ${lib.getExe pkgs.bash} ${./.}/share-built-test.sh ${./.}/share-built.sh
         touch $out
       '';
 
@@ -26,7 +27,7 @@
     pkgs.runCommandLocal "share-built-takes-what-no-kept-main-names"
       { nativeBuildInputs = [ pkgs.util-linux ]; }
       ''
-        ${lib.getExe pkgs.bash} ${./share-built-bound-test.sh} ${./share-built.sh}
+        ${lib.getExe pkgs.bash} ${./.}/share-built-bound-test.sh ${./.}/share-built.sh
         touch $out
       '';
 }

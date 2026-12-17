@@ -17,51 +17,16 @@ export LC_ALL=C
 script=$1
 main=0123456789abcdef0123456789abcdef01234567
 past=89abcdef0123456789abcdef0123456789abcdef
+# shellcheck source=tools/share-built/share-built-test-kit.sh
+source "$(dirname "${BASH_SOURCE[0]}")/share-built-test-kit.sh"
 
-fail() {
-  printf '%s\n' "$1" "share-built said:" >&2
-  sed 's/^/  /' said errors >&2
-  exit 1
-}
-
-# The stand-ins for nix-store and the command that takes, which read how
-# the store stands from the folder SHARE_BUILT_TEST names. Each is run by
-# the bash that runs this, since a check's build holds no /usr/bin/env.
-# The store's fails as the real one does asked of a path it lacks; the
-# command removes what it is handed, as rm does, and keeps their names.
+# The stand-ins for nix-store, which the kit writes, and for the command
+# that takes, run by the bash that runs this, since a check's build
+# holds no /usr/bin/env: it removes what it is handed, as rm does, and
+# keeps their names in the folder SHARE_BUILT_TEST names.
 mkdir bin
-printf '#!%s\n' "$BASH" | tee bin/nix-store > bin/take
-cat >> bin/nix-store << 'EOF'
-set -euo pipefail
-at=$SHARE_BUILT_TEST
-printf '%s\n' "$2" >> "$at/asked"
-if [ -e "$at/store-fails" ]; then exit 1; fi
-# Says what the derivation $1 refers to, and all that refers to in turn,
-# a source among it as the store says one.
-beneath() {
-  local path
-  [ -f "$1" ]
-  printf '%s\n' "$1"
-  if [ ! -e "$at/references/${1##*/}" ]; then return; fi
-  while IFS= read -r path; do
-    if [[ $path == *.drv ]]; then beneath "$path"; else printf '%s\n' "$path"; fi
-  done < "$at/references/${1##*/}"
-}
-case "$1 ${2:-}" in
-'--query --requisites')
-  shift 2
-  for path in "$@"; do beneath "$path"; done
-  ;;
-'--query --outputs')
-  shift 2
-  for path in "$@"; do
-    [ -f "$path" ]
-    printf '%s\n' "${path%.drv}-out"
-  done
-  ;;
-*) exit 2 ;;
-esac
-EOF
+store_stands_in
+printf '#!%s\n' "$BASH" > bin/take
 cat >> bin/take << 'EOF'
 set -euo pipefail
 at=$SHARE_BUILT_TEST
@@ -69,7 +34,7 @@ if [ -e "$at/take-fails" ]; then exit 3; fi
 printf '%s\n' "$@" >> "$at/taken"
 rm -f -- "$@"
 EOF
-chmod +x bin/nix-store bin/take
+chmod +x bin/take
 PATH=$PWD/bin:$PATH
 store=$PWD/store
 folder=$PWD/folder
@@ -125,18 +90,9 @@ run() {
   status=0
   SHARE_BUILT_TEST=$PWD/at XDG_CACHE_HOME=$PWD/cache XDG_STATE_HOME=$PWD/state \
     "$BASH" "$script" "$@" > said 2> errors || status=$?
-  lines=$(wc -l < said)
   taken=''
   if [ -e at/taken ]; then taken=$(sed "s|^$folder/||" at/taken | sort | tr '\n' ' '); fi
   stands=$(cd "$folder" && find . -type f -printf '%P\n' | sort | tr '\n' ' ')
-}
-
-# Fails with the third word unless share-built exited $1 and said one
-# line, which began with the second.
-says() {
-  [ "$status" = "$1" ] || fail "share-built exited $status, not $1: $3"
-  [ "$lines" = 1 ] || fail "share-built said $lines lines, not one: $3"
-  grep -q "^share-built: $2" said || fail "$3"
 }
 
 whole='a.narinfo d.narinfo e.narinfo g.narinfo nar/.keep nar/a1.nar.xz nar/e1.nar.xz '
