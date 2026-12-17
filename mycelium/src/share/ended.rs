@@ -116,7 +116,9 @@ const BESIDE: &str = ".before-share-";
 
 /// Takes `folder` away, unless something works inside it. A folder made
 /// read-only, as Go's module cache is, is made writable so its files can
-/// go.
+/// go. One that is there no longer once it comes to be removed, or goes
+/// while it is, was taken by another hand, as each link that hears a
+/// quest ended sweeps the one scratch: there is none, and nothing failed.
 pub fn take_away(folder: &Path, users: &dyn Users) -> Removal {
     if !folder.exists() {
         return Removal::Absent;
@@ -126,6 +128,7 @@ pub fn take_away(folder: &Path, users: &dyn Users) -> Removal {
     }
     match remove(folder) {
         Ok(()) => Removal::Removed,
+        Err(error) if error.kind() == io::ErrorKind::NotFound => Removal::Absent,
         Err(error) => Removal::Stuck(error),
     }
 }
