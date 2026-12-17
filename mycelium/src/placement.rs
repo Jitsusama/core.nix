@@ -2533,6 +2533,7 @@ fn reaches(
 
 #[cfg(test)]
 pub(crate) mod tests {
+    mod disk_tier;
     mod disks;
     mod disks_as_before;
     mod emptied;
