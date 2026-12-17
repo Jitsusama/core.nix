@@ -19,8 +19,9 @@
 //! All of it is worked out on a thread of its own, from the rows as
 //! they were last told and the sessions the loop holds, read beside
 //! it. The shell's line never turns the loop. What the shell says is
-//! believed only while a watch still holds that place or that drawer,
-//! so a shell that died shows nothing either; the thread is woken as
+//! believed only while a watch still holds that place, or that drawer
+//! where no such place is said beside it, so a shell that died shows
+//! nothing either; the thread is woken as
 //! the line changes, as a watch begins or ends and as a making tells
 //! a watch something, the last two only while a place or a drawer is
 //! said shown.
@@ -176,8 +177,8 @@ pub struct Reads {
 impl Reads {
     /// The keys of what `said` shows now, and how many it shows in all
     /// ([`keys`]): of its place only while a watch holds that place's
-    /// rows or headline, and of its drawer only while a watch names its
-    /// key.
+    /// rows or headline, and of its drawer only beside such a place or
+    /// while a watch names its key.
     fn keys(&self, said: &Said) -> (Vec<String>, usize) {
         let Some(shared) = self.told.upgrade() else {
             return (Vec::new(), 0);
@@ -189,9 +190,14 @@ impl Reads {
             let mut kinds = watching::OF_A_PLACE.iter();
             kinds.any(|kind| shared.watches(kind, place))
         };
+        // A drawer is the shell's word as much as its place is, so one
+        // said beside a place still watched needs no watch of its own:
+        // the shell holds none while the drawer's card is shut.
+        let place = said.place.clone().filter(watched);
+        let keyed = |key: &String| place.is_some() || shared.keys_watched().contains(key);
         let held = Said {
-            place: said.place.clone().filter(watched),
-            drawer: (said.drawer.clone()).filter(|key| shared.keys_watched().contains(key)),
+            drawer: said.drawer.clone().filter(keyed),
+            place,
         };
         drop(shared);
         if held.is_none() {
@@ -498,8 +504,8 @@ impl Teller<'_> {
         if cut && !self.cut {
             say(&format!(
                 "agents: the launcher shows {all} sessions and a node takes {MOST} at once, so \
-                 those on this machine, those that ended and the rows farthest from the \
-                 drawer out are left out of what it is told"
+                 those on this machine, those that ended and the rows farthest from the one \
+                 whose drawer is out are left out of what it is told"
             ));
         }
         self.cut = cut;

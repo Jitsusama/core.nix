@@ -666,8 +666,9 @@ The asks Cells answers, each on the daemon's socket:
   makes no row and wakes no loop. The daemon tells its node the sessions
   it names (`shows`, in mycelium's daemon interface): those the shown
   place's rows hold as `held.session`, the cell of a `cell/…` page and
-  the cell of a `drawer:cell:…` out, each only while a watch still holds
-  that place or that key, so a shell that hung up shows nothing. The
+  the cell of a `drawer:cell:…` out, the place only while a watch still
+  holds it and the drawer only beside such a place or while a watch
+  holds its key, so a shell that hung up shows nothing. The
   node tells a session on another machine that no viewer shows home
   far more seldom. It takes 256 at once: past that, those on this
   machine are left out first, then those that ended, then the rows
