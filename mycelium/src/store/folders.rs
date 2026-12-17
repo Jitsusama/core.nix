@@ -56,6 +56,7 @@ mod marked;
 mod moved;
 pub(crate) mod plain;
 pub(crate) mod rows;
+pub(crate) mod together;
 
 use plain::{plain_at, read_plain};
 
