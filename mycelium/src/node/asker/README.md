@@ -20,14 +20,18 @@ What `../asker.rs` keeps apart from itself:
   process isn't taken as one, and how a refusal names a session.
 - `persons.rs`: what only the person's own login does, judged by
   what the machine tells of the process that asks, and the words
-  each such ask is refused in.
+  each such ask is refused in; with the one asker refused though
+  its forebears tell it as the person's, a service a command had
+  the person's manager start.
 - `surface.rs`: which of the person's surfaces asks, as a sprout
   says it by one word: kept only of an asker proved to be the
   program its machine declares as proving its surfaces, in the unit
   declared for it, and dropped of any other, its log saying why;
   and the one word `command` of a sprout, kept of any asker that
-  is the person's own and still the process that connected.
+  is the person's own and still the process that connected, but
+  one in a service a command started.
 - `unit.rs`: the unit of the person's service manager a process
-  runs in, as the kernel's control group of that process names it.
+  runs in, as the kernel's control group of that process names it,
+  and whether a command had that manager start it.
 - `tests/spoken.rs`: why a pi host's word for its spawner isn't
   taken, each reason held whole.

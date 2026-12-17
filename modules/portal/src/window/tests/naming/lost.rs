@@ -10,6 +10,7 @@ use super::{
     until_its_join_ends,
 };
 
+mod closed;
 mod kept;
 
 /// What the line says while a join lost is made again.
@@ -204,7 +205,8 @@ fn a_join_that_had_run_and_failed_is_made_again_for_a_minute_before_the_window_e
     let never = journalled(&heard);
     assert!(
         never.contains(" its join wasn't made again after ")
-            && never.contains("\nPORTAL_REJOINED=wasn't made again after "),
+            && never.contains("\nPORTAL_REJOINED=wasn't made again after ")
+            && never.ends_with("\nOWN_PAIN=failed\nOWN_PAIN_WORDS=A join wasn't made again\n"),
         "a join never made again was journalled as {never:?}"
     );
     crate::journal::tests::gone(&folder);

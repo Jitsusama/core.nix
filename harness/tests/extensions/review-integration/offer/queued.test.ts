@@ -127,7 +127,7 @@ describe("a change sent to a queue", () => {
 				"2399124": {
 					state: "merged",
 					title: "Delete Unread Settings",
-					url: "https://delta.example/quay/world/pull/2399124",
+					url: "https://delta.example/quay/wharf/pull/2399124",
 					mergeCommit: "9c0ffee1",
 					base: "main",
 				},
@@ -142,7 +142,7 @@ describe("a change sent to a queue", () => {
 				data: expect.objectContaining({
 					ref: "world#2399124",
 					what: "Delete Unread Settings",
-					url: "https://delta.example/quay/world/pull/2399124",
+					url: "https://delta.example/quay/wharf/pull/2399124",
 					person: "Nothing to try.",
 					// The kind its merge said waits with it, and is said as it
 					// lands.
@@ -171,7 +171,7 @@ describe("a change sent to a queue", () => {
 				"7": {
 					state: "merged",
 					title: "Turn a Setting On",
-					url: "https://delta.example/quay/world/pull/7",
+					url: "https://delta.example/quay/wharf/pull/7",
 					mergeCommit: "9c0ffee1",
 					base: "main",
 				},
@@ -290,7 +290,7 @@ describe("a change sent to a queue", () => {
 });
 
 describe("what sends a change to the queue", () => {
-	/** A Delta host whose comments are recorded. */
+	/** A Ridge host whose comments are recorded. */
 	function delta(said: string[]): void {
 		const unused = async (): Promise<never> => {
 			throw new Error("this test never asks for that");
@@ -334,8 +334,8 @@ describe("what sends a change to the queue", () => {
 				HEADLESS,
 			);
 
-		await comment("https://delta.example/quay/world/pull/7", "/merge");
-		await comment("https://delta.example/quay/world/pull/8", "Looks good.");
+		await comment("https://delta.example/quay/wharf/pull/7", "/merge");
+		await comment("https://delta.example/quay/wharf/pull/8", "Looks good.");
 
 		expect(said).toEqual(["/merge", "Looks good."]);
 		expect(queuedHere().map((one) => one.change.label)).toEqual([
@@ -369,7 +369,7 @@ async function boundIn(
 						author: { id: "someone" },
 						base: "main",
 						head: "feature",
-						url: "https://delta.example/quay/world/pull/9",
+						url: "https://delta.example/quay/wharf/pull/9",
 					}),
 					diff: async () => {
 						asked.push("diff");
@@ -425,7 +425,7 @@ describe("a look at a queued change", () => {
 });
 
 describe("the looks at queued changes where the node senses them", () => {
-	const unitOf = async (ref: ChangeRef) => `changes/delta/quay/world/${ref.id}`;
+	const unitOf = async (ref: ChangeRef) => `changes/delta/quay/wharf/${ref.id}`;
 
 	/** A tray record telling of change `id` with `fields`. */
 	function told(id: string, fields: Record<string, readonly string[]>): Sensed {
@@ -434,7 +434,7 @@ describe("the looks at queued changes where the node senses them", () => {
 			state: "taken",
 			told: [
 				{
-					unit: `changes/delta/quay/world/${id}`,
+					unit: `changes/delta/quay/wharf/${id}`,
 					at: "2026-11-09T06:01:00Z",
 					changed: Object.keys(fields),
 					fields,
@@ -501,7 +501,7 @@ describe("the looks at queued changes where the node senses them", () => {
 		await looks.look();
 
 		expect(asked.map((one) => one.said)).toEqual([
-			"changes/delta/quay/world/1 on=checks,state,queue",
+			"changes/delta/quay/wharf/1 on=checks,state,queue",
 		]);
 		expect(reads).toEqual(["1"]);
 	});

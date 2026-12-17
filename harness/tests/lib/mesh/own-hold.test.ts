@@ -139,6 +139,91 @@ describe("asking the node to mark a session's own hold parked", () => {
 	);
 });
 
+describe("asking the node to park a session's own hold until a time", () => {
+	const AT = "2026-12-18T00:12:52.416Z";
+
+	it("asks its node itself, naming the time, and runs no mycelium", async () => {
+		const { run, asked } = runner({});
+		const parks: unknown[] = [];
+
+		const parked = await parkOwnHold({
+			env: ROOM,
+			cwd: "/work",
+			run,
+			wakesAt: AT,
+			park: async (socket, at, withinMs) => {
+				parks.push([socket, at, withinMs]);
+				return { ok: true };
+			},
+		});
+
+		expect(parked).toEqual({ marked: true });
+		expect(parks).toEqual([[SOCKET, AT, PARK_OWN_PATIENCE_MS]]);
+		expect(asked, "the node marked it already").toEqual([]);
+	});
+
+	it("parks with no time, by mycelium's own word, where that ask fails", async () => {
+		const { run, asked } = runner({});
+
+		const parked = await parkOwnHold({
+			env: ROOM,
+			cwd: "/work",
+			run,
+			wakesAt: AT,
+			park: async () => ({ ok: false, why: "its node hung up" }),
+		});
+
+		expect(parked, "a park is never the time's to lose").toEqual({
+			marked: true,
+		});
+		expect(asked.map((one) => [one.program, ...one.args])).toEqual([
+			["mycelium", "holds", "self", "park"],
+		]);
+	});
+
+	it("names the time the session's own will holds, read by the session a wake starts", async () => {
+		const { asked, keeping } = room();
+		const read: string[] = [];
+
+		const stands = await keepOwnHold({
+			...keeping,
+			will: (session) => {
+				read.push(session);
+				return AT;
+			},
+			park: async (socket, at) => {
+				asked.push({ park: at, socket });
+				return { ok: true };
+			},
+		});
+
+		expect(stands).toBe(HELD_FOR_WAKE);
+		expect(read, "the session its command names").toEqual(["s-1"]);
+		expect(asked).toEqual([
+			{ name: COMMAND, socket: SOCKET },
+			{ park: AT, socket: SOCKET },
+		]);
+	});
+
+	it("asks as it did before where the session kept no will", async () => {
+		const { asked, keeping } = room();
+
+		const stands = await keepOwnHold({
+			...keeping,
+			will: () => undefined,
+			park: async () => {
+				throw new Error("no time, so no ask of the node itself");
+			},
+		});
+
+		expect(stands).toBe(HELD_FOR_WAKE);
+		expect(asked).toEqual([
+			{ name: COMMAND, socket: SOCKET },
+			["mycelium", "holds", "self", "park"],
+		]);
+	});
+});
+
 describe("asking the node to end a session's own hold", () => {
 	it("asks nothing where no worker socket is named", async () => {
 		const sockets: string[] = [];

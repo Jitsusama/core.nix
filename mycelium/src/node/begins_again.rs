@@ -42,10 +42,11 @@
 //!
 //! What a start came to is kept on its line with the boot it was
 //! asked in ([`Again`]). One that began, or was refused for its
-//! line or the folder it names ([`lasts`]), is asked no more until
-//! the machine next boots, and the log says why once. One refused
-//! for anything else, as where no machine takes it now or this node
-//! couldn't start what holds it, is asked again while the boot
+//! line or a folder this machine hasn't ([`enters::lasts`]), is
+//! asked no more until the machine next boots, and the log says why
+//! once. One refused for anything else, as where no machine takes it
+//! now, this node couldn't start what holds it or its folder is
+//! only closed to the node's account, is asked again while the boot
 //! lasts: at the first look that finds what this machine declares
 //! or lacks changed, and else after a wait that doubles from a
 //! minute to [`WAITS_MOST`] ([`Shared::due`]), paced from this
@@ -56,7 +57,6 @@
 //! nothing to a session it begins.
 
 use std::collections::{HashMap, HashSet};
-use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 
@@ -64,12 +64,12 @@ use super::comes_back::{Again, Kept, Line};
 use super::line_kept::keepers_of;
 use super::tree_again::{self, TreeKept};
 use super::{
-    BroughtBack, Shared, Vouched, answered, begun_memory, ended, shown_since, stands, starts,
+    BroughtBack, Shared, Vouched, answered, begun_memory, ended, enters, shown_since, stands,
+    starts,
 };
 use crate::carry::{easing, kept};
 use crate::declared::{Effect, Kind};
 use crate::facts;
-use crate::hold;
 use crate::placement;
 use crate::record::{Session, State};
 use crate::store::Store;
@@ -183,16 +183,6 @@ pub(super) fn state_of(here: &facts::Machine) -> String {
         (word ^ u64::from(byte)).wrapping_mul(0x0100_0000_01b3)
     });
     format!("{word:016x}")
-}
-
-/// Whether `why`, what a start asked of this node was refused with,
-/// lasts as long as this boot: `machine`, this one, has no `folder`,
-/// the one its line names, which no later ask mends. Any other
-/// refusal may pass while the boot lasts: no machine takes it now,
-/// the hour's limits on agents' starts hold it, a start of it is
-/// still going, or this node couldn't start what holds it.
-fn lasts(why: &str, machine: &str, folder: &Path) -> bool {
-    hold::start::lacks_folder(why, machine, folder)
 }
 
 /// `why` as a line keeps it and the log says it: whole where it is
@@ -620,10 +610,10 @@ impl<S: Store> Shared<S> {
     /// where the line says it ran in no fence, since only the
     /// person's start runs in none. A line saying anything looser
     /// than strict is believed only where no other account could
-    /// have written it ([`Kept::own`]). The start is booked as the
-    /// node's own bringing back of the session ([`BroughtBack`]),
-    /// with the starter such a line keeps. A folder that is gone is made
-    /// again first where it may be ([`super::made_again`]).
+    /// have written it ([`Kept::own`]), as is the maker it keeps,
+    /// which the start names ([`Line::maker`]). It is booked as the
+    /// node's own bringing back ([`BroughtBack`]), with the starter
+    /// it keeps; a gone folder is made again ([`super::made_again`]).
     pub(super) async fn begin(&self, kept: &Kept, line: &Line, here: &facts::Machine) -> Came {
         let (ran, own) = (line.ran.unwrap_or(Kind::Strict), kept.own(&line.id));
         if ran != Kind::Strict && !own {
@@ -636,8 +626,8 @@ impl<S: Store> Shared<S> {
             Err(why) => return Came::Ended(why),
         };
         let mut start = self.reopening(&line.session, ran, Some(folder.clone()));
-        start.unattended = line.unattended.into();
-        start.zone = tree.as_ref().map(|tree| tree.zone.clone());
+        (start.unattended, start.made_by) = (line.unattended.into(), line.maker(own));
+        start.zone = tree.as_ref().and_then(crate::wire::CutTree::asked);
         start.work.tolerates = marks(here);
         if starts::reopens(&start.command) != Some(line.session.as_str()) {
             return Came::Ended(UNNAMED.to_owned());
@@ -680,10 +670,9 @@ impl<S: Store> Shared<S> {
             Answer::Err(why) => why,
             Answer::Refused(refused) => refused.why,
         };
-        if lasts(&why, &self.machine, &folder) {
-            Came::Ended(why)
-        } else {
-            Came::Waits(why)
+        match enters::lasts(why, &self.machine, &folder) {
+            Ok(why) => Came::Ended(why),
+            Err(why) => Came::Waits(why),
         }
     }
 

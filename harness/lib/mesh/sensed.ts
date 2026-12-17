@@ -692,7 +692,7 @@ export function commandTray(
 		}
 		if (ran.code === NO_TRAY) {
 			return {
-				unanswered: `no node here keeps a tray yet (${said})`,
+				unanswered: `this machine's node didn't answer for the tray (${said})`,
 				noTray: true,
 			};
 		}

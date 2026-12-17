@@ -117,13 +117,29 @@ fn check(line: &str) -> Option<&str> {
     .then_some(name)
 }
 
-/// The lists a new module adds a line to: the flake's, the checks', the
-/// example laptop's and the shell's checks'. On 12 November, by 07:00,
-/// merge-net had held gates back 23 times on them, 8 on flake.nix alone,
-/// and asked for 5 runs again over the shell's, most for two changes each
-/// adding a line of its own.
-pub const LISTS: [&str; 4] = [
+/// The lists of modules flake.nix reads from files beside it, one a
+/// module system. Until 17 December they were lines of flake.nix
+/// itself, so what the gate held of flake.nix for them it holds of
+/// these: they are read line by line as it is (`LISTS`), a pass isn't
+/// left standing over a move of one (`ready/once.rs`,
+/// `ready/weighed.rs`), and a Mac's checks read them (`macs.rs`).
+pub const MODULE_LISTS: [&str; 3] = [
+    "darwin-modules.nix",
+    "home-modules.nix",
+    "nixos-modules.nix",
+];
+
+/// The lists a new module adds a line to: the flake's and the three
+/// `MODULE_LISTS` it reads, the checks', the example laptop's and the
+/// shell's checks'. On 12 November, by 07:00, merge-net had held gates
+/// back 23 times on them, 8 on flake.nix alone, and asked for 5 runs
+/// again over the shell's, most for two changes each adding a line of
+/// its own.
+pub const LISTS: [&str; 7] = [
     "flake.nix",
+    "darwin-modules.nix",
+    "home-modules.nix",
+    "nixos-modules.nix",
     "checks.nix",
     "examples/laptop.nix",
     "modules/quickshell/checks/imports.nix",
@@ -341,7 +357,8 @@ mod tests {
         );
     }
 
-    /// Lists of modules, as flake.nix keeps them.
+    /// Lists a line is added to, one path to a line: the shape the
+    /// judging reads, whichever of `LISTS` holds it.
     const LISTED: &str = "{\n  home = [\n    ./modules/a/home\n    ./modules/c/home\n  ];\n  \
         system = [\n    ./modules/a\n  ];\n}\n";
 

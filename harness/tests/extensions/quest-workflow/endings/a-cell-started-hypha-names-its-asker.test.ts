@@ -272,7 +272,7 @@ describe("the first hypha made by a session a cell started", () => {
 			await act({ action: "conclude", id: state.questId ?? "" }),
 		);
 
-		expect(sealed.message).toContain("concluded anyway");
+		expect(sealed.message).toContain("autolysed anyway");
 		expect(state.questStatus).toBe("concluded");
 		expect(row(), "a row was raised for a cell's hypha").toBeUndefined();
 	});
@@ -438,9 +438,7 @@ describe("a hypha a cell-started session made before its record named an asker",
 
 		expect(refused(held).guidance).toContain("The person may have asked for");
 		expect(made.state.questStatus).not.toBe("retired");
-		expect(made.row()?.asked).toContain(
-			"since no node says a cell asked for it",
-		);
+		expect(made.row()?.asked).toContain("since you may have asked for it");
 	});
 
 	// Such a hypha is more likely a cell's than theirs, so the road to
@@ -633,7 +631,7 @@ describe("a hypha whose record names nobody, as its session closes it on a worke
 
 		const held = await act({ action: "conclude", id, reason: WHY });
 
-		expect(refused(held).guidance).toContain("conclude again");
+		expect(refused(held).guidance).toContain("autolyse again");
 		expect(state.questStatus).not.toBe("concluded");
 		expect(row(), "a row rang them over it").toBeUndefined();
 	});

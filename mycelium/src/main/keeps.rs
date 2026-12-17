@@ -1,6 +1,7 @@
 //! What a node keeps going for as long as it runs, beside what it
 //! serves: its probing of the networks it reaches only at times, the
-//! ways it holds, and its counting of what it itself takes.
+//! ways it holds, its counting of what it itself takes, and the giving
+//! back of the memory it frees.
 
 use std::path::{Path, PathBuf};
 
@@ -8,6 +9,23 @@ use mycelium::facts::Counted;
 use mycelium::link::membership::Realm;
 use mycelium::store::folders::Folders;
 use mycelium::{itself, link, place};
+
+/// The allocator of the command built for `x86_64` Linux with glibc: jemalloc,
+/// whose own thread gives the memory a node frees back to its machine
+/// for as long as the node runs. Glibc's keeps what each thread freed
+/// for that thread to use again, and a change to a hypha a node shares
+/// copies megabytes on whichever of its threads the change lands. The
+/// hyphae a node of 35 links shares, changed 2,000 times, leave
+/// 1,483 MiB held at rest under glibc's, and 352 MiB with jemalloc
+/// loaded before the bench and its thread running, 232 MiB in use
+/// under either (`benches/shared`). It is every process's of the
+/// command, a session's holder and a short verb too, since a program
+/// has one allocator. The command built for a Mac, for aarch64 or
+/// linked statically keeps its system's, which no such measure was
+/// taken of; `Cargo.toml` says what else keeps aarch64 from it.
+#[cfg(all(target_os = "linux", target_env = "gnu", target_arch = "x86_64"))]
+#[global_allocator]
+static FREES: tikv_jemallocator::Jemalloc = tikv_jemallocator::Jemalloc;
 
 /// The folder of mycelium's own where a node keeps the ways it holds.
 pub(super) const WAYS: &str = "ways";

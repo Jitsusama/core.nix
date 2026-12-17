@@ -93,6 +93,14 @@ export function noteReload(ref: SessionRef, now: number = Date.now()): void {
 }
 
 /**
+ * Whether the session `ref` names has reloaded in place: on plain pi,
+ * whether its process has since it began, whatever session it held.
+ */
+export function reloadedInPlace(ref: SessionRef): boolean {
+	return (sessionCell<number>(RELOADED_CELL, ref).get() ?? 0) > 0;
+}
+
+/**
  * When the session `ref` names last reloaded: the later of the reload
  * noted for it and `loadedAt`, when the code it runs was loaded, which
  * is all a session that never reloaded in place has.

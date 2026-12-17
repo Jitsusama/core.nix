@@ -15,7 +15,9 @@
 //! wouldn't say on its own base; nor when it holds a merge, or a commit
 //! doesn't apply cleanly. Going back, a move in a crate the change's
 //! crates read, or are read by, is beside it too, as ready counts it
-//! (modules/crate-reach), since ready refuses a pass over one. A file the
+//! (modules/crate-reach), since ready refuses a pass over one; and so is
+//! a module main listed, or took off its list, that a line of the change
+//! names, since the older main lists it otherwise. A file the
 //! change touches itself is enough applied cleanly onto a newer main, and onto an older one when ready
 //! reads its lines apart: 49 of main's 200 merges before 18:30 on 12
 //! November moved the checks' descriptions, then one table, which most
@@ -29,6 +31,7 @@ use std::path::Path;
 
 use crate_reach::Crates;
 
+use crate::archived::Apart;
 use crate::there;
 
 /// What a lent builder is asked, to list what its changed-checks keeps:
@@ -43,15 +46,109 @@ pub const LISTING: &str = "d=\"${XDG_CACHE_HOME:-$HOME/.cache}/changed-checks\";
 /// busiest, so a kept one is never this far back while it runs.
 const LOOKS_BACK: &str = "300";
 
-/// Files whose move on main reaches every check.
+/// Files whose move on main reaches every check. The lists of modules
+/// flake.nix reads from beside it are none of them: until 17 December
+/// they were lines of flake.nix, and a module listed on main sent each
+/// gate after it to evaluating every check until a main past it was
+/// kept. A check reads a list only where what it builds reads that
+/// output, so a list main moved refuses no replay by being moved: a
+/// file at the top is beside the change only where the change moved it
+/// too, and then its lines are read apart (`APART`). Going back, the
+/// change is so checked on a main from before the module was listed,
+/// as one cut from that main would be; one that names the module is
+/// not (`names_a_listing`).
 const EVERYWHERE: [&str; 3] = ["flake.nix", "flake.lock", "checks.nix"];
 
 /// Files `merge-net ready` reads line by line, besides each folder's
-/// `checks.nix`, so a change to one stands apart from main's.
-const APART: [&str; 2] = [
+/// `checks.nix`, so a change to one stands apart from main's: the lists
+/// of modules among them, which most changes adding a module touch.
+const APART: [&str; 5] = [
+    "darwin-modules.nix",
     "examples/laptop.nix",
+    "home-modules.nix",
     "modules/quickshell/checks/imports.nix",
+    "nixos-modules.nix",
 ];
+
+/// The lists of modules flake.nix reads from beside it, each with the
+/// output it gives.
+const MODULE_LISTS: [(&str, &str); 3] = [
+    ("darwin-modules.nix", "darwinModules"),
+    ("home-modules.nix", "homeModules"),
+    ("nixos-modules.nix", "nixosModules"),
+];
+
+/// A module main listed, or took off its list, between `onto` and `base`
+/// in a list among `moved`, which a line the change to `commit` adds
+/// names, as `homeModules.zsh` or, as the lists hand one module to
+/// another, `inherit (self.homeModules) zsh;` written on one line.
+/// Replayed back onto `onto`, such a change
+/// is checked where the module isn't listed as its own base lists it,
+/// and fails or passes for that alone. Until 17 December a list was
+/// lines of flake.nix, so any listing sent the change to its own base.
+/// `git` answers in the tree, and a diff it can't give is said.
+fn names_a_listing(
+    git: impl Fn(&[&str]) -> Option<String>,
+    moved: &[String],
+    (onto, base, commit): (&str, &str, &str),
+) -> Result<Option<String>, &'static str> {
+    let is_name = |c: char| c.is_ascii_alphanumeric() || c == '-' || c == '_';
+    let lines = |from: &str, to: &str, file: Option<&str>| {
+        // The patch is read as text, so no program or colour the tree's
+        // config names may make it: a fenced session can write that config.
+        let mut asked = vec!["diff", "--no-ext-diff", "--no-textconv", "--no-color"];
+        asked.extend(["--no-renames", "--unified=0", from, to]);
+        asked.extend(file.into_iter().flat_map(|file| ["--", file]));
+        git(&asked).ok_or("git couldn't read the lines that moved")
+    };
+    let mut listed = Vec::new();
+    for (file, output) in MODULE_LISTS {
+        if !moved.iter().any(|moved| moved == file) {
+            continue;
+        }
+        let list = lines(onto, base, Some(file))?;
+        listed.extend(
+            list.lines()
+                .filter(|line| !line.starts_with("+++") && !line.starts_with("---"))
+                .filter_map(|line| line.strip_prefix(['+', '-']))
+                .filter_map(|line| line.trim().split_once(" = "))
+                .filter(|(name, _)| !name.is_empty() && name.chars().all(is_name))
+                .map(|(name, _)| (output, name.to_owned())),
+        );
+    }
+    if listed.is_empty() {
+        return Ok(None);
+    }
+    let change = lines(base, commit, None)?;
+    let added: Vec<&str> = change
+        .lines()
+        .filter(|line| line.starts_with('+') && !line.starts_with("+++"))
+        .collect();
+    // A name ends where a character a name can't hold follows, so
+    // `homeModules.guide` isn't named where only `guide-stick` is.
+    let names = |line: &str, name: &str| {
+        line.match_indices(name)
+            .any(|(at, _)| !line[at + name.len()..].starts_with(is_name))
+    };
+    // `inherit (self.homeModules) one two;` hands each word up to the `;`.
+    let inherits = |line: &str, output: &str, name: &str| {
+        let from = format!("{output})");
+        line.match_indices(&from).any(|(at, _)| {
+            let handed = line[at + from.len()..]
+                .split(';')
+                .next()
+                .unwrap_or_default();
+            handed.split_whitespace().any(|word| word == name)
+        })
+    };
+    Ok(listed.into_iter().find_map(|(output, name)| {
+        let dotted = format!("{output}.{name}");
+        added
+            .iter()
+            .any(|line| names(line, &dotted) || inherits(line, output, &name))
+            .then_some(dotted)
+    }))
+}
 
 /// Whether a move of `file` on main reaches no check of a change that
 /// leaves the list's rule as it is. The net's quarantine list, which the
@@ -252,18 +349,20 @@ pub fn replayed(
     } else {
         Crates::at(top, commit)
     };
-    if let Some(why) = refusal(
-        &names(&onto, base)?,
-        &names(base, commit)?,
-        forward,
-        &crates,
-    ) {
+    let moved = names(&onto, base)?;
+    if !forward && let Some(name) = names_a_listing(git, &moved, (&onto, base, commit))? {
+        return Err(format!(
+            "main listed {name}, or took it off its list, and the change names it"
+        ));
+    }
+    if let Some(why) = refusal(&moved, &names(base, commit)?, forward, &crates) {
         return Err(why);
     }
     let commits = git(&["rev-list", "--reverse", &change]).unwrap_or_default();
+    let apart = Apart::new(top, scratch).map_err(|why| format!("the tree {why}"))?;
     let mut parent = onto.clone();
     for each in commits.lines() {
-        parent = applied(top, each, &parent, scratch)?;
+        parent = applied(&apart, each, &parent, scratch)?;
     }
     Ok(Some(Replayed {
         commit: parent,
@@ -272,10 +371,11 @@ pub fn replayed(
 }
 
 /// `commit` applied onto `parent` as a commit of its own, by the same
-/// people, at the same times, with the same message.
-fn applied(top: &Path, commit: &str, parent: &str, scratch: &Path) -> Result<String, String> {
-    let git =
-        |arguments: &[&str], vars: &[(&str, &str)]| there::git_with(top, arguments, None, vars);
+/// people, at the same times, with the same message. It's merged, read
+/// and made in `apart`, never in the tree's own repository, whose config
+/// and attributes name programs git would start for each.
+fn applied(apart: &Apart, commit: &str, parent: &str, scratch: &Path) -> Result<String, String> {
+    let git = |arguments: &[&str], vars: &[(&str, &str)]| apart.said(arguments, vars);
     let short = commit.get(..12).unwrap_or(commit);
     let merged_base = format!("{commit}^");
     let tree = git(

@@ -6,7 +6,8 @@
 
 import { StringEnum } from "@earendil-works/pi-ai";
 import { Type } from "@sinclair/typebox";
-import { HYPHA_ACTIONS } from "../actions.ts";
+import { README_GAINS } from "../../../lib/internal/quest/documents/body-edits.ts";
+import { HYPHA_ACTIONS, RANK_ACTIONS } from "../actions.ts";
 
 /** The hypha tool's arguments, which pi checks each call against. */
 export const QUEST_PARAMETERS = Type.Object({
@@ -27,8 +28,7 @@ export const QUEST_PARAMETERS = Type.Object({
 	),
 	title: Type.Optional(
 		Type.String({
-			description:
-				"germinate: the hypha's title. colonise: the document's. section: the heading to replace or add, no emoji. retitle: `id`'s new H1. show: the section to read.",
+			description: `germinate: the hypha's title. colonise: the document's. section: the heading to replace or add, no emoji; a README adds only ${README_GAINS}. retitle: \`id\`'s new H1. show: the section to read.`,
 		}),
 	),
 	leading: Type.Optional(
@@ -51,8 +51,7 @@ export const QUEST_PARAMETERS = Type.Object({
 	),
 	body: Type.Optional(
 		Type.String({
-			description:
-				"section: the section's new text, without its heading or any `## ` heading.",
+			description: "section: its new text, with no `## ` heading.",
 		}),
 	),
 	reason: Type.Optional(
@@ -69,24 +68,19 @@ export const QUEST_PARAMETERS = Type.Object({
 	),
 	status: Type.Optional(
 		Type.String({
-			description: "find: active, paused, blocked, concluded or retired.",
-		}),
-	),
-	target: Type.Optional(
-		Type.String({
-			description: "before/after: the hypha to position against.",
+			description: "find: growing, paused, blocked, autolysed or regressed.",
 		}),
 	),
 	ref: Type.Optional(
 		Type.String({
 			description:
-				"alias-add/remove: comma-separated `type:value` (`github-pr:o/r#1`). need-add/remove: comma-separated, as inoculate's needs. budget: a provider, `none` or `inherit`; left out, it says which. tree-expand: the zone.",
+				"alias-add/remove: comma-separated `type:value` (`github-pr:o/r#1`). need-add/remove: comma-separated, as inoculate's needs. tie/untie: comma-separated `cause:ID`, cause fuses, nourishes or draws; tie with none reads its web. budget: a provider, `none` or `inherit`; left out, it says which. tree-expand: the zone.",
 		}),
 	),
 	query: Type.Optional(
 		Type.String({
 			description:
-				"find: text in titles, ids, bodies, aliases. locate: what to resolve without `id`. tick/untick/show: an item by its number, text or start; show also takes words no item reads, listing the lines that hold them (`a|b` for either).",
+				"find: text in titles, ids, bodies, aliases. locate: what to resolve without `id`. tick/untick/show: an item by its number, text or start; show also lists the lines holding words no item reads, a Journey's too (`a|b` for either).",
 		}),
 	),
 	since: Type.Optional(
@@ -119,8 +113,7 @@ export const QUEST_PARAMETERS = Type.Object({
 	),
 	terminal: Type.Optional(
 		Type.String({
-			description:
-				"inoculate, reopen-sessions: the terminal, e.g. kitty or tmux, or one configured.",
+			description: "inoculate, reopen-sessions: kitty, tmux or one configured.",
 		}),
 	),
 	host: Type.Optional(
@@ -160,7 +153,7 @@ export const QUEST_PARAMETERS = Type.Object({
 	),
 	thinking: Type.Optional(
 		Type.String({
-			description: "inoculate: its thinking level, off to max.",
+			description: "inoculate: its level, off to max.",
 		}),
 	),
 	command: Type.Optional(
@@ -219,6 +212,21 @@ export const QUEST_PARAMETERS = Type.Object({
 		Type.Integer({
 			description: "list/find/who: rows to skip.",
 			minimum: 0,
+		}),
+	),
+});
+
+/**
+ * What the name the tool had takes, which no session is shown: the
+ * same arguments, and the acts that ranked one hypha above another
+ * with the hypha they place it against.
+ */
+export const KEPT_PARAMETERS = Type.Object({
+	...QUEST_PARAMETERS.properties,
+	action: StringEnum([...HYPHA_ACTIONS, ...RANK_ACTIONS]),
+	target: Type.Optional(
+		Type.String({
+			description: "before/after: the hypha to position against.",
 		}),
 	),
 });

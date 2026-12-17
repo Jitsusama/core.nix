@@ -674,9 +674,9 @@ dialled; but between two worker machines it goes over the link either
 dialled, where something proved the sibling (see what a worker is asked,
 above). A worker machine's session reaches no node's own socket, so
 there `mycelium holds <id> end` asks the worker socket
-`{"EndStarted": {"held"}}` (The Worker Socket), which ends only the
-lane that session's cell sprouted on a worker machine beside its own,
-from the hold it sprouted it from.
+`{"EndStarted": {"held"}}` (The Worker Socket), which ends only a
+lane that session's cell sprouted, asked from the hold it sprouted
+it from or from the one its node began its session again in since.
 
 A hold lasts no longer than its program, and a lane may: the node
 that holds it begins its session again in another hold where a
@@ -970,7 +970,14 @@ time. Its holder says `held` at once, records it `parked` with a
 `{"Turn": {"session"}}` or told while it waits (below),
 holding the connection open. The node answers `"Turn"` at once for a
 session no record names, which has nothing to resume, and otherwise
-once fewer than 4 resumed sessions are on their first turn. A turn
+once fewer than 4 resumed sessions are on their first turn. While
+a node run with `--eases` reads its machine past its memory limit,
+and until its readings have said for five minutes that it isn't,
+which is as long as what it asked to park stays asked (Carrying a
+Quest), it answers only once none is: one resumed session is on its
+first turn at a time, those already on theirs go on, and none that
+waits loses its place. A node not run so, or whose kernel says
+nothing of its memory, counts 4 whatever its memory. A turn
 ends when its session is heard idle or ended by its new process, one
 that was working only once heard working again or idle for 10
 seconds, or after 60 seconds.
@@ -1524,23 +1531,29 @@ could have written it or its folder. The other flags a line keeps
 are not laid on the start yet.
 
 A line keeps `"starter"` where this node's book of starts names a
-cell as starting its hold: read from the book by that hold, held
-to the holds one session claims, as a carry's line reads it, and
-never from what a session's presence says of itself. Where the
-book names none of a hold, its line keeps the one it said before
-of the same session, and a line laid as a hold resumes a session
-keeps the old line's. The start that begins the session again is
-booked as its coming back with that starter, as a failed carry's
-return is, so the book names that cell the starter of the hold it
-runs in again: it may end that hold and is told of its loss, as
-before the boot. A `"starter"` is believed only where no other
-account could have written the line or its folder. Else, and
-where the line keeps none, the start is booked as a session that
-left with no starter.
-The quest its starter worked on and who asked for its cell are
-not kept: a session begun again says neither, as one a failed
-carry brought back says neither. A node of an older build reads
-a line that keeps the word, and begins its session naming none.
+cell as starting its hold, and `"made_by"` where that book names
+who asked for its session's cell, in the shape a start says it (a
+start's `made_by`, The Socket): each read from the book by that
+hold, held to the holds one session claims, as a carry's line
+reads it, and never from what a session's presence says of itself.
+Where the book names none of a hold, its line keeps the one it
+said before of the same session, and a line laid as a hold resumes
+a session keeps the old line's. The start that begins the session
+again is booked as its coming back with that starter, as a failed
+carry's return is, so the book names that cell the starter of the
+hold it runs in again: it may end that hold and is told of its
+loss, as before the boot. That start says the line's `"made_by"`
+as its own, so the session's record names who asked for its cell
+in the hold it runs in again, and the line of that hold keeps the
+word in turn. A `"starter"` and a `"made_by"` are believed only
+where no other account could have written the line or its folder.
+Else, and where the line keeps none, the start is booked as a
+session that left with no starter, and names no maker. A
+`"made_by"` a node can't read as a start's is read as none.
+The quest its starter worked on is not kept: a session begun
+again says none, as one a failed carry brought back says none. A
+node from before either word reads a line that keeps it, and
+begins its session naming none.
 
 A line keeps `"unattended": true` where this node's book of starts
 keeps the start of its hold as one nobody attends (a start's
@@ -1806,8 +1819,12 @@ again until the machine next boots. One refused for anything else
 is asked again while the boot lasts, the fewest times refused
 first: no machine takes it now, as on a machine that holds as many
 sessions as it may; the hour's limits on agents' starts hold it; a
-start of it is still going; or the node couldn't start what holds
-it. It is asked at the first look that
+start of it is still going; the node couldn't start what holds
+it; or a folder on the way to the one it names is closed to the
+node's own account, which the node can't tell from a folder that is
+gone, so it is refused as closed, in the words a regrow so refused
+is (The Socket), naming the folder that stops it, and is begun at
+the look after that folder is opened. It is asked at the first look that
 finds what the machine declares or its own record says it lacks changed
 since the refusal (`"state"` is one word made of both), and else after a
 wait of a minute that doubles with each refusal (`"waits"` counts them)
@@ -1854,6 +1871,15 @@ run as may. Where it can't make it, or what stands there is another's or
 open to others, it keeps no line and says why, once, and keeps none in
 its state either: lines in two places would have a later boot begin
 sessions from both.
+
+Where the move stops. A node first told a folder while holds stand lays
+their lines there anew as it starts, and reads nothing of the folder it
+kept them in before, so the tree each such session ran in, kept beside its
+line as `<id>.tree`, stays behind. A line with no tree is begun in the
+folder its session last said it stood in, where that lies within its
+hold's folder, and else in its hold's folder, and in no tree. Each such
+file is its keeper's to copy beside the line, as the node's account
+and closed to every other, before the session is next begun.
 
 A node started with `--boot-begins-none`, or with
 `MYCELIUM_BOOT_BEGINS_NONE` in its unit's environment set to any

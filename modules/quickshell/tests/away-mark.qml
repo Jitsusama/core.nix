@@ -358,16 +358,20 @@ QtObject {
         const wordless = "its last lines hold no character a line says";
         Expect.same("what the journal says of a press never ends at the colon after its "
             + "exit: a door that said no line is said so, one whose last lines say nothing "
-            + "is told apart from it, and a fault is said as one",
+            + "is told apart from it, a fault is said as one, and the door's line is quoted "
+            + "where the launcher's own words for none stand bare",
             [written(0, "back", "marked here"), written(0, "back", ""),
                 written(20, "refused", ""), written(9, "fault", "x"),
                 written(20, "refused", "", true), written(0, "back", "", true),
-                written(20, "refused", "x", true)],
-            ["false | launcher: said back at the desk: marked here",
+                written(20, "refused", "x", true),
+                written(20, "refused", "he said \"no\" at C:\\")],
+            ["false | launcher: said back at the desk: \"marked here\"",
                 "false | launcher: said back at the desk: it said no line",
-                `true | ${ended} 20: it said no line`, `true | ${ended} 9 by a fault: x`,
+                `true | ${ended} 20: it said no line`, `true | ${ended} 9 by a fault: "x"`,
                 `true | ${ended} 20: ${wordless}`,
-                `false | launcher: said back at the desk: ${wordless}`, `true | ${ended} 20: x`]);
+                `false | launcher: said back at the desk: ${wordless}`,
+                `true | ${ended} 20: "x"`,
+                `true | ${ended} 20: "he said \\"no\\" at C:\\\\"`]);
         // The door's every exit passes through say-back, and 69 is any
         // command's for what it needs not answering: read by the number
         // alone, a door that ended so had the row forget a door that
@@ -411,8 +415,8 @@ QtObject {
         Expect.same("a 69 under say-back's other line is written as a fault with that line "
             + "whole, its name kept, and what the door said on stdout after it",
             [journalled("", unmarked), journalled("the door's reason", unmarked)],
-            [`${ended} 69 by a fault: ${unmarked}`,
-                `${ended} 69 by a fault: ${unmarked}; stdout: the door's reason`]);
+            [`${ended} 69 by a fault: "${unmarked}"`,
+                `${ended} 69 by a fault: "${unmarked}; stdout: the door's reason"`]);
         const words = {
             holds: "holds", soundless: "soundless", asking: "asking", told: "told",
             refused: "refused"

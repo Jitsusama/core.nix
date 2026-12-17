@@ -42,12 +42,12 @@ fn a_quests_record_is_answered_alone_where_no_document_is_named() {
     assert_eq!(
         (&home.record["title"], &home.document),
         (&Value::from("Fish"), &None),
-        "a quest that keeps its documents home is answered by its record, as ever"
+        "a hypha that keeps its documents home is answered by its record, as ever"
     );
     for quest in ["QEST-20261116-ABSENT", "../QEST-20261116-KESTRL", ""] {
         assert_eq!(
             documents.record("tern", quest),
-            Err("this node holds no such quest".to_owned()),
+            Err("this node holds no such hypha".to_owned()),
             "{quest:?} is no quest this node holds"
         );
     }
@@ -67,13 +67,13 @@ fn a_quests_record_is_answered_alone_where_no_document_is_named() {
     fs::remove_file(dir.path().join(KESTRL).join("README.md")).expect("its README taken away");
     assert_eq!(
         alone(dir.path()),
-        Err("this node holds no such quest"),
+        Err("this node holds no such hypha"),
         "a record is never sent for a folder that holds no README, which is no quest"
     );
     fs::remove_dir_all(dir.path().join(KESTRL)).expect("the quest taken away");
     assert_eq!(
         alone(dir.path()),
-        Err("this node holds no such quest"),
+        Err("this node holds no such hypha"),
         "a record is never sent for a quest the store no longer holds"
     );
     let elsewhere = tempfile::tempdir().expect("a temporary folder");
@@ -81,7 +81,7 @@ fn a_quests_record_is_answered_alone_where_no_document_is_named() {
     std::os::unix::fs::symlink(elsewhere.path(), dir.path().join(KESTRL)).expect("a link");
     assert_eq!(
         alone(dir.path()),
-        Err("this node holds no such quest"),
+        Err("this node holds no such hypha"),
         "nor for one swapped for a link to another folder"
     );
     assert_eq!(
@@ -89,7 +89,7 @@ fn a_quests_record_is_answered_alone_where_no_document_is_named() {
         [
             format!("mycelium: tern asked for {KESTRL}'s record, which was sent"),
             format!("mycelium: tern asked for {TERNS}'s record, which was sent"),
-            "mycelium: tern asked for a quest this node doesn't hold".to_owned(),
+            "mycelium: tern asked for a hypha this node doesn't hold".to_owned(),
         ],
         "each ask is one line of who and which, and names nothing made up"
     );
@@ -105,7 +105,7 @@ fn a_record_asked_alone_is_never_said_to_be_gone_where_the_node_cant_know() {
     let unheld = Documents::of(Some(dir.path().to_owned()), index);
     assert_eq!(
         unheld.record("tern", KESTRL),
-        Err("this node's store holds that quest and its index doesn't; ask again".to_owned()),
+        Err("this node's store holds that hypha and its index doesn't; ask again".to_owned()),
         "a quest the index doesn't hold yet isn't said to be gone"
     );
     // The store is there and is no folder, so nothing says what it holds.
@@ -115,18 +115,18 @@ fn a_record_asked_alone_is_never_said_to_be_gone_where_the_node_cant_know() {
     let unread = Documents::of(Some(store), index);
     assert_eq!(
         unread.record("tern", KESTRL),
-        Err("the quest store can't be read now; ask again".to_owned()),
-        "a store that can't be read isn't said to hold no such quest"
+        Err("the store of hyphae can't be read now; ask again".to_owned()),
+        "a store that can't be read isn't said to hold no such hypha"
     );
     let said = crate::lines::said();
     assert_eq!(
         said.first().map(String::as_str),
-        Some("mycelium: tern asked for the record of a quest its index doesn't hold"),
+        Some("mycelium: tern asked for the record of a hypha its index doesn't hold"),
         "the log says which was asked for: {said:?}"
     );
     assert!(
         said.last().is_some_and(|line| line.starts_with(
-            "mycelium: tern asked for a quest's record while the quest store can't be read: "
+            "mycelium: tern asked for a hypha's record while the store of hyphae can't be read: "
         )),
         "and why it couldn't be had: {said:?}"
     );
@@ -170,7 +170,7 @@ async fn a_record_asked_alone_takes_its_turn_as_a_document_does() {
     let said = crate::lines::said();
     assert!(
         said.iter().any(|line| line
-            == "mycelium: osprey asked for a quest's record while 4 were being read, and was \
+            == "mycelium: osprey asked for a hypha's record while 4 were being read, and was \
                 told to ask again"),
         "and the log says a record was asked for, not a document: {said:?}"
     );

@@ -17,7 +17,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { loadPackageConfigSync } from "../../../../lib/internal/config/loader.ts";
-import { deltaTokens } from "../../../../lib/internal/sandbox/delta-token.ts";
+import { hostTokens } from "../../../../lib/internal/sandbox/host-token.ts";
 import { toldChangeHost } from "../../../../lib/internal/workplace/change-host.ts";
 import { LINKS_ON_DISK } from "../../../../lib/internal/workplace/config-links.ts";
 import {
@@ -67,9 +67,9 @@ describe("the home folder's own config", () => {
 	});
 
 	// The join every other case of the token source steps round by
-	// saying its host: a session's source, told nothing, asks mint for
-	// the host this file names, whatever config home pi names.
-	it("is what a session's token source asks mint by, whatever config home is named", () => {
+	// saying its host: a session's source, told nothing, asks for a
+	// token for the host this file names, whatever config home pi names.
+	it("is what a session's token source asks by, whatever config home is named", () => {
 		laid(file);
 		laid(
 			join(root, "elsewhere", "pi", "agentic-harness.pi", "config.json"),
@@ -80,8 +80,8 @@ describe("the home folder's own config", () => {
 		vi.stubEnv("HOME", home);
 		vi.stubEnv("XDG_CONFIG_HOME", join(root, "elsewhere"));
 		const asked: string[] = [];
-		const tokens = deltaTokens(
-			(_fresh, host) => {
+		const tokens = hostTokens(
+			(_told, _fresh, host) => {
 				asked.push(host);
 				return "no token";
 			},
@@ -90,6 +90,44 @@ describe("the home folder's own config", () => {
 		);
 		tokens();
 		expect(asked).toEqual([HOST, HOST]);
+	});
+
+	// And the same join for how the token is asked: the program run as
+	// the person is the one this file tells, never one a config home
+	// the process names tells.
+	it("is what a session's token source takes its program and names from, whatever config home is named", () => {
+		const how = (program: string, prefix: string) => ({
+			command: [program, "token"],
+			variables: { token: `${prefix}_TOKEN`, host: `${prefix}_HOST` },
+		});
+		const telling = (host: string, program: string, prefix: string) =>
+			JSON.stringify({
+				sections: {
+					workplace: {
+						changeHost: host,
+						changeHostToken: how(program, prefix),
+					},
+				},
+			});
+		laid(file, telling(HOST, "skiff", "TIDE"));
+		laid(
+			join(root, "elsewhere", "pi", "agentic-harness.pi", "config.json"),
+			telling("changes.shoal.example", "planted", "EBB"),
+		);
+		vi.stubEnv("HOME", home);
+		vi.stubEnv("XDG_CONFIG_HOME", join(root, "elsewhere"));
+		const programs: string[] = [];
+		const tokens = hostTokens(
+			(told, _fresh, _host) => {
+				programs.push(`${told.command[0]} ${told.variables.token}`);
+				return "no token";
+			},
+			() => 0,
+			() => undefined,
+		);
+		tokens();
+		// Once, since this machine names no word for a fresh one.
+		expect(programs).toEqual(["skiff TIDE_TOKEN"]);
 	});
 
 	it("names nothing where no file is there", () => {

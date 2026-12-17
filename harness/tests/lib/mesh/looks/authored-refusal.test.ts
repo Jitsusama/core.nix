@@ -54,7 +54,7 @@ describe("refusing a look for who wrote its change", () => {
 		PR,
 		`${PR}/files`,
 		`${PR}.diff`,
-		"https://delta.harbour.test/quay/world/pull/12",
+		"https://delta.harbour.test/quay/wharf/pull/12",
 	])(
 		"refuses %s when nothing answered, whatever kind the look is",
 		(target) => {

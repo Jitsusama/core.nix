@@ -493,7 +493,9 @@ fn serve_notices(args: &Args) -> Result<(), Failure> {
 /// made of each whose conversation had knocked and lies unread
 /// (`ruled`, with how long since that knock, in milliseconds), so a
 /// day's shows how long letters lay unread while messages came in
-/// silence, and how many knocks the rule's lapse let through: by its
+/// silence, and how many knocks the rule's lapse let through; and each
+/// saying the machine is about to stop that a turn's one knock kept
+/// silent, so a week shows how many made no sound and why: by its
 /// notice's id, as the journal holds no word of a sender's.
 fn counted(from_bots: &[u32], ruled: &[(u32, Ruled)]) {
     for id in from_bots {
@@ -511,6 +513,15 @@ fn counted(from_bots: &[u32], ruled: &[(u32, Ruled)]) {
             Ruled::Lapsed(since) => eprintln!(
                 "notices: notice {id} knocks though its conversation lies unread, since that \
                  knocked {} minutes before",
+                since / MINUTE
+            ),
+            Ruled::Turn => eprintln!(
+                "notices: notice {id} made no sound, since its sender said the machine is about \
+                 to stop before and hasn't said otherwise since"
+            ),
+            Ruled::Wavered(since) => eprintln!(
+                "notices: notice {id} made no sound, since its sender knocked that the machine \
+                 is about to stop {} minutes before",
                 since / MINUTE
             ),
         }

@@ -7,7 +7,7 @@ use tokio::io::AsyncWriteExt as _;
 
 use super::super::ground::locked;
 use super::super::lines::Answered;
-use super::{End, Tern, bytes, refused, stream};
+use super::{End, QUEST, SESSION, Tern, bytes, refused, stream};
 
 /// The words a stream is refused in before it says a line.
 async fn first_words(mut end: End) -> String {
@@ -90,14 +90,21 @@ async fn what_is_no_line_of_a_bulk_stream_is_refused_in_words() {
                    JSON under 1024 bytes; send a part's line first";
     // A line longer than a line may be, read no further than its
     // bound; words that are no JSON; a line of JSON that is neither;
-    // and a part with a word no part holds.
+    // a part with a word no part holds; a fetch with a word beside
+    // its hypha and its session, as a machine to send to; and a part
+    // given up, which only an end that a fetch reached says.
     let mut wordy = serde_json::json!({ "part": part });
     wordy["part"]["path"] = "/etc/passwd".into();
-    let said: [Vec<u8>; 4] = [
+    let fetch = serde_json::json!({ "fetch": { "quest": QUEST, "session": SESSION } });
+    let mut elsewhere = fetch.clone();
+    elsewhere["fetch"]["to"] = "osprey".into();
+    let said: [Vec<u8>; 6] = [
         vec![b'a'; 4096],
         b"mycelium link --realm work\n".to_vec(),
         b"{\"hello\":{}}\n".to_vec(),
         format!("{wordy}\n").into_bytes(),
+        format!("{elsewhere}\n").into_bytes(),
+        b"{\"refused\":\"kestrel couldn't read it\"}\n".to_vec(),
     ];
 
     for line in said {
@@ -122,4 +129,16 @@ async fn what_is_no_line_of_a_bulk_stream_is_refused_in_words() {
     })
     .await;
     assert_eq!(why, no_line);
+    // A fetch is a stream's first line: after a part's it is none.
+    let why = stream(&tern, "kestrel", async |mut end| {
+        assert_eq!(end.part(&part).await, Answered::Staged(0));
+        let line = format!("{fetch}\n");
+        end.writing
+            .write_all(line.as_bytes())
+            .await
+            .expect("it is sent");
+        refused(end.heard().await)
+    })
+    .await;
+    assert_eq!(why, no_line, "a fetch after a part's line");
 }

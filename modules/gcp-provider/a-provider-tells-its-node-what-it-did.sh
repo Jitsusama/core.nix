@@ -17,7 +17,9 @@
 # - One the node refused, ended 1, is said once, and the stop still
 #   ends 0, saying on its error output that the node may not know.
 # - One that never ends is cut off at five seconds and not said again,
-#   and the stop still ends 0.
+#   and the stop still ends 0. The five are read from the words the
+#   saying was run under and from the clock as a least, never as a
+#   most, which a loaded machine would miss.
 # - With no mycelium on the path, a stop says nothing and ends 0.
 # - A stop reads the system the place runs, through its own run, keeps
 #   it, labels the VM by its store hash and writes it in `stops`; one it
@@ -53,20 +55,26 @@ gathering=$2
 work=$(mktemp -d)
 export HOME=${work}/home XDG_STATE_HOME=${work}/state CLOUD=${work}/cloud ASKED=${work}/asked
 export LC_ALL=C HEARD=${work}/heard ANSWERS=${work}/answers GATHERED=${work}/gathered
+export BOUNDS=${work}/bounds
 mkdir -p "${HOME}" "${CLOUD}" "${work}/bin"
-touch "${ASKED}" "${HEARD}" "${ANSWERS}" "${GATHERED}"
+touch "${ASKED}" "${HEARD}" "${ANSWERS}" "${GATHERED}" "${BOUNDS}"
 state=${XDG_STATE_HOME}/kept-apart/gcp-provider
 mkdir -p "${state}"
 printf '%s\n' '{"image":"made-gcp-machine-node-standin","id":"4485624313914713517"}' \
   >"${state}/images.jsonl"
 
-# The stand-in node's command: writes down its words, a line each, then
-# ends as the first line of ANSWERS says, taking it away, or 0 where
-# none is left; `hang` never ends.
+# The stand-in node's command: writes down its words, a line each, and
+# in BOUNDS the words it was run under, those of the program that began
+# it, up to its own name, read by a builtin so the provider's cut pays
+# for no program more; then ends as the first line of ANSWERS says,
+# taking it away, or 0 where none is left; `hang` never ends.
 {
   printf '#!%s\n' "${BASH}"
   # shellcheck disable=SC2016 # the stand-in's own words, expanded as it runs.
   printf '%s\n' 'printf "%s\n" "$*" >>"${HEARD}"' \
+    'mapfile -d "" -t under <"/proc/${PPID}/cmdline"' \
+    'words="${under[*]}"' \
+    'printf "%s\n" "${words%% mycelium *}" >>"${BOUNDS}"' \
     'answer=$(head -n 1 "${ANSWERS}")' \
     'sed -i 1d "${ANSWERS}"'
   # shellcheck disable=SC2016 # the stand-in's own words, expanded as it runs.
@@ -88,12 +96,39 @@ fail() {
 answers() {
   printf '%s\n' "$@" >"${ANSWERS}"
   : >"${HEARD}"
+  : >"${BOUNDS}"
 }
 
-made=$(MYCELIUM_ASKER=person "${provider}" make c3-standard-4-spot --lasting 600) ||
-  fail "the make failed"
-place=$(jq -r .place <<<"${made}")
-[[ "${place}" =~ ^made-gcp-machine-[a-z0-9]+-[0-9]+$ ]] || fail "the make named no place: ${made}"
+# Makes a place by the provider $1 for the asker $2, keeping make's
+# answer in `made` and the place's name in `place`; $3 says what failed
+# where the make did. Each make here is in a second no place here was
+# made in. A place is named for its asker and the second of its make,
+# and a release forgets the place but not its lines in `stops`, which
+# the provider reads by name. A VM takes longer than a second to make
+# and let go, so no cloud gives one asker two places of one name; the
+# stand-in's, which answers at once, did. Where the last three makes
+# for the person fell in one second, the third's release read the
+# first's gathered stop as its own and wrote that every line since that
+# stop was lost, not since its make, and this check failed: on a quick
+# machine, three runs of twelve. So a make
+# waits on the clock itself, for what is left of the second the last
+# place is named for. The check so never makes a name twice, and its
+# pass says nothing of a provider given one: its read of `stops` by
+# name alone stands as it was.
+made=
+place=
+make_place() {
+  local last=${place##*-} left
+  while ((EPOCHSECONDS <= ${last:-0})); do
+    left=$((1000000 - 10#${EPOCHREALTIME##*[.,]}))
+    sleep "$((left / 1000000)).$(printf '%06d' "$((left % 1000000))")"
+  done
+  made=$(MYCELIUM_ASKER=$2 "$1" make c3-standard-4-spot --lasting 600) || fail "$3"
+  place=$(jq -r .place <<<"${made}")
+  [[ "${place}" =~ ^made-gcp-machine-[a-z0-9]+-[0-9]+$ ]] || fail "the make named no place: ${made}"
+}
+
+make_place "${provider}" person "the make failed"
 [[ ! -s "${HEARD}" ]] || fail "a make said something to the node"
 
 answers 0
@@ -124,10 +159,19 @@ answers 0
 MYCELIUM_ASKER=person "${provider}" start "${place}" || fail "the start before the hang failed"
 answers hang 0
 began=${SECONDS}
-MYCELIUM_ASKER=person "${provider}" stop "${place}" 2>/dev/null || fail "the stop the node never answered failed"
+said=$(MYCELIUM_ASKER=person "${provider}" stop "${place}" 2>&1) || fail "the stop the node never answered failed"
 took=$((SECONDS - began))
 [[ "$(wc -l <"${HEARD}")" = 1 ]] || fail "a saying cut off at its bound was said again"
-((took >= 4 && took < 30)) || fail "a saying that never ended took ${took} s, not its five"
+# That the saying was cut is read from how the provider says it ended,
+# as timeout ends what it cuts; that the cut is five seconds from the
+# words the saying was run under, and from the clock only as a least,
+# which a loaded machine only adds to, where a most is one it could
+# miss.
+[[ "${said}" == *"the node may not know ${place} is stopped (mycelium made ended 124)"* ]] ||
+  fail "a saying that never ended wasn't said as cut off: ${said}"
+[[ "$(<"${BOUNDS}")" = "timeout 5" ]] ||
+  fail "a saying that never ended was run under $(<"${BOUNDS}"), not a cut at five seconds"
+((took >= 4)) || fail "a saying that never ended took ${took} s, under its five"
 
 answers 0
 PATH=${bare_path} MYCELIUM_ASKER=person "${provider}" start "${place}" ||
@@ -173,9 +217,7 @@ written=$(tail -n 1 "${state}/stops")
 [[ ! -s "${GATHERED}" ]] || fail "a provider with no gatherer linked gathered: $(<"${GATHERED}")"
 
 for ends in 0 3; do
-  made=$(MYCELIUM_ASKER=person "${gathering}" make c3-standard-4-spot --lasting 600) ||
-    fail "the gathering provider's make failed"
-  place=$(jq -r .place <<<"${made}")
+  make_place "${gathering}" person "the gathering provider's make failed"
   : >"${GATHERED}"
   answers 0
   GATHER_ENDS=${ends} MYCELIUM_ASKER=person "${gathering}" release "${place}" ||
@@ -189,9 +231,7 @@ done
 
 # A stop runs the gatherer too, and goes whatever it ends, its line
 # saying how it ended and the last line it said.
-made=$(MYCELIUM_ASKER=person "${gathering}" make c3-standard-4-spot --lasting 600) ||
-  fail "the make before a gathered stop failed"
-place=$(jq -r .place <<<"${made}")
+make_place "${gathering}" person "the make before a gathered stop failed"
 : >"${GATHERED}"
 answers 0
 GATHER_ENDS=75 GATHER_SAYS="  ${place} holds 2 logs with no line here" MYCELIUM_ASKER=person \
@@ -235,9 +275,7 @@ unreached() {
   GATHER_ENDS=75 GATHER_SAYS="  $1 wasn't reached" MYCELIUM_ASKER=person \
     "${gathering}" release "$@" 2>/dev/null || ended=$?
 }
-made=$(MYCELIUM_ASKER=person "${gathering}" make c3-standard-4-spot --lasting 600) ||
-  fail "the make before a stopped VM's release failed"
-place=$(jq -r .place <<<"${made}")
+make_place "${gathering}" person "the make before a stopped VM's release failed"
 answers 0
 GATHER_ENDS=0 MYCELIUM_ASKER=person "${gathering}" stop "${place}" ||
   fail "the gathered stop before a stopped VM's release failed"
@@ -252,9 +290,7 @@ grep -qE " ${place} release gathered not every line, the gatherer ended 75: ${pl
 # One whose stop gathered nothing is held, said once in stops with its
 # disks and their cost, and goes on its holder's word that its lines
 # may be lost.
-made=$(MYCELIUM_ASKER=person "${gathering}" make c3-standard-4-spot --lasting 600) ||
-  fail "the make before an ungathered VM's release failed"
-place=$(jq -r .place <<<"${made}")
+make_place "${gathering}" person "the make before an ungathered VM's release failed"
 answers 0
 MYCELIUM_ASKER=person "${provider}" stop "${place}" || fail "the ungathered stop failed"
 for _ in 1 2; do
@@ -278,9 +314,7 @@ grep -q " ${place} release gathered not every line, the gatherer ended 75: ${pla
 
 # One stopped by another hand, with no stop here, is held the same way;
 # one the cloud preempted goes, saying which of its lines are lost.
-made=$(MYCELIUM_ASKER=person "${gathering}" make c3-standard-4-spot --lasting 600) ||
-  fail "the make before an unstopped VM's release failed"
-place=$(jq -r .place <<<"${made}")
+make_place "${gathering}" person "the make before an unstopped VM's release failed"
 answers 0
 VM_STATUS=TERMINATED unreached "${place}"
 ((ended != 0)) || fail "a release of a VM stopped by another hand went"
@@ -306,9 +340,7 @@ for command in gh glab; do
   } >"${work}/forge/${command}"
   chmod +x "${work}/forge/${command}"
 done
-made=$(MYCELIUM_ASKER=signer "${provider}" make c3-standard-4-spot --lasting 600) ||
-  fail "the make before a release with a forge's commands failed"
-place=$(jq -r .place <<<"${made}")
+make_place "${provider}" signer "the make before a release with a forge's commands failed"
 answers 0
 FORGE_ASKED=${work}/forge-asked PATH=${work}/forge:${PATH} MYCELIUM_ASKER=signer "${provider}" release "${place}" ||
   fail "a release with a forge's commands on its path failed"

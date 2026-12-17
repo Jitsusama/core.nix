@@ -49,7 +49,7 @@ pub(super) struct Sharing {
     /// session there writes of its record comes home, as with
     /// `--write`, and it is sent what a worker left the quest only to
     /// read is, so nothing of its scratch unasked, its handover among
-    /// it, and no attachment over 256 KiB. A machine given the quest
+    /// it, with its attachments whole. A machine given the quest
     /// with `--write` stays given it whole, which the share says;
     /// `--write` gives one given it for a session the rest, and
     /// `--read` takes its writing back.
@@ -70,9 +70,10 @@ pub(super) struct Given {
     /// Gives the quest to `--to`, a worker, to write as well as read, so
     /// what a session there writes of its record comes home: each file
     /// only where built on this machine's copy, and otherwise put beside
-    /// it, never its harness log and never a deletion. Sharing it again to
-    /// that machine without `--write` leaves it given so, and `--read`
-    /// takes the writing back.
+    /// it, never its harness log, and a removal only of a file that only
+    /// workers wrote, kept here first. Sharing it again to that machine
+    /// without `--write` leaves it given so, and `--read` takes the
+    /// writing back.
     #[arg(long, requires = "to")]
     pub(super) write: bool,
     /// Takes back the writing `--to` was given with `--write` and leaves
@@ -115,7 +116,8 @@ pub(super) enum Gift {
     /// To write as well as read, whole.
     Write,
     /// For a session there: to write its record, sent what a reader
-    /// is, where it wasn't given it whole before.
+    /// is with its attachments whole, where it wasn't given it whole
+    /// before.
     Session,
     /// Only to read, taking back the writing it was given, and the
     /// attachments it was given whole.

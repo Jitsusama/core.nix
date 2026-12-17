@@ -28,8 +28,11 @@
  * name in that lane's list is a file of that plain path, so a folder
  * named like a test, or a suite moved from under its name, is
  * refused. Every whole-host suite stays named in it, since it is the
- * only lane `pnpm test:host` runs. And the package's top holds no
- * further config for vitest to find.
+ * only lane `pnpm test:host` runs, or names itself for that lane,
+ * `*.process.test.ts`, where the config takes such a name into it.
+ * A test of such a name is a file, and none of the browser lane's,
+ * so each has one lane. And the package's top holds no further
+ * config for vitest to find.
  *
  * A held file changes in two changes, then: one that puts its new
  * entry in HELD, which the refusal names whole, and then the one that
@@ -50,7 +53,8 @@
  *
  * What the lists cost: a list's last line is the one free place, so
  * two changes that each name a test there don't merge, and the second
- * to land takes main in first. And a list's opening and closing lines
+ * to land takes main in first; a test that names itself is in no
+ * list, and costs that no longer. And a list's opening and closing lines
  * are this rule's own, so one of them changes in three: a change that
  * takes the list out of GROWS and holds the file whole, the change of
  * the line, and one that names the list again. For the process
@@ -60,11 +64,12 @@
  * one list fewer.
  *
  * What this doesn't hold, each a reader's to weigh:
- * - a test named in PROCESS_TESTS anew, which leaves the unit lane for
- *   the process lane, and one named since the older digest HELD
- *   keeps was taken and then taken out, which goes back to the unit
- *   lane, where a suite that asks for a host skips, since only `pnpm
- *   test:host` gives it one;
+ * - a test named in PROCESS_TESTS anew, or renamed to name itself,
+ *   which leaves the unit lane for the process lane, and one named
+ *   since the older digest HELD keeps was taken and then taken out,
+ *   or one that named itself renamed back, which goes back to the
+ *   unit lane, where a suite that asks for a host skips, since only
+ *   `pnpm test:host` gives it one;
  * - what a lane ran at a head cut before a held file changed: the
  *   gates run the lanes at the head's own commit, by the text it left
  *   main with, and this reads what the merge makes, so what lands is
@@ -144,7 +149,7 @@ type Held = [is: string, ...holds: number[]];
  * the one it is about to have.
  */
 const HELD: Record<string, Held[]> = {
-	[CONFIG]: [["805826811bd453c1ff1e3199e22ebd42", 5, 131]],
+	[CONFIG]: [["8d7cbb850aeb65f6ab9505b79fe308e6", 5, 140]],
 	"vitest.browser.config.ts": [["171255166b2a8c43bcbb02f8fadac2b0"]],
 	"tests/setup/scripts-as-text.ts": [["2d2139f2430a04d4a3ea5c1654558031"]],
 };
@@ -191,6 +196,16 @@ const TAUGHT =
 
 /** The folder whose every suite starts a whole host. */
 const SUITES = "tests/host/end-to-end";
+
+/** The name by which a test puts itself in the process lane. */
+const SELF_NAMED = /\.process\.test\.ts$/;
+
+/** The line of the config that takes such a name into that lane, whole. */
+const BY_NAME =
+	'const SELF_NAMED_PROCESS_TESTS = "tests/**/*.process.test.ts";';
+
+/** The folder whose tests the browser lane runs. */
+const BROWSER = "tests/core/browser";
 
 /** The files at the package's top that vitest can read unasked. */
 const FOUND_UNASKED =
@@ -330,19 +345,48 @@ function moved(
 /**
  * The whole-host suites among `files` that the process lane's list in
  * a config's `text` doesn't name: a name written anywhere else in the
- * config puts a suite in no lane that gives it a host.
+ * config puts a suite in no lane that gives it a host. A suite that
+ * names itself is in the lane where the text holds BY_NAME, which
+ * the digest then holds to its use.
  */
 const unnamed = (text: string, files: string[]): string[] => {
 	const named = listed(text, PROCESS) ?? [];
+	const byName = text.split("\n").includes(BY_NAME);
+	const out = byName
+		? "is not in the process lane, so `pnpm test:host` runs it no longer: " +
+			"name it *.process.test.ts, and in no list"
+		: "is not named in PROCESS_TESTS, so `pnpm test:host` runs it no longer";
 	return files
 		.filter((file) => file.endsWith(".test.ts"))
+		.filter((file) => !(byName && SELF_NAMED.test(file)))
 		.map((file) => `${SUITES}/${file}`)
 		.filter((path) => !named.includes(path))
-		.map(
-			(path) =>
-				`${path} is not named in PROCESS_TESTS, so \`pnpm test:host\` runs it no longer`,
-		);
+		.map((path) => `${path} ${out}`);
 };
+
+/** What a path that names itself a process test is told as no file. */
+const NO_FILE =
+	"names itself a process test but is a folder or a link, so no lane runs a test under it: give that name to a file";
+
+/** What one is told under the folder the browser lane runs. */
+const TWO_LANES = `names itself a process test under ${BROWSER}, so the browser lane would run it as well, and a test has one lane: move it out of that folder or take the name off`;
+
+/**
+ * What is wrong with the `paths` that name themselves process tests, as
+ * `isFile` tells a file: a folder of such a name leaves the unit lane
+ * with every test under it, and the browser lane takes in its own too.
+ */
+const astray = (paths: string[], isFile: (path: string) => boolean): string[] =>
+	paths.flatMap((path) => [
+		...(isFile(path) ? [] : [`${path} ${NO_FILE}`]),
+		...(path.startsWith(`${BROWSER}/`) ? [`${path} ${TWO_LANES}`] : []),
+	]);
+
+/** Each path under the package's tests that names itself a process test. */
+const selfNamed = (): string[] =>
+	readdirSync(join(TOP, "tests"), { recursive: true, encoding: "utf8" })
+		.filter((path) => SELF_NAMED.test(path))
+		.map((path) => posix.join("tests", path));
 
 /**
  * The names in the process lane's list of a config's `text` that are
@@ -482,6 +526,12 @@ describe("the checks stay whole", () => {
 			...unnamed(text, namesIn(SUITES)),
 			...unplain(text, isPlainFile),
 		];
+
+		expect(found, found.join("\n")).toEqual([]);
+	});
+
+	it("has each test that names itself for the process lane a file, in that lane alone", () => {
+		const found = astray(selfNamed(), isPlainFile);
 
 		expect(found, found.join("\n")).toEqual([]);
 	});
@@ -676,6 +726,31 @@ describe("the checks stay whole", () => {
 			`\t"package.json",\n\t"${SUITES}/two.test.ts",\n`,
 		);
 		expect(unnamed(elsewhere, ["two.test.ts"])).toHaveLength(1);
+	});
+
+	it("counts a suite that names itself only where the config takes the name", () => {
+		const taken = `${SMALL}${BY_NAME}\n`;
+
+		expect(unnamed(taken, ["x.process.test.ts"])).toEqual([]);
+		expect(unnamed(SMALL, ["x.process.test.ts"])).toEqual([
+			`${SUITES}/x.process.test.ts is not named in PROCESS_TESTS, so \`pnpm test:host\` runs it no longer`,
+		]);
+		expect(unnamed(`// ${BY_NAME}\n`, ["x.process.test.ts"])).toHaveLength(1);
+		expect(unnamed(taken, ["two.test.ts", "three.test.ts"])).toEqual([
+			`${SUITES}/three.test.ts is not in the process lane, so \`pnpm test:host\` runs it no longer: name it *.process.test.ts, and in no list`,
+		]);
+	});
+
+	it("finds a test named for the process lane that is a folder, or the browser lane's", () => {
+		const one = "tests/lib/one.process.test.ts";
+		const two = `${BROWSER}/pages/two.process.test.ts`;
+
+		expect(astray([one], () => true)).toEqual([]);
+		expect(astray([one, two], (path) => path === two)).toEqual([
+			`${one} names itself a process test but is a folder or a link, so no lane runs a test under it: give that name to a file`,
+			`${two} names itself a process test under tests/core/browser, so the browser lane would run it as well, and a test has one lane: move it out of that folder or take the name off`,
+		]);
+		expect(astray([two], () => false)).toHaveLength(2);
 	});
 
 	it("finds a name in the process lane's list that is no file of that path", () => {

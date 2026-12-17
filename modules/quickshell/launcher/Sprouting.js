@@ -1,5 +1,5 @@
 .pragma library
-
+.import "Presented.js" as Presented
 // Start New Work, Agents' act that begins new work from what Joel says: a
 // link alone, or words in one of the repositories his open quests work in
 // (Joel, 16 November: starting new work was too hard to do at all). It
@@ -462,16 +462,16 @@ function reach(how, said) {
     return { journal: journalled(how), told: tell ? told(how, said) : null };
 }
 
-// The journal's line for how a start ended, in the machine's words or
-// the why, never Joel's.
+// The journal's line for how a start ended, in the machine's name or the
+// why, each quoted as a text the node gave, and never Joel's.
 function journalled(how) {
     if (how.started) {
-        return `new work started on ${how.machine}`;
+        return `new work started on ${Presented.quoted(String(how.machine))}`;
     }
     if (how.unanswered) {
         return "new work's start went unanswered; it may still start";
     }
-    return `new work wasn't started: ${how.why}`;
+    return `new work wasn't started: ${Presented.quoted(String(how.why))}`;
 }
 
 // How long a tell stands in the foot before a close counts as having read
