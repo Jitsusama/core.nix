@@ -18,6 +18,18 @@
  * raises nothing; a draft that changed is shown again, in the place
  * of the one before; and one they pressed to post that could not be
  * read as the one they pressed on is shown again once for that press.
+ * A row that comes back says why ({@link HeldReview.again}): one that
+ * read as the first did told them, after a press to post, that
+ * nothing they said lets the review go. The same review is laid no
+ * row again while its first still stands on their list, which the
+ * mesh says, since it keeps the list.
+ *
+ * A press the session was told of, where their node holds none, is
+ * kept as a line of its own (`../bidden/press-unkept.ts`). A row they
+ * pressed on is never said to have gone unanswered: after a press to
+ * post it comes back as one that could not be matched, and after a
+ * press not to post no row is laid for the change's review again,
+ * changed or not.
  *
  * The document says first what posting sends, each thread resolved
  * or reopened and each reaction with it, since the press lets all of
@@ -45,9 +57,15 @@ import {
 	type Went,
 } from "../../../lib/core/review/posting/shown.ts";
 import { stateDir } from "../../../lib/internal/paths.ts";
-import { askShown } from "../../../lib/internal/session/held-review.ts";
+import {
+	askShown,
+	type HeldReview,
+	LEAVE_IT,
+	POST_IT,
+} from "../../../lib/internal/session/held-review.ts";
 import { writtenAt } from "../../../lib/internal/session/person-said-since.ts";
 import type { HeldRow } from "../bidden/held-row.ts";
+import { toldPick, UNKEPT_ENTRY, unkeptPress } from "../bidden/press-unkept.ts";
 import type { Says } from "./draft-approved.ts";
 
 /**
@@ -89,6 +107,11 @@ async function pruned(folder: string, now: number): Promise<void> {
 	}
 }
 
+/** Where `draft` is written out as a document: what its row opens. */
+function documentOf(draft: ReviewDraft): string {
+	return join(shownFolder(), `${draft.id}.md`);
+}
+
 /**
  * Write `draft` out as a document, what posting it sends first, and
  * answer its absolute path; nothing where it could not be written.
@@ -98,7 +121,7 @@ async function written(draft: ReviewDraft): Promise<string | undefined> {
 	try {
 		await mkdir(folder, { recursive: true });
 		await pruned(folder, Date.now());
-		const file = join(folder, `${draft.id}.md`);
+		const file = documentOf(draft);
 		await writeFile(
 			file,
 			`${renderSends(draft.state)}\n\n${draft.render().markdown}\n`,
@@ -109,6 +132,34 @@ async function written(draft: ReviewDraft): Promise<string | undefined> {
 		// words stand, and the review is held as it was before a row.
 		return undefined;
 	}
+}
+
+/**
+ * What a session is told where the person pressed, on the review's
+ * row, not to post it, and it tries to publish the review again.
+ */
+const LEFT_A_DRAFT =
+	"The person pressed not to post it on its row, so it is not shown to them again: leave it a draft, and say so in your reply.";
+
+/**
+ * Why a row is laid again: for a press to post that could not be
+ * matched to the review, whatever was shown before; else, where one
+ * was `shown` before, for one that changed, or for a review that is
+ * the `same` and whose row has left their list. Of the same review,
+ * `picked` says how its row left: by their press to post, which the
+ * session was told of and their node holds none of, or unanswered.
+ * Nothing for a first.
+ */
+function backFor(
+	row: HeldRow,
+	shown: boolean,
+	same: boolean,
+	picked: string | undefined,
+): HeldReview["again"] {
+	if (row.pressed !== undefined) return "pressed";
+	if (!shown) return undefined;
+	if (!same) return "changed";
+	return picked === POST_IT ? "pressed" : "unanswered";
 }
 
 /**
@@ -127,18 +178,39 @@ export async function shownOnRow(
 ): Promise<string | undefined> {
 	if (!sends(draft.state)) return undefined;
 	const showing = showingOf(row.change, draft.state);
-	const stood = shownIn(ctx.sessionManager.getEntries(), row.change, writtenAt);
+	const branch = ctx.sessionManager.getEntries();
+	const stood = shownIn(branch, row.change, writtenAt);
+	// Told they pressed to post since it was shown, and held all the
+	// same with no such press at their node: a line of its own, once.
+	const unkept =
+		row.pressed === undefined && stood !== undefined
+			? unkeptPress(branch, row.change, documentOf(draft), stood.at, writtenAt)
+			: undefined;
+	if (unkept !== undefined) pi.appendEntry(UNKEPT_ENTRY, unkept);
+	const same = stood !== undefined && sameShowing(stood.showing, showing);
+	// What they pressed on its row since, as the session was told it,
+	// whether or not their node kept it.
+	const picked =
+		stood === undefined
+			? undefined
+			: toldPick(branch, documentOf(draft), stood.at, writtenAt);
+	// A review they pressed not to post is theirs alone: no row again,
+	// changed or not, as none is where their node kept that press.
+	if (picked === LEAVE_IT && row.pressed === undefined) {
+		return `${row.why} ${LEFT_A_DRAFT}`;
+	}
 	// The same review on a fresh row is not shown twice, unless they
 	// pressed to post and it could not be read as the one they pressed
 	// on; and then once for that press, not at every try.
 	if (
 		stood !== undefined &&
 		Date.now() - stood.at < SHOWN_STANDS_MS &&
-		sameShowing(stood.showing, showing) &&
+		same &&
 		(row.pressed === undefined || stood.showing.after === row.pressed)
 	) {
 		return row.why;
 	}
+	const again = backFor(row, stood !== undefined, same, picked);
 	const file = await written(draft);
 	if (file === undefined) return undefined;
 	const remarks = draft.state.items.filter(
@@ -157,11 +229,14 @@ export async function shownOnRow(
 			remarks,
 			held: row.held,
 			showing: showingMark(showing),
+			...(again === undefined ? {} : { again }),
 		},
 		ctx,
 		signal,
 	);
-	if (!shown.laid) return undefined;
+	// Its row may stand on their list yet: the review waits on it as
+	// before, and nothing new was shown to keep.
+	if (!shown.laid) return shown.stands ? `${row.why} ${shown.why}` : undefined;
 	const kept: KeptShowing = {
 		...showing,
 		...(row.pressed === undefined ? {} : { after: row.pressed }),

@@ -33,6 +33,12 @@ export const REVIEW_HELD_SHOW = "session:review-held-show:v1";
  */
 const SHOWN_WAIT_MS = 20_000;
 
+/** What the row's choice that bids a post is labelled. */
+export const POST_IT = "Post It";
+
+/** The label of the press that leaves it a draft for them alone. */
+export const LEAVE_IT = "Don't Post It";
+
 /** What is answered where nothing on the bus lays rows. */
 const NOBODY_LAYS = "nothing keeps a look list here";
 
@@ -54,12 +60,26 @@ export interface HeldReview {
 	readonly held: "asked" | "unexpected";
 	/** The mark of what the row shows, which a press on it carries. */
 	readonly showing: string;
+	/**
+	 * Why it is shown again, where a row for this change was laid
+	 * before: a press of theirs to post could not be matched to it, it
+	 * changed since it was shown, or its row left their list unanswered.
+	 */
+	readonly again?: "pressed" | "changed" | "unanswered";
 }
 
-/** What became of the row: laid, or why not. */
+/**
+ * What became of the row: laid, or why not. Where it was not laid
+ * because the row for this very review may still stand on their
+ * list, `stands` says so: the review waits on that row as before.
+ */
 export type Shown =
 	| { readonly laid: true }
-	| { readonly laid: false; readonly why: string };
+	| {
+			readonly laid: false;
+			readonly why: string;
+			readonly stands?: true;
+	  };
 
 /**
  * What an answerer is given: the review, its session, a call that

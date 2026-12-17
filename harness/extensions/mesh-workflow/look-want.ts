@@ -52,6 +52,7 @@ import {
 } from "../../lib/internal/session/wants.ts";
 import type { LookCopy } from "../../lib/mesh/looks/copy.ts";
 import { type Look, looksIn } from "../../lib/mesh/looks/looks.ts";
+import { LOOK_PICKED, pickedSaid } from "../../lib/mesh/looks/picked.ts";
 import {
 	askingBeside,
 	countsLooksBeside,
@@ -138,9 +139,6 @@ export function crossingRefusal(
 	if (lookFrom(parts) !== undefined) return undefined;
 	return `A look from this machine reaches the person only with its title, target and thread in plain characters, with no control or format marks (an emoji joined from several among them), each at most ${LOOK_PART_CHARS} characters. ${CALL_AGAIN} title, target and thread so written.`;
 }
-
-/** The customType of the message telling a session the person's pick. */
-export const LOOK_PICKED = "mesh-look-picked";
 
 /** What a look's want says opens with, before the look's title. */
 export const LOOK_SAID = "Look: ";
@@ -250,7 +248,7 @@ export function pickedText(look: Look, given: GivenAnswer): string {
 	const picked = given.value;
 	return picked === SEEN
 		? `The person saw the look "${look.title}" (${look.target}) from the launcher.`
-		: `The person picked "${picked}" on the look "${look.title}" (${look.target}).`;
+		: pickedSaid(picked, look.title, look.target);
 }
 
 /**
