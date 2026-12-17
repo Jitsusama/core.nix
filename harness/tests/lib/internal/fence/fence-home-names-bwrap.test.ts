@@ -87,6 +87,7 @@ describe.skipIf(bwrap === undefined)(
 					`echo >> ${other}/.config/settings.json && test -s ${other}/.bash_history`,
 					tableless,
 				),
+				"with no table read, the other name is written and its history read",
 			).toBe(true);
 		});
 
@@ -102,18 +103,31 @@ describe.skipIf(bwrap === undefined)(
 					false,
 				);
 			}
-			expect(fenced(`touch ${other}/.bashrc`)).toBe(false);
-			expect(fenced(`mv ${other}/.config ${other}/.config.aside`)).toBe(false);
+			expect(
+				fenced(`touch ${other}/.bashrc`),
+				"a startup file made by the other name",
+			).toBe(false);
+			expect(
+				fenced(`mv ${other}/.config ${other}/.config.aside`),
+				"the settings folder moved aside by the other name",
+			).toBe(false);
 		});
 
 		it("reads nothing of what the fence hides", () => {
-			expect(fenced(`test -s ${home}/.bash_history`)).toBe(false);
-			expect(fenced(`test -s ${other}/.bash_history`)).toBe(false);
+			expect(
+				fenced(`test -s ${home}/.bash_history`),
+				"the history read by the home's name",
+			).toBe(false);
+			expect(
+				fenced(`test -s ${other}/.bash_history`),
+				"the history read by the other name",
+			).toBe(false);
 		});
 
 		it("writes what the home's name lets it write, one folder by both", () => {
 			expect(
 				fenced(`touch ${other}/.cache/made && test -e ${home}/.cache/made`),
+				"a file made by the other name is there by the home's",
 			).toBe(true);
 		});
 	},
