@@ -9,7 +9,9 @@ Half the pairs are drawn evenly from every pair that stands, and the rest from t
 model readers split on, where a person's word tells most. Only the evenly drawn half says
 how often a reader agrees overall, so it is tabled apart. Which arm stands under which letter
 is kept in the trial's records and nowhere in what is laid out. A pick is counted only while
-both pieces it chose between are the ones that stand: a piece made again is another piece.
+both pieces it chose between are the ones that stand, of arms still read side by side: a
+piece made again is another piece. Picks are of one set, named by when it was drawn, and
+count for no other.
 """
 
 from __future__ import annotations
@@ -30,6 +32,7 @@ import trial_says as says
 from trial_report import SHARE, Column, Drawn
 
 if TYPE_CHECKING:
+    from collections.abc import Callable
     from pathlib import Path
 
     from trial_folder import Measure, Trial
@@ -135,7 +138,10 @@ def draw(trial: Trial, measure: Measure, count: int) -> dict[str, object]:
     path = _folder(trial, measure) / "set.json"
     kept = records.read(path)
     if kept is not None:
-        return kept
+        if any(_texts(trial, pair) for pair in _pairs(kept)):
+            return kept
+        # No pair of it stands any more: it is kept under its time, and another is drawn.
+        path.rename(path.with_name(f"set.{records.stamp()}.json"))
     every = _candidates(trial)
     if not every:
         says.fail(
@@ -205,7 +211,15 @@ def _pairs(held: dict[str, object]) -> list[Pair]:
 
 
 def _texts(trial: Trial, pair: Pair) -> dict[str, str] | None:
-    """Give a pair's two pieces by letter, or nothing where one was made again since drawn."""
+    """Give a pair's two pieces by letter, or nothing where it is no longer the pair drawn.
+
+    It isn't where a piece was made again, or where the item, the group or an arm of it is
+    no longer declared to be read side by side: the records of what was dropped still lie
+    there, and would be read by names the trial no longer knows.
+    """
+    declared = pair.item in trial.items and pair.group in trial.groups()
+    if not declared or not set(pair.sides.values()) <= set(trial.candidates(pair.group, pair.item)):
+        return None
     texts = {}
     for side, arm in pair.sides.items():
         text = makes.piece_text(trial, pair.item, arm, pair.repeat) or ""
@@ -219,17 +233,23 @@ def export(trial: Trial, measure: Measure, into: Path, count: int) -> list[str]:
     """Lay the blind set out in a folder for the person: each pair a page, and a list to fill."""
     if into.exists():
         says.fail(says.FAILED, f"{into} is already there", "a set is laid in a folder of its own")
+    before = records.read(_folder(trial, measure) / "set.json") or {}
     held = draw(trial, measure, count)
+    if held.get("drawn_at") == before.get("drawn_at"):
+        # Picks are of one set, so a set once drawn is laid again whatever is asked for.
+        says.note(f"the set drawn at {held['drawn_at']} is laid again, as it was drawn")
     shown = []
     picks = {}
     for pair in _pairs(held):
         texts = _texts(trial, pair)
         if texts is None:
-            says.note(f"pair {pair.number} is left out: one of its pieces was made again")
+            says.note(f"pair {pair.number} is left out: it is no longer the pair drawn")
             continue
         shown.append({"number": pair.number, "ask": trial.items[pair.item].ask, **texts})
         picks[str(pair.number)] = ""
     into.mkdir(parents=True)
+    # What is laid is the pieces' own text, as private as the records: kept out of git.
+    (into / ".gitignore").write_text("*\n")
     laid = []
     for one in shown:
         page = into / f"{one['number']:02d}.md"
@@ -238,21 +258,34 @@ def export(trial: Trial, measure: Measure, into: Path, count: int) -> list[str]:
             + "".join(f"## {side}\n\n{one[side]}\n\n" for side in SIDES)
         )
         laid.append(page.name)
-    whole = {"schema": "trial.blind-set/1", "trial": trial.name, "pairs": shown}
+    of = {"measure": measure.name, "set": held["drawn_at"]}
+    whole = {"schema": "trial.blind-set/1", "trial": trial.name, **of, "pairs": shown}
     (into / "set.json").write_text(json.dumps(whole, indent=1, ensure_ascii=False) + "\n")
-    (into / "picks.json").write_text(json.dumps(picks, indent=1) + "\n")
+    (into / "picks.json").write_text(json.dumps({**of, "picks": picks}, indent=1) + "\n")
     return [*laid, "set.json", "picks.json"]
 
 
-def _given(source: Path, pairs: list[Pair]) -> dict[int, str]:
-    """Read picks from a file: each pair's number against A, B or = for no choice."""
+def _given(source: Path, pairs: list[Pair], of: tuple[str, str]) -> dict[int, str]:
+    """Read picks from a file: each pair's number against A, B or = for no choice.
+
+    The file names the measure and the set it was laid for, and is taken for no other: a
+    pair's number alone would count a pick against a pair the person never saw.
+    """
     try:
         held = json.loads(source.read_text())
-    except (OSError, json.JSONDecodeError) as why:
+    except (OSError, ValueError) as why:
         says.fail(says.BAD_INPUT, f"{source} couldn't be read as picks", str(why))
+    held = held if isinstance(held, dict) else {}
+    if (held.get("measure"), held.get("set")) != of:
+        says.fail(
+            says.BAD_INPUT,
+            f"{source} isn't the picks of {of[0]}'s set drawn at {of[1]}",
+            "picks are counted only against the set they were made from",
+            "lay the set again with trial export, and fill the picks.json it lays",
+        )
     numbers = {pair.number for pair in pairs}
     picks = {}
-    for number, pick in held.items() if isinstance(held, dict) else ():
+    for number, pick in records.table_in(held, "picks").items():
         said = str(pick).strip().upper()
         if not said:
             continue
@@ -266,8 +299,19 @@ def _given(source: Path, pairs: list[Pair]) -> dict[int, str]:
     return picks
 
 
-def _asked(trial: Trial, pairs: list[Pair], done: dict[int, str]) -> dict[int, str]:
-    """Ask the person at the terminal for each pair not yet picked, until they stop."""
+def _shown(text: str) -> str:
+    """Give a text as a terminal may be sent it: its lines, and no letter that doesn't print."""
+    return "".join(one if one.isprintable() or one in "\n\t" else " " for one in text)
+
+
+def _asked(
+    trial: Trial, pairs: list[Pair], done: dict[int, str], keep: Callable[[dict[int, str]], None]
+) -> dict[int, str]:
+    """Ask the person at the terminal for each pair not yet picked, until they stop.
+
+    Each pick is kept as it is made, so a sitting cut short by Ctrl+C or a lost terminal
+    keeps what it came to: a pair once read is never as blind again.
+    """
     if not sys.stdin.isatty():
         says.fail(
             says.USAGE,
@@ -282,18 +326,22 @@ def _asked(trial: Trial, pairs: list[Pair], done: dict[int, str]) -> dict[int, s
         if texts is None:
             continue
         says.note(f"\n===== Pair {pair.number}, {place} of {len(left)} left =====")
-        says.note(f"THE PERSON WROTE: {trial.items[pair.item].ask}")
+        says.note(f"THE PERSON WROTE: {_shown(trial.items[pair.item].ask)}")
         for side in SIDES:
-            says.note(f"\n----- {side} -----\n{texts[side]}")
+            says.note(f"\n----- {side} -----\n{_shown(texts[side])}")
         said = ""
         while said not in {"A", "B", NEITHER, "Q"}:
             sys.stderr.write("\nWhich would you rather have been sent? a, b, = for neither, q: ")
             sys.stderr.flush()
-            line = sys.stdin.readline()
+            try:
+                line = sys.stdin.readline()
+            except KeyboardInterrupt:
+                line = ""
             said = line.strip().upper() if line else "Q"
         if said == "Q":
             break
         picks[pair.number] = said
+        keep(done | picks)
     return picks
 
 
@@ -308,17 +356,25 @@ def pick(trial: Trial, measure: Measure, source: Path | None) -> dict[str, objec
             f"trial export {trial.folder} --into DIR",
         )
     pairs = _pairs(kept)
+    of = (measure.name, records.text_in(kept, "drawn_at"))
     path = _folder(trial, measure) / "picks.json"
     before = records.read(path) or {}
-    done = {int(number): str(said) for number, said in records.table_in(before, "picks").items()}
-    done |= _given(source, pairs) if source else _asked(trial, pairs, done)
-    held: dict[str, object] = {
-        "schema": "trial.person-picks/1",
-        "measure": measure.name,
-        "at": records.now(),
-        "picks": {str(number): said for number, said in sorted(done.items())},
-    }
-    records.write(path, held)
+    # Picks of a set since drawn again are of pairs this set doesn't hold.
+    earlier = records.table_in(before, "picks") if before.get("set") == of[1] else {}
+    done = {int(number): str(said) for number, said in earlier.items()}
+
+    def keep(picks: dict[int, str]) -> None:
+        held: dict[str, object] = {
+            "schema": "trial.person-picks/1",
+            "measure": of[0],
+            "set": of[1],
+            "at": records.now(),
+            "picks": {str(number): said for number, said in sorted(picks.items())},
+        }
+        records.write(path, held)
+
+    done |= _given(source, pairs, of) if source else _asked(trial, pairs, done, keep)
+    keep(done)
     return {"schema": "trial.pick/1", "picked": len(done), "of": len(pairs)}
 
 
@@ -364,10 +420,12 @@ class _Tally:
             "pairs": self.decided,
             "agreed": f"{self.agreed} of {self.decided}",
             "share": self.agreed / self.decided if self.decided else None,
-            "chance": _chance(self.agreed, self.decided),
-            "clears": _clears(self.decided) if self.decided else None,
             "flipped": self.flipped,
             "evenly": f"{self.agreed_evenly} of {self.decided_evenly}",
+            # A coin is held only against the pairs drawn evenly: the rest were drawn because
+            # the readers split on them, where no two readers can both agree with the person.
+            "chance": _chance(self.agreed_evenly, self.decided_evenly),
+            "clears": _clears(self.decided_evenly) if self.decided_evenly else None,
         }
 
 
@@ -375,7 +433,7 @@ def _picked(trial: Trial, measure: Measure) -> list[tuple[Pair, str]]:
     """Give each pair the person picked from whose two pieces still stand, with the pick."""
     folder = _folder(trial, measure)
     kept, said = records.read(folder / "set.json"), records.read(folder / "picks.json")
-    if kept is None or said is None:
+    if kept is None or said is None or said.get("set") != kept.get("drawn_at"):
         return []
     picks = records.table_in(said, "picks")
     return [
@@ -415,10 +473,10 @@ def agreement(trial: Trial, measure: Measure) -> Drawn | None:
         Column("pairs", "pairs decided"),
         Column("agreed", "chose as the person did"),
         Column("share", "share", SHARE),
-        Column("chance", "a coin's chance of it", "3"),
-        Column("clears", "clears a coin at"),
         Column("flipped", "flipped with the order"),
         Column("evenly", "on the pairs drawn evenly"),
+        Column("chance", "a coin's chance of that", "3"),
+        Column("clears", "clears a coin at"),
     )
     drawn = Drawn("the person's picks", measure.name, columns, [])
     for reader, tally in tallies.items():
@@ -432,7 +490,9 @@ def agreement(trial: Trial, measure: Measure) -> Drawn | None:
             f"The person chose a side in {chose} of {len(picked)} pairs. A reader is counted "
             "on a pair its maker wrote neither side of and read in every order; only the "
             "pairs drawn evenly say how often it agrees overall, the rest being pairs the "
-            "readers split on."
+            "readers split on, so the coin is held against those alone. Pairs of one item "
+            "aren't tosses apart, so with few items a coin is cleared more easily than it "
+            "should be; and a pair with the piece really sent isn't blind to who was sent it."
         )
     ]
     return drawn

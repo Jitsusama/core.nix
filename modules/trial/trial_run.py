@@ -363,6 +363,10 @@ def _one(trial: Trial, step: Step) -> tuple[bool | None, float]:
     return _kept(trial, step, made, read), spent
 
 
+# Set once a record couldn't be written: the run starts nothing more.
+UNWRITTEN = threading.Event()
+
+
 def _kept(trial: Trial, step: Step, made: Made, read: dict[str, str]) -> bool:
     """Write a step's record, or set it aside, and say which on a line: whether it was made."""
     try:
@@ -371,8 +375,16 @@ def _kept(trial: Trial, step: Step, made: Made, read: dict[str, str]) -> bool:
         else:
             records.write(step.path, {**made.record, "read": read})
     except OSError as why:
-        # Nothing of it is on disk, so the next run makes it again; the run goes on.
-        note(f"{MARK} {step.label} couldn't be written, so it is still to make: {why}")
+        # Nothing of it is on disk, so the next run makes it again, and this one starts no
+        # more: what it made next would be paid for and lost the same way.
+        UNWRITTEN.set()
+        spent = records.number_in(made.record, "usd") or 0.0
+        left = records.text_in(made.record, "left_at") or str(trial.heavy.work)
+        note(
+            f"{MARK} {step.label} couldn't be written, so its ${spent:.2f} is spent and it is "
+            f"still to make; nothing more is started, and a session's tree lies under {left}: "
+            f"{why}"
+        )
         return False
     if made.failed:
         # Why it failed is the endpoint's or a script's own words, which may run to a page and
@@ -415,7 +427,7 @@ class _Round:
         could reach it no call is started either.
         """
         self.tally.stopped = self.tally.stopped or self.tally.usd >= self.usd_most > 0
-        if self.tally.stopped or self.tally.interrupted:
+        if self.tally.stopped or self.tally.interrupted or UNWRITTEN.is_set():
             return
         room = {False: self.trial.calls_at_once, True: self.trial.heavy.at_once}
         for step in self.under_way.values():

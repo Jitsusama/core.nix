@@ -296,29 +296,39 @@ line and the two pieces under A and B, the same as `set.json`, and a
 `picks.json` to fill in. Half the pairs are drawn evenly from every pair of
 pieces that stands; the rest from the pairs the model readers split on or
 flipped over. Which arm is under which letter is kept in
-`records/person/<measure>/set.json` and nowhere in `OUT`, and a set once drawn
-is the one kept.
+`records/person/<measure>/set.json` and nowhere in `OUT`. A set once drawn is
+the one kept and laid again, whatever `--pairs` then says, until no pair of it
+stands; to draw another sooner, remove that file. `OUT` holds the pieces' own
+text, so it lays a `.gitignore` that keeps itself out of a repository; remove
+it once the picks are in.
 
 `trial pick DIR` asks for each pair at the terminal, `a`, `b`, `=` for neither
-or `q` to stop for now; `trial pick DIR --from FILE` reads picks filled in by
-hand, each pair's number against `A`, `B` or `=`. The report then says, for
-each model reader, on how many pairs it chose as the person did, the chance a
-coin does as well, how many agreements would clear a coin, how often it
-flipped, and the same count over the evenly drawn pairs alone, which is the
-one that says how often it agrees overall. A second table says how often the
-person picked each arm's piece. A pick is counted only while both its pieces
-stand as they were shown.
+or `q` to stop for now, and keeps each pick as it is made; `trial pick DIR
+--from FILE` reads the `picks.json` that was laid, filled in by hand, each
+pair's number against `A`, `B` or `=`. That file names its measure and its
+set, and is taken for no other. The report then says, for each model reader,
+on how many pairs it chose as the person did, how often it flipped, the same
+count over the evenly drawn pairs alone, which is the one that says how often
+it agrees overall, and for that count the chance a coin does as well and how
+many agreements would clear one. Pairs of one item aren't tosses apart, so
+with few items a coin is cleared too easily; and a pair with the piece really
+sent isn't blind to the person it was sent to. A second table says how often
+the person picked each arm's piece. A pick is counted only while both its
+pieces stand as they were shown and their arms are still read side by side.
 
 ## Publishing
 
 `trial publish DIR --into OUT` lays in `OUT` the report as text, Markdown and
 JSON, `trial.toml`, the arms, the `item.toml` of each item that isn't private
 and the files under `public`. Contexts, texts, pieces, records and the models
-file stay behind. Before anything is laid, every line of the trial's named
-files and pieces that is a sentence, forty characters and five words or more,
-is looked for in what would be published, and one found refuses it all. That
-is a check, not a proof: a sentence reworded passes it. `--dry-run` says what
-would be laid.
+file stay behind, and `public` can name none of them. An item is private
+unless its file says `private = false`; one that does sends the person's line
+in it out. Before anything is laid, every run of forty characters and five
+words in the trial's named files, its private items' files and its pieces is
+looked for in what would be published, the files under `public` with the
+rest, wherever in a paragraph it stands, and one found refuses it all. That
+is a check, not a proof: a sentence reworded passes it, and so does a line
+shorter than that. `--dry-run` says what would be laid.
 
 [glossary]: ../../docs/glossary.md#trials
 [skill]: SKILL.md

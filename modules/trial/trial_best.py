@@ -188,11 +188,13 @@ def _lead_of_panel(trial: Trial, where: Where, measure: Measure) -> dict[str, ob
         won, lost = lost, won
     chance = _number(pair["sign_test"])
     row["sure"] = f"{won} items to {lost}" + (f", p {chance:.3f}" if chance is not None else "")
-    because = str(pair["thin"]) or (
-        ""
-        if chance is not None and chance < SETTLED and won > lost
+    unsure = (
+        "it leads on its mark and won no more items than it lost"
+        if won <= lost
         else f"a coin does as well more than {SETTLED:.0%} of the time"
     )
+    sure = chance is not None and chance < SETTLED and won > lost
+    because = str(pair["thin"]) or ("" if sure else unsure)
     return {**row, "settled": "no" if because else "yes", "because": because}
 
 

@@ -275,9 +275,13 @@ def hurried() -> dict[str, str]:
 
 
 def trial(program: str, *asked: str) -> subprocess.CompletedProcess[str]:
-    """Run the command to its end, keeping what it said: one that never ends fails the case."""
+    """Run the command to its end, keeping what it said: one that never ends fails the case.
+
+    It is given no terminal to ask at, wherever the cases themselves are run from.
+    """
     return subprocess.run(
         words(program, *asked),
+        stdin=subprocess.DEVNULL,
         capture_output=True,
         text=True,
         check=False,
@@ -1162,6 +1166,8 @@ def the_person_picks_blind_and_each_reader_is_held_to_them(program: str, here: P
     # What is laid out names no arm: which one is under which letter stays in the records.
     shown = "".join(path.read_text() for path in sorted(out.iterdir()))
     assert [arm for arm in ("alder-high", "birch-high") if arm in shown] == [], shown
+    # It holds the pieces' own text, so the folder keeps itself out of a repository.
+    assert (out / ".gitignore").read_text() == "*\n", "the laid set could be committed"
     kept = held_in(folder / "records" / "person" / "read-cold" / "set.json")
     pairs = kept["pairs"]
     assert isinstance(pairs, list), kept
@@ -1176,10 +1182,15 @@ def the_person_picks_blind_and_each_reader_is_held_to_them(program: str, here: P
         )
         for pair in pairs
     }
-    (out / "picks.json").write_text(json.dumps({**picks, "7": "A"}))
-    stray = trial(program, "pick", str(folder), "--from", str(out / "picks.json"))
-    assert stray.returncode == BAD_INPUT, stray
-    (out / "picks.json").write_text(json.dumps(picks))
+    # The laid list names its measure and set: picks are taken for that set and no other,
+    # and for no pair it doesn't hold.
+    of = {name: said for name, said in held_in(out / "picks.json").items() if name != "picks"}
+    assert of == {"measure": "read-cold", "set": kept["drawn_at"]}, of
+    for wrong in ({**of, "picks": {**picks, "7": "A"}}, {**of, "set": "another", "picks": picks}):
+        (out / "picks.json").write_text(json.dumps(wrong))
+        stray = trial(program, "pick", str(folder), "--from", str(out / "picks.json"))
+        assert stray.returncode == BAD_INPUT, stray
+    (out / "picks.json").write_text(json.dumps({**of, "picks": picks}))
     picked = answered(program, "pick", str(folder), "--from", str(out / "picks.json"))
     assert (picked["picked"], picked["of"]) == (2, 2), picked
     assert trial(program, "pick", str(folder)).returncode == USAGE, "no terminal to ask at"
@@ -1192,6 +1203,8 @@ def the_person_picks_blind_and_each_reader_is_held_to_them(program: str, here: P
     evenly = next(pair["number"] for pair in pairs if pair["drawn"] == "evenly")
     assert readers["cedar"]["evenly"] == ("1 of 1" if evenly == 1 else "0 of 1"), readers
     assert readers["cedar"]["clears"] == "more pairs", readers
+    # A coin is held against the evenly drawn pair alone: agreeing on one is a coin's toss.
+    assert readers["cedar"]["chance"] == (1 / 2 if evenly == 1 else 1), readers
     chose = rows(table(report, "read-cold", "the person's choice"), "arm")
     assert (chose["alder-high"]["picked"], chose["birch-high"]["picked"]) == ("1 of 2",) * 2, chose
     # A piece made again is another piece: a pick between the old two is no longer counted.
@@ -1200,6 +1213,12 @@ def the_person_picks_blind_and_each_reader_is_held_to_them(program: str, here: P
     report = answered(program, "report", str(folder))
     counted = table(report, "read-cold", "the person's picks")
     assert counted["rests_on"] == "1 picks on 1 items, of 2 declared", counted
+    # An arm dropped after the picks takes its pairs with it, and the report still answers.
+    (folder / "arms" / "birch-high.toml").unlink()
+    report = answered(program, "report", str(folder))
+    drawn = report["tables"]
+    assert isinstance(drawn, list), report
+    assert [one for one in drawn if "the person" in str(one["kind"])] == [], drawn
 
 
 def a_report_says_what_good_enough_costs_and_who_leads(program: str, here: Path) -> None:
@@ -1227,23 +1246,36 @@ def a_report_says_what_good_enough_costs_and_who_leads(program: str, here: Path)
     # Two items settle nothing, and the row says why beside who leads.
     assert (led[0]["settled"], led[0]["cheapest"]) == ("no", "alder-high"), led
     assert "under 12 items" in led[0]["because"], led
+    # What will do is the trial's own word: asked for 9, alder's 8 no longer does, and a
+    # figure off the measure's scale is refused.
+    changed(folder / "trial.toml", "at_least = 7", "at_least = 9")
+    good = rows(table(answered(program, "report", str(folder)), "read-cold", "good enough"), "arm")
+    assert (good["alder-high"]["good"], good["alder-high"]["usd_a_good"]) == ("0 of 2", None), good
+    changed(folder / "trial.toml", "at_least = 9", "at_least = 70")
+    unsound = trial(program, "check", str(folder))
+    assert "`at_least` is 70, and read-cold gives a mark from 1 to 10" in unsound.stdout, unsound
 
 
 def publishing_lays_no_piece_and_refuses_a_private_line(program: str, here: Path) -> None:
     with Models() as models:
         folder = laid(program, here, models)
         assert trial(program, "run", str(folder)).returncode == 0
+    # An item is private unless it says otherwise: the first says so, the second doesn't.
+    with (folder / "items" / "first" / "item.toml").open("a") as item:
+        item.write("private = false\n")
+    # What a private item says of itself is private too, so the two can't say the same.
+    theirs = "written for this folder; put a real one in its place"
+    changed(folder / "items" / "second" / "item.toml", theirs, "of somebody else")
     assert trial(program, "publish", str(folder)).returncode == USAGE, "it has to say where"
     out = here / "out"
     dry = answered(program, "publish", str(folder), "--into", str(out), "--dry-run")
     assert (dry["dry_run"], out.exists()) == (True, False), dry
     said = answered(program, "publish", str(folder), "--into", str(out))
-    # The report three ways and the declaration; the laid items say they aren't private.
+    # The report three ways and the declaration, with the one item that isn't private.
     assert said["files"] == [
         "arms/alder-high.toml",
         "arms/birch-high.toml",
         "items/first/item.toml",
-        "items/second/item.toml",
         "report.json",
         "report.md",
         "report.txt",
@@ -1251,20 +1283,33 @@ def publishing_lays_no_piece_and_refuses_a_private_line(program: str, here: Path
     ], said
     assert sorted(str(p.relative_to(out)) for p in out.rglob("*") if p.is_file()) == said["files"]
     assert json.loads((out / "report.json").read_text())["schema"] == "trial.report/1"
-    # A line of an item's context that reached the question, and so the report, stops it all.
+    # A sentence out of the middle of an item's context that reached the question, and so
+    # the report, stops it all; and so does a sentence of a piece.
     line = "The copy to the second disk ran out of room on both nights."
     with (folder / "items" / "first" / "context.txt").open("a") as context:
-        context.write(f"\n{line}\n")
-    changed(folder / "trial.toml", 'question = "', f'question = "{line} ')
+        context.write(f"\nIt went on for a week. {line} Nobody saw it.\n")
     again = here / "again"
-    refused = trial(program, "publish", str(folder), "--into", str(again))
-    assert (refused.returncode, again.exists()) == (1, False), refused
-    assert "report.txt holds a line of items/first/context.txt" in refused.stderr, refused
-    # A file the trial says holds nothing private goes out with the rest.
-    changed(folder / "trial.toml", f"{line} ", "")
+    piece = "The backup failed because the second disk was full."
+    for sentence, where in ((line, "items/first/context.txt"), (piece, "records/pieces/")):
+        changed(folder / "trial.toml", 'question = "', f'question = "{sentence} ')
+        refused = trial(program, "publish", str(folder), "--into", str(again))
+        assert (refused.returncode, again.exists()) == (1, False), refused
+        assert f"report.txt holds a line of {where}" in refused.stderr, refused
+        changed(folder / "trial.toml", f"{sentence} ", "")
+    # A file the trial says holds nothing private goes out with the rest, searched as they
+    # are: one that quotes the context is refused like any other.
     changed(folder / "trial.toml", "public = []", 'public = ["texts/standard.txt"]')
     said = answered(program, "publish", str(folder), "--into", str(again))
     assert "texts/standard.txt" in str(said["files"]), said
+    with (folder / "texts" / "standard.txt").open("a") as standard:
+        standard.write(f"\n{line}\n")
+    quoted = trial(program, "publish", str(folder), "--into", str(here / "third"))
+    assert "texts/standard.txt holds a line of items/first/context.txt" in quoted.stderr, quoted
+    # Only a file of the trial's own that isn't a record is named as public.
+    changed(folder / "trial.toml", "texts/standard.txt", "records/declared.json")
+    unsound = trial(program, "check", str(folder))
+    assert unsound.returncode == BAD_INPUT, unsound
+    assert "`public` names records/declared.json, which stays behind" in unsound.stdout, unsound
 
 
 def main() -> None:

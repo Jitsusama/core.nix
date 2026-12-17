@@ -8,65 +8,110 @@ the `item.toml` of each item that says it isn't private, and the files the trial
 `public`. The models file stays behind, since it says where and with which key a model is
 asked.
 
-Nothing is taken on trust. Before a file is laid, every line of the trial's private
-material long enough to be somebody's sentence is looked for in it, wherever in a line of
-its own it stands, and one found stops the whole publishing with nothing laid. That is a
-check and no proof: a sentence reworded, or split across lines, passes it.
+Nothing is taken on trust. Before a file is laid, every run of words of the trial's private
+material long enough to be somebody's own is looked for in it, a file named under `public`
+as much as any other, and one found stops the whole publishing with nothing laid. A run is
+found wherever it stands, in the middle of a paragraph or across a line's end, and in a
+string as its file writes it or as it reads. That is a check and no proof: a sentence
+reworded passes it, and so does one shorter than a run.
 """
 
 from __future__ import annotations
 
+import json
+import re
+import tomllib
 from typing import TYPE_CHECKING
 
 import trial_records as records
 import trial_says as says
 
 if TYPE_CHECKING:
+    from collections.abc import Iterator
     from pathlib import Path
 
     from trial_folder import Trial
 
-# A line this long or longer, of this many words, is somebody's sentence and no rule or
-# heading, and is looked for in what is published.
+# A run of this many letters, opening a word and holding this many words, is somebody's own
+# and no rule or heading, and is looked for in what is published.
 SENTENCE = 40
 WORDS = 5
-
-# Each private line and where it lies, under its opening, so a text is searched in one pass.
-Private = dict[str, list[tuple[str, str]]]
-
-
-def _keep(found: Private, text: str, where: str) -> None:
-    """Keep a private text's lines that are long enough to be told from any other's."""
-    for line in {line.strip() for line in text.splitlines()}:
-        if len(line) >= SENTENCE and len(line.split()) >= WORDS:
-            found.setdefault(line[:SENTENCE], []).append((line, where))
+# How a file that may not be text is read and laid again byte for byte.
+BYTES = "surrogateescape"
 
 
-def _private(trial: Trial) -> Private:
-    """Give every long line of the trial's private material, with where it was found."""
+def _runs(text: str) -> Iterator[str]:
+    """Give each run of a text that opens a word, however its lines were broken."""
+    flat = " ".join(text.split())
+    for word in re.finditer(r"\S+", flat):
+        run = flat[word.start() : word.start() + SENTENCE]
+        if len(run) == SENTENCE and len(run.split()) >= WORDS:
+            yield run
+
+
+def _private(trial: Trial) -> Iterator[tuple[str, str]]:
+    """Give each text of the trial's private material, after where it lies.
+
+    They are given one at a time and never held together: the contexts of a trial of whole
+    sessions run to more than is worth keeping, and what is published is small.
+    """
     public = {trial.folder / said for said in trial.public}
-    found: Private = {}
     for path in trial.named_files():
         if path not in public:
-            _keep(found, path.read_text(errors="replace"), str(path.relative_to(trial.folder)))
+            yield str(path.relative_to(trial.folder)), path.read_text(errors="replace")
+    for item in trial.items.values():
+        # What a private item asks is the person's own line, and where it came from is theirs:
+        # what its file says, and not the comments every item copied from another shares.
+        path = trial.folder / "items" / item.name / "item.toml"
+        if item.private:
+            # Each on its own, so that no run is made of the end of one and the start of the next.
+            for said in _strings(tomllib.loads(path.read_text(errors="replace"))):
+                yield str(path.relative_to(trial.folder)), said
     pieces = trial.records / "pieces"
     for path in sorted(pieces.rglob("*.json")) if pieces.is_dir() else []:
         held = records.read(path) or {}
-        _keep(found, records.text_in(held, "text"), str(path.relative_to(trial.folder)))
-    return found
+        yield str(path.relative_to(trial.folder)), records.text_in(held, "text")
 
 
-def _leak(text: str, private: Private) -> str:
-    """Say where the first private line a text holds came from, or nothing where it holds none."""
-    for start in range(len(text) - SENTENCE + 1):
-        for line, where in private.get(text[start : start + SENTENCE], ()):
-            if text.startswith(line, start):
-                return where
-    return ""
+def _strings(held: object) -> Iterator[str]:
+    """Give every string a parsed file holds as a value."""
+    if isinstance(held, str):
+        yield held
+    elif isinstance(held, (dict, list)):
+        for value in held.values() if isinstance(held, dict) else held:
+            yield from _strings(value)
+
+
+def _read(text: str, name: str) -> str:
+    """Give a file's text with its strings as they read, beside how the file writes them.
+
+    A file of TOML or JSON writes a quote or a letter beyond ASCII as an escape, which a
+    private line holding one would never be found under.
+    """
+    parse = {".toml": tomllib.loads, ".json": json.loads}.get(name[name.rfind(".") :])
+    try:
+        held = parse(text) if parse else None
+    except ValueError:
+        # A file that doesn't parse is searched as it is written.
+        held = None
+    return "\n".join([text, *_strings(held)])
+
+
+def _leak(trial: Trial, files: dict[str, str]) -> tuple[str, str]:
+    """Give the first file to be laid that holds a private run, and where the run came from."""
+    laid: dict[str, str] = {}
+    for name, text in files.items():
+        for run in _runs(_read(text, name)):
+            laid.setdefault(run, name)
+    for where, text in _private(trial):
+        for run in _runs(text):
+            if run in laid:
+                return laid[run], where
+    return "", ""
 
 
 def gathered(trial: Trial, reports: dict[str, str]) -> dict[str, str]:
-    """Give what publishing lays, each file's name against its text, or fail on a private line."""
+    """Give what publishing lays, each file's name against its text, or fail on a private run."""
     files = dict(reports)
     files["trial.toml"] = (trial.folder / "trial.toml").read_text()
     for arm in trial.arms:
@@ -75,18 +120,17 @@ def gathered(trial: Trial, reports: dict[str, str]) -> dict[str, str]:
         if not item.private:
             name = f"items/{item.name}/item.toml"
             files[name] = (trial.folder / name).read_text()
-    private = _private(trial)
-    for name, text in files.items():
-        where = _leak(text, private)
-        if where:
-            says.fail(
-                says.FAILED,
-                f"{name} holds a line of {where}",
-                "what is published holds nothing of a trial's private material",
-                "take the line out of what is declared, or name its file under `public`",
-            )
     for said in trial.public:
-        files[said] = (trial.folder / said).read_text()
+        files[said] = (trial.folder / said).read_text(errors=BYTES)
+    name, where = _leak(trial, files)
+    if where:
+        says.fail(
+            says.FAILED,
+            f"{name} holds a line of {where}",
+            "what is published holds nothing of a trial's private material",
+            "take the line out of what is declared; a file is named under `public` only "
+            "where the whole of it may leave",
+        )
     return files
 
 
@@ -100,5 +144,5 @@ def publish(trial: Trial, reports: dict[str, str], into: Path, *, dry_run: bool)
     for name, text in files.items() if not dry_run else ():
         path = into / name
         path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(text)
+        path.write_text(text, errors=BYTES)
     return sorted(files)

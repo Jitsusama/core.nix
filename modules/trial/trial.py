@@ -347,8 +347,18 @@ def _reported(trial: folder.Trial, form: str) -> str:
     What good enough costs, who leads and what the person picked go before the spend, which
     closes every report.
     """
+    return _formed(trial, _drawn(trial), form)
+
+
+def _drawn(trial: folder.Trial) -> list[report.Drawn]:
+    """Draw every table of a trial's report, once, from the records as they stand."""
     drawn = report.tables(trial)
     drawn[-1:-1] = [*best.tables(trial), *person.tables(trial)]
+    return drawn
+
+
+def _formed(trial: folder.Trial, drawn: list[report.Drawn], form: str) -> str:
+    """Give a report's tables in one form."""
     if form == "json":
         return json.dumps(report.record(trial, drawn))
     markdown = form == "markdown"
@@ -410,10 +420,12 @@ def publish(asked: says.Asked) -> int:
     trial = _trial(asked)
     into = _into(asked)
     dry = "--dry-run" in asked.options
+    # Drawn once, so the three forms rest on the same records.
+    drawn = _drawn(trial)
     reports = {
-        "report.txt": _reported(trial, "text") + "\n",
-        "report.md": _reported(trial, "markdown") + "\n",
-        "report.json": _reported(trial, "json") + "\n",
+        "report.txt": _formed(trial, drawn, "text") + "\n",
+        "report.md": _formed(trial, drawn, "markdown") + "\n",
+        "report.json": _formed(trial, drawn, "json") + "\n",
     }
     laid = publishing.publish(trial, reports, into, dry_run=dry)
     for name in laid:
@@ -422,6 +434,9 @@ def publish(asked: says.Asked) -> int:
         f"\n{len(laid)} files {'would be ' if dry else ''}laid in {into}; every piece, record "
         "and item's material stays behind, and so does the models file"
     )
+    shown = sum(1 for item in trial.items.values() if not item.private)
+    if shown:
+        says.note(f"{shown} items say they aren't private: the person's line in each goes out")
     held: dict[str, object] = {
         "schema": "trial.publish/1",
         "dry_run": dry,

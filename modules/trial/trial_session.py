@@ -378,7 +378,7 @@ def _lines(cell: subprocess.Popen[str]) -> Iterator[str]:
 
     threading.Thread(target=read, daemon=True).start()
     until = None
-    while until is None or time.monotonic() < until:
+    while True:
         try:
             line = held.get(timeout=LOOK_SECONDS)
         except Empty:
@@ -389,6 +389,11 @@ def _lines(cell: subprocess.Popen[str]) -> Iterator[str]:
             return
         if line:
             yield line
+        # What it had said by its end is read to the last line, however far behind; only
+        # the wait for more is bounded, and outright for what never stops printing.
+        late = until is not None and time.monotonic() >= until
+        if late and (held.empty() or time.monotonic() >= (until or 0.0) + GRACE_SECONDS):
+            return
 
 
 def _heeds_stop(stop: Callable[[str], None], over: threading.Event) -> None:
@@ -530,13 +535,15 @@ def _change(where: Path, made_as: str) -> tuple[str, str]:
     """Give what a session changed, as a patch against its tree as made, or why git couldn't."""
     diff = ("diff", "--cached", "--binary", "--no-ext-diff", "--no-textconv", made_as)
     code, said = _git(where, "add", "-A")
-    nested = EMPTY_NESTED.findall(said) if code else []
-    if nested:
+    left: list[bytes] = []
+    while code and (nested := [name for name in EMPTY_NESTED.findall(said) if name not in left]):
         # A repository the session made and committed nothing to holds no change git can
-        # keep, and would lose the whole session: it is left out, and the rest kept.
+        # keep, and would lose the whole session: it is left out, and the rest kept. Git
+        # names one at a time, and each is written so that it names that folder alone.
+        left += nested
         (where / "base.git" / "info").mkdir(exist_ok=True)
-        left = b"".join(b"/" + name + b"/\n" for name in nested)
-        (where / "base.git" / "info" / "exclude").write_bytes(left)
+        lines = [b"/" + re.sub(rb"([\\*?\[#! ])", rb"\\\1", name) + b"/\n" for name in left]
+        (where / "base.git" / "info" / "exclude").write_bytes(b"".join(lines))
         code, said = _git(where, "add", "-A")
     code, said = (code, said) if code else _git(where, *diff)
     with contextlib.suppress(UnicodeDecodeError):

@@ -89,10 +89,11 @@ def main() -> None:
         return
     said({"type": "tool_execution_start", "toolName": "edit", "args": {"path": "answer.txt"}})
     said({"type": "tool_execution_end", "toolName": "edit", "isError": False})
-    # A repository of its own with nothing committed, which git won't take in: it mustn't
-    # cost the session its change.
-    subprocess.run(["git", "init", "-q", str(tree / "scratch")], check=False)
-    (tree / "scratch" / "note.txt").write_text("unkept\n")
+    # Repositories of its own with nothing committed, which git won't take in: they mustn't
+    # cost the session its change, the one whose name is a pattern no more than the other.
+    for name in ("scratch", "[more]"):
+        subprocess.run(["git", "init", "-q", str(tree / name)], check=False)
+        (tree / name / "note.txt").write_text("unkept\n")
     wrong = model.startswith("birch") or (effort == "half" and "/second/" in named)
     answer = {"garbles": "garble", "stalls": "stall"}.get(effort, "41" if wrong else "42")
     (tree / "answer.txt").write_text(f"{answer}\n")

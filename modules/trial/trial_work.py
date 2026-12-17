@@ -68,6 +68,37 @@ def _inside(base: Path, said: str, trial: Path, where: str, wrong: list[str]) ->
     return path
 
 
+# What publishing lays itself, which no file named under `public` may stand in for.
+LAID = ("report.txt", "report.md", "report.json", "trial.toml")
+# The least and the most a measure's figure of a piece can be, by its kind.
+SCALES = {"panel": (1.0, 10.0, "a mark from 1 to 10"), "quiz": (0.0, 1.0, "a share from 0 to 1")}
+
+
+def unpublishable(folder: Path, said: str) -> str:
+    """Say why a file named under `public` can't be published, nothing where it can."""
+    path, parts = folder / said, Path(said).parts
+    if Path(said).is_absolute() or ".." in parts or not path.is_file():
+        return "which is no file under the trial"
+    if not path.resolve().is_relative_to(folder.resolve()):
+        return "which is a link to a file outside the trial"
+    if parts[0] in {"records", "work"} or said == "models.toml":
+        return "which stays behind: a record, a tree or the models file is never published"
+    if said in LAID or parts[0] == "arms" or (parts[0] == "items" and parts[-1] == "item.toml"):
+        return "which publishing lays itself, or leaves where its item is private"
+    return ""
+
+
+def good_wrong(measure: str, kind: str, at_least: float) -> list[str]:
+    """Say what is wrong with what a trial says will do, nothing where it can be met."""
+    here = "trial.toml: [good_enough]"
+    if kind not in {"panel", "quiz", "tests"}:
+        return [f"{here} names {measure}, which is no panel, quiz or tests of the trial's"]
+    least, most, scale = SCALES.get(kind, (at_least, at_least, ""))
+    if not least <= at_least <= most:
+        return [f"{here} `at_least` is {at_least:g}, and {measure} gives {scale}"]
+    return []
+
+
 def _script(base: Path, said: str, trial: Path, where: str, wrong: list[str]) -> Path:
     """Give the script a key names, with the problem said where it can't be run."""
     path = _inside(base, said, trial, where, wrong)

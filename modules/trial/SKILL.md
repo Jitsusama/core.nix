@@ -161,9 +161,12 @@ they read best: `trial pick DIR` at their terminal, or a page built from
 name. Twenty-four pairs is one sitting. Tell them only that each pair is two
 answers to the same line and to pick the one they would rather have been
 sent; never which arm is which, nor what the readers said. Feed the picks
-back with `trial pick DIR --from FILE`. Never show a model reader the
-person's picks as examples: a reader tuned to them can't then be checked
-against them.
+back with `trial pick DIR --from FILE`, the `picks.json` that was laid, filled
+in. Never show a model reader the person's picks as examples: a reader tuned
+to them can't then be checked against them. `OUT` is as private as the
+records: it keeps itself out of git, and is removed once the picks are in.
+Trust a reader by its count over the evenly drawn pairs, which is the one
+held against a coin, and less where the pairs come from few items.
 
 ## Publishing a Result
 
@@ -172,8 +175,9 @@ for a repository. It lays the report and the declaration and refuses when a
 sentence of the private material is found in them. Read what it laid before
 committing it all the same: the check finds copied lines, not a paraphrase,
 and a `question` or a mark's meaning written from the material can carry it.
-Name a file under `public` in `trial.toml` only when it holds nothing of the
-person's or anybody's that wasn't already public.
+Name a file under `public` in `trial.toml` only when the whole of it holds
+nothing of the person's or anybody's that wasn't already public, and write
+`private = false` in an item only where the person's line in it may go out.
 
 When you report, give the count beside every share ("5 of 6 items"), say
 what is thin and why, name what was argued, and say what the trial did not

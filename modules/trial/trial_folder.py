@@ -722,15 +722,13 @@ def _names_held(trial: Trial, wrong: list[str]) -> None:
 def _reported_held(trial: Trial, wrong: list[str]) -> None:
     """Hold what a trial says of its report to what it declares: good enough, and public."""
     judged = trial.measures.get(trial.good.measure) if trial.good else None
-    if trial.good and (judged is None or judged.kind not in {"panel", "quiz", "tests"}):
-        wrong.append(
-            f"trial.toml: [good_enough] names {trial.good.measure}, which is no panel, quiz "
-            "or tests of the trial's"
-        )
+    if trial.good:
+        kind = judged.kind if judged else ""
+        wrong.extend(work.good_wrong(trial.good.measure, kind, trial.good.at_least))
     wrong.extend(
-        f"trial.toml: `public` names {said}, which is no file under the trial"
+        f"trial.toml: `public` names {said}, {why}"
         for said in trial.public
-        if {"..", "/"} & set(Path(said).parts) or not (trial.folder / said).is_file()
+        if (why := work.unpublishable(trial.folder, said))
     )
 
 
