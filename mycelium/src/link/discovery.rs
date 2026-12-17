@@ -19,6 +19,9 @@ use super::reached::unborne;
 use super::ways::{self, Heard, Unkept};
 use crate::share::exchange::Places;
 
+#[cfg(test)]
+mod as_changed;
+
 /// Tells a node of each machine to link with.
 pub trait Discovery: Send + 'static {
     /// How each found machine is dialled.
