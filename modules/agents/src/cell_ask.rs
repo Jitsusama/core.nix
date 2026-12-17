@@ -67,6 +67,13 @@ pub fn since(session: Session) -> Option<i64> {
     first.or_else(|| wants.get("since").and_then(clock::ms_of))
 }
 
+/// Whether the session's record holds something where `since` reads
+/// when it asked, a time or words that are none.
+#[must_use]
+pub fn says_since(session: Session) -> bool {
+    wanted(session).is_some_and(|wants| wants.get("since").is_some_and(|at| !at.is_null()))
+}
+
 /// Whether what the session asks him waits on its own reply: a line of
 /// his has reached it about the want it leads with and its reply hasn't
 /// settled that yet (`wants::written_to`), and every other want of his

@@ -31,7 +31,7 @@ use super::ended::{Processes, Users};
 use super::landed::{WEIGHED_BYTES, WEIGHED_PLACES, Weighed};
 use super::ledger::{
     Entry, Held, Ledger, Ledgers, Scan, Sight, Unseen, clock, is_quest, key_of, lasting,
-    lies_under, shared_of,
+    lies_under, part::Column, shared_of,
 };
 use super::pieces::{PIECE, Pieces, Staged, is_hash};
 use super::settle::{Merge, Settled, State, settle};
@@ -52,7 +52,7 @@ mod asked_given;
 mod begun_listed;
 mod beside_marks;
 mod beside_record;
-mod carried_beside;
+pub mod carried_beside;
 mod carry_named;
 mod emptied;
 mod ended_given;
@@ -4556,7 +4556,7 @@ fn told_of(ledger: &Ledger, (readme_alone, reads): (bool, bool), ended: bool) ->
     let clones = if readme_alone || reads {
         BTreeMap::new()
     } else {
-        (*ledger.clones).clone()
+        BTreeMap::from(&*ledger.clones)
     };
     Told {
         folders,
@@ -7341,7 +7341,7 @@ impl Exchange {
                 clones.entry(path.clone()).or_insert_with(|| clone.clone());
             }
         }
-        let clones_changed = clones != *held.ledger.clones;
+        let clones_changed = *held.ledger.clones != clones;
         held.ledger.clones = clones.into();
         // A file deleted here drops out of what the other end holds.
         let dropped = scan.is_new && held.ledger.bound_theirs();
@@ -8479,7 +8479,7 @@ impl Exchange {
             })
             .map(|(key, entry)| (key.clone(), entry.state()))
             .collect();
-        let none = BTreeMap::new();
+        let none = Column::new();
         let held = ledger
             .theirs
             .get(&self.other)
@@ -17404,7 +17404,7 @@ mod tests {
         let kept = ledger(&kestrel);
         assert_eq!(
             kept.theirs.get("skiff"),
-            Some(&BTreeMap::from([
+            Some(&Column::from([
                 (
                     "record/README.md".to_owned(),
                     own(&kept, "record/README.md")
@@ -34986,7 +34986,7 @@ mod tests {
 
         // Taken back, then its link comes up again before the gift does.
         skiff.places.take_back("tern", QUEST).expect("taken back");
-        let held = || -> BTreeMap<String, State> {
+        let held = || -> Column<State> {
             let mut ledger = skiff.places.ledgers().hold(QUEST).expect("held").ledger;
             ledger.read.remove("tern").unwrap_or_default()
         };
@@ -39168,7 +39168,7 @@ mod tests {
             "the text lands on tern as skiff wrote it"
         );
         let ledger = skiff.places.ledgers().read(QUEST).expect("skiff's ledger");
-        let held = |read: &BTreeMap<String, State>| read.contains_key(JOURNEY);
+        let held = |read: &Column<State>| read.contains_key(JOURNEY);
         assert!(
             ledger.read.get("tern").is_some_and(held),
             "and skiff reads it held there, so no wait for it reads behind"
@@ -39587,7 +39587,7 @@ mod tests {
             "the text lands on tern as skiff wrote it"
         );
         let ledger = skiff.places.ledgers().read(QUEST).expect("skiff's ledger");
-        let held = |read: &BTreeMap<String, State>| read.contains_key(JOURNEY);
+        let held = |read: &Column<State>| read.contains_key(JOURNEY);
         assert!(
             ledger.read.get("tern").is_some_and(held),
             "and skiff reads it held there"
@@ -39667,7 +39667,7 @@ mod tests {
             "tern's bytes stand as they landed"
         );
         let ledger = skiff.places.ledgers().read(QUEST).expect("skiff's ledger");
-        let held = |read: &BTreeMap<String, State>| read.contains_key(JOURNEY);
+        let held = |read: &Column<State>| read.contains_key(JOURNEY);
         assert!(
             ledger.read.get("tern").is_some_and(held),
             "and skiff reads the file held there"
@@ -39706,7 +39706,7 @@ mod tests {
             "tern's bytes stand as they landed"
         );
         let ledger = skiff.places.ledgers().read(QUEST).expect("skiff's ledger");
-        let held = |read: &BTreeMap<String, State>| read.contains_key(README);
+        let held = |read: &Column<State>| read.contains_key(README);
         assert!(
             ledger.read.get("tern").is_some_and(held),
             "and skiff reads the page held there"
@@ -39889,7 +39889,7 @@ mod tests {
             "tern takes what skiff wrote since, whole"
         );
         let ledger = skiff.places.ledgers().read(QUEST).expect("skiff's ledger");
-        let held = |read: &BTreeMap<String, State>| read.contains_key(JOURNEY);
+        let held = |read: &Column<State>| read.contains_key(JOURNEY);
         assert!(
             ledger.read.get("tern").is_some_and(held),
             "and skiff reads the file held there"
@@ -39963,7 +39963,7 @@ mod tests {
         }
         assert_eq!(tern.read("README.md"), landed, "tern's bytes stand");
         let ledger = skiff.places.ledgers().read(QUEST).expect("skiff's ledger");
-        let held = |read: &BTreeMap<String, State>| read.contains_key(README);
+        let held = |read: &Column<State>| read.contains_key(README);
         assert!(
             ledger.read.get("tern").is_some_and(held),
             "and skiff reads the page held there"

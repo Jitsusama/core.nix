@@ -13,6 +13,16 @@
  * descriptors or memory, the kernel asking to try again, or a call cut
  * short by a signal. Each says nothing of the file, and the next try
  * may well read it.
+ *
+ * The disk guard keeps a copy of these six, outside this package:
+ * `passing`, in core.nix's `modules/disk-guard/src/parks.rs`, by which
+ * it holds a parked session whose marker such a fault keeps it from
+ * opening, as a marker's readers here do (`../session/park-marker.ts`).
+ * Its case `a_fault_of_the_moment_is_one_of_the_harness_s_six_and_no_other`
+ * pins the copy there, and `tests/lib/internal/files/errno.test.ts`
+ * pins the six here. A fault added or taken away here goes there in
+ * the same change, with both cases, or the two judge one marker
+ * differently.
  */
 const PASSING = new Set([
 	"EMFILE",

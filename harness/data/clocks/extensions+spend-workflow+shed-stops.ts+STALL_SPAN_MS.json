@@ -3,5 +3,5 @@
 	"where": "extensions/spend-workflow/shed-stops.ts",
 	"number": 1,
 	"unit": "min",
-	"why": "The span the apps' memory stall is counted over before a shedding pauses at a piece's end: the disk's owner ruled a stall of more than 100,000 us in a minute as the stop."
+	"why": "The span the apps' memory stall is counted over before a shedding ends its run: the disk's owner ruled a stall of more than 100,000 us in a minute as the stop."
 }

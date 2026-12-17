@@ -1306,18 +1306,65 @@ Provider {
     // a presence still saying it so is left out by. In memory alone, so a shell started
     // again lists such a one until its session lets it go; and by the node's word, so
     // one whose session never acted on his answer is off his list until its session
-    // says it anew.
+    // says it anew, or turns that answer back (lookTurnedBack).
     property var looksAnsweredAs: ({})
+    // The want's look each of those was answered as, by the kept look's id: what a
+    // session turning that answer back lets go of, and nothing answered as another.
+    property var looksAnsweredFor: ({})
     // Lays the looks a presence says that are want's look `one`, just answered, among
     // those kept off his list, and tells the journal each newly kept.
     function twinsAnswered(one) {
         const kept = LookStands.answeredAs(looksAnsweredAs, looksSplit, one);
         const fresh = Object.keys(kept).filter(id => looksAnsweredAs[id] !== kept[id]);
+        const answeredFor = {};
+        for (const id of Object.keys(kept))
+            answeredFor[id] = fresh.includes(id) ? one.id : looksAnsweredFor[id] ?? one.id;
+        looksAnsweredFor = answeredFor;
         looksAnsweredAs = kept;
         if (fresh.length > 0)
             console.info(`Now: answered as look ${Presented.quoted(one.id)}, `
                 + `${fresh.map(id => Presented.quoted(id)).join(", ")} is kept off his `
                 + "list while its session's presence says it as it stood");
+    }
+    // An answer of his to a look its session raised as its want, which the node had put
+    // and this held as taken, was turned back by its session since (Agents.qml's
+    // answerTurnedBack): the look is let go of, so its row stands again unanswered, with
+    // its choices, as one its session refused before the node spoke does (lookAnswered's
+    // heard). Before, it stayed held as taken until its session lowered the want or raised
+    // another under its id, so a press its session turned back read as taken (VV0WMB's
+    // ruling of 2026-12-17: nothing stays held as taken that was not). With it go the
+    // looks its presence says that were kept off his list as answered by that answer
+    // (twinsAnswered): its session lowers the want as it reads his answer, so where it
+    // then took nothing of it and went on saying the look, nothing of the ask stood on
+    // his list at all.
+    function lookTurnedBack(address, want) {
+        const id = LookWants.idOf(address, want);
+        const twins = Object.keys(looksAnsweredAs).filter(twin => looksAnsweredFor[twin] === id);
+        if (twins.length > 0) {
+            const left = Object.assign({}, looksAnsweredAs);
+            for (const twin of twins)
+                delete left[twin];
+            looksAnsweredAs = left;
+            console.info(`Now: ${twins.map(twin => Presented.quoted(twin)).join(", ")}, kept `
+                + `off his list as answered as look ${Presented.quoted(id)}, is on his list `
+                + "again: its session turned that answer back");
+        }
+        if (lookAnswers[id]?.taken !== true)
+            return;
+        const unheld = Object.assign({}, lookAnswers);
+        delete unheld[id];
+        lookAnswers = unheld;
+        console.info(`Now: look ${Presented.quoted(id)}, answered and put, was turned back by`
+            + " its session since: it's on his list again");
+    }
+    Connections {
+        target: provider.source("agents")
+        // A source standing in for Agents where no session answers bears no such signal.
+        ignoreUnknownSignals: true
+
+        function onAnswerTurnedBack(address, want) {
+            provider.lookTurnedBack(address, want);
+        }
     }
     readonly property var looksParsed: ({})
     // The hour the looks were last listed in, which a look that has waited
@@ -3880,11 +3927,17 @@ Provider {
         const answer = (fields, label) => {
             const agents = provider.source("agents");
             // One nothing said of may have arrived, so the foot says so rather than nothing;
-            // one refused (a second, as answerKept refuses) says why, as it never went.
+            // one refused (a second, as answerKept refuses) says why, as it never went. So
+            // does one that went (`put`) and its session took nothing of before the node
+            // spoke, which is heard after the node's answer, when the launcher may have
+            // shut: it's told as an act's word is, at its next opening then, where said
+            // outright it was lost.
             // One the daemon kept, the node refusing to hand it on just then (Agents.qml's
             // answerKept's held), says it's kept: it's owed its session, not yet heard by it.
             const answered = (put, why, unheard, refused, held) => {
-                if (refused === true)
+                if (refused === true && put)
+                    provider.launcher?.tellOnOpen([[why, ""]], true, address);
+                else if (refused === true)
                     provider.launcher?.say([[why, ""]], true);
                 else if (held === true)
                     provider.launcher?.say([[filledIn(said.answerKept ?? "", { label }), ""]]);

@@ -146,6 +146,20 @@ whose hour has no room left reads it as one line (`damping.md`,
 What Is Shed). A question or a hold naming the repository is
 still about its work.
 
+An fyi that went to repositories' groups and no other, and that
+neither the classifier nor its words tie to the peer, is a
+glance from the first, room or no room. Nobody chose that
+group's members and its sender chose none of them, and room
+alone did not spare them: on 17 December, from 00:00Z to 15:00Z
+on one machine, 7,791 of the 15,137 messages cells were handed
+whole bore on nothing they held, and 3,563 of those were news a
+cell wrote to a repository's group alone, 9.0 million
+characters of it. A finding there is still noted, and so is
+news that also went to a group the peer joined or to a hypha's.
+News put to the peer by address beside the group is read whole,
+which is how its sender has a cell read it (`damping.md`, What
+a Sender Is Told).
+
 A merge the mesh tells a repository's network by itself
 (`landing-notes.ts`), said as landed or as found, is judged
 without the classifier too, and from the first: of a change the

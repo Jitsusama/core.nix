@@ -44,7 +44,7 @@ enum Bears {
 
 /// Each kind of frame, in the order the link lists them, with what
 /// it bears.
-const KINDS: [(&str, Bears); 53] = [
+const KINDS: [(&str, Bears); 55] = [
     ("Hello", Bears::Nothing),
     ("Have", Bears::Nothing),
     // A message as its sender wrote it.
@@ -122,6 +122,10 @@ const KINDS: [(&str, Bears); 53] = [
     ("HandedOver", Bears::Nothing),
     // The carries ordered, each with why.
     ("Carries", Bears::Unjudged),
+    // A key, which no session wrote.
+    ("SwearBy", Bears::Nothing),
+    // A carry's machines, quest, session id and time, and a hash.
+    ("Sworn", Bears::Nothing),
 ];
 
 /// The kinds the list names, a kind a line, its notes and empty
