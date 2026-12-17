@@ -87,9 +87,12 @@ beforeEach(async () => {
 	plain = undefined;
 });
 afterEach(async () => {
-	await plain?.stop();
-	await host?.kill();
-	await endTakeUps(sealed);
+	try {
+		await plain?.stop();
+		await host?.kill();
+	} finally {
+		await endTakeUps(sealed);
+	}
 	// A case that failed before releasing the follow leaves it running.
 	const follow = followIn(sealed.home);
 	if (follow !== undefined) {

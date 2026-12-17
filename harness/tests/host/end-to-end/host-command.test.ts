@@ -52,10 +52,13 @@ beforeEach(async () => {
 	plain = undefined;
 });
 afterEach(async () => {
-	await plain?.stop();
-	await host?.kill();
-	await endTakeUps(sealed);
-	await sealed.dispose();
+	try {
+		await plain?.stop();
+		await host?.kill();
+	} finally {
+		await endTakeUps(sealed);
+		await sealed.dispose();
+	}
 });
 
 /** What the host and the plain pi wrote, for a failure. */

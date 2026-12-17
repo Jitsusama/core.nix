@@ -140,7 +140,8 @@ export default class EveryCaseRan implements Reporter {
 /**
  * Say what a run that ended with `modules` let by, and fail it, saying
  * why, for each case it refused and each process `left` says it left
- * running: the machine's own, unless a test says.
+ * running: the machine's own, unless a test says. A `left` that could
+ * not look fails the run too, saying why, rather than pass as none.
  */
 export async function runEnded(
 	modules: readonly TestModule[],
@@ -165,7 +166,18 @@ export async function runEnded(
 		);
 		process.exitCode = 1;
 	}
-	const running = await left();
+	let running: readonly Running[];
+	try {
+		running = await left();
+	} catch (unread) {
+		const why = unread instanceof Error ? unread.message : String(unread);
+		// biome-ignore lint/suspicious/noConsole: the gate says what it could not check, as vitest's own reporters do.
+		console.error(
+			`pnpm test:host could not look for what it left running: ${why}`,
+		);
+		process.exitCode = 1;
+		return;
+	}
 	if (running.length === 0) return;
 	// biome-ignore lint/suspicious/noConsole: the gate says what the run left, as vitest's own reporters do.
 	console.error(saidLeft(running));

@@ -302,6 +302,9 @@ export function carriedOutWhole(report: MoveReport): boolean {
 /** How often the cutover looks again while sessions are moving. */
 export const LOOK_EVERY_MS = 2_000;
 
+/** The hosts whose roster may keep a session. */
+const EACH_HOST: readonly HostKind[] = ["attended", "background"];
+
 /**
  * Carry out the moves: tell each session, wake the parked, then adopt
  * each as its pi goes, until all are held or the deadline passes. A
@@ -312,7 +315,8 @@ export const LOOK_EVERY_MS = 2_000;
  * (to plain pi) are left to the release. A session whose note this run
  * saw and that has gone since, no host holding the session, was taken
  * back by its own window between two looks: it is settled so at the
- * look that shows it, since no note will come again.
+ * look that shows it, since no note will come again, and a refusal a
+ * host gave it before stands in the report, with why.
  */
 export async function carryOut(
 	steps: readonly MoveStep[],
@@ -378,9 +382,14 @@ export async function carryOut(
 	// since a cutover takes a note away only once a host has the log.
 	const nothingToAdopt = async (session: string) => {
 		if (facts.noted(session) !== "none") return false;
+		// That reading looks for the note, then for a claim on it: a note
+		// another cutover gave back between the two is waiting again.
+		if (facts.notes().some((note) => note.session === session)) return false;
 		if ((await facts.held()).has(session)) return false;
-		const to = goes.get(session);
-		return to === undefined || !(await facts.kept(session, to));
+		// Either host: the note may have named another than this run knew.
+		for (const host of EACH_HOST)
+			if (await facts.kept(session, host)) return false;
+		return true;
 	};
 	for (;;) {
 		const held = await facts.held();
@@ -406,8 +415,8 @@ export async function carryOut(
 					calledOff.push({ address: addressOf(session), why });
 					facts.say(`${addressOf(session)} called its move off: ${why}`);
 				} else if (seen.has(session) && (await nothingToAdopt(session))) {
+					// A refusal stands: the report says why no host took it.
 					goes.delete(session);
-					refused.delete(session);
 					takenBack.push(addressOf(session));
 					facts.say(
 						`${addressOf(session)} left nothing to adopt, its note gone and no host holding it: taken back in its own window`,

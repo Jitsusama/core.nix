@@ -604,7 +604,9 @@ describe("carryOut", () => {
 			3_600_000,
 		);
 		expect(report.takenBack).toEqual(["A"]);
-		expect(report.refused).toEqual([]);
+		expect(report.refused, "the refusal stands, with why").toEqual([
+			{ address: "A", why: "the work-attended host refused: full" },
+		]);
 		expect(machine.facts.now(), "at the look it shows").toBe(4_000);
 		expect(machine.said.at(-1)).toBe(
 			"A left nothing to adopt, its note gone and no host holding it: taken back in its own window",
@@ -618,6 +620,35 @@ describe("carryOut", () => {
 			taking: [[], ["a"]],
 			kept: ["a"],
 		});
+		const report = await carryOut([], machine.facts, 6_000);
+		expect(report.takenBack).toEqual([]);
+		expect(report.waiting).toEqual([{ address: "A" }]);
+	});
+
+	it("waits on a note that went while the other host's roster keeps the session", async () => {
+		const machine = fakeMachine({
+			ending: [],
+			notes: [note("a", "attended")],
+			taking: [[], ["a"]],
+		});
+		machine.facts.kept = async (_session, to) => to === "background";
+		const report = await carryOut([], machine.facts, 6_000);
+		expect(report.takenBack).toEqual([]);
+		expect(report.waiting).toEqual([{ address: "A" }]);
+	});
+
+	it("waits on a note another cutover gave back as its state was read", async () => {
+		const machine = fakeMachine({
+			ending: [],
+			notes: [note("a", "attended")],
+			taking: [[], ["a"]],
+		});
+		// The reading looks for the note, then for a claim: given back
+		// between the two, it finds neither.
+		machine.facts.noted = () => {
+			machine.notes.set("a", note("a", "attended"));
+			return "none";
+		};
 		const report = await carryOut([], machine.facts, 6_000);
 		expect(report.takenBack).toEqual([]);
 		expect(report.waiting).toEqual([{ address: "A" }]);

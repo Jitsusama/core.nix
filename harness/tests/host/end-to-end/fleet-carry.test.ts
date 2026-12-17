@@ -70,11 +70,14 @@ beforeEach(async () => {
 	reopened = undefined;
 });
 afterEach(async () => {
-	await reopened?.stop();
-	await plain?.stop();
-	await host?.kill();
-	await endTakeUps(sealed);
-	await sealed.dispose();
+	try {
+		await reopened?.stop();
+		await plain?.stop();
+		await host?.kill();
+	} finally {
+		await endTakeUps(sealed);
+		await sealed.dispose();
+	}
 });
 
 /** What the host and the plain pis wrote, for a failure. */

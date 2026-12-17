@@ -15,7 +15,7 @@ import {
 } from "vitest";
 import type { TestModule } from "vitest/node";
 import { runEnded, saidTwice, skipsIn, twiceIn } from "./every-case-ran.mts";
-import { leftBy, type Running, runFolders } from "./left-behind.ts";
+import { leftAfter, leftBy, type Running, runFolders } from "./left-behind.ts";
 import { onlyOnBody, onlyOnNote } from "./only-on.mts";
 
 /** A case as a file ended it: its name, its state, and its note and meta if any. */
@@ -261,7 +261,7 @@ describe("the reporter", () => {
 	async function report(
 		ran: readonly ReturnType<typeof file>[],
 		platform: NodeJS.Platform,
-		left: readonly Running[] = [],
+		left: readonly Running[] | Error = [],
 	) {
 		const said: string[] = [];
 		const real = Object.getOwnPropertyDescriptor(process, "platform");
@@ -276,9 +276,24 @@ describe("the reporter", () => {
 			said.push(line),
 		);
 		process.exitCode = 0;
-		await runEnded(ran as unknown as readonly TestModule[], async () => left);
+		await runEnded(ran as unknown as readonly TestModule[], async () => {
+			if (left instanceof Error) throw left;
+			return left;
+		});
 		return { exitCode: process.exitCode, said: said.join("\n") };
 	}
+
+	it("fails a run it could not look over for what it left, saying why", async () => {
+		const { exitCode, said } = await report(
+			[file("fleet-carry.test.ts", [{ name: "E22", state: "passed" }])],
+			"linux",
+			new Error("its setup names no folder of its own here"),
+		);
+		expect(exitCode).toBe(1);
+		expect(said).toBe(
+			"pnpm test:host could not look for what it left running: its setup names no folder of its own here",
+		);
+	});
 
 	it("fails a run that left a process of its own running, naming it", async () => {
 		const { exitCode, said } = await report(
@@ -393,6 +408,16 @@ describe("what a run left running", () => {
 		parent,
 		command: `program ${pid}`,
 		environ,
+	});
+
+	it("refuses to look with no folder of the run's named, where processes show", async () => {
+		await expect(
+			leftAfter([], 900, () => [one(900, 1, "HOME=/root")]),
+		).rejects.toThrow("its setup names no folder of its own here");
+		await expect(
+			leftAfter([], 900, () => []),
+			"no /proc, as on a Mac",
+		).resolves.toEqual([]);
 	});
 
 	it("names each process whose environment names a folder of the run's, whatever started it", () => {

@@ -129,14 +129,19 @@ const LEFT_LOOK_MS = 250;
 /**
  * What the run of `runner` left under `folders`, looked at until none
  * is left or the grace has passed, since what a killed host started
- * ends a moment after it.
+ * ends a moment after it. With no folder to look by it refuses, saying
+ * why, where processes show, rather than read as nothing left.
  */
 export async function leftAfter(
 	folders: readonly string[],
 	runner: number,
 	read: () => Running[] = processesHere,
 ): Promise<Running[]> {
-	if (folders.length === 0) return [];
+	if (folders.length === 0) {
+		// No /proc, as on a Mac: nothing could be read with folders either.
+		if (read().length === 0) return [];
+		throw new Error("its setup names no folder of its own here");
+	}
 	const until = Date.now() + LEFT_GRACE_MS;
 	for (;;) {
 		const left = leftBy(read(), folders, runner);
