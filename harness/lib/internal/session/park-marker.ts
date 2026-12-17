@@ -398,7 +398,11 @@ export function writtenThisBoot(
 	return standsThisBoot(path, booted, () => undefined);
 }
 
-/** The marker a file holds, whenever written, or none. */
+/**
+ * The marker a file holds, whenever written, or none: none too where a
+ * fault of the moment kept it from being read, which its one reader, of
+ * a marker set aside (park.ts), takes as one to put back.
+ */
 export function markerIn(path: string): Parked | undefined {
 	try {
 		const value: unknown = JSON.parse(saidAt(path).text);
@@ -409,36 +413,77 @@ export function markerIn(path: string): Parked | undefined {
 	}
 }
 
+/** What one look at a marker's file says: its words and when it was written. */
+export type MarkerSaid = (path: string) => {
+	readonly text: string;
+	readonly at: { readonly mtimeMs: number };
+};
+
 /**
  * The marker at `path` and the boot it was made in, judged `by` this
  * boot, from one look at its file, so what it says and the time it is
- * judged by are one writing's. Nothing where no marker reads there.
+ * judged by are one writing's. Nothing where no marker reads there. It
+ * throws where a fault of the moment kept the file from being read, as
+ * {@link bootNamedIn} does: that says nothing of the marker, and read
+ * as a session not parked it had a host write a new marker over one
+ * that stood, and a sweep take the folder a park's wake starts in. The
+ * file is read through `said`, this module's own unless given.
  */
 export function markerRead(
 	path: string,
 	by: JudgedBy = machineBooted,
+	said: MarkerSaid = saidAt,
 ): { readonly marker: Parked; readonly made: MadeIn } | undefined {
+	let read: ReturnType<MarkerSaid>;
 	try {
-		const { text, at } = saidAt(path);
-		const marker: unknown = JSON.parse(text);
+		read = said(path);
+	} catch (error) {
+		if (isPassingFault(error)) throw error;
+		// None there, a link, a pipe or no file of a marker's length is a
+		// session not parked.
+		return undefined;
+	}
+	try {
+		const marker: unknown = JSON.parse(read.text);
 		if (!isParkedMarker(marker)) return undefined;
-		return { marker, made: judged(bootNamedBy(marker), at.mtimeMs, by) };
+		return { marker, made: judged(bootNamedBy(marker), read.at.mtimeMs, by) };
 	} catch {
-		// None there, or what reads as no marker, is a session not parked.
+		// What reads as no marker is a session not parked.
 		return undefined;
 	}
 }
 
 /**
  * The marker at `path` that stands as this boot's ({@link standsThisBoot}),
- * or nothing where none reads.
+ * or nothing where none does. It throws where a fault of the moment
+ * kept it from being read ({@link markerRead}): for whoever would act
+ * on a park that is none.
+ */
+export function markerStandingAt(
+	path: string,
+	by: JudgedBy = machineBooted,
+	said: MarkerSaid = saidAt,
+): Parked | undefined {
+	const read = markerRead(path, by, said);
+	return read === undefined || read.made === "another"
+		? undefined
+		: read.marker;
+}
+
+/**
+ * The marker at `path` that stands as this boot's, or nothing where
+ * none reads: nothing too where a fault of the moment kept it from
+ * being read, for the readers that only miss by it and ask again
+ * (`../machine/README.md` names what each misses).
  */
 export function markerAt(
 	path: string,
 	by: JudgedBy = machineBooted,
 ): Parked | undefined {
-	const read = markerRead(path, by);
-	return read === undefined || read.made === "another"
-		? undefined
-		: read.marker;
+	try {
+		return markerStandingAt(path, by);
+	} catch {
+		// Unread for the moment, which these readers take as no park.
+		return undefined;
+	}
 }

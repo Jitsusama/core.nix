@@ -37,7 +37,8 @@ in its own `tests`, under `tests/`, and:
   word of the worker beside it that carried one there, both made by
   this machine: given only of a quest the worker that tells was
   given here to write or as a session, never over a person's taking
-  back, and marked as a carry's own.
+  back, and marked as a carry's own. `carried_beside/` holds how
+  that word outlives a worker gone before this machine hears it.
 - `carry_named.rs`: what a carry's done file names beside it, which
   is what a worker the carry goes to is sent of a handover's large
   files: its session's file, each tree's bundle and patch, and the

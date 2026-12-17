@@ -4,6 +4,7 @@
 use std::collections::BTreeMap;
 
 use super::super::part::{Columns, Part};
+use super::super::stretches::Stretches;
 
 /// What moved under each key of one of a ledger's maps: what the key
 /// now holds, or nothing where it went.
@@ -28,15 +29,18 @@ pub(in crate::share::ledger) fn compared_here() -> usize {
     COMPARED.with(std::cell::Cell::get)
 }
 
-/// What moved from the map `was` to the map `is`: the two walked
-/// once together in their keys' order, so a key is looked up in
-/// neither.
-fn moved<V: Clone + PartialEq>(was: &BTreeMap<String, V>, is: &BTreeMap<String, V>) -> Keys<V> {
+/// What moved from the map `was` to the map `is`: what differs lies
+/// in the stretches the two don't both hold ([`Stretches::apart`]),
+/// and those are walked once together in their keys' order, so a
+/// key is looked up in neither and a stretch both hold is passed by.
+fn moved<V: Clone + PartialEq>(was: &Stretches<V>, is: &Stretches<V>) -> Keys<V> {
     #[cfg(test)]
-    COMPARED.with(|compared| compared.set(compared.get() + was.len() + is.len()));
+    let walked = was.apart(is).count() + is.apart(was).count();
+    #[cfg(test)]
+    COMPARED.with(|compared| compared.set(compared.get() + walked));
     let mut moved = Keys::new();
-    let mut before = was.iter().peekable();
-    for (key, held) in is {
+    let mut before = was.apart(is).peekable();
+    for (key, held) in is.apart(was) {
         while let Some((gone, _)) = before.next_if(|(gone, _)| *gone < key) {
             moved.insert(gone.clone(), None);
         }
@@ -55,8 +59,8 @@ fn moved<V: Clone + PartialEq>(was: &BTreeMap<String, V>, is: &BTreeMap<String, 
 /// the two are one in memory, as each part is that a ledger's holder
 /// didn't change, so a keep compares only what its holder changed.
 pub(super) fn moved_part<V: Clone + PartialEq>(
-    was: &Part<BTreeMap<String, V>>,
-    is: &Part<BTreeMap<String, V>>,
+    was: &Part<Stretches<V>>,
+    is: &Part<Stretches<V>>,
 ) -> Keys<V> {
     if was.same(is) {
         Keys::new()
@@ -75,7 +79,7 @@ pub(super) fn moved_deep<V: Clone + PartialEq>(was: &Columns<V>, is: &Columns<V>
     if was.same(is) {
         return deep;
     }
-    let none = BTreeMap::new();
+    let none = Stretches::new();
     for (machine, held) in is {
         if was.same_column(is, machine) {
             continue;
@@ -95,7 +99,7 @@ pub(super) fn moved_deep<V: Clone + PartialEq>(was: &Columns<V>, is: &Columns<V>
 }
 
 /// Makes in `map` what `moved` says moved in it.
-fn lay<V>(map: &mut BTreeMap<String, V>, moved: Keys<V>) {
+fn lay<V: Clone>(map: &mut Stretches<V>, moved: Keys<V>) {
     for (key, held) in moved {
         if let Some(held) = held {
             map.insert(key, held);
@@ -107,7 +111,7 @@ fn lay<V>(map: &mut BTreeMap<String, V>, moved: Keys<V>) {
 
 /// Makes in `part` what `moved` says moved in it: one that nothing
 /// moved in is left the part of every ledger that holds it.
-pub(super) fn lay_part<V: Clone>(part: &mut Part<BTreeMap<String, V>>, moved: Keys<V>) {
+pub(super) fn lay_part<V: Clone>(part: &mut Part<Stretches<V>>, moved: Keys<V>) {
     if !moved.is_empty() {
         lay(part, moved);
     }

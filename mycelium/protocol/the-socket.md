@@ -9548,8 +9548,14 @@ nothing else. Each session of the quest running here, busy or idle,
 is told `{"act": "ordered-carry-withdrawn", "to": TO, "by":
 "node@MACHINE", "from": "node@MACHINE"}`, a steer put after the
 order's that wakes no session: one parked or ended keeps no order
-and is told nothing. A refusal of the order is then waited out no
-longer, so a carry whose session refused ends as refused, and one
+and is told nothing. Only once each was told is the order taken
+back here. A refusal of it is then waited out two minutes more,
+since a session that reads its inbox once a minute may take the
+order up before it reads the steer. Past those it is waited out for
+as long as the session's presence says its `carry` is `waiting` or
+`carrying`, since one that took the order up leaves on it all the
+same, and no longer than a refusal of an order that stands is.
+After that a carry whose session refused ends as refused, and one
 whose session left goes on. The node answers `{"Carried": {"step":
 "withdrawn", "state": "done", "machine": TO, "sessions": [ADDRESS,
 ...]}}`, `sessions` empty where none of the quest runs here, and
@@ -9557,7 +9563,8 @@ its log says `the carry of QUEST to TO that UNIT on FROM asked is
 taken back`, which sessions were told and how many orders of it
 stood here. Where a session's inbox refuses the steer
 the answer is an error that counts those told by then and ends `ask
-the taking back again`. Said with `stands` too it is refused, since
+the taking back again`, and the order stands here as it did. Said
+with `stands` too it is refused, since
 an order stands or is taken back. A node from before this drops
 `withdrawn` and refuses the asking as a carry with a blank `why`,
 with no session told, which is why it is said with an empty `why`.

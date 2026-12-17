@@ -12,6 +12,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import { GLANCE } from "../../../extensions/mesh-workflow/delivery.ts";
+import { REPOSITORY_NEWS } from "../../../lib/mesh/attention.ts";
 import {
 	keepProposed,
 	ownChangesBeside,
@@ -111,14 +112,24 @@ describe("a merge the mesh told a repository's network", () => {
 		expect(entries.filter((entry) => entry.type === GLANCE)).toEqual([]);
 	});
 
-	it("leaves a cell's own words to the network read whole", async () => {
+	it("judges a cell's own words to the network as any news there, never as another's merge", async () => {
 		const { sent, entries } = await inWidgets();
 
 		const said = told("J6OCG0", "widgets main moved under the gate again");
+		const found = fromElsewhere({
+			from: "P9R1KI",
+			to: ["#repo/widgets"],
+			intent: "finding",
+			text: "widgets main is red at the gate",
+		});
 
+		// A finding is read whole; news naming nothing it holds is a line.
 		await vi.waitFor(() =>
-			expect(sent.at(-1)?.message.content).toContain(said.text),
+			expect(sent.at(-1)?.message.content).toContain(found.text),
 		);
-		expect(entries.filter((entry) => entry.type === GLANCE)).toEqual([]);
+		expect(await glance(entries)).toMatchObject({
+			message: { id: said.id },
+			why: REPOSITORY_NEWS,
+		});
 	});
 });

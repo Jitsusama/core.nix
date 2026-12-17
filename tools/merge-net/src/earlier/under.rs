@@ -266,6 +266,7 @@ enum Unlanded {
 fn lands(repo: &Path, main: &str, commit: &str) -> Result<String, Unlanded> {
     let unsaid = |why: String| Unlanded::Unsaid(why);
     let merged = crate::gits::plain(repo)
+        .map_err(unsaid)?
         .args(["merge-tree", "--write-tree", main, commit])
         .output()
         .map_err(|error| unsaid(format!("git didn't run: {error}")))?;

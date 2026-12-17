@@ -349,6 +349,7 @@ impl Guard {
         fresh: bool,
     ) -> io::Result<(Option<f64>, Vec<Preview>)> {
         self.memory.awake.observe(tick);
+        // Its lines are a stepping guard's to say, as `watch` says.
         self.watch(tick);
         let kept = if fresh {
             None
