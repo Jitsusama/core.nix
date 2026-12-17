@@ -62,6 +62,15 @@ impl LeftOut {
         format!("{fits}{way}")
     }
 
+    /// Whether `why` ends on the way a sprout `machine` asked of the
+    /// cloud is begun there all the same
+    /// ([`Self::begun_where_named`]): nothing but being asked of the
+    /// cloud left such a sprout unbegun.
+    #[must_use]
+    pub fn ends_on_the_way(why: &str, machine: &str) -> bool {
+        why.ends_with(&way_named(machine))
+    }
+
     /// Keeps to be said once its start has answered, by its id and
     /// where it is held as each reason is ([`Self::told`]), that it
     /// was judged while what `machine`, the node's own, declares

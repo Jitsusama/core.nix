@@ -2,6 +2,9 @@
 
 What `../since.rs` keeps in files of their own:
 
+- `as_files.rs`: what a line says by a file's key alone, each
+  value a worker or a machine holds of it that is the file's own
+  as `files` holds it, and how a read makes it again.
 - `heard.rs`: which ledgers the journal gained lines of since a
   watch last heard it move, the journal's own name naming none.
 - `journal.rs`: the one journal a node keeps of what moved of

@@ -1408,10 +1408,10 @@ by its own book of starts for the hold the session runs in
 is asked for and laid on no disk, and the node asks of itself for
 none. Where such a machine's node serves no worker socket, its
 sessions ask the node's own socket, which has the same machines
-asked for a session in a hold there
+asked for a session in a hold there, or one it proves in none
 ([One Document of a Quest](hyphae.md#one-document-of-a-quest)). Known
-wrong: a process in no hold on such a machine, as a person's own
-shell is, is read its node's own index alone.
+wrong: a process on such a machine that no one session is proved
+of, as a person's own shell is, is read its node's own index alone.
 
 A quest another machine answered says which:
 `{"Ok": {"Hypha": {"record", "from"}}}`, `from` the machine's name as

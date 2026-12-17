@@ -102,6 +102,14 @@ pub trait Releaser: Send + Sync {
     fn keeps_apart(&self) -> bool {
         false
     }
+    /// Whether it lets a value go to the machine an ask was asked on,
+    /// sealed to the session that asked, for a command that runs there
+    /// and not here. Not by default, so a releaser that doesn't know
+    /// such asks has each refused unseen, and no value of its leaves
+    /// this machine.
+    fn seals(&self) -> bool {
+        false
+    }
     /// What to tell the agent of what the releaser did once a release was
     /// answered, its command run or not, a sentence each; nothing by
     /// default.

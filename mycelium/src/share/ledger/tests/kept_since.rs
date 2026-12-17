@@ -12,6 +12,7 @@ use crate::stand_in::ledgers::on_disk;
 mod journalled;
 mod passed_kept;
 mod read_unopened;
+mod said_as_files;
 mod shared_parts;
 
 const QUEST: &str = "QEST-20261216-SINCE1";
