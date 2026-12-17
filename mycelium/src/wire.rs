@@ -284,8 +284,7 @@ pub enum Request {
     /// [`Response::Guarded`].
     Guarded {},
     /// The hyphae this node took up from the workers that began
-    /// them, for a reader that tells one left behind on a worker
-    /// from live work: answered with [`Response::TakenUp`].
+    /// them: answered with [`Response::TakenUp`].
     TakenUp {},
     /// Whether a session in a hold on another machine reads a quest
     /// here as it would here, as an end of a link asks before it
@@ -1688,6 +1687,7 @@ mod tests {
     mod sprouts;
     mod starts;
     mod steer;
+    mod taken_up;
     mod takes;
     mod watch;
 }
