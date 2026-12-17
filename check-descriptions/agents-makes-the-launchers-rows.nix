@@ -151,8 +151,9 @@
   he wrote, one stamped ahead of a look read at the look that reaches it;
   and Networks, Machines, Health and Footprint, a network's page and a machine's and
   the drawer of each are made as the contract writes them: the networks under their
-  shapes' headings, none for a shape the node says no network of, with those at rest
-  folded and the closed orchestrators among them, one whose folder is gone saying so
+  shapes' headings, none for a shape with no network and no orchestrator closed under
+  it, with those at rest folded and the closed orchestrators among them, heading
+  Orchestrations alone where none is open, one whose folder is gone saying so
   ahead of all else at its right
   and, where its quest's start folder is gone too, each of the two in a drawer,
   a repository's network naming its repository by the key its cells' trees
