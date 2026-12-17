@@ -21,14 +21,14 @@ const UNDER: &str = "QEST-20261207-K3STR1";
 
 /// The variable a lane's command hands its session its seed in, with
 /// its `=`.
-const SEED: &str = "QUEST_WORKFLOW_SPROUT=";
+pub(super) const SEED: &str = "QUEST_WORKFLOW_SPROUT=";
 
 /// The variable a sprout's own command hands its session its first
 /// words in, with its `=`.
 const FIRST: &str = "QUEST_WORKFLOW_FIRST_TEXT=";
 
 /// The seed `command` hands its session, where it hands one.
-fn seed_of(command: &[String]) -> Option<Value> {
+pub(super) fn seed_of(command: &[String]) -> Option<Value> {
     let seed = command.iter().find_map(|word| word.strip_prefix(SEED))?;
     Some(serde_json::from_str(seed).expect("a seed is JSON"))
 }
@@ -43,7 +43,7 @@ fn first_of(command: &[String]) -> &str {
 /// The words the stand-in holder that keeps `given` was last told to
 /// run, where they are a sprout's own: from the shell its guard runs
 /// in to the last.
-fn sprouts_own(given: &Path) -> Vec<String> {
+pub(super) fn sprouts_own(given: &Path) -> Vec<String> {
     let told = fs::read_to_string(given).expect("what its holder was given");
     let words: Vec<String> = told.lines().map(ToOwned::to_owned).collect();
     let named = words.iter().rposition(|word| word == "sprout");
@@ -52,7 +52,7 @@ fn sprouts_own(given: &Path) -> Vec<String> {
 }
 
 /// A sprout of `words` on tern, beside skiff, that says `more` too.
-fn on_tern(words: &[&str], more: &Value) -> Value {
+pub(super) fn on_tern(words: &[&str], more: &Value) -> Value {
     let mut asked = json!({"words": words, "on": "tern", "zone": "areas/rows"});
     let said = asked.as_object_mut().expect("an object");
     said.extend(more.as_object().expect("an object").clone());

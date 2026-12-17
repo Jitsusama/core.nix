@@ -203,3 +203,27 @@ fn a_sprout_naming_its_asker_that_asks_for_no_screen_of_pis_is_refused_saying_wh
     );
     assert!(refused.why.len() < 240, "one short line: {}", refused.why);
 }
+
+// A cell's ask is never told as the person's, and a start that names
+// its asker keeps nothing that asker says of the person. So which
+// models the person named is refused beside an asker, as what they
+// typed is, in a line of its own that names the key to leave out.
+#[test]
+fn an_asker_is_refused_beside_the_models_the_person_named() {
+    let said = serde_json::json!({
+        "words": ["tidy", "the", "rows"], "folder": "src/rows", "on": "tern",
+        "asker": "HARBOR", "persons_model": [{"model": "opus", "at": 1}],
+    });
+    let asked = serde_json::from_value::<Sprout>(said);
+    let asked = asked.expect("a sprout may say which models the person named");
+    let refused = judged(&asked).expect_err("a cell's sprout that says them is refused");
+    assert_eq!(refused.code, Code::NotACell, "by the code a launcher knows");
+    assert_eq!(
+        refused.why,
+        "a sprout that says a cell asks it says nothing of the person, and this one says \
+         which models they named, so nothing was started: leave `persons_model` out, or \
+         leave the asker out where the person asks",
+        "word for word"
+    );
+    assert!(refused.why.len() < 240, "one short line: {}", refused.why);
+}
