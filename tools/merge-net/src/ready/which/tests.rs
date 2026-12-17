@@ -132,14 +132,24 @@ fn pages_alone_moved_leave_each_reader_of_a_page_to_run_and_no_other_program() {
 }
 
 #[test]
-fn only_the_two_pages_and_what_the_protocols_folder_holds_are_pages() {
+fn only_the_two_pages_and_what_the_protocols_and_the_rows_folders_hold_are_pages() {
     let asked = [
         ("mycelium/PROTOCOL.md", true),
         ("mycelium/RETRIES.md", true),
         ("mycelium/protocol/the-socket.md", true),
+        ("mycelium/retries/keeper-link-over-ssh.md", true),
+        ("mycelium/retries/README.md", true),
         ("mycelium/AGENTS.md", false),
         ("mycelium/protocol.md", false),
+        ("mycelium/retries.md", false),
         ("mycelium/tests/protocol/the-socket.md", false),
+        ("mycelium/tests/retries/a-row.md", false),
+        ("retries/a-row.md", false),
+        ("mycelium/tests/library-readers.txt", false),
+        ("mycelium/Cargo.toml", false),
+        ("mycelium/Cargo.lock", false),
+        ("mycelium/scripts/writers-gate.sh", false),
+        ("mycelium/nix/tree.sh", false),
         ("mycelium/nix/counts.sh", false),
         ("PROTOCOL.md", false),
     ];

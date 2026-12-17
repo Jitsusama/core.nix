@@ -43,6 +43,16 @@ first (`tests/desktop/desktop.nix` says why), so a builder that keeps node
 0 from its builds can't start it: the run ends in half a minute with the
 driver's connection reset and no subtest run.
 
+A change to a module's source that `must-run.txt` lists with the word
+`subtests` owes the VM tests its line names by the subtests that reach
+what it touched, as a test that owns one of its files is owed, and none
+of them whole: the agents daemon's, `modules/agents/src`, owes
+`vm-desktop-launcher-finds-sessions` and `vm-desktop-looks` so, 72 namings
+a day at main's pace of 17 December, where whole they would hold each of
+36 heads seventeen minutes for a red a revert mends. No desktop test owns
+a crate's source, so on 16 December a change to that one named no VM
+test, and the two failed on main for three hours and twelve minutes.
+
 Of the VM tests an area names, it names only the ones whose derivation moved from main, since the
 rest would give main's result.
 
@@ -96,7 +106,10 @@ folder that lands: main's `harness/` is the same tree, the `harness/` git
 makes of the head and main is the same tree, main moved no entry that gate
 refuses and no path its list of judges names, and the pass is not read at a
 join (`tools/merge-net/src/ready/harness/met.rs`). The yes then says which
-main its gate was read on. A head
+main its gate was read on. Where the move met the gate, the head is told
+which of those it was before it is weighed again, and the move is kept as a
+line of `through.jsonl` under a word for it (`met-folder`, `met-refused`,
+`met-join`, `met-judge` or `met-landed`), so the causes can be counted. A head
 that moves a file under `mycelium/` is read so only where main moved no file
 of `mycelium/` or `modules/mycelium/`, and no gate of its weighing judged
 nothing of the head: the crate's folder then lands as it was
@@ -154,6 +167,61 @@ told as owing no such line, so a run from before the part stands for a head
 cut before it, and no date ends that. Nothing signs the folder
 (`tools/merge-net/src/ready/writers.rs`).
 
+A head made again on main keeps an earlier head's gate and second step
+where only pages are apart. On 16 December 2026 #13380 was gated three
+times because main rewrote the row above its own in `mycelium/RETRIES.md`:
+git merged the two only with a conflict in that table, and the head made
+again, its row laid by hand, owed the gate and its second step anew. So
+where the folder `WRITERS_GATE_OUT` names holds no log of the head's own,
+`ready` reads each other head's log there that is a pass of that head's,
+and lends it where git's merge of that head with the new head's base on
+main conflicts in pages alone and differs from the new head's tree in
+pages alone: the pages the road names below, and a folder's note while no
+Rust takes one in for the compiler. A log lends nothing where main moved a
+file under `mycelium/scripts/` or `mycelium/nix/`, or the list of checks
+left to the gate, between the two heads' bases, since the gate that ran is
+then not the one that would run. Nor does it where main moved, between the
+two bases, a file of the change that is no page: git merges it with no
+conflict, but no gate compiled it as it lands, and the road's words, read
+from the new head's base, would no longer say so. The earlier head's
+changed-checks run speaks for the new head by the same test of trees, as an
+earlier commit of a change does, and for that second step what main moved
+since the earlier head's base is weighed as before. Where a page
+differs, `mycelium-says-its-pages`, `mycelium-protocol-reads-as-one` and
+`mycelium-markdown-is-clean` are built at what the head lands as, and
+`mycelium-tree-keeps-its-rules` where a note does, so a machine that builds
+none of them lends nothing. Nothing of cargo is built for a note: the tests
+that read the source run in the run laid on what lands, and the yes says so.
+A yes that stands on a lent pass says so: the head that lent it, the log and
+each page apart, in the line of the yes and in the status at GitHub. A head
+refused for want of its gate is told of each pass in the folder that lends
+it nothing, with the file that is no page, and to lay the gate again. A head
+that was lent a gate leaves no log, so no lend rests on another. A head
+whose own log is in the folder is judged by it alone.
+
+The second step is lent across one change of lines as well: a head made
+again once main took the change's own lines out of a folder's note, as a
+head that takes every file's row out of the notes does to each open head
+that held one. The two are read as one change where their ids are one once
+each note the earlier head's change holds is left out of both and the new
+head's own change holds no line of any note, so that what lands of each
+note is main's, byte for byte. It is lent by the same merge, with the
+tree's rules built, and its yes names each note left out. A head whose own
+change is the notes keeps its second step the same way with its own side
+kept: each note its change holds is the earlier head's, byte for byte, it
+holds no other, and the two trees are apart in notes alone. `ready` then
+says each row main added to such a note since that the head drops, a line a
+row, for whoever lands it to tell the row's writer, and builds
+`mycelium-counts-only-fall` as well. No check runs the tests that read the
+source alone, so such a head is lent its step only on its writer's word of
+them: the writer runs `cargo test --test sources` at the head and asks as
+`MERGE_NET_SOURCES='N passed; 0 failed' merge-net ready COMMIT`, and the
+yes says the count as that writer's word, which `ready` checks no further.
+A head
+that adds a line to a note, or whose own lines in a page differ from the
+earlier head's, finds no second step
+(`tools/merge-net/src/ready/writers/lent.rs`).
+
 changed-checks leaves to that gate the checks
 `tools/merge-net/left-to-the-gate.txt` names at the head's merge base, which
 build the crate again to run the tests the gate runs (`docs/testing.md`). So
@@ -201,8 +269,8 @@ Such a head is also told which of three roads it is on where main moved
 under it since their base, as `mycelium/AGENTS.md` sets them. Main moved
 none of the files it moves under `mycelium/`: a gate and a second step
 that passed stand and nothing is run again. Main moved pages alone,
-`PROTOCOL.md`, a page under `protocol/` or `RETRIES.md`: the three
-programs that read the pages, the pages' own cases
+`PROTOCOL.md`, a page under `protocol/` or `RETRIES.md` or a row's file
+under `retries/`: the three programs that read the pages, the pages' own cases
 (`mycelium/scripts/protocol-pages-test.sh`) and rumdl are still to run on
 the merge's tree, and the library's tests with them where the head touches the
 crate's code and no earlier merge's tree was run. Main moved any other of
@@ -282,7 +350,7 @@ both moved since, no line main changed lies ten lines or fewer from one
 the head changed, in the merged file, and where one does, the file and
 both lines, the old-words list aside, which the first term holds, and,
 in the folder's pages (`PROTOCOL.md`, `RETRIES.md` and each under
-`protocol/`), two that are each rows of a table or that a blank line
+`protocol/` or `retries/`), two that are each rows of a table or that a blank line
 neither of them laid parts, which are passed over, counted and the
 nearest of each page named, since a row reads the same whatever lies
 near it, and the programs that pin a page's sentences read it with each
@@ -628,7 +696,8 @@ named to run whole, but for `vm-desktop-keeps-pace` and
 on that list that main itself moved since the head parted from it, which
 nothing has run with both changes. A lock main moved by inputs
 `lock-after.txt` lets through counts as those inputs' areas and not the
-lock's, and an area sent through one test end to end holds none. The pace
+lock's, and an area sent through one test end to end holds none, nor
+does one whose tests are owed by their subtests. The pace
 test's pass at the head, and the pass of any other test that needn't run
 again, stands while the
 head is no more than ninety minutes behind main, counted from the first

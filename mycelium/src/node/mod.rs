@@ -238,6 +238,7 @@ pub use tie::{
 };
 mod run_asked;
 mod run_at_commit;
+mod run_launcher;
 mod turns;
 mod typed_said;
 mod unattended;
@@ -13398,18 +13399,7 @@ impl<S: Store> Shared<S> {
     /// files read, or one sysctl on a Mac, quick enough to answer in place.
     fn measure(&self) -> facts::Machine {
         let mut here = facts::measure_in(&self.machine, &self.realm, &self.sources());
-        // A fence's `runs` is said only where this machine's launcher takes
-        // it, so a machine judging this one by its words judges it as a run
-        // here is judged, sealing and the store among them.
-        let fences = here
-            .declared
-            .as_mut()
-            .and_then(|declared| declared.fence.as_mut());
-        for (kind, doors) in fences.into_iter().flatten() {
-            if crate::declared::launcher(&self.declared, *kind, &self.runs.declarers).is_err() {
-                doors.runs.clear();
-            }
-        }
+        self.says_its_launchers(&mut here);
         self.saturation.say(here.room.as_mut());
         here.health.clone_from(&self.health.borrow());
         here.kit = self.given_kit().and_then(start::Kit::said);
@@ -13439,7 +13429,7 @@ impl<S: Store> Shared<S> {
         // file that says: a room reads none of this machine's files.
         here.here_mark = (self.here_mark.as_deref()).and_then(facts::HereMark::read);
         here.stops_and_starts = self.stops_starts.said();
-        here
+        self.demand.saying_waits(here)
     }
 
     /// Whether the person is at the machine that made this one, as
@@ -14720,9 +14710,8 @@ impl<S: Store> Shared<S> {
             | Request::SteerCrossed(_) => Err(marks::ANSWERED_BY.into()),
             Request::Update { .. } => Err("an update is answered by `update`".to_owned()),
             Request::Stood { .. } => Err("how a take went is answered by `stood`".to_owned()),
-            Request::DialTurn { .. } => {
-                Err("a turn to dial is asked of a node at its own socket alone".to_owned())
-            }
+            Request::DialTurn { .. } => Err(dial_turn::AT_ITS_OWN.into()),
+            Request::StandsOn(_) => Err(ended::asked_there::ANSWERED_BY.into()),
             Request::Stays(_) => Err("a brake is answered by `stays`".to_owned()),
             Request::CarryAsked(_) => Err("an asked carry is answered by `carry_asked`".to_owned()),
             Request::Unbegun(_)
@@ -21652,7 +21641,7 @@ impl<S: Store> Shared<S> {
 
     /// The session `asked` resumes: the one the node judged it to
     /// bring back, `reopened` or run `on` a machine
-    /// ([`Self::brought_there`]), and else the one this node itself
+    /// ([`Self::brought`]), and else the one this node itself
     /// brings back by it ([`Self::brought_back`]). The node's own
     /// bringing back resumes its session whether or not a row of it
     /// stands: on a machine whose node keeps the presences none does
@@ -21669,7 +21658,7 @@ impl<S: Store> Shared<S> {
         asked: &mut Start,
         whither: Whither,
     ) -> Option<String> {
-        Self::brought_there(reopened, on, asked, whither)
+        self.brought(reopened, on, asked, whither)
             .or_else(|| Some(self.brought_back(asked)?.session.clone()))
     }
 
@@ -23396,61 +23385,6 @@ impl<S: Store> Shared<S> {
         }
     }
 
-    /// The launcher a run `by` asks goes through here, standing on
-    /// `ground` where it was judged, from machine `from`; it keeps in
-    /// `started` the folder a judged run entered and what it was spared.
-    /// One a room `beside` asked goes through the words this machine
-    /// declares for such a run, so its launcher is told every one.
-    fn launcher(
-        &self,
-        by: By,
-        ground: Option<&spares::Ground>,
-        from: &str,
-        beside: bool,
-        started: &mut serde_json::Value,
-    ) -> Result<Vec<String>, String> {
-        let launcher = match by {
-            By::Person => Vec::new(),
-            By::Agent(kind) => {
-                let declared = if beside {
-                    crate::declared::launcher_beside
-                } else {
-                    crate::declared::launcher
-                };
-                declared(&self.declared, kind, &self.runs.declarers)
-                    .map_err(|why| {
-                        let here = self.here_to(Some(from));
-                        format!("this asks as {by}, so it runs {here} only in that fence: {why}")
-                    })
-                    .inspect_err(|why| {
-                        if ground.is_some() {
-                            refused(why);
-                        }
-                    })?
-            }
-        };
-        // A run judged is kept with the folder it entered, which a link
-        // swapped since the ask no longer names.
-        Ok(match ground {
-            Some(spares::Ground::Plain(entered)) => {
-                started["entered"] = serde_json::json!(entered);
-                launcher
-            }
-            Some(spares::Ground::Shared { folder, quests }) => {
-                started["entered"] = serde_json::json!(folder);
-                started["spared"] = serde_json::json!(quests);
-                said!(
-                    "{} runs in {}, a work tree of {}, shared with it",
-                    from.escape_debug(),
-                    folder.display().to_string().escape_debug(),
-                    quests.join(", ")
-                );
-                crate::declared::sparing(launcher)
-            }
-            None => launcher,
-        })
-    }
-
     /// Who a run asked from another machine is taken to come from, its
     /// asker judged `judged` under `sessions`, and whether this
     /// machine keeps which one made it. Where it does, such a run is
@@ -23535,7 +23469,7 @@ impl<S: Store> Shared<S> {
         if asked.act.is_some() {
             return self.act(asked).await;
         }
-        self.run_placed(asked, None).await
+        self.run_counted(asked, None).await
     }
 
     /// Runs `asked`, which is no act, as [`Self::run`] says, fed
@@ -23640,7 +23574,8 @@ impl<S: Store> Shared<S> {
             if let Some(other) = strays.filter(|_| bounds) {
                 return Err(begins_nowhere(&from, Some(other)));
             }
-            let launcher = self.launcher(by, ground.as_ref(), &from, bounds, &mut started)?;
+            let kinds = (bounds, asked.stranger.is_strangers());
+            let launcher = self.launcher(by, ground.as_ref(), &from, kinds, &mut started)?;
             let shell = shell_for(asked.asked_by, &home);
             let unset = shell.unsets();
             let words = (asked.command, input.is_some());
@@ -24721,6 +24656,7 @@ async fn answered<S: Store>(shared: &Shared<S>, request: Result<Request, String>
         }) => shared.spawned((pid, started), session).await.into(),
         Ok(Request::Update { machine }) => shared.update(&machine).await.into(),
         Ok(Request::Stood { machine }) => shared.stood(&machine).await.into(),
+        Ok(Request::StandsOn(on)) => shared.stands_on(&on).await.into(),
         Ok(Request::Stays(stay)) => shared.stays(stay).await.into(),
         Ok(Request::CarryAsked(asked)) => shared.carry_asked(asked).await.into(),
         Ok(of) if secret::is_an_ends(&of) => shared.of_an_end(of).await.into(),
@@ -31692,9 +31628,7 @@ esac
                 "/nix/store/0000-fence/bin/fence".to_owned(),
                 "--".to_owned(),
             ],
-            runs_beside: None,
-            accepts: BTreeMap::new(),
-            holds_no_agent: false,
+            ..Default::default()
         };
         facts::Machine {
             declared: Some(crate::declared::Declared {
@@ -67406,11 +67340,11 @@ esac
     }
 
     /// The lines of a book's file that each say a start, in the file's
-    /// order: one that opens as a naming's does, `{"names":`, or as a
-    /// first session's, `{"first":`, says none, wherever it stands.
+    /// order: one that opens as a naming's, a first session's or a
+    /// hold's end does, says none, wherever it stands.
     fn starts_said(book: &str) -> impl Iterator<Item = &str> {
-        let named = |line: &&str| !line.starts_with(r#"{"names":"#);
-        (book.lines().filter(named)).filter(|line| !line.starts_with(r#"{"first":"#))
+        let apart = [r#"{"names":"#, r#"{"first":"#, r#"{"ended":"#];
+        (book.lines()).filter(move |line| !apart.iter().any(|opens| line.starts_with(opens)))
     }
 
     /// What the node at `socket` answered a start of `arrival`, named

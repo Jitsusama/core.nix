@@ -6086,7 +6086,8 @@ onLinux {
   # The person's desks reach every realm's node in that same store file,
   # each for a review asked, its repositories left out where it names
   # none, since the node refuses the whole table over a desk saying them
-  # empty. A machine naming no desk is given the table as it was, which
+  # empty, and `starts` said only of a desk that starts its cells, since
+  # a node from before starts refuses a table naming it. A machine naming no desk is given the table as it was, which
   # the check above holds. A desk naming no author, an author that is no
   # person's login and no address as another host gives one, a quest or
   # a repository out of shape, or the source that says its authors left
@@ -6095,7 +6096,7 @@ onLinux {
   # nothing failing.
   mycelium-node-reads-its-desks-from-the-store =
     holds "mycelium-node-reads-its-desks-from-the-store"
-      "A node of a machine naming desks isn't given them in the store file saying its sources, each for a review asked and with no empty list of repositories, or a desk the node would refuse is built."
+      "A node of a machine naming desks isn't given them in the store file saying its sources, each for a review asked, with no empty list of repositories and `starts` only where a desk starts its cells, or a desk the node would refuse is built."
       (
         let
           desk = {
@@ -6105,6 +6106,7 @@ onLinux {
               "Heron7"
             ];
           };
+          # A desk whose node starts its cells where none runs.
           narrowed = {
             quest = "QEST-20260102-DEF456";
             by = [ "osprey-dev" ];
@@ -6112,6 +6114,7 @@ onLinux {
               "jsama/tern"
               "kestrel-co/tool.kit"
             ];
+            starts = true;
           };
           # A desk naming an author of another host beside GitHub's.
           addressed = desk // {

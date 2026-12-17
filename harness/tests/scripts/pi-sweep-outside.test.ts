@@ -24,7 +24,7 @@ import {
 	writeFileSync,
 } from "node:fs";
 import { hostname, tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { liveQuestTrees } from "../../extensions/quest-workflow/claims.ts";
 import type { SweepEnd } from "../../extensions/work-integration/sweep.ts";
@@ -1899,6 +1899,76 @@ it("has the quest that listed a tree journal where its work went aside", async (
 	expect(journey).toContain(
 		`took the ended tree at \`${SPENT}\` and put the work only it held aside under \`refs/pi-aside/spent\` in the repository at \`/src/repo\``,
 	);
+});
+
+it("notes the repository a tree's work went aside in, and judges the kept work by the hyphae on disk", async () => {
+	// The runner's own joins: the note at each putting aside, the
+	// kept work judged in a run that had its turn, and who lives read
+	// from the quests' own folder.
+	const checkout = join(root, "repository");
+	mkdirSync(checkout);
+	seen.aside = { aside: "refs/pi-aside/spent", asideIn: checkout };
+	// A folder moved out of a tree set aside long ago, named as a tree
+	// that a hypha begun today, living by that alone, still lists.
+	const folder = join(
+		dirname(cutTreeDir()),
+		"stranded-kept",
+		"osprey-0a1b2c3d",
+	);
+	mkdirSync(folder, { recursive: true });
+	const long = new Date(Date.now() - 90 * 24 * 60 * 60 * 1000);
+	utimesSync(folder, long, long);
+	const living = "QEST-20261216-BBBBBB";
+	mkdirSync(join(seen.quests, living));
+	writeFileSync(
+		join(seen.quests, living, "README.md"),
+		`---\nid: ${living}\nkind: quest\nstatus: active\npriority: active\n` +
+			`rank: 1\nstarted: ${new Date().toISOString().slice(0, 10)}\n` +
+			"updated: 2026-12-16\ntrees:\n  - path: /trees/osprey\n" +
+			"    providerId: git-worktree\n    repoRoot: /trees/osprey\n" +
+			"    origin: scaffolded\n---\n\n# Living\n\n## Summary\n\nA hypha.\n",
+	);
+	const said = vi.spyOn(process.stderr, "write").mockReturnValue(true);
+
+	const ran = await sweepOutside({ env: {}, ioPressure: () => CALM });
+
+	expect(ran.end, "how the run ended").toBe("ran");
+	const notes = join(work(), "aside-refs");
+	expect(
+		execFileSync("ls", [notes], { encoding: "utf8" })
+			.split("\n")
+			.filter((name) => name.endsWith(".json"))
+			.map((name) => JSON.parse(readFileSync(join(notes, name), "utf8"))),
+		"the note the putting aside left",
+	).toEqual([{ checkout }]);
+	const journal = said.mock.calls.map(([line]) => String(line)).join("");
+	expect(journal).toContain(
+		`couldn't list the refs that hold ended trees' work in ${checkout} (`,
+	);
+	expect(journal).toContain(
+		`1 past it stays (${folder}: ${living}, which has a living session, lists a tree of its name)`,
+	);
+	expect(existsSync(folder), `${folder} stands`).toBe(true);
+});
+
+it("judges no kept work in a run that didn't have its turn", async () => {
+	const folder = join(
+		dirname(cutTreeDir()),
+		"stranded-kept",
+		"osprey-0a1b2c3d",
+	);
+	mkdirSync(folder, { recursive: true });
+	const long = new Date(Date.now() - 90 * 24 * 60 * 60 * 1000);
+	utimesSync(folder, long, long);
+	seen.rested = "a sweep ended 5 minutes ago";
+	const said = vi.spyOn(process.stderr, "write").mockReturnValue(true);
+
+	await sweepOutside({ env: {}, ioPressure: () => CALM });
+
+	expect(said.mock.calls.map(([line]) => String(line)).join("")).not.toContain(
+		"kept for ended sessions",
+	);
+	expect(existsSync(join(work(), "aside-refs")), "no mark is made").toBe(false);
 });
 
 it("fails before sweeping when a quest can't be read for its claims", async () => {

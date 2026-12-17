@@ -73,6 +73,10 @@ an area, each a module of that `tests` that shares its helpers:
   soon; and gifts that come faster than looks are read by the one
   look after them, in its round, and by none after that. A quest
   first said a look after its gift is said with who was given it.
+- `known_there.rs`: a copy a worker machine keeps, with no ledger,
+  of a quest the machine that made it holds as its own and never
+  gave it: the maker names it among what it knows, and the worker's
+  node shares it from there no longer.
 - `laid_before.rs`: files an older build laid as their owner's alone
   to write. As a link first says their quest each is given to its
   folder's group where it stands, its time of writing unmoved, and
