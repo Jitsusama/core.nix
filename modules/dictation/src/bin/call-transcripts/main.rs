@@ -95,11 +95,6 @@
 //! found by `OPENVINO_TOKENIZERS_PATH_GENAI`, as the service sets it.
 //! Their side's voices are told apart with the speaker model at
 //! `CALL_TRANSCRIPTS_VOICES` (voices.rs), and aren't when it's unset.
-//! A voice is kept from a call with one other person, and a later call's
-//! voices named from those kept, only when `CALL_TRANSCRIPTS_KEEPS_VOICES`
-//! is 1, in the file `CALL_TRANSCRIPTS_KEPT_VOICES` names; with that file
-//! named and voices not kept, it's removed as the service starts
-//! (kept/store.rs).
 
 mod apart;
 mod ask;
