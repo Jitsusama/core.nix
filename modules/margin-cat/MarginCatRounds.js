@@ -262,11 +262,13 @@ function ended(to, out) {
 // end or no further than LANDS from the bag's place, and on her other
 // side clear of her, and springs out there (drops(), springs()). With
 // nothing said of the screen it trots, as ever. Facing away from her at
-// the bag's place, it stands short of it by its turn.
+// the bag's place, it stands short of it by its turn; and turned from
+// her there to go, it's at its trot from the turn (Mail.TURNED).
 function passes(to, end, inward, bears) {
-    const paced = Object.assign(gaited(bears, to), { stops: inward, slowdown: to.slow });
     const away = inward ? end.out < 0 : end.out > 0 && end.past > Mail.OVER;
-    const near = away ? Mail.OVER - Mail.TURNS : Mail.OVER;
+    const turned = !inward && away && to.now.puppy?.faces < 0;
+    const paced = Object.assign(gaited(bears, to), { stops: inward, slowdown: to.slow, turned });
+    const near = Mail.OVER - (away ? Mail.TURNS + (turned ? Mail.TURNED.away[2] : 0) : 0);
     const land = end.past - (end.out * Letters.SQUARE) / 2;
     const leaps = end.gap > 0 && end.gap <= LEAPS
         && end.out * (land - near) >= Trots.NEAR + Trots.EASE;
@@ -325,12 +327,15 @@ function stood(to, x, faces) {
 // It turns about with its bag on, where it stands: through the one
 // drawing between, the way it faced and then the other; the letter in
 // its jaws is laid square on over it as it turns, as it is in the turn
-// it makes with a letter alone (Mail.turns).
-function about(to) {
+// it makes with a letter alone (Mail.turns), and as that one it goes
+// through a step where it's said to (`on`), as it turns from her to go.
+function about(to, on) {
     const { x, faces } = to.now.puppy;
     const bears = to.now.held !== null;
     const pose = bears ? Mail.DRAWN.bearsAbout : Mail.DRAWN.abouts;
     const veer = bears ? Mail.DRAWN.veers.both : Mail.DRAWN.veers.bag;
+    const [first, square, last] = (on ?? Mail.TURNED.spot)
+        .map((far, nth) => x + (nth + 1 + far) * faces);
     const veers = (at, facing) => Mail.show(to, Mail.HELD.veers, "turns", {
         puppy: Mail.posed(veer, at, "laden", facing),
         held: bears ? Mail.jaws(at, Mail.CARRIED, facing) : null
@@ -338,13 +343,11 @@ function about(to) {
     // Three quarters round, square on to him for one drawing that's never
     // held (Joel, 2026-12-15: "he just starees at me"), and three
     // quarters the other way.
-    veers(x + faces, faces);
-    Mail.show(to, Mail.HELD.turns, "turns", {
-        puppy: Mail.posed(pose, x + 2 * faces, "laden", faces),
-        held: bears ? Mail.fronts(x + 2 * faces) : null
-    });
-    veers(x + 3 * faces, -faces);
-    stood(to, x + Mail.TURNS * faces, -faces);
+    veers(first, faces);
+    Mail.show(to, Mail.HELD.turns, "turns", { puppy: Mail.posed(pose, square, "laden", faces),
+        held: bears ? Mail.fronts(square) : null });
+    veers(last, -faces);
+    stood(to, last + faces, -faces);
 }
 
 // It sets its bag down, where the bag stays: off its back and down its
@@ -487,7 +490,7 @@ function goes(to, along) {
         : way(to, along, false, bears);
     if (steps.length > 0) {
         if (along !== null && steps[0].facing > 0) {
-            about(to);
+            about(to, faces < 0 ? Mail.TURNED.away : Mail.TURNED.spot);
         }
         to.steps.push({ ms: Trots.lasts(steps), beat: "goes", way: steps, bears, past,
             stands: Mail.copied(to.now), rest: false });

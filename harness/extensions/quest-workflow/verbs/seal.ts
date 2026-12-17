@@ -6,12 +6,13 @@
  */
 
 import { readFileSync } from "node:fs";
-import { join } from "node:path";
+import { basename, dirname, join } from "node:path";
 import {
 	auditQuestRecord,
 	isRecordSound,
 } from "../../../lib/core/internal/quest/record-audit.ts";
 import { saidStatus } from "../../../lib/core/quest/said.ts";
+import type { SessionPlace } from "../../../lib/core/quest/state.ts";
 import { stateDir } from "../../../lib/internal/paths.ts";
 import { discoverQuests } from "../../../lib/internal/quest/discovery/discovery.ts";
 import { appendJourneyByPath } from "../../../lib/internal/quest/documents/append-journey.ts";
@@ -24,8 +25,17 @@ import {
 } from "../../../lib/internal/quest/fields/structural-journal.ts";
 import { sessionsRead } from "../../../lib/internal/quest/sessions/seat-sessions.ts";
 import { isSealedStatus } from "../../../lib/internal/quest/status.ts";
+import {
+	carriedTo,
+	type GiveBackGit,
+	gitToGiveBack,
+	givenBack,
+} from "../../../lib/internal/quest/workspace/carried-here.ts";
 import { reapQuestScratchDir } from "../../../lib/internal/quest/workspace/scratch.ts";
-import { treesHere } from "../../../lib/internal/quest/workspace/tree-place.ts";
+import {
+	standsHereUnrecorded,
+	treesHere,
+} from "../../../lib/internal/quest/workspace/tree-place.ts";
 import {
 	listTreesOnQuest,
 	removeTreeFromQuest,
@@ -41,9 +51,10 @@ import {
 	ownDraftsRead,
 } from "../../../lib/mesh/looks/own-drafts.ts";
 import { openLeftSaid } from "../../../lib/mesh/looks/own-open.ts";
+import { oneLine } from "../../../lib/mesh/one-line.ts";
 import { clearWaiting, waitingFolder } from "../../../lib/mesh/waiting.ts";
-import type { QuestSession } from "../../../lib/quest/index.ts";
-import { count, verb } from "../../../lib/ui/count.ts";
+import type { QuestSession, QuestTree } from "../../../lib/quest/index.ts";
+import { count, noun, verb } from "../../../lib/ui/count.ts";
 import { wakeSealedQuestParks } from "../ends-with-quest.ts";
 import {
 	appendJourneyEntry,
@@ -68,6 +79,7 @@ import {
 import {
 	askedWhoElse,
 	atItsEnd,
+	heldByAnotherQuest,
 	keptForAnother,
 	type PruneSaid,
 	prunesSaid,
@@ -77,6 +89,7 @@ import {
 	type Within,
 	whyItStands,
 } from "./tree-ended.ts";
+import { elseStoodIn, machineHere } from "./tree-stood-in.ts";
 
 /**
  * Inspect the loaded quest's primary plan for unchecked work.
@@ -205,6 +218,144 @@ async function pruneAllTreesOnQuest(
 		pruned.push(tree.path);
 	}
 	return { pruned, blocked, said };
+}
+
+/** A tree left standing as the hypha ended, and why. */
+interface Left {
+	path: string;
+	why: string;
+}
+
+/**
+ * Why nothing takes the tree at `path` as the hypha ends, read now:
+ * a session of the hypha stands within it, another live hypha lists
+ * it here, or the machine says something else stands within it or
+ * couldn't say. Nothing where none of that holds.
+ */
+async function whyKept(
+	state: QuestState,
+	path: string,
+): Promise<string | undefined> {
+	const { attached } = sessionsWithin(state, path, () =>
+		readSessionsFromQuest(state),
+	);
+	if (attached.length > 0) {
+		const n = attached.length;
+		return `${noun(n, "a session", "sessions")} of the hypha ${verb(n, "stands", "stand")} within it: ${attached.map((one) => one.id).join(", ")}`;
+	}
+	const other = heldByAnotherQuest(state, path);
+	if (other !== undefined) return `another live hypha, ${other}, lists it`;
+	try {
+		const asks =
+			state.standsWithin ??
+			((within: string, own?: string) =>
+				elseStoodIn(within, machineHere(), own));
+		return (await asks(path, state.questId ?? undefined))?.why;
+	} catch (error) {
+		const why = error instanceof Error ? error.message : String(error);
+		return `this machine couldn't say who else stands within it: ${oneLine(why)}`;
+	}
+}
+
+/**
+ * Asks the provider of a tree the hypha cut, which stands here under
+ * another machine's record alone, to release it plainly: never told
+ * its work has ended and never forced, since only its path says the
+ * folder is the hypha's (tree-ended.ts). Answers why it stands, or
+ * nothing once it is gone.
+ */
+async function releasedPlainly(
+	tree: QuestTree,
+	signal?: AbortSignal,
+): Promise<string | undefined> {
+	const provider = releaserOf(tree);
+	if (!provider) return "no applicable provider";
+	try {
+		await provider.release({ path: tree.path, ...(signal ? { signal } : {}) });
+		return undefined;
+	} catch (error) {
+		return oneLine(error instanceof Error ? error.message : String(error));
+	}
+}
+
+/**
+ * Gives back the trees a carry brought to the hypha on this machine
+ * (carried-here.ts), and those it cut that stand here under another
+ * machine's record, each only where nothing in it would be lost; the
+ * rest are left as they were, each with why. `judged` are the trees
+ * the pruning before this took or kept, which are asked after no
+ * more. A tree left so holds no seal back and waits on nobody: it is
+ * said in the answer and once in the Journey, for whoever reads either
+ * and for the machine's sweep to find by its own rules.
+ *
+ * A tree given back that the hypha lists for this machine, as an
+ * arrival lists one it adopted, has that record dropped with it; a
+ * record that names another machine stays, for that machine alone to
+ * drop. A carried tree's git runs where the commands of the session
+ * at `place`, which ends the hypha, run: inside its fence where one
+ * is laid.
+ */
+async function carriedGivenBack(
+	state: QuestState,
+	judged: ReadonlySet<string>,
+	signal?: AbortSignal,
+	place?: SessionPlace,
+): Promise<{ back: string[]; left: Left[] }> {
+	const back: string[] = [];
+	const left: Left[] = [];
+	const questDir = state.questDir;
+	if (!questDir) return { back, left };
+	const seen = new Set(judged);
+	const settle = (path: string, why: string | undefined, said: string) => {
+		seen.add(path);
+		if (why !== undefined) return left.push({ path, why });
+		appendJourneyEntry(state, said);
+		return back.push(path);
+	};
+	// Asked for once, and only where a tree is to be read.
+	let git: GiveBackGit | string | undefined;
+	const read = async (path: string) => {
+		git ??= await gitToGiveBack(place, signal, state.fenceOf);
+		return typeof git === "string" ? git : givenBack(path, git);
+	};
+	const sessions = readSessionsFromQuest(state).map((one) => one.id);
+	const listing = listTreesOnQuest(questDir);
+	const listed = listing.ok ? listing.trees : [];
+	// A record written for another machine names a folder here only
+	// where the two spell it alike, as cloud machines do.
+	const folders = listed.flatMap((tree) => [tree.path, join(tree.path, "src")]);
+	for (const { path, others } of carriedTo(sessions, folders)) {
+		if (signal?.aborted) break;
+		if (seen.has(path)) continue;
+		const why = others ?? (await whyKept(state, path)) ?? (await read(path));
+		settle(path, why, `Gave back the carried tree at ${path}.`);
+		if (why !== undefined) continue;
+		// The hypha names a checkout in a `src` by the folder above it.
+		removeTreeFromQuest(questDir, path);
+		if (basename(path) === "src") removeTreeFromQuest(questDir, dirname(path));
+	}
+	for (const tree of listed) {
+		if (signal?.aborted) break;
+		if (seen.has(tree.path) || seen.has(join(tree.path, "src"))) continue;
+		if (!standsHereUnrecorded(tree, listed)) continue;
+		const why =
+			(await whyKept(state, tree.path)) ??
+			(await releasedPlainly(tree, signal));
+		settle(
+			tree.path,
+			why,
+			`Gave back the tree at ${tree.path}, which stood here under the record of ${tree.host}; that record stays, for ${tree.host} alone to drop.`,
+		);
+	}
+	if (left.length > 0) {
+		appendJourneyEntry(state, `${leftSaid(left)} Each stays as it was.`);
+	}
+	return { back, left };
+}
+
+/** What is said of the trees a carry brought that were left standing. */
+function leftSaid(left: readonly Left[]): string {
+	return `Left ${count(left.length, "tree")} a carry brought standing: ${left.map((one) => `${one.path}: ${one.why}`).join("; ")}.`;
 }
 
 /**
@@ -363,7 +514,8 @@ export async function ownDraftsToClose(
 /**
  * Conclude or retire the loaded quest, once it has been named. Its
  * Journey line and its answer say how many items of its plan were
- * `reworded`, not ticked, since a conclude of it was refused.
+ * `reworded`, not ticked, since a conclude of it was refused. `place`
+ * is where the commands of the session that seals it start.
  */
 export async function sealLoadedQuest(
 	state: QuestState,
@@ -371,6 +523,7 @@ export async function sealLoadedQuest(
 	params: QuestToolParams,
 	signal?: AbortSignal,
 	reworded = 0,
+	place?: SessionPlace,
 ): Promise<QuestResult> {
 	if (!state.questDir) {
 		return refuse("Extend a hypha before ending anything.");
@@ -404,12 +557,19 @@ export async function sealLoadedQuest(
 	// recorded, rather than sealing a still-active quest.
 	const { pruned, blocked, said } = await pruneAllTreesOnQuest(state, signal);
 	const told = prunesSaid(said);
+	const carried = await carriedGivenBack(
+		state,
+		new Set([...pruned, ...blocked.map((one) => one.path)]),
+		signal,
+		place,
+	);
 	// Stopped mid-prune is the person taking the seal back, so the quest
 	// stays as it was. A tree already removed stays removed, and says so.
 	if (signal?.aborted) {
+		const went = [...pruned, ...carried.back];
 		const gone =
-			pruned.length > 0
-				? ` ${count(pruned.length, "tree")} already pruned: ${pruned.join(", ")}.`
+			went.length > 0
+				? ` ${count(went.length, "tree")} already pruned: ${went.join(", ")}.`
 				: "";
 		// Said either way, as the Journey already holds it: a tree's
 		// work a provider moved is where it says, though the quest
@@ -507,6 +667,10 @@ export async function sealLoadedQuest(
 		message += ` ${count(reworded, "item")} of its plan ${verb(reworded, "was", "were")} reworded, not ticked, since its conclude was refused.`;
 	}
 	if (pruned.length > 0) message += ` Pruned ${count(pruned.length, "tree")}.`;
+	if (carried.back.length > 0) {
+		message += ` Gave back ${count(carried.back.length, "tree")} a carry brought: ${carried.back.join(", ")}.`;
+	}
+	if (carried.left.length > 0) message += ` ${leftSaid(carried.left)}`;
 	// Where a provider kept a tree's uncommitted work is for the person
 	// to read here; the Journey holds it since it was said.
 	if (told) message += ` ${told}`;
@@ -599,6 +763,8 @@ export async function sealLoadedQuest(
 		prunedTrees: pruned,
 		blockedTrees: blocked,
 		prunesSaid: said,
+		carriedBack: carried.back,
+		carriedLeft: carried.left,
 		...(drift ? { planDrift: drift } : {}),
 	});
 }

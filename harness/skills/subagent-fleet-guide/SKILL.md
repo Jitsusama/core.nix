@@ -51,7 +51,7 @@ Anti-patterns, so don't reach for the fleet when:
 - The work is to be spread. Pieces that differ, each with an
   outcome of its own, go to cells, which a session starts by
   its own judgement, asking nobody: `mesh_sprout`, or
-  `quest spawn` for a quest's subquest. A cell has a quest,
+  the hypha tool's `inoculate` for a hypha's ramus. A cell has a hypha,
   shows the person where it stands and can be steered; a
   subagent has none of that. Joel, 11 December, of a session
   that ran eight subagents after three refused cell starts:
@@ -229,7 +229,8 @@ filled in layers, first match winning:
 
 1. the job itself;
 2. the run's `defaults` parameter;
-3. `subagent.quests.<quest id>` for the loaded quest;
+3. `subagent.quests.<hypha's id>` for the hypha the session
+   extends;
 4. `subagent.projects.<repo key>` for the session's checkout,
    keyed as `review.ask.projects` is (`github:Owner/repo`);
 5. `subagent.defaults`;

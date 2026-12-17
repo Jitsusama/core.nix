@@ -1,1 +1,0 @@
-{ "harness/docs" = 1; }

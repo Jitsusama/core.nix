@@ -41,6 +41,10 @@ import ../../lib/pytest-vm-test.nix { inherit pkgs; } {
     # holds one back under a least is modules/dictation's cases', and
     # that root's unit is told the figure is call-transcripts' check's.
     jitsusama.call-transcripts.summarizerLeastFree = 0;
+    # And all the idle cache is counted on, as before the machine named
+    # a share of it: the tests size their cache to the room, and the
+    # share's turn back is those cases' and that check's the same way.
+    jitsusama.call-transcripts.summarizerIdleCounted = 100;
     virtualisation.memorySize = 4096;
     # Room for the files whose cache fills the machine's memory.
     virtualisation.diskSize = 8192;

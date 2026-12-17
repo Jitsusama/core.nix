@@ -64,7 +64,7 @@ impl Stream {
 
     /// The stream `asked`, run as `program`, which a case names a
     /// stand-in for SSH.
-    pub(super) fn through(program: &str, asked: &Asked) -> io::Result<Self> {
+    pub(crate) fn through(program: &str, asked: &Asked) -> io::Result<Self> {
         let mut process = Command::new(program)
             .args(&asked.words)
             .stdin(Stdio::piped())

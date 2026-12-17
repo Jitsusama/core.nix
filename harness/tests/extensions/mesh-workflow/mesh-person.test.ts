@@ -730,7 +730,7 @@ describe("the person's look list, from show_person", () => {
 		});
 		expect(looksIn(join(fixture.root, "looks"))[0]).toMatchObject({
 			state: "resolved",
-			how: "its quest ended",
+			how: "its hypha ended",
 		});
 	});
 });

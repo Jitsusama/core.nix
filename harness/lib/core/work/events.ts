@@ -29,7 +29,7 @@
  * relative to another.
  */
 
-import type { TreeBroker, TreeProvider } from "./broker.ts";
+import type { HeldTree, TreeBroker, TreeProvider } from "./broker.ts";
 
 /** Emitted by the host once its registry accepts providers. */
 export const WORK_READY = "work:ready:v1";
@@ -193,4 +193,12 @@ export interface WorkApi {
 	 * them twice, and release each other's out from under them.
 	 */
 	broker(): TreeBroker;
+	/**
+	 * The worktrees `session` asked the host for itself, as a call that
+	 * names no tree chooses among them: never a snapshot, a carried tree
+	 * or another session's. For a consumer that treats a session's own
+	 * tree apart from a checkout others may share, and must not judge
+	 * whose a tree is by a reading of its own.
+	 */
+	ownWorktrees(session: string | undefined): Promise<readonly HeldTree[]>;
 }

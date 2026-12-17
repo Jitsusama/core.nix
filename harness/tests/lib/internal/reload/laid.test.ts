@@ -537,7 +537,7 @@ describe("a conversation a start made again on a room would miss", () => {
 		const root = mkdtempSync(join(tmpdir(), "sessions-"));
 		made.push(root);
 		const reads = join(root, "sessions");
-		const arrived = join(reads, "--world-trees-a-tree--");
+		const arrived = join(reads, "--wharf-trees-a-tree--");
 		mkdirSync(arrived, { recursive: true });
 		return { root, reads, arrived };
 	}

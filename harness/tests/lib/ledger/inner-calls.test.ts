@@ -1,6 +1,6 @@
 /**
  * The calls a tool made to other tools: a codemode script's, which pi
- * keeps on its result, and a gateway call's, which names its tool in its
+ * keeps on its result, and a relay's call's, which names its tool in its
  * arguments. Kept apart from the log's own calls, so a script still
  * counts as one call where calls are counted.
  */
@@ -52,9 +52,15 @@ function result(
 
 const SCRIPT = { id: "t1", name: "codemode", args: { code: "..." } };
 
+/** A tool that runs another by name, as a machine's config tells one. */
+const RELAYS = [{ tool: "relay_run", by: ["tool_name", "name"] }];
+
+/** A log read on a machine that tells that relay. */
+const read = (lines: string[]) => readTurns("s1", lines, RELAYS);
+
 describe("the calls a tool made to other tools", () => {
-	it("reads a script's calls from pi's own record, a gateway call by its tool", () => {
-		const scan = readTurns("s1", [
+	it("reads a script's calls from pi's own record, a relay's call by its tool", () => {
+		const scan = read([
 			assistant("a1", [SCRIPT]),
 			result("t1", "codemode", {
 				nestedCalls: {
@@ -63,7 +69,7 @@ describe("the calls a tool made to other tools", () => {
 						{ id: "t1/1", name: "quest", status: "ok", durationMs: 162 },
 						{
 							id: "t1/2",
-							name: "tool_gateway_run_tool",
+							name: "relay_run",
 							arguments: { name: "slack_search", arguments: { q: "x" } },
 							status: "error",
 						},
@@ -84,7 +90,7 @@ describe("the calls a tool made to other tools", () => {
 			"pi's record wins over the tool's own details",
 		).toEqual([
 			["t1", "quest", "codemode", "ok", 162],
-			["t1", "slack_search", "tool_gateway_run_tool", "error", null],
+			["t1", "slack_search", "relay_run", "error", null],
 		]);
 		expect(
 			scan.calls.map((c) => c.name),
@@ -93,7 +99,7 @@ describe("the calls a tool made to other tools", () => {
 	});
 
 	it("reads a script's calls from its details when pi kept none", () => {
-		const scan = readTurns("s1", [
+		const scan = read([
 			assistant("a1", [SCRIPT]),
 			result("t1", "codemode", {
 				details: {
@@ -107,7 +113,7 @@ describe("the calls a tool made to other tools", () => {
 						},
 						{
 							id: "t1/2",
-							name: "tool_gateway_run_tool",
+							name: "relay_run",
 							args: '{"name":"vault_search"}',
 							status: "ok",
 						},
@@ -118,23 +124,23 @@ describe("the calls a tool made to other tools", () => {
 
 		expect(
 			scan.inner.map((c) => [c.name, c.via, c.durationMs]),
-			"each call, a gateway call by its tool",
+			"each call, a relay's call by its tool",
 		).toEqual([
 			["read", "codemode", 13],
-			["vault_search", "tool_gateway_run_tool", null],
+			["vault_search", "relay_run", null],
 		]);
 	});
 
-	it("names the tool a gateway call ran, as one call beside the log's own", () => {
-		const scan = readTurns("s1", [
+	it("names the tool a relay's call ran, as one call beside the log's own", () => {
+		const scan = read([
 			assistant("a1", [
 				{
 					id: "t1",
-					name: "tool_gateway_run_tool",
+					name: "relay_run",
 					args: { name: "incident_list", arguments: {} },
 				},
 			]),
-			result("t1", "tool_gateway_run_tool"),
+			result("t1", "relay_run"),
 		]);
 
 		expect(
@@ -142,15 +148,65 @@ describe("the calls a tool made to other tools", () => {
 				scan.calls.map((c) => c.name),
 				scan.inner.map((c) => [c.outerCallId, c.name, c.via, c.status]),
 			],
-			"the gateway call, and the tool it ran",
+			"the relay's call, and the tool it ran",
+		).toEqual([["relay_run"], [["t1", "incident_list", "relay_run", "ok"]]]);
+	});
+
+	it("takes the first argument the relay is told by that a call gives", () => {
+		const scan = read([
+			assistant("a1", [
+				{
+					id: "t1",
+					name: "relay_run",
+					args: { name: "second", tool_name: "incident_list" },
+				},
+				{ id: "t2", name: "relay_run", args: { name: "page_read" } },
+				{ id: "t3", name: "relay_run", args: { tool: "unnamed" } },
+			]),
+			result("t1", "relay_run"),
+			result("t2", "relay_run"),
+			result("t3", "relay_run"),
+		]);
+
+		expect(
+			scan.inner.map((c) => [c.outerCallId, c.name]),
+			"by its first argument, then its second, and none by neither",
 		).toEqual([
-			["tool_gateway_run_tool"],
-			[["t1", "incident_list", "tool_gateway_run_tool", "ok"]],
+			["t1", "incident_list"],
+			["t2", "page_read"],
 		]);
 	});
 
-	it("keeps no arguments", () => {
+	it("counts a relay as one call of itself where the machine tells none", () => {
 		const scan = readTurns("s1", [
+			assistant("a1", [
+				SCRIPT,
+				{ id: "t2", name: "relay_run", args: { tool_name: "incident_list" } },
+			]),
+			result("t1", "codemode", {
+				nestedCalls: {
+					complete: true,
+					calls: [
+						{
+							id: "t1/1",
+							name: "relay_run",
+							arguments: { tool_name: "page_read" },
+							status: "ok",
+						},
+					],
+				},
+			}),
+			result("t2", "relay_run"),
+		]);
+
+		expect(
+			[scan.calls.map((c) => c.name), scan.inner.map((c) => [c.name, c.via])],
+			"the log's two calls, and the script's one under the relay's own name",
+		).toEqual([["codemode", "relay_run"], [["relay_run", "codemode"]]]);
+	});
+
+	it("keeps no arguments", () => {
+		const scan = read([
 			assistant("a1", [SCRIPT]),
 			result("t1", "codemode", {
 				nestedCalls: {
@@ -174,7 +230,7 @@ describe("the calls a tool made to other tools", () => {
 	});
 
 	it("is kept once however many forked logs repeat it", async () => {
-		const scan = readTurns("s1", [
+		const scan = read([
 			assistant("a1", [SCRIPT]),
 			result("t1", "codemode", {
 				nestedCalls: {
@@ -195,7 +251,7 @@ describe("the calls a tool made to other tools", () => {
 		).toEqual([1, 0, [["quest", "codemode"]]]);
 	});
 
-	it("refuses to read a carrier it doesn't know as a script", async () => {
+	it("refuses to read a carrier that isn't a tool's name", async () => {
 		const store = await openTurnStore(":memory:");
 		await store.recordInnerCalls([
 			{
@@ -205,14 +261,17 @@ describe("the calls a tool made to other tools", () => {
 				outerCallId: "t1",
 				timestamp: "2026-11-12T08:00:00.000Z",
 				name: "read",
-				via: "a_third_runner" as never,
+				via: "A third runner; --",
 				status: "ok",
 				durationMs: null,
 			},
 		]);
-		const read = store.queryInnerCalls();
-		await expect(read, "named, not taken for codemode").rejects.toThrow(
-			"a_third_runner",
+		const asked = store.queryInnerCalls();
+		await expect(
+			asked,
+			"refused, saying the shape a name has and not the text it read",
+		).rejects.toThrow(
+			"An inner call says it went through something that isn't a tool's name: lower-case letters, digits and underscores, a letter first, 64 at most.",
 		);
 		await store.close();
 	});

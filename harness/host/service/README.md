@@ -264,9 +264,9 @@ input pipeline or screen. No unit or running host is installed yet.
   character, as one printing its usage does, printed no key, and is
   never kept; where it ended well it is told so before any line of
   its own, and where it ended badly its own last line stands alone.
-  A refusal is a 401 in a request's error and says no key, so a
-  request still out with an older key lets the command kept since
-  go as well, at the cost of one more run and two more lines. A
+  A refusal is a 401 in a request's error, and the request names
+  the key it went with: one still out with an older key lets go of
+  nothing, and goes once more on the key held by now. A
   refusal may be of a key grown old, the command right: the config
   read then may tell none, which fails that one request and is read
   again at the next. A failed command's own last line
@@ -712,7 +712,9 @@ input pipeline or screen. No unit or running host is installed yet.
   for it, letting `STARTS_AT_ONCE` (2) between their unit's start and
   their first answer at once, since many building their conversations
   together on a loaded machine were each judged slow and started
-  again. Those someone waits on (a wake, an open, an adopt, or a
+  again. While the machine's node has an ask to ease standing, which
+  is its word that memory is short, one is let through at a time.
+  Those someone waits on (a wake, an open, an adopt, or a
   start's resume a wake comes to wait on) go first, the rest in the
   order they asked. A turn is given back once its child answers,
   fails or is given up, or once held its listen and answer times

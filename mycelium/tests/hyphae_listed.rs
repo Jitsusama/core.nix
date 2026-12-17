@@ -72,7 +72,7 @@ and the Boats Are Hauled Out for the Year
 ";
 
 /// What is said where the node lists no quest.
-const NONE: &str = "The node lists no quest.\n";
+const NONE: &str = "The node lists no hypha.\n";
 
 /// The one line `-o json` prints of `records`: the page, its keys in
 /// the order of their letters and each record as the node gave it.

@@ -47,6 +47,8 @@ prints one line that is a whole path.
 Left prints a JSON line for each session: left is carrying, flight,
 yes or no, and why says which no. Brings prints one line of words.
 Reads and packs answer the carry that runs them, as their forms say.
+Lays prints a line where it read an archive or said one home, and
+none where it had nothing to do.
 
 Usage:
   pi-carry QUEST --to MACHINE
@@ -61,10 +63,11 @@ Usage:
   pi-carry brings FOLDER
   pi-carry reads FOLDER
   pi-carry packs FOLDER
+  pi-carry lays --session ID
 
 Forms:
   --to     carry the sessions no pi runs and the trees no session
-           holds into the quest's handover, on the machine it leaves
+           holds into the hypha's handover, on the machine it leaves
   arrive   put one session's trees in place and place its file, on
            the machine it goes to; --by and --why tell it who
            carried it and why
@@ -110,6 +113,11 @@ Forms:
   packs    for the same carry, run the same way: print one JSON
            line, then the bytes of the checkout's bundle and of
            its patch, each as long as the line says
+  lays     lay the archive of a scratch that landed after its
+           session started here without it, write the arrival's
+           record anew and, on a room, say the same home; the
+           session's pi asks it as a run begins, and a hand may
+           for any archive that record says wasn't laid
 
 A value starting with a dash goes in one word, as --why=-h.
 

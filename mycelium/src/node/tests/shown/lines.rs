@@ -91,7 +91,7 @@ async fn a_typed_line_leaves_a_machine_only_from_a_session_shown_to_be_its_realm
         );
         let told = format!(
             "skiff sends your line {} to no other machine: its node finds your session on \
-             no quest its realm shares, so nothing shows its words may leave: say it to a \
+             no hypha its realm shares, so nothing shows its words may leave: say it to a \
              cell here instead",
             first.1
         );

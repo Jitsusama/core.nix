@@ -173,8 +173,9 @@ a session whose lines may not be carried is kept nowhere.
 ## What Is Counted
 
 Three mechanisms in the machine's firings file
-(`extensions/firings-workflow`), each line named by the sha256 of its
-words in `ref` and never by a word of it:
+(`extensions/firings-workflow`), each line named in `ref` by its sum
+keyed under a secret the machine keeps, never by a word of it and
+never by its plain sha256:
 
 - **`line-judge`**: held at every line typed to a session whose lines
   may be carried, and at every line that stayed for want of a realm
@@ -194,11 +195,36 @@ words in `ref` and never by a word of it:
 So the lines the record keeps for a day can be counted against the
 lines judged and carried, and the time between a line and its need
 read from the two `at`s. Each line judged also leaves a `line-judged`
-entry in its session's log: the verdict, the models, the need's id
-and whom it reached.
+entry in its session's log: the line's `ref` as the count has it, the
+verdict, the models, the need's id and whom it reached.
+
+The plain sha256 of a short line is the line to whoever tries a few
+likely ones against it, and neither the count nor a log's entry read
+by itself has the words beside. So both name a line by an
+HMAC-SHA-256 of its words (`lib/internal/firings/line-ref.ts`) under
+a key made once in the machine's state, in
+`line-needs-workflow/line-ref.key`, a file its account alone reads,
+in another folder than the count's. The key is never said, sent or
+logged. On the machine a line's rows join to each other and to the
+record of what was typed; a copy of a row or an entry elsewhere joins
+to nothing. The plain sum goes only where the words are whole beside
+it, in the need and in the quest's record, and to the machine's own
+node, which is told nothing else of a line.
 
 ## Known Wrong
 
+- A row or an entry written before lines were named by a keyed sum
+  holds the plain one, and stays until its file moves aside or its
+  log is removed. A need such a row counts as sent is not matched by
+  the same words typed again, so those could go a second time within
+  the day after a machine takes this.
+- Where the key's file can't be read or made, or holds something
+  else, a session names its lines under a key of its own for its
+  life: nothing is learned from a copy, but its rows join to no other
+  session's, so the same words could go from two sessions, and the
+  day's count reads its lines as judged by nothing.
+- The key lies in the same account's state as the count. Whoever
+  copies that whole state has both.
 - The judge misses. Measured on 121 lines typed on one cloud machine
   and 19 moved between missions, the pair sent 13 of 20 that ask
   beyond and none of 110 that don't; the lines it misses mostly ask

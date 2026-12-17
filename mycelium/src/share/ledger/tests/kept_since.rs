@@ -8,6 +8,7 @@ use super::*;
 use crate::share::tree::content;
 use crate::stand_in::ledgers::on_disk;
 
+mod journalled;
 mod passed_kept;
 mod read_unopened;
 mod shared_parts;
@@ -132,6 +133,7 @@ fn every_map(tag: &str) -> Ledger {
         })
         .into(),
         weighed: keyed(tag, count).into(),
+        by_workers: keyed(tag, count).into(),
     }
 }
 

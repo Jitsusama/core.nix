@@ -19,8 +19,13 @@
 //! or the subvolume comes to lie in another place, whose its files under
 //! no root of its own are.
 
+#[cfg(any(target_os = "linux", target_os = "macos"))]
+mod either;
 mod reading;
 pub mod said;
+
+#[cfg(any(target_os = "linux", target_os = "macos"))]
+pub use either::of_any_kind;
 
 use crate::places::{Entry, Mark, Placing, Subvolume, Trees};
 use crate::runs::{self, Kept, Partly, Run, Source, Tally};
@@ -597,6 +602,14 @@ impl Drop for Alone {
 pub fn alone(account: &Path, disk: u64) -> io::Result<Alone> {
     use std::os::unix::fs::{DirBuilderExt, PermissionsExt};
     let folder = account.join(format!("{disk:016x}"));
+    // The state folder above is any account's to pass through, to the
+    // counts kept there for all to read: made so where a count is the
+    // first to need it, since made with the rest it would be closed.
+    if let Some(state) = account.parent().filter(|state| !state.exists()) {
+        let open = fs::Permissions::from_mode(0o711);
+        fs::DirBuilder::new().recursive(true).create(state)?;
+        fs::set_permissions(state, open)?;
+    }
     // The guard's own working files, which nothing else reads: made
     // the machine's alone, and one made otherwise closed.
     let mut closed = fs::DirBuilder::new();

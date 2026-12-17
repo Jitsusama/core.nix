@@ -23,9 +23,11 @@
  * `adopted`, whatever the machine it left made it as. This machine's
  * quest tool made no folder of it, the arrival may have fetched into
  * one that stood here before, and the provider that made it elsewhere
- * is not the one that would unmake what an arrival made. So nothing
- * prunes it when the quest ends; what takes a carried tree away is the
- * work tool's to say. The provider and zones the record names go
+ * is not the one that would unmake what an arrival made. So no
+ * provider prunes it when the quest ends; a carried tree goes then
+ * by the work tool's record of it, where nothing in it would be lost
+ * (../quest/workspace/carried-here.ts), and this record goes with it.
+ * The provider and zones the record names go
  * along as what is known of the tree, the branch is the one it
  * arrived on, and a repository is named only where it stands here.
  * No alias is added for the branch: its name is a done file's word.

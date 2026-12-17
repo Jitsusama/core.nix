@@ -1,0 +1,3 @@
+| Loop | Owner | Dials | Waits before this page | Jitter | Budget | A try costs the far end |
+|---|---|---|---|---|---|---|
+| A start asked of a worker machine whose node is away (section 9) | 20JEF4 | nothing: the worker machine's own node's socket | no retry: a start is held once until a node answers the link's asking anew, no later than 10 s before its asker gives up as its frame says and 25 s at the most, then handed on once; from an end that says no wait, one that names itself is held 25 s and one that names nothing is refused at once; so is any where the node has been away a minute | none; handed on 250 ms apart | 8 held at once a link; a ninth is refused at once | nothing far; one ask of the worker machine's own node a start |

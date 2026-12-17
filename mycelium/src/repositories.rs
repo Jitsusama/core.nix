@@ -19,6 +19,7 @@ use std::path::Path;
 use serde::Deserialize;
 
 use crate::acts::TELLS;
+use crate::declared::Kept;
 use crate::run::at_commit::named;
 
 /// The most characters of the names a machine declares that a
@@ -36,6 +37,13 @@ pub struct Repository {
     /// What it is, in a line, for whoever lists the repositories.
     #[serde(default)]
     pub says: Option<String>,
+    /// Whether others than the person push to it, so what a commit
+    /// of it holds is a stranger's code and a run at one a stranger's
+    /// run ([`crate::run::stranger`]). Read as a machine kept is: any
+    /// shape but `false` and nothing says so, since read as the
+    /// person's own it is a stranger's commit run with their grants.
+    #[serde(default)]
+    pub others_push: Kept,
 }
 
 /// The one key of a machine's declaration this reads, beside all a
@@ -69,7 +77,8 @@ fn read(row: serde_json::Value) -> Option<Repository> {
 
 /// The repository `name` as the configuration at `file` declares it
 /// for `machine`: its `repositories`, each `{"lays": [words], "says":
-/// "a line"}`, the last left out where it says none. They are taken
+/// "a line", "others_push": true}`, each of the last two left out
+/// where it says none. They are taken
 /// only from a file no account but `declarers` can change. A row
 /// whose name is none a repository goes by is left out, never the
 /// others; a file that says no `repositories`, or isn't JSON,
@@ -117,7 +126,7 @@ fn unread(machine: &str, name: &str) -> String {
     format!(
         "{machine} declares a repository named {name} that its node doesn't read, so no \
          commit of it is laid: its row holds \"lays\", the words that lay one, the first a \
-         program by its whole path, and \"says\", and no other. What mends it is \
+         program by its whole path, \"says\" and \"others_push\", and no other. What mends it is \
          {machine}'s configuration declaring it so, which is for whoever keeps {machine} \
          to bring about. No ask runs at a commit of it there until then: {TELLS}"
     )

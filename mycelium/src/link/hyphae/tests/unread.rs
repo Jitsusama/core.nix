@@ -192,7 +192,7 @@ async fn a_mark_unread_is_said_once_a_minute_whoever_asks_on_a_count_of_its_own(
     drop(answering);
     assert_eq!(
         told().last().map(String::as_str),
-        Some("mycelium: 4 asks for quests over a link went unsaid as it ended"),
+        Some("mycelium: 4 asks for hyphae over a link went unsaid as it ended"),
         "and those unsaid are counted with the refused asks unsaid"
     );
 }
@@ -202,7 +202,7 @@ async fn a_mark_unread_is_said_once_a_minute_whoever_asks_on_a_count_of_its_own(
 /// be looked at: `mark`, as it lies under this machine's state.
 fn unlooked(quest: &str, by: &str, mark: &str) -> String {
     format!(
-        "{}a worker's mark of a quest it began can't be looked at: {mark}: ",
+        "{}a worker's mark of a hypha it began can't be looked at: {mark}: ",
         cant_say(quest, by)
     )
 }

@@ -23,10 +23,11 @@ pub(super) enum Ended {
     /// one started after tries at once, so starting the guard
     /// again is how a mended cause is counted.
     Nothing,
-    /// Roots are declared, every disk one is on is of another kind
-    /// than a count reads and none that isn't lies where one
-    /// reads, so there is none to count and nothing to mend: left
-    /// until tomorrow without a word, night after night.
+    /// Roots are declared, every disk one is on is one a count
+    /// reads nothing of, as one of another kind is where no walk
+    /// is asked for, and none that isn't lies where one reads, so
+    /// there is none to count and nothing to mend: left until
+    /// tomorrow without a word, night after night.
     OtherKinds,
     /// The guard told it to stop, for a writers' hold, the end of
     /// its hours, no power to spare or a nearly full disk: the night goes

@@ -9,3 +9,9 @@ that shares its helpers:
   else, so a minute's work that leaves it out fails here, as does a
   loop that runs it well before or after that minute, or begins its
   minute over at what it hears.
+- `parked.rs`: a lane that parks is told to nobody. Its presence
+  says `parked`, which a node reads as a session that ended, and the
+  lane beside it that holds its process is told, so a node that read
+  a park as a session at rest fails here. A lane a minute past the
+  mark, which its harness may park yet, is told to nobody either, so
+  a node that told at the mark fails here too.

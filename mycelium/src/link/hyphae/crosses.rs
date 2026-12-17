@@ -56,7 +56,7 @@ pub(super) fn crossing(
         let (of, a) = if cells {
             ("a cell", "a cell")
         } else {
-            ("the quest", "a quest")
+            ("the hypha", "a hypha")
         };
         return Err((
             format!(
@@ -99,10 +99,10 @@ fn written(response: Response) -> Result<Response, String> {
 
 /// What an answer too long to cross, even with its document kept, is
 /// refused with.
-const LONG: &str = "the quest's record is past what a link answers in one line";
+const LONG: &str = "the hypha's record is past what a link answers in one line";
 
 /// What a view too long to cross is refused with.
-const LONG_VIEW: &str = "the quest's view is past what a link answers in one line";
+const LONG_VIEW: &str = "the hypha's view is past what a link answers in one line";
 
 /// What a cell's view too long to cross is refused with.
 const LONG_CELLS: &str = "the view of cells is past what a link answers in one line";

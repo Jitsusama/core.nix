@@ -188,7 +188,7 @@ describe("the fence a session's language servers run in", () => {
 	// A server runs a repository's own code, build scripts and plugins,
 	// so the repository the machine names beside its tree stays closed.
 	it("keeps a server from the bare repository the machine's grants name, though it is granted nothing", () => {
-		const git = join(root, "world.git");
+		const git = join(root, "wharf.git");
 		mkdirSync(join(git, "objects"), { recursive: true });
 		writeFileSync(join(git, "HEAD"), "ref: refs/heads/main\n");
 		const cwd = join(root, "trees", "zone");

@@ -101,7 +101,10 @@ machine.
   opens no panel. The agent is told it is held as `#N`, to carry on
   with other work, and not to look for a way round the gate. A call
   it no longer wants it takes back by that number (`away` with
-  `withdraw`), which takes it off what waits on you.
+  `withdraw`), which takes it off what waits on you. The same
+  door takes back an act held for your word on a row, away or
+  not, by the name its refusal quoted (`take-back.ts`): the row
+  leaves your list and the act stays undone and unasked.
   Approvals that redirect (commits, PRs, the review tools by
   default) go ahead as they always do.
 - **Sign-ins are held too.** If Slack or Google needs signing in,
@@ -139,6 +142,33 @@ Two bounds keep this from spending all night on nothing: three runs
 in a row with no tool calls stop the nudging, and so do fifty nudges
 in one absence. Either stop is said in the transcript. A `Blocked:`
 run after a stop still rests as an ask, so it reaches you.
+
+A reply that ends `Needs you:` while you are away reaches nobody,
+and until 17 December 2026 nothing said so: the run was sent back in
+words that named no ask, and once the sending back stopped the
+session rested on an ask no list held, which did not rise when you
+were back. So each send-back names the ask, says it has reached
+nobody and that only a `Blocked:` line lists what needs you. A later
+reply that ends `Done:`, `Waiting:`, `Blocked:` or `Needs you:
+nothing` ends it. Where the session comes to rest with it still
+asked, at either stop above or in a run after one, the ask is listed
+from when its reply ended, without being sent back to be weighed,
+and the note of the stop opens by saying the session rests with a
+question for you. It is listed as the session rests, so the row is
+there when you are back and nothing rings for it then. A session
+nobody reads lists nothing, and is told its ask reached nobody.
+
+Where your absence ends before the session rests on the ask,
+nothing is listed as you return: a row raised then would ring for a
+question hours old. The ask is judged as one made with you here.
+While a run sent back over it is under way, it waits for that run,
+which may yet end it, and is judged as it settles, as an earlier
+reply's ask is. With no run under way it is sent back once to be
+weighed, and reaches you only if the run that answers still asks
+it, as an ask written with you there. It is listed as you return
+only where it cannot be sent back: with `PI_SETTLE_FIRST=off`, or
+while a move waits for the session. A line you wrote after it
+leaves it to the reply to that line.
 
 A session that a host is releasing, or that is moving to a terminal,
 is not sent back while the move waits for it. A move takes a session
@@ -601,6 +631,47 @@ are away. Anything you type withdraws a send-back not yet said. Each
 send-back leaves an `away-settle-first` entry in the session's log,
 which the ask sensor counts apart from the asks that reached you
 (`scripts/ask-sensor.ts`). `PI_SETTLE_FIRST=off` turns it off.
+
+A run can end more than once before its session settles: a message
+that waited while a reply was written starts the next at once. Until
+17 December 2026 only the last reply of such a settling was judged,
+and on 16 December a reply that ended on `Needs you:` had a reply to
+a peer after it 3.6 seconds on: nothing listed its ask for 3 h 20
+min, while its session took the ask to stand. So an ask an earlier
+reply ended on is judged before the last reply is, as it would have
+been had the session settled between the two: sent back once where
+it is a first ask, saying an earlier reply asked it, and else
+listed from when its reply ended. It gives way to a later reply of
+the settling that ends on another ask, on `Done:`, `Waiting:`,
+`Blocked:` or `Needs you: nothing`, and to a line you wrote after
+it, which the reply to that line settles as it does an ask that
+stood. Where you stopped the run after it, it is listed without
+being sent back; while you are away it is kept as any ask written
+then is, until the session rests. Each such ask leaves an
+`away-ask-carried` entry in the session's log as it is judged, with
+its line, when its reply ended and what was done with it: `raised`,
+`stood` (it was listed on that line already), `sent-back`, `away`
+(a send-back of your absence named it) or `told` (a session nobody
+reads was told it reached nobody). An ask your absence kept leaves
+one for the run that made it and one as it is listed. One your
+absence ended on says so, for the count of sessions that ask you as
+you return: `weighed-at-return` where it was sent back,
+`asked-at-return` where the run that answered ended on an ask, with
+that ask's line, and `at-return` where it was listed as you
+returned.
+None is left in a session nobody is at, for a run stopped while you
+are away, or while a run that only named a job is sent back, whose
+answer is judged with it.
+
+A reply that ended `Blocked:` while you are not away, with another
+reply after it before the session settled, is listed the same way,
+from when its reply ended and never sent back. A later reply of the
+settling that ends `Done:` or `Waiting:` ends it, one that ends
+`Blocked:` stands in its place, and a line you wrote after it ends
+it as it ends any; an ask or `Needs you: nothing` after it leaves it
+listed. Its `away-ask-carried` entry holds the whole line with its
+`Blocked:` mark, and says `raised` or `stood`. While you are away
+the run is sent back for not ending on a line, as before.
 
 A session its node says was started with no person has nobody for a
 `Needs you:` line to reach, and what it wants is said to no one. Its
