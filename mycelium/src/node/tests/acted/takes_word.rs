@@ -223,6 +223,71 @@ async fn a_refused_word_is_told_the_first_eight_hosts_its_row_names_and_how_many
     );
 }
 
+/// Stands this process as a command of the one session `s-one`,
+/// whose presence in `store` says it runs in `fence`.
+fn asks_as_a_session_in(store: &Memory, socket: &Path, fence: &str) {
+    store.start_here(
+        "s-one",
+        json!({"session": "s-one", "addresses": [], "groups": [],
+               "busy": false, "state": "listening", "fence": fence,
+               "at": jiff::Timestamp::now().to_string(),
+               "owner": {"pid": P7101, "startTicks": started_at(P7101),
+                         "host": "work"}}),
+        true,
+    );
+    asks_below(socket, P7101);
+    holds_log(socket, P7101, "s-one");
+}
+
+// A strictly fenced session reads what is not the person's, and an
+// act that takes a word reads the person's own for whoever asks:
+// what one reads the other could be told to send. Only the harness
+// kept the two apart, so a command in such a fence that reached the
+// node asked the act itself. The node that judges the asker refuses
+// it a word, and so every act that takes one.
+#[tokio::test]
+async fn an_asker_judged_strictly_fenced_hands_an_act_no_word() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let socket = dir.path().join("skiff").join("work.sock");
+    declares_a_page_read(&socket);
+    let store = Memory::default();
+    asks_as_a_session_in(&store, &socket, "strict");
+    let (_stop, _node) = alone(&store, "skiff", &socket);
+    assert_eq!(
+        (page_asked(&socket, "https://pages.example/").await).map(|came| came.ended),
+        Err(
+            "this node judges its asker strictly fenced, and such an asker hands an act no \
+             word, since the act may read for it what is the person's, so nothing is \
+             asked: ask it from a session fenced looser than strict"
+                .to_owned()
+        ),
+        "a strictly fenced asker is refused the word before any machine is asked"
+    );
+    assert_eq!(kept_runs(&socket), 0, "and nothing ran");
+    let came = asked_through(socket.clone(), act_of("says-so", "skiff")).await;
+    assert_eq!(
+        came.map(|came| came.ended),
+        Ok(Some(Ran::Exited(0))),
+        "an act that takes no word runs for it as before: the declaration is the grant"
+    );
+}
+
+#[tokio::test]
+async fn an_asker_judged_fenced_looser_hands_an_act_its_word() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let socket = dir.path().join("skiff").join("work.sock");
+    declares_a_page_read(&socket);
+    let store = Memory::default();
+    asks_as_a_session_in(&store, &socket, "fence");
+    let (_stop, _node) = alone(&store, "skiff", &socket);
+    let came = page_asked(&socket, "https://pages.example/").await;
+    assert_eq!(
+        came.map(|came| came.ended),
+        Ok(Some(Ran::Exited(0))),
+        "a session in the agent fence asks an act with its word"
+    );
+}
+
 // A worker's session asks through the machine that made it, and a
 // link's end asks for the machine it reaches: the word crosses with
 // the act's name, and nothing else the run said does.
