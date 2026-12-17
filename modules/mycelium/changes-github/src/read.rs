@@ -35,7 +35,7 @@ use crate::query::{PER_QUERY, query};
 const MOST_ENDED: usize = 50;
 
 /// How a unit left unasked is refused.
-const UNASKED: &str = "GitHub couldn't be asked";
+pub(crate) const UNASKED: &str = "GitHub couldn't be asked";
 
 /// What a reading gave.
 #[derive(Debug, Default, Clone, PartialEq)]
@@ -90,13 +90,13 @@ impl Reading {
         self
     }
 
-    fn holds(&mut self, unit: &Unit, change: &Change) {
+    pub(crate) fn holds(&mut self, unit: &Unit, change: &Change) {
         self.lines.push(json!({
             "unit": unit.as_str(), "fields": change.fields, "ends": change.ended,
         }));
     }
 
-    fn refuses(&mut self, unit: &Unit, why: &str) {
+    pub(crate) fn refuses(&mut self, unit: &Unit, why: &str) {
         self.lines
             .push(json!({"unit": unit.as_str(), "refused": why}));
         self.refused += 1;

@@ -18,6 +18,9 @@ repos = { path = "../../repos" }
 sense-reader = { path = "../sense-reader" }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
+# A tool gateway's address, asked over rustls with its own roots as
+# repos asks GitHub, for the changes read through one (src/gateway.rs).
+ureq = "3"
 # The shape every command of ours takes (docs/commands.md).
 terminal-kit = { path = "../../terminal-kit" }
 

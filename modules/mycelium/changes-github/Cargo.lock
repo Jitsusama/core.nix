@@ -52,6 +52,7 @@ dependencies = [
  "serde_json",
  "tempfile",
  "terminal-kit",
+ "ureq",
 ]
 
 [[package]]

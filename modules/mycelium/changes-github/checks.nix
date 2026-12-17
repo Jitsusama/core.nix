@@ -21,7 +21,13 @@ onLinux {
   # asked once, and one that is slow is left inside the reader's minute,
   # the reading ending as one that read what it could; each line is one
   # sense-reader takes; and the built command ends as its help says a
-  # reading of each kind does.
+  # reading of each kind does. An owner the machine names is read
+  # through a tool gateway instead, against a stand-in one: a change's
+  # own unit alone, by reads that are each one of three of its tools
+  # with the arguments written in the program, the token read from its
+  # file at each ask; an ended change by one read; the same fields by
+  # the same rules but the queue, with what a failed read would say
+  # left unsaid; and a gateway that can't be asked is asked no more.
   changes-github-says-how-each-change-stands = pkgs.callPackage ./package.nix { };
 
   # clippy finds nothing in the program, its tests included.
