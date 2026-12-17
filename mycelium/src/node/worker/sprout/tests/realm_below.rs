@@ -65,6 +65,38 @@ async fn a_lane_below_a_hold_whose_session_says_no_starter_chose_its_realm_is_a_
     }
 }
 
+// A session begun with no realm named says nothing of who chose it,
+// and what a presence says is a session's own writing, so a word out
+// of the shape a starter's kind has reads as nothing said. A lane
+// such a session sprouts below its hold runs a sprout's own command,
+// its seed in it, which says nothing of its realm: its session may
+// still be carried to the realm its quest belongs to.
+#[tokio::test]
+async fn a_lane_below_a_hold_whose_session_says_no_starter_chose_its_realm_says_nothing_of_it() {
+    for word in [None, Some(json!("Launcher")), Some(json!(["launcher"]))] {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (skiff, given, _book) = a_machine(dir.path(), "skiff");
+        if let Some(word) = &word {
+            chosen_by(&skiff, word);
+        }
+
+        sprouts(&skiff, json!({"words": ["tidy", "the", "rows"]}))
+            .await
+            .unwrap_or_else(|why| panic!("where its asker says {word:?}, it sprouts: {why}"));
+
+        let command = sprouts_own(&given);
+        assert!(
+            crate::sprout::is_a_sprouts(&command)
+                && command.iter().any(|said| said.starts_with(SEED)),
+            "wanted a sprout's own command handed a seed where its asker says {word:?}: {command:?}"
+        );
+        assert!(
+            !(command.iter()).any(|said| said.starts_with("PI_REALM_CHOSEN_BY")),
+            "wanted no word of who chose its realm where its asker says {word:?}: {command:?}"
+        );
+    }
+}
+
 // The word crosses to a machine only once that machine's node is
 // known to read it: one from before reads a command that holds it as
 // no sprout's own. So a lane on a machine beside says nothing of who
