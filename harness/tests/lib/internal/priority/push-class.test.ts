@@ -7,18 +7,18 @@ import {
 	markedStepsOf,
 	valuesAtSteps,
 } from "../../../../lib/internal/priority/step-variable.ts";
-import { BEFORE_TOLD } from "../../../../lib/internal/priority/told-before.ts";
+import { PLACE_TOLD } from "./place-told.ts";
 
 /** The class each step of a command sees, as the queue reads it. */
 function classesAtSteps(command: string, inherited?: string) {
 	return valuesAtSteps(markedStepsOf(command), "WORLD_PUSH_CLASS", inherited);
 }
 
-describe("the class a walk of World's objects gives World's push gate", () => {
+describe("the class a walk of Wharf's objects gives World's push gate", () => {
 	const home = "/home/j";
-	const inWorld = {
-		...BEFORE_TOLD,
-		cwd: `${home}/world/trees/w-main/src`,
+	const inWharf = {
+		...PLACE_TOLD,
+		cwd: `${home}/wharf/trees/w-main/src`,
 		home,
 	};
 
@@ -26,14 +26,14 @@ describe("the class a walk of World's objects gives World's push gate", () => {
 		// 27 November, 17:24: a class-0 fetch written this way waited
 		// 2052 s behind class-1 walks.
 		expect(
-			pushClassOf("WORLD_PUSH_CLASS=0 git fetch origin main", inWorld),
+			pushClassOf("WORLD_PUSH_CLASS=0 git fetch origin main", inWharf),
 		).toBe(0);
-		expect(pushClassOf('WORLD_PUSH_CLASS="1" git push', inWorld)).toBe(1);
+		expect(pushClassOf('WORLD_PUSH_CLASS="1" git push', inWharf)).toBe(1);
 		expect(
-			pushClassOf("GIT_TRACE=1 WORLD_PUSH_CLASS=0 git push -q", inWorld),
+			pushClassOf("GIT_TRACE=1 WORLD_PUSH_CLASS=0 git push -q", inWharf),
 		).toBe(0);
 		expect(
-			pushClassOf("env WORLD_PUSH_CLASS=0 git fetch origin main", inWorld),
+			pushClassOf("env WORLD_PUSH_CLASS=0 git fetch origin main", inWharf),
 		).toBe(0);
 	});
 
@@ -63,7 +63,7 @@ describe("the class a walk of World's objects gives World's push gate", () => {
 			"env -u GIT_TRACE WORLD_PUSH_CLASS=0 git push",
 			"env -i HOME=/home/j WORLD_PUSH_CLASS=0 git push",
 			"env - WORLD_PUSH_CLASS=0 git push",
-			"env -C /home/j/world/src WORLD_PUSH_CLASS=0 git push",
+			"env -C /home/j/wharf/src WORLD_PUSH_CLASS=0 git push",
 			"command env WORLD_PUSH_CLASS=0 git push",
 			"WORLD_PUSH_CLASS=0 command git push",
 			"exec env WORLD_PUSH_CLASS=0 git push",
@@ -76,7 +76,7 @@ describe("the class a walk of World's objects gives World's push gate", () => {
 			"GIT_TRACE=1 \\\n  WORLD_PUSH_CLASS=0 \\\n  timeout 600 \\\n  git push",
 		];
 		for (const command of given) {
-			expect(pushClassOf(command, inWorld), command).toBe(0);
+			expect(pushClassOf(command, inWharf), command).toBe(0);
 		}
 		// Past a program that runs its next word, a variable is that word.
 		for (const command of [
@@ -84,7 +84,7 @@ describe("the class a walk of World's objects gives World's push gate", () => {
 			"timeout 600 WORLD_PUSH_CLASS=0 git push",
 			"direnv status && WORLD_PUSH_CLASS=0 true; git push",
 		]) {
-			expect(pushClassOf(command, inWorld), command).toBe(2);
+			expect(pushClassOf(command, inWharf), command).toBe(2);
 		}
 		// Under sudo's env_reset a class exported or inherited before it is
 		// not git's, and one set past it passes only where the policy grants
@@ -100,29 +100,29 @@ describe("the class a walk of World's objects gives World's push gate", () => {
 			"export WORLD_PUSH_CLASS=0; doas git push",
 			"export WORLD_PUSH_CLASS=0; run0 git push",
 		]) {
-			expect(pushClassOf(command, inWorld), command).toBe(2);
+			expect(pushClassOf(command, inWharf), command).toBe(2);
 		}
-		expect(pushClassOf("sudo git push", inWorld, "0")).toBe(2);
+		expect(pushClassOf("sudo git push", inWharf, "0")).toBe(2);
 	});
 
 	it("reads the class exported earlier in the command", () => {
 		expect(
 			pushClassOf(
-				`export WORLD_PUSH_CLASS=1; cd ${home}/world/trees/a/src && git fetch origin main`,
-				{ ...BEFORE_TOLD, home },
+				`export WORLD_PUSH_CLASS=1; cd ${home}/wharf/trees/a/src && git fetch origin main`,
+				{ ...PLACE_TOLD, home },
 			),
 		).toBe(1);
 		expect(
 			pushClassOf(
 				"WORLD_PUSH_CLASS=0\nexport WORLD_PUSH_CLASS\ngit push",
-				inWorld,
+				inWharf,
 			),
 		).toBe(0);
 		// Exported in a branch, it is the shell's own, as any export is.
 		expect(
 			pushClassOf(
 				"if true; then export WORLD_PUSH_CLASS=0; fi; git push",
-				inWorld,
+				inWharf,
 			),
 		).toBe(0);
 		// `declare -x` and `typeset -x` export too; without x they only set,
@@ -136,7 +136,7 @@ describe("the class a walk of World's objects gives World's push gate", () => {
 			["export WORLD_PUSH_CLASS=1; declare WORLD_PUSH_CLASS=0; git push", 0],
 		];
 		for (const [command, expected] of declared) {
-			expect(pushClassOf(command, inWorld), command).toBe(expected);
+			expect(pushClassOf(command, inWharf), command).toBe(expected);
 		}
 	});
 
@@ -144,7 +144,7 @@ describe("the class a walk of World's objects gives World's push gate", () => {
 		// `if false` once read 0 here: an export the shell never ran.
 		const read = (given: Record<string, number>, inherited?: string) => {
 			for (const [command, pushClass] of Object.entries(given)) {
-				expect(pushClassOf(command, inWorld, inherited), command).toBe(
+				expect(pushClassOf(command, inWharf, inherited), command).toBe(
 					pushClass,
 				);
 			}
@@ -203,25 +203,25 @@ describe("the class a walk of World's objects gives World's push gate", () => {
 			"export WORLD_PUSH_CLASS=0 && sleep 1 & git push",
 			"export WORLD_PUSH_CLASS=0 || true | cat & git push",
 		]) {
-			expect(pushClassOf(command, inWorld), command).toBe(2);
+			expect(pushClassOf(command, inWharf), command).toBe(2);
 		}
-		expect(pushClassOf("unset WORLD_PUSH_CLASS & git push", inWorld, "0")).toBe(
+		expect(pushClassOf("unset WORLD_PUSH_CLASS & git push", inWharf, "0")).toBe(
 			0,
 		);
 		// Inside its own list the export reaches the walk, as in the subshell.
 		expect(
-			pushClassOf("export WORLD_PUSH_CLASS=0 && git push &", inWorld),
+			pushClassOf("export WORLD_PUSH_CLASS=0 && git push &", inWharf),
 		).toBe(0);
 		expect(
 			pushClassOf(
 				"export WORLD_PUSH_CLASS=2 && git fetch origin x & git push",
-				inWorld,
+				inWharf,
 				"0",
 			),
 		).toBe(0);
 		// A step before the list the & ends is the shell's own, as before.
 		expect(
-			pushClassOf("export WORLD_PUSH_CLASS=0; sleep 1 & git push", inWorld),
+			pushClassOf("export WORLD_PUSH_CLASS=0; sleep 1 & git push", inWharf),
 		).toBe(0);
 	});
 
@@ -242,7 +242,7 @@ describe("the class a walk of World's objects gives World's push gate", () => {
 			"{ if true; then export WORLD_PUSH_CLASS=0; fi; } & git push",
 			"{\nexport WORLD_PUSH_CLASS=0\n} &\ngit push",
 		]) {
-			expect(pushClassOf(command, inWorld), command).toBe(2);
+			expect(pushClassOf(command, inWharf), command).toBe(2);
 		}
 		// Within it the export reaches the walk, as in the subshell.
 		for (const command of [
@@ -252,7 +252,7 @@ describe("the class a walk of World's objects gives World's push gate", () => {
 			"{ sleep 1 & export WORLD_PUSH_CLASS=0; }; git push",
 			"{ export WORLD_PUSH_CLASS=0; }; git push",
 		]) {
-			expect(pushClassOf(command, inWorld), command).toBe(0);
+			expect(pushClassOf(command, inWharf), command).toBe(0);
 		}
 	});
 
@@ -267,13 +267,13 @@ describe("the class a walk of World's objects gives World's push gate", () => {
 			"export WORLD_PUSH_CLASS=0 | git push",
 			"true | export WORLD_PUSH_CLASS=0 | git push",
 		]) {
-			expect(pushClassOf(command, inWorld), command).toBe(2);
+			expect(pushClassOf(command, inWharf), command).toBe(2);
 		}
 		// What the shell exports before the pipe reaches every part of it.
 		expect(
-			pushClassOf("export WORLD_PUSH_CLASS=0 && git push | cat", inWorld),
+			pushClassOf("export WORLD_PUSH_CLASS=0 && git push | cat", inWharf),
 		).toBe(0);
-		expect(pushClassOf("(export WORLD_PUSH_CLASS=0; git push)", inWorld)).toBe(
+		expect(pushClassOf("(export WORLD_PUSH_CLASS=0; git push)", inWharf)).toBe(
 			0,
 		);
 	});
@@ -287,7 +287,7 @@ describe("the class a walk of World's objects gives World's push gate", () => {
 			"(export WORLD_PUSH_CLASS=0; echo it\\'s) ; echo that\\'s it ; git push",
 			"(export WORLD_PUSH_CLASS=0; echo $'it\\'s'); echo 'done'; git push",
 		]) {
-			expect(pushClassOf(command, inWorld, "1"), command).toBe(1);
+			expect(pushClassOf(command, inWharf, "1"), command).toBe(1);
 		}
 	});
 
@@ -325,7 +325,7 @@ describe("the class a walk of World's objects gives World's push gate", () => {
 			["( if false; then :; fi); export WORLD_PUSH_CLASS=0; git push", 0],
 		];
 		for (const [command, expected] of cases) {
-			expect(pushClassOf(command, inWorld, "1"), command).toBe(expected);
+			expect(pushClassOf(command, inWharf, "1"), command).toBe(expected);
 		}
 	});
 
@@ -338,7 +338,7 @@ describe("the class a walk of World's objects gives World's push gate", () => {
 			["X=$( for x in a; do :; done ); export WORLD_PUSH_CLASS=0; git push", 0],
 		];
 		for (const [command, expected] of cases) {
-			expect(pushClassOf(command, inWorld, "1"), command).toBe(expected);
+			expect(pushClassOf(command, inWharf, "1"), command).toBe(expected);
 		}
 	});
 
@@ -368,7 +368,7 @@ describe("the class a walk of World's objects gives World's push gate", () => {
 			["kw=(\nWORLD_PUSH_CLASS=0 git push\n)\ngit push", 1],
 		];
 		for (const [command, expected] of cases) {
-			expect(pushClassOf(command, inWorld, "1"), command).toBe(expected);
+			expect(pushClassOf(command, inWharf, "1"), command).toBe(expected);
 		}
 	});
 
@@ -379,12 +379,12 @@ describe("the class a walk of World's objects gives World's push gate", () => {
 			"if false; then sleep 1 & export WORLD_PUSH_CLASS=0; fi; git push",
 			"if false; then (true); export WORLD_PUSH_CLASS=0; fi; git push",
 		]) {
-			expect(pushClassOf(command, inWorld, "1"), command).toBe(1);
+			expect(pushClassOf(command, inWharf, "1"), command).toBe(1);
 		}
 		// A loop fed by a process substitution still closes at its done.
 		const fed =
 			"while read l; do :; done < <(git branch); export WORLD_PUSH_CLASS=0; git push";
-		expect(pushClassOf(fed, inWorld), fed).toBe(0);
+		expect(pushClassOf(fed, inWharf), fed).toBe(0);
 	});
 
 	it("reads a list on past a line break after &&, || or |, as the shell does", () => {
@@ -394,7 +394,7 @@ describe("the class a walk of World's objects gives World's push gate", () => {
 			"export WORLD_PUSH_CLASS=0 ||\n\n true &\ngit push",
 			"export WORLD_PUSH_CLASS=0 |\n cat &\ngit push",
 		]) {
-			expect(pushClassOf(command, inWorld), command).toBe(2);
+			expect(pushClassOf(command, inWharf), command).toBe(2);
 		}
 	});
 
@@ -409,18 +409,18 @@ describe("the class a walk of World's objects gives World's push gate", () => {
 		expect(
 			pushClassOf(
 				"export WORLD_PUSH_CLASS=0 & export WORLD_PUSH_CLASS=1 & git push",
-				inWorld,
+				inWharf,
 			),
 		).toBe(2);
 		expect(
 			pushClassOf(
 				"export WORLD_PUSH_CLASS=0 & git fetch origin x & git push",
-				inWorld,
+				inWharf,
 			),
 		).toBe(2);
 		// An export after a background list is the shell's own.
 		expect(
-			pushClassOf("sleep 1 & export WORLD_PUSH_CLASS=0; git push", inWorld),
+			pushClassOf("sleep 1 & export WORLD_PUSH_CLASS=0; git push", inWharf),
 		).toBe(0);
 		expect(
 			classesAtSteps(
@@ -433,7 +433,7 @@ describe("the class a walk of World's objects gives World's push gate", () => {
 		expect(
 			pushClassOf(
 				"WORLD_PUSH_CLASS=0 git fetch origin main && git push",
-				inWorld,
+				inWharf,
 			),
 		).toBe(0);
 		// A dated push chained after a fetch or a rebase waits as its own
@@ -441,55 +441,55 @@ describe("the class a walk of World's objects gives World's push gate", () => {
 		expect(
 			pushClassOf(
 				"git fetch origin main && WORLD_PUSH_CLASS=0 git push",
-				inWorld,
+				inWharf,
 			),
 		).toBe(0);
 		expect(
 			pushClassOf(
 				"WORLD_PUSH_CLASS=1 git rebase origin/main && WORLD_PUSH_CLASS=0 git push -f",
-				inWorld,
+				inWharf,
 			),
 		).toBe(0);
 		expect(
 			pushClassOf(
 				"WORLD_PUSH_CLASS=2 git fetch origin main; WORLD_PUSH_CLASS=1 git rebase origin/main; git push",
-				inWorld,
+				inWharf,
 			),
 		).toBe(1);
 		// A lone & ends the fetch's step, so the push's class is its own.
 		expect(
 			pushClassOf(
 				"WORLD_PUSH_CLASS=1 git fetch origin main & WORLD_PUSH_CLASS=0 git push",
-				inWorld,
+				inWharf,
 			),
 		).toBe(0);
 		// The class exported after one walk reaches the walks after it.
 		expect(
 			pushClassOf(
 				"git fetch origin main; export WORLD_PUSH_CLASS=0; git push",
-				inWorld,
+				inWharf,
 			),
 		).toBe(0);
 	});
 
 	it("reads the class the shell runs with, which the command's own overrides", () => {
-		expect(pushClassOf("git fetch origin main", inWorld, "1")).toBe(1);
+		expect(pushClassOf("git fetch origin main", inWharf, "1")).toBe(1);
 		expect(
-			pushClassOf("WORLD_PUSH_CLASS=0 git fetch origin main", inWorld, "1"),
+			pushClassOf("WORLD_PUSH_CLASS=0 git fetch origin main", inWharf, "1"),
 		).toBe(0);
 		expect(
 			pushClassOf(
 				"unset WORLD_PUSH_CLASS; git fetch origin main",
-				inWorld,
+				inWharf,
 				"0",
 			),
 		).toBe(2);
 		// A plain assignment reaches git only once the variable is exported.
 		expect(
-			pushClassOf("WORLD_PUSH_CLASS=0; git fetch origin main", inWorld, "1"),
+			pushClassOf("WORLD_PUSH_CLASS=0; git fetch origin main", inWharf, "1"),
 		).toBe(0);
 		expect(
-			pushClassOf("WORLD_PUSH_CLASS=0; git fetch origin main", inWorld),
+			pushClassOf("WORLD_PUSH_CLASS=0; git fetch origin main", inWharf),
 		).toBe(2);
 	});
 
@@ -517,12 +517,12 @@ describe("the class a walk of World's objects gives World's push gate", () => {
 			"exec -ca name git push",
 			"exec -la name -c git push",
 		]) {
-			expect(pushClassOf(command, inWorld, "0"), command).toBe(2);
+			expect(pushClassOf(command, inWharf, "0"), command).toBe(2);
 		}
 		expect(
 			pushClassOf(
 				"export WORLD_PUSH_CLASS=0; export -n WORLD_PUSH_CLASS; git push",
-				inWorld,
+				inWharf,
 			),
 		).toBe(2);
 		// What it sets after emptying the environment still reaches git.
@@ -540,24 +540,24 @@ describe("the class a walk of World's objects gives World's push gate", () => {
 			"exec -a -c git push",
 			"exec -ac git push",
 		]) {
-			expect(pushClassOf(command, inWorld, "1"), command).toBe(1);
+			expect(pushClassOf(command, inWharf, "1"), command).toBe(1);
 		}
 	});
 
 	it("ranks a walk with no class, or one the gate can't read, as 2", () => {
-		expect(pushClassOf("git fetch origin main", inWorld)).toBe(2);
+		expect(pushClassOf("git fetch origin main", inWharf)).toBe(2);
 		for (const bad of ["3", "-1", "01", "", "soon", "0.5", "$C"]) {
 			expect(
-				pushClassOf(`WORLD_PUSH_CLASS=${bad} git fetch origin main`, inWorld),
+				pushClassOf(`WORLD_PUSH_CLASS=${bad} git fetch origin main`, inWharf),
 				bad,
 			).toBe(2);
-			expect(pushClassOf("git push", inWorld, bad), bad).toBe(2);
+			expect(pushClassOf("git push", inWharf, bad), bad).toBe(2);
 		}
 		// Set for another command, it never reaches the walk.
 		expect(
-			pushClassOf("WORLD_PUSH_CLASS=0 true; git fetch origin main", inWorld),
+			pushClassOf("WORLD_PUSH_CLASS=0 true; git fetch origin main", inWharf),
 		).toBe(2);
-		// A walk of another repository carries nothing to World's gate.
+		// A walk of another repository carries nothing to Wharf's gate.
 		expect(
 			pushClassOf("WORLD_PUSH_CLASS=0 git fetch", {
 				cwd: `${home}/src/core.nix`,

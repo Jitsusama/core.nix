@@ -26,9 +26,9 @@ import {
 } from "../../../../lib/internal/priority/queued-exec.ts";
 import { queueHeavyWork } from "../../../../lib/internal/priority/turn.ts";
 import "../../../../lib/internal/priority/unrooted-git.sh";
-import { BEFORE_TOLD } from "../../../../lib/internal/priority/told-before.ts";
 import { heldGit } from "../../../../lib/internal/sandbox/tree-git.ts";
 import { at } from "../../../support/at.ts";
+import { PLACE_TOLD } from "./place-told.ts";
 
 let root: string;
 let dir: string;
@@ -55,7 +55,7 @@ function keepQueue(holding = false): void {
 		session: "session-a",
 		room: () => (holding ? undefined : roomy),
 		cgroupFor: () => undefined,
-		told: () => BEFORE_TOLD,
+		told: () => PLACE_TOLD,
 	});
 }
 
@@ -85,7 +85,7 @@ const jobs = () =>
 		.filter((name) => name.endsWith(".job"))
 		.map((name) => JSON.parse(readFileSync(join(dir, name), "utf8")));
 
-const world = join(homedir(), "world", "trees", "w-main", "src");
+const wharf = join(homedir(), "wharf", "trees", "w-main", "src");
 
 describe("a tool's git put through the machine's queue", () => {
 	it("runs light work, and all work with no queue kept, as it was", async () => {
@@ -93,25 +93,25 @@ describe("a tool's git put through the machine's queue", () => {
 		const queued = recording();
 		const exec = queuedExec(direct.exec, queued.exec);
 
-		await exec("git", ["-C", world, "push", "origin", "x"]);
+		await exec("git", ["-C", wharf, "push", "origin", "x"]);
 		keepQueue();
-		await exec("git", ["-C", world, "rev-parse", "--verify", "refs/heads/x"]);
+		await exec("git", ["-C", wharf, "rev-parse", "--verify", "refs/heads/x"]);
 
 		expect(direct.asked).toEqual([
-			["git", ["-C", world, "push", "origin", "x"]],
-			["git", ["-C", world, "rev-parse", "--verify", "refs/heads/x"]],
+			["git", ["-C", wharf, "push", "origin", "x"]],
+			["git", ["-C", wharf, "rev-parse", "--verify", "refs/heads/x"]],
 		]);
 		expect(queued.asked).toEqual([]);
 		expect(jobs()).toEqual([]);
 	});
 
-	it("runs a push of World as the queue's shell, waiting its turn as a walk", async () => {
+	it("runs a push of Wharf as the queue's shell, waiting its turn as a walk", async () => {
 		keepQueue();
 		const direct = recording();
 		const queued = recording();
 		const exec = queuedExec(direct.exec, queued.exec);
 
-		await exec("git", ["-C", world, "push", "--set-upstream", "origin", "x"]);
+		await exec("git", ["-C", wharf, "push", "--set-upstream", "origin", "x"]);
 
 		expect(direct.asked).toEqual([]);
 		const [command, args] = at(queued.asked, 0);
@@ -123,7 +123,7 @@ describe("a tool's git put through the machine's queue", () => {
 		expect(shell).toContain(`__job='${job.id}'`);
 		expect(shell).toContain("core.hooksPath");
 		expect(shell).toContain("--slice=");
-		expect(shell).toContain(`git -C ${world} push --set-upstream origin x`);
+		expect(shell).toContain(`git -C ${wharf} push --set-upstream origin x`);
 	});
 
 	// On a cloud room a sandboxed command can write a repository's own
@@ -132,14 +132,14 @@ describe("a tool's git put through the machine's queue", () => {
 		keepQueue();
 		const direct = recording();
 		const queued = recording();
-		const held = ["-c", "core.hookspath=/dev/null", "-C", world, "fetch"];
+		const held = ["-c", "core.hookspath=/dev/null", "-C", wharf, "fetch"];
 		const exec = queuedExec(direct.exec, queued.exec, () => ({
 			args: held,
 			settled: { git: "/room/git", print: "abc123" },
 		}));
 
-		await exec("git", ["-C", world, "push", "origin", "x"]);
-		await exec("git", ["-C", world, "rev-parse", "HEAD"]);
+		await exec("git", ["-C", wharf, "push", "origin", "x"]);
+		await exec("git", ["-C", wharf, "rev-parse", "HEAD"]);
 
 		const shell = at(queued.asked, 0)[1][1] ?? "";
 		expect(shell).toContain(
@@ -148,13 +148,13 @@ describe("a tool's git put through the machine's queue", () => {
 		expect(direct.asked, "one that runs at once").toEqual([["git", held]]);
 	});
 
-	// Council 000016 on #2688 (F19): a rebase carried on in a World tree
+	// Council 000016 on #2688 (F19): a rebase carried on in a Wharf tree
 	// waits its turn after the guard's look at what it keeps.
 	it("runs a git held to what a halted rebase kept behind that read again", async () => {
 		keepQueue();
 		const direct = recording();
 		const queued = recording();
-		const held = ["-C", world, "rebase", "--continue"];
+		const held = ["-C", wharf, "rebase", "--continue"];
 		const exec = queuedExec(direct.exec, queued.exec, (_, args) =>
 			args.includes("push")
 				? {
@@ -165,9 +165,9 @@ describe("a tool's git put through the machine's queue", () => {
 				: { args: held, halted: { git: "/tree/git", print: "def456" } },
 		);
 
-		await exec("git", ["-C", world, "fetch", "origin", "x"]);
-		await exec("git", ["-C", world, "push", "origin", "x"]);
-		await exec("git", ["-C", world, "rev-parse", "HEAD"]);
+		await exec("git", ["-C", wharf, "fetch", "origin", "x"]);
+		await exec("git", ["-C", wharf, "push", "origin", "x"]);
+		await exec("git", ["-C", wharf, "rev-parse", "HEAD"]);
 
 		const last = `pi-halted-git /tree/git def456 git ${held.join(" ")}`;
 		expect(at(queued.asked, 0)[1][1], "held to the rebase alone").toContain(
@@ -186,7 +186,7 @@ describe("a tool's git put through the machine's queue", () => {
 	it("runs a git held to git folders with no link behind a look through them, between the other two", async () => {
 		keepQueue();
 		const queued = recording();
-		const held = ["-C", world, "rebase", "--continue"];
+		const held = ["-C", wharf, "rebase", "--continue"];
 		const linkless = ["/tree/git", "/repo/git/logs"];
 		const exec = queuedExec(recording().exec, queued.exec, (_, args) =>
 			args.includes("push")
@@ -199,8 +199,8 @@ describe("a tool's git put through the machine's queue", () => {
 				: { args: held, linkless },
 		);
 
-		await exec("git", ["-C", world, "fetch", "origin", "x"]);
-		await exec("git", ["-C", world, "push", "origin", "x"]);
+		await exec("git", ["-C", wharf, "fetch", "origin", "x"]);
+		await exec("git", ["-C", wharf, "push", "origin", "x"]);
 
 		const look = "pi-linkless-git 2 /tree/git /repo/git/logs";
 		expect(at(queued.asked, 0)[1][1], "held to the links alone").toContain(
@@ -226,7 +226,7 @@ describe("a tool's git put through the machine's queue", () => {
 			recording().exec,
 			spawnExec({ timeoutMs: 60_000, env: { XDG_RUNTIME_DIR: "" } }),
 		);
-		const missing = join(homedir(), "world", "trees", "w-none-such", "src");
+		const missing = join(homedir(), "wharf", "trees", "w-none-such", "src");
 
 		const answer = exec("git", ["-C", missing, "push", "origin", "x"]);
 		const [job] = jobs();
@@ -242,7 +242,7 @@ describe("a tool's git put through the machine's queue", () => {
 		keepQueue();
 		const queued = recording();
 		const exec = queuedExec(recording().exec, queued.exec);
-		const odd = join(homedir(), "world", "trees", "it's", "src");
+		const odd = join(homedir(), "wharf", "trees", "it's", "src");
 
 		await exec("git", ["-C", odd, "push", "origin", "x"]);
 
@@ -295,8 +295,8 @@ function guarded(
 // runs there waits for its turn, naming a git folder whose hooks git
 // would run outside the sandbox.
 describe("a queued git in a folder with no git at or above it", () => {
-	// The queue takes a push of World's trees, which it reads from home,
-	// so home is here, holding a World tree with no git in it.
+	// The queue takes a push of Wharf's trees, which it reads from home,
+	// so home is here, holding a Wharf tree with no git in it.
 	let savedHome: string | undefined;
 	let home: string;
 	let trees: string;
@@ -305,7 +305,7 @@ describe("a queued git in a folder with no git at or above it", () => {
 		savedHome = process.env.HOME;
 		home = realpathSync(mkdtempSync(join(root, "home-")));
 		process.env.HOME = home;
-		trees = join(home, "world", "trees");
+		trees = join(home, "wharf", "trees");
 		folder = join(trees, "w-plain", "src");
 		mkdirSync(folder, { recursive: true });
 	});
@@ -478,7 +478,7 @@ describe("a queued git in a folder with no git at or above it", () => {
  */
 const GATE = {
 	waits:
-		"world-push-gate: another push to World is running; this one waits its turn.",
+		"world-push-gate: another push to Wharf is running; this one waits its turn.",
 	came: "world-push-gate: its turn came after 1 s",
 	gaveUp:
 		"world-push-gate: waited 30 minutes for another push; this one goes on",
@@ -529,7 +529,7 @@ describe("World's push gate's turn", () => {
 
 	it("holds nothing for a line of the gate's that says no wait", async () => {
 		const result = await gatedPush(
-			"world-push-gate: another push to World is running",
+			"world-push-gate: another push to Wharf is running",
 			GATE.came,
 		);
 		expect(result.stdout, "only a wait stops the clock").not.toContain("back");
@@ -551,28 +551,28 @@ describe("World's push gate's turn", () => {
 	});
 });
 
-describe("a git run in a World tree", () => {
-	const checkouts = ["/home/someone/world"];
+describe("a git run in a Wharf tree", () => {
+	const checkouts = ["/home/someone/wharf"];
 
 	it.each([
-		["World's own checkout", ["-C", "/home/someone/world", "push"]],
-		["a tree under it", ["-C", "/home/someone/world/trees/a", "push"]],
-		["a path that walks into it", ["-C", "/home/someone/x/../world/trees/a"]],
-	])("is read as World's for %s", (_, args) => {
-		expect(runsInCheckout(args, checkouts), "read as in World's tree").toBe(
+		["Wharf's own checkout", ["-C", "/home/someone/wharf", "push"]],
+		["a tree under it", ["-C", "/home/someone/wharf/trees/a", "push"]],
+		["a path that walks into it", ["-C", "/home/someone/x/../wharf/trees/a"]],
+	])("is read as Wharf's for %s", (_, args) => {
+		expect(runsInCheckout(args, checkouts), "read as in Wharf's tree").toBe(
 			true,
 		);
 	});
 
 	it.each([
 		["another repository", ["-C", "/home/someone/src/harness", "push"]],
-		["a folder whose name starts as World's", ["-C", "/home/someone/worldly"]],
+		["a folder whose name starts as Wharf's", ["-C", "/home/someone/wharfly"]],
 		["no folder", ["push", "origin"]],
-		["World's path given to something else", ["push", "/home/someone/world"]],
-	])("is not read as World's for %s", (_, args) => {
+		["Wharf's path given to something else", ["push", "/home/someone/wharf"]],
+	])("is not read as Wharf's for %s", (_, args) => {
 		expect(
 			runsInCheckout(args, checkouts),
-			"read as outside World's tree",
+			"read as outside Wharf's tree",
 		).toBe(false);
 	});
 });
