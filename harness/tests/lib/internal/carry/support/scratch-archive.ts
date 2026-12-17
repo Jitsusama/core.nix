@@ -99,6 +99,20 @@ function textAt(header: Buffer, at: number, bytes: number): string {
 	return field.toString("utf8", 0, end === -1 ? bytes : end).trim();
 }
 
+/** A scratch and the folder its archive is written in. */
+export interface Places {
+	readonly scratch: string;
+	readonly into: string;
+}
+
+/** The scratch of `quest` made under `at`, and a staging folder beside it. */
+export function placesIn(at: string, quest: string): Places {
+	const places = { scratch: join(at, quest), into: join(at, "staging") };
+	mkdirSync(places.scratch);
+	mkdirSync(places.into);
+	return places;
+}
+
 /** Writes `holds` at `path` under `at`, making its folders. */
 export function wrote(at: string, path: string, holds = "x\n"): string {
 	const file = join(at, path);

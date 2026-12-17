@@ -401,8 +401,10 @@ impl<S: Store> Shared<S> {
     /// Keeps the strictest fence each session here shows, looking again
     /// as their presences change, at most every [`FENCES_SEEN_EVERY`], so
     /// a fence shown only while a command runs, or switched on after a
-    /// session began, still counts when it is carried. Tells the sessions'
-    /// watches when one rose. Each look goes by the node's bounds
+    /// session began, still counts when it is carried. A session at rest
+    /// that says what it said at the look before is answered as it was
+    /// looked at ([`asker::looked`]). Tells the sessions' watches when
+    /// one rose. Each look goes by the node's bounds
     /// ([`Looks::answered`]): one that gives no answer is waited for
     /// no longer, the fences seen before it stand, and no second is
     /// begun until it answers ([`Looks::still_out`]), so this keeps
@@ -416,16 +418,17 @@ impl<S: Store> Shared<S> {
         let began = Arc::clone(&self.sensing.began);
         loop {
             let looked = Instant::now();
-            let (claims, processes, hosts, logs, began) = (
-                self.claims(),
+            let (standing, processes, hosts, logs, began) = (
+                self.standing(),
                 self.processes.clone(),
                 self.hosts.clone(),
                 self.logs.clone(),
                 Arc::clone(&began),
             );
             let look = move || {
-                Ok(asker::shown_fences(
-                    &claims, &processes, &hosts, &logs, &began,
+                let said = standing.iter().map(|one| (&*one.session, &one.body));
+                Ok(asker::looked::shown_since(
+                    said, &processes, &hosts, &logs, &began,
                 ))
             };
             let shown = if self.looks.still_out(SEEN) {

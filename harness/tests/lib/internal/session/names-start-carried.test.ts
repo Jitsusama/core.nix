@@ -10,6 +10,7 @@ import {
 	namesStartCarried,
 	seedsLogOf,
 } from "../../../../lib/internal/session/person-behind.ts";
+import type { BehindSaid } from "../../../../lib/mesh/started-own.ts";
 import { WORKER_SOCKET_VARIABLE } from "../../../../lib/mesh/worker-socket.ts";
 import { TYPED_IN } from "../../../support/fake-pi.ts";
 
@@ -20,10 +21,22 @@ const NAMED = [{ model: "gemini", at: AT }];
 const NODE = { [WORKER_SOCKET_VARIABLE]: "/run/worker.sock" };
 
 /** They asked the start themselves, as a node says it. */
-const THEIRS = { at: AT + 40, words: "a".repeat(64), from: "skiff" };
+const THEIRS: BehindSaid = {
+	who: { at: AT + 40, words: "a".repeat(64), from: "skiff" },
+};
 
 /** The cell that asked the start said they were behind it. */
-const A_CELLS = { cell: "CELL42", at: AT + 40, from: "skiff" };
+const A_CELLS: BehindSaid = {
+	who: { cell: "CELL42", at: AT + 40, from: "skiff" },
+};
+
+/** The ways a node names nobody behind a start, each by what it says. */
+const NOBODY: readonly (readonly [string, BehindSaid])[] = [
+	["nobody is behind its start", { none: "nobody" }],
+	["its start has no person", { none: "unattended" }],
+	["its start is still going", { none: "going" }],
+	["nothing that reads", { none: "silent", why: "no answer" }],
+];
 
 /** A session of its own, so no case reads what another's node said. */
 let sessions = 0;
@@ -64,13 +77,23 @@ describe("the models a session's seed says the person named", () => {
 		).toEqual(NAMED);
 	});
 
-	it("are none where its node says nobody is behind its start", async () => {
+	it.each(NOBODY)("are none where its node says %s", async (_, said) => {
+		const { ref, log } = session();
+
+		expect(
+			await namesStartCarried(ref, log, { env: NODE, ask: async () => said }),
+		).toEqual([]);
+	});
+
+	it("are none where its node can't be asked", async () => {
 		const { ref, log } = session();
 
 		expect(
 			await namesStartCarried(ref, log, {
 				env: NODE,
-				ask: async () => undefined,
+				ask: async () => {
+					throw new Error("no socket there");
+				},
 			}),
 		).toEqual([]);
 	});
@@ -89,9 +112,10 @@ describe("the models a session's seed says the person named", () => {
 		expect(
 			await namesStartCarried(ref, log, {
 				env: NODE,
-				ask: async () => undefined,
+				ask: async () => ({ none: "nobody" }),
 			}),
 		).toEqual([]);
+		expect(await namesStartCarried(ref, log, { env: {} })).toEqual([]);
 	});
 
 	it("are none in a session that runs for another's", async () => {

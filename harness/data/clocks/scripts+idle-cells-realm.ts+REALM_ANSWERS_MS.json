@@ -1,0 +1,7 @@
+{
+	"name": "REALM_ANSWERS_MS",
+	"where": "scripts/idle-cells-realm.ts",
+	"number": 20,
+	"unit": "s",
+	"why": "How long a machine's node gets to list the realm's sessions for the daily idle-cell count. It answers in about a second with 260 sessions; past this the count says the realm wasn't read and still counts its own machine."
+}

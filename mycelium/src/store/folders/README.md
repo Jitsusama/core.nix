@@ -20,6 +20,10 @@ What `../folders.rs` keeps apart from itself, each a module of it:
   that says no more than a worker's session may. What is refused is
   remembered up to a bound, and the copies go with their messages.
   Its own parts are in `laid/`, whose note says each.
+- `leaves.rs`: the answer the node's judge of what leaves a machine
+  gave for a message, kept in memory and in no file, and told to
+  every reader of the store's changes as the message's own file
+  changing is, so a link that held the message here reads it again.
 - `links.rs`: how each machine's links fared, read from the claims
   folder: when each ended, from the machine's `.ended` file, and when
   the refusal its `.refused` file keeps was written, which is the
@@ -32,6 +36,26 @@ What `../folders.rs` keeps apart from itself, each a module of it:
   minute on, and dropped whole where a message leaves the top, a
   day's folder is moved or gone, a tidy ran or the watch may have
   missed something. With no watch standing nothing is kept.
+- `marked.rs`: the machines the store answers, which are what the
+  machine rows say with the marks its node laid on each. A row is
+  judged where it lies kept, by the node's word that its machine
+  left as that word stands, so only a row that is answered is copied
+  and marked: the rows of machines that left are copied for nobody
+  who asks for those that stay.
+- `moved.rs`: a look at the presence folder that reads only what
+  moved. Each write of the store's and each event of its watch names
+  its file, whoever wrote it, and a look takes the names and looks at
+  those files alone, with each the look before left unread; a staged
+  name names nothing, and a file gone lets go what was kept of it.
+  The folder is listed whole only at the first look, while no watch
+  stands or the folder is closed, once a watch began, ended, failed,
+  overflowed, told of the folder itself or named nothing, beside a
+  whole listing under way, after one that failed, and a minute after
+  the last. A file that minute's listing finds moved, which no watch
+  names at the stamp found by the next whole listing, is counted, and
+  the log says the first, the tenth and each ten times as many. Looks
+  beside each other are numbered, and the later look's word of a file
+  stands. Its cases are in `tests/moved.rs`.
 - `plain.rs`: the plain files of a folder that are read by their
   path, and the names a folder holds: how a file is opened, and what
   each file and each folder last held, kept between asks by its
@@ -48,3 +72,5 @@ What `../folders.rs` keeps apart from itself, each a module of it:
   node's marks are laid on what is answered, never on what is kept.
   The files of another ending are kept by the same reading, each
   ending by a keeping of its own: the sessions gone are kept so.
+- `tests/`: the cases of `../folders.rs` kept apart from it, whose
+  own note says each file.

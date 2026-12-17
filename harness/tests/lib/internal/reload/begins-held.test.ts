@@ -19,6 +19,8 @@ import {
 	BEGINS_UNTOLD,
 	BEGINS_WHERE_HELD_ENV,
 	beginsElsewhere,
+	beginsSaid,
+	begunApart,
 } from "../../../../lib/internal/reload/begins-held.ts";
 import type { BeginsCarried } from "../../../../lib/internal/reload/laid.ts";
 
@@ -75,6 +77,105 @@ function seat({
 	}
 	return { folder, record, reads, root, asks };
 }
+
+/**
+ * A plain seat whose conversation was made in the folder it runs in,
+ * on a room whose launcher says no word: its record in the folder a
+ * start reads, naming that folder on its first line.
+ */
+function madeWhereItRuns(says: unknown = undefined) {
+	const root = realpathSync(mkdtempSync(join(tmpdir(), "begins-held-")));
+	made.push(root);
+	const reads = join(root, "sessions");
+	const folder = join(root, "plain");
+	mkdirSync(reads);
+	mkdirSync(folder);
+	const record = join(reads, "log.jsonl");
+	writeFileSync(
+		record,
+		`${JSON.stringify({ type: "session", id: SESSION, cwd: says ?? folder })}\n`,
+	);
+	return { folder, record, reads, root };
+}
+
+describe("a start made again where the hold was begun", () => {
+	it("begins there for a seat whose hold was begun where its conversation was made and it runs", () => {
+		const seat = madeWhereItRuns();
+
+		expect(
+			beginsElsewhere({ ...seat, heldIn: seat.folder }, {}),
+		).toBeUndefined();
+	});
+
+	it("takes a hold's folder said with a slash at its end", () => {
+		const seat = madeWhereItRuns();
+
+		expect(
+			beginsElsewhere({ ...seat, heldIn: `${seat.folder}/` }, {}),
+		).toBeUndefined();
+	});
+
+	// R2OEZ7, 16 December: a hold begun in the folder all trees lie in,
+	// its conversation made in the worker's home, started again by hand
+	// under a launcher from 11 December, stood at pi's question 32 minutes.
+	it("may begin elsewhere for a hold begun in another folder than the conversation was made in", () => {
+		const seat = madeWhereItRuns();
+
+		expect(beginsElsewhere({ ...seat, heldIn: seat.root }, {})).toBe(
+			BEGINS_UNTOLD,
+		);
+	});
+
+	it("may begin elsewhere where its node said no folder its hold was begun in", () => {
+		expect(beginsElsewhere(madeWhereItRuns(), {})).toBe(BEGINS_UNTOLD);
+	});
+
+	it("may begin elsewhere for a seat that runs in another folder than its hold was begun in", () => {
+		const seat = madeWhereItRuns();
+		const moved = join(seat.root, "moved");
+		mkdirSync(moved);
+
+		expect(
+			beginsElsewhere({ ...seat, folder: moved, heldIn: seat.folder }, {}),
+		).toBe(BEGINS_UNTOLD);
+	});
+
+	it.each([
+		["no folder", 7],
+		["an empty one", ""],
+	])("may begin elsewhere where its record names %s", (_what, says) => {
+		const seat = madeWhereItRuns(says);
+
+		expect(beginsElsewhere({ ...seat, heldIn: seat.folder }, {})).toBe(
+			BEGINS_UNTOLD,
+		);
+	});
+
+	it("says the folders that disagree, each as far as it is known", () => {
+		const seat = madeWhereItRuns();
+
+		expect(beginsSaid({ ...seat, heldIn: seat.root })).toBe(
+			`its hold was begun in ${seat.root}, its conversation was made in ${seat.folder}, it runs in ${seat.folder}, and its launcher said no word that a start by its id begins where the conversation was made`,
+		);
+		expect(
+			beginsSaid({ folder: undefined, record: undefined, reads: seat.reads }),
+		).toContain(
+			"its hold was begun in a folder it can't read, its conversation was made in a folder it can't read",
+		);
+	});
+
+	it("names where a start would begin instead only where both folders are told and differ", () => {
+		const seat = madeWhereItRuns();
+
+		expect(begunApart({ ...seat, heldIn: seat.root })).toBe(seat.root);
+		expect(begunApart({ ...seat, heldIn: `${seat.folder}/` })).toBeUndefined();
+		expect(begunApart(seat), "its node said no folder").toBeUndefined();
+		expect(
+			begunApart({ ...seat, record: undefined, heldIn: seat.root }),
+			"it has no record",
+		).toBeUndefined();
+	});
+});
 
 describe("a start made again on a room", () => {
 	it("begins where the conversation was made on a room that says so", () => {

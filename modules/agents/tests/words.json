@@ -212,7 +212,7 @@
         "shape:group": "group",
         "shape:orchestration": "orchestration",
         "shape:outside": "outside",
-        "shape:quest": "quest",
+        "shape:quest": "hypha",
         "shape:repository": "repository",
         "shape:ties": "working together",
         "shape:tree": "tree",
@@ -235,7 +235,7 @@
     {
       "id": "agents:quests",
       "in": "agents",
-      "name": "Quests"
+      "name": "Hyphae"
     },
     {
       "id": "agents:groups",
@@ -438,8 +438,8 @@
     {
       "id": "agents:task",
       "in": "agents",
-      "name": "Quest",
-      "term": "Agents/quest"
+      "name": "Hypha",
+      "term": "Agents/hypha"
     },
     {
       "glyph": "done",
@@ -810,7 +810,8 @@
         "eyebrow": "on {realm} · cells",
         "lastAsked": "last asked: {ask}",
         "toFind": "{count} more · type to find",
-        "toReopen": "{count} to reopen"
+        "toReopen": "{count} to reopen",
+        "writtenTo": "written to {time} · waiting for its reply"
       },
       "term": "Agents/cell",
       "verb": "more"
@@ -1038,6 +1039,26 @@
       "name": "Last Spoke"
     },
     {
+      "id": "agents:ask-led-to",
+      "in": "agents",
+      "name": "Led to It"
+    },
+    {
+      "id": "agents:ask-options",
+      "in": "agents",
+      "name": "Options"
+    },
+    {
+      "id": "agents:ask-choice",
+      "in": "agents",
+      "name": "Its Choice"
+    },
+    {
+      "id": "agents:ask-holds-up",
+      "in": "agents",
+      "name": "Holds Up"
+    },
+    {
       "id": "agents:mission",
       "in": "agents",
       "name": "Mission"
@@ -1088,7 +1109,7 @@
     {
       "id": "agents:quest-id",
       "in": "agents",
-      "name": "Quest Id"
+      "name": "Hypha Id"
     },
     {
       "id": "agents:delivered",

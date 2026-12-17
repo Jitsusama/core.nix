@@ -4,7 +4,7 @@
  * sees who changed its quests since, and drops one entry by its id.
  */
 
-import { mkdtempSync, rmSync } from "node:fs";
+import { appendFileSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -14,6 +14,7 @@ import {
 	lastStructuralOp,
 	ownNewestStructuralOp,
 	recordStructuralOp,
+	sessionThatSet,
 	setJournalSession,
 } from "../../../../../lib/internal/quest/fields/structural-journal.ts";
 
@@ -36,6 +37,54 @@ function reparentAs(session: string | undefined, id: string): void {
 		{ id, field: "parent", old: null, new: "QEST-P" },
 	]);
 }
+
+/** Record a change of one quest's status as this session. */
+function setStatusAs(
+	session: string | undefined,
+	id: string,
+	status: string,
+): void {
+	setJournalSession(session);
+	recordStructuralOp(root, status === "active" ? "reopen" : "conclude", [
+		{ id, field: "status", old: null, new: status },
+	]);
+}
+
+describe("the session that put a quest in the status it has", () => {
+	it("is the one whose entry changed its status to that last", () => {
+		setStatusAs("session-a", "QEST-1", "concluded");
+		setStatusAs("session-b", "QEST-1", "active");
+		setStatusAs("session-c", "QEST-1", "retired");
+		setStatusAs("session-d", "QEST-2", "concluded");
+		reparentAs("session-e", "QEST-1");
+
+		expect(sessionThatSet(root, "QEST-1", "retired")).toBe("session-c");
+	});
+
+	it("is not known where its status was last changed to another here", () => {
+		setStatusAs("session-a", "QEST-1", "concluded");
+		setStatusAs("session-b", "QEST-1", "active");
+
+		expect(
+			sessionThatSet(root, "QEST-1", "concluded"),
+			"sealed again past the journal, as on another machine",
+		).toBeUndefined();
+	});
+
+	it("is not known where no entry changed it, or its entry names no session", () => {
+		setStatusAs(undefined, "QEST-1", "concluded");
+
+		expect(sessionThatSet(root, "QEST-1", "concluded")).toBeUndefined();
+		expect(sessionThatSet(root, "QEST-2", "concluded")).toBeUndefined();
+	});
+
+	it("reads past a line that is no entry", () => {
+		setStatusAs("session-a", "QEST-1", "concluded");
+		appendFileSync(join(root, ".structural-journal.jsonl"), '{"ts":"x"}\n7\n');
+
+		expect(sessionThatSet(root, "QEST-1", "concluded")).toBe("session-a");
+	});
+});
 
 describe("structural journal", () => {
 	it("returns undefined when no op has been recorded", () => {

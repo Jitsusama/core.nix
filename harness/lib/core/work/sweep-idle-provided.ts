@@ -1,6 +1,6 @@
 /**
  * Which snapshots another provider cut the sweep takes from the live
- * sessions holding them.
+ * sessions holding them, or from a record naming no holder.
  *
  * The idle rules of `sweep-idle.ts` take a git snapshot a live session
  * left unused four hours, moving it aside. A snapshot another provider
@@ -10,7 +10,8 @@
  * recorded there, 1,995 of them unasked for over a day, with the disk
  * 96% full, and on the Linux desktop live sessions held 259.
  *
- * So one nobody has asked for in a day goes too, whoever holds it, when
+ * So one nobody has asked for in a day goes too, whoever holds it, or
+ * though its record names no holder at all, when
  * its provider says it loses nothing by going: a snapshot is cut again
  * at its commit by asking for it. It is kept by every rule a git
  * snapshot is kept by, a claim, a process working in it, a use within
@@ -21,16 +22,27 @@
  * the use it was judged at and passed over while that reads the same,
  * for a week at most, as a kept worktree is (`sweep-idle-kept.ts`):
  * asked again every run, the kept ones would spend each run's time
- * ahead of the ones that could go.
+ * ahead of the ones that could go. One its provider says only waits
+ * its turn to be judged is remembered by nothing (`keep-waits.ts`).
+ *
+ * One whose release fails leaving it standing whole stays oldest too,
+ * and until 16 December was tried first at every run, which ended that
+ * run's takes of every snapshot behind it. So it rests, remembered in
+ * the same file for {@link RELEASE_REST_MS} at most and said at each
+ * run, and the run goes on to the next.
  */
 
 import type { HeldTree, TreeProvider } from "./broker.ts";
 import { resolvedPath as resolved } from "./in-use.ts";
+import { onlyWaits } from "./keep-waits.ts";
 import {
 	IDLE_TAKES_PER_SWEEP,
 	type IdleChoice,
 	lastUsed,
+	namesNoHolder,
 } from "./sweep-idle.ts";
+import type { IdleVerdicts } from "./sweep-idle-kept.ts";
+import { unclaimedAmong } from "./sweep-unclaimed.ts";
 import { pinnedCommit } from "./tree.ts";
 
 /**
@@ -46,6 +58,31 @@ export const IDLE_PROVIDED_MS = 24 * 60 * 60 * 1000;
  * provider kept, each at the use it was judged at.
  */
 export const PROVIDED_KEPT = "provided-kept.json";
+
+/**
+ * How long a snapshot whose release left it standing rests before its
+ * release is asked again: a day, where a keep its provider judged
+ * stands a week, since a release that failed says nothing of the tree
+ * and its provider's tools may answer the next day.
+ */
+export const RELEASE_REST_MS = 24 * 60 * 60 * 1000;
+
+/** What a snapshot's keeping rests on: when it was last used. */
+const stampOf = (usedAt: number): string => `unasked since ${usedAt}`;
+
+/**
+ * Remember in `verdicts` that the release of `idle` failed leaving it
+ * standing, as `why` says, so it rests while nothing uses it, for
+ * {@link RELEASE_REST_MS} at most.
+ */
+export function restStanding(
+	verdicts: IdleVerdicts | undefined,
+	idle: IdleProvided,
+	why: string,
+): void {
+	const path = resolved(idle.tree.path);
+	verdicts?.kept(path, stampOf(idle.usedAt), why, RELEASE_REST_MS);
+}
 
 /** The provider whose trees the idle rules of `sweep-idle.ts` take. */
 const GIT_WORKTREE = "git-worktree";
@@ -72,7 +109,21 @@ export interface ProvidedChoice extends IdleChoice {
 }
 
 /**
- * The snapshots among `held`, which live sessions hold, that a provider
+ * Whether `tree` speaks for its folder over `before`, the record chosen
+ * so far: one pinned at a commit over one that isn't, and among those
+ * one naming a holder over one naming none, so the line that says why
+ * the folder went says whose it was wherever a record of it does. The
+ * last listed of two alike speaks, and a listing's order is the disk's.
+ */
+function speaksOver(tree: HeldTree, before: HeldTree): boolean {
+	if (pinnedCommit(tree.identity) === undefined) return false;
+	if (pinnedCommit(before.identity) === undefined) return true;
+	return !namesNoHolder(tree) || namesNoHolder(before);
+}
+
+/**
+ * The snapshots among `held`, which live sessions hold or whose records
+ * name no holder, that a provider
  * other than git's cut, that nothing has used within
  * {@link IDLE_PROVIDED_MS}, and that their provider says lose nothing by
  * going, at most `choice.most` of them, least recently used first. Each
@@ -101,22 +152,20 @@ export async function* eachIdleProvided(
 		loaded ??= choice.providers();
 		const provider = loaded.find((one) => one.id === tree.providerId);
 		// A record no rule here can judge keeps its folder, whatever a twin
-		// filed beside it says: one being removed, one naming nobody, one
-		// whose provider isn't loaded or can't say whether it is spent.
-		if (
-			tree.going !== undefined ||
-			!Array.isArray(tree.owners) ||
-			tree.owners.length === 0 ||
-			provider?.whyKept === undefined
-		) {
+		// filed beside it says: one being removed, one whose provider isn't
+		// loaded or can't say whether it is spent. One naming nobody is
+		// judged as any other, by its use and by who stands in it now:
+		// nothing can ever say its holder ended, so kept for that it stood
+		// for good, in no list of any run.
+		if (tree.going !== undefined || provider?.whyKept === undefined) {
 			unsure.add(path);
 			continue;
 		}
 		const usedAt = lastUsed(tree, choice.askedAt(tree.path, tree.identity.key));
 		const before = byPath.get(path);
-		const pinned = pinnedCommit(tree.identity) !== undefined;
+		const speaks = before === undefined || speaksOver(tree, before.tree);
 		byPath.set(path, {
-			tree: before !== undefined && !pinned ? before.tree : tree,
+			tree: before !== undefined && !speaks ? before.tree : tree,
 			usedAt: Math.max(usedAt, before?.usedAt ?? 0),
 			path,
 			provider,
@@ -130,11 +179,9 @@ export async function* eachIdleProvided(
 				usedAt <= since,
 		)
 		.sort((a, b) => a.usedAt - b.usedAt);
-	const claimed = choice.claims.map(resolved);
-	const unclaimed = aged.filter(({ path }) => {
-		const inside = (one: string) => one === path || one.startsWith(`${path}/`);
-		return !claimed.some((one) => inside(one) || path.startsWith(`${one}/`));
-	});
+	const unclaimed = unclaimedAmong(aged, choice.claims, (count) =>
+		choice.claimKept?.(count),
+	);
 	if (unclaimed.length === 0) return;
 	const busy = await choice.busyAmong?.(unclaimed.map(({ path }) => path));
 	if (busy === undefined)
@@ -159,8 +206,18 @@ export async function* eachIdleProvided(
 		if (commit === undefined) continue;
 		// Kept at this use before: nothing but the tree moving, which its
 		// use shows, makes its provider answer otherwise.
-		const stamp = `unasked since ${usedAt}`;
-		if (choice.verdicts?.stands(path, stamp) === true) continue;
+		if (choice.verdicts?.stands(path, stampOf(usedAt)) === true) {
+			// Only a rest says why: its release left it standing at an earlier
+			// run, which each run says while it rests.
+			const rests = choice.verdicts.whyKept(path);
+			if (rests !== undefined) {
+				choice.kept?.(
+					tree,
+					`it rests a day at most, since at an earlier run ${rests}`,
+				);
+			}
+			continue;
+		}
 		let why: string | undefined;
 		try {
 			why = await provider.whyKept?.(tree);
@@ -172,7 +229,9 @@ export async function* eachIdleProvided(
 			continue;
 		}
 		if (why !== undefined) {
-			choice.verdicts?.kept(path, stamp);
+			if (!onlyWaits(provider, why)) {
+				choice.verdicts?.kept(path, stampOf(usedAt));
+			}
 			choice.kept?.(tree, why);
 			continue;
 		}

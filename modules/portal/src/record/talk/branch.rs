@@ -19,7 +19,7 @@ use std::collections::HashSet;
 
 use serde_json::Value;
 
-use super::{Before, Entry};
+use super::{Before, Entry, Reads};
 use crate::wrote;
 
 /// The entry the oldest one given follows, which the walk back
@@ -65,15 +65,17 @@ impl Branch {
     /// Walks the branch back through `lines`, whole lines of the
     /// record in the order written that end where the last walked
     /// began, and gives the newest entry they hold and those of
-    /// the branch that hold anything, the oldest first.
+    /// the branch that hold anything, the oldest first. Each line
+    /// is read as `read` reads one.
     pub(in crate::record) fn walk<'line>(
         &mut self,
         lines: impl Iterator<Item = Cow<'line, str>>,
+        read: Reads,
     ) -> (Option<String>, Vec<Entry>) {
         let (mut newest, mut held, mut rolled) = (None, Vec::new(), None);
         for line in lines {
             rolled = rolled_at(&line).or(rolled);
-            if let Some(entry) = Entry::of(&line, newest.as_deref()) {
+            if let Some(entry) = read(&line, newest.as_deref()) {
                 newest = Some(entry.id.clone());
                 // The first of them was given none to follow:
                 // whether it names none or says nothing of it is

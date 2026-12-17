@@ -3,29 +3,44 @@
 //! couldn't be read said and never counted as nothing.
 
 use disk_guard::config::Class;
-use disk_guard::walked::{Entry, Folders, Kind, ONCE, Walked, count, records};
-use std::cell::Cell;
+use disk_guard::walked::{Entry, Folders, Kind, MOST, Most, ONCE, Walked, count, records};
+use std::cell::{Cell, RefCell};
 use std::collections::BTreeMap;
 use std::ffi::{OsStr, OsString};
 use std::io;
 use std::path::{Path, PathBuf};
 
-const WHO: &str = "the machine's guard";
+pub(super) const WHO: &str = "the machine's guard";
 
 /// Folders made up: each by its path, with the filesystem it is on and
 /// its entries, or the error opening it gives.
 #[derive(Default)]
-struct Made {
+pub(super) struct Made {
     folders: BTreeMap<PathBuf, Result<(u64, Vec<Entry>), i32>>,
+    /// How many files were made: each is numbered as a filesystem
+    /// numbers one, apart from every folder.
+    files: u64,
     /// The folders that open and whose listing fails, with its error.
     unlisted: BTreeMap<PathBuf, i32>,
     /// The filesystems that share another's disk, and whose: every
     /// other is a disk of its own.
     volumes: BTreeMap<u64, u64>,
+    /// The places a folder is mounted at besides its own, and the
+    /// folder each is.
+    mounts: BTreeMap<PathBuf, PathBuf>,
+    /// The paths that name another folder from their second opening
+    /// on, as where one is put in another's place, and which.
+    put: RefCell<BTreeMap<PathBuf, (bool, PathBuf)>>,
+    /// How much a walk of these keeps at once, where a case says.
+    most: Option<Most>,
 }
 
 impl Made {
-    fn entry(&mut self, path: &str, entry: Entry) {
+    fn entry(&mut self, path: &str, mut entry: Entry) {
+        if entry.kind == Kind::File && entry.id == 0 {
+            self.files += 1;
+            entry.id = (1 << 32) + self.files;
+        }
         let within = Path::new(path).parent().unwrap();
         let Some(Ok((_, entries))) = self.folders.get_mut(within) else {
             panic!("{path} is laid in no folder made");
@@ -35,7 +50,7 @@ impl Made {
 
     /// A folder on the filesystem `device`, entered in the one it is in
     /// where that one is made.
-    fn folder(&mut self, path: &str, device: u64) -> &mut Self {
+    pub(super) fn folder(&mut self, path: &str, device: u64) -> &mut Self {
         self.folders
             .insert(PathBuf::from(path), Ok((device, Vec::new())));
         let within = Path::new(path).parent().map(Path::to_owned);
@@ -43,6 +58,35 @@ impl Made {
             self.entry(path, named(path, Kind::Folder, 0));
         }
         self
+    }
+
+    /// A walk of these keeps `most` at once.
+    pub(super) fn keeping(&mut self, most: Most) -> &mut Self {
+        self.most = Some(most);
+        self
+    }
+
+    /// The folder `of`, mounted at `path` too.
+    pub(super) fn mounted(&mut self, path: &str, of: &str) -> &mut Self {
+        self.entry(path, named(path, Kind::Folder, 0));
+        self.mounts.insert(PathBuf::from(path), PathBuf::from(of));
+        self
+    }
+
+    /// The folder `other`, put at `path` once that has been opened.
+    pub(super) fn put(&mut self, path: &str, other: &str) -> &mut Self {
+        let put = (false, PathBuf::from(other));
+        self.put.get_mut().insert(PathBuf::from(path), put);
+        self
+    }
+
+    /// The folder `path` names, past any place one is mounted at.
+    fn real(&self, path: &Path) -> PathBuf {
+        let mounted = path.ancestors().find_map(|above| {
+            let rest = path.strip_prefix(above).ok()?;
+            Some(self.mounts.get(above)?.join(rest))
+        });
+        mounted.unwrap_or_else(|| path.to_owned())
     }
 
     /// A folder that refuses its opening with `error`.
@@ -53,19 +97,25 @@ impl Made {
     }
 
     /// A folder that opens and refuses its listing with `error`.
-    fn unlisted(&mut self, path: &str, error: i32) -> &mut Self {
+    pub(super) fn unlisted(&mut self, path: &str, error: i32) -> &mut Self {
         self.unlisted.insert(PathBuf::from(path), error);
         self.folder(path, 1)
     }
 
-    fn file(&mut self, path: &str, allocated: u64) -> &mut Self {
+    pub(super) fn file(&mut self, path: &str, allocated: u64) -> &mut Self {
         self.entry(path, named(path, Kind::File, allocated));
         self
     }
 
     /// A copy of the clone `clone` that holds `private` of its bytes
     /// alone.
-    fn copy(&mut self, path: &str, allocated: u64, private: u64, clone: u64) -> &mut Self {
+    pub(super) fn copy(
+        &mut self,
+        path: &str,
+        allocated: u64,
+        private: u64,
+        clone: u64,
+    ) -> &mut Self {
         let entry = Entry {
             private: Some(private),
             clone: Some(clone),
@@ -87,7 +137,7 @@ impl Made {
     }
 
     /// One name of the two the file numbered `id` has.
-    fn name_of(&mut self, path: &str, allocated: u64, id: u64) -> &mut Self {
+    pub(super) fn name_of(&mut self, path: &str, allocated: u64, id: u64) -> &mut Self {
         let entry = Entry {
             id,
             links: 2,
@@ -114,6 +164,13 @@ impl Folders for Made {
     type Folder = PathBuf;
 
     fn root(&self, path: &Path) -> io::Result<PathBuf> {
+        let mut put = self.put.borrow_mut();
+        let put = put.get_mut(path).and_then(|(opened, other)| {
+            let other = opened.then(|| other.clone());
+            *opened = true;
+            other
+        });
+        let path = &put.unwrap_or_else(|| self.real(path));
         let no_folder = |within: &Path| {
             let entries = self.folders.get(within)?.as_ref().ok()?;
             let name = path.file_name()?;
@@ -137,20 +194,39 @@ impl Folders for Made {
         self.folders[folder].as_ref().unwrap().0
     }
 
+    /// Each filesystem numbers its folders by itself.
+    fn id(&self, folder: &PathBuf) -> u64 {
+        let device = self.device(folder);
+        let beside = self.folders.iter().filter(|(_, made)| {
+            let on = made.as_ref().map(|made| made.0);
+            on == Ok(device)
+        });
+        let place = beside.map(|(path, _)| path).position(|path| path == folder);
+        u64::try_from(place.unwrap()).unwrap()
+    }
+
     fn disk(&self, folder: &PathBuf) -> io::Result<u64> {
         let device = self.device(folder);
         Ok(*self.volumes.get(&device).unwrap_or(&device))
     }
 
-    fn list(&self, folder: &PathBuf) -> io::Result<Vec<Entry>> {
+    fn list(&self, folder: &PathBuf, room: usize) -> io::Result<Vec<Entry>> {
         if let Some(error) = self.unlisted.get(folder) {
             return Err(io::Error::from_raw_os_error(*error));
         }
-        Ok(self.folders[folder].as_ref().unwrap().1.clone())
+        let entries = &self.folders[folder].as_ref().unwrap().1;
+        if entries.len() > room {
+            return Err(disk_guard::walked::wide(room));
+        }
+        Ok(entries.clone())
+    }
+
+    fn most(&self) -> Most {
+        self.most.unwrap_or(MOST)
     }
 }
 
-fn classes(declared: &[(&str, &[&str], bool)]) -> BTreeMap<String, Class> {
+pub(super) fn classes(declared: &[(&str, &[&str], bool)]) -> BTreeMap<String, Class> {
     declared
         .iter()
         .map(|(name, roots, each)| {
@@ -165,10 +241,10 @@ fn classes(declared: &[(&str, &[&str], bool)]) -> BTreeMap<String, Class> {
 }
 
 /// A class counted: its name, what it holds, and each of its items.
-type Row = (String, u64, Vec<(String, u64)>);
+pub(super) type Row = (String, u64, Vec<(String, u64)>);
 
 /// Each class counted, and the notes past the one every walk says.
-fn held(walked: &Walked) -> (Vec<Row>, Vec<String>) {
+pub(super) fn held(walked: &Walked) -> (Vec<Row>, Vec<String>) {
     let classes = walked
         .classes
         .iter()
@@ -182,7 +258,7 @@ fn held(walked: &Walked) -> (Vec<Row>, Vec<String>) {
     (classes, walked.notes[1..].to_vec())
 }
 
-fn row(name: &str, own: u64, items: &[(&str, u64)]) -> Row {
+pub(super) fn row(name: &str, own: u64, items: &[(&str, u64)]) -> Row {
     let items = items.iter().map(|(name, own)| ((*name).to_owned(), *own));
     (name.to_owned(), own, items.collect())
 }
@@ -206,7 +282,7 @@ fn a_file_is_laid_to_the_class_whose_root_is_nearest_above_it() {
         ("trees", &["/w/trees"], false),
         ("work", &["/w"], false),
     ]);
-    let walked = count(&made, &declared, 1, WHO, &|| false).unwrap();
+    let walked = count(&made, &declared, &[], 1, WHO, &|| false).unwrap();
     assert_eq!(
         (held(&walked), walked.files, walked.roots, walked.read),
         (
@@ -226,7 +302,7 @@ fn a_file_is_laid_to_the_class_whose_root_is_nearest_above_it() {
          root that is a file wasn't its class's"
     );
     let declared = classes(&[("trees", &["/w/trees"], true), ("work", &["/w"], false)]);
-    let walked = count(&made, &declared, 1, WHO, &|| false).unwrap();
+    let walked = count(&made, &declared, &[], 1, WHO, &|| false).unwrap();
     assert_eq!(
         held(&walked).0,
         [
@@ -271,7 +347,7 @@ fn what_a_clone_s_copies_share_is_counted_once_where_the_first_copy_lies() {
         ("c", &["/c"], true),
         ("d", &["/d"], false),
     ]);
-    let walked = count(&made, &declared, 1, WHO, &|| false).unwrap();
+    let walked = count(&made, &declared, &[], 1, WHO, &|| false).unwrap();
     assert_eq!(
         (held(&walked), walked.files),
         (
@@ -331,7 +407,7 @@ fn a_root_that_cant_be_read_is_said_and_its_class_left_out() {
         ("socket", &["/socket"], false),
         ("spelled", &["/Spelled"], false),
     ]);
-    let walked = count(&made, &declared, 1, WHO, &|| false).unwrap();
+    let walked = count(&made, &declared, &[], 1, WHO, &|| false).unwrap();
     let denied = io::Error::from_raw_os_error(libc::EPERM);
     let shut = io::Error::from_raw_os_error(libc::EACCES);
     let failed = io::Error::from_raw_os_error(libc::EIO);
@@ -419,7 +495,7 @@ fn a_root_on_another_disk_is_that_disk_s_to_count() {
         ("one", &["/lone/f"], false),
         ("split", &["/further", "/here"], false),
     ]);
-    let walked = count(&made, &declared, 1, WHO, &|| false).unwrap();
+    let walked = count(&made, &declared, &[], 1, WHO, &|| false).unwrap();
     assert_eq!(
         (held(&walked), walked.roots, walked.read),
         (
@@ -440,7 +516,7 @@ fn a_root_on_another_disk_is_that_disk_s_to_count() {
          walked into; or one on another filesystem of this disk was walked into, \
          or passed over without a word"
     );
-    let walked = count(&made, &declared, 9, WHO, &|| false).unwrap();
+    let walked = count(&made, &declared, &[], 9, WHO, &|| false).unwrap();
     assert_eq!(
         (held(&walked), walked.roots, walked.read),
         (
@@ -479,7 +555,7 @@ fn a_walk_told_to_stop_says_nothing() {
     let asked = Cell::new(0);
     let stop = || asked.replace(asked.get() + 1) == 1;
     assert_eq!(
-        (count(&made, &declared, 1, WHO, &stop), asked.get()),
+        (count(&made, &declared, &[], 1, WHO, &stop), asked.get()),
         (None, 2),
         "a walk told to stop at its second folder went on, or said what it had \
          counted so far as the whole"
@@ -496,7 +572,7 @@ fn a_tree_deeper_than_a_walk_goes_is_said_and_not_walked() {
     made.file(&format!("{}/within", level(128)), 5)
         .file(&format!("{}/beyond", level(129)), 9);
     let declared = classes(&[("deep", &["/d"], false)]);
-    let walked = count(&made, &declared, 1, WHO, &|| false).unwrap();
+    let walked = count(&made, &declared, &[], 1, WHO, &|| false).unwrap();
     assert_eq!(
         held(&walked),
         (

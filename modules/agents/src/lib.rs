@@ -24,12 +24,15 @@
 //! - `sources`: each source followed on its own thread, heard in one loop.
 //! - `makings`: what making the rows takes of its thread, said each hour.
 //! - `floor`: the least time between makings that only the fleet asks.
+//! - `turns`: what each turn heard and what called for each making,
+//!   said for every minute the loop took a hundredth of its thread.
 //! - `acts`: a session's acts, done by asking the node as the shell asks.
 //! - `sprout`: Start New Work, asked of the node as the shell asks.
 //! - `places`: where Start New Work can begin, as the node lists them.
 //! - `offers`: whether it can begin in the cloud, as the node's providers say.
 //! - `asker`: whether the shell asked, for what only it may ask.
 //! - `peered`: the asks answered by the connection each came on.
+//! - `by_page`: a page's words, said to the node as pressed on a page.
 //! - `reopen`: the sessions there are to reopen, and what Joel said of them.
 //! - `returning`: what this machine's node says of bringing each back
 //!   after a boot, laid on its record to reopen.
@@ -59,6 +62,7 @@
 //! - `realm`: the realm as one making reads it, each cell judged once.
 //! - `ready`: the mycelium's places, each made only while it's watched.
 //! - `watching`: which of those places the watches name, as each begins.
+//! - `rested`: the rest between makings of what is watched at a pace alone.
 //! - `desk`: the cells Joel starred and was with lately, kept by address.
 //! - `tally`: how many cells of a list stand each way, and how it's said.
 //! - `cell_row`: a cell's row, the same in every place that shows one.
@@ -99,6 +103,8 @@
 //! - `footprint`: the place Footprint, what the whole takes of its machines.
 //! - `node_cost`: what the node itself takes of each machine, in Footprint.
 //! - `delivered`: what a cell's own quest delivered, on its page.
+//! - `last_spoke`: when Joel last wrote in a cell, on its drawer.
+//! - `cell_ask`: a cell's ask said whole: its age, its parts, his line to it.
 //! - `node`: the node followed, every kind of record Agents reads of it.
 //! - `measured`: the node's machines and the agents' holds, as last told.
 //! - `holds`: what each held session takes of this machine, by its scope.
@@ -111,10 +117,12 @@ pub mod arrangement;
 pub mod asker;
 pub mod asks;
 pub mod beside;
+pub mod by_page;
 pub mod carried;
 pub mod carried_place;
 pub mod carries;
 pub mod causes;
+pub mod cell_ask;
 pub mod cell_page;
 pub mod cell_row;
 pub mod cell_spend;
@@ -143,6 +151,7 @@ pub mod joels;
 pub mod kept_places;
 pub mod kept_titles;
 pub mod landed;
+pub mod last_spoke;
 pub mod lens;
 pub mod machine_page;
 pub mod machines_place;
@@ -169,6 +178,7 @@ pub mod receipts;
 pub mod recent;
 pub mod rent;
 pub mod reopen;
+pub mod rested;
 pub mod returning;
 pub mod ride;
 pub mod row;
@@ -200,6 +210,7 @@ pub mod tally;
 pub mod tell;
 pub mod traffic;
 pub mod tree;
+pub mod turns;
 pub mod typed;
 pub mod unjoined;
 pub mod wants;

@@ -25,6 +25,7 @@ from record_list import (
     Json,
     Listed,
     counted,
+    growth,
     marked,
     open_lines,
     plain,
@@ -55,6 +56,8 @@ class Record:
     held: list[Json] = field(default_factory=list)
     worded: list[Json] = field(default_factory=list)
     unheld: list[Json] = field(default_factory=list)
+    # Those no live cell holds whose own cell, or one that helps carry them, is dormant.
+    dormant: list[Json] = field(default_factory=list)
     rests: list[Json] = field(default_factory=list)
     home: list[Json] = field(default_factory=list)
     left: list[Json] = field(default_factory=list)
@@ -68,7 +71,7 @@ class Record:
 def tally(quests: list[Json]) -> str:
     """Say how many items in how many quests, as the record's first lines do."""
     items_ = sum(open_lines(quest) for quest in quests)
-    return f"{counted(items_, 'item')} in {counted(len(quests), 'quest')}"
+    return f"{counted(items_, 'item')} in {counted(len(quests), 'hypha')}"
 
 
 def short(quest: str) -> str:
@@ -128,7 +131,7 @@ def items(quest: Json) -> list[str]:
 
 def heading(quest: Json) -> str:
     """Give a quest's title line: its title, then the part of its id a person says."""
-    title = plain(quest.get("title"))[:MOST_OF_A_LINE] or "A quest whose title is kept home"
+    title = plain(quest.get("title"))[:MOST_OF_A_LINE] or "A hypha whose title is kept home"
     return wrap(f"{title}  [{short(quest['id'])}]", "  ", "  ")
 
 
@@ -176,7 +179,7 @@ def section(
             word
             for word in (
                 f"{open_lines(quest)} open",
-                marked(quest),
+                growth(quest),
                 f"last touched {touched}" if touched else "",
                 whose(quest, on),
             )
@@ -188,9 +191,9 @@ def section(
 
 def short_of(found: Record, kept: Listed, away: int) -> list[str]:
     """Say what the record is short of: what the list left out and what a node said unread."""
-    unread = f"{counted(kept.unread, 'quest')} unread" if kept.unread else ""
+    unread = f"{counted(kept.unread, 'hypha')} unread" if kept.unread else ""
     cut_short = f"{counted(kept.cut_short, 'document')} cut short" if kept.cut_short else ""
-    more = f"{counted(kept.more, 'ended quest')} it had no room for" if kept.more else ""
+    more = f"{counted(kept.more, 'ended hypha')} it had no room for" if kept.more else ""
     # Of what the person said: without these the asks' figure reads short with no word of it.
     said = (
         f"{counted(kept.said_left_out, 'line')} the person said it had no room for"
@@ -221,8 +224,9 @@ def short_of(found: Record, kept: Listed, away: int) -> list[str]:
 def head(found: Record) -> list[str]:
     """Give the record's first lines, which its page and its command read, and what it is."""
     moving = [quest for quest in found.unheld if marked(quest) in MOVING]
+    asleep = [quest for quest in found.dormant if marked(quest) in MOVING]
     home = (
-        f"Not counted, and not dropped: {tally(found.home)} of quests whose documents are kept "
+        f"Not counted, and not dropped: {tally(found.home)} of hyphae whose documents are kept "
         f"home, with no live cell: {', '.join(short(quest['id']) for quest in found.home)}."
     )
     worded = (
@@ -231,13 +235,21 @@ def head(found: Record) -> list[str]:
     )
     notes = [
         (
-            f"Written {found.at} by the machine that keeps the quests, from its list of "
+            f"Written {found.at} by the machine that keeps the hyphae, from its list of "
             f"{found.listed_at} and what its nodes said of {counted(found.sessions, 'session')}."
         ),
         (
-            "An item has no live owner when no cell is on its quest that is up to take a turn, "
-            "and no live cell is kept as saying it carries it. "
-            f"{tally(found.held)} are held by a live cell on their quest and are not listed."
+            "An item has no live owner when no cell is on its hypha, up to take a turn or "
+            "dormant, and no such cell is kept as saying it carries it. "
+            f"{tally(found.held)} are held by a live cell on their hypha and are not listed."
+        ),
+        (
+            "A dormant cell parked where its node can wake it, and takes no turn until a "
+            "question, a hold or an answer is put to it: what it leaves open is held by no "
+            "live cell and is not nobody's, so it is counted apart and listed after what has "
+            "no owner."
+            if found.dormant
+            else ""
         ),
         worded if found.worded else "",
         home if found.home else "",
@@ -251,10 +263,13 @@ def head(found: Record) -> list[str]:
     ]
     return [
         f"OPEN WORK WITH NO LIVE OWNER: {tally(found.unheld)}",
-        f"DRIVING OR ACTIVE AMONG THEM: {tally(moving)}",
+        f"APICAL OR VEGETATIVE AMONG THEM: {tally(moving)}",
         f"ENDED WITH LINES LEFT AND NO OWNER: {tally(found.left)}",
         "STILL MARKED OPEN WITH NOBODY ON THEM AND NOTHING LEFT: "
-        + counted(len(found.quiet), "quest"),
+        + counted(len(found.quiet), "hypha"),
+        # After the four lines older readers take by their place.
+        f"OPEN WORK WHOSE CELL IS DORMANT: {tally(found.dormant)}",
+        f"APICAL OR VEGETATIVE AMONG THOSE: {tally(asleep)}",
         "",
         *(wrap(note, "", "") for note in notes if note),
     ]
@@ -267,14 +282,14 @@ def left_part(found: Record, said: dict[str, Json]) -> list[str]:
     lines = [
         f"ENDED WITH LINES LEFT AND NO OWNER: {tally(found.left)}",
         wrap(
-            "Each of these quests ended with a line still unticked, and nothing kept says "
+            "Each of these hyphae ended with a line still unticked, and nothing kept says "
             "whose that line is now.",
             "  ",
             "  ",
         ),
     ]
     for quest in found.left:
-        about = f"{open_lines(quest)} left, was {marked(quest)}, ended {day(quest.get('moved'))}"
+        about = f"{open_lines(quest)} left, was {growth(quest)}, ended {day(quest.get('moved'))}"
         lines += block(quest, about, said, MOST_LEFT_SHOWN)
     return lines
 
@@ -284,9 +299,9 @@ def asks_part(found: Record, titles: dict[str, str]) -> list[str]:
     if not found.asks:
         return []
     lines = [
-        f"SAID TO A QUEST NO LIVE CELL HOLDS NOW: {counted(len(found.asks), 'line')}",
+        f"SAID TO A HYPHA NO LIVE CELL HOLDS NOW: {counted(len(found.asks), 'line')}",
         wrap(
-            "What the person said these last days to a session on a quest that no live cell "
+            "What the person said these last days to a session on a hypha that no live cell "
             "holds now. Each may be an ask nobody carries, or a word that needed no answer.",
             "  ",
             "  ",
@@ -305,7 +320,7 @@ def asks_part(found: Record, titles: dict[str, str]) -> list[str]:
             # A time at the calendar's edge can't be turned to this clock's.
             at = None
         said = at.strftime("%a %-d %b %H:%M UTC") if at else "At no time the list tells"
-        title = titles.get(line["quest"]) or "a quest whose title is kept home"
+        title = titles.get(line["quest"]) or "a hypha whose title is kept home"
         to = plain(line.get("address"))[:MOST_OF_A_LINE] or "a session it doesn't name"
         about = f"{said}, to {to}, on {title}  [{short(line['quest'])}]"
         text_ = cut(plain(line.get("text"))) or "(a line whose words the list holds back)"
@@ -319,7 +334,7 @@ def rests_part(found: Record, said: dict[str, Json]) -> list[str]:
         return []
     lines = [f"PUT DOWN BY ITS OWNER: {tally(found.rests)}"]
     for quest in sorted(found.rests, key=order):
-        lines += titled(quest, f"{open_lines(quest)} open, {marked(quest)}", said)
+        lines += titled(quest, f"{open_lines(quest)} open, {growth(quest)}", said)
     return lines
 
 
@@ -330,7 +345,7 @@ def settled_part(found: Record, said: dict[str, Json]) -> list[str]:
     lines = [
         f"ENDED WITH LINES LEFT THAT A KEPT WORD SETTLES: {tally(found.settled)}",
         wrap(
-            "Each of these quests ended with a line still unticked, and a word kept of it says "
+            "Each of these hyphae ended with a line still unticked, and a word kept of it says "
             "whose that line is or that it is closed. None is counted above.",
             "  ",
             "  ",
@@ -348,17 +363,17 @@ def quiet_part(found: Record, on: dict[str, list[Cell]], said: dict[str, Json]) 
         return []
     lines = [
         "STILL MARKED OPEN WITH NOBODY ON THEM AND NOTHING LEFT: "
-        + counted(len(found.quiet), "quest"),
+        + counted(len(found.quiet), "hypha"),
         wrap(
             "Each is marked open, leaves no line open, and has no live cell on it or on any "
-            "quest under it: nothing in its record says whether it is done or was dropped.",
+            "hypha under it: nothing in its record says whether it is done or was dropped.",
             "  ",
             "  ",
         ),
     ]
     for quest in sorted(found.quiet, key=order):
         touched = day(quest.get("moved"))
-        about = f"{marked(quest)}, last touched {touched or 'at no time kept'}, {whose(quest, on)}"
+        about = f"{growth(quest)}, last touched {touched or 'at no time kept'}, {whose(quest, on)}"
         lines += titled(quest, about, said)
     return lines
 
@@ -373,9 +388,10 @@ def text(found: Record, kept: Listed, on: dict[str, list[Cell]], said: dict[str,
         )
     titles = {quest["id"]: plain(quest.get("title"))[:MOST_OF_A_LINE] for quest in kept.quests}
     parts_ = [
-        section("DRIVING OR ACTIVE", by_mark["moving"], on, said),
-        section("QUEUED", by_mark["queued"], on, said),
-        section("ON THE BENCH, SOMEDAY OR UNMARKED", by_mark["later"], on, said),
+        section("APICAL OR VEGETATIVE", by_mark["moving"], on, said),
+        section("PRIMORDIAL", by_mark["queued"], on, said),
+        section("SCLEROTIAL, LATENT OR UNMARKED", by_mark["later"], on, said),
+        section("ITS CELL IS DORMANT", found.dormant, on, said),
         left_part(found, said),
         asks_part(found, titles),
         rests_part(found, said),

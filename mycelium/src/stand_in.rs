@@ -24,6 +24,9 @@
 //!
 //! And a folder set to a mode, with why this system lets no case be
 //! judged by it where it doesn't ([`folder_set_to`]).
+//!
+//! And a folder that says nothing in it was written for an hour, as
+//! one long unmoved says ([`stood_an_hour`]).
 
 use std::io::Write;
 use std::os::unix::process::CommandExt;
@@ -73,7 +76,7 @@ pub fn stands_in(pid: u32) -> u32 {
 /// the output the build reads from open, so the build waited on it for as
 /// long as it slept. It is waited on as it ends, as a holder's parent
 /// waits on it, so it never lingers as a zombie that still seems to run.
-pub struct Process(u32);
+pub struct Process(u32, Option<std::thread::JoinHandle<()>>);
 
 impl Process {
     /// Starts `command` with nothing to read, in a group of its own.
@@ -94,8 +97,30 @@ impl Process {
     /// on and to kill with its group as this drops.
     pub fn of(mut child: std::process::Child) -> Self {
         let pid = child.id();
-        std::thread::spawn(move || child.wait());
-        Self(pid)
+        let waited = std::thread::spawn(move || drop(child.wait()));
+        Self(pid, Some(waited))
+    }
+
+    /// Kills it now, its group with it, and waits until it has been
+    /// waited on: whatever asks after finds no process under its
+    /// number, as of a holder killed where it stood.
+    pub fn end(mut self) {
+        self.kill();
+        if let Some(waited) = self.1.take() {
+            let _ = waited.join();
+        }
+    }
+
+    /// Kills it and every process of its group.
+    fn kill(&self) {
+        let group = i32::try_from(self.0)
+            .ok()
+            .and_then(rustix::process::Pid::from_raw);
+        if let Some(group) = group {
+            // A group already gone, as a test that ended it leaves it, is
+            // nothing to kill.
+            let _ = rustix::process::kill_process_group(group, rustix::process::Signal::KILL);
+        }
     }
 
     /// Its process id, which is its group's too.
@@ -107,14 +132,7 @@ impl Process {
 
 impl Drop for Process {
     fn drop(&mut self) {
-        let group = i32::try_from(self.0)
-            .ok()
-            .and_then(rustix::process::Pid::from_raw);
-        if let Some(group) = group {
-            // A group already gone, as a test that ended it leaves it, is
-            // nothing to kill.
-            let _ = rustix::process::kill_process_group(group, rustix::process::Signal::KILL);
-        }
+        self.kill();
     }
 }
 
@@ -254,6 +272,29 @@ pub fn short_folder() -> tempfile::TempDir {
         .unwrap_or_else(|| "/tmp".into());
     tempfile::tempdir_in(&within)
         .unwrap_or_else(|error| panic!("no temporary folder in {}: {error}", within.display()))
+}
+
+/// Has `folder` and every file in it say it was last written an hour
+/// ago, the folder last since each file's time laid moves its own:
+/// what a folder nothing came to, went from or was written in for an
+/// hour says. A case that needs a folder long unmoved would else
+/// wait out the clock; the time is each file's own word, which
+/// whoever reads the folder goes by.
+///
+/// # Panics
+///
+/// When the folder can't be listed, or a file in it or the folder
+/// itself can't be opened and given a time.
+pub fn stood_an_hour(folder: &Path) {
+    let hour_ago = std::time::SystemTime::now() - std::time::Duration::from_secs(3600);
+    let written = |path: &Path| {
+        let file = std::fs::File::open(path).expect("it opens");
+        file.set_modified(hour_ago).expect("its time is set");
+    };
+    for entry in std::fs::read_dir(folder).expect("the folder lists") {
+        written(&entry.expect("an entry of it").path());
+    }
+    written(folder);
 }
 
 /// Says, in `fds`, a stand-in for a process's `fd` folder, that the

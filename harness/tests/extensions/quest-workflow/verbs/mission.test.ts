@@ -339,6 +339,7 @@ describe("stating a quest's mission", () => {
 		const COINED = "Land PLAN-20261216-ABC123 for the gates";
 		const { run, id, stated, journey } = await loadedQuest();
 		succeeded(await run({ action: "mission", note: COINED, until: UNTIL }));
+		const since = stated()["mission-at"];
 
 		const coinedStill = refused(
 			await run({ action: "mission", note: "Land `gates.ts` instead" }),
@@ -358,6 +359,8 @@ describe("stating a quest's mission", () => {
 		expect(stated()).toMatchObject({
 			purpose: PURPOSE,
 			"mission-changes": 1,
+			// What the cell is for is as it was, so what it landed since counts on.
+			"mission-at": since,
 		});
 	});
 
@@ -521,6 +524,118 @@ describe("stating a quest's mission", () => {
 	});
 });
 
+describe("the stretch of quiet a mission states", () => {
+	/** A quest stated by its cell, then read from a session never on it. */
+	async function fromItsStarter() {
+		const quest = await loadedQuest();
+		succeeded(
+			await quest.run({ action: "mission", note: PURPOSE, until: UNTIL }),
+		);
+		succeeded(await quest.run({ action: "unload" }));
+		succeeded(await quest.run({ action: "create", title: "Another Quest" }));
+		return quest;
+	}
+
+	it("is written in whole hours by whoever started it, journalled once and read back", async () => {
+		const { run, id, stated, journey } = await fromItsStarter();
+
+		const result = succeeded(await run({ action: "mission", id, limit: 2 }));
+		const again = succeeded(await run({ action: "mission", id, limit: 2 }));
+		const read = succeeded(await run({ action: "mission", id }));
+
+		expect(stated()).toMatchObject({ "fallow-after": 2, purpose: PURPOSE });
+		expect(result.message).toBe(
+			`${id} states its stretch, by its starter: its cell is told that nothing flows to it after 2 hours of quiet. It read 24 hours.`,
+		);
+		expect(again.message).toBe(
+			`${id} already states that stretch; nothing is written.`,
+		);
+		expect(journey().split("Stretch stated")).toHaveLength(2);
+		expect(journey()).toContain(
+			"Stretch stated by its starter: 2 hours of quiet. It read 24 hours.",
+		);
+		expect(read.message).toContain(
+			" Its cell is told that nothing flows to it after 2 hours of quiet; `limit` alone states other hours.",
+		);
+	});
+
+	it("is its own cell's to shorten with no word", async () => {
+		const { run, stated } = await loadedQuest();
+
+		succeeded(await run({ action: "mission", limit: 1 }));
+
+		expect(stated()).toMatchObject({ "fallow-after": 1 });
+	});
+
+	it("holds its own cell from lengthening it with no word, and says where a wait goes", async () => {
+		const { run, id, stated } = await loadedQuest();
+
+		const held = refused(await run({ action: "mission", limit: 48 }));
+
+		expect(held.guidance).toBe(
+			`⊘ ${id}'s stretch stands at 24 hours. Its own cell lengthens it only with \`reason\`, the word of who asked for it; a cell that waits on something names the wait, which holds it whatever its stretch.`,
+		);
+		expect(Buffer.byteLength(held.guidance)).toBeLessThanOrEqual(HELD_MOST);
+		expect(stated()).not.toHaveProperty("fallow-after");
+	});
+
+	it("lengthens it for its own cell on a word, and journals the word", async () => {
+		const { run, stated, journey } = await loadedQuest();
+		const reason = "give it two days,\nthe build is slow";
+
+		succeeded(await run({ action: "mission", limit: 48, reason }));
+
+		expect(stated()).toMatchObject({ "fallow-after": 48 });
+		expect(journey()).toContain(
+			'Stretch stated by its cell: 48 hours of quiet. It read 24 hours. On the word: "give it two days, the build is slow".',
+		);
+	});
+
+	it.each<[string, Parameters<typeof handle>[3], string]>([
+		[
+			"hours past the most a mission states",
+			{ action: "mission", limit: 721 },
+			"⊘ A stretch is whole hours of quiet from 1 to 720, and 721 is not.",
+		],
+		[
+			"a purpose or an end in the same call",
+			{ action: "mission", limit: 2, note: PURPOSE },
+			"⊘ State the stretch in a call of its own: `limit` alone, with `reason` where its own cell lengthens it.",
+		],
+	])("is refused for %s", async (_what, params, why) => {
+		const { run, stated } = await loadedQuest();
+
+		expect(refused(await run(params)).guidance).toBe(why);
+		expect(stated()).not.toHaveProperty("fallow-after");
+	});
+
+	it("is refused for a mission that stands, which is read for none", async () => {
+		const { run, id, stated } = await loadedQuest();
+		succeeded(await run({ action: "mission", note: PURPOSE, role: "keeper" }));
+
+		const held = refused(await run({ action: "mission", limit: 2 }));
+
+		expect(held.guidance).toBe(
+			`⊘ ${id}'s mission stands with no end, so no stretch of quiet is read for its cell and none is kept.`,
+		);
+		expect(stated()).not.toHaveProperty("fallow-after");
+	});
+
+	it("is kept where the mission is stated anew, and goes where it is stated as standing", async () => {
+		const { run, id, stated } = await fromItsStarter();
+		succeeded(await run({ action: "mission", id, limit: 2 }));
+
+		succeeded(
+			await run({ action: "mission", id, until: "the net is rebuilt" }),
+		);
+		const kept = stated()["fallow-after"];
+		succeeded(await run({ action: "mission", id, role: "keeper" }));
+
+		expect(kept).toBe(2);
+		expect(stated()).not.toHaveProperty("fallow-after");
+	});
+});
+
 describe("a mission that can't be said whole", () => {
 	it.each([
 		[
@@ -623,7 +738,7 @@ describe("reading a quest's mission", () => {
 		const read = succeeded(await run({ action: "mission" }));
 
 		expect(read.message).toBe(
-			`${id}'s mission: "${PURPOSE}"; done when "${UNTIL}". Stated by its cell at ${String(stated()["mission-at"])}, never anew since. ${ANEW}`,
+			`${id}'s mission: "${PURPOSE}"; done when "${UNTIL}". Stated by its cell at ${String(stated()["mission-at"])}, never anew since. Its cell is told that nothing flows to it after 24 hours of quiet; \`limit\` alone states other hours. ${ANEW}`,
 		);
 	});
 

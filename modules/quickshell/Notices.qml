@@ -270,8 +270,11 @@ Singleton {
             raised = each;
         for (const id of arrivals)
             came(live[id], made[id]);
-        // One that needs Joel, or his safe word, knocks (Knocks.qml).
-        Knocks.chime(alarms, chimes);
+        // One that needs Joel, or his safe word, knocks (Knocks.qml). Those
+        // that came of his kind needs are said beside, since one a call
+        // holds the knock of waits for the call's end though it chimes
+        // for nothing.
+        Knocks.chime(alarms, chimes, arrivals.filter(id => kindOf(id) === "needs"));
         daemon.noted("saying", saying);
     }
 
@@ -314,6 +317,27 @@ Singleton {
     // the daemon took it in place of the one before.
     function raise(id) {
         daemon.ask({ ask: "raise", notice: id });
+    }
+
+    // Which of his four kinds the daemon says a notice is (modules/notices'
+    // judged.rs), or "" where it says none of it, for what the shell
+    // says of those a call held (NoticeLine.js's heldSaid).
+    function kindOf(id) {
+        return daemon.held[`notice:${id}`]?.notice?.noticeKind ?? "";
+    }
+
+    // Those of `ids` held here still unread (Knock.js's stillUnread), which
+    // a call's end knocks for (Knocks.qml).
+    function unreadOf(ids) {
+        return Knock.stillUnread(ids, made);
+    }
+
+    // A knock sounded for these (Knocks.qml). The daemon marks each one's
+    // conversation by it and keeps that to one knock while its letter
+    // lies unread; one that knows no such ask refuses it, and nothing
+    // else moves.
+    function knocked(ids) {
+        daemon.ask({ ask: "knocked", notices: ids });
     }
 
     // One resting comes back to the screen.

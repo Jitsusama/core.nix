@@ -20,6 +20,8 @@ import type {
 	ExtensionContext,
 } from "@earendil-works/pi-coding-agent";
 import { keptPriority } from "../../lib/core/quest/said.ts";
+import { keptRowOf } from "../../lib/guardian/kept-rows.ts";
+import { leftOnItsRow } from "../../lib/guardian/wanted.ts";
 import { thisMachine } from "../../lib/internal/machine/machine.ts";
 import {
 	type AsyncMutex,
@@ -41,6 +43,13 @@ import { setJournalSession } from "../../lib/internal/quest/fields/structural-jo
 import { saySessionQuest } from "../../lib/internal/quest/sessions/session-quest.ts";
 import { sayLanded, sayUnlanded } from "../../lib/internal/session/landings.ts";
 import { askSigning } from "../../lib/internal/session/signing.ts";
+import {
+	forgetLeftAtSeal,
+	keepAskedAtSeal,
+	keepAwaitedAtSeal,
+	keepLeftAtSeal,
+	sealActKey,
+} from "../../lib/mesh/looks/awaited.ts";
 import type { QuestPriority } from "../../lib/quest/index.ts";
 import { isQuestAction, suggestAction } from "./actions.ts";
 import { refuseIgnoredDryRun, refuseUndoElsewhere } from "./dry-run.ts";
@@ -74,7 +83,7 @@ import {
 import { mission } from "./verbs/mission.ts";
 import { necromass } from "./verbs/necromass.ts";
 import { needAdd, needRemove } from "./verbs/needs.ts";
-import { orchestrate } from "./verbs/orchestrate.ts";
+import { orchestrate, unorchestrate } from "./verbs/orchestrate.ts";
 import {
 	ancestors,
 	expand,
@@ -92,8 +101,12 @@ import { queueOrder } from "./verbs/queue.ts";
 import { priorityJump, priorityShift, reorder } from "./verbs/reorder.ts";
 import { reopenQuest } from "./verbs/seal.ts";
 import {
+	changesAskedAtSeal,
+	draftsAtRetire,
+	rewordedAtSeal,
 	saidWithSeal,
 	sealHeld,
+	startTheirsAtSeal,
 	undeliveredAtSeal,
 } from "./verbs/seal-asked.ts";
 import { spawn } from "./verbs/session.ts";
@@ -546,17 +559,27 @@ async function dispatch(
 		case "lines":
 			return lines(state, params);
 		case "orchestrate":
-			return orchestrate(state, params, true);
+			return orchestrate();
 		case "unorchestrate":
-			return orchestrate(state, params, false);
+			return unorchestrate(state, params);
 		case "think":
 		case "draft":
 		case "build":
 			return stageTransition(state, params.action, params);
 		case "conclude":
 		case "retire": {
-			// Asked before anything is counted: a merge is not a delivery, so
-			// what the quest merged that no machine of theirs runs is open.
+			// Asked before anything is counted, and first, since a change its
+			// host says has merged is then held against their machines: only
+			// a change read open now, or one whose host won't say, is open.
+			const askedAt = await changesAskedAtSeal(
+				state,
+				pi,
+				params.action,
+				params,
+				signal,
+			);
+			// A merge is not a delivery, so what the quest merged that no
+			// machine of theirs runs is open.
 			const undelivered = await undeliveredAtSeal(
 				state,
 				pi,
@@ -564,13 +587,41 @@ async function dispatch(
 				params,
 				signal,
 			);
-			return (
-				sealHeld(state, ctx, params.action, params, undelivered) ??
-				saidWithSeal(
-					await concludeOrRetire(state, params.action, params, signal),
-					undelivered,
-				)
+			// A record that names a cell only by the cell its work split from
+			// says nothing of who asked the start, so its node is asked.
+			const startTheirs = await startTheirsAtSeal(state, params);
+			// What a retire would close is said on the row that holds it for
+			// their word, so it is counted before the row is raised.
+			const closing = await draftsAtRetire(state, params.action, params);
+			// Their "Keep It Open" is kept before the seal may ask them anew.
+			const row = sealActKey("conclude", state.questId ?? "");
+			const before = leftOnItsRow(ctx, row) ? "left" : keptRowOf(row);
+			keepLeftAtSeal(state, before);
+			const held = sealHeld(
+				state,
+				ctx,
+				params.action,
+				params,
+				undelivered,
+				askedAt,
+				startTheirs,
+				closing,
 			);
+			// A conclude held by the merge alone is kept, so delivery gives it.
+			keepAwaitedAtSeal(state, params.action, held, undelivered);
+			// Whether a row stands for their word is read, not taken from the call.
+			keepAskedAtSeal(state, before, keptRowOf(row));
+			if (held) return held;
+			const sealed = await concludeOrRetire(
+				state,
+				params.action,
+				params,
+				signal,
+				rewordedAtSeal(state, ctx, params.action, params),
+			);
+			// Sealed by its session: what they were asked before holds nothing after.
+			forgetLeftAtSeal(state, sealed.ok && params.dryRun !== true);
+			return saidWithSeal(sealed, undelivered);
 		}
 		case "reopen":
 			return reopenQuest(state, params);

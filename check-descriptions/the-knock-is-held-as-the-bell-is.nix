@@ -20,5 +20,7 @@
   inside two seconds of his safe word's knock makes no second sound, and the two heard as
   one knock once, behind a message's knock too; none is knocked as a hold lifts; and a
   notice that isn't to him, or any with no sound set or none said, makes none and spends no
-  burst
+  burst; and a knock that sounds tells the notices daemon which notices it sounded for, where
+  one inside a burst, one held, his safe word's and one made while a call is heard tell it
+  nothing
 ''

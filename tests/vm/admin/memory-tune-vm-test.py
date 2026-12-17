@@ -8,6 +8,8 @@ session. An account outside wheel can't, and an administrator can't set a value 
 don't list.
 An account holding two thousand pipes still gets a new one at its whole size, and may grow
 it, where the kernel's own limit would hand it a small one that can't grow.
+An administrator sets how often the root filesystem commits the same way, by a unit that
+remounts it: the machine's root here is ext4, which takes the interval by the word Btrfs does.
 Each test puts what it changed back as it ends, so any runs alone.
 """
 
@@ -190,6 +192,19 @@ def test_the_kernels_own_limit_would_hand_that_account_a_small_pipe(
     made, grown = new_pipe(reverted, "other")
     assert made == "8192", f"a new pipe held {made} bytes at the kernel's own limit"
     assert grown == "refused", f"asked to grow at the kernel's own limit, it answered {grown}"
+
+
+def test_an_administrator_sets_how_often_the_root_filesystem_commits(
+    reverted: BaseMachine,
+) -> None:
+    # Only a kernel remounting shows the unit's one word reach the mount with the rest kept.
+    # The interval stays as the test ends, since nothing else here reads it.
+    before = reverted.succeed("findmnt --noheadings --output OPTIONS /").strip().split(",")
+    status, said = start(reverted, "someone", "btrfs-commit@120")
+    assert status == 0, said
+    after = reverted.succeed("findmnt --noheadings --output OPTIONS /").strip().split(",")
+    assert "commit=120" in after, f"/ is mounted {after} after the unit ran"
+    assert set(before) <= set(after), f"/ lost {set(before) - set(after)} to the remount"
 
 
 def test_an_account_outside_wheel_is_refused(reverted: BaseMachine) -> None:

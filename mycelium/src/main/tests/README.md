@@ -8,6 +8,10 @@ stands above the `cfg(test)` line, which stays straight over
 `mod tests`: the red-first script finds the command's cases by that
 pair of lines.
 
+`held_own.rs` holds the case of the hold a session runs in, asked
+of a node that takes the ask and never answers: the command gives
+up for its own bound and says so, where it read on for ever.
+
 `its_own_node/` holds cases of what the command asks of its own
 node.
 

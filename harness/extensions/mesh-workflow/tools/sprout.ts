@@ -3,9 +3,10 @@
  * cell of its own and tied to this one, as the launcher's Start New
  * Work and `mycelium sprout` start it.
  *
- * From a seat a worker's account runs it begins a lane instead, below
- * the seat's own hold or on a machine beside its own, the latter asked
- * under a name so that asking again joins it.
+ * From a session a worker's account runs it begins a lane instead,
+ * below the session's own hold or on a machine beside its own. Every
+ * start is asked under a name, the call's own where it brings none,
+ * so that asking again joins it.
  */
 
 import type { ExtensionContext } from "@earendil-works/pi-coding-agent";
@@ -17,6 +18,8 @@ import {
 } from "../../../lib/internal/session/person-behind.ts";
 import type { NodeStarted } from "../../../lib/mesh/node.ts";
 import {
+	callsName,
+	type DeclaredFence,
 	freshName,
 	type Lane,
 	type RunProgram,
@@ -36,14 +39,19 @@ export interface SproutParams {
 	readonly machine?: string;
 	/** The name an earlier answer said to ask again under. */
 	readonly name?: string;
+	/** The fence the session it starts must run its commands in. */
+	readonly fence?: "strict";
 }
 
 /** Where the session asking sits, as far as a sprout must know. */
 export interface Seat {
 	/** It reaches its node through the worker socket, as a room's seat does. */
 	readonly worker: boolean;
-	/** A name for one start, when the call brings none. */
-	readonly name?: () => string;
+	/**
+	 * The name of this call's start, when the call brings none; another
+	 * for the start it asks `again` as plain work.
+	 */
+	readonly name?: (again?: string) => string;
 	/**
 	 * The person is behind the session as it calls, by a line of
 	 * theirs or a start they asked themselves
@@ -64,19 +72,24 @@ export interface Seat {
 }
 
 /**
- * Where `session` sits as it calls: whether it reaches its node
- * through the worker socket, and whether the person is behind it,
- * each read as the call is made.
+ * Where `session` sits as it makes the tool call `call`: whether it
+ * reaches its node through the worker socket, and whether the person
+ * is behind it, each read as the call is made, and the name its
+ * start goes under, drawn from the call's own id so the same call
+ * made twice joins the start it began.
  */
 export async function seatOf(
 	session: Pick<ExtensionContext, "sessionManager">,
+	call: string,
 ): Promise<Seat> {
 	const worker = workerSocket() !== undefined;
-	if (sandboxName() === STRICT) return { worker, strict: true };
-	const behind = await personBehind(session, {
+	const name = (again = "") =>
+		callsName(session.sessionManager.getSessionId(), `${call}${again}`);
+	if (sandboxName() === STRICT) return { worker, name, strict: true };
+	const { behind } = await personBehind(session, {
 		branch: session.sessionManager.getEntries(),
 	});
-	return { worker, ...(handsOn(behind) ? { behind: true } : {}) };
+	return { worker, name, ...(handsOn(behind) ? { behind: true } : {}) };
 }
 
 /** A person's own machine, whose sessions ask the node itself. */
@@ -138,16 +151,24 @@ const SPROUT_SAYS = {
 					"Only when asking again: the name an earlier answer said to ask again under, with the same words, folder and machine, which joins the start if it began and begins no second. Left out on a first ask",
 			}),
 		),
+		fence: Type.Optional(
+			Type.Literal("strict", {
+				description:
+					"Say strict when the session it starts will read what a stranger wrote, or build or run it: its node is asked to declare the strict fence for it, so its commands run in the strict sandbox or it doesn't start. Nothing starts where this machine's mycelium or its node takes no such word. The answer says the fence its node declared; hand a stranger's text only to one it says is strict. Left out, the node chooses, and the answer says what it chose where it says",
+			}),
+		),
 	}),
 };
 
 /**
  * Sprouts what `params` asks from `cwd`, tied to the cell at `address`
  * when this session is on the mesh, answering where it started and how
- * to reach it, or why nothing started. From a worker's `seat` a start
- * on a machine beside it is asked under a name, the call's or a fresh
- * one, which the answer gives back wherever asking again may be wanted.
- * A call that brings a name where none is taken, or one out of shape,
+ * to reach it, or why nothing started. Every start is asked under a
+ * name, the one the call brings or the one drawn for this call, which
+ * the answer gives back wherever asking again may be wanted. Where
+ * this machine's mycelium takes no name at its node's own socket, a
+ * start the call brought none for is asked once more under none. A
+ * call that brings a name out of shape, or one no longer taken,
  * starts nothing.
  */
 export async function sproutFrom(
@@ -158,39 +179,52 @@ export async function sproutFrom(
 	signal?: AbortSignal,
 	seat: Seat = AT_THE_NODE,
 ): Promise<Answer> {
-	// Mycelium takes a name only for a worker's start beside its own
-	// machine (lib/mesh/sprout.ts), and drops one given anywhere else
-	// without a word, so no other start is given one.
-	const takesName = seat.worker && Boolean(params.machine?.trim());
 	const given = params.name?.trim();
-	const refused = nameRefused(given, takesName);
+	const refused = nameRefused(given);
 	if (refused) return answer(`⊘ Nothing was sprouted: ${refused}`, {});
-	const name = takesName ? given || (seat.name ?? freshName)() : undefined;
+	const named = (again?: string) => given || (seat.name ?? freshName)(again);
+	const name = named();
+	// Only a worker's start on a machine it names beside its own is
+	// answered once its lane's session stands; any other is answered as
+	// its node takes the ask, so it is said only to be asked.
+	const waited = seat.worker && Boolean(params.machine?.trim());
 	const sprouting: Sprouting = {
 		words: params.words,
 		...(params.folder !== undefined ? { folder: params.folder } : {}),
 		...(params.machine !== undefined ? { on: params.machine } : {}),
 		...(address ? { from: address } : {}),
-		...(name ? { once: name } : {}),
+		once: name,
 		...(seat.worker ? { worker: true } : {}),
 		...(seat.behind && !seat.strict ? { behind: true } : {}),
+		...(params.fence === "strict" ? { fence: "strict" } : {}),
 	};
 	// A node weighs how new a machine's kit is only for work that needs a
 	// cloud machine, so a start it places says the need. A worker's start
 	// is pinned to its own machine or the one beside it, and placed by
 	// nothing.
 	const placed = !seat.worker && !params.machine?.trim();
-	const first = await sprout(
+	// A name mycelium itself refused reached no node, so nothing began:
+	// the start is asked under none, as it was before a call named one.
+	// One the call brought is an earlier answer's, and its start may
+	// stand, so that refusal is the answer.
+	const asks = async (asked: Sprouting): Promise<SproutAnswer> => {
+		const named = await sprout(asked, cwd, run, signal);
+		if (named.ok || !named.unnamed || given) return named;
+		const { once: _refused, ...unnamed } = asked;
+		return sprout(unnamed, cwd, run, signal);
+	};
+	const first = await asks(
 		placed ? { ...sprouting, needs: [CLOUD] } : sprouting,
-		cwd,
-		run,
-		signal,
 	);
 	// Where no cloud machine takes it, it is asked again as plain work:
 	// nothing the caller asked for is refused for a need it never named.
 	const fell = placed ? fallenBack(first) : undefined;
+	// A node that refused the first ask may answer one under its name
+	// the same, so the plain one goes under a name of its own.
 	const answered =
-		fell === undefined ? first : await sprout(sprouting, cwd, run, signal);
+		fell === undefined
+			? first
+			: await asks({ ...sprouting, once: named(PLAIN) });
 	if (!answered.ok) {
 		const said = unstarted(
 			fell === undefined
@@ -206,18 +240,60 @@ export async function sproutFrom(
 		if (seat.strict) return saying(said, STRICT_UNSAID);
 		return answered.behindUnsaid ? saying(said, BEHIND_UNSAID) : said;
 	};
-	if ("sprouted" in answered) return whole(began(answered.sprouted, name));
+	const asked = params.fence === "strict";
+	if ("sprouted" in answered) {
+		const lane = answered.sprouted;
+		const said = began(lane, waited ? name : undefined);
+		const fence = fenceSaid(lane.fence, asked);
+		return whole(fence ? saying(said, fence) : said);
+	}
 	// A worker's ask names no cell to tie to, and its seat has no launcher.
 	const said = started(
 		answered.started,
 		seat.worker ? undefined : address,
 		seat,
 	);
-	return whole(
+	// A session's start answers no fence, so one asked strict is said
+	// to be one nobody's word holds strict.
+	const fence = fenceSaid(undefined, asked);
+	const landed =
 		fell === undefined
 			? said
-			: saying(said, fell.landed(answered.started.machine)),
-	);
+			: saying(said, fell.landed(answered.started.machine));
+	return whole(fence ? saying(landed, fence) : landed);
+}
+
+/** How an answer names each fence a node declares. */
+const FENCE_NAMED = {
+	strict: "the strict fence",
+	fence: "the agent fence",
+	none: "no fence",
+} as const;
+
+/**
+ * What a start's answer says of the fence its node `declared` for it,
+ * where the call `asked` strict or not: the node's word of what it
+ * asked of the machine that begins the session, which runs it so or
+ * refuses it. A start asked strict that its node declared anything
+ * else for, or said no fence of, is said to be one no stranger's text
+ * goes to, since nothing then says its commands run strict. Nothing
+ * where no fence was asked and none said.
+ */
+function fenceSaid(
+	declared: DeclaredFence | undefined,
+	asked: boolean,
+): string | undefined {
+	if (declared === "strict") {
+		return "Its node declared the strict fence for its start, so its session's commands run in the strict sandbox or it doesn't start: that is its node's word, and the session is told its own sandbox as it starts, so it can say it when asked.";
+	}
+	if (asked) {
+		const why = declared
+			? `its node declared ${FENCE_NAMED[declared]} for its start`
+			: "its node's answer says no fence";
+		return `It was asked strict and ${why}, so nothing says its commands run strict: give it no stranger's text and nothing a stranger wrote to build or run, and end it if that is what it was for.`;
+	}
+	if (declared === undefined) return undefined;
+	return `Its node declared ${FENCE_NAMED[declared]} for its start, not the strict one: give it no stranger's text to read, build or run.`;
 }
 
 /** What the answer to a strict session's start says, where it began or may have. */
@@ -230,6 +306,9 @@ const BEHIND_UNSAID =
 
 /** The need a start the node places says, in the node's word. */
 const CLOUD = "cloud";
+
+/** What tells the name of a call's second ask, as plain work, from its first. */
+const PLAIN = "\nplain";
 
 /** How clap says a program takes no `--need`, as an older mycelium's sprout does. */
 const TAKES_NO_NEED = /unexpected argument '--need/u;
@@ -286,18 +365,11 @@ function saying(said: Answer, more: string): Answer {
 
 /**
  * Why a call that brings the name `given` starts nothing, if it does:
- * begun unnamed, a start would read as safe to ask again under a name
- * mycelium never had, and a name is a model's words, said on to
- * mycelium and back into the conversation.
+ * a name is a model's words, said on to mycelium and back into the
+ * conversation.
  */
-function nameRefused(
-	given: string | undefined,
-	takesName: boolean,
-): string | undefined {
+function nameRefused(given: string | undefined): string | undefined {
 	if (!given) return undefined;
-	if (!takesName) {
-		return "this start takes no name, which only one on a machine beside a worker's session's own does, so leave name out";
-	}
 	return shapedAsName(given)
 		? undefined
 		: "a name is the one an earlier answer gave, of letters, digits, dots and dashes alone, so give it as it was written";
@@ -336,11 +408,12 @@ const ADDRESS_FOLLOWS =
 	"Its address is not in this answer: where the node sends it, a finding that opens with the address comes to this session once the new session stands. Where the person asked for this start, tell them in this reply that its address follows, and say it to them in the reply that reads that finding.";
 
 /**
- * What the `lane` a sprout was answered with says. Asked under `name`,
- * on a machine beside a worker's session's own, the answer waited for
- * the lane's session, so it began. Asked under none it came before the
- * lane's program stood, and one that exited in the second it was asked
- * was answered the same: such a start is said to be asked, no more.
+ * What the `lane` a sprout was answered with says. Given the `name` of
+ * a start on a machine its asker named beside its own, the answer
+ * waited for the lane's session, so it began. Given none it came
+ * before the lane's program stood, and one that exited in the second
+ * it was asked was answered the same: such a start is said to be
+ * asked, no more.
  */
 function began(lane: Lane, name: string | undefined): Answer {
 	const reached =

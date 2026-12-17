@@ -10,6 +10,7 @@
 
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { PERSON_TALKED, talkedAt } from "../../lib/internal/priority/typed.ts";
+import { askHeldIn } from "../../lib/internal/reload/laid.ts";
 import { isPersonsOwnText } from "../../lib/internal/session/driven.ts";
 import {
 	clearAwake,
@@ -18,6 +19,7 @@ import {
 import { hideResumeHint } from "../../lib/internal/session/parked-exit.ts";
 import { learnRestartProgram } from "../../lib/internal/session/restart-program.ts";
 import { agentsAt, nodeSocket } from "../../lib/mesh/node.ts";
+import { workerSocket } from "../../lib/mesh/worker-socket.ts";
 import { meansPresence } from "../../lib/ui/terminal-reports.ts";
 import {
 	judgedEntry,
@@ -92,8 +94,20 @@ export default function parkWorkflow(pi: ExtensionAPI) {
 	pi.on("session_start", async (_event, ctx) => {
 		watching?.stop();
 		unnote();
-		watching = mayPark(ctx)
+		// Where a worker machine's node began this session's hold, asked
+		// once as it starts: its person's Park is weighed by it and is
+		// answered at once, with no time to ask then.
+		let heldIn: string | undefined;
+		const may = mayPark(ctx);
+		const socket = may ? workerSocket() : undefined;
+		if (socket !== undefined) {
+			void askHeldIn(socket).then((folder) => {
+				heldIn = folder;
+			});
+		}
+		watching = may
 			? watch(ctx, pi.events, {
+					heldIn: () => heldIn,
 					judged: (at) => pi.appendEntry(PERSON_SPOKE, judgedEntry(at)),
 					// Said in its window and kept in its log; what woke it starts
 					// the turn, so this starts none.
