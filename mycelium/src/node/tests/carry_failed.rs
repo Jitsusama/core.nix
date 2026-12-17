@@ -4429,6 +4429,8 @@ async fn a_session_brought_back_begins_on_a_machine_marked_against_new_work() {
 mod both;
 // And the node every case here begins on, its carry's lines laid.
 mod begun;
+// And whom a failed carry that left a session closed is told to.
+mod told;
 // And what a case waits on as its node fails a carry.
 mod waits;
 pub(super) use waits::{judged_as_told, word_seen};
