@@ -23,7 +23,6 @@ import {
 	cell,
 	FIRST,
 	holding,
-	record,
 	stands,
 	UNIT,
 	useCells,
@@ -40,16 +39,25 @@ function logOf() {
 	return { log, write };
 }
 
+/** A cell over `state` that said the first want and read what `read` answers. */
+async function reads(state: SenseState, read = holding(stands(7))) {
+	const one = cell({ read }, state);
+	await one.call({ action: "want", said: UNIT });
+	await one.call({ action: "read" });
+	return one;
+}
+
 /** A cell that read the first want told of its checks, and its log. */
 async function readOnce() {
 	const { log, write } = logOf();
 	const state: SenseState = {};
 	takeStoodUp(state, log, write);
-	const first = cell({ read: holding(record()) }, state);
-	await first.call({ action: "want", said: UNIT });
-	await first.call({ action: "read" });
-	return { log, write, first };
+	return { log, write, first: await reads(state) };
 }
+
+/** A session's context, as far as its log is read through it. */
+const reaching = (log: unknown[]) =>
+	({ sessionManager: { getBranch: () => log } }) as never;
 
 /**
  * The cell as its pi starts again with no wait out, over what `log`
@@ -151,14 +159,11 @@ describe("what a session's tool holds of its senses", () => {
 	it("takes up what its log kept, and keeps in it what is read from then", async () => {
 		const { log } = await readOnce();
 		const { pi, appended } = piOf();
-		const ctx = { sessionManager: { getBranch: () => log } };
 
-		const state = keepStood<SenseState>({}, pi, ctx as never);
+		const state = keepStood<SenseState>({}, pi, reaching(log));
 
 		expect(state.stood).toEqual(stoodKeptIn(log));
-		const next = cell({ read: holding(stands(9, "failing")) }, state);
-		await next.call({ action: "want", said: UNIT });
-		await next.call({ action: "read" });
+		await reads(state, holding(stands(9, "failing")));
 		expect(appended).toEqual([
 			[STOOD_KEPT, { stood: { [FIRST]: { [UNIT]: expect.any(String) } } }],
 		]);
@@ -172,12 +177,11 @@ describe("what a session's tool holds of its senses", () => {
 			"sense@2026-12-04T23:41:00.000Z": {},
 		});
 		const { pi } = piOf();
-		const ctx = { sessionManager: { getBranch: () => log } };
 
 		const state = keepStood<SenseState>(
 			{ stood: { [FIRST]: { [UNIT]: "11bb" } } },
 			pi,
-			ctx as never,
+			reaching(log),
 		);
 
 		expect(state.stood).toEqual({
@@ -190,9 +194,7 @@ describe("what a session's tool holds of its senses", () => {
 	it("writes nothing for a wait taken up that reads what it brought", async () => {
 		const { pi, appended } = piOf();
 		const state: SenseState = {};
-		const first = cell({ read: holding(record()) }, state);
-		await first.call({ action: "want", said: UNIT });
-		await first.call({ action: "read" });
+		const first = await reads(state);
 
 		keepStood(state, pi);
 		await first.call({ action: "read" });
