@@ -37,6 +37,9 @@
  * where what is open, or what a retire closes, has changed. And a
  * line they type that is no yes is their answer, kept as Keep It
  * Open is: the same call raises no row, and is told they wrote.
+ * Their word still has two roads to a close they left
+ * (../sessions/left-close.ts): a yes as their next line, and a
+ * press of the row put back for a call inside a run of theirs.
  *
  * The second way is said with what it costs ({@link rowOffered}).
  * Told only that a reason raises a row, a cell took it as the way
@@ -123,7 +126,6 @@ import {
 import { sessionSlot } from "../../../lib/core/session/index.ts";
 import {
 	dropWanted,
-	leftByTheirLine,
 	leftOnItsRow,
 	noteWanted,
 	waitsOnWord,
@@ -166,15 +168,18 @@ import {
 	cellSeededAtBirth,
 	personAskedAtSeal,
 } from "../sessions/cell-asked-at-birth.ts";
+import {
+	backRefused,
+	closeOnTypedYes,
+	KEEP_IT_OPEN,
+	leftRefused,
+} from "../sessions/left-close.ts";
 import type { QuestState } from "../state.ts";
 import { ownDraftsToClose } from "./seal.ts";
 import { type QuestResult, type QuestToolParams, refuse } from "./shared.ts";
 
 /** How long one ask of the changes' host may take as a quest concludes. */
 const HOST_PATIENCE_MS = 15_000;
-
-/** What the answer that keeps a quest open is called on its row. */
-const KEEP_IT_OPEN = "Keep It Open";
 
 /** The act a conclude or a retire of `quest` is held under. */
 function sealKey(action: "conclude" | "retire", quest: string): string {
@@ -669,7 +674,11 @@ export function sealHeld(
 						? HELD_AS_THEIRS.wrote
 						: undefined;
 	if (why === undefined && !nobodys) return goesOn();
-	if (yesTo(session, key, Date.now()) !== undefined) return goesOn();
+	const yes = yesTo(session, key, Date.now());
+	if (yes !== undefined) {
+		closeOnTypedYes(state, yes);
+		return goesOn();
+	}
 	// A record that is not whole refuses the conclude by itself, and
 	// says what to put right: no row is raised for a call that can't go.
 	if (
@@ -714,6 +723,13 @@ export function sealHeld(
 		action === "conclude"
 			? `autolysing ${named}, with ${with_("you")}`
 			: `regressing ${named}${closing ? `, and closing ${count(closing, "draft")} of yours that nobody else touched` : ""}`;
+	const says = action === "conclude" ? "Autolyse It" : "Regress It";
+	// A row a line of theirs lowered is back for their press where the
+	// call comes inside a run a line of theirs began.
+	const back = asks
+		? backRefused(state, session, key, action, named, says)
+		: undefined;
+	if (back) return back;
 	// Asked before their leaving is read: an act they left is asked anew
 	// once it has waited half a day, so a quest is not kept from closing
 	// for the life of the session by one answer.
@@ -728,7 +744,7 @@ export function sealHeld(
 			Date.now(),
 			asks
 				? {
-						yes: action === "conclude" ? "Autolyse It" : "Regress It",
+						yes: says,
 						leave: KEEP_IT_OPEN,
 						since: why.since,
 						typed,
@@ -737,15 +753,7 @@ export function sealHeld(
 				: undefined,
 		);
 	if (!fresh && leftOnItsRow(session, key)) {
-		const once =
-			action === "conclude"
-				? " Once nothing of it is open it concludes on no word of theirs."
-				: "";
-		return refuse(
-			leftByTheirLine(session, key)
-				? `The person wrote in this session after the row that held this rose, and their line was not read as a yes, so ${named} stays open and this call raises no row for it. If their line asked this session to clear that row, it is cleared already: call nothing more for it. Don't ${action} it or ask them another way, and carry on with its work.${once}`
-				: `The person answered "${KEEP_IT_OPEN}" on the row that held this, so ${named} stays open: don't ${action} it or ask them another way, and carry on with its work.${once}`,
-		);
+		return leftRefused(state, session, key, action, named);
 	}
 	if (!asks) {
 		return refuse(

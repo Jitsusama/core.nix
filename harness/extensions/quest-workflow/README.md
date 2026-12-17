@@ -1090,9 +1090,22 @@ while it waits its turn leaves without running.
   row. With a
   `reason`, as a retire always has, the act is held on a row of
   the session's own, which says what is open and that reason,
-  a later reason in place of an earlier, answered
+  answered
   Autolyse It (or Regress It) or Keep It Open, and the session
-  is told the answer. The row is kept in a file of its session
+  is told the answer. It is one ask: a close tried again keeps
+  its row, its start and the reason first said, and is raised in
+  place only where what is open, or what a retire closes, has
+  changed, since on 17 December a retire raised three rows in
+  four minutes. A line they type that is no yes is kept as their
+  answer, as Keep It Open is, for half a day: the same call
+  raises no row and is told they wrote. Their word still reaches
+  it (`sessions/left-close.ts`): the first refusal has the
+  session tell them a yes as their next line closes it, and that
+  line, where a yes, takes it with no row; and a close tried
+  inside a run a line of theirs began puts the row that line
+  lowered back as it was, with no bell, for their press. Each
+  such line of theirs is written whole in the hypha's Journey.
+  The row is kept in a file of its session
   (`lib/guardian/kept-rows.ts`), so it stands through a start of
   that session, as when a new harness is laid on its machine:
   raised again dated and worded as it was, and answered once.

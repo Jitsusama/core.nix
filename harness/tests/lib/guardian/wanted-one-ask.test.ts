@@ -21,6 +21,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { keptRowsDir, readKeptRows } from "../../../lib/guardian/kept-rows.ts";
 import {
 	answerWanted,
+	awaitTheirYes,
 	forgetWanted,
 	leftByTheirLine,
 	leftOnItsRow,
@@ -254,6 +255,60 @@ describe("an act whose row says what it asks, once they type a line", () => {
 
 		expect(standing()?.said).toContain("its work moved");
 		expect(leftByTheirLine(SESSION, KEY)).toBe(false);
+	});
+});
+
+describe("an act they left, once its session was refused it and told them", () => {
+	it("is theirs by a yes as their very next line, with no row, and stays left beneath it", () => {
+		const { wants, standing } = rows();
+		holds(wants, "its work moved");
+		types("what do you want me for?", NOON + MINUTE);
+
+		expect(awaitTheirYes(SESSION, KEY)).toEqual({
+			said: "what do you want me for?",
+		});
+		types("yes", NOON + 2 * MINUTE, true);
+
+		expect(yesTo(SESSION, KEY, NOON + 2 * MINUTE)).toBe("yes");
+		expect(standing(), "a row rose").toBeUndefined();
+		expect(holds(wants, "nobody wants it", NOON + 40 * MINUTE)).toBe(false);
+		expect(standing(), "a row rose once the yes ran out").toBeUndefined();
+	});
+
+	it("is awaited once: any other next line spends it, and no yes after takes it", () => {
+		const { wants } = rows();
+		holds(wants, "its work moved");
+		types("what do you want me for?", NOON + MINUTE);
+		awaitTheirYes(SESSION, KEY);
+
+		types("let me think", NOON + 2 * MINUTE);
+		types("yes", NOON + 3 * MINUTE, true);
+
+		expect(yesTo(SESSION, KEY, NOON + 3 * MINUTE)).toBeUndefined();
+		expect(awaitTheirYes(SESSION, KEY), "awaited a second time").toBe(
+			undefined,
+		);
+	});
+
+	it("is theirs the same way after they left it on its row", () => {
+		const { wants, pick } = rows();
+		holds(wants, "its work moved");
+		pick("Keep It Open");
+
+		expect(awaitTheirYes(SESSION, KEY)).toEqual({});
+		types("do it", NOON + 2 * MINUTE, true);
+
+		expect(yesTo(SESSION, KEY, NOON + 2 * MINUTE)).toBe("do it");
+	});
+
+	it("awaits no yes while its row stands, nor after a start, where no window was told of it", () => {
+		holds(rows().wants, "its work moved");
+		expect(awaitTheirYes(SESSION, KEY), "its row stood").toBeUndefined();
+		types("not now", NOON + MINUTE);
+
+		startsAgain();
+
+		expect(awaitTheirYes(SESSION, KEY), "after a start").toBeUndefined();
 	});
 });
 

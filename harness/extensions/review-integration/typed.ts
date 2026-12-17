@@ -53,6 +53,7 @@ import {
 import {
 	answerWanted,
 	forgetWanted,
+	theirRunEnded,
 	wentOn,
 	yesTo,
 } from "../../lib/guardian/wanted.ts";
@@ -138,8 +139,12 @@ function isStartPrompt(state: Heard, text: string): boolean {
 	return true;
 }
 
-/** Keep the last thing the person types to a session. */
+/**
+ * Keep the last thing the person types to a session, and for how
+ * long the run under way is on a line of theirs: until it ends.
+ */
 export function hearTypedWords(pi: ExtensionAPI): void {
+	pi.on("agent_end", (_event, ctx) => theirRunEnded(ctx));
 	pi.on("input", (event, ctx) => {
 		// The first words of a start the person asked are their ask, as
 		// the session's node says.
