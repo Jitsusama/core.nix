@@ -4,8 +4,10 @@
  * the pain a program with no session in it says of itself.
  */
 
-import { writeFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { keepPain, painsFolder } from "../../lib/internal/pain/kept.ts";
 import { countPain, markKept, painPut } from "../../lib/internal/pain/sore.ts";
@@ -208,6 +210,34 @@ describe("own-pain", () => {
 		};
 
 		expect(describeDay(day)[2]).toContain("put 12:03Z to a cell, 63 min");
+	});
+});
+
+describe("own-pain run by node", () => {
+	it("keeps a program's pain where it is started through a link to the harness", () => {
+		// Every program is given the script's path through the link to the
+		// harness in use, as `current/scripts/own-pain.ts`.
+		const current = join(root(), "current");
+		symlinkSync(fileURLToPath(new URL("../..", import.meta.url)), current);
+
+		const out = execFileSync(
+			process.execPath,
+			[
+				"--disable-warning=MODULE_TYPELESS_PACKAGE_JSON",
+				join(current, "scripts", "own-pain.ts"),
+				"met",
+				"failed",
+				"machine-update",
+				"The first copy failed",
+			],
+			{ encoding: "utf8" },
+		);
+
+		expect(out, "what the command said").toMatch(/^pain-[0-9a-f]{10} said, /u);
+		expect(
+			painsIn(painsFolder()).map((row) => row.tool),
+			"whose lines the count now holds",
+		).toEqual(["program:machine-update"]);
 	});
 });
 
