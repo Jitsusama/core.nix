@@ -9,7 +9,7 @@
  * (lib/internal/cache/warming-carry.ts). The host takes the schedule on from
  * there, as the session would have kept it: a warm 54 minutes after the
  * entry was last refreshed, then 54 minutes after each warm, at most
- * four in all counting the session's own, each sending the last
+ * twelve in all counting the session's own, each sending the last
  * request again with a one-token cap. Each warm rewrites the carry, so
  * the session's next start, or the host after a restart, carries on
  * from it, and is kept for that start to record, since only the

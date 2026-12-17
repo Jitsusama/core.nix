@@ -208,7 +208,7 @@ describe("a hypha no session is left on, whose merge is on their machine", () =>
 		expect(took?.concluded).toEqual([HYPHA]);
 		expect(status(made)).toBe("concluded");
 		expect(readJourneyFile(made).join("\n")).toContain(
-			"Concluded by delivery, on no session's word: sprockets#1 is on kestrel, built from d3049eb44b15. No session was on this hypha and nothing else of it was open; `reopen` opens it again.",
+			"Autolysed by delivery, on no session's word: sprockets#1 is on kestrel, built from d3049eb44b15. No session was on this hypha and nothing else of it was open; `reopen` opens it again.",
 		);
 		expect(told, "nobody is told of a hypha that closed").toEqual([]);
 	});
@@ -277,7 +277,7 @@ describe("a hypha whose merge was undone on trunk", () => {
 		expect(told).toEqual([
 			{
 				to: ASKER,
-				text: `The hypha ${HYPHA} (Calm Water), which you asked for, has no session on it, and sprockets#1 was merged and then undone on trunk. What is undone is never read as delivered, so the hypha stays open and nothing concludes it by itself. This is said once.`,
+				text: `The hypha ${HYPHA} (Calm Water), which you asked for, has no session on it, and sprockets#1 was merged and then undone on trunk. What is undone is never read as delivered, so the hypha stays open and nothing autolyses it by itself. This is said once.`,
 			},
 		]);
 	});
@@ -373,7 +373,7 @@ describe("a delivered hypha that is not delivery's to conclude", () => {
 		expect(told).toEqual([
 			{
 				to: ASKER,
-				text: `The hypha ${HYPHA} (Calm Water), which you asked for, has no session on it, and what it merged is delivered: sprockets#1 is on kestrel, built from d3049eb44b15. It stays open, since it has 1 thing open beside what it merged, and nothing concludes it by itself. This is said once.`,
+				text: `The hypha ${HYPHA} (Calm Water), which you asked for, has no session on it, and what it merged is delivered: sprockets#1 is on kestrel, built from d3049eb44b15. It stays open, since it has 1 thing open beside what it merged, and nothing autolyses it by itself. This is said once.`,
 			},
 		]);
 	});

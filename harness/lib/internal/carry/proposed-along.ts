@@ -47,12 +47,17 @@
  *
  * How a change stands on its host is not carried: it is the host's to
  * say. Each is asked again here, fifty of a quest's in a turn and a
- * turn each five minutes, and counts as maybe still open until it is,
- * so a count of many climbs over some minutes rather than arriving
- * whole. One thing is carried of it, for a host that gives no merge
- * time: when the machine left reckoned a change merged, kept in its
- * mark where it is no later than the arrival, so a landing weeks old
- * is not counted as today's.
+ * turn each five minutes. Until it is, it stands as the quest's other
+ * machines said beside the quest's record, the machine left among
+ * them (../../mesh/looks/as-left.ts), so a count arrives as it left:
+ * the arrival takes what they said in as it keeps the changes, since
+ * a session's own pass comes only after its first ask of a host, a
+ * turn in which each read as not yet read (17 December 2026). One
+ * no machine said of counts as maybe still open, and a count of
+ * many such climbs over some minutes. One thing is carried of it,
+ * for a host that gives no merge time: when the machine left
+ * reckoned a change merged, kept in its mark where it is no later
+ * than the arrival, so a landing weeks old is not counted as today's.
  *
  * What a done file can still do, none of it settled here: name a pull
  * request no session of the quest put up, which is then refused as a
@@ -66,7 +71,9 @@
  * after its done file is written leaves the session there with it.
  */
 
+import { join } from "node:path";
 import { carriedOf, keepCarried } from "../../mesh/looks/carried.ts";
+import { takeQuestsSaid } from "../../mesh/looks/changes-shared.ts";
 import {
 	changeKeptIn,
 	keepProposed,
@@ -77,7 +84,8 @@ import {
 	proposingQuest,
 } from "../../mesh/looks/own-changes.ts";
 import { ownChanges } from "../../mesh/looks/own-landed.ts";
-import { stateDir } from "../paths.ts";
+import { thisMachine } from "../machine/machine.ts";
+import { questsDir, stateDir } from "../paths.ts";
 import { isRecord } from "../record.ts";
 import {
 	type ArrivingLooks,
@@ -312,6 +320,39 @@ function whysOf(fared: readonly Fared[], past: number, most: number): string[] {
 	];
 }
 
+/** Where an arrival's changes are kept, and where this machine holds its quests. */
+export interface ArrivingProposed extends ArrivingLooks {
+	/** The folder of this machine's quests' records; its own by default. */
+	readonly questsAt?: string;
+}
+
+/**
+ * Takes what the other machines of `quest` said of its changes beside
+ * its record here into the record beside `dir`, by a pass's own
+ * reading and bounds (../../mesh/looks/changes-shared.ts), so the
+ * first count after the arrival reads each as it was left. Nothing of
+ * this machine's own is written, nothing is told and nothing thrown:
+ * what can't be taken now is taken at the session's first pass.
+ */
+function takeSaidOf(
+	quest: string,
+	dir: string,
+	arriving: ArrivingProposed,
+	now: number,
+): void {
+	try {
+		takeQuestsSaid({
+			ownChanges: dir,
+			questDir: join(arriving.questsAt ?? questsDir(), quest),
+			quest,
+			machine: thisMachine(),
+			now,
+		});
+	} catch {
+		// Unreadable or unwritable now: taken at the session's first pass.
+	}
+}
+
 /**
  * Keeps the changes `handover` names in the record beside the looks
  * folder `arriving` names, this machine's where it names none: its
@@ -324,11 +365,13 @@ function whysOf(fared: readonly Fared[], past: number, most: number): string[] {
  * is spelled here. Each newly kept is marked as carried at `now`. One
  * that can't be written keeps none of the others back. What isn't
  * kept, and what the done file says it left, is told once, counted by
- * why; nothing is thrown: the arrival is whole without them.
+ * why; nothing is thrown: the arrival is whole without them. What
+ * the quest's other machines said of its changes is then taken in
+ * ({@link takeSaidOf}).
  */
 export function keepArrivedProposed(
 	handover: ProposingHandover,
-	arriving: ArrivingLooks,
+	arriving: ArrivingProposed,
 	most: number = PROPOSED_ALONG,
 	now: number = Date.now(),
 ): void {
@@ -353,6 +396,9 @@ export function keepArrivedProposed(
 		if (keeper !== undefined && keeper !== quest) return "elsewhere";
 		return keepOne(dir, quest, now, entry.url, entry.merged);
 	});
+	if (quest !== undefined && ofQuest.length > 0) {
+		takeSaidOf(quest, dir, arriving, now);
+	}
 	const ownFared = own
 		.slice(0, most)
 		.map(

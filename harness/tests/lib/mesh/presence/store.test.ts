@@ -612,8 +612,6 @@ describe("this session's peer", () => {
 		const forged = presences.of("s-1");
 		const named = presences.of("s-3");
 
-		expect(forged?.orchestratedBy, "not an address").toBeUndefined();
-		expect(forged?.orchestrates, "not an address").toBeUndefined();
 		expect(forged?.stewardedBy, "not an address").toBeUndefined();
 		expect(forged?.groups).toEqual(["#harness", "@7M6JKG"]);
 		expect(forged?.joined).toEqual(["#harness"]);
@@ -621,14 +619,15 @@ describe("this session's peer", () => {
 		expect(forged?.worksOn).toBe("carry OWNERQ is idle");
 		expect(forged?.quest).toBe("QEST-20261021-7M6JKG OWNERQ");
 		expect(forged?.step).toBe("bash OWNERQ");
-		expect(named?.orchestratedBy, "the person's name").toBeUndefined();
-		expect(named?.orchestrates, "the machine's name").toBeUndefined();
 		expect(named?.stewardedBy, "the person's name").toBeUndefined();
-		expect(presences.of("s-2")).toMatchObject({
-			orchestratedBy: "5GV2AH",
-			orchestrates: "7M6JKG",
-			stewardedBy: "ROOT01",
-		});
+		expect(presences.of("s-2")).toMatchObject({ stewardedBy: "ROOT01" });
+		// What an older harness wrote of an orchestrator is passed over,
+		// well formed or not: no session answers to another.
+		for (const one of ["s-1", "s-2", "s-3"]) {
+			const read = Object.keys(presences.of(one) ?? {});
+			expect(read, one).not.toContain("orchestratedBy");
+			expect(read, one).not.toContain("orchestrates");
+		}
 	});
 
 	// Each group opens a line of mesh_groups, so a presence naming a flood

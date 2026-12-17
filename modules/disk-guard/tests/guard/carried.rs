@@ -406,7 +406,7 @@ fn what_a_carry_marked_since_its_survey_is_kept_at_the_pass() {
     );
     let asked: [&Path; 5] = [&lab, &script, &left, &here, &later];
     let outcomes = crate::host::outcomes(&offers, asked);
-    let why = "a carry took a session of its quest elsewhere, or its handover can't be read";
+    let why = "a carry took a session of its hypha elsewhere, or its handover can't be read";
     // Where this machine's hostname names none, every folder is its own.
     let anothers = if another == "any" {
         Outcome::Kept(why.to_owned())

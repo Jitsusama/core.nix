@@ -105,6 +105,49 @@ fn a_workers_link_rests_through_a_ledger_kept_of_a_quest_it_isnt_given() {
     assert_eq!(whole_of(&mut near, 1), 1, "its own quest's lines moved");
 }
 
+/// Adds to skiff's journal a line that names quest `id`, as a keep
+/// of its ledger does, and tells `near`'s table the journal moved.
+fn journal_gains(skiff: &Machine, near: &Exchange, id: &str) {
+    use std::io::Write as _;
+    let journal = ledger_of(skiff, id).with_file_name("ledgers.since");
+    let line = format!("\n{{\"quest\":\"{id}\",\"follows\":1,\"line\":1,\"moved\":{{}}}}\n");
+    let file = (fs::OpenOptions::new().append(true).create(true)).open(&journal);
+    let mut file = file.expect("the journal opened");
+    file.write_all(line.as_bytes()).expect("a line added");
+    near.rest.moved.hear(&journal);
+}
+
+/// Tells `near`'s table that skiff's journal moved, as its watch
+/// does at each line a look's own keep adds, until a look rests.
+fn rested_heard(skiff: &Machine, near: &mut Exchange) -> bool {
+    let journal = ledger_of(skiff, QUEST).with_file_name("ledgers.since");
+    (0..8).any(|_| {
+        near.rest.moved.hear(&journal);
+        whole_of(near, 1) == 0
+    })
+}
+
+#[test]
+fn a_workers_link_rests_through_a_line_the_journal_gains_of_a_quest_it_isnt_given() {
+    let (skiff, tern) = (Machine::new("skiff"), Machine::new("tern"));
+    shared(&skiff, BESIDE, "# Beside\n");
+    let given = skiff.places.give_to_write("tern", QUEST);
+    given.expect("tern is given the one quest");
+    let mut near = linked_to(&skiff, &tern).for_worker();
+    assert!(rested(&mut near), "a look rests once nothing moves");
+    journal_gains(&skiff, &near, BESIDE);
+    assert_eq!(
+        whole_of(&mut near, 1),
+        1,
+        "a journal first heard may hold a line of any quest"
+    );
+    assert!(rested_heard(&skiff, &mut near), "and it rests again after");
+    journal_gains(&skiff, &near, BESIDE);
+    assert_eq!(whole_of(&mut near, 3), 0, "another quest's line was added");
+    journal_gains(&skiff, &near, QUEST);
+    assert_eq!(whole_of(&mut near, 1), 1, "its own quest's line was added");
+}
+
 #[test]
 fn a_mark_laid_under_the_state_ends_the_rest_of_a_workers_link() {
     let (skiff, tern) = (Machine::new("skiff"), Machine::new("tern"));
@@ -314,7 +357,10 @@ fn a_state_with_no_ledger_yet_is_trusted_and_hears_the_first_kept() {
     keep(QUEST);
     let heard = table.waits_past(before, HEARD_WITHIN);
     assert!(heard, "the folder of ledgers is heard made");
-    let (_, after) = table.since(before).expect("it is told still");
+    let told = table.since(before);
+    assert_eq!(told, None, "that look is whole, to read the folder");
+    let after = table.count();
+    assert!(table.since(after).is_some(), "it is told again after");
     keep(BESIDE);
     let heard = table.waits_past(after, HEARD_WITHIN);
     assert!(heard, "a ledger kept in it after is heard");

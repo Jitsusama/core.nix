@@ -12,13 +12,16 @@
  * say (`settings.ts`), read afresh at each line. A line that stays
  * with its session's quest, and a carried line that reaches a session
  * as a message or as the words it was started with, is kept whole in
- * that quest's own record (`held.ts`). The machine's node is told of
+ * that quest's own record (`held.ts`), as the mesh hands it and
+ * whether or not a run reads it then. The machine's node is told of
  * each line pi's own terminal's input gave the session, and asked
  * whether it holds a line's mark before the line is judged or a
- * carried one kept (`marks.ts`). Nothing here waits on
- * a line's road: the session reads the line as it always did. A
- * subagent and a pi with no window and no host, as a script's run is,
- * are left alone: no person types to either.
+ * carried one kept (`marks.ts`). What holds no word of a line, the
+ * machine's count and the session's log, names it by its sum under a
+ * key the machine keeps (`lib/internal/firings/line-ref.ts`). Nothing
+ * here waits on a line's road: the session reads the line as it
+ * always did. A subagent and a pi with no window and no host, as a
+ * script's run is, are left alone: no person types to either.
  */
 
 import { join } from "node:path";
@@ -34,6 +37,11 @@ import {
 	LINE_NEED,
 	sayLineCounted,
 } from "../../lib/internal/firings/line-need.ts";
+import {
+	lineRef,
+	lineRefKey,
+	spareLineRefKey,
+} from "../../lib/internal/firings/line-ref.ts";
 import { thisMachine } from "../../lib/internal/machine/machine.ts";
 import { sessionRealmName } from "../../lib/internal/machine/realm.ts";
 import { questsDir, stateDir } from "../../lib/internal/paths.ts";
@@ -41,6 +49,7 @@ import { lineWords } from "../../lib/internal/session/said-behind.ts";
 import { isSaidLine } from "../../lib/internal/session/said-line.ts";
 import { sessionAddress } from "../../lib/mesh/address.ts";
 import { isSubagent } from "../../lib/mesh/hand.ts";
+import { onHanded } from "../../lib/mesh/handed.ts";
 import { lineSha } from "../../lib/mesh/line-need.ts";
 import { findNeedRoad } from "../../lib/mesh/need-road.ts";
 import { NODE_FROM_BEFORE, type Vouch } from "../../lib/mesh/typed-mark.ts";
@@ -58,6 +67,12 @@ import { LINE_TOLD, NODE_OLDER_TOLD, TOLD_NODE_OLDER } from "./told.ts";
 const MOST_WAITING = 8;
 
 /**
+ * How many carried lines a load remembers it took, so one the mesh
+ * says it handed and pi then tells of as a run reads it is taken once.
+ */
+const MOST_TAKEN = 64;
+
+/**
  * How many lines the terminal gave are remembered until pi reads each
  * as a message: a line typed into a run waits there for the run.
  */
@@ -69,11 +84,11 @@ const END_WAITS_MS = 10_000;
 /** How far back the machine's count is read for a line sent already. */
 const SENT_ONCE_MS = 24 * 60 * 60_000;
 
-/** Whether the machine's count holds a need that went for `sha` lately. */
-async function wentBefore(sha: string, now: number): Promise<boolean> {
+/** Whether the machine's count holds a need that went for `ref` lately. */
+async function wentBefore(ref: string, now: number): Promise<boolean> {
 	const rows = await heldSince(firingsFolder(), now - SENT_ONCE_MS);
 	return rows.some(
-		(row) => row.mechanism === LINE_NEED && row.fired > 0 && row.ref === sha,
+		(row) => row.mechanism === LINE_NEED && row.fired > 0 && row.ref === ref,
 	);
 }
 
@@ -156,8 +171,10 @@ export default function lineNeedsWorkflow(pi: ExtensionAPI): void {
 		);
 		return vouch;
 	};
-	/** The sums of the lines on the need's road now. */
+	/** The names of the lines on the need's road now. */
 	const sending = new Set<string>();
+	/** What this session names its lines under where the machine has no key. */
+	const spare = spareLineRefKey();
 	/** Whether a run is under way, which a note can be steered into. */
 	let running = false;
 	/** Whether the session is ending, when no note may start a turn. */
@@ -183,32 +200,20 @@ export default function lineNeedsWorkflow(pi: ExtensionAPI): void {
 		waiting = [];
 	};
 
-	// What pi's own terminal gave it is told from the rest here alone: a
-	// script's prompt over RPC, a host's and an extension's each say so.
-	pi.on("input", async (event) => {
-		if (event.source !== "interactive") return;
-		if (fromTerminal.length >= MOST_UNREAD) fromTerminal.shift();
-		fromTerminal.push(lineSha(event.text));
-	});
-
-	pi.on("agent_start", async () => {
-		running = true;
-	});
-	pi.on("agent_settled", async (_event, ctx) => {
-		running = false;
-		keepWaiting(ctx);
-	});
-
-	// A carried line this session is handed, by the mesh or as the words
-	// it was started with, is its quest's to keep whole. One this very
-	// session sent comes back only as a peer's quoting of it.
-	pi.on("message_start", async (event, ctx) => {
-		keepWaiting(ctx);
-		const carried = carriedIn(event.message);
-		if (carried === undefined) return;
+	/** The sums of the carried lines this load took, the newest last. */
+	const taken: string[] = [];
+	/**
+	 * Take a carried line this session is handed: its quest's to keep
+	 * whole. One this very session sent comes back only as a peer's
+	 * quoting of it, and one taken already is not taken again.
+	 */
+	const takeCarried = (carried: Carried, ctx: ExtensionContext) => {
 		const { line } = carried;
 		const own = "session" in line ? line.session : undefined;
 		if (own === ctx.sessionManager.getSessionId()) return;
+		if (taken.includes(line.sha)) return;
+		if (taken.length >= MOST_TAKEN) taken.shift();
+		taken.push(line.sha);
 		const kept = (node?: Vouch) => {
 			const held = { ...carried, ...(node !== undefined && { node }) };
 			const quest = questNow(ctx);
@@ -232,6 +237,69 @@ export default function lineNeedsWorkflow(pi: ExtensionAPI): void {
 				carriedVouch(line, door).then((node) => kept(olderSaid(node, ctx))),
 			);
 		}
+	};
+
+	/** The session's context, as the last event that gave one had it. */
+	let here: ExtensionContext | undefined;
+	/** What the mesh handed before any event gave the session's context. */
+	const early: Carried[] = [];
+	/** Note the session's context, and take what waited for one. */
+	const at = (ctx: ExtensionContext) => {
+		here = ctx;
+		for (const carried of early.splice(0)) takeCarried(carried, ctx);
+	};
+	pi.on("session_start", async (_event, ctx) => at(ctx));
+	// pi tells an extension of a message only where a run reads it, and
+	// a need may be put in with no turn, as where a pause holds it:
+	// what the mesh says it hands is read here, each message whole,
+	// though the model is shown one line of it.
+	onHanded(bus, (messages) => {
+		for (const message of messages) {
+			const carried = carriedIn({
+				role: "custom",
+				content: message.text,
+				details: { messages: [message] },
+			});
+			if (carried === undefined) continue;
+			try {
+				if (here !== undefined) {
+					takeCarried(carried, here);
+					continue;
+				}
+			} catch {
+				// A stale context: pi replaced the session, and the next
+				// event's context takes the line.
+				here = undefined;
+			}
+			if (early.length < MOST_WAITING) early.push(carried);
+		}
+	});
+
+	// What pi's own terminal gave it is told from the rest here alone: a
+	// script's prompt over RPC, a host's and an extension's each say so.
+	pi.on("input", async (event) => {
+		if (event.source !== "interactive") return;
+		if (fromTerminal.length >= MOST_UNREAD) fromTerminal.shift();
+		fromTerminal.push(lineSha(event.text));
+	});
+
+	pi.on("agent_start", async (_event, ctx) => {
+		running = true;
+		at(ctx);
+	});
+	pi.on("agent_settled", async (_event, ctx) => {
+		running = false;
+		at(ctx);
+		keepWaiting(ctx);
+	});
+
+	// A carried line a run reads, handed by the mesh or as the words the
+	// session was started with, which the mesh says of to nobody.
+	pi.on("message_start", async (event, ctx) => {
+		at(ctx);
+		keepWaiting(ctx);
+		const carried = carriedIn(event.message);
+		if (carried !== undefined) takeCarried(carried, ctx);
 	});
 
 	pi.on("message_start", async (event, ctx) => {
@@ -244,6 +312,7 @@ export default function lineNeedsWorkflow(pi: ExtensionAPI): void {
 			// Read at each line, so a realm taken off the list, or the whole
 			// thing switched off, holds from the next line typed.
 			const settings = await settledLineNeeds();
+			const key = await lineRefKey(stateDir("line-needs-workflow"), spare);
 			// A quest's record that won't read may be one kept home.
 			const typed = typedTo(ctx, env);
 			if (typed === undefined) return;
@@ -263,8 +332,9 @@ export default function lineNeedsWorkflow(pi: ExtensionAPI): void {
 					),
 				complete: runSideCompletion,
 				road: () => findNeedRoad(bus),
+				keyed: (line) => lineRef(key, line),
 				sending,
-				wentBefore: (sha) => wentBefore(sha, Date.now()),
+				wentBefore: (ref) => wentBefore(ref, Date.now()),
 				count: (row) => {
 					counts.push(sayLineCounted(bus, row));
 				},
@@ -309,8 +379,10 @@ export default function lineNeedsWorkflow(pi: ExtensionAPI): void {
 		under(road);
 	});
 
-	pi.on("session_shutdown", async () => {
+	pi.on("session_shutdown", async (_event, ctx) => {
 		ending = true;
+		at(ctx);
+		keepWaiting(ctx);
 		// A reload waits too: what a road reaches is dead once it ends,
 		// so a line still out then would leave no count and no note.
 		if (going.size === 0) return;

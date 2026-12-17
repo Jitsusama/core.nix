@@ -111,7 +111,7 @@ const RECALL_WAIT_MS = 20_000;
  * names: the refusal's own word of whom to name is what its asker
  * needs first, so the records are a short look and a short answer.
  */
-const NEED_WAIT_MS = 3_000;
+export const NEED_WAIT_MS = 3_000;
 const NEED_HOLDERS = 2;
 
 /**
@@ -479,4 +479,69 @@ export async function recallForNeed(
 	if (found === undefined) return "";
 	if (found.holders.length + found.far.length === 0) return "";
 	return ` The records hold it, though, and mesh_recall says more of them: ${RECORDS_NOT_ORDERS}\n\n${found.said}`;
+}
+
+/**
+ * The hypha that holds `key`, a pain's id that is the same on every
+ * machine, as a clause for the asker of a need about to start a cell,
+ * or nothing where none holds it or none can be read. A hypha holds a
+ * key its own summary says, as the summary of a cell a need started
+ * says its need: a journey that only speaks of the key, as a count's
+ * own does of every pain, holds nothing. One a cell is on now comes
+ * first. It reads as long as {@link recallForNeed} does.
+ */
+export async function heldByKey(
+	at: Local,
+	key: string,
+	present: readonly Presence[],
+	now: number = Date.now(),
+): Promise<string | undefined> {
+	const found = await recallOf(at, [key], {
+		by: "need",
+		limit: MOST_HOLDERS,
+		waitMs: NEED_WAIT_MS,
+		nodeWaitMs: NEED_WAIT_MS,
+		present,
+		now,
+	}).catch(() => undefined);
+	if (found === undefined) return undefined;
+	const cells = cellsByQuest(present);
+	const mine = new Set(at.peer.addresses);
+	const near: {
+		hypha: string;
+		title: string | undefined;
+		status: string | undefined;
+	}[] = [
+		...found.holders
+			.filter(({ lines }) => lines.some(({ place }) => place === "summary"))
+			.map(({ hypha, title, status }) => ({ hypha, title, status })),
+		...found.far
+			.filter(({ row }) => row.document === "README.md")
+			.map(({ row }) => ({
+				hypha: row.quest,
+				title: row.title,
+				status: undefined,
+			})),
+	];
+	const held = near.map((one) => ({
+		...one,
+		on: (cells.get(one.hypha) ?? [])
+			.flatMap(({ addresses }) => addresses.slice(0, 1))
+			.filter((address) => !mine.has(address)),
+	}));
+	const holder = held.find(({ on }) => on.length > 0) ?? held[0];
+	if (holder === undefined) return undefined;
+	const tag = holder.hypha.slice(holder.hypha.lastIndexOf("-") + 1);
+	const title =
+		holder.title === undefined ? "" : ` ${quoted(holder.title, FIELD_CHARS)}`;
+	const status =
+		holder.status !== undefined
+			? ` (${cutWhole(plainQuotes(oneLine(holder.status)), 24)})`
+			: "";
+	const [first] = holder.on;
+	const stands =
+		first === undefined
+			? `no live cell is on it. hypha show with ${holder.hypha} reads how it stands.`
+			: `${holder.on.join(", ")} ${holder.on.length === 1 ? "is" : "are"} on it now. Ask ${first} by address how it stands.`;
+	return `hypha ${tag}${title}${status} holds ${key} already, and ${stands}`;
 }

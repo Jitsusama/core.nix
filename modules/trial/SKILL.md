@@ -26,8 +26,11 @@ trial check DIR               # everything wrong with it, what it argued, what a
 trial run DIR --dry-run       # how many pieces, keys and readings a run would make
 trial run DIR                 # make what is missing; run again to fill what was set aside
 trial run DIR --usd-most 25   # start nothing more once this run has spent that much
+trial run DIR --group NAME    # only what one group's tables rest on, as for a new model
+trial adopt DIR               # take records another program laid there as the trial's own
 trial status DIR              # made and missing, and dollars on pieces, keys and readings
 trial report DIR              # the tables; --format markdown to quote, --json for rows as facts
+trial report DIR --rung R --group G   # one cell's tables, of a trial with many
 trial export DIR --into OUT   # a blind set of pairs for the person to pick from
 trial pick DIR --from FILE    # keep their picks; with no --from, asks at the terminal
 trial publish DIR --into OUT  # the report and the declaration, nothing private
@@ -44,6 +47,11 @@ session, or another run holds the folder: run it again. Nothing here names a
 model: write `models.toml`
 from what the machine can reach, with each model's maker and its prices for
 fresh input, output, cache read and cache write.
+
+When a model arrives, don't design a trial: two stand whole in the command's
+own folder, `modules/trial/kept/` in core.nix, one of how models speak to
+the person and one of how they change code, and `kept/new-model.md` there
+says the few lines to add and the commands to run.
 
 ## Designing One That Isn't Fooled
 

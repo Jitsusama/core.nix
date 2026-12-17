@@ -274,6 +274,35 @@ fn a_link_not_committed_on_the_way_to_what_main_adds_keeps_the_tree_from_being_m
     );
 }
 
+// Council 000061, F2, F14 and F21: the merge made here is committed
+// on the writer's branch with no merge of the host's after it. It
+// is weighed by the plain merge whatever the tree marks, and a tree
+// whose own git would make another of the two is left.
+#[test]
+fn a_tree_whose_own_git_merges_main_another_way_is_weighed_plain_and_left_to_its_writer() {
+    let (repo, _, main) = tree("brought-marked", "w", "w");
+    write(&repo, ".gitattributes", "w merge=union\n");
+    git_in(&repo, &["add", ".gitattributes"]);
+    git_in(&repo, &["commit", "-qm", "the tree marks a file"]);
+    let head = git_in(&repo, &["rev-parse", "HEAD"]);
+    // The tree's own git makes one file of the two sides' lines.
+    git_in(&repo, &["merge-tree", "--write-tree", &head, &main]);
+    let clashes = weighed(&repo, &head, &main).is_ok_and(|merge| merge.clash.is_some());
+    let (did, after) = tried(&repo, &head, &main, "w");
+    assert_eq!(
+        (clashes, did),
+        (true, Brought::Left(Some(OTHERWISE.to_owned()))),
+        "a merge the tree marks for a driver wasn't weighed by the plain merge, which \
+         clashes, or a tree whose own git makes another merge wasn't left to its \
+         writer and told why"
+    );
+    assert_eq!(
+        after,
+        [head, "false".to_owned(), "ours\n".to_owned()],
+        "a tree whose own git merges main another way than the plain merge was moved"
+    );
+}
+
 #[test]
 fn a_merge_git_cant_weigh_is_made_by_no_one() {
     let (repo, head, _) = tree("brought-unweighed", "ours", "theirs");

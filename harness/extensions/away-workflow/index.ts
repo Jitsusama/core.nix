@@ -134,7 +134,14 @@ import {
 	type TakenBack,
 	takeBackOnNothingLeft,
 } from "./carry-on.ts";
+import {
+	absenceEnded,
+	askJudge,
+	judgeAbsent,
+	judgeEarlier,
+} from "./earlier-ask.ts";
 import { FOLDED_ENTRY } from "./folded.ts";
+import { keptBeforeStart, takeUpAtStart } from "./forgotten-ask.ts";
 import { hearFromAway } from "./from-away.ts";
 import {
 	HELD_BACK_ENTRY,
@@ -151,6 +158,7 @@ import {
 	freshMemory,
 	NOTHING_RUN,
 	type RunSummary,
+	restsQuiet,
 	settledAborted,
 	summarize,
 } from "./keep-going.ts";
@@ -199,8 +207,6 @@ import {
 } from "./reach.ts";
 import {
 	beforeAsking,
-	carriedAsk,
-	EARLIER_ASK_ENTRY,
 	freshSettleFirst,
 	SETTLE_FIRST_ENTRY,
 } from "./settle-first.ts";
@@ -273,6 +279,7 @@ export default function awayWorkflow(pi: ExtensionAPI) {
 		if (standing.length > 0) data.carried[WANTS_CARRY] = standing;
 	});
 	const here = hereWants(wanting);
+	const asks = askJudge(pi, STOPPED_MESSAGE);
 	// What a `Needs you: nothing` line took back, said in the log.
 	const tookBack = (taken: TakenBack | undefined) => {
 		if (taken !== undefined) pi.appendEntry(TAKEN_BACK_ENTRY, taken);
@@ -360,7 +367,9 @@ export default function awayWorkflow(pi: ExtensionAPI) {
 				"held",
 				heldNotice(where(), now.since, now.held.length, reached),
 			);
-		}
+		} else if (latest)
+			// An ask the absence kept is judged as one made with them here.
+			run = absenceEnded(latest, restsQuiet(memory), run, askBefore, asks);
 	});
 
 	/** The person is here: end the absence and say what waited, and how. */
@@ -455,9 +464,6 @@ export default function awayWorkflow(pi: ExtensionAPI) {
 	const keepGoing = (finished: RunSummary, answers: boolean) => {
 		const since = snapshot().since;
 		if (since === undefined) return;
-		// Their absence raises no `Needs you:` line: the log says one was held.
-		const earlier = here.earlier(finished);
-		if (earlier) pi.appendEntry(EARLIER_ASK_ENTRY, carriedAsk(earlier, "away"));
 		const progress = planProgress();
 		const held = heldCalls().length;
 		const ending = endingOf(finished.lastText);
@@ -481,6 +487,7 @@ export default function awayWorkflow(pi: ExtensionAPI) {
 			},
 			memory,
 		);
+		if (latest) judgeAbsent(here, latest, verdict, asks);
 		if (wakers?.length === 0) {
 			const unwoken: Unwoken = {
 				line: lastLine(finished.lastText) ?? "",
@@ -510,10 +517,7 @@ export default function awayWorkflow(pi: ExtensionAPI) {
 		}
 		if (verdict.kind === "stop") {
 			reach("resting", stopNotice(where(), since, verdict.note, reached));
-			pi.sendMessage(
-				{ customType: STOPPED_MESSAGE, content: verdict.note, display: true },
-				{ triggerTurn: false },
-			);
+			asks.tell(verdict.note);
 			return;
 		}
 		if (verdict.kind !== "nudge") return;
@@ -660,7 +664,7 @@ export default function awayWorkflow(pi: ExtensionAPI) {
 	 */
 	const settlesFirst = (
 		ctx: ExtensionContext,
-		finished: Pick<RunSummary, "lastText">,
+		finished: Pick<RunSummary, "lastText" | "changes">,
 		earlier = false,
 	) => {
 		const nobody = noPersonHere();
@@ -672,7 +676,7 @@ export default function awayWorkflow(pi: ExtensionAPI) {
 			Object.assign(settleFirst, freshSettleFirst());
 			return false;
 		}
-		const asked = here.asksAnew(finished.lastText);
+		const asked = here.asksAnew(finished);
 		const words = nobody ? askedOfNobody : undefined;
 		const text = beforeAsking(asked, settleFirst, words, earlier);
 		if (text === undefined) return false;
@@ -695,20 +699,16 @@ export default function awayWorkflow(pi: ExtensionAPI) {
 	};
 
 	/**
-	 * Judge the ask an earlier reply of the settling ended on, before
-	 * its last reply is (here.ts): weighed as a first ask is, unless a
-	 * stopped run takes no send-back, and else said as of when its reply
-	 * ended. The log says which; answers whether it was sent back.
+	 * Judge what earlier replies of the settling ended on before its
+	 * last is (here.ts): an ask is weighed as a first ask is, unless a
+	 * stopped run takes no send-back. Answers whether it was sent back.
 	 */
-	const askBefore = (ctx: ExtensionContext, ran: RunSummary, weigh = true) => {
-		const earlier = ctx.hasUI || hosted() ? here.earlier(ran) : undefined;
-		if (earlier === undefined) return false;
-		const back = weigh && !ran.aborted && settlesFirst(ctx, earlier, true);
-		const fate = back ? "sent-back" : "judged";
-		pi.appendEntry(EARLIER_ASK_ENTRY, carriedAsk(earlier, fate));
-		if (!back) here.settled(ctx, earlier.lastText, earlier.endedAt);
-		return back;
-	};
+	const askBefore = (ctx: ExtensionContext, ran: RunSummary, weigh = true) =>
+		(ctx.hasUI || hosted()) &&
+		judgeEarlier(here, ctx, ran, {
+			...asks,
+			sendBack: (ask) => weigh && !ran.aborted && settlesFirst(ctx, ask, true),
+		});
 
 	/** A run settled with the person here: wait for them, then carry on. */
 	const waitForAnswer = (ctx: ExtensionContext, finished: RunSummary) => {
@@ -744,11 +744,12 @@ export default function awayWorkflow(pi: ExtensionAPI) {
 		if (ctx.hasUI || hosted()) {
 			sessionWants().bind(pi.events);
 			sayHeld(snapshot());
+			const kept = keptBeforeStart(ctx);
 			start(ctx);
 			// Only a session opened on the log takes it up, as a move's jobs
 			// are (job-workflow); a reload's copy keeps the session's own look.
 			if (OPENINGS.has(event.reason)) sendOnHeldBack(pi, ctx);
-			here.restore();
+			run = takeUpAtStart(here, ctx, run, asks, settleFirst, kept);
 			unlistenKeys?.();
 			stopWatching();
 			const session = sessionKeyOf(ctx);
@@ -864,7 +865,7 @@ export default function awayWorkflow(pi: ExtensionAPI) {
 
 	pi.on("agent_settled", async (event, ctx) => {
 		latest = ctx;
-		const ran = run;
+		const ran = here.ran(run);
 		run = NOTHING_RUN;
 		const fromOutside = takeStoppedFromOutside();
 		// A stopped run answers no send-back: the next bare wait starts afresh.
@@ -884,7 +885,7 @@ export default function awayWorkflow(pi: ExtensionAPI) {
 			// An ask sent back to be settled first is not said to them, and
 			// the run that answers it is judged in its place.
 			if (askBefore(ctx, finished) || settlesFirst(ctx, finished)) return;
-			if (ctx.hasUI || hosted()) here.settled(ctx, finished.lastText);
+			if (ctx.hasUI || hosted()) here.settled(ctx, finished);
 			else here.unjudged(finished);
 			waitForAnswer(ctx, finished);
 			return;

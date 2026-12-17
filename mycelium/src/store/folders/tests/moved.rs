@@ -32,16 +32,14 @@ const WITHIN: Duration = Duration::from_secs(30);
 /// Each case that asks for one runs in a runtime: a Mac, where no
 /// process can be watched, judges the sessions from a task as a
 /// store's changes are read, and refuses the read where no runtime
-/// stands. That task is never run, since the runtime has the one
-/// thread and no case awaits, so a Mac's case is told what a
-/// Linux's is: what the folder's watch tells. A case with no runtime
-/// is refused here on every machine, since the gate that weighs a
-/// change is a Linux's, whose read would let it by.
+/// stands. Each takes `#[tokio::test]` as it stands, whose runtime
+/// has the one thread: with no case awaiting, that task is never
+/// run, so a Mac's case is told what a Linux's is, what the
+/// folder's watch tells. One given more threads would be told by
+/// that task as well. A case with no runtime is refused by the
+/// store's own read on every machine, since the gate that weighs a
+/// change is a Linux's, whose read would else let it by.
 fn watched() -> (tempfile::TempDir, Folders, Changes) {
-    assert!(
-        tokio::runtime::Handle::try_current().is_ok(),
-        "a case that asks a store for its changes runs in a runtime, which a Mac's read needs"
-    );
     let (dir, store) = store();
     let changes = store.changes().expect("the store tells its changes");
     (dir, store, changes)
@@ -93,12 +91,13 @@ fn holds(store: &Folders, session: &str) -> bool {
     sessions(store).iter().any(|one| one == session)
 }
 
-// Its own fault: a watched store handed to a case with no runtime,
-// which passes on a Linux and fails only once a Mac builds it.
+// Its own fault: a read of a store's changes that lets a case with
+// no runtime by on a Linux, which fails only once a Mac builds it.
 #[test]
 #[should_panic(expected = "runs in a runtime, which a Mac's read needs")]
-fn a_case_with_no_runtime_is_refused_a_watched_store() {
-    let _refused = watched();
+fn a_case_with_no_runtime_is_refused_a_stores_changes() {
+    let (_dir, store) = store();
+    let _refused = store.changes();
 }
 
 // Its own fault: a write of the store's that names no file, so the
@@ -523,5 +522,51 @@ fn a_look_beside_one_under_way_looks_at_the_files_that_one_took() {
         store.presence_listings() - listed,
         0,
         "each read by its name, the folder not listed"
+    );
+}
+
+// Its own fault: a look that mends what waits unread before it
+// learns whether its word of a file is kept, and answers what stands
+// kept as whole by what it read itself. An older look that read a
+// file then takes away the mark a newer one left on finding it
+// unread: the file is neither kept nor waited on nor named, the
+// older look's reading stands as whole without it, and its session
+// reads as gone until the minute's listing, though its file stands.
+#[test]
+fn a_file_a_newer_look_left_unread_waits_though_an_older_look_read_it() {
+    let (_dir, store) = store();
+    let _watch = store.reading.watch();
+    put(&store, "s-stands", "first");
+    assert_eq!(sessions(&store), ["s-stands"], "the first reading");
+    let listed = store.presence_listings();
+    let fails = |how: Option<io::ErrorKind>| {
+        *store.counted.failing.lock().expect("the knob") =
+            how.map(|kind| ("s-kept.json".to_owned(), kind));
+    };
+
+    put(&store, "s-kept", "first");
+    let (open, held) = held_look(&store);
+    fails(Some(io::ErrorKind::Other));
+    assert_eq!(
+        sessions(&store),
+        ["s-stands"],
+        "a look beside the held one can't read the file that one read"
+    );
+    open.send(()).expect("the held look goes on");
+    assert_eq!(
+        held.join().expect("the held look ends"),
+        ["s-stands"],
+        "the held look's word of the file yields to the newer"
+    );
+    fails(None);
+    assert_eq!(
+        sessions(&store),
+        ["s-kept", "s-stands"],
+        "the file, untouched and named by nothing, is read at the next reading"
+    );
+    assert_eq!(
+        store.presence_listings() - listed,
+        0,
+        "by its name, the folder not listed"
     );
 }

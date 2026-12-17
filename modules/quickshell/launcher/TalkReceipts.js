@@ -65,3 +65,11 @@ function turned(before, now, receipts, to) {
         .map(each => ({ talk: each.one.talk, line: lineOf(each.one, each.was),
             back: backOf(each.one, each.was) }));
 }
+
+// Whether the agents daemon's `reply` to an answer says the daemon kept it: the node wouldn't
+// hand it its session, whose machine is out of reach or which nothing goes by just then, so
+// the daemon owes it and hands it on until the node takes it (the daemon's unreached.rs).
+// It's neither put nor refused, so nothing a steer's answer says is said of it.
+function kept(reply) {
+    return reply?.kept !== undefined && reply?.error === undefined;
+}

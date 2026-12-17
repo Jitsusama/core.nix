@@ -10,27 +10,41 @@ import {
 	isJoinable,
 	MOST_GROUP_CHARS,
 	needNamed,
-	orchestratorNamed,
+	orchestratorLeftOut,
 	personLeftOut,
 	personNamed,
 } from "../../../lib/mesh/group.ts";
 
 describe("the person in `to`", () => {
 	it("is read as the address of the person's steward", () => {
-		expect(personNamed("person, #harness", "WCJQSG")).toBe("WCJQSG, #harness");
-		expect(personNamed("Person", "WCJQSG")).toBe("WCJQSG");
+		expect(personNamed("person, #harness", "WCJQSG")).toEqual({
+			to: "WCJQSG, #harness",
+			missing: false,
+		});
+		expect(personNamed("Person", "WCJQSG").to).toBe("WCJQSG");
 	});
 
-	it("reads as the orchestrator where no steward is set", () => {
-		expect(personNamed("person, 85PKB2", undefined)).toBe(
-			"orchestrator, 85PKB2",
-		);
+	// Until 16 December it then read as `orchestrator`, the cell above.
+	it("is left out, and said, where no steward is set", () => {
+		expect(personNamed("person, 85PKB2", undefined)).toEqual({
+			to: "85PKB2",
+			missing: true,
+		});
+		expect(personNamed("Person", undefined)).toEqual({
+			to: "",
+			missing: true,
+		});
 	});
 
 	// As with `need`: a group called #person, and a quest whose address
 	// is PERSON, are still reached as themselves.
 	it("is only the bare word, leaving a group or address of that name", () => {
-		expect(personNamed("#person, @PERSON", "WCJQSG")).toBe("#person, @PERSON");
+		for (const steward of ["WCJQSG", undefined]) {
+			expect(personNamed("#person, @PERSON", steward)).toEqual({
+				to: "#person, @PERSON",
+				missing: false,
+			});
+		}
 	});
 
 	it("is left out for the steward itself, which says it in its reply", () => {
@@ -50,11 +64,14 @@ describe("the person in `to`", () => {
 	});
 
 	it("names the steward once, though it was also named by address", () => {
-		expect(personNamed("WCJQSG, person", "WCJQSG")).toBe("WCJQSG");
+		expect(personNamed("WCJQSG, person", "WCJQSG").to).toBe("WCJQSG");
 	});
 
 	it("leaves a `to` that does not name it as written", () => {
-		expect(personNamed("#harness,85PKB2", "WCJQSG")).toBe("#harness,85PKB2");
+		expect(personNamed("#harness,85PKB2", "WCJQSG")).toEqual({
+			to: "#harness,85PKB2",
+			missing: false,
+		});
 	});
 });
 
@@ -76,26 +93,28 @@ describe("a need in `to`", () => {
 	});
 });
 
-describe("the orchestrator in `to`", () => {
-	it("is read as the address of the orchestrator above the sender's quest", () => {
-		expect(orchestratorNamed("orchestrator, #harness", "WCJQSG")).toEqual({
-			to: "WCJQSG, #harness",
-			missing: false,
+// Until 16 December the word was read as the address of the session a
+// mark on a quest above the sender's named. It names nobody now.
+describe("the word `orchestrator` in `to`", () => {
+	it("is left out, and said, however it is written", () => {
+		expect(orchestratorLeftOut("orchestrator, #harness")).toEqual({
+			to: "#harness",
+			named: true,
 		});
-		expect(orchestratorNamed("@Orchestrator", "WCJQSG").to).toBe("WCJQSG");
-	});
-
-	it("is dropped, and said, for a sender with no orchestrator above it", () => {
-		expect(orchestratorNamed("orchestrator, 85PKB2", undefined)).toEqual({
+		expect(orchestratorLeftOut("@Orchestrator")).toEqual({
+			to: "",
+			named: true,
+		});
+		expect(orchestratorLeftOut("85PKB2, #orchestrator")).toEqual({
 			to: "85PKB2",
-			missing: true,
+			named: true,
 		});
 	});
 
 	it("leaves a `to` that does not name it as written", () => {
-		expect(orchestratorNamed("#harness", undefined)).toEqual({
-			to: "#harness",
-			missing: false,
+		expect(orchestratorLeftOut("#harness,85PKB2 ")).toEqual({
+			to: "#harness,85PKB2 ",
+			named: false,
 		});
 	});
 });
@@ -114,6 +133,27 @@ describe("a group's name", () => {
 		expect(groupNamed("all")).toBe(ALL);
 		expect(groupNamed("#all")).toBe(ALL);
 		expect(groupNamed("#global")).toBe(ALL);
+	});
+
+	// The groups of a hypha's work are kept as `#quest/<tag>` in what is
+	// written, so a session that names one by the word hypha reaches
+	// the members it has, and joins no empty group of that name.
+	it("is a hypha's group as it is kept, where it is typed with the word hypha", () => {
+		expect(
+			[
+				groupNamed("#hypha/5gv2ah"),
+				groupNamed(" #Hypha/WCJQSG/5gv2ah "),
+				groupNamed("#quest/5gv2ah"),
+			],
+			"the said word, however it is cased, and the kept one as it was",
+		).toEqual(["#quest/5gv2ah", "#quest/wcjqsg/5gv2ah", "#quest/5gv2ah"]);
+		expect(
+			[groupNamed("#hypha"), groupNamed("#hyphae/5gv2ah")],
+			"a group that only begins with the word is itself",
+		).toEqual(["#hypha", "#hyphae/5gv2ah"]);
+		expect(groupsNamed("#hypha/5gv2ah, #quest/5gv2ah")).toEqual([
+			"#quest/5gv2ah",
+		]);
 	});
 
 	it("is nothing for what cannot be one", () => {

@@ -35,11 +35,12 @@
  * A node that bounds its record sets the older part aside under the
  * same name with `.1` after: that is read first, the same way.
  *
- * A run refused at another machine's own socket, before any link
- * carried it, is in no record here. Each machine's node counts those
- * by day and says the count with its record, which this machine's
- * node hears: they are read from its list of machines
- * (`runs-refused-there.ts`), by machine, as a number alone.
+ * A run another machine's own node refused, before any link carried
+ * it or at its end of one, is in no record here. Each machine's node
+ * counts those by day, each under a name that says why, and says the
+ * counts with its record, which this machine's node hears: they are
+ * read from its list of machines (`runs-refused-there.ts`), by
+ * machine and by why.
  *
  * What it can't see is said in the section itself: only this
  * machine's record is read, so a run asked on another machine of a
@@ -402,24 +403,26 @@ export function formatRuns(report: RunsReport, day: string): string {
 		lines.push(`${report.unread} lines of the record were no run's line.`, "");
 	}
 	lines.push(
-		"Known wrong: only this machine's record is read, so a run asked on another machine of a third is on no row unless it went through this one; 126 is read as the far fence refusing the folder, which any command ending 126 looks like; a refusal at another machine's socket is counted only where that machine's node says its day's count, as a number with no reason kept; the log says a kind of refusal 60 times an hour at most.",
+		"Known wrong: only this machine's record is read, so a run asked on another machine of a third is on no row unless it went through this one; 126 is read as the far fence refusing the folder, which any command ending 126 looks like; a refusal by another machine's node is counted only where that node says its day's count, under the name it counted it by, which says why and nothing of what was asked; a run this machine's own node refused a worker machine may be on both lists of refusals; the log says a kind of refusal 60 times an hour at most.",
 		"",
 	);
 	return lines.join("\n");
 }
 
-/** The runs each machine's own socket refused, as the section says them. */
+/** The runs each machine's own node refused and why, as the section says them. */
 function refusedAtTheirOwn(there: RefusedThere | undefined): string[] {
 	if (there === undefined) {
 		return [
-			"Refused at a machine's own socket: this machine's node listed no machines, so none is counted.",
+			"Refused by a machine's own node before a run began: this machine's node listed no machines, so none is counted.",
 			"",
 		];
 	}
 	return [
 		...counted(
-			"Refused at a machine's own socket, by the machine whose node counted it:",
-			there.by,
+			"Refused by a machine's own node before a run began, by the machine that counted it and why:",
+			new Map(
+				there.by.map((one) => [`${one.machine}, ${one.says}`, one.count]),
+			),
 		),
 		`Machines whose node counted that day: ${there.counted}. Machines that said no count for it: ${there.uncounted}, which is not counted, never none refused.`,
 		"",
@@ -504,7 +507,7 @@ export function recordSince(
  * The realm this account's node settled its record for, as the node
  * keeps it beside the record, or undefined where it says none.
  */
-function nodesRealm(): string | undefined {
+export function nodesRealm(): string | undefined {
 	try {
 		const said = readFileSync(join(dirname(recordPath()), "realm"), "utf8");
 		return said.trim() || undefined;

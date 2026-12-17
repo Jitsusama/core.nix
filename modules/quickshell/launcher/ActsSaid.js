@@ -9,14 +9,16 @@
 // An act's key as its lines say it: as rowShown says a row's, or a daemon's own act of a kind, as
 // `displays:sleep`, by its kind and act where its act is one of KeysSaid's actWords, never
 // more, though a key of one word, perhaps a record's name, as a row; and a record's, a window's
-// or a verb's as keyShown says it; bare, as the desktop's tests read it, with what quoting
-// escapes escaped, so a line break can't forge another line.
+// or a verb's as keyShown says it; quoted whole as JSON, on or off, since a source or a daemon
+// wrote the key, so it can't end its line or read as the launcher's words where its lines are
+// copied off the machine. Only rowShown's own word for a key it says nothing of stands bare.
 function actShown(key, whole) {
     const said = Presented.rowShown({ key }, whole);
     const parts = String(key).split(":").slice(0, 2);
     const kinds = whole || KeysSaid.keysSaidByKind.test(String(key)) || parts.length < 2 ? ""
         : Presented.kindsLed(parts, 1).join(":");
-    return Presented.quoted(kinds.length > said.length ? kinds : said).slice(1, -1);
+    const told = kinds.length > said.length ? kinds : said;
+    return told === Presented.rowShown({}, whole) ? told : Presented.quoted(told);
 }
 
 // A refusal come after its line was done, as the journal says it: the daemon's code where it gave
@@ -27,11 +29,14 @@ function refusalShown(why, code, whole) {
 }
 
 // A daemon's code for a refusal, as wifid's WrongPassword, said whole whatever the reports setting
-// since it names no one, escaped as actShown escapes a key; "no answer" where none came, and
-// "no code" where one came without.
+// since it names no one, quoted as actShown quotes a key, being the daemon's; and in the
+// launcher's own words, bare, "no answer" where none came and "no code" where one came without.
 function codeShown(answer) {
-    const code = answer ? (answer.error?.refused ?? answer.error?.code ?? "no code") : "no answer";
-    return Presented.quoted(String(code)).slice(1, -1);
+    if (!answer) {
+        return "no answer";
+    }
+    const code = answer.error?.refused ?? answer.error?.code ?? null;
+    return code === null ? "no code" : Presented.quoted(String(code));
 }
 
 // The fields of a daemon's error that are codes, no one's words, so said whole whatever the
@@ -70,22 +75,21 @@ function whomShown(whom, whole) {
 // The session new work a link offered is from, by its address as Sprouting.js's offered gives it:
 // whole where `whole`, and otherwise by how many letters, as whomShown says a link's session, or
 // as none where the link named no session here. Sprouting.js gives only an address it found, but
-// it's escaped as actShown's are all the same, so no address could break the line.
+// it's quoted as actShown's are all the same, so no address could break the line.
 function whenceShown(address, whole) {
     if (address === undefined) {
         return "from no session here";
     }
-    return whole ? `from ${Presented.quoted(String(address)).slice(1, -1)}`
+    return whole ? `from ${Presented.quoted(String(address))}`
         : `from a session, ${Presented.typedShown(address, false)}`;
 }
 
 // The rows a walk from outside or a terminal took, by their names where `whole`, and otherwise
-// each by its kind as rowShown says it, since a source named them, escaped as actShown's are,
-// though a key said whole is an id's letters alone (keyShown), so that's only a fail-safe.
+// each by its kind as rowShown says it, since a source named them; quoted whole either way, as
+// actShown's are, though a key said whole is an id's letters alone (keyShown).
 function pathShown(rows, whole) {
-    return whole ? Presented.quoted(rows.map(row => row.name).join(" \u203a "))
-        : Presented.quoted(rows.map(row => Presented.rowShown(row, false)).join(" \u203a "))
-            .slice(1, -1);
+    const said = rows.map(row => (whole ? row.name : Presented.rowShown(row, false)));
+    return Presented.quoted(said.join(" \u203a "));
 }
 
 // The shell's own failure, as the engine threw it: whole where `whole`, and otherwise by its

@@ -296,7 +296,7 @@ fn desk_of(place: usize, said: &Said) -> Result<Desk, String> {
         .filter(|quest| crate::forage::is_quest_id(quest))
     else {
         return Err(format!(
-            "desk {place} names its quest by what is no quest's id"
+            "desk {place} names its hypha by what is no hypha's id"
         ));
     };
     let of = format!("desk {place}, of {quest},");

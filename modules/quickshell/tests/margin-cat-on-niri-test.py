@@ -6,7 +6,8 @@ module (modules/margin-cat). Where over a column it sits, beside the margin's ma
 is held in Qt's engine (modules/margin-cat/tests/margin-cat.qml), as are a walk's beats; here,
 only that niri's real layout reaches it, that it rests two seconds before walking over a step
 every frame with none dropped, and never for a tap along the columns, each walk's steps kept as
-the check's result, that a walk holds where it got to while the launcher is up, drawing nothing,
+the check's result, that its seat is said all the while the keys go to another column, that a
+walk holds where it got to while the launcher is up, drawing nothing,
 and one set off under it waits for it to close, that its layer is one taking no keys, that it
 goes in fullscreen, where the gap it sits in is gone, that it dozes off after a minute with no
 keys and stretches as the screen unlocks, that niri draws it in whole pixels at 1.5 and at 2,
@@ -14,7 +15,8 @@ each screen kept as the check's result, and that a move between workspaces has i
 it leaves off the screen and come in beyond, a second move cutting it short holding on from
 where the first got to, that on a workspace with no windows it sits on the floor until one opens
 there, that a row of a column closed under it has it fall at once, and that a pointer moved onto
-it leans it in while one it came to under doesn't, a click beside it reaching the window.
+it leans it in while one it came to under doesn't, a click beside it reaching the window, and
+that with a letter lying the puppy lays it beside her again after a walk, a climb and a move.
 
 Long because every case shares the one shell, started with the cat's own doze and scenes, and
 the readers of what it reports; the moves between workspaces could go to a check of their own,
@@ -117,6 +119,16 @@ PETTED_FROM = 0.3
 # What a PNG's header says of niri's screenshot: eight bits a channel, in red, green and
 # blue, with alpha or without.
 BYTE, RGB, RGBA = 8, 2, 6
+# How far out from her middle, in her drawing's pixels, the top letter of the pile begins, and
+# the nearest and furthest the puppy's drawing begins as it sits or lies at rest beside it
+# (modules/margin-cat/MarginCatLetters.js's FIRST and SEAT, MarginCatMail.js's LIES), and how
+# many of those pixels her drawing is across; and how much further out each letter under the
+# top one begins (MarginCatLetters.js's FAN).
+FIRST, SEAT, LAIN, SQUARE = 14, 76, 80, 32
+FAN = 5
+# How long the puppy may take to bring a letter or lay it out again where she now sits: the
+# keys' rest, her way there, its own after her and its unpacking, on a loaded builder.
+LAYS = timedelta(seconds=90)
 
 
 @pytest.fixture(scope="module")
@@ -134,7 +146,8 @@ def shell() -> Iterator[Shell]:
         faults = [
             line
             for line in started.log.read_text(errors="replace").splitlines()
-            if ("Binding loop" in line or "TypeError" in line) and "MarginCat" in line
+            if any(fault in line for fault in ("Binding loop", "TypeError", "ReferenceError"))
+            and "MarginCat" in line
         ]
         assert not faults, f"the cat looped or read nothing: {faults}"
 
@@ -428,6 +441,32 @@ def test_tapping_along_the_columns_never_sets_it_walking(shell: Shell) -> None:
     time.sleep(RESTS + 1)
     walked = steps(shell, since)
     assert not walked, f"tapping set the cat walking: {walked[:3]}"
+
+
+def test_its_seat_is_said_all_the_while_the_keys_go_to_another_column(shell: Shell) -> None:
+    """The keys gone to another column, each report it makes on its window still says its seat.
+
+    The shell hears a window's tile only while something wants it. The one the keys are in was
+    wanted alone, so as they left the cat's window its seat read as no tile, until its rest
+    wanted every tile: what lay beside it took its ground as gone, and her puppy came back by
+    a drop from the screen's top (a real niri, 2026-12-17, nine of eleven window changes).
+    """
+    since = shell.mark()
+    other = shell.opened("a column the keys go to")
+    sat = shell.opened("a column the cat keeps its seat on")
+    sits_over(shell, sat, since)
+    since = shell.mark()
+    shell.as_account("niri msg action focus-column-left")
+    sits_over(shell, other, since)
+    said, _ = shell.said_since(since)
+    reports = [placed(report[len(SITS) :]) for report in said if report.startswith(SITS)]
+    on_it = [at for at in reports if at is not None and at.get("window") == sat["id"]]
+    assert on_it, "the cat said nothing on its window as the keys left it"
+    unseated = [at for at in on_it if at.get("seat") is None]
+    assert not unseated, (
+        f"{len(unseated)} of its {len(on_it)} reports on its window said no seat: "
+        f"{[(at['x'], at.get('departing')) for at in unseated[:3]]}"
+    )
 
 
 def test_a_walk_holds_where_it_got_to_while_the_launcher_is_up(shell: Shell) -> None:
@@ -2215,3 +2254,183 @@ def test_the_cat_never_leans_on_a_pointer_it_came_to_under(shell: Shell) -> None
     shell.as_account(f"{os.environ['WLRCTL']} pointer move 1 0")
     heard(shell, lambda said: leaning(said) != 0, since)
     point(shell, TO_THE_CORNER, TO_THE_CORNER)
+
+
+def out_from_her(at: Json, x: float) -> float:
+    """Give how far out from her middle, in her drawing's pixels, a drawing put at x begins.
+
+    As the ledge puts it (MarginCatLetters.js's put): on her right from her middle on, and on
+    her left mirrored, so its far edge is a drawing's width further.
+    """
+    pixel = at["size"] / SQUARE
+    middle = at["x"] + at["size"] / 2
+    if at["ledge"]["side"] > 0:
+        return float((x - middle) / pixel)
+    return float((middle - x) / pixel - SQUARE)
+
+
+def laid_beside(shell: Shell, window: Json, since: int, letters: int = 1) -> None:
+    """Wait until she sits on this window, the pile laid beside her and the puppy at rest by it.
+
+    Read from her own report (MarginCatLetters.js's said): the margin asks for this many
+    letters and as many lie, no gesture of the puppy's is under way, and it's there. The
+    letters then begin where the pile does, each a sliver further out than the one over it,
+    and the puppy where it sits or lies, each within half of one of her drawing's pixels.
+    """
+
+    def rests(said: str) -> bool:
+        at = placed(said)
+        if at is None or at.get("window") != window["id"] or at.get("walk") or at.get("move"):
+            return False
+        ledge = at["ledge"]
+        return bool(
+            ledge["asked"] == ledge["letters"] == len(ledge["at"]) == letters
+            and not ledge["beat"]
+            and ledge["puppy"] is not None
+        )
+
+    heard(shell, rests, since, LAYS)
+    said, _ = shell.said_since(since)
+    sat = [report[len(SITS) :] for report in said if report.startswith(SITS)]
+    at = placed(next(report for report in reversed(sat) if rests(report)))
+    assert at is not None
+    lie = [out_from_her(at, x) for x in at["ledge"]["at"]]
+    pile = [FIRST + FAN * under for under in range(letters)]
+    sits = out_from_her(at, at["ledge"]["puppy"]["x"])
+    assert all(abs(lies - place) <= FLUSH for lies, place in zip(lie, pile, strict=True)), (
+        f"the letters lie {lie} out from her, not {pile}: {at}"
+    )
+    assert SEAT - FLUSH <= sits <= LAIN + FLUSH, (
+        f"the puppy rests {sits} out from her, not {SEAT} to {LAIN}: {at}"
+    )
+
+
+def asked_as_she_walks(letters: int) -> Callable[[str], bool]:
+    """Say whether a report is a step of a walk with the margin asking for this many letters."""
+
+    def asked(said: str) -> bool:
+        at = placed(said)
+        return at is not None and bool(at.get("walk")) and at["ledge"]["asked"] == letters
+
+    return asked
+
+
+def gone_with_no_going(shell: Shell, since: int) -> list[str]:
+    """Give each report since then where the puppy was gone from the glass with no going drawn.
+
+    The margin asks for letters yet and the report before had the puppy there: it may be gone
+    only by a way it's drawn leaving by, its spring off her top into the air (the ledge's
+    `goes`), or with the workspace she moves from, which takes the whole row. Anything else is
+    the pile and the puppy vanishing, to be brought again from the screen's top: her screen
+    says no seat for her for a report as the keys go to another window, and the ledge took
+    the ground for gone (Joel, 2026-12-16 19:24Z: "the puppy is not racing across the screen,
+    he jumps up and down from the top"; nine of eleven window changes on a real niri,
+    2026-12-17).
+    """
+    said, _ = shell.said_since(since)
+    sat = [placed(report[len(SITS) :]) for report in said if report.startswith(SITS)]
+    seen = [at for at in sat if at is not None]
+    return [
+        f"after {before['ledge']}: {after}"
+        for before, after in itertools.pairwise(seen)
+        if before["ledge"]["puppy"] is not None
+        and after["ledge"]["puppy"] is None
+        and after["ledge"]["asked"] > 0
+        and before["ledge"]["beat"] != "goes"
+        and not (before.get("move") or after.get("move"))
+    ]
+
+
+def scrolled_with_her_sat_on_it(shell: Shell, hers: Json, other: Json, since: int) -> None:
+    """Send the keys to the other window so niri scrolls hers along with her sat on it.
+
+    A change of window that scrolls the strip, as most are on a screen two columns wide with
+    a third open: her column is made too wide for the other to show beside it, the keys go to
+    that one, and niri scrolls her window along under her. The pile and the puppy ride it
+    with her, a piece with her window (Joel, 2026-12-16 06:19Z: "staying fixed on the window
+    it is perched on, same with the dog & mail &etc"), and are laid beside her again once she
+    has walked over.
+    """
+    sat = seat(shell, hers, since)
+    wake(shell)
+    since = shell.mark()
+    shell.as_account("niri msg action set-column-width 80%")
+    settled(shell, hers, sat["x"], since)
+    since = shell.mark()
+    laid_beside(shell, hers, since, letters=2)
+    wake(shell)
+    was_at = layout_now(shell, hers)["tile_pos_in_workspace_view"][0]
+    since = shell.mark()
+    shell.as_account(f"niri msg action focus-window --id {other['id']}")
+    now_at = layout_now(shell, hers)["tile_pos_in_workspace_view"][0]
+    assert now_at != was_at, f"niri left her window at {was_at}, no scroll: the case's own"
+    laid_beside(shell, other, since, letters=2)
+
+
+def test_the_puppy_keeps_beside_her_with_a_letter_lying(shell: Shell) -> None:
+    """With a letter lying, the puppy lays it beside her again wherever her own screen takes her.
+
+    The ledge's rule is held frame by frame in Qt's engine, over a stand-in for her screen
+    (modules/margin-cat/tests/margin-cat-ledge-view.qml); here, only that what her real screen
+    hands it on a real niri plays without a throw: its first coming, a walk between two tops,
+    a ride down as her window joins a column, her climb up that stack and down it, and a move
+    down a workspace and back, each ending with the pile where it begins and the puppy at
+    rest at its seat. A second letter comes while she walks between the two tops, the pile
+    packed and the puppy on its way after her, and both lie at every seat from there on. A
+    TypeError on her seat gone null mid-run reached Joel's laptop on 2026-12-16 (its shell's
+    journal, 23:52Z), which no stand-in for her screen made; the shell fixture fails this
+    part on any such line. And from the first letter lying to the end, a change of window
+    that scrolls the strip among them, the puppy is never gone from the glass but by a way
+    it's drawn leaving by (gone_with_no_going).
+    """
+    since = shell.mark()
+    first = shell.opened("a top the puppy follows her to")
+    second = shell.opened("a top the puppy first comes to")
+    sits_over(shell, second, since)
+    # A notice unread is one thing for Joel, so one letter beside her: held from the screen
+    # as it comes, as his machine holds every one (the check's `notices.reach`).
+    with shell.told("held Pat"):
+        shell.as_account("notify-send --expire-time=1000 'Pat' 'call me'")
+    laid_beside(shell, second, since)
+    lain = shell.mark()
+    wake(shell)
+    since = shell.mark()
+    shell.as_account("niri msg action focus-column-left")
+    heard(shell, walking, since)
+    # One more thing for him as she walks: a critical notice no card says is For You's to
+    # keep, a second letter, which the margin asks for while her walk is still under way.
+    with shell.told("held Sam"):
+        shell.as_account("notify-send --urgency=critical 'Sam' 'are you there?'")
+    heard(shell, asked_as_she_walks(2), since)
+    laid_beside(shell, first, since, letters=2)
+    # A row put under that top: her seat on it is a ride down with her window, so her own
+    # climb is up to the row left above, and down again.
+    since = shell.mark()
+    lower = shell.opened("a row the puppy follows her down to")
+    sits_over(shell, lower, since)
+    since = shell.mark()
+    shell.as_account("niri msg action consume-or-expel-window-left")
+    heard(shell, flush_on_a_lower_row(lower), since)
+    laid_beside(shell, lower, since, letters=2)
+    wake(shell)
+    since = shell.mark()
+    shell.as_account(f"niri msg action focus-window --id {first['id']}")
+    laid_beside(shell, first, since, letters=2)
+    wake(shell)
+    since = shell.mark()
+    shell.as_account(f"niri msg action focus-window --id {lower['id']}")
+    heard(shell, flush_on_a_lower_row(lower), since)
+    laid_beside(shell, lower, since, letters=2)
+    wake(shell)
+    shell.as_account("niri msg action focus-workspace-down")
+    since = shell.mark()
+    below = shell.opened("a workspace the puppy follows her down to")
+    laid_beside(shell, below, since, letters=2)
+    wake(shell)
+    since = shell.mark()
+    shell.as_account("niri msg action focus-workspace-up")
+    heard(shell, moving, since)
+    laid_beside(shell, lower, since, letters=2)
+    scrolled_with_her_sat_on_it(shell, lower, second, since)
+    gone = gone_with_no_going(shell, lain)
+    assert not gone, "the puppy was gone from beside her, never drawn going:\n" + "\n".join(gone)

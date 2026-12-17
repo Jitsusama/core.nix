@@ -26,11 +26,21 @@ impl Folders {
         keeps: impl Fn(&Machine, Option<jiff::Timestamp>) -> bool,
     ) -> Vec<Machine> {
         let mut machines = Vec::new();
-        let parse = |bytes: &[u8]| serde_json::from_slice(bytes).ok();
+        self.write_due();
+        // Each row with what is said of it since it was written whole
+        // laid over it, and by itself where the two make no record.
+        let parse = |name: &str, bytes: &[u8]| {
+            let now = self.together.over(name, bytes);
+            let now = now.and_then(|now| serde_json::from_slice(&now).ok());
+            now.or_else(|| serde_json::from_slice(bytes).ok())
+        };
+        let numbers = self.together.numbers(SAID);
+        let over = |name: &str| numbers.get(name).copied();
         // The node's word is held from the judging to the mark, so a
         // machine reads left by the word its row was judged by.
         let left = self.left.lock().unwrap_or_else(PoisonError::into_inner);
-        (self.rows).each((&self.claims, SAID), parse, |_, row: &Machine| {
+        let at = (self.claims.as_path(), SAID);
+        (self.rows).each_laid(at, over, parse, |_, row: &Machine| {
             let at = left.get(&row.name).copied();
             if keeps(row, at) {
                 let mut machine = row.clone();

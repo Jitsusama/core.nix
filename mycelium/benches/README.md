@@ -41,6 +41,16 @@ nix develop -c cargo bench --bench many -- --cells 1000,3000,10000
 nix develop -c cargo bench --bench presences -- --presences 200 --links 22
 ```
 
+- `shared/`: how much memory the ledgers of a home's shared hyphae
+  hold: a recorded home's ledgers laid by their counts, read as a
+  start reads them, and looked at by a stand-in link to each worker
+  while files change; the memory resident and the bytes in use at
+  each step and at rest.
+
+```sh
+nix develop -c cargo bench --bench shared -- --links 35 --changes 2000
+```
+
 - `unanswered.rs`: how the node's view of what waits on the mesh holds
   up at thousands of cells: how long each of two hours' messages takes
   to judge as it comes, the slowest one, and how long the `unanswered`

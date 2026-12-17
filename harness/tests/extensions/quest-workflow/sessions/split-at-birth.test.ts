@@ -41,6 +41,25 @@ const countedToward = (by: unknown, more: object = {}) =>
 		Ok: { StartedOwn: { held: "hold-7", by, at: COUNTED, ...more } },
 	});
 
+/** When the node that relayed a start counted it, before the one that took it. */
+const ASKED = COUNTED - 900;
+
+/** An ask a cell made on osprey, as the node that took its start says it. */
+const OVER = {
+	by: { cell: "CELL77" },
+	at: ASKED,
+	words: "a".repeat(64),
+	from: "osprey",
+};
+
+/**
+ * What a node answers of a start it took over a relay from osprey and
+ * counted toward nobody: the ask it was handed, `asked`, with `more`
+ * over the answer.
+ */
+const relayed = (asked: unknown = OVER, more: object = {}) =>
+	countedToward("unknown", { asked, relayed_from: "osprey", ...more });
+
 /** What a quest's README says under the front matter key `key`, or nothing. */
 const saidIn = (path: string, key: string) =>
 	new RegExp(`^${key}: "?([^"\\n]+)"?$`, "mu").exec(
@@ -225,6 +244,141 @@ describe("a quest made by a session a cell started", () => {
 
 			expect(splitFromIn(readme)).toBeUndefined();
 			expect(readFileSync(readme, "utf8")).toContain("# Calm Water");
+		},
+	);
+
+	// A cell that starts a lane on another machine is counted toward
+	// nobody where the lane lands: on 17 December ten of ten such
+	// hyphae on one machine named their asker and no cell they split
+	// from, so the day's count of splits missed each of them.
+	it("says the cell a relayed ask names, where its node counted the start toward nobody", async () => {
+		onARoom();
+		await node(() => [relayed()]);
+
+		const readme = await made(buildState(), "Calm Water");
+
+		expect(splitFromIn(readme)).toBe("CELL77");
+		expect(saidIn(readme, "asker"), "the one cell in both").toBe("CELL77");
+		expect(saidIn(readme, "split-at"), "as the node that counted it").toBe(
+			new Date(ASKED).toISOString(),
+		);
+		expect(saidIn(readme, "split-told"), "no telling here").toBeUndefined();
+	});
+
+	it("keeps that a relayed start's split was said, and says it once", async () => {
+		onARoom();
+		await node(() => [relayed()]);
+		const state = buildState();
+		const mine = session();
+		await made(state, "Calm Water", mine);
+		await handle(state, mine.pi, mine.ctx, { action: "unload" });
+
+		const second = await made(state, "Still Water", mine);
+
+		expect(splitFromIn(second)).toBeUndefined();
+	});
+
+	it("says the cell the start was counted toward before one a relayed ask names", async () => {
+		onARoom();
+		await node(() => [
+			countedToward(
+				{ cell: "CELL42" },
+				{ asked: OVER, relayed_from: "osprey" },
+			),
+		]);
+
+		const readme = await made(buildState(), "Calm Water");
+
+		expect(splitFromIn(readme)).toBe("CELL42");
+		expect(saidIn(readme, "split-at")).toBe("2026-12-16T05:52:09.928Z");
+	});
+
+	// The same reading the hypha's asker is named by, so the two
+	// records never name different cells, and none where it names none.
+	it.each([
+		["names no machine that relayed the start", { relayed_from: undefined }],
+		[
+			"names another machine as the one that relayed it",
+			{ relayed_from: "tern" },
+		],
+		[
+			"names no machine its ask came from",
+			{ asked: { ...OVER, from: undefined } },
+		],
+		[
+			"names the asking cell by what is no session's address",
+			{ asked: { ...OVER, by: { cell: "ABC" } } },
+		],
+		[
+			"names the asking cell by the person's own name",
+			{ asked: { ...OVER, by: { cell: "person" } } },
+		],
+		[
+			"says the person asked over that relay",
+			{ asked: { ...OVER, by: "person" } },
+		],
+	])(
+		"says none, and no asker, where a node that counted the start toward nobody %s",
+		async (_why, more) => {
+			onARoom();
+			await node(() => [relayed(OVER, more)]);
+
+			const readme = await made(buildState(), "Calm Water");
+
+			expect(splitFromIn(readme)).toBeUndefined();
+			expect(saidIn(readme, "split-at")).toBeUndefined();
+			expect(saidIn(readme, "asker")).toBeUndefined();
+		},
+	);
+
+	it.each([
+		["says none", undefined],
+		["says a word", "now"],
+		["says one before any clock", 0],
+		["says one no date holds", 9e15],
+	])(
+		"says the relayed cell and no time where the ask %s for when it was counted",
+		async (_why, at) => {
+			onARoom();
+			await node(() => [relayed({ ...OVER, at })]);
+			present("the-maker", "CELL77", ago(MINUTE));
+
+			const readme = await made(buildState(), "Calm Water");
+
+			expect(splitFromIn(readme)).toBe("CELL77");
+			expect(saidIn(readme, "split-at")).toBeUndefined();
+			expect(saidIn(readme, "split-told")).toBeUndefined();
+		},
+	);
+
+	// The presence of a cell on another machine is mostly not held
+	// where its lane lands; where it is, the telling is read as for a
+	// start counted here, and no further.
+	it("says the telling a relayed start came after, where this machine holds the cell's presence", async () => {
+		onARoom();
+		await node(() => [relayed()]);
+		present("the-maker", "CELL77", ago(12 * MINUTE));
+
+		const readme = await made(buildState(), "Calm Water");
+
+		expect(saidIn(readme, "split-told")).toBe(ago(12 * MINUTE));
+	});
+
+	it.each([
+		["the asking session said the person is behind it", { behind: true }],
+		["the cell said the person typed a line", { typed: { at: ASKED } }],
+	])(
+		"says no telling of a relayed start where %s, and the cell and the time all the same",
+		async (_why, more) => {
+			onARoom();
+			await node(() => [relayed(OVER, more)]);
+			present("the-maker", "CELL77", ago(12 * MINUTE));
+
+			const readme = await made(buildState(), "Calm Water");
+
+			expect(saidIn(readme, "split-told")).toBeUndefined();
+			expect(splitFromIn(readme)).toBe("CELL77");
+			expect(saidIn(readme, "split-at")).toBe(new Date(ASKED).toISOString());
 		},
 	);
 

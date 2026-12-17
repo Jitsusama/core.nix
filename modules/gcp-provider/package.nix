@@ -103,6 +103,13 @@
   # or a file's whole path as words; never a name alone, which would be
   # read from the folder of whoever runs the provider.
   roomBar ? null,
+  # Files every machine made here is given as keys of its metadata,
+  # each key's value the file's words, passed at its make beside the
+  # link's keys and the startup script (provider.sh's
+  # `metadata_files`): for what its image reads at its first boot, as a
+  # room's door. Each a path or a file's whole path as words, as
+  # `roomBar` is. None by default.
+  metadataFiles ? { },
   # The cells on this machine that feed an agents' shared machine its
   # session credentials: `run` opens for them on a machine listed in
   # agent-rooms or agent-machines, whoever made it (ISXEG8 5aee7820).
@@ -183,6 +190,30 @@ let
   named = "[a-z]([a-z0-9-]{0,61}[a-z0-9])?";
   address = "[a-z0-9][a-z0-9._-]*@[a-z0-9][a-z0-9.-]*";
   label = "[a-z][a-z0-9_-]{0,62}=[a-z0-9_-]{0,63}";
+  # Each key of a made machine's metadata provider.sh writes itself,
+  # read from its make's lines: the words of its --metadata and
+  # --metadata-from-file, and the room's words it adds to them. Read
+  # rather than listed, so a key a make comes to write is refused here
+  # as a metadata file's from that make on.
+  writtenKeys = lib.unique (
+    lib.concatMap (
+      line:
+      let
+        words = builtins.match ".*(room_words[+]?=\"?|\"--metadata(-from-file)?=)(.*)" line;
+        keyOf = word: builtins.match "([a-z][a-z0-9-]*)=.*" word;
+      in
+      lib.optionals (words != null) (
+        map lib.head (lib.filter (key: key != null) (map keyOf (lib.splitString "," (lib.last words))))
+      )
+    ) (lib.splitString "\n" text)
+  );
+  # The keys a metadata file may not take: those, but the startup
+  # script's while the provider names none of its own.
+  ownKeys = if roomBar == null then lib.remove "startup-script" writtenKeys else writtenKeys;
+  # A key as Compute Engine takes one, and a file's whole path with no
+  # comma, `=` or space, any of which gcloud would read a word apart at.
+  metadataKey = "[A-Za-z0-9_-]{1,128}";
+  wholePath = "/[^,= \t\n]*";
   dispatch = "\ncase \${1:-} in\n";
   provider = text;
   withKeep =
@@ -224,6 +255,9 @@ let
     # is root's on every machine it makes, as a tunnel's program is what
     # ssh runs to reach one.
     GCP_PROVIDER_ROOM_BAR = if roomBar == null then "" else "${roomBar}";
+    GCP_PROVIDER_METADATA_FILES = lib.concatStringsSep "," (
+      lib.mapAttrsToList (key: file: "${key}=${file}") metadataFiles
+    );
     GCP_PROVIDER_TOKEN_FILE = if tokenFile == null then "" else tokenFile;
     GCP_PROVIDER_GATHER = if gather == null then "" else gather;
     GCP_PROVIDER_TUNNEL_GCLOUD = if tunnelGcloud == null then "" else "${tunnelGcloud}/bin/gcloud";
@@ -328,6 +362,37 @@ assert lib.assertMsg (gather == null || (builtins.isString gather && lib.hasPref
   "gcp-provider's gather is null or the whole path of a link, as words: a store path would make the gatherer, which names this provider, a part of it";
 assert lib.assertMsg (roomBar == null || lib.hasPrefix "/" "${roomBar}")
   "gcp-provider's roomBar is null or a file by its whole path: a name alone would be read from the folder of whoever runs the provider, and the script is root's on every machine it makes";
+# A make whose lines no longer read as they did would refuse nothing
+# the provider writes, so the reading is held to the keys it must find.
+assert lib.assertMsg (lib.all (key: lib.elem key writtenKeys) [
+  "mycelium-realm"
+  "mycelium-link-key"
+  "startup-script"
+  "room-wake"
+  "room-no-seats"
+]) "provider.sh's make no longer reads as the lines package.nix reads the metadata it writes from";
+# A key the provider writes would reach Compute Engine twice, which it
+# refuses, or stand in for the provider's own word; a key or a path
+# gcloud would read as two gives some other key, or none.
+assert lib.assertMsg (builtins.isAttrs metadataFiles) (
+  refused "metadataFiles" metadataFiles "files by the metadata key each is given as"
+);
+assert lib.all (
+  key:
+  let
+    file = metadataFiles.${key};
+  in
+  lib.assertMsg (
+    !lib.elem key ownKeys
+  ) "gcp-provider's metadataFiles names ${key}, a key of the metadata the provider writes itself"
+  && lib.assertMsg (shaped metadataKey key) (
+    refused "metadataFiles" key "a key of small and large letters, digits, hyphens and underscores"
+  )
+  && lib.assertMsg (lib.isStringLike file && shaped wholePath "${file}") (
+    refused "metadataFiles.${key}" file
+      "a file by its whole path, with no comma, = or space, which gcloud would read a word apart at"
+  )
+) (builtins.attrNames metadataFiles);
 assert lib.assertMsg (!roomReadsCache || roomAccount != null)
   "gcp-provider's roomReadsCache is set with no roomAccount, the account a room reading the cache is made as";
 # A name that doesn't end at a hyphen would run into the asker's, and one

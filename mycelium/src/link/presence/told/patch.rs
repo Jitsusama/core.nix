@@ -89,6 +89,13 @@ impl Heard {
         self.stuck.get(session)
     }
 
+    /// What `session`'s presence last said over this link, where it
+    /// said one that hasn't ended since.
+    #[must_use]
+    pub fn body_of(&self, session: &str) -> Option<&Value> {
+        self.bodies.get(session)
+    }
+
     /// `frame` made whole where it is a patch, keeping what each presence
     /// now says and letting go of each session ended; a patch of a session
     /// this end holds no body of can't be, and says so.

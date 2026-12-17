@@ -7,6 +7,8 @@ use serde_json::{Value, json};
 
 use super::{Machine, lacking, machine, pack, pressed};
 
+mod laden;
+
 /// What `machines` say: how many are weighed, the verdict and the
 /// emptiest of them.
 fn said(machines: &[Machine]) -> (Value, Value, Value) {

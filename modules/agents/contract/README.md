@@ -50,7 +50,7 @@ no machine uses, with two notes of what its figures leave out.
 | Tide Tables       | TIDE01  | moving    | heron   | thinking; a favourite                    |
 | Reef Survey       | REEF02  | moving    | heron   | running a tool                           |
 | Light the Beacon  | LAMP02  | moving    | osprey  | its job is second in line                |
-| Mend the Nets     | NETS01  | stuck     | heron   | waits on Tide Tables's answer            |
+| Mend the Nets     | NETS01  | stuck     | heron   | a question of its goes unanswered        |
 | Sound the Channel | CHAN01  | paused    | harbour | Joel paused it                           |
 | Skiff Repairs     | SKIF01  | quiet     | harbour | spoken with lately                       |
 | Kelp Count        | KELP01  | quiet     | tern    | 84% full; its answer is unread           |
@@ -132,10 +132,12 @@ the most today first by spend-watch's `sessionsOver`, each saying that
 after how long it has stood; a cell the watch says nothing of comes after
 those it does, in the one order, and says no amount. It shows its first
 twelve whatever they do, and says no amount while the screen is shared.
-`lens/heaviest` is the same by what each cell holds of its machine: the
+`lens/heaviest` is the same by what each cell uses of its machine: the
 one keeping the most processors busy first, then by the memory it holds,
-each saying both ("6.00 cores", "3.00 GB"); a cell whose hold nothing
-has read comes after and says neither.
+each saying both as its page's Footprint does ("600% of a core",
+"3.00 GB"). A cell with no figure of both comes after: "…" where its
+figure can't be said yet, and "not counted" or "counted with others"
+where it has none (What a Cell Uses, below).
 
 `lens/standing/ended` leads with the sessions there are to reopen, which
 no record of the node's holds any more: each a row of kind `cell` keyed
@@ -427,9 +429,44 @@ is taken from it below nothing.
 Stuck stands on three things today, read in this order, each with its
 reason in the row's note:
 
-1. **The node's word**: a `stuck` object on the session's record, else
-   on its presence, noted by its `why` and standing since its `since`.
-   Nothing writes it yet; the node's field is placed for late December.
+1. **The node's word, else its session's**: a `stuck` object on the
+   session's record, which its machine's node says (`by: "node"`), else
+   on its presence, which its session says of itself (`by: "session"`):
+   `{why, since, by, of?, weight?}`, `since` in milliseconds, `of` one
+   line of what it is stuck on, `weight` the node's alone and not said
+   here. It stands since its `since`, and the note is its `why` in
+   Cells' own words, then its `of` after a dot where it says one ("a
+   question of its goes unanswered · [4c1d09aa] to TIDE01"):
+
+   | `why`            | By      | Said                                                     |
+   | ---------------- | ------- | ----------------------------------------------------------- |
+   | `gone`           | node    | "its process went without saying it ended"                  |
+   | `carry-stuck`    | node    | "its carry neither arrived nor came back"                   |
+   | `not-presenting` | node    | "its program still runs, but its session stopped answering" |
+   | `turn-failed`    | session | "its turn ended on a failed call"                           |
+   | `calls-refused`  | session | "its calls keep being refused"                              |
+   | `call-held`      | session | "a call of its is held for you"                             |
+   | `peer-silent`    | session | "a question of its goes unanswered"                         |
+   | `job-late`       | session | "a job it waits on is past its time"                        |
+   | `step-silent`    | session | "its step has gone silent"                                  |
+
+   A `why` that is none of these is said as "why is said in a word that
+   isn't read here", with its `of` after it, and its key is never drawn:
+   the set grows with the nodes and harnesses that say it. The page's
+   Waiting On and the drawer say the same sentence, whole. A `stuck`
+   that says no `why` holds its cell stuck and says no reason: its row
+   notes what it would at rest. A node's three are read on the record
+   alone: a session writes its own presence, so one saying there what
+   only a node can know says nothing and holds no cell stuck. Where the
+   word is `carry-stuck` and the carry is among those of the third
+   rule, the note is that rule's and the cell stands since the carry
+   was ordered, not the word's `since` (the node counts a carry stuck
+   half an hour after its order), so the fact reads the same on the
+   cell and on Carried's row; a machine whose node keeps no such carry
+   says the word itself, since its `since`. Where the word is
+   `job-late` and the job is past its time by the second rule, the
+   note and the time are that rule's, so one late job reads one way
+   whether or not its session says so itself.
 2. **A job past its time**: a `waits` entry of the presence whose
    `until` is more than five minutes behind the clock, the longest past
    where several are. A wait with no `until` is never judged. The note
@@ -447,9 +484,9 @@ reason in the row's note:
    refusal is the carry's fault, ill in Health's Carried and on
    Carried's own row and nowhere on the cell.
 
-Not judged here, and the node's to say with its field: a step silent
-for fifteen minutes, a peer's question unanswered, a process gone, calls
-refused. Needs you and out of reach are read ahead of stuck, and paused
+Judged nowhere here, and read only as the first rule's word: a step
+silent, a peer's question unanswered, a process gone, calls refused.
+Needs you and out of reach are read ahead of stuck, and paused
 after it. A pause is read from the presence alone (`state: paused`, or
 `paused: true` beside `state: parked`), whatever the node calls its cell.
 
@@ -689,7 +726,7 @@ are rows under it by `parent`, each with a steady id; then the names as
 | Networks  | the networks it is in                    | those it bridges to          | those it feeds                    |
 | Machines  | its machine, named Machine               | those it runs on             | those it links to                 |
 | AI Spend  | today, this hour, week, month            | its cells' sum               | its rent, and its cells' sum      |
-| Footprint | its hold's processor, memory, disk       | its cells' sum               | cores, memory, disk, traffic      |
+| Footprint | its processor, memory, disk, processes   | its cells' sum               | cores, memory, disk, traffic      |
 | Health    | none: Standing says it                   | stuck cells, machines away   | reach, pressures, version         |
 | Landed    | its landings                             | its cells' landings          | its cells' landings               |
 
@@ -849,9 +886,11 @@ On a cell's page as the daemon makes it today:
   cell's standing wears.
 - A page and its drawer are made only by the cell's own address as it
   writes it, which is what their keys are made of.
-- Footprint says the processors the cell keeps busy and the memory it
-  holds, as Processor and Memory do under it, where its hold was read,
-  and "…" where it wasn't; its other figures say "…".
+- Footprint says what the cell uses of its machine, as its machine's
+  node counts it (What a Cell Uses, below): the processor it keeps busy
+  and the memory it holds on the part, then Processor, Memory, Disk and
+  Processes under it. Its Trees, Its Log and Traffic have no source yet
+  and say "…".
 - Context Rebuilt says what spend-watch says rebuilding the cell's
   context cost today ("$1.20"), read by one function for the page and
   the cell's drawer. It is "none" where the watch's book of today
@@ -1075,6 +1114,63 @@ part's row says in the worst hue any of it wears, and what names the
 thing as `nerd`, behind the fold. A network's eyebrow is what its shape
 is called and a machine's the realm it is of. The agents' slice is read
 while a page or a drawer that shows a hold is watched, and for no list.
+
+**What a cell uses.** A cell's footprint is what its own machine's node
+says its hold uses (`uses` on its record in the reply to `Sessions`:
+processor time, memory now and at its peak, bytes read and written,
+processes, each counted since the hold began). The daemon asks its node
+each five seconds while a place that shows one is watched: a cell's page,
+its drawer, the heaviest lens, and the pages that sum their cells. Three
+places say it, through one function, so none says other than another:
+
+- The page's Footprint part says the processor then the memory
+  ("200% of a core", "2.00 GB", the processor kept longer), and under it
+  Processor ("200% of a core", a share of one core), Memory ("2.00 GB",
+  "3.50 GB at its peak"), Disk ("12.0 MB read a minute", "3.00 MB
+  written a minute") and Processes ("19"), each copied as one line. The
+  part's drawer (Peek) says why a figure isn't said, where one isn't, and
+  Measured Over ("the last 5 seconds"), and folds away Processes and
+  Counted Since, the moment its counts began. A part with none of these
+  has no drawer and no Peek.
+- Its row in `lens/heaviest` says the part's side, after how long it has
+  stood and ahead of what it spent.
+- The cell's own drawer folds away Footprint, the part's side on one
+  line or why it says no figure, and Processes where they're counted.
+
+A rate is made of two readings and the time between them by the node's
+own clock, where both are of one hold (`since`), the later read no more
+than a minute after the earlier, and the earlier still a reading of now
+when the later was heard. A reading the node says again is no newer for
+it, and one read at an earlier time than the one held takes its place
+and makes no rate, so a clock set back never holds old figures as
+current. A reading is one of now for seventeen seconds after the node
+first said it. One rule holds every figure:
+
+- One that exists and can't be said yet is "…", never nought: a rate of
+  one reading (its counts are said from the first), and one whose count
+  fell and began again; a cell on another machine, whose node nothing
+  here asks yet; a cell its node hasn't answered of, or hasn't listed
+  yet, as one begun since its last answer; one whose `uses` is in a
+  shape that isn't read here; and one its node lists with no `uses`
+  while it says no session's, as a node from before it counted them
+  does. The part and the row say "…" alone, and the drawers say which.
+  Why the node gave no list is said in the journal, once each time it
+  changes.
+- One that doesn't exist says so in words: "counted with others" of a
+  cell a pi host runs, whose process holds every session of that host
+  (the drawer says with how many more, where the realm says), and "not
+  counted" of a cell no hold keeps, of one its node lists with no `uses` while it
+  says another's, whose hold runs in no group of its own (every hold on
+  a Mac), and of a count the kernel says none of. An ended cell says
+  "none".
+- A network's Footprint sums its cells from the same readings, and is
+  "…" while one of them says no processor and memory, as it was.
+
+`realm.json` says the readings as `uses`: the node's answers in turn,
+the earlier first, each by session id, with null by one the node listed
+and said nothing of. It says them of cells on other
+machines too, as an answer brought from there will, though no ask
+reaches another machine's node yet; DORY01 has none, and says "…".
 
 **Numbers.** A measure keeps three significant digits with its zeros
 and a decimal unit: "71.0 GB of 384 GB", "1.40 TB held", "14.0 cores".
@@ -1408,7 +1504,13 @@ A sum that fewer machines say than the node reaches is a floor and
 wears the plus ("0.326+ cores"); one no machine says is "…"; and while
 some reached say no `node` the side ends with how many do ("4 of 5
 machines read"). Where any node is over its bar the side leads, in
-`warning`, with how many ("2 over the bar"), and the three furthest
+`warning`, with how many ("2 over the bar"), and where more than one
+is over and those are more than half of the nodes that say a bar, with
+how many of those ("35 of 36 over their bar"): the one warning said of
+them, since each row's own then tells him nothing. A node that says no
+bar yet can't be over its bar, so it is in neither number; one that
+says its bar and no rate yet isn't over and is counted. The
+three furthest
 over are figures under the part, `row:footprint:node:machine:<name>`,
 each saying what is furthest over ("10.7 MB written a minute, over its
 bar of 1.00 MB"). The part steps to `footprint/node`. Where no reached
@@ -1420,8 +1522,11 @@ nothing of it.
 that says `node`, fifty at most as every list: those that say a bar
 and a figure it holds first, the furthest over or nearest it leading,
 then the rest, by name. A row's side is its processor ("1.20% of a core"),
-memory, sent and disk, led in `warning` by what is furthest over its
-bar where one is. Its acts are a step to the machine's page and
+memory, sent and disk, led by what is furthest over its bar where one
+is: in `warning` while half the nodes that say a bar or fewer are over
+theirs, or one alone is, and in no hue where more than half are, which the
+part alone then warns of. A machine's page says its own node's row the
+same way. Its acts are a step to the machine's page and
 `verb:details`, and its `drawer` holds every figure: Processor, Memory,
 Read, Written, Read Calls, Sent, Received (a least as Sent is, and "…"
 of a node that doesn't count it), Disk, Busy Sessions, Measured Over

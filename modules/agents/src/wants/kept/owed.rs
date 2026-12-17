@@ -172,6 +172,7 @@ pub(super) fn given_back(read: &mut [(Stood, bool)], said: Option<&Value>) -> Op
                 one.answer = Some(Value::Object(answer.clone()));
                 one.taken = kept["taken"] == true;
                 one.lost_at = None;
+                one.lost_why = None;
                 *anew = false;
             }
             _ => dropped += 1,

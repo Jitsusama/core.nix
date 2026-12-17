@@ -44,10 +44,11 @@
  * slow one doing its work.
  *
  * A gate reads the head onto the base as it was, so where the base is
- * on origin is read before and after (`baseTip`), and offer-merge.ts
- * refuses when it moved: core.nix's main has no branch protection to
- * refuse two gated merges overlapping, and the longer a gate the wider
- * that window.
+ * on origin is read before and after (`baseTip`), and a read the base
+ * moved a path of the change's under is no yes to merge on
+ * (tools/offer-gate-reads.ts): core.nix's main has no branch protection
+ * to refuse two gated merges overlapping, and the longer a gate the
+ * wider that window.
  *
  * A forge that lands a change through a queue puts it onto its main's
  * newest tip itself, and runs its own checks there, so comparing the

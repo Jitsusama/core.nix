@@ -33,6 +33,7 @@ import {
 	parseViewer,
 } from "./protocol.ts";
 import { leftToJoinAgain, restartingTail } from "./restarting-tail.ts";
+import type { TendBridge } from "./tended.ts";
 
 // How far behind a connection may fall: well past any one drawing, so it
 // holds what a window that stopped reading costs, not a drawing's length.
@@ -142,6 +143,8 @@ export async function listenControl(options: {
 	children?: ChildRoutes;
 	/** What a watch follows; without one, a watch is refused. */
 	watch?: WatchBridge;
+	/** The host's tenders; without them, a tend is refused. */
+	tend?: TendBridge;
 }) {
 	// A list names every conversation, whichever thread runs it.
 	const backend = options.children
@@ -168,6 +171,9 @@ export async function listenControl(options: {
 		// Once a watch is asked, what ends it; the connection then takes
 		// nothing more from its other end.
 		let unwatch: (() => void) | undefined;
+		// Once a tend is answered, what to call as the connection closes; it
+		// too takes nothing more from its other end.
+		let untend: (() => void) | undefined;
 		// Once a window is told a child's socket to join, whatever it sent
 		// after its attach was meant for the child, so none of it is read.
 		let redirected = false;
@@ -222,6 +228,7 @@ export async function listenControl(options: {
 				}
 			}
 			unwatch?.();
+			untend?.();
 			viewing.delete(socket);
 			passing.delete(socket);
 			watching.delete(socket);
@@ -485,7 +492,7 @@ export async function listenControl(options: {
 			return undefined;
 		}
 		async function receive(value: unknown): Promise<PassedOn | undefined> {
-			if (unwatch) return undefined;
+			if (unwatch || untend) return undefined;
 			if (viewer && sessionId) {
 				const input = parseViewer(value);
 				const attached = viewer;
@@ -521,6 +528,21 @@ export async function listenControl(options: {
 							"Session-ending requests require expectedHost discovery identity",
 					},
 				});
+				return;
+			}
+			// Before any child's route: a tender is the host's to keep, whichever
+			// process runs its conversation, parked ones among them.
+			if (request.op === "tend" && options.tend) {
+				try {
+					const tended = options.tend.tend(request.sessionId, {
+						send: frame,
+						end: () => socket.end(),
+					});
+					untend = tended.left;
+					frame({ v: 1, id: request.id, ok: true, result: tended.result });
+				} catch (error) {
+					frame(failedReply(request.id, error, options.report));
+				}
 				return;
 			}
 			const route =

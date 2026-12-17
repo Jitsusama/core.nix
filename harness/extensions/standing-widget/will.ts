@@ -5,11 +5,15 @@
  * it. Without one a parked session, which has no process to look, is
  * never told that nothing flows to it.
  *
- * The time is named as the park is said on the bus, from what the
- * look itself reads: the session's own log, its hypha's record and
+ * The time is named as the session is asked whether it may park, and
+ * again as the park is said on the bus, from what the look itself
+ * reads: the session's own log, its hypha's record and
  * what the mesh holds of it. A park is said with no time to wait in,
  * so the hypha a session is on is learnt as it starts and as each run
- * ends, and only read then.
+ * ends, and only read then. The ask comes first because a worker
+ * machine's node is asked to mark the hold before the park is said
+ * (lib/mesh/own-hold.ts), and takes the time with that ask; a will
+ * that would name no time by then is let go.
  *
  * No time is named where the look would say nothing: for a session
  * that something holds, one on no hypha, one whose mission stands by
@@ -33,7 +37,9 @@ import { hosted } from "../../lib/core/session/index.ts";
 import { askOwnFlow } from "../../lib/internal/session/own-flow-ask.ts";
 import {
 	askWake,
+	isParkAsk,
 	isParking,
+	PARK_ASK,
 	PARKING,
 	readParked,
 } from "../../lib/internal/session/park.ts";
@@ -157,11 +163,15 @@ export function willWatch(
 		clearInterval(timer);
 		timer = undefined;
 	};
+	// Pi hands each event a context made afresh, so what is watched is
+	// known by the start that began the watch, never by the context: a
+	// hypha taken up after the start is learnt at the run's end.
 	const learn = async (ctx: ExtensionContext) => {
-		if (on?.ctx !== ctx) return;
+		const watched = on;
+		if (watched === undefined) return;
 		const quest = await reading.questOf(ctx.sessionManager.getSessionId());
 		const quests = quest === undefined ? "" : await reading.questsOf(quest);
-		if (on?.ctx === ctx) on.mission = { quest, quests };
+		if (on === watched) watched.mission = { quest, quests };
 	};
 	const learnt = (ctx: ExtensionContext) => {
 		learn(ctx).catch(() => {
@@ -174,6 +184,8 @@ export function willWatch(
 		on = undefined;
 		if (!ctx.hasUI && !hosted()) return;
 		// Awake, it names no time: whatever started it voids its will.
+		// The flow's watch starts first (index.ts), and has read by now
+		// whether this start is the will's own.
 		dropWill(flow, ctx.sessionManager.getSessionId());
 		on = { ctx };
 		learnt(ctx);
@@ -189,10 +201,10 @@ export function willWatch(
 	});
 	pi.on("agent_end", (_event, ctx) => learnt(ctx));
 	pi.on("session_shutdown", stop);
-	pi.events?.on(PARKING, (data: unknown) => {
-		if (!isParking(data) || on?.mission === undefined) return;
+	const name = (parking: string) => {
+		if (on?.mission === undefined) return;
 		const session = on.ctx.sessionManager.getSessionId();
-		if (data.session !== session) return;
+		if (parking !== session) return;
 		try {
 			const will = willAtPark({ ...reading, flow }, pi.events, {
 				session,
@@ -201,10 +213,18 @@ export function willWatch(
 				now: Date.now(),
 				mission: on.mission,
 			});
-			if (will !== undefined) keepWill(flow, will);
+			if (will === undefined) dropWill(flow, session);
+			else keepWill(flow, will);
 		} catch {
 			// A record that can't be read names no time, and the park
 			// goes ahead as it did before a will was kept.
 		}
+	};
+	pi.events?.on(PARK_ASK, (data: unknown) => {
+		if (!isParkAsk(data) || data.restart || data.goesOn || data.check) return;
+		name(data.session);
+	});
+	pi.events?.on(PARKING, (data: unknown) => {
+		if (isParking(data)) name(data.session);
 	});
 }

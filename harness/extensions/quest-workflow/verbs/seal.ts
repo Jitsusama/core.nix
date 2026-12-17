@@ -7,12 +7,12 @@
 
 import { readFileSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
-import { spawnExec } from "../../../lib/core/exec/index.ts";
 import {
 	auditQuestRecord,
 	isRecordSound,
 } from "../../../lib/core/internal/quest/record-audit.ts";
 import { saidStatus } from "../../../lib/core/quest/said.ts";
+import type { SessionPlace } from "../../../lib/core/quest/state.ts";
 import { stateDir } from "../../../lib/internal/paths.ts";
 import { discoverQuests } from "../../../lib/internal/quest/discovery/discovery.ts";
 import { appendJourneyByPath } from "../../../lib/internal/quest/documents/append-journey.ts";
@@ -27,7 +27,8 @@ import { sessionsRead } from "../../../lib/internal/quest/sessions/seat-sessions
 import { isSealedStatus } from "../../../lib/internal/quest/status.ts";
 import {
 	carriedTo,
-	GIVE_BACK_GIT_MS,
+	type GiveBackGit,
+	gitToGiveBack,
 	givenBack,
 } from "../../../lib/internal/quest/workspace/carried-here.ts";
 import { reapQuestScratchDir } from "../../../lib/internal/quest/workspace/scratch.ts";
@@ -229,7 +230,11 @@ interface Left {
  * Why nothing takes the tree at `path` as the hypha ends, read now:
  * a session of the hypha stands within it, another live hypha lists
  * it here, or the machine says something else stands within it or
- * couldn't say. Nothing where none of that holds.
+ * couldn't say. Nothing where none of that holds, or where all the
+ * machine couldn't read is its processes, from a pid namespace of
+ * its own as every worker's session is: its sessions were each read
+ * and name nobody there, and only a tree with nothing uncommitted or
+ * unpushed goes by this, so a process left in it loses nothing.
  */
 async function whyKept(
 	state: QuestState,
@@ -249,7 +254,8 @@ async function whyKept(
 			state.standsWithin ??
 			((within: string, own?: string) =>
 				elseStoodIn(within, machineHere(), own));
-		return (await asks(path, state.questId ?? undefined))?.why;
+		const stood = await asks(path, state.questId ?? undefined);
+		return stood?.unseen ? undefined : stood?.why;
 	} catch (error) {
 		const why = error instanceof Error ? error.message : String(error);
 		return `this machine couldn't say who else stands within it: ${oneLine(why)}`;
@@ -290,12 +296,15 @@ async function releasedPlainly(
  * A tree given back that the hypha lists for this machine, as an
  * arrival lists one it adopted, has that record dropped with it; a
  * record that names another machine stays, for that machine alone to
- * drop.
+ * drop. A carried tree's git runs where the commands of the session
+ * at `place`, which ends the hypha, run: inside its fence where one
+ * is laid.
  */
 async function carriedGivenBack(
 	state: QuestState,
 	judged: ReadonlySet<string>,
 	signal?: AbortSignal,
+	place?: SessionPlace,
 ): Promise<{ back: string[]; left: Left[] }> {
 	const back: string[] = [];
 	const left: Left[] = [];
@@ -308,10 +317,12 @@ async function carriedGivenBack(
 		appendJourneyEntry(state, said);
 		return back.push(path);
 	};
-	const exec = spawnExec({
-		timeoutMs: GIVE_BACK_GIT_MS,
-		...(signal ? { signal } : {}),
-	});
+	// Asked for once, and only where a tree is to be read.
+	let git: GiveBackGit | string | undefined;
+	const read = async (path: string) => {
+		git ??= await gitToGiveBack(place, signal, state.fenceOf);
+		return typeof git === "string" ? git : givenBack(path, git);
+	};
 	const sessions = readSessionsFromQuest(state).map((one) => one.id);
 	const listing = listTreesOnQuest(questDir);
 	const listed = listing.ok ? listing.trees : [];
@@ -321,8 +332,7 @@ async function carriedGivenBack(
 	for (const { path, others } of carriedTo(sessions, folders)) {
 		if (signal?.aborted) break;
 		if (seen.has(path)) continue;
-		const why =
-			others ?? (await whyKept(state, path)) ?? (await givenBack(path, exec));
+		const why = others ?? (await whyKept(state, path)) ?? (await read(path));
 		settle(path, why, `Gave back the carried tree at ${path}.`);
 		if (why !== undefined) continue;
 		// The hypha names a checkout in a `src` by the folder above it.
@@ -346,6 +356,24 @@ async function carriedGivenBack(
 		appendJourneyEntry(state, `${leftSaid(left)} Each stays as it was.`);
 	}
 	return { back, left };
+}
+
+/**
+ * What an answer says of the trees a carry brought: those given back,
+ * those left, and the way a session asks after those again.
+ */
+function carriedSaid(
+	carried: { back: readonly string[]; left: readonly Left[] },
+	action: "conclude" | "retire",
+): string {
+	const { back, left } = carried;
+	const gave =
+		back.length > 0
+			? ` Gave back ${count(back.length, "tree")} a carry brought: ${back.join(", ")}.`
+			: "";
+	if (left.length === 0) return gave;
+	const verbed = action === "conclude" ? "autolyse" : "regress";
+	return `${gave} ${leftSaid(left)} \`hypha ${verbed}\` of it again asks after each afresh.`;
 }
 
 /** What is said of the trees a carry brought that were left standing. */
@@ -509,7 +537,8 @@ export async function ownDraftsToClose(
 /**
  * Conclude or retire the loaded quest, once it has been named. Its
  * Journey line and its answer say how many items of its plan were
- * `reworded`, not ticked, since a conclude of it was refused.
+ * `reworded`, not ticked, since a conclude of it was refused. `place`
+ * is where the commands of the session that seals it start.
  */
 export async function sealLoadedQuest(
 	state: QuestState,
@@ -517,6 +546,7 @@ export async function sealLoadedQuest(
 	params: QuestToolParams,
 	signal?: AbortSignal,
 	reworded = 0,
+	place?: SessionPlace,
 ): Promise<QuestResult> {
 	if (!state.questDir) {
 		return refuse("Extend a hypha before ending anything.");
@@ -528,7 +558,12 @@ export async function sealLoadedQuest(
 	}
 	const target = action === "conclude" ? "concluded" : "retired";
 	if (state.questStatus === target) {
-		return ok(`Hypha already ${saidStatus(target)}.`);
+		// A tree a carry brought that the seal left is asked after afresh.
+		const again = await carriedGivenBack(state, new Set(), signal, place);
+		return ok(
+			`Hypha already ${saidStatus(target)}.${carriedSaid(again, action)}`,
+			{ carriedBack: again.back, carriedLeft: again.left },
+		);
 	}
 	// A concluded quest's record is what the backup keeps and what a
 	// later reader trusts, so it must be whole before the quest seals:
@@ -542,7 +577,7 @@ export async function sealLoadedQuest(
 			workspaceDirOf(defaultWorkspaceRoot(), state.questId) ?? "";
 		const lines = recordBreakage(audit, workspace).map((b) => `- ${b.line}`);
 		return refuse(
-			`${state.questId}'s record is not whole yet, so it cannot conclude. Put these right first:\n${lines.join("\n")}`,
+			`${state.questId}'s record is not whole yet, so it cannot autolyse. Put these right first:\n${lines.join("\n")}`,
 		);
 	}
 	// Prune before flipping status so a prune that cannot complete
@@ -554,6 +589,7 @@ export async function sealLoadedQuest(
 		state,
 		new Set([...pruned, ...blocked.map((one) => one.path)]),
 		signal,
+		place,
 	);
 	// Stopped mid-prune is the person taking the seal back, so the quest
 	// stays as it was. A tree already removed stays removed, and says so.
@@ -567,7 +603,7 @@ export async function sealLoadedQuest(
 		// work a provider moved is where it says, though the quest
 		// stays as it was.
 		return refuse(
-			`Stopped while pruning trees, so ${state.questId} was not ${action === "conclude" ? "concluded" : "retired"}.${gone}${told ? ` ${told}` : ""}`,
+			`Stopped while pruning trees, so ${state.questId} was not ${action === "conclude" ? "autolysed" : "regressed"}.${gone}${told ? ` ${told}` : ""}`,
 		);
 	}
 	// Capture the pre-seal status and priority so the seal can be
@@ -656,13 +692,10 @@ export async function sealLoadedQuest(
 		message += ` Sealed ${count(sealedDocs, "document")}.`;
 	}
 	if (reworded > 0) {
-		message += ` ${count(reworded, "item")} of its plan ${verb(reworded, "was", "were")} reworded, not ticked, since its conclude was refused.`;
+		message += ` ${count(reworded, "item")} of its plan ${verb(reworded, "was", "were")} reworded, not ticked, since its autolyse was refused.`;
 	}
 	if (pruned.length > 0) message += ` Pruned ${count(pruned.length, "tree")}.`;
-	if (carried.back.length > 0) {
-		message += ` Gave back ${count(carried.back.length, "tree")} a carry brought: ${carried.back.join(", ")}.`;
-	}
-	if (carried.left.length > 0) message += ` ${leftSaid(carried.left)}`;
+	message += carriedSaid(carried, action);
 	// Where a provider kept a tree's uncommitted work is for the person
 	// to read here; the Journey holds it since it was said.
 	if (told) message += ` ${told}`;
@@ -688,7 +721,7 @@ export async function sealLoadedQuest(
 	const drift = action === "conclude" ? primaryPlanDrift(state) : undefined;
 	if (drift) {
 		const open = drift.total - drift.done;
-		message += ` Warning: primary plan ${drift.planId} still has ${count(open, "unchecked item")} (${drift.done}/${drift.total} done); concluded anyway.`;
+		message += ` Warning: primary plan ${drift.planId} still has ${count(open, "unchecked item")} (${drift.done}/${drift.total} done); autolysed anyway.`;
 	}
 	if (blocked.length > 0) {
 		const detectedAt = new Date().toISOString();

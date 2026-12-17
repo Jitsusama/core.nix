@@ -59,6 +59,7 @@ import {
 import { LINE_ASK } from "../../lib/internal/session/line-ask.ts";
 import { sessionLogHeader } from "../../lib/internal/session/log-header.ts";
 import { rolledFrom } from "../../lib/internal/session/rollover.ts";
+import { sameAsk } from "../../lib/internal/session/same-ask.ts";
 import {
 	partsOf,
 	sameParts,
@@ -255,34 +256,50 @@ export interface KeptWants extends OwnWants {
 	 */
 	endedByWord(kind: KeptKind, now?: Date): void;
 	/**
-	 * Mark the question as written to by its person at `at`. It stays
-	 * the want it was, said in place with the mark, so whoever reads
-	 * it sees only the mark come: their line is not what closes their
-	 * own ask, the reply to it is. A mark already there keeps the time
-	 * of the first line. Answers whether a question of the session's
-	 * own stood to be marked: never an answer kept to be read, which
-	 * their line ends, nor a question a look asks, whose row is the
-	 * look's.
+	 * Mark the question, or the block where `kind` says so, as written
+	 * to by its person at `at`. It stays the want it was, said in place
+	 * with the mark, so whoever reads it sees only the mark come: their
+	 * line is not what closes their own ask, the reply to it is. A mark
+	 * already there keeps the time of the first line. Answers whether
+	 * one of the session's own stood to be marked: never an answer kept
+	 * to be read, which their line ends, nor a question a look asks,
+	 * whose row is the look's. Only a question's session is told.
 	 */
-	written(at: Date): boolean;
+	written(at: Date, kind?: KeptKind): boolean;
 	/**
-	 * Take the mark off the question their line was written to, since
-	 * the run that line started ended with no reply to settle it: the
-	 * ask stands as it did, said in place, and the session's log says
-	 * it was kept and by which `cause`. Answers whether a mark was
-	 * there to take off.
+	 * Take the mark off the question and the block their line was
+	 * written to, since the run that line started ended with no reply
+	 * to settle it: each stands as it did, said in place, and the
+	 * session's log says a question was kept and by which `cause`.
+	 * Answers whether a mark was there to take off.
 	 */
 	unwritten(cause: KeptCause, now?: Date, parts?: WantParts): boolean;
+	/**
+	 * Log that the reply to their line asked the question it was
+	 * written to on the line `said`, the same ask in other words: kept
+	 * by the reply, with both lines. The caller then says it on that
+	 * line, which puts the words in its place and takes the mark off.
+	 * Answers whether a mark was there.
+	 */
+	reworded(said: string, now?: Date): boolean;
 	/**
 	 * Whether the question that stands, unanswered, is asked on the
 	 * line `said`, whatever its parts: the line is the ask's name.
 	 */
 	asksOn(said: string): boolean;
 	/**
+	 * Whether a question said on the line `said` would be another ask
+	 * than the one standing by itself, and so a new asking of the want
+	 * (same-ask.ts): never where none stands, where a look asks it, or
+	 * for the very line that stands.
+	 */
+	another(said: string): boolean;
+	/**
 	 * When what stands of this kind was last raised, in milliseconds:
-	 * when it first stood, or for an ask taken back and asked again,
-	 * when it was asked again. Words of its person's written before
-	 * then were written while nothing stood, and answer nothing.
+	 * when it first stood; for an ask taken back and asked again, when
+	 * it was asked again; for another question said over one, when
+	 * that was. Words of its person's written before then were written
+	 * to no ask that stands, and answer nothing.
 	 */
 	raised(kind: KeptKind): number | undefined;
 	/** All that stands, for a roll's record to carry. */
@@ -296,22 +313,6 @@ export interface KeptWants extends OwnWants {
 	 */
 	restore(stands: (kind: WantKind) => boolean): void;
 }
-
-/**
- * How much of two asks' openings must be the same for them to be one
- * ask: a session asking again rewords its ask's end and keeps its
- * start. On 12 December the two shared their first thirteen words,
- * sixty characters, and differed after.
- */
-const SAME_OPENING_CHARS = 40;
-
-/**
- * The least two asks must share where the shorter is the whole of the
- * other's opening and is under {@link SAME_OPENING_CHARS}: two that
- * only begin with the same word or two are two asks, and reach their
- * person as two.
- */
-const LEAST_OPENING_CHARS = 16;
 
 /**
  * How long after a question ended, taken back by its session or
@@ -330,58 +331,6 @@ export const SAME_ASK_WITHIN_MS = 60 * 60 * 1000;
  */
 export const SAME_ASK_FOR_MS = 24 * 60 * 60 * 1000;
 
-/**
- * An ask's words: its letters and digits, case and marks aside. Of
- * the whole line, not of the line as it is shown, cut: two long asks
- * cut alike would share more of what is left than of what they ask.
- */
-function wordsOf(line: string): string[] {
-	return line
-		.toLowerCase()
-		.split(/[^\p{L}\p{N}]+/u)
-		.filter((word) => word !== "");
-}
-
-/** How many of `short`'s words are in `long`, a word used twice counted as two. */
-function wordsShared(
-	short: readonly string[],
-	long: readonly string[],
-): number {
-	const left = new Map<string, number>();
-	for (const word of long) left.set(word, (left.get(word) ?? 0) + 1);
-	let shared = 0;
-	for (const word of short) {
-		const count = left.get(word) ?? 0;
-		if (count === 0) continue;
-		left.set(word, count - 1);
-		shared += 1;
-	}
-	return shared;
-}
-
-/**
- * Whether two asks are one: the same words; or the same opening of
- * whole words, through {@link SAME_OPENING_CHARS} characters or the
- * whole of the shorter where that is {@link LEAST_OPENING_CHARS} at
- * least, with half the longer's words at least in the shorter. The
- * opening alone would join two asks that begin with one formula and
- * go on to ask different things, and a second ask silenced costs its
- * person more than one ask heard of twice.
- */
-function sameAsk(one: string, other: string): boolean {
-	const [a, b] = [wordsOf(one), wordsOf(other)];
-	const [short, long] = a.length <= b.length ? [a, b] : [b, a];
-	if (short.length === 0) return false;
-	let same = 0;
-	while (same < short.length && short[same] === long[same]) same += 1;
-	if (same === long.length) return true;
-	const opening = short.slice(0, same).join(" ").length;
-	const opensAlike =
-		opening >= SAME_OPENING_CHARS ||
-		(same === short.length && opening >= LEAST_OPENING_CHARS);
-	return opensAlike && wordsShared(short, long) * 2 >= long.length;
-}
-
 /** The log entry that says an ask was taken for the one its session took back. */
 export const ASKED_AGAIN_ENTRY = "away-ask-asked-again";
 
@@ -397,6 +346,30 @@ export interface AskedAgain extends WrittenOutcome {
 	readonly asked: string;
 	/** The line that ended, when it began, when it ended and by whose word. */
 	readonly taken: TakenAsk;
+	/**
+	 * Set where the line that ended gave way to another question its
+	 * session asked in its place, with no line of its person's between:
+	 * the one asked now is a new asking of the same want, known by a
+	 * count of its own, so it reaches them as a new ask does. It says
+	 * what the session asked, not how it was said: a session reloaded
+	 * in place holds wants from before a count could be made anew,
+	 * and says it under the old one until it starts again. Counted to
+	 * learn how often a session changes what it asks (VV0WMB, 16
+	 * December 2026).
+	 */
+	readonly changed?: true;
+}
+
+/**
+ * Whether the line `said` asks another ask than `stood`, a question
+ * standing by itself: never one a look asks, which nothing says, nor
+ * an answer kept to be read, nor the very line that stands, which a
+ * line of no letters would otherwise never be the same as.
+ */
+function otherThan(stood: KeptWant, said: string): boolean {
+	const line = keptLine(said);
+	const asks = stood.look === undefined && stood.answered !== true;
+	return asks && stood.said !== line && !sameAsk(stood.said, line);
 }
 
 /** When the ask `one` first stood, through every asking again. */
@@ -540,13 +513,28 @@ export function keptWants(wants: OwnWants, store: KeptStore): KeptWants {
 			// Unwritten: one fewer is counted.
 		}
 	};
+	/** Log that `stood` gave way to the line `asked` at `now`: a count, as a fold is. */
+	const logChanged = (stood: KeptWant, asked: string, now: Date) => {
+		const { said, since, firstSince } = stood;
+		const gave = { said, since, at: now.toISOString() };
+		try {
+			store.askedAgain?.({
+				asked,
+				taken: firstSince ? { ...gave, firstSince } : gave,
+				changed: true,
+			});
+		} catch {
+			// Unwritten: one fewer is counted.
+		}
+	};
 	/** Log what became of `wrote` at `now`, where their line was written to it. */
 	const logOutcome = (
 		wrote: KeptWant,
 		cause: KeptCause | OverCause,
 		now: Date,
+		askedAs?: string,
 	) => {
-		const outcome = outcomeOf(wrote, cause, now);
+		const outcome = outcomeOf(wrote, cause, now, askedAs);
 		if (outcome !== undefined) store.askedAgain?.(outcome);
 	};
 	/**
@@ -565,7 +553,7 @@ export function keptWants(wants: OwnWants, store: KeptStore): KeptWants {
 		const next = said === undefined ? bare : { ...bare, parts: said };
 		held.set(kept.kind, next);
 		sayKept(next);
-		logOutcome(kept, cause, now);
+		if (kept.kind === "question") logOutcome(kept, cause, now);
 	};
 	/** The question that ended, if `said` asks it again at `now`. */
 	const takenAgain = (said: string, now: Date): TakenAsk | undefined => {
@@ -614,11 +602,24 @@ export function keptWants(wants: OwnWants, store: KeptStore): KeptWants {
 					? undefined
 					: firstOf(before);
 			const forgot = forget();
+			// Another ask than the one standing by itself is a new asking of
+			// the same want: a launcher knows an asking by its count and
+			// gives an answer to the one it showed, so said under the old
+			// count this one took the answer written to the one before. The
+			// same ask reworded is the asking it was, and rings nothing.
+			const stood = held.get(kind);
+			const other = stood !== undefined && otherThan(stood, said);
 			// Its parts are this saying's; when it first stood is the ask's.
-			const saying = moreOf(first, more?.parts);
-			wants.say(kind, said, began, asked, heldCall, false, asking(saying));
+			const saying = asking(moreOf(first, more?.parts));
+			const takes = other ? { ...saying, anew: true as const } : saying;
+			wants.say(kind, said, began, asked, heldCall, false, takes);
 			const wrote = held.get(kind);
 			keep(kind, said, began, asked, false, undefined, true, saying);
+			if (other) {
+				// Words written before now were written to the one before.
+				again.set(kind, now.getTime());
+				logChanged(stood, keptLine(said), now);
+			}
 			if (before) {
 				if (quiet) again.set(kind, now.getTime());
 				store.askedAgain?.({ asked: keptLine(said), taken: before });
@@ -708,15 +709,15 @@ export function keptWants(wants: OwnWants, store: KeptStore): KeptWants {
 			}
 			if (ended || forgot) save();
 		},
-		written(at) {
+		written(at, kind = "question") {
 			session();
-			const kept = held.get("question");
+			const kept = held.get(kind);
 			const theirs = kept?.answered !== true && kept?.look === undefined;
 			if (kept === undefined || !theirs) return false;
-			store.written?.(kept.said);
+			if (kind === "question") store.written?.(kept.said);
 			if (kept.writtenTo !== undefined) return true;
 			const next = { ...kept, writtenTo: at.toISOString() };
-			held.set("question", next);
+			held.set(kind, next);
 			sayKept(next);
 			save();
 			return true;
@@ -724,15 +725,34 @@ export function keptWants(wants: OwnWants, store: KeptStore): KeptWants {
 		unwritten(cause, now = new Date(), parts = undefined) {
 			session();
 			const kept = held.get("question");
+			const block = held.get("blocked");
+			const asked = kept?.writtenTo !== undefined;
+			const blocked = block?.writtenTo !== undefined;
+			if (asked) unmark(kept, cause, now, parts);
+			if (blocked) unmark(block, cause, now);
+			if (asked || blocked) save();
+			return asked || blocked;
+		},
+		reworded(said, now = new Date()) {
+			session();
+			const kept = held.get("question");
 			if (kept?.writtenTo === undefined) return false;
-			unmark(kept, cause, now, parts);
-			save();
+			try {
+				logOutcome(kept, "reply", now, keptLine(said));
+			} catch {
+				// Unwritten: one fewer is counted, and the ask is said all the same.
+			}
 			return true;
 		},
 		asksOn(said) {
 			session();
 			const kept = held.get("question");
 			return kept?.answered !== true && kept?.said === keptLine(said);
+		},
+		another(said) {
+			session();
+			const stood = held.get("question");
+			return stood !== undefined && otherThan(stood, said);
 		},
 		raised(kind) {
 			session();

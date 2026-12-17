@@ -449,9 +449,9 @@ mod said {
             "the system 2 60.0 GiB 6.0 GiB a switch \u{b7} the system that runs",
             "the system that runs other roots 42 51.0 GiB 0 B quests 12 20.0 GiB 6.0 GiB more \
              than one kind 6.0 GiB no root 16.0 GiB Of the other roots, each owner as its \
-             links' paths alone tell it: the quest one names, else the tree it lies under, \
+             links' paths alone tell it: the hypha one names, else the tree it lies under, \
              else its folder. Alone is what no kind and no other owner keeps, and an owner \
-             has ended where this account's quests say they are over, a tree only where \
+             has ended where this account's hyphae say they are over, a tree only where \
              no session holds it, which isn't to say nobody works there: OWNER OF OTHER \
              ROOTS BY ITS ROOTS ALONE WITH OTHERS ENDED \
              /home/u/src/00 folder 1 9.0 GiB 2.0 GiB not said /home/u/src/01 folder 1 \

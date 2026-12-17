@@ -595,11 +595,11 @@ fn arrived(scratches: &Path, quest: &str, id: &str) -> Option<GateFolder> {
 /// lent, as `result.json` says too.
 pub fn lend(arguments: &[String], state: &Path) -> Result<(), Failure> {
     let [quest, id, worker] = arguments else {
-        return Err(crate::ended::usage("lend takes a quest, an id and a worker").try_this(HELP));
+        return Err(crate::ended::usage("lend takes a hypha, an id and a worker").try_this(HELP));
     };
     if !super::plain_quest(quest) || !super::plain_commit(id) || !plain_worker(worker) {
         return Err(crate::ended::usage(
-            "lend takes a quest's id, forty lowercase hex digits and a worker's name",
+            "lend takes a hypha's id, forty lowercase hex digits and a worker's name",
         )
         .try_this(HELP));
     }

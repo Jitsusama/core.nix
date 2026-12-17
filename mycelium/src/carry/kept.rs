@@ -574,11 +574,11 @@ pub fn judged(kept: &Kept, seen: &Seen, now: jiff::Timestamp) -> State {
             format!("ended on {to}, not running there, {minutes} minutes after it was ordered")
         }
         None if seen.quest_on.contains(to) => format!(
-            "its quest running on {to} under another session, not it, {minutes} minutes after \
+            "its hypha running on {to} under another session, not it, {minutes} minutes after \
              it was ordered"
         ),
         None => format!(
-            "neither it nor its quest seen running on {to} {minutes} minutes after it was \
+            "neither it nor its hypha seen running on {to} {minutes} minutes after it was \
              ordered"
         ),
     })
@@ -1451,7 +1451,7 @@ mod tests {
         for (seen, why) in [
             (
                 Seen::default(),
-                "neither it nor its quest seen running on tern 30 minutes after it was ordered",
+                "neither it nor its hypha seen running on tern 30 minutes after it was ordered",
             ),
             (
                 on("skiff", false),
@@ -1470,7 +1470,7 @@ mod tests {
             ),
             (
                 quest_on(&["tern"]),
-                "its quest running on tern under another session, not it, 30 minutes after it \
+                "its hypha running on tern under another session, not it, 30 minutes after it \
                  was ordered",
             ),
         ] {

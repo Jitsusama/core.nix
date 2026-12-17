@@ -9,6 +9,8 @@ use super::super::{at, its_own};
 use super::*;
 use crate::tests::{git_in, scratch};
 
+mod needs;
+
 /// The file of Rust each case's head changes.
 const RUST: &str = "mycelium/src/lib.rs";
 
@@ -200,6 +202,54 @@ fn a_gate_main_has_moved_a_file_of_between_the_two_bases_lends_nothing() {
     );
     let _ = fs::remove_dir_all(&folder);
     let _ = fs::remove_dir_all(&made.repo);
+}
+
+/// The two scripts that cut and test the pages, which stand in the
+/// folder of the gate's scripts, though the gate is made of neither.
+const OF_THE_PAGES: [&str; 2] = [
+    "mycelium/scripts/protocol-pages-test.sh",
+    "mycelium/scripts/protocol-pages.sh",
+];
+
+#[test]
+fn a_gate_is_lent_across_a_script_of_the_pages_that_main_moved_between_the_two_bases() {
+    let cases = ["lent-past-cases", "lent-past-cut"];
+    for (case, moved) in cases.into_iter().zip(OF_THE_PAGES) {
+        let made = recut_over(case, "mycelium/RETRIES.md", &[], moved);
+        let folder = folder(case);
+        log_at(&folder, &made.earlier, "rc=0", "none");
+        let told = made.lent_in(&folder, &made.again);
+        assert!(
+            matches!(&told, Ok(Some(told)) if told.contains("is lent that one")),
+            "a head made again once main moved {moved}, which the gate isn't made of, wasn't \
+             lent the earlier head's gate: {told:?}"
+        );
+        let _ = fs::remove_dir_all(&folder);
+        let _ = fs::remove_dir_all(&made.repo);
+    }
+}
+
+#[test]
+fn a_gate_main_moved_a_script_of_lends_nothing_though_it_moved_one_of_the_pages_too() {
+    let repo = scratch("lent-past-both");
+    // Git says what moved in the order of its bytes, so the gate's
+    // script here is one that comes after both of the pages': were it
+    // to come before, a mend that read only the first file moved
+    // would pass this case too.
+    let gate = "mycelium/scripts/writers-gate.sh";
+    let base = laid_as(&repo, &[(RUST, "fn a() {}\n")]);
+    let moved = [(OF_THE_PAGES[0], ""), (OF_THE_PAGES[1], ""), (gate, "")];
+    let branched = laid_as(&repo, &moved);
+    assert_eq!(
+        regated(&repo, &base, &branched),
+        Err(format!(
+            "main moved {gate}, which the gate is made of, between that head's base and \
+             this one's"
+        )),
+        "a gate whose own script main moved wasn't held back by it, or was held back by a \
+         script of the pages"
+    );
+    let _ = fs::remove_dir_all(&repo);
 }
 
 #[test]
@@ -501,4 +551,29 @@ fn a_notes_head_made_again_with_its_own_side_kept_is_lent_its_step_and_says_each
          on whose word the source's tests passed"
     );
     let _ = fs::remove_dir_all(&repo);
+}
+
+// Council 000061, F2, F7 and F18: what a pass is lent across is read
+// from the plain merge, whatever the tree marks.
+#[test]
+fn a_lenders_merge_is_the_plain_one_whatever_the_tree_marks() {
+    let repo = scratch("lent-union");
+    let marks = (".gitattributes", "u.txt merge=union\n");
+    let base = laid_as(&repo, &[marks, ("u.txt", "a\nb\nc\n")]);
+    git_in(&repo, &["branch", "topic"]);
+    let branched = laid_as(&repo, &[("u.txt", "a\nmain's\nc\n")]);
+    git_in(&repo, &["checkout", "-q", "topic"]);
+    let lender = laid_as(&repo, &[("u.txt", "a\nits\nc\n")]);
+    // The asker's own git makes one file of both lines.
+    let from = format!("--merge-base={base}");
+    let own = ["merge-tree", "--write-tree", &from, &branched, &lender];
+    git_in(&repo, &own);
+    let clashed = merged(&repo, (&base, &lender), &branched).map(|(_, clashed)| clashed);
+    let _ = fs::remove_dir_all(&repo);
+    assert_eq!(
+        clashed,
+        Ok(vec!["u.txt".to_owned()]),
+        "a lender's merge was made as the tree marks its file, by union, where the \
+         plain merge clashes"
+    );
 }

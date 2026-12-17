@@ -580,7 +580,8 @@ impl Tray {
             drop(held);
             return Err(self.lanes_tell_no_machine(machine));
         }
-        held.lay_asked(&open, &|unit| table.sources().named(unit));
+        let named = |unit: &Unit| table.sources().named(unit);
+        held.lay_asked(&open, &named);
         if let Err(past) = held.machines.keep((machine, source), &open) {
             let line = self.past_a_bound(machine, &past, &held.machines);
             drop(held);
@@ -590,7 +591,7 @@ impl Tray {
             return Err(past.why);
         }
         let after = if after > held.seq { 0 } else { after };
-        let moved = held.told_beneath(&open, after);
+        let moved = held.told_beneath(&open, after, &named);
         Ok(answered(moved, shut, held.seq, ends))
     }
 

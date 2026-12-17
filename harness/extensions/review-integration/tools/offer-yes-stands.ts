@@ -41,8 +41,18 @@
  * origin's own branch the gate was read at, so never in a sandboxed
  * session, and never where a machine's config names the gate. What
  * the checkout is asked of the base and the head is asked of git's
- * own objects, with nothing fetched: a checkout that lacks a commit
- * has the gate run instead.
+ * own objects. A checkout that doesn't hold where the base stands on
+ * origin now fetches the base first, since a base that moves every
+ * minute is one no checkout holds for long; where that fetch fails,
+ * or a commit is still lacking, the gate runs instead.
+ *
+ * A base that moves while the gate itself reads the head is weighed
+ * the same way (`movedUnder`, asked by offer-merge.ts): core's main
+ * took a merge every minute that day and refused a head three times
+ * in nine minutes that no landing had touched. There a move that
+ * couldn't be read is refused, and one that moved a path of the
+ * change's has the gate read the head again (offer-gate-reads.ts):
+ * neither is told to rebase, which costs the head its gate.
  *
  * Whoever holds the host's token can write the status by hand, as
  * they could merge by hand: the host holds the gate, and this spares
@@ -103,6 +113,27 @@ export interface YesAsked {
 	readonly run: RunGate;
 	/** This machine's clock, in milliseconds. */
 	readonly now?: () => number;
+}
+
+/** A change and its base as it stands on origin now, for `movedUnder`. */
+export interface BaseMoved {
+	/** The checkout whose objects are asked. */
+	readonly cwd: string;
+	readonly head: string;
+	readonly base: { readonly name: string; readonly at: string };
+	readonly run: RunGate;
+	/** What the base's earlier commit is, said after the base's name. */
+	readonly was: string;
+}
+
+/**
+ * Why a base's move can't be passed: it `moved` under the change, by
+ * a path of the change's or by no longer holding where it was, or
+ * whether it did went `unread`.
+ */
+export interface Unpassed {
+	readonly kind: "moved" | "unread";
+	readonly why: string;
 }
 
 /** Whether the gate's yes stands on the head at its host. */
@@ -240,8 +271,11 @@ export async function standingYes(asked: YesAsked): Promise<Standing> {
 		};
 	}
 
-	const moved = await movedUnder(asked, saidWith);
-	if (moved !== undefined) return not(moved);
+	const moved = await movedUnder(
+		{ cwd: own.cwd, head, base, run, was: "the yes was said with" },
+		saidWith,
+	);
+	if (moved !== undefined) return not(moved.why);
 	return {
 		kind: "stands",
 		said: `${stands} Origin's ${base.name}, now at ${short(base.at)}, holds ${saidWith} and has moved no path since that the change moves.`,
@@ -253,36 +287,57 @@ export async function standingYes(asked: YesAsked): Promise<Standing> {
  * has moved on origin, or nothing where it can: the base it named is
  * an ancestor of where the base stands now, and the base has moved no
  * path since that the change moves. Asked of the checkout's own
- * objects, and a checkout that lacks one of the three commits can't
- * say.
+ * objects, the base fetched from origin first where the checkout
+ * doesn't hold where it stands now. A gate that read the head while
+ * the base moved from `saidWith` asks the same.
  */
-async function movedUnder(
-	asked: YesAsked,
+export async function movedUnder(
+	moved: BaseMoved,
 	saidWith: string,
-): Promise<string | undefined> {
-	const { own, head, base, run } = asked;
-	// Told to fetch nothing: a clone that keeps only part of its
-	// history would otherwise pull what it lacks over the machine's line.
+): Promise<Unpassed | undefined> {
+	const { cwd, head, base, run } = moved;
+	const from = `${short(saidWith)}, the ${base.name} ${moved.was}`;
+	// Told to fetch nothing by itself: a clone that keeps only part of
+	// its history would otherwise pull what it lacks over the machine's line.
 	const git = (args: string) =>
-		run(`git --no-lazy-fetch ${args}`, own.cwd, READ_MS);
+		run(`git --no-lazy-fetch ${args}`, cwd, READ_MS);
+	const holds = (commit: string) =>
+		git(`cat-file -e ${quoted(`${commit}^{commit}`)}`);
+	const unread = (why: string): Unpassed => ({ kind: "unread", why });
+	const under = (why: string): Unpassed => ({ kind: "moved", why });
 	const failed = (what: string, ran: GateRun) =>
-		`reading ${what} in ${own.cwd} ${ended(ran)}`;
+		unread(`reading ${what} in ${cwd} ${ended(ran)}`);
 	const lacks = (what: string) =>
-		`the checkout at ${own.cwd} doesn't hold ${what}, so the yes can't be weighed against ${base.name} as it stands on origin now`;
+		unread(`the checkout at ${cwd} doesn't hold ${what}`);
+
+	// The one fetch: the base alone, whole, as the checkout's own
+	// settings fetch it, where what is held can't say how it moved.
+	const now = await holds(base.at);
+	if (stopped(now)) return failed(short(base.at), now);
+	if (now.code !== 0) {
+		const fetched = await run(
+			`git fetch --quiet origin ${quoted(`refs/heads/${base.name}`)}`,
+			cwd,
+			READ_MS,
+		);
+		if (stopped(fetched) || fetched.code !== 0) {
+			return unread(
+				`fetching ${base.name} from origin in ${cwd} ${ended(fetched)}`,
+			);
+		}
+	}
 
 	const resolved = await git(
 		`rev-parse --verify --quiet ${quoted(`${saidWith}^{commit}`)}`,
 	);
-	if (stopped(resolved)) return failed(saidWith, resolved);
+	if (stopped(resolved)) return failed(short(saidWith), resolved);
 	const said = resolved.stdout.trim();
-	if (resolved.code !== 0 || said === "") {
-		return lacks(`${saidWith}, the ${base.name} the yes was said with`);
-	}
+	if (resolved.code !== 0 || said === "") return lacks(from);
 	for (const [commit, what] of [
 		[base.at, `${short(base.at)}, where ${base.name} stands on origin now`],
 		[head, `the head ${short(head)}`],
 	] as const) {
-		const there = await git(`cat-file -e ${quoted(`${commit}^{commit}`)}`);
+		const there = await holds(commit);
 		if (stopped(there)) return failed(short(commit), there);
 		if (there.code !== 0) return lacks(what);
 	}
@@ -291,10 +346,12 @@ async function movedUnder(
 		`merge-base --is-ancestor ${quoted(said)} ${quoted(base.at)}`,
 	);
 	if (stopped(within) || within.code > 1) {
-		return failed(`whether ${saidWith} is in ${short(base.at)}`, within);
+		return failed(`whether ${short(saidWith)} is in ${short(base.at)}`, within);
 	}
 	if (within.code === 1) {
-		return `${saidWith}, the ${base.name} the yes was said with, is no ancestor of ${short(base.at)}, where ${base.name} stands on origin now`;
+		return under(
+			`${from}, is no ancestor of ${short(base.at)}, where ${base.name} stands on origin now`,
+		);
 	}
 
 	// Each path whole, a moved file's old place too, so a rename on
@@ -302,7 +359,10 @@ async function movedUnder(
 	const names = "diff --name-only --no-renames -z";
 	const since = await git(`${names} ${quoted(said)} ${quoted(base.at)}`);
 	if (stopped(since) || since.code !== 0) {
-		return failed(`what ${base.name} has moved since ${saidWith}`, since);
+		return failed(
+			`what ${base.name} has moved since ${short(saidWith)}`,
+			since,
+		);
 	}
 	const moves = await git(`${names} ${quoted(`${base.at}...${head}`)}`);
 	if (stopped(moves) || moves.code !== 0) {
@@ -313,7 +373,9 @@ async function movedUnder(
 	const [first, ...rest] = both;
 	if (first === undefined) return undefined;
 	const more = rest.length === 0 ? "" : ` and ${rest.length} more`;
-	return `${base.name} has moved ${first}${more} since ${saidWith}, the ${base.name} the yes was said with, and the change moves ${rest.length === 0 ? "it" : "them"} too`;
+	return under(
+		`${base.name} has moved ${first}${more} since ${from}, and the change moves ${rest.length === 0 ? "it" : "them"} too`,
+	);
 }
 
 /**

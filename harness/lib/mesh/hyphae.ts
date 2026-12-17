@@ -10,6 +10,12 @@
  * #1060; FCF1K1's shapes of 5 December). This is that ask and the
  * reading of its answer.
  *
+ * A machine whose node serves no worker socket, as a person's laptop,
+ * keeps only the hyphae it was given too, and a session there asks its
+ * node's own socket the same thing under the word that socket reads
+ * ({@link askHyphaOfNode}); the node asks the machines its links reach,
+ * and its answer is read as the worker socket's is.
+ *
  * The answer is text another machine wrote, so it is taken by shape
  * alone: a record is the quest that was asked for or it is no answer,
  * each field is the kind of word it should be or is left out, and a
@@ -21,7 +27,7 @@
 import { isHyphaId } from "../internal/quest/creation/id.ts";
 import { isRecord } from "../internal/record.ts";
 import { hearAt } from "./node.ts";
-import { cutWhole, oneLine } from "./one-line.ts";
+import { cutWhole, isName, oneLine } from "./one-line.ts";
 
 /**
  * How long the node has to answer. It waits up to ten seconds for a
@@ -76,7 +82,14 @@ export type HyphaText = { readonly said: string } | { readonly kept: string };
 
 /** What asking a node for a quest comes to. */
 export type Hypha =
-	| { readonly record: HyphaRecord; readonly document?: HyphaText }
+	| {
+			readonly record: HyphaRecord;
+			readonly document?: HyphaText;
+			/** The machine whose record it is; none where it is the node's own. */
+			readonly from?: string;
+			/** The machine asked first that said nothing, `from` holding a copy. */
+			readonly asked?: string;
+	  }
 	/** The node's own words for why not, on one line. */
 	| { readonly refused: string }
 	/** No node answered, or what answered can't be read. */
@@ -162,10 +175,11 @@ function textIn(value: unknown): HyphaText | undefined {
 /**
  * How a node from before the ask refuses it: the worker socket's own
  * sentence for an ask it doesn't know (as `worker-leases.ts` reads it
- * for Leases), or a request its parser knows no variant for.
+ * for Leases), or a request its parser knows no variant for, under the
+ * word either socket is asked by.
  */
 const FROM_BEFORE =
-	/^(?:not an ask of the worker socket\b|not a request: unknown variant `Hyphae`)/u;
+	/^(?:not an ask of the worker socket\b|not a request: unknown variant `Hyphae?`)/u;
 
 /** What a node's answering `line` says of `quest`. */
 export function hyphaFrom(line: string, quest: string): Hypha {
@@ -189,7 +203,44 @@ export function hyphaFrom(line: string, quest: string): Hypha {
 		return { unanswered: `its node's answer held no record of ${quest}` };
 	}
 	const document = textIn(ok.document);
-	return { record, ...(document ? { document } : {}) };
+	const { from, asked } = ok;
+	return {
+		record,
+		...(document ? { document } : {}),
+		...(typeof from === "string" && isName(from) ? { from } : {}),
+		...(typeof asked === "string" && isName(asked) ? { asked } : {}),
+	};
+}
+
+/** The quest and the document an ask names, as either socket reads them. */
+function named(quest: string, document: string | undefined) {
+	return { quest, ...(document === undefined ? {} : { document }) };
+}
+
+/**
+ * What `request`, an ask for `quest`, comes to at the node serving
+ * `socket`, which a refusal names as this machine's `where`. A `signal`
+ * that stops ends the wait and rejects as the stop it is.
+ */
+async function heardAt(
+	{ socket, where }: { readonly socket: string; readonly where: string },
+	request: unknown,
+	quest: string,
+	patience: number,
+	signal?: AbortSignal,
+): Promise<Hypha> {
+	// A stop, before the ask or during it, ends the wait as no answer.
+	const heard = await hearAt(socket, request, patience, signal);
+	signal?.throwIfAborted();
+	if (heard.kind === "answered") return hyphaFrom(heard.line, quest);
+	if (heard.kind === "unreached") {
+		return { unanswered: `no node answers at this machine's ${where}` };
+	}
+	return {
+		unanswered: heard.hungUp
+			? "its node took the ask and hung up without answering"
+			: `its node took the ask and said nothing in ${Math.round(patience / 1000)} seconds`,
+	};
 }
 
 /**
@@ -207,21 +258,37 @@ export async function askHypha(
 	if (socket === undefined) {
 		return { unanswered: "this machine names no node's worker socket" };
 	}
-	// A stop, before the ask or during it, ends the wait as no answer.
-	const heard = await hearAt(
-		socket,
-		{ Hyphae: { quest, ...(document === undefined ? {} : { document }) } },
+	return await heardAt(
+		{ socket, where: "worker socket" },
+		{ Hyphae: named(quest, document) },
+		quest,
 		patience,
 		signal,
 	);
-	signal?.throwIfAborted();
-	if (heard.kind === "answered") return hyphaFrom(heard.line, quest);
-	if (heard.kind === "unreached") {
-		return { unanswered: "no node answers at this machine's worker socket" };
+}
+
+/**
+ * Asks the node serving its own socket `socket` for `quest`'s record,
+ * and for the text of its `document` where one is named, as
+ * {@link askHypha} asks a worker socket: the same answer, asked under
+ * the word a node's own socket reads. A round of the machines its links
+ * reach ends within the same patience.
+ */
+export async function askHyphaOfNode(
+	socket: string | undefined,
+	quest: string,
+	document?: string,
+	patience: number = HYPHA_PATIENCE_MS,
+	signal?: AbortSignal,
+): Promise<Hypha> {
+	if (socket === undefined) {
+		return { unanswered: "this machine names no realm whose node to ask" };
 	}
-	return {
-		unanswered: heard.hungUp
-			? "its node took the ask and hung up without answering"
-			: `its node took the ask and said nothing in ${Math.round(patience / 1000)} seconds`,
-	};
+	return await heardAt(
+		{ socket, where: "node socket" },
+		{ Hypha: named(quest, document) },
+		quest,
+		patience,
+		signal,
+	);
 }
