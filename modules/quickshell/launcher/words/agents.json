@@ -136,9 +136,10 @@
       "in": "agents",
       "name": "Say to the Void",
       "glyph": "reply",
-      "ask": "Say anything, and the void passes it to its owner.",
+      "ask": "Say anything. Its owner or a new cloud cell gets it.",
       "said": {
         "hearer": "to the void",
+        "hearerOn": "to the void on {realm}",
         "nobody": "nobody to hear it",
         "sent": "sent",
         "taking": "taking it back",

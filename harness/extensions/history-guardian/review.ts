@@ -26,6 +26,7 @@ import {
 	detectDestructiveCommand,
 } from "../../lib/core/internal/guardian/history-gate.ts";
 import { approvalUnder, keepUnder } from "../../lib/guardian/apply.ts";
+import { promptGate } from "../../lib/guardian/gate-prompt.ts";
 import { formatRedirectBlock } from "../../lib/guardian/redirect.ts";
 import { reportGuard } from "../../lib/guardian/report.ts";
 import {
@@ -34,14 +35,9 @@ import {
 	type GuardianResult,
 } from "../../lib/guardian/types.ts";
 import { GUARDS } from "../../lib/internal/guardian/guards.ts";
-import {
-	CANT_ASK_HERE,
-	drawsNothing,
-} from "../../lib/internal/session/no-screen.ts";
 import { stripHeredocBodies, stripShellData } from "../../lib/shell/index.ts";
 import { renderMarkdown } from "../../lib/ui/content-renderer.ts";
 import { count } from "../../lib/ui/count.ts";
-import { promptSingle } from "../../lib/ui/panel.ts";
 import { type SetAside, setAside } from "./aside.ts";
 
 const DESTRUCTIVE_ACTIONS = [{ key: "r", label: "Reject" }];
@@ -141,17 +137,11 @@ export const riskyHistoryGuardian: CommandGuardian<HistoryFindings> = {
 		if (approval.kind === "go") return ALLOW;
 		if (approval.kind === "held")
 			return { block: true, reason: approval.reason };
-		// Bound with no screen of pi's, the panel below would answer
-		// nothing at once, which reads as its person's cancel. They were
-		// shown nothing, so the refusal says that it could not ask.
-		if (!ctx.hasUI && drawsNothing(ctx))
-			return {
-				block: true,
-				reason: `Not run: ${title} waits on the person's yes, and ${CANT_ASK_HERE}. Say in your reply what you would run and why, so they read it there.`,
-			};
-
+		// Bound with no screen of pi's, it is said to the window its
+		// person reads the session from, and answered there.
+		const gate = { guard: GUARDS.history.name, title, body: () => markdown };
 		const asked = await approval.asked((closer) =>
-			promptSingle(ctx, {
+			promptGate(ctx, gate, {
 				title,
 				content: (theme, width) =>
 					renderMarkdown(`⚠ ${markdown}`, theme, width),

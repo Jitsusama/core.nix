@@ -35,9 +35,9 @@ shopt -s inherit_errexit
 # sessions are given or out at once than may be out (`at_once`).
 gifts=() waiting=0
 declare -A gift_of=() gift_pid=() gift_held=() gift_waits=()
-# Where their answers are kept, with the pipe each says its end on;
-# nothing until the first is waited for.
-gifts_at=""
+# Where their answers are kept; nothing until the first is waited
+# for. And the gift `ended_gift` last found ended.
+gifts_at="" gift_next=""
 # How many waits of two minutes a gift is given at the most, each
 # only where the landing machine holds more of it than at the last
 # (RETRIES.md).
@@ -78,14 +78,12 @@ gives() {
 
 # Waits for the landing machine to hold a quest, two minutes, beside
 # whatever else the run does: a process of its own, whose answer is
-# kept in files and whose end is said on the gifts' pipe. Told to
-# end, it ends the giving it asked too.
+# kept in files, how it ended last, and whose end is its wait's.
+# Told to end, it ends the giving it asked too.
 waits_gift() {
 	local kept
 	if [[ -z "$gifts_at" ]]; then
 		gifts_at=$(mktemp -d "$state/gifts.XXXXXX")
-		mkfifo "$gifts_at/ended"
-		exec 9<>"$gifts_at/ended"
 	fi
 	kept=$(gift_file "$1")
 	(
@@ -96,7 +94,6 @@ waits_gift() {
 		asked=$!
 		wait "$asked" || ended=$?
 		printf '%s\n' "$ended" >"$kept.rc"
-		printf '%s\n' "$1" >&9
 	) 3<&- &
 	gift_pid[$1]=$!
 }
@@ -147,15 +144,36 @@ gives_quest() {
 	gift_waits_on=1
 }
 
+# The first gift, in the order they were begun, whose process ended,
+# however it did (`gift_next`): nothing where each still waits.
+ended_gift() {
+	local quest
+	gift_next=""
+	for quest in "${gifts[@]+"${gifts[@]}"}"; do
+		if ! kill -0 "${gift_pid[$quest]}" 2>/dev/null; then
+			gift_next=$quest
+			return 0
+		fi
+	done
+}
+
 # Takes up the gift of a quest whose wait ended: its sessions are
 # gathered again and its answer read as a giving's (`gave`, `given`,
-# `noted`). Where the landing machine still lacks some of it and
-# holds more than at the wait before, it is waited for once more,
-# said so (`gift_waits_on`), fifteen waits at the most.
+# `noted`), or, where its process was ended before it kept how the
+# giving ended, as one that failed and left no answer. Where the
+# landing machine still lacks some of it and holds more than at the
+# wait before, it is waited for once more, said so (`gift_waits_on`),
+# fifteen waits at the most.
 gift_ends() {
 	local quest=$1 kept id address held before waits why
 	kept=$(gift_file "$quest")
-	gave=$(<"$kept.rc") given=$(<"$kept.out") noted=$(<"$kept.err")
+	gave=""
+	if [[ -e "$kept.rc" ]]; then
+		gave=$(<"$kept.rc") given=$(<"$kept.out") noted=$(<"$kept.err")
+	fi
+	if [[ ! "$gave" =~ ^[0-9]+$ ]]; then
+		gave=1 given="" noted="the gift's wait ended and left no answer"
+	fi
 	rm -f "$kept.rc" "$kept.out" "$kept.err"
 	IFS=$tab read -r id address gift_with <<<"${gift_of[$quest]}"
 	gathers "$id" "$address" "$gift_with"
@@ -284,16 +302,29 @@ asks_given() {
 # the carries out and the orders that stand are looked at, where any
 # is (carries.sh), and a gift whose wait ended by then is taken up
 # and its carry asked; with none to look at, the next gift to end is
-# waited for.
+# waited for, as the end of its process, so one ended from outside
+# is waited for no longer than one that answered. Where the shell
+# says no process is left to wait for, the first gift is taken as
+# ended.
 takes_up() {
-	local quest=""
+	local quest waited
 	if ((${#out[@]} + ${#standing[@]} > 0 || ${#gifts[@]} == 0)); then
 		looks
-		if ((${#gifts[@]} == 0)) || ! read -r -t 0 -u 9; then
+		ended_gift
+		if [[ -z "$gift_next" ]]; then
 			return 0
 		fi
 	fi
-	read -r -u 9 quest
+	ended_gift
+	while [[ -z "$gift_next" ]]; do
+		waited=0
+		wait -n 2>/dev/null || waited=$?
+		ended_gift
+		if ((waited == 127)) && [[ -z "$gift_next" ]]; then
+			gift_next=${gifts[0]}
+		fi
+	done
+	quest=$gift_next
 	gift_ends "$quest"
 	if ((gift_waits_on == 0)); then
 		asks_given "$quest" "$gift_with"
@@ -317,7 +348,6 @@ gifts_out() {
 		leaves_each "$quest" "not asked, the asking stopped before $to said it holds its quest"
 	done
 	if [[ -n "$gifts_at" ]]; then
-		exec 9>&-
 		rm -rf "$gifts_at"
 		gifts_at=""
 	fi

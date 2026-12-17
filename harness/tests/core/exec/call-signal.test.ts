@@ -12,6 +12,7 @@ import { AsyncLocalStorage } from "node:async_hooks";
 import { describe, expect, it, vi } from "vitest";
 import {
 	callSignal,
+	onCallEnded,
 	withCallSignal,
 } from "../../../lib/core/exec/call-signal.ts";
 import type { ExecResult } from "../../../lib/core/exec/exec.ts";
@@ -317,6 +318,52 @@ describe("work a call left behind", () => {
 		later.open();
 
 		expect(await running).toBe(stop.signal);
+	});
+});
+
+describe("what a call asked, told of the call's end", () => {
+	it("is told once the call ends, however it ends, and once", async () => {
+		const told = vi.fn();
+		const later = gate();
+		const running = withCallSignal(new AbortController().signal, async () => {
+			onCallEnded(told);
+			await later.opened;
+			throw new Error("the script hit its limit");
+		});
+		expect(told, "told while the call ran").not.toHaveBeenCalled();
+
+		later.open();
+
+		await expect(running).rejects.toThrow("the script hit its limit");
+		expect(told).toHaveBeenCalledTimes(1);
+	});
+
+	it("is not told once it stops listening, nor where no call runs", async () => {
+		const told = vi.fn();
+		await withCallSignal(undefined, async () => {
+			onCallEnded(told)?.();
+		});
+
+		expect(told).not.toHaveBeenCalled();
+		expect(onCallEnded(told), "no call runs here").toBeUndefined();
+	});
+
+	it("is told of the call still running, where one inside it has ended", async () => {
+		const told = vi.fn();
+		const later = gate();
+		const outer = withCallSignal(undefined, async () => {
+			await withCallSignal(undefined, async () => {
+				// Left behind by the inner call, and run once it is over.
+				void later.opened.then(() => onCallEnded(told));
+			});
+			later.open();
+			await later.opened;
+			await Promise.resolve();
+			expect(told, "told while the outer call ran").not.toHaveBeenCalled();
+		});
+
+		await outer;
+		expect(told).toHaveBeenCalledTimes(1);
 	});
 });
 

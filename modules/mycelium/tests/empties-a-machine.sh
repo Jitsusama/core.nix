@@ -465,9 +465,9 @@ says "passes over skiff: a terminal is joined to it, read again before its askin
 	"the first changed since the first read"
 asked_nothing "the first changed since the first read"
 
-# And once more when its quest was given, which may take two minutes:
-# one that changed during the giving is passed over, its carry never
-# asked.
+# And once more when its quest was given, which may take minutes
+# where its gift was waited for: one that changed during the giving
+# is passed over, its carry never asked.
 # CASE and what it says of skiff, then what the list lays over skiff
 # once its quest was given.
 judged_once_given() {
