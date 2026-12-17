@@ -31,6 +31,10 @@ import {
 const ON_A_ROW =
 	/The review is shown to them as it stands, on a row of their list with a press to post it and a press to decline\. It goes by this same call once they press to post it/;
 
+/** Why a row says it is shown again, where it says so. */
+const again = (row: object | undefined): unknown =>
+	row !== undefined && "again" in row ? row.again : undefined;
+
 /** A press made a minute from now: after everything the case shows. */
 const pressed = (pull: number, mode: string) => bid(pull, mode, made(-MINUTE));
 
@@ -175,6 +179,68 @@ describe("a review nothing the person said or arranged lets go", () => {
 		expect(await publishes()).toMatch(ON_A_ROW);
 		expect(posts()).toBe(0);
 		expect(rows.map((row) => row.verdict)).toEqual(["comment", "approve"]);
+		expect(
+			rows.map(again),
+			"the second row says their press could not be matched",
+		).toEqual([undefined, "pressed"]);
+	});
+
+	it("says so on the row where it is shown again for a draft that changed, with no press of theirs", async () => {
+		await nodeHolding({ bidding: [] });
+		const { reviews, drafts, publishes, logs, rows } = over(4222);
+		await reviews();
+		logs();
+		await drafts("approve", "On second thought, ship it.");
+
+		expect(await publishes()).toMatch(ON_A_ROW);
+		expect(rows.map(again)).toEqual([undefined, "changed"]);
+	});
+
+	it("keeps a line of its own, once, where it was told they pressed to post and their node holds no such press", async () => {
+		const tick = clock();
+		await nodeHolding({ bidding: [] });
+		const { reviews, publishes, logs, rows, told, unkept } = over(4223);
+		await reviews();
+		logs();
+		tick();
+		told("Post It", rows[0]?.file ?? "");
+
+		expect(await publishes()).toMatch(ON_A_ROW);
+		expect(unkept()).toEqual([
+			{ change: link(4223), told: expect.any(Number) },
+		]);
+		logs();
+		await publishes();
+		expect(unkept(), "one line for one press told").toHaveLength(1);
+		expect(rows, "and no second row for it").toHaveLength(1);
+	});
+
+	it("keeps no such line for a press told of another row, or for a press to decline", async () => {
+		const tick = clock();
+		await nodeHolding({ bidding: [] });
+		const { reviews, publishes, logs, rows, told, unkept } = over(4224);
+		await reviews();
+		logs();
+		tick();
+		told("Post It", "/elsewhere/another-review.md");
+		told("Don't Post It", rows[0]?.file ?? "");
+
+		await publishes();
+		expect(unkept()).toEqual([]);
+	});
+
+	it("keeps no such line where their node holds the press and the review goes by it", async () => {
+		const held: Record<string, object[]> = { bidding: [] };
+		await nodeHolding(held);
+		const { reviews, publishes, logs, rows, told, unkept, posts } = over(4225);
+		await reviews();
+		logs();
+		held.bidding = [pressed(4225, "post")];
+		told("Post It", rows[0]?.file ?? "");
+
+		await publishes();
+		expect(posts()).toBe(1);
+		expect(unkept()).toEqual([]);
 	});
 
 	it("lets no answer in a thread go by their press, which is for the review they were shown", async () => {
@@ -210,6 +276,7 @@ describe("a review nothing the person said or arranged lets go", () => {
 
 		expect(await publishes()).toMatch(ON_A_ROW);
 		expect(rows).toHaveLength(2);
+		expect(again(rows[1]), "and says why it is back").toBe("pressed");
 		logs();
 		expect(await publishes()).toMatch(ON_A_ROW);
 		expect(rows, "not at every try, while that press stands").toHaveLength(2);
@@ -226,6 +293,7 @@ describe("a review nothing the person said or arranged lets go", () => {
 
 		expect(await publishes()).toMatch(ON_A_ROW);
 		expect(rows).toHaveLength(2);
+		expect(again(rows[1]), "and says it went unanswered").toBe("unanswered");
 	});
 
 	it("is shown on no row by a plan, which sends nothing", async () => {

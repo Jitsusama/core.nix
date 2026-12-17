@@ -138,6 +138,43 @@ describe("the row a held review is shown on", () => {
 		);
 	});
 
+	/** `review()` shown again for `again`, as the review tools would ask it. */
+	const shownAgain = (again: string, over: Partial<HeldReview> = {}) =>
+		heldReviewLook({ ...review(over), again } as HeldReview);
+
+	it("says their press could not be matched, where it is shown again for one, and not that nothing they said lets it go", () => {
+		expect(shownAgain("pressed").matters).toBe(
+			"Your press to post it could not be matched to this review, so nothing was posted. It asks for changes with 2 remarks.",
+		);
+	});
+
+	it("says the review changed, where it is shown again for that", () => {
+		expect(shownAgain("changed").matters).toBe(
+			"It changed since it was shown to you. Nothing you said or arranged lets it be posted in your name. It asks for changes with 2 remarks.",
+		);
+	});
+
+	it("says it went unanswered, where it is shown again once its row has left their list", () => {
+		expect(shownAgain("unanswered", { held: "asked" }).matters).toBe(
+			"It was shown to you before and went unanswered. You asked to see it before it is posted. It asks for changes with 2 remarks.",
+		);
+	});
+
+	it.each([["pressed"], ["changed"], ["unanswered"]])(
+		"passes what every look is held to, shown again as %s",
+		(again) => {
+			expect(
+				refusalOf(
+					shownAgain(again, {
+						author: "a-very-long-name-of-an-account-that-goes-on-and-on",
+						verdict: "request-changes",
+						remarks: 120,
+					}),
+				),
+			).toBeUndefined();
+		},
+	);
+
 	it("takes the place of the row shown before for the same change", () => {
 		const who = { session: "S1", address: "85PKB2" };
 		const first = pointAt(dir, heldReviewLook(review()), who, new Date());
