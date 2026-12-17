@@ -18,6 +18,7 @@ import type {
 	WorkStacks,
 } from "../../../lib/core/work/stacks.ts";
 import { GLYPH } from "../render.ts";
+import { aheadLines } from "./ahead.ts";
 import { settlingLines } from "./settling.ts";
 import { type Answer, refuse, say } from "./shared.ts";
 
@@ -288,6 +289,7 @@ export async function runStackAction(
 				...outcome.results.flatMap(replayLines),
 				"",
 				...outcome.conflicted.map((path) => `   ${GLYPH.dirty} ${path}`),
+				...aheadLines(outcome.ahead, outcome.conflicted),
 				"",
 				"Settle those, then resume: a text file edited clean of its markers is staged by the resume itself. Restack again to carry on up the stack. Or abandon, and nothing above this moves.",
 			].join("\n"),

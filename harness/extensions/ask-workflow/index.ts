@@ -380,7 +380,14 @@ export default function ask(pi: ExtensionAPI) {
 
 	pi.registerTool({
 		name: "ask",
+		// Loaded on demand: on 16 December one cloud room's sessions read
+		// its 1,605 characters on every turn, and none of 146 called it.
+		exposure: "deferred",
 		label: "Ask",
+		// What the index of tools that load on demand says of it, so when
+		// to reach for it stays in every prompt.
+		promptSnippet:
+			"Ask the user one or more questions with options to pick from, to clarify requirements, get a preference or confirm a decision.",
 		description:
 			"Ask the user one or more questions. Use for clarifying requirements, getting preferences, or confirming decisions. For single questions, shows a simple option list. For multiple questions, shows a tab-based interface. Give each question the context it needs to be answered cold and a recommended option; while the user is away the recommendation is taken without asking.",
 		parameters: AskParams,

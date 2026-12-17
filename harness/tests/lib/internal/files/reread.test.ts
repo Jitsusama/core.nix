@@ -16,13 +16,16 @@ interface Said {
 const said = (over: Partial<Said> = {}): string =>
 	JSON.stringify({ name: "kestrel", at: "2026-12-16T20:00:00.000Z", ...over });
 
-/** A reader of what `said` makes, and how many texts it has parsed. */
-function counted() {
+/**
+ * A reader of what `said` makes, and how many texts it has parsed.
+ * Its parse goes by `by`, where one is given, beside the text.
+ */
+function counted(by?: () => string) {
 	let parses = 0;
 	const read = rereads((text: string) => {
 		parses += 1;
 		return text === "" ? undefined : (JSON.parse(text) as Said);
-	});
+	}, by);
 	return { read, parses: () => parses };
 }
 
@@ -75,5 +78,21 @@ describe("a text read again", () => {
 		expect(read(later, next)).toBe(next);
 		expect(read(said(), next)).not.toBe(next);
 		expect(read(said(), weighed)).toBe(weighed);
+	});
+
+	it("is parsed again where what its parse goes by has moved since", () => {
+		let known = "one credential";
+		const { read, parses } = counted(() => known);
+		const weighed = read(said(), read(said()));
+		const held = read(said(), weighed);
+
+		known = "two credentials";
+		const anew = read(said(), held);
+
+		expect(held).toBe(weighed);
+		expect(anew).toEqual(weighed);
+		expect(anew).not.toBe(weighed);
+		expect(read(said(), anew)).toBe(anew);
+		expect(parses()).toBe(3);
 	});
 });

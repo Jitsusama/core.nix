@@ -440,6 +440,15 @@ it and leaves the same record
 (`lib/internal/session/cut-off-record.ts`), saying the move stopped it
 rather than the machine.
 
+On a worker machine, whose node can regrow a session, the turn waits
+for the first read of the session's steer inboxes
+([`nodes-word.ts`](nodes-word.ts)). Where that read holds the node's
+word that it regrew the session, the word is said first in the one
+notice, so the session reads what went with its old hold before it is
+told to rerun anything; where it holds none, or nothing says the read
+within 15 seconds, the notice is said alone. Elsewhere it is said at
+once.
+
 - A run stopped with Escape has settled before the session ends, so
   it is never read as cut off.
 - A log from before this ran can't tell a signal's abort from Escape,

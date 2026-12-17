@@ -15,9 +15,13 @@ use std::path::Path;
 
 use serde_json::json;
 
+/// A stand-in node's asks, read as JSON.
+#[path = "sprout/asks.rs"]
+mod asks;
 mod sprout;
 mod sprout_before;
 
+use asks::asks_of;
 use sprout::{always, checkout_on_tern, node_answering, worker_sprouts};
 use sprout_before::{
     NOT_A_REQUEST, NOT_AN_ASK, Read, a_sprout_read_before, answered_as_json, as_a_node_reading,
@@ -40,7 +44,8 @@ a_sprout_read_before!(
     /// At a node's own socket, before a sprout said the person is
     /// behind its asker.
     OwnBeforeBehind {
-        words, folder, from, on, needs, tolerates, cwd, model, typed, quest, unattended, once
+        words, folder, from, on, needs, tolerates, cwd, model, typed, quest, unattended, once,
+        surface
     }
 );
 a_sprout_read_before!(
@@ -53,7 +58,7 @@ a_sprout_read_before!(
     /// At a node's own socket, before a sprout said that or what was
     /// typed.
     OwnBeforeEither {
-        words, folder, from, on, needs, tolerates, cwd, model, quest, unattended, once
+        words, folder, from, on, needs, tolerates, cwd, model, quest, unattended, once, surface
     }
 );
 a_sprout_read_before!(
@@ -67,15 +72,6 @@ a_sprout_read_before!(
 fn typed_said() -> String {
     json!({"line": "7e".repeat(32), "at": 1_796_999_880_000_i64, "changes": ["harbour#12"]})
         .to_string()
-}
-
-/// Each ask in `asked`, read as JSON, in the order asked.
-fn asks_of(asked: &std::sync::Mutex<Vec<String>>) -> Vec<serde_json::Value> {
-    let asked = asked.lock().expect("the asks kept");
-    asked
-        .iter()
-        .map(|ask| serde_json::from_str(ask).expect("an ask is JSON"))
-        .collect()
 }
 
 /// How many lines of `said` are `line`.

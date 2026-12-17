@@ -155,6 +155,7 @@
     "TalkHeld.js"
     "TalkLine.js"
   ];
+  "TalkVoid.js" = [ "TalkLine.js" ];
   "TalkThread.qml" = [ "TalkThread.js" ];
   "Taken.qml" = [ "Fuzzy.js" ];
   "Trials.qml" = [
@@ -169,6 +170,7 @@
     "PiSource.js"
     "QuestId.js"
   ];
+  "WantsLeft.js" = [ "WantSums.js" ];
   "launcher/Accessories.qml" = [
     "Devices.js"
     "Fuzzy.js"

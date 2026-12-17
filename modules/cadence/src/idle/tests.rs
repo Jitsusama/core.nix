@@ -7,6 +7,7 @@ use super::words::{UNLED_ASKS, UNLED_HEARS, read_by};
 use super::*;
 
 mod gone;
+mod hand;
 mod since;
 mod torn;
 mod waits;
@@ -99,6 +100,8 @@ fn quiet(idle: i64) -> Quiet {
         handed: None,
         starts: None,
         waits: None,
+        driven: None,
+        spoke: None,
     }
 }
 

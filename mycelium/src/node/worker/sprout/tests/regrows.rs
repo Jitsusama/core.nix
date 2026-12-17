@@ -18,7 +18,7 @@ use crate::declared::Kind;
 use crate::node::tests::P4343;
 
 /// What the session `01a1` says of itself, answering to `4UHC5Q`.
-fn its_presence() -> Value {
+pub(super) fn its_presence() -> Value {
     let mut said = presence("01a1", "4UHC5Q");
     said["busy"] = json!(false);
     said["state"] = json!("listening");
@@ -31,7 +31,7 @@ fn its_presence() -> Value {
 /// in `dir`'s harbour, in the agent fence. And has the session
 /// `01b2`, answering to `OTHER1`, stand in the hold `b0b0d1ce`,
 /// which the node says it started in the agent fence too.
-fn keeps_its_line(machine: &mut Shared<Memory>, dir: &Path) {
+pub(super) fn keeps_its_line(machine: &mut Shared<Memory>, dir: &Path) {
     machine.carries = dir.join("carries.jsonl");
     machine.steers = dir.join("steer");
     let folder = dir.join("comes-back");
@@ -61,7 +61,7 @@ fn keeps_its_line(machine: &mut Shared<Memory>, dir: &Path) {
 /// A connection to skiff's node from this process, which runs below
 /// the program of hold `5e551011`, holding nothing yet, kept among
 /// the node's own connections as each worker's is.
-fn connects(machine: &Shared<Memory>) -> Present<'_, Memory> {
+pub(super) fn connects(machine: &Shared<Memory>) -> Present<'_, Memory> {
     let pid = i32::try_from(std::process::id()).expect("a process's number");
     Present {
         shared: machine,
@@ -75,7 +75,7 @@ fn connects(machine: &Shared<Memory>) -> Present<'_, Memory> {
 /// Has the stand-in for `/proc` in `dir` say this process runs below
 /// the program of hold `b0b0d1ce`, so what it asks from then is
 /// asked from that hold.
-fn asks_from_the_hold_beside(dir: &Path) {
+pub(super) fn asks_from_the_hold_beside(dir: &Path) {
     let own = dir.join("proc").join(std::process::id().to_string());
     fs::write(own.join("status"), format!("Name:\tpi\nPPid:\t{P4343}\n"))
         .expect("its status is written");
@@ -95,12 +95,41 @@ fn parks(machine: &Shared<Memory>, parked: bool) {
 
 /// Why skiff's node regrows none of `4UHC5Q`, asked at its worker
 /// socket.
-async fn refused(machine: &Shared<Memory>) -> String {
+pub(super) async fn refused(machine: &Shared<Memory>) -> String {
     let answered = asks_socket(machine, &json!({"Regrow": {"session": "4UHC5Q"}})).await;
     match answered["Err"].as_str() {
         Some(why) => why.to_owned(),
         None => panic!("it is refused: {answered}"),
     }
+}
+
+/// What skiff's node answers a regrow of `4UHC5Q` asked at its
+/// worker socket: the session `01a1` is said present once the holder
+/// of its new hold is given its start in `given`, as its pi says it
+/// once it has read its log.
+pub(super) async fn regrown_once_present(machine: &Shared<Memory>, given: &Path) -> Value {
+    let asked = json!({"Regrow": {"session": "4UHC5Q"}});
+    let asking = asks_socket(machine, &asked);
+    tokio::pin!(asking);
+    let begun = tokio::time::timeout(Duration::from_secs(60), async {
+        loop {
+            tokio::select! {
+                answered = &mut asking => break Some(answered),
+                () = tokio::time::sleep(Duration::from_millis(10)) => {}
+            }
+            if given.exists() {
+                break None;
+            }
+        }
+    })
+    .await
+    .expect("a regrow starts its session or answers");
+    if let Some(answered) = begun {
+        return answered;
+    }
+    machine.store.start_here("01a1", its_presence(), true);
+    machine.read_sessions();
+    asking.await
 }
 
 /// Each steer waiting for `4UHC5Q` in `dir`'s inbox, by its words.
@@ -208,11 +237,9 @@ async fn a_hold_the_judge_says_anything_else_of_is_ended_by_no_regrow() {
     // No session of it was seen to leave the hold.
     assert_eq!(
         refused(&machine).await,
-        "01a1 isn't regrown: its hold 5e551011 lives, and this node saw no session leave \
-         it since the node began, so it can't say for how long its program hasn't \
-         presented and ends no hold on a guess. `mycelium attach 5e551011` shows what its \
-         program shows, and `mycelium holds 5e551011 end` ends it, after which this \
-         regrows it",
+        "01a1 isn't regrown: its hold 5e551011 lives and this node saw no session leave \
+         it, so it can't say how long its program hasn't presented and ends no hold on a \
+         guess. `mycelium attach 5e551011` shows what it shows",
         "a hold the judge counts nothing of"
     );
     let present = connects(&machine);
@@ -228,10 +255,10 @@ async fn a_hold_the_judge_says_anything_else_of_is_ended_by_no_regrow() {
     let early = refused(&machine).await;
     assert!(
         early.starts_with(
-            "01a1 isn't regrown yet: the program in its hold 5e551011 hasn't presented, and \
-             a hold is ended only once the node judges it so: at 45 s where its program \
-             stands still, later where it works, next at "
-        ) && early.ends_with(". Ask again after that"),
+            "01a1 isn't regrown yet: the program in its hold 5e551011 hasn't presented and \
+             the node hasn't judged it: it does at 45 s where the program stands still, \
+             later where it works. It looks next at "
+        ) && early.ends_with("Z; ask again after that"),
         "a hold whose program has just been seen not presenting: {early}"
     );
     // A parked hold runs no program to ask from, so the hold beside
@@ -267,7 +294,7 @@ async fn a_hold_run_not_presenting_for_the_judges_bound_is_ended_and_its_session
     asks_from_the_hold_beside(dir.path());
     let early = refused(&machine).await;
     assert!(
-        early.contains("only once the node judges it so: at 45 s") && hold.exists(),
+        early.contains("the node hasn't judged it: it does at 45 s") && hold.exists(),
         "inside the judge's bound the hold stands: {early}"
     );
 
@@ -275,31 +302,9 @@ async fn a_hold_run_not_presenting_for_the_judges_bound_is_ended_and_its_session
     tokio::time::pause();
     tokio::time::advance(Duration::from_secs(46)).await;
     tokio::time::resume();
-    let asked = json!({"Regrow": {"session": "4UHC5Q"}});
-    let asking = asks_socket(&machine, &asked);
-    tokio::pin!(asking);
     // Its new hold's holder is given its start, and its pi says it
     // is present once it has read its log.
-    let begun = tokio::time::timeout(Duration::from_secs(60), async {
-        loop {
-            tokio::select! {
-                answered = &mut asking => break Some(answered),
-                () = tokio::time::sleep(Duration::from_millis(10)) => {}
-            }
-            if given.exists() {
-                break None;
-            }
-        }
-    })
-    .await
-    .expect("a regrow starts its session or answers");
-    let answered = if let Some(answered) = begun {
-        answered
-    } else {
-        machine.store.start_here("01a1", its_presence(), true);
-        machine.read_sessions();
-        asking.await
-    };
+    let answered = regrown_once_present(&machine, &given).await;
 
     let regrew = &answered["Ok"]["Regrew"];
     assert_eq!(
@@ -344,7 +349,7 @@ fn uses(dir: &Path, pid: u32, parent: u32, ticks: u64) {
 
 /// Has the session `01a1` present in hold `5e551011` and hang up
 /// there, its hold's program running on.
-fn hangs_up(machine: &Shared<Memory>) {
+pub(super) fn hangs_up(machine: &Shared<Memory>) {
     let present = connects(machine);
     let answer = present.be(its_presence());
     assert!(answer.is_ok(), "it is present: {answer:?}");
@@ -353,7 +358,7 @@ fn hangs_up(machine: &Shared<Memory>) {
 
 /// Has `seconds` pass on the node's clock alone, and the node look
 /// as it does when what is held changes.
-async fn looks_after(machine: &Shared<Memory>, seconds: u64) {
+pub(super) async fn looks_after(machine: &Shared<Memory>, seconds: u64) {
     tokio::time::pause();
     tokio::time::advance(Duration::from_secs(seconds)).await;
     machine.lanes.let_go_ended(machine);

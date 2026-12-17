@@ -1,6 +1,7 @@
 //! What the crate's cases share: a folder of one test's own, gone once
-//! the test ends, and a wait for what another thread or program does,
-//! paced to the host (`a_while`, `within`, `soon`).
+//! the test ends, a wait for what another thread or program does,
+//! paced to the host (`a_while`, `within`, `soon`), and git run in a
+//! repository of a case's own (`git_in`).
 //!
 //! The tests run with `$TMPDIR` set to a quest's scratch, which stays until
 //! the quest ends, so a folder a test left behind stayed for weeks: on 7
@@ -74,6 +75,36 @@ impl Drop for Scratch {
     fn drop(&mut self) {
         let _ = std::fs::remove_dir_all(&self.0);
     }
+}
+
+/// What a case's git is run with: no user's or system's config, and a
+/// name to commit by.
+const ALONE: [(&str, &str); 6] = [
+    ("GIT_CONFIG_GLOBAL", "/dev/null"),
+    ("GIT_CONFIG_NOSYSTEM", "1"),
+    ("GIT_AUTHOR_NAME", "t"),
+    ("GIT_AUTHOR_EMAIL", "t@t"),
+    ("GIT_COMMITTER_NAME", "t"),
+    ("GIT_COMMITTER_EMAIL", "t@t"),
+];
+
+/// Runs git in `repo` with no user's or system's config, so a case reads
+/// the same wherever it runs, and gives what it printed.
+pub fn git_in(repo: &Path, arguments: &[&str]) -> String {
+    let ran = std::process::Command::new("git")
+        .arg("-C")
+        .arg(repo)
+        .args(arguments)
+        .envs(ALONE)
+        // Run under a hook, git names its own repository in these, and
+        // the cases would make their commits there.
+        .env_remove("GIT_DIR")
+        .env_remove("GIT_WORK_TREE")
+        .env_remove("GIT_INDEX_FILE")
+        .output()
+        .expect("git ran");
+    assert!(ran.status.success(), "git {arguments:?}: {ran:?}");
+    String::from_utf8_lossy(&ran.stdout).trim().to_owned()
 }
 
 #[cfg(test)]

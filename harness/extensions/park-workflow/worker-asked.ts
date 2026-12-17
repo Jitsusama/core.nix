@@ -25,6 +25,7 @@ import {
 	beginsElsewhere,
 	begunApart,
 } from "../../lib/internal/reload/begins-held.ts";
+import { launcherFile } from "../../lib/internal/reload/launcher-says.ts";
 
 /**
  * What a refused Park says where its node named no folder, or the
@@ -47,12 +48,15 @@ export const PARK_AGAIN =
  * instead, or nothing where its wake is vouched to begin in the folder
  * its conversation was made in. Read from what the seat was started
  * with and what its node said as it started, starting no program.
+ * What its launcher says is read now, from the file at `saysAt` or,
+ * where none is laid, from `env`.
  */
 export function parkAstray(
 	seat: Begun,
 	env: NodeJS.ProcessEnv = process.env,
+	saysAt: string = launcherFile(),
 ): string | undefined {
-	if (beginsElsewhere(seat, env) === undefined) return undefined;
+	if (beginsElsewhere(seat, env, saysAt) === undefined) return undefined;
 	const apart = begunApart(seat);
 	const why =
 		apart === undefined

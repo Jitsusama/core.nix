@@ -35,7 +35,9 @@ an area, each a module of that `tests` that shares its helpers:
   its five readers between them; one written again, in place or by
   a file put in its place, reads as it now says and is opened once
   more; one just written is opened at each ask until it has settled;
-  one a hand took away opens nothing. The gifts' folder and a
+  one a hand took away opens nothing; and a pipe laid in a mark's
+  place holds its ask until it is written into, and reads as what
+  was written. The gifts' folder and a
   machine's folder of marks are each listed once while they stand
   and once more as a machine or a quest is first given; a folder
   that can't be listed is tried at each ask. Two states keep apart,
