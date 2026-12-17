@@ -130,8 +130,10 @@ later word; and a harness from before this reads the order as
 one a refusal spends and the withdrawal as no steer it knows.
 
 While an order stands, a bash call that asks for the background
-and would claim heavy work is answered with why and runs nothing
-(`peer/order-bars.ts`): on 17 December one session began four
+and would claim heavy work is answered with why, and until when
+the order stands, and runs nothing (`peer/order-bars.ts`). A
+command the person types is no tool call, so it is never barred.
+On 17 December one session began four
 background commands after it was first ordered, and refused
 fifteen times. One that only waits is begun, since it claims
 nothing and the carry stops and names it. And the order is looked
