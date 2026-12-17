@@ -509,7 +509,20 @@ describe("proposing before our own council has read it", () => {
 
 		expect(asked.map((request) => request.draft)).toEqual([true]);
 		expect(JSON.stringify(answer)).toContain(
-			"Marking it ready waits on a council of ours over main..topic: run review_ask start on it at its head before you mark it ready; it counts once started.",
+			"Marking it ready waits on a council of ours over main..topic: run review_ask start on it at its head before you mark it ready.",
+		);
+	});
+
+	// Five more put a draft up, ran its checks, and only then asked ready:
+	// the council could have run while the checks did.
+	it("tells a draft to start the council beside its checks, not after them", async () => {
+		const { provider } = recordingProvider();
+		registerReviewProvider(provider);
+
+		const answer = await offerJudged(proposal, false);
+
+		expect(JSON.stringify(answer)).toContain(
+			"It counts once started, so start it beside the head's checks rather than after them.",
 		);
 	});
 

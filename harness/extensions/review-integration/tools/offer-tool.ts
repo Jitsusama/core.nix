@@ -39,7 +39,7 @@ const OFFER_PARAMETERS = Type.Object({
 		] as const,
 		{
 			description:
-				"What to do. propose: put a branch up as a change; propose-stack: several, each on the one before. edit: its title, body or base. ready, or unready back to a draft. reviewers: ask people to look. close, reopen, merge. rerun: CI again. retarget-stack: after a local restack, point each change at the branch it now sits on.",
+				"What to do. propose: put a branch up as a change; propose-stack: several, each on the one before. edit: its title, body or base. ready: out of draft, refused outside the person's own repositories until a council of ours is started over the range (review_ask start; start it beside the checks). unready: back to a draft. reviewers: ask people to look. close, reopen, merge. rerun: CI again. retarget-stack: after a local restack, point each change at the branch it now sits on.",
 		},
 	),
 	change: Type.Optional(
@@ -99,7 +99,7 @@ const OFFER_PARAMETERS = Type.Object({
 	draft: Type.Optional(
 		Type.Boolean({
 			description:
-				"For propose: whether it opens as a draft. Required for propose, since the backends default opposite ways. False is refused outside the person's own repositories until a council of ours has read the range (review_ask start); true with no reviewers needs none.",
+				"For propose: whether it opens as a draft. Required for propose, since the backends default opposite ways. False is refused outside the person's own repositories until a council of ours has been started over the range (review_ask start); true with no reviewers needs none.",
 		}),
 	),
 	comment: Type.Optional(
