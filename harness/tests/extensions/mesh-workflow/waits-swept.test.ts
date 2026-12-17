@@ -6,6 +6,7 @@
 import {
 	mkdirSync,
 	mkdtempSync,
+	readdirSync,
 	readFileSync,
 	rmSync,
 	writeFileSync,
@@ -237,6 +238,62 @@ describe("a sweep of what waits on the person", () => {
 
 		expect(waitingOf(folder, LIVE).map((one) => one.id)).toEqual([
 			"of another quest",
+		]);
+	});
+
+	// One room hears another's sessions only as stubs a home node
+	// passes on, which say who a session is and nothing of its to-dos:
+	// there an item is never heard said, and its copy stood for good.
+	// This machine can't see that the item stands where it went, so the
+	// copy is moved aside, whole, and never deleted.
+	it("sets aside an item the done file of its session's carry from here names, once that session is heard living on another machine", async () => {
+		const ended = (session: string) => ({
+			session,
+			address: session,
+			state: "ended" as const,
+		});
+		addWaiting(folder, item({ id: "went", said: 5, owner: ended("S1") }));
+		// Said here since its carry named it: another saying than went.
+		addWaiting(folder, item({ id: "said since", said: 9, owner: ended("S1") }));
+		addWaiting(folder, item({ id: "unnamed", said: 5, owner: ended("S1") }));
+		// Its carry may yet fail: nothing says its session runs elsewhere.
+		addWaiting(folder, item({ id: "in flight", said: 5, owner: ended("S2") }));
+		const [stood] = waitingOf(folder, LIVE);
+		const heard = [
+			presence({ session: "ME", quest: LIVE }),
+			// A stub: who it is and where it lives, and no to-do of it.
+			presence({ session: "S1", machine: "kestrel", relayedFrom: "osprey" }),
+		];
+		const over = {
+			carried: () => true,
+			named: () => ({
+				at: NOW - 3_600_000,
+				toDos: toDosToSay(
+					["went", "said since", "in flight"].map((id) =>
+						item({ id, said: 5 }),
+					),
+				),
+			}),
+		};
+
+		await sweepWaits(sweep(heard, [], over), NOW);
+
+		expect(waitingOf(folder, LIVE).map((one) => one.id)).toEqual([
+			"said since",
+			"unnamed",
+			"in flight",
+		]);
+		const aside = join(folder, "..", "waiting-set-aside");
+		expect(readdirSync(aside), "by its hypha's tag and the second").toEqual([
+			"M6HZ8T-20261203T083000Z.json",
+		]);
+		const kept = JSON.parse(
+			readFileSync(join(aside, "M6HZ8T-20261203T083000Z.json"), "utf8"),
+		);
+		expect(kept.quest).toBe(LIVE);
+		expect(kept.items, "each as it stood").toEqual([stood]);
+		expect(kept.why).toEqual([
+			`${LIVE}:went, of session S1 (S1): its session was carried from here at 2026-12-03T07:30:00.000Z, and is heard living on osprey.`,
 		]);
 	});
 
