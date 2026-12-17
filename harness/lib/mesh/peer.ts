@@ -123,7 +123,8 @@ import { type StepDetail, stepName } from "./step.ts";
 import type { Stop } from "./stop.ts";
 import { ownedPrefixes, subjectsOf } from "./subjects.ts";
 import { carriedUsage, type SessionUsage } from "./usage.ts";
-import { everyItemKnown, type WaitingItem } from "./waiting.ts";
+import type { WaitingItem } from "./waiting.ts";
+import { everyItemKnown } from "./waiting-known.ts";
 import {
 	shownFirst,
 	type Want,

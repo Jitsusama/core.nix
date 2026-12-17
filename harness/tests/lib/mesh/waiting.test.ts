@@ -20,7 +20,6 @@ import {
 	applyVerdicts,
 	claimEnded,
 	clearWaiting,
-	everyItemKnown,
 	everyWaitingOff,
 	isKnowing,
 	markOwner,
@@ -39,6 +38,7 @@ import {
 	waitingOff,
 	withVerdicts,
 } from "../../../lib/mesh/waiting.ts";
+import { everyItemKnown } from "../../../lib/mesh/waiting-known.ts";
 
 let folder: string;
 const QUEST = "QEST-20261025-QCXZEB";
