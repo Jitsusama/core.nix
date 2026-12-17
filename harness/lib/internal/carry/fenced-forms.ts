@@ -11,6 +11,11 @@
  * the carry has, before it asks, and each is asked of the top of a
  * checkout of its own.
  *
+ * Each may be told, after the folder, when the session began, in
+ * milliseconds or as `unknown`: a file never added is then weighed
+ * against it and an older one stays (older-files.ts). `reads` says
+ * how many such stay and names none, so its line stays short.
+ *
  * `reads` prints one JSON line, what {@link checkoutRead} says the
  * carry would do with the checkout. `packs` prints one JSON line and
  * then bytes. Where the checkout can't go, the line is its read's,
@@ -37,6 +42,7 @@ import { spawnExec } from "../../core/exec/index.ts";
 import { tidyTree } from "../files/remove-tree.ts";
 import { carryTreeAway } from "./carry-away.ts";
 import { ASKED_WRONGLY } from "./help.ts";
+import type { Began } from "./older-files.ts";
 import { FENCED_PACK_MS } from "./start-fenced.ts";
 import { checkoutRead, startReads } from "./start-folder.ts";
 
@@ -83,24 +89,32 @@ function line(said: Record<string, unknown>): Promise<void> {
 	return written(`${JSON.stringify(said)}\n`);
 }
 
-/** The top asked of by `positionals` and `values`; nothing where it was asked wrongly, which is said. */
+/** The start `word` says: a moment in milliseconds, or `unknown`; nothing where it says neither. */
+function beganIn(word: string): Began | undefined {
+	if (word === "unknown") return word;
+	return /^\d{1,15}$/.test(word) ? Number(word) : undefined;
+}
+
+/** The top asked of by `positionals` and `values`, and the start where one is said; nothing where it was asked wrongly, which is said. */
 async function topAsked(
 	positionals: readonly string[],
 	values: Readonly<Record<string, string | undefined>>,
-): Promise<string | undefined> {
-	const top = positionals[1];
+): Promise<{ readonly top: string; readonly began?: Began } | undefined> {
+	const [, top, since] = positionals;
 	const more = Object.values(values).some((word) => word !== undefined);
+	const began = since === undefined ? undefined : beganIn(since);
 	if (
-		positionals.length === 2 &&
+		positionals.length <= 3 &&
 		!more &&
 		top !== undefined &&
-		isAbsolute(top)
+		isAbsolute(top) &&
+		(since === undefined) === (began === undefined)
 	) {
-		return top;
+		return { top, ...(began === undefined ? {} : { began }) };
 	}
 	await line({
 		kind: "failed",
-		why: `Say one folder, named whole, and nothing else: pi-carry ${positionals[0]} <folder>.`,
+		why: `Say one folder, named whole, and after it at most when its session began: pi-carry ${positionals[0]} <folder> [<milliseconds>|unknown].`,
 	});
 	return undefined;
 }
@@ -110,9 +124,22 @@ export async function readsAnswered(
 	positionals: readonly string[],
 	values: Readonly<Record<string, string | undefined>>,
 ): Promise<number> {
-	const top = await topAsked(positionals, values);
-	if (top === undefined) return ASKED_WRONGLY;
-	await line({ ...(await checkoutRead(startReads(), top)) });
+	const asked = await topAsked(positionals, values);
+	if (asked === undefined) return ASKED_WRONGLY;
+	const read = await checkoutRead(
+		startReads(),
+		asked.top,
+		undefined,
+		asked.began,
+	);
+	// How many stay for their age, and no name: thousands of names
+	// would pass what its reader takes of a line.
+	const stays =
+		"left" in read ? read.left : "older" in read ? read.older : undefined;
+	await line({
+		...read,
+		...(stays === undefined ? {} : { left: undefined, older: stays.count }),
+	});
 	return 0;
 }
 
@@ -121,11 +148,12 @@ export async function packsAnswered(
 	positionals: readonly string[],
 	values: Readonly<Record<string, string | undefined>>,
 ): Promise<number> {
-	const top = await topAsked(positionals, values);
-	if (top === undefined) return ASKED_WRONGLY;
-	const read = await checkoutRead(startReads(), top);
+	const asked = await topAsked(positionals, values);
+	if (asked === undefined) return ASKED_WRONGLY;
+	const { top } = asked;
+	const read = await checkoutRead(startReads(), top, undefined, asked.began);
 	if (read.kind !== "brought") {
-		await line({ ...read });
+		await line({ ...read, left: undefined });
 		return 0;
 	}
 	stalePacksGone(tmpdir());
@@ -142,7 +170,11 @@ export async function packsAnswered(
 			PACKED_FOR,
 			undefined,
 			undefined,
-			{ folder: top, place: top, inside: read.inside },
+			{
+				folder: top,
+				place: top,
+				inside: [...read.inside, ...(read.older?.names ?? [])],
+			},
 		);
 		if (carried.kind !== "carried") {
 			await line({ kind: "refused", why: carried.why });

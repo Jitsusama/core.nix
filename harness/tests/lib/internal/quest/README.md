@@ -15,6 +15,8 @@ tests, as the library groups them:
   not, and what each is doing and is told first.
 - `reopening/`: putting sessions and their windows back after a
   restart, a boot's end or another machine's.
+- `re-id/`: an ended hypha given its new long id: which records a
+  pass moves, which it leaves and why, and one record's move on disk.
 - `support/`: helpers the discovery tests share.
 
 `discovery-seed.test.ts`, `group-read.test.ts` and `share-asked.test.ts`

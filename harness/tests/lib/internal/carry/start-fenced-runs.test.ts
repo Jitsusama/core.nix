@@ -19,7 +19,10 @@ import {
 	packedAway,
 } from "../../../../lib/internal/carry/start-fenced.ts";
 import { startGoing } from "../../../../lib/internal/carry/start-placed.ts";
-import { startTakenBy } from "../../../../lib/internal/carry/start-taken.ts";
+import {
+	saidOfStart,
+	startTakenBy,
+} from "../../../../lib/internal/carry/start-taken.ts";
 import { whatStaysUnsaid } from "../../../../lib/internal/carry/stays-unsaid.ts";
 import {
 	type Sandbox,
@@ -184,6 +187,40 @@ describe("a checkout read and packed by pi-carry, run as its session's commands 
 			new Set(readFileSync(ran, "utf8").split("\n").filter(Boolean)),
 			"and nowhere else",
 		).toEqual(new Set(["s-fenced"]));
+	}, 120_000);
+
+	// The steward's term on files never added holds on this road too:
+	// the start goes to the run, which weighs each file where it reads.
+	it("tells the run when its session began, takes back how many older files stay and no name, and packs none of them", async () => {
+		const { home, tree, runs } = await started();
+		// After every file in it: each file never added is older.
+		const began = Date.now() + 60_000;
+
+		const start = await startTakenBy(
+			"s-fenced",
+			tree,
+			[],
+			{ home, trees: join(home, "trees"), began },
+			none,
+			async () => runs,
+		);
+		const going = startGoing(start);
+		if (going?.fenced === undefined) throw new Error("it goes by no run");
+
+		expect(going, "its read").toMatchObject({
+			added: 0,
+			inside: [],
+			older: { count: 1, names: [], since: began },
+		});
+		expect(saidOfStart(going, home)).toContain(
+			"1 file lay there before this session began and is unchanged since, so it stayed in the checkout and went with no carry. No name of it is said from inside this session's fence; a listing of that checkout names it.",
+		);
+		const into = folder(made, "stage");
+		const packed = await packedAway(going.fenced, tree, into, "app", home);
+		expect(packed.kind, "packed").toBe("carried");
+		const patch = readFileSync(join(into, "app.patch"), "utf8");
+		expect(patch, "its change").toContain("+changed, never committed");
+		expect(patch, "and no older file").not.toContain("never added");
 	}, 120_000);
 
 	// The note of what a carry leaves reads each tree that goes, and

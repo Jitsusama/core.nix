@@ -380,7 +380,7 @@ describe("a cell started for a need", () => {
 
 		expect(
 			needCellIn(
-				`The person sprouted this session from their words: "${seed}". Make them a quest.`,
+				`The person sprouted this session from their words: "${seed}". Make them a hypha.`,
 			),
 		).toEqual(unsaid);
 		expect(needCellIn(seed)).toEqual(unsaid);

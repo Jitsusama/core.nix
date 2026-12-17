@@ -717,6 +717,7 @@ let
         function windowOf(each) { return null; }
         function settle(each, how) {}
         signal unfound(var each)
+        signal unkept(var each, string how)
         function go(each) {}
         property var asked: []
         property var settled: ({})

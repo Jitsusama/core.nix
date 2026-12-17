@@ -47,8 +47,10 @@ fn beyond(lock: bool) -> &'static str {
 /// an area among `areas` names for a module's source, each such area
 /// said with the files that named its tests, since none of them owns a
 /// file of the change and a writer told the names alone can't tell why
-/// it owes them. A plain ask of a change that touches none says nothing
-/// ahead.
+/// it owes them. One the list names whole is left out of those, as the
+/// whole answer leaves it: round 53 on #13909 found it listed both
+/// ways here, with nothing under it to say why. A plain ask of a change
+/// that touches none says nothing ahead.
 pub fn said(
     (wide, owning, known): (&Needs, &[String], bool),
     areas: &[Area],
@@ -57,7 +59,8 @@ pub fn said(
     touched: bool,
 ) -> String {
     let beyond = beyond(lock);
-    let owed = wide.by_subtests(owning);
+    let mut owed = wide.by_subtests(owning);
+    owed.retain(|test| !wide.runs_whole(test));
     if wide.tests.is_empty() && wide.there.is_empty() && owed.is_empty() {
         if !touched {
             return String::new();
@@ -329,6 +332,24 @@ mod tests {
         assert!(
             !said.contains("boot names"),
             "an area whose tests run whole is said as one that names subtests: {said}"
+        );
+        // One an area runs whole is listed whole alone, an owner of a
+        // file among them, and by a pattern where no names are known.
+        let areas = crate::rules::parse(
+            "rows: rows/src/* => vm-rows vm-looks subtests\n\
+             looks: looks/* => vm-look*\n",
+        )
+        .expect("the areas read");
+        let files = names(&["looks/a", "rows/src/place.rs"]);
+        let wide = crate::rules::needs(&areas, &files, None);
+        let said = super::said((&wide, &owning, false), &areas, "origin/main", false, true);
+        assert!(
+            said.contains(
+                "  whole: vm-look*\n  (the names are patterns: no list of the checks was \
+                 found to match them against)\n  by the subtests that reach what it touched: \
+                 vm-owner vm-rows\n    rows names vm-rows, for rows/src/place.rs\n"
+            ),
+            "a test listed whole is listed by its subtests as well: {said}"
         );
     }
 

@@ -19,7 +19,7 @@ use super::*;
 
 /// What a worker machine's look says it told who orchestrates by.
 const BY_CLAIMS: &str =
-    "this node's own claims and its lanes' words alone, as it serves no quests' record";
+    "this node's own claims and its lanes' words alone, as it serves no list of hyphae";
 
 /// Why a look lands a session it judges in no fence nowhere.
 const NO_FENCE: &str = "8WRKR2: \"the session doesn't say which fence it runs in, so where it \
@@ -323,7 +323,7 @@ async fn a_node_no_machine_made_that_serves_no_record_eases_nobody() {
         ),
         (
             &json!("nothing"),
-            &json!("this node serves no quests' record"),
+            &json!("this node serves no list of hyphae"),
             &Value::Null
         ),
         "its look can't tell who orchestrates, and says why: {line}"
@@ -335,7 +335,7 @@ async fn a_node_no_machine_made_that_serves_no_record_eases_nobody() {
     };
     assert_eq!(
         machine.carry_to_ease(&chosen, None).await,
-        Err("this node serves no quests' record, so 7WRKR1 isn't carried".to_owned()),
+        Err("this node serves no list of hyphae, so 7WRKR1 isn't carried".to_owned()),
         "and its carry refuses before its session is told"
     );
     assert!(
@@ -369,7 +369,7 @@ pub(super) fn nothing_told_or_kept(dir: &Path) -> bool {
 
 /// What a look's line and a carry's refusal open with where a record
 /// names the node's maker and the node reads no maker by it.
-const SAID_FIRST: &str = "this node serves no quests' record, and its record of which machine \
+const SAID_FIRST: &str = "this node serves no list of hyphae, and its record of which machine \
                           made it was kept on the first word of an end that said it did";
 
 // A record of its maker kept on the first word of an end that said it
@@ -415,7 +415,7 @@ async fn a_maker_kept_on_an_ends_first_word_makes_no_worker_machine() {
 // session no fence.
 #[tokio::test]
 async fn a_made_node_whose_sessions_run_as_its_own_account_is_no_worker_machine() {
-    const OWN_ACCOUNT: &str = "this node serves no quests' record, and skiff's sessions run as \
+    const OWN_ACCOUNT: &str = "this node serves no list of hyphae, and skiff's sessions run as \
                                its node's own account, which may write what a seat says of \
                                itself";
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -450,7 +450,7 @@ async fn a_made_node_whose_sessions_run_as_its_own_account_is_no_worker_machine(
 // carry's words name the session first, then why.
 #[tokio::test]
 async fn a_made_node_whose_machine_declares_no_workers_is_no_worker_machine() {
-    const NO_WORKERS: &str = "this node serves no quests' record, and what this machine \
+    const NO_WORKERS: &str = "this node serves no list of hyphae, and what this machine \
                               declares wasn't read as a worker's";
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
@@ -560,7 +560,7 @@ async fn a_machines_carry_refuses_a_session_that_says_no_plain_quest() {
     assert_eq!(
         machine.carry_to_ease(&its_session_to_tern(), None).await,
         Err(
-            "this node serves no quests' record, and 7WRKR1 says no quest that is a plain \
+            "this node serves no list of hyphae, and 7WRKR1 says no hypha that is a plain \
              name, so it isn't carried"
                 .to_owned()
         ),

@@ -11,7 +11,7 @@ use std::time::Duration;
 
 use super::feeding::DeskStart;
 use super::proved::Unproved;
-use super::{Processes, SPROUT_PRESENT_WITHIN, Shared, asking_hold, cut, sprouted};
+use super::{Processes, SPROUT_PRESENT_WITHIN, Shared, asking_hold, cut, document, sprouted};
 use crate::declared::{Declared, NotKnown, controls_escaped};
 use crate::flow;
 use crate::guarded::Guarded;
@@ -467,6 +467,28 @@ impl<S: Store> Shared<S> {
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner);
         let _ = write(&mut *log);
+    }
+
+    /// `command` as this node's own starter is told it. Where a
+    /// session this node proved asks it as a sprout at its own
+    /// socket ([`asking_hold::Asking`]) says in its presence here
+    /// that a starter chose its realm
+    /// ([`document::chosen::by_a_starter`]), the sprout's own command
+    /// says a sprout chose its session's ([`sprout::says_chosen`]):
+    /// the sprout begins in its asker's realm, and its session says
+    /// so. Any other command is as it was: a start relayed here has
+    /// no asker this node proved, and what an asker's presence says
+    /// is its own machine's to read.
+    pub(super) fn tells_its_realm(&self, mut command: Vec<String>) -> Vec<String> {
+        let asker = (self.sprout_asking.as_deref()).and_then(|read| read.session.as_ref());
+        // A presence the reading left out says nothing chosen.
+        let chosen = asker.is_some_and(|(session, _)| {
+            document::chosen::by_a_starter(&self.store.reading(), session)
+        });
+        if chosen {
+            sprout::says_chosen(&mut command);
+        }
+        command
     }
 
     /// The fence a start `from` relayed here, taken as the person's as

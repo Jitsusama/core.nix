@@ -24,9 +24,9 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use super::Kept;
 use super::record::{Record, Stands};
-use crate::sense::{Sense, Unit};
+use super::whole::Beneath;
+use crate::sense::Sense;
 
 /// A sense's record by the session its cell is kept by and the id
 /// its want goes by.
@@ -55,18 +55,18 @@ impl Back {
 
 /// `record`, kept apart from the count `since`, as it comes back where
 /// it is of the cell at `cell` and of `sense`: as it stood where no
-/// unit of `units` beneath the sense moved since, and as moved where
-/// one did. None where it is of another cell or sense.
+/// unit `held` that the sense takes moved since, and as moved where
+/// one did ([`Beneath::moved`]). None where it is of another cell or
+/// sense.
 pub(super) fn back(
     record: Record,
     since: u64,
     cell: &str,
     sense: &Sense,
-    units: &BTreeMap<Unit, Kept>,
+    held: Beneath<'_>,
 ) -> Option<Back> {
-    let moved = |(unit, kept): (&Unit, &Kept)| sense.unit().holds(unit) && kept.moved > since;
     let stands = stands(&record, cell, sense);
-    let back = if units.iter().any(moved) {
+    let back = if held.moved(sense, since) {
         Back::Moved
     } else {
         Back::Stood
@@ -110,8 +110,8 @@ impl Aside {
     }
 
     /// The record set aside by `key`, where it is of the cell at
-    /// `cell` and of `sense`: as it stood where no unit of `units`
-    /// beneath the sense moved since it was set aside, and as moved
+    /// `cell` and of `sense`: as it stood where no unit `held` that
+    /// the sense takes moved since it was set aside, and as moved
     /// where one did. None where nothing was set aside by that key or
     /// what was is of another cell or sense, its sense then being
     /// newly taken afresh. Either way it waits no longer.
@@ -120,10 +120,10 @@ impl Aside {
         key: &Key,
         cell: &str,
         sense: &Sense,
-        units: &BTreeMap<Unit, Kept>,
+        held: Beneath<'_>,
     ) -> Option<Back> {
         let (record, since) = self.0.remove(key)?;
-        back(record, since, cell, sense, units)
+        back(record, since, cell, sense, held)
     }
 
     /// Takes in an ask of `session` for what moved of the cell at

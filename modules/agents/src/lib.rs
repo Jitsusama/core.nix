@@ -111,7 +111,9 @@
 //! - `cell_ask`: a cell's ask said whole: its age, its parts, his line to it.
 //! - `node`: the node followed, every kind of record Agents reads of it.
 //! - `measured`: the node's machines and the agents' holds, as last told.
-//! - `holds`: what each held session takes of this machine, by its scope.
+//! - `holds`: what the agents' slice takes of this machine, as the kernel counts it.
+//! - `uses`: what each held session uses of its machine, as its node says it.
+//! - `cell_uses`: what a cell uses, worded once for its page, row and drawer.
 
 pub mod acts;
 pub mod address;
@@ -130,6 +132,7 @@ pub mod cell_ask;
 pub mod cell_page;
 pub mod cell_row;
 pub mod cell_spend;
+pub mod cell_uses;
 pub mod cells;
 pub mod cells_place;
 pub mod cells_search;
@@ -219,6 +222,7 @@ pub mod tree;
 pub mod turns;
 pub mod typed;
 pub mod unjoined;
+pub mod uses;
 pub mod void;
 pub mod wants;
 pub mod watching;

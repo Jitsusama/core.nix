@@ -343,7 +343,7 @@ impl<S: Store> Shared<S> {
                     .filter(|quest| plain_quest(quest))
                     .ok_or_else(|| {
                         format!(
-                            "no open quest holds {asker} in the quests' record, and it says \
+                            "no open hypha holds {asker} in the harness's list of hyphae, and it says \
                              none that is a plain name, so {address} isn't carried"
                         )
                     })?,

@@ -16,6 +16,8 @@ use crate::facts::{Heard, Machine, Sources, measure};
 mod acts;
 // And the file that arms it.
 mod armed;
+// And how it cordons a machine before it empties it.
+mod cordons;
 // And how it empties a machine before it stops it.
 mod empties;
 // And how it fills a machine it started.
@@ -28,6 +30,8 @@ mod says_armed;
 mod starts;
 // And how long a start or a stop it asked took.
 mod timed;
+// And why it stops no machine at a look.
+mod whys;
 
 /// The time of a look made `minute` minutes after three.
 fn at(minute: u64) -> String {
@@ -465,6 +469,7 @@ fn a_line_is_kept_in_its_days_file_until_the_day_is_full() {
         unknown: Vec::new(),
         unknown_more: 0,
         would: None,
+        turned: false,
     };
     let (gone, stays) = ("2026-11-30.jsonl", "2026-12-01.jsonl");
     for day in [gone, stays] {

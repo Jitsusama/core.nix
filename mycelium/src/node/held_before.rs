@@ -43,6 +43,9 @@
 //! this node has begun that cell's session again, the hold it asks
 //! from is held to be the one its session came back in from the
 //! hold the lane was sprouted from ([`Shared::came_back_from`]).
+//! And it leads from the lane's own hold, where the node began the
+//! lane's session again too, back to the hold the cell sprouted
+//! ([`Shared::sprouted_whence`]).
 //!
 //! What is kept is the node's own word, and is held to that where
 //! another account could write here. Nothing is kept from a line
@@ -476,6 +479,42 @@ impl<S: Store> Shared<S> {
         };
         said!("the session in {now} isn't held to have stood in {old} before: {why}");
         false
+    }
+
+    /// The hold the book says `cell` sprouted the lane held as
+    /// `held` on `on` from, where `booked` names who started each
+    /// hold: the one that lane's own start keeps, or, of a lane
+    /// held here that keeps none, being this node's own return of a
+    /// session, the one kept by the start of a hold `cell` sprouted
+    /// here that the lane's session stood in before, by the three
+    /// things the node alone keeps ([`Self::came_back_from`], asked
+    /// of the lane's two holds as it is of its starter's). None of
+    /// any other hold, and why is said in the log alone.
+    ///
+    /// What it gives: a node that starts again begins a lane again
+    /// as it does the cell that sprouted it, and that cell still
+    /// ends the lane by the hold the node tells it of.
+    pub(super) fn sprouted_whence(
+        &self,
+        booked: &super::starts::Starters,
+        on: &str,
+        held: &str,
+        cell: &str,
+    ) -> Option<String> {
+        let mut sprouted = self.starts.sprouted(on);
+        if let Some(from) = sprouted.remove(held) {
+            return Some(from);
+        }
+        let returned = self.starts.returned_in(held, on);
+        let session = returned.filter(|_| on == self.machine)?;
+        let kept = self.kept_holds();
+        let its = |old: &str| {
+            let by = booked.of(on, old);
+            by.is_some_and(|by| by.eq_ignore_ascii_case(cell))
+                && kept.held_last(old).as_ref() == Some(&session)
+        };
+        let (old, from) = sprouted.into_iter().find(|(old, _)| its(old))?;
+        self.came_back_from(&old, held).then_some(from)
     }
 
     /// Reads the files into the book as the node starts, taking

@@ -72,6 +72,13 @@ error ([`src/acts.rs`][acts]).
   was given on, ready or not. A done is handed to its session through
   the node ([Retries](#retries)); a put-off is told to nobody.
 
+The launcher keeps his word on such a to-do in a file of its own, since
+the daemon keeps it only until it starts again, and gives it anew
+wherever the record doesn't say it
+([`modules/quickshell/WaitingAfar.js`][afar]). It holds his word to the
+to-do's words and when it was raised, never to the count: its row comes
+back only for one raised anew or said in other words.
+
 An act that can't be kept keeps nothing and is refused, by the first of
 these that holds:
 
@@ -93,6 +100,42 @@ these that holds:
 
 `{"ask": "settle-look", "look", "state", "how"}` keeps his word on a
 look in the look's own file, answered the same way.
+
+## Looks That Leave
+
+A look the daemon served as waiting and serves so no more is said to
+the journal once, as information: `to-do: look "ID" left: WHY`
+([`src/history/left.rs`][left]). A look waits as History reads it:
+whole, its file saying `waiting`, not past its `expiresAt` and not three
+days old. ID is its session's word, quoted as handed text; WHY is the
+daemon's own, for how the look's file stands as it leaves, or the clock:
+
+| WHY                        | The look's file, or the clock               |
+| -------------------------- | ------------------------------------------- |
+| `read by the person`       | `opened`, or resolved as `seen`             |
+| `answered by the person`   | resolved as `answered: …`                   |
+| `cleared by the person`    | `cleared`                                   |
+| `its session took it back` | `taken back`, or `its session carried on`   |
+| `it was replaced`          | resolved as `replaced`                      |
+| `its session ended`        | resolved as `its session ended`             |
+| `its hypha ended`          | `its hypha ended`, once `its quest ended`   |
+| `its change merged`        | resolved as `merged`                        |
+| `its change closed`        | resolved as `closed`                        |
+| `its change was reviewed`  | resolved as `reviewed by …`, who unsaid     |
+| `it expired`               | `expired`, or waiting at its `expiresAt`    |
+| `it went quiet`            | waiting three days after it came            |
+| `cause not known`          | gone, no longer whole, or saying else       |
+
+A look pointed at again waits again, and is said again as it leaves.
+It is a line alone: no row, bell or wording moves by it.
+
+What it does not do:
+
+- A look that left while the daemon wasn't running is never said:
+  which looks waited is kept in memory alone, and one already done
+  with as the daemon starts was never served by it as waiting.
+- A look that leaves and waits again between two readings of the
+  folder is not said to have left.
 
 ## Rows Drawn
 
@@ -187,8 +230,10 @@ What it does not do:
 [main]: src/main.rs
 [stream]: src/stream.rs
 [interface]: src/interface.rs
+[afar]: ../quickshell/WaitingAfar.js
 [far]: src/far.rs
 [acts]: src/acts.rs
 [sends]: src/sends.rs
 [owed]: src/owed.rs
 [laid]: src/laid.rs
+[left]: src/history/left.rs

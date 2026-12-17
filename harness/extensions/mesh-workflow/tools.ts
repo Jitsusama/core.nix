@@ -211,7 +211,7 @@ export function registerTools(
 			to: Type.Optional(
 				Type.String({
 					description:
-						"Comma-separated groups: peer addresses such as P9R1KI, groups such as #harness, need for the live cell that works on what it is about, person for the person's steward, which carries only what needs the person (where no steward is set, it reads as orchestrator), orchestrator for the orchestrator above this peer's hypha (or, where its hypha has none, its hub from use: the live cell above it is most tied to, an address only), or machine. Leave it out and the mesh picks, saying where and why",
+						"Comma-separated groups: peer addresses such as P9R1KI, groups such as #harness, need for the live cell that works on what it is about, person for the person's steward, which carries only what needs the person, or machine. Leave it out and the mesh picks, saying where and why",
 				}),
 			),
 			intent: StringEnum(SENT_INTENTS, {

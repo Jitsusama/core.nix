@@ -10,7 +10,8 @@
   before its to-do was raised, and over its socket tells a watch each to-do with its verdict
   and Joel's word,
   in the list For You puts it in, each look the agents left, read only from the file named
-  for its id, and their counts, as they change;
+  for its id, and their counts, as they change, and tells the journal once of each look that
+  waited and waits no more, with why;
   and each thing a receptor keeps is a record worded from its file alone, one thirty days old
   or ahead of the clock left out, a file unsound, a link or too large keeping what was last
   read and said as failing, and a watch is told a change as its file lands and gone once
