@@ -34,6 +34,14 @@
 //! nothing started, the gift this sprout made is taken back, one that
 //! stood before it left as it stood, and the asker is told to sprout
 //! the lane on this machine.
+//!
+//! What the lane writes of the quest there reaches the machine that
+//! made both only once that machine gives the quest there. So a
+//! gift that stands once its start is answered is kept and told
+//! among this node's carries, as one that left this machine for
+//! that one, named by the name the gift was noted under
+//! (`gave_beside.rs` of `crate::node`'s carried): the machine that
+//! made both gives by it as it gives for a carry a worker tells of.
 
 use std::sync::Arc;
 
@@ -188,8 +196,10 @@ impl Made {
     /// that machine's end answered that nothing started: taken back
     /// then, where it is still this sprout's own
     /// ([`Places::take_back_a_carrys_gift`]), and said to stand
-    /// otherwise ([`Places::carrys_gift_stands`]).
-    fn settle(&self, refused: bool) {
+    /// otherwise ([`Places::carrys_gift_stands`]). It answers
+    /// whether a lane may write under the gift: the start wasn't
+    /// refused so, and the machine is given the quest to write.
+    fn settle(&self, refused: bool) -> bool {
         let Self {
             places,
             here,
@@ -210,22 +220,30 @@ impl Made {
                      unshare {quest} --from {to}` does"
                 ),
             }
-        } else if let Err(error) = places.carrys_gift_stands(to, quest) {
+            return false;
+        }
+        if let Err(error) = places.carrys_gift_stands(to, quest) {
             said!(
                 "sprout: what {here} gave {to} of {quest} to write on its own word couldn't be \
                  said to stand: {error}"
             );
         }
+        places.given_to_write(to, quest)
     }
 }
 
 impl Gift {
     /// Settles what the sprout gave now its start `began` or didn't
-    /// ([`Made::settle`]), and answers what the sprout is answered:
-    /// `began` as it is, but for a start the machine given the quest
-    /// answered that nothing started of, which is refused in words
-    /// that end on the lane its asker can sprout instead.
-    pub(super) async fn settled(self, began: Result<Started, String>) -> Result<Started, String> {
+    /// ([`Made::settle`]), has the node of `shared` keep and tell of
+    /// a gift a lane may write under, and answers what the sprout is
+    /// answered: `began` as it is, but for a start the machine given
+    /// the quest answered that nothing started of, which is refused
+    /// in words that end on the lane its asker can sprout instead.
+    pub(super) async fn settled<S: Store>(
+        self,
+        shared: &Shared<S>,
+        began: Result<Started, String>,
+    ) -> Result<Started, String> {
         let Some(made) = self.0 else {
             return began;
         };
@@ -235,10 +253,15 @@ impl Gift {
              could load it; sprout it on {} by name",
             made.here, made.to, made.quest, made.here
         );
+        let (name, to, quest) = (made.name.clone(), made.to.clone(), made.quest.clone());
         // Settled holding this machine's gifts, as it was given.
         let settling = tokio::task::spawn_blocking(move || made.settle(refused));
-        if let Err(stopped) = settling.await {
-            said!("sprout: the settling of a quest a sprout gave stopped: {stopped}");
+        match settling.await {
+            Ok(true) => shared.keep_gave_beside(&name, &to, &quest).await,
+            Ok(false) => {}
+            Err(stopped) => {
+                said!("sprout: the settling of a quest a sprout gave stopped: {stopped}");
+            }
         }
         if refused { Err(told) } else { began }
     }

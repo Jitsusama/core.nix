@@ -15,7 +15,10 @@
 //! machine counts; and what waits is never said here as none waiting.
 //! Nor does it say Slack's receptor, which is that machine's. A
 //! conversation is read as a channel only on Slack's word, as there,
-//! and nothing tells a direct message by a list of the person's.
+//! and nothing tells a direct message by a list of the person's. One
+//! Slack says is direct is read for the cell that names it, as a
+//! channel is, and told as direct, since the token read with is the
+//! machine's, which its cells read Slack with themselves (`direct.rs`).
 //!
 //! The token is read from its file at each ask, so one lent anew is
 //! taken without a restart; while none is lent, nothing is asked of the
@@ -83,7 +86,7 @@ fn main() -> std::process::ExitCode {
                  its id (SLACK_SENSE_TEAM) whole, so nothing is read for cells",
             ));
         };
-        sense_through(sense, &team, gateway, Path::new(token), every);
+        sense_through(sense.lent(), &team, gateway, Path::new(token), every);
         Ok(())
     })
 }

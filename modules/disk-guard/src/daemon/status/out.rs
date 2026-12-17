@@ -10,6 +10,8 @@ use crate::words::span;
 pub(in crate::daemon) use lay::Lay;
 use std::io;
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 /// Whose measure of a disk is out: the step's, which is each the
 /// step's own thread makes or waits on, its own of a disk, its
@@ -68,7 +70,9 @@ const MET: f64 = 1.0;
 /// beats made since have found it so, whose asking it is, what
 /// it was asked, and what the step has said as it followed it
 /// out: each kind of asking, with whether it was of this very
-/// disk and whether it was said as a warning.
+/// disk and whether it was said as a warning. An asker that says
+/// itself done before it has the status to be let go in does so
+/// by `done`, where it has one.
 pub(super) struct Out {
     pub(super) path: PathBuf,
     since: f64,
@@ -76,6 +80,7 @@ pub(super) struct Out {
     pub(super) by: By,
     pub(super) asking: Asking,
     followed: Vec<(Asking, bool, bool)>,
+    done: Option<Arc<AtomicBool>>,
 }
 
 impl Out {
@@ -87,12 +92,33 @@ impl Out {
             by,
             asking: Asking::Room,
             followed: Vec::new(),
+            done: None,
         }
     }
 
     /// This asking as one of `asking`, where it isn't of its room.
     pub(super) fn of(self, asking: Asking) -> Out {
         Out { asking, ..self }
+    }
+
+    /// This asking as one whose asker says itself done by `done`,
+    /// with no hold of the status.
+    pub(super) fn ended_by(self, done: &Arc<AtomicBool>) -> Out {
+        let done = Some(Arc::clone(done));
+        Out { done, ..self }
+    }
+
+    /// Whether its asker is out on it still: not once that has
+    /// said itself done, though it is listed until its asker has
+    /// the status to be let go in. The step holds the status
+    /// through its write of it, on a disk that may take seconds,
+    /// and may hold it again for its next asking before a thread
+    /// that waited is given it: found out all that while, a
+    /// write that had returned was warned of as unanswered, and
+    /// said back after as long as the step's own write took.
+    pub(super) fn is_out(&self) -> bool {
+        let done = |done: &Arc<AtomicBool>| done.load(Ordering::Acquire);
+        !self.done.as_ref().is_some_and(done)
     }
 
     /// Its path as a line that opens with it names it. A writer's
@@ -183,6 +209,37 @@ impl Out {
                      {why}"
                 ),
             }
+        })
+    }
+
+    /// What is said as a look for the disk a folder lies on
+    /// returns at `now`, where it was said out: what any asking's
+    /// answer is (`answered`), but that a look which `found` no
+    /// folder where the last watch found one (`was`) says the
+    /// folder is one no longer, as a warning. An automount that
+    /// lets a folder go answers so after minutes, and a disk no
+    /// other folder of the guard's is found on then leaves what
+    /// it watches, with no line of its own where no failure of
+    /// it is open: said to have answered, the last word of that
+    /// folder read as a disk that was back. A folder the last
+    /// watch found none at didn't go: a source names folders
+    /// many a machine has none of, and such a look answers as
+    /// any does.
+    pub(super) fn looked(
+        self,
+        now: f64,
+        found: &io::Result<Option<u64>>,
+        was: bool,
+    ) -> Option<String> {
+        if !(was && matches!(found, Ok(None))) {
+            return self.answered(now, found.as_ref().err());
+        }
+        (self.found >= 2).then(|| {
+            let (path, lasted) = (self.named(), span(now - self.since));
+            format!(
+                "{WARNING_LEVEL}disk-guard: {path} is a folder no longer: its lookup \
+                 found none after {lasted}"
+            )
         })
     }
 

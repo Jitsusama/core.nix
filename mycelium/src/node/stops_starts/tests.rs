@@ -476,6 +476,7 @@ fn a_line_is_kept_in_its_days_file_until_the_day_is_full() {
         unknown_more: 0,
         would: None,
         turned: false,
+        stays: Vec::new(),
     };
     let (gone, stays) = ("2026-11-30.jsonl", "2026-12-01.jsonl");
     for day in [gone, stays] {

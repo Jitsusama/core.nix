@@ -55,7 +55,7 @@ input pipeline or screen. No unit or running host is installed yet.
   once before anything resumes, tells the service of a change made
   inside pi: a conversation that ended itself is dropped, and one that
   became another (pi's new, fork or resume) is held in its place in one
-  write, keeping attended, quest and launch. Each end is one line in the
+  write, keeping attended, hypha and launch. Each end is one line in the
   host's journal (endedLine): the conversation's mesh address, its id,
   and why, naming the viewer or caller that asked.
 - tended.ts: tenders, the host's side of a session that runs with no
@@ -84,13 +84,13 @@ input pipeline or screen. No unit or running host is installed yet.
   held and listed parked for a person to close, apart from one whose
   session file is gone, which nothing could resume: it is dropped, and
   the journal's ready line names it.
-- keep-standing.ts: the quests that stand at the launcher's top, such
+- keep-standing.ts: the hyphae that stand at the launcher's top, such
   as the void, kept up across a reboot. An attended host, once ready
-  and its roster resumed, reads each open quest whose README names
+  and its roster resumed, reads each open hypha whose README names
   `stands-at-top`. It leaves one alone while a session of it may run
   (live, idle, conflicted or unknown). Otherwise it adopts the newest
   session that ended, dead or detached, with a log here, unless another
-  quest holds it. Failing that, it opens a fresh one, told nothing, in
+  hypha holds it. Failing that, it opens a fresh one, told nothing, in
   the newest session folder that exists here. A window session a
   reboot ended would otherwise wait in the launcher's restore list for
   a person to bring it back.

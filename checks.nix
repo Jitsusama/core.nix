@@ -788,6 +788,7 @@ gather {
     ./modules/rests-on-battery/checks.nix
     ./modules/rhythm/checks.nix
     ./modules/ripgrep/checks.nix
+    ./modules/rtk/checks.nix
     ./modules/sccache/checks.nix
     ./modules/screen-text/checks.nix
     ./modules/sd-switch/checks.nix
@@ -823,6 +824,7 @@ gather {
     ./modules/touchpad/checks.nix
     ./modules/treefmt/checks.nix
     ./modules/trial/checks.nix
+    ./modules/try-lines/checks.nix
     ./modules/tuple/checks.nix
     ./modules/udp/checks.nix
     ./modules/unlisted/checks.nix

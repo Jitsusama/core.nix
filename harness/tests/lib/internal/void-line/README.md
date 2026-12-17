@@ -9,8 +9,8 @@ into the void when a program, and no model, decides it.
   start's outcome is kept, replies and a line taken back reach
   whoever has it, and each failure says what to do next.
 - **`claim.test.ts`**: what claims a line (an address he names, a
-  pull request, page or Slack thread a quest holds) and what never
-  does (shared words, a window he said it over, a quest with no
+  pull request, page or Slack thread a hypha holds) and what never
+  does (shared words, a window he said it over, a hypha with no
   session, a relay).
 - **`need.test.ts`**: what the cell is sent: his words read back
   whole as a line said to no session, the sentence above them and

@@ -158,8 +158,8 @@ fn a_head_met_by_a_list_that_cant_say_is_told_what_ends_it_and_what_the_next_wei
                 lands on origin's main: each line of it is to name a file the gate judges \
                 by, and a line goes only where the gate judges by its file no more. Look \
                 first for an open head that moves that list and keeps each judge (gh pr \
-                list --state open --json number,files names each open head's files), and \
-                put one up only where there is none";
+                list --state open --limit 1000 --json number,files names each open head's \
+                files), and put one up only where there is none";
     let asked = [
         format!(
             "{met}; so the head is weighed again at IS, and that weighing says what is \

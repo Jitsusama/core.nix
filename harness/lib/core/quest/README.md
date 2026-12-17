@@ -1,11 +1,11 @@
-# Core's Quest Workflow
+# Core's Hypha Workflow
 
-The parts of the quest workflow that core kept and the harness's
+The parts of the hypha workflow that core kept and the harness's
 `lib/quest` doesn't: the stage machine, runtime state, the package
-configuration's quest section, the verb registry, the lifecycle
+configuration's `quest` section, the verb registry, the lifecycle
 mutations, the rows the lookups render, and the verbs. They read
-and write quests through the harness's `lib/quest` and
-`lib/internal/quest`, which are the only copies of the quest
+and write hyphae through the harness's `lib/quest` and
+`lib/internal/quest`, which are the only copies of the hypha
 store's types, parsing and I/O.
 
 What a session reads calls a quest a hypha. `said.ts` is the one
@@ -16,7 +16,7 @@ them takes the new.
 
 ## Folders
 
-- `verbs/`: the quest tool's alias, reorder and structural verbs,
+- `verbs/`: the hypha tool's alias, reorder and structural verbs,
   with the params and results they share.
   `extensions/quest-workflow/verbs` re-exports them beside the
   verbs only pi runs: create, load, show, the queries and the
