@@ -1448,6 +1448,36 @@ ShellRoot {
             expect("the rows past the page were asked for once, and again for the read",
                 noticesDaemon.rowsAsked === 2, `${noticesDaemon.rowsAsked} asks`);
         }))
+            rowSaidNow();
+    }
+    // A notice's row as it stands now is said by its key, as the launcher
+    // asks once an act holds it becoming (Launcher.qml's nowRow): the one
+    // copy a search lists of it, with no row made and none asked for past
+    // the page. Found among everything(), each d over Joel's history made
+    // every row past the page, 875 of 1,000 in the lab, 186 to 343 ms to
+    // the frame of an opening's first d (2026-12-17).
+    function rowSaidNow() {
+        if (tried(() => {
+            const listed = pastNotices.keysKnown().find(row => row.key === "notice:2") ?? null;
+            const made = pastNotices.tally.rows;
+            // Every notice's rows alone: History's may still be on their way.
+            const asked = noticesDaemon.rowsAsked;
+            const unasked = () => noticesDaemon.rowsAsked === asked && !pastNotices.whole.asking;
+            const row = pastNotices.rowNow("notice:2");
+            expect("a notice's row is said by its key as the place lists it",
+                row !== undefined && row === listed && row.notice === 2,
+                JSON.stringify([row?.key, row?.notice, listed?.key, row === listed]));
+            expect("and saying it makes no row",
+                pastNotices.tally.rows === made, `${pastNotices.tally.rows - made} made`);
+            expect("nor asks the daemon for the rows past the page",
+                unasked(), asksSaid(asked));
+            const left = ["notice:31", "notice:404", "summary:notices", "notices"]
+                .map(key => pastNotices.rowNow(key));
+            expect("one the page doesn't serve, and what's no notice, is left to be looked for",
+                left.every(one => one === undefined), JSON.stringify(left.map(one => one?.key)));
+            expect("and none of those asked for the rows past the page either",
+                unasked(), asksSaid(asked));
+        }))
             sendersCounted();
     }
     // Each sender's notices are counted past the page too, as a program's

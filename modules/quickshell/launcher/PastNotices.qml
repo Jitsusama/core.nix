@@ -278,6 +278,22 @@ Provider {
         return lined(every().filter(row => sent(row.sender)), []);
     }
 
+    // A notice's row as it stands now, by its key, for the launcher to
+    // weigh a row an act holds becoming against (Launcher.qml's nowRow):
+    // the one copy a search lists of the row the place serves, with none
+    // made and none asked for past the page. Left to be found among
+    // everything(), each d over a history past the page asked for every
+    // row and made them all, 875 of 1,000 in the lab, 186 to 343 ms to the
+    // frame of an opening's first d (2026-12-17). One the page doesn't
+    // serve is left to the launcher to look for, as it was.
+    function rowNow(key) {
+        const kind = "notice:";
+        const id = String(key).startsWith(kind) ? String(key).slice(kind.length) : "";
+        const record = `row:${mixed.place}:${id}`;
+        const row = id !== "" && mixed.served(record) ? mixed.rowAt(record) : null;
+        return row && !row.gone ? listed([row], [])[0] : undefined;
+    }
+
     // A notice's row as last served, by the place or past its page by an
     // answer still kept: null for one no longer served.
     function servedRow(key) {
