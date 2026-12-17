@@ -128,7 +128,7 @@ describe("undo", () => {
 		});
 
 		expect(refused(result).guidance).toContain(
-			"another session has changed the same quests since",
+			"another session has changed the same hyphae since",
 		);
 		expect(parentOf(quest)).toBe(second);
 	});

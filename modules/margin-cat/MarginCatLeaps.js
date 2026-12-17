@@ -17,13 +17,17 @@
 .import "MarginCatTrots.js" as Trots
 
 // It sat with its bag on, or with a letter in its jaws too: sitting
-// down, sat, and sat with its tail wagged, its head and chest where
-// they were stood, so its place doesn't move as it sits.
+// down, sat, and sat with its tail wagged. It sits tall before its
+// pack, its head a little before where it was stood, and its place
+// doesn't move. Its `jaws` in each are how many pixels further out
+// before it and how many rows lower the letter is than as it stands
+// (Mail.CARRIED), read off those drawings.
 const SAT = {
     bag: { downs: "puppyPostingSittingDown", sits: "puppyPostingSat",
         wags: "puppyPostingSatWag" },
     both: { downs: "puppyBearingSittingDown", sits: "puppyBearingSat",
-        wags: "puppyBearingSatWag" }
+        wags: "puppyBearingSatWag" },
+    jaws: { downs: [1, 2], sits: [2, 1], wags: [2, 1] }
 };
 // Its wait, in frames: stood a second and a half before it sits, a wag
 // about every three seconds, which over a climb of ten seconds is a few
@@ -86,6 +90,16 @@ function sat(puppy) {
         .indexOf(puppy.pose) >= 0);
 }
 
+// It as it sits where it is the way it `faces`, `how` of SAT's
+// drawings, the letter in its jaws where that drawing's jaws are.
+function seated(to, how, faces) {
+    const x = to.now.puppy.x;
+    const bears = to.now.held !== null;
+    const [fore, low] = SAT.jaws[how];
+    return { puppy: Mail.posed((bears ? SAT.both : SAT.bag)[how], x, "laden", faces),
+        held: bears ? Mail.jaws(x + faces * fore, Mail.CARRIED + low, faces) : null };
+}
+
 // It waits on its own top for her to be whole on hers, turned the way
 // it `faces` as she went: one wag as she sets off, stood a second and a
 // half, then sat, still but for a wag about every three seconds; and
@@ -98,28 +112,26 @@ function waits(to, faces) {
         Rounds.about(to);
     }
     const calm = to.steps.length;
-    const drawn = to.now.held === null ? SAT.bag : SAT.both;
     const still = frames => {
         for (let more = frames; more > 0; more -= WAITS.each) {
             Mail.show(to, Math.min(more, WAITS.each), "follows", {});
         }
     };
-    const posed = pose => ({ puppy: Mail.posed(pose, to.now.puppy.x, "laden", faces) });
     let left = WAITS.most;
     if (!sat(to.now.puppy)) {
         const stands = Rests.spread(to, WAITS.stands, 0);
         Rests.halts(to, "follows", {});
         still(stands - 2 * Mail.HELD.halts);
-        Mail.show(to, Mail.HELD.eases, "follows", posed(drawn.downs));
-        Mail.show(to, WAITS.each, "follows", posed(drawn.sits));
+        Mail.show(to, Mail.HELD.eases, "follows", seated(to, "downs", faces));
+        Mail.show(to, WAITS.each, "follows", seated(to, "sits", faces));
         left -= stands + Mail.HELD.eases + WAITS.each;
     }
     for (let nth = 1; left > 0; nth += 1) {
         const wags = Rests.spread(to, WAITS.wags, nth);
         left -= wags + 2 * Mail.HELD.halts;
         still(wags);
-        Mail.show(to, Mail.HELD.halts, "follows", posed(drawn.wags));
-        Mail.show(to, Mail.HELD.halts, "follows", posed(drawn.sits));
+        Mail.show(to, Mail.HELD.halts, "follows", seated(to, "wags", faces));
+        Mail.show(to, Mail.HELD.halts, "follows", seated(to, "sits", faces));
     }
     lifts(to, begun, up);
     raised(to.now, up);
@@ -234,8 +246,7 @@ function rouses(to) {
         return;
     }
     const { x, faces } = to.now.puppy;
-    Mail.show(to, Mail.HELD.eases, "follows", { puppy: Mail.posed(
-        (to.now.held === null ? SAT.bag : SAT.both).downs, x, "laden", faces) });
+    Mail.show(to, Mail.HELD.eases, "follows", seated(to, "downs", faces));
     Rounds.stood(to, x, faces);
     Mail.show(to, Mail.HELD.stands, "follows", {});
 }

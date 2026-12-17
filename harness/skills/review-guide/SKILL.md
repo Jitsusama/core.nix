@@ -256,7 +256,9 @@ so do not read an uncontested finding as a corroborated one.
 `review_offer propose` turns a branch into a change. From a checkout,
 `review_offer propose draft:false` is usually the whole call: the head
 comes from the branch you are on, the base from the repo's trunk, and
-the title from the last commit's subject.
+the title from the last commit's subject, with a conventional type
+and scope taken off and the rest put in Title Case. A title you give
+is held to the same form, so never give a commit's subject as one.
 
 **Our own council reads it first.** A proposal that isn't a draft, a
 move to ready and a request for reviewers are each refused until a

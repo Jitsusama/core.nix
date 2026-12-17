@@ -33,7 +33,7 @@ export async function carryHome(
 	const quest = await questLoadedIn(sessionId);
 	if (quest === undefined) {
 		return refuse(
-			`${GLYPH.refused} No quest is loaded, and a handover goes home in its quest's scratch. Load the quest first.`,
+			`${GLYPH.refused} This session extends no hypha, and a handover goes home in its hypha's scratch. Extend the hypha first.`,
 		);
 	}
 	const into = handoverOf(questWorkspacesRoot(), quest, thisMachine());

@@ -20,7 +20,8 @@
 //! unit, or 1, having read some: a program that ended otherwise, or was
 //! stopped at its time, read none, whatever it printed. A host whose
 //! every program read none is said unread, and so ends the round failed,
-//! once the rest is done.
+//! once the rest is done, unless each said what it asks isn't answering
+//! and its daemon may be starting (away.rs).
 //!
 //! Last, where it was told what keeps its rounds coming, the reader says
 //! to every realm how it stands as the source's receptor (stand.rs): a
@@ -37,6 +38,7 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::time::{Duration, Instant};
 
+use crate::away::{AWAY, Away};
 use crate::hosts::{Host, Told};
 use crate::line::{Line, Read};
 use crate::marks::{self, Marks};
@@ -67,6 +69,12 @@ const GAVE_NONE: [&str; 2] = ["didn't answer within ", "hung up "];
 /// mycelium's src/swarm/asks.rs.
 const HUNG_UP: &str = "the node hung up ";
 
+/// How its why opens where the node closed its socket as it was
+/// asked, as one stopping to be taken new does: the system's words
+/// and not mycelium's, so no check holds them, and a system that
+/// words it otherwise gives that start no time.
+const RESET: &str = "Connection reset by peer";
+
 /// The code mycelium ends with where it tried and failed, as it does
 /// where its node gave no answer: the shared table's `failed`. The
 /// check that holds its words of a node at its own socket holds each
@@ -96,6 +104,7 @@ fn gave_no_answer(erred: &[u8]) -> bool {
     };
     why.starts_with(NO_NODE)
         || why.starts_with(HUNG_UP)
+        || why.starts_with(RESET)
         || why
             .strip_prefix(THE_NODE)
             .and_then(|after| after.split_once(' '))
@@ -174,6 +183,9 @@ pub struct Round<'a> {
     /// What keeps its rounds coming, where it says itself as the
     /// source's receptor; none says nothing of itself.
     pub kept: Option<Kept>,
+    /// How far apart its rounds come, where it says nothing of itself
+    /// and was told so: what a start's time is counted by.
+    pub apart: Option<u64>,
     /// The clock the round reads as it starts and again as it says how
     /// it stands, the time between being how long it ran: the
     /// machine's own ([`Instant::now`]), or a case's, so what is said
@@ -195,6 +207,9 @@ pub struct Outcome {
     pub read: Vec<String>,
     /// The hosts whose every program read none.
     pub unread: Vec<String>,
+    /// The hosts read none of whose daemons may be starting
+    /// (away.rs): they leave a round no shorter.
+    pub waking: Vec<String>,
     /// The hosts not due this round whose last read read none: said
     /// the round they were tried, so they leave this one no shorter.
     pub still_unread: Vec<String>,
@@ -396,7 +411,7 @@ impl Round<'_> {
             return State::Quiet;
         }
         let unread = |host: &str| {
-            [&outcome.unread, &outcome.still_unread]
+            [&outcome.unread, &outcome.still_unread, &outcome.waking]
                 .into_iter()
                 .flatten()
                 .any(|unread| unread == host)
@@ -431,6 +446,12 @@ impl Round<'_> {
             ));
             Marks::default()
         });
+        let apart = self.kept.map(|kept| kept.every).or(self.apart);
+        let widest = self.told.hosts.values().map(|host| host.every).max();
+        let (mut away, unread) = Away::read(self.state, self.now, apart, widest.unwrap_or(0));
+        if let Some(why) = unread {
+            notes.say(format_args!("the hosts' count couldn't be read: {why}"));
+        }
         let mut found = Read::default();
         for (name, units) in by_host {
             let reads = self
@@ -452,13 +473,27 @@ impl Round<'_> {
                 continue;
             }
             let read = self.read_host(name, host, &units, notes);
-            marks.mark(name, self.now, read.is_some());
-            match read {
-                Some(read) => {
+            marks.mark(name, self.now, read.is_ok());
+            // Whether its daemon may be starting, and for how long so.
+            let waking = match &read {
+                Ok(_) => away.heard(name).map(|()| None),
+                Err(true) => away.met(name, host.every, self.now),
+                Err(false) => Ok(None),
+            };
+            let waking = waking.unwrap_or_else(|why| {
+                notes.say(format_args!("the hosts' count couldn't be kept: {why}"));
+                None
+            });
+            match (read, waking) {
+                (Ok(read), _) => {
                     outcome.read.push(name.to_owned());
                     found.extend(read);
                 }
-                None => outcome.unread.push(name.to_owned()),
+                (Err(_), Some(lasted)) => {
+                    notes.warn(Away::said(name, units.len(), lasted));
+                    outcome.waking.push(name.to_owned());
+                }
+                (Err(_), None) => outcome.unread.push(name.to_owned()),
             }
         }
         marks.keep_only(|host| self.told.hosts.contains_key(host));
@@ -494,7 +529,7 @@ impl Round<'_> {
     ) -> Option<Silent> {
         let file = silent::file(self.state);
         let uncounted = "so no node's silence is taken as a start";
-        let every = self.kept.map(|kept| kept.every);
+        let every = self.kept.map(|kept| kept.every).or(self.apart);
         let (mut silent, read) = match Silent::read(&file) {
             Ok(silent) => (silent, true),
             Err(why) => {
@@ -608,21 +643,22 @@ impl Round<'_> {
     }
 
     /// What `host`'s programs say of `wanted`, each run in turn with what
-    /// the ones before it said; none where every one read none.
+    /// the ones before it said; where every one read none, whether each
+    /// ended saying what it asks isn't answering ([`AWAY`]).
     fn read_host(
         &self,
         name: &str,
         host: &Host,
         wanted: &[Unit],
         notes: &mut Notes,
-    ) -> Option<Read> {
+    ) -> Result<Read, bool> {
         let credential = match self.credential(host) {
             Ok(credential) => credential,
             Err(named) => {
                 notes.say(format_args!(
                     "{name} isn't read: its credential {named} wasn't loaded"
                 ));
-                return None;
+                return Err(false);
             }
         };
         let folder = self.state.join("hosts").join(name);
@@ -635,10 +671,10 @@ impl Round<'_> {
                 "{name} isn't read: {} couldn't be made: {why}",
                 folder.display()
             ));
-            return None;
+            return Err(false);
         }
         let mut read = Read::default();
-        let mut any = false;
+        let (mut any, mut away) = (false, true);
         for program in &host.programs {
             let mut command = Command::new(program);
             command
@@ -651,7 +687,9 @@ impl Round<'_> {
             }
             let asks = read.asks(wanted).into_bytes();
             let program = program.display();
-            match run(&mut command, asks, self.patience.reading, false) {
+            let ran = run(&mut command, asks, self.patience.reading, false);
+            away &= matches!(&ran, Ok(ran) if !ran.stopped && ran.code.is_some_and(|code| AWAY.contains(&code)));
+            match ran {
                 Ok(ran) if ran.stopped => notes.say(format_args!(
                     "{program} read nothing of {name}: it was stopped after {} s",
                     self.patience.reading.as_secs()
@@ -670,7 +708,7 @@ impl Round<'_> {
                 )),
             }
         }
-        any.then_some(read)
+        if any { Ok(read) } else { Err(away) }
     }
 
     /// The file holding `host`'s credential, none where it names none,

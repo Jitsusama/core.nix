@@ -1078,7 +1078,7 @@ while it waits its turn leaves without running.
   `reason`, as a retire always has, the act is held on a row of
   the session's own, which says what is open and that reason,
   a later reason in place of an earlier, answered
-  Conclude It (or Retire It) or Keep It Open, and the session
+  Autolyse It (or Regress It) or Keep It Open, and the session
   is told the answer. The row is kept in a file of its session
   (`lib/guardian/kept-rows.ts`), so it stands through a start of
   that session, as when a new harness is laid on its machine:
@@ -1095,7 +1095,7 @@ while it waits its turn leaves without running.
   conclude with nothing open seals on no
   word of theirs and lowers the row; where items of its plan
   left by an edit and not a tick since a conclude was refused,
-  its Journey line counts them ("Concluded the quest, with 2
+  its Journey line counts them ("Autolysed the hypha, with 2
   items of its plan reworded, not ticked."). A session's quest, and
   any quest where nothing shows the session's rows to the
   person, seals as before. A conclude held with nothing open

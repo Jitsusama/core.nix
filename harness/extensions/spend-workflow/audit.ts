@@ -155,7 +155,7 @@ function questReadLines(
 ): string[] {
 	const { active } = reads;
 	const lines = [
-		`Quest files read with read, a share of the ${count(active.now, "session")} active:`,
+		`Hypha files read with read, a share of the ${count(active.now, "session")} active:`,
 	];
 	if (reads.now.length === 0) lines.push("- none");
 	const share = (row: Row | undefined, sessions: number) =>

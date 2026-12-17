@@ -37,7 +37,7 @@ export function answerFor(
 ): string {
 	if (!saysAnything(standing)) {
 		return count && shown
-			? `The standing says nothing now, so the strip shows only its quest's count:\nLanded: ${count.words}`
+			? `The standing says nothing now, so the strip shows only its hypha's count:\nLanded: ${count.words}`
 			: "The standing says nothing now, so no strip shows.";
 	}
 	const landed = [count?.words, standing.landed?.text]

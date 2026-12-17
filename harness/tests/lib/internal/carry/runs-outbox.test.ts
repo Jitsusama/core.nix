@@ -55,7 +55,7 @@ beforeEach(() => {
 	workspaces = join(root, "workspaces");
 	mkdirSync(questDir, { recursive: true });
 	mkdirSync(join(workspaces, QUEST), { recursive: true });
-	writeFileSync(join(questDir, "README.md"), "# A Quest\n");
+	writeFileSync(join(questDir, "README.md"), "# A Hypha\n");
 });
 afterEach(() => {
 	rmSync(root, { recursive: true, force: true });
@@ -354,7 +354,7 @@ describe("the table home's node took from a worker", () => {
 		]);
 	});
 
-	it("is read nowhere but at home, where the quest's scratch is given", async () => {
+	it("is read nowhere but at home, where the hypha's scratch is given", async () => {
 		taken("room-4", tableText("room-4", [run("fleet-1")]));
 
 		const view = await readSharedRuns({
@@ -440,7 +440,7 @@ describe("the table home's node took from a worker", () => {
 	// The same round's G: it was told as a file beside the record.
 	// Root lists a folder whatever its mode.
 	it.skipIf(process.getuid?.() === 0)(
-		"says where the quest's scratch couldn't be listed, as no file's name",
+		"says where the hypha's scratch couldn't be listed, as no file's name",
 		async () => {
 			chmodSync(join(workspaces, QUEST), 0o000);
 			try {
@@ -601,13 +601,13 @@ describe("the table home's node took from a worker", () => {
 			"it names another machine than its name does, or none",
 		],
 		[
-			"names another quest",
+			"names another hypha",
 			() =>
 				taken(
 					"room-4",
 					tableText("room-4", [run("fleet-1")], { quest: "QEST-1" }),
 				),
-			"it names another quest, or none",
+			"it names another hypha, or none",
 		],
 		[
 			"holds a row that is no run",

@@ -566,10 +566,33 @@ command, as a search for it does. In the seven days before this
 was written no session on the machine it was written on had
 typed one, in 140 logs and 122,746 bash calls.
 
-Not asked either question yet: a raw `gh api` call that posts a
-comment or a review, any other program that reaches a host, and
-a merge typed in the shell beyond what is said under What a
-Merge Tells the Person. And the rule holds a session to the lists as they are
+Each is read as the shell would run it: its words unquoted, and
+its verb found past a flag that stands before it, as `gh pr -R
+OWNER/REPO comment`. The other commands that act on a change in
+the person's name are asked the same question. A `gh issue comment` goes on
+a pull request by its number as on an issue, so the host is asked
+which the number is: an issue that is no pull request is no
+change and runs, a pull request is asked whose it is, and where
+the host doesn't say which, the comment is refused until it
+does. A `gh pr close` or `gh pr reopen` that carries a comment
+is refused on another's change and sent to `review_offer close`
+or `review_offer reopen`; one with no comment is not read. Any
+`gh pr edit` is refused on another's change, its title, labels
+and reviewers no more the session's to set than its description,
+and sent to `review_offer edit` and `review_offer reviewers`.
+Each of those tools acts on another's change only at the
+person's word.
+
+A guard on a shell narrows a road and walls none. Not asked
+either question yet: a raw `gh api` call that posts, any other
+program that reaches a host, what `xargs` runs, a verb that
+comes from a variable or an alias, a close's comment or an edit
+inside another command's words, a `gh issue close` or `gh issue
+edit` on a pull request's number, and a merge typed in
+the shell beyond what is said under What a Merge Tells the
+Person. What posts in the person's name through the review tools
+is held by their own gate, whatever the shell lets by. And the
+rule holds a session to the lists as they are
 written, not the lists to the person: where a session can write
 the package config, nothing here stops it adding an author or
 calling an account the person's own, so keep the config where

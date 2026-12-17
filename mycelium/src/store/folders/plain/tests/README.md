@@ -7,7 +7,8 @@ Each file is a module of `../../plain.rs`'s tests:
   and by a clone of it; one written again, in place or by a file put
   in its place, reads as it now says and is opened once more, also
   through a link; one just written is opened at each ask until it
-  has settled; one taken away or never written opens nothing; one
+  has settled; one taken away or never written opens nothing, and
+  what was kept of one taken away is let go; one
   that doesn't read is kept as it is, and a folder in its place is
   tried at each ask. Each kind of file read so is opened once while
   it stands: a machine's marks, the asks for its claim, its endings,

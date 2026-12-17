@@ -53,7 +53,7 @@ pub(super) use asked::{Lane, Sprouting, Told, told};
 use asked::{command, first_words, stood};
 pub(super) use beside::{Asks, EndStarted, Ended, ended, lacking, said_looser};
 use beside::{Begins, begins, fenced_as};
-pub(crate) use ends_with::end_with_its_sprouts;
+pub(crate) use ends_with::{end_asked, end_with_its_sprouts};
 pub(super) use lanes::{Sprouted, tell_own};
 use within::{asks_none, folder_within};
 
@@ -87,7 +87,7 @@ pub(super) async fn sprout<S: Store>(
 ) -> Result<(Started, crate::placement::FenceKind), String> {
     let taken_up = tokio::time::Instant::now();
     // Held to what a sprout may say before its asker's hold is read.
-    let (words, from, quest) = early::judged(asked, &shared.realm)?;
+    let (words, from, quest) = early::judged(asked, &shared.realm, &shared.machine)?;
     let words = words.as_str();
     // Read once: what finds the asker's hold is what says how it stood.
     let record = own::asker_record(&shared.held, client, &shared.processes)?;
@@ -101,7 +101,7 @@ pub(super) async fn sprout<S: Store>(
     let there = matches!(begins, Begins::Beside { .. } | Begins::OwnBeside(_));
     let fence = match maker::fenced(shared, &begins) {
         Some(strict) => strict,
-        None => fenced_as(shared, &hold, there)?,
+        None => fenced_as(shared, &hold, there, asked.looser(shared, &hold))?,
     };
     let own = matches!(begins, Begins::Own | Begins::OwnBeside(_));
     let (on, folder, zone) = named(shared, (&hold, &session.address), begins, sent_on);

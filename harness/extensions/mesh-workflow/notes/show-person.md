@@ -247,11 +247,13 @@ file none of whose words go with it, unless it is a picture whose
 whole file is kept in the session's own quest. The file is read
 to judge it and nothing is written, but for a picture's copy,
 which is kept only where the look then stands. The refusal says
-why and what to lay instead: the thing the session reports (a
-page, a change, a file whose words go with it), or no look. A
-look with choices is never refused here, whatever it opens: its
-row is where he answers, which is how a session asks him
-something at its own window, and taking a look back is as it was.
+why and what to do instead: lay the thing the session reports (a
+page, a change, a file whose words go with it), or say it in its
+reply and lay no look, so what it reports still reaches him by a
+road that says something. A look with choices is never refused
+here, whatever it opens: its row is where he answers, which is
+how a session asks him something at its own window, and taking a
+look back is as it was.
 Of the 35 looks laid on one such machine in the day before, 15
 were these: 12 terminals and 3 files that were not there. Known
 wrong: the launcher's test is said twice, there and here, and

@@ -68,13 +68,13 @@ afterEach(() => {
 });
 
 describe("a cell's remains as they are said", () => {
-	it("opens as remains, names the cell and its quest, and counts what its record holds open", () => {
+	it("opens as remains, names the cell and its hypha, and counts what its record holds open", () => {
 		const said = remainsSaid(REMAINS);
 		expect(isRemainsSaid(said), "it opens as remains do").toBe(true);
 		expect(said).toContain("SKIFF1");
 		expect(said).toContain("QEST-20261215-SKIFF1");
 		expect(said).toContain(
-			"3 unchecked plan items, 0 live quests under it, 1 open change and 0 rows waiting on the person",
+			"3 unchecked plan items, 0 live hyphae under it, 1 open change and 0 rows waiting on the person",
 		);
 	});
 
@@ -90,9 +90,9 @@ describe("a cell's remains as they are said", () => {
 		);
 	});
 
-	it("says of a cell on no quest that no record holds anything of it", () => {
+	it("says of a cell on no hypha that no record holds anything of it", () => {
 		const said = remainsSaid({ cell: "SKIFF1", learnt: [], undone: [] });
-		expect(said).toContain("on no quest");
+		expect(said).toContain("on no hypha");
 		expect(said).toContain("It left no words of its own.");
 	});
 
@@ -128,7 +128,7 @@ describe("a cell's remains as they are said", () => {
 				waiting: 0,
 			},
 		});
-		expect(said).toContain("unchecked plan items not known, 0 live quests");
+		expect(said).toContain("unchecked plan items not known, 0 live hyphae");
 		expect(said).toContain("left open, not sealed");
 	});
 });
@@ -161,11 +161,11 @@ describe("whether the person has their say first", () => {
 		expect(hisSayFirst(unnamed, 2), "two cells live may take it").toBe(false);
 	});
 
-	it("is never so for a cell's ask, or a session on no quest", () => {
+	it("is never so for a cell's ask, or a session on no hypha", () => {
 		expect(hisSayFirst(READING, 0), "a cell's ask is not his").toBe(false);
 		expect(
 			hisSayFirst({ ...READING, asker: { by: "no-quest" } }, 0),
-			"a session on no quest holds no ask of his",
+			"a session on no hypha holds no ask of his",
 		).toBe(false);
 	});
 });

@@ -244,7 +244,7 @@ describe("alias-remove contract parity", () => {
 		// now reports a nothing-to-remove no-op as ok too.
 		expect(result).toMatchObject({ ok: true });
 		if (!result.ok) throw new Error("unreachable");
-		expect(result.message).toMatch(/was not on this quest/i);
+		expect(result.message).toMatch(/was not on this hypha/i);
 	});
 });
 

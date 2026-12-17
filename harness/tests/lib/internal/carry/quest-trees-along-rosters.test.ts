@@ -87,8 +87,8 @@ function wouldGo(at: AlongPlaces): string {
 	return listed;
 }
 
-describe("the trees of a quest at its last session's carry, by the hosts' rosters here", () => {
-	it("go where every roster here was read and keeps no session of the quest or holder of them", async () => {
+describe("the trees of a hypha at its last session's carry, by the hosts' rosters here", () => {
+	it("go where every roster here was read and keeps no session of the hypha or holder of them", async () => {
 		const at = machineOfOwnRosters(made);
 		const listed = wouldGo(at);
 		keeps("work-background", [KEPT]);
@@ -102,7 +102,7 @@ describe("the trees of a quest at its last session's carry, by the hosts' roster
 	// A host keeps a conversation on its roster while it is parked or
 	// its process ended, for a wake to take up: its record's stamp is
 	// older.
-	it("are all left while a roster here keeps another session of the quest, however long ago its record was closed", async () => {
+	it("are all left while a roster here keeps another session of the hypha, however long ago its record was closed", async () => {
 		const at = machineOfOwnRosters(made);
 		const listed = wouldGo(at);
 		recorded(at, KEPT, QUEST, LOST_LONG_AGO);
@@ -113,7 +113,7 @@ describe("the trees of a quest at its last session's carry, by the hosts' roster
 			left: [
 				{
 					path: listed,
-					why: `session ${KEPT} of its quest isn't known to have left this machine`,
+					why: `session ${KEPT} of its hypha isn't known to have left this machine`,
 				},
 			],
 		});
@@ -192,7 +192,7 @@ describe("the trees of a quest at its last session's carry, by the hosts' roster
 			left: [
 				{
 					path: listed,
-					why: "session s-other of its quest isn't known to have left this machine",
+					why: "session s-other of its hypha isn't known to have left this machine",
 				},
 			],
 		});
@@ -201,7 +201,7 @@ describe("the trees of a quest at its last session's carry, by the hosts' roster
 			left: [
 				{
 					path: theirs,
-					why: `session s-theirs, which held it, was on another quest, ${OTHER}`,
+					why: `session s-theirs, which held it, was on another hypha, ${OTHER}`,
 				},
 				{ path: free, why: doubt },
 			],
@@ -320,7 +320,7 @@ describe("the trees of a quest at its last session's carry, by the hosts' roster
 		});
 	});
 
-	it("leave one whose holder on another quest a roster keeps, though its record says it quit, and take the rest", async () => {
+	it("leave one whose holder on another hypha a roster keeps, though its record says it quit, and take the rest", async () => {
 		const at: AlongPlaces = {
 			...alongMachine(made),
 			rosters: () => rostersKeep([KEPT, "work-attended"]),
@@ -344,7 +344,7 @@ describe("the trees of a quest at its last session's carry, by the hosts' roster
 	});
 });
 
-describe("a quest's tree whose records leave a doubt", () => {
+describe("a hypha's tree whose records leave a doubt", () => {
 	// Two records of one folder are read in the order the disk lists
 	// them, which no carry chooses.
 	it.each<[string, boolean]>([
@@ -396,7 +396,7 @@ describe("a quest's tree whose records leave a doubt", () => {
 		});
 	});
 
-	it("is left where its first holder quit on this quest and its second on another", async () => {
+	it("is left where its first holder quit on this hypha and its second on another", async () => {
 		const at = alongMachine(made);
 		const shared = tree(at, "two-quests");
 		lists(at, QUEST, [shared]);
@@ -410,7 +410,7 @@ describe("a quest's tree whose records leave a doubt", () => {
 			left: [
 				{
 					path: shared,
-					why: `session s-theirs, which held it, was on another quest, ${OTHER}`,
+					why: `session s-theirs, which held it, was on another hypha, ${OTHER}`,
 				},
 			],
 		});

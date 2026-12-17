@@ -1,10 +1,19 @@
-# How a Session Ended, in Its Own Words
+# How a Session Ended, in Its Own Words and by Whose Ask
 
 The tests of `../end_how.rs` kept apart from it, each a module of
 it. That file holds how the hold a session ended in ended, which is
-the node's word; this folder holds how the session itself said it
-ended.
+the node's word; this folder holds who asked an end that was asked,
+and how the session itself said it ended.
 
+- `asked_by.rs`: who asked an end, as the node that passed it on
+  kept them beside the hold. An end asked says a cell by its address
+  in capitals, `person` or `itself`, in the node's record of the end
+  and in its answer of how the session stands, and names nobody
+  where the node kept nobody. What is kept is read only beside the
+  outcome of the hold it was kept of: one begun at another time, one
+  not ended as asked and words that are no asker's each name nobody.
+  A cell's end asked of the node's own socket, and a starter's end
+  another node relayed here, each keep that cell beside the hold.
 - `said_itself.rs`: the `ending` a session says in the last presence
   it writes, as its record carries it. The record of this machine's
   session, and of one another machine's word was carried here of,

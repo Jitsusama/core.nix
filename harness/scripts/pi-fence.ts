@@ -8,8 +8,8 @@
  *   node scripts/pi-fence.ts census [--stage] [--proc DIR]
  *   node scripts/pi-fence.ts nest -- PROGRAM [ARGUMENT...]
  *
- * `nest`, inside a strict fence that lays its nest, runs tec or a test
- * partition's runner outside the fence's Landlock, as Nix built it
+ * `nest`, inside a strict fence that lays its nest, runs a program the
+ * machine's config names outside the fence's Landlock, as Nix built it
  * (lib/internal/fence/fence-nest.ts); `nest-serve` is the runner the
  * fence starts for it, never asked by hand.
  *

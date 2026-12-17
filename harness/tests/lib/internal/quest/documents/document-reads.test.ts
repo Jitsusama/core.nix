@@ -89,6 +89,6 @@ describe("which calls read a quest document the costly way", () => {
 			how: "shell",
 		});
 		expect(reason).toContain("reads PLAN-20261025-QR647O from the shell");
-		expect(reason).toContain("`quest show` with id PLAN-20261025-QR647O");
+		expect(reason).toContain("`hypha show` with id PLAN-20261025-QR647O");
 	});
 });

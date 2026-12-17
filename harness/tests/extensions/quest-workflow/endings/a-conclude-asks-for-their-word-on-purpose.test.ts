@@ -78,7 +78,7 @@ const quest = async (...items: string[]) => {
 	return { state, ctx, concludes, write, row, picks, dir };
 };
 
-describe("a conclude of their quest with something open, and no reason given", () => {
+describe("a conclude of their hypha with something open, and no reason given", () => {
 	it("is refused with the two ways, and raises no row", async () => {
 		const { state, concludes, row } = await quest("- [ ] open item");
 
@@ -140,7 +140,7 @@ describe("a conclude of their quest with something open, and no reason given", (
 	});
 });
 
-describe("a conclude of their quest with something open, and a reason given", () => {
+describe("a conclude of their hypha with something open, and a reason given", () => {
 	it("raises a row that says what is open and the reason", async () => {
 		const { state, concludes, row, picks } = await quest("- [ ] open item");
 		await concludes();
@@ -149,13 +149,13 @@ describe("a conclude of their quest with something open, and a reason given", ()
 
 		expect(held).toContain("The conclude is held on a row in their launcher");
 		expect(row()?.said).toContain(
-			"Held for your word: concluding the quest Calm Water, with 1 item of its plan unchecked; its session says: ",
+			"Held for your word: autolysing the hypha Calm Water, with 1 item of its plan unchecked; its session says: ",
 		);
 		expect(row()?.asked).toContain(
-			`since you asked for this quest: concluding the quest Calm Water, with 1 item of its plan unchecked; its session says: ${WHY}. "Conclude It" is your word for it`,
+			`since you asked for this hypha: autolysing the hypha Calm Water, with 1 item of its plan unchecked; its session says: ${WHY}. "Autolyse It" is your word for it`,
 		);
 		expect(state.questStatus).toBe("active");
-		expect(picks("Conclude It"), "the pick was taken").toBe(true);
+		expect(picks("Autolyse It"), "the pick was taken").toBe(true);
 		expect(await concludes()).toMatchObject({ ok: true });
 		expect(state.questStatus).toBe("concluded");
 	});
@@ -210,7 +210,7 @@ describe("a seal that follows a refused conclude", () => {
 
 		expect(state.questStatus).toBe("concluded");
 		expect(journeyOf(dir)).toContain(
-			"Concluded the quest, with 2 items of its plan reworded, not ticked.",
+			"Autolysed the hypha, with 2 items of its plan reworded, not ticked.",
 		);
 		expect(sealed.message).toContain(
 			"2 items of its plan were reworded, not ticked, since its conclude was refused.",
@@ -225,7 +225,7 @@ describe("a seal that follows a refused conclude", () => {
 		succeeded(await concludes());
 
 		expect(journeyOf(dir)).toContain(
-			"Concluded the quest, with 1 item of its plan reworded, not ticked.",
+			"Autolysed the hypha, with 1 item of its plan reworded, not ticked.",
 		);
 	});
 
@@ -236,7 +236,7 @@ describe("a seal that follows a refused conclude", () => {
 
 		const sealed = succeeded(await concludes());
 
-		expect(journeyOf(dir)).toContain("Concluded the quest.");
+		expect(journeyOf(dir)).toContain("Autolysed the hypha.");
 		expect(sealed.message).not.toContain("reworded");
 	});
 
@@ -245,6 +245,6 @@ describe("a seal that follows a refused conclude", () => {
 
 		succeeded(await concludes());
 
-		expect(journeyOf(dir)).toContain("Concluded the quest.");
+		expect(journeyOf(dir)).toContain("Autolysed the hypha.");
 	});
 });
