@@ -146,7 +146,7 @@ import {
 } from "../extensions/work-integration/sweep-call.ts";
 import {
 	foldersAsked,
-	listFolders,
+	foldersWritten,
 } from "../extensions/work-integration/sweep-folders.ts";
 import { saySweepPain } from "../extensions/work-integration/sweep-pain.ts";
 import { endRowsAndLog } from "../extensions/work-integration/sweep-rows.ts";
@@ -726,32 +726,12 @@ function said(error: unknown): string {
 	return error instanceof Error ? error.message : String(error);
 }
 
-/**
- * The listing `--folders` asks for, written whole to stdout, and the
- * code to exit with: 2 where the seconds it was given name no time.
- * The quests' claims are read as a sweep here reads them, and a store
- * that can't be read is said in the listing's last line.
- */
-async function foldersOutside(
-	asked: Exclude<ReturnType<typeof foldersAsked>, undefined>,
-): Promise<number> {
-	if (typeof asked === "string") {
-		tell(asked);
-		return 2;
-	}
-	const listed = await listFolders({
-		...asked,
-		claimedBy: async () => {
-			const questsRoot = await questsRootNow();
-			const unseen = whyQuestsUnread(questsRoot);
-			if (unseen !== undefined) throw new Error(unseen);
-			return liveQuestClaims(questsRoot).claimedBy;
-		},
-	});
-	const text = `${[...listed.lines, listed.ending].join("\n")}\n`;
-	// Waited on, since an exit cuts off what a pipe hasn't taken yet.
-	await new Promise<void>((done) => process.stdout.write(text, () => done()));
-	return 0;
+/** The quests' claims as a sweep here reads them; throws why a store can't be read. */
+async function claimsNow(): Promise<ReadonlyMap<string, readonly string[]>> {
+	const questsRoot = await questsRootNow();
+	const unseen = whyQuestsUnread(questsRoot);
+	if (unseen !== undefined) throw new Error(unseen);
+	return liveQuestClaims(questsRoot).claimedBy;
 }
 
 /**
@@ -767,7 +747,9 @@ export function exitCodeOf({ end, troubles }: SweptOutside): number {
 
 if (import.meta.main) {
 	const listing = foldersAsked(process.argv.slice(2));
-	if (listing !== undefined) process.exit(await foldersOutside(listing));
+	if (listing !== undefined) {
+		process.exit(await foldersWritten(listing, claimsNow, tell));
+	}
 	// Before any provider module loads, which is all it binds.
 	registerHooks({ resolve: harnessFromHere(dirname(import.meta.dirname)) });
 	// Exits outright, so a handle a provider module left open can't keep
