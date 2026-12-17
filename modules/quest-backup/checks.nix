@@ -158,7 +158,7 @@ onLinux {
       timer = watched.systemd.user.timers.quest-backup.Timer;
     in
     holds "quest-backup-yields-the-processor"
-      "The quest backup may take more than one core, weighs as much as a unit that names no weight, runs outside background.slice, is timed for other than one minute of every hour or with a delay drawn at random, misses an hour slept through, has a timer nothing starts, runs other than a back-up told its settings with four tries more inside two hours, is restarted by a switch, or runs for an account that names no remote."
+      "The hypha backup may take more than one core, weighs as much as a unit that names no weight, runs outside background.slice, is timed for other than one minute of every hour or with a delay drawn at random, misses an hour slept through, has a timer nothing starts, runs other than a back-up told its settings with four tries more inside two hours, is restarted by a switch, or runs for an account that names no remote."
       (
         unit.CPUQuota or null == "100%"
         && unit.CPUWeight or 100 < 100
@@ -220,7 +220,7 @@ onLinux {
       kept = "%S/quest-backup ${watched.jitsusama.quest-backup.repository}";
     in
     holds "nothing-heavy-backs-up-in-joels-day"
-      "swayidle-away or rhythm no longer keep the mark and the minutes where the quest backup is told they are; or an account that keeps both is warned it keeps none, or one that keeps neither isn't; or its unit calls a failure the status a run that waits for Joel to be away exits with, or the one a run that left the hour to another backup does, or its notice reads another status as either, or a Mac's hourly script rings for the second; or a failure or a stop no longer runs the notice with the state folder and the repository; or a Mac's job runs other than its hourly script, isn't started each hour, logs outside ~/Library/Logs, or has a unit of Linux's."
+      "swayidle-away or rhythm no longer keep the mark and the minutes where the hypha backup is told they are; or an account that keeps both is warned it keeps none, or one that keeps neither isn't; or its unit calls a failure the status a run that waits for Joel to be away exits with, or the one a run that left the hour to another backup does, or its notice reads another status as either, or a Mac's hourly script rings for the second; or a failure or a stop no longer runs the notice with the state folder and the repository; or a Mac's job runs other than its hourly script, isn't started each hour, logs outside ~/Library/Logs, or has a unit of Linux's."
       (
         watched.systemd.user.services.quest-backup.Unit.OnFailure == [ "quest-backup-failed.service" ]
         && lib.hasPrefix "-/nix/store/" (toString unit.ExecStopPost)
@@ -272,7 +272,7 @@ onLinux {
       refuses = option: values: !lib.any option.type.check values;
     in
     holds "quest-backup-takes-only-what-it-can-run-with"
-      "The quest backup's module takes a remote that is empty or carries a credential, a machine git can't name a branch by, a repository systemd would split, or a calendar other than one minute of every hour; refuses one of those it should take; or no longer refuses a Mac that names no machine or an account with no recipient, or refuses one that names both."
+      "The hypha backup's module takes a remote that is empty or carries a credential, a machine git can't name a branch by, a repository systemd would split, or a calendar other than one minute of every hour; refuses one of those it should take; or no longer refuses a Mac that names no machine or an account with no recipient, or refuses one that names both."
       (
         takes remote [
           null

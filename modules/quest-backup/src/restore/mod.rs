@@ -175,7 +175,7 @@ fn quests_in(
             let checkout = |part: &str| part.eq_ignore_ascii_case(".git");
             if within.split('/').any(|part| leaves(part) || checkout(part)) {
                 return Err(Error::Refused(format!(
-                    "the backup holds {path:?}, which a restore would write outside its quest \
+                    "the backup holds {path:?}, which a restore would write outside its hypha \
                      or as a checkout git runs. No backup this program made holds one, and \
                      others may be able to push to the remote, so find where this chain came \
                      from before restoring from it"
@@ -329,7 +329,7 @@ fn write_atomically(path: &Path, data: &[u8]) -> Result<()> {
 /// What a restore did, or with a dry run would do, in one line.
 pub fn describe_restore(restored: &Restored, dry_run: bool) -> String {
     let verb = if dry_run { "would restore" } else { "restored" };
-    let mut parts = vec![format!("{verb} {} new quests", restored.added.len())];
+    let mut parts = vec![format!("{verb} {} new hyphae", restored.added.len())];
     if !restored.replaced.is_empty() {
         parts.push(format!("replaced {}", restored.replaced.join(", ")));
     }

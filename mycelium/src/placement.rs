@@ -3398,10 +3398,10 @@ pub(crate) mod tests {
                  its key; no run is kept off"
             ),
         };
-        let skiff = lacking(&["tool-gateway", "delta"]);
+        let skiff = lacking(&["tool-gateway", "atoll"]);
         assert_eq!(
             lacks(&skiff),
-            vec![refuses("tool-gateway"), refuses("delta")],
+            vec![refuses("tool-gateway"), refuses("atoll")],
             "it refuses once for each thing it lacks, by the name its room said, and \
              each says it is one of several, since a row of `machines` names the first"
         );
@@ -3441,7 +3441,7 @@ pub(crate) mod tests {
         );
         assert_eq!(
             placed(&place(
-                &tolerating(&["lacks-tool-gateway", "lacks-delta"]),
+                &tolerating(&["lacks-tool-gateway", "lacks-atoll"]),
                 &lone
             )),
             Some("skiff"),
@@ -3601,7 +3601,7 @@ pub(crate) mod tests {
     #[test]
     fn only_what_a_room_lacks_alone_is_worth_a_starts_wait() {
         let mut skiff = machine("skiff", "linux", 30, &[]);
-        skiff.room.as_mut().expect("a room").lacks = Some(vec!["delta".to_owned()]);
+        skiff.room.as_mut().expect("a room").lacks = Some(vec!["atoll".to_owned()]);
         let work = needing(vec![Need::Machine("skiff".to_owned())]);
         let misses = |work: &Work, skiff: &Machine| match place(work, std::slice::from_ref(skiff)) {
             Placement::Pending { misses } | Placement::Refused { misses } => misses,
@@ -3615,7 +3615,7 @@ pub(crate) mod tests {
             "a room that lacks a thing, and refuses for nothing else, is worth waiting for"
         );
         let mut tolerant = work.clone();
-        tolerant.tolerates = vec!["lacks-delta".to_owned()];
+        tolerant.tolerates = vec!["lacks-atoll".to_owned()];
         assert!(
             !alone(&tolerant, &skiff),
             "work that tolerates the lack is kept off by nothing"
@@ -3640,7 +3640,7 @@ pub(crate) mod tests {
             "nor is a taint it declares beside the lack"
         );
         assert!(
-            !alone(&work, &declares("lacks-delta")),
+            !alone(&work, &declares("lacks-atoll")),
             "nor one it declares under the room's own key: by source, never by key"
         );
         let mut fed = skiff.clone();
@@ -3659,7 +3659,7 @@ pub(crate) mod tests {
     #[test]
     fn a_machine_the_placer_said_nothing_of_is_worth_no_wait() {
         let mut skiff = machine("skiff", "linux", 30, &[]);
-        skiff.room.as_mut().expect("a room").lacks = Some(vec!["delta".to_owned()]);
+        skiff.room.as_mut().expect("a room").lacks = Some(vec!["atoll".to_owned()]);
         let work = needing(vec![Need::Machine("skiff".to_owned())]);
         assert!(
             !kept_off_by_its_lacks_alone(&work, &skiff, &[]),
@@ -3689,7 +3689,7 @@ pub(crate) mod tests {
             fn(&Work, &[Machine], &Loads, &[Miss], &Kits, jiff::Timestamp, &Guarded) -> Decision;
         let mut skiff = machine("skiff", "linux", 30, &[]);
         skiff.room.as_mut().expect("a room").lacks =
-            Some(vec!["tool-gateway".to_owned(), "delta".to_owned()]);
+            Some(vec!["tool-gateway".to_owned(), "atoll".to_owned()]);
         let work = needing(Vec::new());
         let decide = |decide: Decides, realm: &[Machine]| {
             let decision = decide(
@@ -3728,17 +3728,17 @@ pub(crate) mod tests {
 
     // What is set aside for a run is what a room said, at its source,
     // and never a key: lifted by the key, one room's word that it lacks
-    // `delta` let every run past a `lacks-delta` another machine
+    // `atoll` let every run past a `lacks-atoll` another machine
     // declares, or is given by the taints file, for a reason of its own.
     #[test]
     fn a_run_is_kept_off_by_a_taint_a_machine_declares_under_a_rooms_key() {
         let mut skiff = machine("skiff", "linux", 30, &[]);
-        skiff.room.as_mut().expect("a room").lacks = Some(vec!["delta".to_owned()]);
+        skiff.room.as_mut().expect("a room").lacks = Some(vec!["atoll".to_owned()]);
         let declares = |mut one: Machine| {
             one.declared.as_mut().expect("declared").taints = vec![Taint {
-                key: "lacks-delta".to_owned(),
+                key: "lacks-atoll".to_owned(),
                 effect: Effect::Never,
-                why: "its keeper keeps Delta's work off it".to_owned(),
+                why: "its keeper keeps Atoll's work off it".to_owned(),
             }];
             one
         };
@@ -3781,7 +3781,7 @@ pub(crate) mod tests {
     fn what_a_machine_away_last_said_it_lacks_is_no_reason_to_pass_it_by() {
         let lacking = |state: Readiness| {
             let mut tern = machine("tern", "linux", 12, &[]);
-            tern.room.as_mut().expect("a room").lacks = Some(vec!["delta".to_owned()]);
+            tern.room.as_mut().expect("a room").lacks = Some(vec!["atoll".to_owned()]);
             tern.state = state;
             tern
         };
@@ -8645,7 +8645,7 @@ pub(crate) mod tests {
         let cutting = |shape: &str, hourly: &str| {
             let mut one = offer(shape, hourly, None, &["work"]);
             one.facts.declared.as_mut().expect("declared").trees = Some(
-                crate::declared::Trees::cut_by("/nix/store/cut/bin/worker-world-tree"),
+                crate::declared::Trees::cut_by("/nix/store/cut/bin/worker-heavy-tree"),
             );
             one
         };

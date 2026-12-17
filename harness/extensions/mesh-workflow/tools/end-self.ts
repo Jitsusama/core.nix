@@ -36,7 +36,9 @@
  *
  * No step is taken on the session's own word alone. The person had
  * their say only where the session was told their row settled by
- * another hand than its own; an answer counts only from a cell the
+ * another hand than its own: by their press of it, or by a plain
+ * yes they typed in its window that the harness itself read as that
+ * press (lib/mesh/typed-say.ts); an answer counts only from a cell the
  * remains were put to; an end no record holds is not made; and a
  * session that words reach before its turn is over, or whose close
  * fails, carries on, and the record says so.
@@ -69,6 +71,7 @@ import {
 	UNTAKEN_AFTER_MS,
 } from "../../../lib/mesh/remains.ts";
 import { cellAskedStart } from "../../../lib/mesh/started-own.ts";
+import { YES_ASKED, YES_AWAITED } from "../../../lib/mesh/typed-say.ts";
 import { workerSocket } from "../../../lib/mesh/worker-socket.ts";
 
 /** What a session says of its own end, beside its address. */
@@ -163,6 +166,14 @@ export interface OwnEnding {
 		/** Take it back, where the session carries on. */
 		settle(): void;
 	};
+	/**
+	 * Told that the hold whose row was laid at `since` stands: the
+	 * person's plain yes is awaited as their next line, from the end of
+	 * the run under way where it ends on a reply
+	 * (lib/mesh/typed-say.ts). Left out where no window of theirs
+	 * stands to type in.
+	 */
+	typed?(since: string): void;
 	/** Add a line to its quest's Journey; whether it was written. */
 	journal(line: string): boolean;
 	/** Close this session once its turn is over, saying who asked. */
@@ -328,14 +339,30 @@ function rowNotTheirs(own: OwnEnding, laid: string, stands: boolean): Said {
  * rests, or it asks them by the road that is its own, an ask in its
  * reply.
  *
- * The ask offers only what an answer to it can do today. Their say is
- * kept from their own answer to the row alone (wait.ts), so a word to
- * end typed to the session would be met by a second «Nothing ended»:
- * the ask offers to carry on or to rest, and says an end waits until
- * they can answer the row itself.
+ * The ask offers only what an answer to it can do whenever it is
+ * read: to carry on or to rest. Their say is kept from their own
+ * answer to the row (wait.ts) and from a plain yes they type in the
+ * session's window (lib/mesh/typed-say.ts), which is theirs to type
+ * only as their first line after a reply that told them so. That is
+ * said to them apart and once ({@link YES_AWAITED}), never in the
+ * ask, which stands word for word through later replies: there it
+ * would offer a yes the harness no longer awaits. Until 17 December
+ * the ask said no end came from a word typed there, which was so
+ * while only the row was read.
  */
 const UNCONFIRMED =
-	"Nothing confirms it is at the person's side, so this session is not held on it as if they were reading it; nothing ends either, since nothing of theirs is closed without their say, and their say is taken only from their own answer to the row.";
+	"Nothing confirms it is at the person's side, so this session is not held on it as if they were reading it; nothing ends either, since nothing of theirs is closed without their say, and their say is taken only from their own answer to the row or from a plain yes of theirs that the harness itself reads in a line typed here.";
+
+/**
+ * What the answer that the hold of `own` stands adds of the person's
+ * typed word, its row laid at `since`; nothing where no window of
+ * theirs stands to type in.
+ */
+function typedSaid(own: OwnEnding, since: string): string {
+	if (own.typed === undefined) return "";
+	own.typed(since);
+	return ` ${YES_AWAITED}`;
+}
 
 /**
  * What a session does about such a row as it is first written: it
@@ -370,7 +397,8 @@ const NAMES_NOBODY =
  * other words, it would be a second ask and a second notice for one
  * hold.
  */
-const UNCONFIRMED_STANDS = `${UNCONFIRMED} The ask this session already wrote for it stands: end this reply on that \`Needs you:\` line word for word, never in other words. Only a session that never wrote one writes it, once: what is undelivered, what ending now would leave undone, the offer to carry on or stay resting, and that it cannot end on a word typed there. If they say to carry on, call mesh_end with carryOn: true, which takes its own row back; an end waits until the row can be answered at their side. Rest, and call mesh_end again only once this session is told the row was answered or taken back.`;
+const unconfirmedStands = (yes: boolean): string =>
+	`${UNCONFIRMED} The ask this session already wrote for it stands: end this reply on that \`Needs you:\` line word for word, never in other words. Only a session that never wrote one writes it, once: what is undelivered, what ending now would leave undone, and ${yes ? YES_ASKED : "the offer to carry on or stay resting; it says nothing of a yes typed there."} If they say to carry on, call mesh_end with carryOn: true, which takes its own row back; an end comes on their plain yes where the harness reads one, or once the row is answered at their side. Rest, and call mesh_end again only once this session is told ${yes ? "of a line of theirs, or that " : ""}the row was answered or taken back.`;
 
 /**
  * Whether the person had their say, or what the call answers while it
@@ -418,13 +446,14 @@ async function hisSay(own: OwnEnding, params: OwnEndParams): Promise<Said> {
 					? ""
 					: ` Its record names a cell as who asked for its work, but ${theirs}, so the work may be theirs and the row stays theirs to settle.`;
 			const { side } = own.row;
+			const typed = typedSaid(own, laid);
 			if (side !== "laid") {
 				return {
-					waits: `Nothing ended: the row written for the person's say is still unanswered.${held} ${side === "awaited" ? UNLAID_AWAITED : UNCONFIRMED_STANDS}`,
+					waits: `Nothing ended: the row written for the person's say is still unanswered.${held} ${side === "awaited" ? `${UNLAID_AWAITED}${typed}` : unconfirmedStands(typed !== "")}`,
 				};
 			}
 			return {
-				waits: `Nothing ended: the row laid for the person's say at ${clock(Date.parse(laid))} still waits on the person, and it holds this session.${held} Ask them nothing more; end the turn, and call mesh_end again once this session is told they settled it.`,
+				waits: `Nothing ended: the row laid for the person's say at ${clock(Date.parse(laid))} still waits on the person, and it holds this session.${held} Ask them nothing more; end the turn, and call mesh_end again once this session is told they settled it.${typed}`,
 			};
 		}
 		why = `the row laid for the person's say at ${clock(Date.parse(laid))} is gone, and no answer of their own to it is kept: a row that went by another hand is no say of theirs, nor is a say given for an end it did not then make, so it is laid anew.`;
@@ -445,13 +474,14 @@ async function hisSay(own: OwnEnding, params: OwnEndParams): Promise<Said> {
 			waits: `Nothing ended: the row for the person's say is laid, but that it is could not be kept on this machine, so a later call could not tell it from one never laid. ${row.said}`,
 		};
 	}
+	const typed = typedSaid(own, at);
 	if (own.row.side !== "laid") {
 		return {
-			waits: `Nothing ended: the person has their say first. ${row.said} ${UNLAID_FIRST}`,
+			waits: `Nothing ended: the person has their say first. ${row.said} ${UNLAID_FIRST}${typed}`,
 		};
 	}
 	return {
-		waits: `Nothing ended: the person has their say first, and one row for it is laid. ${row.said} It holds this session: ask them nothing more and never settle it yourself, since a row that goes by any hand but theirs is no say of theirs and is laid anew. End the turn, and call mesh_end again, with what it learnt and leaves undone, once this session is told they settled it.`,
+		waits: `Nothing ended: the person has their say first, and one row for it is laid. ${row.said} It holds this session: ask them nothing more and never settle it yourself, since a row that goes by any hand but theirs is no say of theirs and is laid anew. End the turn, and call mesh_end again, with what it learnt and leaves undone, once this session is told they settled it.${typed}`,
 	};
 }
 

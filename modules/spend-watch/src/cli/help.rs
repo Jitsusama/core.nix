@@ -9,7 +9,7 @@ pub fn help() -> Help {
     Help::new("spend-watch", "what AI use costs")
         .example("spend-watch", "the week at a glance")
         .example(
-            "spend-watch report last week by quest",
+            "spend-watch report last week by hypha",
             "a period, cut one way",
         )
         .example("spend-watch report waste", "context rebuilt, by cause")
@@ -18,13 +18,13 @@ pub fn help() -> Help {
             reads("report", "a period's spend, cut one way, or one focus")
                 .example("spend-watch report", "the week at a glance")
                 .example(
-                    "spend-watch report last week by quest",
+                    "spend-watch report last week by hypha",
                     "a period, cut one way",
                 )
                 .example("spend-watch report waste", "context rebuilt, by cause")
                 .argument(
                     "[words]...",
-                    "a period and by a cut, or waste, caps, quests, outliers or forecast",
+                    "a period and by a cut, or waste, caps, hyphae, outliers or forecast",
                 )
                 .option("--wait", "read past 4 s when the watch can't answer")
                 .exit(Exit::TryAgain, "cut off, giving what the watch last wrote"),

@@ -43,8 +43,6 @@ mod refused;
 mod restarts;
 mod rouse;
 mod rouse_home;
-mod rouse_leads;
-mod rouse_left;
 mod roused;
 mod steered;
 mod stopped;
