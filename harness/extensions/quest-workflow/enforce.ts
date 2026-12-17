@@ -64,6 +64,7 @@ import {
 } from "../../lib/internal/quest/workspace/git-signals.ts";
 import { treesHere } from "../../lib/internal/quest/workspace/tree-place.ts";
 import { listTreesOnQuest } from "../../lib/internal/quest/workspace/trees.ts";
+import { questTempsRoot } from "../../lib/internal/quest/workspace/workspace-root.ts";
 import { readOutsideWrites } from "./outside-writes.ts";
 import type { QuestState } from "./state.ts";
 import { defaultWorkspaceRoot, workspaceDirOf } from "./workspace.ts";
@@ -148,12 +149,16 @@ async function systemTempFunnel(
 		.filter((each) => each.category === "system-temp")
 		.map((each) => each.target);
 	if (inTemp.length === 0) return;
-	const dir = ensureQuestWorkspaceTmp(root, state.questId ?? "");
+	const dir = ensureQuestWorkspaceTmp(
+		root,
+		state.questId ?? "",
+		tempsRootOf(options),
+	);
 	return {
 		guard: GUARDS.questTemp.name,
 		block: true,
 		outside: inTemp,
-		reason: `Hypha workflow: this names a path in system temp, which nothing reaps. Use $TMPDIR instead (mktemp already does), which points at the tmp/ in this hypha's scratch folder, cleared when the hypha is autolysed: ${dir}`,
+		reason: `Hypha workflow: this names a path in system temp, which nothing reaps. Use $TMPDIR instead (mktemp already does), which points at this hypha's temporary folder, cleared when the hypha is autolysed: ${dir}`,
 	};
 }
 
@@ -191,6 +196,11 @@ export interface EnforceOptions {
 	tempRoots?: string[];
 	/** Where quests' workspaces live. */
 	workspaceRoot?: string;
+	/**
+	 * Where quests' temporary folders lie apart from their workspaces;
+	 * the machine's own unless a test names one.
+	 */
+	tempsRoot?: string;
 	/** The home directory a bare `cd` or `~` means. */
 	home?: string;
 	/**
@@ -199,6 +209,11 @@ export interface EnforceOptions {
 	 * script returns reaches the context.
 	 */
 	byScript?: boolean;
+}
+
+/** Where temporary folders lie apart, as the options or the machine say. */
+function tempsRootOf(options: EnforceOptions): string | undefined {
+	return options.tempsRoot ?? questTempsRoot();
 }
 
 /**
@@ -217,12 +232,16 @@ function classifyTarget(
 	// homeless in build: a workspace holds no record and no code home.
 	// Not only the loaded quest's, since sessions leave notes in each
 	// other's to coordinate, and 70 such writes were refused in a week.
-	// A legacy scratch folder of the loaded quest's counts as well.
+	// A legacy scratch folder of the loaded quest's counts as well, and
+	// so does every quest's temporary folder where those lie apart.
 	const workspaces = options.workspaceRoot ?? defaultWorkspaceRoot();
 	const legacy = state.scratchDir ? canonical(state.scratchDir) : null;
+	const temps = tempsRootOf(options);
+	const apart = temps ? canonical(temps) : null;
 	const target = canonical(absTarget);
 	const scratch =
-		legacy && isWithin(target, legacy) ? legacy : canonical(workspaces);
+		[legacy, apart].find((folder) => folder && isWithin(target, folder)) ??
+		canonical(workspaces);
 	return classifyWrite(target, {
 		questDir: state.questDir ? canonical(state.questDir) : null,
 		scratchDir: scratch,
