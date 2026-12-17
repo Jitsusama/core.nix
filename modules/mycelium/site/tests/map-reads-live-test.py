@@ -4117,6 +4117,81 @@ def test_a_thousand_cells_are_laid_out_in_slices_and_drawn_within_their_bound(
         )
 
 
+# What a web past the size the page keeps an element a mark for shows of itself: how many
+# of its marks are elements, which cell the one held is, whether it is told as a list, and
+# how much of the canvas holds ink, the marks being painted there with the lines.
+PAINTED_READ = """() => {
+  const canvas = document.querySelector("#lines");
+  const { data } = canvas.getContext("2d").getImageData(0, 0, canvas.width, canvas.height);
+  let inked = 0;
+  for (let at = 3; at < data.length; at += 4) {
+    inked += data[at] > 200 ? 1 : 0;
+  }
+  const held = [...document.querySelectorAll("#cells [data-key]")];
+  const box = held[0]?.getBoundingClientRect();
+  return {
+    elements: held.length,
+    here: held[0]?.dataset.key ?? "",
+    role: document.querySelector("#web").getAttribute("role"),
+    of: Number(held[0]?.getAttribute("aria-setsize") ?? 0),
+    at: box ? [box.x + box.width / 2, box.y + box.height / 2] : [],
+    inked,
+  };
+}"""
+# The fewest px of the canvas a thousand marks ink solidly: a mark at work alone is a disc
+# of thirty or more, and half of them are at work.
+PAINTED_PX = 10_000
+
+
+def test_a_thousand_cells_are_painted_and_the_keys_and_a_press_still_open_one(
+    browser: Browser, thousand_served: Served
+) -> None:
+    marks = THOUSAND + len(RECEPTORS) + 3
+    with visiting(browser, home(thousand_served)) as tab:
+        tab.first(lambda page: at_rest(page, marks, THOUSAND_MS))
+        page = tab.page
+        bare = page.evaluate(PAINTED_READ)
+        assert bare["elements"] == 0, f"{bare['elements']} marks were elements with none held"
+        assert bare["role"] == "group", f"a map holding no mark was told as a {bare['role']}"
+        assert bare["inked"] >= PAINTED_PX, f"the canvas held {bare['inked']} px of ink"
+        web = page.locator("#web")
+        web.focus()
+        page.keyboard.press("ArrowRight")
+        expect(page.locator("#cells [data-here]"), "the keys took no mark").to_have_count(1)
+        expect(web, "the map never came to rest").to_have_attribute(
+            "data-state", "settled", timeout=SOON_MS
+        )
+        first = page.evaluate(PAINTED_READ)
+        assert [first["elements"], first["role"], first["of"]] == [1, "listbox", marks], (
+            f"the held mark was told as {first}"
+        )
+        page.keyboard.press("Enter")
+        goes_in(page, first["here"].removeprefix("c:"))
+        expect(web, "the map never came to rest").to_have_attribute(
+            "data-state", "settled", timeout=SOON_MS
+        )
+        inside = page.evaluate(PAINTED_READ)
+        assert inside["elements"] == 1, f"{inside['elements']} marks were elements, in on a cell"
+        assert inside["inked"] >= PAINTED_PX, f"in on a cell the canvas held {inside['inked']} px"
+        page.keyboard.press("Enter")
+        is_shut(page)
+        # The keys move on, so the mark they were on is painted and no element: a pointer
+        # over it is shown a hand, and a press there opens it.
+        page.keyboard.press("ArrowRight")
+        expect(page.locator("#cells [data-here]"), "the keys moved to no mark").not_to_have_attribute(
+            "data-key", first["here"]
+        )
+        expect(web, "the map never came to rest").to_have_attribute(
+            "data-state", "settled", timeout=SOON_MS
+        )
+        page.mouse.move(*first["at"])
+        expect(web, "a painted mark under the pointer showed no hand").to_have_attribute(
+            "data-pointed", "", timeout=SOON_MS
+        )
+        page.mouse.click(*first["at"])
+        goes_in(page, first["here"].removeprefix("c:"))
+
+
 # Words a record may hold that would be markup were they written as it: a title that is a
 # tag and a picture, a question with a handler in it, a folder with a tag, and a machine
 # named as a tag, which the foot and the outline both say. A forage's are its quest's, so
