@@ -118,13 +118,14 @@ pub const LINE: &str = "line";
 /// say that the words were theirs.
 pub const PORTAL: &str = "portal";
 
-/// The surface words a page said come from, as the node is told it:
-/// what the word says is that the sites' server's own process asked
-/// this daemon, which is what [`the_sites`] proves of its peer. It says
-/// less than [`LAUNCHER`] does: no key of the person's is proved here,
-/// only the one program that takes a page's words, so what reads the
+/// The surface words a page said come from, as the node is told it.
+/// `page` says the words are no more than a page's: the daemon proved
+/// the sites' server sent them ([`the_sites`]), or their sender said
+/// so. It says less than [`LAUNCHER`] does, and less than no surface
+/// at all: no key of the person's is proved here, so what reads the
 /// word at a session lets nothing be done in the person's name by it
-/// alone. Said of a talk and of an answer in words only (`by_page.rs`).
+/// alone, which is why a sender's own say is enough for it. Said of a
+/// talk and of an answer in words only (`by_page.rs`).
 pub const PAGE: &str = "page";
 
 /// The sites' server's unit, whose main process alone is taken for it.

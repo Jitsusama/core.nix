@@ -27,6 +27,7 @@ import {
 	LINE_NEED_OPENS,
 	lineNeedIn,
 	type ReadLine,
+	VOID_HOW,
 } from "../../lib/mesh/line-need.ts";
 import { shortId } from "../../lib/mesh/message.ts";
 import { holdsSecret } from "./carry.ts";
@@ -179,7 +180,10 @@ export function holdCarried(
 			sha: line.sha,
 			at: line.at,
 			how: line.how,
-			typedTo: { address: line.address, session: line.session },
+			// A line said into the void was typed to no session.
+			...(line.how !== VOID_HOW && {
+				typedTo: { address: line.address, session: line.session },
+			}),
 			machine: line.machine,
 			came: { need },
 			...(sender !== undefined && { sentBy: sender }),

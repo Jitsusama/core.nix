@@ -23,7 +23,9 @@ What `../starts.rs` keeps apart from itself, each a module of it:
   and the strictest fence the book says a hold or a session began in;
   and whether a start let go ahead is answered as having no starter;
   and whether a start's line says it began new work; and what a
-  line keeps of who asked that a session is told.
+  line keeps of who asked that a session is told; and which holds
+  a machine keeps as sprouted, and the lanes one cell sprouted from
+  one hold, read under a single hold of the book.
 - `new_pi.rs`: whether a start's command opens a new session of pi
   named bare, as a harness's held spawn or a sprout starts one, and
   whether a program is named pi at all.

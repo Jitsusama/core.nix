@@ -26,13 +26,19 @@
 //! what its record of carries keeps, so a node started again asks
 //! the same. What bounds the asking is said beside each bound here
 //! and in RETRIES.md.
+//!
+//! A carry kept as failed at its answer step has had no word that it
+//! failed: its wait was cut short, or ran out with nobody to ask.
+//! So while the machine it went to answers that the hold its arrival
+//! started in still runs, the carry reads as carrying, by that
+//! machine's newest answer alone ([`Asking::arriving`]).
 
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Mutex, PoisonError};
 use std::time::Duration;
 
-use super::{FailedHere, Shared, held_on};
+use super::{FailedHere, Shared, stands};
 use crate::carry::{HOLD_RUNS, kept, ordered, settle, through};
 use crate::hold;
 use crate::store::Store;
@@ -96,9 +102,17 @@ pub(super) struct Asking {
     /// Whether a look's asks are out still, so the next look asks
     /// none beside them.
     out: AtomicBool,
+    /// The carries whose session a machine other than this one said
+    /// lives, since this node started: each is asked after no more.
+    began: Mutex<HashSet<String>>,
     /// What this node said lately in its log of the asks after
     /// arrivals it answered ([`Self::says`]).
     said: Mutex<AnswersSaid>,
+    /// The carries, each by its id, whose machine said, when it was
+    /// last asked after one, that the hold its arrival started in
+    /// still runs there ([`HOLD_RUNS`]): such a carry may land yet,
+    /// and nothing has said that it failed.
+    arriving: Mutex<HashSet<String>>,
 }
 
 impl Asking {
@@ -114,6 +128,47 @@ impl Asking {
         let mut next = self.next.lock().unwrap_or_else(PoisonError::into_inner);
         let wait = next.get(id).map_or(AGAIN_AFTER, |(_, wait)| *wait);
         next.insert(id.to_owned(), (now + wait, (wait * 2).min(AGAIN_MOST)));
+    }
+
+    /// Keeps whether the machine the carry `id` went to answered
+    /// that its arrival's hold still runs there: `runs`, by its
+    /// newest answer alone, so any other answer, or none, takes an
+    /// earlier one back.
+    fn answered(&self, id: &str, runs: bool) {
+        let mut arriving = self.arriving.lock().unwrap_or_else(PoisonError::into_inner);
+        if runs {
+            arriving.insert(id.to_owned());
+        } else {
+            arriving.remove(id);
+        }
+    }
+
+    /// Whether the machine the carry `id` went to said, when it was
+    /// last asked after it, that its arrival's hold still runs there.
+    pub(super) fn arriving(&self, id: &str) -> bool {
+        let arriving = self.arriving.lock().unwrap_or_else(PoisonError::into_inner);
+        arriving.contains(id)
+    }
+
+    /// Whether the carry `id` is asked after no more, its session
+    /// having lived on another machine: as it `lives` on one now,
+    /// which is kept, or as it did at a look before. A session that
+    /// lived there began there, and is let go there as it is carried
+    /// on, so asking once nothing is said of it would start it twice.
+    /// An arrival that began arrives no more, so what its machine
+    /// last answered of its hold is taken back with the asking.
+    fn began(&self, id: &str, lives: bool) -> bool {
+        let began = {
+            let mut began = self.began.lock().unwrap_or_else(PoisonError::into_inner);
+            if lives {
+                began.insert(id.to_owned());
+            }
+            lives || began.contains(id)
+        };
+        if began {
+            self.answered(id, false);
+        }
+        began
     }
 
     /// Whether a look's asks are out still.
@@ -154,11 +209,16 @@ impl Asking {
         Some(unsaid)
     }
 
-    /// Lets go of every carry not among `standing`, so what is kept
-    /// is bounded by the carries a day's record holds.
+    /// Lets go of every carry not among `standing`, its wait and
+    /// what its machine answered of its arrival's hold, so what is
+    /// kept is bounded by the carries a day's record holds.
     fn keep_only(&self, standing: &HashSet<&str>) {
         let mut next = self.next.lock().unwrap_or_else(PoisonError::into_inner);
         next.retain(|id, _| standing.contains(id.as_str()));
+        let mut arriving = self.arriving.lock().unwrap_or_else(PoisonError::into_inner);
+        arriving.retain(|id| standing.contains(id.as_str()));
+        let mut began = self.began.lock().unwrap_or_else(PoisonError::into_inner);
+        began.retain(|id| standing.contains(id.as_str()));
     }
 }
 
@@ -334,10 +394,11 @@ impl<S: Store> Shared<S> {
     ///   looked at ([`Self::waits_its_turn`]);
     /// - and none was ever present here: no presence of it stands
     ///   among this machine's, the record of sessions holds none,
-    ///   and the record of sessions that ended for good or left
-    ///   keeps none. A session that ran here a while and ended has
-    ///   its later work here, and run again where it left it would
-    ///   go on from an older log.
+    ///   the record of sessions that ended for good or left keeps
+    ///   none, and this node carried none on from here since
+    ///   ([`Self::carried_from_here`]). A session that ran here a
+    ///   while and ended has its later work here, and run again
+    ///   where it left it would go on from an older log.
     ///
     /// What it gives: a yes is said only of a session nothing here
     /// could run or has run. A no says which reading it was, in a
@@ -366,11 +427,34 @@ impl<S: Store> Shared<S> {
             let mut each = inner.state.each_session();
             each.any(|one| one.id == session && one.machine == self.machine)
         };
-        if present || recorded || self.ends.knows(session) {
+        let was_here = present || recorded || self.ends.knows(session);
+        if was_here || self.carried_from_here(session, held) {
             let why = "a session of it was present here, so its arrival began one";
             return Err(("was present", why.to_owned()));
         }
         Ok(())
+    }
+
+    /// Whether this node's record of carries keeps one of `session`
+    /// from this machine, ordered since the arrival's start in
+    /// `held` was asked here, as the book of starts keeps that, and
+    /// else inside [`ASKED_FOR`]: it was carried on from here, so it
+    /// was here. A session that leaves for a carry is let go as its
+    /// hold ends, and the record of ends keeps it only once that
+    /// carry is done, so between the two nothing else here says it
+    /// ran. One carried from here before the arrival was asked says
+    /// nothing of the arrival. A record that can't be read says it
+    /// was here.
+    fn carried_from_here(&self, session: &str, held: Option<&str>) -> bool {
+        let now = jiff::Timestamp::now();
+        let asked = held
+            .and_then(|held| self.starts.started(held, &self.machine))
+            .and_then(|start| jiff::Timestamp::from_millisecond(start.at).ok());
+        let since = asked.unwrap_or_else(|| now.checked_sub(ASKED_FOR).unwrap_or(now));
+        kept::read(&self.carries, since).map_or(true, |carries| {
+            (carries.iter())
+                .any(|one| one.said("session") == session && one.said("from") == self.machine)
+        })
     }
 
     /// Whether a start of `session` waits its turn here or runs it.
@@ -441,8 +525,9 @@ impl<S: Store> Shared<S> {
     /// The carries to ask after at this look: of those this node's
     /// record keeps as ordered from here within [`ASKED_FOR`], the
     /// newest of each session where it stands failed at its answer
-    /// step, its session neither standing nor held here, nor seen
-    /// held where it went, and its wait since it was last asked
+    /// step, its session neither standing nor held here, nor said
+    /// by another machine to live, now or at a look before
+    /// ([`Asking::began`]), and its wait since it was last asked
     /// after over; one of each machine, and [`ASKED_EACH`] at most.
     fn unbegun_due(&self) -> Vec<kept::Kept> {
         let now = jiff::Timestamp::now();
@@ -468,7 +553,9 @@ impl<S: Store> Shared<S> {
         for carry in failed {
             let (session, to) = (carry.said("session"), carry.said("to"));
             let (runs, held) = self.stands_here(session);
-            if runs || held.is_some() || held_on(&sessions, session, to) {
+            let lives = (sessions.iter())
+                .any(|one| one.id == session && stands(one) && one.machine != self.machine);
+            if runs || held.is_some() || self.unbegun.began(&carry.id, lives) {
                 continue;
             }
             if !self.unbegun.due(&carry.id, at) || !machines.insert(to.to_owned()) {
@@ -495,6 +582,8 @@ impl<S: Store> Shared<S> {
             let there = Some(carry.said(kept::THERE)).filter(|held| !held.is_empty());
             let answered = self.asks.unbegun(to, session, there).await;
             let shown = carry.said("address").escape_debug().to_string();
+            let runs = matches!(&answered, Ok(Err(no)) if no.ends_with(HOLD_RUNS));
+            self.unbegun.answered(&carry.id, runs);
             let why = match answered {
                 Ok(Ok(Response::Noted)) => {
                     self.back_unbegun(&carry).await;

@@ -557,6 +557,7 @@ mod sprouted_own;
 mod start_behind;
 #[cfg(target_os = "linux")]
 mod started_again;
+mod told_own;
 mod tolerated;
 mod typed;
 pub(in crate::node::worker) mod unlike;

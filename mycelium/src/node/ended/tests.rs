@@ -47,6 +47,7 @@ pub(super) fn session(id: &str, machine: &str, state: State, presence: Value) ->
         held_before: Vec::new(),
         joined: None,
         unjoined_since: None,
+        uses: None,
         attach: None,
         host: None,
         conversation: None,

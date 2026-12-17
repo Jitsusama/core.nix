@@ -621,7 +621,7 @@ describe("a session that carried and stayed open here", () => {
 		const written = stderrOf(() => turnedAway("s-linked"));
 
 		expect(written).toEqual([
-			`carry: s-linked: ${STAYED} Its done file, ${done}, couldn't be set aside, so a later carry of its quest would push it again: look at what stands there by hand. What moving it said: ${handover} is a link or no folder, so the carry isn't placed through it.\n`,
+			`carry: s-linked: ${STAYED} Its done file, ${done}, couldn't be set aside, so a later carry of its hypha would push it again: look at what stands there by hand. What moving it said: ${handover} is a link or no folder, so the carry isn't placed through it.\n`,
 		]);
 		expect(turnedAway("s-linked")).toBeUndefined();
 		expect(existsSync(join(real, "s-linked.done.json")), "it stands").toBe(
@@ -659,7 +659,7 @@ describe("a session that carried and stayed open here", () => {
 		}
 
 		expect(written.filter((line) => line.includes("never left"))).toEqual([
-			`carry: s-both: This session's carry to skiff failed at its push, as its node said, before anything started there, so it never left; its carry to kestrel is under way, so it takes nothing here until that ends. Its done file, ${done}, couldn't be set aside, and the carry under way writes its own under that name, so leave it as it is while that carry goes; should that carry be refused before it writes one, a later carry of its quest would push this one again: look at what stands there by hand. What moving it said: ${handover} is a link or no folder, so the carry isn't placed through it.\n`,
+			`carry: s-both: This session's carry to skiff failed at its push, as its node said, before anything started there, so it never left; its carry to kestrel is under way, so it takes nothing here until that ends. Its done file, ${done}, couldn't be set aside, and the carry under way writes its own under that name, so leave it as it is while that carry goes; should that carry be refused before it writes one, a later carry of its hypha would push this one again: look at what stands there by hand. What moving it said: ${handover} is a link or no folder, so the carry isn't placed through it.\n`,
 		]);
 	});
 

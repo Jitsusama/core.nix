@@ -421,7 +421,9 @@ kept-carry.ts says what that record carries of the turns left on
 disk: their spend and first prompt, whether the person spoke in the
 log and which approvals taken back they have spoken since, which a
 post in their name is decided by and which no roll says of a hosted
-conversation.
+conversation. It says under the mesh's name, too, that they wrote in
+those turns and when they last did, which a start says in the
+conversation's presence where the view holds no line of theirs.
 kept-history-session.ts has each session pi builds count and list the
 messages a held log left on disk: /session's message counts add the
 ones the view counted as it held, and /fork's list is the full text of

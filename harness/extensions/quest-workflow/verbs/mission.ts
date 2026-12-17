@@ -71,7 +71,11 @@ import {
 	type Stated,
 	withMission,
 } from "../../../lib/internal/quest/fields/mission.ts";
-import { readsCold } from "../../../lib/internal/quest/fields/mission-cold.ts";
+import {
+	coinedByHalf,
+	coinedSaid,
+	readsCold,
+} from "../../../lib/internal/quest/fields/mission-cold.ts";
 import { mutateQuestFrontMatter } from "../../../lib/internal/quest/fields/mutate.ts";
 import { isRecord } from "../../../lib/internal/record.ts";
 import { wordCameIn } from "../../../lib/internal/session/word-came-in.ts";
@@ -143,7 +147,7 @@ export function mission(
 	if ("refusal" in target) return refuse(target.refusal);
 	if (target.documentId) {
 		return refuse(
-			`${target.documentId} is a document; only a quest states a mission. Name its quest, ${target.questId}, instead.`,
+			`${target.documentId} is a document; only a hypha states a mission. Name its hypha, ${target.questId}, instead.`,
 		);
 	}
 	const note = given(params.note);
@@ -234,6 +238,29 @@ function changedOn(
  */
 function heldSaid(id: string, held: Mission) {
 	return `${id}'s mission, stated at ${held.at}, changes only on a new word from who asked for this cell. Give \`reason\` that word as it was said, ${BEYOND}`;
+}
+
+/**
+ * Why a cell's restating of the mission `held` as `stated`, with no
+ * word, is not yet one in plain words, and what to give; nothing
+ * where the mission that stands read cold, so no such restating was
+ * asked for. It names one half, the purpose first: a cell asked to
+ * say its mission again cold that left a coined name in a half was
+ * told only that it lacked a word, and could not tell what was wrong.
+ */
+function stillCoinedSaid(
+	id: string,
+	held: Mission,
+	stated: Stated,
+): string | undefined {
+	if (readsCold(held)) return undefined;
+	const still = coinedByHalf(stated);
+	const [kinds, half, giving] =
+		still.purpose.length > 0
+			? [still.purpose, "its purpose", "note"]
+			: [still.end, "what ends it", "until"];
+	if (kinds.length === 0) return undefined;
+	return `${id}'s mission as given still holds ${coinedSaid(kinds)} in ${half}. Say it plainly with \`${giving}\` and no \`reason\`, or give \`reason\` a new word from who asked for this cell.`;
 }
 
 /**
@@ -357,7 +384,11 @@ function stateIt(
 		);
 	}
 	if (held !== undefined) {
-		return refuse(heldSaid(target.questId, held));
+		const still =
+			word.quote === undefined
+				? stillCoinedSaid(target.questId, held, stated)
+				: undefined;
+		return refuse(still ?? heldSaid(target.questId, held));
 	}
 	if (changes === undefined) {
 		return ok(
@@ -492,7 +523,7 @@ function read(target: Address): QuestResult {
 	const extra = extraOf(target.questDir);
 	if (extra === undefined) {
 		return refuse(
-			`${target.questId}'s README can't be read as a quest's, so what it states of a mission can't be said, and one stated now would not be kept. Mend the README first.`,
+			`${target.questId}'s README can't be read as a hypha's, so what it states of a mission can't be said, and one stated now would not be kept. Mend the README first.`,
 		);
 	}
 	const stated = missionFrom(extra);

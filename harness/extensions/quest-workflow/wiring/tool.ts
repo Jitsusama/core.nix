@@ -26,6 +26,7 @@ import {
 	keptAction,
 	keptKind,
 	keptPriority,
+	keptStatus,
 	OLD_TOOL,
 } from "../../../lib/core/quest/said.ts";
 import { boundedByDetails } from "../../../lib/core/result/details.ts";
@@ -92,6 +93,7 @@ export function keptCall(said: SaidCall): QuestToolParams {
 		...(scope ? { scope } : {}),
 		...(kind ? { kind } : {}),
 		...(priority ? { priority } : {}),
+		...(said.status ? { status: keptStatus(said.status) } : {}),
 	};
 }
 
@@ -130,7 +132,7 @@ function hyphaTool(
 			"`germinate` starts a hypha; a session at no hypha's tip is put at its tip, and one already extending a hypha stays there. `extend` takes up an existing one: this session becomes its growing tip. `inoculate` starts a new session on one. The status line shows the hypha this session extends at all times.",
 			"Edit a hypha's document with `journal` (add a Journey entry), `tick`/`untick` (a checkbox item) and `section` (replace one `##` section), not with edit or write: the workflow rewrites these files between reads, and hand edits miss. They act on the focused document, or the README when nothing is focused; `id` names any document or any hypha's README, loaded or not, and `journal` takes a document's id as its hypha's. Never extend a hypha just to write to it. A document's stage moves only by forage, colonise, fruit, sporulate and abort.",
 			"Read a hypha's document with `show` rather than reading or grepping its file: its `id` gives the outline (sections and their sizes, open items, the next), `title` one section, `query` one item and its notes, by its number or first words. Plans grow past 400 KB.",
-			"`retract` puts a hypha down and changes nothing on disk. `autolyse` seals one that has landed, for good (status, priority, documents, trees), `regress` one that is abandoned, and each needs its `id`; never autolyse a hypha to put it down. When unsure which was meant, retract.",
+			"`retract` puts a hypha down and changes nothing on disk. `autolyse` seals one that has landed, for good (status, priority, documents, trees), `regress` one that is abandoned, closing the drafts it proposed that nobody else spoke on, and each needs its `id`; never autolyse a hypha to put it down. When unsure which was meant, retract.",
 			"`focus` and `unfocus` set or clear the focused document. While a plan is focused and being foraged for or colonised, edits to already-tracked code in the hypha's trees (any tree, while it tracks none) wait until it fruits; the plan itself, attachments, any scratch folder and brand-new files still flow.",
 			"A hypha's folder holds only its README, its Journey (written by journal, a file for each day and machine in attachments/journey/), its ID documents and attachments/ (cited charts, notes and summaries within the limits). Clones, raw data, labs, runs and builds go in its scratch folder, whose tmp/ is $TMPDIR while this session extends it: use $TMPDIR or mktemp for temporary files, never a path named in /tmp. Autolyse and regress remove the whole scratch folder, so move what is worth keeping into attachments/ first. When a result says a call left a record out of shape, move the files where it says.",
 			"A document grows as a mycelium does: `forage` explores for what it is about, `colonise` settles on it, writing the document and minting its id, `fruit` lets you implement, and it ends sporulated, or aborted. `forage` accepts a kind on a fresh loop (default plan). With nothing in hand, `colonise` given a note and a title forages and colonises in one call. `sporulate` or `abort` puts the focused document down, and a finished document never regrows: forage or colonise beside it starts a fresh loop. `forage` with a kind, or `colonise` with a title, beside a document being colonised or fruited puts that one down where it stands and starts the new one; `forage` with no kind sends the focused document back to foraging.",

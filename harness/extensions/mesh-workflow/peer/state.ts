@@ -453,6 +453,7 @@ export function createState(
 			else if (failed) throw new Error("the session has no context to close");
 		},
 		carriedHandOver,
+		...carryJobs(pi.events, waitingCalls, sessionOf),
 		carry: async (to) => {
 			if (!m.ctx) throw new Error("the session isn't there to carry.");
 			// Judged by `behind` before its run was ended.

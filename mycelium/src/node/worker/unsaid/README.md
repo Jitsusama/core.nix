@@ -28,4 +28,7 @@ What `../unsaid.rs` keeps apart from itself:
 - `web.rs`: a session's own web, read as it is judged not
   presenting. The living sessions it started, those that name it as
   orchestrator and those of its quest: who hears of it, and what
-  its record says hangs on it.
+  its record says hangs on it. A parked session it started or
+  leads hangs on it too where its hypha stands open: weighed and
+  told nothing, said in the log where only such ones weigh, and
+  weighed again at each look until nothing hangs on the session.

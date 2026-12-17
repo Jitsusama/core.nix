@@ -161,7 +161,7 @@ pub enum Frame {
     /// presence that node's own process kept, which this end can
     /// say neither living nor ended until the node answers. It is
     /// owed only an end whose hello says `away` ([`Hello::away`]),
-    /// and no end says it yet.
+    /// and said by an end as `presence/told/going.rs` tells.
     Away {
         /// When this end first found its node gone, by its own
         /// clock, in milliseconds since 1970.

@@ -48,19 +48,29 @@ the commit it stood at, so a wrong one can be put back by it. A
 branch that can't be ended never fails the merge, and its host
 is waited on for twenty seconds a question, no longer.
 
+A merge a queue only accepted, or one handed to another to make,
+lands after its call has answered, so its branch is ended when
+the session's look finds it merged (`queued-ending.ts`): by the
+same rule, from the checkout the merge was asked in, tried once,
+and told to the session in one line beside the landing. A change
+queued by a `/merge` comment names no checkout, and its branch
+is left for whatever keeps the remote.
+
 A close ends its branch the same way, held to all of that, and
 to one thing more, since a closed change's commits are on no
 trunk: the branch goes from origin only where the change's host
 keeps its head under a ref of the change's own (`keptHead`,
 GitHub's `refs/pull/N/head`), and origin shows that ref at the
-very head that closed. The checkout's own branch always stays:
-nothing merged it. A reopen of a change that reads as closed
-puts the branch back on origin from that ref first, since a host
-opens no change whose branch is gone. It is held to what the
-delete was: origin is the change's repository where the checkout
-fetches and where it pushes, the ref stands at the change's own
-head, and the push is taken only while origin has no such
-branch. A change no tool here proposed has no branch looked for,
+very head that closed, or where the host keeps the head it
+recorded under no ref the remote shows and hands that commit to
+a fetch that names it (`keepsClosedHead`). The checkout's own
+branch always stays: nothing merged it. A reopen of a change
+that reads as closed puts the branch back on origin first, from
+that ref or that commit, since a host opens no change whose
+branch is gone. It is held to what the delete was: origin is the
+change's repository where the checkout fetches and where it
+pushes, what is pushed is the change's own head, and the push is
+taken only while origin has no such branch. A change no tool here proposed has no branch looked for,
 and one that merged has none put back. What became of the branch
 is said even where the host then refuses the reopen. Each gate
 says it before the yes: the close's that the branch may go, the
@@ -401,10 +411,33 @@ command, as a search for it does. In the seven days before this
 was written no session on the machine it was written on had
 typed one, in 140 logs and 122,746 bash calls.
 
-Not asked either question yet: a raw `gh api` call that posts a
-comment or a review, any other program that reaches a host, and
-a merge typed in the shell beyond what is said under What a
-Merge Tells the Person. And the rule holds a session to the lists as they are
+Each is read as the shell would run it: its words unquoted, and
+its verb found past a flag that stands before it, as `gh pr -R
+OWNER/REPO comment`. The other commands that act on a change in
+the person's name are asked the same question. A `gh issue comment` goes on
+a pull request by its number as on an issue, so the host is asked
+which the number is: an issue that is no pull request is no
+change and runs, a pull request is asked whose it is, and where
+the host doesn't say which, the comment is refused until it
+does. A `gh pr close` or `gh pr reopen` that carries a comment
+is refused on another's change and sent to `review_offer close`
+or `review_offer reopen`; one with no comment is not read. Any
+`gh pr edit` is refused on another's change, its title, labels
+and reviewers no more the session's to set than its description,
+and sent to `review_offer edit` and `review_offer reviewers`.
+Each of those tools acts on another's change only at the
+person's word.
+
+A guard on a shell narrows a road and walls none. Not asked
+either question yet: a raw `gh api` call that posts, any other
+program that reaches a host, what `xargs` runs, a verb that
+comes from a variable or an alias, a close's comment or an edit
+inside another command's words, a `gh issue close` or `gh issue
+edit` on a pull request's number, and a merge typed in
+the shell beyond what is said under What a Merge Tells the
+Person. What posts in the person's name through the review tools
+is held by their own gate, whatever the shell lets by. And the
+rule holds a session to the lists as they are
 written, not the lists to the person: where a session can write
 the package config, nothing here stops it adding an author or
 calling an account the person's own, so keep the config where
@@ -1083,7 +1116,8 @@ looked at every five minutes, or on the node's word where it senses
 the change (above), and said landed once it shows merged,
 or closed once it shows closed; one still queued after a week is
 let go. On 8 November the record held 320 landings and none of
-World's.
+World's. One that merged has its branch ended then, where its
+merge was asked through `review_offer` (above).
 
 A merge may say which of the person's kinds of notice its landing
 is, as `noticeKind`: `important`, `interest` or `none`
@@ -1116,7 +1150,10 @@ passes. Of the 110 lines sessions wrote in the three days to 16
 December 2026, 88 opened with such a word. A change that alters
 nothing the person meets says the one word `nothing`, and its landing
 is kept with no line for them, rather than a line saying there is
-nothing to read.
+nothing to read. The landing is marked `nothingForPerson`, and by
+that mark the note to the repository's network says "For the person:
+nothing.", so a count of merges that showed them nothing still
+weighs it; a merge that gave no line at all carries no mark.
 
 Whether their machine runs the change yet is the merge's to say, not
 the line's. Once a change has merged, the answer names each machine

@@ -32,13 +32,15 @@ pub struct Stuck {
 
 /// What hangs on a session that is stuck, as the node that says it
 /// counted it from the sessions it read then: no more than a count
-/// and a word, each the node's own reading.
+/// and a word, each the node's own reading. A session counts where
+/// it lives, or is parked with its hypha standing open, so waits on
+/// the stuck one as a living one does.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
 pub struct Weight {
-    /// How many living sessions its node's book of starts says it
+    /// How many such sessions its node's book of starts says it
     /// started.
     pub started: u32,
-    /// How many living sessions name it as their orchestrator.
+    /// How many such sessions name it as their orchestrator.
     pub orchestrates: u32,
     /// Its quest's priority, such as `driving`, where the node reads
     /// that quest.
@@ -55,7 +57,8 @@ pub const FIRST_MOST: usize = 2;
 
 impl Weight {
     /// Whether anything hangs on its session: a session it started
-    /// or orchestrates lives, or its quest is the one being driven.
+    /// or orchestrates is counted, or its quest is the one being
+    /// driven.
     #[must_use]
     pub fn bears(&self) -> bool {
         self.started + self.orchestrates > 0 || self.quest.as_deref() == Some("driving")

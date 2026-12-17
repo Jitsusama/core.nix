@@ -149,6 +149,12 @@ reader.
   option said as that, with none of the input sent; a seat's of a
   room beside its own refused with nothing asked; and a run a
   machine turned away asked once, ending turned away
+- `run_at_commit.rs`: `mycelium run --commit` naming a repository
+  and no commit, refused by the command with nothing asked; and one
+  at a commit of a repository its machine doesn't declare, refused
+  in the node's words, said whole; and the call each refusal names,
+  run as it is written, asked of the node as a run at a commit and
+  answered as run
 - `run_at_home.rs`: `mycelium run` naming no folder, refused by its
   node as one that would begin at home in the strict fence, ending
   255 with the node's words whole; and the call those words name, run
@@ -221,9 +227,9 @@ reader.
   journal say a reading of its link wasn't done in time, a case that
   judged nothing run anew until it judges or failed once its runs
   and its wait are out, an asking of a node ended where the node
-  doesn't answer or as its case lets it go, its end of the socket
-  seen to hang up, and that socket telling half a line from a whole
-  one.
+  doesn't answer or as its case lets it go, told to stop and waited
+  for and its end of the socket seen to hang up, and that socket
+  telling half a line from a whole one.
 - `harness_told.rs`: a node told where its sessions' harness keeps
   its state, by `--harness-state` or its unit's
   `MYCELIUM_HARNESS_STATE`, saying once in its journal that it takes
@@ -675,7 +681,9 @@ reader.
   what the node's own spelling asks
 - `sprout/`: a home kept in git with a checkout in it, a node standing
   in that answers each ask in turn, and `mycelium sprout` as a worker's
-  session asks it, that `sprouted.rs` and `sprouted_named.rs` share
+  session asks it, that `sprouted.rs` and `sprouted_named.rs` share;
+  and that node's asks read as JSON (`asks.rs`), which
+  `sprouted_behind.rs` and `sprouted_surface.rs` share
 - `sprout_before/`: what the tests of a sprout asked of a node from
   before one of its words share. What a node answers a sprout that
   began at either socket, the one ask a node standing in kept, a node
@@ -726,6 +734,15 @@ reader.
   under that, the line to type alone and whole; the line that says
   it is asking giving way to what came of it, every word kept in its
   order, and the ending the same
+- `sprouted_fenced.rs`: `mycelium sprout --fence strict`, which asks
+  a worker's node for a lane declared strict whatever fence its
+  asker's session runs in. Said to a worker socket as its asker said
+  it, below its hold and on a machine beside, and only then; refused
+  by the command at the node's own socket, which takes no fence for
+  a sprout; refused for any fence but the strict one, the node
+  asked nothing either time; of a node from before the word, asked
+  once and nothing in its stead; and listed by the help asked at
+  length alone
 - `sprouted_named.rs`: `mycelium sprout` from a worker's session
   naming a model, what its machine must be, the cell its work comes
   from and a name for its start, each sent to the worker socket below
@@ -745,7 +762,11 @@ reader.
   to begin with none only where no checkout here fetches from it;
   and a place nothing here names refused by the command itself, its
   node asked nothing, in words that end on the name to pick or on
-  there being none near, and that name no call
+  there being none near, and that name no call; and a name for its
+  start sent to the node's own socket, none where it names none, a
+  node from before the name asked once more under none with the
+  command saying so, and one refusing for anything else, or
+  answering nothing, asked once
 - `sprouted_quest.rs`: `mycelium sprout --quest`, which names the
   quest a sprouted session works. Said to the node's own socket and
   to a worker socket, below its hold and on a room beside, and by a
@@ -765,6 +786,12 @@ reader.
   before a socket is asked; and a node from before the word asked
   once, the command ending on what its asker can ask until then, and
   printing the same as a failure with `-o json`
+
+- `sprouted_surface.rs`: the surface `mycelium sprout` says asks
+  it. The one word `command` said to the node's own socket where
+  the person asks, and none to a worker socket nor where the command
+  says a cell asks; and a node from before a sprout said its surface
+  asked once more without the word alone, the command saying so once
 - `sprouted_typed.rs`: `mycelium sprout --typed` asked of a node's
   own socket. What its asker says was typed sent with the sprout;
   what is no JSON, or none a harness says, left out and said so, the
@@ -807,6 +834,10 @@ reader.
 - `ssh.rs`: what another machine's link key may run, as SSH runs it,
   a host its key asks for that isn't one, or a realm, or a word after
   `ssh`, its pinned line gets wrong, failing rather than asked wrongly
+- `stand_in/`: a stand-in node at a realm's own socket that answers
+  each ask as its case says and keeps what it was asked, and a call
+  asked of it as a session where a node serves it asks, that
+  `run_at_commit.rs` and `run_at_home.rs` share
 - `standing/`: what a machine declares of itself to the node a test
   starts under a home of its own, a worker's, that `entered_as.rs`,
   `siblings.rs` and `ways.rs` share

@@ -1,8 +1,50 @@
 import { describe, expect, it } from "vitest";
 import {
 	detectTitleViolations,
+	titleFromSubject,
 	toTitleCase,
 } from "../../../lib/core/title/index.ts";
+
+describe("titleFromSubject", () => {
+	it("takes a conventional type and scope off and puts the rest in Title Case", () => {
+		expect(
+			titleFromSubject("fix(share): keep a room's link when it moves"),
+		).toBe("Keep a Room's Link When It Moves");
+	});
+
+	it("takes off a type with no scope, and one marked breaking", () => {
+		expect(titleFromSubject("feat: add a dark mode toggle")).toBe(
+			"Add a Dark Mode Toggle",
+		);
+		expect(titleFromSubject("refactor(api)!: drop the old route")).toBe(
+			"Drop the Old Route",
+		);
+	});
+
+	it("gives a title the detector passes", () => {
+		const title = titleFromSubject("fix(share): keep a room's link");
+		expect(detectTitleViolations(title)).toEqual([]);
+	});
+
+	it("puts a subject that reads as a sentence in Title Case", () => {
+		expect(titleFromSubject("Close the handle on the error path")).toBe(
+			"Close the Handle on the Error Path",
+		);
+		expect(titleFromSubject("Longshore: bound the queue")).toBe(
+			"Longshore: Bound the Queue",
+		);
+	});
+
+	it("leaves a subject already in Title Case as written", () => {
+		expect(titleFromSubject("Bound longshore Reads Before They Fill")).toBe(
+			"Bound longshore Reads Before They Fill",
+		);
+	});
+
+	it("leaves a subject with nothing after its type as written", () => {
+		expect(titleFromSubject("wip:")).toBe("wip:");
+	});
+});
 
 describe("toTitleCase", () => {
 	it("capitalises major words and leaves minor ones inside", () => {

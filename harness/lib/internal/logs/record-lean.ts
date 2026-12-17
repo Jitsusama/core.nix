@@ -32,8 +32,8 @@
  * picture it held as a place, and only where it failed the start of
  * its text, ahead of them; of a command a person ran the start
  * of its `command` and its `exitCode`, never what it printed. Of a
- * note its `display` and the start of its
- * text. Of a compaction its `tokensBefore`. Of a rollover's record
+ * note its `display` and its text: as much as {@link NOTE_BYTES}
+ * of one that is shown, the start of one that is not. Of a compaction its `tokensBefore`. Of a rollover's record
  * the log it rolled from and the entry that log's talk had come to.
  * A start is {@link START_BYTES}, cut on a whole character.
  *
@@ -71,12 +71,27 @@
  * from), and with each left out most calls said they were short: a
  * page then asked for each again, whole, to gain a few bytes. A
  * list, or names within a name, is still left out: it has no bound.
+ *
+ * A note that is shown is what a peer or a program said to the
+ * session, and a page draws it as it draws what a person typed.
+ * Several peers' messages can come as one note, and a page draws a
+ * row for each: by its start alone a far session's page shows the
+ * first of them and none of the rest, with nothing to say so. Of the
+ * 5,477 shown notes of one real session three hold more than one,
+ * 1,960 are longer than a start and the longest is 17,375 bytes;
+ * whole they are 7.2 MB where their starts are 3.7 MB.
  */
 
 import { isRecord } from "../record.ts";
 
 /** The most of a text that is not a person's or a model's words. */
 const START_BYTES = 1024;
+
+/**
+ * The most of a note that is shown: more than any such note seen,
+ * and well under the megabyte a reader of these lines takes of one.
+ */
+const NOTE_BYTES = 64 * 1024;
 
 /** The record a log that rolled over keeps of the one before it. */
 const ROLLOVER = "session-rollover";
@@ -111,12 +126,13 @@ function ofItsKind(entry: Record<string, unknown>): Record<string, unknown> {
 	}
 	if (entry.type === "custom_message") {
 		const text = textOf(entry.content);
+		const most = entry.display === true ? NOTE_BYTES : START_BYTES;
 		// A note's pictures are not said, where a message's are.
 		if (Array.isArray(entry.content) && entry.content.some(isPicture))
 			pass.short = true;
 		return {
 			...kept(entry, ["display"]),
-			...(text === undefined ? {} : { content: startOf(text, pass) }),
+			...(text === undefined ? {} : { content: startOf(text, pass, most) }),
 			...wholeness(pass),
 		};
 	}
@@ -323,21 +339,21 @@ function textOf(content: unknown): string | undefined {
 }
 
 /**
- * The start of `text`: no more than {@link START_BYTES}, and no part
+ * The start of `text`: no more than `most` bytes, and no part
  * of a character. `pass` is told where that is less than the text.
  */
-function startOf(text: string, pass: Pass): string {
+function startOf(text: string, pass: Pass, most = START_BYTES): string {
 	// A character is a byte at least, so the start lies in as many
 	// characters as it has bytes: only those are encoded, never a huge
 	// text whole.
-	const head = text.length > START_BYTES ? text.slice(0, START_BYTES) : text;
+	const head = text.length > most ? text.slice(0, most) : text;
 	const whole = Buffer.from(head, "utf8");
-	if (whole.length <= START_BYTES) {
+	if (whole.length <= most) {
 		if (head.length < text.length) pass.short = true;
 		return head;
 	}
 	pass.short = true;
-	let end = START_BYTES;
+	let end = most;
 	// A byte that continues a character is never where one begins.
 	while (end > 0 && ((whole[end] ?? 0) & 0xc0) === 0x80) end--;
 	return whole.subarray(0, end).toString("utf8");

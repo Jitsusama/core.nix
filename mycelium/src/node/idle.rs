@@ -582,9 +582,8 @@ mod tests {
         (now() - jiff::SignedDuration::from_mins(minutes)).to_string()
     }
 
-    /// The session `address` on `machine`, standing as `state`, its last
-    /// turn ended `minutes` ago and its presence written a minute ago, as
-    /// a beat writes it.
+    /// The session `address` on `machine`, standing as `state`, its last turn ended
+    /// `minutes` ago and its presence written a minute ago, as a beat writes it.
     fn session(address: &str, machine: &str, state: State, minutes: i64) -> Session {
         Session {
             id: address.to_ascii_lowercase(),
@@ -614,6 +613,7 @@ mod tests {
             held_before: Vec::new(),
             joined: None,
             unjoined_since: None,
+            uses: None,
             attach: None,
             host: None,
             conversation: None,

@@ -435,7 +435,7 @@ export async function sweepOutside({
 	try {
 		questsRoot = await questsRootNow();
 	} catch (error) {
-		return refused(`the quests can't be found: ${said(error)}`);
+		return refused(`the hyphae can't be found: ${said(error)}`);
 	}
 	// A quests root that isn't there claims nothing, as a wrong one would,
 	// and a store, this realm's or another's, that can't be listed claims
@@ -444,7 +444,7 @@ export async function sweepOutside({
 	if (unseen !== undefined) {
 		return refused(
 			unseen,
-			"; a host that sweeps beside it misses the same quests' claims",
+			"; a host that sweeps beside it misses the same hyphae's claims",
 		);
 	}
 	call.start();

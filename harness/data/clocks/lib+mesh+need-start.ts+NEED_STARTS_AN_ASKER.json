@@ -1,0 +1,7 @@
+{
+	"name": "NEED_STARTS_AN_ASKER",
+	"where": "lib/mesh/need-start.ts",
+	"number": 3,
+	"unit": "cells an hour",
+	"why": "The most cells one asker's needs may start in an hour. On 16 December 2026 one cell put twelve needs in fourteen seconds that no cell worked on; at eight an hour that sweep alone would have started eight cells, each free to spend to its bound."
+}

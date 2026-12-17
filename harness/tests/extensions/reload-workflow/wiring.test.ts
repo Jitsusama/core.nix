@@ -37,6 +37,12 @@ import {
 } from "../../../extensions/reload-workflow/transitions.ts";
 import { holdForCarry } from "../../../lib/internal/carry/under-way.ts";
 import { linksMovedSince } from "../../../lib/internal/reload/extension-links.ts";
+import {
+	lastReloadAt,
+	noteReload,
+	noteRun,
+	ranSince,
+} from "../../../lib/internal/reload/rest.ts";
 import { reloadSlot } from "../../../lib/internal/reload/slot.ts";
 import {
 	leaveSession,
@@ -913,6 +919,41 @@ describe("a reload nobody asked the agent for", LANDS, () => {
 
 		expect(next.sentToPrompt).toEqual([]);
 		expect(next.hidden).toHaveLength(1);
+	});
+});
+
+describe("a session's run, for its rest", LANDS, () => {
+	afterEach(() => {
+		noteRun(SESSION_ID, 0);
+		noteReload(SESSION_ID, 0);
+	});
+
+	it("counts from a reload in place, noted as its runtime starts, and from no other start", async () => {
+		// Whatever a case before this one reloaded.
+		noteReload(SESSION_ID, 0);
+		const now = runtime();
+		await now.start("resume");
+		expect(lastReloadAt(SESSION_ID, 1)).toBe(1);
+		const before = Date.now();
+
+		await now.start("reload");
+
+		expect(lastReloadAt(SESSION_ID, 1)).toBeGreaterThanOrEqual(before);
+	});
+
+	it("is noted as it begins, and not before", async () => {
+		const now = await startedOnTheInstall();
+		const before = Date.now();
+		expect(
+			ranSince(SESSION_ID, before),
+			"no run is noted before one begins",
+		).toBe(false);
+
+		await now.fire("agent_start");
+
+		expect(ranSince(SESSION_ID, before), "the run is noted as it begins").toBe(
+			true,
+		);
 	});
 });
 

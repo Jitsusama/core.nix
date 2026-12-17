@@ -211,7 +211,7 @@ export function settleJob(
 const SAID: Record<Layer, string> = {
 	job: "set on the job",
 	run: "the run's defaults",
-	quest: "the quest's settings",
+	quest: "the hypha's settings",
 	project: "the project's settings",
 	config: "the config's defaults",
 	session: "the session's model",

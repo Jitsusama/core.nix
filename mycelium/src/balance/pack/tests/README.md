@@ -19,6 +19,10 @@ aside, reads back with no pack; and that runs which asked much and
 use little fill their machine by what they use, one core at the
 least.
 
+`in_hand.rs` holds the heavy runs the emptiest machine says it has
+in hand: its room's count, running and waiting summed, and none
+said as none.
+
 `machines.rs` holds the machines the cases weigh: one that costs
 money and takes work, which shows as many cores busy as its runs
 said since such a machine is weighed by what it measures, the same

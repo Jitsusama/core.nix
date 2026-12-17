@@ -170,7 +170,7 @@ async fn a_mark_this_build_doesnt_read_is_told_once_of_the_machine_that_said_it(
     );
     let line = format!(
         "{} said `here_mark` in a way skiff's build doesn't read, so each is read as none said, \
-         or without what isn't read; update whichever holds the older build",
+         or without what isn't read; where the two builds differ, update the older",
         HOME.machine
     );
     assert_eq!(

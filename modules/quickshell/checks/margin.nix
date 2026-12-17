@@ -373,6 +373,7 @@
         ../Margin.qml
         ../MarginSays.qml
         ../Marks.js
+        ../../margin-cat/MarginCatComes.js
         ../../margin-cat/MarginCatFollows.js
         ../../margin-cat/MarginCatHops.js
         ../../margin-cat/MarginCatLeaps.js
@@ -380,8 +381,10 @@
         ../../margin-cat/MarginCatLetters.js
         ../../margin-cat/MarginCatMail.js
         ../../margin-cat/MarginCatPosts.js
+        ../../margin-cat/MarginCatRests.js
         ../../margin-cat/MarginCatRounds.js
         ../../margin-cat/MarginCatTrots.js
+        ../../margin-cat/MarginCatWaits.js
       ];
     in
     pkgs.runCommandLocal "the-margins-things-stand-level" { } ''

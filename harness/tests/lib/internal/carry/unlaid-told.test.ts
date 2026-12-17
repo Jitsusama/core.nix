@@ -15,15 +15,15 @@ const made: string[] = [];
 afterEach(() => removeAll(made));
 
 const SESSION = "01a19111-unlaid";
-const WHY = "Its done file names no README of the quests above it.";
+const WHY = "Its done file names no README of the hyphae above it.";
 const COST =
-	"Unless this machine holds those READMEs already, in its own quests or as an earlier carry laid them, it is in no orchestration here: it is given no standing rules of an orchestrator and hears no group of one, whatever it had where it left. Carry on where you left off, and say so to the session that led it or to the person where it matters to what they do next.";
+	"Unless this machine holds those READMEs already, in its own hyphae or as an earlier carry laid them, it is in no orchestration here: it is given no standing rules of an orchestrator and hears no group of one, whatever it had where it left. Carry on where you left off, and say so to the session that led it or to the person where it matters to what they do next.";
 
 /** What the session has been told under `root`, in the order written. */
 const told = (root: string) =>
 	takeSteers(inboxOf(root, sessionAddress(SESSION)), "1").steers;
 
-describe("the session told that the READMEs above its quest weren't laid", () => {
+describe("the session told that the READMEs above its hypha weren't laid", () => {
 	it("is told why and what it costs in one steer, as the machine's pi-carry and never the person", () => {
 		const root = folder(made, "steer");
 
@@ -35,7 +35,7 @@ describe("the session told that the READMEs above its quest weren't laid", () =>
 		expect(steer).toMatchObject({ from: "machine", by: "pi-carry" });
 		expect(steer).not.toHaveProperty("act");
 		expect(steer?.text).toBe(
-			`This session arrived here, and the READMEs of the quests above its own weren't laid. ${WHY} ${COST}`,
+			`This session arrived here, and the READMEs of the hyphae above its own weren't laid. ${WHY} ${COST}`,
 		);
 	});
 
@@ -49,7 +49,7 @@ describe("the session told that the READMEs above its quest weren't laid", () =>
 
 		const text = told(root)[0]?.text ?? "";
 		const said = text.slice(
-			"This session arrived here, and the READMEs of the quests above its own weren't laid. "
+			"This session arrived here, and the READMEs of the hyphae above its own weren't laid. "
 				.length,
 			-COST.length - 1,
 		);

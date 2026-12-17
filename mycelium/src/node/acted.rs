@@ -31,7 +31,7 @@
 
 use tokio::sync::mpsc;
 
-use super::{GoingBeside, Shared, demand, refused};
+use super::{Shared, refused};
 use crate::placement::Need;
 use crate::store::Store;
 use crate::wire::{Act, Acting, By, Ran, Request, Run};
@@ -81,27 +81,30 @@ fn who(asker: Option<&str>, by: By) -> String {
 /// What `said`, an act asked of `machine` over a link, says, as its
 /// asker hears it: all of it as it comes, but for the one refusal a
 /// node from before named acts makes of it ([`NAMES_NO_COMMAND`]),
-/// said as what it is ([`older`]). Dropping what this answers lets
-/// the act go there. It holds `handed`, the act's count as a run
-/// handed on to that machine, and with it its count among the runs
-/// of a worker this node dialled where one asked it, until the act
-/// says how it ended, says no more, or its asker lets go.
-fn heard_from(
+/// said as what it is, `older` ([`older`]). Dropping what this
+/// answers lets the act go there. It holds `handed`, the act's count
+/// as a run handed on to that machine, and with it its count among
+/// the runs of a worker this node dialled where one asked it, until
+/// the act says how it ended, says no more, or its asker lets go. A
+/// run at a commit is heard so too, which a node from before its
+/// word refuses alike ([`super::run_at_commit::heard_from`]).
+pub(super) fn heard_from<H: Send + 'static>(
     mut said: mpsc::Receiver<Ran>,
-    machine: String,
-    handed: (demand::Running, Option<GoingBeside>),
+    machine: &str,
+    older: String,
+    handed: H,
 ) -> mpsc::Receiver<Ran> {
     let (ran, heard) = mpsc::channel(run::BACKLOG);
+    let unread = format!("{machine} refused the run: {NAMES_NO_COMMAND}");
     tokio::spawn(async move {
         let _handed = handed;
-        let unread = format!("{machine} refused the run: {NAMES_NO_COMMAND}");
         loop {
             let next = tokio::select! {
                 next = said.recv() => next,
                 () = ran.closed() => return,
             };
             let next = match next {
-                Some(Ran::Failed(why)) if why == unread => Ran::Failed(older(&machine)),
+                Some(Ran::Failed(why)) if why == unread => Ran::Failed(older.clone()),
                 Some(next) => next,
                 None => return,
             };
@@ -232,7 +235,7 @@ impl<S: Store> Shared<S> {
             // Counted as handed on before its machine answers, as a
             // run is, so a room it is on its way to isn't let go.
             let handed = (self.demand.running_on(&on), lent);
-            heard_from(self.asks.run(&on, sent).await?, on.clone(), handed)
+            heard_from(self.asks.run(&on, sent).await?, &on, older(&on), handed)
         };
         if dialled {
             // Taken, as a worker's run is once its place was counted

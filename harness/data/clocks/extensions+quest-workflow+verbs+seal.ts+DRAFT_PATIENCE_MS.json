@@ -1,0 +1,7 @@
+{
+	"name": "DRAFT_PATIENCE_MS",
+	"where": "extensions/quest-workflow/verbs/seal.ts",
+	"number": 15,
+	"unit": "s",
+	"why": "How long a change's host may take to read one draft a hypha proposed, or to close it, as the hypha is retired. A host that hasn't answered by then is said as having given no answer, no draft of that hypha's is closed, and the retire goes on."
+}

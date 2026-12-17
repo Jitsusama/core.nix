@@ -409,7 +409,7 @@ export async function discoverQuestsAfresh(
 /** How often `discoverQuestsAfresh` signs off the thread before on it. */
 const AFRESH_TRIES = 3;
 
-const SIGNING_GAVE_UP = "the quest tree didn't answer a signing in time";
+const SIGNING_GAVE_UP = "the hypha tree didn't answer a signing in time";
 
 /**
  * How long a host answers a known tree from its last signing before an
@@ -668,7 +668,7 @@ function sayUnplaced(): void {
 	if (saidUnplaced || !hosted()) return;
 	saidUnplaced = true;
 	process.stderr.write(
-		"[quest-workflow] a quest write can't be placed, so the tree is " +
+		"[quest-workflow] a hypha write can't be placed, so the tree is " +
 			"signed whole off the thread: code from before the write log, " +
 			"which a restart ends, or more writes since its last ask than " +
 			"the log keeps\n",

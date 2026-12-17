@@ -51,6 +51,7 @@
 //! - `kept_places`: where a session moving onto pi's host sat, for its
 //!   viewer.
 //! - `tell`: whom a line Joel says from anywhere goes to, and sending it.
+//! - `void`: a line said into the void, done by a program at his Return.
 //! - `feedback`: what Joel says of a landing, sent where it came from.
 //! - `wants`: what each session asks Joel, and his answer sent to it.
 //! - `inboxes`: each session's talks as the launcher shows them under
@@ -62,6 +63,7 @@
 //! - `realm`: the realm as one making reads it, each cell judged once.
 //! - `ready`: the mycelium's places, each made only while it's watched.
 //! - `watching`: which of those places the watches name, as each begins.
+//! - `rested`: the rest between makings of what is watched at a pace alone.
 //! - `desk`: the cells Joel starred and was with lately, kept by address.
 //! - `tally`: how many cells of a list stand each way, and how it's said.
 //! - `cell_row`: a cell's row, the same in every place that shows one.
@@ -177,6 +179,7 @@ pub mod receipts;
 pub mod recent;
 pub mod rent;
 pub mod reopen;
+pub mod rested;
 pub mod returning;
 pub mod ride;
 pub mod row;
@@ -211,6 +214,7 @@ pub mod tree;
 pub mod turns;
 pub mod typed;
 pub mod unjoined;
+pub mod void;
 pub mod wants;
 pub mod watching;
 pub mod windows;

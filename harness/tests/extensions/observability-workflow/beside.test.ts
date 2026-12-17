@@ -82,7 +82,7 @@ beforeEach(() => {
 	root = mkdtempSync(join(tmpdir(), "beside-"));
 	questDir = join(root, QUEST);
 	mkdirSync(questDir);
-	writeFileSync(join(questDir, "README.md"), "# A Quest\n");
+	writeFileSync(join(questDir, "README.md"), "# A Hypha\n");
 	logged = [];
 });
 afterEach(() => {
@@ -142,7 +142,7 @@ describe("a room's runs", () => {
 		]);
 		expect(elsewhereSays(view)).toBe(
 			[
-				"On this quest's other machines, as each one's run table for it says, beside its record or sent home (read-only here, and in no figure above):",
+				"On this hypha's other machines, as each one's run table for it says, beside its record or sent home (read-only here, and in no figure above):",
 				`- room-4 (a room, its table sent home), written ${view?.from[0]?.written}: 1 run, 2 subagents, $2.0000`,
 				"  - fleet-1: 2 subagents, 2 passed / 0 failed, $2.0000",
 				"Pass a runId from one to summarize it.",
@@ -150,7 +150,7 @@ describe("a room's runs", () => {
 		);
 		const found = foundElsewhere("fleet-1", view);
 		expect(found && fromSays(found)).toBe(
-			`As room-4's run table sent home for this quest says, written ${view?.from[0]?.written}: it ran on that machine, and this machine's own table holds none of it.`,
+			`As room-4's run table sent home for this hypha says, written ${view?.from[0]?.written}: it ran on that machine, and this machine's own table holds none of it.`,
 		);
 		expect(logged).toEqual([]);
 	});
@@ -175,7 +175,7 @@ describe("a room's runs", () => {
 		expect(view?.from.map((table) => table.machine)).toEqual(["osprey"]);
 	});
 
-	it("tell the quest's log and a reader where the table couldn't be put in the outbox, until it is", async () => {
+	it("tell the hypha's log and a reader where the table couldn't be put in the outbox, until it is", async () => {
 		mkdirSync(join(root, "room-scratch", QUEST), { recursive: true });
 		writeFileSync(join(root, "room-scratch", QUEST, "handover"), "no folder");
 		const room = besideAs("room-4", true, true);
@@ -184,11 +184,11 @@ describe("a room's runs", () => {
 		await room.keep(run("fleet-1", "bird"), ctx);
 
 		expect(await room.unkept(ctx)).toMatch(
-			/^This room's runs for this quest are not going home, so they are seen only here: its run table could not be put in the quest's outbox \(the outbox can't be written \(E[A-Z]+\)\)\.$/,
+			/^This room's runs for this hypha are not going home, so they are seen only here: its run table could not be put in the hypha's outbox \(the outbox can't be written \(E[A-Z]+\)\)\.$/,
 		);
 		expect(logged).toHaveLength(1);
 		expect(logged[0]).toMatch(
-			/^This room's run table for this quest was not put where its node takes it home from: /,
+			/^This room's run table for this hypha was not put where its node takes it home from: /,
 		);
 
 		rmSync(join(root, "room-scratch", QUEST, "handover"));
@@ -198,7 +198,7 @@ describe("a room's runs", () => {
 
 	// The round on #2791, F: a row a room keeps and home refuses hid
 	// the room's whole table at home, and the room was told nothing.
-	it("tell the quest's log and a reader where home will leave the table unread", async () => {
+	it("tell the hypha's log and a reader where home will leave the table unread", async () => {
 		const room = besideAs("room-4", true, true);
 
 		await room.keep(
@@ -209,10 +209,10 @@ describe("a room's runs", () => {
 		const why =
 			"1 of its rows holds a word outside the letters home reads from a room (letters, digits and . _ - / :), or a number below nought";
 		expect(await room.unkept(ctx)).toBe(
-			`This room's runs for this quest are left unread at home, so they are seen only here: ${why}.`,
+			`This room's runs for this hypha are left unread at home, so they are seen only here: ${why}.`,
 		);
 		expect(logged).toEqual([
-			`This room's run table for this quest will be left unread at home: ${why}.`,
+			`This room's run table for this hypha will be left unread at home: ${why}.`,
 		]);
 		takeHome("room-4");
 		// Home's copy of the record holds nothing the room wrote.
@@ -253,8 +253,8 @@ describe("the change a review round read", () => {
 	});
 });
 
-describe("a session's runs, kept beside its quest's record", () => {
-	it("are what the quest's other machines read, every row of a round that ends at once", async () => {
+describe("a session's runs, kept beside its hypha's record", () => {
+	it("are what the hypha's other machines read, every row of a round that ends at once", async () => {
 		const room = besideAs("room-4");
 		const rows = ["a", "b", "c", "d", "judge"].map((id) =>
 			run("council-1", id),
@@ -274,7 +274,7 @@ describe("a session's runs, kept beside its quest's record", () => {
 		expect(logged).toEqual([]);
 	});
 
-	it("are kept nowhere for a session on no quest, or one whose session isn't known", async () => {
+	it("are kept nowhere for a session on no hypha, or one whose session isn't known", async () => {
 		await besideAs("room-4", false).keep(run("council-1", "a"), ctx);
 		await besideAs("room-4").keep(run("council-1", "a"), null);
 
@@ -286,7 +286,7 @@ describe("a session's runs, kept beside its quest's record", () => {
 		expect(await besideAs("osprey", false).elsewhere(ctx)).toBeUndefined();
 	});
 
-	it("tell the quest's log once why a run wasn't kept, and again only when that changes", async () => {
+	it("tell the hypha's log once why a run wasn't kept, and again only when that changes", async () => {
 		writeFileSync(join(questDir, "attachments"), "no folder");
 		const room = besideAs("room-4");
 
@@ -299,14 +299,14 @@ describe("a session's runs, kept beside its quest's record", () => {
 		await room.keep(run("council-1", "d"), ctx);
 
 		const unkept =
-			"A run was not added to this quest's run table for its other machines: the record can't be written: attachments beside the record is a link or no folder, so nothing is written through it.";
+			"A run was not added to this hypha's run table for its other machines: the record can't be written: attachments beside the record is a link or no folder, so nothing is written through it.";
 		expect(logged).toEqual([unkept, unkept]);
 	});
 
 	// Root writes whatever a folder's mode says, so the refusal this test
 	// needs can't be had as root; the builders and CI run it as a user.
 	it.skipIf(process.getuid?.() === 0)(
-		"tell the quest's log nothing of a record that may only be read, and a reader that they don't reach it",
+		"tell the hypha's log nothing of a record that may only be read, and a reader that they don't reach it",
 		async () => {
 			mkdirSync(join(questDir, "attachments"));
 			chmodSync(join(questDir, "attachments"), 0o500);
@@ -319,7 +319,7 @@ describe("a session's runs, kept beside its quest's record", () => {
 
 			expect(logged).toEqual([]);
 			expect(await room.unkept(ctx)).toBe(
-				"This machine's runs for this quest are not reaching its record, so its other machines don't see them: the record may only be read on this machine.",
+				"This machine's runs for this hypha are not reaching its record, so its other machines don't see them: the record may only be read on this machine.",
 			);
 		},
 	);
@@ -333,7 +333,7 @@ describe("a session's runs, kept beside its quest's record", () => {
 
 		await room.keep(run("council-1", "a"), ctx);
 		expect(await room.unkept(ctx)).toBe(
-			"This machine's runs for this quest are not reaching its record, so its other machines don't see them: the record can't be written: attachments beside the record is a link or no folder, so nothing is written through it.",
+			"This machine's runs for this hypha are not reaching its record, so its other machines don't see them: the record can't be written: attachments beside the record is a link or no folder, so nothing is written through it.",
 		);
 
 		rmSync(join(questDir, "attachments"));
@@ -341,7 +341,7 @@ describe("a session's runs, kept beside its quest's record", () => {
 		expect(await room.unkept(ctx), "after one was kept").toBeUndefined();
 		expect(
 			await besideAs("room-4", false).unkept(ctx),
-			"on no quest",
+			"on no hypha",
 		).toBeUndefined();
 	});
 
@@ -375,7 +375,7 @@ describe("a session's runs, kept beside its quest's record", () => {
 		]);
 		// The round on #2739, D: one such run read as none reaching it.
 		expect(await room.unkept(ctx)).toBe(
-			"Some of this machine's runs for this quest were left out of its record, where its other machines read them: 1 of those last recorded is no run a file may hold.",
+			"Some of this machine's runs for this hypha were left out of its record, where its other machines read them: 1 of those last recorded is no run a file may hold.",
 		);
 	});
 
@@ -385,10 +385,10 @@ describe("a session's runs, kept beside its quest's record", () => {
 		await room.keep(run("not an id", "b"), ctx);
 
 		expect(await room.unkept(ctx)).toBe(
-			"Some of this machine's runs for this quest were left out of its record, where its other machines read them: none of those last recorded is a run a file may hold.",
+			"Some of this machine's runs for this hypha were left out of its record, where its other machines read them: none of those last recorded is a run a file may hold.",
 		);
 		expect(logged).toEqual([
-			"A run was not added to this quest's run table for its other machines: none of those last recorded is a run a file may hold.",
+			"A run was not added to this hypha's run table for its other machines: none of those last recorded is a run a file may hold.",
 		]);
 	});
 
@@ -456,7 +456,7 @@ describe("a session's runs, kept beside its quest's record", () => {
 	// Measured on 16 December 2026: one worker's table of a quest, of
 	// 154,591 bytes, was taken home whole 71 times in ten minutes, once
 	// a record of a fleet.
-	it("write a quest's table once in the time given, the rows that come between in the one write", async () => {
+	it("write a hypha's table once in the time given, the rows that come between in the one write", async () => {
 		const { room, writes } = counted({ everyMs: 60_000, now: () => 5_000 });
 
 		await room.keep(run("council-1", "a"), ctx);
@@ -537,7 +537,7 @@ describe("a session's runs, kept beside its quest's record", () => {
 
 	// The same round, A: the quest was asked for as the write came, once
 	// for every run that waited.
-	it("go each to the quest its session was on as it was recorded", async () => {
+	it("go each to the hypha its session was on as it was recorded", async () => {
 		const otherDir = join(root, OTHER);
 		mkdirSync(otherDir);
 		mkdirSync(join(root, "state"), { recursive: true });
@@ -601,7 +601,7 @@ describe("a run this machine doesn't hold", () => {
 		past: NONE_PAST,
 	};
 
-	it("is summed from the table of the quest's machine that holds it, and said as that machine's", () => {
+	it("is summed from the table of the hypha's machine that holds it, and said as that machine's", () => {
 		const found = foundElsewhere("council-1", view);
 
 		expect(found).toMatchObject({
@@ -610,7 +610,7 @@ describe("a run this machine doesn't hold", () => {
 			summary: { runId: "council-1", subagentCount: 2, cost: { total: 5 } },
 		});
 		expect(found && fromSays(found)).toBe(
-			`As room-4's run table beside this quest's record says, written ${WRITTEN}: it ran on that machine, and this machine's own table holds none of it.`,
+			`As room-4's run table beside this hypha's record says, written ${WRITTEN}: it ran on that machine, and this machine's own table holds none of it.`,
 		);
 	});
 
@@ -675,7 +675,7 @@ describe("a run this machine doesn't hold", () => {
 		).toBe(true);
 		const found = foundElsewhere("fleet-1", unread);
 		expect(found && fromSays(found)).toBe(
-			`As room-4's run table sent home for this quest says, written ${WRITTEN}: it ran on that machine, and this machine's own table holds none of it. Not every run table beside this quest's record was read, so none there is known to say otherwise.`,
+			`As room-4's run table sent home for this hypha says, written ${WRITTEN}: it ran on that machine, and this machine's own table holds none of it. Not every run table beside this hypha's record was read, so none there is known to say otherwise.`,
 		);
 	});
 
@@ -689,7 +689,7 @@ describe("a run this machine doesn't hold", () => {
 				past: NONE_PAST,
 			}),
 		).toBe(
-			"No run table a room sent home for this quest was read: the quest's scratch could not be listed (it can't be read (EACCES)).",
+			"No run table a room sent home for this hypha was read: the hypha's scratch could not be listed (it can't be read (EACCES)).",
 		);
 	});
 
@@ -699,7 +699,7 @@ describe("a run this machine doesn't hold", () => {
 	});
 });
 
-describe("what a digest says of the quest's other machines", () => {
+describe("what a digest says of the hypha's other machines", () => {
 	it("is each machine's table, apart from this machine's own figures, with its latest runs named", () => {
 		const view: RunsView = {
 			from: [
@@ -720,14 +720,14 @@ describe("what a digest says of the quest's other machines", () => {
 
 		expect(elsewhereSays(view)).toBe(
 			[
-				"On this quest's other machines, as each one's run table beside its record says (read-only here, and in no figure above):",
+				"On this hypha's other machines, as each one's run table beside its record says (read-only here, and in no figure above):",
 				`- room-4, written ${WRITTEN}: 2 runs, 3 subagents, $2.5000 (1 unmetered, so a lower bound); 1 older row is no longer in it`,
 				"  - fleet-2: 1 subagents, 1 passed / 0 failed, $0.5000",
 				"  - council-1: 2 subagents, 1 passed / 1 failed, $2.0000",
 				`- room-7, written ${WRITTEN}: 1 run, 1 subagents, $1.0000`,
 				"  - council-3: 1 subagents, 1 passed / 0 failed, $1.0000",
 				"Pass a runId from one to summarize it.",
-				"runs-from-mars.json beside this quest's record was not read: it isn't JSON.",
+				"runs-from-mars.json beside this hypha's record was not read: it isn't JSON.",
 			].join("\n"),
 		);
 	});
@@ -780,16 +780,16 @@ describe("what a digest says of the quest's other machines", () => {
 		});
 
 		expect(said?.split("\n").at(-1)).toBe(
-			"Not all of what lies beside this quest's record was taken: 7 more files named as run tables were not opened; 1 more table, written before those read, was left out; 56 more files could not be read. A run not found here may be in one of them.",
+			"Not all of what lies beside this hypha's record was taken: 7 more files named as run tables were not opened; 1 more table, written before those read, was left out; 56 more files could not be read. A run not found here may be in one of them.",
 		);
 		expect(
 			pastSays({ from: [], unread: [], past: { ...NONE_PAST, unopened: 1 } }),
 		).toBe(
-			"Not all of what lies beside this quest's record was taken: 1 more file named as a run table was not opened. A run not found here may be in one of them.",
+			"Not all of what lies beside this hypha's record was taken: 1 more file named as a run table was not opened. A run not found here may be in one of them.",
 		);
 	});
 
-	it("is nothing where they keep none and every file was read, or for a session on no quest", () => {
+	it("is nothing where they keep none and every file was read, or for a session on no hypha", () => {
 		expect(
 			elsewhereSays({ from: [], unread: [], past: NONE_PAST }),
 		).toBeUndefined();

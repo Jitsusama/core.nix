@@ -446,6 +446,32 @@ commits, or no one address stands in more than half of their fields,
 `ready` refuses on no guess
 (`tools/merge-net/src/ready/address.rs`).
 
+A head that meets origin's main at more than one commit, as one that took
+main in while main took in a commit under it, is refused before anything
+else is asked of it and told to take origin's main in by one merge. Git
+here merges such a head with no conflict, and on 16 December GitHub refused
+one as a conflict after `ready`'s yes, its whole gate run for a merge that
+couldn't come (`tools/merge-net/src/ready/pull/crosses.rs`). As the yes is said,
+GitHub is asked whether the head's pull request merges as it stands, and a
+head it calls conflicting is refused. Where GitHub hasn't said after a
+second asking, or can't be asked, the yes is said without its word and the
+head is told so (`tools/merge-net/src/ready/pull/host.rs`).
+
+A pull request someone holds is refused by its number, whatever its head,
+and told why and until when. A hold is a line of
+`tools/merge-net/held-pulls.txt`, read as origin's main has it and never
+the head's own copy: the pull request's number, the hour the hold is void
+from, written as `2026-12-17T03Z`, and why. A hold that has to bind before
+main's gate would land it goes in the file `MERGE_NET_HOLDS` names on the
+machine that merges, in the same shape, and `ready` reads both. A line with
+no hour doesn't read, there or in merge-net's tests of main's list, so
+every hold ends. While a hold stands GitHub is asked which pull request
+the head is of, and a head it can't name is refused as unlearnt and asks
+again; while none stands nothing is asked. Before 16 December such a word
+lived in a file of whoever merged by hand, and `ready` said yes to a pull
+request its writer had taken back
+(`tools/merge-net/src/ready/pull/held.rs`).
+
 ## A Head Behind Main
 
 A head behind origin's main merges as it stands where
@@ -739,6 +765,16 @@ reason of its own, or that fails them together and none alone, is said as
 unknown, never as failing. What a build said is quoted with each control character made a
 space, so an escape a check's log carries reaches no terminal as one;
 other marks, and lines that read as merge-net's own, pass as they are.
+
+A head refused for a held count is told its own rise and the room: how
+much higher the count is at the merge than at main, how far main's count
+stands under the figure, and how many lines the head folds to fit. Nix's
+words name the count at the merge and its figure alone, and on 16
+December a head that added 54 lines where main had room for three read
+only that the tree stood 51 over. Main's count is read from the log of
+main's own build of the check, which nix keeps or says again by building
+it once more, and where it says neither the refusal ends as it did
+(`tools/merge-net/src/ready/merged/held.rs`).
 
 Two heads asked of at the same main still pass each other, and the net after the
 merge is what sees those.
@@ -1147,9 +1183,13 @@ next head, as a held test does, since only a test's own output earns a hold.
 
 A run that ran nothing is no failure either: one no builder took, one whose
 builder couldn't fetch the commit's own source, or one the nix store on the
-net's machine wouldn't take a connection from is tried again two minutes on,
-fifteen times a round in all, then left for the next round, and the net's
-journal says when it was the store. Only what the run itself wrote to its log
+net's machine kept from building is tried again two minutes on, fifteen times
+a round in all, then left for the next round, and the net's journal says when
+it was the store. The store keeps a run from building where it wouldn't take
+the run's connection, or where it couldn't clear a path to make it again
+because something on the machine held the file (nix's `cannot unlink` with
+`Device or resource busy`); the journal names the path, since a held path
+stays the machine's to mend. Only what the run itself wrote to its log
 is read for that, and a line saying a build failed outranks it. A quarantine
 whose own checks no builder took, or that the store shut any build of out, says
 so in its finding, and its test is listed the next time it is found flaky. A

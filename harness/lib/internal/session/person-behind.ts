@@ -33,6 +33,25 @@
  * Never where the session runs for another's, as a subagent does, or
  * where its node says its start has no person (no-person.ts).
  *
+ * Where nobody is, the reading says which way ({@link NoneBehind}):
+ * its node said so, its node was not asked, or its node was asked and
+ * has not said. Only the first is a word about the start. Until 16
+ * December 2026 all three came back as one nothing, and a refusal
+ * that rested on it said «nobody is behind this session» of a node
+ * that had not answered.
+ *
+ * One reading asks the node once. A node that says the start is
+ * still going is read as not having said: every run has waited such
+ * a start out already, as the session began (no-person.ts), and a
+ * hold its node keeps no line of says the same for good. Waited out
+ * here as well, one post or one sprout in such a hold asked fifteen
+ * times across three seconds, as a stand-in node counted it. A no is
+ * kept by nobody, so the same call made again asks again. A start
+ * first found still going is said as that, and whoever asked calls
+ * again; found so for three seconds more it is read as a node that
+ * will not say, or a session in a hold with no line would be told to
+ * call again for good.
+ *
  * A log from before starts were kept says nothing of its first words,
  * and a roll from before said only the mesh's mark, which counts a
  * start's words as a person's. Where a node can be asked who asked
@@ -52,16 +71,20 @@ import {
 } from "../../core/session/index.ts";
 import { drivenBeforeRoll } from "../../mesh/own-window.ts";
 import {
+	type BehindSaid,
 	behindStart,
 	type PersonAsked,
 	type SaidBehind,
+	STARTED_GOING_MS,
 } from "../../mesh/started-own.ts";
+import { RESUMED_TEXT } from "../../mesh/steer.ts";
 import { workerSocket } from "../../mesh/worker-socket.ts";
 import { isRecord } from "../record.ts";
 import { isPersonsOwnText, userTextOf } from "./driven.ts";
 import { type StartWords, startWords, takeStartWords } from "./first-prompt.ts";
 import { noPersonHere } from "./no-person.ts";
 import { rolledFrom } from "./rollover.ts";
+import { personLastWroteAt } from "./said-line.ts";
 
 /** The log entry that keeps what a command line handed a session. */
 export const START_HANDED = "session-start-handed";
@@ -86,6 +109,99 @@ export type Behind =
 			readonly surface?: string;
 	  };
 
+/** Why a reading names nobody behind a session. */
+export type NoneBehind =
+	| {
+			/** Its node answered, and its answer names nobody. */
+			readonly node: "said-none";
+			/** It says the start has no person, whoever asked it. */
+			readonly unattended?: true;
+	  }
+	| {
+			/** Its node was not asked. */
+			readonly node: "not-asked";
+			/**
+			 * Why not: the session runs for `another's`, it is `hosted`,
+			 * or its machine names `no-socket` to ask a node at.
+			 */
+			readonly why: "another's" | "hosted" | "no-socket";
+	  }
+	| {
+			/** Its node was asked and has not said who asked the start. */
+			readonly node: "no-answer";
+			/** Why it has not, in words that stand after a colon. */
+			readonly why: string;
+			/**
+			 * It says the start is still going, so the same ask a moment
+			 * later may be answered.
+			 */
+			readonly going?: true;
+	  };
+
+/** What {@link personBehind} answers: who is behind, or why nobody is. */
+export type BehindRead =
+	| { readonly behind: Behind }
+	| { readonly behind?: undefined; readonly none: NoneBehind };
+
+/** The most of a node's reason kept, as one line. */
+const MOST_WHY = 200;
+
+/** `why` as one line of no more than {@link MOST_WHY}. */
+const oneLine = (why: string): string =>
+	why.replace(/\s+/g, " ").trim().slice(0, MOST_WHY);
+
+/** What is said of a start still going, after a colon. */
+const STILL_GOING =
+	"its node says its start is still going, so it has not said who asked it";
+
+/**
+ * What is said of a start its node has called still going for longer
+ * than a start is given, after a colon.
+ */
+const GOING_FOR_GOOD = `its node has said for more than ${STARTED_GOING_MS / 1000} s that its start is still going, which a hold it keeps no line of says for good`;
+
+/** Why nobody is behind, by which way a node named nobody. */
+function noneOf(said: Exclude<BehindSaid, { who: unknown }>): NoneBehind {
+	if (said.none === "nobody") return { node: "said-none" };
+	if (said.none === "unattended") {
+		return { node: "said-none", unattended: true };
+	}
+	if (said.none === "going") {
+		return { node: "no-answer", why: STILL_GOING, going: true };
+	}
+	return { node: "no-answer", why: oneLine(said.why) };
+}
+
+/** What is said of a node not asked, by why it was not. */
+const NOT_ASKED: Record<
+	Extract<NoneBehind, { node: "not-asked" }>["why"],
+	string
+> = {
+	"another's":
+		"Nobody is behind this session: it runs for another session, as a subagent does, so its node was not asked who asked its start, and its log is not read for a line of the person's.",
+	hosted:
+		"Nothing says a person is behind this session: its log holds no line of theirs, and its node was not asked who asked its start, since it runs under a pi host, whose node speaks of the host's start and of no conversation's.",
+	"no-socket":
+		"Nothing says a person is behind this session: its log holds no line of theirs, and no node was asked who asked its start, since this machine names no worker socket to ask one at.",
+};
+
+/**
+ * Why nobody is read as behind a session, in plain words: which of
+ * the three it is, so that what rests on the reading never says a
+ * node said no where it was not asked or has not answered.
+ */
+export function noneBehindSaid(none: NoneBehind): string {
+	if (none.node === "not-asked") return NOT_ASKED[none.why];
+	if (none.node === "said-none") {
+		return none.unattended
+			? "Nobody is behind this session: its node says its start has no person."
+			: "Nobody is behind this session: its log holds no line of the person's, and its node says neither that they asked its start nor that the session that asked it said they were behind it.";
+	}
+	return none.going
+		? `Whether a person is behind this session is not read yet: its log holds no line of theirs, and ${none.why}.`
+		: `Whether a person is behind this session could not be read: its log holds no line of theirs, and its node did not say who asked its start: ${none.why}.`;
+}
+
 /**
  * Whether who is behind a session is its own to say with a start it
  * asks: its log holds a line of theirs, or they asked its start
@@ -103,10 +219,19 @@ export function handsOn(behind: Behind | undefined): boolean {
 /** How long a session's node gets to say who asked its start. */
 const NODE_WITHIN_MS = 3_000;
 
+/**
+ * Ask the node at `socket` once who is behind this process's start,
+ * giving a start it says is still going no time.
+ */
+const askedOnce = (socket: string): Promise<BehindSaid> =>
+	behindStart(socket, NODE_WITHIN_MS, 1, 0);
+
 /** What a session keeps of its node's word, for its life in this process. */
 interface Kept {
 	/** The node's word of who is behind the start, once it said one. */
 	start?: PersonAsked | SaidBehind;
+	/** When a reading first found the node saying the start still goes. */
+	goingSince?: number;
 }
 
 function kept(session: SessionRef): Kept {
@@ -175,24 +300,37 @@ export function startHandedFor(
 		: handed;
 }
 
+/** A log entry that is a line of the person's own, with its words. */
+interface OwnLine {
+	readonly entry: unknown;
+	readonly text: string;
+}
+
 /**
  * The person's own lines in the log `branch`, oldest first. A line
  * `args`, pi's command line, handed it is whoever started pi's and is
  * none of theirs, nor is one an earlier start wrote down as handed.
  * With `doubted`, said where a node can be asked of the start, a log
  * that keeps no start has its first line left out.
+ *
+ * The sentence the harness writes for a resume with no words is none
+ * of theirs either, as the lines they said leave it out
+ * (said-line.ts): it stands under no header, and any process of the
+ * account can lay a pause and a resume in a session's inbox, so a
+ * session they never typed in would read as theirs by it.
  */
-function personsLines(
+function ownLines(
 	branch: readonly unknown[],
 	args: readonly string[],
 	doubted: boolean,
-): string[] {
+): OwnLine[] {
 	const kept = handedIn(branch);
 	const starts = [startWords(args), ...kept];
 	let unread = doubted && kept.length === 0;
 	return branch.flatMap((entry) => {
 		const text = userTextOf(entry);
 		if (text === undefined || !isPersonsOwnText(text)) return [];
+		if (text === RESUMED_TEXT) return [];
 		const first = unread;
 		unread = false;
 		return first ||
@@ -200,8 +338,60 @@ function personsLines(
 				takeStartWords({ ...start, later: [...start.later] }, text),
 			)
 			? []
-			: [text];
+			: [{ entry, text }];
 	});
+}
+
+/** The words of {@link ownLines}, oldest first. */
+function personsLines(
+	branch: readonly unknown[],
+	args: readonly string[],
+	doubted: boolean,
+): string[] {
+	return ownLines(branch, args, doubted).map((line) => line.text);
+}
+
+/**
+ * Whether a node can be asked who asked the start of a pi whose
+ * environment is `env`, so that a log of its that keeps no start is
+ * doubted: what {@link personSpokeIn} and its kin read by when told
+ * nothing else.
+ */
+export function startDoubted(env: NodeJS.ProcessEnv = process.env): boolean {
+	return nodeToAsk(env) !== undefined;
+}
+
+/**
+ * When the person last wrote a line of their own in the log `branch`,
+ * read as {@link personSpokeIn} reads its lines, so whatever marks
+ * when they spoke and whatever asks whether they are behind the
+ * session never say otherwise: `at` as that entry is dated, left out
+ * where its date can't be read, and nothing where the log holds no
+ * line of theirs. What a roll says of the log it left is not read.
+ */
+export function personLastSpoke(
+	branch: readonly unknown[],
+	args: readonly string[] = commandLine(),
+	doubted: boolean = startDoubted(),
+): { readonly at?: number } | undefined {
+	const lines = ownLines(branch, args, doubted);
+	if (lines.length === 0) return undefined;
+	const at = personLastWroteAt(lines.map((line) => line.entry));
+	return at === undefined ? {} : { at };
+}
+
+/**
+ * Whether `text`, a line pi reads now, is one {@link personSpokeIn}
+ * will read as the person's own once the log holds it: theirs by how
+ * it opens, and none `args`, pi's command line, handed this start. A
+ * line typed later in a start's very words is left out too, as it is
+ * when the log is read.
+ */
+export function personSpeaksNow(
+	text: string,
+	args: readonly string[] = commandLine(),
+): boolean {
+	return isPersonsOwnText(text) && !takeStartWords(startWords(args), text);
 }
 
 /**
@@ -212,7 +402,7 @@ function personsLines(
 export function personsNewestLine(
 	branch: readonly unknown[],
 	args: readonly string[] = commandLine(),
-	doubted: boolean = nodeToAsk(process.env) !== undefined,
+	doubted: boolean = startDoubted(),
 ): string | undefined {
 	return personsLines(branch, args, doubted).at(-1);
 }
@@ -258,46 +448,64 @@ export interface BehindReads {
 	readonly env?: NodeJS.ProcessEnv;
 	/** Pi's command line. */
 	readonly args?: readonly string[];
-	/** Ask a node who is behind this process's start. */
-	readonly ask?: (
-		socket: string,
-	) => Promise<PersonAsked | SaidBehind | undefined>;
+	/** Ask a node, once, who is behind this process's start. */
+	readonly ask?: (socket: string) => Promise<BehindSaid>;
 }
 
 /**
- * Who is behind `session`, or nothing where nobody is: no line of the
- * person's in its log and no word of its node that they asked its
- * start. A node's yes is kept for the session's life in this process;
- * anything else is asked again, since a node may answer late.
+ * Who is behind `session`, or why nobody is read as behind it: no
+ * line of the person's in its log and no word of its node that they
+ * asked its start. The node is asked once. Its yes is kept for the
+ * session's life in this process; anything else is kept by nobody
+ * and asked again by the next reading, since a node may answer late.
  */
 export async function personBehind(
 	session: SessionRef,
 	reads: BehindReads,
-): Promise<Behind | undefined> {
+): Promise<BehindRead> {
 	const env = reads.env ?? process.env;
-	if (env.SUBAGENT_RUN_ID || noPersonHere()) return undefined;
+	if (env.SUBAGENT_RUN_ID) {
+		return { none: { node: "not-asked", why: "another's" } };
+	}
+	if (noPersonHere()) return { none: { node: "said-none", unattended: true } };
 	const socket = nodeToAsk(env);
 	if (personSpokeIn(reads.branch, reads.args, socket !== undefined)) {
-		return { by: "line" };
+		return { behind: { by: "line" } };
 	}
 	const state = kept(session);
 	if (state.start === undefined) {
-		const ask = reads.ask ?? ((at: string) => behindStart(at, NODE_WITHIN_MS));
-		try {
-			const said = socket === undefined ? undefined : await ask(socket);
-			if (said !== undefined) state.start = said;
-		} catch {
-			// A node that can't be asked says nothing of who asked.
+		if (socket === undefined) {
+			const why = hosted() ? "hosted" : "no-socket";
+			return { none: { node: "not-asked", why } };
 		}
+		const ask = reads.ask ?? askedOnce;
+		const said = await Promise.resolve()
+			.then(() => ask(socket))
+			.catch(
+				// A node that can't be asked says nothing of who asked.
+				(error: unknown): BehindSaid => ({
+					none: "silent",
+					why: `its node couldn't be asked, ${error instanceof Error ? error.message : String(error)}`,
+				}),
+			);
+		if (!("who" in said)) {
+			if (said.none !== "going") return { none: noneOf(said) };
+			state.goingSince ??= Date.now();
+			return Date.now() - state.goingSince < STARTED_GOING_MS
+				? { none: noneOf(said) }
+				: { none: { node: "no-answer", why: GOING_FOR_GOOD } };
+		}
+		state.start = said.who;
 	}
 	const start = state.start;
-	if (start === undefined) return undefined;
 	const cell = "cell" in start ? start.cell : undefined;
 	const surface = "surface" in start ? start.surface : undefined;
 	return {
-		by: "start",
-		from: start.from,
-		...(cell === undefined ? {} : { cell }),
-		...(surface === undefined ? {} : { surface }),
+		behind: {
+			by: "start",
+			from: start.from,
+			...(cell === undefined ? {} : { cell }),
+			...(surface === undefined ? {} : { surface }),
+		},
 	};
 }

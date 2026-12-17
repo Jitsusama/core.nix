@@ -24,6 +24,14 @@
  * stands on this machine, so it lets go of nothing and the checkout
  * stays.
  *
+ * A checkout whose git settings a fenced command can write is read
+ * and taken through runs inside the session's own fence
+ * (start-fenced.ts), since git started in it as the person would
+ * start what those settings name. Where the session's commands run
+ * in no fence there is nothing to read it in: it stays, the session
+ * goes as it always did, and is told so before it leaves
+ * ({@link StartStays}).
+ *
  * A checkout the carry can't bring whole keeps the session where it
  * is, saying why, where before the session left without it. A folder
  * in no such checkout, in one that goes by another road, or in one
@@ -35,22 +43,75 @@ import { join } from "node:path";
 import type { Exec } from "../../core/exec/index.ts";
 import { codesShown } from "../../mesh/one-line.ts";
 import { automatedText } from "../automated.ts";
+import { sandboxFor } from "../sandbox/sandbox.ts";
 import { nameFor } from "./carry-away.ts";
+import type { Fenced } from "./fenced-ran.ts";
+import { fencedFor } from "./fenced-run.ts";
 import { withinHome } from "./handover.ts";
 import { folderAt } from "./held-once.ts";
+import { messageOf } from "./message.ts";
+import { fencedRead } from "./start-fenced.ts";
+import type { StartFolder, StartPlaces } from "./start-folder.ts";
 import {
+	addedSaid,
 	linkedSaid,
-	type StartFolder,
-	type StartPlaces,
 	startFolderRead,
 	startReads,
 } from "./start-folder.ts";
-import type { StartPlaced } from "./start-placed.ts";
+import {
+	type StartPlaced,
+	type StartStays,
+	startGoing,
+} from "./start-placed.ts";
 
 /** The checkout a session was started in, as its carry takes it. */
 export interface StartTaken extends StartPlaced {
 	/** How many worktrees are linked to it, which stay where they are. */
 	readonly linked: number;
+	/** How many files in it were never added, which go with its changes. */
+	readonly added: number;
+}
+
+/** Why a checkout only a fenced read may read stays, where no fence is laid. */
+const NO_FENCE =
+	"Its git settings are ones a sandboxed command can write, since it lies in none of the folders under home the fence keeps a repository's settings read-only in, and git started in it outside a fence would start what they name. A carry reads such a checkout inside its session's own fence, and this session's commands run in none. A checkout under ~/src goes.";
+
+/** The runs inside the fence of a session started in a folder, or nothing where no fence is laid for it. */
+export type FenceOf = (place: {
+	readonly session: string;
+	readonly cwd: string;
+}) => Promise<Fenced | undefined>;
+
+/** The fence this process's sessions run their commands in. */
+const fenceHere: FenceOf = (place) => fencedFor(place, sandboxFor());
+
+/**
+ * The checkout `stands` names, read inside its session's fence as
+ * `fence` lays it for `place`, and the runs that read it; nothing
+ * where no fence is laid. A fence that is laid and couldn't be
+ * started reads as a checkout that couldn't be read, which keeps its
+ * session: taken for no fence, it would go without its work.
+ */
+async function readFenced(
+	fence: FenceOf,
+	place: { readonly session: string; readonly cwd: string },
+	folder: string,
+): Promise<
+	{ readonly read: StartFolder; readonly fenced?: Fenced } | undefined
+> {
+	let fenced: Fenced | undefined;
+	try {
+		fenced = await fence(place);
+	} catch (error) {
+		return {
+			read: {
+				kind: "unread",
+				why: `Its read is run inside this session's fence, which couldn't be started: ${messageOf(error)}.`,
+			},
+		};
+	}
+	if (fenced === undefined) return undefined;
+	return { read: await fencedRead(fenced, folder), fenced };
 }
 
 /** Throws, saying why, where `read`, of the checkout `cwd` lies in, keeps its session here. */
@@ -65,8 +126,11 @@ function keptFor(cwd: string, read: StartFolder): void {
  * What the carry of `session`, started in `cwd`, takes of the checkout
  * that folder lies in, by its folder: nothing where a tree among
  * `taken`, those it takes already, holds it, or where no carry takes
- * it so or it holds nothing of its own. Throws, saying why, where it
- * is a checkout the carry can't bring whole or can't read.
+ * it so or it holds nothing of its own. One a fenced command can
+ * write the settings of is read inside the session's fence, as
+ * `fence` lays it, and answered as staying where none is laid.
+ * Throws, saying why, where it is a checkout the carry can't bring
+ * whole or can't read.
  */
 export async function startTakenBy(
 	session: string,
@@ -74,45 +138,70 @@ export async function startTakenBy(
 	taken: readonly string[],
 	places: StartPlaces,
 	exec: Exec = startReads(),
-): Promise<StartTaken | undefined> {
+	fence: FenceOf = fenceHere,
+): Promise<StartTaken | StartStays | undefined> {
 	const real = folderAt(cwd);
 	const holds = (tree: string) => {
 		const folder = folderAt(tree);
 		return real === folder || real.startsWith(`${folder}/`);
 	};
 	if (taken.some(holds)) return undefined;
-	const read = await startFolderRead(exec, cwd, places);
+	const stands = await startFolderRead(exec, cwd, places);
+	let read: StartFolder = stands;
+	let fenced: Fenced | undefined;
+	if (stands.kind === "fenced") {
+		const place = { session, cwd: real };
+		const inside = await readFenced(fence, place, stands.folder);
+		if (inside === undefined) return { folder: stands.folder, stays: NO_FENCE };
+		({ read, fenced } = inside);
+	}
 	keptFor(cwd, read);
 	if (read.kind !== "brought") return undefined;
 	const place = join(places.trees, nameFor(read.folder, session));
-	const { folder, linked, inside } = read;
-	return { folder, place, linked, inside };
+	const { folder, linked, added } = read;
+	return {
+		folder,
+		place,
+		linked,
+		inside: read.inside,
+		added,
+		...(fenced === undefined ? {} : { fenced }),
+	};
 }
 
 /** Every tree that goes with a session: its own, its hypha's, and its start folder. */
 export function goesWith(gathered: {
 	readonly trees: readonly string[];
 	readonly along: readonly string[];
-	readonly start?: StartTaken | undefined;
+	readonly start?: StartTaken | StartStays | undefined;
 }): string[] {
-	const { trees, along, start } = gathered;
+	const { trees, along } = gathered;
+	const start = startGoing(gathered.start);
 	return [...trees, ...along, ...(start === undefined ? [] : [start.folder])];
 }
 
-/** What a session is told of the checkout it was started in, which its carry takes. */
-export function saidOfStart(start: StartTaken, home: string): string {
-	return `This session was started in a checkout of its own, ${codesShown(start.folder)}, on no record of the work tool's, so its carry takes it by its folder: its branch, its commits no remote has and its changes arrive as a tree of this session's own at ${codesShown(withinHome(start.place, home))}, where it starts. The checkout on the machine it left stays as it is${linkedSaid(start.linked)}.`;
+/** What a session is told of the checkout it was started in: that its carry takes it, or that it stays and why. */
+export function saidOfStart(
+	start: StartTaken | StartStays,
+	home: string,
+): string {
+	const began = `This session was started in a checkout of its own, ${codesShown(start.folder)}, on no record of the work tool's`;
+	if ("stays" in start) {
+		return `${began}, and its carry took nothing of it: its branch, its commits no remote has and its changes stay on the machine it left, in that checkout as it is. ${start.stays}`;
+	}
+	return `${began}, so its carry takes it by its folder: its branch, its commits no remote has and its changes${addedSaid(start.added)} arrive as a tree of this session's own at ${codesShown(withinHome(start.place, home))}, where it starts. The checkout on the machine it left stays as it is${linkedSaid(start.linked)}.`;
 }
 
 /**
  * Tells the session through `note` that its carry takes the checkout
- * it was started in, and what stays, before its log is carried, so it
- * reads it where it arrives, and answers whether it was told, so a
- * carry that then doesn't go can say so; nothing where it takes none
- * or has no way to say it. A carry never stops for what it says.
+ * it was started in, and what stays, or that the checkout stays and
+ * why, before its log is carried, so it reads it where it arrives,
+ * and answers whether it was told, so a carry that then doesn't go
+ * can say so; nothing where there is none to speak of or no way to
+ * say it. A carry never stops for what it says.
  */
 export async function tellOfStart(
-	start: StartTaken | undefined,
+	start: StartTaken | StartStays | undefined,
 	home: string,
 	note: ((text: string) => void | Promise<void>) | undefined,
 ): Promise<boolean> {
@@ -120,7 +209,9 @@ export async function tellOfStart(
 	try {
 		await note(
 			automatedText(
-				"a carry took the checkout it was started in",
+				"stays" in start
+					? "a carry left the checkout it was started in"
+					: "a carry took the checkout it was started in",
 				saidOfStart(start, home),
 			),
 		);
