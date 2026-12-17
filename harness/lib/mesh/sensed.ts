@@ -299,7 +299,11 @@ function askedOf(said: string | undefined): readonly string[] {
  * it, neither its count nor when it read nor what it named as
  * changed, so a record another node wrote, or the same node at a new
  * count, holds the same where the unit stands as it stood. A check's
- * name is a stranger's text, which is why it is a digest.
+ * name is a stranger's text, which is why it is a digest. Whether
+ * something of the unit was left out as outside the grammar is in it
+ * only where the want asks of every field: which field it was isn't
+ * kept, and one the want doesn't ask of is nothing to it, while one it
+ * asks of that can't be read already holds other values here.
  */
 export function heldOf(record: Sensed): Held {
 	const asked = askedOf(record.said);
@@ -309,8 +313,9 @@ export function heldOf(record: Sensed): Held {
 		const fields = Object.entries(told.fields)
 			.filter(([name]) => asked.length === 0 || asked.includes(name))
 			.sort(([a], [b]) => (a < b ? -1 : 1));
+		const leftOut = asked.length === 0 && told.cut === true;
 		held[told.unit] = createHash("sha256")
-			.update(JSON.stringify([fields, told.cut === true]))
+			.update(JSON.stringify([fields, leftOut]))
 			.digest("hex")
 			.slice(0, HELD_CHARS);
 	}
