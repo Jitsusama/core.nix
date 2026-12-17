@@ -202,7 +202,7 @@ async function said(
 	say: (line: string) => void,
 	now: Date,
 	uid: number | undefined,
-	counted: boolean,
+	counted = false,
 ): Promise<number> {
 	const [kind, name, ...rest] = argv;
 	const words = plainWords(rest.join(" "));
@@ -274,9 +274,10 @@ export async function main(
 	now: Date = new Date(),
 	uid: number | undefined = process.getuid?.(),
 ): Promise<number> {
-	if (argv[0] === "met" || argv[0] === "counted") {
-		return said(argv.slice(1), say, now, uid, argv[0] === "counted");
-	}
+	// The line for `met` is one a program's own check holds word for word,
+	// as what its saying rests on, so `counted` has a line of its own.
+	if (argv[0] === "met") return said(argv.slice(1), say, now, uid);
+	if (argv[0] === "counted") return said(argv.slice(1), say, now, uid, true);
 	const json = argv.includes("--json");
 	const named = argv.find((arg) => !arg.startsWith("--"));
 	const day = await painDay(
