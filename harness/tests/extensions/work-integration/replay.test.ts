@@ -9,6 +9,7 @@ import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { GLYPH } from "../../../extensions/work-integration/render.ts";
+import { UNJUDGED_MOST } from "../../../lib/core/work/trunk-judged.ts";
 import {
 	type EndedCall,
 	haltOf,
@@ -68,6 +69,32 @@ describe("rebase", () => {
 		expect(answer.text).toContain(
 			"No remote trunk here to judge by, so every commit main lacks was replayed, any of trunk's among them included.",
 		);
+	});
+
+	it("refuses a replay no trunk can judge past its most, until trunk is named", async () => {
+		const { path } = await cut();
+		for (let nth = 0; nth <= UNJUDGED_MOST; nth += 1) {
+			await git(path, "commit", "-q", "--allow-empty", "-m", `mine ${nth}`);
+		}
+		await git(path, "checkout", "-q", "-b", "sibling", "main");
+		await git(path, "commit", "-q", "--allow-empty", "-m", "on sibling");
+		await git(path, "checkout", "-q", "topic");
+
+		const refused = await work({ action: "rebase", onto: "sibling" });
+		const named = await work({
+			action: "rebase",
+			onto: "sibling",
+			trunk: "main",
+		});
+
+		expect(refused.text, "nothing says which commits are trunk's").toBe(
+			`${GLYPH.refused} topic isn't replayed onto sibling: this tree has no remote trunk to judge by, or more than one, so which of the ${UNJUDGED_MOST + 1} commits sibling lacks are topic's own isn't known, and a replay of them all would carry trunk's as though they were. Name trunk with trunk, such as trunk:main, and only the commits above it are replayed.`,
+		);
+		expect(named.details, named.text).toEqual({
+			ok: true,
+			branch: "topic",
+			replayed: UNJUDGED_MOST + 1,
+		});
 	});
 
 	it("says a halt at a conflict as the count of pains knows one", async () => {

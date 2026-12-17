@@ -32,12 +32,14 @@ import { type Answer, refuse, say } from "./shared.ts";
  * halt is the state worth writing carefully: a caller who is told only that
  * something failed has to work out from the repository itself whether a rebase
  * is part-way through, which is exactly the knowledge the tool already had.
+ * `trunk` is the caller's word of what trunk is, for a rebase in a tree
+ * with no remote trunk to judge the branch's own commits by.
  */
 export async function replay(
 	exec: Exec,
 	found: HeldTree,
 	action: "rebase" | "resume" | "abandon",
-	onto: string | undefined,
+	{ onto, trunk }: { onto?: string | undefined; trunk?: string | undefined },
 	signal?: AbortSignal,
 ): Promise<Answer> {
 	const rebaser = createGitRebaser({ exec });
@@ -113,6 +115,7 @@ export async function replay(
 	const named = (ref: string) => (ref === fresh.start ? onto : ref);
 	const outcome = await rebaser.rebase(found.path, fresh.start, {
 		freshenTrunk,
+		...(trunk === undefined ? {} : { trunk }),
 	});
 	if (outcome.kind === "refused") {
 		return refuse([`${GLYPH.refused} ${outcome.reason}`, ...stale].join("\n"));
@@ -179,7 +182,7 @@ function subjectOfHalt(halt: {
 /**
  * What a replay says of trunk: started from trunk, it left trunk's commits
  * off the branch where a plain one would have carried them; with no
- * remote trunk to judge by, it replayed every commit the base lacks.
+ * trunk to judge by, it replayed every commit the base lacks.
  */
 function cutLines(
 	replay: { trunk?: TrunkLeft; unjudged?: true },
