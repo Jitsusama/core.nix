@@ -604,18 +604,18 @@ pub(in crate::ready::harness) fn crossed_at(
     fs::create_dir_all(&scripts).unwrap();
     fs::write(scripts.join("merged-rules.sh"), "true\n").unwrap();
     fs::write(scripts.join("judged-by-main.txt"), "harness/scripts/*.sh\n").unwrap();
-    let write = |text: &str| {
+    let filled = |text: &str| {
         for file in files {
             let file = repo.join("harness").join(file);
             fs::create_dir_all(file.parent().unwrap()).unwrap();
             fs::write(file, text).unwrap();
         }
     };
-    write("one\ntwo\nthree\nfour\nfive\nsix\n");
+    filled("one\ntwo\nthree\nfour\nfive\nsix\n");
     git_in(&repo, &["add", "harness"]);
     let left = kept(&repo);
     let wrote = |text: &str, gives: Listed<'_>| {
-        write(text);
+        filled(text);
         for (list, gives) in gives {
             fs::write(scripts.join(list), gives).unwrap();
             git_in(&repo, &["add", "harness"]);
