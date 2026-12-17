@@ -33,6 +33,15 @@
 # names them (`hyphae`), and its node then runs it for no other
 # session: a filter by what each session's own node says of it, and
 # no proof.
+#
+# An act the account does may take one word from whoever asks, an
+# https address on a host the act names (`takes.https`): the node
+# refuses any other before anything runs and hands the word to the
+# command as its one last word, through no shell. And one that must
+# reach the network names the hosts it reaches (`reaches`) and what
+# of the account's home it sees (`sees`): on NixOS its command then
+# runs with no network but a way out to those hosts alone (reach.py
+# beside this) and with the rest of that home hidden.
 {
   config,
   lib,
@@ -52,6 +61,19 @@ let
   # A hypha's id as mycelium takes one: the word its tool says or the
   # older one, a date and six capital letters or digits.
   hypha = id: builtins.match "(HYPH|QEST)-[0-9]{8}-[0-9A-Z]{6}" id != null;
+  # A host's name as mycelium takes one: small letters, digits, dots
+  # and dashes, at most 253 of them, opening and ending with a letter
+  # or digit, with no two dots together.
+  host =
+    name: builtins.match "[a-z0-9]([a-z0-9.-]{0,251}[a-z0-9])?" name != null && !lib.hasInfix ".." name;
+  # A path under the account's home: folders and a last name with a
+  # slash between, none of them `.` or `..`, opening with no slash.
+  under =
+    path:
+    path != "" && lib.all (part: part != "" && part != "." && part != "..") (lib.splitString "/" path);
+  # The home of the node's account, which an act that reaches the
+  # network sees only what it names of.
+  home = if cfg.account == null then "/var/empty" else config.users.users.${cfg.account}.home;
   unit = name: "mycelium-act-${name}.service";
   # Where the system links its programs, which root alone writes and a
   # switch moves at once. The words below name their program there and
@@ -179,6 +201,53 @@ in
                   it for no one.
                 '';
               };
+              takes.https = lib.mkOption {
+                type = lib.types.listOf lib.types.str;
+                default = [ ];
+                example = [ "pages.example" ];
+                description = ''
+                  The hosts an asker's one word may be on, for an act
+                  the account does itself: the act then takes one
+                  word, an https address on one of these hosts with no
+                  account and no port in it, and its node refuses an
+                  ask with none or with any other before anything
+                  runs. The command is handed the word as its one
+                  last word, through no shell. Left empty, the act
+                  takes no word and its node refuses one. A node from
+                  before the word leaves the whole act out, and runs
+                  it for no one.
+                '';
+              };
+              reaches = lib.mkOption {
+                type = lib.types.listOf lib.types.str;
+                default = [ ];
+                example = [ "pages.example" ];
+                description = ''
+                  The hosts the act reaches over the network, for one
+                  the account does itself on NixOS: its command then
+                  runs in a network of its own with one way out, a
+                  proxy at `http://127.0.0.1:3128` it is told of as
+                  `HTTPS_PROXY` and `https_proxy`, which joins it to
+                  port 443 of these hosts and to nothing else. Every
+                  file system is read-only, the account's home, `/tmp`,
+                  `/run`, `/var` and `/nix/var` are empty and go with
+                  it, and it sees no other program of the machine.
+                  Never beside `reads`, which is the fence with no
+                  way out.
+                '';
+              };
+              sees = lib.mkOption {
+                type = lib.types.listOf lib.types.str;
+                default = [ ];
+                example = [ ".config/some-tool" ];
+                description = ''
+                  What an act that reaches the network sees of the
+                  account's home, each a path under it: a file or a
+                  folder with all it holds, read-only, where it is
+                  there when the act runs. Everything else of that
+                  home is hidden from the act.
+                '';
+              };
               says = lib.mkOption {
                 type = lib.types.singleLineStr;
                 example = "starts the builder again";
@@ -231,10 +300,42 @@ in
                   # refuse it, reaches no network, and ends with what
                   # started it.
                   fence = "--ro-bind / / --dev /dev --tmpfs /tmp --unshare-net --die-with-parent --new-session";
-                  fenced = lib.optionalString config.reads "${pkgs.bubblewrap}/bin/bwrap ${fence} ";
+                  bwrap = "${pkgs.bubblewrap}/bin/bwrap";
+                  # One that reaches the network sees the machine as
+                  # that one does, less every folder a socket or a
+                  # secret of the account's might be in: its home, but
+                  # for what the act names of it, and `/run`, `/var`
+                  # and `/nix/var`, each empty and gone with it. It
+                  # sees no program but its own, so none's files or
+                  # memory by way of `/proc`. Its network holds only
+                  # the way out reach.py opens in it.
+                  hidden = lib.concatMapStrings (folder: " --tmpfs ${lib.escapeShellArg folder}") [
+                    "/tmp"
+                    "/run"
+                    "/var"
+                    "/nix/var"
+                    home
+                  ];
+                  seen = lib.concatMapStrings (
+                    path:
+                    let
+                      whole = lib.escapeShellArg "${home}/${path}";
+                    in
+                    " --ro-bind-try ${whole} ${whole}"
+                  ) config.sees;
+                  out = "${pkgs.python3.interpreter} ${./reach.py}";
+                  reaching =
+                    "${out}${lib.concatMapStrings (name: " --host ${lib.escapeShellArg name}") config.reaches} -- "
+                    + "${bwrap} --ro-bind / / --dev /dev --proc /proc${hidden}${seen} "
+                    + "--unshare-all --die-with-parent --new-session ${out} --within -- ";
+                  fenced =
+                    if config.reaches != [ ] then reaching else lib.optionalString config.reads "${bwrap} ${fence} ";
                   command = lib.escapeShellArgs config.command;
+                  # The one word an act takes, as the node hands it:
+                  # the program's own first, passed on whole.
+                  word = lib.optionalString (config.takes.https != [ ]) " \"$1\"";
                 in
-                pkgs.writeShellScriptBin "mycelium-acts-${name}" "cd /\nexec ${tool "env"} -i ${ended} ${fenced}${command} </dev/null";
+                pkgs.writeShellScriptBin "mycelium-acts-${name}" "cd /\nexec ${tool "env"} -i ${ended} ${fenced}${command}${word} </dev/null";
             };
           }
         )
@@ -276,6 +377,28 @@ in
         message = "No act in jitsusama.mycelium.acts says it only reads on a Mac, which has no fence to hold it to that yet.";
       }
       {
+        assertion = lib.all (act: act.takes.https == [ ] || act.as == "account") (lib.attrValues cfg.acts);
+        message = "Each act in jitsusama.mycelium.acts that takes a word is one the account does itself: as = \"account\".";
+      }
+      {
+        assertion = lib.all (act: lib.all host (act.takes.https ++ act.reaches)) (lib.attrValues cfg.acts);
+        message = "Each host in jitsusama.mycelium.acts is named in a-z, 0-9, . and -, at most 253 of them, opening and ending with a letter or digit.";
+      }
+      {
+        assertion = lib.all (act: act.reaches == [ ] || (act.as == "account" && !act.reads && !onMac)) (
+          lib.attrValues cfg.acts
+        );
+        message = "Each act in jitsusama.mycelium.acts that reaches hosts is one the account does itself on NixOS, as = \"account\", and says no reads = true, which is the fence with no way out.";
+      }
+      {
+        assertion = lib.all (act: act.sees == [ ] || act.reaches != [ ]) (lib.attrValues cfg.acts);
+        message = "Each act in jitsusama.mycelium.acts that names what it sees of the account's home names the hosts it reaches too: only that fence hides the rest.";
+      }
+      {
+        assertion = lib.all (act: lib.all under act.sees) (lib.attrValues cfg.acts);
+        message = "Each path an act in jitsusama.mycelium.acts sees is one under the account's home, opening with no slash and with no . or .. in it.";
+      }
+      {
         assertion = lib.all named (lib.attrNames cfg.acts);
         message = "Each name in jitsusama.mycelium.acts is 1 to 64 of a-z, 0-9 and -, opening with a letter or digit.";
       }
@@ -295,7 +418,9 @@ in
     # them: the node reads the key left out as none, and the key in any
     # other shape than whole seconds as no act at all. The hyphae an
     # act runs for go the same way: left out, the node runs it for any
-    # session, and an empty list would run it for none.
+    # session, and an empty list would run it for none. The hosts a
+    # word may be on go so too: left out, the node takes no word for
+    # the act, and an empty list would run it for no ask.
     jitsusama.mycelium.actsDeclared = lib.mapAttrs (
       name: act:
       {
@@ -304,6 +429,7 @@ in
       }
       // lib.optionalAttrs (act.apart != null) { apart_s = act.apart; }
       // lib.optionalAttrs (act.hyphae != [ ]) { inherit (act) hyphae; }
+      // lib.optionalAttrs (act.takes.https != [ ]) { inherit (act) takes; }
     ) cfg.acts;
 
     # A system links what its node runs for each act its account does

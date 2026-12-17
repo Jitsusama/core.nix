@@ -171,6 +171,49 @@ let
   };
   # How many times text says a word.
   times = word: text: builtins.length (lib.splitString word text) - 1;
+  # An act the account does that takes one word, on either of two
+  # hosts, reaches those and a third, and sees a folder and a file of
+  # the account's home, beside one that takes a word and is fenced by
+  # nothing.
+  reached = [
+    "pages.example"
+    "2.pages.example"
+  ];
+  reaching = bareNixos [
+    self.nixosModules.workstation
+    {
+      jitsusama.mycelium.account = "someone";
+      jitsusama.mycelium.acts = {
+        reads-a-page = act // {
+          as = "account";
+          takes.https = reached;
+          reaches = reached ++ [ "signs-in.example" ];
+          sees = [
+            ".config/a tool"
+            "a-key"
+          ];
+        };
+        ${own} = act // {
+          as = "account";
+          takes.https = [ "pages.example" ];
+        };
+        wakes-a-disk = act;
+      };
+      home-manager.users.someone.jitsusama.mycelium.declares.reach = [ "internet" ];
+    }
+  ];
+  # An act the account does, named wrongly in one more word.
+  wrong =
+    more:
+    refusedOnly {
+      jitsusama.mycelium.account = "someone";
+      jitsusama.mycelium.acts.reads-a-page =
+        act
+        // {
+          as = "account";
+        }
+        // more;
+    };
 in
 onLinux {
   # On NixOS each act a machine names for root is a unit that runs the act's one
@@ -396,6 +439,130 @@ onLinux {
                   jitsusama.mycelium.acts.${own} = act // {
                     as = "account";
                     reads = true;
+                  };
+                }
+              ]).config.assertions
+          ) == [ true ]
+      );
+
+  # An act the account does that takes one word says the hosts that
+  # word may be on to the node, under the key the node reads (`takes`),
+  # and its program hands its own first word on to the command as the
+  # last, quoted whole; an act that names none says no such key and
+  # hands nothing on. One that reaches hosts runs its command through
+  # reach.py, which is told each host, then bubblewrap: every file
+  # system read-only, `/tmp`, `/run`, `/var`, `/nix/var` and the
+  # account's home empty but for what the act sees of that home, no
+  # name space shared with the machine, ending with what started it,
+  # and reach.py again within. A word or a host for root, a host no
+  # host is named so, a reach beside `reads`, something seen with no
+  # reach or outside the account's home, and a reach on a Mac are
+  # each refused in this module's words.
+  mycelium-fences-the-acts-that-reach-the-web =
+    let
+      page = (acts reaching).reads-a-page;
+      tools = "${reaching.pkgs.coreutils}/bin";
+      out = "${reaching.pkgs.python3.interpreter} ${./reach.py}";
+      home = reaching.config.users.users.someone.home;
+    in
+    holds "mycelium-fences-the-acts-that-reach-the-web"
+      "A NixOS machine naming an act that takes a word says other hosts to its node than the act names or says some of an act that names none, hands the command no word, one unquoted or one where the act takes none; an act that reaches hosts runs with a network of the machine's, a file system it may write, more of the account's home than it names, or a way out told other hosts; or a word or a host for root, a host named wrongly, a reach beside reads or on a Mac, or something seen with no reach or outside the home is refused nothing or more than its own line."
+      (
+        (said reaching).reads-a-page.takes == {
+          https = reached;
+        }
+        && (said reaching).${own}.takes == { https = [ "pages.example" ]; }
+        && !((said reaching).wakes-a-disk ? takes)
+        && !((said linux).${own} ? takes)
+        &&
+          lib.attrNames (said reaching).reads-a-page == [
+            "does"
+            "runs"
+            "takes"
+          ]
+        &&
+          lines (acts reaching).${own}.asAccount == [
+            "cd /"
+            ''exec ${tools}/env -i ${tools}/timeout 900 ${tool} "$1" </dev/null''
+          ]
+        &&
+          lines page.asAccount == [
+            "cd /"
+            (
+              "exec ${tools}/env -i ${tools}/timeout 900 ${out} --host pages.example "
+              + "--host 2.pages.example --host signs-in.example -- "
+              + "${reaching.pkgs.bubblewrap}/bin/bwrap --ro-bind / / --dev /dev --proc /proc "
+              + "--tmpfs /tmp --tmpfs /run --tmpfs /var --tmpfs /nix/var --tmpfs ${home} "
+              + "--ro-bind-try '${home}/.config/a tool' '${home}/.config/a tool' "
+              + "--ro-bind-try ${home}/a-key ${home}/a-key "
+              + "--unshare-all --die-with-parent --new-session ${out} --within -- "
+              + ''${tool} "$1" </dev/null''
+            )
+          ]
+        && lib.hasPrefix "/" home
+        && home != "/"
+        && refusedOnly {
+          jitsusama.mycelium.account = "someone";
+          jitsusama.mycelium.acts.wakes-a-disk = act // {
+            takes.https = [ "pages.example" ];
+          };
+        } "that takes a word is one the account does itself"
+        && refusedOnly {
+          jitsusama.mycelium.account = "someone";
+          jitsusama.mycelium.acts.wakes-a-disk = act // {
+            reaches = [ "pages.example" ];
+          };
+        } "that reaches hosts is one the account does itself on NixOS"
+        &&
+          lib.all
+            (
+              wrongly:
+              wrong { takes.https = [ wrongly ]; } "Each host in"
+              && wrong { reaches = [ wrongly ]; } "Each host in"
+            )
+            [
+              ""
+              "Pages.example"
+              "pages.example."
+              "-pages.example"
+              "pages..example"
+              "pages.example:443"
+              "pages.example/said"
+              "*.example"
+            ]
+        && wrong {
+          reads = true;
+          reaches = [ "pages.example" ];
+        } "that reaches hosts is one the account does itself on NixOS"
+        && wrong { sees = [ "a-key" ]; } "names the hosts it reaches too"
+        &&
+          lib.all
+            (
+              wrongly:
+              wrong {
+                reaches = [ "pages.example" ];
+                sees = [ wrongly ];
+              } "Each path an act"
+            )
+            [
+              ""
+              "/etc"
+              ".."
+              "a/../b"
+              "a//b"
+              "./a"
+              "a/"
+            ]
+        &&
+          map (refusal: lib.hasInfix "that reaches hosts" refusal.message) (
+            lib.filter (refusal: !refusal.assertion && lib.hasInfix "jitsusama.mycelium.acts" refusal.message)
+              (bareDarwin [
+                self.darwinModules.workstation
+                {
+                  jitsusama.mycelium.account = "someone";
+                  jitsusama.mycelium.acts.${own} = act // {
+                    as = "account";
+                    reaches = [ "pages.example" ];
                   };
                 }
               ]).config.assertions
