@@ -15,6 +15,7 @@ import {
 	ANSWER_CARRIED,
 	ANSWER_NOT_TAKEN,
 } from "../../../extensions/mesh-workflow/steer.ts";
+import { createTalks } from "../../../extensions/mesh-workflow/talks.ts";
 import { PERSON_TALKED } from "../../../lib/internal/priority/typed.ts";
 import {
 	letIn,
@@ -113,6 +114,7 @@ describe("an answer a worker's node left unanswered", () => {
 			env: {},
 			// A link that has asked its node again and heard nothing.
 			workerLink: { steered: async () => ({ kind: "unanswered" }) },
+			talks: createTalks({ session: () => SESSION }),
 		});
 		Object.assign(one.m.pi, { appendEntry: () => undefined });
 		const root = mkdtempSync(join(tmpdir(), "steerer-back-"));

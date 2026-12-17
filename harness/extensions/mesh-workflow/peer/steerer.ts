@@ -636,12 +636,6 @@ export function createSteerer(m: MeshState) {
 					return;
 				}
 				if (laidTaken(m.waiting, one)) return;
-				// An answer no node vouched his: his list says it still waits.
-				const back = one.turnedBack;
-				if (back !== undefined) {
-					const session = m.peer?.session ?? "";
-					markAnswer(inbox, back.talk, session, false, new Date(), back.why);
-				}
 				// An ask to begin again is its seat's follower's to weigh, and
 				// says nothing of whether the person is at the desk.
 				if (one.act === "again") {
