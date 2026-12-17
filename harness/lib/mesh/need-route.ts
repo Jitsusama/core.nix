@@ -191,9 +191,10 @@ export interface NeedRecord
 	 */
 	readonly door?: "worker";
 	/**
-	 * Set where no hub or tie reached its fit and it went by the list of
-	 * cells, as {@link Reach.far} lets it, so the measure tells a need
-	 * the list placed from one the web did.
+	 * Set where it went by the list of cells, no hub or tie reaching its
+	 * fit where {@link Reach.far} is set, or a listed cell working on
+	 * more of it than any they reach once a cell turned it away, so the
+	 * measure tells a need the list placed from one the web did.
 	 */
 	readonly byList?: true;
 	/**
@@ -1028,9 +1029,13 @@ function routeAs(
 			finds.push({ word, path, fit });
 	}
 	// A session a need started on a worker machine has no tie there, so
-	// its own needs found nobody though the list held their cells.
-	const byList = finds.length === 0 && reach.far === true;
-	if (byList) {
+	// its own needs found nobody though the list held their cells. And a
+	// need a cell turned away has shown the nearest cell is not its
+	// holder: three near cells sharing a word or two each turned one
+	// away, and a cell was started for it, while a listed cell working
+	// on five of its words was never asked.
+	const reached = finds.length;
+	if ((reached === 0 && reach.far === true) || turned.length > 0) {
 		for (const { word } of within) {
 			const fit = best(holders(word).map(({ address }) => address));
 			if (fit !== undefined) finds.push({ word, path: [fit], fit });
@@ -1041,6 +1046,7 @@ function routeAs(
 	const foundFit = best(finds.map(({ fit }) => fit));
 	const found = finds.find(({ fit }) => fit === foundFit);
 	if (found === undefined) return lost();
+	const byList = finds.indexOf(found) >= reached;
 	if (back !== undefined) return record(found.path, found.fit, new Set());
 	// Routed again as if each cell heard from lately that works on more of
 	// what the asker lacks than the fit found were back, one at a time,
