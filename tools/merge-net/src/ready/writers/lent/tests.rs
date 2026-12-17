@@ -203,6 +203,62 @@ fn a_gate_main_has_moved_a_file_of_between_the_two_bases_lends_nothing() {
 }
 
 #[test]
+fn a_gate_lends_nothing_where_main_moved_a_file_of_the_change_that_is_no_page() {
+    let (page, more) = ("mycelium/RETRIES.md", "mycelium/src/more.rs");
+    let rows = |one: &str, two: &str| format!("{one}\n{two}\nthree\n");
+    let lines = |first: &str, last: &str| format!("{first}\n2\n3\n4\n5\n6\n{last}\n");
+    let rust = "fn a() {}\nfn b() {}\n";
+    let repo = scratch("lent-moved-code");
+    let first = (rows("one", "two"), lines("1", "7"));
+    let base = laid_as(
+        &repo,
+        &[(page, &first.0), (more, &first.1), (RUST, "fn a() {}\n")],
+    );
+    git_in(&repo, &["checkout", "-q", "-b", "topic"]);
+    let its = (rows("one", "two, its own"), lines("1", "7, its own"));
+    let earlier = laid_as(&repo, &[(page, &its.0), (more, &its.1), (RUST, rust)]);
+    git_in(&repo, &["checkout", "-q", "main"]);
+    let mains = (rows("one, main's", "two"), lines("1, main's", "7"));
+    let main = laid_as(&repo, &[(page, &mains.0), (more, &mains.1)]);
+    git_in(&repo, &["checkout", "-q", "-b", "again"]);
+    let both = (
+        rows("one, main's", "two, its own"),
+        lines("1, main's", "7, its own"),
+    );
+    let again = laid_as(&repo, &[(page, &both.0), (more, &both.1), (RUST, rust)]);
+    let made = Recut {
+        repo,
+        files: change(&[page, more, RUST]),
+        base,
+        earlier,
+        main,
+        again,
+        astray: String::new(),
+    };
+    let folder = folder("lent-moved-code");
+    let log = log_at(&folder, &made.earlier, "rc=0", "none");
+    // Git merges main's line and the head's with no conflict: the
+    // trees agree but for the page, and still no gate read the file.
+    assert_eq!(
+        made.apart_in(&made.again, true),
+        Ok(vec![page.to_owned()]),
+        "the two trees are apart in more than the page, which proves nothing of main's move"
+    );
+    assert_eq!(
+        made.lent_in(&folder, &made.again),
+        Err(format!(
+            "{OWED}; {log} there is a pass at {}, which lends this head nothing: main moved \
+             {more}, a file of this change that is no page, between that head's base and \
+             this one's, which no gate read as it lands; so lay the gate again, at this head",
+            short(&made.earlier)
+        )),
+        "a gate was lent across a file of the change main moved between the two bases"
+    );
+    let _ = fs::remove_dir_all(&folder);
+    let _ = fs::remove_dir_all(&made.repo);
+}
+
+#[test]
 fn a_log_that_is_no_pass_lends_nothing_and_a_head_whose_own_run_failed_is_lent_none() {
     let made = recut_over("lent-own-failed", "mycelium/RETRIES.md", &[], "other");
     let folder = folder("lent-own-failed");

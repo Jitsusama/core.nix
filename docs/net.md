@@ -161,9 +161,13 @@ pages alone: the pages the road names below, and a folder's note while no
 Rust takes one in for the compiler. A log lends nothing where main moved a
 file under `mycelium/scripts/` or `mycelium/nix/`, or the list of checks
 left to the gate, between the two heads' bases, since the gate that ran is
-then not the one that would run. The earlier head's changed-checks run
-speaks for the new head by the same test, as an earlier commit of a change
-does, and what main moved since its base is weighed as before. Where a page
+then not the one that would run. Nor does it where main moved, between the
+two bases, a file of the change that is no page: git merges it with no
+conflict, but no gate compiled it as it lands, and the road's words, read
+from the new head's base, would no longer say so. The earlier head's
+changed-checks run speaks for the new head by the same test of trees, as an
+earlier commit of a change does, and for that second step what main moved
+since the earlier head's base is weighed as before. Where a page
 differs, `mycelium-says-its-pages`, `mycelium-protocol-reads-as-one` and
 `mycelium-markdown-is-clean` are built at what the head lands as, and
 `mycelium-tree-keeps-its-rules` where a note does, so a machine that builds

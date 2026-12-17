@@ -33,8 +33,11 @@
 //! lender is the one that would run for the head only while main has
 //! moved nothing the gate is made of between their two bases: its
 //! scripts, mycelium's Nix and the list of checks left to it. Where
-//! it has, the log lends nothing. A head that was lent a gate leaves
-//! no log, so no lend rests on another. The second step's lender is
+//! it has, the log lends nothing. Nor does it where main moved,
+//! between the two bases, a file of the change that is no page: git
+//! merges it cleanly, but no gate compiled it as it lands
+//! ([`unmoved`]). A head that was lent a gate leaves no log, so no
+//! lend rests on another. The second step's lender is
 //! found as an earlier commit of a change is (`earlier/mod.rs`), by
 //! its subject and the id of its lines, and what main has moved
 //! since its base is weighed as it is for any such commit.
@@ -90,7 +93,7 @@ use std::time::SystemTime;
 
 use super::super::which;
 use crate::state::short;
-use notes::{WORD, dropped, left_out, worded};
+use notes::{WORD, differing, dropped, left_out, worded};
 
 mod notes;
 
@@ -396,6 +399,37 @@ fn kept(
     Ok(pages)
 }
 
+/// Why no gate run for a head cut from `base` read what `head`, cut
+/// from `branched`, lands as, in the repository at `repo`: main
+/// moved, between the two, a file of `head`'s change that is no
+/// page, or git couldn't say. Git merges such a file with no
+/// conflict, so the trees agree, but that gate compiled it without
+/// main's lines, and the road's words, read from `head`'s own base,
+/// no longer say that the library's tests are still to run on it
+/// (`which/mod.rs`). The second step's lend weighs the same file by
+/// what main moved since the lender's base (`earlier/mod.rs`).
+fn unmoved(repo: &Path, base: &str, branched: &str, head: &str) -> Result<(), String> {
+    let between = |one: &str, other: &str| {
+        differing(repo, one, other, &[]).ok_or_else(|| {
+            "what main moved of this change between that head's base and this one's \
+             couldn't be read"
+                .to_owned()
+        })
+    };
+    let (moved, own) = (between(base, branched)?, between(branched, head)?);
+    let code = moved
+        .iter()
+        .find(|file| own.contains(file) && !which::page(file) && !which::note(file));
+    match code {
+        None => Ok(()),
+        Some(file) => Err(format!(
+            "main moved {}, a file of this change that is no page, between that head's \
+             base and this one's, which no gate read as it lands",
+            super::super::plainly(file)
+        )),
+    }
+}
+
 /// Why a gate run for a head cut from `base` isn't the one that
 /// would run for a head cut from `branched`, in the repository at
 /// `repo`: main moved a file the gate is made of between the two, or
@@ -541,6 +575,7 @@ pub(super) fn or(
             continue;
         };
         let apart = regated(repo, &base, &branched)
+            .and_then(|()| unmoved(repo, &base, &branched, commit))
             .and_then(|()| kept(repo, (&base, &lender), (&branched, commit), builds));
         match apart {
             Ok(pages) => {

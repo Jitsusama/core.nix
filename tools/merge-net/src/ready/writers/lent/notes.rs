@@ -27,7 +27,12 @@ fn exact(files: &[String]) -> Vec<String> {
 
 /// The files that differ from `one` to `other` in the repository at
 /// `repo`: of the paths `among`, or of them all where none is named.
-fn differing(repo: &Path, one: &str, other: &str, among: &[String]) -> Option<Vec<String>> {
+pub(super) fn differing(
+    repo: &Path,
+    one: &str,
+    other: &str,
+    among: &[String],
+) -> Option<Vec<String>> {
     let asked = ["diff", "--name-only", "-z", "--no-renames"];
     let between = [one, other, "--"];
     let paths: Vec<&str> = among.iter().map(String::as_str).collect();
