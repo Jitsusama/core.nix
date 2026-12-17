@@ -273,7 +273,12 @@ export function readText(
 				said.push("", foundInJourney(read.where, item, journey));
 			}
 			if (read.unread) said.push("", read.unread);
-			return ok(said.join("\n"), { document: name, lines, journey });
+			return ok(said.join("\n"), {
+				document: name,
+				lines,
+				journey,
+				...(read.unread ? { unread: read.unread } : {}),
+			});
 		}
 		// One read and never written here says where it is kept.
 		const kept = readOnly ? `, ${shown}` : "";
@@ -362,7 +367,10 @@ function journeyHere(questDir: string, query: string): JourneyRead {
  */
 function heldNowhere(journey?: JourneyRead, hypha?: string): string {
 	if (journey?.unread) {
-		return `No line of its README holds it either. ${journey.unread}`;
+		const read = journey.part
+			? ", nor does the part of its Journey that was read"
+			: "";
+		return `No line of its README holds it either${read}. ${journey.unread}`;
 	}
 	if (journey) return "No line holds it either, nor does its Journey.";
 	const searched = hypha

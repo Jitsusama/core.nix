@@ -58,12 +58,16 @@ const FILES: Record<string, string> = {
 };
 
 /** The list a node answers for a hypha's attachments, a line a file. */
-const listing = (names: readonly string[]) =>
+const listing = (names: readonly string[], unsaid = 0, past = 0) =>
 	[
 		...names.map((name) => JSON.stringify({ name, bytes: 120 })),
-		JSON.stringify({ unsaid: 0, past: 0 }),
+		JSON.stringify({ unsaid, past }),
 		"",
 	].join("\n");
+
+/** How every answer that read less than the whole Journey ends. */
+const RECALL =
+	"`mesh_recall` with the words sought names each record that says them, with the passage.";
 
 const record = (documents = ["README.md"]): HyphaRecord => ({
 	id: QUEST,
@@ -183,6 +187,53 @@ describe("words searched in a hypha kept on another machine", () => {
 		);
 	});
 
+	it("asks for each file of the Journey once, the former whole file last, and for no other attachment", async () => {
+		const former = "attachments/journey.md";
+		const { ask, asked } = node({
+			"README.md": README,
+			attachments: [
+				"no line of JSON",
+				JSON.stringify({ name: "attachments/journey/lines.md", bytes: 9 }),
+				listing([NEWER, former, NEWER]),
+			].join("\n"),
+			...FILES,
+			[former]: "# Journey\n\n- **2026-10-02**: The first socket.\n",
+		});
+
+		const shown = succeeded(await show(ask, "socket"));
+
+		expect(asked).toEqual(["README.md", "attachments", NEWER, former]);
+		expect(shown.message).toContain("Its Journey, 2 lines holding it,");
+		expect(shown.message).toContain(
+			`${former}:\n- 3, 2026-10-02: The first socket.`,
+		);
+		expect(shown.message).not.toContain("not read");
+	});
+
+	it("says a hypha with no file of a Journey holds the words nowhere", async () => {
+		const { ask, asked } = node({
+			"README.md": README,
+			attachments: listing(["attachments/notes.md"]),
+		});
+
+		const result = refused(await show(ask, "socket"));
+
+		expect(asked).toEqual(["README.md", "attachments"]);
+		expect(result.guidance).toContain(
+			"No line holds it either, nor does its Journey.",
+		);
+	});
+
+	it("ends as the call's stop does where an ask is stopped", async () => {
+		const { ask } = keeping();
+		const stopping: FarAsk = (quest, document) =>
+			document === NEWER
+				? Promise.reject(new Error("stopped"))
+				: ask(quest, document);
+
+		await expect(show(stopping, "socket")).rejects.toThrow("stopped");
+	});
+
 	it("asks for no Journey where an item reads the words", async () => {
 		const { ask, asked } = keeping();
 
@@ -209,8 +260,7 @@ describe("words searched in a hypha kept on another machine", () => {
 });
 
 describe("a Journey the node did not give", () => {
-	const UNLISTED =
-		"This room's node gave no list of its attachments, where its Journey is kept (the quest's hypha names no such document), so its Journey was not read: `mesh_recall` with the same words names the hypha and the passage that holds them.";
+	const UNLISTED = `This room's node gave no list of its attachments, where its Journey is kept (the quest's hypha names no such document), so its Journey was not read: ${RECALL}`;
 
 	/** A node from before a hypha's attachments were listed. */
 	const unlisting = () =>
@@ -226,6 +276,7 @@ describe("a Journey the node did not give", () => {
 
 		expect(shown.message).toContain("What the velocity cell holds.");
 		expect(shown.message).toContain(UNLISTED);
+		expect(shown.details).toMatchObject({ journey: [], unread: UNLISTED });
 	});
 
 	it("refuses words the README doesn't hold, saying its Journey was not read", async () => {
@@ -275,8 +326,9 @@ describe("a Journey the node did not give", () => {
 		expect(shown.message).toContain("Its Journey, 40 lines holding it,");
 		expect(shown.message).toContain("And 20 more, stored in $.journey");
 		expect(shown.message).toContain(
-			"This room's node gave 40 of its 43 Journey files: it is asked for no more than the 40 newest in one search. The other 3 were not read: `mesh_recall` with the same words names the hypha and the passage that holds them.",
+			`This room's node gave 40 of the 43 Journey files it names: it is asked for no more than the 40 newest in one search. The rest of its Journey was not read: ${RECALL}`,
 		);
+		expect(shown.details?.journey).toHaveLength(40);
 	});
 
 	it("counts a file its node keeps where it is as not read", async () => {
@@ -294,7 +346,46 @@ describe("a Journey the node did not give", () => {
 
 		expect(shown.message).toContain("Chose the node's own socket.");
 		expect(shown.message).toContain(
-			"This room's node gave 1 of its 2 Journey files: 1 stayed on the machine that keeps it. The other was not read: `mesh_recall`",
+			`This room's node gave 1 of the 2 Journey files it names: 1 stayed on the machine that keeps it. The rest of its Journey was not read: ${RECALL}`,
+		);
+	});
+
+	it("counts a file its node gives no text of, and says what the part read holds", async () => {
+		const { ask, asked } = node({
+			"README.md": README,
+			attachments: listing([OLDER, NEWER]),
+			[NEWER]: { refused: "the quest's hypha names no such document" },
+			[OLDER]: FILES[OLDER] ?? "",
+		});
+		const GAVE = `This room's node gave 1 of the 2 Journey files it names: it gave no text of 1. The rest of its Journey was not read: ${RECALL}`;
+
+		const shown = succeeded(await show(ask, "socket"));
+		const result = refused(await show(ask, "nowhere"));
+
+		expect(asked.slice(0, 4)).toEqual([
+			"README.md",
+			"attachments",
+			NEWER,
+			OLDER,
+		]);
+		expect(shown.message).toContain("The socket was refused twice.");
+		expect(shown.message).toContain(GAVE);
+		expect(result.guidance).toContain(
+			`No line of its README holds it either, nor does the part of its Journey that was read. ${GAVE}`,
+		);
+	});
+
+	it("says a list that leaves files unnamed is no whole Journey", async () => {
+		const { ask } = node({
+			"README.md": README,
+			attachments: listing([NEWER], 2, 30),
+			...FILES,
+		});
+
+		const result = refused(await show(ask, "nowhere"));
+
+		expect(result.guidance).toContain(
+			`nor does the part of its Journey that was read. This room's node gave 1 of the 1 Journey file it names: it left 32 files of the hypha's unnamed, any of which may be its Journey's. The rest of its Journey was not read: ${RECALL}`,
 		);
 	});
 
@@ -310,7 +401,7 @@ describe("a Journey the node did not give", () => {
 
 		expect(asked).toEqual(["README.md", "attachments", NEWER]);
 		expect(result.guidance).toContain(
-			"No line of its README holds it either. This room's node gave none of its 2 Journey files: 1 went unanswered, and none was asked for after it. Neither was read: `mesh_recall`",
+			`No line of its README holds it either. This room's node gave 0 of the 2 Journey files it names: an ask for one failed (its node took the ask and hung up), after which none was asked for. Its Journey was not read: ${RECALL}`,
 		);
 	});
 });

@@ -21,6 +21,7 @@
 
 import { JOURNEY_DAY_FILE_NAME } from "../../../core/internal/quest/record.ts";
 import type { Hypha, HyphaRecord } from "../../../mesh/hyphae.ts";
+import { count, noun } from "../../../ui/count.ts";
 import { isRecord } from "../../record.ts";
 import {
 	FORMER_JOURNEY_FILE,
@@ -38,6 +39,8 @@ export interface JourneyRead {
 	readonly where: string;
 	/** What of it was not read and how a session reads it; none where all was. */
 	readonly unread?: string;
+	/** Whether a part of it was read, where not all of it was. */
+	readonly part?: boolean;
 }
 
 /** Where an answer says a hypha read this way is kept. */
@@ -57,7 +60,7 @@ const FILES_MOST = 40;
 
 /** The call that finds a passage in a record this search didn't read. */
 const RECALL =
-	"`mesh_recall` with the same words names the hypha and the passage that holds them.";
+	"`mesh_recall` with the words sought names each record that says them, with the passage.";
 
 /** Asks a node for one document of the hypha being searched. */
 type AskDocument = (document: string) => Promise<Hypha>;
@@ -112,56 +115,84 @@ function dayFile(line: string): string | undefined {
  * and the one at its former place.
  */
 function journeyFiles(record: HyphaRecord, list: string): string[] {
-	const listed = list.split("\n").flatMap((line) => dayFile(line) ?? []);
-	const days = listed.filter((name) => name !== FORMER_JOURNEY_FILE);
+	// The list is another machine's text: a name it says twice is one file.
+	const listed = new Set(list.split("\n").flatMap((l) => dayFile(l) ?? []));
+	const former = listed.delete(FORMER_JOURNEY_FILE);
 	const whole = record.documents.some(({ name }) => name === JOURNEY_FILE);
 	return [
-		...days.sort().reverse(),
+		...[...listed].sort().reverse(),
 		...(whole ? [JOURNEY_FILE] : []),
-		...(listed.includes(FORMER_JOURNEY_FILE) ? [FORMER_JOURNEY_FILE] : []),
+		...(former ? [FORMER_JOURNEY_FILE] : []),
 	];
+}
+
+/**
+ * How many of a hypha's attachments its list leaves unnamed, as the
+ * list's last line counts them: any of them may be a file of its
+ * Journey, so a list that leaves some out is no whole Journey.
+ */
+function unnamedIn(list: string): number {
+	let last: unknown;
+	try {
+		last = JSON.parse(list.trimEnd().split("\n").at(-1) ?? "");
+	} catch {
+		// A list that doesn't end on its count says of none that it is left out.
+		return 0;
+	}
+	if (!isRecord(last)) return 0;
+	const counted = (value: unknown) =>
+		typeof value === "number" && Number.isSafeInteger(value) && value > 0
+			? value
+			: 0;
+	return counted(last.unsaid) + counted(last.past);
 }
 
 /** How a search's asks for a Journey's files went, by count. */
 interface Asked {
-	/** How many files the hypha's Journey has. */
+	/** How many files of the hypha's Journey its node names. */
 	readonly total: number;
 	/** How many were answered with their text. */
 	readonly read: number;
 	/** How many stayed on the machine that keeps them. */
 	readonly kept: number;
-	/** How many the node refused. */
-	readonly refused: number;
-	/** Whether an ask went unanswered, which ends the asking. */
-	readonly unanswered: boolean;
+	/** How many were answered with no text and no word that it is kept. */
+	readonly untold: number;
+	/** Why an ask failed, which ends the asking, and how many were left. */
+	readonly stopped?: { readonly why: string; readonly left: number };
+	/** How many attachments, and documents, the node left unnamed. */
+	readonly unnamed: number;
 }
 
 /** What is said of the files of a Journey a search did not read. */
-function unread({ total, read, kept, refused, unanswered }: Asked): string {
-	const one = total === 1;
+function unread(asked: Asked): string {
+	const { total, read, kept, untold, stopped, unnamed } = asked;
 	const causes = [
 		...(total > FILES_MOST
 			? [`it is asked for no more than the ${FILES_MOST} newest in one search`]
 			: []),
 		...(kept > 0
+			? [`${kept} stayed on the machine that keeps ${noun(kept, "it", "them")}`]
+			: []),
+		...(untold > 0 ? [`it gave no text of ${untold}`] : []),
+		...(stopped
 			? [
-					`${kept} stayed on the machine that keeps ${kept === 1 ? "it" : "them"}`,
+					`an ask for one failed (${stopped.why})${stopped.left > 0 ? ", after which none was asked for" : ""}`,
 				]
 			: []),
-		...(refused > 0 ? [`its node refused ${refused}`] : []),
-		...(unanswered
-			? [`1 went unanswered${one ? "" : ", and none was asked for after it"}`]
+		...(unnamed > 0
+			? [
+					`it left ${count(unnamed, "file")} of the hypha's unnamed, any of which may be its Journey's`,
+				]
 			: []),
 	];
-	const gave = one
-		? "This room's node didn't give its Journey's one file"
-		: `This room's node gave ${read === 0 ? "none" : read} of its ${total} Journey files`;
-	const left = total - read;
-	let rest = `The other ${left} were not read`;
-	if (one) rest = "It was not read";
-	else if (read === 0)
-		rest = total === 2 ? "Neither was read" : "None was read";
-	else if (left === 1) rest = "The other was not read";
+	const gave =
+		total === 0
+			? "This room's node named no file of its Journey"
+			: `This room's node gave ${read} of the ${count(total, "Journey file")} it names`;
+	const rest =
+		read === 0
+			? "Its Journey was not read"
+			: "The rest of its Journey was not read";
 	return `${gave}: ${causes.join("; ")}. ${rest}: ${RECALL}`;
 }
 
@@ -190,13 +221,17 @@ export async function farJourney(
 		};
 	}
 	const files = journeyFiles(record, list);
+	const sought = files.slice(0, FILES_MOST);
 	const lines: FoundJourneyLine[] = [];
-	const asked = { total: files.length, read: 0, kept: 0, refused: 0 };
-	let unanswered = false;
-	for (const file of files.slice(0, FILES_MOST)) {
+	// A record that names no whole Journey file may leave it unnamed.
+	const unnamed =
+		unnamedIn(list) + (files.includes(JOURNEY_FILE) ? 0 : record.more);
+	const asked = { total: files.length, read: 0, kept: 0, untold: 0, unnamed };
+	let stopped: Asked["stopped"];
+	for (const [at, file] of sought.entries()) {
 		const answer = await ask(file);
 		if ("unanswered" in answer || "older" in answer) {
-			unanswered = true;
+			stopped = { why: unsaid(answer), left: sought.length - at - 1 };
 			break;
 		}
 		const text = "record" in answer ? answer.document : undefined;
@@ -204,9 +239,13 @@ export async function farJourney(
 			asked.read++;
 			lines.push(...journeyLinesIn(text.said, file, holds));
 		} else if (text) asked.kept++;
-		else asked.refused++;
+		else asked.untold++;
 	}
-	return asked.read === asked.total
-		? { lines, where }
-		: { lines, where, unread: unread({ ...asked, unanswered }) };
+	if (asked.read === asked.total && unnamed === 0) return { lines, where };
+	return {
+		lines,
+		where,
+		part: asked.read > 0,
+		unread: unread({ ...asked, ...(stopped ? { stopped } : {}) }),
+	};
 }

@@ -1007,10 +1007,11 @@ while it waits its turn leaves without running.
   quest's attachments under the name `attachments` and
   answers each file by name, so the Journey's files are asked
   for one by one, the newest day first, 40 at the most and
-  none after an ask that went unanswered. Where the node
-  gives no list, keeps a file or has more than are asked for,
-  the answer counts what was not read and names `mesh_recall`
-  with the same words, and never says the Journey holds
+  none after an ask that failed. Where the node gives no
+  list, a list that leaves files unnamed, no text of a file
+  or more files than are asked for, the answer counts what
+  was not read and names `mesh_recall` with the words sought,
+  and says only of the part that was read that it holds
   nothing. A
   refusal says the node's own words, on one line; a node from
   before the ask leaves the room's own refusal as it was. A
