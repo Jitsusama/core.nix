@@ -104,9 +104,25 @@
  * a line asking something else says that line only once the look is
  * gone unanswered; and a look is this run's by this machine's clock,
  * which a clock set back can mislead.
+ *
+ * A gate's go is one ask too. Where an approval that is no look's
+ * and no held call stands since before a reply ended, a line that
+ * reply closes on is left to that row and said by nothing: on 17
+ * December a guard's panel and the closing line asking for its go
+ * rang 96 seconds apart (go-asked.ts). It is weighed as a look is:
+ * never over a question that stood by itself, nor for a reply that
+ * answers a line of theirs. Nothing tells whether the line asks
+ * that go, so it is held: as the go leaves, a session that rests
+ * with no command under way and no reply ended since says it as a
+ * question of its own, since then. What is left: a line asking
+ * something else waits for the go to leave, and where a command is
+ * under way then, for the reply of the run its end begins.
  */
 
-import type { ExtensionContext } from "@earendil-works/pi-coding-agent";
+import type {
+	EventBus,
+	ExtensionContext,
+} from "@earendil-works/pi-coding-agent";
 import { hosted } from "../../lib/core/session/index.ts";
 import type { Earlier } from "../../lib/internal/session/askings.ts";
 import {
@@ -140,6 +156,7 @@ import {
 import { askIn, askPartsIn, needsNothing } from "./asking.ts";
 import type { EarlierAsked } from "./earlier-ask.ts";
 import { choiceOnlyInQuestion } from "./folded.ts";
+import { goAsked } from "./go-asked.ts";
 import {
 	earlierAskOf,
 	earlierBlockedOf,
@@ -257,6 +274,12 @@ export interface HereWants {
 	 */
 	unjudged(ran?: Ran, now?: number): void;
 	/**
+	 * Hear the session's wants as `bus` says them from now on, so a go
+	 * a gate asks of them is known for as long as it stands
+	 * (go-asked.ts). Answers what stops the hearing.
+	 */
+	hears(bus: EventBus): () => void;
+	/**
 	 * Whether a question to them still stands, however long ago it was
 	 * asked: each carry-on while it does is told how to keep it standing.
 	 * An answer listed as unseen is none, since the session asked nothing.
@@ -264,8 +287,8 @@ export interface HereWants {
 	asksStill(): boolean;
 	/** A key, a click or focus came in its window. */
 	present(): void;
-	/** Take up what the session's file says still stands. */
-	restore(): void;
+	/** Take up what the session's file says still stands, and holds for `ctx`'s. */
+	restore(ctx?: ExtensionContext): void;
 }
 
 /** How a run ended, as far as settling a line of theirs asks. */
@@ -336,6 +359,8 @@ export function hereWants(
 	beside: () => number = () => looksBeside(sessionWants()),
 ): HereWants {
 	const answering: Answering = freshAnswering();
+	/** The go a gate asks of them now, by the wants heard. */
+	const gate = goAsked();
 	/** When the run before this one ended: a look raised since is this run's. */
 	let ended = Date.now();
 	/** When their newest line to the session as it asks now was written. */
@@ -405,6 +430,7 @@ export function hereWants(
 	// run ends that is not judged here, by the rule a judged reply is
 	// held to.
 	const unjudged = (ran: Ran | undefined = undefined, now = Date.now()) => {
+		gate.passed();
 		ranOn(ran);
 		blockKept = false;
 		const marked = (kind: KeptKind) =>
@@ -588,16 +614,32 @@ export function hereWants(
 			const stood = other ? undefined : standing;
 			const by = answers ? undefined : asker(asked, since, stood, now);
 			if (folds(asked, text, by)) return;
-			// What makes it whole, where the reply said any under its mark.
-			const parts = askPartsIn(text);
-			const more = parts === undefined ? undefined : { parts };
-			// The line it last said, whole as it was: nothing is said anew.
-			if (saidAlready("question", asked, answers, more)) return;
-			// Its line asks; the launcher shows the whole. From when its
-			// reply ended, which for an earlier reply is before now.
-			wanting.say("question", asked, at, text, false, false, more);
-			// Said beside a look that asks and folded with none: counted.
-			wanting.unfolded(asked, asking().length, beside());
+			// A gate's go that stood before this reply ended is the ask
+			// its line makes, weighed as a look is: its row is the one bell.
+			const go = stood === undefined && !answers ? gate.since() : undefined;
+			const raise = (since: Date) => {
+				// What makes it whole, where the reply said any under its mark.
+				const parts = askPartsIn(text);
+				const more = parts === undefined ? undefined : { parts };
+				// The line it last said, whole as it was: nothing is said anew.
+				if (saidAlready("question", asked, answers, more)) return;
+				// Its line asks; the launcher shows the whole.
+				wanting.say("question", asked, since, text, false, false, more);
+				// Said beside a look that asks and folded with none: counted.
+				wanting.unfolded(asked, asking().length, beside());
+			};
+			if (go !== undefined && go <= now) {
+				wanting.leftToGo(asked, new Date(go));
+				// Held, not dropped: said as the go leaves, a new asking, where
+				// nothing of the session is to run and so to close on a line.
+				gate.holds(ctx, { said: asked, asked: text }, () => {
+					if (rests(ctx)) raise(new Date());
+				});
+				return;
+			}
+			// From when its reply ended, which for an earlier reply is
+			// before now.
+			raise(at);
 			return;
 		}
 		// What the session itself asked stands, whatever this reply
@@ -669,6 +711,9 @@ export function hereWants(
 			ended = now;
 			resting = () => rests(ctx);
 			ranOn(ran);
+			// A line held under an earlier reply is let go before this one
+			// is judged, which holds its own afresh where it ends on one.
+			gate.passed();
 			judged(ctx, wordsOf(ran), now, since);
 			// A look that left in the run, which neither took its question
 			// back nor asked anew: the question asks by itself now.
@@ -727,6 +772,7 @@ export function hereWants(
 			return answersLine(answering, now);
 		},
 		unjudged,
+		hears: gate.hears,
 		asksStill() {
 			const kept = wanting.standing("question");
 			if (kept === undefined || kept.answered === true) return false;
@@ -736,8 +782,12 @@ export function hereWants(
 		present() {
 			if (wanting.standing("question")?.answered) wanting.settle("question");
 		},
-		restore() {
+		restore(ctx) {
 			wanting.restore((kind) => sessionWants().stands?.(kind) ?? false);
+			if (ctx)
+				gate.restored(ctx, (line) =>
+					wanting.say("question", line.said, new Date(), line.asked),
+				);
 			// A start that raised its looks before this file was read: a
 			// question whose look is not among them is said now.
 			if (looksStood(sessionWants())) unasked();

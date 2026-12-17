@@ -241,14 +241,17 @@ function askedOf(look: Look): string {
 	return [...said, `Open: ${look.target}`].join("\n");
 }
 
-/** What the session is told of the person's pick. */
+/**
+ * What the session is told of the person's pick. It names no surface:
+ * an answer reaches a want as the choice or the words alone.
+ */
 export function pickedText(look: Look, given: GivenAnswer): string {
 	if ("other" in given) {
 		return `The person answered the look "${look.title}" (${look.target}) in their own words: ${given.other}`;
 	}
 	const picked = given.value;
 	return picked === SEEN
-		? `The person saw the look "${look.title}" (${look.target}) from the launcher.`
+		? `The person saw the look "${look.title}" (${look.target}).`
 		: pickedSaid(picked, look.title, look.target);
 }
 

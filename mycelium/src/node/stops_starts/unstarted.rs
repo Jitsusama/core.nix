@@ -45,7 +45,9 @@ pub(super) enum Start {
     JustAsked,
     /// Nothing proves it stopped for good: the node didn't stop it
     /// by a look, and its provider's word of the stop is younger
-    /// than [`acts::ASKED_AGAIN_AFTER`] or says it runs still.
+    /// than [`acts::ASKED_AGAIN_AFTER`] or says it runs still; or,
+    /// of one that left the node's records, a start asks it not
+    /// yet or not at all ([`super::left_unstarted`]).
     StopUnproved,
     /// The look's watch would start none, and the readings between
     /// two looks haven't said one more together.

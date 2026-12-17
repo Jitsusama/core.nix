@@ -93,6 +93,8 @@ export interface SteeringHost {
 	 * the name its file claims.
 	 */
 	readonly vouches?: AsksSteered;
+	/** Which steers the node is asked of, where not `asksVouch`'s own. */
+	readonly asks?: (steer: Steer) => boolean;
 }
 
 /** Steering for one session, until it is stopped. */
@@ -147,6 +149,7 @@ export function createSteering(host: SteeringHost): Steering {
 						still,
 						undefined,
 						host.vouches,
+						host.asks,
 					);
 					unread.delete(inbox);
 				} catch {

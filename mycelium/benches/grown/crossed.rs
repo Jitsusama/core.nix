@@ -16,7 +16,9 @@
 //! Read with them, from each worker's node's log: how many of its
 //! links ended or failed, so a link between two workers that went
 //! while the realm was held is counted on the part it went on, one a
-//! newer link with the same machine took over counted apart.
+//! newer link with the same machine took over counted apart, and
+//! apart again one the far end took over as a pair's first dials
+//! crossed.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
@@ -219,10 +221,9 @@ pub struct Crossed {
     /// The fewest other workers any worker's node that answered had
     /// a link standing with.
     beside: Option<usize>,
-    /// How many links the workers' nodes' logs say ended or failed
-    /// since each began with none taking their place, and how many
-    /// they say a newer link with the same machine took over.
-    gone: (usize, usize),
+    /// How many links the workers' nodes' logs say went since each
+    /// began, by how each went.
+    gone: Gone,
     /// How many workers' nodes were asked: those that run here.
     asked: usize,
 }
@@ -238,15 +239,93 @@ pub fn taken_over(line: &str) -> bool {
     line.contains(" failed: a newer link with ") && line.ends_with(" took over")
 }
 
-/// How many links the node's log at `log` says ended or failed with
-/// none taking their place, and how many it says a newer link took
-/// over.
-pub fn gone_in(log: &Path) -> (usize, usize) {
+/// How many links a node's log says went, by how each went.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord)]
+pub struct Gone {
+    /// Those that ended or failed with none taking their place.
+    lost: usize,
+    /// Those the node says a newer link with the same machine took
+    /// over.
+    taken: usize,
+    /// Those the far end took over as a pair's first dials crossed.
+    crossed: usize,
+}
+
+impl Gone {
+    /// These and `other`'s, summed.
+    const fn and(self, other: Self) -> Self {
+        Self {
+            lost: self.lost + other.lost,
+            taken: self.taken + other.taken,
+            crossed: self.crossed + other.crossed,
+        }
+    }
+
+    /// What went since `before` was read of the same logs.
+    const fn since(self, before: Self) -> Self {
+        Self {
+            lost: self.lost.saturating_sub(before.lost),
+            taken: self.taken.saturating_sub(before.taken),
+            crossed: self.crossed.saturating_sub(before.crossed),
+        }
+    }
+}
+
+/// The machine whose node, by the process carrying this node's link
+/// to it, says a newer link with this machine took that link over:
+/// the far end's word, which this node's own line of the link's end
+/// does not repeat.
+fn far_took_over(line: &str) -> Option<&str> {
+    let (machine, said) = (line.strip_prefix("link to ")?).split_once(": mycelium: ")?;
+    (said.starts_with("a newer link with ") && said.ends_with(" took over")).then_some(machine)
+}
+
+/// The machine `line` of a node's log says a link ended or failed
+/// with: the last word of the way it names.
+fn gone_with(line: &str) -> Option<&str> {
+    let way = line.strip_prefix("the link over ")?;
+    let way =
+        (way.strip_suffix(" ended")).or_else(|| way.split_once(" failed: ").map(|(way, _)| way))?;
+    way.split(' ').next_back()
+}
+
+/// How many links the lines of a node's log say went, by how each
+/// went. Two workers given each other as lines may both dial as they
+/// start, and each dial let in ends the other's: the far end says a
+/// newer link took over, and this node's own line says only that the
+/// link ended or its pipe broke. The pair then dials anew, which the
+/// link's holder keeps as what a start together costs, so such an
+/// end is counted apart, once a machine: a pair whose dials cross
+/// again has no such leave and is counted as lost.
+fn gone_of(log: &str) -> Gone {
+    let mut gone = Gone::default();
+    let mut told: BTreeSet<&str> = BTreeSet::new();
+    let mut crossed: BTreeSet<&str> = BTreeSet::new();
+    for line in log.lines() {
+        if let Some(machine) = far_took_over(line) {
+            told.insert(machine);
+            continue;
+        }
+        if !link_gone(line) {
+            continue;
+        }
+        let far = gone_with(line).is_some_and(|machine| told.remove(machine));
+        if taken_over(line) {
+            gone.taken += 1;
+        } else if far && gone_with(line).is_some_and(|machine| crossed.insert(machine)) {
+            gone.crossed += 1;
+        } else {
+            gone.lost += 1;
+        }
+    }
+    gone
+}
+
+/// How many links the node's log at `log` says went, by how each
+/// went.
+pub fn gone_in(log: &Path) -> Gone {
     // A node that wrote no log said no link ended.
-    let log = fs::read_to_string(log).unwrap_or_default();
-    let gone = log.lines().filter(|line| link_gone(line));
-    let (taken, lost): (Vec<&str>, Vec<&str>) = gone.partition(|line| taken_over(line));
-    (lost.len(), taken.len())
+    gone_of(&fs::read_to_string(log).unwrap_or_default())
 }
 
 impl Crossed {
@@ -299,23 +378,22 @@ pub fn read(person: Option<&Home>, workers: &[&Home], mycelium: &Path) -> Crosse
         workers: summed,
         unread,
         beside,
-        gone: (workers.iter().map(|home| gone_in(&home.log())))
-            .fold((0, 0), |(lost, taken), (more, over)| {
-                (lost + more, taken + over)
-            }),
+        gone: (workers.iter().map(|home| gone_in(&home.log()))).fold(Gone::default(), Gone::and),
         asked: workers.len(),
     }
 }
 
 /// How many of the workers' links here went between the read
 /// `before` and the read `after`: those that ended or failed with
-/// none taking their place, which should be none, and those a newer
-/// link with the same machine took over.
-fn gone(before: &Crossed, after: &Crossed) -> [Measure; 2] {
+/// none taking their place, which should be none, those a newer
+/// link with the same machine took over, and those the far end took
+/// over as a pair's first dials crossed.
+fn gone(before: &Crossed, after: &Crossed) -> [Measure; 3] {
+    let went = after.gone.since(before.gone);
     let lost = Measure::said(
         "links",
         "workers' links here that ended or failed while held",
-        to_f64(after.gone.0.saturating_sub(before.gone.0)),
+        to_f64(went.lost),
         "",
     )
     .within(
@@ -326,14 +404,25 @@ fn gone(before: &Crossed, after: &Crossed) -> [Measure; 2] {
     let taken = Measure::said(
         "links",
         "workers' links here a newer link took over while held",
-        to_f64(after.gone.1.saturating_sub(before.gone.1)),
+        to_f64(went.taken),
         "",
     )
     .noted(
         "two workers that dialled each other, the later dial taking the earlier's \
          place: the pair is linked throughout",
     );
-    [lost, taken]
+    let crossed = Measure::said(
+        "links",
+        "workers' links here the far end took over while held, first dials crossing",
+        to_f64(went.crossed),
+        "",
+    )
+    .noted(
+        "two workers whose first dials crossed, each ending the other's: the pair \
+         has no link until one dials anew, which a start together costs; a pair \
+         that crosses again is counted as ended",
+    );
+    [lost, taken, crossed]
 }
 
 /// What crossed the links between the read `before` and the read

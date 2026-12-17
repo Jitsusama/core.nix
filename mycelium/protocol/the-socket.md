@@ -65,6 +65,7 @@ keyed, and costs its ask that word alone.
 | `{"Stands": [session]}` | `{"Stands": {session: stands}}`, how each session named stands on this machine, 256 at most: `runs`, `parked`, `carried`, `ended` or `unknown` (the `end` kind, below) |
 | `{"StandsOn": {"machine", "sessions"}}` | `{"Stands": {session: stands}}`, how each session named stands on `machine`, 256 at most, as the machine a link here reaches under that name answers once, no link dialled for it, or of this machine as above; refused in words that open with the machine's name (the `end` kind, below) |
 | `{"UsesOn": {"machine", "sessions"}}` | `{"Uses": {session: uses}}`, what each session named uses on `machine`, 256 at most, as the machine a link here reaches under that name answers once, no link dialled for it, or of this machine from its own holds; a session its machine says no `uses` of is left out, and it is refused in words that open with the machine's name (the daemon interface, below) |
+| `{"SessionsOn": {"machine"}}` | `{"SessionsOn": [session]}`, each of `machine`'s own sessions as its own node says them, 512 at most: who it is, how it stands, kinds and instants, none of its words, as the machine a link here reaches under that name answers once, no link dialled for it, or of this machine itself; `{"SessionsOn": "older"}` where a build on the way to that machine is from before this ask, so it was asked nothing; refused in words that open with the machine's name (the `end` kind, below) |
 | `{"Fared": {"machine", "lines": [[id, fare]], "made"}}` | `"Noted"`: how lines fared on its link with `machine`, in a word made at `made`, said by an end that runs apart from the node, and refused from a process that doesn't hold that machine's claim, or on a Mac isn't judged the person's (A Link) |
 | `"Offers"` | `{"Offers": {"offers", "unanswered"}}`, asked of each provider now |
 | `{"Place": work}` | `{"Placement": placement}`, where the work goes |
@@ -140,7 +141,7 @@ keyed, and costs its ask that word alone.
 | `{"WasSteered": {"address", "name", "sha"}}` | `{"WasSteered": {"surface", "at", "typed"}}` once, to the pi that goes by `address`, then `{"WasSteered": null}` (The Person's Marks) |
 | `{"WasStarted": {"session", "sha"}}` | `{"WasStarted": {"surface", "at", "typed"}}` once, to the pi that owns `session`, of the first words its start handed it, then `{"WasStarted": null}` (The Person's Marks) |
 | `{"SteerCrossed": {"from", "address", "name", "sha", "typed"}}` | `"SteerCrossed"`, from the end of the node's link with the machine that made it (The Person's Marks) |
-| `{"Carry": {"machine", "reopens", "hyphae", "senses", "runs", "takes", "stood", "stays", "held", "beside", "braked", "copies", "unbegun", "stops", "weighs", "stands", "uses", "starts_of", "entries", "feeds", "entries_as", "chemosense", "regrows", "machine_moved"}}` | `"Carrying"`, then what it asks of `machine`, or an `Err` for a process not taken as the end of its link with `machine` |
+| `{"Carry": {"machine", "reopens", "hyphae", "senses", "runs", "takes", "stood", "stays", "held", "beside", "braked", "copies", "unbegun", "stops", "weighs", "stands", "uses", "starts_of", "entries", "feeds", "entries_as", "chemosense", "regrows", "machine_moved", "sessions"}}` | `"Carrying"`, then what it asks of `machine`, or an `Err` for a process not taken as the end of its link with `machine` |
 | `"Health"` | `{"Health": health}`, then another each time it moves |
 | `{"Turn": {"session"}}` | `"Turn"`, once a holder may resume `session` (A Held Session) |
 | `{"TurnTold": {"session"}}` | `"Waits"` each second while the turn waits, then `"Turn"` |
@@ -590,7 +591,8 @@ machine it is asked to regrow, `{"Stops": act}` for a stop's
 record that machine is asked to keep or drop, `{"Weigh": {"start"}}`
 for an arrival that machine is asked whether it would let,
 `{"Stands": {"sessions"}}` for sessions that machine is asked how
-they stand there, `{"StartsOf": act}` for the starts agents ask of
+they stand there, `"Sessions"` for that machine's own sessions as
+its node says them, `{"StartsOf": act}` for the starts agents ask of
 that machine, to stop, resume or list,
 `{"Entries": {"session", "after"?, "follow"?, "last"?, "before"?,
 "lean"?, "asker"?}}` for a session's
@@ -649,6 +651,11 @@ that doesn't say `machine_moved`, one from before this word among
 them, the node writes no such line, since one older reads it as none
 of a node's lines, and that link's end says its machine at its next
 keep.
+A link says `sessions` as it connects too, since one older can't
+read a `Sessions`, and to one that doesn't the node hands none:
+whoever asked of that machine's own sessions hears that it is
+reached here by a link from before it carries the ask (the `end`
+kind, below).
 A link
 that can't read a line ends its connection, and every ask waiting on
 it hears the link dropped, so the node answers such an ask and writes
@@ -3663,7 +3670,7 @@ fence's `runs` in its `Machine` only where its own launcher takes them
 (below), and none where it refuses them, so another machine judges it
 as a run there is judged. A fence
 missing a door, or of a kind this build doesn't know, is read as no
-fence, spoiling nothing else declared; a carry an orchestrator orders
+fence, spoiling nothing else declared; a carry a node tells
 lands only where it says one (A Carry an Orchestrator Orders). Only
 the machine's own built configuration writes it, as
 `~/.config/mycelium/declared.json` (or under `XDG_CONFIG_HOME`), and
@@ -4213,9 +4220,10 @@ machine's `work_disk` is weighed as it says it: used is what isn't
 filesystem keeps for root counts as used and a disk a byte short of
 a line reads under it. A machine that says none is held by its
 `disk_band` alone, and one whose `disk_band` lays a key carries it
-once, its `why` the guard's. A work disk past its first line only
-ranks its machine after those under, since a keeper clears such a
-disk and a refusal there would have a machine made for want of it;
+once, its `why` the guard's. A work disk past its first line
+refuses nothing, since a keeper clears such a disk and a refusal
+there would have a machine made for want of it: it orders its
+machine after those under, as the tiers below say;
 at 70 hundredths it refuses, and where every machine does, work is
 `refused` at once and never `pending`, so a machine is made for it
 or its asker is told. A session that stood on a machine when a boot
@@ -4371,7 +4379,26 @@ The placement log's judgement of such a machine carries
 `"cordoned": true`, left out otherwise, and hindsight counts work kept
 from it for a machine that isn't cordoned as neither a herd nor a
 regret. A node older than the key only weighs it, so it orders only
-work placed by a node that reads it. Within a
+work placed by a node that reads it.
+Of the machines in the first tier, heard and neither over nor
+saturated, one whose `work_disk` is past its first line goes after
+every one whose isn't, for work that doesn't tolerate
+`disk-filling`: ahead of all that is weighed within a tier, so
+whatever preferences it meets, however new its kit and whatever its
+headroom. Where each machine of that tier is past the line, the one
+with the most bytes of its work disk `free` takes the work, the
+rest of the order telling apart two that say the same, and it is
+chosen by no draw, its `chance` one: a draw would send some of a
+burst to a fuller disk. Such a machine still goes before one kept
+lively, over, saturated or unheard, which can't take the work as
+well, and a machine that is one of those is ordered as any whatever
+its work disk reads, the key a weight of its headroom. The line is
+the work disk's alone: a home's disk its guard bands `filling` lays
+the same key and only weighs. The placement log's judgement of a
+machine ordered so carries `"work_disk_filling": true`, left out
+otherwise, and hindsight counts work kept from it as neither a herd
+nor a regret. A node older than this only weighs a work disk past
+its line. Within a
 tier, the most
 preferences met goes first; then, for work that weighs kits, the
 machine whose kit says it was made (`made`) latest, as the newest,
@@ -4500,7 +4527,7 @@ a weight, so a machine idle beside one busy may take work despite it;
 a disk `filling` costs a quarter of one `nearly-full` or
 `critically-full`, its guard clearing what has waited a while, and
 a `work_disk` past its first line costs as those do, whatever the
-band. The
+band, and orders its machine after besides, as above. The
 answer is `{"placed": {"machine", "passed"}}`, `{"pending": {"misses"}}`
 when only a machine out of reach would do and the work may wait, or
 `{"refused": {"misses"}}`; each miss names a `machine` and `because`:
@@ -8098,7 +8125,20 @@ person's session starts within the agent fence's launcher as that
 machine's own account, and can work in a repository as an agent's here
 does; anywhere else it starts strict, as before. With no `on`, a
 sprout with `needs` is placed
-by them, wherever its folder is, and is never placed again here. With
+by them, wherever its folder is, and is never placed again here.
+With no `on` or `needs`, a sprout asked on one of the person's own
+machines outside the cloud, with a cloud machine in its node's reach,
+is asked as one needing `cloud`, unless a rule that machine declares
+gives its work a need: the sprout begins on that machine only where it
+names the machine with `on`. Such a machine
+is one that declares neither that it costs money nor when it leaves, and
+reaches no network the node guards; one that declares nothing is such a
+machine, and so is one whose file gave no answer as the sprout was
+judged. A cloud machine is in a node's reach where the node has a
+provider to ask for one, or holds the record of a machine that declares
+it costs money. Where none is in its reach the sprout is judged as on
+any other machine, since asked as one needing `cloud` it would begin
+nowhere. On any other machine, with
 no `on` or `needs`, a sprout whose folder is in a repository's own
 checkout where the person keeps them, `~/src/<repo>` or
 `~/src/<host>/<owner>/<repo>`, or in the trunk's tree of a bare
@@ -8265,7 +8305,13 @@ left out:
 `sprout ID on MACHINE, held as HELD: what HERE declares wasn't known
 as this was judged, the reading of its file having given no answer,
 so no rule it declares moved this work`, HERE the node's own machine;
-one whose start began nowhere says none of it. A sprout asked at a
+one whose start began nowhere says none of it.
+A sprout the node asked as needing `cloud`, nothing having named a
+machine for it, says one line more then too, after those:
+`sprout ID on MACHINE, held as HELD: nothing named a machine for this
+work, so HERE, one of the person's own machines, asked it of the
+cloud`,
+HERE the node's own machine again. A sprout asked at a
 worker's socket is said by none of them. One a worker socket refuses
 before it reads who asks, for its words, the cell its work comes from,
 the quest it names or its taints, is said by
@@ -8412,7 +8458,20 @@ machine of the realm takes it and none is made for it, `why` opening
 offers a machine`, `; and no offer would do:` with each offer's, or
 `; <program> couldn't say what it offers:` with why, so a program
 that asked for the cloud tells it from any other refusal and may ask
-again without that need. Only the person's sprout that needs the
+again without that need.
+A sprout the node itself asked as needing `cloud` ends whatever refuses
+it, as it is judged or as its start is asked, after the refusal's own
+words and under its code:
+`. No machine was named for this work, which HERE, one of the person's
+own machines, asks of the cloud alone: name that machine to begin it
+there.`
+Its asker is answered no more than 240 letters of it: the refusal's own
+words give way where it would run past, cut at the last of their clauses
+that fits, and the log's line of a start begun nowhere keeps them whole.
+So on one of the person's own machines outside the cloud, with a cloud
+machine in its node's reach, a program that asks again without the need
+begins nothing: to begin there it names the machine. Only
+the person's sprout that needs the
 cloud and names no machine is refused so: an agent's, refused
 `nowhere:` with no word of a provider, stays `{"Err": why}`, as
 does whatever else a start refuses, and a node from before this
@@ -9151,7 +9210,9 @@ as `other`, and which showing of it as `raised`, `at`, `from` and a
 talk's `id`), into the
 steer inbox of the session going by `address` on the machine it runs on:
 `~/.local/state/pi/agentic-harness.pi/steer/<ADDRESS>/`, or the folder
-`--steer` names, under a temporary name renamed to end in `.json`. A
+`--steer` names, under a temporary name renamed to end in `.json`. An
+`ordered-carry` is the node's own line: said here it is refused and
+written nowhere (A Carry an Orchestrator Orders). A
 `park` says when it was asked as `at` and carries only `at` and `from`
 beside its act, or is refused; the session parks itself as it reads
 it. A node wakes no session already parked for one dated no later

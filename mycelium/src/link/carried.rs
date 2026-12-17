@@ -37,7 +37,7 @@ use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
-use tokio::io::{AsyncBufRead, AsyncBufReadExt, AsyncWrite, AsyncWriteExt, BufReader, Lines};
+use tokio::io::{AsyncBufRead, AsyncBufReadExt, AsyncWrite, BufReader, Lines};
 use tokio::net::UnixStream;
 use tokio::sync::{mpsc, oneshot, watch};
 use tokio::task::JoinSet;
@@ -65,7 +65,7 @@ use crossed::Crossed;
 use node_said::{node_answered, node_away_still};
 use readers::Readers;
 pub use said::{Carries, Newer};
-use says::carries;
+use says::{carries, write};
 
 /// What a link's asking of its node last knew of whether a node is
 /// there, which a start held for it goes by
@@ -154,6 +154,7 @@ enum Carried {
     Uses {
         sessions: Vec<String>,
     },
+    Sessions,
     Stops(crate::stop_kept::Act),
     StartsOf(crate::wire::StartsAct),
     Carry {
@@ -220,6 +221,7 @@ impl Carried {
             Asked::Weigh { start } => Self::Weigh { start },
             Asked::Stands { sessions } => Self::Stands { sessions },
             Asked::Uses { sessions } => Self::Uses { sessions },
+            Asked::Sessions => Self::Sessions,
             Asked::Stops(act) => Self::Stops(act),
             Asked::StartsOf(act) => Self::StartsOf(act),
             Asked::Carry {
@@ -293,6 +295,7 @@ impl Carried {
             Self::Weigh { start } => Asked::Weigh { start },
             Self::Stands { sessions } => Asked::Stands { sessions },
             Self::Uses { sessions } => Asked::Uses { sessions },
+            Self::Sessions => Asked::Sessions,
             Self::Stops(act) => Asked::Stops(act),
             Self::StartsOf(act) => Asked::StartsOf(act),
             Self::Carry {
@@ -1109,14 +1112,6 @@ async fn carry(
             }
         }
     }
-}
-
-/// Writes `said` as one JSON line, in a single write so no reader sees part
-/// of it.
-async fn write(writing: &mut (impl AsyncWrite + Unpin), said: &impl Serialize) -> io::Result<()> {
-    let mut line = serde_json::to_string(said).map_err(io::Error::other)?;
-    line.push('\n');
-    writing.write_all(line.as_bytes()).await
 }
 
 #[cfg(test)]

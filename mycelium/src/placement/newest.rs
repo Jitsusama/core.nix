@@ -19,15 +19,17 @@ use crate::facts::Machine;
 /// a newer has space. A machine that is none to fill was made from no
 /// such image. With space, it is weighed as the newest of the kits so
 /// weighed of the machines to fill that qualify and are ranked alike
-/// with it, meeting the same preferences, so it stands among those
-/// machines as it stood among all, and each machine keeps one place
-/// in the order.
+/// with it, meeting the same preferences and ordered as it is by
+/// their work disks (`after`, each machine's bytes free where its
+/// work disk orders it after), so it stands among those machines as
+/// it stood among all, and each machine keeps one place in the
+/// order.
 pub(super) fn kits_weighed(
     work: &Work,
     machines: &[Machine],
     judged: &[Judged],
     (kits, now): (&Kits, jiff::Timestamp),
-    filling: bool,
+    (filling, after): (bool, &[Option<u64>]),
 ) -> Vec<Newness> {
     let own: Vec<Newness> = (machines.iter().zip(judged))
         .map(|(one, how)| {
@@ -45,12 +47,15 @@ pub(super) fn kits_weighed(
     if !filling {
         return vec![Newness::Unheard; machines.len()];
     }
-    let alike =
-        |one: &Judged, other: &Judged| rank(one) == rank(other) && one.preferred == other.preferred;
+    let alike = |one: usize, other: usize| {
+        rank(&judged[one]) == rank(&judged[other])
+            && judged[one].preferred == judged[other].preferred
+            && after[one].is_some() == after[other].is_some()
+    };
     let newest_beside = |at: usize| {
         (0..machines.len())
             .filter(|&machine| fills(&machines[machine]) && judged[machine].hard.is_empty())
-            .filter(|&machine| alike(&judged[machine], &judged[at]))
+            .filter(|&machine| alike(machine, at))
             .map(|machine| own[machine])
             .max()
             .unwrap_or(Newness::Unheard)

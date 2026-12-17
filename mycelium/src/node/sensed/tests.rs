@@ -35,6 +35,7 @@ mod overdue;
 mod passed;
 mod refusals;
 mod rest;
+mod rest_moves;
 mod rest_paced;
 mod rolled;
 mod sources;

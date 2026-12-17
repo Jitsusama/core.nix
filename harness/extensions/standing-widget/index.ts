@@ -83,6 +83,7 @@ import {
 import {
 	lineWords,
 	saidBehind,
+	sendsBehind,
 } from "../../lib/internal/session/said-behind.ts";
 import { sayStrip } from "../../lib/internal/session/strip.ts";
 import { onTurnEnd } from "../../lib/internal/session/turn-end.ts";
@@ -553,10 +554,7 @@ export default function standingWidget(
 		keepLine(ctx, words, event.message.timestamp);
 	});
 	// What each request sends: the person's line, then the note behind it.
-	pi.on("context", (event) => {
-		const messages = owed.beside(event.messages);
-		return messages ? { messages } : undefined;
-	});
+	sendsBehind(pi, owed);
 	// The launcher says when its words were written just before the mesh
 	// hands them to pi, which reads them as a line above.
 	const unlistenTalk = pi.events?.on(PERSON_TALKED, (said) => {

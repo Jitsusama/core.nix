@@ -93,7 +93,9 @@ impl<S: Store> Shared<S> {
     /// ([`Self::others`]), never by what either declares: the one
     /// that told by its link's way in alone, since a link lets go
     /// of all told under a worker's name as it opens and keeps after
-    /// only what a worker a make booked tells, and the one it went
+    /// only what a worker tells that a make booked, or that this
+    /// node's program dialled at a place that is its name, and the
+    /// one it went
     /// to by that or by this node's book naming it one for agents,
     /// which reads as no worker until its link is back. Each
     /// pair is judged once a minute by the marks alone, which costs
