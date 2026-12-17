@@ -3853,4 +3853,67 @@ pub(crate) mod tests {
         );
         let _ = fs::remove_dir_all(&folder);
     }
+
+    /// A refusal of his kept answer that says nothing of reach ends
+    /// the keep only while the listing reads every live session of
+    /// its address running on one machine in reach (wants/kept/
+    /// let_go.rs): the ask then stands again saying when he answered
+    /// and why. Read out of reach, or on two machines as a session
+    /// moves, the answer is owed however long the node refuses it.
+    #[test]
+    fn a_kept_answer_refused_ends_its_keep_only_while_its_session_is_listed_in_reach() {
+        const MINUTE: i64 = 60_000;
+        let why = "no session goes by SKIFF";
+        let on = |machine: &str, state: &str| {
+            let mut record = skiff_asking();
+            record["machine"] = json!(machine);
+            record["state"] = json!(state);
+            record
+        };
+        let moving = || {
+            let mut beside = on("yawl", "");
+            beside["key"] = json!("session:b");
+            vec![on("skiff", ""), beside]
+        };
+        for (name, listed, ends) in [
+            ("in-reach", vec![on("skiff", "")], true),
+            ("out-of-reach", vec![on("skiff", "unreachable")], false),
+            ("two-machines", moving(), false),
+        ] {
+            let folder = std::env::temp_dir()
+                .join(format!("agents-kept-refused-{name}-{}", std::process::id()));
+            let _ = fs::remove_dir_all(&folder);
+            let paths = paths_in(&folder);
+            let mut inputs = Inputs::default();
+            let asking = |changed: i64| {
+                let mut records = listed.clone();
+                records[0]["changed"] = json!(changed);
+                Heard::Sessions(json!({"records": records}))
+            };
+            let _ = heard_at(&mut inputs, &paths, asking(1), NOON);
+            let answer = json!({"want": "question@2026-12-15T12:00:00.000Z", "value": "ebb",
+                "unreached": why});
+            let kept = Heard::KeptAnswer("SKIFF".to_owned(), answer, NOON + 1_000);
+            let _ = heard_at(&mut inputs, &paths, kept, NOON + 1_000);
+            for round in 0..=8 {
+                let at = NOON + 1_000 + round * MINUTE;
+                let _ = heard_at(&mut inputs, &paths, asking(at), at);
+                let refused = wants::kept::Gave::Unhanded(why.to_owned());
+                let given = Heard::WantGiven("SKIFF".to_owned(), refused);
+                let _ = heard_at(&mut inputs, &paths, given, at + 100);
+            }
+            let stands = skiff_want(&inputs, NOON + 10 * MINUTE).unwrap_or_default();
+            let back = (
+                stands["answeredAt"] == json!(NOON + 1_000),
+                stands["answerRefused"] == json!(why),
+            );
+            assert_eq!(
+                back,
+                (ends, ends),
+                "{name}: whether the ask stands again, saying when he answered and why, \
+                 once the node refused his answer nine times in nine minutes: {stands}"
+            );
+            let _ = fs::remove_dir_all(&folder);
+        }
+    }
 }

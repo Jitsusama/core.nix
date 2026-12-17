@@ -79,6 +79,7 @@ use crate::address::capitals;
 use crate::by_page;
 use crate::clock;
 
+mod let_go;
 mod owed;
 mod unreached;
 
@@ -116,6 +117,11 @@ pub const UNLISTED_AFTER_MS: i64 = 15 * 60_000;
 /// no second try meets the first. Nothing wakes for it: the rows are
 /// made as the node next says its sessions.
 pub const GIVEN_AGAIN_MS: i64 = 5_000;
+
+/// How long an answer the node missed waits before it is handed
+/// again: a machine out of reach stays so for minutes, and each
+/// handing is a thread and five seconds of the node's.
+pub const MISSED_AGAIN_MS: i64 = 60_000;
 
 /// How long after his answer was handed to the node as words it may
 /// be handed again where the node never had it: a minute, so a node
@@ -308,6 +314,9 @@ pub enum Gave {
     Refused(String),
     /// The node was never handed it, and why.
     Missed(String),
+    /// The node wouldn't hand it on and said nothing of reach, and
+    /// why.
+    Unhanded(String),
 }
 
 /// An answer to hand the node now: the session's address, the ask the
@@ -1557,8 +1566,8 @@ impl Kept {
                 one.missed = false;
                 self.unwritten = true;
             }
-            Gave::Missed(_) if one.missed => return None,
-            Gave::Missed(_) => one.missed = true,
+            Gave::Missed(_) | Gave::Unhanded(_) if one.missed => return None,
+            Gave::Missed(_) | Gave::Unhanded(_) => one.missed = true,
         }
         match gave {
             Gave::Took => None,
@@ -1566,7 +1575,7 @@ impl Kept {
                 "agents: his answer kept for {address} wasn't given, so what it asks stands \
                  again: {why}"
             )),
-            Gave::Missed(why) => Some(format!(
+            Gave::Missed(why) | Gave::Unhanded(why) => Some(format!(
                 "agents: couldn't hand the node his answer kept for {address}, so it is \
                  handed again as the rows are next made: {why}"
             )),
@@ -1584,8 +1593,8 @@ impl Kept {
         let one = &mut self.asks[at];
         let address = one.address.clone();
         let why = match gave {
-            Gave::Missed(_) if one.missed => return None,
-            Gave::Missed(why) => {
+            Gave::Missed(_) | Gave::Unhanded(_) if one.missed => return None,
+            Gave::Missed(why) | Gave::Unhanded(why) => {
                 one.missed = true;
                 return Some(format!(
                     "agents: couldn't hand the node his answer kept for {address} as words, \
@@ -3201,7 +3210,7 @@ mod tests {
     /// What `kept` writes to a file of its own under `name`, read back
     /// as a daemon started again reads it: what it holds, the journal's
     /// lines, and the first entry as written.
-    fn started_again(kept: &mut Kept, name: &str) -> (Kept, Vec<String>, Value) {
+    pub(super) fn started_again(kept: &mut Kept, name: &str) -> (Kept, Vec<String>, Value) {
         let folder = std::env::temp_dir().join(format!("{name}-{}", std::process::id()));
         let path = folder.join(FILE);
         kept.unwritten = true;

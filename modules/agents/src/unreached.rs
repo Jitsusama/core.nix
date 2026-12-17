@@ -35,6 +35,7 @@ use crate::address::asked_by;
 use crate::by_page;
 use crate::sources::Heard;
 use crate::wants::Wants;
+use crate::wants::kept::Gave;
 
 /// The code a steer the node understood and wouldn't hand on is
 /// refused under, by the node's interface and by the daemon speaking
@@ -48,6 +49,17 @@ const REFUSED: &str = "refused";
 pub fn why(answered: &Value) -> Option<&str> {
     let error = answered.get("error")?;
     (error["code"] == REFUSED).then(|| error["message"].as_str().unwrap_or(""))
+}
+
+/// How handing the node an answer kept went, as the node `answered`
+/// the steer.
+#[must_use]
+pub fn gave(answered: &Value) -> Gave {
+    let error = answered.get("error");
+    if error.is_none_or(|error| error["code"] == "unanswered") {
+        return Gave::Took;
+    }
+    Gave::Missed(answered["error"]["message"].as_str().unwrap_or("").to_owned())
 }
 
 /// The journal's line of the answer `asked` that didn't go, as
@@ -119,6 +131,12 @@ mod tests {
             Some(out),
             "the node's refusal to hand a steer on wasn't read as one for reach"
         );
+        assert_eq!(
+            why(&refused("unreached", out)),
+            Some(out),
+            "a steer the node says it handed nowhere, its machine out of reach, wasn't \
+             read as refused for reach"
+        );
         for (code, what) in [
             ("not-an-ask", "one the daemon refused for what it says"),
             ("not-a-steer", "a steer the node couldn't read"),
@@ -136,6 +154,30 @@ mod tests {
             None,
             "an answer the node took was read as refused"
         );
+    }
+
+    /// What the node says of an answer kept, handed it again, is what
+    /// becomes of the keep: a machine out of reach and a node never
+    /// asked leave it owed without end, a steer the node can't read
+    /// ends it, and a refusal that says nothing of reach, under
+    /// `refused` or a code this daemon doesn't know, is weighed
+    /// against the listing (wants/kept/let_go.rs).
+    #[test]
+    fn what_the_node_says_of_an_answer_handed_again_is_how_its_keep_goes_on() {
+        let out = "skiff is out of reach, so SKIFF can't be told now";
+        let why = || out.to_owned();
+        for (answered, went, what) in [
+            (json!({"steered": {"machine": "skiff"}}), Gave::Took, "taken"),
+            (refused("unanswered", out), Gave::Took, "sent and never answered"),
+            (refused("unreached", out), Gave::Missed(why()), "out of reach"),
+            (refused("unsteered", out), Gave::Missed(why()), "no node asked"),
+            (refused("not-a-steer", out), Gave::Refused(why()), "no steer"),
+            (refused("refused", out), Gave::Unhanded(why()), "refused"),
+            (refused("unknown-ask", out), Gave::Unhanded(why()), "a code unknown"),
+            (json!({"error": {}}), Gave::Unhanded(String::new()), "no code"),
+        ] {
+            assert_eq!(gave(&answered), went, "an answer handed again, {what}");
+        }
     }
 
     #[test]
