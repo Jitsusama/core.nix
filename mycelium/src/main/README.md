@@ -82,6 +82,9 @@ its path, since the crate's own modules sit beside `../main.rs`.
   the line to type alone.
 - `sprouting.rs`: what `mycelium sprout` takes, and the surface it
   says asks.
+- `stands_asked.rs`: what `mycelium stands` takes, and how the
+  sessions it names stand as the node asked answers, on its own
+  machine or on the machine `--on` names.
 - `starts_asked.rs`: `mycelium starts MACHINE`, this machine's node
   asked to have a machine it made stop, resume or list its agents'
   starts.
