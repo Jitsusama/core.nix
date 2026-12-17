@@ -20,6 +20,13 @@
 //! ([`Places::give_as_carried_beside`]). A worker that is gone
 //! before this node hears it tells nothing, and its carry gives
 //! nothing.
+//!
+//! A worker tells so too of a quest a sprout of its gave the worker
+//! beside it on its own word, for a lane it began there
+//! (`gave_beside.rs`): a line as a carry's, named by the sprout's
+//! id under `sprout` where a carry's names its session. It is given
+//! by as a carry is, under the same marks, and the log says a
+//! sprout of it where it says a carry of the other.
 
 use std::collections::BTreeSet;
 
@@ -30,6 +37,7 @@ use crate::carry::through;
 use crate::facts;
 use crate::share::exchange::{CarriedBeside, Places};
 use crate::share::ledger::is_quest;
+use crate::sprout::is_sprout_id;
 use crate::store::Store;
 
 impl<S: Store> Shared<S> {
@@ -94,26 +102,34 @@ impl<S: Store> Shared<S> {
                 {
                     continue;
                 }
-                self.give_one_told(shares, &teller, to, quest);
+                self.give_one_told(shares, &teller, (to, quest), sprouted(carry));
             }
         }
     }
 
     /// Gives `to` a session on `quest` for the carry `teller` told
-    /// of, where the marks say it may be and the quest may be given
+    /// of, or for the sprout it told of as `sprout`, where the marks
+    /// say it may be and the quest may be given
     /// ([`through::may_be_given::a_session`]), and says what came of
     /// it. What withholds one is looked for first with nothing held,
     /// so a pair that stays withheld costs each minute no ledger and
     /// no walk of a handover, and again by the gift itself, holding
     /// this machine's gifts.
-    fn give_one_told(&self, shares: &Places, teller: &str, to: &str, quest: &str) {
+    fn give_one_told(
+        &self,
+        shares: &Places,
+        teller: &str,
+        (to, quest): (&str, &str),
+        sprout: Option<&str>,
+    ) {
         let writes = |worker: &str| {
             shares.given_to_write(worker, quest) || shares.given_a_session(worker, quest)
         };
         if writes(to) {
             return;
         }
-        let none = format!("{to} is given no session on {quest} for the carry {teller} told of");
+        let what = if sprout.is_some() { "sprout" } else { "carry" };
+        let none = format!("{to} is given no session on {quest} for the {what} {teller} told of");
         // One line held of each pair, whatever it then says, until
         // the session is given.
         let once = |line: String| {
@@ -133,7 +149,8 @@ impl<S: Store> Shared<S> {
         // One line a worker, however many quests it names that it
         // was never given: their ids are its own to make.
         if !writes(teller) {
-            let about = format!("{teller} told of a carry of a quest it isn't given here to write");
+            let about =
+                format!("{teller} told of a {what} of a hypha it isn't given here to write");
             let line = format!("{about}, {quest} to {to}, so its word gives none of it");
             if self.unreadable.first_of(&about, &line) {
                 said!("mycelium: {line}");
@@ -148,27 +165,22 @@ impl<S: Store> Shared<S> {
         let held = match through::may_be_given::a_session(shares, quest) {
             Ok(held) => held,
             Err(why) => {
+                let wrote = if sprout.is_some() {
+                    "a lane sprouted there"
+                } else {
+                    "a session carried there"
+                };
                 return once(format!(
-                    "{none}, since {why}; what a session carried there writes of it stays there"
+                    "{none}, since {why}; what {wrote} writes of it stays there"
                 ));
             }
         };
         let gave = shares.give_as_carried_beside(teller, to, quest);
         drop(held);
-        let back = format!("`mycelium unshare {quest} --from {to}`");
         match gave {
             Ok(CarriedBeside::Gave { read }) => {
                 self.unreadable.read_again(&none);
-                let whose = if read {
-                    "a person's, as its gift to read was"
-                } else {
-                    "the carry's own"
-                };
-                said!(
-                    "mycelium: {to} is given a session on {quest}, {whose}, since {teller} \
-                     told this node it carried a session of it there; it stays so until the \
-                     quest ends or {back}"
-                );
+                say_gave(teller, (to, quest), sprout, read);
             }
             Ok(CarriedBeside::TakenBack(at)) => once(taken_back(at)),
             Ok(CarriedBeside::Stood | CarriedBeside::NotTheTellers | CarriedBeside::Unnamed) => {}
@@ -189,4 +201,38 @@ fn carried_beside<'a>(carry: &'a Value, teller: &str) -> Option<(&'a str, &'a st
     let (to, quest) = (said("to")?, said("quest")?);
     let beside = said("from") == Some(teller) && to != teller;
     (left && beside && is_quest(quest)).then_some((to, quest))
+}
+
+/// Says in the log that `to` is given a session on `quest` since
+/// `teller` told of a carry there, or of the sprout `sprout`: whose
+/// the session is, a person's where a gift to read stood (`read`),
+/// and how it is taken back.
+fn say_gave(teller: &str, (to, quest): (&str, &str), sprout: Option<&str>, read: bool) {
+    let persons = "a person's, as its gift to read was";
+    let back = format!("`mycelium unshare {quest} --from {to}`");
+    if let Some(sprout) = sprout {
+        let whose = if read { persons } else { "the sprout's own" };
+        said!(
+            "mycelium: {to} is given a session on {quest}, {whose}, since {teller} told this \
+             node it sprouted a lane of it there, {sprout}; it stays so until the hypha ends \
+             or {back}"
+        );
+    } else {
+        let whose = if read { persons } else { "the carry's own" };
+        said!(
+            "mycelium: {to} is given a session on {quest}, {whose}, since {teller} told this \
+             node it carried a session of it there; it stays so until the hypha ends or {back}"
+        );
+    }
+}
+
+/// The id of the sprout whose gift `carry`, a line a worker told of
+/// its carries, tells of, where it tells of one: a line that names
+/// a sprout by an id of a sprout's shape ([`is_sprout_id`]) and no
+/// session. Any other line is read as a carry's, as one a node from
+/// before this told is.
+fn sprouted(carry: &Value) -> Option<&str> {
+    let said = |name: &str| carry.get(name).and_then(Value::as_str);
+    let sprout = said("sprout").filter(|id| is_sprout_id(id));
+    sprout.filter(|_| carry.get("session").is_none())
 }

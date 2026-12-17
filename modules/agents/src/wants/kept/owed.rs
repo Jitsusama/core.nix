@@ -22,6 +22,8 @@
 //! raising, and is given back only to the ask the file keeps that
 //! says all four, so an answer to one asking never settles another
 //! under the same want. One that matches none is dropped and said.
+//! His words of an answer let go (`let_words.rs`) are kept the same
+//! way, with what they answered, and laid back on that ask alone.
 //!
 //! The store is the manager's, so it ends with his login: past a
 //! log-out or a reboot an answer still owed is lost as before, and
@@ -39,7 +41,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 
 use serde_json::{Value, json};
 
-use super::{Kept, Stood, id, raised};
+use super::{Kept, Stood, id, let_words, raised};
 use crate::clock;
 
 /// The name the descriptor is stored under with the service manager.
@@ -126,22 +128,27 @@ impl Kept {
     /// His answers held, each with what it answers: its session's
     /// address, the want's id, the sum of what it said, the count of
     /// its raising, whether it is a thing beside a first, and whether
-    /// the node took it.
+    /// the node took it. And his words of each answer let go, with
+    /// what they answered and no answer.
     pub(super) fn answers_said(&self) -> Value {
         let answers: Vec<Value> = self
             .asks
             .iter()
             .filter_map(|one| {
-                let answer = one.answer.as_ref()?;
-                Some(json!({
+                let mut said = json!({
                     "address": one.address,
                     "id": id(&one.record),
                     "sum": one.record["sum"],
                     "raised": raised(&one.record),
                     "beside": one.beside(),
-                    "taken": one.taken,
-                    "answer": answer,
-                }))
+                });
+                if let Some(answer) = &one.answer {
+                    said["taken"] = json!(one.taken);
+                    said["answer"] = answer.clone();
+                } else {
+                    one.lost_words.as_ref()?.hand(&mut said);
+                }
+                Some(said)
             })
             .collect();
         json!({"v": 1, "answers": answers})
@@ -153,27 +160,33 @@ impl Kept {
 /// journal's line how many matched no ask as it was asked, each
 /// dropped. An ask given its answer back is as it was before the
 /// start: owed its session or taken by the node, and lost by nothing.
+/// His words of an answer let go are laid back on the ask that says
+/// one was, and why, and are dropped with the rest where none does.
 pub(super) fn given_back(read: &mut [(Stood, bool)], said: Option<&Value>) -> Option<String> {
     let answers = said
         .and_then(|said| said["answers"].as_array())
         .map_or(&[][..], Vec::as_slice);
     let mut dropped = 0_usize;
     for kept in answers {
+        let words = let_words::Words::handed(kept);
         let its = |(one, _): &&mut (Stood, bool)| {
             one.answer.is_none()
+                && (words.is_none() || one.lost_why.is_some() && one.lost_words.is_none())
                 && kept["address"] == one.address.as_str()
                 && kept["id"] == id(&one.record).as_str()
                 && kept["sum"] == one.record["sum"]
                 && kept["raised"] == *raised(&one.record)
                 && kept["beside"] == one.beside()
         };
-        match (read.iter_mut().find(its), kept["answer"].as_object()) {
-            (Some((one, anew)), Some(answer)) => {
+        match (read.iter_mut().find(its), kept["answer"].as_object(), words) {
+            (Some((one, anew)), Some(answer), None) => {
                 one.answer = Some(Value::Object(answer.clone()));
                 one.taken = kept["taken"] == true;
                 one.lost_at = None;
+                one.lost_why = None;
                 *anew = false;
             }
+            (Some((one, _)), None, words @ Some(_)) => one.lost_words = words,
             _ => dropped += 1,
         }
     }

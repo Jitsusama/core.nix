@@ -8743,28 +8743,6 @@ fn full_among(
         .collect()
 }
 
-/// Lays on `body`, what a session is told as its carry is ordered,
-/// the words that are this node's own to say whatever whoever asked
-/// the carry gave: `by`, who ordered it, as `by` and as who it is
-/// from, so it never reads as the person's; and what the machine it
-/// goes to says the program laying its work down there takes
-/// ([`steer::TAKES`]), only ever as `there`, that machine's own
-/// record, declares it, which is kept off the link that is that
-/// machine, and [`steer::TAKES_UNSAID`] where it declares none or
-/// isn't known. The session's harness judges by that line whether
-/// its tree is taken there, before anything leaves.
-fn ordered_as_judged(
-    body: &mut serde_json::Map<String, serde_json::Value>,
-    by: &str,
-    there: Option<&crate::declared::Declared>,
-) {
-    body.insert("by".to_owned(), by.into());
-    body.insert("from".to_owned(), by.into());
-    let takes = there.and_then(|declared| declared.carry_takes.as_deref());
-    let takes = takes.unwrap_or(steer::TAKES_UNSAID);
-    body.insert(steer::TAKES.to_owned(), takes.into());
-}
-
 /// Why `address` isn't carried to `there`, where a taint it carries
 /// refuses a carried session's arrival outright: one of effect
 /// `never` that it declares, that its measures give or that this
@@ -12215,9 +12193,9 @@ impl<S: Store> Shared<S> {
     /// links tell them, when they moved, with those it asked other
     /// machines' nodes to make ([`Self::keep_asked_carry`]), each told
     /// as left, since it is kept only once that node said its session
-    /// went, and those it is asking them to make now
-    /// ([`Self::tell_asking`]), none of them left or asked over a day
-    /// ago; and lets go of those another machine told of once no link
+    /// went, those it is asking them to make now ([`Self::tell_asking`])
+    /// and its sprouts' gifts ([`Self::told_beside_its_carries`]), none
+    /// over a day old; and lets go of those another machine told of once no link
     /// has carried it for a day, under that machine's claim, so never
     /// while a link holds it: the claim is what keeps each put of what
     /// a machine told apart from the next ([`link::run`] takes it
@@ -12243,7 +12221,7 @@ impl<S: Store> Shared<S> {
         let asking = asking
             .unwrap_or_else(std::sync::PoisonError::into_inner)
             .clone();
-        let handed = self.handed_yet(jiff::Timestamp::now());
+        let handed = self.told_beside_its_carries(jiff::Timestamp::now());
         let asking = asking.into_iter().chain(handed).filter_map(|line| {
             let at: jiff::Timestamp = line.get("at")?.as_str()?.parse().ok()?;
             (at >= since).then_some((at, line))
@@ -14515,9 +14493,7 @@ impl<S: Store> Shared<S> {
             Request::Start(_) => Err("a start is answered by `start`".to_owned()),
             Request::Takes(_) => Err("answered by `would_take`".into()),
             Request::Relayed { .. } => Err("a relayed start is answered by `relayed`".to_owned()),
-            Request::Recall(_) => {
-                Err("a recall asked over a link is answered by `recall_for`".to_owned())
-            }
+            Request::Recall(_) => Err(recall::ANSWERED_BY.into()),
             Request::Entries(_) => Err("entries are answered by `entries::hand_on`".to_owned()),
             Request::EntriesFor(_) | Request::EntriesAs(_) => Err(
                 "a session's entries asked over a link are answered by `entries::Asked`".to_owned(),
@@ -14554,6 +14530,7 @@ impl<S: Store> Shared<S> {
             Request::Typed(_)
             | Request::WasTyped(_)
             | Request::WasSteered(_)
+            | Request::WasStarted(_)
             | Request::SteerCrossed(_) => Err(marks::ANSWERED_BY.into()),
             Request::Update { .. } => Err("an update is answered by `update`".to_owned()),
             Request::Stood { .. } => Err("how a take went is answered by `stood`".to_owned()),
@@ -18915,7 +18892,7 @@ impl<S: Store> Shared<S> {
         self.shares_what_it_carries(&extra, (&address, to))?;
         self.session_may_be_carried(&address, session, to)?;
         let mut body = said.as_object().cloned().unwrap_or_default();
-        ordered_as_judged(&mut body, by, declared);
+        carried::judged::ordered_as_judged(&mut body, by, declared, self.carries_bulk_to(to));
         let steer = Steer::new(&address, &serde_json::Value::Object(body))?;
         let mut kept = serde_json::json!({
             "at": jiff::Timestamp::now().to_string(),
@@ -26233,6 +26210,8 @@ mod tests {
     mod worded;
     // And what a session told to carry is told its machine takes.
     mod takes_said;
+    // And that its node sends a scratch's parts there.
+    mod bulk_said;
     // And a seat's own carry under the person's stop of agents'
     // starts.
     mod carry_stopped;

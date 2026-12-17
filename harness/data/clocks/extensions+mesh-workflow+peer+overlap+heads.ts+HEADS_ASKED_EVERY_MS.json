@@ -1,0 +1,7 @@
+{
+	"name": "HEADS_ASKED_EVERY_MS",
+	"where": "extensions/mesh-workflow/peer/overlap/heads.ts",
+	"number": 15,
+	"unit": "min",
+	"why": "How long a session whose own head has not moved goes between askings of the remote for other cells' heads. Scores of sessions with unmerged work share one remote, and a clash told a quarter hour late still comes long before a gate run ends."
+}

@@ -8,6 +8,10 @@
 # it starts, so one standing for hours was swept while it stood (20JEF4
 # c8fa78ea). Past the open ones it keeps what it kept before: every file
 # of the last three hours, the newest 300 of the last day, none older.
+# And one that says how its WebSocket closed, or an error, is kept the
+# whole day and not counted among the 300: nine tunnels cut together
+# one night were swept within hours, before anyone read why (JS1WM0
+# 51cdbbca).
 # A master is dialled with its own words kept in the file it is given,
 # and one ended here for its silence is said in one line, on the error
 # output and in that file (KP0L6A 28cb4922). Run against the functions'
@@ -50,6 +54,14 @@ done
 touch -d "@$((now - 18000))" "${tunnels}/standing.log"
 touch -d "@$((now - 90000))" "${tunnels}/standing-a-day.log"
 touch -d "@$((now - 90000))" "${tunnels}/gone-a-day.log"
+# Older than every room file, past the 300: two that say how their
+# tunnel ended, kept, and one past a day that does, swept.
+echo 'INFO: Received WebSocket Close message [104: 104].' >"${tunnels}/reset.log"
+touch -d "@$((now - 15000))" "${tunnels}/reset.log"
+echo 'ERROR: [0] Error during local connection to [stdin]' >"${tunnels}/failed.log"
+touch -d "@$((now - 15001))" "${tunnels}/failed.log"
+echo 'INFO: Received WebSocket Close message [104: 104].' >"${tunnels}/reset-a-day.log"
+touch -d "@$((now - 90000))" "${tunnels}/reset-a-day.log"
 # Each holds its file for the sweep's run and is ended after it; sixty
 # seconds is far past a sweep of three hundred files.
 sleep 60 2>>"${tunnels}/standing.log" &
@@ -65,7 +77,10 @@ for i in 301 302 303; do
   [[ ! -e "${tunnels}/room-${i}.log" ]] || fail "kept room-${i}.log, past the newest 300 not held open"
 done
 [[ -e "${tunnels}/room-300.log" && -e "${tunnels}/room-1.log" ]] ||
-  fail "swept one of the newest 300, counting files held open among them"
+  fail "swept one of the newest 300, counting files held open or telling among them"
+[[ -e "${tunnels}/reset.log" ]] || fail "swept, within a day, a file saying how its WebSocket closed"
+[[ -e "${tunnels}/failed.log" ]] || fail "swept, within a day, a file saying an error"
+[[ ! -e "${tunnels}/reset-a-day.log" ]] || fail "kept a telling file past a day"
 # A file of the last three hours is kept, whatever the count.
 touch "${tunnels}/fresh.log"
 sweep_tunnels

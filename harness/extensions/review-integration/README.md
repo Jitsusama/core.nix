@@ -629,7 +629,11 @@ their return and refused until then, a remark, a review and an act
 alike. Otherwise, where the session has no screen to ask on, as
 inside a subagent, a remark or a review is refused, never sent,
 since it goes out in the person's name (`confirmBatch`), and an act
-of `review_offer` goes ahead (`confirmWrite`).
+of `review_offer` goes ahead (`confirmWrite`). A session its host
+bound with no screen of pi's has a person, reading it from a window
+that is not pi's: there the refusal says the session could not ask
+and sends the agent to its own reply, and the act that goes ahead
+is reported to the transcript as its panel would have shown it.
 
 Each gate belongs to a guard: `review-offer` for proposing,
 editing and merging a change, `review-say` for replies, comments
@@ -823,7 +827,7 @@ id it had, on the `jobs:take-up:v1` bus (`lib/jobs/take-up.ts`).
   reviewers named, still holds a move, as "a review watch".
 
 A checks watch goes to another machine too, with less. A log
-arrives there through a quest's handover, which a fenced command
+arrives there through a hypha's handover, which a fenced command
 may write, and the watch is run again with no call of the model's,
 so what is taken up is closed:
 
@@ -1408,7 +1412,7 @@ tell it. A queued change keeps its line, its kind and any such
 words with its note, and the person is told when the queue lands
 it, not when it is asked. The note is its session's own, so where
 that session has ended before the change lands, a session still
-running on its quest says the landing with the line the note kept
+running on its hypha says the landing with the line the note kept
 (`lib/mesh/looks/untold.ts`).
 
 A merge typed in the shell says no landing, so on github.com, the
@@ -1417,7 +1421,7 @@ sent here (the
 [GitHub CLI interceptor](../github-cli-interceptor/README.md)).
 A merge made by any other road, as a push, a comment a queue
 reads or the host's own page, is heard by the read of what the
-quest proposed, and said landed as one that told the person
+hypha proposed, and said landed as one that told the person
 nothing (the mesh workflow's `peer/own-landed.ts`).
 
 A change another merges, as a keeper's loop does the second a
@@ -1501,7 +1505,7 @@ chosen in layers, first match winning:
 | Layer | Chosen when |
 |---|---|
 | The round's `set` | The call names one; `built-in` names the package's own |
-| `quests` | The session has that quest loaded |
+| `quests` | The session has that hypha loaded |
 | `projects` | The change belongs to that repository |
 | `reviewers` and `judge` | Written straight under `ask` |
 | Built-in | Nothing above applies |

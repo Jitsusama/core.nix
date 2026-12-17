@@ -15,6 +15,9 @@
 //! An arrangement its node keeps is told the same way and after the
 //! biddings ([`Asks::arrangements_told`]), to an end whose hello says
 //! it takes one: each made at this machine, an ended one as any.
+//!
+//! What this machine's viewers show wakes an end the same way, and
+//! the end names it after the arrangements ([`End::say_shown`]).
 
 use super::ForNode;
 use crate::facts::Here;
@@ -23,6 +26,7 @@ use crate::link::asks::relayed_ends::Handed;
 use crate::link::frames::read_and_sent::send;
 use crate::link::frames::tally::Counted;
 use crate::link::membership::Hello;
+use crate::link::presence::told::shown::Shown;
 use crate::link::starts::{self, Asks, Starting};
 use crate::link::{End, Frame};
 use crate::store::Store;
@@ -59,6 +63,9 @@ pub(in crate::link) struct Woke {
     /// The node's book of starts, for how the holds of relayed
     /// starts ended: none until it hands one.
     pub(in crate::link::asks) ends: Option<Handed>,
+    /// What the programs that draw for this machine's viewers said
+    /// they show ([`Asks::shown_told`]).
+    pub(in crate::link) shown: Shown,
 }
 
 impl Woke {
@@ -221,7 +228,9 @@ impl<S: Store> End<S> {
     /// Acts on what the node woke this end with: tells the other end
     /// each bidding its node keeps that it hasn't told
     /// ([`Telling::owed`]), then each arrangement
-    /// ([`Telling::owed_arranged`]), then, where the node said a move since
+    /// ([`Telling::owed_arranged`]), then the sessions this machine's
+    /// viewers show that the other end runs, where those moved
+    /// ([`Self::say_shown`]), then, where the node said a move since
     /// this end last looked, says its machine again
     /// ([`Self::say_moved`]). A bidding is sent at once, ahead of
     /// the shares that wait: it reads nothing a share brings.
@@ -236,6 +245,7 @@ impl<S: Store> End<S> {
         for arrangement in self.handed_on.owed_arranged(self.shows, &woke) {
             send(writing, &Frame::Arrangement { arrangement }).await?;
         }
+        self.say_shown(woke.shown.all(), writing).await?;
         if self.handed_on.telling.moved(&woke) {
             self.say_moved(woke.here, writing).await?;
         }
