@@ -2,7 +2,9 @@
 //! moment each kind is built and the moment each watch is sent a
 //! change, on a clock the test moves.
 
-use tokio::sync::mpsc;
+use std::sync::mpsc::{Receiver, Sender, channel};
+
+use tokio::sync::{mpsc, oneshot};
 use tokio::time::Instant;
 
 use super::*;
@@ -23,7 +25,13 @@ struct Paired {
     built: Built,
     builds: Mutex<Vec<(usize, Instant)>>,
     asked_as_of: Mutex<Vec<(usize, Instant)>>,
+    slow: Mutex<Option<Slow>>,
 }
+
+/// A build a [`Paired`] daemon takes its time over, as a node's
+/// build of many records does: how many builds it makes first, what
+/// says that one is begun, and what it waits on to end it.
+type Slow = (usize, oneshot::Sender<()>, Receiver<()>);
 
 impl Paired {
     fn new() -> Arc<Self> {
@@ -32,7 +40,34 @@ impl Paired {
             built: Built::default(),
             builds: Mutex::new(Vec::new()),
             asked_as_of: Mutex::new(Vec::new()),
+            slow: Mutex::new(None),
         })
+    }
+
+    /// Has its next build but `first` take its time: what says that
+    /// build is begun, and what ends it.
+    fn slows_after(&self, first: usize) -> (oneshot::Receiver<()>, Sender<()>) {
+        let (begun, begins) = oneshot::channel();
+        let (ending, ends) = channel();
+        *self.slow.lock().expect("its slow build") = Some((first, begun, ends));
+        (begins, ending)
+    }
+
+    /// Waits out the build that is its turn to be slow, where this
+    /// one is.
+    fn takes_its_time(&self) {
+        let mut slow = self.slow.lock().expect("its slow build");
+        let Some((first, ..)) = slow.as_mut() else {
+            return;
+        };
+        if *first > 0 {
+            *first -= 1;
+            return;
+        }
+        let (_, begun, ends) = slow.take().expect("the slow build");
+        drop(slow);
+        begun.send(()).expect("the test waits on it");
+        ends.recv().expect("the test ends it");
     }
 
     /// Moves the record of the kind at `at` of [`PAIR`] and counts
@@ -64,7 +99,9 @@ impl Holds for Paired {
         let at = PAIR.iter().position(|one| *one == kind)?;
         let mut builds = self.builds.lock().expect("its builds");
         builds.push((at, Instant::now()));
+        drop(builds);
         let moved = *self.told[at].borrow();
+        self.takes_its_time();
         let one = record(kind, "skiff", 1, json!({"moved": moved}));
         Some(BTreeMap::from([(key(kind, "skiff"), Record::from(one))]))
     }
@@ -198,6 +235,105 @@ async fn the_kinds_built_at_one_moment_are_each_asked_as_of_it() {
         "each kind's build past its first is asked as of the moment it is built at"
     );
     assert_eq!(built[0], built[1], "which is one moment for the two");
+}
+
+// A node whose sessions say a word many times a second, as a
+// profile reads it: each of its kinds moves again before its watch
+// has sent, so each watch is woken the moment its send ends. The
+// kinds built at one moment are built one after another, each
+// taking its milliseconds, so each watch's send ends that much
+// after the one before's, and a watch that counts its window from
+// the end of its own send asks that much after the first: the
+// kinds are back at a moment each, however they began.
+#[tokio::test(start_paused = true)]
+async fn kinds_whose_builds_take_time_stay_at_one_moment_while_both_keep_moving() {
+    let holds = Paired::new();
+    let _running = watching_both(&holds).await;
+    holds.moves(0);
+    holds.moves(1);
+    let (begun, ending) = holds.slows_after(1);
+    begun.await.expect("the second kind built at their moment");
+    holds.moves(0);
+    holds.moves(1);
+    // Ten milliseconds on the first kind's watch has sent and is
+    // woken; thirty more, and the second kind's build ends.
+    tokio::time::advance(Duration::from_millis(10)).await;
+    tokio::time::advance(Duration::from_millis(30)).await;
+    ending.send(()).expect("a build that waits on it");
+    tokio::time::sleep(BETWEEN_SENDS * 2).await;
+    let (sessions, teams) = (holds.built_at(0), holds.built_at(1));
+    assert_eq!(
+        (sessions.len(), teams.len()),
+        (3, 3),
+        "each kind is built whole, at their first moment and at their next"
+    );
+    assert_eq!(
+        sessions[2], teams[2],
+        "the next moment that builds one builds the other"
+    );
+}
+
+// The same node: the last kind built at a moment is built as long
+// after it as the kinds before it took. Dated by when it was built,
+// it is found built within the window where it is the first asked
+// at the next moment, so its watches are given the build they hold
+// and each asks again at a moment of its own.
+#[tokio::test(start_paused = true)]
+async fn a_kind_built_last_at_one_moment_is_built_anew_first_at_the_next() {
+    let holds = Paired::new();
+    let moment = Instant::now();
+    let late = Duration::from_millis(40);
+    tokio::time::advance(late).await;
+    let told = holds.moves(0);
+    let first = holds.built.records_at(&*holds, PAIR[0], told, Some(moment));
+    assert!(first.is_some_and(|given| !given.behind));
+    tokio::time::advance(BETWEEN_SENDS.saturating_sub(late)).await;
+    let told = holds.moves(0);
+    let next = Some(moment + BETWEEN_SENDS);
+    let given = holds.built.records_at(&*holds, PAIR[0], told, next);
+    assert!(
+        given.is_some_and(|given| !given.behind),
+        "a window after the moment it was built as of, it is built anew"
+    );
+    assert_eq!(holds.built_at(0).len(), 2);
+}
+
+// The same node: a page opens a watch of a kind between two
+// moments, and its first answer builds the kind then. The kind's
+// watches woken are found behind that build at their moment, and
+// each asks again a window from its own finding, a moment no other
+// kind's watch hears of: the kinds woken since are built at
+// another.
+#[tokio::test(start_paused = true)]
+async fn a_kind_found_behind_asks_again_at_the_moment_the_kinds_woken_since_ask_at() {
+    let holds = Paired::new();
+    let _running = watching_both(&holds).await;
+    tokio::time::sleep(BETWEEN_SENDS).await;
+    holds.moves(0);
+    holds.moves(1);
+    tokio::time::sleep(BETWEEN_SENDS / 2).await;
+    // A page's watch of the sessions, opened half a window before
+    // the moment the two wait for and closed once it is answered.
+    let (mut seen, when) = watch_paired(&holds, 0, 2);
+    let first = seen.wait_for(Option::is_some).await;
+    first.expect("its first answer");
+    drop(when);
+    let ended = seen.changed().await;
+    ended.expect_err("a watch whose page closed it ends");
+    holds.moves(0);
+    tokio::time::sleep(BETWEEN_SENDS / 2).await;
+    // The sessions' watch is behind the page's build now, and the
+    // teams move a quarter of a window on.
+    tokio::time::sleep(BETWEEN_SENDS / 4).await;
+    holds.moves(1);
+    tokio::time::sleep(BETWEEN_SENDS * 2).await;
+    let (sessions, teams) = (holds.built_at(0), holds.built_at(1));
+    assert_eq!(
+        sessions.last(),
+        teams.last(),
+        "the moment the sessions are built anew at builds the teams: \
+         {sessions:?} and {teams:?}"
+    );
 }
 
 // The same node: a watch woken while another kind's already waits
