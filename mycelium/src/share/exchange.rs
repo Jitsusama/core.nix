@@ -15522,6 +15522,7 @@ mod tests {
     mod above_named;
     mod beside_record;
     mod emptied_then_written;
+    mod ended_given;
     mod ended_owed;
     mod ended_unread;
     mod failed_named;
@@ -30929,8 +30930,8 @@ mod tests {
             "the two are merged: {merged}"
         );
         // The worker says the quest ended there, as its README says.
-        let theirs = near.theirs.as_mut().expect("the worker said its shares");
-        theirs.ended.insert(QUEST.to_owned());
+        let heard = near.hear(ended_given::ended_at_tern());
+        heard.expect("the worker's shares are heard");
         for _ in 0..2 {
             near.look().expect("it looks");
         }
@@ -30988,8 +30989,8 @@ mod tests {
             "the two are merged: {merged}"
         );
         // The worker says the quest ended there, as its README says.
-        let theirs = near.theirs.as_mut().expect("the worker said its shares");
-        theirs.ended.insert(QUEST.to_owned());
+        let heard = near.hear(ended_given::ended_at_tern());
+        heard.expect("the worker's shares are heard");
         near.look().expect("it looks");
         assert!(
             !skiff.places.ledgers().shares(QUEST),
@@ -31026,15 +31027,18 @@ mod tests {
             "ended here, it is shared no longer"
         );
         assert!(
-            !given.given("tern", QUEST) && !given.given("heron", QUEST),
-            "and given to no worker, to write or to read"
+            !given.given("tern", QUEST) && given.given("heron", QUEST),
+            "and tern's no longer, while heron, not linked, keeps it for its end alone"
         );
         assert!(given.given("tern", other), "another quest's gift stands");
 
         skiff.write("README.md", &readme("active"));
         share(&skiff, QUEST);
+        let heron = Machine::new("heron");
+        let mut beside = skiff.exchange(&heron).for_worker();
+        beside.look().expect("skiff looks on its link to heron");
         assert!(
-            !given.given("tern", QUEST),
+            !given.given("tern", QUEST) && !given.given("heron", QUEST),
             "opened and shared again, it is no worker's until given again"
         );
     }
@@ -31055,18 +31059,30 @@ mod tests {
         let places = &skiff.places;
         assert!(!places.ledgers().shares(QUEST), "it is shared no longer");
         assert!(
-            !places.given("tern", QUEST) && !places.given("heron", QUEST),
-            "and given to no worker, the one that ended it or another"
+            !places.given("tern", QUEST) && places.given("heron", QUEST),
+            "and tern's no longer, while heron, not linked, keeps it for its end alone"
         );
         assert!(
             notes.exists(),
             "its scratch is kept, as at any worker's end"
         );
         let said = crate::lines::said()[before..].to_vec();
+        let names = |how: &str, who: &str| {
+            let named = |line: &String| line.contains(how) && line.ends_with(who);
+            said.iter().any(named)
+        };
         assert!(
-            said.iter()
-                .any(|line| line.contains("taken back") && line.contains("heron, tern")),
-            "the log names each it was taken back from: {said:?}"
+            names("taken back", ": tern") && names("for its end alone", ": heron"),
+            "the log names the one it was taken back from and the one that keeps it: {said:?}"
+        );
+        let heron = Machine::new("heron");
+        let mut beside = skiff.exchange(&heron).for_worker();
+        let heard = beside.hear(ended_given::shares_nothing());
+        heard.expect("heron's shares are heard");
+        beside.look().expect("skiff looks on its link to heron");
+        assert!(
+            !places.given("heron", QUEST),
+            "nor is it heron's once its link finds that heron names the quest no more"
         );
     }
 
