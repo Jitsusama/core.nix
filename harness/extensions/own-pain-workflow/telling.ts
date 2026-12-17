@@ -42,6 +42,16 @@
  * A need is asked as a question, so the cell it finds takes it up at
  * once rather than at its next turn: the measure is minutes from the
  * first call to a cell working on it.
+ *
+ * Every machine counts its own five, so the same pain goes sore on
+ * each, and on 17 December 2026 one was put from five machines in
+ * thirteen hours to the cell that already held it. The mesh now
+ * answers such a need by naming the hypha and sends it to nobody, so
+ * the words say that this is the pain's answer ({@link IF_NOT_SENT}):
+ * a session told to say it again in other words would only ask again.
+ * They say the same of a need the mesh started a cell for, whose
+ * answer also opens by saying that nothing was sent, and leave any
+ * other answer's own word of when to ask again standing.
  */
 
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
@@ -51,6 +61,14 @@ import { count } from "../../lib/ui/count.ts";
 
 /** The custom message a session is told of a sore pain with. */
 export const SORE_MESSAGE = "own-pain-sore";
+
+/**
+ * What a told session does with each way its need can come back
+ * unsent: one a cell was started for, or a hypha holds already, is
+ * answered, and any other is asked again as its answer says.
+ */
+const IF_NOT_SENT =
+	"If it comes back saying «So a cell was started for it», or that a hypha holds this pain already, that is its answer, which this count keeps: put it to the network no more. If it comes back «Not sent» any other way, ask again when its answer says to, or else once more with other words in `about`.";
 
 /** How much of a session's id a line shows. */
 const SESSION_SHOWN = 8;
@@ -84,7 +102,7 @@ function programWords(sore: Sore): string {
 			: "The newest of them, by when and how each opened:",
 		...sore.lines.map((row) => `  ${row.at.slice(11, 16)}Z  ${row.words}`),
 		"",
-		`So that a cell mends the cause, put it to the network now, once, and then carry on with your own work: mesh_send with \`to\` need, \`intent\` question and \`about\` naming the program and, in a few words of the work, what it does. In the text say the program, the machine you are on, what it said and ${sore.counted === true ? "that the program counted it to a bar of its own before saying it, so its own record holds how often" : "how often, as above"}; ask whether the cell takes it; and keep the line \`${sore.sign}\` in it, by which this count knows the pain was put. If it comes back «Not sent», say it once more with other words in \`about\`. Look into it yourself only where the program is your own work. You are told of this pain once.`,
+		`So that a cell mends the cause, put it to the network now, once, and then carry on with your own work: mesh_send with \`to\` need, \`intent\` question and \`about\` naming the program and, in a few words of the work, what it does. In the text say the program, the machine you are on, what it said and ${sore.counted === true ? "that the program counted it to a bar of its own before saying it, so its own record holds how often" : "how often, as above"}; ask whether the cell takes it; and keep the line \`${sore.sign}\` in it, by which this count knows the pain was put. ${IF_NOT_SENT} Look into it yourself only where the program is your own work. You are told of this pain once.`,
 	].join("\n");
 }
 
@@ -128,7 +146,7 @@ export function soreWords(sore: Sore): string {
 		"The newest of them, by when, session and how each opened:",
 		...sore.lines.map(shown),
 		"",
-		`So that a cell mends the cause rather than each session paying for it again, put it to the network now, once, and then carry on with your own work: mesh_send with \`to\` need, \`intent\` question and \`about\` saying in a few words of the work what ${sore.kind === "refused" ? "refused" : "failed"} and what it holds to. In the text say what was asked for, what it answered and how often, as above; ask whether the cell takes it; and keep the line \`${sore.sign}\` in it, by which this count knows the pain was put. If it comes back «Not sent», say it once more with other words in \`about\`. Mend it yourself only where it is your own hypha's work. You are told of this pain once.`,
+		`So that a cell mends the cause rather than each session paying for it again, put it to the network now, once, and then carry on with your own work: mesh_send with \`to\` need, \`intent\` question and \`about\` saying in a few words of the work what ${sore.kind === "refused" ? "refused" : "failed"} and what it holds to. In the text say what was asked for, what it answered and how often, as above; ask whether the cell takes it; and keep the line \`${sore.sign}\` in it, by which this count knows the pain was put. ${IF_NOT_SENT} Mend it yourself only where it is your own hypha's work. You are told of this pain once.`,
 		...ownWords(sore),
 	].join("\n");
 }

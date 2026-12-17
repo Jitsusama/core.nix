@@ -1,7 +1,7 @@
 // The map's watches of the node, over the sites' server: its cells and
 // machines, which the page is never drawn without, and apart from them the
-// ties, the feedings, the forages, the networks, the builders and the
-// balance, each of which only a node new enough, or one where its service
+// ties, the feedings, the forages, the networks, the questions waiting, the
+// builders and the balance, each of which only a node new enough, or one where its service
 // runs, serves. His looks are watched apart too, of the to-do daemon's feed,
 // and his talks, of the agents daemon's, once the page may say one: the server feeds that
 // daemon to no page that may not act, and a watch refused isn't asked again.
@@ -158,6 +158,8 @@ function watch(heeding: Heeding): Watches {
 
   const [ties, feedings, forages] = [apart("tie"), apart("fed"), apart("forage")];
   const networks = apart("network");
+  const questions = apart("unanswered");
+  const landings = apart("landing");
   const looks = apart("look", "to-do");
   let talks: Apart | undefined;
   // What each watch holds, filled as its records arrive. A kind watched apart is
@@ -189,6 +191,12 @@ function watch(heeding: Heeding): Watches {
     },
     get talks() {
       return talks?.answered() === true ? talks.held : undefined;
+    },
+    get unanswered() {
+      return questions.answered() ? questions.held : undefined;
+    },
+    get landing() {
+      return landings.answered() ? landings.held : undefined;
     },
   };
   document.addEventListener("visibilitychange", () => {

@@ -1,7 +1,7 @@
 # Guard Policy Workflow
 
 One control for every guard in the package: the guardians, the
-interceptors, the quest gates and the confirmation gates on the
+interceptors, the hypha gates and the confirmation gates on the
 review, Slack and Google tools.
 
 ## Modes
@@ -39,6 +39,14 @@ A panel nobody answers in 10 minutes is taken back, and its call is
 refused, not held: the report says "refused, nobody answering", and
 nothing is kept for later (away-workflow's README says the whole of
 it).
+
+In a session with no screen of pi's, the approval of a risky history
+command, a commit, a pull request or an issue is said to the window
+you read the session from, with Approve and Reject to pick there.
+The reports say "asked you", then "approved by you" or "rejected by
+you", and one nobody answers in 10 minutes is refused as above. A
+pick is taken only where your machine's node vouches you gave it at
+a window of your own.
 
 ## Defaults
 

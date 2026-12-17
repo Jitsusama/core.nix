@@ -13,7 +13,7 @@ use crate::link::steers::Replies;
 use crate::link::{before, path_read, ways};
 use crate::record::Returning;
 use crate::run::fed::Feed;
-use crate::share::exchange::Say;
+use crate::share::exchange::{Say, carried_beside::sworn, carried_beside::sworn::SwornBy};
 use crate::wire::relayed_ended::HoldEnded;
 use crate::wire::{Entered, Ran, Reply, Run, Start};
 use serde::{Deserialize, Serialize};
@@ -415,6 +415,28 @@ pub enum Frame {
         /// The sessions asked of, each by its id.
         sessions: Vec<String>,
     },
+    /// Ask the other end what each of `sessions` uses on its
+    /// machine, by its id, as its node says it of its own holds
+    /// ([`crate::wire::Request::UsesOn`], named that machine):
+    /// answered by [`Frame::Started`] with
+    /// [`crate::wire::Response::Uses`]. It changes nothing there,
+    /// and is sent only when a socket's asker asks. An end hands it
+    /// to its node as it hands an ask how sessions stand
+    /// ([`Frame::Stands`]).
+    Uses {
+        /// Which ask, so its answer finds it.
+        ask: u64,
+        /// The sessions asked of, each by its id.
+        sessions: Vec<String>,
+    },
+    /// Ask the other end of its machine's own sessions, as its node
+    /// says them ([`crate::wire::SessionOn`]). Sent only to an end
+    /// that said it `sessions`, and answered by [`Frame::Started`]
+    /// with [`crate::wire::Response::SessionsOn`].
+    Sessions {
+        /// Which ask, so its answer finds it.
+        ask: u64,
+    },
     /// Hand the other end's node a secret's value the person
     /// released at this end's machine, with the one command he
     /// approved for it ([`crate::wire::Secret`]), answered by
@@ -616,11 +638,13 @@ pub enum Frame {
     },
     /// The sessions of the other end's machine that a viewer on this
     /// end's machine shows now, by their ids: whole each time, in
-    /// place of all this end said before, [`WATCHED_MOST`] at most.
-    /// Said by a worker's end alone, to its home and to a machine
-    /// beside it that it links alike, as its link comes up where
-    /// any is shown and as the set moves, and only to an end that
-    /// said it `watched`.
+    /// place of all this end said before. Said by an end whose node
+    /// a viewer's program told what it shows (`shows`), to each
+    /// machine a session shown runs on: as its link comes up, an
+    /// empty set too, and as the set moves; only to an end whose
+    /// hello says `watched_most`. An end takes as many names as its
+    /// hello says ([`WATCHED_MOST`]) and drops a longer frame whole,
+    /// which is how it is told that more are shown than it takes.
     ///
     /// [`WATCHED_MOST`]: crate::link::presence::told::watched::WATCHED_MOST
     Watched {
@@ -700,44 +724,18 @@ pub enum Frame {
         /// [`kept::MOST_TOLD`]: crate::carry::kept::MOST_TOLD
         carries: Vec<Value>,
     },
-}
-
-#[cfg(test)]
-impl Frame {
-    /// A presence that says its body alone: `session`'s `body`, with
-    /// no lease, no hold, no starter, no hold stood in before and no
-    /// return beside it, as [`says_its_body_alone`] weighs one, and
-    /// no word of its node's that it is stuck, which that lets by.
-    pub(crate) fn presence(session: impl Into<String>, body: Value) -> Self {
-        let alone = Self::Presence {
-            session: session.into(),
-            body,
-            leases: None,
-            held: None,
-            stuck: None,
-            started_by: None,
-            held_before: Vec::new(),
-            returning: None,
-        };
-        assert!(
-            says_its_body_alone(&alone),
-            "a presence built to say its body alone: {alone:?}"
-        );
-        alone
-    }
-
-    /// A steer numbered `ask` for `address` saying `steer`, whose
-    /// asker's node `checked` who asked or didn't: what the cases
-    /// of a link say a steer by.
-    pub(crate) fn steer(ask: u64, address: &str, steer: Value, checked: bool) -> Self {
-        Self::Steer {
-            ask,
-            address: address.to_owned(),
-            steer,
-            checked,
-            surface: None,
-        }
-    }
+    /// The key the other end's machine, a worker this end's made,
+    /// swears its carries by (`asks/sworn.rs`): in no log.
+    SwearBy {
+        /// The key.
+        key: SwornBy,
+    },
+    /// The lines of carries a worker swore to (`asks/sworn.rs`).
+    Sworn {
+        /// The lines.
+        #[serde(deserialize_with = "sworn::heard")]
+        carries: Vec<Value>,
+    },
 }
 
 /// The text `said` is, and none where it is anything else, so a
@@ -782,5 +780,7 @@ pub(in crate::link) fn says_its_body_alone(frame: &Frame) -> bool {
     )
 }
 
+#[cfg(test)]
+mod built;
 #[cfg(test)]
 mod tests;

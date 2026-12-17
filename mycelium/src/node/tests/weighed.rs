@@ -21,7 +21,7 @@ use super::*;
 
 mod at_its_own_socket;
 mod named;
-mod on_its_word;
+pub(super) mod on_its_word;
 
 /// What a room beside answers an arrival weighed that it would let.
 pub(super) const WEIGHED: &str = r#"{"Ok":"Weighed"}"#;
@@ -671,7 +671,7 @@ async fn skiff_unread(dir: &Path, store: &Memory, fault: &str) -> PlayedSession 
 
 /// Stops skiff, so a carry it made where it should have refused
 /// goes no further and a test of a refusal ends where it fails.
-fn stopped(machine: &Shared<Memory>) {
+pub(super) fn stopped(machine: &Shared<Memory>) {
     machine
         .stopped
         .store(true, std::sync::atomic::Ordering::Relaxed);

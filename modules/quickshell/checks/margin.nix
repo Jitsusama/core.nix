@@ -378,6 +378,7 @@
         ../../margin-cat/MarginCatHops.js
         ../../margin-cat/MarginCatLeaps.js
         ../../margin-cat/MarginCatLedge.qml
+        ../../margin-cat/MarginCatRow.qml
         ../../margin-cat/MarginCatLetters.js
         ../../margin-cat/MarginCatMail.js
         ../../margin-cat/MarginCatPosts.js

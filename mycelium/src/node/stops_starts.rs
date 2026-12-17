@@ -18,9 +18,10 @@
 //! and whether root armed it
 //! ([`facts::StopsAndStarts`], through [`Slot`]), judges whether it
 //! is the node to act among those that say the same
-//! ([`facts::acts`]), reads the realm's balance as a follower does
+//! ([`facts::acts`]), reads the realm's balance as a follower does,
+//! or once armed past the machines it may never stop ([`passes`]),
 //! and holds the pack's verdict over its own looks
-//! ([`balance::Watch`]), and keeps a line in that folder of what it
+//! ([`Watch`]), and keeps a line in that folder of what it
 //! would do ([`Line`]). It judges one record of each name, and only
 //! one a link spoke of since this node began ([`judged`]): a record
 //! outlives its node, and a session may write one. And it is the
@@ -46,10 +47,13 @@
 //! machine's record beside when it looked, for every node that
 //! hears it to turn new work from them too. How long a start or a
 //! stop it asked took is a line of the node's timings ([`timed`]).
+//! A machine whose link is let in is filled, by a program a third
+//! file of root's names ([`fills`]).
 //! Each look's line of such a node says, for every machine the
 //! file names, the one thing that kept the look from stopping it
-//! ([`whys`]), and of one that reads stopped the one thing that
-//! holds its start ([`unstarted`]).
+//! ([`whys`]), and of one that reads stopped, or that the node
+//! keeps as having left its records, the one thing that holds its
+//! start ([`unstarted`], [`left_unstarted`]).
 //!
 //! A node that looks asks for its own machine to be stopped where
 //! root armed it for that by another file, its look would stop its
@@ -71,7 +75,7 @@ use tokio::time::Instant;
 
 use super::Shared;
 use super::demand::names_a_machine;
-use crate::balance::{self, Reading, Verdict, Watch, Would};
+use crate::balance::{Reading, Verdict, Watch, Would};
 use crate::facts::{self, HEARD_WITHIN, Looks, StopsAndStarts};
 use crate::link::discovery::{self, Untaken};
 use crate::store::Store;
@@ -81,7 +85,10 @@ mod armed;
 mod cordons;
 mod empties;
 mod fills;
+mod left;
+mod left_unstarted;
 mod needs;
+mod passes;
 mod starts;
 mod stops_itself;
 mod timed;
@@ -111,8 +118,10 @@ const DRY: &str = "dry";
 const WORD_HOLDS: u64 = 16;
 
 /// How many bytes a day's file of kept lines holds at most: a line a
-/// minute is under half of it, and a line past it is let go.
-const DAY_HOLDS: u64 = 1 << 20;
+/// minute of a node armed for forty machines, an entry for each on
+/// it at its longest, is under two thirds of it, and a line past
+/// it is let go.
+const DAY_HOLDS: u64 = 16 << 20;
 
 /// When this node last looked, where it looks, whether root armed
 /// it and the machines it cordons, for its measure to say in its
@@ -279,6 +288,12 @@ pub(super) struct Line {
     /// by the node's own acts and kept in no line.
     #[serde(skip)]
     turned: bool,
+    /// The machines its reading says are kept by their own word:
+    /// none of them is one to empty or to stop, so a cordon on one
+    /// comes off ([`cordons`]). Read by the node's own acts and
+    /// kept in no line.
+    #[serde(skip)]
+    stays: Vec<String>,
 }
 
 /// Whether `count` is none of its kind, which a kept line leaves
@@ -345,6 +360,8 @@ impl Looking {
             held.and_then(|held| held.verdict),
             Some(Verdict::OneMore | Verdict::AsIs)
         );
+        let stays = reading.pack.as_deref().map(|pack| pack.kept.clone());
+        let stays = stays.unwrap_or_default();
         let line = Line {
             at: reading.at,
             machine: own.to_owned(),
@@ -356,6 +373,7 @@ impl Looking {
             unknown_more,
             would: reading.pack.and_then(|pack| pack.would),
             turned,
+            stays,
         };
         (line, said)
     }
@@ -613,10 +631,16 @@ impl<S: Store> Shared<S> {
     /// changes ([`Self::acts_by`]). Between two looks, where the last
     /// was armed and the one to act, it reads the realm's balance
     /// each [`needs::READ_EVERY`] and starts what that says is
-    /// wanted now ([`Self::reads_need`]). Where root armed it to ask
-    /// for its own machine's stop, a look that would stop that
-    /// machine judges it and may lay the request
-    /// ([`Self::stops_itself_by`]).
+    /// wanted now ([`Self::reads_need`]), and at each look and each
+    /// such reading it fills the machines whose link was let in
+    /// ([`Self::fills_named`], [`Self::fills_let_in`]). An armed
+    /// node reads the balance past the machines it may never stop,
+    /// so none of them holds back a stop of another ([`passes`]).
+    /// Where root
+    /// armed it to ask for its own machine's stop, a look that would
+    /// stop that machine judges it and may lay the request
+    /// ([`Self::stops_itself_by`]): never a look of a node armed to
+    /// stop others too, which reads past its own machine.
     pub(super) async fn looks_to_stop_and_start(self, folder: PathBuf) {
         let (mut arming, mut hands) = (armed::Arming::default(), empties::Hands::default());
         let mut asking = stops_itself::Asking::default();
@@ -631,6 +655,7 @@ impl<S: Store> Shared<S> {
                     if let Some(may) = &acting {
                         let held = (&hands.stopping, &mut hands.starting);
                         self.reads_need(may, held, &folder).await;
+                        self.fills_let_in(&hands, &folder);
                     }
                     continue;
                 }
@@ -649,6 +674,8 @@ impl<S: Store> Shared<S> {
                 asking = stops_itself::Asking::default();
                 acting = None;
                 self.acts_no_more(&hands);
+                hands.starting.leaving.none();
+                self.fills_named(None, &hands, &folder).await;
                 continue;
             };
             let read = tokio::task::spawn_blocking(|| armed::armed(Path::new(armed::ARMED_AT)));
@@ -661,7 +688,11 @@ impl<S: Store> Shared<S> {
             }
             let machines = self.as_heard(self.machines());
             let sessions = self.lock().state.sessions();
-            let reading = balance::read(&machines, &sessions, now);
+            let past = may
+                .as_ref()
+                .map(|may| passes::of(&self.machine, &machines, may));
+            let past = past.unwrap_or_default();
+            let (reading, passed, more) = passes::read(&machines, &sessions, now, &past);
             let lands = empties::landings(&reading);
             let weighing = whys::Weighing::of(&reading);
             let held = unstarted::Held::of(&reading, &hands, &self.others(), Instant::now());
@@ -674,7 +705,12 @@ impl<S: Store> Shared<S> {
             if let Some(may) = may {
                 line.word = armed::ARMED;
                 machines = looking.whys(&line, &may, &weighing);
+                let leaving = &mut hands.starting.leaving;
+                self.keeps_left(&may, leaving, &folder).await;
                 self.unstarted(&line, &may, &held, &folder, &mut machines)
+                    .await;
+                let left = (&held, &hands.starting.leaving, Instant::now());
+                self.left_unstarted(&line, &may, left, &folder, &mut machines)
                     .await;
                 self.acts_by(&line, &may, &lands, &mut hands, &folder).await;
                 let held = (&hands.stopping, &mut hands.starting);
@@ -683,10 +719,13 @@ impl<S: Store> Shared<S> {
             } else {
                 acting = None;
                 self.acts_no_more(&hands);
+                hands.starting.leaving.none();
             }
+            self.fills_named(acting.as_ref(), &hands, &folder).await;
             self.stops_itself_by(&line, went, &mut asking, &folder)
                 .await;
-            let (into, line) = (folder.clone(), whys::Said::of(line, machines));
+            let line = whys::Said::of(line, machines).past(passed, more);
+            let into = folder.clone();
             let kept = tokio::task::spawn_blocking(move || line.keep(&into))
                 .await
                 .map_err(|error| error.to_string())

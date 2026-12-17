@@ -32,7 +32,7 @@ says the move the same way.
 The close goes only after the turn's `agent_end`, run detached. The host's
 close runs in the conversation's own control turn and waits for it, so
 a close sent from inside the tool call could wait on itself. A plain pi
-quits then, as it does once its quest has ended, and is never signalled.
+quits then, as it does once its hypha has ended, and is never signalled.
 An unreachable socket, a refusal or a lost reply leaves the conversation
 alone and is never retried; the shared pid is never signalled. The steer
 inbox taker remains a process id: each peer has its own address directory,
@@ -80,7 +80,8 @@ a run under way. Since no cutover runs to adopt the log once its pi
 ends, it first starts `scripts/host-take-up.ts` on its own, which waits
 for that session's note alone, has the host adopt the log once the pi
 has gone, and ends if the move is called off, the pi goes without a
-note, or an hour passes, after which a move that goes at last is taken
+note, the join takes back a move the host refused, or an hour passes,
+after which a move that goes at last is taken
 back by the join and the window runs plain pi again; what it says goes to `take-up/<session>.log` beside the
 presences. It refuses, saying why and changing nothing, a conversation
 hosted already, a move already waiting, a session with no log yet, a

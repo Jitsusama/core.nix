@@ -14,7 +14,7 @@ import { askBegins } from "../../lib/internal/reload/begins-asked.ts";
 import { START_MISSES, startMisses } from "../../lib/internal/reload/laid.ts";
 import { folder, removeAll } from "../lib/internal/carry/support/machines.ts";
 import {
-	leavingWith,
+	leavingAndArriving,
 	linesOf,
 	machineIn,
 	PI_CARRY,
@@ -82,9 +82,7 @@ describe("pi-carry begins", () => {
 	it("names the folder an arrived session's start made again begins in, as where named it", {
 		timeout: 60_000,
 	}, async () => {
-		const cache = folder(made, "cache");
-		const from = await leavingWith(made, cache, QUEST, SESSION);
-		const to = machineIn(made, "arriving", cache);
+		const { from, to } = await leavingAndArriving(made, QUEST, SESSION);
 		const carried = await piCarry(from.env, QUEST, "--to", "elsewhere-machine");
 		const arriving = ["--from", thisMachine(), "--session", SESSION];
 		const arrived = await piCarry(to.env, "arrive", QUEST, ...arriving);

@@ -282,9 +282,10 @@ name.
   searched for links, as one a README spends must, whether a quest
   lists it or a broker's record names it. A quest whose README won't
   read lists what nobody can say, so its trees keep the shorter
-  clocks; sessions' records that won't list rule no quest out, so
+  clocks; sessions' records that won't list, or hold one a fault of
+  the moment keeps from being read, rule no quest out, so
   every quest going keeps its trees so, and the log says why they
-  won't, asking for a hand, until they list (`survey_says::Unlisted`).
+  won't read, asking for a hand, until they do (`survey_says::Unlisted`).
   A pass over a whole survey that ran out short of its room says in
   the log how many builds, with their bytes, and how many links it
   left only for a session, each time the count or the band on a disk
@@ -486,13 +487,81 @@ name.
   marker named for it that names its quest, until a message or a key
   wakes it. On 10 December a guard took 2,511 entries a quest
   had left beside its `tmp/` while its session was parked and no roster
-  held it. A marker holds from the boot it was written in, as the
+  held it. A marker holds from the boot it was made in, as the
   harness reads one, since what would wake its session goes with the
-  machine, and for a week awake from its writing, so a session parked
-  and forgotten still ages out, and a machine asleep through the week
-  wakes with its sessions as parked as it left them; a Mac says of no
-  boot, to the guard as to the harness, so there the week alone ends
-  one. What a marker holds is its quest's scratch, the trees its quest
+  machine. One that names its boot, in `boot`, is this boot's where
+  the name is the kernel's token for this boot, whenever the clock
+  says the boot began; one that names none is this boot's where its file was written
+  since the boot began. The boot's time is the wall clock less the
+  time since boot, so a clock stepped forward by more than a park's
+  age dates the boot after the marker, and a guard that judged every
+  marker by its time then read as nobody's the quest of a session the
+  harness still held parked. While this boot's token can't be read, a
+  marker that names one holds, and is counted among those that told
+  less. One written since this boot that names another boot is let go
+  and counted with them, since the clock went back or the harness
+  reads another token than the guard. Either kind holds for a week
+  awake from its writing, so a session parked and forgotten still ages
+  out, and a machine asleep through the week wakes with its sessions
+  as parked as it left them; a Mac's guard asks for no token and its
+  boot is its clock's zero, so there the week alone ends one. Known
+  and left: the week is counted on the wall clock, so a clock stepped
+  forward by a week less a park's age still ends a park the harness
+  holds. A marker that a fault of the moment keeps from being opened,
+  the guard out of open files say, says nothing of itself: it holds
+  whatever its time, until its week, and is counted with those that
+  told less, as the harness's reading of a marker's boot leaves one
+  untold. It holds the trees cut for its session; its quest is held
+  only where the session's own record reads. That record, kept from
+  being read by the same fault, says nothing either, as an entry
+  the folder won't list says nothing: no hypha is ruled out by the
+  records that did read, so every scratch folder keeps what a
+  worked-on one keeps and no tree is idle, for that survey
+  (`workspaces::Session::all`). Each reader lists the folder at its
+  own moment, and only the one that names the trees lived on has
+  the log say so, by the folder and why, as of records that won't
+  list; the others keep with no line. A guard that finds no folder
+  of hyphae beside a record unread so says, for that survey, that
+  the folder was lost, on an account that never made one too. A
+  host's roster the same fault keeps from being read says nothing
+  likewise, as does a folder of rosters that is there and won't
+  list: a conversation whose host restarted lives by its roster
+  alone, so no tree is idle or nobody's, any hypha may be worked
+  on, every hypha going is lived on, and each tree a broker's
+  record names is held, until the rosters read
+  (`workspaces::hosted_in`). A broker's record unread so, or a
+  folder of them that is there and won't list, may name any tree
+  and a holder that runs: until they read no tree is nobody's, no
+  tree's build is finished whatever its hypha or its branch says,
+  and every build and store root keeps as one a live session works
+  beside (`workspaces::held_trees`), which the same line of the log
+  says by the records' folder, in words that speak of the hyphae
+  still going alone. A folder of either that is a link to one that
+  is gone is there and won't list, and a file of either refused by
+  a fault that stays is left out, as a torn one is. A snapshot such
+  a record names is kept as any tree is. Known and left: a finished
+  hypha's tree first found spent while the records don't read has
+  its own pass then, which takes nothing, and its build waits for
+  the disk's next upkeep once they read. So does the build of a
+  tree taken up and left again within a stop whose looks read no
+  record: found spent before the stop, it stays as found, where
+  dropped every tree spent before would be walked again once the
+  files read.
+  The same fault at the
+  folder's listing reads no marker at all, as does any that fails
+  it, at its start or part way, a link to a folder that is gone
+  among them: a daemon then holds what its readings before held
+  for as long as the listing fails, and the five minutes a woken
+  session's hold lingers count from the first whole reading that
+  finds its marker gone (`parks::Lingering`). Known and left: no
+  week ends what is held so, and no line says it is, beyond the
+  survey's count of markers that told less; and a reading with
+  none before it holds nothing, so a session parked while the
+  listing fails, any session of a guard started under the fault,
+  and every session at an account's command keep what a guard
+  that read no marker kept. What
+  a marker holds
+  is its quest's scratch, the trees its quest
   lists and the trees cut for its session, and it stays held five
   minutes past the first reading that finds the marker gone or its
   week ended, however long after the last that held it, since a survey
@@ -1449,7 +1518,23 @@ name.
   leaves the next one a record: a minute on, one its scope calls frozen
   is taken as frozen, and thawed as a writer found with no record is,
   once every disk it has a file open on has room, rather than
-  left stopped with nothing ever thawing it. A freeze's or a thaw's
+  left stopped with nothing ever thawing it. A guard out of open files
+  can't list such a writer's files, or say which disk one lies on:
+  where a fault of the moment keeps it from them, none it read is on
+  a disk still short and a disk watched is short, the writer stays
+  frozen where it is until they read, which the log warns of as it
+  begins and a day on (`unrecorded::holds_on`), and its files are
+  asked for again a minute on, not at each step; read as having none
+  open, it was thawed onto the disk it was frozen for. With room on
+  every disk watched it is thawed, wherever the file lies. Known and
+  left: a file whose own filesystem answers so for good holds its
+  writer for as long as a watched disk is short, until its owner
+  thaws it; and the line keeps the fault the hold began with for its
+  day. Known and left: a freeze asks the
+  same of a writer that runs, takes one whose files won't read as on
+  no disk for that step, and asks again at the next; and a pass told
+  which other disks a thaw waits on is told those that read. A freeze's
+  or a thaw's
   journal line the disk refuses goes in the log instead and the step
   goes on, as a pass's lines do, so a thaw keeps every writer it left
   frozen. A step that changes what's frozen saves at once, and any save
@@ -2810,7 +2895,12 @@ name.
   that fails after a pass of any length keeps the fill, as a row
   that never failed does, and steps that fail for two hours drop
   it. Where a beat read between two of a step's failures the row
-  is dated from the later, and what the step set aside with it.
+  is dated from the later, and what the step set aside with it
+  where that beat still said the fill: one it dropped as too old
+  stays dropped. So a disk the beats go on reading through steps
+  that fail says its fill for as long as they do, as it does
+  through a pass, though the fill is as old as the last step to
+  read.
   A step sets them aside as of the
   measure that read the room it holds, so a pass on another disk,
   which keeps the next step hours away, leaves the beats that
@@ -2906,9 +2996,27 @@ name.
   plainly, with no answer after. Either is said of the first
   folder the step looks up and of the first disk it measures,
   and once more of each as it comes to the silent disk: its
-  measure, and the first folder the step looks up at or under
-  that disk's path, which is as likely on it and so the one the
-  step is held at. After either, none beside it is named of
+  measure, and the first folder the step looks up that it
+  last found on that disk, the one the step is held at. The
+  step notes at each watch which watched disk each folder lay
+  on, and a pass's probe which one the guard's state does, so
+  a folder is on the silent disk by where it was found and not
+  by its path: by the two paths, every folder was said on a
+  silent disk mounted at the root, and none that a link led
+  onto one was. Each watch notes its folders anew, so one it
+  found gone, or on another disk, is said on its old disk no
+  longer, and a probe that finds the state on a disk watched
+  nowhere notes it on none. A measure behind the heartbeat's
+  write into a state so found is said of the disk the state
+  lies on, and a folder looked up behind it as on the same
+  disk. What was found on no disk is said as beside the
+  silent disk, which holds whichever disk it lies on: every
+  folder at a guard's first watch, the state until a pass
+  first rests after the guard starts, the state on a Mac,
+  where no probe is made, and any path another program hands
+  the guard, which is noted nowhere so the notes stay as few
+  as the config's folders. After either, none beside it is
+  named of
   that kind: four lines at the most of each kind of asking
   behind one measure of the heartbeat's, and no plain line once
   any was a warning, since said of each thing asked a disk slow at
@@ -2937,12 +3045,21 @@ name.
   keepers are told, so its wait for a status the step is
   writing reads as no write, and it is said back from its
   write as it is let go, not answered: a keeper says its own
-  failure. The step is looked for once, as the keepers
+  failure. Its keepers done, the thread says so before it
+  waits for the status to be let go in, and is out on no
+  write from then: the step holds the status through its own
+  write of it and may take it again first, and found the
+  thread listed still, it warned of a write that had
+  returned. Its measure of a disk says itself answered the
+  same way, before the thread waits for the status to take
+  the answer in: found out until then, a disk that had
+  answered was warned of as silent and left unmeasured by a
+  pacer's beat. The step is looked for once, as the keepers
   begin: one that goes out as they keep finds them writing
   still. What a pass at rest syncs there, and the opening of
   that probe, is the step's own asking, held as out as its
-  measures are, and said as under the silent disk where the
-  state lies under its path: the heartbeat's thread names a
+  measures are, and said as on the silent disk where a probe
+  found the state there: the heartbeat's thread names a
   state that takes no write at its second beat, and keeps
   nothing meanwhile, so on a disk whose syncs take seconds a
   pass at rest leaves most of that thread's beats keeping
@@ -2955,7 +3072,14 @@ name.
   any, and each look is held as out as a measure is, said as a
   lookup of the folder: one that won't be looked up holds the
   step there, the status goes unstamped, and the folder is
-  named. Held as out by nothing, the disk above such a folder
+  named. One that was said out and then finds no folder
+  where the last watch found one is warned of as a folder no
+  longer, and not said to have answered: where no other
+  folder of the guard's lies on its disk, that disk is watched
+  no longer from that step, and with no failure of it open it
+  goes with no line of its own. A folder the last watch found
+  none at didn't go, and its look answers as any does. Held as
+  out by nothing, the disk above such a folder
   answered the heartbeat's thread, and the status was stamped
   all the while. Each asking is out by itself, so the
   heartbeat's beats that find the step out, the step's thread
@@ -3139,7 +3263,18 @@ name.
   while a folder that lay on it can't be looked up, since a device
   that fails says so of its folders as of its room; a folder that
   is gone lies on no disk, and a disk is held no longer once another
-  answers where it was mounted (`src/daemon/watching.rs`). The guard
+  answers where it was mounted (`src/daemon/watching.rs`). A
+  folder whose lookup fails with no disk to hold, as at a guard
+  started while it fails or once its hold has ended, is said
+  itself by a step, as a warning that the guard knows no disk it
+  lies on and watches none for it, as that begins and a day on, and
+  plainly once it has been looked up for a minute; one a disk comes
+  to be held for is said by that disk from then, after one plain
+  line that it is. Its disk may be watched all the same, for
+  another folder on it, which the guard can't tell. The journal
+  alone says it: the status has no row to say it in. A `plan` or an
+  `explain` looks once with no folder found before, so says none of
+  it. The guard
   says the failing lookup as a warning as it begins and a day on,
   and plainly once no lookup has failed for a minute, whether the
   folder was found or went. A disk
@@ -3148,7 +3283,20 @@ name.
   open, and unmeasured still only
   where its last measure failed, a step's or a beat's, whichever
   came last: a beat's read is known by the row the beats keep,
-  where none failed since the last write. A pass is
+  where none failed since the last write. That row is the word of
+  a place, as the beats' record of what they missed is, so a
+  read either says is heeded only while the disk still answers
+  there: a disk that failed and was unmounted goes as unmeasured
+  still, whatever a beat read of the folder left behind. The
+  place is asked as the disk goes, through the one door and only
+  where a failure is open, and one that won't answer isn't known
+  to hold the disk. Known and left: a disk the beats truly read
+  after its step failed, unmounted before the watch that finds
+  it gone, goes as unmeasured still too, since the row can't
+  tell a read of the disk from one of the folder left. After a
+  step's own failure only a read that row says is newer, since a
+  step that fails short of its write leaves the beats' record
+  holding a read from before it. A pass is
   `passing` from its start, the survey before it included, with its
   disk, band and why, since one reaching for room runs up to two hours,
   and on a fuller disk to its last offer; it's cleared in what the beats
@@ -3886,7 +4034,21 @@ name.
   journals nothing of one. `src/pain.rs` and `src/daemon/pained.rs`
   hold it.
 - **A Mac.** The same daemons run under launchd, asking macOS through
-  `crate::sys`, which is `linux.rs` or `macos.rs`. Nothing hears who opens a
+  `crate::sys`, which is `linux.rs` or `macos.rs`. The machine's job has
+  sh wait for the store's volume (`/bin/wait4path /nix/store`) and then
+  become the guard, and home-manager puts the same wait before the
+  account's: launchd starts a job at boot before that volume is mounted,
+  and a program it can't find it tries no more, which left a machine's
+  guard down after a restart until the next switch (2026-12-17). A job
+  whose store never mounts reads as running, under sh, with an empty
+  log. Each job raises launchd's soft limit of 256 open files to 8,192,
+  since a walk holds a folder open for each of up to 128 levels and a
+  removal one for each of up to 256, and a deep removal alone would
+  meet it; a command typed in a shell keeps the shell's limit, which is
+  why a walk goes no deeper. The guard's cases
+  run by plain `cargo test` in a Mac's shell want that limit raised first
+  (`ulimit -n 4096`): the test program runs them on every core at once,
+  and under 256 a case that makes a file is refused now and then. Nothing hears who opens a
   file there without Apple's entitlement, so no older build is dated or
   offered; nothing freezes a writer yet; there's no scope for a linking run;
   and Time Machine's local snapshots are thinned once nearly full.
@@ -4030,13 +4192,13 @@ counted since is. A Mac's guard counts by night as a Linux machine's does, in th
 on the charger, under the same lock and holds, on a thread it lowers to the background band
 alone. It declares no classes of its own, so it counts nothing until its machine declares
 some and asks for the walk. No night has been run on a Mac: its count by hand is what has.
-Three things of a Mac's night are known and unmended. Its hours are the night's
+Two things of a Mac's night are known and unmended. Its hours are the night's
 (`account.hours`), which a Mac asleep through them never meets, so a Mac that asks names
 hours it is awake in, or none. macOS keeps parts of a home, as its Documents, from a program
 its person hasn't let in, and the guard the system runs may be one where a count by hand from
 a terminal isn't: what a night's walk is refused it says unread, and its count takes the
-place of a fuller one made by hand. And a walk holds a folder open for each level it is deep
-in, up to 128, which by night are the guard's own, of the 256 a Mac starts it with.
+place of a fuller one made by hand. A walk holds a folder open for each level it is deep in,
+up to 128, of the 8,192 a Mac's job starts the guard with; a count by hand has its shell's.
 
 - **What a file takes.** One call to macOS answers for many entries of a folder: what each file
   takes of the disk, what of that it holds alone, and which clone it is a copy of, which no

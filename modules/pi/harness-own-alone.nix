@@ -15,8 +15,10 @@
 #   (harness/lib/internal/workplace/change-host-token.ts), the key's command
 #   (harness/host/service/settings.ts) and the real-model soak's base
 #   (harness/tests/host/soak/upstream/soak-upstream.ts) are read through,
-#   and the programs a fence's nest runs
-#   (harness/lib/internal/workplace/nest-programs.ts);
+#   the programs a fence's nest runs
+#   (harness/lib/internal/workplace/nest-programs.ts) and where a cloud
+#   machine keeps what its sessions share
+#   (harness/lib/internal/workplace/room.ts);
 # - harness/lib/internal/fence/fence-repository-homes.ts, the
 #   repository homes outside the home folder;
 # - harness/lib/core/work/node-frees-config.ts, the node's word.
@@ -57,6 +59,11 @@ let
       section = "workplace";
       key = "changeHostToken";
       says = "how a fence's token is asked for and handed on";
+    }
+    {
+      section = "workplace";
+      key = "room";
+      says = "where a cloud machine keeps what its sessions share";
     }
     {
       section = "fence";

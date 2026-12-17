@@ -11,6 +11,12 @@ import { askingsOf } from "../../../lib/internal/session/askings.ts";
 import { onCode } from "../../../lib/internal/session/code.ts";
 import { onDid } from "../../../lib/internal/session/events.ts";
 import { onFooter } from "../../../lib/internal/session/footer.ts";
+import { onHeldAsks } from "../../../lib/internal/session/held-asks.ts";
+import {
+	isLandingWithdrawAsk,
+	LANDING_WITHDRAW_ASK,
+	leftToTakeBack,
+} from "../../../lib/internal/session/landing-withdrawn.ts";
 import {
 	onClosed,
 	onLanded,
@@ -78,6 +84,7 @@ import {
 	ownChangesBeside,
 } from "../../../lib/mesh/looks/own-changes.ts";
 import { type Message, senderIdentity } from "../../../lib/mesh/message.ts";
+import { saidByNode } from "../../../lib/mesh/node-word.ts";
 import {
 	askedUnanswered,
 	askerEnded,
@@ -91,6 +98,7 @@ import { holderSteers } from "../../../lib/mesh/parked.ts";
 import { tellQuestWeb } from "../../../lib/mesh/past-the-bar.ts";
 import type { Peer } from "../../../lib/mesh/peer.ts";
 import { takenBy } from "../../../lib/mesh/remains.ts";
+import { movesOnlyAsItEnds } from "../../../lib/mesh/sense.ts";
 import { soughtOf } from "../../../lib/mesh/strain.ts";
 import { sentBy } from "../../../lib/mesh/thread.ts";
 import type { Transport } from "../../../lib/mesh/transport.ts";
@@ -115,6 +123,7 @@ import {
 	keepFaultRoad,
 	shareThisQuests,
 } from "./own-landed.ts";
+import { askNodeFor } from "./vouched.ts";
 
 /** The message a session is told its own changes went unkept with. */
 const OWN_CHANGES_UNKEPT = "mesh-own-changes-unkept";
@@ -356,6 +365,19 @@ export function onBus(m: MeshState, f: Handing) {
 		});
 	}
 
+	// The asks it holds for its person's word and says no more, as
+	// whoever keeps its held rows says them: named in its presence, so
+	// a row lowered for a park stays on their list and their answer
+	// wakes the session. Kept for each session until the peer is made,
+	// as what it runs is.
+	if (m.pi.events) {
+		onHeldAsks(m.pi.events, (said) => {
+			m.heldAsks ??= new Map();
+			m.heldAsks.set(said.session, said.held);
+			if (said.session === m.peer?.session) m.peer.holds(said.held);
+		});
+	}
+
 	// The jobs it has running, as its job host notes them, said in its
 	// presence for a node judging whether it is idle. Before the peer is
 	// made nothing is kept: its start asks for them (start-kept.ts).
@@ -504,9 +526,14 @@ export function onBus(m: MeshState, f: Handing) {
 		// senses moves (shown there on 16 December, 40 seconds after the
 		// move), and that wake is a turn, where the same word reaching it
 		// awake starts none. Until a day's count says what those turns
-		// cost, the clock parks none that holds a sense. Its person's Park
-		// is theirs.
-		const sensed = data.clockOnWorker === true ? m.peer.senses[0] : undefined;
+		// cost, the clock parks none that holds a sense which moves while
+		// what it watches is open. One that moves only as a change ends
+		// wakes it once, for the word it rests on, and held sixteen of 47
+		// idle sessions awake on one machine. Its person's Park is theirs.
+		const sensed =
+			data.clockOnWorker === true
+				? m.peer.senses.find((sense) => !movesOnlyAsItEnds(sense.said))
+				: undefined;
 		if (sensed !== undefined) {
 			data.refusals.push(
 				`it holds a sense (${sensed.said}), and parked on a worker machine each move of what it senses would wake it for a turn`,
@@ -542,6 +569,21 @@ export function onBus(m: MeshState, f: Handing) {
 			...(named ? [named] : []),
 			...meshWakers(ownOnMesh(m.peer)),
 		);
+	});
+
+	// A session asks a landing of its own back from its person's list:
+	// its presence says it withdrawn, and what it can still take back is
+	// named. Asked before the peer is made, it is left unfilled, which
+	// its asker reads as nothing taken back.
+	m.pi.events?.on(LANDING_WITHDRAW_ASK, (data: unknown) => {
+		if (
+			!isLandingWithdrawAsk(data) ||
+			!m.peer ||
+			data.session !== m.peer.session
+		)
+			return;
+		data.took = m.peer.withdrawLanding(data.ref);
+		data.holds = leftToTakeBack(m.peer.landings, m.peer.landingsWithdrawn);
 	});
 
 	// A session's own reading asks what the mesh holds of the session
@@ -633,16 +675,27 @@ export function onBus(m: MeshState, f: Handing) {
 	// A message's file never changes once it is written, so each is read
 	// once here, not again each time the peer rests: the last two hours
 	// were over a thousand files, 66 ms of reading on 10 November 2026.
+	// One that could be its node's own word and isn't vouched for yet is
+	// the exception, since the node's say can come after its file: it is
+	// read again each time, and the node asked for it once, or a question
+	// the node asked before a reload would count as waiting on this cell.
 	const recent = new Map<string, Message>();
+	const askedOfNode = new Set<string>();
 	const readRecent = (ids: readonly string[]): Message[] => {
 		const wanted = new Set(ids);
 		for (const id of recent.keys()) if (!wanted.has(id)) recent.delete(id);
+		for (const id of askedOfNode) if (!wanted.has(id)) askedOfNode.delete(id);
 		return ids.flatMap((id) => {
 			const kept = recent.get(id);
 			if (kept) return [kept];
 			const message = m.transport.read(id);
 			if (!message) return [];
-			recent.set(id, message);
+			if (!m.nodeWord.claims(message) || saidByNode(message)) {
+				recent.set(id, message);
+			} else if (!askedOfNode.has(id)) {
+				askedOfNode.add(id);
+				askNodeFor(m, [message]);
+			}
 			return [message];
 		});
 	};

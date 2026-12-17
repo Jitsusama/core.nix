@@ -39,6 +39,21 @@ on it acts on the network.
   in one quiet line, "heard by", two by name and the rest counted.
 - **Rings** mark a cell that needs him, a cell that is stuck, and the
   cell the keys hold.
+- **A small ember ring on a line** is a question waiting: one cell asked
+  another in the last two hours and has no answer yet. It stands at the
+  end of the cell that owes the answer, so a cell with rings at the ends
+  of many lines is where flow is held up. Opened, a cell says whom it
+  owes an answer and whom it waits on, two by name, the rest counted,
+  and how long the oldest has waited. A hold is no question and has no
+  ring, and what a question says never reaches the page.
+- **A cap above a cell** is work it landed today: a cell whose work
+  reached its branch has fruited. Opened, it says how many changes it
+  landed today and when the last landed. A cap stays until midnight, by
+  his clock, and says nothing of what landed or where.
+- **A bud on a cell** is a cell just made: a new tip of the mycelium, a
+  short curved hypha out of its mark's lower right edge that ends
+  round. It stays for the first ten minutes after the cell began, and
+  opened, where nothing names its maker, the cell says how long ago.
 - **The map can be opened on one network,** at `#network=` and the
   network's name, as the launcher opens it: the view is fitted to that
   network's cells, every other cell and tie is dimmed, the keys stand on
@@ -186,7 +201,8 @@ one's row.
 
 The page watches the machine's mycelium node through the sites' server,
 which core.nix's local-sites module carries: its `cell`, `machine`,
-`tie`, `fed`, `forage`, `builder` and `balance` kinds. The server passes
+`tie`, `fed`, `forage`, `unanswered`, `landing`, `builder` and `balance`
+kinds. The server passes
 cells whole and of the rest only the fields the page reads, never what a
 message said. The foot's line says whether it is live and since when,
 and when the node or the server can't be reached it keeps the last map
@@ -208,6 +224,13 @@ and says so. What it draws holds:
   quest states and each document it keeps: its kind, its title and how
   many of its steps are ticked. Nothing else of a forage reaches the page.
 - `fed`: which receptor fed which cell, each for ten minutes.
+- `waits`: each question one cell put to another that still waits on
+  an answer: who asked, who owes it, since when, and how many such
+  questions the pair has open. Only questions: the node's holds are
+  read and left out.
+- `landed`: each cell that landed work today, how many changes and when
+  the last landed, from the newest 500 landings, of which the page is
+  told only when each landed and which cell landed it.
 - `machines`: each machine's state, memory, disk, power and pressure,
   a basin's machines as one; read only for the foot's line and the
   outline.
@@ -223,8 +246,7 @@ plans, whole.
 
 ## Not Drawn Yet
 
-A cap for work that landed, a ring for a question waiting between two
-cells, ember on an overloaded tie and a bud for a cell just made; and a
-line from a receptor to each cell that holds a sense on what it reads,
-which waits on the node saying which cell does: until then a receptor's
-lines run to the cells on its network and to those it fed.
+Ember on an overloaded tie; and a line
+from a receptor to each cell that holds a sense on what it reads, which
+waits on the node saying which cell does: until then a receptor's lines
+run to the cells on its network and to those it fed.

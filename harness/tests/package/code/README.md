@@ -72,6 +72,15 @@ scripts that names main by a name the case knows, and fails where one
 changes or a new one comes, so the list is weighed again: a guard
 against forgetting, which a read under another name passes.
 
+`the-tests-list-names-tests-alone.test.ts` holds
+`scripts/both-moved-by-tests.txt`, the paths a merged run passes on
+the word of the tests that reach them where main and a head both
+moved one, to files among the tests: each line opens with `tests/`,
+names nothing under `tests/package` and ends as a file a test can
+import ends, so the list can't hand a file of the source to tests
+that judge half of it. A list with no line passes. Its header says
+what it leaves to a reader, a file no test imports among them.
+
 `hidden-declarations-are-kept-by-session.test.ts` holds a tool that
 hides a declaration to the names its session kept
 (`hiddenAtHead` in `lib/internal/cache/head-hidden.ts`): a name the

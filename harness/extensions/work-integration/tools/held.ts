@@ -77,9 +77,19 @@ export function carriedThere(broker: Pick<TreeBroker, "filed">, path: string) {
  * The worktrees among `held` a call that names no tree may mean: those
  * this session asked for itself, cut or taken up, and those whose
  * records name it, as a session a pi host resumed after a restart
- * holds its own. A plain pi resumed in a new process is named on none
- * of its records, so it names its tree, as a listing marks it an
- * earlier session's.
+ * holds its own.
+ *
+ * A record names a session two ways. Its process is the one a row
+ * names, which the broker reads, and a pi host writes that anew when a
+ * conversation starts again (`reownSession`, memory.ts). A plain pi's
+ * row is left naming the process that went, and a cloud room's session
+ * is a plain pi, so one started again, as onto a newly laid harness,
+ * read as holding nothing, as one that had asked for one worktree was
+ * told on 17 December. So a row naming the conversation, as the one a plain
+ * pi ran or as a host's, says the tree is its own whatever process
+ * asks. A listing still marks such a tree an earlier session's, and
+ * the record's list of sessions says nothing here, since it names the
+ * conversation that ran a lane beside the lane that cut the tree.
  *
  * The broker lists every tree the machine's records hold, since a tree
  * outlives the session that cut it, and on a machine many sessions
@@ -113,26 +123,43 @@ export async function ownWorktrees(
 	);
 	const ours = await broker.heldHere(worktrees);
 	return worktrees.filter(
-		(one) => ours.has(one.path) && !carriedThere(broker, one.path),
+		(one) =>
+			(ours.has(one.path) || rowsOf(one).some(names(session))) &&
+			!carriedThere(broker, one.path),
 	);
+}
+
+/** A holder's row as a record may write it, believed of nothing unread. */
+type Row = { ran?: unknown; session?: unknown };
+
+/** The rows of a tree's record, ignoring anything that is no row. */
+function rowsOf(tree: HeldTree): Row[] {
+	const owners: unknown = tree.owners;
+	if (!Array.isArray(owners)) return [];
+	return owners.filter((row) => typeof row === "object" && row !== null);
+}
+
+/**
+ * Whether a row names `session`: as the conversation a plain pi ran,
+ * or as a host's conversation, which its row names outright. No row
+ * names a session that can't be said.
+ */
+function names(session: string | undefined): (row: Row) => boolean {
+	return (row) =>
+		session !== undefined && (row.ran === session || row.session === session);
 }
 
 /**
  * Whether a tree's record says which conversation its plain pi rows
- * ran, and names `session` on none of its rows: neither as the one a
- * plain pi ran nor as a host's conversation, which its row names
- * outright. A record that says of no row what it ran is judged by its
- * process alone, as before.
+ * ran, and names `session` on none of its rows. A record that says of
+ * no row what it ran is judged by its process alone, as before.
  */
 function ranForAnother(tree: HeldTree, session: string | undefined): boolean {
-	const owners: unknown = tree.owners;
-	if (session === undefined || !Array.isArray(owners)) return false;
-	const rows: { ran?: unknown; session?: unknown }[] = owners.filter(
-		(row) => typeof row === "object" && row !== null,
-	);
+	if (session === undefined) return false;
+	const rows = rowsOf(tree);
 	return (
 		rows.some((row) => typeof row.ran === "string") &&
-		!rows.some((row) => row.ran === session || row.session === session)
+		!rows.some(names(session))
 	);
 }
 
@@ -147,7 +174,7 @@ export const CLAIMED_PROVIDER = "claimed";
  * here: the holder owns that.
  *
  * Its path is the checkout git runs in, which need not be the claim
- * itself: `quest tree-add` cuts a World tree as a folder holding its
+ * itself: `quest tree-add` cuts a heavy tree as a folder holding its
  * checkout in `src/`, and git run in the folder answered "not a git
  * repository" to every branch and commit (seen 2026-10-14 and again on
  * 2026-10-25).

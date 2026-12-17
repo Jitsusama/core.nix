@@ -50,6 +50,28 @@
  * November 19 children logged "Left uncollected" 31 times, holding a
  * mean of 265 MB each. Foretelling a nominal pace with none kept would
  * leave a large heap skipped for good in the same way, so none is.
+ *
+ * A build is work, but a host of one conversation looks at its heap
+ * each BUILD_LOOK_MS while one runs, and collects beside it once the
+ * heap uses more than BUILD_HEAP_BYTES. V8 lets a heap grow to about
+ * four times what its last collection left. On 17 December, in ten of
+ * sixteen children loading the harness cold, eight side by side, the
+ * collection V8 ran 13 s into the load left 471 to 500 MB standing of
+ * 539 to 605, where it left 141 to 154 in the other six and a
+ * collection run straight after it left 130. V8 then collected nothing
+ * for the rest of the build, which ended on a heap of 1.8 GB in a
+ * process holding 2.1 GB, and such a child held 495 to 543 MB once
+ * quiet, where one whose load went well held 445 to 479. What stood
+ * was the garbage of jiti's transpile. Babel notes each node it walks
+ * in one WeakMap, whose table reached 8 MB while that collection
+ * marked; that V8 keeps what such a table names when it is copied
+ * during marking is read from those figures, not shown apart. Nine such
+ * children collected beside the build held 468 to 480 MB once quiet
+ * and never more than 1.4 GB. Its pause holds only the build of
+ * the one conversation there, so it is neither foretold nor kept as a
+ * pace, and one runs again only once the heap has doubled what the last
+ * left, so a conversation that truly holds that much isn't collected at
+ * every look.
  */
 import { readFileSync } from "node:fs";
 import { readFile } from "node:fs/promises";
@@ -94,6 +116,25 @@ const MB = KB * KB;
 const GB = KB * MB;
 const MS_PER_SECOND = 1000;
 
+/**
+ * The most heap a build may use, in bytes, before a host of one
+ * conversation collects beside it. A cold load that went well peaked at
+ * 701 MB used on 17 December, V8 collecting it at about four times what
+ * its collection before had left, and one V8 had stopped collecting
+ * passed this 6 s after, at 70 MB a second. As the harness grows a good load's
+ * peak grows with it: raise this before the peak nears it, since a
+ * collection in a build's last seconds leaves the quiet one little to
+ * give back.
+ */
+export const BUILD_HEAP_BYTES = 900 * MB;
+
+/**
+ * How often a running build's heap is looked at, in ms. A load holds
+ * the loop for seconds at a time, so a look comes late: those of 17
+ * December found 1004 to 1058 MB.
+ */
+export const BUILD_LOOK_MS = 1_000;
+
 /** What runs one collection that gives pooled pages back. */
 export type Collect = () => void;
 
@@ -113,6 +154,8 @@ export interface QuietReading {
 export interface QuietCollection {
 	/** A conversation's build settled, a turn started or ended, or a conversation closed: there is garbage to collect. */
 	stirred(): void;
+	/** A conversation's build began: a host of one conversation looks at its heap while it runs. */
+	building(): void;
 	/** A conversation parked: it may bring one collection forward. */
 	parked(): void;
 	/** A viewer pressed a key or resized: the host waits VIEWER_QUIET_MS from now. */
@@ -144,17 +187,20 @@ export function quietCollection(options: {
 	/** What times the pause, in ms; performance.now by default. */
 	readonly clock?: () => number;
 	/**
-	 * Whether a pace is forgotten PACE_KEPT_MS after its collection, as a
-	 * child holding one conversation does; the shared host keeps them.
+	 * Whether the host holds one conversation, as a child does: a pace is
+	 * forgotten PACE_KEPT_MS after its collection, and a build whose heap
+	 * passes BUILD_HEAP_BYTES is collected beside. The shared host keeps
+	 * its paces and leaves its builds alone, since there a long pause
+	 * stalls every conversation.
 	 */
-	readonly forgetsPaces?: boolean;
+	readonly oneConversation?: boolean;
 }): QuietCollection {
 	const collect = options.collect ?? lastResortCollect(options.exposeGc);
 	if (!collect) {
 		options.report?.(
 			"V8 exposed no gc to collect with, so the host won't collect when quiet",
 		);
-		return { stirred() {}, parked() {}, viewed() {}, stop() {} };
+		return { stirred() {}, building() {}, parked() {}, viewed() {}, stop() {} };
 	}
 	const weigh = options.weigh ?? pssBytes;
 	const heap = options.heap ?? processHeap;
@@ -174,6 +220,9 @@ export function quietCollection(options: {
 	// The last collections' pauses, in ms for each byte of heap they
 	// walked, and when each ran.
 	const paces: { readonly pace: number; readonly at: number }[] = [];
+	// The look at a running build's heap, and what the last collection beside one left.
+	let watching: ReturnType<typeof setInterval> | undefined;
+	let leftByBuild = 0;
 
 	const forPark = (now: number) => parkOwed && now - lastForPark >= SPACING_MS;
 	const due = (now: number) =>
@@ -216,7 +265,7 @@ export function quietCollection(options: {
 		lastCollected = now;
 		const heapBefore = heap();
 		while (
-			options.forgetsPaces &&
+			options.oneConversation &&
 			paces[0] &&
 			now - paces[0].at >= PACE_KEPT_MS
 		)
@@ -233,14 +282,31 @@ export function quietCollection(options: {
 			);
 			return;
 		}
-		collected(reading, working, heapBefore, now);
+		collected(reading, working ? "working" : "quiet", heapBefore, now);
 	};
+	const unwatch = () => {
+		if (watching) clearInterval(watching);
+		watching = undefined;
+	};
+	const watch = () => {
+		const reading = options.reading();
+		if (stopped || reading.builds === 0) {
+			unwatch();
+			return;
+		}
+		const before = heap();
+		const most = Math.max(BUILD_HEAP_BYTES, 2 * leftByBuild);
+		if (before === undefined || before.used <= most) return;
+		const left = collected(reading, "build", before, Date.now());
+		leftByBuild = left?.used ?? before.used;
+	};
+	/** Collect now, saying what it `ran` for, and answer the heap it left. */
 	const collected = (
 		reading: QuietReading,
-		working: boolean,
+		ran: Collected,
 		heapBefore: Heap | undefined,
 		now: number,
-	) => {
+	): Heap | undefined => {
 		const before = weigh();
 		const started = clock();
 		try {
@@ -253,7 +319,7 @@ export function quietCollection(options: {
 			options.report?.(
 				`V8's gc threw (${why}), so the host won't collect when quiet`,
 			);
-			return;
+			return undefined;
 		}
 		// The code is counted by a walk of the heap, so it is read inside the
 		// pause's time, where the pace that spares a large heap counts it,
@@ -266,20 +332,29 @@ export function quietCollection(options: {
 			took: Math.round(ended - codeFrom),
 		};
 		const took = Math.round(ended - started);
-		if (heapBefore !== undefined && heapBefore.used > 0) {
+		// A pause beside a build measures the build's load as much as the heap.
+		if (ran !== "build" && heapBefore !== undefined && heapBefore.used > 0) {
 			paces.push({ pace: took / heapBefore.used, at: now });
 			if (paces.length > PACE_WINDOW) paces.shift();
 		}
 		const after = weigh();
 		const heaps = { before: heapBefore, after: heap() };
 		options.report?.(
-			collectedLine(took, { before, after }, heaps, codeRead, reading, working),
+			collectedLine(took, { before, after }, heaps, codeRead, reading, ran),
 		);
+		return heaps.after;
 	};
 	return {
 		stirred() {
 			stirred = true;
 			arm(due(Date.now()));
+		},
+		building() {
+			if (!options.oneConversation || stopped || watching) return;
+			leftByBuild = 0;
+			watching = setInterval(watch, BUILD_LOOK_MS);
+			// A quiet host may still end: the look never holds it up.
+			watching.unref();
 		},
 		parked() {
 			parkOwed = true;
@@ -292,6 +367,7 @@ export function quietCollection(options: {
 			stopped = true;
 			if (timer) clearTimeout(timer);
 			timer = undefined;
+			unwatch();
 		},
 	};
 }
@@ -416,6 +492,9 @@ function spacesSaid(spaces: readonly HeapSpace[]): string {
 		.join(", ");
 }
 
+/** What a collection ran for: the host gone quiet, due an hour with work running, or a build's heap past what one may use. */
+type Collected = "quiet" | "working" | "build";
+
 /** The journal's line for one collection. */
 function collectedLine(
 	took: number,
@@ -423,7 +502,7 @@ function collectedLine(
 	heapAround: { readonly before?: Heap; readonly after?: Heap },
 	code: (HeapCode & { readonly took: number }) | undefined,
 	reading: QuietReading,
-	working: boolean,
+	ran: Collected,
 ): string {
 	const megabytes = (bytes: number) => `${Math.round(bytes / MB)} MB`;
 	const { before, after } = pssAround;
@@ -438,10 +517,14 @@ function collectedLine(
 			? `, heap ${held(heapAround.before)} to ${held(heapAround.after)} (${spacesSaid(heapAround.after.spaces)}), outside it ${megabytes(heapAround.before.external)} to ${megabytes(heapAround.after.external)}, of which array buffers ${megabytes(heapAround.before.arrayBuffers)} to ${megabytes(heapAround.after.arrayBuffers)}`
 			: "";
 	const coded = code ? `, ${codeSaid(code)}` : "";
-	const quiet = `Collected while quiet in ${took} ms, ${pss}${heap}${coded}, with ${reading.waiting} conversations waiting on the model`;
-	const line = working
-		? `${quiet}, and ${reading.tools} tool calls, ${reading.jobs} jobs and ${reading.builds} builds running, due for ${CEILING_MS / MS_PER_MINUTE} minutes`
-		: quiet;
+	const measured = `in ${took} ms, ${pss}${heap}${coded}`;
+	const quiet = `Collected while quiet ${measured}, with ${reading.waiting} conversations waiting on the model`;
+	const line =
+		ran === "build"
+			? `Collected beside a build ${measured}, its heap past the ${megabytes(BUILD_HEAP_BYTES)} a build may use, with ${reading.builds} builds running`
+			: ran === "working"
+				? `${quiet}, and ${reading.tools} tool calls, ${reading.jobs} jobs and ${reading.builds} builds running, due for ${CEILING_MS / MS_PER_MINUTE} minutes`
+				: quiet;
 	return took > HELD_MS
 		? `${line}; the loop held ${(took / MS_PER_SECOND).toFixed(1)} s for it`
 		: line;

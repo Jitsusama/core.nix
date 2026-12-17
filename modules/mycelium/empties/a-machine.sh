@@ -19,7 +19,9 @@
 # made the node's own and to run there, and ends 78 (judges.sh).
 #
 # For each session it asks, in turn: the quest is given to the landing
-# machine (`share QUEST --to MACHINE --for-a-session --wait`), the
+# machine (`share QUEST --to MACHINE --for-a-session --wait`), waited
+# for beside the others where that machine doesn't hold it inside a
+# second, so no quest's gift waits behind another's (gives.sh), the
 # carry is asked with a reason (`carry QUEST --to MACHINE --why WORDS`),
 # which costs the session no turn, and asked again each two seconds,
 # sixteen at the most, only where the machine left refuses it as one
@@ -75,6 +77,13 @@
 # machines go as it hears that word. A refusal stops no run at any
 # count, and the end says how many were asked, how many of them
 # refused and how many were not asked.
+# Each carry is asked with how long its order stands (`--stands`,
+# twenty minutes). Where the node's answer says until when it does,
+# a session that refuses keeps the order and goes once nothing holds
+# it: it is asked no other meanwhile, another is asked in its place,
+# and it is looked at until it went, the time passed or the run ends,
+# which takes the order back (carries.sh). A node that says no time
+# is asked each time round.
 #
 # The run goes round its sessions again, a minute after it last began
 # to, while one is left that a minute may free: one that refused its
@@ -108,9 +117,11 @@
 # that says no time, since that may be inside the day.
 # Each is judged so three times: from the list the run first reads,
 # from a list read just before its own asking, since a carry takes
-# minutes and the person may sit down at a session
-# while the ones before it move, and from a list read once its
-# quest was given, which may take two minutes. Sessions the person
+# minutes and the person may sit down at a session while the ones
+# before it move, and from a list read once its quest was given,
+# which may take minutes where its gift was waited for; and one
+# whose order stands is judged again at each look (carries.sh).
+# Sessions the person
 # doesn't drive are asked first. A later run asks a session passed
 # over. The sessions of one quest on the machine go in one carry, as
 # the node carries them, so they are judged as one (a-quest.sh): all
@@ -142,9 +153,10 @@
 # sessions, it ends 64 and asks nothing. Where a machine is not fit it
 # ends 77, where a list of the node's can't be read, or is answered
 # with no list in it, 69, stopped short for a turn the node
-# keeps, 75, and asked of a worker's node, 78. It reads seven
+# keeps, 75, and asked of a worker's node, 78. It reads eight
 # parts of itself from its own folder (judges.sh, reads-back.sh,
-# ends.sh, carries.sh, a-quest.sh, laid-late.sh and cordons.sh),
+# ends.sh, carries.sh, a-quest.sh, gives.sh, laid-late.sh and
+# cordons.sh),
 # and one it can't read ends it 69 with nothing asked. Its last
 # lines count the sessions moved, those read back whole by an
 # arrival's file apart from those read back by the list alone, and
@@ -211,8 +223,9 @@ OPTIONS
   --cordons FILE     the placing node's file of taints; the
                      machine left is cordoned first, by its
                      own act and a line here
-  --calls-off        lift that cordon and ask nothing; with
-                     --from and --cordons alone
+  --calls-off        lift that cordon and take back each
+                     order that stands, asking no carry;
+                     with --from and --cordons alone
 
 EXAMPLES
   mycelium-empties-a-machine --dry --from kestrel \
@@ -406,11 +419,12 @@ say() {
 # (judges.sh), how one carry is read back (reads-back.sh), how the
 # run ends (ends.sh), how the carries out at once are looked at
 # (carries.sh), how a quest's sessions are asked together
-# (a-quest.sh), what is made of a scratch laid late
-# (laid-late.sh) and how the machine left is cordoned (cordons.sh).
+# (a-quest.sh), how a quest is given (gives.sh), what is made of a
+# scratch laid late (laid-late.sh) and how the machine left is
+# cordoned (cordons.sh).
 # One that can't be read ends the run at 69 with nothing asked.
 here=$(dirname -- "${BASH_SOURCE[0]}")
-for part in judges reads-back ends carries a-quest laid-late cordons; do
+for part in judges reads-back ends carries a-quest gives laid-late cordons; do
 	if [[ ! -r "$here/$part.sh" ]]; then
 		echo "empties-a-machine: its part $here/$part.sh can't be read;" \
 			"take its folder whole" >&2
@@ -432,6 +446,8 @@ done
 . "$here/carries.sh"
 # shellcheck source=SCRIPTDIR/a-quest.sh
 . "$here/a-quest.sh"
+# shellcheck source=SCRIPTDIR/gives.sh
+. "$here/gives.sh"
 # shellcheck source=SCRIPTDIR/laid-late.sh
 . "$here/laid-late.sh"
 
@@ -585,16 +601,20 @@ while :; do
 			say "asks $those $after: ${late_why[$late]}"
 			told_late[$address]=1
 		fi
-		# No more sessions are out at once than may be: a quest of more
-		# than that goes with none other out. Those asked after the
-		# others wait for no carry of the others to come in.
-		while ((stopped == 0 && ${#out[@]} > 0 && ${#out[@]} + many > at_once)); do
-			looks
+		# No more sessions are out or waited for a gift at once than may
+		# be out: a quest of more than that goes with none other. Those
+		# asked after the others wait for no carry of the others to come
+		# in. A gift taken up meanwhile gathers its own sessions.
+		placed=$((${#out[@]} + waiting))
+		while ((stopped == 0 && unlisted == 0 && placed > 0 && placed + many > at_once)); do
+			takes_up
+			placed=$((${#out[@]} + waiting))
 		done
+		gathers "$id" "$address" "$with"
 		# The landing machine is read first, since that may wait for a
 		# carry of this run to come in.
 		landing "$those"
-		if ((stopped == 1)); then
+		if ((stopped == 1 || unlisted == 1)); then
 			break
 		fi
 		case "$stands" in
@@ -631,7 +651,7 @@ while :; do
 		if [[ -f "$state/stayed-needed.tsv" ]]; then
 			kept=$(wc -l <"$state/stayed-needed.tsv")
 		fi
-		if ((kept > kept_most - 65 * (${#out[@]} + many))); then
+		if ((kept > kept_most - 65 * (${#out[@]} + waiting + many))); then
 			say "stops asking: $state/stayed-needed.tsv holds $kept rows, $kept_most at" \
 				"the most: cut from it the rows that ended"
 			leaves_each "$quest" "not asked, what stays of its scratch couldn't be kept"
@@ -639,111 +659,18 @@ while :; do
 			break
 		fi
 		say "gives $quest to $to for $those"
-		# The giving's answer is what it prints, read apart from what it
-		# says beside it: after its answer it says what of the quest's
-		# scratch stays here, and that is no word of whether the quest is
-		# held. What it says beside is said on, and a refusal ends on it.
-		mkdir -p "$state"
-		beside=$(mktemp "$state/given.XXXXXX")
-		gave=0
-		given=$("${asks[@]}" share "$quest" --to "$to" --for-a-session --wait --within 120 \
-			2>"$beside" </dev/null) || gave=$?
-		noted=$(<"$beside")
-		rm -f "$beside"
-		if ((gave != 0)); then
-			said=$(last_of "${noted:-$given}")
-			each pass "$quest" "its quest wasn't given to $to: $said"
-			continue
-		fi
-		if [[ -n "$noted" ]]; then
-			jq -Rr 'gsub("\\p{Cc}"; " ")' <<<"$noted" >&2
-		fi
-		said=$(last_of "$given")
-		held=$(jq -r '.held // false' 2>/dev/null <<<"$said") || held=false
-		if [[ "$held" != true ]]; then
-			each pass "$quest" "$to doesn't say it holds its quest: $said"
-			continue
-		fi
-		# And once more, since the giving may have taken two minutes: the
-		# carry is asked of a session read fit a moment before. What it
-		# says of its carry in that list is an earlier carry's word.
-		fits_again "$quest" "$with" "read again once its quest was given"
-		case "$fits" in
-		yes) ;;
-		unread) break ;;
-		*) continue ;;
-		esac
-		began=$(date -u +%s)
-		asked_at "$began"
-		say "asks the carry of $those to $to"
-		asks_carry "$quest" "$those"
-		# A turn the node keeps for another quest while carries of this
-		# run are out is one of theirs: once one came in the carry is
-		# asked again, and no second row is kept for it.
-		while ((carried != 0 && ${#out[@]} > 0 && stopped == 0)); do
-			said=$(last_of "$answer")
-			if [[ "$said" != *" holds the turn of "* || "$said" == "$quest holds the turn of "* ]]; then
-				break
-			fi
-			comes_one
-			if ((stopped == 1)); then
-				break
-			fi
-			began=$(date -u +%s)
-			say "asks the carry of $those again: a carry of this run came in"
-			asks_carry "$quest" "$those"
-		done
-		# A refusal a minute may end is asked again as the run next goes
-		# round: a turn the node keeps, and a gift the machine left still
-		# hadn't heard of. Any other is the node's word for the whole run.
-		# A turn it keeps for another quest with no carry of this run out
-		# is one nothing here ends, so no other is asked that time round.
-		# A carry of several the node made in part moved those it told,
-		# who are read back, and the rest are asked again as the run next
-		# goes round (a-quest.sh).
-		if ((carried != 0)); then
-			said=$(last_of "$answer")
-			refused=$(refusal_of "$answer")
-			in_part "$refused"
-			if [[ -n "$went_on" ]]; then
-				go_out "$quest" "$began" "$went_on"
-			elif [[ "$said" == *" holds the turn of "* ]]; then
-				each later "$quest" "its carry was refused, and nothing moved: $said"
-				short="a turn the node keeps: ask again once the node lets it go,"
-				short+=" an hour at most after it was taken"
-				if [[ "$said" != "$quest holds the turn of "* ]]; then
-					turn_kept=1
-					say "stops asking: the node keeps the turn of $from and $to for another carry," \
-						"so no other is asked between them"
-				fi
-			elif [[ "$answer" == *"$unheard"* ]]; then
-				each later "$quest" "its carry was refused, and nothing moved: $said"
-			else
-				each pass "$quest" "its carry was refused, and nothing moved: $refused"
-			fi
-			denied "$quest"
-			continue
-		fi
-		# The node says whom it carried: one this run asked no carry of
-		# is read back by nothing here, so the asking stops on it.
-		unasked=$(handed_beside "$answer")
-		go_out "$quest" "$began"
-		if [[ -n "$unasked" ]]; then
-			say "STOPS: the node carried $unasked with $those, and this run asked" \
-				"no carry of that address, so it reads none of it back"
-			left+=("$unasked ($quest): carried by the node unasked, not read back")
-			stopped=1
-		fi
-		# Each carry out is looked at beside the others until no more are
-		# out than may be at once (carries.sh). One that stopped the run's
-		# asking is the last asked.
-		while ((stopped == 0 && ${#out[@]} >= at_once)); do
-			looks
-		done
-		if ((stopped == 1)); then
+		# One the landing machine holds inside a second has its carry
+		# asked at once; any other is waited for beside the next quests
+		# (gives.sh). Whatever stops the asking is the last asked.
+		gives_quest "$quest" "$id" "$address" "$with"
+		((gift_waits_on == 1)) || asks_given "$quest" "$with"
+		if ((stopped == 1 || unlisted == 1)); then
 			break
 		fi
 	done 3<<<"$list"
+	# Each gift still waited for is taken up as its wait ends, unless
+	# the asking stopped.
+	gifts_out
 	# Each carry still out is looked at until it came in, whatever ended
 	# the asking.
 	while ((${#out[@]} > 0)); do
@@ -765,7 +692,7 @@ while :; do
 	fi
 	say "goes round again a minute after it last began to: $one may yet move"
 	for ((waited = 0; waited < 60 && now - began_round < 60; waited += 5)); do
-		sleep 5
+		rests
 		now=$(date -u +%s)
 	done
 	list=$(listed sessions)

@@ -209,7 +209,11 @@ Provider {
     }
 
     // Carrying it on in a session of its own, in a terminal in the home
-    // folder, with what was answered so far.
+    // folder, with what was answered so far. Its note is the realm it
+    // starts in, while two or more are linked, by which the start says he
+    // chose it (Sessions.qml's realmDrawn): `press` is what the row showed.
+    // One in a program of its own says none, as only the machine's pi
+    // reads that word (Sessions.qml's tell).
     function onward(question, answered) {
         const text = carried(question, answered);
         return thing({
@@ -218,7 +222,8 @@ Provider {
             name: Words.name("verb:ask:onward"),
             glyph: Words.glyph("verb:ask:onward"),
             hue: "action",
-            run: () => Sessions.tell(text, Sessions.home, settings.session)
+            note: settings.session ? "" : Sessions.realmDrawn(),
+            run: press => Sessions.tell(text, Sessions.home, settings.session, press)
         });
     }
 

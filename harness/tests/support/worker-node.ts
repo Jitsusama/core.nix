@@ -6,11 +6,12 @@
 import { mkdtempSync, rmSync } from "node:fs";
 import { createServer, type Server, type Socket } from "node:net";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
-import { afterEach, beforeEach } from "vitest";
+import { dirname, join } from "node:path";
+import { afterEach, beforeEach, type MockInstance, vi } from "vitest";
 import { socketName } from "../../lib/internal/socket-name.ts";
 import { ENVELOPE, type Message } from "../../lib/mesh/message.ts";
 import type { Presence } from "../../lib/mesh/presence.ts";
+import { MACHINE_PATHS } from "../../lib/mesh/stands-apart.ts";
 import {
 	createWorkerLink,
 	type Refused,
@@ -179,6 +180,8 @@ export const LEASES_AGAIN_MS = 30;
 /** What a session using the link has been handed. */
 export interface Session {
 	readonly kept: Message[];
+	/** Each message the watch told, as the node said it, kept or not. */
+	readonly told: Message[];
 	readonly refused: Refused[];
 	/** Each send answered for: its id, and whether the node took it. */
 	readonly went: [id: string, took: boolean][];
@@ -200,6 +203,7 @@ export function linked(
 ): Session {
 	const session: Session = {
 		kept: [],
+		told: [],
 		refused: [],
 		went: [],
 		uncounted: [],
@@ -212,6 +216,7 @@ export function linked(
 			keep(one);
 			session.kept.push(one);
 		},
+		told: (one) => session.told.push(one),
 		...(lastRead ? { lastRead } : {}),
 		refused: (one) => session.refused.push(one),
 		went: (one, took) => {
@@ -253,6 +258,50 @@ export async function answersRead(session: Session): Promise<void> {
 	);
 }
 
+const reallyReal = MACHINE_PATHS.real;
+const reallyStat = MACHINE_PATHS.stat;
+
+/**
+ * Read `socket` as a worker machine's is laid: it and every folder
+ * to it another account's, with no link on the way. The stand-in
+ * listens in a folder of the test's own account, which would not
+ * stand apart; any other path, a link to it included, is read as
+ * the disk has it.
+ */
+function laidApart(socket: string): MockInstance[] {
+	const way = new Set([socket]);
+	for (let at = dirname(socket); !way.has(at); at = dirname(at)) way.add(at);
+	return [
+		vi.spyOn(MACHINE_PATHS, "own").mockReturnValue(1001),
+		vi
+			.spyOn(MACHINE_PATHS, "real")
+			.mockImplementation((at) => (at === socket ? at : reallyReal(at))),
+		vi
+			.spyOn(MACHINE_PATHS, "stat")
+			.mockImplementation((at) =>
+				way.has(at) ? { uid: 990, mode: 0o755 } : reallyStat(at),
+			),
+	];
+}
+
+/** What stands in for the disk's word on the stand-in's socket. */
+let stoodIn: MockInstance[] = [];
+
+/** The node as agreed, answering each ask named `word` with `answer`. */
+export const answering =
+	(word: string, answer: string): Answer =>
+	(asked, on) =>
+		word in asked ? [answer] : agreed()(asked, on);
+
+/** A link whose presence its node holds, and that node. */
+export async function held(answer: Answer): Promise<Node> {
+	const standIn = await node(answer);
+	const session = linked();
+	link?.present(presence());
+	await answersRead(session);
+	return standIn;
+}
+
 /** Makes each test's folder, and ends its node and link after it. */
 export function useStandInNode(): void {
 	beforeEach(() => {
@@ -263,8 +312,11 @@ export function useStandInNode(): void {
 		);
 		path = join(dir, "worker.sock");
 		unreachedGraceMs = 0;
+		stoodIn = laidApart(path);
 	});
 	afterEach(async () => {
+		for (const one of stoodIn) one.mockRestore();
+		stoodIn = [];
 		link?.close();
 		link = undefined;
 		const closing = server;

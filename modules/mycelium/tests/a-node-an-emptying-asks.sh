@@ -12,9 +12,23 @@
 # One marked `carry-refuses.QUEST` is taken and lands none either: its
 # session says in the list that it refused it, since a time of its own
 # at each asking, as a session in a turn does.
-# A share refused says why on stderr, after a line it printed, and one
-# marked `share-noted.QUEST`
-# says on stderr, after its answer, what of the scratch stays home. A
+# A share refused says why on stderr, after a line it printed; one
+# marked `share-ended.QUEST` is refused as one of a quest that ended
+# is, its answer a line of JSON whose `reason` says so, and one
+# marked `share-stopped.QUEST` as one a person stopped sharing, in
+# words that hold «ended» too; and one marked `share-noted.QUEST`
+# says on stderr, after its answer, what of the scratch stays home.
+# One marked `share-rises.QUEST` is behind: asked with a second's
+# wait it says the landing machine holds none of the quest's three
+# files, and at each asking after that as many as the mark's first
+# line counts, which that asking takes off the mark, until no line is
+# left and the quest is held. One marked `share-slow.QUEST` is behind
+# at a second's wait too, and asked with a longer one answers only
+# once a carry of the quest the mark names was asked, held then, or
+# behind still after a minute of the true clock. One marked
+# `share-dies.QUEST` is behind at a second's wait, and asked with a
+# longer one answers nothing: it ends the process that asked it, as
+# one killed from outside is ended, and ends so itself. A
 # case may say what the list of sessions holds once it was first read
 # (`after-first-list`) or once a quest was carried
 # (`after-carry.QUEST`), each a jq filter over the list. Either list
@@ -41,6 +55,20 @@
 # the carry is refused in the node's words for one made in part. One
 # marked `carry-handed.QUEST` says after its answer, in the node's
 # line of whom it handed, the addresses the mark names, a line each.
+# A carry of a quest marked `carry-stands.QUEST` answers, in the
+# node's line of whom it handed, until when its order stands: as many
+# seconds from now as the carry said with `--stands`. One marked
+# `carry-goes.QUEST` beside `carry-refuses.QUEST` refuses and then
+# lands all the same, as many sleeps later as the mark counts, as a
+# session does that kept its order and went once nothing held it. A
+# case may say what the list of sessions holds once a quest's carry
+# was refused so (`after-refusal.QUEST`, a jq filter over the list). A
+# carry said `--withdrawn` carries nothing: it answers the sessions of
+# the quest on kestrel as those told that their order is taken back,
+# or, marked `withdrawn-refused.QUEST`, is refused in the mark's words.
+# Marked `no-stands`, it is a mycelium from before a carry's order
+# stood: a carry said `--stands` or `--withdrawn` is no carry it
+# knows, and ends 64 on the command line's own words for that.
 # An act ends 0 and says nothing, or, marked `act-ends.NAME`, ends as
 # the mark's first line counts, saying its second.
 set -euo pipefail
@@ -95,9 +123,70 @@ share)
 		echo "this machine made no machine of that name" >&2
 		exit 1
 	fi
+	for reason in ended stopped; do
+		if [[ -e "$WORK/share-$reason.$1" ]]; then
+			why="$1 $reason, and wren shares it no longer: the quest ended"
+			echo "waiting for it to hold the quest"
+			jq -nc --arg quest "$1" --arg to "$3" --arg reason "$reason" --arg why "$why" \
+				'{$quest, machine: $to, held: false, files: 0, holding: 0, $reason, $why}'
+			echo "mycelium: $why" >&2
+			exit 1
+		fi
+	done
 	if [[ -e "$WORK/share-unheld.$1" ]]; then
 		echo '{"held":false}'
 		exit 0
+	fi
+	within=120
+	for ((word = 1; word < $#; word++)); do
+		if [[ "${!word}" == --within ]]; then
+			count=$((word + 1))
+			within=${!count}
+		fi
+	done
+	holds=""
+	if [[ -e "$WORK/share-rises.$1" ]]; then
+		holds=0
+		if ((within > 1)); then
+			holds=$(head -n 1 "$WORK/share-rises.$1")
+			sed -i 1d "$WORK/share-rises.$1"
+		fi
+	elif [[ -e "$WORK/share-slow.$1" ]]; then
+		holds=0
+		if ((within > 1)); then
+			# Waited for by the true clock, a twentieth of a second a
+			# look, on a pipe nothing writes to: the sleep on the path
+			# is the kit's, which counts the program's own.
+			awaited=$(cat "$WORK/share-slow.$1")
+			mkfifo "$WORK/idle.$$"
+			exec 8<>"$WORK/idle.$$"
+			for ((look = 0; look < 1200; look++)); do
+				if grep -qE "(^| )carry $awaited " "$WORK/calls"; then
+					holds=""
+					break
+				fi
+				read -r -t 0.05 -u 8 || true
+			done
+			exec 8>&-
+			rm -f "$WORK/idle.$$"
+		fi
+	elif [[ -e "$WORK/share-dies.$1" ]]; then
+		holds=0
+		if ((within > 1)); then
+			kill -KILL "$PPID"
+			exit 137
+		fi
+	fi
+	if [[ -n "$holds" ]]; then
+		lacks="record/a.md"
+		((holds >= 2)) || lacks+=" and $((2 - holds)) more"
+		why="$3 holds $holds of $1's 3 files at kestrel's versions after $within s;"
+		why+=" it lacks $lacks"
+		echo "waiting for it to hold the quest"
+		jq -nc --arg quest "$1" --arg to "$3" --argjson holding "$holds" --arg why "$why" \
+			'{$quest, machine: $to, held: false, files: 3, $holding, reason: "behind", $why}'
+		echo "$why" >&2
+		exit 1
 	fi
 	echo "waiting for it to hold the quest"
 	echo '{"held":true}'
@@ -113,6 +202,34 @@ share)
 carry)
 	quest=$1 to=$3
 	cat >>"$WORK/read"
+	if [[ -e "$WORK/no-stands" ]]; then
+		for word in --stands --withdrawn; do
+			if [[ " $* " == *" $word "* ]]; then
+				echo "✕ unexpected argument '$word' found" >&2
+				echo "  try  mycelium carry --help" >&2
+				exit 64
+			fi
+		done
+	fi
+	stands=0
+	for ((word = 1; word < $#; word++)); do
+		if [[ "${!word}" == --stands ]]; then
+			count=$((word + 1))
+			stands=${!count}
+		fi
+	done
+	if [[ " $* " == *" --withdrawn "* ]]; then
+		if [[ -s "$WORK/withdrawn-refused.$quest" ]]; then
+			cat "$WORK/withdrawn-refused.$quest" >&2
+			exit 1
+		fi
+		echo '{"step":"find","state":"doing","said":"asking this machine to take it back"}'
+		jq -c --arg quest "$quest" --arg to "$to" '{step: "withdrawn", state: "done",
+			machine: $to, sessions: [.Ok.Sessions[]
+				| select(.quest == $quest and .machine == "kestrel") | .address]}' \
+			"$WORK/sessions"
+		exit 0
+	fi
 	unheard=0
 	if [[ -s "$WORK/carry-unheard.$quest" ]]; then
 		unheard=$(cat "$WORK/carry-unheard.$quest")
@@ -182,6 +299,11 @@ carry)
 		exit 1
 	fi
 	echo "{\"Ok\":{\"Carrying\":{\"quest\":\"$quest\",\"to\":\"$to\"}}}"
+	if [[ -e "$WORK/carry-stands.$quest" ]]; then
+		until=$(date -u -d "$stands seconds" +%Y-%m-%dT%H:%M:%S.000Z)
+		jq -nc --arg to "$to" --arg until "$until" '{step: "handed", state: "done",
+			machine: $to, sessions: [], handed: [], standsUntil: $until}'
+	fi
 	if [[ -s "$WORK/carry-handed.$quest" ]]; then
 		jq -Rsc --arg to "$to" '{step: "handed", state: "done", machine: $to, sessions: [],
 			handed: (split("\n") | map(select(. != "")))}' "$WORK/carry-handed.$quest"
@@ -201,6 +323,16 @@ carry)
 					why: "it is in a turn"}
 				else . end)' "$WORK/sessions" >"$WORK/sessions.next"
 		mv "$WORK/sessions.next" "$WORK/sessions"
+		if [[ -e "$WORK/after-refusal.$quest" ]]; then
+			jq -c -f "$WORK/after-refusal.$quest" "$WORK/sessions" >"$WORK/sessions.next"
+			mv "$WORK/sessions.next" "$WORK/sessions"
+		fi
+		if [[ -s "$WORK/carry-goes.$quest" ]]; then
+			mkdir -p "$WORK/arrivals/$quest/outbox.from-$to"
+			goes=$(($(wc -l <"$WORK/sleeps") + $(cat "$WORK/carry-goes.$quest")))
+			echo "$quest $to $goes" >>"$WORK/landings"
+			rm "$WORK/carry-goes.$quest"
+		fi
 		exit 0
 	fi
 	if [[ -e "$WORK/carry-lost.$quest" ]]; then

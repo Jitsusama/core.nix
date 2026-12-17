@@ -28,7 +28,7 @@ use tokio::sync::{mpsc, watch};
 
 mod told;
 
-pub(in crate::link) use told::{Woke, wakes_of};
+pub(in crate::link) use told::{SaidLast, Woke, wakes_of};
 
 /// How many biddings heard wait on this machine's node at once. One
 /// heard while as many wait is let go, so an end that tells them
@@ -67,6 +67,12 @@ pub(in crate::link) struct ForNode {
     /// ended: its asking of its own node, and what the other end
     /// tells.
     pub(in crate::link) ended: super::relayed_ends::Ends,
+    /// What this end holds of naming to the other end the sessions
+    /// this machine's viewers show.
+    pub(in crate::link) naming: crate::link::presence::told::shown::Naming,
+    /// What wakes this end where the other machine dialled the
+    /// link: each move its node writes it ([`FromEnd::woke`]).
+    woken: watch::Receiver<Woke>,
 }
 
 /// What [`ForNode`] gives, as what hands it to the node reads it.
@@ -77,6 +83,10 @@ pub(in crate::link) struct FromEnd {
     pub(in crate::link) biddings: mpsc::Receiver<Value>,
     /// Each arrangement it told, in the order told.
     pub(in crate::link) arrangements: mpsc::Receiver<Value>,
+    /// Where a move of its machine goes that its node writes the
+    /// end of a link the other machine dialled, which wakes that
+    /// end as its node wakes one it keeps ([`Woke::heard`]).
+    pub(in crate::link) woke: watch::Sender<Woke>,
 }
 
 /// What a link's end gives its machine's node and what reads it,
@@ -85,6 +95,7 @@ pub(in crate::link) fn for_node() -> (ForNode, FromEnd) {
     let (hands, handed) = watch::channel(None);
     let (biddings, told) = mpsc::channel(WAITING_MOST);
     let (arranged, arrangements) = super::arrangements::told();
+    let (woke, woken) = watch::channel(Woke::default());
     let for_node = ForNode {
         hands,
         biddings,
@@ -93,11 +104,14 @@ pub(in crate::link) fn for_node() -> (ForNode, FromEnd) {
         dialled: false,
         arranged,
         ended: super::relayed_ends::Ends::default(),
+        naming: crate::link::presence::told::shown::Naming::default(),
+        woken,
     };
     let from_end = FromEnd {
         hands: handed,
         biddings: told,
         arrangements,
+        woke,
     };
     (for_node, from_end)
 }

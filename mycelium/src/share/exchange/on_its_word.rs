@@ -30,6 +30,13 @@
 //! ([`WORD_STANDS_UNHELD`]): it counts no more, holds the quest to
 //! no machine's word, and goes with the handover's mark as the next
 //! mark is made, so the quest may come again as any other.
+//!
+//! While the mark stands, of a quest that hasn't ended here, this
+//! machine's share of the quest stands too, through the word of the
+//! machine that made it that it knows the quest
+//! ([`Places::holds_live_on_a_word`]): the session carried here
+//! writes on, and that word would leave its work shared by no
+//! machine with nothing said to it.
 
 use std::fs;
 use std::io;
@@ -102,6 +109,25 @@ impl Places {
         Ok(is_folder(&pair)?
             && is_file(&pair.join(ON_ITS_WORD))?
             && !self.left_behind(id, &pair)?)
+    }
+
+    /// Whether this machine holds quest `id`, one that hasn't ended
+    /// here, on the own word of a machine beside it
+    /// ([`Self::held_on_its_word`]), however long ago that word's
+    /// mark was made. Its share of such a quest stands through the
+    /// word of the machine that made it that it knows the quest
+    /// ([`Exchange::hears_known`]). A quest that ended here is none:
+    /// its end is held off for so long and no longer
+    /// ([`Self::carried_on_a_word`]).
+    ///
+    /// [`Exchange::hears_known`]: super::Exchange::hears_known
+    pub(super) fn holds_live_on_a_word(&self, id: &str) -> bool {
+        // A mark, or the folder of the machines beside, that can't
+        // be looked for holds nothing: the share then stops on that
+        // word as it did before any mark held it.
+        let held = |from: &str| self.held_on_its_word(from, id).unwrap_or(false);
+        let beside = folders_in(&self.state.join("siblings")).unwrap_or_default();
+        beside.iter().any(|(from, _)| held(from)) && !self.ended(id)
     }
 
     /// Whether this machine would take quest `id` on the own word of
@@ -234,7 +260,7 @@ impl Places {
     /// What this machine holds of quest `id` itself, where it holds
     /// any: a ledger of it or the mark of a person's stop, its
     /// record or its scratch.
-    fn holds_of_its_own(&self, id: &str) -> io::Result<Option<&'static str>> {
+    pub(super) fn holds_of_its_own(&self, id: &str) -> io::Result<Option<&'static str>> {
         let ledgers = self.ledgers();
         if ledgers.shares_surely(id)? || ledgers.unshared(id) {
             return Ok(Some("a ledger of that hypha, or a person's stop of it"));

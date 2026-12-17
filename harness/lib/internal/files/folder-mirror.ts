@@ -87,7 +87,15 @@ const FEED_READY_MS = 10_000;
 const FEED_REFRESH_MS = 300_000;
 
 /** How long a mirror keeps polling after its last synchronous ask. */
-const IDLE_MS = 60_000;
+export const IDLE_MS = 60_000;
+
+/**
+ * The name of the function a running mirror's clock calls. A host's
+ * proof of one copy running counts its timers by it
+ * (tests/host/end-to-end/reload-frees.test.ts), and a name that
+ * matched none would read as no mirror running.
+ */
+export const MIRROR_ON_THE_CLOCK = "mirrorOnTheClock";
 
 /**
  * How many idle spells old a listing may be and still answer a first
@@ -686,7 +694,7 @@ function mirrorOf<T>(
 		unwatch();
 		unfeed();
 	};
-	// Named for a host's proof of one copy running, which counts its timers.
+	// Named as MIRROR_ON_THE_CLOCK says, which its test holds it to.
 	const mirrorOnTheClock = (): void => {
 		if (Date.now() - asked > idleMs) {
 			rest();

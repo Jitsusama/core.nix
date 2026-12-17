@@ -140,12 +140,14 @@ use hyphae_asked::{HyphaeAsked, hyphae};
 mod bearing;
 #[path = "main/made_said.rs"]
 mod made_said;
+#[path = "main/program_carries.rs"]
+mod program_carries;
 #[path = "main/worker_reads.rs"]
 mod worker_reads;
 use worker_reads::worker_socket_for_reads;
 #[path = "main/stands_asked.rs"]
 mod stands_asked;
-use stands_asked::StandsAsked;
+use stands_asked::{SessionsAsked, StandsAsked};
 #[path = "main/starts_asked.rs"]
 mod starts_asked;
 use starts_asked::starts_of;
@@ -360,12 +362,14 @@ enum Action {
         /// realm's work, which only the person's own login may say.
         #[arg(long, conflicts_with = "why")]
         though_unshown: bool,
+        #[command(flatten)]
+        order: program_carries::Order,
     },
     /// Prints every session the node knows of.
     ///
     /// At a terminal, a table; anywhere else, one line of JSON.
     #[command(alias = "session", after_help = "Example:\n  mycelium sessions")]
-    Sessions(Lines),
+    Sessions(SessionsAsked),
     /// Prints the sessions machines told of on machines beside them.
     ///
     /// One JSON line, as the node answers it: each session a machine
@@ -3928,7 +3932,12 @@ fn run(realm: Option<String>, socket: Option<PathBuf>, action: Action) -> io::Re
             why,
             itself,
             though_unshown,
+            order,
         } => {
+            if order.withdrawn {
+                let taken = program_carries::Order::take_back(&socket, (&quest, &to));
+                return taken.map(|()| ExitCode::SUCCESS);
+            }
             // A session on a worker machine has no node socket and may open
             // none of its node's state, so the carry it asks of
             // itself goes to the worker socket its node named to it.
@@ -3945,17 +3954,19 @@ fn run(realm: Option<String>, socket: Option<PathBuf>, action: Action) -> io::Re
             // leaves no step to run here, and where no session runs
             // this: the node judges who asks, as no step here can.
             let session = std::env::var("PI_SESSION_ID").ok();
+            let here = (quest.as_str(), membership.machine.as_str());
             if let (Some(why), false) = (why.as_deref(), itself)
-                && nodes_to_carry(&socket, (&quest, &membership.machine), session.is_some())
+                && (order.is_its_nodes() || nodes_to_carry(&socket, here, session.is_some()))
             {
-                return carry_for_a_reason(&socket, (&quest, &to), why).map(|()| ExitCode::SUCCESS);
+                let carried = order.carry(&socket, (&quest, &to), why);
+                return carried.map(|()| ExitCode::SUCCESS);
             }
             let carrying = (quest.as_str(), membership.machine.as_str(), to.as_str());
             let said = (why.as_deref(), itself, though_unshown);
             let asked = carry::Asked::said(said, session.as_deref())?;
             carry(&socket, (shares, &timings), carrying, asked)
         }
-        Action::Sessions(Lines) => tabled::read(reads, &Request::Sessions),
+        Action::Sessions(asked) => return stands_asked::sessions(reads, &asked),
         // The node's own socket: a worker socket answers its named
         // reads alone, and this is none of them.
         Action::Shown(Lines) => print_read(&socket, &Request::Shown),
@@ -7799,30 +7810,6 @@ fn nodes_to_carry(socket: &Path, (quest, here): (&str, &str), session: bool) -> 
     carry::runs_on(&sessions, quest).is_ok_and(|from| from != here || !session)
 }
 
-/// Asks this machine's node at `socket` to have `quest`'s sessions
-/// carried to the machine `to` from the one they run on, for the
-/// reason `why` ([`mycelium::carry::through::asked_for_a_reason`]),
-/// and the node judges who asks. A JSON line on standard output
-/// says first that the carry is a node's, which ending this command
-/// doesn't stop; the last is its answer, or a `find` line that failed.
-fn carry_for_a_reason(socket: &Path, (quest, to): (&str, &str), why: &str) -> io::Result<()> {
-    print_line(&serde_json::json!({
-        "step": "find",
-        "state": "doing",
-        "said": format!(
-            "asking this machine's node to have {quest} carried to {to} from the machine \
-             its sessions run on; a node carries it, so ending this command doesn't stop it"
-        ),
-    }))?;
-    match carry::through::asked_for_a_reason(socket, (quest, to), why) {
-        Ok(carried) => print_line(&carried),
-        Err(why) => {
-            print_line(&serde_json::json!({"step": "find", "state": "failed", "said": why}))?;
-            Err(io::Error::other(why))
-        }
-    }
-}
-
 /// Carries `quest` from `machine`, as its node names it, to the machine
 /// `to`, as the person or, given `why`, as its orchestrator, a JSON line
 /// on standard output for each step as it goes and the last saying where
@@ -10460,9 +10447,9 @@ fn print_reply(socket: &Path, request: &Request) -> io::Result<()> {
 /// an ask that fails or hears no answer says it, so asking again under
 /// it joins the lane that began rather than beginning a second; one
 /// below its own hold goes under a name only where `--once` gives one.
-/// What `--typed`, `--behind` and `--quest-as` say goes with it, and where
-/// the node is from before it took one and refuses the ask for it, the ask
-/// goes once more without ([`sprouting::below_before_word`]). The quest `--quest` names
+/// What `--typed`, `--behind`, `--quest-as` and `--persons-model` say goes with it, and
+/// where the node is from before it took one and refuses the ask for it, the ask goes
+/// once more without ([`sprouting::below_before_word`]). The quest `--quest` names
 /// goes with it too, and a node from before it took one is asked
 /// nothing more ([`before_quest`]): the command refuses, saying so,
 /// as it does of one from before `--unattended`, whose word goes
@@ -10575,7 +10562,7 @@ fn answered_below(
 
 /// What the node at `socket` answers the sprout `asked`. Where it
 /// says what was typed, that the person is behind its asker, which
-/// surface asks, its name or the id its hypha is made under, and that
+/// surface asks and that it was typed there, its name or its hypha's id, and that
 /// node is from before a sprout said so, it refuses the ask as one it
 /// can't read, naming that key, so nothing began: it is asked once
 /// more without the key, and that is said ([`sprouting::before_word`]).

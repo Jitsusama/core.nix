@@ -94,7 +94,7 @@ fn a_start_is_timed_step_by_step_from_its_asking_to_its_first_session() {
         Stands::Watched,
         "the boot it said before is not this start's"
     );
-    let lacking = says(AFTER, Some(&["delta", "github"]), (0, 0));
+    let lacking = says(AFTER, Some(&["atoll", "github"]), (0, 0));
     assert_eq!(
         timed.hears(Some(&lacking), (began + secs(54), said)),
         Stands::Watched,

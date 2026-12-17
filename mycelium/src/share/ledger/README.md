@@ -6,6 +6,12 @@ What `../ledger.rs` keeps in files of their own:
   where it names a file beside it that they stand in: how such a
   ledger is read, what a build that writes one is held to, and the
   files taken away once the ledger is gone.
+- `bound.rs`: what a ledger holds of other machines and of
+  workers, bound to the files this machine holds, by a look at
+  what moved since it was last bound.
+- `heard.rs`: what another machine says it holds of a quest's
+  files, entered without a copy of that machine's column where
+  the word changes nothing.
 - `lies.rs`: where a quest's files lie in the folder of this
   machine's ledgers.
 - `part.rs`: the parts of a ledger its copies share, each copied
@@ -26,6 +32,10 @@ What `../ledger.rs` keeps in files of their own:
   moved under a map's keys, and a whole's number.
 - `stamp.rs`: what tells one written ledger's file from another
   without reading it.
+- `stretches.rs`: a map by file held in stretches of its keys,
+  each shared by the copies of a ledger until one changes a key
+  of it, so a change of one file among thousands copies one
+  stretch and a compare of two copies passes by what both hold.
 - `tried.rs`: when a ledger held back because its write failed
   is tried again.
 - `workers.rs`: what a worker given a quest says it holds of this

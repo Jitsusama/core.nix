@@ -3,19 +3,23 @@
 // with it, and since when; its ways out, each a word with its key; what it
 // is for, in its quest's own words; a row for each plan it keeps, with how
 // many of its steps are ticked; and last, said aside, a line each for who
-// made it, who it talks with and where it works, then how it stands, where
-// it asks nothing, and one line of facts. A receptor opens to the cells
+// made it, who it talks with, who it owes an answer and waits on for one,
+// and where it works, then how it stands, where it asks nothing, and one
+// line of facts, the first what it landed today. A receptor opens to the cells
 // that took what it heard, with who listens to it said aside, and a husk
 // to the cells it made, since the node holds nothing else of one. Decided
 // from the web alone, apart from the drawing, so each can be tried alone.
 
 import { cellLink } from "../../local-sites/kit/cell.ts";
 import { type Act, actsOf } from "./acts.ts";
+import { budFact } from "./buds.ts";
 import type { Document } from "./forage.ts";
 import { contextWords } from "./health.ts";
+import { landedFact } from "./landed.ts";
 import type { Look } from "./looks.ts";
 import type { Talk } from "./talks.ts";
 import { brief, cut, repoName } from "./names.ts";
+import { waitAsides } from "./waits.ts";
 import { type Drawn, type Mark, type Pair, talkOf, type Web } from "./web.ts";
 import { age, dayClock } from "./when.ts";
 import { type Cell, NUMBER, plural, STANDING_WORD, turnedWords } from "./words.ts";
@@ -60,7 +64,7 @@ interface Named {
  */
 interface Aside {
   /** What it is of, which its mark draws. */
-  readonly kind: "made" | "talk" | "heard" | "place";
+  readonly kind: "made" | "talk" | "wait" | "heard" | "place";
   readonly lead: string;
   readonly named: readonly Named[];
   readonly rest: string;
@@ -463,9 +467,12 @@ function standsOf(cell: Cell, at: string): string {
   return cell.paused === true ? `${PAUSED}; ${stands}` : stands;
 }
 
-/** The one line of facts a session ends on: its context and its turns. */
-function factsOf(cell: Cell): string[] {
-  return [contextWords(cell), turnedWords(cell.usage)].filter(Boolean);
+/** The one line of facts a session ends on: what it landed today, its context and its turns. */
+function factsOf(cell: Cell, mark: Mark, web: Web): string[] {
+  const landed = landedFact(mark.landed, web.at);
+  return [...budFact(web, mark), ...landed, contextWords(cell), turnedWords(cell.usage)].filter(
+    Boolean,
+  );
 }
 
 /**
@@ -542,7 +549,10 @@ function openedOf(web: Web, id: string): Opened | undefined {
       stands: says,
       rows: cellRows(web, fed),
       asides: heardAside(web, id),
-      facts: [`${fed.length === 0 ? "no cell" : plural(fed.length, "cell")} took ${HEARD}`],
+      facts: [
+        ...budFact(web, mark),
+        `${fed.length === 0 ? "no cell" : plural(fed.length, "cell")} took ${HEARD}`,
+      ],
     };
   }
   const forage = web.forages.get(id);
@@ -561,12 +571,16 @@ function openedOf(web: Web, id: string): Opened | undefined {
       ...lookRows(web.looks.get(id) ?? []),
       ...keptRows(forage?.documents ?? []),
     ],
-    asides: [...talkAsides(web, id), ...placeAside(cell)],
-    facts: factsOf(cell),
+    asides: [
+      ...talkAsides(web, id),
+      ...waitAsides(web.waits, id, { at: web.at, named: (other) => namedOf(web, other) }),
+      ...placeAside(cell),
+    ],
+    facts: factsOf(cell, mark, web),
     ways: waysOf(cell),
     acts: actsOf(cell),
   };
 }
 
-export type { Aside, Opened, Row, RowKind, Way };
+export type { Aside, Named, Opened, Row, RowKind, Way };
 export { cellAddress, codeAddress, openedOf, saysBriefly, saysOf };

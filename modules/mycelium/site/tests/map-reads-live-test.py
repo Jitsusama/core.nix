@@ -4370,7 +4370,7 @@ def test_the_heads_sentence_breaks_at_its_colon_and_its_key_to_the_lines_is_one_
 
 
 # What a first visit to the map may cost, drawn from node.json's realm at rest: its measured cost
-# when this line was last set, 81 files, 661.9 KB (677,836 bytes) and 247 elements, and over it the
+# when this line was last set, 85 files, 679.9 KB (696,251 bytes) and 261 elements, and over it the
 # room local-sites/AGENTS.md (The map holds room) gives the map, four files, 8 KB and 16 elements.
 # The files are the page, its six sheets, its icon and its 56 modules, the three faces, the theme's
 # two sheets, and the kit's two sheets and ten modules, two of them the rows and the walk every
@@ -4410,8 +4410,16 @@ def test_the_heads_sentence_breaks_at_its_colon_and_its_key_to_the_lines_is_one_
 # it. What he can do to an open cell cost 3 files, 7.6 KB and 10 elements: the acts and their keys
 # (acts.ts), what is asked of the node and said back (acting.ts), the kit's one sender (act.ts), the
 # acts drawn and keyed in the modules and the sheet that open a cell, and two rows in the list of
-# keys. Talk's line and his words shown back took it to 84 files, 670.4 KB and 255 elements.
-BUDGET = Budget(files=87, kilobytes=675, elements=265)
+# keys. Talk's line and his words shown back took it to 84 files, 670.4 KB and 255 elements. A
+# question waiting between two cells, drawn as a ring with its words, on a main grown since, took
+# it to 85 files, 679.9 KB and 261 elements: what is read and drawn of a wait (waits.ts), its ink,
+# and its words in the modules that open a cell, describe a mark and lay a row's asides. A cap on
+# each cell that landed work on the reading's day, on a main grown since, took it to 87 files,
+# 686.5 KB and 261 elements: what is counted and capped of its landings (landed.ts), the cap's ink,
+# and its words in the modules that describe a mark and open a cell. A bud on each cell made in
+# the last ten minutes took it to 88 files, 689.5 KB and 261 elements: what is grown and worn of a
+# mark (buds.ts), the bud's ink, and its words in the modules that describe a mark and open a cell.
+BUDGET = Budget(files=90, kilobytes=691, elements=277)
 
 
 def test_the_map_keeps_to_its_budget(opened: Opened) -> None:

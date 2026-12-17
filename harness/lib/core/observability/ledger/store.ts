@@ -21,6 +21,7 @@ import {
 	type HeardElsewhere,
 	writeDays,
 } from "./elsewhere.ts";
+import { NUMBERED_SHAPE, shapeNumbered, shapeOf } from "./numbered.ts";
 import {
 	type CostDimension,
 	type CostSlice,
@@ -32,7 +33,7 @@ import {
 	total,
 	verifierOutcomes,
 } from "./reports.ts";
-import { FACT_COLUMNS, FILL_FACTS, INSERT_TURN, shapeLedger } from "./shape.ts";
+import { shapeLedger } from "./shape.ts";
 import { type ShedMarks, shedMarks } from "./shed.ts";
 import { type LedgerPages, LOG_BYTES } from "./shrink.ts";
 import type {
@@ -49,6 +50,7 @@ import type {
 	TurnRecord,
 	VerifierOutcome,
 } from "./types.ts";
+import { type LedgerWrites, writesOf } from "./writes.ts";
 
 export type {
 	DayElsewhere,
@@ -56,6 +58,7 @@ export type {
 	ElsewhereTotal,
 	HeardElsewhere,
 } from "./elsewhere.ts";
+export { numberLedger } from "./number.ts";
 export {
 	LEDGER_QUERY_ROW_CAP,
 	type LedgerReader,
@@ -205,17 +208,29 @@ export async function openTurnStore(
 		await db.exec(
 			`PRAGMA journal_size_limit = ${options.logBytes ?? LOG_BYTES}`,
 		);
-		await shapeLedger(db);
+		return new SqliteTurnStore(
+			db,
+			options.rowsPerTransaction ?? ROWS_PER_TRANSACTION,
+			await shaped(db),
+		);
 	} catch (error) {
 		// A ledger that can't be opened holds nothing of its file: a
 		// connection left open would keep any lock its last step held.
 		await db.close().catch(() => undefined);
 		throw error;
 	}
-	return new SqliteTurnStore(
-		db,
-		options.rowsPerTransaction ?? ROWS_PER_TRANSACTION,
-	);
+}
+
+/**
+ * Bring the ledger on `db` up to this version in the shape it stands
+ * in, and answer with how its rows are written. Opening a ledger never
+ * changes its shape: only `number.ts` does, by hand.
+ */
+async function shaped(db: Db): Promise<LedgerWrites> {
+	const shape = await shapeOf(db);
+	if (shape === NUMBERED_SHAPE) await shapeNumbered(db);
+	else await shapeLedger(db);
+	return writesOf(db, shape);
 }
 
 /** How a turn store writes. */
@@ -248,10 +263,24 @@ export const ROWS_PER_TRANSACTION = 500;
 class SqliteTurnStore implements TurnStore {
 	private readonly db: Db;
 	private readonly rowsPerTransaction: number;
+	private writes: LedgerWrites;
 
-	constructor(db: Db, rowsPerTransaction: number) {
+	constructor(db: Db, rowsPerTransaction: number, writes: LedgerWrites) {
 		this.db = db;
 		this.rowsPerTransaction = rowsPerTransaction;
+		this.writes = writes;
+	}
+
+	/**
+	 * How rows are written now. A session holds its ledger open for as
+	 * long as it lives, and the ledger may be written anew in the other
+	 * shape under it, so the shape is read before each batch.
+	 */
+	private async writing(): Promise<LedgerWrites> {
+		if ((await shapeOf(this.db)) !== this.writes.shape) {
+			this.writes = await shaped(this.db);
+		}
+		return this.writes;
 	}
 
 	async recordTurns(turns: readonly TurnRecord[]): Promise<RecordOutcome> {
@@ -262,12 +291,13 @@ class SqliteTurnStore implements TurnStore {
 		const fresh = new Map<string, TurnRecord>();
 		for (const t of turns) if (!fresh.has(t.digest)) fresh.set(t.digest, t);
 		const known = await this.known([...fresh.keys()]);
+		const writes = await this.writing();
 
 		// Transactions of many rows rather than one per row: each row is
 		// otherwise its own durable commit, which is disk-sync bound, and a
 		// first pass over the corpus took 13 minutes on that shape.
 		const inserted = await this.inTransactions([...fresh.values()], (chunk) =>
-			this.writeAll(chunk, known),
+			this.writeAll(chunk, known, writes),
 		);
 		return { inserted, duplicates: turns.length - inserted };
 	}
@@ -297,9 +327,22 @@ class SqliteTurnStore implements TurnStore {
 		return inserted;
 	}
 
+	/** Write each of `rows` with `write`, in transactions; how many rows that wrote. */
+	private async eachWritten<T>(
+		rows: readonly T[],
+		write: (row: T) => Promise<number>,
+	): Promise<number> {
+		return await this.inTransactions(rows, async (chunk) => {
+			let written = 0;
+			for (const row of chunk) written += await write(row);
+			return written;
+		});
+	}
+
 	private async writeAll(
 		fresh: readonly TurnRecord[],
 		known: ReadonlySet<string>,
+		writes: LedgerWrites,
 	): Promise<number> {
 		let inserted = 0;
 		for (const t of fresh) {
@@ -311,36 +354,15 @@ class SqliteTurnStore implements TurnStore {
 				// index for every turn of it. Two passes that each met 27,400
 				// such turns wrote 606 and 622 MiB to grow a 9.2 GB ledger by
 				// 7 MB.
-				await this.fillFacts(t);
+				await writes.fill(t);
 				continue;
 			}
 			// Another session indexing the same logs may have landed this row
 			// since the table was asked, so what counts is whether this
 			// statement wrote it, not whether the probe had seen it.
-			const { changes } = await this.db.run(INSERT_TURN, [
-				t.digest,
-				t.entryId,
-				t.sessionId,
-				t.timestamp,
-				t.kind,
-				t.model,
-				t.tokens.input,
-				t.tokens.output,
-				t.tokens.cacheRead,
-				t.tokens.cacheWrite,
-				t.tokens.total,
-				t.cacheWrite1h,
-				t.cost?.input ?? null,
-				t.cost?.output ?? null,
-				t.cost?.cacheRead ?? null,
-				t.cost?.cacheWrite ?? null,
-				t.cost?.total ?? null,
-				t.droppedBefore,
-				t.firstKeptEntryId,
-				...FACT_COLUMNS.map((f) => f.value(t)),
-			]);
+			const changes = await writes.turn(t);
 			inserted += changes;
-			if (changes === 0) await this.fillFacts(t);
+			if (changes === 0) await writes.fill(t);
 		}
 		return inserted;
 	}
@@ -359,38 +381,8 @@ class SqliteTurnStore implements TurnStore {
 		const known = await this.knownCalls([...fresh.keys()]);
 
 		const unknown = [...fresh.values()].filter((c) => !known.has(c.digest));
-		const inserted = await this.inTransactions(unknown, async (chunk) => {
-			let written = 0;
-			for (const c of chunk) {
-				// Ignored rather than refused: a concurrent pass over the same
-				// logs may have landed it since the probe, which is not an error.
-				const { changes } = await this.db.run(
-					`INSERT OR IGNORE INTO tool_calls (
-						digest, session_id, entry_id, call_id, timestamp, name,
-						args_digest, path, result_chars, result_digest, is_error,
-						verifier_kind
-					) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-					[
-						c.digest,
-						c.sessionId,
-						c.entryId,
-						c.callId,
-						c.timestamp,
-						c.name,
-						c.argsDigest,
-						c.path,
-						c.resultChars,
-						c.resultDigest,
-						// Null is not false: a call whose result never arrived
-						// did not come back succeeding.
-						c.isError === null ? null : c.isError ? 1 : 0,
-						c.verifierKind,
-					],
-				);
-				written += changes;
-			}
-			return written;
-		});
+		const writes = await this.writing();
+		const inserted = await this.eachWritten(unknown, writes.call);
 		return { inserted, duplicates: calls.length - inserted };
 	}
 
@@ -434,19 +426,8 @@ class SqliteTurnStore implements TurnStore {
 		const known = await this.alreadyHeld("dropped_calls", [...fresh.keys()]);
 
 		const unknown = [...fresh.values()].filter((d) => !known.has(d.callDigest));
-		const inserted = await this.inTransactions(unknown, async (chunk) => {
-			let written = 0;
-			for (const d of chunk) {
-				const { changes } = await this.db.run(
-					`INSERT OR IGNORE INTO dropped_calls (
-						digest, session_id, dropped_at_entry_id, dropped_at_timestamp
-					) VALUES (?, ?, ?, ?)`,
-					[d.callDigest, d.sessionId, d.droppedAtEntryId, d.droppedAtTimestamp],
-				);
-				written += changes;
-			}
-			return written;
-		});
+		const writes = await this.writing();
+		const inserted = await this.eachWritten(unknown, writes.dropped);
 		return { inserted, duplicates: dropped.length - inserted };
 	}
 
@@ -459,30 +440,8 @@ class SqliteTurnStore implements TurnStore {
 		}
 		const known = await this.alreadyHeld("inner_calls", [...fresh.keys()]);
 		const unknown = [...fresh.values()].filter((c) => !known.has(c.digest));
-		const inserted = await this.inTransactions(unknown, async (chunk) => {
-			let written = 0;
-			for (const c of chunk) {
-				const { changes } = await this.db.run(
-					`INSERT OR IGNORE INTO inner_calls (
-						digest, session_id, entry_id, outer_call_id, timestamp, name,
-						via, status, duration_ms
-					) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-					[
-						c.digest,
-						c.sessionId,
-						c.entryId,
-						c.outerCallId,
-						c.timestamp,
-						c.name,
-						c.via,
-						c.status,
-						c.durationMs,
-					],
-				);
-				written += changes;
-			}
-			return written;
-		});
+		const writes = await this.writing();
+		const inserted = await this.eachWritten(unknown, writes.inner);
 		return { inserted, duplicates: inner.length - inserted };
 	}
 
@@ -708,18 +667,6 @@ class SqliteTurnStore implements TurnStore {
 
 	async close(): Promise<void> {
 		await this.db.close();
-	}
-
-	/**
-	 * Give a held turn the facts a later scan learned. This is how a ledger
-	 * indexed before a column existed gets it on the next rescan, and how a
-	 * compaction indexed before its log said whether the run resumed gets
-	 * told, without billing anything twice.
-	 */
-	private async fillFacts(t: TurnRecord): Promise<void> {
-		const values = FACT_COLUMNS.map((f) => f.value(t));
-		if (values.every((value) => value === null)) return;
-		await this.db.run(FILL_FACTS, [...values, t.digest]);
 	}
 
 	/** Which of these call addresses the table already holds. */

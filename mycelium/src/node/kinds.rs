@@ -1,6 +1,8 @@
 //! The kinds of record the node holds itself in the daemon interface,
 //! named once, in the order `hello` and the node's own reading of
-//! them go by, and the fields of each that move.
+//! them go by, and the fields of each that move. What a client says
+//! its viewers show is no kind and is held in no record
+//! ([`shows`]).
 
 use std::collections::BTreeMap;
 
@@ -11,6 +13,8 @@ use super::{
     BUILDER, EVENT, SESSION_LIVE, arrangements, bidding, cell, ended, formed, hub, hyphae, network,
     sensing, starts, team, tie, woven,
 };
+
+mod shows;
 
 /// The kind of what the node's judge of what leaves a machine
 /// answered of each message ([`crate::store::leaves`]).
@@ -153,4 +157,32 @@ pub(super) fn live() -> BTreeMap<String, Vec<&'static str>> {
         // record does: a node asks it once of each in a run.
         (leaves, Vec::new()),
     ])
+}
+
+#[cfg(test)]
+mod tests {
+    use crate::daemon::Holds as _;
+    use crate::link::membership::{Membership as _, Realm};
+    use crate::node::Shared;
+    use crate::store::memory::Memory;
+
+    // A page reads the latest murmurs first, and the day's landings,
+    // which it caps at so many: a cell's landings come in no order a
+    // file keeps, so each is listed by when it landed.
+    #[tokio::test]
+    async fn murmurs_and_landings_are_listed_newest_first_and_the_other_kinds_by_key() {
+        let (to_dial, _) = tokio::sync::mpsc::unbounded_channel();
+        let membership = Realm {
+            name: "work".to_owned(),
+            machine: "skiff".to_owned(),
+        };
+        let given = crate::node::tests::bare("/nowhere/steer".into(), None);
+        let node = (membership.hello(), "/nowhere/node".into());
+        let skiff = Shared::of(Memory::default(), node, given, to_dial).0;
+        let newest: Vec<&str> = ["murmur", "landing", "session", "cell", "quest"]
+            .into_iter()
+            .filter(|kind| skiff.newest_first(kind))
+            .collect();
+        assert_eq!(newest, ["murmur", "landing"]);
+    }
 }

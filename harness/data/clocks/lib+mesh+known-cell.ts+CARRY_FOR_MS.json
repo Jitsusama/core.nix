@@ -1,0 +1,7 @@
+{
+	"name": "CARRY_FOR_MS",
+	"where": "lib/mesh/known-cell.ts",
+	"number": 1,
+	"unit": "h",
+	"why": "How long after a session's carry began a send to its address is told the carry is under way. A node keeps the turn of a carry's two machines for an hour at the most, so past it the carry has landed, failed or been given up, and the sender is told only that the session left in a carry and no machine has told of it since."
+}

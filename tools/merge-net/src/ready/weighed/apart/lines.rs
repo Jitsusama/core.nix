@@ -1,8 +1,11 @@
 //! What a head is told where a move of main has it weighed again,
 //! and the word each such move is kept under (`apart.rs`). Each line
-//! opens with the two mains and ends on what follows for the head:
-//! it is weighed again, or, of an ask's last weighing, nothing, the
-//! next line telling it to ask again.
+//! opens with the two mains. One that carries more than the next
+//! line does ends on what follows for the head: it is weighed
+//! again, that gate with it or with what is asked of it, or, of an
+//! ask's last weighing, nothing. A stop by a path ends on what
+//! stopped the yes: the next line says the head is weighed again,
+//! or to ask again, and said twice it read as two things.
 
 use crate::ready::harness::met::Met;
 use crate::ready::plainly;
@@ -17,18 +20,20 @@ pub const UNJUDGED: &str = "leant";
 /// a path, a merge git can't make, a name of a path taken away.
 pub const STOPPED: &str = "stopped";
 
-/// What stops a yes where git merges the head and main only with a
-/// conflict: no tree lands of the two, and the weighing made again
-/// says what the head is to do.
-pub(super) const CLASH: &str = "git merges the head and it only with a conflict";
+/// What stops a yes where git makes no tree of the head and main.
+/// Two that conflict are the usual cause, and a git that failed
+/// another way reads the same here (`merged_tree`), so the line
+/// says what is known: the weighing made again says which it was
+/// and what the head is to do.
+pub(super) const CLASH: &str = "git made no merge of the head and it, as where the two conflict";
 
-/// What stops a yes where one of `pages`, which both moved, lies in
-/// a crate.
-pub(super) fn shared_in_a_crate(pages: &[String]) -> String {
+/// What stops a yes where `page`, which both moved, lies in a
+/// crate.
+pub(super) fn shared_in_a_crate(page: &str) -> String {
     // A path is the tree's own text.
     format!(
-        "of the pages both moved ({}) one lies in a crate, whose build or suite may read it",
-        plainly(&pages.join(", "))
+        "both moved the page {}, which lies in a crate, whose build or suite may read it",
+        plainly(page)
     )
 }
 
@@ -60,12 +65,11 @@ pub(super) fn leant_line(of: &str, (at, is): (&str, &str), last: bool) -> String
 /// stopped, `why`: until 17 December such a head heard only that
 /// main moved, so nobody could tell which of main's files had every
 /// head in flight weighed again.
-pub(super) fn stopped_line(why: &str, (at, is): (&str, &str), last: bool) -> String {
+pub(super) fn stopped_line(why: &str, (at, is): (&str, &str)) -> String {
     format!(
-        "origin's main moved from {} to {} while this was weighed and {why}{}",
+        "origin's main moved from {} to {} while this was weighed and {why}",
         short(at),
-        short(is),
-        again(is, last)
+        short(is)
     )
 }
 

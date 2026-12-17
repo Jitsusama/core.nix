@@ -4,6 +4,11 @@
 //! home, and gives nothing the worker that told of it doesn't hold
 //! by this node's own marks.
 //!
+//! A worker tells so too of a quest a sprout of its gave the worker
+//! beside it, in a line named by the sprout's id where a carry's
+//! names its session: the node gives by it as by a carry, and its
+//! log says a sprout where it says a carry of the other.
+//!
 //! A gift is made off the node's thread and tells nothing as it is,
 //! so a case that asks what a minute left ungiven has the worker
 //! tell, last, of a carry that does give, and looks once that gift
@@ -13,6 +18,13 @@
 use super::shown::shares_in;
 use super::*;
 use crate::share::exchange::Exchange;
+
+// And what a worker's node owes the machine that made it of such a
+// carry past its day.
+mod owed_home;
+// A carry heard of by the line the worker it left swore to, once
+// that worker is gone.
+mod sworn;
 
 /// The quest skiff gave tern to write, of which tern carried a
 /// session to osprey.
@@ -30,10 +42,51 @@ fn shares_a_quest(shares: &Places, quest: &str) {
     shares.offer(quest, &[]).expect("shared");
 }
 
+/// Osprey's own shares, kept under `dir`: its copy of the record of
+/// [`QUEST`] as a carry left it there, and in it at `planned` what
+/// the session it carried wrote.
+fn ospreys_with_a_plan(dir: &Path, planned: &str) -> Places {
+    let ospreys = shares_in(&dir.join("ospreys"));
+    shares_a_quest(&ospreys, QUEST);
+    let plan = ospreys.record(QUEST).join(planned);
+    fs::create_dir_all(plan.parent().expect("a file has a folder")).expect("its folder");
+    fs::write(plan, "# A plan begun on osprey\n").expect("the session writes");
+    ospreys
+}
+
+/// What skiff's record of [`QUEST`] holds at `planned` once skiff's
+/// end of its link with osprey and osprey's have each looked and
+/// heard the other until neither has more to say: nothing where
+/// skiff took none of what osprey wrote there.
+fn comes_home(shares: &Places, ospreys: &Places, planned: &str) -> Option<String> {
+    let near = Exchange::new(shares.clone(), "skiff".to_owned(), "osprey".to_owned());
+    let far = Exchange::new(ospreys.clone(), "osprey".to_owned(), "skiff".to_owned());
+    let (mut near, mut far) = (near.for_worker(), far);
+    let mut to_far = near.look().expect("skiff looks");
+    let mut to_near = far.look().expect("osprey looks");
+    for _ in 0..20 {
+        let mut next_far = Vec::new();
+        for say in to_near.drain(..) {
+            next_far.extend(near.hear(say).expect("skiff hears"));
+        }
+        let mut next_near = Vec::new();
+        for say in to_far.drain(..) {
+            next_near.extend(far.hear(say).expect("osprey hears"));
+        }
+        (to_far, to_near) = (next_far, next_near);
+        if to_far.is_empty() && to_near.is_empty() {
+            break;
+        }
+    }
+    fs::read_to_string(shares.record(QUEST).join(planned)).ok()
+}
+
 /// Skiff's node, its store and what it shares, all it keeps under
 /// `dir`. It shares [`QUEST`] and [`LAST`] and gave tern each to
 /// write. Tern and osprey are each a worker by its link with skiff,
-/// which stands; kestrel is linked as one of the person's own.
+/// which stands; kestrel is linked as one of the person's own. Its
+/// book of the machines it made is kept under `dir` too, and holds
+/// nothing until a case keeps a make there.
 fn skiff_that_made_two(dir: &Path) -> (Shared<Memory>, Memory, Places) {
     let shares = shares_in(&dir.join("skiffs"));
     let store = Memory::default();
@@ -56,6 +109,7 @@ fn skiff_that_made_two(dir: &Path) -> (Shared<Memory>, Memory, Places) {
     let given = Given {
         state: shares.state.clone(),
         sharing: Some(shares.clone()),
+        book: Book::at(dir.join("made.jsonl")),
         ..bare(dir.join("steer"), None)
     };
     let hello = (membership.hello(), dir.join("node"));
@@ -71,6 +125,31 @@ fn left_for(from: &str, to: &str, quest: &str) -> Value {
         "address": "QN3P7B", "quest": quest, "from": from, "to": to,
         "why": "it needs the camera", "left": true,
     })
+}
+
+/// The id of the sprout tern tells of.
+const SPROUT: &str = "sprout-1797510000000-0a1b2c3d";
+
+/// A line the node of `from` tells of a gift a sprout of its made:
+/// `quest`, given `to` for the lane it sprouted there.
+fn gave_for_a_lane(from: &str, to: &str, quest: &str) -> Value {
+    json!({
+        "at": jiff::Timestamp::now().to_string(), "sprout": SPROUT,
+        "quest": quest, "from": from, "to": to, "left": true,
+    })
+}
+
+/// What skiff's log says as it gives by the carries told it, in one
+/// minute's look made on a thread of its own that no runtime runs:
+/// there the node gives on the thread that looks, and a log's lines
+/// are kept for a test on the thread that said them.
+fn said_giving(skiff: &Shared<Memory>) -> Vec<String> {
+    let skiff = skiff.clone();
+    let looked = std::thread::spawn(move || {
+        skiff.carries_each_minute();
+        crate::lines::said()
+    });
+    looked.join().expect("the look ends")
 }
 
 /// Keeps `told` as what `teller`'s node told skiff of its carries,
@@ -122,6 +201,67 @@ async fn a_worker_tells_of_a_carry_to_the_worker_beside_it_which_is_given_a_sess
     );
 }
 
+// A worker's sprout gives the worker beside it the quest its lane
+// works on its own word, and what the lane writes there came home
+// by no road: the worker tells of the gift as of a carry that left
+// it, named by the sprout's id, and the log says which it was.
+#[tokio::test]
+async fn a_worker_tells_of_a_sprouts_gift_to_the_worker_beside_it_which_is_given_a_session() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (skiff, store, shares) = skiff_that_made_two(dir.path());
+    tells(&store, "tern", &[gave_for_a_lane("tern", "osprey", QUEST)]);
+    let said = said_giving(&skiff);
+    assert!(
+        shares.given_a_session_for_a_carry("osprey", QUEST),
+        "osprey is given a session on the quest, marked as a carry's own is"
+    );
+    assert!(
+        !shares.given_to_write("osprey", QUEST) && shares.given_to_write("tern", QUEST),
+        "not the quest whole, and tern holds what it was given"
+    );
+    let gave = format!(
+        "mycelium: osprey is given a session on {QUEST}, the sprout's own, since tern told \
+         this node it sprouted a lane of it there, {SPROUT}; it stays so until the hypha \
+         ends or `mycelium unshare {QUEST} --from osprey`"
+    );
+    assert!(
+        said.contains(&gave),
+        "the log says a sprout of it: {said:?}"
+    );
+}
+
+// A sprout's gift gives no more than a carry does: nothing of a
+// quest the worker that tells of it isn't given here to write.
+#[tokio::test]
+async fn a_told_sprouts_gift_gives_nothing_the_worker_that_told_of_it_doesnt_hold() {
+    const UNGIVEN: &str = "QEST-20261115-MOORED";
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (skiff, store, shares) = skiff_that_made_two(dir.path());
+    shares_a_quest(&shares, UNGIVEN);
+    let told = [
+        gave_for_a_lane("tern", "osprey", UNGIVEN),
+        gave_for_a_lane("tern", "osprey", LAST),
+    ];
+    tells(&store, "tern", &told);
+    let said = said_giving(&skiff);
+    assert!(
+        shares.given_a_session("osprey", LAST),
+        "a quest tern was given is given, so all told before it was judged"
+    );
+    assert!(
+        !shares.given("osprey", UNGIVEN) && !shares.given_a_session("osprey", UNGIVEN),
+        "a quest tern was never given gives osprey nothing of it"
+    );
+    let withheld = format!(
+        "mycelium: tern told of a sprout of a hypha it isn't given here to write, {UNGIVEN} \
+         to osprey, so its word gives none of it"
+    );
+    assert!(
+        said.contains(&withheld),
+        "the log says a sprout of it: {said:?}"
+    );
+}
+
 // What the gift is for: the record a session writes where its carry
 // landed comes home over that worker's own link.
 #[tokio::test]
@@ -129,37 +269,8 @@ async fn what_a_session_writes_where_a_told_carry_landed_comes_home() {
     const PLANNED: &str = "plans/PLAN-20261203-WRITES.md";
     let dir = tempfile::tempdir().expect("a temporary folder");
     let (skiff, store, shares) = skiff_that_made_two(dir.path());
-    // Osprey's copy of the record, as the carry left it there, and
-    // what the session it carried wrote in it.
-    let ospreys = shares_in(&dir.path().join("ospreys"));
-    shares_a_quest(&ospreys, QUEST);
-    let plan = ospreys.record(QUEST).join(PLANNED);
-    fs::create_dir_all(plan.parent().expect("a file has a folder")).expect("its folder");
-    fs::write(plan, "# A plan begun on osprey\n").expect("the session writes");
-    // Skiff's end of its link with osprey and osprey's, each looking
-    // and hearing the other until neither has more to say.
-    let talk = || {
-        let near = Exchange::new(shares.clone(), "skiff".to_owned(), "osprey".to_owned());
-        let far = Exchange::new(ospreys.clone(), "osprey".to_owned(), "skiff".to_owned());
-        let (mut near, mut far) = (near.for_worker(), far);
-        let mut to_far = near.look().expect("skiff looks");
-        let mut to_near = far.look().expect("osprey looks");
-        for _ in 0..20 {
-            let mut next_far = Vec::new();
-            for say in to_near.drain(..) {
-                next_far.extend(near.hear(say).expect("skiff hears"));
-            }
-            let mut next_near = Vec::new();
-            for say in to_far.drain(..) {
-                next_near.extend(far.hear(say).expect("osprey hears"));
-            }
-            (to_far, to_near) = (next_far, next_near);
-            if to_far.is_empty() && to_near.is_empty() {
-                break;
-            }
-        }
-        fs::read_to_string(shares.record(QUEST).join(PLANNED)).ok()
-    };
+    let ospreys = ospreys_with_a_plan(dir.path(), PLANNED);
+    let talk = || comes_home(&shares, &ospreys, PLANNED);
     assert_eq!(
         talk(),
         None,

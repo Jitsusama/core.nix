@@ -53,20 +53,17 @@ describe("what can be a peer's address", () => {
 	});
 });
 
-describe("the node's word that a session elsewhere holds an address", () => {
+describe("a line under a node's name that a session elsewhere holds an address", () => {
 	const said =
 		"Your words 1796286610003-5UTLKM-1-93f450e9 were signed as 5UTLKM, which a session on another machine answers to, so osprey took them no further than lane-room-1. You are still heard as DC1DC38C.";
 
 	const own = "DC1DC38C";
 	const to = ["@DC1DC38C"];
 
-	it("names the address, from the node, in any of its names", () => {
+	it("names the address, under a node's name however it is written", () => {
 		expect(
 			heldElsewhereIn({ from: "mycelium@osprey", to, text: said }, own),
 		).toBe("5UTLKM");
-		expect(heldElsewhereIn({ from: "machine", to, text: said }, own)).toBe(
-			"5UTLKM",
-		);
 		expect(
 			heldElsewhereIn({ from: "mycelium@lane_room_1", to, text: said }, own),
 			"a room's name, its dashes written as underscores",
@@ -88,6 +85,10 @@ describe("the node's word that a session elsewhere holds an address", () => {
 		expect(
 			heldElsewhereIn({ from: "WCJQSG", to, text: said }, own),
 			"a peer",
+		).toBe(undefined);
+		expect(
+			heldElsewhereIn({ from: "machine", to, text: said }, own),
+			"the name a steer goes by, which no node says a message under",
 		).toBe(undefined);
 		expect(
 			heldElsewhereIn({ from: "github@osprey", to, text: said }, own),

@@ -38,7 +38,6 @@ import "MarginCatPosts.js" as Posts
 import "MarginCatRests.js" as Rests
 import "MarginCatTrots.js" as Trots
 import "MarginCatWaits.js" as Waits
-import "../Pixels.js" as Pixels
 
 Item {
     id: ledge
@@ -49,9 +48,8 @@ Item {
     required property real ratio
     required property real wide
     required property real across
-    // Her seat on the window she sits on, or on the floor, and that
-    // window's tile, or null; and what she does now, as Letters.holds
-    // takes it.
+    // Her seat on the window she sits on, or on the floor, that window's
+    // tile, or null, and what she does now, as Letters.holds takes it.
     required property var home
     required property var column
     required property var doing
@@ -156,6 +154,25 @@ Item {
     // one out, and how long until it may again (Posts.fetches).
     property real fetchedAt: 0
     property real fetchEvery: Posts.FETCHES
+    // Whether it seeks its way in or out over other tops than hers
+    // (Comes.seeks), and so her screen is to hear every tile of the glass
+    // (MarginCat.travels): from the turn it means to come or go until
+    // that's under way or SCOUTS has passed, and through its going. Never
+    // as it sits or lies, and never by what the tiles say, which would
+    // have the two ask each other in a ring.
+    property bool sought: false
+    readonly property bool scouts: sought && (scout.running || showing !== null)
+    // The tile of the window her seat is counted from, with its id (her
+    // screen's Tiles.of), and what the strip's last scroll under a puppy
+    // afoot left (strip()): that tile as last heard, when it scrolled,
+    // her seat to be as named then, and how far aside the ledge was drawn,
+    // `aside` closing from there on niri's spring.
+    property var sat: null
+    property var strode: ({ sat: null, at: 0, bound: "", from: 0 })
+    property real aside: 0
+    readonly property var spring: Object.assign({}, Theme.motion.spring,
+        { slowdown: Theme.motion.slowdown })
+    readonly property real slideMs: MarginCat.slides(spring)
 
     // Whether anything is on the ledge, and whether the puppy is about on
     // it, which her screen holds its visit at play off for, since there
@@ -287,36 +304,18 @@ Item {
         return ((place.x + wide / 2 - lies.middle) * lies.side) / lies.pixel;
     }
 
-    // Whether the puppy's next drawing, `next` (Posts.frame), would have
-    // it nearer her than the bag's place is from her seat as it runs
-    // after her, or before her: what her plan said of her way is only a
-    // plan, and she may tarry on it. It's held in the drawing it's in
-    // until she's on, never in the air. On its own top yet, another
-    // than hers and she not on hers, striding after her to the end she
-    // leaves by, it's held the same, whichever
-    // way that is, until she's a whole square over that top or under
-    // it: until she has passed it, and then the bag's place behind
-    // her, so its square and hers never touch as she goes over the
-    // corner (Waits.clears).
+    // Whether the puppy's next drawing, `next` (Posts.frame), would crowd
+    // her as it runs after her to the seat the ledge is drawn at: it's
+    // held in the drawing it's in until she's on (Waits.crowds).
     function crowds(next: var): bool {
         const one = doing.bound ?? null;
-        if (next.beat !== "follows" || one === null || !doing.place || lies === null
-            || drawnAt === null || !Letters.there(drawnAt, one))
-            return false;
-        const her = ahead(doing.place);
-        const up = next.puppy.lifted ?? 0;
-        const inward = next.puppy.x < puppyAt && next.puppy.x < her + Mail.OVER;
-        if (up === 0)
-            return inward;
-        if (perch === null || Letters.landed(doing.place, one, wide))
-            return false;
-        const way = Math.sign(next.puppy.x - puppyAt);
-        if (next.puppy.set !== "afoot" || way !== (trail.way * lies.side > 0 ? 1 : -1)
-            || Math.abs((drawnAt.y - doing.place.y) / lies.pixel - up) >= Letters.SQUARE)
-            return false;
-        if ((her - puppyAt - Letters.SQUARE / 2) * way <= 0)
+        if (next.beat === "follows" && stale())
             return true;
-        return way > 0 ? next.puppy.x + Letters.SQUARE > her - Mail.OVER : inward;
+        return next.beat === "follows" && one !== null && Boolean(doing.place) && lies !== null
+            && drawnAt !== null && Letters.there(drawnAt, one) && Waits.crowds(next.puppy, {
+                her: ahead(doing.place), puppy: puppyAt, way: trail.way * lies.side > 0 ? 1 : -1,
+                free: perch === null || Waits.landed(doing.place, one, wide),
+                over: (drawnAt.y - doing.place.y) / lies.pixel });
     }
 
     // Whether she has changed her mind as the puppy runs after her, its
@@ -329,9 +328,53 @@ Item {
         const one = doing.bound ?? null;
         const runs = next.beat === "follows" && !next.done && drawnAt !== null
             && (next.puppy.lifted ?? 0) === 0;
-        const off = runs && !blink.running && !Letters.there(drawnAt, one ?? home);
+        const off = runs && !blink.running && !unseen(true)
+            && !Letters.there(drawnAt, one ?? home);
         strayed = off ? strayed + 1 : 0;
         return strayed > 2;
+    }
+
+    // niri scrolled the strip under a puppy afoot, or a row she's not sat
+    // by: all the ledge keeps of the screen goes over with the tops
+    // (bears()), and it's drawn a lag short of there on niri's spring, by
+    // her screen where she rides. Sat by her row, she carries it herself
+    // (Letters.reads). Nothing is settled until her screen says her way
+    // anew, or the blink is out, so a seat to be said before the scroll
+    // cuts no run.
+    function strip(): void {
+        const by = Waits.scrolled(strode.sat, sat);
+        const hers = Boolean(doing.sitting) && laidAt !== null && Letters.there(laidAt, drawnAt);
+        const moved = by !== 0 && up && !rode.on && !hers;
+        strode = !moved ? Object.assign({}, strode, { sat }) : { sat, at: Date.now(),
+            bound: Waits.named(doing.bound), from: doing.riding ? 0 : aside - by };
+        if (!moved)
+            return;
+        bears(by);
+        aside = strode.from;
+        blink.restart();
+    }
+
+    // Whether her way is as it was said before the strip's last scroll
+    // yet, a report or two: the puppy is held in its drawing meanwhile.
+    function stale(): bool {
+        return strode.bound !== "" && Date.now() - strode.at < Letters.BLINKS
+            && Waits.named(doing.bound) === strode.bound;
+    }
+
+    // All it keeps of the screen, `by` further across (Waits.shifted).
+    function bears(by: real): void {
+        const to = Waits.shifted({ drawnAt, drawnOn, laidAt, perch, heard, leapt, backed, tailed,
+            wantedFor }, by);
+        Object.keys(to).forEach(key => {
+            ledge[key] = to[key];
+        });
+    }
+
+    // Whether the puppy is off the glass, at all (`part`) or wholly, as a
+    // scroll of the strip may take the top it's on.
+    function unseen(part: bool): bool {
+        return lies !== null && stands.puppy !== null
+            && Waits.unseen(Letters.put(lies, puppyAt) + aside, { wide, across, part });
     }
 
     // Lays the ledge where she sits and sets the puppy about what's wanted,
@@ -343,9 +386,19 @@ Item {
     // the slide done it's settled from what she's `read` as doing
     // (slides()).
     function settle(read: var): void {
-        if (rode.on || (blink.running && !read))
+        if (rode.on || (!read && (stale() || (blink.running && Letters.unsettled(home, doing)))))
             return;
-        const now = read ?? Object.assign({ home }, doing);
+        const [hid, now] = [unseen(false),
+            Letters.reads(read ?? Object.assign({ home }, doing), laidAt, drawnAt)];
+        // Caught as she walked off, she rides the scroll that caught her,
+        // the row hers no longer: what the puppy was about plays on where
+        // the ledge went over with the strip, off the glass with it where
+        // that goes, and it's settled as her ride ends.
+        if (!read && now.riding && up)
+            return;
+        // Carrying her row herself as she rides, all else goes with it.
+        if (now.carried && Math.abs(now.place.x - drawnAt.x) >= 0.5)
+            bears(now.place.x - drawnAt.x);
         trail = Letters.trails(trail, now);
         const lay = Letters.lays({ laid: laidAt, drawn: drawnAt, up }, now);
         if (JSON.stringify(lay.laid) !== JSON.stringify(laidAt)) {
@@ -353,7 +406,7 @@ Item {
             // Leaving one, her way is counted from there, so a wander
             // before it isn't taken for the way she went.
             if (lay.laid !== null)
-                came = -trail.way;
+                came = now.carried ? came : -trail.way;
             else
                 trail = { x: trail.x, way: 0 };
             laidAt = lay.laid;
@@ -373,7 +426,7 @@ Item {
         // with the pile, the puppy comes in behind her, the ledge drawn
         // at her seat to be on the side she came from, and trails her.
         const said = !set.here && (now.moving || tailed !== "") ? bound(now, lay.laid) : null;
-        const tails = said !== null && (tailed !== "" ? tailed === [said.x, said.y].join()
+        const tails = said !== null && (tailed !== "" ? tailed === Waits.named(said)
             : stands.puppy === null && showing === null && stands.seen > 0 && asked > 0);
         const behind = tails ? Comes.heads(Object.assign(laidOn({ x: said.x, y: said.y }),
             { column: said.column }), now.place, tailed === "" ? 0 : side) : null;
@@ -381,7 +434,7 @@ Item {
             drawnOn = said.column;
             stood(Object.assign(Mail.copied(stands), { side: behind.side }));
         }
-        tailed = behind === null ? "" : [said.x, said.y].join();
+        tailed = behind === null ? "" : Waits.named(said);
         const drawn = behind === null ? set.drawn : { x: said.x, y: said.y };
         if (JSON.stringify(drawn) !== JSON.stringify(drawnAt))
             drawnAt = drawn;
@@ -404,7 +457,7 @@ Item {
             Object.assign(laidOn({ x: next.x, y: next.y }), { column: next.column }),
             stands.puppy) : null;
         if (turned !== null) {
-            backed = [next.x, next.y].join();
+            backed = Waits.named(next);
             perch = null;
             leapt = null;
             drawnAt = { x: next.x, y: next.y };
@@ -413,9 +466,12 @@ Item {
             later();
             return;
         }
-        if (backed !== "" && (next === null || backed !== [next.x, next.y].join()))
+        if (backed !== "" && (next === null || backed !== Waits.named(next)))
             backed = "";
-        const tops = next === null ? null : next.tops ?? (backed === "" ? null : [next.column]);
+        // The top it stands on is ground to run from too (Waits.grounds).
+        const hers = next === null ? null : next.tops ?? (backed === "" ? null : [next.column]);
+        const tops = next === null || now.moving || perch !== null ? hers
+            : Waits.grounds(hers, drawnOn, next, pixel);
         const heads = tops && !apart ? Follows.heads(lies,
             Object.assign(laidOn({ x: next.x, y: next.y }), { column: next.column }),
             packed ? stands.puppy : stands.puppy && { x: Mail.OVER, faces: -1 }, tops)
@@ -443,9 +499,9 @@ Item {
             stands.puppy?.set === "laden" ? stands.puppy
                 : stands.puppy && { x: Mail.OVER, faces: -1 },
             { tiles: bent.tiles, perch: perch ?? drawnOn }) : null;
-        const hops = found ?? (there && leapt?.to === [bent.x, bent.y].join()
+        const hops = found ?? (there && leapt?.to === Waits.named(bent)
             && !(set.here && finds) ? leapt.hops : null);
-        leapt = hops === null ? null : { to: [bent.x, bent.y].join(), hops };
+        leapt = hops === null ? null : { to: Waits.named(bent), hops };
         if (hops !== null && packed && drawnAt !== null && !Letters.there(drawnAt, bent)) {
             perch = perch ?? drawnOn;
             drawnAt = { x: bent.x, y: bent.y };
@@ -455,10 +511,10 @@ Item {
             perch = null;
         }
         const to = behind !== null ? said : hops === null ? next : bent;
-        const lands = hops !== null && (set.here || Letters.landed(now.place, bent, wide));
+        const lands = hops !== null && (set.here || Waits.landed(now.place, bent, wide));
         const along = behind !== null ? `${tailed} trails` : heads === null && hops === null ? null
             : drawnAt === null || !Letters.there(drawnAt, to) ? "sets"
-            : [to.x, to.y].join() + (hops === null || lands ? "" : " waits");
+            : Waits.named(to) + (hops === null || lands ? "" : " waits");
         const chase = along === null || along === "sets" ? null : Object.assign({
             her: now.place ? ahead(now.place) : 0, pace: Trots.hers(lies.pixel),
             left: now.bound ? to.left - (Date.now() - heard.at) : 0
@@ -474,9 +530,28 @@ Item {
         // She's off for another window, or sat by now at a seat that isn't
         // along its top: the puppy goes after her at once (Posts.leaves).
         const off = now.departing || (lay.laid !== null && onward === null);
-        const wanted = Letters.wants(up, { here: set.here && hops === null && !apart, waited,
-            stands: Letters.grounded(now) || behind !== null,
-            left: wentBy, came, off, along }, { held: lies, free });
+        // Off for a seat that's said, the seat she left may be nowhere, its
+        // window scrolled off the glass: the ground it's drawn on stands.
+        // With nothing on it, it's laid on the side a way in reaches the
+        // screen's edge by (Comes.sided), and as ever where none does.
+        const rows = { "1": laid(1), "-1": laid(-1) };
+        const here = set.here && hops === null && !apart;
+        // Its way sought over other tops than hers is planned once her
+        // screen has said them (`heard`), or SCOUTS on, as it was before.
+        const seeks = here && !carded && (up ? asked === 0 && stands.puppy !== null : asked > 0)
+            && Comes.seeks(rows, up ? lies : null);
+        if (seeks && !sought)
+            scout.restart();
+        sought = seeks;
+        if (seeks && scout.running && !now.heard)
+            return;
+        const pick = up || !set.here || asked === 0 ? 0
+            : Comes.sided(rows, laidOn(drawnAt), now.tiles);
+        const row = up ? lies : pick === 0 ? free : laid(pick);
+        const wanted = Letters.wants(up, { here, waited,
+            stands: Letters.grounded(now) || behind !== null
+                || (Boolean(now.departing) && to !== null),
+            left: wentBy, came, off, along }, { held: lies, free: row });
         const wants = JSON.stringify(wanted);
         if (wants === wantedFor) {
             if (set.here)
@@ -497,9 +572,21 @@ Item {
             shows(Rests.turns(stands, "", paced()));
             return;
         }
+        // Running after her off the glass, where a scroll took its top,
+        // its run stands until it's whole in sight (the clock).
+        if (showing !== null && beat === "follows" && unseen(true) && !(carded || wanted.gone))
+            return;
         if (showing !== null && !(carded || wanted.gone)) {
             showing = Posts.cut(showing, played());
             wantedFor = "";
+            return;
+        }
+        // At rest wholly off the glass with no way to her in sight, it's
+        // gone unseen, and comes in along the tops (Comes.enters), by no drop.
+        if (packed && along === null && !set.here && unseen(false) && !carded) {
+            stood(Mail.bare());
+            slidOff = true;
+            later();
             return;
         }
         wantedFor = wants;
@@ -512,13 +599,21 @@ Item {
         // he jumps up and down from the top"). Gone by the air it drops.
         const fresh = chase === null && set.here && stands.puppy === null
             && (stands.seen === 0 || slidOff);
-        const enters = fresh ? Comes.enters(lies, laidOn(drawnAt), now.tiles) : null;
-        const plan = Posts.shows(showing?.done ?? stands, wanted,
-            Object.assign(paced(), { chase: fresh ? { enters, fresh } : chase }));
+        const enters = fresh ? Comes.enters(row, laidOn(drawnAt), now.tiles) : null;
+        // With nothing left for him it goes out along the tops where its
+        // own doesn't reach the screen's edge (Comes.exits).
+        const quits = wanted.laid && wanted.count === 0 && stands.puppy !== null
+            ? { exits: Comes.exits(lies, laidOn(drawnAt), now.tiles) } : chase;
+        const plan = Posts.shows(showing?.done ?? stands, wanted, Object.assign(paced(),
+            row ? { ends: row.ends, back: row.back, closed: row.closed, screen: row.screen } : {},
+            { chase: fresh ? { enters, fresh } : quits }));
         if (plan.steps.length === 0 || carded || wanted.gone) {
             clock.stop();
             showing = null;
             stood(Object.assign({ beat: "" }, plan.done));
+            // Gone wholly off the glass, where a scroll took its top with it
+            // on, nobody saw it go: it comes as a first time, by no drop.
+            slidOff = slidOff || (hid && stands.puppy === null);
             later();
             return;
         }
@@ -578,7 +673,12 @@ Item {
     }
     onWaitedChanged: later()
     onVisitedChanged: later()
-    onHomeChanged: later()
+    onSatChanged: strip()
+    onHomeChanged: {
+        if (Letters.unsettled(home, doing))
+            blink.restart();
+        later();
+    }
     onDoingChanged: {
         slides();
         later();
@@ -615,7 +715,10 @@ Item {
                 ledge.since -= frameTime * 1000;
                 return;
             }
+            const hid = ledge.unseen(true);
             ledge.stood(now);
+            if (hid && !ledge.unseen(true))
+                ledge.later();
             if (now.done) {
                 clock.stop();
                 ledge.showing = null;
@@ -625,19 +728,35 @@ Item {
         }
     }
 
+    // The ledge closing on where it's laid, on niri's spring (strip()).
+    FrameAnimation {
+        running: ledge.aside !== 0
+        onTriggered: {
+            const t = Date.now() - ledge.strode.at;
+            ledge.aside = ledge.doing.riding || t >= ledge.slideMs || t < 0 ? 0
+                : MarginCat.lags({ x: ledge.strode.from, y: 0 }, t, ledge.spring).x;
+        }
+    }
+
     Timer {
         id: fetch
 
         onTriggered: ledge.later()
     }
 
-    // Her screen saying no seat for her is taken as said only once it has
-    // said so for a blink, and nothing is settled until then (Letters.BLINKS).
+    // How long its way waits on the tiles it asked for (`scouts`).
+    Timer {
+        id: scout
+
+        interval: Comes.SCOUTS
+        onTriggered: ledge.later()
+    }
+
+    // How long her seat may be unsettled, nothing settled (Letters.unsettled).
     Timer {
         id: blink
 
         interval: Letters.BLINKS
-        running: ledge.home === null
         onTriggered: ledge.later()
     }
 
@@ -664,137 +783,9 @@ Item {
         }
     }
 
-    // Where `at` logical pixels falls on one of the screen's own.
-    function snapped(at: real): real {
-        return Math.round(at * ratio) / ratio;
-    }
-
-    // Where a drawing is put that begins `out` of her pixels from her
-    // middle, within the stretch that's drawn.
-    function put(out: real): real {
-        return ledge.lies ? ledge.snapped(Letters.put(ledge.lies, out) - ledge.within.from) : 0;
-    }
-
-    // Where the puppy's drawing, or the letter in its jaws, is put that
-    // begins `out` of her pixels from her middle, within its own stretch.
-    function reached(out: real): real {
-        return ledge.lies ? ledge.snapped(Letters.put(ledge.lies, out) - ledge.reach.from) : 0;
-    }
-
-    // The letters and the bag, drawn no further than her top goes.
-    Item {
-        x: ledge.snapped(ledge.within.from)
-        y: ledge.lies ? ledge.snapped(ledge.lies.y) : 0
-        width: ledge.snapped(ledge.within.to) - x
-        height: ledge.wide
-        clip: true
-        visible: ledge.lies !== null
-
-        // The pile, the top letter over those under it, and only on her
-        // side of the bag's lip.
-        Item {
-            readonly property real from: Math.min(ledge.lies?.middle ?? 0, ledge.lip)
-
-            x: ledge.snapped(from - ledge.within.from)
-            width: ledge.snapped(Math.abs(ledge.lip - (ledge.lies?.middle ?? 0)))
-            height: parent.height
-            clip: true
-
-            Repeater {
-                model: Letters.MOST
-
-                Drawn {
-                    required property int index
-                    readonly property bool lain: index < ledge.lie.length
-
-                    x: lain ? ledge.put(ledge.lie[index]) - parent.x : 0
-                    z: Letters.MOST - index
-                    rows: lain ? Theme.pixels.letter : []
-                    tones: Theme.made
-                }
-            }
-        }
-
-        // The bag, its mouth to her: over the pile, so a letter under its
-        // lip is hidden, and behind the puppy and the letter in its jaws,
-        // since it came down the puppy's far side and lies there (Joel,
-        // 2026-12-16: "the mailbag is smaller than the letters"; the
-        // bigger one would hide the puppy that stood behind it).
-        Drawn {
-            x: ledge.put(ledge.bagAt)
-            z: 0
-            rows: ledge.bagAt < 0 ? []
-                : MarginCat.turned(Theme.pixels[Mail.DRAWN.bag] ?? [], -ledge.side)
-            tones: Theme.tone
-        }
-    }
-
-    // The puppy and the letter in its jaws, over the bag and the pile:
-    // within her top too, but for its way in and out, when it's drawn
-    // from the screen's top down to her ground, and on to the screen's
-    // edge past the end it bounds over, so it comes from off the screen
-    // and never out of bare desktop at her window's corner (Joel,
-    // 2026-12-15: "i hate how he just appears when the kitty picks a
-    // spot").
-    Item {
-        id: his
-
-        readonly property real ground: ledge.lies ? ledge.snapped(ledge.lies.y) : 0
-
-        x: ledge.snapped(ledge.reach.from)
-        width: ledge.snapped(ledge.reach.to) - x
-        // Down to her ground, and on down to the puppy's own where it
-        // stands on a top under hers, her way having climbed.
-        height: ground + ledge.wide + Math.max(0, -ledge.lifted) * ledge.pixel
-        clip: true
-        visible: ledge.lies !== null
-
-        // The letter in the puppy's jaws, over the puppy as the script
-        // says, so all its ink shows and it's the size of the laid ones
-        // (Joel, 2026-12-16 16:33Z: "he holds a letter smaller than the
-        // ones that are put down"; its end lay hidden behind his chest).
-        Drawn {
-            x: ledge.held ? ledge.reached(ledge.held.x) : 0
-            y: his.ground + (ledge.held ? ledge.held.y * ledge.pixel : 0)
-            z: ledge.held?.over ? 4 : 1
-            rows: ledge.held ? Theme.pixels.letter : []
-            tones: Theme.made
-        }
-
-        Drawn {
-            x: ledge.reached(ledge.puppyAt)
-            y: his.ground - ledge.lifted * ledge.pixel
-            z: 2
-            rows: MarginCat.turned(Theme.pixels[ledge.pose] ?? [], ledge.faces * ledge.side)
-            tones: Theme.tone
-        }
-    }
-
-    // A drawing's runs of one shade, each a rectangle in the shade its
-    // letter names in `tones`, a made thing's or an animal's, each of its
-    // pixels one of the cat's across.
-    component Drawn: Item {
-        id: drawn
-
-        required property var rows
-        required property var tones
-
-        width: ledge.wide
-        height: ledge.wide
-
-        Repeater {
-            model: Pixels.toned(drawn.rows)
-
-            Rectangle {
-                required property var modelData
-
-                x: modelData.x * ledge.pixel
-                y: modelData.y * ledge.pixel
-                width: modelData.across * ledge.pixel
-                height: ledge.pixel
-                antialiasing: false
-                color: drawn.tones[modelData.tone] ?? Theme.text
-            }
-        }
+    // What's drawn of all this (MarginCatRow.qml): this, its parent, since a
+    // property of its own named as this is would shadow this one's id.
+    MarginCatRow {
+        ledge: parent
     }
 }

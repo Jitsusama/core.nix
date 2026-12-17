@@ -40,9 +40,15 @@ onLinux {
   # moves the sessions of one quest together),
   # ../tests/empties-a-machine-refused.sh (what it says of a carry
   # that failed at a step), ../tests/empties-a-machine-laid-late.sh
-  # (what it makes of a scratch laid late) and
+  # (what it makes of a scratch laid late),
   # ../tests/empties-a-machine-cordons.sh (how it cordons the machine
-  # left, under the lock it takes with flock), whose stand-in mycelium
+  # left, under the lock it takes with flock),
+  # ../tests/empties-a-machine-stands.sh (what it makes of an order
+  # that stands),
+  # ../tests/empties-a-machine-ended.sh (what it makes of a session
+  # whose quest ended) and
+  # ../tests/empties-a-machine-gives.sh (how it gives a quest before
+  # it asks its carry), whose stand-in mycelium
   # (../tests/a-node-an-emptying-asks.sh) and sleep, laid by their kit
   # (../tests/empties-a-machine-kit.sh), go ahead of any other on its
   # path, which the built command's own tools would not let them. The

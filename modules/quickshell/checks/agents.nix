@@ -769,7 +769,8 @@ in
     '';
 
   # What Super+S's line sends with Joel's words, the quiet line naming who hears
-  # it, and its talk sent, answered and taken back inside the line, as
+  # it and on which realm, read too from the line's own view copied beside the
+  # cases as text, and its talk sent, answered and taken back inside the line, as
   # modules/quickshell/tests/talk-line.qml holds TalkLine.js to in Qt's own
   # engine, with a session's talk under the launcher's field, which
   # SessionTalks.js says, a line opened as its thread, which TalkThread.js
@@ -796,6 +797,7 @@ in
       cp ${../tests/talk-over.qml} talk-over.qml
       cp ${../tests/talk-where.qml} talk-where.qml
       cp ${../tests/talk-void.qml} talk-void.qml
+      cp ${../TalkLine.qml} talk-line-view.txt
       ${copied [
         "SessionTalks.js"
         "TalkAsks.js"
@@ -911,13 +913,9 @@ in
         doCheck = false;
       } (builtins.readFile ../../../tests/desktop/stand-ins/stand-in-ask.py);
       niri = singleton "Niri.qml" "function spawn(command) {}";
-      sessions = singleton "Sessions.qml" ''
-        readonly property string home: Quickshell.env("HOME")
-        property var running: []
-        property var told: []
-        function tell(words, folder, program) { told = told.concat([[words, folder, program]]); }
-        function talk(address, words) { return true; }
-      '';
+      # Each telling is kept with its press, and a start's row draws the
+      # realm the case says.
+      sessions = ../tests/stand-ins/ask-sessions.qml;
     in
     pkgs.runCommandLocal "the-launcher-asks-a-fresh-pi" { } ''
       mkdir -p launcher runtime && chmod 700 runtime

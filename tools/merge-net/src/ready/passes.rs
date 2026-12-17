@@ -5,9 +5,13 @@
 //! change by what `ready` says, so the tests are held here.
 //!
 //! A pass is a line nix-offload kept for the commit (`passed.rs` there),
-//! and only the commit being merged counts: round 2 of #8124 found a
-//! pass at an earlier commit of the same change read for a rebased
-//! head, whose tests never ran on what merged.
+//! and one kept for the commit being merged counts. Round 2 of #8124
+//! found a pass at an earlier commit of the same change read for a
+//! rebased head, whose tests never ran on what merged: such a pass
+//! counts only for a test nix builds at the head as the very
+//! derivation it is at that commit, the same build
+//! (`carried/before.rs`), which asks this machine for each pass
+//! (`each_passed` there).
 //! A test named to run whole is passed by its whole check, built at a
 //! clean tree. One named for the subtests that reach the change is
 //! passed by that too, or by subtests of it sent with `run-subtests`,
@@ -39,7 +43,9 @@
 //! moved and keeps a pass only when all of it passes, and one
 //! nix-offload replayed onto a main a lent builder keeps is kept under
 //! the replay's commit, which isn't the commit merged (round 2 of
-//! #8135); a machine no builder is lent to replays none.
+//! #8135) and counts as an earlier commit of the change does, on a
+//! machine that builds its own checks; a machine no builder is lent
+//! to replays none.
 
 use std::fmt::Write as _;
 use std::fs;
@@ -48,8 +54,8 @@ use std::path::{Path, PathBuf};
 
 use serde_json::Value;
 
-use crate::gated::{Heard, Named};
-use crate::state::{State, short};
+use crate::gated::Named;
+use crate::state::short;
 use crate::{SYSTEM, quarantine};
 
 /// Each line of `record`, nix-offload's for a commit, kept of the
@@ -204,21 +210,6 @@ pub fn held(
     })
 }
 
-/// What the tests the `heard` needs named came to at `commit`, or why
-/// it can't merge yet, by what `kept` gives of a commit's passes and
-/// main's quarantine `list`. Only `commit`'s own passes are asked for: needs may have
-/// been asked at an earlier commit of the same change, whose names
-/// stand, but a pass there ran another tree.
-fn held_at(
-    commit: &str,
-    heard: &Heard,
-    list: &Value,
-    root: &Path,
-    kept: &dyn Fn(&str) -> Vec<String>,
-) -> Result<Tests, String> {
-    held(commit, heard.named.as_ref(), &kept(commit), list, root)
-}
-
 /// What the VM tests `needs` named for a head came to there.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Tests {
@@ -229,24 +220,6 @@ pub enum Tests {
     Excused,
     /// A pass is owed, or `needs` named none a pass can be held against.
     Owed,
-}
-
-/// What the VM tests the `heard` needs named for `commit` came to at
-/// it, here or brought from another machine, saying why where a pass
-/// is owed ([`held`]).
-pub fn each_passed(commit: &str, main: &str, heard: &Heard) -> Tests {
-    let root = State::from_env().root;
-    // Main's list, as `needs` reads it, so a branch can't excuse itself.
-    let list = quarantine::at(&crate::git, main).unwrap_or_else(|why| {
-        eprintln!("merge-net: main's quarantine list doesn't read, so none is excused: {why}");
-        Value::Null
-    });
-    // The commit's record holds what was brought beside this machine's own.
-    let kept = |commit: &str| vec![super::record(commit)];
-    held_at(commit, heard, &list, &root, &kept).unwrap_or_else(|said| {
-        eprintln!("merge-net: {said}");
-        Tests::Owed
-    })
 }
 
 /// What `ready` says of `commit` while no pass is kept for what is
@@ -267,7 +240,8 @@ fn refusal(commit: &str, owed: &Owed, root: &Path) -> String {
              builds it whole, excuses a failure in those alone and keeps its pass. That \
              run builds every VM test the change moved and keeps a pass only when all of \
              it passes; where nix-offload says it replayed the change, the pass is kept \
-             under the replay's commit, which ready doesn't read.",
+             under the replay's commit, which counts as an earlier commit of the change \
+             does, on a machine that builds its own checks.",
             owed.whole.join(" ")
         );
     }
@@ -335,8 +309,10 @@ pub fn ungated(root: &Path, commit: &str) -> String {
 /// run again at a head behind main would check it against the same old
 /// base, so its writer takes main in first: on the head that makes,
 /// `ready` starts the run again itself, which builds only what main
-/// moved, and a pass of a VM test kept at this head speaks for none at
-/// that one. Nothing else takes it there: until 7 December such a head
+/// moved, and a pass of a VM test kept before that head stands at it
+/// only where nix builds the test there as it did where it passed
+/// (`carried/before.rs`).
+/// Nothing else takes it there: until 7 December such a head
 /// boarded a merge train as it stood, and each waited on every other
 /// aboard. No answer is kept here, since the head that takes main in
 /// keeps the one line its change counts (`answers.rs`).
@@ -345,8 +321,10 @@ pub fn behind(commit: &str, main: &str, checked: &str, shared: &[String]) -> Str
         "the same change passed at {}, but origin's main, {}, has since moved {}, which its \
          run didn't see; take origin/main in at {}, by a merge or a rebase, push, and ask \
          merge-net ready of that head, which runs changed-checks again there for what main \
-         moved; a VM test merge-net needs names passes only at the head merged, so each \
-         runs at that head too",
+         moved; a VM test merge-net needs names keeps its pass at an earlier commit of \
+         the change only where nix builds it at that head as at that commit, which ready \
+         asks on a machine that builds its own checks, and each other runs at that head \
+         too",
         short(checked),
         short(main),
         super::plainly(&shared.join(", ")),
@@ -375,7 +353,10 @@ mod tests {
             "origin's main, bbbbbbbbbbbb, has since moved docs/testing.md, flake .nix,",
             "take origin/main in at aaaaaaaaaaaa, by a merge or a rebase, push, and ask \
              merge-net ready of that head",
-            "a VM test merge-net needs names passes only at the head merged",
+            "a VM test merge-net needs names keeps its pass at an earlier commit of the \
+             change only where nix builds it at that head as at that commit, which ready \
+             asks on a machine that builds its own checks, and each other runs at that \
+             head too",
         ] {
             assert!(
                 said.contains(holds),
@@ -600,7 +581,8 @@ mod tests {
             "changed-checks --build at the clean tree",
             "excuses a failure in those alone and keeps its pass",
             "keeps a pass only when all of it passes",
-            "under the replay's commit, which ready doesn't read",
+            "under the replay's commit, which counts as an earlier commit of the change does, \
+             on a machine that builds its own checks.",
             "/var/lib/nix-offload-passed/COMMIT where it runs the keeper",
             "else passed/COMMIT in nix-offload's state folder",
             "to the file /state/passed-elsewhere/0123456789abcdef here, making its folder",
@@ -690,52 +672,6 @@ mod tests {
         assert!(
             said.contains("vm-brought") && !said.contains("vm-here"),
             "the refusal doesn't name the one unpassed test alone: {said}"
-        );
-    }
-
-    #[test]
-    fn only_a_pass_at_the_commit_being_merged_counts() {
-        let heard = Heard {
-            head: "earlier".to_owned(),
-            named: Some(Named {
-                whole: names(&["vm-a"]),
-                subtests: Vec::new(),
-            }),
-        };
-        let root = Path::new("/state");
-        // Round 2 of #8124: needs asked at an earlier commit of the
-        // change, the test passed there, then a rebase: the head merged
-        // on that pass.
-        let passed_before = |commit: &str| match commit {
-            "earlier" => vec![check("vm-a")],
-            _ => Vec::new(),
-        };
-        let said = held_at(
-            "0123456789abcdef",
-            &heard,
-            &Value::Null,
-            root,
-            &passed_before,
-        )
-        .expect_err("a pass at the commit needs was asked at let a later head merge");
-        assert!(
-            said.contains("vm-a") && said.contains("0123456789ab "),
-            "the refusal doesn't name the test and the head it is owed at: {said}"
-        );
-        let passed_at_it = |commit: &str| match commit {
-            "0123456789abcdef" => vec![String::new(), check("vm-a")],
-            _ => Vec::new(),
-        };
-        assert_eq!(
-            held_at(
-                "0123456789abcdef",
-                &heard,
-                &Value::Null,
-                root,
-                &passed_at_it
-            ),
-            Ok(Tests::Passed),
-            "a pass at the head, brought beside this machine's empty record, held it"
         );
     }
 

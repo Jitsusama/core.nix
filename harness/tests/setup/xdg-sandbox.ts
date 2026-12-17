@@ -34,6 +34,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { useSecretStore } from "../../lib/core/internal/keyring/secrets.ts";
 import { useLauncherFileForTests } from "../../lib/internal/reload/launcher-says.ts";
+import { holdRoomLayoutForTests } from "../../lib/internal/room/layout-held.ts";
 import { memorySecretStore } from "../support/memory-secret-store.ts";
 import { dropHeldSession } from "./held-session.ts";
 
@@ -94,3 +95,8 @@ useSecretStore(memorySecretStore());
 // path, read before the environment a suite gives its sessions.
 // Nothing is laid at this one, and a case about the file names its own.
 useLauncherFileForTests(join(sandbox, "launcher-says"));
+// Nor is a case that leaves a cloud machine's layout unsaid judged by
+// what the config of the machine it runs on tells: it reads the one
+// the package held before a config could, on every machine. A case
+// about a told layout names a home folder of its own.
+holdRoomLayoutForTests();

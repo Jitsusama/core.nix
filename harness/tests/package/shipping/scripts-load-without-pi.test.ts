@@ -43,6 +43,7 @@ const SCRIPT_MODULES: Record<string, () => Promise<unknown>> = {
 	"scripts/ask-sensor.ts": () => import("../../../scripts/ask-sensor.ts"),
 	"scripts/ask-session.ts": () => import("../../../scripts/ask-session.ts"),
 	"scripts/ask-words.ts": () => import("../../../scripts/ask-words.ts"),
+	"scripts/asks-of-realm.ts": () => import("../../../scripts/asks-of-realm.ts"),
 	"scripts/behind-green.ts": () => import("../../../scripts/behind-green.ts"),
 	"scripts/carried-join.ts": () => import("../../../scripts/carried-join.ts"),
 	"scripts/cell-load.ts": () => import("../../../scripts/cell-load.ts"),
@@ -121,6 +122,8 @@ const SCRIPT_MODULES: Record<string, () => Promise<unknown>> = {
 	"scripts/void-cost.ts": () => import("../../../scripts/void-cost.ts"),
 	"scripts/void-line.ts": () => import("../../../scripts/void-line.ts"),
 	"scripts/void-owner.ts": () => import("../../../scripts/void-owner.ts"),
+	"scripts/waits-of-realm.ts": () =>
+		import("../../../scripts/waits-of-realm.ts"),
 	"scripts/waits-on-one.ts": () => import("../../../scripts/waits-on-one.ts"),
 	"scripts/what-left.ts": () => import("../../../scripts/what-left.ts"),
 	"scripts/where-sessions-run.ts": () =>

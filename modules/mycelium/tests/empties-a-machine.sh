@@ -23,8 +23,8 @@ set -euo pipefail
 . "${3:-$(dirname "$0")/empties-a-machine-kit.sh}" "$1" \
 	"${2:-$(dirname "$0")/a-node-an-emptying-asks.sh}"
 
-gives="--to osprey --for-a-session --wait --within 120"
-carries="--to osprey --why emptying a machine"
+gives="--to osprey --for-a-session --wait --within 1"
+carries="--to osprey --why emptying a machine --stands 1200"
 
 # Asked wrongly, it ends 64 and asks the node nothing.
 fresh
@@ -96,7 +96,8 @@ ends 0 "a realm named"
 asked "--realm work machines -o json" "a realm named"
 asked "--realm work sessions -o json" "a realm named"
 asked "--realm work share Q-ONE $gives" "a realm named"
-asked "--realm work carry Q-ONE --to osprey --why the machine is spare" "a realm named"
+asked "--realm work carry Q-ONE --to osprey --why the machine is spare --stands 1200" \
+	"a realm named"
 
 # Two sessions: the second is asked only after the first is read back,
 # the one nobody drives first though the other's id sorts ahead of it,
@@ -464,9 +465,9 @@ says "passes over skiff: a terminal is joined to it, read again before its askin
 	"the first changed since the first read"
 asked_nothing "the first changed since the first read"
 
-# And once more when its quest was given, which may take two minutes:
-# one that changed during the giving is passed over, its carry never
-# asked.
+# And once more when its quest was given, which may take minutes
+# where its gift was waited for: one that changed during the giving
+# is passed over, its carry never asked.
 # CASE and what it says of skiff, then what the list lays over skiff
 # once its quest was given.
 judged_once_given() {

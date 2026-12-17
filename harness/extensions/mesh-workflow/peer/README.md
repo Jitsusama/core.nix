@@ -16,6 +16,9 @@ add a level every import then names.
 - `state.ts`: the state as the extension loads, before any session
   starts: transport, presences, leases, and the helpers that pause,
   move and talk for it.
+- `worker-linked.ts`: the peer's link to its node's worker socket, on
+  a machine that keeps no mesh of its own, and how what the node
+  refuses or says of it is shown.
 - `waits.ts`: the clocks over the holds a peer waits on and what it
   raised for the person.
 - `own-checks.ts`: the checks nothing else judges, run by the
@@ -26,10 +29,20 @@ add a level every import then names.
   right now, where an agent's ask starts no turn.
 - `steerer.ts`: the person's words and acts from outside the window,
   through the steer inboxes.
+- `steer-counts.ts`: what the session's log counts of an answer
+  from outside: the ask their words went on to, and an answer that
+  named none.
+- `steer-unshown.ts`: what the session reads over their words that
+  named no ask, where its question has said more than one, and over
+  their words written to an ask that gave way.
 - `again.ts`: an ask from outside that the session begin again,
   handed to whoever weighs it, and its answer sent to the asker.
 - `hearing.ts`: who is still there, taking each message once, judging
   the attention it gets, and chasing what went unanswered.
+- `vouched.ts`: what the machine's node vouches for of the messages
+  heard, settled before any is routed: a receptor's signal, the
+  node's own question, and a line that a session elsewhere holds
+  this one's address.
 - `heavy.ts`: leasing the files, checkouts and heavy work a session's
   tool calls change and run.
 - `start.ts`: a session starting as a peer: what every start
@@ -66,11 +79,19 @@ add a level every import then names.
 - `local.ts`: what the mesh tools see of the peer.
 - `need-cell.ts`: the spend bound of a session a need started,
   held at its own tool calls and the start of its runs.
-- `overlaps.ts`: what a session is told, at each prompt, of the
-  other live sessions on its quest, and the line its quest's
-  record keeps of the telling.
+- `overlap/`: what a session is told of work it shares or clashes
+  on with another cell, apart since each changes with what counts
+  as an overlap and never with how a peer hears or sends; only
+  `index.ts` imports them, so the folder adds a level to no other
+  part. `overlap/overlaps.ts` is what a session is told, at each prompt,
+  of the other live sessions on its hypha, and the line its
+  hypha's record keeps of the telling. `overlap/heads.ts` is what
+  a session is told of the cells whose pushed heads git can't join
+  with its own, asked beside its runs. `overlap/neighbours.ts` is
+  what a new hypha's session is told, once, of the live cells whose
+  titles read closest to its own.
 - `looks.ts`: asking hosts about the person's looks, and resolving
-  those whose change or quest ended.
+  those whose change or hypha ended.
 - `looks-again.ts`: the looks a rollover's handing on left
   behind, tried again at each tick of the looks clock, and what
   the session is told of them.
@@ -83,13 +104,16 @@ add a level every import then names.
 - `order-stands.ts`: how an ordered carry that says how long it
   stands is kept through its refusal, looked at again at each tick
   of the looks' clock, and let go at its time or once withdrawn.
+- `order-bars.ts`: what an order that stands asks of the session's
+  background commands: a new one that would hold it is not begun,
+  and the order is looked at as the last one ends.
 - `carry-stops.ts`: which background jobs a carry's close stops for
   good, an ordered one's or the person's own, the end it leaves of
   each, and which are named as stopped.
-- `own-landed.ts`: asking hosts how the changes a quest's own
-  sessions proposed stand, a session a quest at a time and at once
-  when one of them lands, for the count on the quest's strip. One
-  ask a quest runs at a time in a session, with one more owed for a
+- `own-landed.ts`: asking hosts how the changes a hypha's own
+  sessions proposed stand, a session a hypha at a time and at once
+  when one of them lands, for the count on the hypha's strip. One
+  ask a hypha runs at a time in a session, with one more owed for a
   landing heard meanwhile, and a host that gives no answer has why
   kept beside the change. The same read is where a merge made by
   any road is heard: at each tick of the looks clock, a change found
@@ -105,25 +129,25 @@ add a level every import then names.
   landed (`landing-heard.ts`), of one whose merge commit
   `review_offer merge` made, or of one more than a day old
   (`lib/mesh/looks/untold.ts`).
-  As an ask ends the quest's changes are shared with its other
+  As an ask ends the hypha's changes are shared with its other
   machines (`lib/mesh/looks/changes-shared.ts`): this machine's
-  written beside the quest's record as
+  written beside the hypha's record as
   `attachments/changes-from-<machine>.json`, theirs read from it
   into a record apart from this machine's own, every five minutes a
-  quest, at once when a change is proposed or lands, and once a UTC
-  day for every quest the machine keeps changes for. What another
+  hypha, at once when a change is proposed or lands, and once a UTC
+  day for every hypha the machine keeps changes for. What another
   machine said is asked of and counted with this machine's own, and
   its landing is never said from here.
-- `left-quests.ts`: the same read and the same judging for a quest
+- `left-quests.ts`: the same read and the same judging for a hypha
   no session is left on, which would otherwise be read by nobody.
   One session takes the machine's turn each ten minutes from its
   looks clock, once it has read who is there, asks the hosts of at
-  most five such quests with a change due, the one asked longest
+  most five such hyphae with a change due, the one asked longest
   ago first, and judges what each has on trunk. On a machine that
-  keeps no record of any quest's changes no turn is due and nothing
+  keeps no record of any hypha's changes no turn is due and nothing
   more is read. It takes only a
-  quest no session that still runs is on, on any machine, a parked
-  one counting as none, and only while a change the quest put up
+  hypha no session that still runs is on, on any machine, a parked
+  one counting as none, and only while a change the hypha put up
   in the last thirty days is neither merged onto trunk nor closed.
   A landing nobody said is kept straight into the machine's
   history under no session's name, marked `noSession`, before its
@@ -134,8 +158,8 @@ add a level every import then names.
   merge found past its day is kept as judged old by this read, so
   those can be counted, and said nowhere. A session whose turn
   reached no host leaves the next ones to the others. Still wrong:
-  a session two links away is heard with no word of its quest, so
-  a quest whose only session is there reads as left; and a squash
+  a session two links away is heard with no word of its hypha, so
+  a hypha whose only session is there reads as left; and a squash
   or a rebase a tool made and said on another machine is kept here
   once more, as merged with no session left
   (`lib/mesh/looks/left-quests.ts`).
@@ -155,7 +179,12 @@ add a level every import then names.
   which build delivered which change. One with something else
   open, or with a landing undone, is left as it is, and the cell
   that asked for it is told once, from the machine; the person
-  is told nothing. A node or a host that gives no answer
+  is told nothing. So is a hypha a cell asked for that they
+  wrote in, which is theirs to close: the logs of the sessions
+  its record names are read as a seal reads them
+  (`lib/internal/quest/sessions/wrote-in-another.ts`), and a
+  line of theirs in one, or one this machine can't read, leaves
+  it open. A node or a host that gives no answer
   concludes nothing, and a hypha is tried three times against
   the same builds before it waits for others. All of it is read
   afresh just before the conclude, since the asks take a while.
@@ -174,10 +203,10 @@ add a level every import then names.
   open; a revert that names no commit is not read; and a revert
   of a revert still reads as undone
   (`lib/mesh/looks/delivered.ts`).
-- `landing-heard.ts`: hearing that a change of the session's quest
+- `landing-heard.ts`: hearing that a change of the session's hypha
   landed, said on any machine. Every landing a tool says is told to
   its repository's network (`../landing-notes.ts`), and a session
-  that hears that note for a change its quest's record keeps writes
+  that hears that note for a change its hypha's record keeps writes
   the change as said, so a merge made on another machine, a squash
   or a rebase among them, is not told to the person as one that
   told them nothing. It is heard as each message is taken, live and
@@ -188,19 +217,19 @@ add a level every import then names.
   after the net already said the merge untold mends nothing, and a
   session that starts later than its catch-up reaches hears none.
 
-## What Bounds the Read of a Quest's Changes
+## What Bounds the Read of a Hypha's Changes
 
-Every clock and bound the read of what quests proposed runs on, and
+Every clock and bound the read of what hyphae proposed runs on, and
 the name that holds each in code.
 
 | What | Bound | Name | In |
 |---|---|---|---|
-| The machine's turn at the quests no session is left on | one in ten minutes, taken by one session | `LEFT_TURN_MS` | `lib/mesh/looks/left-quests.ts` |
+| The machine's turn at the hyphae no session is left on | one in ten minutes, taken by one session | `LEFT_TURN_MS` | `lib/mesh/looks/left-quests.ts` |
 | A session whose turn reached no host leaving the turn to the others | twenty minutes | `SITS_OUT_MS` | `left-quests.ts` |
-| Quests whose hosts one such turn asks | five with a change due, the one asked longest ago first | `LEFT_QUESTS_A_TURN` | `lib/mesh/looks/left-quests.ts` |
+| Hyphae whose hosts one such turn asks | five with a change due, the one asked longest ago first | `LEFT_QUESTS_A_TURN` | `lib/mesh/looks/left-quests.ts` |
 | Hyphae one such turn holds against the machines' builds | five, each once for the same builds | `MOST_HELD_A_TURN` | `delivery-closes.ts` |
 | Times a hypha is tried against the same builds with no answer | three | `MOST_TRIES_A_BUILD` | `lib/mesh/looks/delivered.ts` |
-| How long a quest with no session is asked about | while a change it put up in the last thirty days is neither merged onto trunk nor closed | `LEFT_ASKED_FOR_MS` | `lib/mesh/looks/left-quests.ts` |
+| How long a hypha with no session is asked about | while a change it put up in the last thirty days is neither merged onto trunk nor closed | `LEFT_ASKED_FOR_MS` | `lib/mesh/looks/left-quests.ts` |
 | Pull requests one ask of GitHub names | fifty, in one query | `MOST_PULLS_ASKED` | `lib/mesh/looks/own-landed.ts` |
 | Changes on other hosts one ask reads | ten, a read each | `MOST_ASKED_ELSEWHERE` | `lib/mesh/looks/own-landed.ts` |
 | How long past a merge before it is said by the net | ten minutes | `UNTOLD_WAIT_MS` | `lib/mesh/looks/untold.ts` |

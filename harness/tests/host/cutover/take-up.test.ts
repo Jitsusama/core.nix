@@ -13,6 +13,9 @@ import {
 import type { HostKind } from "../../../host/service/address.ts";
 import type { MoveNote } from "../../../lib/internal/session/move.ts";
 
+const MINUTE_MS = 60_000;
+const HOUR_MS = 60 * MINUTE_MS;
+
 const note = (session: string, to: HostKind | "pi"): MoveNote => ({
 	session,
 	sessionFile: `/logs/${session}.jsonl`,
@@ -33,12 +36,21 @@ function machine(script: {
 	notedAt?: number;
 	to?: HostKind | "pi";
 	others?: MoveNote[];
+	/** Why the host refuses the log at each ask; absent, it adopts. */
+	refuses?: string;
+	/** How many refusals in, the session's own window takes its move back. */
+	takenBackAfter?: number;
+	/** Whether another cutover holds the note once it is given back. */
+	claimedElsewhere?: boolean;
 }) {
 	const notes = new Map(
 		(script.others ?? []).map((one) => [one.session, one] as const),
 	);
 	const adopted: string[] = [];
 	const said: string[] = [];
+	const claimed = new Map<string, MoveNote>();
+	let refusals = 0;
+	let elsewhere = false;
 	let looks = 0;
 	let clock = 0;
 	let notedLook: number | undefined;
@@ -69,9 +81,23 @@ function machine(script: {
 		claim: (session) => {
 			const one = notes.get(session);
 			notes.delete(session);
+			if (one !== undefined) claimed.set(session, one);
 			return one;
 		},
-		giveBack: () => {},
+		giveBack: (session) => {
+			const one = claimed.get(session);
+			claimed.delete(session);
+			if (one === undefined) return;
+			// Given back, the note is anyone's: its window's join takes the
+			// move back, or another cutover claims it, before the next look.
+			if (script.claimedElsewhere) elsewhere = true;
+			else if (refusals < (script.takenBackAfter ?? Number.POSITIVE_INFINITY))
+				notes.set(session, one);
+		},
+		noted: (session) => {
+			if (notes.has(session)) return "waiting";
+			return elsewhere || claimed.has(session) ? "claimed" : "none";
+		},
 		kept: async () => false,
 		running: async () => notedLook !== undefined && looks <= notedLook + 1,
 		held: async () => {
@@ -79,6 +105,10 @@ function machine(script: {
 			return held;
 		},
 		adopt: async (one, to) => {
+			if (script.refuses !== undefined) {
+				refusals += 1;
+				return script.refuses;
+			}
 			adopted.push(`${one.session}>${to}`);
 			held.set(one.session, `work-${to}`);
 			return undefined;
@@ -91,7 +121,7 @@ function machine(script: {
 		},
 		say: (line) => said.push(line),
 	} satisfies MoveFacts & TakeUpFacts;
-	return { facts, adopted, said, notes };
+	return { facts, adopted, said, notes, clock: () => clock };
 }
 
 describe("taking up a /host move", () => {
@@ -125,6 +155,31 @@ describe("taking up a /host move", () => {
 		const one = machine({ standings: ["moving"] });
 		expect(await takeUp("01a1", one.facts, 10_000)).toBe("unfinished");
 		expect(one.adopted).toEqual([]);
+	});
+
+	it("ends, saying why, once its window took back a move the host refused", async () => {
+		const one = machine({
+			standings: ["moving"],
+			notedAt: 0,
+			refuses: "the work-background host refused: full",
+			takenBackAfter: 2,
+		});
+		expect(await takeUp("01a1", one.facts, HOUR_MS)).toBe("taken back");
+		expect(one.clock(), "long before its deadline").toBeLessThan(MINUTE_MS);
+		expect(one.said.at(-1)).toBe(
+			"01A1 left nothing to adopt, its note gone and no host holding it: taken back in its own window",
+		);
+	});
+
+	it("waits on while another cutover holds its note", async () => {
+		const one = machine({
+			standings: ["moving"],
+			notedAt: 0,
+			refuses: "the work-background host refused: full",
+			claimedElsewhere: true,
+		});
+		expect(await takeUp("01a1", one.facts, MINUTE_MS)).toBe("refused");
+		expect(one.clock(), "its whole deadline").toBeGreaterThanOrEqual(MINUTE_MS);
 	});
 
 	it("leaves a release's note to the release", async () => {

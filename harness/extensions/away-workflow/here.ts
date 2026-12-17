@@ -11,7 +11,7 @@
  * `Blocked:` are kept on disk (kept-wants.ts).
  *
  * A line the person writes, typed here or sent from the launcher,
- * ends a `Blocked:` and an answer kept to be read. It ends no
+ * ends an answer kept to be read. It ends no
  * question the session itself asked: on 16 December a question with
  * two choices left its person's list at a line asking where things
  * stood, the choice still theirs, and rang as new when its session
@@ -22,7 +22,12 @@
  * ends it as of their line. A run that is stopped, or ends with no
  * words, takes the mark off and leaves the ask as it stood. A reply
  * their absence judges, or one in a session nobody reads, settles
- * it by the same rule. Words written before a want first
+ * it by the same rule. A `Blocked:` stands through their line the
+ * same way: their line once ended it, and a run then stopped,
+ * wordless or ended with its process left nothing on their list,
+ * their answer spent and nothing taken of it. The reply that ends
+ * on that very `Blocked:` line keeps the row it was, and any other
+ * ends it as of their line. Words written before a want first
  * stood answer nothing it asks. A later reply ends a `Blocked:` only
  * by ending `Done:` or `Waiting:`: a reply to a peer's line, ending
  * unmarked or on `Needs you: nothing`, is no word that the block is
@@ -99,9 +104,25 @@
  * a line asking something else says that line only once the look is
  * gone unanswered; and a look is this run's by this machine's clock,
  * which a clock set back can mislead.
+ *
+ * A gate's go is one ask too. Where an approval that is no look's
+ * and no held call stands since before a reply ended, a line that
+ * reply closes on is left to that row and said by nothing: on 17
+ * December a guard's panel and the closing line asking for its go
+ * rang 96 seconds apart (go-asked.ts). It is weighed as a look is:
+ * never over a question that stood by itself, nor for a reply that
+ * answers a line of theirs. Nothing tells whether the line asks
+ * that go, so it is held: as the go leaves, a session that rests
+ * with no command under way and no reply ended since says it as a
+ * question of its own, since then. What is left: a line asking
+ * something else waits for the go to leave, and where a command is
+ * under way then, for the reply of the run its end begins.
  */
 
-import type { ExtensionContext } from "@earendil-works/pi-coding-agent";
+import type {
+	EventBus,
+	ExtensionContext,
+} from "@earendil-works/pi-coding-agent";
 import { hosted } from "../../lib/core/session/index.ts";
 import type { Earlier } from "../../lib/internal/session/askings.ts";
 import {
@@ -135,6 +156,7 @@ import {
 import { askIn, askPartsIn, needsNothing } from "./asking.ts";
 import type { EarlierAsked } from "./earlier-ask.ts";
 import { choiceOnlyInQuestion } from "./folded.ts";
+import { goAsked } from "./go-asked.ts";
 import {
 	earlierAskOf,
 	earlierBlockedOf,
@@ -151,7 +173,8 @@ export interface HereWants {
 	/**
 	 * Their line arrived, written at `at`: what asked for them is
 	 * answered. A question of the session's own stands, marked as
-	 * written to, for the reply to settle; the rest ends. Answers with
+	 * written to, for the reply to settle, and so does a `Blocked:`;
+	 * the rest ends. Answers with
 	 * the kinds it was written to, which leaves out one that first
 	 * stood after their words were written. `awaited` is
 	 * whether they wait on the reply as on a typed line's: a pick's
@@ -215,8 +238,8 @@ export interface HereWants {
 	 * As {@link HereWants.earlier}, of the `Blocked:` an earlier reply
 	 * of the settling `ran` ended on: its whole line, mark and all, and
 	 * whether that line stood already. A line of theirs written since
-	 * ended it, as it ends any; words to an asking that gave way to
-	 * another ask, or to none, end nothing.
+	 * leaves it to the reply to that line; words to an asking that
+	 * gave way to another ask, or to none, leave it as it is.
 	 */
 	earlierBlocked(ran: RunSummary): EarlierAsked | undefined;
 	/**
@@ -225,26 +248,37 @@ export interface HereWants {
 	 * them here. `answers` is whether it answers a line of theirs, as
 	 * {@link HereWants.passed} said of it: a line typed here ends the
 	 * absence, but their words from the launcher end none, and the
-	 * reply to those is said whatever line it rests on.
+	 * reply to those is said whatever line it rests on, but for the
+	 * block their words were written to that it kept: the row it was.
 	 */
 	restedBlocked(text: string, answers: boolean): void;
 	/**
 	 * A run ended that isn't judged here: one stopped, or one their
 	 * absence judges. Their line before it is answered by it all the
 	 * same, and whether there was one, written within the eight hours
-	 * before `now`, is answered. A question that line was written to
-	 * is settled by {@link HereWants.unjudged}, as `ran` ended.
+	 * before `now`, is answered. A question or a block that line was
+	 * written to is settled by {@link HereWants.unjudged}, as `ran`
+	 * ended: as a run stopped where `stopped` says its settling was,
+	 * though its last words are an earlier reply's and read as none.
 	 */
-	passed(now?: number, ran?: Ran): boolean;
+	passed(now?: number, ran?: Ran, stopped?: boolean): boolean;
 	/**
 	 * Settle the question their line was written to as a run ended
 	 * that {@link HereWants.settled} does not judge. With no `ran`, or
 	 * one stopped, no reply settles it: the mark comes off and the ask
 	 * stands as it did, as it does for a reply of no words. A reply
 	 * that ends on the same ask keeps it so too; any other asks it no
-	 * more, and the ask is over as of their line.
+	 * more, and the ask is over as of their line. A block their line
+	 * was written to is settled by the same rule: kept by a reply
+	 * that ends on its very `Blocked:` line, over by any other.
 	 */
 	unjudged(ran?: Ran, now?: number): void;
+	/**
+	 * Hear the session's wants as `bus` says them from now on, so a go
+	 * a gate asks of them is known for as long as it stands
+	 * (go-asked.ts). Answers what stops the hearing.
+	 */
+	hears(bus: EventBus): () => void;
 	/**
 	 * Whether a question to them still stands, however long ago it was
 	 * asked: each carry-on while it does is told how to keep it standing.
@@ -253,8 +287,8 @@ export interface HereWants {
 	asksStill(): boolean;
 	/** A key, a click or focus came in its window. */
 	present(): void;
-	/** Take up what the session's file says still stands. */
-	restore(): void;
+	/** Take up what the session's file says still stands, and holds for `ctx`'s. */
+	restore(ctx?: ExtensionContext): void;
 }
 
 /** How a run ended, as far as settling a line of theirs asks. */
@@ -325,6 +359,8 @@ export function hereWants(
 	beside: () => number = () => looksBeside(sessionWants()),
 ): HereWants {
 	const answering: Answering = freshAnswering();
+	/** The go a gate asks of them now, by the wants heard. */
+	const gate = goAsked();
 	/** When the run before this one ended: a look raised since is this run's. */
 	let ended = Date.now();
 	/** When their newest line to the session as it asks now was written. */
@@ -368,21 +404,54 @@ export function hereWants(
 		const nothing = ending !== undefined || needsNothing(text);
 		return nothing ? "nothing left" : "unmarked";
 	};
-	// Settle the question their line was written to as a run ends that
-	// is not judged here, by the rule a judged reply is held to.
+	/**
+	 * Whether the reply `text` keeps the block their line was written
+	 * to: it ends on that very `Blocked:` line, word for word. One
+	 * that names nothing keeps none, since nothing tells two apart.
+	 */
+	const keepsBlock = (text: string): boolean => {
+		const marked = wanting.standing("blocked")?.writtenTo !== undefined;
+		const line = (endingOf(text) === "blocked" && blockedLine(text)) || "";
+		return marked && line !== "" && wanting.says("blocked", line);
+	};
+	/**
+	 * End the block their line was written to, since the reply to
+	 * that line rests on it no more: over as of their line, as it was
+	 * before a block stood through one. Nothing where no line was
+	 * written to it.
+	 */
+	const blockOver = () => {
+		const at = wanting.standing("blocked")?.writtenTo;
+		if (at !== undefined) wanting.endedByWord("blocked", new Date(at));
+	};
+	/** Whether the last run not judged here kept the block so. */
+	let blockKept = false;
+	// Settle the question and the block their line was written to as a
+	// run ends that is not judged here, by the rule a judged reply is
+	// held to.
 	const unjudged = (ran: Ran | undefined = undefined, now = Date.now()) => {
+		gate.passed();
 		ranOn(ran);
-		const at = wanting.standing("question")?.writtenTo;
-		if (at === undefined) return;
+		blockKept = false;
+		const marked = (kind: KeptKind) =>
+			wanting.standing(kind)?.writtenTo !== undefined;
+		if (!marked("question") && !marked("blocked")) return;
 		const when = new Date(now);
 		const text = ran === undefined || ran.aborted ? undefined : ran.lastText;
 		if (text === undefined) wanting.unwritten("stopped", when);
 		else if (lastLineOf(text) === "") wanting.unwritten("no words", when);
 		else {
-			const asked = askIn(text);
-			const same = asked !== undefined && wanting.asksOn(asked);
-			if (same) wanting.unwritten("reply", when, askPartsIn(text));
-			else over(overCause(text), now);
+			// A reply that keeps the block ends `Blocked:`, which ends the
+			// question, so each mark is off before the other is settled.
+			blockKept = keepsBlock(text);
+			if (!blockKept) blockOver();
+			if (marked("question")) {
+				const asked = askIn(text);
+				const same = asked !== undefined && wanting.asksOn(asked);
+				if (same) wanting.unwritten("reply", when, askPartsIn(text));
+				else over(overCause(text), now);
+			}
+			if (blockKept) wanting.unwritten("reply", when);
 		}
 	};
 	/**
@@ -486,7 +555,7 @@ export function hereWants(
 	): void => {
 		// No words: it answers no line of theirs, and ends nothing. A
 		// line of theirs it was to answer has no reply to settle its
-		// mark, which comes off: the ask stands as it did.
+		// mark, which comes off: the ask stands as it did, and a block.
 		if (lastLineOf(text) === "") {
 			wanting.unwritten("no words", new Date(now));
 			return;
@@ -505,12 +574,21 @@ export function hereWants(
 		if (ending === "blocked") {
 			if (unread) wanting.settle("question");
 			over("blocked", now);
+			// The block their line was written to, said again on its very
+			// line: the row it was, mark off, so nothing of it reads as new.
+			if (keepsBlock(text)) {
+				wanting.unwritten("reply", at);
+				return;
+			}
+			blockOver();
 			const line = blockedLine(text) || BLOCKED_UNSAID;
 			if (saidAlready("blocked", line, answers)) return;
 			// From when its reply ended, as an ask is.
 			wanting.say("blocked", line, at, text);
 			return;
 		}
+		// Any other reply to their line rests on that block no more.
+		blockOver();
 		const asked = askIn(text);
 		if (asked !== undefined) {
 			// Another ask than the one they wrote to: that one is over,
@@ -536,16 +614,32 @@ export function hereWants(
 			const stood = other ? undefined : standing;
 			const by = answers ? undefined : asker(asked, since, stood, now);
 			if (folds(asked, text, by)) return;
-			// What makes it whole, where the reply said any under its mark.
-			const parts = askPartsIn(text);
-			const more = parts === undefined ? undefined : { parts };
-			// The line it last said, whole as it was: nothing is said anew.
-			if (saidAlready("question", asked, answers, more)) return;
-			// Its line asks; the launcher shows the whole. From when its
-			// reply ended, which for an earlier reply is before now.
-			wanting.say("question", asked, at, text, false, false, more);
-			// Said beside a look that asks and folded with none: counted.
-			wanting.unfolded(asked, asking().length, beside());
+			// A gate's go that stood before this reply ended is the ask
+			// its line makes, weighed as a look is: its row is the one bell.
+			const go = stood === undefined && !answers ? gate.since() : undefined;
+			const raise = (since: Date) => {
+				// What makes it whole, where the reply said any under its mark.
+				const parts = askPartsIn(text);
+				const more = parts === undefined ? undefined : { parts };
+				// The line it last said, whole as it was: nothing is said anew.
+				if (saidAlready("question", asked, answers, more)) return;
+				// Its line asks; the launcher shows the whole.
+				wanting.say("question", asked, since, text, false, false, more);
+				// Said beside a look that asks and folded with none: counted.
+				wanting.unfolded(asked, asking().length, beside());
+			};
+			if (go !== undefined && go <= now) {
+				wanting.leftToGo(asked, new Date(go));
+				// Held, not dropped: said as the go leaves, a new asking, where
+				// nothing of the session is to run and so to close on a line.
+				gate.holds(ctx, { said: asked, asked: text }, () => {
+					if (rests(ctx)) raise(new Date());
+				});
+				return;
+			}
+			// From when its reply ended, which for an earlier reply is
+			// before now.
+			raise(at);
 			return;
 		}
 		// What the session itself asked stands, whatever this reply
@@ -599,15 +693,15 @@ export function hereWants(
 					: kind === to.kind && wanting.standing(kind) !== undefined,
 			);
 			for (const kind of answered) {
-				// Their line closes no question of the session's own: it
-				// stands, marked, and the reply to the line settles it. A
-				// block ends at their line, as does an answer they had not
-				// read and a question a look asks.
+				// Their line closes no question of the session's own and no
+				// block: each stands, marked, and the reply to the line
+				// settles it. An answer they had not read ends at their
+				// line, as does a question a look asks.
 				const marked = wanting.standing(kind)?.writtenTo !== undefined;
-				const stands = kind === "question" && wanting.written(new Date(at));
+				const stands = wanting.written(new Date(at), kind);
 				if (!stands) wanting.endedByWord(kind, new Date(at));
 				// The run their line starts is the one weighed from here.
-				else if (!marked) moved = false;
+				else if (kind === "question" && !marked) moved = false;
 			}
 			if (awaited) heard(answering, at);
 			return answered;
@@ -617,6 +711,9 @@ export function hereWants(
 			ended = now;
 			resting = () => rests(ctx);
 			ranOn(ran);
+			// A line held under an earlier reply is let go before this one
+			// is judged, which holds its own afresh where it ends on one.
+			gate.passed();
 			judged(ctx, wordsOf(ran), now, since);
 			// A look that left in the run, which neither took its question
 			// back nor asked anew: the question asks by itself now.
@@ -662,16 +759,20 @@ export function hereWants(
 		},
 		restedBlocked(text, answers) {
 			const line = blockedLine(text) || BLOCKED_UNSAID;
-			if (saidAlready("blocked", line, answers)) return;
+			// Kept by this reply to their line: said already, as it was.
+			const kept = blockKept && wanting.says("blocked", line);
+			blockKept = false;
+			if (kept || saidAlready("blocked", line, answers)) return;
 			wanting.say("blocked", line, undefined, text);
 		},
-		passed(now = Date.now(), ran = undefined) {
+		passed(now = Date.now(), ran = undefined, stopped = false) {
 			ended = now;
-			unjudged(ran, now);
+			unjudged(stopped && ran ? { ...ran, aborted: true } : ran, now);
 			unasked();
 			return answersLine(answering, now);
 		},
 		unjudged,
+		hears: gate.hears,
 		asksStill() {
 			const kept = wanting.standing("question");
 			if (kept === undefined || kept.answered === true) return false;
@@ -681,8 +782,12 @@ export function hereWants(
 		present() {
 			if (wanting.standing("question")?.answered) wanting.settle("question");
 		},
-		restore() {
+		restore(ctx) {
 			wanting.restore((kind) => sessionWants().stands?.(kind) ?? false);
+			if (ctx)
+				gate.restored(ctx, (line) =>
+					wanting.say("question", line.said, new Date(), line.asked),
+				);
 			// A start that raised its looks before this file was read: a
 			// question whose look is not among them is said now.
 			if (looksStood(sessionWants())) unasked();

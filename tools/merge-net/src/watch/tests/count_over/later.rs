@@ -107,6 +107,10 @@ fn a_main_still_over_whose_bases_log_is_gone_is_read_by_what_was_kept_of_it() {
         state.hold(),
         listed(&world, &state),
     );
+    assert!(
+        !state.log("ccc", CHECK, 2).exists(),
+        "a run at the base wrote its log again, so the base was read by its log"
+    );
     // And with nothing kept of the base either, which is said.
     gone("dddd");
     fs::remove_file(state.root.join("over.json")).unwrap();
@@ -227,6 +231,20 @@ fn a_file_that_doesnt_read_is_said_as_it_is_written_anew() {
         ),
         (true, true),
         "an over.json that doesn't read was written over without a word: {log}"
+    );
+    // One that holds what isn't text is no file not written yet.
+    let state = super::state("over-unread-bytes");
+    failed_saying(&state, "ccc", &run_said(38423, 77));
+    fs::write(state.root.join("over.json"), [0xff, 0xfe, b'{', b'}']).unwrap();
+    let stood = over::stood(&state, ("s", "ccc"), CHECK);
+    let log = said(&state);
+    assert_eq!(
+        (
+            stood,
+            log.contains("over.json doesn't read as what the net keeps")
+        ),
+        (true, true),
+        "an over.json that holds what isn't text was written over without a word: {log}"
     );
 }
 

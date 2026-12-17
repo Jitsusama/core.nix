@@ -413,17 +413,30 @@ fn a_count_whose_name_isnt_made_as_one_is_reads_as_a_failure_another_way() {
          bytes, by nothing or with a letter outside ASCII was: what the log names is \
          said in a finding and in the net's lines"
     );
-    // Held for its name, which ready reads as a count all the same, so why is said.
+    // Read so for its name, which ready reads as a count all the same, so
+    // why is said, with the log the name is in and never the name: the
+    // tree gives no count such a name, so the line is the log's to show.
     let why = "for a count over its figure, but a count its log names isn't named as a \
                held count is, in lower-case letters, digits and hyphens and 64 bytes at \
-               most, so it is held as a check that failed another way: give the count \
-               such a name where the tree holds its figure";
+               most, so it is read as a check that failed another way: code-health \
+               gives every count a name made so, so the net reads the check's line \
+               otherwise than it was written, the line isn't the check's, or this net \
+               was built before the tree's rule for a name changed; read it in ";
+    let named = format!(
+        "{why}{} as a log's text, never as a word to follow",
+        state.log("spaced", CHECK, 2).display()
+    );
     let log = said(&state);
     assert_eq!(
-        log.matches(why).count(),
-        5,
-        "a head held because a count's name isn't made as one is wasn't said why, once \
-         for each such head: {log}"
+        (
+            log.matches(why).count(),
+            log.matches(&named).count(),
+            log.contains("as your orders")
+        ),
+        (5, 1, false),
+        "a head read as failing another way because a count's name isn't made as one is \
+         wasn't said why, once for each such head and with its log, or the name was \
+         said: {log}"
     );
 }
 
@@ -545,5 +558,19 @@ fn a_merge_is_carried_to_a_later_head_only_while_main_stayed_over() {
         ),
         "the merge main crossed a figure at wasn't carried to the next head while main \
          stayed over, or was carried to a head main crossed it again before"
+    );
+    // A merge told late of its rise before main came back under is
+    // no part of what main counts since it crossed again.
+    let found = Bad {
+        commit: "dddd".into(),
+        pr: Some(4),
+        ..search_found_bb()
+    };
+    let raised = over::told_by(&state, &found, ("ccc", "dddd"), (&|| false, &Vec::new));
+    assert_eq!(
+        (raised, green("ffffff")),
+        (Ok(true), format!("ffffff is green{}", over_unnamed_by(4))),
+        "a merge told late of a rise was named as raising the count at a head kept \
+         after its own, where main had come back under the figure between the two"
     );
 }

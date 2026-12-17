@@ -15,9 +15,26 @@
  * person's. Nor does a cell a need started start one for a need of its
  * own: one need starts one cell, and what that cell can't hold it says
  * to its asker.
+ *
+ * A start asked at a node's own socket that names no machine begins
+ * on the machine its asker sits at, which may be the person's own. So
+ * there it says it needs a cloud machine, by the function mesh_sprout
+ * says it by, and unlike mesh_sprout it is never asked again without
+ * the need: where no cloud machine takes it, no cell begins.
+ *
+ * A worker's node hands a lane its seed only where the start names the
+ * id its hypha is made under, and tells every other lane its words as
+ * prose that asks its model to make the hypha, their note the words
+ * copied out. Of 143 new sessions on one worker (16 and 17 December
+ * 2026) a first answer took 2.6 s and 10.9 ms for each token written,
+ * and that copy was 85% of what a start so told wrote: 12.3 s at the
+ * median for a need's cell, against 5.7 s where the harness made the
+ * hypha from a seed. So a start at a worker's door names an id it
+ * mints, as mesh_sprout does.
  */
 
 import { existsSync } from "node:fs";
+import { mintedAt } from "../../../lib/internal/void-line/minted.ts";
 import {
 	keepNeedStart,
 	keptNeedStarts,
@@ -37,8 +54,14 @@ import { nodeSocket } from "../../../lib/mesh/node.ts";
 import {
 	type RunProgram,
 	runProgram,
+	type Sprouting,
 	sprout,
 } from "../../../lib/mesh/sprout.ts";
+import {
+	askedOfACloudMachine,
+	tookNoNeed,
+} from "../../../lib/mesh/sprout-cloud.ts";
+import { seedReaches } from "../../../lib/mesh/sprout-left-out.ts";
 import { workerSocket } from "../../../lib/mesh/worker-socket.ts";
 
 /**
@@ -110,6 +133,12 @@ export interface NeedStarting {
 	readonly log?: () => readonly unknown[];
 	readonly run?: RunProgram;
 	readonly signal?: AbortSignal;
+	/**
+	 * Mints the id the cell's hypha is made under, or none: said only
+	 * at a worker's door, whose lane is handed its seed by it. One
+	 * dated now, when left out.
+	 */
+	readonly mints?: () => string | undefined;
 }
 
 /**
@@ -195,10 +224,15 @@ function notStarted(
 		: { went: "held", by: weighed.why };
 }
 
+/** Why a need's start began nothing where this machine's mycelium takes no need on a sprout. */
+export const TAKES_NO_NEED =
+	"this machine's mycelium takes no need on a sprout, so nothing was started: a need's cell begins on a cloud machine or not at all, never on the machine its asker sits at. Ask again once this machine's mycelium takes --need";
+
 /**
  * Asks the node to sprout the need's cell: from a worker's seat as its
  * node knows the asker, and at a node's own socket naming the asker,
- * so neither tells the cell the person asked.
+ * so neither tells the cell the person asked. The node's own socket is
+ * asked for a cloud machine, once: a refusal of that is the answer.
  */
 async function asksTheNode(
 	asked: NeedStartAsked,
@@ -208,10 +242,15 @@ async function asksTheNode(
 	const run = how.run ?? runProgram;
 	const { env } = how;
 	const words = needSeed(asked);
+	// Only where the seed reaches its session: the id goes with it.
+	const madeAs = seedReaches(words, "worker")
+		? (how.mints ?? (() => mintedAt(Date.now())))()
+		: undefined;
+	const sprouting: Sprouting = startsAtAWorkersDoor(env ?? process.env)
+		? { words, worker: true, ...(madeAs ? { madeAs } : {}) }
+		: { words, asker: asked.asker };
 	const answer = await sprout(
-		startsAtAWorkersDoor(env ?? process.env)
-			? { words, worker: true }
-			: { words, asker: asked.asker },
+		askedOfACloudMachine(sprouting) ?? sprouting,
 		cwd,
 		env === undefined
 			? run
@@ -223,6 +262,7 @@ async function asksTheNode(
 			"sprouted" in answer ? answer.sprouted : answer.started;
 		return { went: "started", machine, held };
 	}
+	if (tookNoNeed(answer)) return { went: "unstarted", reason: TAKES_NO_NEED };
 	return answer.mayLand
 		? { went: "may-have", reason: answer.reason }
 		: { went: "unstarted", reason: answer.reason };

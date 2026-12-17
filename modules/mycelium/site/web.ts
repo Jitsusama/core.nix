@@ -5,16 +5,21 @@
 // cells it talks with, filled when at work and hollow when it waits; a
 // pair's line is as wide as the pair is strong and as bright as the two
 // heard each other lately; a maker that has ended is still a mark, a husk,
-// so its making has somewhere to start.
+// so its making has somewhere to start. A question waiting between two
+// cells on the map is kept for its ring (waits.ts), a living cell that
+// landed work today for its cap (landed.ts), and a cell just made for its
+// bud (buds.ts).
 
 import { type Fields, text, texts } from "../../local-sites/kit/records.ts";
+import { budded } from "./buds.ts";
 import { cellsOf } from "./cells.ts";
 import type { Forage } from "./forage.ts";
 import type { Body, Spring } from "./layout.ts";
 import type { Look } from "./looks.ts";
 import type { Talk } from "./talks.ts";
 import type { Now, Tie } from "./model.ts";
-import type { Audience, Cell } from "./words.ts";
+import { owingOf, type Wait } from "./waits.ts";
+import type { Audience, Cell, Landed, Owing } from "./words.ts";
 
 /** How a mark is drawn: at work, waiting, talking with no one, out of reach, ended, or a receptor. */
 type Drawn = "moving" | "idle" | "silent" | "unreached" | "husk" | "receptor";
@@ -29,6 +34,12 @@ interface Mark {
   readonly cell: Cell | null;
   /** On a receptor's mark alone: how many cells listen to it, and how many it fed. */
   readonly audience?: Audience;
+  /** On a cell's mark alone, where questions wait: how many cells it owes, and waits on. */
+  readonly owing?: Owing;
+  /** On a cell's mark alone, where it landed work today: how much, and when the last landed. */
+  readonly landed?: Landed;
+  /** On a cell's mark alone, for its first ten minutes: that it was just made. */
+  readonly budded?: true;
 }
 
 /** Two marks that talk: how strong the pair is, from 0 to 1, and how fresh. */
@@ -76,6 +87,8 @@ interface Web {
   readonly looks: ReadonlyMap<string, readonly Look[]>;
   /** The newest thing he said to a cell on the map, and how it stands, by that cell. */
   readonly talks: ReadonlyMap<string, Talk>;
+  /** Each question waiting between two cells on the map, the oldest first. */
+  readonly waits: readonly Wait[];
 }
 
 /** A strength this great or greater is drawn at a line's full width: a busy hour's talk. */
@@ -254,7 +267,11 @@ function webOf(now: Now): Web | undefined {
     const degree = degrees.get(id) ?? 0;
     const mine = (all: readonly Want[]): number => all.filter((it) => it.receptor === id).length;
     const audience = cell.receptor ? { listens: mine(hears), fed: mine(wants) } : undefined;
-    const mark = { id, drawn: drawnAs(cell, degree), degree, cell };
+    const shape = drawnAs(cell, degree);
+    // A bud grows on a cell the map can see: of one out of reach, nothing is known now.
+    const bud =
+      shape !== "unreached" && budded(cell.since, now.at) ? { budded: true as const } : {};
+    const mark = { id, drawn: shape, degree, cell, ...bud };
     marks.set(id, audience === undefined ? mark : { ...mark, audience });
   }
   for (const id of husks) {
@@ -271,7 +288,23 @@ function webOf(now: Now): Web | undefined {
   const talks = new Map(
     (now.talks ?? []).filter((talk) => marks.has(talk.address)).map((talk) => [talk.address, talk]),
   );
-  return { at: now.at, marks, pairs, makings, wants, hears, forages, looks, talks };
+  // A ring stands between two living cells: a husk asks nothing, and a receptor is asked nothing.
+  const asked = (id: string): boolean => marks.get(id)?.cell?.receptor === false;
+  const waits = (now.waits ?? []).filter((wait) => asked(wait.from) && asked(wait.on));
+  for (const [id, owing] of owingOf(waits)) {
+    const mark = marks.get(id);
+    if (mark !== undefined) {
+      marks.set(id, { ...mark, owing });
+    }
+  }
+  // A cap stands on a living cell: a husk is gone, and a receptor lands nothing.
+  for (const { address, ...landed } of now.landed ?? []) {
+    const mark = marks.get(address);
+    if (asked(address) && mark !== undefined) {
+      marks.set(address, { ...mark, landed });
+    }
+  }
+  return { at: now.at, marks, pairs, makings, wants, hears, forages, looks, talks, waits };
 }
 
 /** The pairs of `web` that `id` is an end of, each with the mark at its other end. */

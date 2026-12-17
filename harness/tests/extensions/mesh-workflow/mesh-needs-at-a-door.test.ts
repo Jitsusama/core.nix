@@ -32,20 +32,24 @@ import { closeNodes, node } from "./support/node.ts";
 
 afterEach(closeNodes);
 
-/** That a cell was started for a need, its asker named to the node's program. */
+/**
+ * That a cell was started for a need, its asker named to the node's
+ * program and a cloud machine asked for.
+ */
 function expectStartedForItsAsker(said: string, asked: string): void {
 	expect(said).toMatch(
 		/^Not sent to a live cell: no word of its about is one any cell works on\. So a cell was started for it, with nobody's word: a lane of its own on skiff, held there as 221afaaf\./,
 	);
 	const [, ...args] = readFileSync(asked, "utf8").split("\n");
-	expect(args.slice(0, 5)).toEqual([
+	expect(args.slice(0, 6)).toEqual([
 		"sprout",
 		"-o",
 		"json",
 		"--asker=7M6JKG",
+		"--need=cloud",
 		"--",
 	]);
-	expect(args[5]).toMatch(
+	expect(args[6]).toMatch(
 		/^A need no live cell holds started this session \(need 7M6JKG\//,
 	);
 	expectSentToNobody();
@@ -142,8 +146,11 @@ describe("sending to a need on a worker machine", () => {
 		);
 		const [door, ...args] = readFileSync(standIn.asked, "utf8").split("\n");
 		expect(door).toBe(join(fixture.root, "run", "mycelium", "work.sock"));
-		expect(args.slice(0, 4)).toEqual(["sprout", "-o", "json", "--"]);
-		expect(args[4]).toMatch(
+		expect(args.slice(0, 3)).toEqual(["sprout", "-o", "json"]);
+		// The id its hypha is made under, so its lane is handed its seed.
+		expect(args[3]).toMatch(/^--quest-as=QEST-\d{8}-[A-Z0-9]{6}$/);
+		expect(args[4]).toBe("--");
+		expect(args[5]).toMatch(
 			/^A need no live cell holds started this session \(need 7M6JKG\//,
 		);
 		expectSentToNobody();

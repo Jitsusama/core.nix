@@ -65,6 +65,9 @@ than fewer, longer ones.
 - `own_node.rs`: this machine's own node as `mycelium follow` asks
   it: which machine this is, how each machine's last take ended,
   and to take a build.
+- `program_carries.rs`: what `mycelium carry` takes of a program
+  that asks one, `--stands` and `--withdrawn`, and the carry and the
+  taking back it asks this machine's node for.
 - `reader.rs`: whether what read a command's output has gone, as
   `| head` goes once it has read all it wanted, so the command ends
   quietly.
@@ -100,7 +103,9 @@ than fewer, longer ones.
   says asks.
 - `stands_asked.rs`: what `mycelium stands` takes, and how the
   sessions it names stand as the node asked answers, on its own
-  machine or on the machine `--on` names.
+  machine or on the machine `--on` names; and what `mycelium
+  sessions` takes, the node's list or, with `--on`, a machine's own
+  sessions as its own node says them.
 - `starts_asked.rs`: `mycelium starts MACHINE`, this machine's node
   asked to have a machine it made stop, resume or list its agents'
   starts.
@@ -131,3 +136,7 @@ than fewer, longer ones.
 - `vita.rs`: what `mycelium vita` takes and prints, and what
   `mycelium unanswered` prints, the whole of its row of questions.
 - `tests/`: the command's cases that stand in files of their own.
+
+Many entries because `../main.rs` gives up one concern of the
+command to a file at a time: each file here is read by itself, and a
+file a concern reads better than fewer, longer ones.

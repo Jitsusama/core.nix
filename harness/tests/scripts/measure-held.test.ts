@@ -25,6 +25,7 @@ import { openTurnStore } from "../../lib/core/observability/index.ts";
 import { stateDir } from "../../lib/internal/paths.ts";
 import { keepOwnLine } from "../../lib/internal/session/own-lines.ts";
 import { measure, whileBusy } from "../../scripts/measure.ts";
+import { realmSection } from "../../scripts/waits-of-realm.ts";
 
 /** Five tries, each meeting a 5 s busy timeout, fit well inside this. */
 const PAST_EVERY_RETRY_MS = 60_000;
@@ -233,6 +234,17 @@ describe("a measure beside a pass holding the ledger", () => {
 				now,
 				span: "day",
 				out: join(home, "measure.md"),
+				// This machine is asked for the file the measure has just written.
+				realm: (of) =>
+					realmSection(
+						of,
+						() => ["kestrel"],
+						async () =>
+							readFileSync(
+								join(stateDir("counts"), of, "waits-on-one.json"),
+								"utf8",
+							),
+					),
 			});
 			const week = await measure({
 				now,
@@ -265,6 +277,11 @@ describe("a measure beside a pass holding the ledger", () => {
 				rows: [{ kind: "pair", began: 1, "no-end": 1 }],
 			});
 			expect(report).toContain("- waits-on-one: written, ");
+			expect(report).toMatch(
+				new RegExp(
+					`\\n## Waits on One Named Cell or Machine Across the Realm, ${day}\\n\\n1 of the 1 machines asked gave their day\\.[^]*\\n\\| kestrel \\| 0 \\| 0 \\| 0 \\| 0 \\| 0 \\|\\n`,
+				),
+			);
 			const waits: unknown = JSON.parse(
 				readFileSync(
 					join(stateDir("counts"), day, "waits-on-one.json"),
@@ -277,6 +294,23 @@ describe("a measure beside a pass holding the ledger", () => {
 				rows: expect.arrayContaining([
 					expect.objectContaining({ kind: "day", day, needless: 0 }),
 					expect.objectContaining({ kind: "act", act: "merge", waits: 0 }),
+				]),
+			});
+
+			// The asks that reached the person are written beside them, a row
+			// a day, the closed day's among them.
+			expect(report).toContain("- asks-reached: written, ");
+			const asks: unknown = JSON.parse(
+				readFileSync(
+					join(stateDir("counts"), day, "asks-reached.json"),
+					"utf8",
+				),
+			);
+			expect(asks).toMatchObject({
+				section: "asks-reached",
+				day,
+				rows: expect.arrayContaining([
+					expect.objectContaining({ kind: "day", day, asks: 0, open: 0 }),
 				]),
 			});
 
@@ -297,6 +331,9 @@ describe("a measure beside a pass holding the ledger", () => {
 				existsSync(join(stateDir("counts"), day, "waits-on-one.json")),
 				"the count written before the second realm came is taken away",
 			).toBe(false);
+			expect(readFileSync(both, "utf8")).toContain(
+				"- asks-reached: left out: this machine's sessions are of more than one realm",
+			);
 		},
 		PAST_EVERY_RETRY_MS,
 	);

@@ -31,11 +31,15 @@ use crate::share::tree::content;
 use crate::wire::{BulkPart, Reply, Request, Response, Start, Started, Taking, Tell};
 
 mod bulk_asked;
+mod for_a_program;
 mod looks;
 mod mark_named;
 pub(crate) mod may_be_given;
 mod named_in;
 mod pi_carry_said;
+mod stands;
+pub use for_a_program::{asked_for_a_reason, asked_withdrawn};
+pub use stands::Stands;
 
 /// How long between looks at what a carry waits for, once a wait
 /// has run a while ([`looks::Looks`]).
@@ -141,6 +145,9 @@ pub struct Through {
     /// When the carry began, before any session was told: a refusal
     /// saying a time before this is an earlier carry's.
     began: jiff::Timestamp,
+    /// The order its sessions were told, where it stands through a
+    /// refusal ([`Self::standing`]).
+    standing: Option<Arc<Stands>>,
     /// The hash of each done file as [`Hands::done`] last read it, by
     /// session: what a start's mark says the start was of, whatever
     /// stands at the done file's name once the start has answered.
@@ -226,6 +233,7 @@ impl Through {
             gave: Gave::Nothing,
             proven: false,
             began: jiff::Timestamp::now(),
+            standing: None,
             read: BTreeMap::new(),
             strays: BTreeSet::new(),
             unread: Vec::new(),
@@ -257,6 +265,14 @@ impl Through {
     #[must_use]
     pub fn since(mut self, began: jiff::Timestamp) -> Self {
         self.began = began;
+        self
+    }
+
+    /// These hands, for sessions told an order that stands as
+    /// `standing` says: a refusal of it is waited out.
+    #[must_use]
+    pub fn standing(mut self, standing: Option<Arc<Stands>>) -> Self {
+        self.standing = standing;
         self
     }
 
@@ -1052,7 +1068,8 @@ impl Hands for Through {
     fn refused(&mut self) -> Result<Vec<Refused>, String> {
         let (refused, unread) = looked(&self.handover, self.began)?;
         self.refusals_unread = unread;
-        Ok(refused)
+        let standing = self.standing.clone();
+        stands::waited_out(standing.as_deref(), refused, self)
     }
 
     fn refusals_unread(&mut self) -> Vec<(String, String)> {
@@ -1579,43 +1596,21 @@ struct Refusal {
 /// carry may still be under way ([`asked_and_lost`]); or when it
 /// refuses, in the node's own words.
 pub fn asked_back(socket: &Path, quest: &str, to: &str) -> Result<Value, String> {
-    asked_of_its_node(socket, (quest, to), None)
+    asked_of_its_node(socket, (quest, to), serde_json::json!({"ask": "carry"}))
 }
 
-/// Asks the node at `socket` to have `quest`'s sessions carried to
-/// the machine `to` from the one they run on, for the reason `why`,
-/// over the daemon interface ([`crate::daemon`]): [`asked_back`]'s
-/// ask said with `why`, as a program asks it. The node judges who
-/// asks: it carries them itself where they stand on its machine, and
-/// else asks their machine once and answers what its node answered.
-/// Ending this wait stops no carry a node began.
-///
-/// # Errors
-///
-/// As [`asked_back`] says.
-pub fn asked_for_a_reason(
-    socket: &Path,
-    (quest, to): (&str, &str),
-    why: &str,
-) -> Result<Value, String> {
-    asked_of_its_node(socket, (quest, to), Some(why))
-}
-
-/// What the node at `socket` answers a carry of `quest` to `to`
-/// asked over the daemon interface, with `why` where one is given.
+/// What the node at `socket` answers `carry`, an ask of the daemon
+/// interface, said of `quest` and the machine `to`.
 fn asked_of_its_node(
     socket: &Path,
     (quest, to): (&str, &str),
-    why: Option<&str>,
+    mut carry: Value,
 ) -> Result<Value, String> {
     use std::io::{BufRead, BufReader, Write};
     let at = socket.display();
     let mut node = std::os::unix::net::UnixStream::connect(socket)
         .map_err(|error| format!("no node answers at {at}: {error}"))?;
-    let mut carry = serde_json::json!({"id": 1, "ask": "carry", "quest": quest, "to": to});
-    if let Some(why) = why {
-        carry["why"] = why.into();
-    }
+    (carry["id"], carry["quest"], carry["to"]) = (1.into(), quest.into(), to.into());
     for ask in [serde_json::json!({"id": 0, "ask": "hello"}), carry] {
         writeln!(node, "{ask}")
             .map_err(|error| format!("the node at {at} wasn't asked the carry: {error}"))?;

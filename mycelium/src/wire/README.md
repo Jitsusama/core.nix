@@ -24,6 +24,9 @@ What `../wire.rs` keeps apart from itself for its length:
   as it answers an ask for its business.
 - `by.rs`: who is behind an ask, as the node judges it: the person's
   own login, or an agent by how it is fenced.
+- `carry_asked.rs`: a carry of a machine's one session that a
+  program on the machine that made that one asks, and who asks it:
+  the unit the program runs in, why, and how long its order stands.
 - `chemosense.rs`: which of the swarm's own quest records say a
   need's words, as a session asks its node and each node answers of
   its own records, and how long a title a row says.
@@ -36,6 +39,8 @@ What `../wire.rs` keeps apart from itself for its length:
   what a node says of the entries as its reader says them.
 - `event.rs`: a change of the sessions or the messages a watch
   hears, as the node sends it down the watch.
+- `fared.rs`: how lines fared on a link, as its end on this machine
+  says to its node.
 - `fork.rs`: a session to fork and the session forked, as a socket
   is asked for one and answers it.
 - `hypha.rs`: a quest as the node that holds it answers an ask for
@@ -74,7 +79,14 @@ What `../wire.rs` keeps apart from itself for its length:
   wire's own such an ask names its view by.
 - `or_none.rs`: how a word said key by key is read where any other
   shape reads as none, which the words of who asked a start share.
+- `persons_model.rs`: the models a sprout's asker says the person
+  named, each with when they typed it, as a sprout says them and its
+  start's seed holds them, and how that word is read whole or
+  refused; a module of `sprout.rs`.
 - `ran.rs`: what a run says as it goes.
+- `uses.rs`: the ask a node takes what sessions use on a machine
+  it names, and the openings its refusals are told apart by, which
+  a reader's own copy is held to.
 - `reads_as.rs`: whether a session on another machine reads a quest
   here as it would here, as an end of a link asks its own node and
   is answered.
@@ -98,6 +110,10 @@ What `../wire.rs` keeps apart from itself for its length:
 - `saying.rs`: what a client asks its node to send, a session's
   line or one a program that is no session has its node say, with
   what a program's label may be.
+- `sessions_on.rs`: a machine's own sessions as its node says them
+  to another machine's, each cut to who it is, how it stands, kinds
+  and instants, the word said in place of what no reader takes, the
+  shape an answer is held to, and the ask a node takes for them.
 - `sprout.rs`: new work to start a session on, as a socket is asked
   for it, and what it says of the screen its session has.
 - `stands.rs`: how a session stands on the machine asked, as its
@@ -107,9 +123,9 @@ What `../wire.rs` keeps apart from itself for its length:
 - `start.rs`: a program to start held, and where, as a client or a
   node asks it of a node, and the title a start may name.
 - `started.rs`: a program started held, as a node answers the start
-  that began it, and the words a link's end opens with where a
-  carried session's arrival started nothing.
-- `starts_act.rs`: what a node's book of starts is asked to do.
+  that began it, the words a link's end opens with where a
+  carried session's arrival started nothing, and what a node's book
+  of starts is asked to do.
 - `stay.rs`: a mark asked laid or lifted on a machine, as a socket
   and a link carry it.
 - `taking.rs`: the starts a carry would ask, as a node is asked
@@ -120,7 +136,8 @@ What `../wire.rs` keeps apart from itself for its length:
 - `tends.rs`: what a session's tender says of itself to its
   machine's node, which is the session it tends, and what a session
   it may name is.
-- `tests/`: cases of `../wire.rs` kept apart from it for its length.
+- `tests/`: cases of `../wire.rs` kept apart from it for its length,
+  and the list of them.
 - `typed.rs`: what a session asking a start says the person typed
   to it, and how that word is read.
 - `unattended.rs`: what a start says of who attends the session it

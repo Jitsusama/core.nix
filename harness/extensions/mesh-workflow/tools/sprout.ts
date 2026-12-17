@@ -30,6 +30,10 @@ import {
 	shapedAsName,
 	sprout,
 } from "../../../lib/mesh/sprout.ts";
+import {
+	askedOfACloudMachine,
+	tookNoNeed,
+} from "../../../lib/mesh/sprout-cloud.ts";
 import { seedReaches } from "../../../lib/mesh/sprout-left-out.ts";
 import { workerSocket } from "../../../lib/mesh/worker-socket.ts";
 import { type Answer, answer } from "./local.ts";
@@ -149,13 +153,13 @@ const SPROUT_SAYS = {
 		folder: Type.Optional(
 			Type.String({
 				description:
-					"The folder it works in: a repository's, or one within it such as a zone's, which it starts in as named; left out, the link's repository under ~/src, else this session's folder when it is a repository. Never home. From a session on a cloud machine naming no machine, leave it out: the lane begins where that machine cuts its trees and its session cuts one of its own, so say the repository or zone in the words; a folder named is refused unless it lies within that place and the machine's node can read it, so a zone's path, the session's own tree and the machine's checkout are each refused. From one naming a cloud machine beside its own, the zone alone, as a path within that machine's checkout, never an absolute folder. Or another repository by its host, as <host>:<owner>/<repo>, such as github:owner/repo, with a machine or none. From a session on a cloud machine the lane begins in a tree that machine cuts of its own checkout of the repository, and is refused where it cuts none or holds no checkout of it; from any other session it begins in the checkout here, or with no repository where none here is of it.",
+					"The folder it works in: a repository's, or one within it such as a zone's, which it starts in as named; left out, the link's repository under ~/src, else this session's folder when it is a repository. Never home. From a session on a cloud machine naming no machine, leave it out: the lane begins where that machine cuts its trees and its session cuts one of its own, so say the repository or zone in the words; a folder named is refused unless it lies within that place and the machine's node can read it, so a zone's path, the session's own tree and the machine's checkout are each refused. From one naming a cloud machine beside its own, never left out, since nothing of this session's is there and a start that names none is refused: the zone alone, as a path within that machine's checkout, never an absolute folder, or none for work with no repository, which begins there in a folder of its own. Or another repository by its host, as <host>:<owner>/<repo>, such as github:owner/repo, with a machine or none. From a session on a cloud machine the lane begins in a tree that machine cuts of its own checkout of the repository, and is refused where it cuts none or holds no checkout of it; from any other session it begins in the checkout here, or with no repository where none here is of it.",
 			}),
 		),
 		machine: Type.Optional(
 			Type.String({
 				description:
-					"The machine it starts on, by its mycelium node's name; left out, a cloud machine the node chooses, so name this one to keep the work here",
+					"The machine it starts on, by its mycelium node's name; left out, a cloud machine the node chooses, so name this one to keep the work here. From a session on a cloud machine, one beside its own is named with a folder, which says what the work begins in there.",
 			}),
 		),
 		name: Type.Optional(
@@ -213,11 +217,9 @@ export async function sproutFrom(
 		...(params.fence === "strict" ? { fence: "strict" } : {}),
 		...(madeAs ? { madeAs } : {}),
 	};
-	// A node weighs how new a machine's kit is only for work that needs a
-	// cloud machine, so a start it places says the need. A worker's start
-	// is pinned to its own machine or the one beside it, and placed by
-	// nothing.
-	const placed = !seat.worker && !params.machine?.trim();
+	// A start its node places says it needs a cloud machine, as a need's
+	// own start does (lib/mesh/sprout-cloud.ts).
+	const placed = askedOfACloudMachine(sprouting);
 	// A name mycelium itself refused reached no node, so nothing began:
 	// the start is asked under none, as it was before a call named one.
 	// One the call brought is an earlier answer's, and its start may
@@ -228,9 +230,7 @@ export async function sproutFrom(
 		const { once: _refused, ...unnamed } = asked;
 		return sprout(unnamed, cwd, run, signal);
 	};
-	const first = await asks(
-		placed ? { ...sprouting, needs: [CLOUD] } : sprouting,
-	);
+	const first = await asks(placed ?? sprouting);
 	// Where no cloud machine takes it, it is asked again as plain work:
 	// nothing the caller asked for is refused for a need it never named.
 	const fell = placed ? fallenBack(first) : undefined;
@@ -241,7 +241,9 @@ export async function sproutFrom(
 			? first
 			: await asks({ ...sprouting, once: named(PLAIN) });
 	if (!answered.ok) {
-		const outside = folderRefused(answered, params, seat);
+		const outside =
+			folderRefused(answered, params, seat) ??
+			folderOwed(answered, params, seat);
 		if (outside) return answer(`⊘ Nothing was sprouted: ${outside}`, {});
 		const said = unstarted(
 			fell === undefined
@@ -325,14 +327,8 @@ const STRICT_UNSAID =
 const BEHIND_UNSAID =
 	"This machine's mycelium or its node is from before a start could say the person is behind the session that asks, so that went unsaid: the session this starts posts in their name only where their list allows, and what it would post past that it tells this session, to post from here.";
 
-/** The need a start the node places says, in the node's word. */
-const CLOUD = "cloud";
-
 /** What tells the name of a call's second ask, as plain work, from its first. */
 const PLAIN = "\nplain";
-
-/** How clap says a program takes no `--need`, as an older mycelium's sprout does. */
-const TAKES_NO_NEED = /unexpected argument '--need/u;
 
 /** What an ask for a cloud machine that fell back to plain work says. */
 interface Fell {
@@ -364,7 +360,7 @@ function fallenBack(first: SproutAnswer): Fell | undefined {
 				`No cloud machine took it (${why}), so it starts as plain work on ${machine}.`,
 		};
 	}
-	if (!TAKES_NO_NEED.test(first.reason)) return undefined;
+	if (!tookNoNeed(first)) return undefined;
 	return {
 		first:
 			"Asked first for a cloud machine, which this machine's mycelium takes no need for",
@@ -461,6 +457,46 @@ function folderRefused(
 }
 
 /**
+ * The words only a node says, and only where a start on a machine
+ * beside its asker's names nothing that machine cuts a tree of. A
+ * node of 17 December 2026 goes on to name a repository too and
+ * keeps these, so they are all that is matched.
+ */
+const NAMES_NOTHING_BESIDE =
+	" names a zone, a path of plain parts within its checkout";
+
+/**
+ * What a cloud machine's session is told to name where it named a
+ * machine beside its own and no folder. On 17 December 2026 one
+ * machine counted five such starts refused in a day, in four
+ * sessions: the folder's own words said it may be left out, each
+ * refusal ended on asking again with the same words, folder and
+ * machine, and no refusal named the word for no repository.
+ */
+const NAME_ONE_OF_THREE =
+	"Don't ask again with folder left out. With a cloud machine beside this one named, folder says what the lane begins in there, since nothing of this session's is on that machine, and it is one of three: a zone, as a path within that machine's checkout, which it cuts a tree for; a repository by its host, such as github:owner/repo, where that machine cuts trees of one; or none, for work with no repository, which begins there in a folder of its own. To begin it on this machine, leave machine out too.";
+
+/**
+ * What is said where the node of a worker's `seat` refused a start
+ * `params` names a machine for and no folder, since it named nothing
+ * that machine begins a lane in: the node's own words, then what to
+ * name. Nothing where a folder was named, which the node's words
+ * judge as it is, or where the refusal is of anything else. No name
+ * goes back with it: the node judged the start before it began
+ * anything, and the ask that works is another ask.
+ */
+function folderOwed(
+	answered: Extract<SproutAnswer, { ok: false }>,
+	params: SproutParams,
+	seat: Seat,
+): string | undefined {
+	if (!seat.worker || answered.mayLand) return undefined;
+	if (params.folder?.trim() || !params.machine?.trim()) return undefined;
+	if (!answered.reason.includes(NAMES_NOTHING_BESIDE)) return undefined;
+	return `${answered.reason}. ${NAME_ONE_OF_THREE}`;
+}
+
+/**
  * What a sprout that didn't begin, or may have, says: why, and the name
  * it was asked under wherever mycelium ran under one, since only an ask
  * under that name is sure to begin no second lane.
@@ -516,7 +552,9 @@ function addressSaid(stands: string | undefined): string {
  */
 function mintedFor(params: SproutParams, seat: Seat): string | undefined {
 	if (params.name?.trim()) return undefined;
-	if (!seedReaches(params.words)) return undefined;
+	if (!seedReaches(params.words, seat.worker ? "worker" : "own")) {
+		return undefined;
+	}
 	return seat.mints?.();
 }
 

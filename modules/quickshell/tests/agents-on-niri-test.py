@@ -64,6 +64,9 @@ if TYPE_CHECKING:
     from launcher_on_niri import Json, Shell
 
 REALM = "harbour"
+# Who the talk line's foot says hears a line said to no session: the void, on the realm the
+# node here keeps, which a line typed there speaks to.
+HEARS = f"to the void on {REALM}"
 STATE = Path(os.environ["XDG_STATE_HOME"])
 PRESENCE = STATE / "pi/agentic-harness.pi/mesh-workflow/presence"
 STEER = STATE / "pi/agentic-harness.pi/steer"
@@ -1617,8 +1620,11 @@ def test_a_word_a_dozen_cells_share_makes_one_row_at_home_and_each_once_in_agent
         shell.launcher_until(all_found)
         shell.made_settled("agents")
         listed = made_by_agents(shell) - before
+        # The last of them named, so a run that makes more says which: a count of 26 for a
+        # dozen cells told nothing of the two past each cell's row and its Return.
         assert listed <= ROW_AND_RETURN * len(cells), (
-            f"a letter more in Agents made {listed} rows for {len(cells)} cells found"
+            f"a letter more in Agents made {listed} rows for {len(cells)} cells found, "
+            f"the last of them: {made_lately(shell)}"
         )
         before = made_by_agents(shell)
         lay("DRFT01", cells["DRFT01"], {**quiet, "usage": {**FULL, "day": today}})
@@ -5750,17 +5756,15 @@ def test_super_s_line_wraps_what_is_typed_and_sends_it_with_its_window(
     )
     since = shell.mark()
     shell.as_account(line)
-    shell.launcher_until(
-        lambda shown: shown["line"]["keys"] and shown["line"]["hears"] == "to the void"
-    )
+    shell.launcher_until(lambda shown: shown["line"]["keys"] and shown["line"]["hears"] == HEARS)
     # Under what's typed, the window it's said over, by its title, once niri has said it to
     # the shell; the foot names who hears it, in words rather than a stray name (VKCF3Z,
-    # 2026-11-13 [00c78048]).
+    # 2026-11-13 [00c78048]), and the realm it speaks to (Y2YBTS, 2026-12-17 [4c2abebf]).
     shell.launcher_until(
         lambda shown: [row["text"] for row in shown["line"]["attached"]] == [said_over]
     )
     about = shell.showing()["line"]["about"]
-    assert about == "to the void", about
+    assert about == HEARS, about
     # It says how long it took to reach the screen, held to Joel's 50 ms (VKCF3Z, e8b4139e).
     logging.getLogger(__name__).info(
         "the line was up %s ms after it was asked", line_was_up(shell, since)
@@ -5773,6 +5777,9 @@ def test_super_s_line_wraps_what_is_typed_and_sends_it_with_its_window(
     framed = [shown["line"]["top"], shown["line"]["bottom"]]
     assert framed == [shown["card"]["top"], shown["card"]["foot"]], (shown["line"], shown["card"])
     assert_centred(shown["line"])
+    # The empty field's hint stands on one line, as his first letters will, so his first key
+    # moves nothing under it: one that wrapped held the window's row a line lower until then.
+    assert shown["line"]["lines"] == 1, shown["line"]
     shoot("empty")
     shell.send_chars(words)
     # A sentence or two wraps at a whole word, never scrolling off its start.
@@ -7244,7 +7251,7 @@ def test_super_s_line_starts_a_line_that_begins_a_start_and_tells_the_void_how_i
     other = "is the start of this cell late"
     shell.send_chars(other)
     shell.launcher_until(lambda shown: shown["line"]["typed"] == other)
-    assert shell.showing()["line"]["about"] == "to the void", shell.showing()["line"]
+    assert shell.showing()["line"]["about"] == HEARS, shell.showing()["line"]
     shell.send_key("ctrl-u")
     shell.launcher_until(lambda shown: shown["line"]["typed"] == "")
     words = "startup a cell to holistically review the cut title"
@@ -7274,7 +7281,7 @@ def test_super_s_line_starts_a_line_that_begins_a_start_and_tells_the_void_how_i
     inbox = (STEER / "VOID").glob("*.json")
     said = [str(json.loads(one.read_text()).get("text", "")) for one in inbox]
     assert not [one for one in said if one.startswith(words)], said
-    assert shell.showing()["line"]["about"] == "to the void", shell.showing()["line"]
+    assert shell.showing()["line"]["about"] == HEARS, shell.showing()["line"]
     # With a line listed the foot has keys to offer, and a start's words still show, whole,
     # the keys giving way to them: they gave way to the keys, so Return started a cell with
     # nothing said of it.
@@ -7355,9 +7362,7 @@ def test_super_s_line_says_a_start_that_asks_is_the_voids_and_what_starts_it(
     line = shell.ipc("line")
     task = "mend the a ?? b fallback"
     shell.as_account(line)
-    shell.launcher_until(
-        lambda shown: shown["line"]["keys"] and shown["line"]["about"] == "to the void"
-    )
+    shell.launcher_until(lambda shown: shown["line"]["keys"] and shown["line"]["about"] == HEARS)
     try:
         asks = f"start a cell to {task}"
         typed_on_the_line(
@@ -7377,7 +7382,7 @@ def test_super_s_line_says_a_start_that_asks_is_the_voids_and_what_starts_it(
         )
         shell.send_key("ctrl-u")
         shell.launcher_until(
-            lambda shown: shown["line"]["typed"] == "" and shown["line"]["about"] == "to the void"
+            lambda shown: shown["line"]["typed"] == "" and shown["line"]["about"] == HEARS
         )
         starts = f"start a cell: {task}"
         shell.send_chars(starts)
@@ -7388,7 +7393,7 @@ def test_super_s_line_says_a_start_that_asks_is_the_voids_and_what_starts_it(
         )
         shell.send_key("ctrl-u")
         shell.launcher_until(
-            lambda shown: shown["line"]["typed"] == "" and shown["line"]["about"] == "to the void"
+            lambda shown: shown["line"]["typed"] == "" and shown["line"]["about"] == HEARS
         )
         # A colon after its cell wouldn't start this one anywhere, so the foot names none.
         turned = "start a cell or wait?"
@@ -8559,7 +8564,8 @@ def untaken_says_so(shell: Shell, inbox: Path, steer: Json) -> None:
     its session, reading it after, took nothing of one to an ask it had raised again. The
     steer names a talk of its own, and the session says how it went on that talk's file, as
     pi does. Only that answer turns: one before it, whose talk says nothing, reads as it did,
-    and the journal says the turn by the talk, with the session's own why. That it says it
+    its Talk says the session's own why, and the journal says the turn by the talk, with
+    that why, and counts it among the answers a session turned back. That it says it
     once, and which of the node's word and the session's comes first, aren't held here:
     each is talk-answers.qml's.
     The file is the caller's to take away, however this ends.
@@ -8571,7 +8577,7 @@ def untaken_says_so(shell: Shell, inbox: Path, steer: Json) -> None:
     at = datetime.now(UTC).isoformat(timespec="milliseconds").replace("+00:00", "Z")
     failed = {"stage": "failed", "why": "nothing here waits for it any more", "at": at}
     said.write_text(json.dumps(failed) + "\n")
-    untaken = "not delivered \u00b7 its session took nothing of it"
+    untaken = f"not delivered \u00b7 {failed['why']}"
     stands: list[tuple[str, str]] = []
 
     def says_so(shown: Json) -> bool:
@@ -8594,6 +8600,9 @@ def untaken_says_so(shell: Shell, inbox: Path, steer: Json) -> None:
         assert told or time.monotonic() < deadline, f"the journal never said {journal!r}"
         time.sleep(0.1)
     assert failed["why"] in told[0], f"the journal's line lacks the session's why: {told}"
+    counted = "launcher: answers of his a session turned back: "
+    logged = launcher_on_niri.logged_since(shell, 0).splitlines()
+    assert any(counted in line for line in logged), f"the journal never counted it: {told}"
 
 
 def test_a_talk_to_an_asking_cell_shows_its_question_and_answers_it_from_return(

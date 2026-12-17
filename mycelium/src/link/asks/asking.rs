@@ -11,6 +11,7 @@ use crate::link::asks::regrows;
 use crate::link::asks::running::knows_no_run;
 use crate::link::asks::senses::Senses;
 use crate::link::runs::RunSaid;
+use crate::link::stands::sessions_here;
 use crate::link::starts::{Ask, Asked, Asking, Starting};
 use crate::link::tally::Counted;
 use crate::link::{
@@ -44,7 +45,9 @@ pub(in crate::link) const ASKS_TAKEN_WITHIN: Duration = Duration::from_secs(5);
 /// What `machine` hands this one, as `handed` says it last, goes to the
 /// node the way its asks come: over the node's socket from the node's own
 /// process, for a link it keeps, and over the connection carrying its
-/// asks, for one `machine` dialled. The node takes it from nowhere else.
+/// asks, for one `machine` dialled, where each move of its machine the
+/// node writes comes back to wake this end
+/// ([`carried::moved`]). The node takes it from nowhere else.
 /// Each bidding `machine` tells goes to the node over its socket
 /// either way ([`biddings::to_node`]): from the node's own process
 /// for a link it keeps, and from this end's for one `machine`
@@ -99,7 +102,7 @@ pub(in crate::link) async fn asked_of(
             let bidding = biddings::to_node(starting.node.clone(), machine, handed.biddings);
             let arranging =
                 arrangements::to_node(starting.node.clone(), machine, handed.arrangements);
-            let handed = (handed.hands, twice);
+            let handed = (handed.hands, twice, handed.woke);
             let (asked, carrying, taken) =
                 carried::from_node(starting.node.clone(), (machine, copies), handed);
             match tokio::time::timeout(ASKS_TAKEN_WITHIN, taken).await {
@@ -250,6 +253,19 @@ impl<S: Store> End<S> {
         }
     }
 
+    /// The frame that asks the other machine, as ask `id`, to hand
+    /// `steer` on, saying as its surface the word that named where
+    /// the node checked it.
+    fn asks_steer(id: u64, mut steer: crate::steer::Steer) -> Frame {
+        Frame::Steer {
+            ask: id,
+            surface: steer.asked_afar(),
+            address: steer.address,
+            steer: Value::Object(steer.body),
+            checked: steer.checked,
+        }
+    }
+
     /// Asks the other machine to start what this machine's node placed
     /// there, or answers why it can't be asked ([`cannot_carry`]).
     pub(in crate::link) async fn ask(
@@ -308,13 +324,7 @@ impl<S: Store> End<S> {
         self.asks.insert(id, ask.answer);
         let frame = match ask.asked {
             Asked::Start(start) | Asked::Reopen(start) => Self::asks_start(id, start, ask.until),
-            Asked::Steer(mut steer) => Frame::Steer {
-                ask: id,
-                surface: steer.asked_afar(),
-                address: steer.address,
-                steer: Value::Object(steer.body),
-                checked: steer.checked,
-            },
+            Asked::Steer(steer) => Self::asks_steer(id, steer),
             Asked::Update => Frame::Update { ask: id },
             Asked::Stood => Frame::Stood { ask: id },
             Asked::Stays { lift } => Frame::Stays { ask: id, lift },
@@ -324,6 +334,8 @@ impl<S: Store> End<S> {
             Asked::Regrow { session, by, asker } => regrows::asks(id, session, by, asker),
             Asked::Weigh { start } => Frame::Weigh { ask: id, start },
             Asked::Stands { sessions } => stands::asks(id, sessions),
+            Asked::Uses { sessions } => crate::link::asks::uses::asks(id, sessions),
+            Asked::Sessions => sessions_here::asks(id),
             Asked::Take(take) => self.take_of(id, take, false),
             Asked::Passed(take) => self.take_of(id, take, true),
             Asked::Carry {

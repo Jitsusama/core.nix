@@ -21,6 +21,11 @@
  * as older copies of this module read it there, and a second store
  * marks which call it belongs to and whether that has ended. A signal
  * an older copy set marks no call, so a fired one reads as over too.
+ *
+ * What a call asked of the person is the call's too, and a call that
+ * ends fires no signal: a script ended at its limit left the panel a
+ * call of its own had asked standing, with nobody to take its answer.
+ * So what asks may be told of its call's end ({@link onCallEnded}).
  */
 
 import { AsyncLocalStorage } from "node:async_hooks";
@@ -37,6 +42,8 @@ interface Call {
 	/** The call this one was made inside, whose signal stands once this one ends. */
 	readonly outer: Call | undefined;
 	ended: boolean;
+	/** What is told once it ends; none on a call an older copy made. */
+	told?: Set<() => void>;
 }
 
 /** Where every copy of this module keeps its two stores. */
@@ -81,6 +88,8 @@ export function withCallSignal<T>(
 	const call: Call = { signal, outer: calls().getStore(), ended: false };
 	const end = (): void => {
 		call.ended = true;
+		for (const told of call.told ?? []) told();
+		call.told = undefined;
 	};
 	let result: T;
 	try {
@@ -109,6 +118,23 @@ export function withCallSignal<T>(
 	if (isThenable(result)) result.then(end, end);
 	else end();
 	return result;
+}
+
+/**
+ * Tell `told` once the call this code is running for has ended,
+ * however it ends: the innermost call still running, as its signal is
+ * read. Answers what stops the telling, or nothing where no call is
+ * running, or the one running was made by an older copy of this
+ * module, which tells nobody.
+ */
+export function onCallEnded(told: () => void): (() => void) | undefined {
+	let call = calls().getStore();
+	while (call?.ended) call = call.outer;
+	if (!call) return undefined;
+	const live = call;
+	live.told ??= new Set();
+	live.told.add(told);
+	return () => void live.told?.delete(told);
 }
 
 /**

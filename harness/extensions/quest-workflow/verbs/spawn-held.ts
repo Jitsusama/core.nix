@@ -38,7 +38,7 @@
 import { randomBytes } from "node:crypto";
 import { readFileSync, statSync } from "node:fs";
 import { hostname } from "node:os";
-import { join, posix, relative, resolve } from "node:path";
+import { dirname, join, posix, relative, resolve } from "node:path";
 import { stripVTControlCharacters } from "node:util";
 import { type Exec, spawnExec } from "../../../lib/core/exec/index.ts";
 import { shellQuote } from "../../../lib/core/internal/terminal/drivers/shared.ts";
@@ -56,6 +56,12 @@ import {
 	FIRST_WORDS_VARIABLE,
 } from "../../../lib/internal/quest/sessions/first-words.ts";
 import type { SessionView } from "../../../lib/internal/quest/sessions/session-liveness.ts";
+import {
+	type RoomLayout,
+	roomCheckouts,
+	roomLayout,
+	roomTrees,
+} from "../../../lib/internal/room/layout.ts";
 import { uuidv7 } from "../../../lib/internal/session/uuidv7.ts";
 import {
 	type SettledWorkplace,
@@ -89,7 +95,7 @@ import {
 	openTerminal,
 	type TerminalLayout,
 } from "../../../lib/terminal/index.ts";
-import { type CutThere, cutThereIn, cutTold } from "./spawn-cut-there.ts";
+import { type CutThere, cutTold, shareLine } from "./spawn-cut-there.ts";
 
 /** What a held spawn is asked: where, what, and how its window opens. */
 export interface HeldSpawn {
@@ -350,8 +356,10 @@ const askToStart: PlaceOnNode = (needs, fence) =>
  * by hand; and `share --write`, which this asked until 5 December,
  * sends the quest's whole scratch handover with the grant, 133 MB over
  * the home line for one seat that day (KP0L6A [c85a3cbc]). `readOnly`
- * says a mycelium from before `share --seat` gave it to read alone,
- * or, on a share that failed, that only such a share could be asked.
+ * says a mycelium that knows no word for such a share gave it to read
+ * alone, or, on a share that failed, that only such a share could be
+ * asked. `word` is the word it was asked by where that was the older
+ * one, which is then the one a hint names.
  * `lifted` says the share lifted a taking back of the quest from that
  * machine, and is when that taking back was made, or the empty string
  * where its line named a lift with no time that reads, as the node says
@@ -374,6 +382,7 @@ export type ShareQuest = (
 	| {
 			readonly ok: true;
 			readonly readOnly?: true;
+			readonly word?: SeatWord;
 			readonly said?: string;
 			readonly lifted?: string;
 			readonly cut?: CutThere;
@@ -382,21 +391,53 @@ export type ShareQuest = (
 			readonly ok: false;
 			reason: string;
 			readonly readOnly?: true;
+			readonly word?: SeatWord;
 			readonly lifted?: string;
 			readonly cut?: CutThere;
 	  }
 >;
 
 /**
- * What a mycelium from before `share --seat` says of the word, as a
- * room's mycelium said it on 5 December, exiting 64. Read with its
- * exit, never from a version: the word is what is asked for.
+ * Mycelium's words for a share that is a session's own, the newer
+ * first; a mycelium that knows the newer takes the older still. The
+ * older one is asked only of a mycelium that refuses the newer, and
+ * goes from here once no machine's mycelium knows it alone.
  */
-const SEAT_UNKNOWN = /unexpected argument '--seat'/;
+const SEAT_WORDS = ["--for-a-session", "--seat"] as const;
+
+/** One of mycelium's words for a share that is a session's own. */
+type SeatWord = (typeof SEAT_WORDS)[number];
+
+/** What a refusal's line opens with before its words: a mark, or clap's own. */
+const BEFORE_REFUSAL = /^(?:error:)?[^\p{L}\p{N}]*/u;
+
+/**
+ * Whether `answer` is a mycelium saying it doesn't know `word`, as
+ * one from before a word says it, exiting 64. Read with its exit,
+ * never from a version: the word is what is asked for. Only what its
+ * stderr opens with is read: a word is refused before mycelium does
+ * anything, so a line after the first is no refusal, and may be a
+ * peer's words that a share which failed for another reason relays.
+ */
+function unknownWord(
+	answer: { readonly code: number | null; readonly stderr: string },
+	word: SeatWord,
+): boolean {
+	if (answer.code === 0) return false;
+	const [opens = ""] = stripVTControlCharacters(answer.stderr)
+		.trimStart()
+		.split("\n");
+	return opens
+		.replace(BEFORE_REFUSAL, "")
+		.startsWith(`unexpected argument '${word}' found`);
+}
+
+/** What a plan says beside the newer word, which it would ask first. */
+const OLDER_BESIDE = ` (${SEAT_WORDS[1]} where its mycelium knows only that)`;
 
 /** What a session is told whose quest reached its room to read only. */
 const READ_ONLY_TOLD =
-	"Your hypha is shared with this room to read only, since the machine that started you has a mycelium from before share --seat. What you write of its record here, a tick or a journal line, stays on this room and reaches no other machine.";
+	"Your hypha is shared with this room to read only, since the machine that started you has a mycelium that knows neither share --for-a-session nor its older --seat. What you write of its record here, a tick or a journal line, stays on this room and reaches no other machine.";
 
 /** The most characters quoted of why a quest couldn't be shared. */
 const MOST_SHARE_SAID = 200;
@@ -423,12 +464,6 @@ const SHARE_PATIENCE_MS = 60_000;
  */
 const SHARE_LANDING_S = 20;
 
-/**
- * A time as the node writes one (RFC 3339), whole, so nothing else a
- * line holds there is ever said as when a taking back was made.
- */
-const A_TIME = /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(\.\d{1,9})?(Z|[+-]\d\d:\d\d)$/;
-
 /** How a spawn says that what follows of mycelium's stands between two marks. */
 const BETWEEN_MARKS = "between two marks drawn after its words were read";
 
@@ -448,77 +483,11 @@ function betweenMarks(said: string, draw: () => string): string {
 	return `${mark} ${said} ${mark}`;
 }
 
-/**
- * Whether what a share's line says under `lifted_taking_back` names a
- * lift: anything but the ways a line says there was none, which are
- * null, false, zero, and an empty string, list or record.
- */
-function namesALift(made: unknown): boolean {
-	if (made === null || made === undefined || made === false) return false;
-	if (typeof made === "string") return made.trim() !== "";
-	if (typeof made === "number") return made !== 0;
-	// A list is a record of its places, so an empty one has none.
-	if (typeof made === "object") return Object.keys(made).length > 0;
-	return true;
-}
-
 /** When a taking back was made, as a spawn says it: `lifted`, or that its line gave no time. */
 function madeAt(lifted: string): string {
 	return lifted === ""
 		? "made at a time the share's line didn't give"
 		: `made at ${lifted}`;
-}
-
-/** What mycelium's own line on stdout says of a share. */
-interface ShareLine {
-	/**
-	 * The quest was given and is still landing: its record, which is
-	 * what the session loads, is there or on its way, so the spawn
-	 * counts it as shared.
-	 */
-	readonly behind: boolean;
-	/**
-	 * When the taking back this share lifted was made
-	 * (`lifted_taking_back`, from 7 December's node on), said whatever
-	 * came of the share after, since the gift stands either way. The
-	 * empty string where the line names a lift and no time that reads:
-	 * taken for no lift, it was said nowhere.
-	 */
-	readonly lifted?: string;
-	/**
-	 * The files the machine holds cut to nothing by its own writer
-	 * (`cut_there`), as the last line to name any names them.
-	 */
-	readonly cut?: CutThere;
-}
-
-/** What mycelium's answer on `stdout` says of the share, read line by line. */
-function shareLine(stdout: string): ShareLine {
-	let behind = false;
-	let lifted: string | undefined;
-	let cut: CutThere | undefined;
-	for (const line of stdout.split("\n")) {
-		try {
-			const said: unknown = JSON.parse(line);
-			if (typeof said !== "object" || said === null) continue;
-			if ("reason" in said && said.reason === "behind") behind = true;
-			cut = cutThereIn(said) ?? cut;
-			if (!("lifted_taking_back" in said)) continue;
-			const made = said.lifted_taking_back;
-			if (!namesALift(made)) continue;
-			const time =
-				typeof made === "string" && A_TIME.test(made) ? made : undefined;
-			// A time one line gave stands over another line's that doesn't read.
-			lifted = time ?? lifted ?? "";
-		} catch {
-			// A line that isn't JSON is words, which the reason quotes instead.
-		}
-	}
-	return {
-		behind,
-		...(lifted === undefined ? {} : { lifted }),
-		...(cut === undefined ? {} : { cut }),
-	};
 }
 
 /** Shares `questId` through mycelium, saying why when it couldn't. */
@@ -533,19 +502,31 @@ export function shareThrough(exec: Exec): ShareQuest {
 			"--within",
 			String(SHARE_LANDING_S),
 		];
-		let answer = await exec("mycelium", seated ? [...words, "--seat"] : words);
-		// A mycelium that doesn't know the word gives the quest to read, as
+		// A mycelium that knows neither word gives the quest to read, as
 		// every share did before it, rather than not at all. It is not
 		// asked for `--write` in its place, which sends the whole scratch.
-		const readOnly =
-			seated &&
-			answer.code !== 0 &&
-			SEAT_UNKNOWN.test(stripVTControlCharacters(answer.stderr));
-		// The first share's line is read before it is asked again: one that
-		// lifted a taking back and then failed leaves none for the second
-		// to lift, so its line would say nothing of it.
-		const first = readOnly ? shareLine(answer.stdout).lifted : undefined;
-		if (readOnly) answer = await exec("mycelium", words);
+		const by: readonly (SeatWord | undefined)[] = seated
+			? [...SEAT_WORDS, undefined]
+			: [undefined];
+		const asks = (word?: SeatWord) =>
+			exec("mycelium", word === undefined ? words : [...words, word]);
+		let tried = 0;
+		let answer = await asks(by[tried]);
+		// A refused share's line is read before it is asked again: one that
+		// lifted a taking back and then failed leaves none for the next
+		// to lift, so its line would say nothing of it. A time one refused
+		// try gave stands over a later one's lift at no time that reads.
+		let first: string | undefined;
+		for (let word = by[tried]; word && unknownWord(answer, word); ) {
+			const said = shareLine(answer.stdout).lifted;
+			first = said || (first ?? said);
+			tried += 1;
+			word = by[tried];
+			answer = await asks(word);
+		}
+		const readOnly = seated && by[tried] === undefined;
+		const word = by[tried];
+		const older = tried > 0 && word !== undefined ? { word } : {};
 		const { code, stdout, stderr } = answer;
 		// Read before the exit is, since a share that lifted a taking back
 		// says so whatever came of it after.
@@ -570,6 +551,7 @@ export function shareThrough(exec: Exec): ShareQuest {
 			return {
 				ok: true,
 				...(readOnly ? { readOnly: true as const } : {}),
+				...older,
 				...(said ? { said } : {}),
 				...lifted,
 				...cut,
@@ -582,7 +564,12 @@ export function shareThrough(exec: Exec): ShareQuest {
 			shownLines(stderr, MOST_SHARE_SAID) ||
 			shownLines(stdout, MOST_SHARE_SAID);
 		// A failed share's hint names the share this mycelium can run.
-		const asked = { ...(readOnly ? { readOnly } : {}), ...lifted, ...cut };
+		const asked = {
+			...(readOnly ? { readOnly } : {}),
+			...older,
+			...lifted,
+			...cut,
+		};
 		if (said) return { ok: false, reason: said, ...asked };
 		const wrote = stderr.trim() || stdout.trim();
 		return {
@@ -655,7 +642,9 @@ export function makeFolderThrough(exec: Exec): MakeRoomFolder {
 			"--need",
 			`machine=${machine}`,
 			"--folder",
-			ROOM_TREES,
+			// The trees the lane's folder was named under, by the one
+			// layout the start was resolved with.
+			dirname(folder),
 			"--",
 			ROOM_SHELL,
 			"-c",
@@ -991,22 +980,13 @@ export function isThisMachine(
 }
 
 /**
- * Where a room lays what every room holds alike, its repositories, and
- * World's checkout itself, which a start may name as it is.
+ * Whether `folder` is one a room laid out as `room` holds: its root,
+ * under which it lays what every room holds alike, or a path beneath.
+ * A start may name such a folder as it is.
  */
-const ROOM_ROOT = "/world";
-
-/** What a folder under the room's root opens with. */
-const ROOM_FOLDERS = `${ROOM_ROOT}/`;
-
-/** Where a room keeps each repository's own checkout, by its name. */
-const ROOM_CHECKOUTS = "/world/src";
-
-/**
- * Where a room keeps each lane's own folder, the room's worker's, which
- * the node's account can enter though it can't enter the worker's home.
- */
-const ROOM_TREES = "/world/trees";
+function underRoom(folder: string, room: RoomLayout): boolean {
+	return folder === room.root || folder.startsWith(`${room.root}/`);
+}
 
 /** Where repositories are checked out under a home here. */
 const HOME_CHECKOUTS = "src";
@@ -1077,11 +1057,12 @@ export function roomFolderFor(
 	cwd: string,
 	home: string,
 	gitFile?: (path: string) => string | undefined,
+	room: RoomLayout = roomLayout(),
 ): string | undefined {
 	const repository = repositoryOf(cwd, home, gitFile);
 	return repository === undefined
 		? undefined
-		: `${ROOM_CHECKOUTS}/${repository}`;
+		: `${roomCheckouts(room)}/${repository}`;
 }
 
 /**
@@ -1092,7 +1073,11 @@ export function roomFolderFor(
  * kind of id, so a start asked again under its kept name names the same
  * folder. Only lowercase letters, digits and hyphens reach the name.
  */
-export function roomLaneFor(questId: string, once: string): string {
+export function roomLaneFor(
+	questId: string,
+	once: string,
+	room: RoomLayout = roomLayout(),
+): string {
 	const plain = (word: string) => word.toLowerCase().replace(/[^a-z0-9]/g, "");
 	const hex = once.replace(/-/g, "");
 	const at = new Date(Number.parseInt(hex.slice(0, 12), 16));
@@ -1113,22 +1098,22 @@ export function roomLaneFor(questId: string, once: string): string {
 		stamp,
 		plain(hex.slice(-8)),
 	].filter((part) => part !== "");
-	return `${ROOM_TREES}/${parts.join("-") || "lane"}`;
+	return `${roomTrees(room)}/${parts.join("-") || "lane"}`;
 }
 
 /** Whether `folder` is one a room holds: its root, or a path beneath it. */
-function isRoomFolder(folder: string | undefined): folder is string {
-	return (
-		folder !== undefined &&
-		(folder === ROOM_ROOT || folder.startsWith(ROOM_FOLDERS))
-	);
+function isRoomFolder(
+	folder: string | undefined,
+	room: RoomLayout,
+): folder is string {
+	return folder !== undefined && underRoom(folder, room);
 }
 
 /** Whether `folder` is a lane's own on a room: a path beneath its trees. */
-function isRoomLane(folder = ""): boolean {
-	return (
-		folder.startsWith(`${ROOM_TREES}/`) && folder.length > ROOM_TREES.length + 1
-	);
+function isRoomLane(folder: string | undefined, room: RoomLayout): boolean {
+	const trees = roomTrees(room);
+	const named = folder ?? "";
+	return named.startsWith(`${trees}/`) && named.length > trees.length + 1;
 }
 
 /** A word a shell reads as itself, so it is the same told word for word. */
@@ -1215,7 +1200,7 @@ function ownMachine(asked: HeldSpawn): {
  * The folder a start names for `machine`: this machine's own folder as
  * it is, or for another the folder's place within home, since that
  * machine's home is elsewhere (/home/joel here is /Users/joel on a
- * Mac). A room's own folder, under `/world`, is the same on every room,
+ * Mac). A room's own folder, under its root, is the same on every room,
  * so it is named as it is, though a lane's own under a room's trees is
  * one room's alone and is the caller's to leave out (spawnHeld). Any
  * other folder outside home names nothing there, so its node begins
@@ -1225,12 +1210,11 @@ export function folderFor(
 	cwd: string,
 	home: string,
 	here: boolean,
+	room: RoomLayout = roomLayout(),
 ): string | undefined {
 	if (here) return cwd;
 	const resolved = posix.normalize(cwd);
-	if (resolved === ROOM_ROOT || resolved.startsWith(ROOM_FOLDERS)) {
-		return resolved;
-	}
+	if (underRoom(resolved, room)) return resolved;
 	const within = relative(home, cwd);
 	if (within === "" || within.startsWith("..") || within.startsWith("/")) {
 		return undefined;
@@ -1309,16 +1293,19 @@ export async function spawnHeld(
 			return { ok: false, refusal };
 		}
 	}
+	const room = roomLayout();
 	const resolved =
-		(onRoom ? roomFolderFor(asked.cwd, asked.home) : undefined) ??
-		folderFor(asked.cwd, asked.home, here);
+		(onRoom
+			? roomFolderFor(asked.cwd, asked.home, undefined, room)
+			: undefined) ?? folderFor(asked.cwd, asked.home, here, room);
 	// A lane's folder under a room's trees is one room's alone, so one
 	// spawn resolved here is the asker's own, which no other machine
 	// holds: a room's node began a pi in the worker's home for it and
 	// answered as started, and a node that refuses a folder it hasn't
 	// starts nothing. Only a lane the call itself chose is named as it is.
 	const chose = asked.cwdSource === "given" || asked.cwdSource === "reopened";
-	const asks = !here && !chose && isRoomLane(resolved) ? undefined : resolved;
+	const asks =
+		!here && !chose && isRoomLane(resolved, room) ? undefined : resolved;
 	// Said, since a command written for that folder runs elsewhere.
 	const aside =
 		asks === resolved
@@ -1331,24 +1318,25 @@ export async function spawnHeld(
 	// 4 December). And a room begins a session only in a folder under its
 	// trees, in the worker's home otherwise (its pi-session-home), while a
 	// repository's checkout there is one the room may not hold: a start
-	// naming one under /world/src fell to the worker's home the same
+	// naming one under the room's checkouts fell to the worker's home the same
 	// day (85PKB2 [955c7747]). So a pi on a room begins in the folder it
 	// asks for only where that is under the room's trees, and otherwise in
 	// a lane's folder of its own made there. Any other command begins in
 	// the folder it asks for where that is the room's, else in the trees.
 	const pi = startsPi(asked.command);
-	const makes = onRoom && pi && !isRoomLane(asks);
-	const begins = onRoom && (makes || !isRoomFolder(asks)) ? ROOM_TREES : asks;
+	const trees = roomTrees(room);
+	const makes = onRoom && pi && !isRoomLane(asks, room);
+	const begins = onRoom && (makes || !isRoomFolder(asks, room)) ? trees : asks;
 	const where = makes
-		? `a folder of its own made under ${ROOM_TREES}`
+		? `a folder of its own made under ${trees}`
 		: (begins ?? "its home");
 	const window = here;
 	// A room's lane writes its own quest's record, which comes home.
-	const writing = onRoom ? " --seat" : "";
+	const writing = onRoom ? ` ${SEAT_WORDS[0]}` : "";
 	if (asked.options.dryRun) {
 		const sharing = here
 			? ""
-			: `run mycelium share ${asked.questId} --to ${asked.machine}${writing}, then `;
+			: `run mycelium share ${asked.questId} --to ${asked.machine}${writing}${onRoom ? OLDER_BESIDE : ""}, then `;
 		if (!window) {
 			return {
 				ok: true,
@@ -1415,10 +1403,10 @@ export async function spawnHeld(
 	const unshared = shared.ok
 		? `${
 				shared.readOnly
-					? ` Its hypha was shared there to read only, since this machine's mycelium has no share --seat, so what the session writes of its record stays on ${asked.machine}.`
+					? ` Its hypha was shared there to read only, since this machine's mycelium has neither share --for-a-session nor its older --seat, so what the session writes of its record stays on ${asked.machine}.`
 					: ""
 			}${sharedSaid}`
-		: ` Its hypha wasn't shared there, mycelium saying why ${BETWEEN_MARKS} (${betweenMarks(shared.reason, draw)}), so it starts without the hypha's record; run mycelium share ${asked.questId} --to ${asked.machine} --wait${shared.readOnly ? "" : writing} to give it one.${sharedSaid}`;
+		: ` Its hypha wasn't shared there, mycelium saying why ${BETWEEN_MARKS} (${betweenMarks(shared.reason, draw)}), so it starts without the hypha's record; run mycelium share ${asked.questId} --to ${asked.machine} --wait${shared.readOnly ? "" : shared.word ? ` ${shared.word}` : writing} to give it one.${sharedSaid}`;
 	const words = (command: string, firstText = asked.firstText) =>
 		heldWords(
 			command,
@@ -1472,18 +1460,18 @@ export async function spawnHeld(
 	// The lane's folder is made once the start is sure to be asked. One
 	// that can't be made leaves the start in the room's trees, which the
 	// node's account can enter too, and the lane told to make its own.
-	const lane = makes ? roomLaneFor(asked.questId, once) : undefined;
+	const lane = makes ? roomLaneFor(asked.questId, once, room) : undefined;
 	const made =
 		lane === undefined ? undefined : await makeFolder(asked.machine, lane);
 	const unmade =
 		lane === undefined || made === undefined || made.ok
 			? ""
-			: ` Its folder ${lane} couldn't be made there (${made.reason}), so it begins in ${ROOM_TREES} and is told to make its own.`;
+			: ` Its folder ${lane} couldn't be made there (${made.reason}), so it begins in ${trees} and is told to make its own.`;
 	const folder = lane !== undefined && unmade === "" ? lane : begins;
 	const begun =
 		unmade === "" || asked.firstText === undefined
 			? asked.firstText
-			: `${asked.firstText}\n\nNo folder of your own could be made on this room before you started. As your first act make one under ${ROOM_TREES} (mkdir ${lane}), work only in it, and name it in your hello.`;
+			: `${asked.firstText}\n\nNo folder of your own could be made on this room before you started. As your first act make one under ${trees} (mkdir ${lane}), work only in it, and name it in your hello.`;
 	// A session given first words is told itself where its quest came to
 	// read only: its ticks and journal lines would stay on the room unsaid.
 	// And it is told which files stand empty there by that machine's own

@@ -2,7 +2,11 @@
 //! while what it holds moved, once a [`STAMPED_EVERY`] while it was
 //! only said the same again, and whole as its node stops.
 //!
-//! The file is written whole each time, records and all, and every
+//! A rest past the first whole write of a run appends only what moved
+//! beside the file ([`moves`]), until those lines pass the file in
+//! size or a [`STAMPED_EVERY`] has passed since it was written whole.
+//!
+//! The file was written whole each time, records and all, and every
 //! saying of a receptor leaves the tray to rest, moved or not, since
 //! it stamps when each unit was last said: written at each saying,
 //! a node's work tray of 193 KB went out seven times a minute, as
@@ -47,7 +51,8 @@ use std::time::Duration;
 use tokio::task::JoinHandle;
 use tokio::time::Instant;
 
-use super::{Shared, Tray, rest};
+use super::moves::Rest;
+use super::{Shared, Tray, moves, rest};
 use crate::store::Store;
 
 /// How long the tray leaves between two rests while its node runs.
@@ -61,9 +66,11 @@ const STAMPED_EVERY: Duration = Duration::from_secs(60 * 60);
 /// rests never cross and the one written last is the newer.
 #[derive(Default)]
 pub(super) struct Resting {
-    /// When it last rested in this run, as time awake counts, and
-    /// the mark of what rested then ([`rest::resting`]).
-    last: Option<(Instant, u64)>,
+    /// When it last rested in this run, as time awake counts.
+    last: Option<Instant>,
+    /// When it was last written whole in this run, and what was
+    /// written since, whole and appended ([`moves`]).
+    written: Option<(Instant, moves::Written)>,
     /// Whether its node stops, so nothing waits to rest any longer.
     stops: bool,
 }
@@ -72,19 +79,19 @@ impl Resting {
     /// Whether a rest asked for now is made: none was made within a
     /// [`RESTED_EVERY`], or the node stops.
     fn due(&self) -> bool {
-        self.stops
-            || self
-                .last
-                .is_none_or(|(last, _)| last.elapsed() >= RESTED_EVERY)
+        self.stops || self.last.is_none_or(|last| last.elapsed() >= RESTED_EVERY)
     }
 
-    /// Whether the file holds what bears `mark` already, apart from
-    /// when each unit was last said, and was written within a
-    /// [`STAMPED_EVERY`]: never so as the node stops.
-    fn holds(&self, mark: u64) -> bool {
-        let same =
-            |(last, rested): (Instant, u64)| rested == mark && last.elapsed() < STAMPED_EVERY;
-        !self.stops && self.last.is_some_and(same)
+    /// What a rest of `rests` writes: what moved, where the file was
+    /// written whole in this run within a [`STAMPED_EVERY`] and the
+    /// moves appended beside it stay under it in size, or nothing
+    /// where nothing moved; the file whole where `whole` or else.
+    fn of(&self, rests: &rest::Rests, whole: bool) -> Rest {
+        let fresh = |(at, _): &&(Instant, moves::Written)| at.elapsed() < STAMPED_EVERY;
+        match self.written.as_ref().filter(fresh) {
+            Some((_, written)) if !(whole || self.stops) => written.moves(rests),
+            _ => Rest::Whole,
+        }
     }
 }
 
@@ -109,8 +116,8 @@ impl Tray {
     }
 
     /// Puts the tray to rest as [`Self::rest`] does where `whole`,
-    /// and otherwise only where a rest is due and the file doesn't
-    /// hold the same already ([`Resting::due`], [`Resting::holds`]).
+    /// and otherwise only where a rest is due, appending what moved
+    /// where it may ([`Resting::due`], [`Resting::of`]).
     fn rest_where(&self, whole: bool) -> io::Result<()> {
         let Some(file) = &self.file else {
             return Ok(());
@@ -119,26 +126,50 @@ impl Tray {
         if !(whole || rested.due()) {
             return Ok(());
         }
-        let (resting, mark) = {
+        let (rests, rest) = {
             let mut held = self.lock();
             if !held.unrested {
                 return Ok(());
             }
-            let resting = rest::resting(&held);
-            if !whole && rested.holds(resting.1) {
+            let rests = rest::rests(&held);
+            let rest = rested.of(&rests, whole);
+            if matches!(rest, Rest::Nothing) {
                 // Only when units were last said moved: it stays yet
                 // to rest, and a move that follows rests at once.
                 return Ok(());
             }
             held.unrested = false;
-            resting
+            (rests, rest)
         };
-        let written = rest::written(file, resting.as_bytes());
-        match written {
-            Ok(()) => rested.last = Some((Instant::now(), mark)),
-            Err(_) => self.lock().unrested = true,
+        let appends = matches!(rest, Rest::Moves(_));
+        let written = if let Rest::Moves(line) = rest {
+            moves::append(file, &line).map(|()| {
+                if let Some((_, written)) = rested.written.as_mut() {
+                    written.appended(&rests, &line);
+                }
+            })
+        } else {
+            let on = jiff::Timestamp::now().as_nanosecond().to_string();
+            let text = rests.whole(&on);
+            rest::written(file, text.as_bytes()).map(|()| {
+                let written = moves::Written::whole(&rests, on, text.len());
+                rested.written = Some((Instant::now(), written));
+            })
+        };
+        if written.is_ok() {
+            rested.last = Some(Instant::now());
+        } else {
+            // Whatever was appended of it, the next is written whole.
+            rested.written = None;
+            self.lock().unrested = true;
         }
-        written
+        written?;
+        // Moves appended beside an older whole file are passed over by
+        // its mark, so one left by a failure here misleads nobody.
+        if appends {
+            return Ok(());
+        }
+        moves::cleared(file)
     }
 
     /// Puts the tray to rest where it moved and none was made within

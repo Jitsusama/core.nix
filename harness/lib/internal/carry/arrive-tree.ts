@@ -2,8 +2,9 @@
  * One carried tree put in place on the machine it arrives on, as
  * [`arrive.ts`](arrive.ts) asks for each tree its done file names.
  *
- * A tree is cloned from its origin where it isn't, borrowing the objects
- * of a repository beside it with the same origin ([`twin.ts`](twin.ts)),
+ * A tree is cloned from its origin where it isn't, or from a repository
+ * beside it with the same origin ([`twin.ts`](twin.ts)), whose objects
+ * it links or takes as one pack ([`twin-objects.ts`](twin-objects.ts)),
  * or cut as a worktree of a checkout the fence guards; or fetched where
  * it already is. It is then given what the bundle left out from the
  * remotes it names, the bundle's commits, checked out on its branch at
@@ -55,19 +56,22 @@ import { messageOf } from "./message.ts";
 import {
 	BOUNDED,
 	gitIn,
-	type Held,
-	holdToOrigin,
 	saidOf,
-	takeView,
 	timed,
 	type ViewGit,
 	wasStopped,
 } from "./origin-view.ts";
 import { LEFT_AFTER_MS, type Room, roomTree } from "./room-tree.ts";
-import { standOnBranch, standsAsCarried, takeBundle } from "./settle-tree.ts";
+import {
+	manyHands,
+	standOnBranch,
+	standsAsCarried,
+	takeBundle,
+} from "./settle-tree.ts";
 import type { InTurn } from "./several-at-once.ts";
 import { openWhereStood, standSparse } from "./sparse.ts";
 import { cloningAt, guardedCheckoutOf, twinOf } from "./twin.ts";
+import { twinCloned } from "./twin-objects.ts";
 
 /**
  * How long a tree has to clone or fetch its origin and fetch the commits
@@ -262,6 +266,7 @@ const AT_PLACE =
 
 /** Why a call to origin isn't made: its tree's time ran out. */
 const OUT_OF_TIME = `the ${CATCHING_UP} seconds its tree had to reach origin all told ran out`;
+const NOT_CLONED = `It wasn't cloned, since ${OUT_OF_TIME}.`;
 
 /**
  * Whether `tree` arrives as a repository of its own in a worker
@@ -509,7 +514,7 @@ async function readyTree(
 		}
 		const twin = await twinOf(exec, path, tree.origin);
 		if (twin === undefined && here.left() <= 0) {
-			return no(`It wasn't cloned, since ${OUT_OF_TIME}.`);
+			return no(NOT_CLONED);
 		}
 		// Into a name of its own beside the tree's, renamed into place once
 		// whole and, from a twin, held to origin, so a failed or killed clone
@@ -542,7 +547,8 @@ async function readyTree(
 		const cloned =
 			twin === undefined
 				? await cloneOrigin(clones, tree, cloning, here.left(), bare)
-				: await cloneTwin(clones, twin, tree, cloning, bare);
+				: await twinCloned(clones, twin, tree.origin, cloning, here.left, bare);
+		if (cloned === "spent") return without(NOT_CLONED);
 		if (cloned.kind === "refused") return without(cloned.why);
 		if (existsSync(path)) {
 			return without("Something arrived there while it was cloned.");
@@ -645,94 +651,6 @@ async function cloneOrigin(
 }
 
 /**
- * The tree cloned from its twin here at `cloning`, never writing to it, then pointed
- * at its own origin, so the commits it needs come from there one branch
- * at a time.
- *
- * Not a clone of the origin with the twin as a reference: that still
- * asks the origin for every branch, and Delta refused one for World on
- * 23 November, as asking for 519,886 objects at once past its bound of
- * 200,000. A clone from the twin asks the network for nothing.
- *
- * A plain local clone, which hardlinks the twin's objects on one volume,
- * not `--shared`: a shared clone keeps needing the twin's objects, and
- * a gc in the twin after it deletes a branch leaves it broken. And its
- * branches are the twin's view of origin, not the twin's own branches,
- * which a clone would name as origin's: carrying it on would then leave
- * out commits only the twin holds, as though a remote had them.
- */
-async function cloneTwin(
-	exec: Exec,
-	twin: string,
-	tree: HandedTree,
-	cloning: string,
-	beside: readonly string[],
-): Promise<Cloned> {
-	const cloned = await exec("git", [
-		"clone",
-		"-q",
-		"--no-checkout",
-		...beside,
-		"--",
-		twin,
-		cloning,
-	]);
-	if (cloned.code !== 0) {
-		return {
-			kind: "refused",
-			why: `git couldn't clone ${twin}: ${cloned.stderr.trim()}`,
-		};
-	}
-	const held = await asOrigin(gitIn(exec, cloning), twin, tree.origin);
-	if (held.why === undefined) {
-		return held.unsure === undefined
-			? { kind: "cloned" }
-			: { kind: "cloned", unsure: held.unsure };
-	}
-	return { kind: "refused", why: held.why };
-}
-
-/**
- * A tree cloned from `twin` made to hold only what `origin` holds: its
- * origin branches the twin's view of origin, held to origin's own list,
- * no branch of its own, and `origin` its remote. A twin with no view of
- * origin, such as a bare clone, lends its own branches as the view, since
- * origin's list then keeps only those that match. Answers why not, or
- * why it claims less of origin than origin holds, or nothing.
- */
-async function asOrigin(
-	git: TreeGit,
-	twin: string,
-	origin: string,
-): Promise<Held> {
-	// The one branch a clone makes, the twin's own, goes; checking out
-	// the carried branch later makes it again from the carried head.
-	const own = await git.said("symbolic-ref", "-q", "HEAD");
-	if (
-		own !== undefined &&
-		(await git.said("rev-parse", "-q", "--verify", own))
-	) {
-		const dropped = await git.run("update-ref", "-d", own);
-		if (dropped.code !== 0) {
-			return {
-				why: `git couldn't drop the twin's branch: ${dropped.stderr.trim()}`,
-			};
-		}
-	}
-	// The clone's pointer to the twin's own branch, which goes with it.
-	await git.run("symbolic-ref", "-q", "-d", "refs/remotes/origin/HEAD");
-	const why = await takeView(git, twin);
-	if (why !== undefined) return { why };
-	const pointed = await git.run("remote", "set-url", "origin", origin);
-	if (pointed.code !== 0) {
-		return {
-			why: `git couldn't point it at ${origin}: ${pointed.stderr.trim()}`,
-		};
-	}
-	return holdToOrigin(git);
-}
-
-/**
  * Gives the tree its commits, its branch at its head and its changes;
  * answers why not, or nothing once it stands as carried.
  */
@@ -744,7 +662,7 @@ async function settleTree(
 ): Promise<string | undefined> {
 	return (
 		(await takeCommits(git, tree, from, left)) ??
-		(await standOnBranch(git, tree, from))
+		(await standOnBranch(git, tree, from, await manyHands(git)))
 	);
 }
 

@@ -46,9 +46,9 @@ pub use asking::{ASKED_MOST, AnsweredBy, Asking, Offered};
 pub use doubled::Doubles;
 pub use shape::Shape;
 
-pub(crate) use made::begun;
 pub use made::{FORMED, MOST_SUBJECTS, Reach, SUBJECT_MOST, read, read_here, read_on_worker};
 pub use made::{LIVE, LeadBy, OfSession, TitleBy, subject_key, subjects};
+pub(crate) use made::{RecordOf, begun};
 pub use shown::{cell, cells, network, overview, receptors};
 pub use subjects::Subjects;
 pub use unpicked::read_asked;
@@ -194,7 +194,7 @@ fn placed<'a, T>(
 }
 
 /// One network, and the cells it holds, said on its line as `made::said` says.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct Network {
     /// Its name, as the mesh names its group, such as
     /// `orchestration.h2vyob`, `repo.world` or `machines`.
@@ -287,7 +287,7 @@ pub enum Is {
 }
 
 /// What a builder takes, and why it stands as it does.
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct Builds {
     /// The systems it builds for, such as `x86_64-linux`.
     pub systems: Vec<String>,
@@ -303,7 +303,7 @@ pub struct Builds {
 }
 
 /// One cell: a session, a machine, a receptor or a builder.
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct Cell {
     /// Always `cell`, for a reader of mixed lines.
     pub kind: &'static str,

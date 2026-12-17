@@ -21,6 +21,9 @@ that day, in the look he took for Code (the web-design skill's
 | `forage.ts`    | a cell's forage: what it is for, and the documents it keeps |
 | `looks.ts`     | his looks that wait, each under the cell that pointed him   |
 | `talks.ts`     | the newest thing he said to each session, and how it stands |
+| `waits.ts`     | each question waiting between two cells, and its ring       |
+| `landed.ts`    | the work each cell landed today, and the cap it wears       |
+| `buds.ts`      | which cells were just made, and the bud each one grows      |
 | `names.ts`     | what each cell is called, and its repository and tree       |
 | `web.ts`       | the web of a reading: marks, pairs, makings, receptors      |
 | `layout.ts`    | the web laid out whole once, by pushes and pulls            |
@@ -41,6 +44,7 @@ that day, in the look he took for Code (the web-design skill's
 | `scene.ts`     | what is drawn of the web as it stands, lines and names      |
 | `said.ts`      | which names are said, and where each stands clear           |
 | `clear.ts`     | whether a place is clear for a name, and what it keeps off  |
+| `grid.ts`      | the marks and lines near a box, from a grid laid once       |
 | `own.ts`       | where the name the keys are on stands, the one always said  |
 | `alike.ts`     | names cut to the same words, each cut to what sets it apart |
 | `spots.ts`     | the spots a name is tried at, by its mark and off it        |
@@ -152,6 +156,32 @@ thing that has stopped.
   and never that it talks with a cell that only listens.
 - Rings: a cell that needs him, a cell that is stuck, and where the keys
   are, once they hold a cell.
+- A small ember ring on a line for each question waiting between two
+  cells (`waits.ts`), as the node's `unanswered` kind tells it: who
+  asked, who owes, since when and its intent, and never what it says.
+  Several questions between one pair are one ring. It is painted on the
+  canvas over the lines, the line cleared inside it, just past the edge
+  of the cell that owes, clear of that cell's own ring; none where the
+  two marks crowd. It steps back with its line while another cell is
+  open. A hold, a husk and a receptor have none. To a screen reader a
+  cell says "owes 2 cells an answer" and "waits on 1 cell for one";
+  opened, it says whom, two by name, and how long the oldest waited. The
+  canvas says how many rings it drew (`data-rings`).
+- A cap, a low dome above a mark clear of every ring it may wear, on each
+  living cell that landed work on the reading's own day (`landed.ts`), as
+  the node's `landing` kind tells it: when each landed and by which cell,
+  never what or where. It is drawn in the mark's own strong ink, told
+  from the rings by its shape. A husk and a receptor have none. To a
+  screen reader a cell says "landed 3 changes today"; opened, its facts
+  say how many and when the last landed.
+- A bud, a short curved hypha out of a mark's lower right edge ending in
+  a round tip past every ring it may wear, on each cell the map can see
+  that began less than ten minutes before the reading (`buds.ts`), by
+  its own record's `since`, receptors too; none on a husk or a cell out
+  of reach. It is drawn in the mark's strong ink, told from a tie by its
+  curl and its round end, and the page draws again as the first falls.
+  To a screen reader a cell says "just made"; opened, where no line
+  names its maker and when, its facts say how long ago it was made.
 - Names only beside the cell the keys or the pointer are on, each cell
   that needs him or is stuck, and the eight busiest others; a phone names
   two and the one he is on. Marks

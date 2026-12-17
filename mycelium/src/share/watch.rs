@@ -201,8 +201,8 @@ impl Watch {
     #[must_use]
     pub fn new(scratch: PathBuf, records: PathBuf) -> Self {
         Self::watched_by(scratch, records, |hears| {
-            let watcher: Box<dyn Watcher + Send> = Box::new(crate::watching::watcher(hears)?);
-            Ok(watcher)
+            let watcher = crate::watching::watcher(hears)?;
+            Ok(super::remade::Remade::boxed(watcher))
         })
     }
 

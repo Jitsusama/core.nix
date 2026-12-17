@@ -10,13 +10,14 @@
 
 import type { ExtensionContext, Theme } from "@earendil-works/pi-coding-agent";
 import { approvalUnder } from "../../guardian/apply.ts";
+import { promptGate } from "../../guardian/gate-prompt.ts";
 import type { GuardMode } from "../../guardian/policy.ts";
 import { formatRedirectBlock } from "../../guardian/redirect.ts";
 import { reportGuard } from "../../guardian/report.ts";
 import { ALLOW, type GuardianResult } from "../../guardian/types.ts";
 import { renderMarkdown } from "../../ui/content-renderer.ts";
-import { promptSingle } from "../../ui/panel.ts";
 import { wordWrap } from "../../ui/text-layout.ts";
+import { drawsNothing } from "../session/no-screen.ts";
 
 /** Labels that distinguish one entity type from another. */
 export interface EntityReviewConfig {
@@ -107,11 +108,12 @@ export async function reviewMarkdownEntity(
 
 	// While the person is away the entity is held for their return
 	// rather than waiting on a panel. Nothing is created.
-	const approval = approvalUnder(
-		config.guard,
-		entity.title ? `${panelTitle}: ${entity.title}` : panelTitle,
-		entity.body ? () => entity.body ?? "" : undefined,
-	);
+	const gate = {
+		guard: config.guard,
+		title: entity.title ? `${panelTitle}: ${entity.title}` : panelTitle,
+		body: entity.body ? () => entity.body ?? "" : undefined,
+	};
+	const approval = approvalUnder(gate.guard, gate.title, gate.body);
 	if (approval.kind === "go") return ALLOW;
 	if (approval.kind === "held") {
 		// With no person and no screen it is gated, not stalled, as
@@ -123,11 +125,13 @@ export async function reviewMarkdownEntity(
 	// The content gates have already run by the time we get here.
 	// Without a UI there is no panel to show and no human to be the
 	// backstop, so allow rather than block: the gate is the
-	// enforcement, the panel is only the human review on top of it.
-	if (!ctx.hasUI) return ALLOW;
+	// enforcement, the panel is only the human review on top of it. A
+	// session bound with no screen of pi's has a person reading it
+	// elsewhere, who is asked there as they would be on pi's screen.
+	if (!ctx.hasUI && !drawsNothing(ctx)) return ALLOW;
 
 	const asked = await approval.asked((closer) =>
-		promptSingle(ctx, {
+		promptGate(ctx, gate, {
 			title: panelTitle,
 			content: (theme, width) => entityGateLines(entity, theme, width),
 			actions: REVIEW_ACTIONS,

@@ -245,15 +245,19 @@ impl<T> Rows<T> {
         parse: impl Fn(&[u8]) -> Option<T>,
         each: impl FnMut(&str, &T),
     ) {
-        self.each_laid(at, |_| None, |_, bytes| parse(bytes), each);
+        self.each_laid(at, None, |_| None, |_, bytes| parse(bytes), each);
     }
 
     /// Hands `each` those files as [`Self::each`] does, each read as
     /// `parse` reads its bytes under its name, and read again where
-    /// the number `over` gives its name moved since it was kept.
+    /// the number `over` gives its name moved since it was kept. Where
+    /// `only` names files, those alone are handed, in its order, and
+    /// the folder is not listed nor anything asked of another file: an
+    /// asker of one row among the many kept pays for that one.
     pub(super) fn each_laid(
         &self,
         (claims, ending): (&Path, &str),
+        only: Option<&[String]>,
         over: impl Fn(&str) -> Option<u64>,
         parse: impl Fn(&str, &[u8]) -> Option<T>,
         mut each: impl FnMut(&str, &T),
@@ -261,24 +265,29 @@ impl<T> Rows<T> {
         let mut kept = self.kept.lock().unwrap_or_else(PoisonError::into_inner);
         let Kept { listed, rows } = &mut *kept;
         let now = now();
-        // Listed where its stamp moved since it last was, or where it
-        // was last listed while fresh.
-        let stamp = stamp_at(claims);
-        let moved = |last: &Listed| last.fresh || Some(last.stamp) != stamp;
-        if listed.as_ref().is_none_or(moved) {
-            *listed = stamp.and_then(|stamp| {
-                #[cfg(test)]
-                self.listed.fetch_add(1, Ordering::Relaxed);
-                list(claims, ending, stamp, now)
-            });
-            if let Some(listed) = listed {
-                rows.retain(|name, _| listed.names.contains(name));
+        let every = if only.is_some() {
+            None
+        } else {
+            // Listed where its stamp moved since it last was, or where
+            // it was last listed while fresh.
+            let stamp = stamp_at(claims);
+            let moved = |last: &Listed| last.fresh || Some(last.stamp) != stamp;
+            if listed.as_ref().is_none_or(moved) {
+                *listed = stamp.and_then(|stamp| {
+                    #[cfg(test)]
+                    self.listed.fetch_add(1, Ordering::Relaxed);
+                    list(claims, ending, stamp, now)
+                });
+                if let Some(listed) = listed {
+                    rows.retain(|name, _| listed.names.contains(name));
+                }
             }
-        }
-        let Some(listed) = listed else {
-            return;
+            let Some(listed) = listed.as_ref() else {
+                return;
+            };
+            Some(&listed.names)
         };
-        for name in &listed.names {
+        for name in (only.into_iter().flatten()).chain(every.into_iter().flatten()) {
             let path = claims.join(name);
             // Read where its file's stamp moved since it was kept, or
             // what is laid over it did, or where it was read while

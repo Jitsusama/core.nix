@@ -116,6 +116,32 @@ fn a_machine_meeting_two_later_preferences_regrets_against_one_meeting_the_first
     );
 }
 
+// Placing orders a machine whose work disk is filling after every
+// machine heard with room whose isn't, whatever its headroom: a start
+// that passed it went where it was meant to, so it is neither a
+// regret nor part of a herd, though skiff had space by far. Only a
+// line that says a machine was ordered so reads so, and no line
+// kept before the key holds it.
+#[test]
+fn a_machine_passed_for_its_work_disk_filling_is_no_regret_nor_herd() {
+    let records: Vec<Record> = (bunch("kestrel", &[], &[]).iter())
+        .map(|record| {
+            let mut kept = serde_json::to_value(record).expect("a record is said as JSON");
+            kept["decision"]["judged"][1]["work_disk_filling"] = json!(true);
+            serde_json::from_value(kept).expect("and reads as a record")
+        })
+        .collect();
+    let hindsight = judge(&records, &a_minute_on());
+    assert_eq!(hindsight.judged, 1, "the first, a minute before it");
+    assert_eq!(
+        (hindsight.regrets.len(), hindsight.herds.len()),
+        (0, 0),
+        "skiff was passed for its work disk, on purpose: {:?} {:?}",
+        hindsight.regrets,
+        hindsight.herds
+    );
+}
+
 // What counts as a regret or a herd changed with what a choice for a
 // preference is judged by, so lines kept under the name before are
 // never read as these.

@@ -5,6 +5,7 @@
 // its cell, so nothing under the reader moves unless something of it did.
 // What is drawn where is scene.ts's; this writes it.
 
+import { SQUARE_SIDE, wornOf } from "./buds.ts";
 import type { Box, Frame } from "./layout.ts";
 import type { Box as Plate } from "./lines.ts";
 import { openedOf } from "./opened.ts";
@@ -14,7 +15,6 @@ import type { Named } from "./said.ts";
 import {
   type Asked,
   type Came,
-  described,
   type Lines,
   linesOf,
   type Scene,
@@ -26,6 +26,7 @@ import {
 import { clearings, type Hung, hangOf, leaderOf, roomOf, stacked } from "./view.ts";
 import type { Reached } from "./walk.ts";
 import { RING_LENGTH } from "./web.ts";
+import { described } from "./words.ts";
 import { clearedAt } from "./zoom.ts";
 
 const SVG = "http://www.w3.org/2000/svg";
@@ -97,7 +98,7 @@ class Stage {
     strokes: [],
     plates: [],
     clearings: [],
-    inks: { talk: "", tint: "", gold: "" },
+    inks: { talk: "", tint: "", gold: "", wait: "" },
   };
   #shown = new Map<string, Shown>();
   #walked: readonly Reached[] = [];
@@ -148,12 +149,14 @@ class Stage {
     }
     this.#painting = {
       strokes: lines.strokes,
+      rings: lines.rings,
       plates: named.map(({ box }): Plate => [box.x0, box.y0, box.x1 - box.x0, box.y1 - box.y0]),
       clearings: cleared,
       inks: this.#inks(),
     };
     const took = paint(this.#parts.canvas, this.#painting);
     this.#parts.canvas.dataset["strokes"] = String(lines.strokes.length);
+    this.#parts.canvas.dataset["rings"] = String(lines.rings.length);
     this.#parts.canvas.dataset["paintMs"] = took.toFixed(1);
     this.#clear(frame, cleared);
     this.#drawOpened(scene, shown, hang);
@@ -212,11 +215,12 @@ class Stage {
    * element set in it resolves to, so the canvas follows the look.
    */
   #inks(): Inks {
-    const { talk, tint, gold } = this.#parts.inks;
+    const { talk, tint, gold, wait } = this.#parts.inks;
     return {
       talk: getComputedStyle(talk).color,
       tint: getComputedStyle(tint).color,
       gold: getComputedStyle(gold).color,
+      wait: getComputedStyle(wait).color,
     };
   }
 
@@ -299,7 +303,10 @@ class Stage {
     // A receptor's square is made at its size, which no view changes: only a window that
     // becomes a phone's, or a desk's again, where it is made anew.
     const square = mark.drawn === "receptor" ? r : "";
-    const key = [mark.drawn, square, asks, stuck, at.here].join(" ");
+    const capped = mark.landed !== undefined;
+    const key = [mark.drawn, square, asks, stuck, at.here, capped, mark.budded].join(" ");
+    // A cap and a bud stand clear of every ring a mark may wear.
+    const worn = wornOf(mark, r, Math.max(at.rings.state, at.rings.here));
     // How far out each part of a mark stands, by the class it is drawn in.
     const out: Readonly<Record<string, number>> = {
       hit: Math.max(r + 4, 9),
@@ -330,12 +337,15 @@ class Stage {
         : element.querySelectorAll("circle")) {
         part.setAttribute("r", String(out[part.classList[0] ?? ""] ?? r));
       }
+      for (const { name, d } of element.dataset["size"] === size ? [] : worn) {
+        element.querySelector(`.${name}`)?.setAttribute("d", d);
+      }
       element.dataset["size"] = size;
       return;
     }
     element.dataset["drawn"] = key;
     element.dataset["size"] = size;
-    const side = r * 1.7;
+    const side = r * SQUARE_SIDE;
     // The ring of a mark out of reach is cut in two by shares of its length (marks.css).
     const cut = mark.drawn === "unreached" ? { pathLength: RING_LENGTH } : {};
     const shape =
@@ -360,6 +370,7 @@ class Stage {
     if (at.here) {
       parts.push(ring("on-ring"));
     }
+    parts.push(...worn.map(({ name, d }) => made("path", { class: name, d })));
     element.replaceChildren(...parts);
   }
 

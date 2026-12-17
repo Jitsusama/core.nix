@@ -26,6 +26,7 @@ import {
 	detectDestructiveCommand,
 } from "../../lib/core/internal/guardian/history-gate.ts";
 import { approvalUnder, keepUnder } from "../../lib/guardian/apply.ts";
+import { promptGate } from "../../lib/guardian/gate-prompt.ts";
 import { formatRedirectBlock } from "../../lib/guardian/redirect.ts";
 import { reportGuard } from "../../lib/guardian/report.ts";
 import {
@@ -37,7 +38,6 @@ import { GUARDS } from "../../lib/internal/guardian/guards.ts";
 import { stripHeredocBodies, stripShellData } from "../../lib/shell/index.ts";
 import { renderMarkdown } from "../../lib/ui/content-renderer.ts";
 import { count } from "../../lib/ui/count.ts";
-import { promptSingle } from "../../lib/ui/panel.ts";
 import { type SetAside, setAside } from "./aside.ts";
 
 const DESTRUCTIVE_ACTIONS = [{ key: "r", label: "Reject" }];
@@ -137,9 +137,11 @@ export const riskyHistoryGuardian: CommandGuardian<HistoryFindings> = {
 		if (approval.kind === "go") return ALLOW;
 		if (approval.kind === "held")
 			return { block: true, reason: approval.reason };
-
+		// Bound with no screen of pi's, it is said to the window its
+		// person reads the session from, and answered there.
+		const gate = { guard: GUARDS.history.name, title, body: () => markdown };
 		const asked = await approval.asked((closer) =>
-			promptSingle(ctx, {
+			promptGate(ctx, gate, {
 				title,
 				content: (theme, width) =>
 					renderMarkdown(`⚠ ${markdown}`, theme, width),

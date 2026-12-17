@@ -9,7 +9,7 @@
  * not: so each fold is written to the log, saying where only the
  * question named a choice, and so is each question said beside a look
  * that asks and was not folded with it, to be counted (VV0WMB, 16
- * December 2026).
+ * December 2026). A line left to a gate's go is written here too.
  */
 
 import type { KeptLook } from "../../lib/internal/session/kept-wants.ts";
@@ -37,6 +37,12 @@ export interface Folded {
 	 * session of its hypha laid. Two rows for what may be one ask.
 	 */
 	readonly beside?: { readonly own: number; readonly others: number };
+	/**
+	 * Where it was left to a go a gate asked already (go-asked.ts):
+	 * when that approval began to stand, as an ISO time. Counted each
+	 * time a reply ends on it so, whether or not it is said later.
+	 */
+	readonly go?: string;
 }
 
 /** Whether `words` hold `label` as words of their own, in any case. */

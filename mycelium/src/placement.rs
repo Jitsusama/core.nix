@@ -15,7 +15,9 @@
 //! past a limit of its queue's nor saturated, then past a limit, then
 //! saturated, then those whose room hasn't been said lately, with a
 //! machine its configuration keeps lively after every other heard one
-//! with room or over, and past its ceiling after every heard one. Within a
+//! with room or over, and past its ceiling after every heard one. Of
+//! those heard with room, one whose work disk is filling goes after
+//! every one whose isn't ([`drawn()`]). Within a
 //! tier, machines are ranked by which preferences each meets, earliest
 //! most, then by how new its kit is as the work weighs it, then by
 //! their [`headroom`], where each taint that would rather not is
@@ -59,9 +61,11 @@ use crate::room::{Limit, Room};
 
 mod asked;
 mod disks;
+mod drawn;
 mod fill;
 mod lends;
 mod newest;
+mod runs_alone;
 mod said;
 mod saturation;
 mod taken;
@@ -69,9 +73,11 @@ mod unkept;
 pub use asked::{asked_on, emptied_for};
 pub use disks::a_return_tolerates;
 use disks::costs;
+use drawn::{Drawn, drawn};
 use fill::{fills, tightest};
 use lends::cores_of;
 use newest::kits_weighed;
+pub use runs_alone::refuses_sessions_alone;
 use said::LACK_SAID;
 pub use said::{ending_to, reasons_to, said, said_to};
 pub use saturation::Saturation;
@@ -1062,6 +1068,12 @@ pub struct Judgement {
     /// before it was judged read as not.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub cordoned: bool,
+    /// Whether its work disk was past its first line while it was heard
+    /// with room and the work didn't tolerate [`DISK_FILLING`], so it
+    /// went after every machine heard with room whose wasn't. Records
+    /// kept before it was judged read as not.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub work_disk_filling: bool,
     /// How many of the work's preferences it met, each count of cores
     /// or of memory the work needs being one more, met where the
     /// machine had them free of the runs counted there too
@@ -1575,69 +1587,11 @@ fn decide_at(
             judged
         })
         .collect();
-    let newness = kits_weighed(
-        work,
-        machines,
-        &judged,
-        (kits, now),
-        weights.keeps.is_some(),
-    );
-    // Machines that qualify, by their tier first, then by how many
-    // preferences each meets, earliest most, then by how new its kit is
-    // as the work weighs it, then those not cordoned, then by the
-    // headroom it has, then by name. Of the best and those as good
-    // but for headroom within the band, one at random, so asks alike
-    // spread rather than herd.
-    let mut ranked: Vec<usize> = (0..judged.len())
-        .filter(|&at| judged[at].hard.is_empty())
-        .collect();
-    ranked.sort_by(|&one, &other| {
-        let newer = newness[other].cmp(&newness[one]);
-        let (one, other) = (&judged[one], &judged[other]);
-        rank(one)
-            .cmp(&rank(other))
-            .then_with(|| other.preferred.cmp(&one.preferred))
-            .then(newer)
-            .then_with(|| is_cordoned(&one.rather_not).cmp(&is_cordoned(&other.rather_not)))
-            .then_with(|| other.headroom.total_cmp(&one.headroom))
-            .then_with(|| one.name.cmp(&other.name))
-    });
-    // The draw, and where it is among machines being filled the headroom
-    // of the roomiest machine near the best that was passed for them.
-    let (near, passed) = ranked.first().map_or_else(Default::default, |&first| {
-        let best = &judged[first];
-        // Those as good as the best but for headroom, most first.
-        let alike: Vec<usize> = ranked
-            .iter()
-            .copied()
-            .take_while(|&at| {
-                let one = &judged[at];
-                rank(one) == rank(best)
-                    && one.preferred == best.preferred
-                    && newness[at] == newness[first]
-                    && is_cordoned(&one.rather_not) == is_cordoned(&best.rather_not)
-            })
-            .collect();
-        let least = best.headroom - weights.near_best;
-        let near: Vec<usize> = alike
-            .iter()
-            .copied()
-            .take_while(|&at| judged[at].headroom >= least)
-            .collect();
-        // Only where every machine near the best is one to fill, so
-        // one of the person's own keeps the share of the draw it had.
-        let packed = weights
-            .keeps
-            .filter(|_| near.iter().all(|&at| fills(&machines[at])))
-            .map(|keeps| tightest(&alike, machines, &judged, keeps, weights))
-            .filter(|fits| !fits.is_empty());
-        // Those near the best are most first, so the first left out.
-        let passed = packed.as_ref().and_then(|fits| {
-            let roomiest = near.iter().find(|at| !fits.contains(at))?;
-            Some(judged[*roomiest].headroom)
-        });
-        (packed.unwrap_or(near), passed)
-    });
+    let Drawn {
+        near,
+        passed,
+        after,
+    } = drawn(work, machines, &judged, (kits, now), weights);
     #[expect(clippy::cast_precision_loss, reason = "a realm's machines are few")]
     let chance = 1.0 / near.len().max(1) as f64;
     let judgements = judged
@@ -1651,6 +1605,7 @@ fn decide_at(
             saturated: one.saturated,
             kept_lively: !matches!(one.kept, Kept::Not),
             cordoned: is_cordoned(&one.rather_not),
+            work_disk_filling: after[at].is_some(),
             preferred: one.preferred.iter().filter(|&&met| met).count(),
             met: one.preferred.clone(),
             headroom: one.headroom,
@@ -1914,18 +1869,6 @@ pub fn taints(machine: &Machine) -> Vec<Taint> {
     let mut taints = apart_from_its_lacks(machine);
     taints.extend(lacked(machine));
     taints
-}
-
-/// Whether all that refuses on `machine` is what its own record says
-/// a session started there would lack: a run is kept off by none of
-/// that ([`as_a_run_meets`]), so runs go there still, which what shows
-/// its refusal says beside it. Not so of a machine that refuses for
-/// any other reason too, a taint declared under such a key among
-/// them, nor of one that carries no taint of a lack.
-#[must_use]
-pub fn refuses_by_its_lacks_alone(machine: &Machine) -> bool {
-    let refuses = |taint: &Taint| taint.effect == Effect::Never;
-    lacked(machine).next().is_some() && !apart_from_its_lacks(machine).iter().any(refuses)
 }
 
 /// Whether `work` is kept off `machine` by a thing its own record says
@@ -2533,6 +2476,7 @@ fn reaches(
 
 #[cfg(test)]
 pub(crate) mod tests {
+    mod disk_tier;
     mod disks;
     mod disks_as_before;
     mod emptied;
@@ -3398,10 +3342,10 @@ pub(crate) mod tests {
                  its key; no run is kept off"
             ),
         };
-        let skiff = lacking(&["tool-gateway", "delta"]);
+        let skiff = lacking(&["tool-gateway", "atoll"]);
         assert_eq!(
             lacks(&skiff),
-            vec![refuses("tool-gateway"), refuses("delta")],
+            vec![refuses("tool-gateway"), refuses("atoll")],
             "it refuses once for each thing it lacks, by the name its room said, and \
              each says it is one of several, since a row of `machines` names the first"
         );
@@ -3441,7 +3385,7 @@ pub(crate) mod tests {
         );
         assert_eq!(
             placed(&place(
-                &tolerating(&["lacks-tool-gateway", "lacks-delta"]),
+                &tolerating(&["lacks-tool-gateway", "lacks-atoll"]),
                 &lone
             )),
             Some("skiff"),
@@ -3601,7 +3545,7 @@ pub(crate) mod tests {
     #[test]
     fn only_what_a_room_lacks_alone_is_worth_a_starts_wait() {
         let mut skiff = machine("skiff", "linux", 30, &[]);
-        skiff.room.as_mut().expect("a room").lacks = Some(vec!["delta".to_owned()]);
+        skiff.room.as_mut().expect("a room").lacks = Some(vec!["atoll".to_owned()]);
         let work = needing(vec![Need::Machine("skiff".to_owned())]);
         let misses = |work: &Work, skiff: &Machine| match place(work, std::slice::from_ref(skiff)) {
             Placement::Pending { misses } | Placement::Refused { misses } => misses,
@@ -3615,7 +3559,7 @@ pub(crate) mod tests {
             "a room that lacks a thing, and refuses for nothing else, is worth waiting for"
         );
         let mut tolerant = work.clone();
-        tolerant.tolerates = vec!["lacks-delta".to_owned()];
+        tolerant.tolerates = vec!["lacks-atoll".to_owned()];
         assert!(
             !alone(&tolerant, &skiff),
             "work that tolerates the lack is kept off by nothing"
@@ -3640,7 +3584,7 @@ pub(crate) mod tests {
             "nor is a taint it declares beside the lack"
         );
         assert!(
-            !alone(&work, &declares("lacks-delta")),
+            !alone(&work, &declares("lacks-atoll")),
             "nor one it declares under the room's own key: by source, never by key"
         );
         let mut fed = skiff.clone();
@@ -3659,7 +3603,7 @@ pub(crate) mod tests {
     #[test]
     fn a_machine_the_placer_said_nothing_of_is_worth_no_wait() {
         let mut skiff = machine("skiff", "linux", 30, &[]);
-        skiff.room.as_mut().expect("a room").lacks = Some(vec!["delta".to_owned()]);
+        skiff.room.as_mut().expect("a room").lacks = Some(vec!["atoll".to_owned()]);
         let work = needing(vec![Need::Machine("skiff".to_owned())]);
         assert!(
             !kept_off_by_its_lacks_alone(&work, &skiff, &[]),
@@ -3689,7 +3633,7 @@ pub(crate) mod tests {
             fn(&Work, &[Machine], &Loads, &[Miss], &Kits, jiff::Timestamp, &Guarded) -> Decision;
         let mut skiff = machine("skiff", "linux", 30, &[]);
         skiff.room.as_mut().expect("a room").lacks =
-            Some(vec!["tool-gateway".to_owned(), "delta".to_owned()]);
+            Some(vec!["tool-gateway".to_owned(), "atoll".to_owned()]);
         let work = needing(Vec::new());
         let decide = |decide: Decides, realm: &[Machine]| {
             let decision = decide(
@@ -3728,17 +3672,17 @@ pub(crate) mod tests {
 
     // What is set aside for a run is what a room said, at its source,
     // and never a key: lifted by the key, one room's word that it lacks
-    // `delta` let every run past a `lacks-delta` another machine
+    // `atoll` let every run past a `lacks-atoll` another machine
     // declares, or is given by the taints file, for a reason of its own.
     #[test]
     fn a_run_is_kept_off_by_a_taint_a_machine_declares_under_a_rooms_key() {
         let mut skiff = machine("skiff", "linux", 30, &[]);
-        skiff.room.as_mut().expect("a room").lacks = Some(vec!["delta".to_owned()]);
+        skiff.room.as_mut().expect("a room").lacks = Some(vec!["atoll".to_owned()]);
         let declares = |mut one: Machine| {
             one.declared.as_mut().expect("declared").taints = vec![Taint {
-                key: "lacks-delta".to_owned(),
+                key: "lacks-atoll".to_owned(),
                 effect: Effect::Never,
-                why: "its keeper keeps Delta's work off it".to_owned(),
+                why: "its keeper keeps Atoll's work off it".to_owned(),
             }];
             one
         };
@@ -3781,7 +3725,7 @@ pub(crate) mod tests {
     fn what_a_machine_away_last_said_it_lacks_is_no_reason_to_pass_it_by() {
         let lacking = |state: Readiness| {
             let mut tern = machine("tern", "linux", 12, &[]);
-            tern.room.as_mut().expect("a room").lacks = Some(vec!["delta".to_owned()]);
+            tern.room.as_mut().expect("a room").lacks = Some(vec!["atoll".to_owned()]);
             tern.state = state;
             tern
         };
@@ -8645,7 +8589,7 @@ pub(crate) mod tests {
         let cutting = |shape: &str, hourly: &str| {
             let mut one = offer(shape, hourly, None, &["work"]);
             one.facts.declared.as_mut().expect("declared").trees = Some(
-                crate::declared::Trees::cut_by("/nix/store/cut/bin/worker-world-tree"),
+                crate::declared::Trees::cut_by("/nix/store/cut/bin/worker-heavy-tree"),
             );
             one
         };

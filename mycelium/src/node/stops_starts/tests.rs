@@ -22,8 +22,14 @@ mod cordons;
 mod empties;
 // And how it fills a machine it started.
 mod fills;
+// And which machines another stopped it keeps to start.
+mod left;
+// And what its look says holds the start of one of those.
+mod left_unstarted;
 // And how it starts one between its looks, the second need rises.
 mod needs;
+// And which machines its look reads past.
+mod passes;
 // And what its machine's record says of its arming.
 mod says_armed;
 // And how it starts a machine it stopped.
@@ -474,6 +480,7 @@ fn a_line_is_kept_in_its_days_file_until_the_day_is_full() {
         unknown_more: 0,
         would: None,
         turned: false,
+        stays: Vec::new(),
     };
     let (gone, stays) = ("2026-11-30.jsonl", "2026-12-01.jsonl");
     for day in [gone, stays] {

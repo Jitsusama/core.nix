@@ -43,23 +43,12 @@ async fn skiff_linking_before_got(
     (kept, costs): (&std::path::Path, bool),
     (far, mark): (Far, &str),
 ) -> SkiffsLink {
-    let (near, pipe) = tokio::io::duplex(1 << 16);
-    let shaped = move |connection| Connection {
-        worker: far.reached_as_a_worker,
-        ..connection
-    };
-    let shares = (places_in(kept), shaped);
-    let end = if far.proved {
-        let by = Proven {
-            by: member("skiff"),
-            far: far.machine.to_owned(),
-        };
-        end_admitting((skiff, by), near, (kept, costs), shares)
-    } else {
-        end_shaped((skiff, "skiff"), near, (kept, costs), shares)
-    };
-    let (reading, mut writing) = tokio::io::split(pipe);
-    let lines = BufReader::new(reading).lines();
+    let (end, lines, mut writing) = skiffs_end(
+        skiff,
+        (kept, costs),
+        far,
+        (1 << 16, |connection| connection),
+    );
     let mut opening = far.opening(&["lane-9"], mark);
     let mut hello = serde_json::to_value(&opening[0]).expect("a hello is written");
     let said = hello["Hello"].as_object_mut();

@@ -245,7 +245,7 @@ function trails(trail, now) {
     if (!now.place || now.moving || now.riding) {
         return { x: now.place?.x ?? null, way: 0 };
     }
-    const gone = trail.x === null ? 0 : now.place.x - trail.x;
+    const gone = trail.x === null || now.carried ? 0 : now.place.x - trail.x;
     return { x: now.place.x, way: Math.abs(gone) < 0.5 ? trail.way : Math.sign(gone) };
 }
 
@@ -390,23 +390,33 @@ function slid(rode, now) {
 }
 
 // How long her screen may say no seat for her before the ledge takes it
-// that she has none, in ms. It hears a window's tile only while something
-// wants it, and as the keys go to another window hers is unheard for a
-// report or two, she sat where she sat (a real niri, 2026-12-17: nine of
-// eleven window changes). Taken at its word at once, the pile was gone
-// from under a cat that never left and the puppy came anew by the air
-// (Joel, 2026-12-16 19:24Z: "the puppy is not racing across the screen,
-// he jumps up and down from the top"). A seat truly gone, her last
-// window closed, the overview up or the screen shared, is empty yet by
-// then, and the row goes six frames later than it did.
+// that she has none, in ms. As the keys go to another window her tile is
+// unheard for a report or two, she sat where she sat (a real niri,
+// 2026-12-17), and taken at its word the pile was gone and the puppy came
+// anew by the air (Joel, 2026-12-16 19:24Z: "he jumps up and down from
+// the top"). A seat truly gone, her last window closed or the overview
+// up, is empty yet by then, and the row goes six frames later.
 const BLINKS = 100;
 
-// Whether her square at `place`, `wide`, is whole on the top of her seat
-// to be, `one`: at its height and within its tile.
-function landed(place, one, wide) {
-    return Boolean(place) && Math.abs(place.y - one.y) < 0.5
-        && place.x >= one.column.left - 0.5
-        && place.x + wide <= one.column.left + one.column.width + 0.5;
+// Whether her seat is unsettled, from her `home` and what she does `now`:
+// unsaid, or moved from under her, and no ride of hers set off yet, a
+// report or two. Nothing is settled until it is, or BLINKS has passed.
+function unsettled(home, now) {
+    return !now.riding && (!home || Boolean(now.sitting && !now.departing && now.place
+        && !there(now.place, home)));
+}
+
+// What she does `now` as the ledge takes it, from where it `lay` and is
+// `drawn`. Riding her window sat on the row's line, as niri scrolls the
+// strip, the row drawn where it lay, she's `carried` and not riding, her
+// `home` where she rides to (her seat is the middle of what's seen of a
+// window part off the glass): the row goes with her at once (lays()),
+// and her screen draws it her lag short (Joel, 2026-12-16 06:19Z: "fixed
+// on the window it is perched on, same with the dog & mail &etc").
+function reads(now, lay, drawn) {
+    const beside = Boolean(now.riding && now.sitting && now.place) && there(lay, drawn)
+        && Math.abs(now.place.y - lay.y) < 0.5;
+    return beside ? Object.assign({}, now, { riding: false, carried: true, home: now.place }) : now;
 }
 
 // Whether two places are one, to half a pixel. A place that's null is

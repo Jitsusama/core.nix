@@ -25,7 +25,7 @@ a folder.
 | `locked-node-recalls.nix`, `-vm-test.py`         | the locked node answering a recall by the reader pi hands it     |
 | `locked-node-recalls-ask.mjs`                    | one ask of a socket that answers a line of JSON a line, as the portal asks the node: that test's, and `core-alone`'s of the agents daemon |
 | `made-node.nix`, `-vm-test.py`                   | a machine a cloud provider makes, of core's outputs alone, booting to a running node and its lend |
-| `made-node-metadata.py`                          | that test's stand-in for the VM's metadata server, keeping what the machine says back |
+| `made-node-metadata.py`                          | that test's stand-in for the VM's metadata server, keeping what the machine says back, and `carries-beside/`'s for each of its two |
 | `memory-tune.nix`, `-vm-test.py`                 | nine memory settings and the root's commit interval set with no password; a busy account's new pipe whole |
 | `memory-tune-pipes.py`                           | that test's stand-in account, holding pipes open and asking for one more |
 | `named-acts.nix`, `-vm-test.py`                  | a node's account doing its machine's named acts as root, no more, and as itself those that say so |
@@ -52,6 +52,12 @@ a folder.
 | `vm-first-guest.py`                              | that test's stand-in VM, its threads as vm-first sees them       |
 | `uid-range.nix`                                  | the build that test asks for a range of user ids with            |
 
+- `carries-beside/`: a session on a made machine carrying itself to the made
+  machine beside it, into that one's agent fence, while the machine that
+  made both is shut down, and that machine, started again, hearing of it and
+  giving the other the quest, with its stand-ins for the maker's provider,
+  the session that asks it for the two machines, the program a launcher
+  starts a session by, and pi.
 - `joel-first/`: Joel's shell drawing on time while agents' work bursts, with
   its stand-in shell timing each frame and its stand-in work using what it
   holds over and over.

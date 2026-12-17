@@ -170,7 +170,7 @@ describe("what a session is told with a line of theirs", () => {
 
 		writes();
 
-		expect(told, "a `Blocked:` ends at their line").toEqual([]);
+		expect(told, "a `Blocked:` is no ask to be told of").toEqual([]);
 	});
 
 	// KP0L6A's words of 16 December 2026, held letter for letter: what
@@ -231,7 +231,7 @@ describe("a line of theirs to a session that asks", () => {
 		expect(question().writtenTo).toBeUndefined();
 	});
 
-	it("still ends a `Blocked:` at their line, as their rule for a session says", () => {
+	it("marks a `Blocked:` too, which stands through their line as an ask does", () => {
 		const { heard, later, ends, writes } = session();
 		ends("Blocked: on the key only you hold.");
 		later(3);
@@ -239,7 +239,10 @@ describe("a line of theirs to a session that asks", () => {
 		const wrote = writes();
 
 		expect(wrote).toContain("blocked");
-		expect(heard.at(-1)).toEqual({ kind: "blocked", said: null });
+		expect(heard.at(-1)).toMatchObject({
+			kind: "blocked",
+			writtenTo: new Date(T0 + 3 * MINUTE).toISOString(),
+		});
 	});
 
 	it("marks neither an answer kept to be read nor a question a look asks", () => {
@@ -747,7 +750,7 @@ describe("the mark as it is kept and carried", () => {
 		);
 	});
 
-	it("is read from a session's file on a question alone, and only as a time", () => {
+	it("is read from a session's file on a question or a block, and only as a time", () => {
 		writeKept(
 			"sess-2",
 			[
@@ -758,7 +761,7 @@ describe("the mark as it is kept and carried", () => {
 		);
 		expect(readKept("sess-2", dir)).toEqual([
 			{ kind: "question", said: LINE, since, writtenTo: at },
-			{ kind: "blocked", said: "Blocked: on a key", since },
+			{ kind: "blocked", said: "Blocked: on a key", since, writtenTo: at },
 		]);
 
 		writeKept(
