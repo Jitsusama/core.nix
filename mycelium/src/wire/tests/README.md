@@ -79,6 +79,14 @@ What `../../wire.rs`'s cases keep apart from themselves for its length:
   socket reads each and writes it back: an ask that names more than
   its session is none, and the hold ended is said only where one
   was.
+
+- `marked.rs`: the person's marks: each ask of one read as it is
+  said and written back the same, a key no build knows passed over
+  in a typed line's; an ask in another shape, or a word one byte
+  past its bound, still read as that ask and written as one of no
+  shape; an address read as its inbox is named; and each answer
+  written with every word said, `null` where it holds none, one
+  left out read as `null`.
 - `relayed_ended.rs`: how the holds of relayed starts ended, as the
   socket reads each and writes it back: the ask for them with the
   machine that relayed the starts or none, a word a later build adds

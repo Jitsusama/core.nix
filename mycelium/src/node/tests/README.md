@@ -2023,6 +2023,14 @@ areas sharing one would hide one from a reader:
   that runs a session of its own are refused, the machine first
   and what to do last, and hold nothing. `tends/worker_socket.rs`
   holds the same word said at the worker socket.
+- `persons_marks.rs`: the marks a node keeps of what the person
+  typed and steered, as its own socket and a worker socket say
+  them, each case in a part of `persons_marks/`: a line marked
+  typed only for the pi proved to own its session and told to
+  whoever asks, a steer marked where the node saw the person's
+  login ask it and told once to the session it was sent to, one
+  that crossed marked for the end of the maker's link alone, and
+  each refusal as the protocol's page says it.
 - `words_passed.rs`: what a telling of a presence costs the node.
   One that moves only the words a session says for a viewer (its
   step and what that is, its footer, what it has used, the lines it
