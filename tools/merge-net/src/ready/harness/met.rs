@@ -122,10 +122,13 @@ impl Met {
 
 /// Whether the gate's reading takes `file` from main whatever head
 /// it reads: a script or a list at the top of the gate's folder of
-/// scripts, or a file the package's programs are installed from.
+/// scripts, however its kind is cased, or a file the package's
+/// programs are installed from.
 fn read_from_main(file: &str) -> bool {
     let script = file.strip_prefix("harness/scripts/").is_some_and(|name| {
-        !name.contains('/') && (name.ends_with(".sh") || name.ends_with(".txt"))
+        let kind = Path::new(name).extension();
+        let read = |as_kind: &str| kind.is_some_and(|kind| kind.eq_ignore_ascii_case(as_kind));
+        !name.contains('/') && (read("sh") || read("txt"))
     });
     script || ["harness/package.json", "harness/pnpm-lock.yaml"].contains(&file)
 }
@@ -276,6 +279,11 @@ mod tests {
                 "met-list",
                 "harness/scripts/judged-by-main.txt",
                 read("harness/scripts/judged-by-main.txt"),
+            ),
+            (
+                "met-cased",
+                "harness/scripts/Gate.SH",
+                read("harness/scripts/Gate.SH"),
             ),
             (
                 "met-package",

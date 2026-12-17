@@ -446,15 +446,17 @@ mod tests {
         (said.map(plain), told.into_inner())
     }
 
-    /// How a yes that stands past a move of main is said, `own`
-    /// being the head's files and `more` what else main didn't move.
-    pub(super) fn stands(own: &str, more: &str) -> Option<String> {
-        Some(format!(
+    /// What is heard of a yes that stands past a move of main, with
+    /// nothing told: `own` is the head's files as it names them and
+    /// `more` what else main didn't move.
+    fn stands(own: &str, more: &str) -> (Option<String>, Vec<String>) {
+        let said = format!(
             "origin's main moved from AT to IS while this was weighed, and moved none of \
              these: {own}, flake.nix, flake.lock{more}. Git merges the two with no \
              conflict, so the yes stands, said for AT, the main that was weighed; what the \
              two make together is the net's to judge after the merge"
-        ))
+        );
+        (Some(said), vec![])
     }
 
     // As on 13 December: main moved in files the head never touched,
@@ -468,7 +470,7 @@ mod tests {
         );
         assert_eq!(
             two,
-            (stands("the 2 files the head moves", ""), vec![]),
+            stands("the 2 files the head moves", ""),
             "a main that moved another file than the head's two had the head weighed again, \
              or the line doesn't say both mains, the head's files and which main the yes \
              is said for"
@@ -558,9 +560,8 @@ mod tests {
 
     /// What a yes that stands says main didn't move under a head of
     /// the crate's, and under one of the harness's.
-    pub(super) const LOCK: &str = ", a Cargo.lock the crate is built from";
-    pub(super) const READ: &str =
-        ", a file the harness's gate reads from main for every head or judges by";
+    const LOCK: &str = ", a Cargo.lock the crate is built from";
+    const READ: &str = ", a file the harness's gate reads from main for every head or judges by";
 
     // As on the night of 17 December: main moved other files of the
     // crate's folder and its module's under a crate's head, and a
@@ -574,7 +575,7 @@ mod tests {
         ];
         assert_eq!(
             told("apart-crate-stands", &on_main, &["mycelium/src/b.rs"]),
-            (stands("the one file the head moves", LOCK), vec![]),
+            stands("the one file the head moves", LOCK),
             "a crate's head was weighed again though main moved no path it moves and no \
              lock the crate is built from, or the line doesn't name that lock"
         );
@@ -587,7 +588,7 @@ mod tests {
         let on_main = ["docs/b.md", "harness/c.ts", "harness/scripts/measure.ts"];
         assert_eq!(
             told("apart-harness-stands", &on_main, &["harness/b.ts"]),
-            (stands("the one file the head moves", READ), vec![]),
+            stands("the one file the head moves", READ),
             "a harness head was weighed again though main moved no path it moves and \
              nothing its gate reads from main for every head, or the line doesn't say so"
         );
@@ -669,10 +670,7 @@ mod tests {
         let head = ["mycelium/src/b.rs", "harness/b.ts"];
         assert_eq!(
             told("apart-both-stand", &["docs/b.md"], &head),
-            (
-                stands("the 2 files the head moves", &format!("{LOCK}{READ}")),
-                vec![]
-            ),
+            stands("the 2 files the head moves", &format!("{LOCK}{READ}")),
             "a head of both folders was weighed again though main moved a page alone, \
              or the line doesn't name what main left of both"
         );
