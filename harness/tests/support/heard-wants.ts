@@ -6,10 +6,16 @@
  * would answer it. And a process's wants of a test's own making, for
  * the tests of the rows a session holds for its person's word, with
  * such a row as its session says it. And a case's session bound with
- * no screen of pi's, as its host binds one, until the case ends.
+ * no screen of pi's, as its host binds one, until the case ends, with
+ * the context a gate is handed there.
  */
 
-import { createEventBus } from "@earendil-works/pi-coding-agent";
+import {
+	createEventBus,
+	type ExtensionContext,
+	initTheme,
+	type Theme,
+} from "@earendil-works/pi-coding-agent";
 import { onTestFinished } from "vitest";
 import {
 	boundWithNoScreen,
@@ -39,6 +45,26 @@ export type StandingWant = Extract<WantEvent, { since: string }>;
 export function bindNoScreen(): void {
 	boundWithNoScreen();
 	onTestFinished(() => forgetNoScreen());
+}
+
+/** A theme that colours nothing, so a line reads as its writer wrote it. */
+const PLAIN = {
+	fg: (_role: string, text: string) => text,
+	bold: (text: string) => text,
+} as unknown as Theme;
+
+/**
+ * The context a gate is handed in a session with no interface, as a
+ * host binds one with no screen, with `more` beside: prose a gate
+ * lays is laid with pi's own theme for markdown.
+ */
+export function screenlessCtx(more: object = {}): ExtensionContext {
+	initTheme();
+	return {
+		hasUI: false,
+		ui: { theme: PLAIN },
+		...more,
+	} as unknown as ExtensionContext;
 }
 
 /**

@@ -22,7 +22,14 @@ import {
 	type VerificationScope,
 } from "../../../lib/internal/verification/signal.ts";
 import { fakePi } from "../../support/fake-pi.ts";
-import { bindNoScreen } from "../../support/heard-wants.ts";
+import {
+	answerStanding,
+	bindNoScreen,
+	forgetHeard,
+	hearWants,
+	screenlessCtx,
+	standingWant,
+} from "../../support/heard-wants.ts";
 
 /** A verification check that finds `problems`, keeping each scope asked. */
 function failingWith(problems: string[]): VerificationScope[] {
@@ -249,22 +256,35 @@ describe("commit guardian review gate", () => {
 	});
 
 	// Its person reads the session from another window, and would have
-	// been shown this commit on pi's screen.
-	it("reports the commit it lets through in a session bound with no screen of pi's", async () => {
+	// been shown this commit on pi's screen: it went through reported.
+	it("puts the commit to the person as an approval in a session bound with no screen of pi's", async () => {
 		setSessionMode(GUARDS.commit.name, "block");
+		const heard = hearWants();
 		bindNoScreen();
 		const seen: GuardReport[] = [];
 		setGuardReportSink((r) => seen.push(r));
+		const ctx = screenlessCtx({ sessionManager: { getEntries: () => [] } });
+		try {
+			const reviewed = review(
+				"docs: clarify setup\n\nThis explains the steps.",
+				ctx,
+			);
+			await vi.waitFor(() => standingWant(heard));
 
-		const result = await review(
-			"docs: clarify setup\n\nThis explains the steps.",
-			fakeCtx(false),
-		);
+			expect(standingWant(heard)).toMatchObject({
+				kind: "approval",
+				said: "Commit",
+				asked: expect.stringContaining("docs: clarify setup"),
+			});
+			answerStanding(heard, { value: "r" });
 
-		expect(result).toBeUndefined();
-		expect(seen).toMatchObject([
-			{ guard: "commit", kind: "shown", title: "Commit" },
-		]);
-		expect(seen[0]?.body).toContain("docs: clarify setup");
+			await expect(reviewed).resolves.toMatchObject({
+				block: true,
+				reason: expect.stringContaining("User rejected the commit"),
+			});
+			expect(seen.map((report) => report.kind)).toEqual(["asked", "rejected"]);
+		} finally {
+			forgetHeard();
+		}
 	});
 });

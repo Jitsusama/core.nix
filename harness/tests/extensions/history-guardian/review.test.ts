@@ -25,7 +25,14 @@ import {
 	GUARDS,
 } from "../../../lib/internal/guardian/guards.ts";
 import { fakeExec } from "../../support/fake-exec.ts";
-import { bindNoScreen } from "../../support/heard-wants.ts";
+import {
+	answerStanding,
+	bindNoScreen,
+	forgetHeard,
+	hearWants,
+	screenlessCtx,
+	standingWant,
+} from "../../support/heard-wants.ts";
 import { commandsIn, refusal } from "../../support/index-found.ts";
 
 type Ctx = Parameters<typeof riskyHistoryGuardian.review>[1];
@@ -169,26 +176,58 @@ describe("a risky command", () => {
 	});
 
 	// It answered «User cancelled the command review», of a person who
-	// was shown nothing.
-	it("is refused in a session bound with no screen of pi's, in words that say it could not ask", async () => {
+	// was shown nothing, and then that it could not ask.
+	it("is put to the person as an approval in a session bound with no screen of pi's, and runs on their yes", async () => {
 		declareGuards(GUARDS.history);
 		setSessionMode(GUARDS.history.name, "block");
+		const heard = hearWants();
 		bindNoScreen();
 		try {
-			const result = await riskyHistoryGuardian.review(
+			const reviewed = riskyHistoryGuardian.review(
 				parsedBy(riskyHistoryGuardian, "git rebase main"),
-				ctx,
+				screenlessCtx(),
 				"block",
 			);
 
-			expect(result).toMatchObject({
-				block: true,
-				reason: expect.stringContaining(
-					"this session has no screen of pi's to ask it on",
-				),
+			expect(standingWant(heard)).toMatchObject({
+				kind: "approval",
+				said: "Risky Command",
+				asked: expect.stringContaining("git rebase main"),
+				ask: {
+					choices: [
+						{ value: "approve", label: "Approve" },
+						{ value: "r", label: "Reject" },
+					],
+				},
 			});
-			expect(JSON.stringify(result)).not.toContain("cancelled");
+			answerStanding(heard, { value: "approve" });
+
+			await expect(reviewed, "the command runs").resolves.toBeUndefined();
 		} finally {
+			forgetHeard();
+			restoreSessionModes({});
+		}
+	});
+
+	it("is not run where the person rejects it from away", async () => {
+		declareGuards(GUARDS.history);
+		setSessionMode(GUARDS.history.name, "block");
+		const heard = hearWants();
+		bindNoScreen();
+		try {
+			const reviewed = riskyHistoryGuardian.review(
+				parsedBy(riskyHistoryGuardian, "git rebase main"),
+				screenlessCtx(),
+				"block",
+			);
+			answerStanding(heard, { value: "r" });
+
+			await expect(reviewed).resolves.toEqual({
+				block: true,
+				reason: "User blocked: git rebase main",
+			});
+		} finally {
+			forgetHeard();
 			restoreSessionModes({});
 		}
 	});
