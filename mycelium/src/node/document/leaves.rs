@@ -693,12 +693,21 @@ fn none_of(store: &Path, quest: &str, realm: &str) -> Option<Stays> {
     }
 }
 
-/// Whether the quest `quest` in `store` says it is none of
-/// `realm`'s, as a read of a session's words asks it ([`none_of`]).
-/// For the share, which serves a worker the README of a quest
-/// above one it writes only while that quest doesn't say so.
-pub(crate) fn says_anothers(store: &Path, quest: &str, realm: &str) -> bool {
-    none_of(store, quest, realm).is_some()
+/// Whether the quest `quest` in `store` says it is `realm`'s: its
+/// README on the disk names `realm` and no other ([`realm_named`])
+/// and surely bears no mark that keeps its documents home
+/// ([`super::readme_says_home`]). One that names no realm says it
+/// of none, so nothing says it where `realm` is none, nor does a
+/// README that can't be opened or read to the end of its front
+/// matter. For the share, which serves a worker the README of a
+/// quest above one it writes only while that quest says so: a
+/// worker names what stands above, and a quest that names no realm
+/// may be the person's own.
+pub(crate) fn says_it_is_of(store: &Path, quest: &str, realm: &str) -> bool {
+    let named = opened(store, quest).ok();
+    let named = named.and_then(|(_, readme)| realm_named(readme));
+    let home = || super::readme_says_home(store, quest);
+    named.as_deref() == Some(realm) && matches!(home(), Ok(super::OnDisk::Unmarked))
 }
 
 /// What `machine`'s node tells the sender of the message `id` that
