@@ -93,6 +93,18 @@ fn keeping() -> MutexGuard<'static, ()> {
     KEEPING.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
+/// Whether the turn to write `over.json` is free, or is within two
+/// seconds: a case asks it from what must run outside that turn.
+#[cfg(test)]
+pub(super) fn free() -> bool {
+    let asked = std::time::Instant::now();
+    let taken = || matches!(KEEPING.try_lock(), Err(std::sync::TryLockError::WouldBlock));
+    while taken() && asked.elapsed().as_secs() < 2 {
+        std::thread::sleep(std::time::Duration::from_millis(5));
+    }
+    !taken()
+}
+
 fn path(state: &State) -> PathBuf {
     state.root.join("over.json")
 }
