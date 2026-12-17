@@ -1,7 +1,7 @@
 # The Program That Empties a Machine
 
 Moves the sessions of one machine made for agents onto another, four at a
-time at the most, by the node's own carry, so the machine left holds none
+time unless said, by the node's own carry, so the machine left holds none
 and whatever stops machines may stop it. It runs on the machine that made
 both, in the person's login or a unit of theirs, and asks the first
 `mycelium` on its path.
@@ -80,7 +80,7 @@ wasn't laid where
 the session landed, or says in a way that doesn't read, stops the run at 1
 as a carry not read back does; a file that says nothing of a scratch is
 said so, and the move stands. Four carries are out at once unless said
-(`--at-once`, 1 to 4), each looked at beside the others, and one more is
+(`--at-once`, 1 to 16), each looked at beside the others, and one more is
 asked only once one came in: read back, refused by its session, or
 stopped at its bound. Its
 last lines count the sessions moved, those read back whole by an arrival's
@@ -266,7 +266,8 @@ between. A release is decided from that file, runs later.
   naming the machine and the quest asked, is asked again each two seconds,
   sixteen at the most, as one asking of the session; any other ends that
   session's asking at once, said whole.
-- **It leaves at most four carries in doubt.** A carry not read back whole
+- **It leaves no more carries in doubt than are out at once.** A carry
+  not read back whole
   stops the asking: those still out are read back, and the run says which
   session and ends 1. At that bound it says what the session says of its
   carry (`presence.carry`), where it says it waits to begin or is under
