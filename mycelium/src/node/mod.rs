@@ -10043,7 +10043,7 @@ impl<S: Store> Shared<S> {
             through::asked_as_stopped(places);
         }
         let quests = sharing.as_ref().map(|places| places.quests.clone());
-        let hyphae = Arc::new(hyphae::Hyphae::at(quests.clone()));
+        let hyphae = Arc::new(hyphae::Hyphae::at(quests.clone()).on(&hello.machine));
         // Told its realm, so it builds the words that join what another
         // machine starts for it itself and takes none from that machine.
         let asks = Asks::in_realm(&hello.realm).resting(refusals.at_rest.clone());
@@ -14536,6 +14536,7 @@ impl<S: Store> Shared<S> {
             Request::Stood { .. } => Err("how a take went is answered by `stood`".to_owned()),
             Request::DialTurn { .. } => Err(dial_turn::AT_ITS_OWN.into()),
             Request::StandsOn(_) => Err(ended::asked_there::ANSWERED_BY.into()),
+            Request::UsesOn(_) => Err(ended::asked_there::uses::ANSWERED_BY.into()),
             Request::Stays(_) => Err("a brake is answered by `stays`".to_owned()),
             Request::CarryAsked(_) => Err("an asked carry is answered by `carry_asked`".to_owned()),
             Request::Unbegun(_)
@@ -14548,9 +14549,7 @@ impl<S: Store> Shared<S> {
             Request::Take { .. } => Err("a take is answered by `take_build`".to_owned()),
             Request::Carry { .. } => Err("carrying is answered by `carried`".to_owned()),
             Request::Health => Err("health is answered by `own_health::tell`".to_owned()),
-            Request::Turn { .. } | Request::TurnTold { .. } => {
-                Err("a turn is answered by `take_turn`".to_owned())
-            }
+            Request::Turn { .. } | Request::TurnTold { .. } => Err(turns::ANSWERED_BY.into()),
             Request::Found { .. } => Err("what a receptor found is answered by `found`".to_owned()),
             Request::Sensed { .. } => Err("what a cell senses is answered by `sensed`".to_owned()),
             Request::MachineSenses {
@@ -18893,7 +18892,7 @@ impl<S: Store> Shared<S> {
         self.session_may_be_carried(&address, session, to)?;
         let mut body = said.as_object().cloned().unwrap_or_default();
         carried::judged::ordered_as_judged(&mut body, by, declared, self.carries_bulk_to(to));
-        let steer = Steer::new(&address, &serde_json::Value::Object(body))?;
+        let steer = carried::order_stands::as_told(&address, body, &extra)?;
         let mut kept = serde_json::json!({
             "at": jiff::Timestamp::now().to_string(),
             "by": by,
@@ -24444,6 +24443,7 @@ async fn answered<S: Store>(shared: &Shared<S>, request: Result<Request, String>
         Ok(Request::Update { machine }) => shared.update(&machine).await.into(),
         Ok(Request::Stood { machine }) => shared.stood(&machine).await.into(),
         Ok(Request::StandsOn(on)) => shared.stands_on(&on).await.into(),
+        Ok(Request::UsesOn(on)) => shared.uses_on(&on).await.into(),
         Ok(Request::Stays(stay)) => shared.stays(stay).await.into(),
         Ok(Request::CarryAsked(asked)) => shared.carry_asked(asked).await.into(),
         Ok(of) if secret::is_an_ends(&of) => shared.of_an_end(of).await.into(),

@@ -17,6 +17,7 @@ use super::reads::{client_of, worker_below, worker_machine};
 use crate::store::memory::Memory;
 
 mod any_machine;
+mod by_tag;
 mod cell_view;
 mod chemosense;
 mod held_none;

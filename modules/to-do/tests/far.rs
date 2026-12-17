@@ -608,6 +608,81 @@ fn his_done_resting_for_a_session_that_ended_goes_to_one_that_says_it_as_its_own
     );
 }
 
+#[test]
+fn his_done_resting_for_a_session_that_ended_goes_to_one_that_only_loads_its_hypha() {
+    let dir = tempfile::tempdir().unwrap().keep();
+    let (says, steers) = node_steering(&dir.join("node.sock"));
+    let more = json!({"done": "person", "ready": true, "said": 1});
+    says.send(elsewhere(&json!([said("loaded", &more)])))
+        .expect("the stand-in node runs");
+    let (daemon, journal) = following_heard(dir, &json!([]));
+    let mut client = daemon.client();
+    let mut held = BTreeMap::new();
+    take(&mut held, &client.ask(&json!({"id": 1, "ask": "watch"})));
+    let mut ended = elsewhere(&json!([]));
+    ended[0]["presence"] = json!({"session": "s-skiff", "quest": "QEST-F",
+        "ended": "2026-12-17T04:00:00Z"});
+    says.send(ended.clone()).expect("the stand-in node runs");
+    told(&mut client, &mut held, |held| {
+        let loaded = held.get("to-do:QEST-F:loaded");
+        loaded.is_none_or(|loaded| loaded["item"]["owner"]["state"] == "ended")
+    });
+    let done = ask_of(&held, "loaded", "done", 2);
+    let answer = client.ask_hearing(&done, |said| take(&mut held, said));
+    assert_eq!(answer["done"], true, "his done on it is taken: {answer}");
+    told(&mut client, &mut held, |held| {
+        held["to-do:QEST-F:loaded"]["state"] == "done"
+    });
+    // A session that takes the hypha up says none of the ended one's
+    // to-dos: no to-do reads otherwise by it.
+    let mut sessions = ended;
+    let next = json!({
+        "key": "session:s-yawl", "kind": "session", "address": "YAWL02", "here": false,
+        "machine": "harbour", "state": "running",
+        "presence": {"session": "s-yawl", "quest": "QEST-F", "toDos": [], "toDosHeld": []},
+    });
+    sessions.as_array_mut().expect("the sessions").push(next);
+    says.send(sessions).expect("the stand-in node runs");
+    // The wait only bounds how long a daemon that never sends is waited
+    // on.
+    let first = steers
+        .recv_timeout(Duration::from_secs(30))
+        .unwrap_or_default();
+    assert_eq!(
+        (
+            &first["address"],
+            &first["steer"]["want"],
+            &first["steer"]["value"],
+            &first["steer"]["raised"]
+        ),
+        (
+            &json!("YAWL02"),
+            &json!("to-do:QEST-F:loaded"),
+            &json!("done"),
+            &json!(1)
+        ),
+        "the first send of his done is to the session with the hypha loaded, under the \
+         saying he answered, none having gone to the one that ended: {first}"
+    );
+    let told_of = heard_until(&journal, "is owed the session YAWL02 now");
+    assert_eq!(
+        told_of.last().map(String::as_str),
+        Some(
+            "<6>the done given on \"QEST-F:loaded\" for the session SKIFF1, which has ended, \
+             is owed the session YAWL02 now, which has that to-do's hypha loaded"
+        ),
+        "and the journal is told whose it is now: {told_of:?}"
+    );
+    assert_eq!(
+        (
+            &held["to-do:QEST-F:loaded"]["state"],
+            &held["to-do:QEST-F:loaded"]["of"]
+        ),
+        (&json!("done"), &json!("SKIFF1/s-skiff")),
+        "it stays his done on the to-do the ended session said, never waiting on him"
+    );
+}
+
 // A session elsewhere can name any key, a quest of this machine's own
 // among them, with a signal already true. What is found of its to-do is
 // kept apart from the folder's: in no file the harness here reads or the

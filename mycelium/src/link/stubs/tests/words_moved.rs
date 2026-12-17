@@ -65,6 +65,7 @@ fn handed_by(
         name,
         worker,
         bare: worker,
+        many: false,
         links: &none,
         held: &none,
     };

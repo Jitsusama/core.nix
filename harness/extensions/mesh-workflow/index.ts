@@ -76,6 +76,10 @@ import { registerLocal } from "./peer/local.ts";
 import { LOOK_AGAIN_MS, type MeshPaths, WAIT_CHECK_MS } from "./peer/mesh.ts";
 import { boundNeedCells } from "./peer/need-cell.ts";
 import { createHeads, HEADS_STAND } from "./peer/overlap/heads.ts";
+import {
+	createNeighbours,
+	NEIGHBOURS_STAND,
+} from "./peer/overlap/neighbours.ts";
 import { createOverlaps, OVERLAP_STANDS } from "./peer/overlap/overlaps.ts";
 import { onRuns } from "./peer/runs.ts";
 import { announceSensing } from "./peer/sensing.ts";
@@ -199,6 +203,11 @@ export function meshWorkflow(
 		pi.on("before_agent_start", () => heads.look());
 		m.atRunEnd.push(() => heads.look());
 		registerStandingContext(pi, HEADS_STAND, () => heads.said());
+		// A new hypha's session is told once of the live cells whose
+		// work reads closest to its own, before it builds.
+		const neighbours = createNeighbours(m);
+		pi.on("before_agent_start", () => neighbours.refresh());
+		registerStandingContext(pi, NEIGHBOURS_STAND, () => neighbours.said());
 		const handing = createHanding(m);
 		const waits = createWaits(m);
 		m.atRunEnd.push(() => void waits.judgeOwn());

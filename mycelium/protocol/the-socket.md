@@ -64,6 +64,7 @@ keyed, and costs its ask that word alone.
 | `{"Returns": [session]}` | `{"Returns": {session: {"held_before", "returning"}}}`, what its row says of each session of this machine named, 1024 at most: the holds it stood in before, left out where it says none, and its return after a boot without `said`, `begins` and `cause`, left out where it says none; a session whose row says neither, or it holds no row of, is left out |
 | `{"Stands": [session]}` | `{"Stands": {session: stands}}`, how each session named stands on this machine, 256 at most: `runs`, `parked`, `carried`, `ended` or `unknown` (the `end` kind, below) |
 | `{"StandsOn": {"machine", "sessions"}}` | `{"Stands": {session: stands}}`, how each session named stands on `machine`, 256 at most, as the machine a link here reaches under that name answers once, no link dialled for it, or of this machine as above; refused in words that open with the machine's name (the `end` kind, below) |
+| `{"UsesOn": {"machine", "sessions"}}` | `{"Uses": {session: uses}}`, what each session named uses on `machine`, 256 at most, as the machine a link here reaches under that name answers once, no link dialled for it, or of this machine from its own holds; a session its machine says no `uses` of is left out, and it is refused in words that open with the machine's name (the daemon interface, below) |
 | `{"Fared": {"machine", "lines": [[id, fare]], "made"}}` | `"Noted"`: how lines fared on its link with `machine`, in a word made at `made`, said by an end that runs apart from the node, and refused from a process that doesn't hold that machine's claim, or on a Mac isn't judged the person's (A Link) |
 | `"Offers"` | `{"Offers": {"offers", "unanswered"}}`, asked of each provider now |
 | `{"Place": work}` | `{"Placement": placement}`, where the work goes |
@@ -108,7 +109,7 @@ keyed, and costs its ask that word alone.
 | `{"DialTurn": {"machine", "within"?}}` | `{"DialTurn": turn}`, below |
 | `{"Stays": {"machine", "lift"?, "from"?}}` | `{"Stays": {"machine", "stands"?}}`, what stands as the mark that keeps `machine` on its build once it was laid or lifted, in the mark's own words, and no `stands` where none does |
 | `{"Stops": {"machine", "act", "from"?}}` | `{"Stops": {"machine", "ended"}}`, how keeping the record of a stop in `machine`'s stops folder, or dropping one from it, ended: `ended` is `"kept"`, `"dropped"`, `"no-folder"`, or one of `unreached`, `unknown`, `refused`, `not-its-maker` and `too-old` as `{WORD: {"why"}}` (below) |
-| `{"CarryAsked": {"quest", "to", "from", "unit", "why"}}` | `{"Carried": {"step", "state", "machine", "sessions", "handed"}}`, `step` `handed`, once every session of `quest` here is told the carry to `to` that the unit `unit` on `from`, the machine that made this one, asks, and this node carries them on together, `handed` each address; or refused with no session told (below) |
+| `{"CarryAsked": {"quest", "to", "from", "unit", "why", "stands"?, "withdrawn"?}}` | `{"Carried": {"step", "state", "machine", "sessions", "handed", "standsUntil"?}}`, `step` `handed`, once every session of `quest` here is told the carry to `to` that the unit `unit` on `from`, the machine that made this one, asks, and this node carries them on together, `handed` each address, and `standsUntil` the time its order stands until where `stands` said for how long; or refused with no session told (below). Said with `withdrawn`, `step` `withdrawn` once each session of `quest` running here is told the order is taken back, `sessions` each address told |
 | `{"Secret": {"session", "want", "given", "argv", "minutes", "value", "from"?}}` | an `Err`: a node of this build has no place to run a secret's command, so a value the end of its link with the machine that made it hands it is refused so, and any other asker's as no such end's (below) |
 | `{"Unbegun": {"session", "held"?, "from"?}}` | `"Noted"` where the arrival of `session` that a carry of the machine `from` asked of this one began no session here, to the end of its link with `from` alone, or an `Err` saying why that can't be said (below) |
 | `{"RelayedEnded": {"from"?}}` | `{"RelayedEnded": {"ended", "cut"?, "unsettled", "at"?}}`, how the holds that starts relayed from the machine `from` began on this one ended, by this node's book of starts, to the end of its link with `from` alone, or an `Err` saying why that can't be said (below) |
@@ -139,7 +140,7 @@ keyed, and costs its ask that word alone.
 | `{"WasSteered": {"address", "name", "sha"}}` | `{"WasSteered": {"surface", "at", "typed"}}` once, to the pi that goes by `address`, then `{"WasSteered": null}` (The Person's Marks) |
 | `{"WasStarted": {"session", "sha"}}` | `{"WasStarted": {"surface", "at", "typed"}}` once, to the pi that owns `session`, of the first words its start handed it, then `{"WasStarted": null}` (The Person's Marks) |
 | `{"SteerCrossed": {"from", "address", "name", "sha", "typed"}}` | `"SteerCrossed"`, from the end of the node's link with the machine that made it (The Person's Marks) |
-| `{"Carry": {"machine", "reopens", "hyphae", "senses", "runs", "takes", "stood", "stays", "held", "beside", "braked", "copies", "unbegun", "stops", "weighs", "stands", "starts_of", "entries", "feeds", "entries_as", "chemosense", "regrows"}}` | `"Carrying"`, then what it asks of `machine`, or an `Err` for a process not taken as the end of its link with `machine` |
+| `{"Carry": {"machine", "reopens", "hyphae", "senses", "runs", "takes", "stood", "stays", "held", "beside", "braked", "copies", "unbegun", "stops", "weighs", "stands", "uses", "starts_of", "entries", "feeds", "entries_as", "chemosense", "regrows"}}` | `"Carrying"`, then what it asks of `machine`, or an `Err` for a process not taken as the end of its link with `machine` |
 | `"Health"` | `{"Health": health}`, then another each time it moves |
 | `{"Turn": {"session"}}` | `"Turn"`, once a holder may resume `session` (A Held Session) |
 | `{"TurnTold": {"session"}}` | `"Waits"` each second while the turn waits, then `"Turn"` |
@@ -741,6 +742,10 @@ A link says `stands` as it connects too, since one older can't read
 a `Stands`, and to one that doesn't the node answers that ask itself
 as `<machine>'s link here is too old to carry an ask how sessions
 stand`.
+A link says `uses` as it connects too, since one older can't read a
+`Uses`, and to one that doesn't the node answers that ask itself as
+`<machine>'s link here is too old to carry an ask what sessions
+use`.
 A link says `starts_of` as it connects too, since one older can't
 read a `StartsOf`, and to one that doesn't the node answers that ask
 itself, `too-old` with `<machine>'s link here is too old to carry an
@@ -1329,9 +1334,11 @@ that scope counts the joining program and not the session's own,
 which its host runs beside every other session it holds, so none of
 the host's counts is one session's to say. A session on another
 machine is said by that machine's own node alone, asked there: no
-link carries `uses`, no watch is told it and no record a node keeps
-bears it, since a figure that moves at each reading would change
-every session's record each time it was read. Not counted: what a
+link carries `uses` beside a presence, no watch is told it and no
+record a node keeps bears it, since a figure that moves at each
+reading would change every session's record each time it was read.
+A node asks it of another machine for an asker at its own socket,
+and only then (`UsesOn`, the daemon interface). Not counted: what a
 session starts as a service of its own, which runs outside the
 scope; and, in `processes` alone, those in a group below the scope,
 which its processor time, its memory and its bytes do count. A
@@ -7840,11 +7847,11 @@ whose asker the node can't see as the person's own login is refused
 asked, which only the person's own login says, and the node can't
 see that login ask this one, so nothing was started: leave
 `typed_here` out ``, which says no more of what asks, so that it
-stays one line whatever asks. Nothing is begun for any of them. `mycelium sprout
---typed-here` says it, and refuses it itself from a worker's
-session. A node from before `typed_here` refuses a sprout that says
-it, as any field it doesn't know, naming the field, so the command
-asks once more without it, at once, saying on its error stream
+stays one line whatever asks. Nothing is begun for any of them.
+`mycelium sprout --typed-here` says it, and refuses it itself from a
+worker's session. A node from before `typed_here` refuses a sprout
+that says it, as any field it doesn't know, naming the field, so the
+command asks once more without it, at once, saying on its error stream
 `mycelium sprout: the node here is from before a sprout said its
 words were typed where it was asked, so it is asked once more
 without it: its session isn't told the person typed them`.
@@ -7859,9 +7866,9 @@ alone: the node keeps nothing of it, trusts nothing by it and
 counts the start as it does any other, and the word only lowers
 what the words may ask. It is 1 to 32 letters and digits and is
 never said back; one that isn't, one said beside `typed`,
-`typed_here` or `behind`, and one whose `words` are a link alone are each refused
-by the code `not_a_cell` in one line that ends on a way, and
-nothing is begun. `mycelium sprout --asker ADDRESS` says it, and
+`typed_here` or `behind`, and one whose `words` are a link alone are
+each refused by the code `not_a_cell` in one line that ends on a way,
+and nothing is begun. `mycelium sprout --asker ADDRESS` says it, and
 refuses it itself from a worker's session. A node from before
 `asker` refuses a sprout that says it, as any field it doesn't
 know, naming the field, and begins nothing; its asker asks no
@@ -9439,6 +9446,49 @@ kept beside its line, and the cell that line names as having
 started the session is told of one that left it closed, as a carry
 `ordered by MACHINE's node`. No run between two worker machines has
 shown it end to end.
+
+Said with `stands`, a whole number of seconds from 1 to 3600, the
+order stands that long through a refusal. Each session's steer says
+until when as `standsUntil`, a time in UTC to the millisecond
+(`2026-12-17T07:42:00.000Z`), counted from the asking; the line kept
+of each carry and the answer say the same time. A session that
+refuses such an order keeps it and goes once nothing holds it
+(Carrying a Quest), so the node carrying the sessions on reads no
+refusal as the carry's end until ten minutes past that time, and
+then only one of a session that wrote no done file since the order.
+Meanwhile a carry so refused counts as on its way, so its session
+is told no other. Only the node says `standsUntil`, and only of
+such an asking: said in a steer by anyone else it is dropped.
+A `stands` of 0 is refused, ``MACHINE lets an order stand a second
+at least, and 0 is fewer: ask with `--stands 1` or more``, and one
+past 3600, ``MACHINE lets an order stand an hour at most, and N
+seconds is more: ask with `--stands 3600` or fewer``, with no
+session told. A node from before this drops `stands`, and the
+order it tells is spent by a refusal.
+The orders that stand are held in memory: a node started again
+waits on no carry an earlier run told, as of any carry
+(RETRIES.md).
+
+Said with `withdrawn` true, `"CarryAsked"` carries nothing: the
+program takes back the order it asked of `quest` to `to`. It is
+said with an empty `why`, believed as a carry is and judged by
+nothing else. Each session of the quest running here, busy or idle,
+is told `{"act": "ordered-carry-withdrawn", "to": TO, "by":
+"node@MACHINE", "from": "node@MACHINE"}`, a steer put after the
+order's that wakes no session: one parked or ended keeps no order
+and is told nothing. A refusal of the order is then waited out no
+longer, so a carry whose session refused ends as refused, and one
+whose session left goes on. The node answers `{"Carried": {"step":
+"withdrawn", "state": "done", "machine": TO, "sessions": [ADDRESS,
+...]}}`, `sessions` empty where none of the quest runs here, and
+its log says `the carry of QUEST to TO that UNIT on FROM asked is
+taken back`, which sessions were told and how many orders of it
+stood here. Where a session's inbox refuses the steer
+the answer is an error that counts those told by then and ends `ask
+the taking back again`. Said with `stands` too it is refused, since
+an order stands or is taken back. A node from before this drops
+`withdrawn` and refuses the asking as a carry with a blank `why`,
+with no session told, which is why it is said with an empty `why`.
 
 `"Unbegun"` asks whether the arrival of `session`, which a carry of
 the machine `from` asked of this one, began no session here. The

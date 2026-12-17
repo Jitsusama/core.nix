@@ -44,7 +44,7 @@ enum Bears {
 
 /// Each kind of frame, in the order the link lists them, with what
 /// it bears.
-const KINDS: [(&str, Bears); 52] = [
+const KINDS: [(&str, Bears); 53] = [
     ("Hello", Bears::Nothing),
     ("Have", Bears::Nothing),
     // A message as its sender wrote it.
@@ -85,6 +85,7 @@ const KINDS: [(&str, Bears); 52] = [
     ("Regrow", Bears::Nothing),
     ("Weigh", Bears::Unjudged),
     ("Stands", Bears::Nothing),
+    ("Uses", Bears::Nothing),
     // The person's own, released at their own login.
     ("Secret", Bears::Nothing),
     ("Take", Bears::Nothing),
