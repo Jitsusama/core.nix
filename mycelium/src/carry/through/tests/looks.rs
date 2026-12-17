@@ -79,16 +79,16 @@ fn the_wait_for_done_files_is_bounded_and_gives_back_what_it_slept() {
     );
     let past = Instant::now();
     held_set(&mut hands, past, past);
-    let asked = Instant::now();
+    let carrys = hands.until;
     assert!(!hold_wait(&mut hands), "none once it has ended");
-    assert!(asked.elapsed() < LOOK_EVERY, "nor is a look slept");
+    assert_eq!(hands.until, carrys, "nor is a look slept");
 
     let (_dir, _at, hands) = hands_at("QEST-20261208-HELD03");
     let stopped = Arc::new(std::sync::atomic::AtomicBool::new(true));
     let mut hands = hands.stopping(stopped);
-    let asked = Instant::now();
+    let carrys = hands.until;
     assert!(
-        !hold_wait(&mut hands) && asked.elapsed() < LOOK_EVERY,
+        !hold_wait(&mut hands) && hands.until == carrys,
         "and none, slept for no look, once whoever carries has stopped"
     );
 }
