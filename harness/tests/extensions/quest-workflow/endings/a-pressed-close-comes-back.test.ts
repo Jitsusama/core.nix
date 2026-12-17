@@ -221,7 +221,7 @@ describe("a close they left by Keep It Open on its row, called again inside a ru
 		const held = refusal(await retires("it is still unwanted"));
 
 		expect(row(), "its start, its words or its count moved").toEqual(back);
-		expect(held).toContain("The retire is held on a row in their launcher");
+		expect(held).toContain("The regress is held on a row in their launcher");
 	});
 
 	it("is left again by a second Keep It Open, and comes back a start past that for a line after", async () => {
@@ -332,7 +332,7 @@ describe("a close they left by Keep It Open whose row came back, where what it a
 		expect(wordsOf(anew).slice(CHANGED.length)).not.toBe(wordsOf(back));
 		expect(countOf(anew), "it rings under another count").toBe(countOf(back));
 		expect(startOf(anew), "its first start moved").toBe(startOf(back));
-		expect(held).toContain("The conclude is held on a row in their launcher");
+		expect(held).toContain("The autolyse is held on a row in their launcher");
 		expect(journey()).toContain(ANEW);
 
 		expect(picks("Autolyse It"), "the pick was taken").toBe(true);
@@ -356,7 +356,7 @@ describe("a close they left by Keep It Open whose row came back, where what it a
 		expect(wordsOf(back).slice(CHANGED.length)).not.toBe(wordsOf(was));
 		expect(countOf(back), "it rings under another count").toBe(countOf(was));
 		expect(startOf(back), "its first start moved").toBe(startOf(was));
-		expect(held).toContain("saying what the conclude asks now");
+		expect(held).toContain("saying what the autolyse asks now");
 		expect(journey()).toContain(ANEW);
 	});
 
@@ -402,7 +402,7 @@ describe("a close they left by Keep It Open whose row came back, where what it a
 
 		expect(row(), "a yes to the words before lowered it").toBeDefined();
 		expect(refusal(await concludes())).toContain(
-			"The conclude is held on a row in their launcher",
+			"The autolyse is held on a row in their launcher",
 		);
 	});
 
@@ -441,7 +441,7 @@ describe("a close they left by Keep It Open whose row came back, where what it a
 		expect(state.questStatus).toBe("active");
 		expect(wordsOf(row()).startsWith(CHANGED), wordsOf(row())).toBe(true);
 		expect(countOf(row()), "it rings under another count").toBe(countOf(back));
-		expect(held).toContain("saying what the conclude asks now");
+		expect(held).toContain("saying what the autolyse asks now");
 		expect(journey()).toContain(
 			"His yes on its returned row was to other words than the close asks now: not taken",
 		);
