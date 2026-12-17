@@ -73,6 +73,8 @@ ShellRoot {
     // The to-do its session raised as it ended with its work unfinished,
     // which that session asks him itself too while its want is served.
     readonly property var ends: far("ends-unfinished-KTT752", { minutes: 4 })
+    // One raised after that end hold rose, whose bell is the next heard.
+    readonly property var next: far("next", { minutes: 5 })
 
     // What the node serves: one to-do of the folder's own, of no quest,
     // and the one quest of the two its index holds.
@@ -183,8 +185,10 @@ ShellRoot {
             Expect.same("those not ready wait under Later, though the index holds no such quest",
                 ids(WaitingOnYou.later), ["wait", "third"]);
             Expect.same("only the folder's own rang: those standing as the daemon's were first"
-                + " heard are remembered as said", [notices, Object.keys(WaitingOnYou.noticed).sort()],
-                [["Home"], [`${quest}:sign`, "slack:home"]]);
+                + " heard are remembered as said, and the end hold held back with them, its"
+                + " session's ask being its notice",
+                [notices, Object.keys(WaitingOnYou.noticed).sort()],
+                [["Home"], [`${quest}:${ends.item.id}`, `${quest}:sign`, "slack:home"]]);
             Expect.same("and that first hearing is written down", typeof onDisk().heard, "number");
             Expect.same("one is from its quest by the index's title, else its session's",
                 [WaitingOnYou.questOf(item("third")), WaitingOnYou.questOf(item("sign")),
@@ -296,12 +300,21 @@ ShellRoot {
             return true;
         },
         "an end hold to stand once its session asks him no more": () => {
-            if (notices.length < 3 || drawn.length < 6)
+            if (drawn.length < 6)
                 return false;
-            Expect.same("with no want of its session served, it stands as any other: drawn,"
-                + " counted, rung once and said as drawn",
-                [ids(WaitingOnYou.now), notices[2], drawn[5]],
-                [["home", ends.item.id], "Do ends-unfinished-KTT752", drawnOf(ends)]);
+            Expect.same("with no want of its session served, it stands as any other, drawn,"
+                + " counted and said as drawn, but for a notice: that ask was its one",
+                [ids(WaitingOnYou.now), notices.length, drawn[5]],
+                [["home", ends.item.id], 2, drawnOf(ends)]);
+            root.waiting = "the next one raised to ring";
+            tell(toDoWatch, [next]);
+            return true;
+        },
+        "the next one raised to ring": () => {
+            if (notices.length < 3)
+                return false;
+            Expect.same("the next bell is the next to-do's, none having rung for the end hold",
+                notices.slice(2), ["Do next"]);
             root.waiting = "";
             console.info("every case holds");
             Qt.callLater(() => Qt.exit(0));

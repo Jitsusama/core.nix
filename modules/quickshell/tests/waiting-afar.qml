@@ -282,22 +282,34 @@ QtObject {
         expect("one the daemon tells as done is held back for nothing",
             Afar.parted(servedOf([record("ends-unfinished-KTT752", {}, { state: "done" })]),
                 ["KTT752"]).held, []);
-        const told = Afar.heldTold({}, back.held, stand, ends);
+        const told = Afar.heldTold({ held: {}, hushed: {} }, back.held, stand, ends);
         const named = "a to-do QEST-20261215-KTT752:ends-unfinished-KTT752 of the session KTT752";
         expect("the journal is told of one as it is held back, by its key and its session",
             [told.lines, told.held], [[`${named}, an end left unfinished, is held back from For`
                 + " You while that session's ask stands there"],
                 { "QEST-20261215-KTT752:ends-unfinished-KTT752": named }]);
-        expect("and not again while it is",
-            Afar.heldTold(told.held, back.held, stand, ends).lines, []);
-        expect("then as it is drawn, or as the daemon tells it no longer",
-            [Afar.heldTold(told.held, [], Afar.weighed(none, [], ends, {}), ends).lines,
-                Afar.heldTold(told.held, [], none, []).lines],
-            [[`${named}, held back while that session's ask stood, is drawn in For You now`],
-                [`${named}, held back while that session's ask stood, left the to-do daemon's`
-                    + " list undrawn"]]);
+        // The ask was that hold's one notice: once it was seen to stand
+        // while the to-do was held back (`hushed`), the to-do rises with
+        // none of its own (VV0WMB, 2026-12-17).
+        const hushed = { "QEST-20261215-KTT752:ends-unfinished-KTT752": true };
+        const still = Afar.heldTold({ held: told.held, hushed }, back.held, stand, ends);
+        expect("and not again while it is, its hush kept for as long",
+            [still.lines, still.hushed], [[], hushed]);
+        const rose = Afar.weighed(none, [], ends, {});
+        const risen = `${named}, held back while that session's ask stood, is drawn in For You now`;
+        const quiet = Afar.heldTold({ held: told.held, hushed }, [], rose, ends);
+        expect("then as it is drawn, with no notice of its own where that ask was seen to stand"
+            + " for it",
+            [quiet.lines, quiet.hushed],
+            [[`${risen} with no notice of its own: the ask was that hold's one notice`], {}]);
+        expect("as it is drawn where no such ask was seen, or as the daemon tells it no longer",
+            [Afar.heldTold({ held: told.held, hushed: {} }, [], rose, ends).lines,
+                Afar.heldTold({ held: told.held, hushed }, [], none, []).lines],
+            [[risen], [`${named}, held back while that session's ask stood, left the to-do daemon's`
+                + " list undrawn"]]);
         expect("a key that is its session's own words is never said",
-            Afar.heldTold({}, servedOf([record("ends-unfinished-a b", {})]), none, []).lines,
+            Afar.heldTold({ held: {}, hushed: {} },
+                servedOf([record("ends-unfinished-a b", {})]), none, []).lines,
             ["a to-do whose key is no plain name of the session KTT752, an end left unfinished,"
                 + " is held back from For You while that session's ask stands there"]);
 
