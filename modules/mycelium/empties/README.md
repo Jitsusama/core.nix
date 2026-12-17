@@ -184,9 +184,11 @@ between. A release is decided from that file, runs later.
 
 ## What It Never Does
 
-- **It forces nothing.** A session in a turn, one that has a command out
-  its harness doesn't say it lays again where the session arrives (an entry
-  of `presence.waits` with no `laidAgain: true`), one a terminal is joined
+- **It forces nothing.** A session in a turn, or with a command out, is
+  asked as any other, at once: its harness lets the turn it is on end
+  before it carries, eight minutes at the most, and refuses a carry that
+  would lose a command of its own, so the program looks for neither. One
+  a terminal is joined
   to, one whose presence the list doesn't hold, one with no quest, one
   that ended and waits for no start and one whose quest has a session
   on a second machine is passed over with a line saying why. A session
@@ -200,7 +202,7 @@ between. A release is decided from that file, runs later.
   and that step's own words after it.
 - **It moves a quest whole or not at all, and nobody it wasn't asked
   to.** The sessions of one quest on the machine left are judged as
-  one: where one isn't at rest they all wait, where one is passed over
+  one: where one is passed over
   they all are, each with a line naming which of them and why, and
   where one of them isn't named to a run asked for some, none goes and
   the line says to name it too.
@@ -218,8 +220,8 @@ between. A release is decided from that file, runs later.
   passed over there as one that can't be read.
 - **It judges each session three times.** From the list the run first
   reads, from a list read just before the session's own asking, since a
-  carry takes minutes and a session may take up work, or the person sit down
-  at it, while the ones before it move, and from a list read once its quest
+  carry takes minutes and the person may sit down at a session while the
+  ones before it move, and from a list read once its quest
   was given, which may take two minutes. A session passed over at the third
   leaves its quest given to the landing machine.
 - **It asks last those the person spoke to, and passes over none for
@@ -240,9 +242,10 @@ between. A release is decided from that file, runs later.
   at 64 with nothing asked, dry or not, so a broken file never reads as
   their typing to nobody. The run's second line says the file, its time
   and whom it names.
-- **It goes round its sessions again, a minute apart.** A session in a
-  turn or with a command out is not cut: it is passed over, or refuses the
-  carry itself, and a minute may free it. So where a time round leaves
+- **It goes round its sessions again, a minute apart.** A session that
+  holds work a carry would lose refuses the carry itself, and a landing
+  machine at work takes none for now; a minute may free either. So where
+  a time round leaves
   such a session, or one the node refused for the turn it keeps or as one
   it hadn't heard was given, the run reads the list again a minute after
   that time round began and judges every session anew, for `--again`
