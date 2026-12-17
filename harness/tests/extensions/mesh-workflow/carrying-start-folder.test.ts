@@ -33,6 +33,7 @@ import { underHome } from "../../../lib/internal/carry/handover.ts";
 import { CARRY_LEAVES } from "../../../lib/internal/carry/older-files.ts";
 import { closeLanded } from "../../../lib/internal/carry/under-way.ts";
 import { uuidv7 } from "../../../lib/internal/session/uuidv7.ts";
+import { WORKER_SOCKET_VARIABLE } from "../../../lib/mesh/worker-socket.ts";
 import {
 	KEY,
 	REPORTS,
@@ -65,6 +66,7 @@ const late = carriedStart(LATE, QUEST);
 
 afterEach(() => {
 	vi.restoreAllMocks();
+	vi.unstubAllEnvs();
 	late.cleared();
 	leaving.cleared();
 });
@@ -316,15 +318,95 @@ describe("a steered session's carry and the checkout it was started in", () => {
 		expect(told.join("\n"), "the session is told").toContain(
 			'Of its files never added that would have gone, 1 read as holding a credential, so it stayed in the checkout and went with no carry. Its name, as the checkout gives it and nothing checked: "deploy.key". Ask for it where it is needed.',
 		);
-		expect(done?.neverAdded, "and its done file names what went").toEqual({
+		expect(
+			done?.neverAdded,
+			"and its done file names what went and counts what stayed",
+		).toEqual({
 			count: 1,
 			bytes: 12,
 			files: [{ name: "draft.txt", bytes: 12 }],
+			kept: { matched: 1, unread: 0 },
 		});
 		expect(
 			readFileSync(join(tree, "deploy.key"), "utf8"),
 			"and it stands where it lay",
 		).toBe(KEY);
+	});
+
+	// A patch takes every file never added that lies there when it is
+	// made, and the read was made before it: what came between the two
+	// was read by nothing.
+	it("leaves a file never added that was made after its read, and one written again, where they lie, and counts them in its done file", async () => {
+		const home = folder(made, "home");
+		const { tree } = await started(home);
+		writeFileSync(join(tree, "notes.txt"), "a note\n");
+		// Made as the read is: after the carry looked at each file.
+		const reads: ReadsCredentials = async () => {
+			writeFileSync(join(tree, "late.key"), KEY);
+			writeFileSync(join(tree, "draft.txt"), KEY);
+			return undefined;
+		};
+
+		const { done } = await carriedFrom(home, tree, ID, leaving, () => reads);
+
+		const patch = readFileSync(
+			join(handover(), done?.trees[0]?.patch ?? ""),
+			"utf8",
+		);
+		expect(patch, "the file that lies as it was read goes").toContain(
+			"notes.txt",
+		);
+		expect(patch, "the one made since doesn't").not.toContain("late.key");
+		expect(patch, "nor the one written again").not.toContain("draft.txt");
+		expect(patch, "nor what either holds").not.toContain("PRIVATE KEY");
+		expect(done?.neverAdded).toEqual({
+			count: 1,
+			bytes: 7,
+			files: [{ name: "notes.txt", bytes: 7 }],
+			since: 2,
+		});
+		expect(
+			readFileSync(join(tree, "late.key"), "utf8"),
+			"and each stands where it lay",
+		).toBe(KEY);
+	});
+
+	// Every other case hands its carry a read. This one hands it none,
+	// on a machine a person sits at, so the read is the one a real carry
+	// makes: with a gitleaks in the system's own profile the key reads
+	// as one, and with none it is read by nothing. It stays either way.
+	it("reads for a credential by itself where it is handed no read, so a key never goes from a machine a person sits at", async () => {
+		vi.stubEnv(WORKER_SOCKET_VARIABLE, undefined);
+		const home = folder(made, "home");
+		const { tree } = await started(home);
+		writeFileSync(join(tree, "deploy.key"), KEY);
+		loaded(ID, QUEST);
+		const told: string[] = [];
+
+		await carryThisSession(session(ID, tree, fileOf(tree)), "skiff", {
+			home,
+			trees: treesOf(home),
+			note: (text) => {
+				told.push(text);
+			},
+		});
+
+		const done = leaving.done();
+		const patch = readFileSync(
+			join(handover(), done?.trees[0]?.patch ?? ""),
+			"utf8",
+		);
+		expect(patch, "its change goes").toContain("+changed, never committed");
+		expect(patch, "and the key doesn't").not.toContain("deploy.key");
+		expect(patch, "by its name or by what it holds").not.toContain(
+			"PRIVATE KEY",
+		);
+		expect(told.join("\n"), "the session is told").toContain(
+			"Of its files never added that would have gone,",
+		);
+		expect(done?.neverAdded, "and its done file counts it").toHaveProperty(
+			"kept",
+		);
 	});
 
 	// A session rolled over into a fresh log has a fresh id: read by

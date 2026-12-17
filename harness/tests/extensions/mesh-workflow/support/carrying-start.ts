@@ -36,7 +36,7 @@ import { git } from "../../../support/git-fixture.ts";
 /**
  * A carry's read for a credential that names no file, so a case that
  * isn't about that read goes the one way on every machine, with a
- * gitleaks on its path or none.
+ * gitleaks in its system's own profile or none.
  */
 export const namesNone = (): ReadsCredentials => async () => undefined;
 

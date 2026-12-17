@@ -8,7 +8,7 @@
 
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ReadsCredentials } from "../../../../lib/internal/carry/credential-files.ts";
 import { startFolderRead } from "../../../../lib/internal/carry/start-folder.ts";
 import {
@@ -20,7 +20,10 @@ import { moment, started as startedIn, write } from "./support/start.ts";
 
 /** The folders a case makes, each removed once it ends. */
 const made: string[] = [];
-afterEach(() => removeAll(made));
+afterEach(() => {
+	vi.restoreAllMocks();
+	return removeAll(made);
+});
 
 /** A checkout a session was started in, and the places it is judged against. */
 const started = (largest?: number) => startedIn(made, largest);
@@ -33,7 +36,7 @@ const started = (largest?: number) => startedIn(made, largest);
 function keeping(
 	matched: readonly string[],
 	unread: readonly string[] = [],
-	why = "gitleaks ended 2",
+	why = "gitleaks ended badly",
 ) {
 	const asked: string[][] = [];
 	const reads: ReadsCredentials = async (_top, names) => {
@@ -76,7 +79,12 @@ describe("the checkout a session was started in, read for a credential before it
 			added: 1,
 			kept: { matched: 1, unread: 0, names: ["key.pem"] },
 			went: [{ name: "new.txt", bytes: 8 }],
+			read: true,
 		});
+		expect(
+			start !== undefined && "went" in start ? start.went?.[0]?.lay : "",
+			"as it lay before it was read, which its patch holds it to",
+		).toMatch(/^\d+:8:\d+:\d+$/);
 		if (start === undefined) throw new Error("the checkout wasn't taken");
 		const said = saidOfStart(start, home);
 		expect(said).toContain("its changes, 1 file never added among them,");
@@ -91,7 +99,7 @@ describe("the checkout a session was started in, read for a credential before it
 		const { reads } = keeping(
 			["key.pem"],
 			["big.bin", "odd.bin"],
-			"gitleaks isn't on this machine's path, or couldn't be started",
+			"gitleaks took longer than 30 seconds",
 		);
 
 		const start = await startTakenBy(
@@ -109,7 +117,7 @@ describe("the checkout a session was started in, read for a credential before it
 		});
 		if (start === undefined) throw new Error("the checkout wasn't taken");
 		expect(saidOfStart(start, home)).toContain(
-			'Of its files never added that would have gone, 1 read as holding a credential and 2 couldn\'t be read for one (gitleaks isn\'t on this machine\'s path, or couldn\'t be started), so they stayed in the checkout and went with no carry. Their names, as the checkout gives them and nothing checked: "key.pem", "big.bin", "odd.bin". Ask for one where it is needed.',
+			'Of its files never added that would have gone, 1 read as holding a credential and 2 couldn\'t be read for one (gitleaks took longer than 30 seconds), so they stayed in the checkout and went with no carry. Their names, as the checkout gives them and nothing checked: "key.pem", "big.bin", "odd.bin". Ask for one where it is needed.',
 		);
 	});
 
@@ -145,8 +153,12 @@ describe("the checkout a session was started in, read for a credential before it
 			{ ...places, began: 0, reads },
 			exec,
 		);
-		expect(start, "so it stays, said").toEqual({
+		expect(
+			start,
+			"so it stays, said, with what was kept for its done file",
+		).toEqual({
 			folder: tree,
+			kept,
 			stays:
 				'It holds no commit of its own and no change to a file git tracks for a carry to take. Of its files never added that would have gone, 1 read as holding a credential, so it stayed in the checkout and went with no carry. Its name, as the checkout gives it and nothing checked: "key.pem". Ask for it where it is needed.',
 		});
@@ -195,5 +207,54 @@ describe("the checkout a session was started in, read for a credential before it
 			],
 		});
 		expect(start, "and none is kept back").not.toHaveProperty("kept");
+		expect(start, "nor is its patch held to what was read").not.toHaveProperty(
+			"read",
+		);
+	});
+
+	// A slow gitleaks has its own clock: the minute git's reads have in
+	// all is none of it, so the carry is refused for no read.
+	it("gives the read its own time, and none of the minute git's reads have in all", async () => {
+		const { tree, places } = await started();
+		write(tree, "new.txt");
+		const real = Date.now.bind(Date);
+		let slow = 0;
+		const clock = vi.spyOn(Date, "now").mockImplementation(() => real() + slow);
+		const reads: ReadsCredentials = async () => {
+			slow += 61_000;
+			return undefined;
+		};
+
+		const read = await startFolderRead(exec, tree, {
+			...places,
+			began: 0,
+			reads,
+		});
+		clock.mockRestore();
+
+		expect(read).toMatchObject({ kind: "brought", added: 1 });
+	});
+
+	it("refuses a checkout where more files stay than a patch leaves out by name", async () => {
+		const { tree, places } = await started();
+		write(tree, "new.txt");
+		const names = Array.from({ length: 20_001 }, (_, nth) => `kept-${nth}`);
+		const reads: ReadsCredentials = async () => ({
+			matched: 0,
+			unread: names.length,
+			why: "gitleaks ended badly",
+			names,
+		});
+
+		const read = await startFolderRead(exec, tree, {
+			...places,
+			began: 0,
+			reads,
+		});
+
+		expect(read).toEqual({
+			kind: "refused",
+			why: "It holds 20001 files never added that stay, for their age, as read for a credential or as unread for one (gitleaks ended badly), more than the 20000 a carry leaves out by name: have git ignore them, or move them out, first.",
+		});
 	});
 });

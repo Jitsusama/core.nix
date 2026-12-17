@@ -2,32 +2,35 @@
  * The files never added that a carry reads for a credential before
  * they go, through a real disk and a stand-in for gitleaks that the
  * cases write: which stay as read for one, which stay unread and
- * why, what gitleaks is asked of, and what a session and a done file
- * are told.
+ * why, what gitleaks is asked of, and what a session is told. The
+ * read against gitleaks itself is a check of the flake's
+ * (modules/pi/harness-whole/carry-reads-with-gitleaks.mjs).
  */
 
 import { execFileSync } from "node:child_process";
 import { join } from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
 	credentialsRead,
 	keptSaid,
 	leavesHere,
-	neverAddedSaid,
 	readsHere,
+	unreadBecause,
 } from "../../../../lib/internal/carry/credential-files.ts";
 import { CARRY_LEAVES } from "../../../../lib/internal/carry/older-files.ts";
 import { WORKER_SOCKET_VARIABLE } from "../../../../lib/mesh/worker-socket.ts";
 import { KEY, REPORTS, standIn as standInFor } from "./support/gitleaks.ts";
 import { folder, removeAll } from "./support/machines.ts";
 
-const { chmod, mkdir, readdir, readFile, symlink, writeFile } = await import(
-	"node:fs/promises"
-);
+const { chmod, mkdir, readdir, readFile, symlink, utimes, writeFile } =
+	await import("node:fs/promises");
 
 /** The folders a case makes, each removed once it ends. */
 const made: string[] = [];
-afterEach(() => removeAll(made));
+afterEach(() => {
+	vi.unstubAllEnvs();
+	return removeAll(made);
+});
 
 /** A stand-in for gitleaks that runs `lines`, and the folder it writes what it saw in. */
 const standIn = (lines: readonly string[]) => standInFor(made, lines);
@@ -42,6 +45,14 @@ async function checkout(files: Readonly<Record<string, string>>) {
 	return top;
 }
 
+/** What a read says of files gitleaks passes over. */
+const PASSED_OVER =
+	"gitleaks passes over a file it takes for an archive, a database or another that is no text";
+
+/** What a read says of a report it doesn't believe, before what more it says of it. */
+const NO_REPORT =
+	"gitleaks' report doesn't hold up, so a carry believes it of no file";
+
 describe("a file never added, read for a credential before it goes", () => {
 	it("stays, by its name in the checkout, where gitleaks names its copy, and the rest go", async () => {
 		const { program } = await standIn(REPORTS);
@@ -49,12 +60,14 @@ describe("a file never added, read for a credential before it goes", () => {
 			"notes.txt": "a note\n",
 			"keys/deploy": KEY,
 			"plan.md": "a plan\n",
+			"empty.txt": "",
 		});
 
 		const kept = await credentialsRead({ program })(top, [
 			"notes.txt",
 			"keys/deploy",
 			"plan.md",
+			"empty.txt",
 		]);
 
 		expect(kept).toEqual({ matched: 1, unread: 0, names: ["keys/deploy"] });
@@ -69,13 +82,16 @@ describe("a file never added, read for a credential before it goes", () => {
 		expect(await read(top, []), "none was to go").toBeUndefined();
 	});
 
-	it("asks gitleaks of copies under numbers in a folder of its own, with rules of its own, and leaves nothing of it", async () => {
+	it("asks gitleaks of copies under numbers in a folder of its own, each ended with a line of its own that a rule of its own finds, and leaves nothing of it", async () => {
 		const { program, saw } = await standIn([
 			'pwd > "$saw/cwd"',
 			'echo "$@" > "$saw/words"',
-			'ls -A staged > "$saw/staged"',
+			'ls -A read/staged > "$saw/staged"',
+			'ls -A read/named/* > "$saw/named"',
 			'ls -A > "$saw/beside"',
 			'cat rules.toml > "$saw/rules"',
+			'tail -n 9 read/staged/0 > "$saw/ends"',
+			'stat -c %a read/staged/0 rules.toml > "$saw/modes"',
 			...REPORTS,
 		]);
 		// Each is the checkout's to write, and would have gitleaks pass
@@ -101,18 +117,73 @@ describe("a file never added, read for a credential before it goes", () => {
 		expect(await said("staged"), "the copies and the file laid").toBe(
 			"0\n1\n2\n3",
 		);
-		expect(await said("beside"), "what lies beside them").toBe(
-			"none\nrules.toml\nstaged",
+		expect(
+			await said("named"),
+			"each under its own last name, the smallest first",
+		).toBe(
+			"read/named/0:\n.gitleaksignore\n\nread/named/1:\n.gitleaks.toml\n\nread/named/2:\nkey.pem",
 		);
-		expect(await said("rules")).toBe("[extend]\nuseDefault = true");
+		expect(await said("beside"), "what lies beside them").toBe(
+			"none\nread\nrules.toml",
+		);
+		const rules = await said("rules");
+		expect(rules).toMatch(
+			/^\[extend\]\nuseDefault = true\n\n\[\[rules\]\]\nid = "carry-laid"\nregex = '''carry-laid-[0-9a-f]{32}'''$/,
+		);
+		const line = /carry-laid-[0-9a-f]{32}/.exec(rules)?.[0];
+		expect(
+			await readFile(join(saw, "ends"), "utf8"),
+			"a copy's end: eight blank lines, then the line",
+		).toBe(`${"\n".repeat(8)}${line}\n`);
+		expect(await said("modes"), "each for its owner alone").toBe("600\n600");
 		expect(
 			(await said("cwd")).startsWith(`${temporary}/`),
 			"it runs in a folder of the carry's own",
 		).toBe(true);
 		expect(await said("words")).toBe(
-			"dir staged --config rules.toml --gitleaks-ignore-path none --ignore-gitleaks-allow --no-banner --redact --log-level error --report-format json --report-path report.json --exit-code 0",
+			"dir read --config rules.toml --gitleaks-ignore-path none --ignore-gitleaks-allow --no-banner --redact --log-level error --report-format json --report-path report.json --exit-code 0",
 		);
 		expect(await readdir(temporary), "once it has read").toEqual([]);
+	});
+
+	it("leaves unread a copy gitleaks passes over in silence, though it holds a key", async () => {
+		const { program } = await standIn(REPORTS);
+		const top = await checkout({
+			"notes.txt": "a note\n",
+			"backup.zip": `PK${KEY}`,
+		});
+
+		const kept = await credentialsRead({ program })(top, [
+			"notes.txt",
+			"backup.zip",
+		]);
+
+		expect(kept).toEqual({
+			matched: 0,
+			unread: 1,
+			why: PASSED_OVER,
+			codes: ["kind"],
+			names: ["backup.zip"],
+		});
+	});
+
+	it("keeps a file gitleaks names by what it is called alone", async () => {
+		const { program } = await standIn(REPORTS);
+		const top = await checkout({
+			"notes.txt": "a note\n",
+			"certs/store.p12": "no text a rule reads\n",
+		});
+
+		const kept = await credentialsRead({ program })(top, [
+			"notes.txt",
+			"certs/store.p12",
+		]);
+
+		expect(kept).toEqual({
+			matched: 1,
+			unread: 0,
+			names: ["certs/store.p12"],
+		});
 	});
 
 	it("reads no file larger than it reads of one, which stays unread, and reads the rest", async () => {
@@ -131,9 +202,27 @@ describe("a file never added, read for a credential before it goes", () => {
 		expect(kept).toEqual({
 			matched: 0,
 			unread: 2,
-			why: "each is larger than the 32 bytes a carry reads of one file, or would take what it reads past 4096 bytes in all",
+			why: "a carry reads no file larger than 32 bytes for a credential, and no more than 4096 bytes of them in all",
+			codes: ["size"],
 			names: ["large.bin", "key"],
 		});
+	});
+
+	it("reads the smallest first, so the most files go under what it reads in all", async () => {
+		const { program } = await standIn(REPORTS);
+		const top = await checkout({
+			"a.txt": "x".repeat(10),
+			"b.txt": "x".repeat(30),
+			"c.txt": "x".repeat(20),
+		});
+
+		const kept = await credentialsRead({ program, inAll: 35 })(top, [
+			"a.txt",
+			"b.txt",
+			"c.txt",
+		]);
+
+		expect(kept?.names, "the largest alone stays").toEqual(["b.txt"]);
 	});
 
 	it("lets a link go unread, and a file gone since it was listed", async () => {
@@ -151,19 +240,31 @@ describe("a file never added, read for a credential before it goes", () => {
 	});
 
 	it.skipIf(process.getuid?.() === 0)(
-		"leaves unread a file it can't copy, and reads the rest",
+		"leaves unread each file it can't open, and a pipe it never waits on, and reads the rest",
 		async () => {
 			const { program } = await standIn(REPORTS);
-			const top = await checkout({ "shut.txt": "shut\n", key: KEY });
+			const top = await checkout({
+				"shut.txt": "shut\n",
+				"closed.txt": "closed\n",
+				key: KEY,
+			});
 			await chmod(join(top, "shut.txt"), 0o000);
+			await chmod(join(top, "closed.txt"), 0o000);
+			execFileSync("mkfifo", [join(top, "pipe")]);
 
-			const kept = await credentialsRead({ program })(top, ["shut.txt", "key"]);
+			const kept = await credentialsRead({ program })(top, [
+				"shut.txt",
+				"closed.txt",
+				"pipe",
+				"key",
+			]);
 
 			expect(kept).toEqual({
 				matched: 1,
-				unread: 1,
-				why: "it couldn't be copied to be read",
-				names: ["key", "shut.txt"],
+				unread: 3,
+				why: "a carry reads only a plain file it can open, by a way from the checkout's top that holds no link",
+				codes: ["unopened"],
+				names: ["key", "shut.txt", "closed.txt", "pipe"],
 			});
 		},
 	);
@@ -174,66 +275,94 @@ describe("a read gitleaks didn't make, which is believed of no file", () => {
 		[
 			"leaves out the file the carry laid for it to find",
 			['printf "[]" > report.json'],
-			"gitleaks didn't name the file a carry lays for it to find, so its report is believed of no file",
+			"report",
+			`${NO_REPORT}: it doesn't name the file a carry lays for gitleaks to find`,
 		],
-		["ends badly", ["echo 'no rules' >&2", "exit 3"], "gitleaks ended 3"],
+		[
+			"names that file by a rule of its own and not by the carry's",
+			[
+				'printf \'[{"File":"read/staged/2","RuleID":"private-key"}]\' > report.json',
+			],
+			"report",
+			`${NO_REPORT}: it doesn't name the file a carry lays for gitleaks to find`,
+		],
+		[
+			"ends badly",
+			["echo 'no \"rules\"' >&2", "exit 3"],
+			"ended",
+			"gitleaks ended badly: it ended 3, saying 'no 'rules''",
+		],
 		[
 			"writes no report",
 			["exit 0"],
-			"gitleaks wrote no report a carry can read",
+			"report",
+			`${NO_REPORT}: it is no list of findings`,
 		],
 		[
 			"writes what is no list of findings",
-			['printf \'{"File":"staged/0"}\' > report.json'],
-			"gitleaks wrote no report a carry can read",
+			['printf \'{"File":"read/staged/0"}\' > report.json'],
+			"report",
+			`${NO_REPORT}: it is no list of findings`,
 		],
 		[
 			"names a file it wasn't given",
 			[
-				'printf \'[{"File":"staged/0"},{"File":"staged/2"},{"File":"../notes.txt"}]\' > report.json',
+				'printf \'[{"File":"read/staged/2"},{"File":"../notes.txt"}]\' > report.json',
 			],
-			"gitleaks named a file it wasn't given",
+			"report",
+			`${NO_REPORT}: it names a file gitleaks wasn't given`,
 		],
 		[
 			"names a number past those it was given",
-			['printf \'[{"File":"staged/2"},{"File":"staged/3"}]\' > report.json'],
-			"gitleaks named a file it wasn't given",
+			['printf \'[{"File":"read/staged/3"}]\' > report.json'],
+			"report",
+			`${NO_REPORT}: it names a file gitleaks wasn't given`,
 		],
 	] as const);
 
-	unread("stays whole where gitleaks %s", async (_, lines, why) => {
+	unread("stays whole where gitleaks %s", async (_, lines, code, why) => {
 		const { program } = await standIn(lines);
 		const top = await checkout({ "notes.txt": "a note\n", key: KEY });
+		const temporary = folder(made, "temporary");
 
-		const kept = await credentialsRead({ program })(top, ["notes.txt", "key"]);
+		const kept = await credentialsRead({ program, temporary })(top, [
+			"notes.txt",
+			"key",
+		]);
 
 		expect(kept).toEqual({
 			matched: 0,
 			unread: 2,
 			why,
+			codes: [code],
 			names: ["notes.txt", "key"],
 		});
+		expect(await readdir(temporary), "and no copy is left").toEqual([]);
 	});
 
-	it("stays whole where gitleaks takes longer than its clock", async () => {
+	it("stays whole where gitleaks takes longer than its clock, and leaves no copy", async () => {
 		// A real wait: the clock under test is the one that ends a
 		// program, which no timer a case drives moves.
 		const { program } = await standIn(["sleep 5"]);
 		const top = await checkout({ "notes.txt": "a note\n" });
+		const temporary = folder(made, "temporary");
 
-		const kept = await credentialsRead({ program, clockMs: 200 })(top, [
-			"notes.txt",
-		]);
+		const kept = await credentialsRead({ program, temporary, clockMs: 200 })(
+			top,
+			["notes.txt"],
+		);
 
 		expect(kept).toEqual({
 			matched: 0,
 			unread: 1,
 			why: "gitleaks took longer than 0.2 seconds",
+			codes: ["clock"],
 			names: ["notes.txt"],
 		});
+		expect(await readdir(temporary), "no copy is left").toEqual([]);
 	});
 
-	it("stays whole where no gitleaks is on the path", async () => {
+	it("stays whole where the gitleaks it is given can't be started", async () => {
 		const top = await checkout({ "notes.txt": "a note\n" });
 		const program = join(folder(made, "empty"), "gitleaks");
 
@@ -242,7 +371,8 @@ describe("a read gitleaks didn't make, which is believed of no file", () => {
 		expect(kept).toEqual({
 			matched: 0,
 			unread: 1,
-			why: "gitleaks isn't on this machine's path, or couldn't be started",
+			why: "gitleaks isn't in the system's own profile on this machine, where only root puts programs, or couldn't be started",
+			codes: ["program"],
 			names: ["notes.txt"],
 		});
 	});
@@ -257,44 +387,58 @@ describe("a read gitleaks didn't make, which is believed of no file", () => {
 		]);
 
 		expect(kept?.unread).toBe(1);
+		expect(kept?.codes).toEqual(["laying"]);
 		expect(kept?.why).toMatch(
-			/^a carry couldn't make the folder it copies them to: /,
+			/^a carry couldn't lay the copies gitleaks reads: /,
 		);
 	});
-});
 
-/** Whether a gitleaks is on this machine's path, for the one case that asks the real one. */
-function gitleaksHere(): boolean {
-	try {
-		execFileSync("gitleaks", ["version"], { stdio: "ignore" });
-		return true;
-	} catch {
-		// None is on the path, or it can't be started.
-		return false;
-	}
-}
-
-describe("gitleaks itself, where a machine has one on its path", () => {
-	it.skipIf(!gitleaksHere())(
-		"names the file the carry lays and a key beside it, under a path and a line its own rules would pass over",
+	it.skipIf(process.getuid?.() === 0)(
+		"stays whole where the folder it made can't be written in, before any file is copied",
 		async () => {
-			const top = await checkout({
-				"notes.txt": "a note\n",
-				"node_modules/pkg/package-lock.json": `${KEY}# gitleaks:allow\n`,
-			});
+			const { program } = await standIn(REPORTS);
+			const top = await checkout({ "notes.txt": "a note\n", key: KEY });
+			const temporary = folder(made, "temporary");
+			// The folder a read makes takes its mode from the mask, so
+			// under this one it is made shut to its own maker.
+			const mask = process.umask(0o700);
+			let kept: Awaited<ReturnType<ReturnType<typeof credentialsRead>>>;
+			try {
+				kept = await credentialsRead({ program, temporary })(top, [
+					"notes.txt",
+					"key",
+				]);
+			} finally {
+				process.umask(mask);
+			}
 
-			const kept = await credentialsRead()(top, [
-				"notes.txt",
-				"node_modules/pkg/package-lock.json",
-			]);
-
-			expect(kept).toEqual({
-				matched: 1,
-				unread: 0,
-				names: ["node_modules/pkg/package-lock.json"],
-			});
+			expect(kept?.names, "every file stays").toEqual(["notes.txt", "key"]);
+			expect(kept?.codes).toEqual(["laying"]);
 		},
 	);
+
+	it("takes away the copies a killed read left there, and none a read still going may hold", async () => {
+		const { program } = await standIn(REPORTS);
+		const top = await checkout({ "notes.txt": "a note\n" });
+		const temporary = folder(made, "temporary");
+		const old = join(temporary, "pi-carry-reads-old");
+		const young = join(temporary, "pi-carry-reads-young");
+		const other = join(temporary, "something-else");
+		for (const one of [old, young, other]) {
+			await mkdir(join(one, "read", "staged"), { recursive: true });
+			await writeFile(join(one, "read", "staged", "0"), KEY);
+		}
+		const hourAgo = new Date(Date.now() - 3_600_000);
+		await utimes(old, hourAgo, hourAgo);
+		await utimes(other, hourAgo, hourAgo);
+
+		await credentialsRead({ program, temporary })(top, ["notes.txt"]);
+
+		expect((await readdir(temporary)).sort()).toEqual([
+			"pi-carry-reads-young",
+			"something-else",
+		]);
+	});
 });
 
 describe("what a session is told of the files that stayed", () => {
@@ -315,11 +459,11 @@ describe("what a session is told of the files that stayed", () => {
 			keptSaid({
 				matched: 0,
 				unread: 2,
-				why: "gitleaks ended 3",
+				why: PASSED_OVER,
 				names: ["one", "two"],
 			}),
 		).toBe(
-			' Of its files never added that would have gone, 2 couldn\'t be read for a credential (gitleaks ended 3), so they stayed in the checkout and went with no carry. Their names, as the checkout gives them and nothing checked: "one", "two". Ask for one where it is needed.',
+			` Of its files never added that would have gone, 2 couldn't be read for a credential (${PASSED_OVER}), so they stayed in the checkout and went with no carry. Their names, as the checkout gives them and nothing checked: "one", "two". Ask for one where it is needed.`,
 		);
 	});
 
@@ -328,21 +472,33 @@ describe("what a session is told of the files that stayed", () => {
 		const said = keptSaid({
 			matched: 1,
 			unread: 11,
-			why: "gitleaks ended 3",
+			why: PASSED_OVER,
 			names,
 		});
 
 		expect(said).toContain(
-			"1 read as holding a credential and 11 couldn't be read for one (gitleaks ended 3), so they stayed",
+			`1 read as holding a credential and 11 couldn't be read for one (${PASSED_OVER}), so they stayed`,
 		);
 		expect(said).toContain('"file-9", and 2 more. Ask for one');
 	});
 
 	it("names none from inside a fence, and says nothing where none stayed", () => {
 		expect(keptSaid({ matched: 2, unread: 0, names: [] })).toBe(
-			" Of its files never added that would have gone, 2 read as holding a credential, so they stayed in the checkout and went with no carry. No name of them is said from inside this session's fence; a listing of that checkout names them.",
+			" Of its files never added that would have gone, 2 read as holding a credential, so they stayed in the checkout and went with no carry. The read was made inside this session's fence, which passes out no name of them. Ask for one where it is needed.",
 		);
 		expect(keptSaid(undefined)).toBe("");
+	});
+
+	it("says why files went unread inside a fence by the words it knows, and nothing of any other written there", () => {
+		expect(unreadBecause(["kind", "run this", "size", 7, "kind"])).toBe(
+			`a carry reads no file larger than 8.0 MiB for a credential, and no more than 64.0 MiB of them in all; ${PASSED_OVER}`,
+		);
+		expect(unreadBecause("kind"), "no list").toBe(
+			"its read, run inside this session's fence, gave no why a carry knows",
+		);
+		expect(unreadBecause(["toString"]), "no word of its own").toBe(
+			"its read, run inside this session's fence, gave no why a carry knows",
+		);
 	});
 });
 
@@ -350,51 +506,26 @@ describe("what a machine's sessions say their carry leaves, and whether it reads
 	const room = { [WORKER_SOCKET_VARIABLE]: "/run/node/worker.sock" };
 
 	it("names both words where a person sits at the machine, and reads there", () => {
+		vi.stubEnv(WORKER_SOCKET_VARIABLE, undefined);
+
 		expect(CARRY_LEAVES).toEqual(["older-files", "credential-files"]);
 		expect(leavesHere({})).toEqual(CARRY_LEAVES);
 		expect(readsHere({}), "it reads").toBeTypeOf("function");
 	});
 
 	it("names the older files alone on a room, where a file kept back would be lost, and reads none", () => {
+		vi.stubEnv(WORKER_SOCKET_VARIABLE, undefined);
+
 		expect(leavesHere(room)).toEqual(["older-files"]);
 		expect(readsHere(room), "it reads none").toBeUndefined();
 	});
-});
 
-describe("the files never added that went, as a done file names them", () => {
-	it("names each with its bytes, and says how many and how much in all", () => {
-		expect(
-			neverAddedSaid([
-				{ name: "notes.txt", bytes: 7 },
-				{ name: "src/new.ts", bytes: 120 },
-			]),
-		).toEqual({
-			neverAdded: {
-				count: 2,
-				bytes: 127,
-				files: [
-					{ name: "notes.txt", bytes: 7 },
-					{ name: "src/new.ts", bytes: 120 },
-				],
-			},
-		});
-	});
+	it("names the older files alone where the process that carries is on a room, whatever its session's environment says", () => {
+		vi.stubEnv(WORKER_SOCKET_VARIABLE, "/run/node/worker.sock");
 
-	it("names five hundred at the most, and still counts every one", () => {
-		const went = Array.from({ length: 501 }, (_, nth) => ({
-			name: `file-${nth}`,
-			bytes: 2,
-		}));
-
-		const said = neverAddedSaid(went).neverAdded;
-
-		expect(said?.count).toBe(501);
-		expect(said?.bytes).toBe(1002);
-		expect(said?.files).toHaveLength(500);
-	});
-
-	it("says nothing where none went or nothing was read of them", () => {
-		expect(neverAddedSaid([])).toEqual({});
-		expect(neverAddedSaid(undefined)).toEqual({});
+		expect(leavesHere({}), "the word follows the read").toEqual([
+			"older-files",
+		]);
+		expect(readsHere(), "which this process doesn't make").toBeUndefined();
 	});
 });

@@ -17,19 +17,29 @@ export const KEY = [
 	"",
 ].join("\n");
 
-/** The lines a stand-in reports by: a report at the path it was told, naming each file it was asked of that holds a key's first line. */
+/**
+ * The lines a stand-in reports by, as gitleaks does: a report at
+ * the path it was told, naming by the carry's own rule each numbered
+ * copy that ends with the line a carry lays there, by a rule of its
+ * own each that holds a key's first line, and by another each copy
+ * lying under a key store's name. It passes over, in silence, a copy
+ * whose first two bytes are an archive's.
+ */
 export const REPORTS = [
 	'for word in "$@"; do',
 	'  [ "$last" = --report-path ] && report=$word',
 	"  last=$word",
 	"done",
+	'found() { printf \'%s{"File":"%s","RuleID":"%s"}\' "$sep" "$1" "$2" >> "$report"; sep=,; }',
 	"sep=",
 	'printf "[" > "$report"',
-	"for file in staged/*; do",
-	'  if grep -q "PRIVATE KEY-----" "$file"; then',
-	'    printf \'%s{"File":"%s","RuleID":"private-key"}\' "$sep" "$file" >> "$report"',
-	"    sep=,",
-	"  fi",
+	"for file in read/staged/*; do",
+	'  [ "$(head -c 2 "$file")" = PK ] && continue',
+	'  tail -n 1 "$file" | grep -q "^carry-laid-[0-9a-f]*$" && found "$file" carry-laid',
+	'  grep -q "PRIVATE KEY-----" "$file" && found "$file" private-key',
+	"done",
+	"for file in read/named/*/*.p12; do",
+	'  [ -e "$file" ] && found "$file" pkcs12-file',
 	"done",
 	'printf "]" >> "$report"',
 ];
