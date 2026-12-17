@@ -21,6 +21,7 @@ import { sessionAddress } from "../../../../lib/mesh/address.ts";
 import { inboxOf, takeSteers } from "../../../../lib/mesh/steer.ts";
 import { git } from "../../../support/git-fixture.ts";
 import { arrivals, SESSION } from "./support/arriving.ts";
+import { leftOut } from "./support/bundled.ts";
 import {
 	bareOrigin,
 	cloneAt,
@@ -374,6 +375,81 @@ describe("the other local branches of a tree that arrives", () => {
 			);
 		},
 	);
+
+	it("makes no branch of a commit only their bundle brought where that bundle leaves out a file its commits name, and says which", async () => {
+		const { origin, from, tips } = await carriedWithBranches();
+		const tree = treeIn(from);
+		const bundle = tree.others?.bundle ?? "-";
+		// Somewhere that holds what the bundle brought, to pack it short from.
+		const desk = await cloneAt(origin, join(folder(made, "desk"), "app"));
+		await git(desk, "fetch", "-q", join(from, bundle), "side:side");
+		const out = await leftOut(
+			{ leaving: desk, from },
+			{
+				...tree,
+				bundle,
+				branch: "side",
+				head: tips.side,
+				needs: [{ commit: tips.main, on: "origin/main" }],
+			},
+			"side.txt",
+		);
+		const here = await cloneAt(origin, join(folder(made, "here"), "app"));
+
+		const came = await branchesArrive(viewOf(here), tree, from);
+
+		expect(
+			await git(here, "for-each-ref", "refs/heads/side"),
+			"no branch stands on a commit that lacks a file",
+		).toBe("");
+		expect(came.branches).toBe(
+			"Its other local branches: 2 made here, 1 here already, 2 not made.",
+		);
+		expect(came.branchesLeft).toContain(
+			`The bundle of its other branches, kept at "${join(from, bundle)}", wasn't taken whole, so a commit only it brought is counted as not here: "Its bundle didn't bring ${out}, which its commits name.".`,
+		);
+		expect(await heldAside(here), "and nothing of it is named aside").toBe("");
+	});
+
+	it("unpacks their bundle and walks none of what the tree held before it", async () => {
+		const { origin, from } = await carriedWithBranches();
+		const here = await cloneAt(origin, join(folder(made, "here"), "app"));
+		const asks: string[][] = [];
+		const view = viewOf(here);
+		const heard = (git: Pick<typeof view, "run" | "fed">) => ({
+			run: (...args: string[]) => {
+				asks.push(args);
+				return git.run(...args);
+			},
+			fed: (lines: readonly string[], ...args: string[]) => {
+				asks.push(args);
+				return git.fed(lines, ...args);
+			},
+		});
+
+		const came = await branchesArrive(
+			{
+				...view,
+				...heard(view),
+				within: (seconds) => heard(view.within(seconds)),
+			},
+			treeIn(from),
+			from,
+		);
+
+		expect(came.branches).toBe(
+			"Its other local branches: 4 made here, 1 here already.",
+		);
+		expect(
+			asks.map(([verb]) => verb),
+			"a fetch ends by walking every file of what the tree holds",
+		).not.toContain("fetch");
+		expect(asks).toContainEqual([
+			"bundle",
+			"unbundle",
+			join(from, treeIn(from).others?.bundle ?? "-"),
+		]);
+	});
 
 	it("comes on without their bundle where it never crosses, its arrival whole", async () => {
 		const { from } = await carriedWithBranches();
