@@ -905,6 +905,54 @@ mod tests {
         }
     }
 
+    /// A handing the node says nothing of may have gone as well as
+    /// not: past the time its word is given to come, the yes is let
+    /// go by its session heard without the gate, and the line says
+    /// it may have gone. So does the line of a gate raised anew
+    /// while the yes is with the node, the gate standing asked
+    /// again as it does. Each said never given, which nothing knew.
+    #[test]
+    fn a_yes_the_node_said_nothing_of_is_let_go_as_one_that_may_have_gone() {
+        let (mut kept, _) = heard_as_handed(&[]);
+        let lines = kept.heard(&[], |_| Heard::Without, NOON + 7_000);
+        assert_eq!(
+            lines,
+            vec![
+                "agents: the person's yes kept for SKIFF while its machine was out of reach \
+                 is let go, and may have gone: its session is heard again and raises that \
+                 gate no more. It was to what it asked (approval) at \
+                 2026-12-15T12:00:00.000Z, and was kept 6 s. It was asked (approval) at \
+                 2026-12-15T12:00:00.000Z. The person answered at 2026-12-15T12:00:01.000Z: \
+                 chose \"Yes\""
+                    .to_owned()
+            ],
+            "his yes the node said nothing of wasn't let go as one that may have gone"
+        );
+        let (mut kept, gate) = yes_kept_for_reach();
+        let _ = served(
+            &mut kept,
+            std::slice::from_ref(&gate),
+            Heard::Held,
+            NOON + 2_000,
+        );
+        let mut anew = gate;
+        anew["answers"]["raised"] = json!(2);
+        let lines = kept.heard(std::slice::from_ref(&anew), |_| Heard::Held, NOON + 3_000);
+        assert!(
+            lines.len() == 1
+                && lines[0]
+                    .contains("is let go, and may have gone: its session raises that gate anew"),
+            "his yes with the node wasn't said as one that may have gone as its gate was \
+             raised anew: {lines:?}"
+        );
+        assert_eq!(
+            kept.standing(vec![anew.clone()]),
+            vec![let_go_at(anew, NOON + 1_000, let_go::RAISED_ANEW)],
+            "the gate raised anew doesn't stand saying when he said yes and why it is \
+             asked again"
+        );
+    }
+
     /// The wait for another session is its own. A yes pressed on a
     /// row still shown while its session, back in reach, stood heard
     /// without the gate is to a gate that session raises no more,
