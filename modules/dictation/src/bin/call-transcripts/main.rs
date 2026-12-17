@@ -105,6 +105,7 @@ mod apart;
 mod ask;
 mod bar;
 mod book;
+mod cached;
 mod dumps;
 mod filed;
 mod follow;
