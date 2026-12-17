@@ -17,6 +17,8 @@ handover's shape (`handover.ts`), leaving (`carry-away.ts`, `rest.ts`,
 `quest-trees-along.ts` for the trees a quest holds that go with
 its last session here and those it leaves, `stayed-said.ts` for
 how a carry that went says what it left,
+`branches-along.ts` for the other local branches of a checkout of
+its own, named and bundled beside the branch it is on,
 `stays-unsaid.ts`, `stays-scratch.ts` for what of its quest's
 scratch folder stays, `scratch-goes.ts`, `scratch-packed.ts` and
 `scratch-tar.ts` for the archive a carry takes of that folder,
@@ -81,7 +83,8 @@ inside a fence is to whoever asks one, `fenced-run.ts` for a
 command the carry runs inside its session's fence, taking what it
 wrote off a pipe to a size, and `asked-to-read.ts`
 for the two forms of pi-carry that only read), arriving
-(`arrive.ts`, `arrive-tree.ts`,
+(`arrive.ts`, `arrive-tree.ts`, `arrive-branches.ts` for those other
+branches made where none of their name stands,
 `arrival-*.ts`, `cut.ts`, `twin.ts`, `origin-view.ts`, `room-tree.ts`,
 `room-store.ts`, `room-takes.ts`, `earlier-tree.ts`, `held-folder.ts`, `stands-as.ts`,
 `arriving-here.ts`, `clone-aside.ts`, `older-logs.ts`, `log-in-use.ts`,

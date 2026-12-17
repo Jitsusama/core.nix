@@ -17,6 +17,7 @@ import {
 	readHandover,
 } from "../../../../lib/internal/carry/handover.ts";
 import { git } from "../../../support/git-fixture.ts";
+import { QUEST } from "./support/arriving.ts";
 import {
 	bareOrigin,
 	cloneAt,
@@ -26,10 +27,9 @@ import {
 	removeAll,
 } from "./support/machines.ts";
 
+/** Each folder a case made, removed once it ends. */
 const made: string[] = [];
 afterEach(() => removeAll(made));
-
-const QUEST = "QEST-20261107-CARRY1";
 
 /**
  * A clone at `~/src/app` on `topic`, a commit ahead of main, with two

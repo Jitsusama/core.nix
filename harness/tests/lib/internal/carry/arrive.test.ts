@@ -133,9 +133,9 @@ describe("arriving with a carried session", () => {
 		).toBe(false);
 		expect(
 			await git(tree, "branch", "-a", "--format=%(refname)"),
-			"the twin's own branch doesn't come as the origin's",
+			"the twin's own branch comes as nobody's, and the trunk it left with as its own",
 		).toBe(
-			"refs/heads/topic\nrefs/remotes/origin/HEAD\nrefs/remotes/origin/main",
+			"refs/heads/main\nrefs/heads/topic\nrefs/remotes/origin/HEAD\nrefs/remotes/origin/main",
 		);
 		expect(
 			await git(twin, "status", "--porcelain"),

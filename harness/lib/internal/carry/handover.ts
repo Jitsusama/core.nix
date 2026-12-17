@@ -323,9 +323,36 @@ export function isHandedTree(value: unknown): value is HandedTree {
 		(tree.bundle === undefined || isPlain(tree.bundle)) &&
 		(tree.patch === undefined || isPlain(tree.patch)) &&
 		(tree.sparse === undefined || isSparse(tree.sparse)) &&
+		(tree.others === undefined || isOthers(tree.others)) &&
 		(tree.own === undefined || tree.own === true) &&
 		Array.isArray(tree.needs) &&
 		tree.needs.every(isNeeded)
+	);
+}
+
+/** Whether `value` holds up as a tree's other branches: each name one a ref may have, each commit one. */
+function isOthers(value: unknown): value is OtherBranches {
+	if (typeof value !== "object" || value === null) return false;
+	const others = value as Record<string, unknown>;
+	return (
+		(others.bundle === undefined || isPlain(others.bundle)) &&
+		(others.stayed === undefined || typeof others.stayed === "string") &&
+		Array.isArray(others.branches) &&
+		others.branches.every(
+			(one: Record<string, unknown> | null) =>
+				typeof one === "object" &&
+				one !== null &&
+				isBranch(one.branch) &&
+				typeof one.head === "string" &&
+				COMMIT.test(one.head),
+		)
+	);
+}
+
+/** Each file `tree` names beside its done file: its bundle, its patch and its other branches' bundle. */
+export function treeFiles(tree: HandedTree): string[] {
+	return [tree.bundle, tree.patch, tree.others?.bundle].filter(
+		(name): name is string => name !== undefined,
 	);
 }
 
@@ -358,7 +385,7 @@ export function isPlace(value: unknown): value is string {
 }
 
 /** A branch's name, as git could take it, climbing nowhere. */
-function isBranch(value: unknown): value is string {
+export function isBranch(value: unknown): value is string {
 	return (
 		typeof value === "string" &&
 		value !== "" &&

@@ -37,6 +37,7 @@ import {
 	handoverOf,
 	readHandover,
 	sizeIn,
+	treeFiles,
 } from "./handover.ts";
 import { archiveNamedIn } from "./scratch-laid.ts";
 
@@ -100,10 +101,7 @@ export function namedIn(handover: Handover): string[] {
 	const archive = archiveNamedIn(handover);
 	return [
 		...(handover.sessionFile === undefined ? [] : [handover.sessionFile]),
-		...handover.trees.flatMap((tree) => [
-			...(tree.bundle === undefined ? [] : [tree.bundle]),
-			...(tree.patch === undefined ? [] : [tree.patch]),
-		]),
+		...handover.trees.flatMap(treeFiles),
 		...(archive === undefined ? [] : [archive]),
 	];
 }

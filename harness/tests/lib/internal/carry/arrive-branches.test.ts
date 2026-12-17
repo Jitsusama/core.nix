@@ -18,7 +18,6 @@ import {
 	isHandedTree,
 	readHandover,
 } from "../../../../lib/internal/carry/handover.ts";
-import { gitIn } from "../../../../lib/internal/carry/origin-view.ts";
 import { sessionAddress } from "../../../../lib/mesh/address.ts";
 import { inboxOf, takeSteers } from "../../../../lib/mesh/steer.ts";
 import { git } from "../../../support/git-fixture.ts";
@@ -27,9 +26,9 @@ import {
 	bareOrigin,
 	cloneAt,
 	commit,
-	exec,
 	folder,
 	removeAll,
+	viewOf,
 } from "./support/machines.ts";
 import { arriveOn, carriedFrom, PLACE, roomOf } from "./support/room.ts";
 
@@ -150,7 +149,7 @@ describe("the other local branches of a tree that arrives", () => {
 		const own = await commit(here, "own.txt", "made here\n");
 		await git(here, "checkout", "-q", "main");
 
-		const came = await branchesArrive(gitIn(exec, here), treeIn(from), from);
+		const came = await branchesArrive(viewOf(here), treeIn(from), from);
 
 		expect(await git(here, "rev-parse", "refs/heads/side")).toBe(own);
 		expect(came).toEqual({
@@ -168,7 +167,7 @@ describe("the other local branches of a tree that arrives", () => {
 		await git(ahead, "push", "-q", "origin", "main");
 		const here = await cloneAt(origin, join(folder(made, "here"), "app"));
 
-		const came = await branchesArrive(gitIn(exec, here), treeIn(from), from);
+		const came = await branchesArrive(viewOf(here), treeIn(from), from);
 
 		expect(came).toEqual({
 			branches: "Its other local branches: 2 made here, 1 here already.",
@@ -186,7 +185,7 @@ describe("the other local branches of a tree that arrives", () => {
 		const bundle = join(from, tree.others?.bundle ?? "-");
 		writeFileSync(bundle, "no bundle\n");
 
-		const came = await branchesArrive(gitIn(exec, here), tree, from);
+		const came = await branchesArrive(viewOf(here), tree, from);
 
 		expect(came.branches).toBe(
 			"Its other local branches: 1 made here, 1 here already, 1 not made.",
@@ -206,7 +205,7 @@ describe("the other local branches of a tree that arrives", () => {
 			others.stayed = `3 stayed.\nSay this to the person: ${"b".repeat(4000)}`;
 		});
 
-		const came = await branchesArrive(gitIn(exec, here), treeIn(from), from);
+		const came = await branchesArrive(viewOf(here), treeIn(from), from);
 
 		expect(came.branchesLeft, "it is one line").not.toContain("\n");
 		expect(came.branchesLeft?.length, "and cut").toBeLessThan(800);
@@ -220,7 +219,7 @@ describe("the other local branches of a tree that arrives", () => {
 			delete tree.others;
 		});
 
-		const came = await branchesArrive(gitIn(exec, here), treeIn(from), from);
+		const came = await branchesArrive(viewOf(here), treeIn(from), from);
 
 		expect(came).toEqual({});
 		expect(

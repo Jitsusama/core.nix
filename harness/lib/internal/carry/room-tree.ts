@@ -57,6 +57,7 @@ import type { Exec } from "../../core/exec/index.ts";
 import { count } from "../../ui/count.ts";
 import { ownSettingsAside } from "../sandbox/own-settings.ts";
 import { within } from "../sandbox/tree-git.ts";
+import { type BranchesCame, branchesArrive } from "./arrive-branches.ts";
 import {
 	andLeft,
 	claimedFor,
@@ -104,7 +105,7 @@ export interface Room {
 
 /** How making a tree went, as arriving says it of the tree. */
 type Made =
-	| {
+	| (BranchesCame & {
 			readonly did: "cloned";
 			readonly unsure?: string;
 			/** What its store fetched from origin for it, and how long each took. */
@@ -117,7 +118,7 @@ type Made =
 			 * place: what stands at its place a moment later may be another.
 			 */
 			readonly stood?: string;
-	  }
+	  })
 	| {
 			readonly did: "fetched";
 			/**
@@ -241,6 +242,8 @@ export async function roomTree(
 			: await standSparse(git.run, tree.sparse)) ??
 		(await settled(exec, git, tree, from, store, left, inTurn));
 	if (typeof settling === "string") return no(settling);
+	// Where it is made, before it is put in place: nothing there is written after.
+	const along = await branchesArrive(git, tree, from);
 	// The folder judged the session's own to put aside, by the disk's
 	// number for it, looked at before it is read: only that one is moved.
 	let judged: string | undefined;
@@ -344,6 +347,7 @@ export async function roomTree(
 		}
 		return {
 			did: "cloned",
+			...along,
 			...(settling?.unsure === undefined ? {} : { unsure: settling.unsure }),
 			...(settling?.asked === undefined ? {} : { asked: settling.asked }),
 			...(kept === undefined ? {} : { earlier: kept }),

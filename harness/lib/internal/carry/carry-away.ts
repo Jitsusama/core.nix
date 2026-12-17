@@ -47,6 +47,7 @@ import type { Exec } from "../../core/exec/index.ts";
 import { bundleTree } from "../../core/work/carry.ts";
 import type { FenceKind } from "../../mesh/presence.ts";
 import type { CarriedAbove } from "./above.ts";
+import { BRANCHES_BUNDLE, branchesAlong } from "./branches-along.ts";
 import { patchChanges } from "./changes.ts";
 import type { RanBehind } from "./current-code.ts";
 import {
@@ -57,6 +58,7 @@ import {
 	helperIn,
 	readHandover,
 	sizesIn,
+	treeFiles,
 	underHome,
 	withinHome,
 	writeHandover,
@@ -380,9 +382,8 @@ function earlierOf(into: string, home: string, owner: string): string[] {
 			: []),
 		...(earlier?.trees ?? []).flatMap((tree) => {
 			const name = nameFor(underHome(tree.path, home), owner);
-			return [`${name}.bundle`, `${name}.patch`].filter(
-				(own) => own === tree.bundle || own === tree.patch,
-			);
+			const own = [`${name}.bundle`, `${name}.patch`, name + BRANCHES_BUNDLE];
+			return treeFiles(tree).filter((named) => own.includes(named));
 		}),
 	];
 }
@@ -395,11 +396,7 @@ function plain(name: string): boolean {
 /** The bundles and patches of the trees carried. */
 function filesOf(trees: readonly TreeCarried[]): string[] {
 	return trees.flatMap((one) =>
-		one.kind === "carried"
-			? [one.tree.bundle, one.tree.patch].filter(
-					(name): name is string => name !== undefined,
-				)
-			: [],
+		one.kind === "carried" ? treeFiles(one.tree) : [],
 	);
 }
 
@@ -414,12 +411,11 @@ function withinShare(
 	largest: number,
 ): TreeCarried {
 	if (one.kind !== "carried") return one;
-	for (const name of [one.tree.bundle, one.tree.patch]) {
-		if (name === undefined) continue;
+	for (const name of treeFiles(one.tree)) {
 		const size = statSync(join(into, name)).size;
 		if (size > largest) {
-			for (const left of [one.tree.bundle, one.tree.patch]) {
-				if (left !== undefined) rmSync(join(into, left), { force: true });
+			for (const left of treeFiles(one.tree)) {
+				rmSync(join(into, left), { force: true });
 			}
 			return {
 				kind: "refused",
@@ -754,16 +750,20 @@ export async function carryTreeAway(
 	const head = bundled.kind === "bundled" ? bundled.carried.head : bundled.head;
 	const patched = await patchChanges(exec, path, into, name, own?.inside);
 	if (patched.kind === "refused") return no(patched.reason);
+	const branch =
+		bundled.kind === "bundled" ? bundled.carried.branch : bundled.branch;
+	// Last, once nothing can refuse the tree, so none is written for one.
+	const others = await branchesAlong(exec, path, into, name, branch);
 	const tree: HandedTree = {
 		path: withinHome(path, home),
 		origin,
-		branch:
-			bundled.kind === "bundled" ? bundled.carried.branch : bundled.branch,
+		branch,
 		head,
 		...(bundled.kind === "bundled" ? { bundle: bundled.carried.bundle } : {}),
 		needs: bundled.kind === "bundled" ? bundled.carried.needs : bundled.needs,
 		...(patched.kind === "patched" ? { patch: patched.patch } : {}),
 		...(sparse === undefined ? {} : { sparse }),
+		...(others === undefined ? {} : { others }),
 	};
 	return { kind: "carried", path, tree };
 }

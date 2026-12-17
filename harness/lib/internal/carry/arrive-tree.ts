@@ -22,6 +22,7 @@ import { existsSync, realpathSync, renameSync } from "node:fs";
 import type { Exec, ExecResult } from "../../core/exec/index.ts";
 import { within } from "../sandbox/tree-git.ts";
 import { placeJudged, placeRefused } from "./arrival-place.ts";
+import { type BranchesCame, branchesArrive } from "./arrive-branches.ts";
 import { andLeft, claimed, letGoOf } from "./clone-aside.ts";
 import { type Cut, cutFrom, holderOf, uncut } from "./cut.ts";
 import { flagIn, type HandedTree, helperIn, underHome } from "./handover.ts";
@@ -52,8 +53,8 @@ import { cloningAt, guardedCheckoutOf, twinOf } from "./twin.ts";
  */
 export const CATCHING_UP = 3600;
 
-/** What arriving says of one tree, as `pi-carry arrive` prints it. */
-export interface TreeLine {
+/** What arriving says of one tree, as `pi-carry arrive` prints it; of its other branches, as arrive-branches.ts does. */
+export interface TreeLine extends BranchesCame {
 	readonly kind: "tree";
 	readonly path: string;
 	readonly branch: string;
@@ -225,7 +226,10 @@ export async function arriveTree(
 	if (readied.kind === "refused") {
 		return { ...line, did: "refused", why: readied.why };
 	}
-	if (readied.kind === "already") return { ...line, did: "fetched" };
+	const along = () => branchesArrive(git, tree, from);
+	if (readied.kind === "already") {
+		return { ...line, ...(await along()), did: "fetched" };
+	}
 	const made = readied.kind === "cloned" || readied.kind === "cut";
 	// Only a tree made here takes the sparse checkout it left in; one
 	// already here keeps its own.
@@ -235,10 +239,11 @@ export async function arriveTree(
 			: undefined;
 	const why = unsparse ?? (await settleTree(git, tree, from, here.left));
 	if (why === undefined) {
-		if (readied.kind === "cut") return { ...line, did: "cloned" };
+		const came = { ...line, ...(await along()) };
+		if (readied.kind === "cut") return { ...came, did: "cloned" };
 		return readied.kind === "cloned" && readied.unsure !== undefined
-			? { ...line, did: readied.kind, unsure: readied.unsure }
-			: { ...line, did: readied.kind };
+			? { ...came, did: readied.kind, unsure: readied.unsure }
+			: { ...came, did: readied.kind };
 	}
 	// A tree made here holds nothing of anyone's, so arriving again starts
 	// afresh; one cut leaves the checkout's branch where it stood.
