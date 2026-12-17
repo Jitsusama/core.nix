@@ -28,9 +28,11 @@
  * process's start was handed, which are no other session's: what a
  * start handed that session is in its log. Logs past 500 MB stand
  * on worker machines, so one is read a piece at a time and only the
- * three kinds of entry that reading goes by are kept: what a user
- * said, what a start handed and what a roll carried. The rest, most
- * of a log, is told by its bytes and passed over unparsed.
+ * kinds of entry that reading goes by are kept: what a user said,
+ * what a start handed, what a roll carried, and a reply that says
+ * whether the session asked them something, since a line of theirs
+ * that only answered it takes nothing up (./only-answered.ts). The
+ * rest, most of a log, is told by its bytes and passed over unparsed.
  */
 
 import { closeSync, openSync, readdirSync, readSync, statSync } from "node:fs";
@@ -44,6 +46,7 @@ import { sessionsDir } from "../../paths.ts";
 import { isRecord } from "../../record.ts";
 import { personWroteIn, START_HANDED } from "../../session/person-behind.ts";
 import { ROLLOVER_RECORD } from "../../session/rollover.ts";
+import { replyOnAsk, withoutAnswers } from "./only-answered.ts";
 import { readSeatSessions } from "./seat-sessions.ts";
 import { indexSessionFiles } from "./session-liveness.ts";
 
@@ -71,6 +74,17 @@ const MAY_COUNT = [
 	Buffer.from('"role":"user"'),
 	...READ_BY.map((kind) => Buffer.from(`"customType":"${kind}"`)),
 ];
+
+/**
+ * What a log's line holds where it is a reply, and where that reply
+ * called a tool: one that did ends no run and asks nothing. Quotes
+ * inside a reply's words are written escaped, so neither is found
+ * in what a reply said.
+ */
+const REPLY = {
+	said: Buffer.from('"role":"assistant"'),
+	called: Buffer.from('"type":"toolCall"'),
+} as const;
 
 /** The byte that ends a log's line. */
 const LINE_END = 0x0a;
@@ -119,13 +133,17 @@ function keptBeside(questDir: string): string[] | undefined {
 
 /**
  * The entry the log's line `line` holds, where a line of the
- * person's is read from it: a user's message, what a start handed or
- * what a roll carried. Nothing for any other, which is told by its
+ * person's is read from it: a user's message, what a start handed,
+ * what a roll carried, or a reply that says whether an ask stands,
+ * cut to its words. Nothing for any other, which is told by its
  * bytes and left unparsed, and nothing for a line cut short, as a
  * log's last may be.
  */
 function entryIn(line: Buffer): unknown {
-	if (!MAY_COUNT.some((mark) => line.includes(mark))) return undefined;
+	const reply = line.includes(REPLY.said) && !line.includes(REPLY.called);
+	if (!reply && !MAY_COUNT.some((mark) => line.includes(mark))) {
+		return undefined;
+	}
 	let entry: unknown;
 	try {
 		entry = JSON.parse(line.toString("utf8"));
@@ -134,6 +152,8 @@ function entryIn(line: Buffer): unknown {
 		return undefined;
 	}
 	if (!isRecord(entry)) return undefined;
+	const asks = replyOnAsk(entry);
+	if (asks !== undefined) return asks;
 	const counts =
 		entry.type === "message"
 			? isRecord(entry.message) && entry.message.role === "user"
@@ -190,8 +210,8 @@ function entriesIn(path: string): unknown[] | undefined {
 }
 
 /**
- * Whether the log at `path` holds a line of the person's own, or
- * nothing where it can't be read. Read whole the first time, and
+ * Whether the log at `path` holds a line of the person's own that
+ * did more than answer its session, or nothing where it can't be read. Read whole the first time, and
  * after that only once it has grown.
  */
 function wroteIn(path: string): boolean | undefined {
@@ -212,7 +232,7 @@ function wroteIn(path: string): boolean | undefined {
 	// No words this process's start was handed are another session's.
 	// Where this session has a node to ask of a start, a log that keeps
 	// no start says nothing by its first line, as its own would not.
-	const wrote = personWroteIn(entries, []);
+	const wrote = personWroteIn(withoutAnswers(entries), []);
 	READ.set(path, { bytes, wrote });
 	return wrote;
 }

@@ -7,11 +7,14 @@
  * This is that reading, for the session that closes the hypha: its
  * own log first, which pi holds, and then the logs of the sessions
  * the hypha's record lists
- * (lib/internal/quest/sessions/wrote-in-another.ts).
+ * (lib/internal/quest/sessions/wrote-in-another.ts). A line that
+ * only answered what its session asked them is no such line
+ * (lib/internal/quest/sessions/only-answered.ts).
  */
 
 import type { ExtensionContext } from "@earendil-works/pi-coding-agent";
 import { discoverQuests } from "../../../lib/internal/quest/discovery/discovery.ts";
+import { withoutAnswers } from "../../../lib/internal/quest/sessions/only-answered.ts";
 import { wroteInAnother } from "../../../lib/internal/quest/sessions/wrote-in-another.ts";
 import { personWroteIn } from "../../../lib/internal/session/person-behind.ts";
 import { logOf } from "../lifecycle.ts";
@@ -36,7 +39,7 @@ export function wroteOnHypha(
 	session: ExtensionContext,
 	onIt: boolean,
 ): "wrote" | "unread" | undefined {
-	if (onIt && personWroteIn(logOf(session))) return "wrote";
+	if (onIt && personWroteIn(withoutAnswers(logOf(session)))) return "wrote";
 	if (!state.questDir) return undefined;
 	const listed =
 		discoverQuests(state.questsRoot).index.quests.get(quest)?.doc.frontMatter

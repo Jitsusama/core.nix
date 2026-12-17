@@ -26,9 +26,9 @@
  * a cell's quest as theirs only where that session is one of the
  * quest's own, as its record lists it: one that put the quest down
  * is, and one that only names it in a list is not. A line of theirs
- * in the log of a session the record does list holds it from either,
- * as does one of those logs this machine can't read
- * (lib/internal/quest/sessions/wrote-in-another.ts). On a worker
+ * in the log of a session the record does list holds it from either;
+ * one of those logs this machine can't read leaves it open with no
+ * row (lib/internal/quest/sessions/wrote-in-another.ts). On a worker
  * machine a quest whose record names nobody has no node asked from
  * a session that is none of its own, which speaks only of that
  * session's start: it stays open with no row, unless a line of

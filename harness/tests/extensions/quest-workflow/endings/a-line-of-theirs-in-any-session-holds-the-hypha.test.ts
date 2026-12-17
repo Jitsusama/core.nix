@@ -18,6 +18,7 @@ import {
 	writeFileSync,
 } from "node:fs";
 import { dirname, join } from "node:path";
+import type { SessionManager } from "@earendil-works/pi-coding-agent";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { steerText } from "../../../../extensions/mesh-workflow/steer.ts";
 import { automatedText } from "../../../../lib/internal/automated.ts";
@@ -94,7 +95,24 @@ async function aCellsHypha() {
 		act({ action: "retire", id: state.questId ?? "", reason: WHY });
 	/** The id of the session that closes it. */
 	const closing = ctx.sessionManager.getSessionId();
-	return { state, act, row, readme, retire, closing };
+	/** Have the log of the session that closes it hold `lines` next. */
+	const closingSaid = (lines: readonly (string | Replied)[]) => {
+		const log = ctx.sessionManager as SessionManager;
+		for (const line of lines) {
+			const message =
+				typeof line === "string"
+					? { role: "user", content: line }
+					: {
+							role: "assistant",
+							content: [{ type: "text", text: line.replied }],
+						};
+			log.appendMessage({
+				...message,
+				timestamp: Date.now(),
+			} as Parameters<SessionManager["appendMessage"]>[0]);
+		}
+	};
+	return { state, act, row, readme, retire, closing, closingSaid };
 }
 
 /** Have the README at `readme` list the session `id` among its hypha's. */
@@ -125,17 +143,38 @@ function alsoOnFromAfar(readme: string, id: string = ANOTHER) {
 const logOf = (id: string) =>
 	join(sessionsDir(), sessionFileName(id, new Date(1_796_763_809_000)));
 
-/** A log's entry holding `content` as a user's message. */
-const said = (content: string, at: number) =>
+/** What a session's reply said, as a log's line that is no user's. */
+type Replied = { readonly replied: string };
+
+/** A reply that ends asking the person, as a session marks one. */
+const ASKED_THEM: Replied = {
+	replied: "The gate is red.\n\nNeeds you: which gate to mend first",
+};
+
+/**
+ * A log's entry holding `content` as a user's message, or as a reply
+ * that called no tool where it is what a session replied.
+ */
+const said = (content: string | Replied, at: number) =>
 	`${JSON.stringify({
 		type: "message",
 		id: `m${at}`,
 		parentId: at === 0 ? null : `m${at - 1}`,
-		message: { role: "user", content, timestamp: at },
+		message:
+			typeof content === "string"
+				? { role: "user", content, timestamp: at }
+				: {
+						role: "assistant",
+						content: [{ type: "text", text: content.replied }],
+						timestamp: at,
+					},
 	})}\n`;
 
-/** Keep on this machine a log of the session `id` holding `lines` as its user's. */
-function logged(lines: readonly string[], id: string = ANOTHER) {
+/**
+ * Keep on this machine a log of the session `id` holding `lines`, each
+ * its user's or a reply of its own.
+ */
+function logged(lines: readonly (string | Replied)[], id: string = ANOTHER) {
 	const path = logOf(id);
 	mkdirSync(dirname(path), { recursive: true });
 	writeFileSync(
@@ -353,6 +392,72 @@ describe("a cell's hypha with another session the person wrote nothing in", () =
 
 // A maybe is no reason to ask them: a row for a log nobody here can
 // read rang the person for nothing (VV0WMB's ruling, 17 December).
+describe("a cell's hypha whose other session the person only answered", () => {
+	it("retires on the session's word where their one line there followed what it asked them", async () => {
+		const { state, row, readme, retire } = await aCellsHypha();
+		alsoOn(readme);
+		logged([HARNESS_SAID, ASKED_THEM, "the near one"]);
+
+		succeeded(await retire());
+
+		expect(state.questStatus).toBe("retired");
+		expect(row(), "a row was raised on an answer").toBeUndefined();
+	});
+
+	it("retires on the session's word where their one line there is a plain yes", async () => {
+		const { state, row, readme, retire } = await aCellsHypha();
+		alsoOn(readme);
+		logged([{ replied: "The merge is held on a row." }, "yes, do it"]);
+
+		succeeded(await retire());
+
+		expect(state.questStatus).toBe("retired");
+		expect(row(), "a row was raised on a yes").toBeUndefined();
+	});
+
+	it("retires on the session's word where their one line in the session that closes it followed what it asked them", async () => {
+		const { state, row, retire, closingSaid } = await aCellsHypha();
+		closingSaid([ASKED_THEM, "the near one"]);
+
+		succeeded(await retire());
+
+		expect(state.questStatus).toBe("retired");
+		expect(row(), "a row was raised on an answer").toBeUndefined();
+	});
+
+	it("is held by a line of theirs in the session that closes it, no ask standing", async () => {
+		const { row, retire, closingSaid } = await aCellsHypha();
+		closingSaid([{ replied: "The gate is green." }, THEIRS]);
+
+		const held = await retire();
+
+		expect(held.ok, "it was retired on the session's word").toBe(false);
+		expect(row()?.asked).toContain("since you wrote in its session");
+	});
+
+	it("is held by a line of theirs that follows their answer", async () => {
+		const { row, readme, retire } = await aCellsHypha();
+		alsoOn(readme);
+		logged([ASKED_THEM, "the near one", { replied: "Mended." }, THEIRS]);
+
+		const held = await retire();
+
+		expect(held.ok, "it was retired on the session's word").toBe(false);
+		expect(row()?.asked).toContain("since you wrote in its session");
+	});
+
+	it("is held by a line of theirs once the session said nothing needs them", async () => {
+		const { row, readme, retire } = await aCellsHypha();
+		alsoOn(readme);
+		logged([ASKED_THEM, { replied: "Needs you: nothing" }, THEIRS]);
+
+		const held = await retire();
+
+		expect(held.ok, "it was retired on the session's word").toBe(false);
+		expect(row()?.asked).toContain("since you wrote in its session");
+	});
+});
+
 describe("a cell's hypha with a session whose log is not on this machine", () => {
 	it("stays open at a retire with no row, told they may have written in it", async () => {
 		const { state, row, readme, retire } = await aCellsHypha();

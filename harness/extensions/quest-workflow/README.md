@@ -1151,8 +1151,16 @@ while it waits its turn leaves without running.
   are read for one too
   (`lib/internal/quest/sessions/wrote-in-another.ts`): each
   its record lists and each another machine keeps beside its
-  README. One whose log this machine can't read holds the hypha
-  as well, since it may hold a line of theirs. A log is read
+  README. A line that only answered what its session asked them
+  takes nothing up and holds no close: one that follows a reply
+  marked `Needs you:` or a run ended `Blocked:`, an answer
+  picked from their look list, and a plain yes
+  (`lib/internal/quest/sessions/only-answered.ts`). One whose
+  log this machine can't read may hold a line of theirs, and a
+  maybe is no reason to ask them: the hypha neither closes nor
+  raises a row, and its session is told to have it closed by a
+  cell on the machine that keeps that log, or to say what is
+  open to the cell that asked for the work. A log is read
   whole once a process, and again only once it has grown. One
   whose record names nobody at all is theirs too, but a row for
   it rings them, and on a worker machine a cell begun for
