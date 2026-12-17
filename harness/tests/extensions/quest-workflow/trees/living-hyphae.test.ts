@@ -101,7 +101,7 @@ it("reads a root that isn't there as unread, never as nobody living", async () =
 		now: () => NOW,
 	});
 
-	expect(said).toEqual({ unread: `the quests aren't at ${gone}` });
+	expect(said).toEqual({ unread: `the hyphae aren't at ${gone}` });
 });
 
 it("says why where a hypha's folder was left out of the walk", async () => {

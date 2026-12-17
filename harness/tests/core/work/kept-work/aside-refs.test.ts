@@ -98,10 +98,10 @@ it("lists each ref of a noted repository by name, commit and the moment its name
 	expect(things[0]?.hyphae, "its record names no hypha").toBeUndefined();
 });
 
-it("says the hyphae a record says claimed the tree, and where it names more than it lists", async () => {
+it("says the hyphae a record says claimed the tree, in the word it was written by, and where it names more than it lists", async () => {
 	const { main } = await repository();
-	const claimed = (quests: string) =>
-		`${RECORD}\nA quest claimed it${quests}, and its work went aside because its node said the claim was spent.\nIt stood on topic, at abc.`;
+	const claimed = (quests: string, word = "hypha") =>
+		`${RECORD}\nA ${word} claimed it${quests}, and its work went aside because its node said the claim was spent.\nIt stood on topic, at abc.`;
 	await asideRef(
 		main,
 		"refs/pi-aside/20261110T080000Z-a-00000001",
@@ -117,6 +117,13 @@ it("says the hyphae a record says claimed the tree, and where it names more than
 		"refs/pi-aside/20261110T080000Z-c-00000003",
 		claimed(""),
 	);
+	// A record written before the harness said hypha: read as naming
+	// nobody, its ref would go by its age while its hypha's session lives.
+	await asideRef(
+		main,
+		"refs/pi-aside/20261110T080000Z-d-00000004",
+		claimed(" (QEST-20261101-AAAAAA)", "quest"),
+	);
 	noteAsideCheckout(notes, main);
 
 	const { things } = await asideRefsKept(notes, exec);
@@ -130,6 +137,7 @@ it("says the hyphae a record says claimed the tree, and where it names more than
 		},
 		{ hyphae: ["QEST-20261101-AAAAAA"], hyphaeMore: true },
 		{ hyphae: [], hyphaeMore: true },
+		{ hyphae: ["QEST-20261101-AAAAAA"], hyphaeMore: undefined },
 	]);
 });
 
