@@ -1510,12 +1510,14 @@ says nothing a look reads, so it isn't taken: this machine holds
 none, and that hypha's other files cross as ever`. Taking the quest
 back on either worker (`mycelium unshare --from`) ends it there,
 and once the maker says the worker landed on was given the quest
-the worker left says the record by that word, as above. Known
-wrong: what either worker writes in the README after that first
-copy reaches the other by no road, and what the worker landed on
-writes of the quest reaches the machine that made the two by none
-(A Link); an attachment past a worker's sizes stays where it was
-written.
+the worker left says the record by that word, as above. What the
+worker landed on writes of the quest reaches the machine that made
+the two once that machine hears of the carry and gives that worker
+the quest (Carrying a Quest). Known wrong: what either worker
+writes in the README after that first copy reaches the other by no
+road; what the worker landed on writes reaches the machine that
+made the two by none where that machine never hears of the carry;
+an attachment past a worker's sizes stays where it was written.
 
 Any end that dials in can say `releases` in its hello, so a machine
 keeps as the one that made it the first that does over a link a
