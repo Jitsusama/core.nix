@@ -167,13 +167,14 @@ whole_at_most=${UPKEEP_WHOLE_AT_MOST:-$((1024 * 1024 * 1024))}
 looks_every=${UPKEEP_LOOKS_EVERY:-5}
 lsof=${UPKEEP_LSOF:-lsof}
 find=${UPKEEP_FIND:-find}
-# The seconds git gets to read one config and find to look through
-# one repository for a link, and how many reads of the memory pressure
-# a repository waits for it to fall.
+# The seconds git gets to read one config, find to look through one
+# repository for a link and lsof to say who holds a file, and how many
+# reads of the memory pressure a repository waits for it to fall.
 config_at_most=${UPKEEP_CONFIG_AT_MOST:-10}
 look_at_most=${UPKEEP_LOOK_AT_MOST:-60}
+lsof_at_most=${UPKEEP_LSOF_AT_MOST:-60}
 settles_in=${UPKEEP_SETTLES_IN:-24}
-for setting in free_at_least each_at_most whole_at_most looks_every config_at_most look_at_most settles_in; do
+for setting in free_at_least each_at_most whole_at_most looks_every config_at_most look_at_most lsof_at_most settles_in; do
 	[[ ${!setting} =~ ${whole} ]] || wrongly "UPKEEP_${setting^^} is a whole number, not ${!setting@Q}"
 done
 if [[ ! -x ${git} ]]; then
@@ -212,12 +213,10 @@ say() {
 # Where the journal takes what this says, a failed run's line and a
 # resting try's are said as warnings: the unit reads well again after
 # the next try's 75, so a health check that follows the journal hears
-# of a failed night by these. night-shift says each try that ended 75
-# as an error of its own beside them, one held by a call as one that
-# rests, so its line alone tells no failed night from a held one.
-# JOURNAL_STREAM names the stream by
-# its device and inode, and a shell a unit started carries it on to a
-# terminal, so it counts only where this output is that stream.
+# of a failed night by these alone: night-shift says a try that ended
+# 75 as a wait. JOURNAL_STREAM names the stream by its device and
+# inode, and a shell a unit started carries it on to a terminal, so it
+# counts only where this output is that stream.
 warns=
 if [[ -n ${JOURNAL_STREAM:-} ]]; then
 	out=$(stat -L -c '%d:%i' "/proc/$$/fd/1" 2>/dev/null) || out=
@@ -447,9 +446,16 @@ older_than() {
 # is asked in the same breath about a file this program holds open
 # itself, the probe, and where its answer doesn't hold that one, it is
 # blind: the file counts as held, nothing is removed on its word and the
-# run fails. Files are told by their inode numbers, as lsof itself
-# matches them, so a holder that reached the file by another path is
-# seen too. The probe proves lsof only on the disk it lies on, so a
+# run fails. So it is where lsof doesn't end in a minute of this
+# program's own waits (in_its_time says how they are counted), since
+# one that hangs would otherwise hold each try until night-shift
+# stopped it, a night that failed and never said so. timeout is there
+# to kill an lsof that TERM doesn't end, and leaves it in this
+# program's own group, where a stop of the job reaches it at once:
+# the program's trap waits for lsof's answer, so nothing else would
+# pass the stop on. Files are told by their inode numbers, as lsof
+# itself matches them, so a holder that reached the file by another
+# path is seen too. The probe proves lsof only on the disk it lies on, so a
 # file on another counts as held, which is said and fails the run,
 # since what the job is for then never happens there. A run that only
 # looks holds no probe, since it writes nothing: it holds a file to
@@ -463,7 +469,7 @@ probe='' probe_inode='' probe_device='' lsof_blind='' off_disk=0
 # through.
 not_plain='[^A-Za-z0-9/._+@-]'
 held_open() {
-	local file=$1 answer inode device
+	local file=$1 answer inode device status=0
 	device=$(stat -c %d -- "${file}" 2>/dev/null) || return 0
 	if [[ -n ${probe_device} && ${device} != "${probe_device}" ]]; then
 		((off_disk > 0)) || problems=$((problems + 1))
@@ -471,17 +477,30 @@ held_open() {
 		say "${file//${not_plain}/?} lies on another disk than this run's probe, where lsof is unproven, so it counts as held"
 		return 0
 	fi
+	[[ -z ${lsof_blind} ]] || return 0
 	if [[ -n ${look} ]]; then
-		answer=$("${lsof}" -t -- "${file}" 2>/dev/null) || true
+		answer=$(in_its_time "${lsof_at_most}" timeout --foreground --kill-after=5 1d "${lsof}" -t -- "${file}" 2>/dev/null) || status=$?
+		if ((status == 124)); then
+			lsof_blind=yes
+			problems=$((problems + 1))
+			say "lsof didn't end in ${lsof_at_most} s, so every lock and part-written pack counts as held"
+			return 0
+		fi
 		[[ -n ${answer} ]]
 		return
 	fi
-	[[ -z ${lsof_blind} ]] || return 0
 	inode=$(stat -c %i -- "${file}" 2>/dev/null) || return 0
 	answer=
-	[[ -z ${probe_inode} ]] || answer=$("${lsof}" -F pi -- "${file}" "${probe}" 2>/dev/null) || true
+	[[ -z ${probe_inode} ]] ||
+		answer=$(in_its_time "${lsof_at_most}" timeout --foreground --kill-after=5 1d "${lsof}" -F pi -- "${file}" "${probe}" 2>/dev/null) || status=$?
 	# A stop ends lsof too, and what it then says proves nothing.
 	[[ -z ${stopping} ]] || return 0
+	if ((status == 124)); then
+		lsof_blind=yes
+		problems=$((problems + 1))
+		say "lsof didn't end in ${lsof_at_most} s, so no lock or part-written pack is removed"
+		return 0
+	fi
 	if [[ $'\n'${answer}$'\n' != *$'\n'"i${probe_inode:-none}"$'\n'* ]]; then
 		lsof_blind=yes
 		problems=$((problems + 1))

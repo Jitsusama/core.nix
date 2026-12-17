@@ -225,7 +225,7 @@ fn budget(id: &str, parent: &str, name: Option<&str>) -> String {
     serde_json::json!({
         "type": "custom", "customType": "budget", "id": id, "parentId": parent,
         "timestamp": "2026-11-07T02:20:33Z",
-        "data": {"v": 1, "name": name, "label": "Delta team token"},
+        "data": {"v": 1, "name": name, "label": "Ridge team token"},
     })
     .to_string()
 }

@@ -574,7 +574,7 @@ fn none_read(left_out: &[(String, Errno)]) -> io::Error {
         .map(|(id, fault)| format!("{id} ({})", io::Error::from(*fault)))
         .collect();
     io::Error::other(format!(
-        "no quest was read, each folder left out for a fault of the disk under it: {}",
+        "no hypha was read, each folder left out for a fault of the disk under it: {}",
         named.join(", ")
     ))
 }

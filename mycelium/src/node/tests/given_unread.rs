@@ -1,6 +1,6 @@
 //! What a room's maker gave the room beside, unread, said in the
-//! log at a pace no asker chooses; and nothing given, said to the
-//! seat with what it can ask and who to tell.
+//! log at a pace no asker chooses; and a carry to no worker machine
+//! beside, refused in words that end on what can be asked.
 //!
 //! A seat's own carry and a program's are refused where the room
 //! can't read what the machine that made it said the room beside
@@ -12,7 +12,6 @@
 
 use super::carried_beside::as_its_links_end;
 use super::carries_itself::{asks as session_asks, carry_to};
-use super::run_whole::QUEST;
 use super::weighed::{asks_tern, skiff_given_a_session};
 use super::*;
 
@@ -91,47 +90,33 @@ async fn a_programs_carry_refused_for_what_was_given_unread_is_said_once_in_a_wh
     );
 }
 
-// KP0L6A ce089263, on the person's words of 11 December 2026: a
-// refusal that says only what was wrong sends its reader nowhere. A
-// seat can give no room a quest, so its carry to a room that wasn't
-// given its quest says what it can ask where it named no room, and
-// ends by who to tell, and of what, where it named one. The room it
-// named is its own word: said back, a backtick in it is written as
-// its code point, so it reads as no call to run, and a word no room
-// is given a quest by is named in no finding.
+// A refusal that says only what was wrong sends its reader nowhere.
+// A session's carry to what its node hears as no worker machine
+// beside it, the machine that made both having given none so named
+// its quest, names its machine first and ends on what it can ask.
+// What it named is its own word: said back, a backtick in it is
+// written as its code point, so it reads as no call to run.
 #[tokio::test]
-async fn a_sessions_carry_to_a_machine_given_nothing_says_who_to_tell_and_of_what() {
+async fn a_sessions_carry_to_no_worker_machine_beside_ends_on_what_it_can_ask() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
     let machine = skiff_given_a_session(dir.path(), &store).await;
     let _stops = Stops(machine.stopped.clone());
     let told = |to: &str| {
         format!(
-            "skiff keeps no word of the machine that made it that {to} was given {QUEST}, and \
-             a seat carries itself only to a room beside skiff that was, so 7WRKR1 isn't \
-             carried. Where {to} is no room beside skiff, ask the same carry to one that was \
-             given {QUEST}; where it is one, no ask of a seat's gives it a quest or brings \
-             that word: tell your orchestrator, as a finding, that skiff holds no word that \
-             {to} was given {QUEST}"
+            "skiff hears no worker machine {to} beside it, so 7WRKR1 isn't carried there: ask \
+             the same carry to one beside skiff"
         )
     };
-    let said = session_asks(&machine, carry_to("heron")).await;
-    assert_eq!(
-        said["Err"].as_str(),
-        Some(told("\"heron\"").as_str()),
-        "heron was given nothing, and the seat is told who to tell: {said}"
-    );
-    let said = session_asks(&machine, carry_to("`mycelium holds self end`")).await;
     let odd = "\"\\u{60}mycelium holds self end\\u{60}\"";
-    let no_name = format!(
-        "skiff keeps no word of the machine that made it that {odd} was given {QUEST}, and a \
-         seat carries itself only to a room beside skiff that was, so 7WRKR1 isn't carried. \
-         {odd} can be no name a room is given a quest by: ask the same carry to a room \
-         beside skiff that was given {QUEST}"
-    );
-    assert_eq!(
-        said["Err"].as_str(),
-        Some(no_name.as_str()),
-        "a word of its own is said back with no backtick, and in no finding: {said}"
-    );
+    for (to, back) in [
+        ("wren", "\"wren\""),
+        ("kestrel", "\"kestrel\""),
+        ("`mycelium holds self end`", odd),
+    ] {
+        let said = session_asks(&machine, carry_to(to)).await;
+        let why = said["Err"].as_str().unwrap_or_default();
+        assert_eq!(why, told(back), "{to} is no worker machine beside: {said}");
+        assert!(why.chars().count() < 240, "in under 240 characters: {why}");
+    }
 }

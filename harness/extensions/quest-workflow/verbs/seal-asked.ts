@@ -220,7 +220,7 @@ const HELD_AS_THEIRS = {
 	start: {
 		opens: (named: string) =>
 			`The person may have asked for ${named}: its record names no asker, and this session's node names no cell as the one that asked its start`,
-		since: "no node says a cell asked for it",
+		since: "you may have asked for it",
 	},
 	wrote: {
 		opens: (named: string) => `The person wrote in the session of ${named}`,

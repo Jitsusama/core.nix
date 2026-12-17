@@ -13,8 +13,11 @@
  * one the node was asked of and doesn't vouch for.
  *
  * Only the line's sum, its session and a time are said: no word of the
- * line reaches a node. Nothing here throws, and nothing waits past the
- * patience a node is given: a node that says nothing doesn't vouch.
+ * line reaches a node. The machine's count is given the line's keyed
+ * name in the sum's place (`lib/internal/firings/line-ref.ts`), as
+ * the judge's and the need's rows are. Nothing here throws, and
+ * nothing waits past the patience a node is given: a node that says
+ * nothing doesn't vouch.
  */
 
 import type { EventBus } from "@earendil-works/pi-coding-agent";
@@ -54,6 +57,8 @@ export interface NodeDoor {
 export interface TypedHere {
 	readonly session: string;
 	readonly sha: string;
+	/** Its name in the machine's count: its keyed sum. */
+	readonly ref: string;
 	/** When pi read it, in milliseconds since the epoch. */
 	readonly at: number;
 	/** Whether pi's own terminal's input gave it. */
@@ -63,7 +68,7 @@ export interface TypedHere {
 /**
  * The node's word of `line`, typed to this session: said typed first
  * where its terminal gave it, at the node's time of hearing and so
- * never before the line, then asked of, and counted by its sum.
+ * never before the line, then asked of, and counted by its keyed name.
  */
 export async function typedVouch(
 	line: TypedHere,
@@ -84,7 +89,7 @@ export async function typedVouch(
 		mechanism: LINE_MARK,
 		fired: vouch.kind === "marked" ? 1 : 0,
 		session,
-		ref: sha,
+		ref: line.ref,
 		...(vouch.kind === "unvouched" && { why: vouch.why }),
 	});
 	return vouch;

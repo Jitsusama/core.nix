@@ -125,7 +125,10 @@ describe("a tree arriving in a room's shared trees", () => {
 		expect(printOf(room.store), "everything in the store").toBe(before);
 		expect(askedOrigin(ran, from), "what it asked a remote for").toEqual([]);
 		expect(visibleIn(room.trees)).toEqual(["app"]);
-		expect(readdirSync(join(room.trees, "app"))).toEqual(["src"]);
+		expect(
+			readdirSync(join(room.trees, "app")).sort(),
+			"the tree and its hypha's mark",
+		).toEqual([".quest", "src"]);
 		expect(readdirSync(room.making), "left where it was made").toEqual([]);
 	});
 

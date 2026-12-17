@@ -29,7 +29,7 @@
 #     label = "Your proxy cap"; kind = "cap"; whose = "employer"; default = true;
 #   };
 #   jitsusama.spend-watch.budgets.delta = {
-#     label = "Delta team token"; kind = "team"; whose = "team";
+#     label = "Ridge team token"; kind = "team"; whose = "team";
 #   };
 #   jitsusama.spend-watch.feeds.proxy.budget = "proxy";
 {

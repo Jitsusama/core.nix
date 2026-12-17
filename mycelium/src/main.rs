@@ -1192,14 +1192,14 @@ enum Action {
     /// an `id` to open a talk whose replies come back. Or it does something,
     /// as its `act`: pause, resume, stop or close; fill, putting its `text`
     /// in the prompt; park, saying when it was asked as `at` and nothing but
-    /// who it is `from`; again, said as a park is, asking it to begin again on
-    /// its own conversation; wake, saying nothing; answer, naming its `want` or
-    /// `look` and a choice's `value`, or a want's words as `other`; move, `to`
-    /// attended, background or pi; or carry, `to` a machine. An ordered-carry,
-    /// an orchestrator's, says `why` and may name sessions going `with` it; the
-    /// node names who it is `by` from its own record, and takes it only from
-    /// the orchestrating session, on the machine both run on. A self-carry is
-    /// a session's own, `to` a machine and saying `why`, taken only from it.
+    /// who it is `from`; again, said as a park is, asking it to begin again on its own
+    /// conversation; wake, saying nothing; answer, naming its `want` or `look` and a
+    /// choice's `value`, or a want's words as `other`; laid, naming the `want` now at the
+    /// person's side; move, `to` attended, background or pi; or carry, `to` a machine. An
+    /// ordered-carry, an orchestrator's, says `why` and may name sessions going `with` it;
+    /// the node names who it is `by` from its own record, and takes it only from the
+    /// orchestrating session, on the machine both run on. A self-carry is a session's
+    /// own, `to` a machine and saying `why`, taken only from it.
     #[command(after_help = "Example:\n  echo '{\"text\": \"ship it\"}' | mycelium steer HARBOR")]
     Steer {
         /// The session's address.
@@ -5512,7 +5512,7 @@ const FROM_A_WAY: &str = "MYCELIUM_FROM_A_WAY";
 /// shared with it and that its key came from a way passed on
 /// ([`Keyed::pinned`]): which of the two it read, and why, so a line
 /// written wrongly is found in the log.
-const WAY_KEEPS_NO_COPIES: &str = " keeps copies of the quests shared with it and that its key \
+const WAY_KEEPS_NO_COPIES: &str = " keeps copies of the hyphae shared with it and that its key \
                                    came from a way passed on: a way's key is never read as that \
                                    of a machine that keeps copies";
 
@@ -6518,7 +6518,7 @@ fn copies_dialling_in<'told>(
     if name.eq_ignore_ascii_case(here) {
         tell!(
             "mycelium: --copies-link-in {name} is not taken: it is this machine's own \
-             name, and the machine that keeps copies of the quests shared with this \
+             name, and the machine that keeps copies of the hyphae shared with this \
              machine is another"
         );
         return None;
@@ -6527,7 +6527,7 @@ fn copies_dialling_in<'told>(
         Ok(false) => {}
         Ok(true) => tell!(
             "mycelium: the record an earlier link left of {name} is taken away: this node \
-             is told {name} is the machine that keeps copies of the quests shared with \
+             is told {name} is the machine that keeps copies of the hyphae shared with \
              this machine, of which no record is kept, so no work is placed on it and no \
              session is carried to it; a link of {name} that stands from before this start \
              keeps what {name} says of its machine as ready until that link ends, so it is \
@@ -10736,9 +10736,9 @@ fn answered_below(
 
 /// What the node at `socket` answers the sprout `asked`. Where it
 /// says what was typed, that the person is behind its asker, which
-/// surface asks or the id its hypha is made under, and that node is
-/// from before a sprout said so, it refuses the ask as one it can't
-/// read, naming that key, so nothing of it began: it is asked once
+/// surface asks, its name or the id its hypha is made under, and that
+/// node is from before a sprout said so, it refuses the ask as one it
+/// can't read, naming that key, so nothing began: it is asked once
 /// more without the key, and that is said ([`sprouting::before_word`]).
 /// No other refusal is asked again, nor this one of an ask that said no such word.
 fn sprout_asked(socket: &Path, mut asked: Sprout) -> io::Result<Answer> {

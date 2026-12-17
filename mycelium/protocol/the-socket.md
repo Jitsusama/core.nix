@@ -67,7 +67,7 @@ keyed, and costs its ask that word alone.
 | `{"PlaceToStart": work}` | `{"Placement": placement}`, as `"Place"` for a start, counted here as one |
 | `{"Start": {"work", "folder", "strict", "command", "may_cost", "once", "title", "owner", "made_by"}}` | `{"Started": {"machine", "held", "folder", "attach", "launched"?, "tree"?, "no_starter"?}}` |
 | `{"Takes": {"starts", "ordered", "proven", "told"}}` | `{"Placement": placement}`, the last start's, placed as `"Start"` would, or a refusal; starts nothing |
-| `{"Sprout": {"words", "folder", "from", "asker", "on", "cwd", "needs", "tolerates", "model", "typed", "behind", "quest", "unattended", "once", "surface", "screen", "quest_as"}}` | `{"Started": {"machine", "held", "folder", "attach", "address"?, "launched"?, "tree"?}}`, as for `"Start"` and with the address its session is present as, or `{"Refused": {"code", "why"}}` |
+| `{"Sprout": {"words", "folder", "from", "asker", "on", "cwd", "needs", "tolerates", "model", "typed", "behind", "quest", "unattended", "once", "surface", "screen", "quest_as", "fence"}}` | `{"Started": {"machine", "held", "folder", "attach", "address"?, "launched"?, "tree"?}}`, as for `"Start"` and with the address its session is present as, or `{"Refused": {"code", "why"}}` |
 | `{"Places": {}}` | `{"Places": [{"folder", "name", "kind", "out", "checkOut", "origin"}]}`, where work can begin, as the asker sees the disk |
 | `{"Keeps": {}}` | `{"Keeps": {"steers", "waiting", "parked", "held", "mesh", "state", "shares", "holds", "copies", "copies_in"}}`, the folders the node was started with, and the names it is told the machine that keeps copies says |
 | `{"Guarded": {}}` | `{"Guarded": [network]}`, the networks the node was started to guard, in the order given, an empty list where it was given none |
@@ -7805,6 +7805,30 @@ its error stream `mycelium sprout: the node here is from before a
 sprout said the id its hypha is made under, so it is asked once
 more without it: its session makes that hypha under an id of its
 own`.
+`fence` is the fence its session is declared, where its asker says
+one: `"strict"` alone, as a sprout at a worker socket says it (The
+Worker Socket). An agent's sprout that says it has its start declare
+the strict fence, and the node raises who asks a start to the fence
+it declares, here and on a machine the start is relayed to, so the
+lane is a strict agent's whatever fence its asker runs in. Any other
+fence is refused once who asks is read, in the worker socket's
+words, `MACHINE starts a sprout in the strict fence or in its
+asker's, never a looser one, so nothing was started: ask again with
+--fence strict or without the option`. A known wrong: the person's
+own sprout can't ask for it. The node begins the person's own starts
+in no fence, so one that says `"fence": "strict"` is refused,
+`MACHINE starts the person's own sprout in no fence, so one that
+asks for the strict fence was started nowhere: ask again without
+--fence, or ask from a cell's session, whose sprout it starts
+strictly`, and never begun looser than it asked. The node's log
+says one line of either refusal. A node from before `fence` refuses
+a sprout that says it, as any field it doesn't know, naming the
+field, and begins nothing. The command asks that node nothing in
+its stead, not the start it judged itself either, and ends `the
+node here is from before --fence at its own socket, so nothing was
+started, since without the word a looser lane could start; ask from
+a worker's session, whose socket takes it, until a build of
+mycelium here reads it`.
 The person's sprout
 needing `cloud`, which names no fence, declares the agent fence,
 `{"kind": "fence", "from": "spawn"}`. A worker machine takes the start
@@ -8720,8 +8744,8 @@ practice.
 
 `"Steer"` puts `steer`, in the harness's own shape (`text`, an `act` of
 `pause`, `resume`, `fill`, `stop`, `close`, `carry`, `ordered-carry`,
-`move`, `answer`, `park` or `again`, a carry's `to`, the machine it
-goes to, with an
+`move`, `answer`, `park`, `again` or `laid`, a carry's `to`, the
+machine it goes to, with an
 ordered carry's `why` and `by` (as A Carry an Orchestrator Orders says),
 or a move's, `attended`,
 `background` or `pi`, an answer's `want` or `look`, the ask or the look
@@ -8755,6 +8779,16 @@ under a new hold, a session whose program no longer presents. Every
 node a steer passes judges its act, so an `again` reaches a session
 only where each node on its way knows the word; an older one refuses
 it as an act that is none.
+A `laid` tells a session that an ask it raised for the person lies at
+the person's side, said once by whatever lays it there. It names that
+ask as its `want` and which showing of it as `raised`; it answers
+nothing, so one naming no `want`, no `raised` that is a count, or a
+`look`, a `value` or `other`, is refused in words of its own. The node only
+delivers it. It asks nothing of its session, so a node wakes no
+parked session for one and counts it as no steer that waits; but it
+tells the session what it doesn't hold, so it is written to the inbox
+of a session that rests parked, which reads it as it next wakes. A
+node from before the act refuses it as an act that is none.
 A steer whose `from` is `machine`, in those letters, may say `by`,
 the program of the machine's that wrote it: a lower-case letter, then
 at most 39 lower-case letters, digits or dashes, as the harness keeps

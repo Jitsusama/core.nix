@@ -1,0 +1,7 @@
+{
+	"name": "SANDBOX_PASS_EVERY_MS",
+	"where": "lib/internal/sandbox/folders-pass.ts",
+	"number": 24,
+	"unit": "h",
+	"why": "The least time between two passes over the strict sandbox's folders that ended with nothing left: each weighs every folder that may go, a build's worth of files at a time. A day against a week's keep, so a folder stands at most a day past its bound; a pass that stopped full is taken up an hour on instead."
+}

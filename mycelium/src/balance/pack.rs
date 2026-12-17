@@ -148,7 +148,7 @@ pub struct Pack {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub unplaced: Option<unplaced::Unplaced>,
     /// The runs nodes say they turned away for want of cores or
-    /// memory, summed ([`waited`]): no verdict reads it.
+    /// memory, summed: while any is, one fewer isn't ([`waited`]).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub waited: Option<crate::facts::Waited>,
     /// How many machines' worth is short, said beside one more.
@@ -447,7 +447,7 @@ pub(super) fn read(
     if let Some(overhead) = pack.overhead_cores.filter(|_| !unheard) {
         judge(&mut pack, &weighed, overhead, silent);
     }
-    Some(pack)
+    Some(waited::asking(pack.roomy == 0, pack, now))
 }
 
 /// Says in `pack` the sums, the emptiest and the verdict of the
@@ -482,7 +482,7 @@ fn judge(pack: &mut Pack, weighed: &[Weighed], overhead: u32, silent: u32) {
     let wants_more = short || full;
     let verdict = if wants_more {
         Verdict::OneMore
-    } else if !holds_off && emptiest.is_some_and(fits) {
+    } else if !holds_off && pack.waited.is_none() && emptiest.is_some_and(fits) {
         Verdict::OneFewer
     } else {
         Verdict::AsIs

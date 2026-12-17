@@ -454,7 +454,9 @@ export function registerTools(
 			const outcome = waitAsked(at.waiting, params, at.onARoom === true);
 			if (outcome.written) sayToDos(at.waiting, at.peer);
 			const told = await waitTold(at, outcome);
-			// No launcher reads such a machine: only the steward's line reaches.
+			// On a worker machine the item is written and nothing confirms it
+			// is at the person's side: the answer says whether their steward
+			// was told, and never that it is kept.
 			const far = at.onARoom === true ? outcome.far : undefined;
 			const text = far
 				? told.reached

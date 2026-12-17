@@ -1,11 +1,15 @@
 //! What the line's right side tells of the cells: the counts, each a
 //! mark and a number as his editor's line counts what's wrong in a
 //! buffer, or the words in their place, a note for the moment or a
-//! node gone silent. Three are counted: the cells that need him,
-//! the cells that are stuck, and last and muted the buffers whose
+//! node gone silent. Four are counted: the cells that need him,
+//! the cells that are stuck, then muted the looks that ask nothing
+//! of him and open from the looks list, and last the buffers whose
 //! sessions ended that he hasn't looked at since, which nothing
 //! lasting said (Joel, 2026-12-14: "i had a number of cells that
-//! left ostiole … and i have no clue why").
+//! left ostiole … and i have no clue why"). A look that asks
+//! nothing is counted and its cell is not: the key that goes to the
+//! next cell that needs him passes that cell, and a count of it
+//! would name a cell the key never reaches.
 
 use terminal_kit::layout::one_line;
 
@@ -32,8 +36,8 @@ fn counted(count: usize, shown: bool) -> usize {
 /// What the right side tells of the cells: the counts, or the words in
 /// their place, a note for the moment or a node gone silent. The
 /// counts are the same whoever has the keys. The buffers that ended
-/// are counted only after their mark, a number alone being no
-/// count of anything, and give way with the stuck count.
+/// and the looks are counted only after their marks, a number alone
+/// being no count of anything, and give way with the stuck count.
 pub(super) fn told(says: &Says, theme: &Theme, given: Given) -> Vec<Span> {
     let text = Style::inked(theme.ink("text"));
     let muted = Style::inked(theme.ink("muted"));
@@ -76,6 +80,10 @@ pub(super) fn told(says: &Says, theme: &Theme, given: Given) -> Vec<Span> {
             count(marked(theme, &["caution"], "warning"), stuck),
         );
     }
+    let look = marked(theme, &["look"], "muted");
+    if let Some(mark) = look.filter(|_| says.looks > 0 && !given.stuck) {
+        apart(&mut spans, count(Some(mark), says.looks));
+    }
     let stopped = marked(theme, &["stopped"], "muted");
     if let Some(mark) = stopped.filter(|_| says.ended > 0 && !given.stuck) {
         apart(&mut spans, count(Some(mark), says.ended));
@@ -85,13 +93,20 @@ pub(super) fn told(says: &Says, theme: &Theme, given: Given) -> Vec<Span> {
 
 #[cfg(test)]
 mod tests {
+    use crossterm::style::Color;
+
     use super::super::tests::shown;
     use super::*;
 
-    /// A theme with the three counts' marks, or all but the last's.
+    /// A theme with the counts' marks, or all but the last's.
     fn theme(stopped: bool) -> Theme {
-        let marks = [("waitsOnJoel", "W"), ("caution", "!"), ("stopped", "#")];
-        Theme::of(&[], &marks[..if stopped { 3 } else { 2 }])
+        let marks = [
+            ("waitsOnJoel", "W"),
+            ("caution", "!"),
+            ("look", "L"),
+            ("stopped", "#"),
+        ];
+        Theme::of(&[], &marks[..if stopped { 4 } else { 3 }])
     }
 
     /// What the right side tells of three buffers ended.
@@ -116,6 +131,49 @@ mod tests {
             ..says
         };
         assert_eq!(tells(&none, true, whole), "# 3", "the one count alone");
+    }
+
+    #[test]
+    fn the_looks_are_counted_after_the_stuck_and_give_way_with_them() {
+        let says = Says {
+            looks: 4,
+            ..shown(Standing::Quiet)
+        };
+        let whole = Given::default();
+        let all = "W 7  ! 2  L 4  # 3";
+        assert_eq!(tells(&says, true, whole), all, "the four counts");
+        // Alone, its mark is drawn muted and its number as any count's.
+        let none = Says {
+            wanting: Some((0, 0)),
+            ..says
+        };
+        let inks = [("muted", Color::Grey), ("text", Color::White)];
+        let alone = told(&none, &Theme::of(&inks, &[("look", "L")]), whole);
+        let drawn = [
+            ("L ".to_owned(), Style::inked(Color::Grey)),
+            ("4".to_owned(), Style::inked(Color::White)),
+        ];
+        assert_eq!(alone, drawn, "the looks alone");
+        // A terminal that draws no such mark is told no bare number.
+        let unmarked = Theme::of(&[], &[("waitsOnJoel", "W")]);
+        let unstuck = Says {
+            wanting: Some((7, 0)),
+            ..says
+        };
+        let bare = told(&unstuck, &unmarked, whole);
+        let words: String = bare.into_iter().map(|(words, _)| words).collect();
+        assert_eq!(words, "W 7", "looks with no mark");
+        let narrow = Given {
+            stuck: true,
+            ..Given::default()
+        };
+        assert_eq!(tells(&says, true, narrow), "W 7", "on a bar too narrow");
+        let silent = Says {
+            wanting: None,
+            ..says
+        };
+        let said = "! the node isn't answering";
+        assert_eq!(tells(&silent, true, whole), said, "under a silent node");
     }
 
     #[test]

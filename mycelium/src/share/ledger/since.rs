@@ -50,6 +50,17 @@
 //! than its length as the read began, and takes nothing from it once
 //! the whole it read has been written again ([`standing`]), so what
 //! it hands back is the ledger as one write left it.
+//!
+//! A build may add every ledger's lines to one journal a node, in
+//! place of the file beside each ([`journal`]). This build writes
+//! none and reads one: a read lays the journal's lines that follow
+//! the whole, and a keep of a ledger with any such line writes it
+//! whole. No build keeps lines of one whole both beside it and in
+//! the journal, so where a file of lines stands beside a ledger
+//! the journal's lines that follow its whole are passed over. A
+//! link under the name of a ledger's lines, as such a build may
+//! lay there, is no lines, and the keep that would begin lines
+//! there writes the whole, which takes it away.
 
 use std::collections::{BTreeMap, HashMap};
 use std::fs;
@@ -57,7 +68,6 @@ use std::io::{self, Read as _, Seek as _, SeekFrom, Write as _};
 use std::os::unix::fs::MetadataExt as _;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, LazyLock, Mutex, MutexGuard, PoisonError};
-use std::time::{SystemTime, UNIX_EPOCH};
 
 use serde::{Deserialize, Serialize};
 
@@ -65,47 +75,28 @@ use super::super::clones::Clone as Cloned;
 use super::super::landed::Landed;
 use super::super::settle::State;
 use super::super::version::Version;
-use super::part::{Columns, Part};
 use super::stamp::Stamp;
 use super::{Entry, Ledger};
 
+mod journal;
+mod keys;
+mod number;
 mod passed;
+
+use journal::Laid;
+use keys::{Deep, Keys, lay_deep, lay_part, moved, moved_deep};
+pub(super) use number::number_of;
+use number::{Numbered, number_anew};
 
 /// The bytes of lines a ledger keeps at the least before it is
 /// written whole for their size, however small its whole.
 const LINES_AT_LEAST: u64 = 64 * 1024;
-
-/// What moved under each key of one of a ledger's maps: what the key
-/// now holds, or nothing where it went.
-type Keys<V> = BTreeMap<String, Option<V>>;
-
-/// What moved in a map of a ledger kept by machine and then by key:
-/// each key that moved under a machine, or nothing where the machine
-/// went whole.
-type Deep<V> = BTreeMap<String, Option<Keys<V>>>;
 
 /// The first line of a file of lines: the number of the whole they
 /// follow.
 #[derive(Serialize, Deserialize)]
 struct Opens {
     follows: u64,
-}
-
-/// The number a whole names itself by, read from wherever it stands
-/// in one.
-#[derive(Deserialize)]
-struct Named {
-    #[serde(default)]
-    whole: Option<u64>,
-}
-
-/// A ledger as its whole is written: its number first, then each of
-/// its own keys.
-#[derive(Serialize)]
-struct Numbered<'a> {
-    whole: u64,
-    #[serde(flatten)]
-    ledger: &'a Ledger,
 }
 
 /// One line: what moved in each map of a ledger between two keeps. A
@@ -139,74 +130,6 @@ struct Moved {
     weighed: Keys<u64>,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     by_workers: Keys<u64>,
-}
-
-/// What moved from the map `was` to the map `is`.
-fn moved<V: Clone + PartialEq>(was: &BTreeMap<String, V>, is: &BTreeMap<String, V>) -> Keys<V> {
-    let mut moved = Keys::new();
-    for (key, held) in is {
-        if was.get(key) != Some(held) {
-            moved.insert(key.clone(), Some(held.clone()));
-        }
-    }
-    for key in was.keys() {
-        if !is.contains_key(key) {
-            moved.insert(key.clone(), None);
-        }
-    }
-    moved
-}
-
-/// What moved from `was` to `is`, each kept by machine and then by
-/// key. A machine that `was` never held is named even holding
-/// nothing, since a ledger tells one so kept from one it never heard.
-fn moved_deep<V: Clone + PartialEq>(was: &Columns<V>, is: &Columns<V>) -> Deep<V> {
-    let mut deep = Deep::new();
-    let none = BTreeMap::new();
-    for (machine, held) in is {
-        let before = was.get(machine);
-        let within = moved(before.unwrap_or(&none), held);
-        if before.is_none() || !within.is_empty() {
-            deep.insert(machine.clone(), Some(within));
-        }
-    }
-    for machine in was.keys() {
-        if !is.contains_key(machine) {
-            deep.insert(machine.clone(), None);
-        }
-    }
-    deep
-}
-
-/// Makes in `map` what `moved` says moved in it.
-fn lay<V>(map: &mut BTreeMap<String, V>, moved: Keys<V>) {
-    for (key, held) in moved {
-        if let Some(held) = held {
-            map.insert(key, held);
-        } else {
-            map.remove(&key);
-        }
-    }
-}
-
-/// Makes in `part` what `moved` says moved in it: one that nothing
-/// moved in is left the part of every ledger that holds it.
-fn lay_part<V: Clone>(part: &mut Part<BTreeMap<String, V>>, moved: Keys<V>) {
-    if !moved.is_empty() {
-        lay(part, moved);
-    }
-}
-
-/// Makes in `map`, kept by machine and then by key, what `moved`
-/// says moved in it.
-fn lay_deep<V: Clone>(map: &mut Columns<V>, moved: Deep<V>) {
-    for (machine, keys) in moved {
-        if let Some(keys) = keys {
-            lay(map.entry(machine).or_default(), keys);
-        } else {
-            map.remove(&machine);
-        }
-    }
 }
 
 /// Whether what no line holds of a ledger stands in `is` as it stood
@@ -333,6 +256,9 @@ struct Stood {
     /// the whole anew, which names none.
     parted: bool,
     lines: Option<Lines>,
+    /// How far the node's journal's lines that follow the whole are
+    /// made in the ledger.
+    journal: Laid,
     ledger: Arc<Ledger>,
 }
 
@@ -351,9 +277,11 @@ fn beside(path: &Path) -> PathBuf {
 }
 
 /// The inode and length of the file of lines of the ledger at
-/// `path`, or nothing where it has none.
+/// `path`, or nothing where it has none: a link under their name,
+/// as a build that keeps a journal may lay there, is no lines.
 fn lines_at(path: &Path) -> io::Result<Option<(u64, u64)>> {
-    match fs::metadata(beside(path)) {
+    match fs::symlink_metadata(beside(path)) {
+        Ok(found) if found.is_symlink() => Ok(None),
         Ok(found) => Ok(Some((found.ino(), found.len()))),
         Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(None),
         Err(error) => Err(error),
@@ -365,44 +293,30 @@ fn standing(path: &Path, json: &Stamp) -> bool {
     fs::metadata(path).is_ok_and(|now| Stamp::of(&now) == *json)
 }
 
-/// The number a whole's `text` names itself by, or nothing where it
-/// names none, as one written by a mycelium that keeps no lines.
-pub(super) fn number_of(text: &[u8]) -> Option<u64> {
-    // As this build writes it, the number is the whole's first key,
-    // and is read with no pass over the rest; a whole a hand or a
-    // tool wrote again may name it anywhere.
-    if let Some(rest) = text.strip_prefix(br#"{"whole":"#) {
-        let digits = rest.iter().take_while(|byte| byte.is_ascii_digit()).count();
-        return std::str::from_utf8(rest.get(..digits)?).ok()?.parse().ok();
-    }
-    let named: Option<Named> = serde_json::from_slice(text).ok();
-    named.and_then(|named| named.whole)
-}
-
-/// A number for a whole written now, which no whole before it had:
-/// the clock's, or one past `before` where the clock stands behind.
-fn number_anew(before: Option<u64>) -> u64 {
-    let now = SystemTime::now().duration_since(UNIX_EPOCH);
-    let now = now.map_or(0, |since| {
-        u64::try_from(since.as_nanos()).unwrap_or(u64::MAX)
-    });
-    now.max(before.map_or(1, |before| before.saturating_add(1)))
-}
-
 /// Whether the ledger at `path`, whose whole is stamped `json`, has
-/// the lines this process last found beside it, and none since.
+/// the lines this process last found beside it, and none since,
+/// there or in the node's journal. Not where this process found no
+/// such whole: which of the journal's lines follow it is then
+/// unknown.
 pub(super) fn stands(path: &Path, json: &Stamp) -> bool {
     let known = (stood().get(path))
         .filter(|known| known.json == *json)
-        .and_then(|known| known.lines)
-        .map(|lines| (lines.inode, lines.len));
-    lines_at(path).is_ok_and(|now| now == known)
+        .map(|known| (known.lines, known.number, known.journal));
+    let Some((lines, number, laid)) = known else {
+        return false;
+    };
+    let lines = lines.map(|lines| (lines.inode, lines.len));
+    lines_at(path).is_ok_and(|now| now == lines)
+        && journal::more(path, number, laid).is_ok_and(|more| !more)
 }
 
 /// The inode and length of the file of lines of the ledger at
 /// `path`, with its bytes from `from` to that length and no further,
 /// or nothing where it has none.
 fn text_from(path: &Path, from: u64) -> io::Result<Option<(u64, u64, Vec<u8>)>> {
+    if lines_at(path)?.is_none() {
+        return Ok(None);
+    }
     let mut file = match fs::File::open(beside(path)) {
         Ok(file) => file,
         Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(None),
@@ -464,16 +378,18 @@ fn follows_whole(first: Option<&[u8]>, number: Option<u64>) -> bool {
 
 /// Keeps `read` as what the disk holds of the ledger at `path`, and
 /// answers the ledger to read it as. Where this process holds a read
-/// of the same whole that goes as far into its lines, that one is
-/// answered and kept, since a read holds no lock and may end after
-/// a later one. One of a whole written again meanwhile is answered
-/// and kept by none. What is kept as read under the same whole is
-/// older than `read`, and is let go.
+/// of the same whole that goes as far into its lines, beside it
+/// and in the node's journal, that one is answered and kept, since
+/// a read holds no lock and may end after a later one. One of a
+/// whole written again meanwhile is answered and kept by none.
+/// What is kept as read under the same whole is older than `read`,
+/// and is let go.
 fn kept_read(path: &Path, read: Stood) -> Arc<Ledger> {
     let mut stood = stood();
     if let Some(known) = stood.get(path)
         && known.json == read.json
         && covers(known.lines, read.lines)
+        && known.journal >= read.journal
     {
         return Arc::clone(&known.ledger);
     }
@@ -501,32 +417,58 @@ fn covers(known: Option<Lines>, read: Option<Lines>) -> bool {
 
 /// `ledger`, parsed from the whole at `path` as it stood at `json`,
 /// which names itself by `number`, and names a file apart where
-/// `parted`, with each line that follows it made in it. `None`
-/// where the whole was written again while its lines were read, so
-/// the two may be of different writes.
+/// `parted`, with each line that follows it made in it: those of
+/// the file beside it, or with none there those of the node's
+/// journal, which are passed over where a file stands beside it.
+/// `None` where the whole was written again while its lines were
+/// read, so the two may be of different writes.
 ///
 /// # Errors
 ///
-/// When the file of lines can't be read.
+/// When the file of lines or the journal can't be read.
 pub(super) fn joined(
     path: &Path,
     json: &Stamp,
     (number, parted): (Option<u64>, bool),
     mut ledger: Ledger,
 ) -> io::Result<Option<Arc<Ledger>>> {
-    let read = |lines, ledger| Stood {
+    let read = |lines, journal, ledger| Stood {
         json: *json,
         number,
         parted,
         lines,
+        journal,
         ledger: Arc::new(ledger),
     };
-    let Some((inode, len, text)) = text_from(path, 0)? else {
-        return Ok(Some(kept_read(path, read(None, ledger))));
-    };
+    let beside = text_from(path, 0)?;
+    let added = journal::after(path, number, Laid::default())?;
+    if beside.is_none() && added.is_empty() {
+        return Ok(Some(kept_read(path, read(None, Laid::default(), ledger))));
+    }
     if !standing(path, json) {
         return Ok(None);
     }
+    let lines = beside.map(|beside| laid_beside(path, json, number, beside, &mut ledger));
+    let mut journal = Laid::default();
+    if lines.is_some() {
+        journal.doubt = !added.is_empty();
+    } else {
+        journal::laid_on(added, &mut journal, &mut ledger);
+    }
+    Ok(Some(kept_read(path, read(lines, journal, ledger))))
+}
+
+/// Makes in `ledger`, parsed from the whole at `path` as it stood
+/// at `json`, which names itself by `number`, each line of the file
+/// beside it that follows it, the file found as `inode`, `len` and
+/// `text`, and answers the file as it was read.
+fn laid_beside(
+    path: &Path,
+    json: &Stamp,
+    number: Option<u64>,
+    (inode, len, text): (u64, u64, Vec<u8>),
+    ledger: &mut Ledger,
+) -> Lines {
     let (lines, mut whole_to) = whole_lines(&text);
     let mut lines = lines.into_iter();
     let first = lines.next().map(|(_, first)| first);
@@ -535,7 +477,7 @@ pub(super) fn joined(
     let follows = follows_whole(first, number) || (first.is_none() && number.is_some());
     let mut aside = 0;
     if follows {
-        if let Some((at, passed)) = laid(lines, &mut ledger) {
+        if let Some((at, passed)) = laid(lines, ledger) {
             (whole_to, aside) = (at, passed);
         }
     } else if number.is_none() {
@@ -545,21 +487,22 @@ pub(super) fn joined(
         // to hold them.
         (whole_to, aside) = (0, 1 + lines.count());
     }
-    let lines = Lines {
+    Lines {
         inode,
         len,
         whole_to,
         follows,
         aside,
-    };
-    Ok(Some(kept_read(path, read(Some(lines), ledger))))
+    }
 }
 
 /// The ledger at `path`, whose whole stands at `json` as this
 /// process last found it, read from what that read made and the
-/// lines added since alone. `None` where this process found no such
-/// whole, or its lines are not the ones it found grown: the ledger
-/// is then read whole.
+/// lines added since alone, beside it and in the node's journal.
+/// `None` where this process found no such whole, the lines
+/// beside it are not the ones it found grown, or a file of lines
+/// stands beside a ledger it laid the journal's lines in: the
+/// ledger is then read whole.
 ///
 /// # Errors
 ///
@@ -568,14 +511,10 @@ pub(super) fn read_on(path: &Path, json: &Stamp) -> io::Result<Option<Arc<Ledger
     let known = (stood().get(path))
         .filter(|known| known.json == *json)
         .map(|known| {
-            (
-                known.number,
-                known.parted,
-                known.lines,
-                Arc::clone(&known.ledger),
-            )
+            let found = (known.number, known.parted, known.lines, known.journal);
+            (found, Arc::clone(&known.ledger))
         });
-    let Some((number, parted, before, base)) = known else {
+    let Some(((number, parted, before, mut journal), base)) = known else {
         return Ok(None);
     };
     let from = match before {
@@ -583,42 +522,59 @@ pub(super) fn read_on(path: &Path, json: &Stamp) -> io::Result<Option<Arc<Ledger
         Some(lines) => lines.whole_to,
         None => 0,
     };
-    let Some((inode, len, text)) = text_from(path, from)? else {
-        return Ok(before.is_none().then_some(base));
+    let grown = match (before, text_from(path, from)?) {
+        (Some(_), None) => return Ok(None),
+        (Some(lines), Some((inode, len, _))) if lines.inode != inode || lines.len > len => {
+            return Ok(None);
+        }
+        (Some(lines), Some((_, len, _))) if lines.len == len => None,
+        (_, grown) => grown,
     };
-    match before {
-        Some(lines) if lines.inode != inode || lines.len > len => return Ok(None),
-        Some(lines) if lines.len == len => return Ok(Some(base)),
-        _ => {}
+    let added = journal::after(path, number, journal)?;
+    let beside = before.is_some() || grown.is_some();
+    if beside && journal.lines > 0 {
+        return Ok(None);
+    }
+    if grown.is_none() && added.is_empty() {
+        return Ok(Some(base));
     }
     if !standing(path, json) {
         return Ok(None);
     }
-    let (lines, taken) = whole_lines(&text);
-    let mut lines = lines.into_iter();
-    if from == 0 && !lines.as_slice().is_empty() {
-        let first = lines.next().map(|(_, first)| first);
-        if !follows_whole(first, number) {
-            return Ok(None);
-        }
-    }
     let mut ledger = Ledger::clone(&base);
-    let (whole_to, aside) = match laid(lines, &mut ledger) {
-        Some((at, passed)) => (from + at, passed),
-        None => (from + taken, 0),
-    };
-    let lines = Lines {
-        inode,
-        len,
-        whole_to,
-        follows: number.is_some(),
-        aside,
-    };
+    let mut lines = before;
+    if let Some((inode, len, text)) = grown {
+        let (found, taken) = whole_lines(&text);
+        let mut found = found.into_iter();
+        if from == 0 && !found.as_slice().is_empty() {
+            let first = found.next().map(|(_, first)| first);
+            if !follows_whole(first, number) {
+                return Ok(None);
+            }
+        }
+        let (whole_to, aside) = match laid(found, &mut ledger) {
+            Some((at, passed)) => (from + at, passed),
+            None => (from + taken, 0),
+        };
+        lines = Some(Lines {
+            inode,
+            len,
+            whole_to,
+            follows: number.is_some(),
+            aside,
+        });
+    }
+    if beside {
+        journal.doubt |= !added.is_empty();
+    } else {
+        journal::laid_on(added, &mut journal, &mut ledger);
+    }
     let read = Stood {
         json: *json,
         number,
         parted,
-        lines: Some(lines),
+        lines,
+        journal,
         ledger: Arc::new(ledger),
     };
     Ok(Some(kept_read(path, read)))
@@ -658,8 +614,11 @@ fn kept_as_line(path: &Path, ledger: &Arc<Ledger>) -> io::Result<bool> {
         return Ok(false);
     };
     let found = known.lines.map(|lines| (lines.inode, lines.len));
-    let as_found = Stamp::of(&whole) == known.json && lines_at(path)? == found;
+    let as_found = Stamp::of(&whole) == known.json
+        && lines_at(path)? == found
+        && !journal::more(path, known.number, known.journal)?;
     let sound = !known.parted
+        && known.journal == Laid::default()
         && (known.lines).is_none_or(|lines| lines.follows && lines.whole_to == lines.len);
     let (Some(number), true) = (known.number, as_found && sound) else {
         return Ok(false);
@@ -683,10 +642,16 @@ fn kept_as_line(path: &Path, ledger: &Arc<Ledger>) -> io::Result<bool> {
         if held.saturating_add(added) > (whole.len() / 2).max(LINES_AT_LEAST) {
             return Ok(false);
         }
-        let mut file = fs::OpenOptions::new()
+        let file = fs::OpenOptions::new()
             .append(true)
             .create_new(known.lines.is_none())
-            .open(beside(path))?;
+            .open(beside(path));
+        let mut file = match file {
+            // A link under the lines' name is taken away as the
+            // whole is written.
+            Err(error) if error.kind() == io::ErrorKind::AlreadyExists => return Ok(false),
+            file => file?,
+        };
         file.write_all(&text)?;
         let after = file.metadata()?;
         known.lines = Some(Lines {
@@ -704,11 +669,13 @@ fn kept_as_line(path: &Path, ledger: &Arc<Ledger>) -> io::Result<bool> {
 /// Writes `ledger` whole to `path`, whose lock its caller holds,
 /// under a number no whole before it had, by rename so no reader
 /// sees half of it, and takes its lines away: the whole holds what
-/// they held. Lines that can't be taken away follow another whole
-/// from then on, and are passed over.
+/// they held, and the journal's lines follow it no longer. Lines
+/// that can't be taken away follow another whole from then on, and
+/// are passed over.
 fn written_whole(path: &Path, ledger: &Arc<Ledger>) -> io::Result<()> {
-    let found = (stood().get(path)).map_or((None, None), |known| (known.number, known.lines));
-    let (before, passed) = (found.0, found.1.filter(|lines| lines.aside > 0));
+    let known = (stood().get(path)).map(|known| (known.number, known.lines, known.journal));
+    let (before, lines, journal) = known.unwrap_or_default();
+    let passed = lines.filter(|lines| lines.aside > 0);
     let whole = number_anew(before);
     let staged = path.with_extension("json.mycelium.tmp");
     let text = serde_json::to_vec(&Numbered {
@@ -717,6 +684,9 @@ fn written_whole(path: &Path, ledger: &Arc<Ledger>) -> io::Result<()> {
     })?;
     fs::write(&staged, text)?;
     fs::rename(staged, path)?;
+    if journal.doubt {
+        passed::in_journal(path, &journal::beside(path));
+    }
     match passed {
         Some(lines) => passed::set_aside(path, lines),
         None => {
@@ -738,6 +708,7 @@ fn written_whole(path: &Path, ledger: &Arc<Ledger>) -> io::Result<()> {
                 number: Some(whole),
                 parted: false,
                 lines: left,
+                journal: Laid::default(),
                 ledger: Arc::clone(ledger),
             };
             stood().insert(path.to_owned(), written);

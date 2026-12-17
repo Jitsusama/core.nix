@@ -287,6 +287,9 @@ module:
   arrival, by the judging the arrival itself meets, makes no mark,
   hands its node nothing and starts nothing, refuses any other start
   unweighed, and says a few refusals a link in its log.
+  `weighed/on_its_word.rs` holds a session's own arrival let on the
+  asking machine's own word, where the machine that made both said
+  nothing of it.
 - `worker_runs.rs`: a run a worker asks of the machine that dialled
   it. Its end hands the run to its own node as a strictly fenced
   agent's, asked by no person and declaring no fence, and says so in

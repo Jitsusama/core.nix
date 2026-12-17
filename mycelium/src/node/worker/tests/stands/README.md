@@ -250,6 +250,10 @@ helpers:
   owner and the orchestrator it named: at five minutes in a hold
   that lives, and at once where another session presents there or
   the hold parks with no word of a park.
+- `timed.rs`: a parked session woken by that node at the time it
+  named as it parked: once, none before its time or inside an hour
+  of its park, none that runs, one in five minutes and no more in
+  a day than the machine's most.
 - `stopped.rs`: what that node keeps across a stop longer than the
   hour a floor is held back by, how the floor of its first minutes
   stands and moves on, and the minute's count of wakes outlasting

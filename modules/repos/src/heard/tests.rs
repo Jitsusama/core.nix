@@ -158,7 +158,7 @@ fn a_queue_overflowing_tells_every_watch_held_since_what_it_dropped_is_unknown()
     };
     let world = Watch {
         folder: Folder::Refs,
-        of: Of::Checkout(PathBuf::from("/src/world/.git")),
+        of: Of::Checkout(PathBuf::from("/src/wharf/.git")),
     };
     let kept = Watch {
         folder: Folder::Kept(BTreeSet::from(["github.json".to_owned()])),

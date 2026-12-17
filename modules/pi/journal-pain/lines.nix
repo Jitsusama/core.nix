@@ -20,7 +20,25 @@
 # backslash, since the source's line is a pattern and the program prints
 # what fills it. A line is counted only where its happening is a pain by
 # itself: a link that failed to dial is not, since every move between
-# networks fails some.
+# networks fails some. Nor, yet, is the node's line for a way that has
+# stayed down: it says one for every way it dials, so a machine awake
+# with no network for five minutes would say five alike by being
+# offline. It is read once the line can tell that from a way down while
+# another stands.
+#
+# A row marked `counted` is a line its program writes only once it has
+# counted the thing to a bar of its own, so the one line is the pain and
+# the count is told so: it is sore at that line, where five would never
+# come. Such a row must say how its line opens, since one line that
+# only quoted its words would be sore too. A row marked `named` is a
+# line that says, right after its opening, one word naming what it is
+# about, which the source fills in: that word is told before the row's
+# words, so each thing named is a pain of its own. Such a line is held
+# whole: after the name come the words the source keeps under the name
+# the row gives as `under`, which open as the row's one `holds` says
+# and close as its `ends` says, with nothing after. The node says many
+# lines that open as its own and go on in another's words, a file's
+# name among them, and none of those ends so.
 #
 # Known wrong: a row with no opening trusts every line of its process.
 # The node quotes what other machines and workers sent it, so a line of
@@ -50,5 +68,25 @@
     holds = [ " lanes ended with no end asked" ];
     kind = "failed";
     words = "Lanes ended with no end asked";
+  }
+  {
+    # A kind of refusal reached the machine's bar for a day: the node
+    # counts each and says this once a kind a day, naming the kind
+    # first, so each kind is a pain of its own. A line another machine
+    # said comes into this node's log behind where it came from, and
+    # so opens otherwise.
+    program = "mycelium";
+    comm = "mycelium";
+    unit = "mycelium";
+    slice = "agents";
+    said = ../../../mycelium/src/unlike.rs;
+    opens = "mycelium: ";
+    named = true;
+    under = "AT_ITS_BAR";
+    holds = [ "was refused 3 times this UTC day on this machine" ];
+    ends = "refusal counts as a pain of the machine";
+    kind = "refused";
+    words = "was refused at its bar";
+    counted = true;
   }
 ]

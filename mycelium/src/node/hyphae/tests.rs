@@ -693,7 +693,7 @@ fn a_store_that_cant_be_read_leaves_the_index_as_it_stood_and_is_said_once() {
     );
     let cant: Vec<String> = crate::lines::said()
         .into_iter()
-        .filter(|line| line.contains("the quest store can't be read"))
+        .filter(|line| line.contains("the store of hyphae can't be read"))
         .collect();
     assert_eq!(cant.len(), 1, "said once while it stays so: {cant:?}");
     fs::remove_file(&store).expect("the file goes");
