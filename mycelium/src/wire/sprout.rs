@@ -307,6 +307,20 @@ mod tests {
         );
     }
 
+    // A surface that takes the person's words says they were typed
+    // at it by one key, which a node writes as it read it.
+    #[test]
+    fn a_sprout_says_its_words_were_typed_where_it_was_asked_and_is_written_as_it_was_read() {
+        let said = json!({"words": ["make", "tea"], "typed_here": true});
+        let read = serde_json::from_value::<Sprout>(said.clone());
+        let read = read.expect("a sprout may say its words were typed where it was asked");
+        assert_eq!(
+            serde_json::to_value(&read).expect("a sprout writes"),
+            said,
+            "wanted the word written back under its key"
+        );
+    }
+
     // A window that draws a session itself asks for one pi draws
     // nothing of, and a node that takes the sprout on to another
     // writes that as it read it.

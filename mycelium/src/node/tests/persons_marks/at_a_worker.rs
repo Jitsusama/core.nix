@@ -4,8 +4,10 @@
 //! and its mark says unfenced always; a steer that crossed the link
 //! with the machine that made this one is marked for that link's
 //! end alone, at the node's own socket; its mark is told once, on
-//! the connection that holds a presence going by its address; and
-//! all the marks together stop at the node's whole bound.
+//! the connection that holds a presence going by its address; a
+//! start's mark is told once, on the connection that holds the
+//! session asked for; and all the marks together stop at the node's
+//! whole bound.
 
 use super::super::super::worker::Holdings;
 use super::super::super::worker::tests::reads::client_with;
@@ -367,4 +369,34 @@ async fn marks_past_the_whole_bound_lose_the_oldest_of_all_whichever_kind() {
         marked(None),
         "wanted the line itself kept: {line}"
     );
+}
+
+// A worker's door proves which connection holds a session, so a
+// start's mark is told there only on the connection that holds the
+// session asked for, and once. Any other is refused, saying where
+// it is asked, and a refusal drops no mark.
+#[tokio::test]
+async fn a_starts_mark_is_told_once_on_the_connection_that_holds_the_session_asked_for() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let dir = fs::canonicalize(dir.path()).expect("its whole path");
+    let skiff = steered::skiff_listening(&dir);
+    let (sha, _held) = started::begun(&skiff, &dir, json!({"surface": "launcher"})).await;
+    let ask = started::was_started(SESSION.0, &sha);
+    let not_held = words::naming(words::NOT_HELD_STARTED, 0, SESSION.0);
+    let answer = asked_alone(&skiff, ask.clone()).await;
+    refused_as(&answer, &not_held, "a connection that holds no presence");
+    let anothers = words::naming(words::NOT_HELD_STARTED, 0, "s-quay");
+    let asks = vec![started::was_started("s-quay", &sha), ask.clone(), ask];
+    let answers = asked_present(&skiff, asks).await;
+    let [refused, first, second] = answers.as_slice() else {
+        panic!("wanted three answers: {answers:?}");
+    };
+    refused_as(refused, &anothers, "a session the connection doesn't hold");
+    let at = first.pointer("/Ok/WasStarted/at").and_then(Value::as_i64);
+    assert_eq!(
+        first,
+        &json!({"Ok": {"WasStarted": {"surface": "launcher", "at": at, "typed": false}}}),
+        "wanted the mark whole, after two refusals that dropped nothing"
+    );
+    assert_eq!(second, &none_of("WasStarted"), "wanted it told once");
 }

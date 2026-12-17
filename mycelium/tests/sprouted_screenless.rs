@@ -19,14 +19,12 @@ use sprout_before::{
 };
 
 /// What the command says where its node is from before a sprout said
-/// its session has no screen of pi's, whole: what would mend it and
-/// whose that is, and what its asker can ask until then.
-const BEFORE_SCREEN: &str = "the node here is older than --screen, so nothing was started: it \
-                             would start a session pi draws where one it doesn't was asked \
-                             for. What mends it is a build of mycelium here that reads the \
-                             word, this command's build or a later, which is for whoever \
-                             keeps this machine to bring about. Until then ask again without \
-                             --screen, for a session pi draws";
+/// its session has no screen of pi's, whole: why nothing began, and
+/// the two things its asker can do.
+const BEFORE_SCREEN: &str = "the node here is from before --screen, so nothing was started, \
+                             since without the word a session pi draws would start. Ask again \
+                             without --screen for such a session, or with it once this \
+                             machine's mycelium is this command's build or a later";
 
 /// What the command says of the word from a worker's session, whole.
 const SCREEN_BELOW: &str = "--screen asks the node's own socket for a session with no screen \
