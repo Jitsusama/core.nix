@@ -24,12 +24,14 @@ back, the void's door the launcher's agents daemon runs on each line
 said at the talk line (`void-line.ts`), the count of a day's overlaps
 between cells (`overlaps-day.ts`), the count of what a day's sessions
 were told of their own record (`readings-day.ts`), and one-shot
-migrators of the hypha store. Two folders hold programs of their own,
-each described by its own README: `ssh-guard/`, the stand-ins an
-agent's shell finds before ssh while the ssh guard is on, and
+migrators of the hypha store. Three folders hold programs of their
+own, each described by its own README: `ssh-guard/`, the stand-ins an
+agent's shell finds before ssh while the ssh guard is on,
 `head-lands/`, the program a writer runs to gate and land its own head
 and the run it lays, kept out of this folder so that a change to them
-voids no gate's pass.
+voids no gate's pass, and `carry/`, the carry program that
+`pi-carry.ts` runs once it has started the stripped-source cache,
+which no caller names by that path.
 
 Many entries because each is run by its path from somewhere outside
 this folder: `package.json`, a user's merge-gate setting, the docs and

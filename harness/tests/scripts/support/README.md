@@ -15,4 +15,6 @@ it told to weigh what git makes of main and a head
 machine whose list and ref judged-main.sh writes
 (`judged-main.ts`). And the
 cases of pi-machine-ask, which run under each name the program
-answers to (`machine-ask-cases.ts`).
+answers to (`machine-ask-cases.ts`). And the load hook that orders
+the stripped-source cache's start against the TypeScript node loads,
+for each entry that must start it first (`recording-start.ts`).

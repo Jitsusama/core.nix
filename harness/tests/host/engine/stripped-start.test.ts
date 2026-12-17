@@ -3,7 +3,10 @@
  * on, keeps what node stripped of its TypeScript, so its next start reads
  * that back rather than loading node's stripper. The tests' own node is
  * one the cache stands aside on, so only this lane sees it keep anything
- * (scripts/pi-host.test.ts checks the order on any node).
+ * (scripts/pi-host.test.ts checks the order on any node). pi-carry,
+ * which a session's move starts on that same node before its pi, keeps
+ * it the same way (scripts/pi-carry-starts-stripped.process.test.ts
+ * checks its order).
  */
 import { execFile, execFileSync } from "node:child_process";
 import { mkdtempSync, readdirSync, realpathSync, rmSync } from "node:fs";
@@ -24,6 +27,8 @@ const SCRIPT = join(
 	"scripts",
 	"pi-host.mjs",
 );
+/** pi-carry's entry, as a node and a room's bar start it. */
+const CARRY = join(SCRIPT, "..", "pi-carry.ts");
 /** How long a host refused for want of its proof may take, under a busy machine. */
 const ONE_RUN_MS = 20_000;
 
@@ -99,5 +104,24 @@ describe("a host's start on the host's node", { timeout: ONE_RUN_MS }, () => {
 		);
 		expect(ran).toMatch(/needs MYCELIUM_REALM/u);
 		expect(keptUnder(state), ran).not.toEqual([]);
+	});
+});
+
+describe("pi-carry's start on the host's node", { timeout: ONE_RUN_MS }, () => {
+	it("keeps what node stripped of the carry's TypeScript", async () => {
+		const state = join(home, ".local", "state");
+		// Asked what its arrival takes, it reads none of the person's
+		// state and has loaded the whole of the carry by its answer.
+		const ran = await run(node, [CARRY, "takes"], {
+			env: {
+				PATH: process.env.PATH,
+				HOME: home,
+				TMPDIR: home,
+				XDG_STATE_HOME: state,
+			},
+			timeout: ONE_RUN_MS,
+		});
+		expect(ran.stdout).toMatch(/\n$/u);
+		expect(keptUnder(state), ran.stderr).not.toEqual([]);
 	});
 });

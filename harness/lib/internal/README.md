@@ -288,8 +288,8 @@ no caller reads by.
   **`stripped-source-comments.mjs`**: what
   node 22 strips of this package's TypeScript, kept in pi's state so a
   later start reads it back rather than loading node's transpiler,
-  which stays resident for the life of the process. The host's entry
-  and a reviewer's supervisor start it first; `PI_STRIPPED_SOURCE_CACHE=off`
+  which stays resident for the life of the process. The host's entry,
+  pi-carry's and a reviewer's supervisor start it first; `PI_STRIPPED_SOURCE_CACHE=off`
   turns it off, and it stands aside on any other node. The sweep
   decides how long what it kept stays. What it keeps leaves out each
   comment with no code after it on its line, since V8 holds a

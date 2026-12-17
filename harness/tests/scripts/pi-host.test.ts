@@ -38,6 +38,7 @@ import "../../host/service/run.ts";
 import "../../lib/internal/fence/compile-cache-place.ts";
 import { isRecord } from "../../lib/internal/record.ts";
 import "../../lib/internal/stripped-source.mjs";
+import { recordingStart, STARTED } from "./support/recording-start.ts";
 
 const run = promisify(execFile);
 const ROOT = join(import.meta.dirname, "..", "..");
@@ -121,29 +122,6 @@ function refusing(lacking: readonly string[], root: string): string {
 		"\t\tthrow error;",
 		"\t}",
 		"\treturn next(specifier, context);",
-		"} });",
-	].join("\n");
-	return `--import=data:text/javascript,${encodeURIComponent(code)}`;
-}
-
-/** What the start module says once it has run, under {@link recordingStart}. */
-const STARTED = "stripped-source cache started";
-
-/**
- * node's `--import` of a load hook that has the stripped-source cache's
- * start module say {@link STARTED} once it has run, and that names each
- * TypeScript file node loads past it, so a run's standard error orders
- * the cache's start against the TypeScript it must come before.
- */
-function recordingStart(): string {
-	const code = [
-		'import { registerHooks } from "node:module";',
-		"registerHooks({ load(url, context, next) {",
-		"\tconst loaded = next(url, context);",
-		'\tif (url.endsWith("/lib/internal/stripped-source-start.mjs"))',
-		`\t\treturn { ...loaded, source: String(loaded.source) + ${JSON.stringify(`\nprocess.stderr.write(${JSON.stringify(`${STARTED}\n`)});\n`)} };`,
-		'\tif (/\\.m?ts$/.test(url)) process.stderr.write("loaded " + url + "\\n");',
-		"\treturn loaded;",
 		"} });",
 	].join("\n");
 	return `--import=data:text/javascript,${encodeURIComponent(code)}`;
