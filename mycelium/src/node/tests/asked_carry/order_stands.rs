@@ -80,13 +80,6 @@ async fn failed(dir: &Path) -> Value {
     ended.await.expect("the carry it carries on ends in time")
 }
 
-/// Stops `machine`, so a carry it carries on goes no further.
-fn stops(machine: &Shared<Memory>) {
-    machine
-        .stopped
-        .store(true, std::sync::atomic::Ordering::Relaxed);
-}
-
 // A session that refused a program's carry spent the order, and the
 // program that empties a machine asked it again each minute until it
 // gave up. Told until when the order stands, the session keeps it
