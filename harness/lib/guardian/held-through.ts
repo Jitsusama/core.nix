@@ -2,20 +2,21 @@
  * A session's rows that hold an act for the person's word, kept
  * theirs to answer through its starts and its parks.
  *
- * A row lives in its session's process (lib/guardian/wanted.ts), so
- * whatever ends or rests that process has to be heard here: a start
- * raises again what the session's file keeps; a park names each row
- * on the bus and then lowers it, so the session's presence names what
- * it holds and no longer says and the person's daemon keeps the row on
- * their list (lib/internal/session/held-asks.ts); a park taken back
- * raises them again; and an answer that reaches a session their pick
- * woke before this extension has started has them raised for it,
- * since extensions start in no promised order. Each time the rows
- * stand again it says none rests, which lets the presence drop the
- * names in the record after the one that says the ask. Between a
- * park's word and the park taken back nothing is raised, whatever
- * asks: an answer taken off the inbox then finds the row lowered and
- * waits for the wake.
+ * A row lives in its session's process (wanted.ts), so whatever ends
+ * or rests that process has to be heard by the extension that keeps
+ * the rows, review-integration, which calls this once as it loads: a
+ * start raises again what the session's file keeps; a park names
+ * each row on the bus and then lowers it, so the session's presence
+ * names what it holds and no longer says and the person's daemon
+ * keeps the row on their list (lib/internal/session/held-asks.ts); a
+ * park taken back raises them again; and an answer that reaches a
+ * session their pick woke before that extension has started has them
+ * raised for it, since extensions start in no promised order. Each
+ * time the rows stand again it says none rests, which lets the
+ * presence drop the names in the record after the one that says the
+ * ask. Between a park's word and the park taken back nothing is
+ * raised, whatever asks: an answer taken off the inbox then finds
+ * the row lowered and waits for the wake.
  *
  * Every park rests its rows, one its wake follows at once too, as a
  * host drains or a room starts on a new harness: the names carry the
@@ -35,26 +36,23 @@ import type {
 	ExtensionAPI,
 	ExtensionContext,
 } from "@earendil-works/pi-coding-agent";
-import { type SessionRef, sessionKeyOf } from "../../lib/core/session/index.ts";
-import {
-	raiseKeptRows,
-	restingAsks,
-	restRows,
-	rowsHoldPark,
-	tellHeldThrough,
-} from "../../lib/guardian/wanted.ts";
-import {
-	onHeldAsksDue,
-	sayHeldAsks,
-} from "../../lib/internal/session/held-asks.ts";
+import { type SessionRef, sessionKeyOf } from "../core/session/index.ts";
+import { onHeldAsksDue, sayHeldAsks } from "../internal/session/held-asks.ts";
 import {
 	isParking,
 	isParkUndone,
 	PARK_ASK,
 	PARK_UNDONE,
 	PARKING,
-} from "../../lib/internal/session/park.ts";
-import { sessionRolledFrom } from "../../lib/internal/session/rolled-fork.ts";
+} from "../internal/session/park.ts";
+import { sessionRolledFrom } from "../internal/session/rolled-fork.ts";
+import {
+	raiseKeptRows,
+	restingAsks,
+	restRows,
+	rowsHoldPark,
+	tellHeldThrough,
+} from "./wanted.ts";
 
 /** What a pick on a row that held an act for the person's word is told as. */
 const HELD_ANSWERED = "review-held-answered";

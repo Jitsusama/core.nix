@@ -29,6 +29,7 @@ import {
 	type ReviewSubstrateApi,
 	registerReviewProvider,
 } from "../../lib/core/review/index.ts";
+import { heldRowsThrough } from "../../lib/guardian/held-through.ts";
 import { PASS_MOST, TAKEN_UP_AFTER_MS } from "../../lib/internal/files/pass.ts";
 import { declareGuards, GUARDS } from "../../lib/internal/guardian/guards.ts";
 import {
@@ -58,7 +59,6 @@ import {
 	sessionKey,
 } from "./engine.ts";
 import { guardPublishes } from "./guard-publish.ts";
-import { heldRowsThrough } from "./held-rows.ts";
 import { watchQueued } from "./queued.ts";
 import { endsLandedBranch } from "./queued-ending.ts";
 import { refuseShellPosts } from "./shell-posts.ts";
