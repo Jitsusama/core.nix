@@ -12,6 +12,12 @@
  * The first time a session is told of a cell, that is a line of its
  * quest's record, as for a shared quest (overlaps.ts), so a measure
  * reads that the harness found the clash before a merge did.
+ *
+ * Other cells' branches are read two ways and joined: from the trees
+ * each presence names, and from the open changes each hypha's record
+ * holds (lib/mesh/heads-recorded.ts), which reaches a cell on another
+ * machine. The session's own trees are those it asked for and those
+ * its hypha's record names on this machine.
  */
 
 import { join } from "node:path";
@@ -23,9 +29,15 @@ import {
 	type HeadsFound,
 	headsFound,
 	headsSaid,
+	joinedHeads,
 	type KeptClashes,
 	otherHeads,
 } from "../../../../lib/mesh/heads.ts";
+import {
+	recordedBranches,
+	recordedHeads,
+	recordedTrees,
+} from "../../../../lib/mesh/heads-recorded.ts";
 import {
 	keepOverlap,
 	MOST_WITH,
@@ -131,7 +143,13 @@ export function createHeads(m: HeadsOf, asked: HeadsAsked = {}): Heads {
 	const ask = async () => {
 		const peer = m.peer;
 		if (peer === undefined) return;
-		const held = (trees(peer.session) ?? []).flatMap((path) => {
+		const hyphae = m.paths.quests;
+		const cut =
+			hyphae === undefined || peer.quest === undefined
+				? []
+				: recordedTrees(hyphae, peer.quest);
+		const folders = [...new Set([...(trees(peer.session) ?? []), ...cut])];
+		const held = folders.flatMap((path) => {
 			const tree = heldTreeAt(path);
 			return tree?.branch === undefined
 				? []
@@ -158,14 +176,40 @@ export function createHeads(m: HeadsOf, asked: HeadsAsked = {}): Heads {
 		}
 		const everyone = await m.presences.listed();
 		const own = new Set(held.map((one) => one.branch));
+		const self = { session: peer.session, hypha: peer.quest };
 		const found: HeadsFound[] = [];
 		let unasked = false;
+		// Other cells' branches in a repository, read once an asking.
+		const read = new Map<string, ReturnType<typeof joinedHeads>>();
+		const othersIn = (repo: string) => {
+			const known = read.get(repo);
+			if (known !== undefined) return known;
+			// The branches of this hypha's own open changes are its own too:
+			// a stack's other branches are no other cell's.
+			const mine =
+				hyphae === undefined || peer.quest === undefined
+					? own
+					: new Set([
+							...own,
+							...recordedBranches(hyphae, peer.quest, repo, now()),
+						]);
+			// A branch a change was proposed from is pushed, where one a
+			// tree is on may never have been: the records' go first.
+			const others = joinedHeads(
+				hyphae === undefined
+					? []
+					: recordedHeads(self, hyphae, repo, mine, everyone, now()),
+				otherHeads(self, repo, mine, everyone),
+			);
+			read.set(repo, others);
+			return others;
+		};
 		for (const tree of held.slice(0, MOST_TREES)) {
 			const one = await headsFound(
 				exec,
 				tree.path,
 				tree.branch,
-				otherHeads({ session: peer.session }, tree.repo, own, everyone),
+				othersIn(tree.repo),
 				kept,
 			);
 			if (one === undefined) unasked = true;
