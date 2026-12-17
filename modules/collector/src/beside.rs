@@ -1,39 +1,35 @@
 //! What stands beside a stall: the kernel's counts that say which kind of
-//! wait for memory it was, and what each cgroup holds, which says behind
-//! whom.
+//! wait for memory it was, and what the machine had free.
 //!
 //! The kernel counts a task as stalled on memory while it reclaims pages
 //! for its own allocation, compacts memory for one, is held at a ceiling
-//! of its cgroup's, or waits for a page reclaim once took to be read back
-//! (each `psi_memstall_enter` in the kernel's `mm/page_alloc.c`,
-//! `mm/memcontrol.c`, `mm/filemap.c`, `mm/readahead.c` and `mm/page_io.c`,
-//! read in Linux 7.4-rc7). A cgroup's memory.pressure adds those up and
-//! says nothing of which. Each kind has a count of its own elsewhere, and
-//! none is the cgroup's alone: /proc/vmstat counts every task's direct
-//! reclaims and compactions, and a cgroup's memory.stat counts the pages
-//! scanned and taken from it, by whoever reclaimed, not the pages its
-//! tasks reclaimed. So a stall is named by what rose in the same second,
-//! which is a reading by time: the counts are the machine's, beside the
-//! slice's own, and the cgroup whose memory grew in the seconds leading
-//! up to it is whom the slice's tasks reclaimed behind.
+//! of its cgroup's, or waits for a page of its working set that reclaim
+//! took to be read back (each `psi_memstall_enter` in the kernel's
+//! `mm/page_alloc.c`, `mm/memcontrol.c`, `mm/filemap.c`, `mm/readahead.c`
+//! and `mm/page_io.c`, read in Linux 7.4-rc7). A cgroup's memory.pressure
+//! adds those up and says nothing of which. Each kind has a count of its
+//! own elsewhere, and none is the cgroup's alone: /proc/vmstat counts
+//! every task's direct reclaims and compactions, and a cgroup's
+//! memory.stat counts the pages scanned and taken from it, by whoever
+//! reclaimed, not the pages its tasks reclaimed. So a stall is named by
+//! what rose in the same second, which is a reading by time: the counts
+//! are the machine's, beside the slice's own, and the cgroup whose memory
+//! grew in the seconds around it (src/cgroups.rs) is whom the slice's
+//! tasks reclaimed behind.
 //!
 //! The counts are four files, cheap enough to read every second, so a
-//! stalled second is set against the second before it. What every cgroup
-//! holds is a file a cgroup, 1.9 ms over the 105 of a machine in the
-//! cloud, and is read only when asked (src/stalls.rs says when).
+//! stalled second is set against the second before it.
 
-use std::collections::BTreeMap;
 use std::fs;
-use std::path::{Path, PathBuf};
+use std::io::ErrorKind;
+use std::path::Path;
 
+use crate::cgroups::short;
 use crate::pressure;
 
-/// The least a cgroup's memory grows by to be named, 16 MiB: under it,
-/// two files of one reading read milliseconds apart differ by as much.
-const GREW: u64 = 16 << 20;
-
-/// How many cgroups that grew, and programs that waited, a stall names.
-const NAMED: usize = 3;
+/// The kind of wait that's behind nobody: the slice held at a ceiling
+/// of its own.
+const CEILING: &str = "its own ceiling";
 
 /// The order of the smallest block a huge page fits in: 2 MiB of 4 KiB
 /// pages.
@@ -53,10 +49,15 @@ pub struct Counts {
     /// Faults that wanted a huge page and went without one, whether or
     /// not the task compacted for it first: `thp_fault_fallback`.
     pub huge_page_fallbacks: u64,
-    /// Pages the slice read back that reclaim had taken from it: its
-    /// memory.stat's `workingset_refault_anon` and `_file`.
+    /// Pages of the slice's working set that reclaim took and it read
+    /// back, the only reads the kernel counts a wait for: its
+    /// memory.stat's `workingset_restore_anon` and `_file`.
+    pub restores: u64,
+    /// Every page the slice read back that reclaim had taken from it, in
+    /// its working set then or not: `workingset_refault_anon` and `_file`.
     pub refaults: u64,
-    /// The slice's faults that waited for the disk: `pgmajfault`.
+    /// The slice's faults that waited for the disk, for a page reclaim
+    /// took or one never read before: `pgmajfault`.
     pub major_faults: u64,
     /// Times the slice or a cgroup in it met its own ceiling: its
     /// memory.events' `high` and `max`.
@@ -69,15 +70,15 @@ pub struct Counts {
 
 impl Counts {
     /// The counts as they stand on the machine below `root`, with those
-    /// of the slice in the folder `slice`.
-    pub fn of(root: &Path, slice: &Path) -> Self {
-        // A file that can't be read gives no count, so none of its kinds
-        // rises and a stall beside it is left unnamed, as it then is.
-        let text = |file: PathBuf| fs::read_to_string(file).unwrap_or_default();
-        let machine = text(root.join("proc/vmstat"));
-        let own = text(slice.join("memory.stat"));
-        let events = text(slice.join("memory.events"));
-        Counts {
+    /// of the slice in the folder `slice`; or none when a file the kernel
+    /// keeps couldn't be read, since a count taken as 0 for a second
+    /// would rise by all it has counted since boot in the next.
+    pub fn of(root: &Path, slice: &Path) -> Option<Self> {
+        let machine = text(&root.join("proc/vmstat"))?;
+        let own = text(&slice.join("memory.stat"))?;
+        let events = text(&slice.join("memory.events"))?;
+        let disk = text(&slice.join("io.pressure"))?;
+        Some(Counts {
             direct_reclaims: machine
                 .lines()
                 .filter(|line| line.starts_with("allocstall_"))
@@ -86,13 +87,14 @@ impl Counts {
             compactions: count(&machine, "compact_stall"),
             huge_pages: count(&machine, "thp_fault_alloc"),
             huge_page_fallbacks: count(&machine, "thp_fault_fallback"),
+            restores: count(&own, "workingset_restore_anon")
+                + count(&own, "workingset_restore_file"),
             refaults: count(&own, "workingset_refault_anon")
                 + count(&own, "workingset_refault_file"),
             major_faults: count(&own, "pgmajfault"),
             ceiling_hits: count(&events, "high") + count(&events, "max"),
-            disk_wait_us: pressure::totals(&text(slice.join("io.pressure")))
-                .map_or(0, |waited| waited.some),
-        }
+            disk_wait_us: pressure::totals(&disk).map_or(0, |waited| waited.some),
+        })
     }
 
     /// Each count's rise since `before`.
@@ -111,6 +113,7 @@ impl Counts {
             compactions: of(self.compactions, other.compactions),
             huge_pages: of(self.huge_pages, other.huge_pages),
             huge_page_fallbacks: of(self.huge_page_fallbacks, other.huge_page_fallbacks),
+            restores: of(self.restores, other.restores),
             refaults: of(self.refaults, other.refaults),
             major_faults: of(self.major_faults, other.major_faults),
             ceiling_hits: of(self.ceiling_hits, other.ceiling_hits),
@@ -118,16 +121,31 @@ impl Counts {
         }
     }
 
+    /// The counts the kernel may say late, and no others: memory.stat's.
+    /// It adds a cgroup's up across the processors when asked only once
+    /// enough has changed, and otherwise every two seconds (`FLUSH_TIME`
+    /// and `memcg_vmstats_needs_flush` in `mm/memcontrol.c`), so a page
+    /// read back in a stalled second can show in a quiet one after it.
+    pub fn late(self) -> Counts {
+        Counts {
+            restores: self.restores,
+            refaults: self.refaults,
+            major_faults: self.major_faults,
+            ..Counts::default()
+        }
+    }
+
     /// What a stall beside which these rose is named by: each kind of
     /// wait whose count rose, and the first of `grew`, the cgroup that
-    /// grew most, behind which the slice's tasks reclaimed. `unnamed`
-    /// when no kind's count rose, whatever grew.
+    /// grew most, behind which the slice's tasks made room or read their
+    /// pages back. A wait at the slice's own ceiling alone is behind
+    /// nobody. `unnamed` when no kind's count rose, whatever grew.
     pub fn named(self, grew: &[(String, u64)]) -> String {
         let kinds: Vec<&str> = [
-            (self.ceiling_hits, "its own ceiling"),
+            (self.ceiling_hits, CEILING),
             (self.direct_reclaims, "direct reclaim"),
             (self.compactions, "compaction"),
-            (self.refaults + self.major_faults, "pages read back"),
+            (self.restores, "pages read back"),
         ]
         .into_iter()
         .filter(|(rose, _)| *rose > 0)
@@ -135,136 +153,66 @@ impl Counts {
         .collect();
         match grew.first() {
             _ if kinds.is_empty() => "unnamed".to_owned(),
-            Some((grower, _)) => format!("{} behind {}", kinds.join(", "), short(grower)),
-            None => kinds.join(", "),
+            Some((grower, _)) if kinds != [CEILING] => {
+                format!("{} behind {}", kinds.join(", "), short(grower))
+            }
+            _ => kinds.join(", "),
         }
     }
 }
 
-/// What every cgroup holds at one moment.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub struct Reading {
-    /// Unix nanoseconds.
-    pub at: i64,
+/// What the machine has free at one moment.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct Free {
     /// /proc/meminfo's `MemFree`, in KiB, or none when it couldn't be
     /// read.
-    pub free_kib: Option<u64>,
+    pub kib: Option<u64>,
     /// The free blocks of memory a huge page fits in, in every zone:
     /// /proc/buddyinfo's orders 9 and up, or none when it couldn't be
     /// read. With memory free and few of these, a task that wants a huge
     /// page reclaims and compacts for it all the same.
     pub huge_blocks: Option<u64>,
-    /// The bytes each cgroup holds that none below it does, by its path:
-    /// a program's own memory, or what programs that ended left their
-    /// slice, as the cache of the files they read.
-    pub held: BTreeMap<String, u64>,
-    /// How long each program in the slice has waited for memory, in
-    /// microseconds, by its cgroup's path.
-    pub waited: BTreeMap<String, u64>,
 }
 
-impl Reading {
-    /// The machine below `root` as it stands at `at`, with the programs
-    /// of the slice in the folder `slice`.
-    pub fn of(root: &Path, slice: &Path, at: i64) -> Self {
-        let mut reading = Reading {
-            at,
+impl Free {
+    /// What the machine below `root` has free now.
+    pub fn of(root: &Path) -> Self {
+        Free {
             // Unread, the free memory is left out rather than said as none.
-            free_kib: fs::read_to_string(root.join("proc/meminfo"))
+            kib: fs::read_to_string(root.join("proc/meminfo"))
                 .ok()
                 .map(|meminfo| count(&meminfo, "MemFree:")),
             // Unread, so are the blocks: none said, rather than none free.
             huge_blocks: fs::read_to_string(root.join("proc/buddyinfo"))
                 .ok()
                 .map(|zones| huge_blocks(&zones)),
-            ..Reading::default()
-        };
-        let cgroups = root.join("sys/fs/cgroup");
-        reading.walk(&cgroups, &cgroups, slice);
-        reading
-    }
-
-    /// Takes what the cgroup in `dir` and each below it holds, and how
-    /// long each program in `slice` has waited, and gives what `dir`
-    /// holds in all. A cgroup's own share is read after its children's,
-    /// so the two are as near in time as they can be.
-    fn walk(&mut self, cgroups: &Path, dir: &Path, slice: &Path) -> u64 {
-        let below: Vec<PathBuf> = fs::read_dir(dir)
-            .into_iter()
-            .flatten()
-            .flatten()
-            .filter(|entry| entry.file_type().is_ok_and(|kind| kind.is_dir()))
-            .map(|entry| entry.path())
-            .collect();
-        let name = || {
-            dir.strip_prefix(cgroups)
-                .unwrap_or(dir)
-                .display()
-                .to_string()
-        };
-        if below.is_empty() && dir.starts_with(slice) && dir != slice {
-            // A program that ended since its folder was listed, or one the
-            // kernel keeps no pressure for, waited for nothing to name.
-            let waited = fs::read_to_string(dir.join("memory.pressure"))
-                .ok()
-                .as_deref()
-                .and_then(pressure::totals);
-            if let Some(waited) = waited {
-                self.waited.insert(name(), waited.some);
-            }
         }
-        let children: u64 = below.iter().map(|dir| self.walk(cgroups, dir, slice)).sum();
-        // The root, a cgroup without the memory controller and one that
-        // ended since its folder was listed hold nothing to name.
-        let holds: u64 = fs::read_to_string(dir.join("memory.current"))
-            .ok()
-            .and_then(|bytes| bytes.trim().parse().ok())
-            .unwrap_or(0);
-        let own = holds.saturating_sub(children);
-        if own > 0 {
-            self.held.insert(name(), own);
+    }
+
+    /// The lesser of each figure in this and `other`, and the one that
+    /// was read where the other wasn't.
+    pub fn least(self, other: Free) -> Free {
+        let lesser = |one: Option<u64>, other: Option<u64>| match (one, other) {
+            (Some(one), Some(other)) => Some(one.min(other)),
+            (one, other) => one.or(other),
+        };
+        Free {
+            kib: lesser(self.kib, other.kib),
+            huge_blocks: lesser(self.huge_blocks, other.huge_blocks),
         }
-        holds
-    }
-
-    /// The cgroups whose memory grew most since `before`, each with the
-    /// bytes it grew by, largest first. One that wasn't there then grew
-    /// by all it holds, and one that's gone since isn't counted.
-    pub fn grew(&self, before: &Reading) -> Vec<(String, u64)> {
-        most(&self.held, &before.held, GREW)
-    }
-
-    /// The slice's programs that waited most since `before`, each with
-    /// its microseconds, longest first.
-    pub fn stalled(&self, before: &Reading) -> Vec<(String, u64)> {
-        most(&self.waited, &before.waited, 1)
     }
 }
 
-/// The few of `now` that rose most since `then`, by `least` or more.
-fn most(
-    now: &BTreeMap<String, u64>,
-    then: &BTreeMap<String, u64>,
-    least: u64,
-) -> Vec<(String, u64)> {
-    let mut rises: Vec<(String, u64)> = now
-        .iter()
-        .map(|(name, now)| {
-            let then = then.get(name).copied().unwrap_or(0);
-            (name.clone(), now.saturating_sub(then))
-        })
-        .filter(|(_, rise)| *rise >= least)
-        .collect();
-    rises.sort_by_key(|(_, rise)| std::cmp::Reverse(*rise));
-    rises.truncate(NAMED);
-    rises
-}
-
-/// A cgroup by the last two parts of its path, its slice and itself, as
-/// the programs holding most memory are named (src/pressure.rs).
-pub fn short(cgroup: &str) -> String {
-    let parts: Vec<&str> = cgroup.rsplit('/').take(2).collect();
-    parts.into_iter().rev().collect::<Vec<_>>().join("/")
+/// A file's text: empty where the kernel keeps no such file, so nothing
+/// in it ever counts, and none where one it keeps couldn't be read.
+fn text(file: &Path) -> Option<String> {
+    // A file that isn't there is a kernel that counts none of its kinds,
+    // which is nothing for good; any other failure is said, as none.
+    match fs::read_to_string(file) {
+        Ok(text) => Some(text),
+        Err(error) if error.kind() == ErrorKind::NotFound => Some(String::new()),
+        Err(_) => None,
+    }
 }
 
 /// The free blocks of orders 9 and up that /proc/buddyinfo's `zones`
@@ -288,48 +236,10 @@ fn count(text: &str, name: &str) -> u64 {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::machine::{MANAGER, MIB, Machine, pressure};
 
-    const MANAGER: &str = "user.slice/user-1000.slice/user@1000.service";
-    const MIB: u64 = 1 << 20;
-
-    /// A stand-in machine: its files under a folder, written a path at a
-    /// time.
-    struct Machine(tempfile::TempDir);
-
-    impl Machine {
-        fn new() -> Self {
-            Machine(tempfile::tempdir().expect("a folder"))
-        }
-
-        fn says(&self, file: &str, text: &str) -> &Self {
-            let path = self.0.path().join(file);
-            fs::create_dir_all(path.parent().unwrap()).unwrap();
-            fs::write(path, text).unwrap();
-            self
-        }
-
-        fn holds(&self, cgroup: &str, bytes: u64) -> &Self {
-            self.says(
-                &format!("sys/fs/cgroup/{cgroup}/memory.current"),
-                &format!("{bytes}\n"),
-            )
-        }
-
-        fn apps(&self) -> PathBuf {
-            self.0
-                .path()
-                .join("sys/fs/cgroup")
-                .join(MANAGER)
-                .join("app.slice")
-        }
-
-        fn reading(&self) -> Reading {
-            Reading::of(self.0.path(), &self.apps(), 7)
-        }
-    }
-
-    fn pressure(some: u64) -> String {
-        format!("some avg10=0.00 avg60=0.00 avg300=0.00 total={some}\nfull total=0\n")
+    fn read(machine: &Machine) -> Option<Counts> {
+        Counts::of(machine.root(), &machine.apps())
     }
 
     #[test]
@@ -345,7 +255,8 @@ mod tests {
             )
             .says(
                 &format!("{app}/memory.stat"),
-                "anon 5\nworkingset_refault_anon 30\nworkingset_refault_file 12\npgmajfault 4\n",
+                "anon 5\nworkingset_refault_anon 30\nworkingset_refault_file 12\n\
+                 workingset_restore_anon 5\nworkingset_restore_file 2\npgmajfault 4\n",
             )
             .says(
                 &format!("{app}/memory.events"),
@@ -353,21 +264,35 @@ mod tests {
             )
             .says(&format!("{app}/io.pressure"), &pressure(250_000));
 
-        let counts = Counts::of(machine.0.path(), &machine.apps());
+        let counts = read(&machine);
 
         assert_eq!(
             counts,
-            Counts {
+            Some(Counts {
                 direct_reclaims: 402_686,
                 compactions: 812,
                 huge_pages: 4410,
                 huge_page_fallbacks: 9,
+                restores: 7,
                 refaults: 42,
                 major_faults: 4,
                 ceiling_hits: 7,
                 disk_wait_us: 250_000,
-            }
+            })
         );
+    }
+
+    // A kernel without one of the files counts nothing in it, for good. A
+    // folder where the file should be is one that's there and can't be
+    // read.
+    #[test]
+    fn a_file_the_kernel_keeps_and_cant_be_read_leaves_the_counts_unknown() {
+        let machine = Machine::new();
+        assert_eq!(read(&machine), Some(Counts::default()));
+
+        machine.says("proc/vmstat/unreadable", "");
+
+        assert_eq!(read(&machine), None);
     }
 
     fn counts(from: u64) -> Counts {
@@ -376,6 +301,7 @@ mod tests {
             compactions: from + 1,
             huge_pages: from + 2,
             huge_page_fallbacks: from + 7,
+            restores: from + 8,
             refaults: from + 3,
             major_faults: from + 4,
             ceiling_hits: from + 5,
@@ -392,6 +318,7 @@ mod tests {
             compactions: 2,
             huge_pages: 3,
             huge_page_fallbacks: 8,
+            restores: 9,
             refaults: 4,
             major_faults: 5,
             ceiling_hits: 6,
@@ -404,185 +331,65 @@ mod tests {
     }
 
     #[test]
-    fn a_reading_says_when_it_was_taken_and_the_memory_free_then() {
-        let machine = Machine::new();
-        machine.says(
-            "proc/meminfo",
-            "MemTotal:       65324140 kB\nMemFree:          600440 kB\n",
+    fn only_the_slices_own_page_counts_can_come_late() {
+        assert_eq!(
+            counts(10).late(),
+            Counts {
+                restores: 18,
+                refaults: 13,
+                major_faults: 14,
+                ..Counts::default()
+            }
         );
+    }
 
-        let reading = machine.reading();
+    // The Normal zone at 14:12Z on 17 December had one block a huge page
+    // fits in. Each line's last two figures are its zone's free blocks of
+    // orders 9 and 10.
+    #[test]
+    fn the_machine_says_the_memory_and_the_huge_blocks_it_has_free() {
+        let machine = Machine::new();
+        machine
+            .says(
+                "proc/meminfo",
+                "MemTotal:       65324140 kB\nMemFree:          600440 kB\n",
+            )
+            .says(
+                "proc/buddyinfo",
+                "Node 0, zone      DMA     3     3     3     1     2     2    2    2    3  0  0 \n\
+                 Node 0, zone    DMA32     4     3     5     8     3     6    4    5    6  2  5 \n\
+                 Node 0, zone   Normal 39965 22044 26590 33410 24042 23226 9703 4380 1292  1  0 \n",
+            );
 
-        assert_eq!((reading.at, reading.free_kib), (7, Some(600_440)));
+        let free = Free::of(machine.root());
+
+        assert_eq!(
+            free,
+            Free {
+                kib: Some(600_440),
+                huge_blocks: Some(8)
+            }
+        );
     }
 
     #[test]
     fn a_machine_whose_free_memory_cant_be_read_says_none_rather_than_nought() {
-        let reading = Machine::new().reading();
-
-        assert_eq!((reading.free_kib, reading.huge_blocks), (None, None));
+        assert_eq!(Free::of(Machine::new().root()), Free::default());
     }
 
-    // The Normal zone at 14:12Z on 17 December: 1,863 MiB free, and one
-    // block a huge page fits in. Each line's last two figures are its
-    // zone's free blocks of orders 9 and 10.
     #[test]
-    fn a_reading_says_the_free_blocks_a_huge_page_fits_in_over_every_zone() {
-        let machine = Machine::new();
-        machine.says(
-            "proc/buddyinfo",
-            "Node 0, zone      DMA     3     3     3     1     2     2    2    2    3  0  0 \n\
-             Node 0, zone    DMA32     4     3     5     8     3     6    4    5    6  2  5 \n\
-             Node 0, zone   Normal 39965 22044 26590 33410 24042 23226 9703 4380 1292  1  0 \n",
-        );
-
-        assert_eq!(machine.reading().huge_blocks, Some(8));
-    }
-
-    // A slice's figure holds its children's, so what it holds itself is
-    // the rest: what programs that ended left it.
-    #[test]
-    fn each_cgroup_holds_what_none_below_it_does() {
-        let machine = Machine::new();
-        let background = format!("{MANAGER}/background.slice");
-        machine
-            .holds("system.slice", 40 * MIB)
-            .holds("system.slice/sshd.service", 40 * MIB)
-            .holds(&background, 900 * MIB)
-            .holds(&format!("{background}/quest-backup.service"), 600 * MIB)
-            .holds(&format!("{background}/cadence.service"), 100 * MIB);
-
-        let held = machine.reading().held;
+    fn the_least_free_is_the_lesser_of_each_and_the_one_that_was_read() {
+        let free = |kib, huge_blocks| Free { kib, huge_blocks };
 
         assert_eq!(
-            held.into_iter().collect::<Vec<_>>(),
-            [
-                ("system.slice/sshd.service".to_owned(), 40 * MIB),
-                (background.clone(), 200 * MIB),
-                (format!("{background}/cadence.service"), 100 * MIB),
-                (format!("{background}/quest-backup.service"), 600 * MIB),
-            ]
+            free(Some(600), Some(3)).least(free(Some(501), Some(40))),
+            free(Some(501), Some(3))
         );
-    }
-
-    #[test]
-    fn each_program_in_the_slice_says_how_long_it_waited() {
-        let machine = Machine::new();
-        let app = format!("{MANAGER}/app.slice");
-        let file = |cgroup: &str| format!("sys/fs/cgroup/{cgroup}/memory.pressure");
-        machine
-            .says(&file(&app), &pressure(9000))
-            .says(&file(&format!("{app}/app-slack.scope")), &pressure(5901))
-            .says(
-                &file(&format!("{app}/app-dbus.slice/dbus.service")),
-                &pressure(3),
-            )
-            .says(&file("system.slice/sshd.service"), &pressure(77));
-
-        let waited = machine.reading().waited;
-
         assert_eq!(
-            waited.into_iter().collect::<Vec<_>>(),
-            [
-                (format!("{app}/app-dbus.slice/dbus.service"), 3),
-                (format!("{app}/app-slack.scope"), 5901),
-            ]
+            free(None, Some(3)).least(free(Some(501), None)),
+            free(Some(501), Some(3))
         );
-    }
-
-    fn reading(held: &[(&str, u64)], waited: &[(&str, u64)]) -> Reading {
-        let map = |pairs: &[(&str, u64)]| {
-            pairs
-                .iter()
-                .map(|(name, amount)| ((*name).to_owned(), *amount))
-                .collect()
-        };
-        Reading {
-            held: map(held),
-            waited: map(waited),
-            ..Reading::default()
-        }
-    }
-
-    // One born since grew by all it holds, one gone since by nothing, and
-    // growth under 16 MiB is two files read a moment apart.
-    #[test]
-    fn a_cgroup_that_grew_by_16_mib_or_more_is_named_largest_first() {
-        let before = reading(
-            &[
-                ("a/steady.service", 500 * MIB),
-                ("a/grows.service", 100 * MIB),
-                ("a/gone.service", 900 * MIB),
-                ("a/shrinks.service", 300 * MIB),
-                ("a/barely.service", 10 * MIB),
-                ("a/least.service", 4 * MIB),
-            ],
-            &[],
-        );
-        let after = reading(
-            &[
-                ("a/steady.service", 500 * MIB),
-                ("a/grows.service", 164 * MIB),
-                ("a/shrinks.service", 100 * MIB),
-                ("a/barely.service", 26 * MIB - 1),
-                ("a/born.scope", 1312 * MIB),
-                ("a/least.service", 20 * MIB),
-            ],
-            &[],
-        );
-
-        let grew = after.grew(&before);
-
-        assert_eq!(
-            grew,
-            [
-                ("a/born.scope".to_owned(), 1312 * MIB),
-                ("a/grows.service".to_owned(), 64 * MIB),
-                ("a/least.service".to_owned(), 16 * MIB),
-            ]
-        );
-    }
-
-    #[test]
-    fn no_more_than_three_cgroups_that_grew_are_named() {
-        let grown: Vec<(String, u64)> = (1..=5)
-            .map(|n| (format!("a/{n}.scope"), n * 100 * MIB))
-            .collect();
-        let held: Vec<(&str, u64)> = grown.iter().map(|(name, b)| (name.as_str(), *b)).collect();
-
-        let grew = reading(&held, &[]).grew(&Reading::default());
-
-        let names: Vec<&str> = grew.iter().map(|(name, _)| name.as_str()).collect();
-        assert_eq!(names, ["a/5.scope", "a/4.scope", "a/3.scope"]);
-    }
-
-    #[test]
-    fn the_programs_that_waited_at_all_are_named_longest_first() {
-        let before = reading(
-            &[],
-            &[
-                ("app.slice/quiet.scope", 40),
-                ("app.slice/slack.scope", 100),
-            ],
-        );
-        let after = reading(
-            &[],
-            &[
-                ("app.slice/quiet.scope", 40),
-                ("app.slice/slack.scope", 101),
-                ("app.slice/chrome.scope", 5901),
-            ],
-        );
-
-        let stalled = after.stalled(&before);
-
-        assert_eq!(
-            stalled,
-            [
-                ("app.slice/chrome.scope".to_owned(), 5901),
-                ("app.slice/slack.scope".to_owned(), 1),
-            ]
-        );
+        assert_eq!(Free::default().least(Free::default()), Free::default());
     }
 
     fn named(counts: Counts, grew: &[(&str, u64)]) -> String {
@@ -611,33 +418,49 @@ mod tests {
         let every = Counts {
             direct_reclaims: 1,
             compactions: 1,
-            huge_pages: 1,
-            huge_page_fallbacks: 0,
-            refaults: 1,
-            major_faults: 0,
+            restores: 1,
             ceiling_hits: 1,
-            disk_wait_us: 0,
+            ..Counts::default()
         };
         assert_eq!(
             named(every, &[("system.slice", 64 * MIB)]),
             "its own ceiling, direct reclaim, compaction, pages read back behind system.slice"
         );
-        let faulted = Counts {
-            major_faults: 3,
+        let restored = Counts {
+            restores: 3,
             ..Counts::default()
         };
-        assert_eq!(named(faulted, &[]), "pages read back");
+        assert_eq!(
+            named(restored, &[(&backup, 895 * MIB)]),
+            "pages read back behind background.slice/quest-backup.service"
+        );
+    }
+
+    #[test]
+    fn a_wait_at_the_slices_own_ceiling_alone_is_behind_nobody() {
+        let held = Counts {
+            ceiling_hits: 4,
+            ..Counts::default()
+        };
+
+        assert_eq!(
+            named(held, &[("system.slice", 640 * MIB)]),
+            "its own ceiling"
+        );
     }
 
     // A huge page given or gone without says what a compaction was for,
-    // and a wait for the disk what reading pages back cost: none is a
-    // kind of memory wait itself, nor is a cgroup that grew while no
-    // count rose.
+    // a wait for the disk what reading pages back cost, and a fault or a
+    // page read back that wasn't of the working set is one the kernel
+    // counts no wait for: none is a kind of memory wait itself, nor is a
+    // cgroup that grew while no count rose.
     #[test]
     fn a_stall_beside_which_no_kinds_count_rose_is_unnamed() {
         let given = Counts {
             huge_pages: 9,
             huge_page_fallbacks: 2,
+            refaults: 374,
+            major_faults: 5,
             disk_wait_us: 6012,
             ..Counts::default()
         };

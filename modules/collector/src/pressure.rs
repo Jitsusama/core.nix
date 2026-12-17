@@ -20,7 +20,8 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use serde_json::{Map, Value, json};
 
-use crate::beside::{Counts, Reading};
+use crate::beside::{Counts, Free};
+use crate::cgroups::Reading;
 use crate::otlp::Span;
 use crate::stalls::{self, Stalls};
 use crate::store::Store;
@@ -242,8 +243,9 @@ impl Watching {
             };
             if source.resource == "memory" && source.place == stalls::SLICE {
                 let slice = source.file.parent().unwrap_or(root);
-                let beside = || Reading::of(root, slice, at);
-                if let Some(stall) = stalls.read(at, totals, Counts::of(root, slice), beside) {
+                let counts = Counts::of(root, slice);
+                let (free, beside) = (|| Free::of(root), || Reading::of(root, slice, at));
+                if let Some(stall) = stalls.read(at, totals, counts, free, beside) {
                     ended.push(stalls::span(&source.place, &stall, (random(16), random(8))));
                 }
             }

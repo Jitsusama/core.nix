@@ -25,7 +25,10 @@
 //! `--socket` and `--pressure` (where /proc and /sys are) name other places.
 
 mod beside;
+mod cgroups;
 mod held;
+#[cfg(test)]
+mod machine;
 mod otlp;
 mod pressure;
 mod serve;
