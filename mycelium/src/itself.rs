@@ -41,6 +41,15 @@
 //! read, and where the store's mark of it says it stood within
 //! [`STOOD_WITHIN`]: a tally left by a link long down holds nothing
 //! out. The log says once which link holds it out.
+//!
+//! Each minute it reads, too, what building each kind's records for
+//! its watches has taken ([`crate::daemon::building`]): what each
+//! rose by since its last count is kept with the counts, the last
+//! minute's alone, and said to the log in one line where any was
+//! built. Its first count, made as it starts, spans no minute and
+//! only reads where the figures stand. That is the node's own to
+//! read, for whoever cuts what its watches cost: no measure says it
+//! and none of it is on the wire.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
@@ -48,7 +57,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use crate::daemon::building::{self, Building};
-use crate::facts::{Count, Counted};
+use crate::facts::{Builds, Count, Counted};
 use crate::link::tally::Tally;
 use crate::record::State;
 use crate::store::Store;
@@ -154,6 +163,7 @@ impl<S: Store> Keeper<S> {
         self.counted.counts.push(count);
         let spare = self.counted.counts.len().saturating_sub(COUNTS_KEPT);
         self.counted.counts.drain(..spare);
+        self.builds();
         self.keep();
         // Sized once the count is kept, so a slow look at a large
         // folder holds no count back: as it starts, and each hour.
@@ -174,6 +184,30 @@ impl<S: Store> Keeper<S> {
         }
         self.round = self.round.wrapping_add(1);
         self
+    }
+
+    /// Reads what building each kind's records has taken, keeps what
+    /// each rose by since its last count and says it where any was
+    /// built. Its first count spans no minute, and only reads.
+    fn builds(&mut self) {
+        let now = self.given.building.taken();
+        let rose = building::rose(&self.built, &now);
+        self.built = now;
+        if self.round == 0 {
+            return;
+        }
+        if let Some(line) = building::said(&rose) {
+            said!("{line}");
+        }
+        let kept = rose.into_iter().map(|(kind, taken)| {
+            let builds = Builds {
+                asks: taken.asks,
+                made: taken.made,
+                milliseconds: taken.nanoseconds / 1_000_000,
+            };
+            (kind, builds)
+        });
+        self.counted.builds = kept.collect();
     }
 
     /// What this node has taken in all, as of now.

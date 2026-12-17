@@ -7,6 +7,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 
 use tokio::time::Instant;
 
+use super::building::Building;
 use super::records::{Build, shared};
 use super::{BETWEEN_SENDS, Holds};
 
@@ -100,7 +101,10 @@ impl Built {
     /// at its moment, not when its turn among that moment's builds
     /// came: two such moments are never nearer than [`BETWEEN_SENDS`],
     /// so the kind built last at one is built anew though it is asked
-    /// first at the next, less than that after its build.
+    /// first at the next, less than that after its build. The ask is
+    /// counted for its process, and so is a build made for it, with
+    /// the time it took from here until it stands to be shared
+    /// ([`Building`]).
     pub fn records_at(
         &self,
         holds: &impl Holds,
@@ -108,6 +112,8 @@ impl Built {
         told: u64,
         moment: Option<Instant>,
     ) -> Option<Given> {
+        let building = Building::of_process();
+        building.asked(kind);
         // Held while building, so watches woken by one change wait for the
         // first's build rather than each making their own.
         let mut builds = self.builds.lock().unwrap_or_else(PoisonError::into_inner);
@@ -137,6 +143,7 @@ impl Built {
             build: Arc::clone(&build),
         };
         builds.insert(kind.to_owned(), last);
+        building.made(kind, now.elapsed());
         Some(Given {
             build,
             behind: false,

@@ -16,8 +16,12 @@
 //! wire.
 
 use std::collections::BTreeMap;
-use std::sync::{Arc, LazyLock, Mutex};
+use std::sync::{Arc, LazyLock, Mutex, PoisonError};
 use std::time::Duration;
+
+/// How many kinds one line names, the costliest first: a node holds
+/// some thirty, and its log is told a line a minute at the most.
+const KINDS_SAID: usize = 6;
 
 /// What building one kind's records has taken.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -45,19 +49,37 @@ impl Building {
     }
 
     /// Counts one ask for `kind`'s records.
-    pub fn asked(&self, _kind: &str) {
-        todo!("an ask is counted by its kind")
+    pub fn asked(&self, kind: &str) {
+        self.count(kind, |taken| taken.asks += 1);
     }
 
     /// Counts one build of `kind`'s records, which took `took`.
-    pub fn made(&self, _kind: &str, _took: Duration) {
-        todo!("a build is counted by its kind, with its time")
+    pub fn made(&self, kind: &str, took: Duration) {
+        let nanoseconds = u64::try_from(took.as_nanos()).unwrap_or(u64::MAX);
+        self.count(kind, |taken| {
+            taken.made += 1;
+            taken.nanoseconds = taken.nanoseconds.saturating_add(nanoseconds);
+        });
     }
 
     /// What each kind has taken so far.
     #[must_use]
     pub fn taken(&self) -> BTreeMap<String, Taken> {
-        todo!("what each kind has taken is read")
+        self.0
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .clone()
+    }
+
+    /// Has `counts` count into what `kind` has taken. A kind's name
+    /// is copied the once it is first counted, so an ask a watch
+    /// makes each time it wakes copies nothing.
+    fn count(&self, kind: &str, counts: impl FnOnce(&mut Taken)) {
+        let mut taken = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        match taken.get_mut(kind) {
+            Some(taken) => counts(taken),
+            None => counts(taken.entry(kind.to_owned()).or_default()),
+        }
     }
 }
 
@@ -65,17 +87,46 @@ impl Building {
 /// kind nothing asked for between them is left out.
 #[must_use]
 pub fn rose(
-    _before: &BTreeMap<String, Taken>,
-    _now: &BTreeMap<String, Taken>,
+    before: &BTreeMap<String, Taken>,
+    now: &BTreeMap<String, Taken>,
 ) -> BTreeMap<String, Taken> {
-    todo!("a kind's rise between two readings is told")
+    let rose = now.iter().filter_map(|(kind, now)| {
+        let before = before.get(kind).copied().unwrap_or_default();
+        let rose = Taken {
+            asks: now.asks.saturating_sub(before.asks),
+            made: now.made.saturating_sub(before.made),
+            nanoseconds: now.nanoseconds.saturating_sub(before.nanoseconds),
+        };
+        (rose != Taken::default()).then(|| (kind.clone(), rose))
+    });
+    rose.collect()
 }
 
 /// The one line that says what a minute's builds took, `rose` being
 /// what each kind rose by in it, or none where nothing was built.
+/// The kinds built are named by the time they took, the costliest
+/// first and those that took alike by name, [`KINDS_SAID`] of them,
+/// and the rest are counted; a kind asked for and never built is not
+/// named.
 #[must_use]
-pub fn said(_rose: &BTreeMap<String, Taken>) -> Option<String> {
-    todo!("a minute's builds are said in one line")
+pub fn said(rose: &BTreeMap<String, Taken>) -> Option<String> {
+    let mut built: Vec<_> = rose.iter().filter(|(_, taken)| taken.made > 0).collect();
+    built.sort_by(|(kind, taken), (other_kind, other)| {
+        (other.nanoseconds.cmp(&taken.nanoseconds)).then_with(|| kind.cmp(other_kind))
+    });
+    let named = built.iter().take(KINDS_SAID).enumerate();
+    let named = named.map(|(place, (kind, taken))| {
+        let (made, asks) = (taken.made, taken.asks);
+        let of = if place == 0 { " asks" } else { "" };
+        let milliseconds = taken.nanoseconds / 1_000_000;
+        format!("{kind} {made} of {asks}{of} in {milliseconds} ms")
+    });
+    let named = named.collect::<Vec<_>>().join(", ");
+    let more = match built.len().saturating_sub(KINDS_SAID) {
+        0 => String::new(),
+        more => format!("; and {more} more"),
+    };
+    (!built.is_empty()).then(|| format!("watches' records built in the last minute: {named}{more}"))
 }
 
 #[cfg(test)]

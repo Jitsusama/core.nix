@@ -8,6 +8,7 @@ use serde_json::Value;
 use tokio::sync::{mpsc, watch};
 use tokio::time::Instant;
 
+use super::building::Building;
 use super::built::Given;
 use super::records::{Build, Change, Record, Shared, shared};
 use super::{BETWEEN_SENDS, Holds};
@@ -192,14 +193,28 @@ async fn held<H: Holds>(
     let building = tokio::task::spawn_blocking(move || {
         match holds.built() {
             Some(built) => built.records_at(holds.as_ref(), &kind, told, moment),
-            None => holds.records_at(&kind, moment).map(|fresh| Given {
-                build: Arc::new(Build::after(shared(None, fresh), None)),
-                behind: false,
-            }),
+            None => unshared(holds.as_ref(), &kind, moment),
         }
         .unwrap_or_default()
     });
     building.await.ok()
+}
+
+/// `kind`'s records built for the one watch that asks, as a daemon
+/// that shares no builds has them made. Each ask is a build, and is
+/// counted so with the time it took ([`Building`]), as a daemon that
+/// shares them counts its own. They are asked as of `moment`, where
+/// the watch waited to one.
+fn unshared<H: Holds>(holds: &H, kind: &str, moment: Option<Instant>) -> Option<Given> {
+    let (building, began) = (Building::of_process(), Instant::now());
+    building.asked(kind);
+    let fresh = holds.records_at(kind, moment)?;
+    let build = Arc::new(Build::after(shared(None, fresh), None));
+    building.made(kind, began.elapsed());
+    Some(Given {
+        build,
+        behind: false,
+    })
 }
 
 /// A watch's first answer, `records` whole, its fields in the order a
