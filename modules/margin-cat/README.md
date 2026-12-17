@@ -174,10 +174,8 @@ or along its top, wherever it sets off at once (`Rounds.about`); with
 her to watch first it turns where it stands. It
 sits side on, turned to her and the pile, wags, and looks up at her.
 Known wrong: its turn to her after a way in and its turn at the end of
-a trot to a column's end are on the spot yet; its way out by the air
-after a turn sets off at a creep; and with its bag on the turn's
-middle drawing is a small sat form, so it dips for five frames, until
-the cat's session has drawn it stood.
+a trot to a column's end are on the spot yet, and its way out by the
+air after a turn sets off at a creep.
 
 Sat there it's alive and never busy (Joel, 2026-12-16: "he still needs
 a lot of refinement"; `MarginCatRests.js`). One thing each rest, the

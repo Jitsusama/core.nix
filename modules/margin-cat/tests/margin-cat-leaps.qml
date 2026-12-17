@@ -259,8 +259,8 @@ QtObject {
         const first = all.findIndex(on => on.up !== 434);
         const lands = all.findIndex(on => on.pose === "Landing");
         const air = all.slice(first, lands);
-        expect("to the end, turned to face the window and straight down into his squat, back "
-            + "off it and down",
+        expect("to the end, turned to face the window and straight down into his "
+            + "squat, back off it and down",
             [told(all.slice(0, lands + 12)).filter(pose => !/^[A-D](On)?$/.test(pose)),
                 all.slice(first - 10, first - 6).every(on => on.pose === "Veering"),
                 all.slice(0, first).filter(on => on.pose === "Squatting").length],
