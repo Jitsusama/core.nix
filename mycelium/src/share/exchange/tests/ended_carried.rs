@@ -327,6 +327,38 @@ fn the_machine_left_stops_an_ended_quests_share_six_hours_from_its_gift() {
     );
 }
 
+#[test]
+fn what_a_session_writes_where_it_landed_comes_home_though_its_maker_knew_the_quest_first() {
+    let mut all = carried(false, true);
+    all.skiff_hears_its_maker();
+    all.the_two_talk();
+    assert!(
+        holds_handed(&all.tern),
+        "the control: the handover crossed on skiff's word"
+    );
+    word_made_long_ago(&all.tern);
+    for _ in 0..3 {
+        all.tern_hears_its_maker();
+    }
+    let home = &all.osprey.places;
+    let gave = home.give_as_carried_beside("skiff", "tern", QUEST);
+    gave.expect("osprey, told of the carry, gives tern a session on the quest");
+    for _ in 0..2 {
+        all.each_link_talks();
+    }
+    let tern = &all.tern;
+    tern.write("attachments/after.md", "written on tern after\n");
+    for _ in 0..3 {
+        all.each_link_talks();
+    }
+    assert_eq!(
+        all.osprey.read("attachments/after.md").as_deref(),
+        Some("written on tern after\n"),
+        "what the session writes on tern reaches osprey, which gave tern the quest after \
+         it said it knows it"
+    );
+}
+
 // A live quest's share on the machine landed on was ended by its
 // maker's word that it knows the quest once the carry's mark was
 // six hours old, with the session carried there writing on: what
@@ -397,6 +429,27 @@ fn what_a_session_wrote_where_it_landed_before_their_maker_gave_the_quest_comes_
         all.tern.read("attachments/before.md").as_deref(),
         Some("written on tern before\n"),
         "and stands in tern's record of the quest, moved nowhere"
+    );
+}
+
+#[test]
+fn a_live_quest_taken_back_from_the_machine_left_has_its_share_ended_on_its_makers_word() {
+    let mut all = carried(false, true);
+    all.skiff_hears_its_maker();
+    all.the_two_talk();
+    assert!(
+        holds_handed(&all.tern),
+        "the control: the handover crossed on skiff's word"
+    );
+    let back = all.tern.places.take_back("skiff", QUEST);
+    back.expect("taken back from skiff on tern");
+    for _ in 0..3 {
+        all.tern_hears_its_maker();
+    }
+    assert!(
+        !shares(&all.tern),
+        "a person's taking back took the mark of skiff's own word away, so osprey's word \
+         that it knows the quest ends tern's share of it"
     );
 }
 
