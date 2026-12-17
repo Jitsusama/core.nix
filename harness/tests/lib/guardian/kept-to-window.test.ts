@@ -2,10 +2,11 @@
  * A guard may keep its gate to its session's window: its row on the
  * person's list then offers no choice (lib/ui/panel/panel-said.ts).
  *
- * Three kinds of gate are kept so on 17 December, by the row desk's
- * term (DM2UB0 8a7f24f4, on WCJQSG's 92ff3674): a command that reaches
- * a production cloud project, a send to Slack, and what the review
- * tools post or do to a change. Each is done in the person's name or
+ * Four kinds of gate are kept so on 17 December, by the row desk's
+ * terms (DM2UB0 8a7f24f4 and a25df92a, on WCJQSG's 92ff3674): a command
+ * that reaches a production cloud project, a send to Slack, mail sent
+ * or the calendar changed, and what the review tools post or do to a
+ * change. Each is done in the person's name or
  * can't be put back, so until real picks have been read raw it takes
  * their yes only where they sit at the session. The mark is one line
  * of each guard's declaration, and taking it off opens that gate's
@@ -80,13 +81,14 @@ describe("a guard that keeps its gate to its session's window", () => {
 });
 
 describe("the guards of this package that keep their gate to the window", () => {
-	it("are the production cloud guard, Slack's and the review tools' three, and no other", () => {
+	it("are the production cloud guard, Slack's, the mail and calendar guard and the review tools' three, and no other", () => {
 		const kept = Object.values(GUARDS)
 			.filter((guard) => "atWindow" in guard && guard.atWindow)
 			.map((guard) => guard.name)
 			.sort();
 
 		expect(kept).toEqual([
+			"google",
 			"production-cloud",
 			"review-offer",
 			"review-publish",
@@ -95,28 +97,21 @@ describe("the guards of this package that keep their gate to the window", () => 
 		]);
 	});
 
-	it("each hand their gate's closer the mark, and the mail, hold-ending and command guards hand none", async () => {
+	it("each hand their gate's closer the mark, and the hold-ending and command guards hand none", async () => {
 		const { productionCloud, slack, reviewSay, reviewPublish, reviewOffer } =
 			GUARDS;
 		const { google, meshEndHold, commit, history, pr, issue } = GUARDS;
 		const kept = [
 			productionCloud,
 			slack,
+			google,
 			reviewSay,
 			reviewPublish,
 			reviewOffer,
 		];
 		const marked: string[] = [];
 
-		for (const guard of [
-			google,
-			meshEndHold,
-			commit,
-			...kept,
-			history,
-			pr,
-			issue,
-		])
+		for (const guard of [meshEndHold, commit, ...kept, history, pr, issue])
 			if ((await closerOf(guard)).atWindow) marked.push(guard.name);
 
 		expect(marked).toEqual(kept.map((guard) => guard.name));

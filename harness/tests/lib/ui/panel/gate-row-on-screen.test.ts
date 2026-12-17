@@ -20,10 +20,13 @@
  */
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { approvalUnder } from "../../../../lib/guardian/apply.ts";
+import { declareGuard } from "../../../../lib/guardian/policy.ts";
 import {
 	type GuardReport,
 	setGuardReportSink,
 } from "../../../../lib/guardian/report.ts";
+import { GUARDS } from "../../../../lib/internal/guardian/guards.ts";
 import { PANEL_BODY_CHARS } from "../../../../lib/internal/session/said-panel.ts";
 import { GONE, UNVOUCHED } from "../../../../lib/internal/session/took.ts";
 import {
@@ -279,6 +282,19 @@ describe("a gate its guard keeps to its session's window", () => {
 
 		panel.resolve({ type: "action", key: "__enter__" });
 		expect(await answer).toEqual({ type: "action", key: "__enter__" });
+	});
+
+	it("is the mail and calendar guard's own gate: its row offers no choice and a vouched pick is taken by nothing", async () => {
+		declareGuard(GUARDS.google);
+		const mail = approvalUnder(GUARDS.google.name, "Send mail");
+		const sent =
+			mail.kind === "ask" && mail.asked((its) => asked(gate({ closer: its })));
+		await vi.advanceTimersByTimeAsync(0);
+
+		expect(standingWant(heard).ask, "its choices").toBeUndefined();
+		expect(answerStanding(heard, { value: "approve" }), "a pick").toBe(false);
+		panel.resolve(null);
+		expect(await sent, "what its asker hears").toEqual({ answer: null });
 	});
 });
 
