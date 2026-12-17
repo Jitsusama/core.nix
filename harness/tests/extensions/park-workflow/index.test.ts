@@ -167,6 +167,29 @@ describe("park workflow as it loads", () => {
 		}
 	});
 
+	// Whoever started pi wrote its command line, a cell as often as the
+	// person, and a log read at the next start leaves those words out
+	// (person-behind.ts): counted here, a reload would unsay them.
+	it("counts no line pi's command line handed its start, and one typed after it", async () => {
+		vi.useFakeTimers({ now: Date.parse("2026-12-05T04:53:00.000Z") });
+		const argv = process.argv;
+		process.argv = [...argv.slice(0, 2), "carry this on"];
+		const { pi, say } = await started();
+		try {
+			await say("input", { source: "interactive", text: "carry this on" });
+			expect(spoken(pi), "the start's own words").toEqual([]);
+
+			await say("input", { source: "interactive", text: "and the build?" });
+			expect(spoken(pi), "a line typed after").toEqual([
+				{ at: "2026-12-05T04:53:00.000Z" },
+			]);
+		} finally {
+			process.argv = argv;
+			await say("session_shutdown");
+			vi.useRealTimers();
+		}
+	});
+
 	it("keeps a background conversation its person typed to past its five minutes, and parks one a machine wrote to", async () => {
 		vi.useFakeTimers({ now: Date.parse("2026-12-05T04:53:00.000Z") });
 		// A background host parks nothing on its own on a Mac, so the
