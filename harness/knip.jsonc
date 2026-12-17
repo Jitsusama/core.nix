@@ -53,6 +53,7 @@
 		"btrfs",
 		"bwrap",
 		"cc",
+		"gitleaks",
 		"journalctl",
 		"kitty",
 		"mkfifo",

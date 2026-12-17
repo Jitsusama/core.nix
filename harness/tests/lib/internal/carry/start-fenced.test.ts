@@ -650,3 +650,73 @@ describe("the files never added that a read inside a fence says stay for their a
 		).not.toHaveProperty("left");
 	});
 });
+
+describe("the files never added that a read inside a fence says stay as read for a credential", () => {
+	/** A read that says `kept` of a `kind` checkout, by runs told the session began at 5, and that its carry reads for a credential where `reads`. */
+	function read(kind: string, kept: unknown, reads = true) {
+		const { runs, asked } = saying(
+			JSON.stringify({ kind, added: 1, why: "Nothing.", kept }),
+		);
+		const told = { ...runs, began: 5 };
+		return { asked, runs: reads ? { ...told, reads: true as const } : told };
+	}
+
+	it("tells the run to read for one, after when the session began, and takes counts, no name and no why of its", async () => {
+		const top = await checkout();
+		const said = { matched: 1, unread: 2, why: "said inside", names: ["x"] };
+		const { runs, asked } = read("brought", said);
+		const into = folder(made, "stage");
+
+		expect(await fencedRead(runs, top)).toMatchObject({
+			kind: "brought",
+			added: 1,
+			kept: {
+				matched: 1,
+				unread: 2,
+				why: "its read, run inside this session's fence, read none of them",
+				names: [],
+			},
+		});
+		await packedAway(runs, top, into, "app", folder(made, "home"));
+		expect(
+			asked.map(({ command }) => command.split(" ").slice(-2).join(" ")),
+			"the read and the pack alike",
+		).toEqual(["'5' 'credentials'", "'5' 'credentials'"]);
+	});
+
+	it("tells no run to read where its carry reads none, and takes no count from one", async () => {
+		const top = await checkout();
+		const { runs, asked } = read("brought", { matched: 1, unread: 0 }, false);
+
+		expect(await fencedRead(runs, top)).not.toHaveProperty("kept");
+		expect(asked[0]?.command).toMatch(/ 'reads' '[^']*' '5'$/);
+	});
+
+	it("takes none from counts that are no counts, or that count none", async () => {
+		const top = await checkout();
+
+		for (const kept of [
+			{ matched: 0, unread: 0 },
+			{ matched: -1, unread: "many" },
+			3,
+			undefined,
+		]) {
+			expect(
+				await fencedRead(read("brought", kept).runs, top),
+				JSON.stringify(kept),
+			).not.toHaveProperty("kept");
+		}
+	});
+
+	it("names the checkout whose only files never added are kept back, for its session to be told", async () => {
+		const top = await checkout();
+		const kept = { matched: 2, unread: 0, names: [] };
+
+		expect(
+			await fencedRead(read("clean", { matched: 2, unread: 0 }).runs, top),
+		).toMatchObject({
+			kind: "clean",
+			left: { folder: top, count: 0, names: [], kept },
+		});
+	});
+});

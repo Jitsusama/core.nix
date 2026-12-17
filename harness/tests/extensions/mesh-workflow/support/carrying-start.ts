@@ -10,6 +10,7 @@ import { lstatSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { expect } from "vitest";
 import { arrive } from "../../../../lib/internal/carry/arrive.ts";
+import type { ReadsCredentials } from "../../../../lib/internal/carry/credential-files.ts";
 import {
 	doneFileOf,
 	handoverOf,
@@ -31,6 +32,13 @@ import {
 	removeAll,
 } from "../../../lib/internal/carry/support/machines.ts";
 import { git } from "../../../support/git-fixture.ts";
+
+/**
+ * A carry's read for a credential that names no file, so a case that
+ * isn't about that read goes the one way on every machine, with a
+ * gitleaks on its path or none.
+ */
+export const namesNone = (): ReadsCredentials => async () => undefined;
 
 /** Where the work tool cuts its trees under `home`, on either machine. */
 export const treesOf = (home: string) => join(home, "state", "work", "trees");

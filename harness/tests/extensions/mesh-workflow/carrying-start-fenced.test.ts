@@ -22,8 +22,17 @@ import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { carryThisSession } from "../../../extensions/mesh-workflow/carrying.ts";
 import { arrivalFolder } from "../../../lib/internal/carry/arrive.ts";
+import {
+	credentialsRead,
+	type ReadsCredentials,
+} from "../../../lib/internal/carry/credential-files.ts";
 import { underHome } from "../../../lib/internal/carry/handover.ts";
 import type { Sandbox } from "../../../lib/internal/sandbox/sandbox.ts";
+import {
+	KEY,
+	REPORTS,
+	standIn,
+} from "../../lib/internal/carry/support/gitleaks.ts";
 import {
 	bareOrigin,
 	cloneAt,
@@ -50,6 +59,13 @@ const SCRATCHES = join(".cache", "pi", "scratch");
 // An id as pi makes one, begun at the epoch: every file a case makes
 // was made since, so each file never added goes.
 const ID = "00000000-0000-7000-8000-0000000fe2ce";
+
+/**
+ * A carry that reads no file for a credential, as a room's doesn't,
+ * so a case that isn't about that read goes the one way on every
+ * machine, with a gitleaks on its path or none.
+ */
+const UNREAD = () => undefined;
 
 /** The one session these cases carry, and the folders they make. */
 const leaving = carriedStart(ID, QUEST);
@@ -111,9 +127,14 @@ async function started(home: string, at: string) {
 /**
  * Carries the session started in `cwd` to skiff, keeping what it is
  * told and each git started while it went, as {@link witnessedGit}
- * wrote it down.
+ * wrote it down; its carry reads for a credential where `reads`
+ * says a read.
  */
-async function carriedFrom(home: string, cwd: string) {
+async function carriedFrom(
+	home: string,
+	cwd: string,
+	reads: () => ReadsCredentials | undefined = UNREAD,
+) {
 	loaded(ID, QUEST);
 	const told: string[] = [];
 	const path = process.env.PATH;
@@ -122,6 +143,7 @@ async function carriedFrom(home: string, cwd: string) {
 		await carryThisSession(session(ID, cwd, fileOf(cwd)), "skiff", {
 			home,
 			trees: treesOf(home),
+			reads,
 			note: (text) => {
 				told.push(text);
 			},
@@ -216,6 +238,37 @@ describe("a fenced session's carry and a start checkout whose git settings a fen
 		120_000,
 	);
 
+	it("has the session's own runs read each file that would go for a credential, and leaves one read as holding one, named to nobody", async () => {
+		const home = folder(made, "home");
+		const { tree } = await started(home, "projects/app");
+		writeFileSync(join(tree, "deploy.key"), KEY);
+		// The run inside the fence finds gitleaks by the path, as it does
+		// on a machine, so the stand-in is put first on it.
+		const { dir } = await standIn(made, REPORTS);
+		vi.stubEnv("PATH", `${dir}:${process.env.PATH}`);
+
+		const { done, told } = await carriedFrom(home, tree, credentialsRead);
+
+		const patch = readFileSync(
+			join(leaving.handover(), done?.trees[0]?.patch ?? ""),
+			"utf8",
+		);
+		expect(patch, "the file made since goes").toContain("draft.txt");
+		expect(patch, "and the one read as a credential doesn't").not.toContain(
+			"deploy.key",
+		);
+		expect(patch, "by its name or by what it holds").not.toContain(
+			"PRIVATE KEY",
+		);
+		expect(told.join("\n"), "the session is told, by a count").toContain(
+			"Of its files never added that would have gone, 1 read as holding a credential, so it stayed in the checkout and went with no carry. No name of it is said from inside this session's fence; a listing of that checkout names it.",
+		);
+		expect(
+			done?.neverAdded,
+			"and its done file names none that went, since a fenced run said them",
+		).toBeUndefined();
+	}, 120_000);
+
 	it("keeps the session where the read inside its fence finds a checkout the carry can't bring whole, saying why", async () => {
 		const home = folder(made, "home");
 		const { tree } = await started(home, "projects/app");
@@ -226,6 +279,7 @@ describe("a fenced session's carry and a start checkout whose git settings a fen
 			carryThisSession(session(ID, tree, fileOf(tree)), "skiff", {
 				home,
 				trees: treesOf(home),
+				reads: UNREAD,
 			}),
 		).rejects.toThrow(
 			`can't go with it whole, so nothing was carried: Its read, run inside this session's fence, said, in words nothing checked: "It has no origin, so the other machine has nowhere to clone it from."`,
