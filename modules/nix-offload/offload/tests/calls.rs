@@ -90,7 +90,7 @@ fn each_call_its_units_and_gates_make_reaches_its_subcommand() {
         (
             &["answer", "x"][..],
             64,
-            "answer takes a quest and a commit",
+            "answer takes a hypha and a commit",
         ),
         (&["ask", "--quest"][..], 64, "--quest needs a value"),
         (&["scoped", "git"][..], 64, "scoped needs -- PROGRAM"),

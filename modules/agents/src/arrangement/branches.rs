@@ -68,10 +68,10 @@ impl<'a> Branches<'a> {
         }
         let shown = |word: &str| spelt_to(word, SHOWN_MOST);
         if self.0.is_empty() {
-            return Err("the node has said no quest record".to_owned());
+            return Err("the node has said no hypha record".to_owned());
         }
         let Some(hypha) = self.0.get(quest) else {
-            return Err(format!("no quest record is of {}", shown(quest)));
+            return Err(format!("no hypha record is of {}", shown(quest)));
         };
         // One said to branch from itself branches from none.
         let Some(parent) = hypha.parent.filter(|parent| *parent != quest) else {
@@ -79,14 +79,14 @@ impl<'a> Branches<'a> {
         };
         let Some(leading) = self.0.get(parent) else {
             return Err(format!(
-                "{} branches from {}, which no quest record is of",
+                "{} branches from {}, which no hypha record is of",
                 shown(quest),
                 shown(parent)
             ));
         };
         if !shaped(leading.address) {
             return Err(format!(
-                "{} branches from {}, whose quest record gives {} as its cell, which is no \
+                "{} branches from {}, whose hypha record gives {} as its cell, which is no \
                  address",
                 shown(quest),
                 shown(parent),
@@ -264,16 +264,16 @@ mod tests {
             [
                 Err("no quest record is of \"QEST-1-ABSENT\"".to_owned()),
                 Err(
-                    "\"QEST-1-WRACK1\" branches from \"QEST-1-ENDED1\", which no quest \
+                    "\"QEST-1-WRACK1\" branches from \"QEST-1-ENDED1\", which no hypha \
                      record is of"
                         .to_owned()
                 ),
                 Err(
-                    "\"QEST-1-MATE01\" branches from \"QEST-1-LONGS1\", whose quest record \
+                    "\"QEST-1-MATE01\" branches from \"QEST-1-LONGS1\", whose hypha record \
                      gives \"\\u{17f}kiff\" as its cell, which is no address"
                         .to_owned()
                 ),
-                Err("the node has said no quest record".to_owned()),
+                Err("the node has said no hypha record".to_owned()),
             ],
             "a hypha no record is of, one whose leading hypha no record is of, one whose \
              leading hypha's cell goes by no address, and any hypha while the node has said \
@@ -284,15 +284,15 @@ mod tests {
     #[test]
     fn each_reason_a_place_names_no_cell_is_said_once_and_only_so_many() {
         let mut said = HashSet::new();
-        let first = line_of(&mut said, "the node has said no quest record");
+        let first = line_of(&mut said, "the node has said no hypha record");
         assert_eq!(
             (
                 first.as_deref(),
-                line_of(&mut said, "the node has said no quest record")
+                line_of(&mut said, "the node has said no hypha record")
             ),
             (
                 Some(
-                    "<4>agents: the node has said no quest record, so a kept place can't \
+                    "<4>agents: the node has said no hypha record, so a kept place can't \
                      name the cell its session's hypha branches from, and Reopen Them All \
                      puts that session back by its kept place alone"
                 ),

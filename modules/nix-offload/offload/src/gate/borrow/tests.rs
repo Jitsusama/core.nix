@@ -228,7 +228,7 @@ fn a_worker_s_borrow_needs_its_quest_s_scratch_already_there() {
         !dir.path().join("QEST-20261204-AAAAAA").exists(),
         "the refusal made the scratch it found missing"
     );
-    fs::create_dir(dir.path().join("QEST-20261204-AAAAAA")).expect("the quest's scratch");
+    fs::create_dir(dir.path().join("QEST-20261204-AAAAAA")).expect("the hypha's scratch");
     assert_eq!(
         shared(&worker, "QEST-20261204-AAAAAA")
             .as_ref()

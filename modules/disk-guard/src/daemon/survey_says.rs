@@ -119,11 +119,11 @@ impl Unlisted {
             return None;
         }
         let line = match self.found.as_slice() {
-            [] => "disk-guard: the sessions' records list again, so only a quest a session \
+            [] => "disk-guard: the sessions' records list again, so only a hypha a session \
                    lives on keeps its trees' builds as a live session's"
                 .to_owned(),
             whys => format!(
-                "{WARNING_LEVEL}disk-guard: sessions' records won't list ({}), so every quest \
+                "{WARNING_LEVEL}disk-guard: sessions' records won't list ({}), so every hypha \
                  still going keeps its trees' builds as a live session's until they do",
                 whys.join("; ")
             ),
@@ -224,9 +224,9 @@ impl Unread {
         };
         said.extend(anew);
         Some(format!(
-            "disk-guard: a quest lists {}{more}, no tree to clear by: an entry that lies in \
-             no folder walked for builds, or holds one, clears no build as its quest's, and \
-             a build goes with its quest where the README lists its tree itself, inside \
+            "disk-guard: a hypha lists {}{more}, no tree to clear by: an entry that lies in \
+             no folder walked for builds, or holds one, clears no build as its hypha's, and \
+             a build goes with its hypha where the README lists its tree itself, inside \
              such a folder",
             names.join(", ")
         ))
@@ -250,8 +250,8 @@ impl Unread {
             return None;
         }
         let line = match self.found.as_slice() {
-            [] => "disk-guard: every quest's README reads again, so a tree's builds are \
-                   cleared as nobody's or as an idle quest's once more"
+            [] => "disk-guard: every hypha's README reads again, so a tree's builds are \
+                   cleared as nobody's or as an idle hypha's once more"
                 .to_owned(),
             [first, more @ ..] => {
                 let more = match more.len() {
@@ -260,7 +260,7 @@ impl Unread {
                 };
                 format!(
                     "{WARNING_LEVEL}disk-guard: {first}{more}, so no tree's builds are cleared \
-                     as nobody's or as an idle quest's until every quest's README reads and \
+                     as nobody's or as an idle hypha's until every hypha's README reads and \
                      every folder of them lists"
                 )
             }
@@ -485,7 +485,7 @@ mod tests {
         assert_eq!(changed(vec![two, one]), None, "in any order");
         let again = changed(Vec::new()).expect("that all read again is said");
         assert!(
-            again.starts_with("disk-guard: every quest's README reads again"),
+            again.starts_with("disk-guard: every hypha's README reads again"),
             "{again}"
         );
     }

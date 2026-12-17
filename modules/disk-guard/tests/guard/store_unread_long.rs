@@ -40,7 +40,7 @@ fn ago(hours: i64) -> (i64, String) {
 /// The failure of a quest unread `since` then, for `why`.
 fn failure(since: &str, why: &str) -> String {
     format!(
-        "A quest has been unread since {since}, and until it reads no tree's builds are \
+        "A hypha has been unread since {since}, and until it reads no tree's builds are \
          cleared as nobody's or as idle: {why}."
     )
 }
@@ -150,7 +150,7 @@ fn a_folder_that_wont_list_and_a_quest_linked_to_nothing_are_failures_a_day_on()
     let (over, since) = ago(25);
     touch(&quests, over);
     let unlisted = format!(
-        "A folder of quests hasn't listed since {since}, and until it lists no tree's builds \
+        "A folder of hyphae hasn't listed since {since}, and until it lists no tree's builds \
          are cleared as nobody's or as idle: {}: {NOT_THERE}.",
         quoted(&machine, "quests")
     );

@@ -3998,7 +3998,7 @@ fn weights_from(settings: &Settings) -> quests::Weights {
             weights.rank_by(tiers::Tiers::new(heads.clone(), parents.clone()));
         }
         (None, None) => {}
-        _ => eprintln!("--tiers needs --parents, and --parents --tiers, so no quest is ranked."),
+        _ => eprintln!("--tiers needs --parents, and --parents --tiers, so no hypha is ranked."),
     }
     weights
 }

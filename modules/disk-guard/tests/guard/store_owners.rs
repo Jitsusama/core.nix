@@ -366,14 +366,14 @@ pub(crate) mod said {
     /// The sentence of one quest unread for `why`, and of `many`.
     pub(crate) fn one_unread(why: &str) -> String {
         format!(
-            "One of this account's quests couldn't be read, so it isn't said to have \
+            "One of this account's hyphae couldn't be read, so it isn't said to have \
              ended, nor is any tree: {why}."
         )
     }
 
     fn many_unread(many: usize, why: &str) -> String {
         format!(
-            "{many} of this account's quests couldn't be read, so none of them is said to \
+            "{many} of this account's hyphae couldn't be read, so none of them is said to \
              have ended, nor is any tree: the first, {why}."
         )
     }
@@ -654,9 +654,9 @@ pub(crate) mod said {
     fn a_folder_of_quests_not_there_is_unread_where_a_quest_was_made_in_it() {
         let machine = keeping(&kept(&owners()));
         let lost = format!(
-            "A folder of this account's quests couldn't be listed, so no owner is said to \
-             have ended: {}: it isn't there, where a quest was made once: mount what holds \
-             it, or make it again, empty, where its quests are gone for good.",
+            "A folder of this account's hyphae couldn't be listed, so no owner is said to \
+             have ended: {}: it isn't there, where a hypha was made once: mount what holds \
+             it, or make it again, empty, where its hyphae are gone for good.",
             quoted(&machine, "volume/more")
         );
         let adrift = [
@@ -760,7 +760,7 @@ pub(crate) mod said {
         write_file(&machine.env.system_state.join(FILE), &text);
         let said = account(&machine);
         assert!(said.contains("OWNER OF OTHER ROOTS"), "{said}");
-        assert!(said.contains("quests couldn't be read"), "{said}");
+        assert!(said.contains("hyphae couldn't be read"), "{said}");
     }
 
     // In a terminal a long owner's name took the room, and the last
