@@ -83,7 +83,13 @@ describe("a cell's remains as they are said", () => {
 	it("counts what it merged that is on no machine of the person's, where that was read", () => {
 		const said = remainsSaid({
 			...REMAINS,
-			open: { ...REMAINS.open, undelivered: 2 },
+			open: {
+				planUnchecked: 3,
+				liveChildren: 0,
+				changes: 1,
+				waiting: 0,
+				undelivered: 2,
+			},
 		});
 
 		expect(said).toContain(

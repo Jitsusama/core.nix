@@ -9,6 +9,7 @@ import { stateDir } from "../../../lib/internal/paths.ts";
 import { appendJourneyByPath } from "../../../lib/internal/quest/documents/append-journey.ts";
 import { questRecordFor } from "../../../lib/internal/quest/workspace/record-of.ts";
 import { isRecord } from "../../../lib/internal/record.ts";
+import { type BuiltFrom, builtFromAt } from "../../../lib/mesh/built-from.ts";
 import { ownChangesBeside } from "../../../lib/mesh/looks/own-changes.ts";
 import {
 	flowFolder,
@@ -16,7 +17,11 @@ import {
 	thereToRead,
 	webOf,
 } from "../../../lib/mesh/own-flow.ts";
-import { ownLeft, ownRecordCounted } from "../../../lib/mesh/own-record.ts";
+import {
+	ownLeft,
+	ownRecordCounted,
+	type ReachKept,
+} from "../../../lib/mesh/own-record.ts";
 import { rowName, saidAt } from "../../../lib/mesh/remains.ts";
 import { starterOf } from "../../../lib/mesh/started-by.ts";
 import { waitingFolder, waitingKnown } from "../../../lib/mesh/waiting.ts";
@@ -136,18 +141,36 @@ function rowOf(at: Local, quest: string | undefined): OwnEnding["row"] {
 }
 
 /**
+ * What an end holds its landings against: the builds `built` says the
+ * realm's machines run, with the folder `trunkHeld` keeps what each
+ * build holds of a trunk in. Nothing where no node answers or the ask
+ * fails, so that what was merged and reached no machine goes unsaid
+ * rather than counted as none.
+ */
+export async function reachKept(
+	built: () => Promise<readonly BuiltFrom[] | undefined> = () => builtFromAt(),
+	trunkHeld: string = stateDir("trunk-held"),
+): Promise<ReachKept | undefined> {
+	const said = await built().catch(() => undefined);
+	return said === undefined ? undefined : { trunkHeld, built: said };
+}
+
+/**
  * What this session's own end reads and does, from the mesh it is on:
  * its record and its web as they stand now, and `own` for what only
  * its pi holds: what its log says of the person having written in it
  * (`wrote`, as {@link theirsBy} takes it), and its close once its
  * turn is over or that taken back. `starter` names the cell its
  * node says started it, which a quest another cell started keeps no
- * word of.
+ * word of. What it leaves is counted against `reach`; its reading is
+ * not, so the person's say goes on being asked as where no landing is
+ * known to have reached them.
  */
 export async function endingOf(
 	at: Local,
 	own: Pick<OwnEnding, "close" | "stay"> & { readonly wrote?: string },
 	starter: () => Promise<string | undefined> = () => starterOf(workerSocket()),
+	reach: () => Promise<ReachKept | undefined> = () => reachKept(),
 ): Promise<OwnEnding> {
 	const quest = at.waiting?.quest();
 	const places = {
@@ -158,7 +181,8 @@ export async function endingOf(
 		waiting: at.waiting?.folder ?? waitingFolder(),
 	};
 	const reading = ownRecordCounted(places, quest, { unanswered: [], waits: 0 });
-	const left = quest === undefined ? undefined : ownLeft(places, quest);
+	const left =
+		quest === undefined ? undefined : ownLeft(places, quest, await reach());
 	const asker =
 		reading.asker.by === "cell" && reading.asker.address !== undefined
 			? reading.asker.address
