@@ -199,6 +199,14 @@ Provider {
             provider.launcher?.tellOnOpen([[Words.name("on:waiting"),
                 waitingSaid("unfound", {}), Theme.alert]]);
         }
+
+        // His word on a to-do a session on another machine says that the
+        // to-do daemon refused as no press mends: its row stands again, so
+        // it says why here rather than coming back with nothing said.
+        function onUnkept(item, how) {
+            provider.launcher?.tellOnOpen([[Words.name("on:waiting"),
+                waitingSaid("unkept", {}), Theme.alert]]);
+        }
     }
 
     Connections {
@@ -882,11 +890,13 @@ Provider {
 
     // An item as ForYou.js weighs it: a thing to do, ready while Joel can do
     // it and hasn't put it off, due by its deadline, waiting since it was
-    // raised, and blocking each session whose want is it.
+    // raised, and blocking each session whose want is it. One a session on
+    // another machine says blocks none here: its quest and its owner are
+    // that session's own words, which name no session of this machine's.
     function itemThing(each) {
         return {
             kind: "todo",
-            blocks: ForYou.blocked(each, provider.wantingHeard),
+            blocks: each.far === undefined ? ForYou.blocked(each, provider.wantingHeard) : 0,
             due: each.deadline ?? null,
             ready: each.ready === true && !each.putOff,
             since: each.raisedAt ?? null
@@ -1061,9 +1071,14 @@ Provider {
             // The page of the cell that left it, ahead of Talk to it.
             const cell = session === null ? []
                 : provider.itsCell(session.address, session.title ?? "");
+            // One a session on another machine says offers Done only where
+            // the to-do daemon does: a session that gives no address and
+            // name has nobody a done could be told to (modules/to-do).
+            const told = one.far === undefined || one.far.asks.done !== null;
             return (own ? [does(one), deal(one)].concat(cell, [talk])
                 : [deal(one)].concat(cell, [talk, does(one)])).concat([
-                act(one, "done", { stays: true, run: () => WaitingOnYou.settle(one, "done") }),
+                !told ? null : act(one, "done", { stays: true,
+                    run: () => WaitingOnYou.settle(one, "done") }),
                 // Its ending, so d on the row puts it off (Operators.js's
                 // endingOf): it leaves what needs Joel now for Later until
                 // its owner says something new of it (Waiting.js's sorted).
@@ -4647,11 +4662,16 @@ Provider {
     // sessions' presence, which says nothing of a whole read, so neither
     // is let go as unlisted (ForYouGone.js). A row another source gives and
     // a notice say no such thing, so their names are kept as they were,
-    // the newest two hundred a row holds no more.
+    // the newest two hundred a row holds no more. The to-dos sessions on
+    // other machines say are the to-do daemon's to list (WaitingOnYou's
+    // afar), which says when its read is whole: while it isn't, no to-do
+    // is listed, or each of those he took out would end as unlisted and
+    // come back once the daemon answered.
     function heldListed() {
         const listed = {};
-        if (WaitingOnYou.heardNow === true && WaitingOnYou.asked.length > 0)
-            listed["item:"] = WaitingOnYou.asked.map(itemNamed);
+        const items = WaitingOnYou.asked.concat(WaitingOnYou.afar ?? []);
+        if (WaitingOnYou.heardNow === true && WaitingOnYou.afarNow !== false && items.length > 0)
+            listed["item:"] = items.map(itemNamed);
         if (looksWhole)
             listed["look:"] = looksSplit.waiting.concat(looksSplit.reading ?? [])
                 .map(ForYouAsks.lookNamed);

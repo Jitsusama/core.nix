@@ -72,6 +72,13 @@ error ([`src/acts.rs`][acts]).
   was given on, ready or not. A done is handed to its session through
   the node ([Retries](#retries)); a put-off is told to nobody.
 
+The launcher keeps his word on such a to-do in a file of its own, since
+the daemon keeps it only until it starts again, and gives it anew
+wherever the record doesn't say it
+([`modules/quickshell/WaitingAfar.js`][afar]). It holds his word to the
+to-do's words and when it was raised, never to the count: its row comes
+back only for one raised anew or said in other words.
+
 An act that can't be kept keeps nothing and is refused, by the first of
 these that holds:
 
@@ -158,6 +165,7 @@ What it does not do:
 [main]: src/main.rs
 [stream]: src/stream.rs
 [interface]: src/interface.rs
+[afar]: ../quickshell/WaitingAfar.js
 [far]: src/far.rs
 [acts]: src/acts.rs
 [sends]: src/sends.rs
