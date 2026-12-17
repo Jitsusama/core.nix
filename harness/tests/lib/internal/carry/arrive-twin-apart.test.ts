@@ -459,3 +459,122 @@ describe("arriving beside a twin git can link to", () => {
 		).toBe("commit");
 	});
 });
+
+describe("arriving beside a twin its disk reaches by another path", () => {
+	/**
+	 * A machine whose disk is mounted twice, as its mount table says: all
+	 * of it at `whole`, and its folder `homes/x` at `home` as well. Real
+	 * git, but a clone told to link into `home` by that name can't, as
+	 * across two mounts of one disk, nor by any name where `links` is
+	 * false. Answers each folder such a clone was asked to make and each
+	 * fetch asked for.
+	 */
+	function mountedTwice(home: string, whole: string, links = true) {
+		const table = [
+			`21 1 8:0 / ${whole} rw,noatime - ext4 /dev/disk rw`,
+			`22 1 8:0 /homes/x ${home} rw,noatime - ext4 /dev/disk rw`,
+		].join("\n");
+		const clones: string[] = [];
+		const fetches: string[][] = [];
+		const through: Exec = (command, args) => {
+			if (command === "cat" && args.includes("/proc/self/mountinfo")) {
+				return Promise.resolve({ code: 0, stdout: `${table}\n`, stderr: "" });
+			}
+			const into = args.at(-1) ?? "";
+			if (command === "git" && args.includes("--local")) {
+				clones.push(into);
+				if (!links || into.startsWith(`${home}/`)) {
+					return unlinkable(command, args);
+				}
+			}
+			if (command === "git" && args.includes("fetch")) fetches.push([...args]);
+			return exec(command, args);
+		};
+		return { through, clones, fetches };
+	}
+
+	/** A home, and the disk it lies on mounted whole, where `homes/x` is `under`. */
+	function homeOnDisk(under?: string) {
+		const home = folder(made, "arriving");
+		const whole = folder(made, "whole");
+		mkdirSync(join(whole, "homes"));
+		symlinkSync(under ?? home, join(whole, "homes", "x"));
+		return { home, whole, twinAt: join(home, "src", "twin") };
+	}
+
+	it("links the twin's packs by that path, taking no pack", async () => {
+		const { home, whole, twinAt } = homeOnDisk();
+		const { from, head, only } = await carriedBeside(twinAt);
+		const kept = join(twinAt, ".git");
+		const tree = join(home, "src", "app");
+		const packs = packsIn(kept);
+		const { through, clones, fetches } = mountedTwice(home, whole);
+		// The packs as the clone that linked ends, before any upkeep of git's.
+		const files: string[] = [];
+		const watched: Exec = async (command, args) => {
+			const done = await through(command, args);
+			if (command === "git" && args.includes("--local") && done.code === 0) {
+				const into = join(args.at(-1) ?? "", ".git");
+				files.push(...packs.map((name) => String(fileOf(into, name))));
+			}
+			return done;
+		};
+
+		const arrived = await arriveAt(home, from, fakeClock(), [], {}, watched);
+
+		expect(arrived.whole, "it arrived whole").toBe(true);
+		expect(await git(tree, "rev-parse", "HEAD")).toBe(head);
+		expect(
+			clones.map((into) => into.slice(0, into.indexOf(".cloning-"))),
+			"asked by the path it knows, then by the disk's other",
+		).toEqual([tree, join(whole, "homes", "x", "src", "app")]);
+		expect(files, "each pack the twin's own file, not a copy").toEqual(
+			packs.map((name) => String(fileOf(kept, name))),
+		);
+		expect(
+			fetches.filter((args) => args.includes(kept)),
+			"no pack asked of the twin",
+		).toEqual([]);
+		expect(
+			await git(tree, "cat-file", "-t", only),
+			"so all the twin holds is here",
+		).toBe("commit");
+	});
+
+	it("takes a pack where the other path its table names is another folder", async () => {
+		const decoy = folder(made, "decoy");
+		mkdirSync(join(decoy, "src"));
+		const { home, whole, twinAt } = homeOnDisk(decoy);
+		const { from, head } = await carriedBeside(twinAt);
+		const { through, clones, fetches } = mountedTwice(home, whole);
+
+		const arrived = await arriveAt(home, from, fakeClock(), [], {}, through);
+
+		expect(arrived.whole, "it arrived whole").toBe(true);
+		expect(await git(join(home, "src", "app"), "rev-parse", "HEAD")).toBe(head);
+		expect(clones, "asked by the path it knows alone").toHaveLength(1);
+		expect(readdirSync(join(decoy, "src")), "nothing made elsewhere").toEqual(
+			[],
+		);
+		expect(
+			fetches.filter((args) => args.includes(join(twinAt, ".git"))),
+			"one pack asked of the twin",
+		).toHaveLength(1);
+	});
+
+	it("takes a pack where git can't link by the other path either", async () => {
+		const { home, whole, twinAt } = homeOnDisk();
+		const { from, head } = await carriedBeside(twinAt);
+		const { through, clones, fetches } = mountedTwice(home, whole, false);
+
+		const arrived = await arriveAt(home, from, fakeClock(), [], {}, through);
+
+		expect(arrived.whole, "it arrived whole").toBe(true);
+		expect(await git(join(home, "src", "app"), "rev-parse", "HEAD")).toBe(head);
+		expect(clones, "asked by both paths").toHaveLength(2);
+		expect(
+			fetches.filter((args) => args.includes(join(twinAt, ".git"))),
+			"one pack asked of the twin",
+		).toHaveLength(1);
+	});
+});
