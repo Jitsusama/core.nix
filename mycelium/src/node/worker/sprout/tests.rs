@@ -588,6 +588,7 @@ mod kept;
 mod made_as;
 mod made_there;
 pub(in crate::node::worker) mod maker;
+mod models;
 pub(in crate::node::worker) mod named;
 mod no_repository;
 mod nobody_attends;
