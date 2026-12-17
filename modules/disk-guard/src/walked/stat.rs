@@ -57,7 +57,7 @@ fn on(said: &Statx) -> u64 {
 /// listed it, which holds nothing, where one that can't be asked of is
 /// said as unread. A folder's names and what each holds are two asks
 /// here, and a disk in use loses names between them.
-fn entry(name: &OsStr, said: rustix::io::Result<Statx>, device: u64) -> Option<Entry> {
+fn entry(name: &OsStr, said: &rustix::io::Result<Statx>, device: u64) -> Option<Entry> {
     let mut entry = Entry {
         name: name.to_owned(),
         kind: Kind::Other,
@@ -80,8 +80,8 @@ fn entry(name: &OsStr, said: rustix::io::Result<Statx>, device: u64) -> Option<E
         // this one's bytes, and a folder so mounted is never opened:
         // an open would mount what waits to be, and would wait on a
         // mount whose server is gone as long as the mount does.
-        FileType::Directory if on(&said) == device => Kind::Folder,
-        FileType::RegularFile if on(&said) == device => Kind::File,
+        FileType::Directory if on(said) == device => Kind::Folder,
+        FileType::RegularFile if on(said) == device => Kind::File,
         _ => Kind::Other,
     };
     entry.id = said.stx_ino;
@@ -105,7 +105,7 @@ pub(super) fn list(folder: &Folder, room: usize) -> io::Result<Vec<Entry>> {
         let said = rustix::fs::statx(&folder.fd, name, ASKED, WANTED);
         entries.extend(entry(
             OsStr::from_bytes(name.to_bytes()),
-            said,
+            &said,
             folder.device,
         ));
     }
@@ -121,7 +121,7 @@ mod tests {
     #[test]
     fn a_name_gone_since_its_folder_listed_it_is_no_entry() {
         let name = OsStr::new("gone");
-        let kind = |said| entry(name, Err(said), 1).map(|entry| entry.kind);
+        let kind = |said| entry(name, &Err(said), 1).map(|entry| entry.kind);
         assert_eq!(
             (kind(Errno::NOENT), kind(Errno::ACCESS)),
             (None, Some(Kind::Unread(libc::EACCES))),
@@ -132,7 +132,7 @@ mod tests {
     #[test]
     fn a_folder_another_filesystem_is_mounted_on_is_none_to_open() {
         let said = rustix::fs::statx(rustix::fs::CWD, "/proc", ASKED, WANTED).unwrap();
-        let kind = |device| entry(OsStr::new("proc"), Ok(said), device).map(|entry| entry.kind);
+        let kind = |device| entry(OsStr::new("proc"), &Ok(said), device).map(|entry| entry.kind);
         let folder = rustix::fs::stat("/proc").unwrap().st_dev;
         assert_eq!(
             on(&said),

@@ -172,18 +172,18 @@ const NAMED: Named = Named::Linux;
 /// `/System/Volumes/Data/Users` being one folder, so a path that goes
 /// on beneath that volume is named as from the root.
 fn names(path: &Path, named: Named) -> Vec<&std::ffi::OsStr> {
-    let names = path.components().filter_map(|part| match part {
+    let parts = path.components().filter_map(|part| match part {
         std::path::Component::Normal(name) => Some(name),
         _ => None,
     });
-    let names: Vec<_> = names.collect();
+    let parts: Vec<_> = parts.collect();
     let data = ["System", "Volumes", "Data"];
     let on_it = |(name, data): (&&std::ffi::OsStr, &str)| name.eq_ignore_ascii_case(data);
-    let beneath = names.len() > data.len() && names.iter().zip(data).all(on_it);
+    let beneath = parts.len() > data.len() && parts.iter().zip(data).all(on_it);
     if beneath && named == Named::Mac {
-        names[data.len()..].to_vec()
+        parts[data.len()..].to_vec()
     } else {
-        names
+        parts
     }
 }
 
