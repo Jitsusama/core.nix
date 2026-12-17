@@ -297,15 +297,25 @@ waits() {
 # since a read's telling and an ask's may be of one commit: one that
 # ends well whatever became of its message, as `mycelium send` does,
 # says there alone that none was sent. How the last telling ended,
-# and where its answer is, are kept for whoever would tell again:
-# nothing, where there is nobody to tell.
+# and what became of its answer, are kept for whoever would tell
+# again: nothing, where there is nobody to tell.
 tell_ended=0
 tell_kept=""
 tell() {
   local answer=${state}/logs/$1.${3:+$3.}tell.log how
   tell_ended=0
-  tell_kept=${answer}
+  tell_kept="its answer is in ${answer}"
   [ "${#tells[@]}" -gt 0 ] || return 0
+  # An answer that can't be kept mustn't cost the telling: the shell
+  # opens the file before it runs the command, and runs nothing where
+  # it can't, as where a folder lies at the name. So what can't be
+  # opened is said, and the telling is made with its answer kept
+  # nowhere.
+  { true >"${answer}"; } 2>/dev/null || {
+    say "what the telling answers can't be kept in ${answer}, so it is kept nowhere"
+    answer=/dev/null
+    tell_kept="its answer could be kept nowhere"
+  }
   # Killed where it doesn't end when told to: it asks the node, and
   # one told of a node that hangs would else hang with it.
   timeout -k "${killed_on}" "${look_within}" "${tells[@]}" <<<"$2" >"${answer}" 2>&1 ||
@@ -322,7 +332,7 @@ tell() {
     ;;
   *) how="the telling ended ${tell_ended}, so it is told nowhere but here" ;;
   esac
-  say "${how}; its answer is in ${answer}"
+  say "${how}; ${tell_kept}"
 }
 
 # A person's hold, read as a look opens and again before it asks, each
@@ -618,7 +628,11 @@ ask() {
   # an ask put off for a pace from a switch that failed twice where
   # both ended 69, and a build that failed from a switch that did.
   echo "${target} ${bad} ${EPOCHSECONDS}" >"${state}/refused"
-  rm -f "${state}/put-off"
+  # Nothing may end the look between the giving up's keeping and its
+  # telling, since no later look tells it: a put-off that stays is
+  # said, and counts for nothing while the giving up is kept, since
+  # the commit isn't asked for.
+  rm -f "${state}/put-off" || say "what was put off, ${state}/put-off, couldn't be removed"
   printf -v row '{"step":"refused","at":"%s","sha":"%s","input":"%s","rc":%s,%s}' \
     "${at}" "${target}" "${input}" "${rc}" "\"switch_began\":${began}"
   line "${row}"
@@ -643,8 +657,9 @@ ask() {
   # A commit given up before, and asked for again once a person
   # removed what was kept of that, may have left a second telling's
   # answer, which would read as this giving up's. One that can't be
-  # removed is said and stays: no later look tells this giving up, so
-  # nothing may end the look between its keeping and its telling.
+  # removed is said and stays, for the same reason as the put-off
+  # above; a second telling that can't write over it is made all the
+  # same, its answer kept nowhere.
   rm -f "${state}/logs/${target}.again.tell.log" ||
     say "an earlier second answer, ${state}/logs/${target}.again.tell.log, couldn't be removed"
   tell "${target}" "${said}"
@@ -682,7 +697,7 @@ ask() {
     said_again="${takes}, and the giving up's first telling ended ${unsent}"
     say "${said_again}, so it is told once more${twice}"
     tell "${target}" "told a second time, the first telling having ended ${unsent}: ${said}" again
-    [ "${tell_ended}" -ne 0 ] || say "that second telling ended well; its answer is in ${tell_kept}"
+    [ "${tell_ended}" -ne 0 ] || say "that second telling ended well; ${tell_kept}"
   fi
   exit 0
 }

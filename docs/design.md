@@ -3971,6 +3971,34 @@ as an exception with the reason.
 
 What each studio round settled, newest first, with the reason.
 
+- **A notices history set aside gives none of its ids again**
+  (2026-12-17). A history that doesn't read is set aside and the
+  daemon starts with none, and it began its ids at one again. The
+  shell lives on through that, and where it still held a notice
+  open under an id from before and came back on the socket after
+  the new one was laid, it took the new notice for the one it held:
+  no knock, no letter, nothing said to have come, which a test of
+  the desktop met as a notice the shell never reported. The ids now
+  begin at the seconds since 2026 began as the history was set
+  aside, which is past any it gave, and the journal's line of the
+  setting aside says the number. The second rather than a count
+  kept in a file of its own, since that file is one more thing to
+  tear, and rather than what can be read out of the torn one, since
+  an empty file says nothing. Counted from 2026, before which the
+  daemon gave no id, and no further than a signed number holds,
+  since the shell's arrival line keeps an id as one and a sender's
+  library may. A history torn into bytes that are no text is set
+  aside as any other, where the daemon refused to start over it.
+  The shell is to be mended too, so that a notice whose arrival
+  time differs under an id it holds is one that came; that is not
+  in the tree yet. Known wrong: a history that gave more than a
+  notice a second since 2026 began, or one set aside while the
+  clock stands before then, can still give an id twice; so can a
+  daemon killed between setting a history aside and writing the
+  one begun again, a moment at its start, and a history taken away
+  by a hand, each counting from one as it did; from 2094 a setting
+  aside counts from one again; and the ids after are eight digits
+  long in the journal.
 - **An answer of his outlasts a start of the agents daemon**
   (2026-12-16). An answer he gave a session that couldn't be reached
   was held in the daemon's memory alone, since the file of the asks

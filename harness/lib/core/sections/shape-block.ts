@@ -3,6 +3,11 @@
  * every broken rule, where it is, its limit and what was found, with
  * what to do instead. One refusal that says everything costs one
  * rewrite; a refusal per rule costs one each.
+ *
+ * A caller may let a count run a little over its ceiling. Those go
+ * through unsaid when nothing else is wrong, and are said beside a
+ * refusal made for something else, since the rewrite that mends the
+ * one fault is where a count already over tips into the next.
  */
 
 import { grouped, type ShapeViolation } from "./shape.ts";
@@ -67,6 +72,61 @@ function line(v: ShapeViolation): string {
 		case "docLinks":
 			return `${name} points to a document in the repository${quoted}. The description has to stand alone, so bring what the reader needs from it into the body.`;
 	}
+}
+
+/** The rules that count, whose count a caller may let run a little over. */
+export type CountedRule = "words" | "sentences" | "codeSpans" | "sentenceWords";
+
+/** A counted rule's violation that a caller let through. */
+export type NearMiss = ShapeViolation & { readonly rule: CountedRule };
+
+/**
+ * One line per count let through: what it is and the ceiling it is
+ * over. How far over a caller lets a count run is left unsaid, since a
+ * writer told the number aims at it.
+ */
+function nearLine(near: NearMiss): string {
+	const name = nameOf(near.section);
+	switch (near.rule) {
+		case "words":
+			return near.deeper
+				? `${name} opens with ${near.actual} words, over its opening's ceiling of ${near.limit}.`
+				: `${name} is ${near.actual} words, over its ceiling of ${near.limit}.`;
+		case "sentences":
+			return `${name} is ${plural(near.actual, "sentence", "sentences")}, over its ceiling of ${near.limit}.`;
+		case "codeSpans":
+			return `${name} has ${near.actual} code spans, over its ceiling of ${near.limit}.`;
+		case "sentenceWords": {
+			const quoted = near.excerpt ? ` ("${near.excerpt}")` : "";
+			return `${name} has a ${near.actual}-word sentence${quoted}, over the ${near.limit} a sentence may run.`;
+		}
+	}
+}
+
+/**
+ * Format the counts a caller let through into a note that follows a
+ * refusal made for something else, or "" if there are none.
+ *
+ * Its lines are indented rather than listed with a dash: the learning
+ * sensor counts each dashed line under a refusal as a reason it was
+ * refused, and these are not.
+ */
+export function formatNearBlock(near: readonly NearMiss[]): string {
+	if (near.length === 0) return "";
+	const sentence = near.some((n) => n.rule === "sentenceWords");
+	return [
+		"These counts are over their ceilings as well. They went through and",
+		"are not why this was refused, but one that grows in the rewrite may",
+		"be refused next time, so do not add to them:",
+		"",
+		...near.map((n) => `  ${nearLine(n)}`),
+		...(sentence
+			? [
+					"",
+					"A code span counts as one word of its sentence, so one written out as words lengthens it.",
+				]
+			: []),
+	].join("\n");
 }
 
 /** Format shape violations into a block message, or "" if there are none. */

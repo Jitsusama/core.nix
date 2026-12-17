@@ -125,6 +125,12 @@ impl Silent {
         moved
     }
 
+    /// Lets go of `name`'s silence, an answer having come where one
+    /// ends it (away.rs), and says whether it held one.
+    pub fn heard(&mut self, name: &str) -> bool {
+        self.met.remove(name).is_some()
+    }
+
     /// Forgets every realm `named` doesn't hold, so a realm the machine
     /// left leaves no silence behind.
     pub fn keep_only(&mut self, named: impl Fn(&str) -> bool) {

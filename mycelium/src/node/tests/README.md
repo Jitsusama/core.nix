@@ -45,8 +45,8 @@ areas sharing one would hide one from a reader:
   line's most each stop the command, its asker told why. An asker
   that hangs up before the end stops it, the command reading no
   end, and so does one that hangs up while the command reads
-  nothing. An act, a second command and too many bytes start
-  nothing, and a run that says it came from another machine is fed
+  nothing. An act, a second command, a commit and too many bytes
+  start nothing, and a run that says it came from another machine is fed
   as any asked here. `run_fed/linked.rs` holds a fed run placed on
   another machine: fed across a link this node dialled and kept by
   both nodes, stopped there where its asker or the link goes before
@@ -691,7 +691,13 @@ areas sharing one would hide one from a reader:
   the machine that asked, and one naming a folder begins in it.
 - `runs_dialled/`: what else a worker asks of the machine that
   dialled it, each a module of that file: the lanes it sprouts
-  there, held to four at once for each worker.
+  there, held to four at once for each worker; where a run handed
+  on for one says it was asked; and, of a run any machine asks, one
+  at a commit: laid by the words its machine declares, run strictly
+  fenced in the folder laid whoever asks, refused whole where it
+  says more or its machine declares no such repository, handed on
+  with its command beside its commit, and kept a day past its end,
+  eight to a machine.
 - `lent.rs`: a carry to a machine a provider's link lent that says a
   carried session starts there. Its arrival is weighed as any other
   and the node's own carry to it goes on, where one that says nothing
@@ -916,8 +922,9 @@ areas sharing one would hide one from a reader:
   nothing; and only a machine that keeps its maker and declares
   itself a worker carries one its judge wasn't asked of.
   `shown/README.md` says what its parts hold, a typed line, a
-  run sent on to another machine and a session whose presence
-  says the person chose its realm. With the
+  run sent on to another machine, a session whose presence says
+  the person chose its realm and the documents of a quest of
+  another realm. With the
   fixture that shows the sessions of the cases that stood before
   the rule to be work, and the word by which a case's node keeps
   no store.
