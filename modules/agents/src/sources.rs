@@ -627,7 +627,7 @@ impl Inputs {
                 wants::kept::Heard::Unheard
             })
         };
-        self.kept_wants.near(&wants::kept::listed_near(&live));
+        self.kept_wants.near(&near_listed(&self.sessions));
         for line in self.kept_wants.heard(&made, stands, ms) {
             eprintln!("{line}");
         }
@@ -1227,6 +1227,18 @@ pub(crate) fn reads(listed: &'static str, answer: &Value) -> Option<bool> {
 /// for a while after (mycelium's src/node/worker).
 fn ended_at(one: Session) -> Option<i64> {
     clock::ms_of(one.presence()?.get("ended")?)
+}
+
+/// The addresses the node's listing has wholly on one machine in
+/// reach (the keep's `listed_near`), read of every session not
+/// ended: one asking from out of reach, which `asking_in_reach`
+/// leaves out of those that run, still says its address is not near.
+/// Of the listing alone, so the keep can be told while those sessions
+/// are still read.
+fn near_listed(sessions: &Held) -> Vec<String> {
+    let all = sessions.records().map(|(_, one)| Session(one));
+    let live: Vec<Session<'_>> = all.filter(|one| ended_at(*one).is_none()).collect();
+    wants::kept::listed_near(&live)
 }
 
 /// Whether the session of a record says its end was chosen
