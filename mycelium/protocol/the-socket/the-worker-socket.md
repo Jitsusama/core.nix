@@ -639,6 +639,33 @@ run has ended: a session whose quit then fails stays marked until its
 program next ends. `MYCELIUM_PARKED` is told as before, for a
 program that may write there. A node from before this answers it
 `{"Err": "not an ask of the worker socket: ..."}`.
+The ask may name `wakes_at`, an RFC 3339 time: when the session
+wants its parked hold woken where nothing woke it before, as a
+session names when its quiet will have run the stretch its mission
+sets. The node keeps it beside the hold as `<id>.wakes`, the time
+and then when the park was taken, a line each, written before the
+mark and taken away where the mark can't be written. Each `ParkOwn`
+writes it anew, and one that names none takes away what stood, so
+what is kept is of the hold's newest park. A word there that is no
+such time is passed over and said in the node's log, and the park
+goes on. The look that wakes a parked session for a line it is
+owed wakes for a time too: the one parked hold whose time came
+first, by that hold's own wake file, which says `its-time` where a
+line's id stands, for the session the node's own mark names. It
+wakes none sooner than an hour after its park, one in five minutes
+and 24 in a UTC day on a machine, and takes the time away as it
+wakes the hold, so a time wakes a hold once. A time that had come
+already when the park was taken wakes its hold at the first look
+after that hour. A hold that runs is woken by no time, and names
+one again as it next parks; the time of a hold that is gone is
+taken away. Nothing is said to the session and no line is sent.
+What the node woke and when is kept beside the holds as
+`its-time.woke`, so a node started again keeps the pace. A node
+from before this passes `wakes_at` over and wakes no hold by a
+time. On a machine whose sessions run as its node's own account the
+node keeps no time and wakes none by one: there a session's harness
+keeps the time among its own files, and the harness of a session
+awake on that machine writes the parked one's wake file.
 As it marks the hold the node writes that hold's `<id>.steers` too
 (see A Held Session), which the session can't write either, so its
 holder wakes it as a steer lands, one a link carried as one asked of
