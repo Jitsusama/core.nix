@@ -135,7 +135,7 @@ says "$ungiven_to: the gift's wait ended and left no answer" "$case"
 says "moved tern to osprey" "$case"
 
 # What a gift waited for answers is kept, while the run lasts, under
-# the login's runtime folder, which a fenced command doesn't see, and
+# the login's runtime folder, which the harness's fence lays empty, and
 # not beside what the run keeps for a later one; nothing of it is
 # left as the run ends.
 case="a gift waited for, in a login with a runtime folder"
