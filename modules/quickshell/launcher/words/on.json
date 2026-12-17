@@ -413,6 +413,7 @@
         "answer": "needs your answer \u00b7 {count} choices",
         "answerOne": "needs your answer \u00b7 1 choice",
         "answerOwn": "needs your answer \u00b7 in your own words",
+        "answerThere": "needs your answer \u00b7 in its window",
         "answeredWaiting": "answered \u00b7 waiting for its session",
         "anHour": "for an hour",
         "untilAnew": "until it asks something new",

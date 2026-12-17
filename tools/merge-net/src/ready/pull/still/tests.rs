@@ -16,7 +16,13 @@ const LINES: &str = "1\n2\n3\n4\n5\n6\n7\n8\n";
 const PAGE: &str = "mycelium/protocol/carrying-a-quest.md";
 const READER: &str = "mycelium/tests/written.rs";
 
-/// A repository whose main held each of `first`, gained each of
+/// The harness's list of what its gate reads of main, and the one
+/// script a case's list names.
+const JUDGES: &str = "harness/scripts/judged-by-main.txt";
+const SCRIPT: &str = "harness/scripts/merge-gate.sh";
+
+/// A repository whose main held a list of judges that names one
+/// script, that script and each of `first`, gained each of
 /// `before` and was there when a yes was said, then gained each of
 /// `after`, with a head cut before all of that which gained each of
 /// `on_head`: the repository, the main of the yes, main as it is and
@@ -30,7 +36,8 @@ fn yes_then(
     on_head: &[&str],
 ) -> (PathBuf, String, String, String) {
     let repo = scratch(&format!("still-{name}"));
-    put(&repo, "held", LINES);
+    put(&repo, JUDGES, &format!("{SCRIPT}\n"));
+    put(&repo, SCRIPT, LINES);
     for file in first {
         put(&repo, file, LINES);
     }
@@ -303,5 +310,91 @@ fn a_kept_yes_says_both_mains_and_the_pages_and_one_let_go_says_why() {
          at origin's main (aaaabbbbcccc) with nothing weighed, so the head is weighed: git \
          doesn't join them",
         "a yes let go doesn't say its head, both mains and why on one line"
+    );
+}
+
+#[test]
+fn a_kept_yes_is_let_go_where_main_has_since_moved_one_of_merge_nets_own_lists() {
+    let list = "a list merge-net judges a head by";
+    let gate = "which says how a merge gate is asked";
+    for (name, file, what) in [
+        ("must", "tools/merge-net/must-run.txt", list),
+        ("side", "tools/merge-net/his-side.txt", list),
+        (
+            "out",
+            "tools/merge-net/quarantine/vm-a.json",
+            "an entry of the tests main keeps out",
+        ),
+        ("gate", ".pi/merge-gate.json", gate),
+        ("gate-yes", ".pi/merge-gate-yes.json", gate),
+    ] {
+        let (got, _) = past_of(name, &[], &[file, "modules/a.nix"], &["modules/b.nix"]);
+        assert_eq!(
+            got,
+            Err(format!("main has since moved {file}, {what}")),
+            "a head none of whose paths main moved kept its yes past a move of {file}, \
+             or isn't told which list of merge-net's it was"
+        );
+    }
+}
+
+#[test]
+fn a_kept_yes_is_let_go_where_main_has_since_moved_a_path_its_list_of_judges_names() {
+    let (got, _) = past_of("judge", &[], &[SCRIPT, "docs/a.md"], &["modules/b.nix"]);
+    assert_eq!(
+        got,
+        Err(format!(
+            "main has since moved {SCRIPT}, which the harness's gate judges by"
+        )),
+        "a head that moves nothing of the harness's kept its yes past a move of a script \
+         main's list of judges names, or isn't told the script"
+    );
+}
+
+#[test]
+fn a_list_of_judges_that_cant_say_lets_go_the_yes_of_a_harness_head_alone() {
+    // Main moved a file of the harness's and took its list away.
+    let unlisted = |name: &str, on_head: &[&str]| {
+        let (repo, at, _, head) = yes_then(name, &[], [&[], &["harness/src/a.ts"]], on_head);
+        git_in(&repo, &["checkout", "-q", "main"]);
+        git_in(&repo, &["rm", "-q", JUDGES]);
+        git_in(&repo, &["commit", "-qm", "no list"]);
+        let is = git_in(&repo, &["rev-parse", "HEAD"]);
+        let got = past(&repo, &head, &is, short(&at));
+        let _ = fs::remove_dir_all(&repo);
+        got
+    };
+    let harness = unlisted("unlisted", &["harness/src/b.ts"]);
+    assert!(
+        harness
+            .as_ref()
+            .is_err_and(|said| said.starts_with(&format!("main keeps no {JUDGES}, "))),
+        "a head of the harness's kept its yes past a main that keeps no list of judges \
+         and moved a file under the folder, or isn't told so: {harness:?}"
+    );
+    assert_eq!(
+        unlisted("unlisted-apart", &["modules/b.nix"]).map(|past| past.pages),
+        Ok(vec![]),
+        "a head that moves nothing of the harness's, which holds no pass of its gate, \
+         had its yes let go for a list of judges that can't say"
+    );
+}
+
+#[test]
+fn a_kept_yes_stands_past_a_rule_main_moved_and_a_file_beside_one_of_its_lists() {
+    let beside = [
+        "tests/rules/held-counts.nix",
+        "tools/merge-net/quarantine/README.md",
+        "tools/merge-net/quarantine/old/vm-a.json",
+        "tools/merge-net/src/main.rs",
+        ".pi/settings.json",
+        "harness/src/a.ts",
+    ];
+    let (got, _) = past_of("beside", &[], &beside, &["modules/b.nix"]);
+    assert_eq!(
+        got.map(|past| past.pages),
+        Ok(vec![]),
+        "a yes was let go for a rule under tests/rules, a file that is no list of \
+         merge-net's, or a file of the harness's that main's list of judges doesn't name"
     );
 }

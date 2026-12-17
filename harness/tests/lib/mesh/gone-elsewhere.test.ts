@@ -91,6 +91,63 @@ describe("goneElsewhere", () => {
 		});
 	});
 
+	// A session says in its presence that its work is being carried, and
+	// the node keeps that presence as its last once it lets it go.
+	it("names the carry a session's last presence said its work was in", () => {
+		goneOn("kestrel", {
+			s1: {
+				at: 300,
+				presence: {
+					addresses: ["OISYM9"],
+					machine: "kestrel",
+					carry: {
+						to: "osprey",
+						at: "2026-12-17T19:04:00.000Z",
+						state: "carrying",
+						since: "2026-12-17T19:05:00.000Z",
+					},
+				},
+			},
+		});
+
+		expect(goneElsewhere("OISYM9", claims)).toEqual({
+			machine: "kestrel",
+			at: 300,
+			carrying: { to: "osprey", since: "2026-12-17T19:05:00.000Z" },
+		});
+	});
+
+	// An order waited on or refused never left, and a carry out of shape
+	// says nothing a sender could act on.
+	it.each([
+		["waiting", "2026-12-17T19:05:00.000Z"],
+		["refused", "2026-12-17T19:05:00.000Z"],
+		["carrying", "five past seven"],
+	])(
+		"names no carry of a last presence whose order stood %s since %s",
+		(state, since) => {
+			goneOn("kestrel", {
+				s1: {
+					at: 300,
+					presence: {
+						addresses: ["OISYM9"],
+						carry: {
+							to: "osprey",
+							at: "2026-12-17T19:04:00.000Z",
+							state,
+							since,
+						},
+					},
+				},
+			});
+
+			expect(goneElsewhere("OISYM9", claims)).toEqual({
+				machine: "kestrel",
+				at: 300,
+			});
+		},
+	);
+
 	it("knows none where no node keeps a claims folder", () => {
 		expect(goneElsewhere("OISYM9", join(claims, "absent"))).toBeUndefined();
 	});
