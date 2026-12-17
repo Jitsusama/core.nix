@@ -407,6 +407,51 @@ describe("arriving with a carried session", () => {
 		).toBe("M README.md\n?? draft.txt");
 	});
 
+	// An index naming every file a checkout leaves out is written whole
+	// at the checkout: on a repository of 3.5 million files that was
+	// 650 MB and 19.5 s of an arrival, against 0.4 MB and 0.3 s closed.
+	it("keeps a folder its cones leave out as one entry of the index it clones with", async () => {
+		const { from } = await carried(undefined, {}, async (tree) => {
+			mkdirSync(join(tree, "zone"));
+			mkdirSync(join(tree, "elsewhere"));
+			await commit(tree, "zone/kept.txt", "kept\n");
+			await commit(tree, "elsewhere/left.txt", "left\n");
+			await git(tree, "sparse-checkout", "set", "--cone", "zone");
+		});
+		const home = folder(made, "arriving");
+		const tree = join(home, "src", "app");
+
+		const { whole } = await arriveAt(home, from);
+
+		expect(whole, "it arrived whole").toBe(true);
+		expect(
+			(await git(tree, "ls-files", "--sparse")).split("\n"),
+			"the folder is one entry, its file not named",
+		).toEqual(["README.md", "elsewhere/", "work.txt", "zone/kept.txt"]);
+	});
+
+	// Git keeps no folder closed for patterns that are no cones.
+	it("names each file in the index of a tree whose patterns are no cones", async () => {
+		const { from } = await carried(undefined, {}, async (tree) => {
+			mkdirSync(join(tree, "zone"));
+			mkdirSync(join(tree, "elsewhere"));
+			await commit(tree, "zone/kept.txt", "kept\n");
+			await commit(tree, "elsewhere/left.txt", "left\n");
+			const files = ["/zone/", "/*.txt", "/*.md"];
+			await git(tree, "sparse-checkout", "set", "--no-cone", ...files);
+		});
+		const home = folder(made, "arriving");
+		const tree = join(home, "src", "app");
+
+		const { whole } = await arriveAt(home, from);
+
+		expect(whole, "it arrived whole").toBe(true);
+		expect(
+			(await git(tree, "ls-files", "--sparse")).split("\n"),
+			"every file is named",
+		).toEqual(["README.md", "elsewhere/left.txt", "work.txt", "zone/kept.txt"]);
+	});
+
 	it("unzips a session file carried gzipped and places it, leaving nothing in the scratch's tmp", async () => {
 		const { from } = await carried(undefined, { largestFile: 1000 });
 		const home = folder(made, "arriving");

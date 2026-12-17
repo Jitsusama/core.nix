@@ -26,6 +26,7 @@ import {
 	readHandover,
 } from "../../../../lib/internal/carry/handover.ts";
 import { NOT_HELD } from "../../../../lib/internal/carry/held-folder.ts";
+import { ownSettingsAsideOnRoom } from "../../../../lib/internal/carry/room-git.ts";
 import { roomTree } from "../../../../lib/internal/carry/room-tree.ts";
 import { cloningAt } from "../../../../lib/internal/carry/twin.ts";
 import { git } from "../../../support/git-fixture.ts";
@@ -180,6 +181,63 @@ describe("a tree arriving in a room's shared trees", () => {
 			existsSync(join(tree, "elsewhere")),
 			"a folder outside its zones",
 		).toBe(false);
+	});
+
+	// A room's store is kept for a repository of millions of files, and
+	// an index naming each one a checkout leaves out is written whole.
+	it("keeps a folder its cones leave out as one entry of its index", async () => {
+		const origin = await bareOrigin(made);
+		const room = await roomOf(made, origin);
+		const { from } = await carriedFrom(made, origin, PLACE, async (tree) => {
+			mkdirSync(join(tree, "zone"));
+			mkdirSync(join(tree, "elsewhere"));
+			await commit(tree, "zone/kept.txt", "kept\n");
+			await commit(tree, "elsewhere/left.txt", "left\n");
+			await git(tree, "push", "-q", "origin", "main");
+			await git(room.store, "fetch", "-q", "upstream", "main:main");
+			await git(tree, "sparse-checkout", "set", "--cone", "zone");
+		});
+
+		const { whole } = await arriveOn(made, room, from);
+
+		const tree = join(room.trees, "app", "src");
+		expect(whole, "it arrived whole").toBe(true);
+		expect(
+			(await git(tree, "ls-files", "--sparse")).split("\n"),
+			"the folder is one entry, its file not named",
+		).toContain("elsewhere/");
+	});
+
+	// A carry's git on a room isn't run in a tree where a folder its
+	// index keeps closed stands (room-git.ts), so a tree that brings a
+	// file there arrives naming each file, and can be carried on.
+	it("can be read by a carry's git where it brings a file its cones leave out", async () => {
+		const origin = await bareOrigin(made);
+		const room = await roomOf(made, origin);
+		const { from } = await carriedFrom(made, origin, PLACE, async (tree) => {
+			mkdirSync(join(tree, "zone"));
+			mkdirSync(join(tree, "elsewhere"));
+			await commit(tree, "zone/kept.txt", "kept\n");
+			await commit(tree, "elsewhere/left.txt", "left\n");
+			await git(tree, "push", "-q", "origin", "main");
+			await git(room.store, "fetch", "-q", "upstream", "main:main");
+			await git(tree, "sparse-checkout", "set", "--cone", "zone");
+			mkdirSync(join(tree, "elsewhere"), { recursive: true });
+			writeFileSync(join(tree, "elsewhere", "new.txt"), "never added\n");
+		});
+
+		const { whole } = await arriveOn(made, room, from);
+
+		const tree = join(room.trees, "app", "src");
+		expect(whole, "it arrived whole").toBe(true);
+		const words = ["status", "--porcelain", "--untracked-files=all"];
+		const read = await ownSettingsAsideOnRoom(exec, room)("git", [
+			"-C",
+			tree,
+			...words,
+		]);
+		expect(read.stderr, "what the carry's git said").toBe("");
+		expect(read.stdout.split("\n")).toContain("?? elsewhere/new.txt");
 	});
 
 	it("is left as it is where it already stands as carried, so arriving again does no harm", async () => {
