@@ -260,6 +260,49 @@ async fn a_workers_presence_builds_the_names_of_no_session_that_holds_none_of_it
     );
 }
 
+#[tokio::test]
+async fn a_name_two_lanes_of_a_worker_share_is_taken_off_one_a_session_here_comes_to_hold() {
+    // Proves a name is judged by who goes by it apart from the
+    // worker's own sessions: two lanes of tern's that list one
+    // address are each kept with it, since neither is another
+    // machine's, and once a session here holds that address the
+    // next word of a lane is kept without it, though tern's two
+    // still go by it.
+    let skiff = Memory::default();
+    let (_skiff_end, _far_reading, mut far_writing) = tern_heard(&skiff).await;
+    let shared = Some(json!(["SHARED"]));
+    let lanes = [planted("lane-a", "SHARED"), planted("lane-b", "SHARED")];
+    says(&mut far_writing, &lanes).await;
+    until(&skiff, |store| keeps(store, "lane-b")).await;
+    assert_eq!(
+        kept_listing(&skiff, "lane-a"),
+        shared,
+        "tern's first lane is kept with the address"
+    );
+    assert_eq!(
+        kept_listing(&skiff, "lane-b"),
+        shared,
+        "tern's second is kept with it too: only tern's own go by it"
+    );
+
+    skiff.start_here(
+        "here01",
+        json!({"session": "here01", "addresses": ["SHARED"]}),
+        true,
+    );
+    says(&mut far_writing, &[planted("lane-a", "SHARED")]).await;
+
+    until(&skiff, |store| {
+        kept_listing(store, "lane-a") == Some(json!([]))
+    })
+    .await;
+    assert_eq!(
+        kept_listing(&skiff, "lane-b"),
+        shared,
+        "the lane that said nothing since is kept as it last spoke"
+    );
+}
+
 /// The name lane-0 goes by: it was carried from wren to skiff, both
 /// workers, and lives on skiff now.
 const CARRIED_AS: &str = "7ARV2T";
