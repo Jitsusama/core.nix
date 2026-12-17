@@ -70,8 +70,8 @@ export function treeInPlay(
 export function chooseTree(candidates: readonly string[]): string {
 	if (candidates.length === 0) {
 		return (
-			"Say which tree, by its key or its path: this session asked for no " +
-			"worktree of its own, and a snapshot, a carried tree, a hypha's tree or " +
+			"Say which tree, by its key or its path: no worktree here is this " +
+			"session's own, and a snapshot, a carried tree, a hypha's tree or " +
 			"another session's is never acted on unnamed. Work's trees action lists " +
 			"what is held; work tree cuts one, naming the repo, the branch and what " +
 			"it is for."

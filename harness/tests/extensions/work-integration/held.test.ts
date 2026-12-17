@@ -26,7 +26,6 @@ import { treeDir } from "../../../extensions/work-integration/broker.ts";
 import { GLYPH } from "../../../extensions/work-integration/render.ts";
 import { useSigns } from "../../../extensions/work-integration/use-signs.ts";
 import { systemFacts } from "../../../lib/core/process/process.ts";
-import { chooseTree } from "../../../lib/core/work/inplay.ts";
 import { createTreeMemory } from "../../../lib/core/work/memory.ts";
 import {
 	HAND_LOCKED,
@@ -790,9 +789,9 @@ describe("which tree a call means", () => {
 		);
 	});
 
-	it("asks for a tree when none is held", async () => {
+	it("asks which tree when none is the session's own", async () => {
 		expect((await work({ action: "status" })).text).toBe(
-			`${GLYPH.refused} ${chooseTree([])}`,
+			`${GLYPH.refused} Say which tree, by its key or its path: no worktree here is this session's own, and a snapshot, a carried tree, a hypha's tree or another session's is never acted on unnamed. Work's trees action lists what is held; work tree cuts one, naming the repo, the branch and what it is for.`,
 		);
 	});
 });

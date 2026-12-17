@@ -76,7 +76,11 @@ export function carriedThere(broker: Pick<TreeBroker, "filed">, path: string) {
 /**
  * The worktrees among `held` a call that names no tree may mean: those
  * this session asked for itself, cut or taken up, and those whose
- * records name it, as a session resumed after a restart holds its own.
+ * records name it, as a session a pi host resumed after a restart
+ * holds its own. A plain pi resumed in a new process is named on none
+ * of its records, so it names its tree, as a listing marks it an
+ * earlier session's.
+ *
  * The broker lists every tree the machine's records hold, since a tree
  * outlives the session that cut it, and on a machine many sessions
  * share that was 99 for a session that had cut one, so no call there
@@ -91,24 +95,44 @@ export function carriedThere(broker: Pick<TreeBroker, "filed">, path: string) {
  * ever cut, and several sessions extend one hypha at once, so it says
  * nothing of which tree this session works in.
  *
- * Where the records can't say who holds what, the trees this process
- * cut are still its own.
+ * A plain pi runs one conversation after another in one process, and
+ * a record names the process: a tree whose rows say which conversation
+ * each ran, and none of them `session`, is another conversation's
+ * until this one asks for it or lists it.
  */
 export async function ownWorktrees(
-	broker: Pick<TreeBroker, "heldHere" | "cutHere" | "filed">,
+	broker: Pick<TreeBroker, "heldHere" | "filed">,
 	held: readonly HeldTree[],
+	session: string | undefined,
 ): Promise<HeldTree[]> {
 	const worktrees = held.filter(
 		(one) =>
 			!one.identity.shareable &&
-			one.providerId !== CARRIED &&
-			one.arrived === undefined,
+			one.arrived === undefined &&
+			!ranForAnother(one, session),
 	);
-	const named = await broker.heldHere(worktrees).catch(() => undefined);
+	const ours = await broker.heldHere(worktrees);
 	return worktrees.filter(
-		(one) =>
-			(named?.has(one.path) ?? broker.cutHere(one.path)) &&
-			!carriedThere(broker, one.path),
+		(one) => ours.has(one.path) && !carriedThere(broker, one.path),
+	);
+}
+
+/**
+ * Whether a tree's record says which conversation its plain pi rows
+ * ran, and names `session` on none of its rows: neither as the one a
+ * plain pi ran nor as a host's conversation, which its row names
+ * outright. A record that says of no row what it ran is judged by its
+ * process alone, as before.
+ */
+function ranForAnother(tree: HeldTree, session: string | undefined): boolean {
+	const owners: unknown = tree.owners;
+	if (session === undefined || !Array.isArray(owners)) return false;
+	const rows: { ran?: unknown; session?: unknown }[] = owners.filter(
+		(row) => typeof row === "object" && row !== null,
+	);
+	return (
+		rows.some((row) => typeof row.ran === "string") &&
+		!rows.some((row) => row.ran === session || row.session === session)
 	);
 }
 

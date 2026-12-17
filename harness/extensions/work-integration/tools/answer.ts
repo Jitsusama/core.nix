@@ -103,7 +103,9 @@ export async function answerWork(
 		// commit, push and replay, and nothing here states which tree you
 		// meant the way attaching a change does. Its own worktrees only: the
 		// broker holds every session's, and a named tree is found among all.
-		const own = args.tree === undefined ? await ownWorktrees(broker, held) : [];
+		const session = ctx.sessionManager?.getSessionId?.();
+		const own =
+			args.tree === undefined ? await ownWorktrees(broker, held, session) : [];
 		const inPlay = treeInPlay(
 			args.tree,
 			own.map((h) => h.identity.key),

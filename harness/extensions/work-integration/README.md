@@ -488,9 +488,13 @@ were refused so, one with 99 trees named for a session that had cut
 one.
 
 A session's own are the worktrees it cut or took up by asking, and
-those whose records name it, as a session resumed after a restart
-holds its own. Several are still a question, naming only those, and
-none is said with how a tree is named. A snapshot, a tree a carry
+those whose records name it, as a session a pi host resumed after a
+restart holds its own. A plain pi's record names its process, so one
+resumed in a new process names its tree, as a listing marks it an
+earlier session's, and a tree the process ran for an earlier
+conversation is that one's until this one asks for it or lists it.
+Several are still a question, naming only those, and none is said
+with how a tree is named. A snapshot, a tree a carry
 made, another session's tree and a hypha's tree are acted on only by
 name: a hypha lists every tree it ever cut and several sessions
 extend one at once, so extending it says nothing of which tree a

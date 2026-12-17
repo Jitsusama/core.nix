@@ -6,7 +6,13 @@
  * acted on unnamed, nor named in the refusal that asks which.
  */
 
-import { mkdirSync } from "node:fs";
+import {
+	cpSync,
+	mkdirSync,
+	readdirSync,
+	readFileSync,
+	writeFileSync,
+} from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { forgetTreeBroker } from "../../../extensions/work-integration/broker.ts";
@@ -62,8 +68,33 @@ function sharedMachine(): string[] {
 	];
 }
 
+/**
+ * Have the one record there is say more of its tree, keeping the
+ * process that cut it as its holder, and forget the broker, so the
+ * record alone says whose the tree is.
+ */
+function recordSays(more: (owners: object[]) => object): void {
+	const names = readdirSync(treeRecordDir());
+	expect(names, "not one tree record, so this case tests nothing").toHaveLength(
+		1,
+	);
+	const file = join(treeRecordDir(), names[0] ?? "");
+	const record = JSON.parse(readFileSync(file, "utf8")) as {
+		owners?: { pid: number }[];
+	};
+	expect(
+		record.owners?.map((one) => one.pid),
+		"the record names another process, so this case tests nothing",
+	).toEqual([process.pid]);
+	writeFileSync(
+		file,
+		JSON.stringify({ ...record, ...more(record.owners ?? []) }),
+	);
+	forgetTreeBroker();
+}
+
 /** What a call that names no tree is told where none is its session's. */
-const NONE_OWN = `${GLYPH.refused} Say which tree, by its key or its path: this session asked for no worktree of its own, and a snapshot, a carried tree, a hypha's tree or another session's is never acted on unnamed. Work's trees action lists what is held; work tree cuts one, naming the repo, the branch and what it is for.`;
+const NONE_OWN = `${GLYPH.refused} Say which tree, by its key or its path: no worktree here is this session's own, and a snapshot, a carried tree, a hypha's tree or another session's is never acted on unnamed. Work's trees action lists what is held; work tree cuts one, naming the repo, the branch and what it is for.`;
 
 describe("a call that names no tree, on a machine holding many", () => {
 	it("reads the one worktree this session cut", async () => {
@@ -147,18 +178,50 @@ describe("a call that names no tree, on a machine holding many", () => {
 		expect((await work({ action: "status" })).text).toBe(NONE_OWN);
 	});
 
+	it.each<[string, (owners: object[]) => object]>([
+		["is filed as a carry's own", () => ({ providerId: CARRIED })],
+		["says how it arrived", () => ({ arrived: { stood: "a-folder" } })],
+		[
+			"says this process ran there for another conversation",
+			(owners) => ({
+				owners: owners.map((row) => ({ ...row, ran: "another-conversation" })),
+			}),
+		],
+	])(
+		"never acts unnamed on one this process holds whose record %s",
+		async (_what, more) => {
+			await cut();
+			recordSays(more);
+
+			expect((await work({ action: "status" })).text).toBe(NONE_OWN);
+		},
+	);
+
+	it("uses the one its record says this process ran for this conversation", async () => {
+		const { key } = await cut();
+		recordSays((owners) => ({
+			owners: owners.map((row) => ({ ...row, ran: session() })),
+		}));
+
+		const answer = await work({ action: "status" });
+
+		expect(answer.text).not.toContain(GLYPH.refused);
+		expect(answer.text).toContain(key);
+	});
+
 	it("still acts on another session's tree that is named", async () => {
-		await cut();
-		sharedMachine();
+		const own = await cut();
+		const theirs = join(scratchDir(), "theirs");
+		cpSync(checkout(), theirs, { recursive: true });
+		filed("worktree-others-named", { path: theirs, owners: [ANOTHER] });
 
 		const answer = await work({
 			action: "status",
-			tree: "worktree-others-first",
+			tree: "worktree-others-named",
 		});
 
-		// Git's own word of a folder that is no repository: the tree named
-		// was the one asked, not the session's own.
-		expect(answer.text).not.toContain("Say which tree");
-		expect(answer.text).not.toContain("No held tree called");
+		expect(answer.text).not.toContain(GLYPH.refused);
+		expect(answer.text).toContain("worktree-others-named");
+		expect(answer.text).not.toContain(own.key);
 	});
 });
