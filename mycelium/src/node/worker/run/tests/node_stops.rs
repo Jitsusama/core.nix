@@ -1,8 +1,9 @@
 //! A run a session asked through the worker socket, in hand as the
 //! node of its own machine stops: its asker is written one last
 //! line that names that node and says what to do, in the words that
-//! are true of what it asked: a run, a laying or the end of a run
-//! laid before.
+//! are true of what it asked: a run, a laying or how a run laid
+//! before stands. The stop says so to each run in hand as it
+//! begins, and waits for their lines only afterwards.
 
 use super::super::super::sprout::tests::maker::skiff_made_by_a_persons;
 use super::*;
@@ -81,9 +82,15 @@ async fn a_run_not_yet_answered_is_refused_as_its_own_node_stops() {
     );
 }
 
-// A run laid before goes on whatever becomes of the node an ask of
-// its end came through, so that ask is told to ask again, not to
-// run it again.
+/// What an ask of a run laid before is told as skiff's node stops.
+fn of_one_laid() -> Value {
+    json!({"Failed": "skiff's node is stopping, so it says no more of this run. It was laid, so \
+           the stop ends nothing of it: ask again once the node answers"})
+}
+
+// The stop of the node an ask of a laid run came through ends
+// nothing of that run, so the ask is told to ask again, not to run
+// it again.
 #[tokio::test]
 async fn an_ask_of_a_laid_run_is_told_its_own_node_stops_and_that_the_run_goes_on() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -92,15 +99,31 @@ async fn an_ask_of_a_laid_run_is_told_its_own_node_stops_and_that_the_run_goes_o
     let (told, _says) = told_at_the_stop(&skiff, json!({"on": "kestrel", "ran": of})).await;
     assert_eq!(
         told,
-        json!({"Failed": "skiff's node is stopping, so it says no more of this run, which goes \
-               on as it was laid: ask of its end again once the node answers"}),
-        "an ask of a laid run is told the run goes on, and to ask of its end again"
+        of_one_laid(),
+        "an ask of a laid run is told the stop ends nothing of the run, and to ask again"
+    );
+}
+
+// An ask that ends a laid run is one of them, and its run may be
+// ended by then or not: it is never told that the run goes on,
+// only that the stop ends nothing of it, and to ask again.
+#[tokio::test]
+async fn an_ask_to_end_a_laid_run_is_not_told_that_the_run_goes_on() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (skiff, _given, _book) = skiff_made_by_a_persons(dir.path());
+    let of = json!({"name": "kestrel:abcdefghijklmnop", "within": 600, "end": true});
+    let (told, _says) = told_at_the_stop(&skiff, json!({"on": "kestrel", "ran": of})).await;
+    assert_eq!(
+        told,
+        of_one_laid(),
+        "an ask to end a laid run is told nothing of whether it goes on, and to ask again"
     );
 }
 
 // A laying not yet answered its one line may have been laid or not,
-// which the node that stops can't tell: its asker is told both ways
-// on.
+// which the node that stops can't tell, and that line is what says
+// its name: its asker is told the one way on that lays no second,
+// and what the other costs.
 #[tokio::test]
 async fn a_laying_in_hand_is_told_its_own_node_stops_and_both_ways_on() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -109,10 +132,39 @@ async fn a_laying_in_hand_is_told_its_own_node_stops_and_both_ways_on() {
     let (told, _says) = told_at_the_stop(&skiff, json!({"on": "kestrel", "laid": laid})).await;
     assert_eq!(
         told,
-        json!({"Failed": "skiff's node is stopping, so it says no more of this run, and stops \
-               it unless it was laid. What came so far is all it told: once the node answers, \
-               run it again, or where it was laid ask of its end again"}),
-        "a laying's asker is told the run is stopped unless it was laid, and what to do \
-         either way"
+        json!({"Failed": "skiff's node is stopping, so it stops this run unless it was laid, \
+               and says no name of one laid. Once the node answers, lay it again under the \
+               same `--word`, which lays no second; with none it may run twice"}),
+        "a laying's asker is told the run is stopped unless it was laid, and the way on \
+         that lays no second"
     );
+}
+
+/// A run of nothing, for what hears a node's stop as one in hand.
+fn in_hand() -> Run {
+    let work = Work {
+        needs: Vec::new(),
+        prefers: Vec::new(),
+        tolerates: Vec::new(),
+        may_wait: false,
+        lasts: None,
+        fence: None,
+    };
+    crate::run::asked(work, None, Vec::new())
+}
+
+// The stop's own work, its links' end and its ledgers' write, comes
+// between its word to the runs in hand and its wait for them, so
+// the word is said as it is asked for, before any wait is taken up.
+#[tokio::test(start_paused = true)]
+async fn a_nodes_stop_is_said_to_its_runs_before_its_wait_for_them_is_taken_up() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (skiff, _given, _book) = skiff_made_by_a_persons(dir.path());
+    let mut hears = skiff.hears_stop(&in_hand());
+    let told = skiff.stopped.tell_runs();
+    tokio::time::timeout(PATIENCE, hears.stop())
+        .await
+        .expect("the task telling of a run hears the stop with its wait not yet taken up");
+    drop(hears);
+    told.await;
 }
