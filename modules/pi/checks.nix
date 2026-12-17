@@ -16,13 +16,15 @@ args@{
 # The hosts' own checks change with host.nix alone, the hosted pi's with
 # hosted-pi.nix and host-patches alone, the harness's settings check with
 # harness-settings.nix alone, the timers' checks and the log rewrite's with
-# timers/ alone, a failed unit's saying with unit-pain/ alone, and the
-# windowed pi's with windowed-pi/ alone, so they sit beside them.
+# timers/ alone, a failed unit's saying with unit-pain/ alone, a journal
+# line's with journal-pain/ alone, and the windowed pi's with
+# windowed-pi/ alone, so they sit beside them.
 import ./host-checks.nix args
 // import ./hosted-pi-checks.nix args
 // import ./harness-settings-checks.nix args
 // import ./timers/checks.nix args
 // import ./timers/compressed-logs-checks.nix args
+// import ./journal-pain/checks.nix args
 // import ./unit-pain/checks.nix args
 // import ./windowed-pi/checks.nix args
 // {
