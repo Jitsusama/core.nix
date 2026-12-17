@@ -69,6 +69,38 @@ describe("how an arrival on a worker ended, put in its node's outbox", () => {
 		).toEqual([`${SESSION}.arrival.json`]);
 	});
 
+	it("puts how long each step of the arrival took in its word, whole or not", () => {
+		const scratch = folder(made, "scratch");
+		const file = arrivalHomeOf(scratch, SESSION);
+		const steps = [
+			{ step: "wait", ms: 16 },
+			{ step: "tree", ms: 21_870 },
+		];
+
+		sayArrivalHome(scratch, SESSION, { at: AT, whole: true, said: [] }, [], {
+			at: Date.parse(AT),
+			ms: 21_886,
+			steps,
+		});
+		expect(JSON.parse(readFileSync(file, "utf8"))).toEqual({
+			session: SESSION,
+			at: AT,
+			whole: true,
+			timed: { arrive: { ms: 21_886, steps } },
+		});
+
+		sayArrivalHome(scratch, SESSION, NOT_WHOLE, LACKING, {
+			at: Date.parse(AT),
+			ms: 21_886,
+			steps,
+			failed: "tree",
+		});
+		expect(JSON.parse(readFileSync(file, "utf8"))).toMatchObject({
+			whole: false,
+			timed: { arrive: { ms: 21_886, steps, failed: "tree" } },
+		});
+	});
+
 	it("puts one that didn't come whole there as its handover's own file says it", () => {
 		const scratch = folder(made, "scratch");
 		const handover = join(scratch, "handover", "tern");

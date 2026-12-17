@@ -43,8 +43,9 @@
  * own hand, and git runs as the person. Another session's fenced
  * command may still have written a tree's settings, so there a tree
  * that could have git run a program as it is read stands as well:
- * one whose own settings name a filter, a monitor, a folder of hooks
- * or a file of more settings, whose folder of hooks holds a program,
+ * one whose own settings name a filter, a monitor, a folder of hooks,
+ * a file of more settings or a remote git fetches from as it reads,
+ * whose folder of hooks holds a program, whose git folder is a link,
  * or that holds a tree within it, whose settings git would read too.
  * That is asked of the settings from outside the tree, running none
  * of what they name.
@@ -285,9 +286,13 @@ export async function givenBack(
 
 type Said = (...args: string[]) => Promise<string | undefined>;
 
-/** The settings that could have git run a program as a seal reads a tree. */
+/**
+ * The settings that could have git run a program as a seal reads a
+ * tree. A clone that holds part of its history fetches the rest as
+ * it is read, by whatever program its remote's settings name.
+ */
 const RUNS_A_PROGRAM =
-	/^(filter\..*\.(clean|smudge|process)|core\.(fsmonitor|hookspath)|include\..*|includeif\..*)$/;
+	/^(filter\..*\.(clean|smudge|process)|core\.(fsmonitor|hookspath)|include\..*|includeif\..*|remote\..*\.(promisor|partialclonefilter)|extensions\.partialclone)$/;
 
 /** A setting's value that says off, as git reads one. */
 const OFF = /^(false|no|off|0)$/i;
@@ -299,27 +304,53 @@ const HOLDS_A_TREE =
 /**
  * The folders git keeps the tree at `path` in: its own, and the one
  * it shares with the checkout that cut it, which is its own where
- * none did; nothing where `.git` there names none.
+ * none did. Nothing where no `.git` stands there, and `unread` where
+ * one stands that is no folder and no plain file, or names no folder,
+ * or where what names the shared folder is no plain file.
  */
-function gitFolders(path: string): { own: string; shared: string } | undefined {
+function gitFolders(
+	path: string,
+): { own: string; shared: string } | "unread" | undefined {
 	const dot = join(path, ".git");
 	let own = dot;
 	try {
 		if (!lstatSync(dot).isDirectory()) {
-			const named = /^gitdir: (.+)$/m.exec(readFileSync(dot, "utf8"))?.[1];
-			if (!named) return undefined;
+			const said = plainly(dot);
+			const named = said ? /^gitdir: (.+)$/m.exec(said)?.[1] : undefined;
+			if (!named) return "unread";
 			own = resolve(path, named.trim());
 		}
 	} catch {
 		// Nothing git reads stands there.
 		return undefined;
 	}
+	const shared = plainly(join(own, "commondir"));
+	if (shared === false) return "unread";
+	// No such file: no checkout cut it, and its folder is its own.
+	return {
+		own,
+		shared: shared === undefined ? own : resolve(own, shared.trim()),
+	};
+}
+
+/**
+ * What the plain file at `file` says: nothing where nothing stands
+ * there, and `false` where what stands is no plain file or can't be
+ * read. A link is never followed, lest another's folder be read, and
+ * a pipe never opened, since its read waits for a writer.
+ */
+function plainly(file: string): string | false | undefined {
 	try {
-		const shared = readFileSync(join(own, "commondir"), "utf8").trim();
-		return { own, shared: resolve(own, shared) };
+		if (!lstatSync(file).isFile()) return false;
 	} catch {
-		// No such file: no checkout cut it, and its folder is its own.
-		return { own, shared: own };
+		// Nothing stands there.
+		return undefined;
+	}
+	try {
+		return readFileSync(file, "utf8");
+	} catch {
+		// It stands and couldn't be read.
+		return false;
 	}
 }
 
@@ -333,9 +364,12 @@ const READ_HOOKS = new Set(["post-index-change", "reference-transaction"]);
 /** The hooks in the folder at `dir` that a seal's reads could run. */
 function hooksIn(dir: string): string[] {
 	try {
-		return readdirSync(dir)
-			.filter((name) => READ_HOOKS.has(name))
-			.sort();
+		return (
+			readdirSync(dir)
+				// A disk that folds letters has git find one written in capitals.
+				.filter((name) => READ_HOOKS.has(name.toLowerCase()))
+				.sort()
+		);
 	} catch {
 		// No folder of hooks stands there, so it holds none.
 		return [];
@@ -355,6 +389,9 @@ async function runsAProgram(
 	const folders = gitFolders(path);
 	// The check that follows says git reads no tree there.
 	if (!folders) return undefined;
+	if (folders === "unread") {
+		return "its git folder is a link, or names none, so nothing says which settings git would read there";
+	}
 	const { own, shared } = folders;
 	const files = new Set([
 		join(shared, "config"),

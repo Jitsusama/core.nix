@@ -116,10 +116,10 @@ pub fn more(page: &Value) -> Option<String> {
 /// quest `after` where one was named.
 fn none_listed(after: Option<&str>) -> String {
     after.map_or_else(
-        || "The node lists no quest.\n".to_owned(),
+        || "The node lists no hypha.\n".to_owned(),
         |after| {
             format!(
-                "The node lists no quest after {}.\n",
+                "The node lists no hypha after {}.\n",
                 controls_escaped(after)
             )
         },
@@ -181,7 +181,7 @@ pub fn shown(answer: &Value, document: Option<&str>) -> Result<String, String> {
             return Ok(text.to_owned());
         }
         let why = match said["Kept"].as_str() {
-            Some("Home") => "its quest is marked to keep its documents home".to_owned(),
+            Some("Home") => "its hypha is marked to keep its documents home".to_owned(),
             Some("Token") => "it holds something shaped like a token".to_owned(),
             Some("Long") => "it is longer than an answer may be".to_owned(),
             Some(other) => format!(

@@ -151,6 +151,17 @@ describe("pi-carry", () => {
 			kind: "done",
 			files: [join(handover, `${SESSION}.done.json`)],
 		});
+		expect(
+			JSON.parse(readFileSync(join(handover, `${SESSION}.done.json`), "utf8"))
+				.timed.handover,
+			"its done file says how long each step of packing it took",
+		).toEqual({
+			ms: expect.any(Number),
+			steps: expect.arrayContaining([
+				{ step: "session", ms: expect.any(Number) },
+				{ step: "tree", ms: expect.any(Number) },
+			]),
+		});
 
 		const arrived = await piCarry(
 			{ ...to.env, MYCELIUM_WORKER_SOCKET: "/run/mycelium/work-worker.sock" },
@@ -177,8 +188,20 @@ describe("pi-carry", () => {
 					"utf8",
 				),
 			),
-			"on a worker, home is told it came whole",
-		).toMatchObject({ session: SESSION, whole: true });
+			"on a worker, home is told it came whole, and how long each step took",
+		).toMatchObject({
+			session: SESSION,
+			whole: true,
+			timed: {
+				arrive: {
+					ms: expect.any(Number),
+					steps: ["wait", "tree", "notes", "place"].map((step) => ({
+						step,
+						ms: expect.any(Number),
+					})),
+				},
+			},
+		});
 		expect(await git(tree, "rev-parse", "HEAD")).toBe(from.head);
 		expect(await git(tree, "status", "--porcelain")).toBe("M README.md");
 		expect(

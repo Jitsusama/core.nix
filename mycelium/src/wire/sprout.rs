@@ -160,6 +160,17 @@ pub struct Sprout {
     /// session is up.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub quest_as: Option<String>,
+    /// The fence its session is declared, where its asker says one:
+    /// `"strict"` alone, so the word tightens a lane and never
+    /// loosens one, and any other is refused. An agent's sprout that
+    /// says it starts as a strict agent's whatever fence its asker
+    /// runs in; the person's own that says it is refused, since the
+    /// node begins the person's starts in no fence. Left out where
+    /// it says none. A node from before it refuses a sprout that
+    /// says it, as any field it doesn't know, naming the field, so
+    /// none begins a lane looser than the one asked for.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub fence: Option<String>,
 }
 
 impl Sprout {

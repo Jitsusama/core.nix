@@ -15,10 +15,12 @@
  * that quest's own record (`held.ts`). The machine's node is told of
  * each line pi's own terminal's input gave the session, and asked
  * whether it holds a line's mark before the line is judged or a
- * carried one kept (`marks.ts`). Nothing here waits on
- * a line's road: the session reads the line as it always did. A
- * subagent and a pi with no window and no host, as a script's run is,
- * are left alone: no person types to either.
+ * carried one kept (`marks.ts`). What holds no word of a line, the
+ * machine's count and the session's log, names it by its sum under a
+ * key the machine keeps (`lib/internal/firings/line-ref.ts`). Nothing
+ * here waits on a line's road: the session reads the line as it
+ * always did. A subagent and a pi with no window and no host, as a
+ * script's run is, are left alone: no person types to either.
  */
 
 import { join } from "node:path";
@@ -34,6 +36,11 @@ import {
 	LINE_NEED,
 	sayLineCounted,
 } from "../../lib/internal/firings/line-need.ts";
+import {
+	lineRef,
+	lineRefKey,
+	spareLineRefKey,
+} from "../../lib/internal/firings/line-ref.ts";
 import { thisMachine } from "../../lib/internal/machine/machine.ts";
 import { sessionRealmName } from "../../lib/internal/machine/realm.ts";
 import { questsDir, stateDir } from "../../lib/internal/paths.ts";
@@ -69,11 +76,11 @@ const END_WAITS_MS = 10_000;
 /** How far back the machine's count is read for a line sent already. */
 const SENT_ONCE_MS = 24 * 60 * 60_000;
 
-/** Whether the machine's count holds a need that went for `sha` lately. */
-async function wentBefore(sha: string, now: number): Promise<boolean> {
+/** Whether the machine's count holds a need that went for `ref` lately. */
+async function wentBefore(ref: string, now: number): Promise<boolean> {
 	const rows = await heldSince(firingsFolder(), now - SENT_ONCE_MS);
 	return rows.some(
-		(row) => row.mechanism === LINE_NEED && row.fired > 0 && row.ref === sha,
+		(row) => row.mechanism === LINE_NEED && row.fired > 0 && row.ref === ref,
 	);
 }
 
@@ -156,8 +163,10 @@ export default function lineNeedsWorkflow(pi: ExtensionAPI): void {
 		);
 		return vouch;
 	};
-	/** The sums of the lines on the need's road now. */
+	/** The names of the lines on the need's road now. */
 	const sending = new Set<string>();
+	/** What this session names its lines under where the machine has no key. */
+	const spare = spareLineRefKey();
 	/** Whether a run is under way, which a note can be steered into. */
 	let running = false;
 	/** Whether the session is ending, when no note may start a turn. */
@@ -244,6 +253,7 @@ export default function lineNeedsWorkflow(pi: ExtensionAPI): void {
 			// Read at each line, so a realm taken off the list, or the whole
 			// thing switched off, holds from the next line typed.
 			const settings = await settledLineNeeds();
+			const key = await lineRefKey(stateDir("line-needs-workflow"), spare);
 			// A quest's record that won't read may be one kept home.
 			const typed = typedTo(ctx, env);
 			if (typed === undefined) return;
@@ -263,8 +273,9 @@ export default function lineNeedsWorkflow(pi: ExtensionAPI): void {
 					),
 				complete: runSideCompletion,
 				road: () => findNeedRoad(bus),
+				keyed: (line) => lineRef(key, line),
 				sending,
-				wentBefore: (sha) => wentBefore(sha, Date.now()),
+				wentBefore: (ref) => wentBefore(ref, Date.now()),
 				count: (row) => {
 					counts.push(sayLineCounted(bus, row));
 				},

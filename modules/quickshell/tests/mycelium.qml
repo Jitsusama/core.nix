@@ -13,12 +13,24 @@ import "launcher/Mycelium.js" as Mycelium
 QtObject {
     Component.onCompleted: Expect.run(cases)
 
+    // What a file the check copied beside this one says.
+    function copied(name) {
+        const request = new XMLHttpRequest();
+        request.open("GET", Qt.resolvedUrl(name), false);
+        request.send();
+        return request.responseText;
+    }
+
     // The fixture's records, read as the check copied them.
     function fixture() {
-        const request = new XMLHttpRequest();
-        request.open("GET", Qt.resolvedUrl("places.json"), false);
-        request.send();
-        return JSON.parse(request.responseText);
+        return JSON.parse(copied("places.json"));
+    }
+
+    // The places a look may name, as mycelium-link lists them a line each
+    // (its places.txt), with the scheme let go as the launcher's place hears them.
+    function lookPlaces() {
+        return copied("places.txt").split("\n").filter(line => line !== "")
+            .map(line => line.slice(line.indexOf(":") + 1));
     }
 
     function cases() {
@@ -322,6 +334,29 @@ QtObject {
         Expect.same("a budget", Mycelium.linked("budget/proxy"), { place: "budget/proxy" });
         Expect.same("a cell alone is Talk's, not a place", Mycelium.linked("cell/TIDE01"), null);
         Expect.same("a part with no page is none", Mycelium.linked("spend"), null);
+        Expect.same("the node's own cost, under Footprint", Mycelium.linked("footprint/node"),
+            { place: "footprint/node" });
+        Expect.same("nothing else under a part is a link's, nor a step past the node's cost",
+            ["footprint/disk", "footprint/node/machines", "health/node"]
+                .map(said => Mycelium.linked(said)),
+            [null, null, null]);
+        // The door a link takes to the node's cost is the row the seam serves on
+        // Footprint, by its key, and steps where that row does.
+        const door = Mycelium.nodeCost();
+        const part = fixture().find(record => record.key === door.key)?.row ?? null;
+        Expect.same("the node's cost is keyed, placed and stepped to as the seam serves its row",
+            [part?.place ?? "", Mycelium.stepTo(part?.acts)?.to ?? ""], [door.page, door.to]);
+        // Every place the harness lets a look name is one a link opens, a name
+        // standing in for each step that names which. The check
+        // the-launcher-opens-each-place-a-look-may-name holds the list to the harness's.
+        const standIn = { ADDRESS: "TIDE01", ID: "QEST-20261203-TIDE01", NAME: "proxy" };
+        const places = lookPlaces();
+        Expect.expect("the places a look may name are read", places.length > 0, "none is listed");
+        for (const place of places) {
+            const said = place.split("/").map(step => standIn[step] ?? step).join("/");
+            Expect.expect(`a link to ${place === "" ? "the top" : place} opens a place`,
+                Mycelium.linked(said) !== null, `${said} names none`);
+        }
 
         // A network asked for by name (the seam's A Network by Its Name).
         const reef = "ties.reef02";

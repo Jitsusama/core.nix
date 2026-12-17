@@ -25,12 +25,12 @@ export function argsReadIn(text: string): string {
 /** A broker that never answers, so a test never asks the real one for a token. */
 export const noCloud = () => ({ reason: "no broker in this test" });
 
-/** A mint that gives nothing, so a test never mints Delta's token. */
-export const noDelta = () => undefined;
+/** A source that gives nothing, so a test never asks for a change host's token. */
+export const noToken = () => undefined;
 
 /**
  * The fence a session asking for it on Linux is given, its programs
- * found by `find`, asking no broker and minting no token.
+ * found by `find`, asking no broker and no program for a token.
  */
 export function linuxFence(
 	find: (program: string) => string | undefined,
@@ -44,6 +44,6 @@ export function linuxFence(
 		undefined,
 		undefined,
 		undefined,
-		noDelta,
+		noToken,
 	);
 }

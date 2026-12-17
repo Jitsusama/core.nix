@@ -1,7 +1,7 @@
 # Whether a Process Runs the Installed Build: Cases Kept Apart
 
-The cases of `../../install.rs` that it doesn't hold itself:
+The cases of `../../install.rs` that it doesn't hold itself.
 
-- `stays.rs`: how long an end stands that was started as the build
-  the end before it ran as. It ends at its first look where that end
-  ended otherwise, and stays longer each time where it ended so.
+Each file is named for what its cases share and says what it holds
+in its own opening comment. This note lists no file and no case,
+so a new one adds no line here.

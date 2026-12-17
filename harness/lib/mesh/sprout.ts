@@ -34,6 +34,12 @@ import {
 	unreadAnswer,
 } from "./node.ts";
 import { NOTHING_SHOWN, replyIn, shownLines } from "./shown-line.ts";
+import {
+	ASKED_WITHOUT,
+	type LeftOut,
+	leftByNode,
+	MADE_AS_FLAG,
+} from "./sprout-left-out.ts";
 
 /** New work to sprout, as the person or the session says it. */
 export interface Sprouting {
@@ -96,6 +102,13 @@ export interface Sprouting {
 	 * would be told as the person's ({@link BEFORE_ASKER}).
 	 */
 	readonly asker?: string;
+	/**
+	 * The id its session makes its hypha under, minted by its asker so
+	 * the cell's address, the id's tag, can be said before the session
+	 * stands. Only for a start that makes a hypha of its own; where it
+	 * never left, the answer says so (sprout-left-out.ts).
+	 */
+	readonly madeAs?: string;
 }
 
 /**
@@ -123,16 +136,6 @@ export interface Lane {
 	 * answer says none, as a node's from before it said one.
 	 */
 	readonly fence?: DeclaredFence;
-}
-
-/** What a start that began says was left out of its ask. */
-interface LeftOut {
-	/**
-	 * Its word that the person is behind its asker, since this
-	 * machine's mycelium or its node takes none: the session it starts
-	 * is held to the person's list.
-	 */
-	readonly behindUnsaid?: true;
 }
 
 /** A start that didn't begin, or may have, and why. */
@@ -349,7 +352,9 @@ function patienceFor(sprouting: Sprouting): number {
  * with a dash starts an option. A
  * worker's session names no cell it comes from. The session's word
  * that the person is behind it goes as a flag alone, and never beside
- * the cell that asks, which mycelium refuses with it.
+ * the cell that asks, which mycelium refuses with it. The id its
+ * hypha is made under goes after the cell that asks, whose refusal
+ * by a mycelium from before both starts nothing.
  */
 export function sproutArguments(sprouting: Sprouting): string[] {
 	const named = (flag: string, value: string | undefined): string[] =>
@@ -371,6 +376,7 @@ export function sproutArguments(sprouting: Sprouting): string[] {
 		...(sprouting.worker ? [] : named("--from", sprouting.from)),
 		...asker,
 		...named("--once", nameOf(sprouting)),
+		...named(MADE_AS_FLAG, sprouting.madeAs),
 		...(sprouting.needs ?? []).flatMap((need) => named("--need", need)),
 		...(sprouting.behind && asker.length === 0 ? ["--behind"] : []),
 		"--",
@@ -429,30 +435,14 @@ const TAKES_NO_FENCE =
 	"this machine's mycelium takes no fence on a sprout, so nothing was asked and nothing began: a start asked strict is never begun looser. Ask again once this machine's mycelium takes --fence, or start it where a strict session can be asked for";
 
 /**
- * What a session says of its person with a start, each by the flag
- * mycelium takes it under and how an answer says it was left out.
- */
-const OF_THE_PERSON = [
-	{ key: "behind", flag: "--behind", left: "behindUnsaid" },
-] as const;
-
-/**
- * How mycelium says, as it asks, that its node is from before a
- * sprout said the person is behind its asker, so it asks once more
- * without that word.
- */
-const NODE_BEFORE_BEHIND =
-	/^mycelium sprout: the node here is from before a sprout said the person is behind it, /mu;
-
-/**
- * Asks `sprouting` through `asks` with as much of what it says of the
- * person as this machine's mycelium takes, answering the last run
- * and what was left out. A word its parser turns away is taken out
- * and the same start asked again, as it would have been before a
- * session said that word: the parser refuses before any node is
- * asked, so no lane can have begun. Mycelium's own asking again of a
- * node from before the person was said to be behind an asker is
- * left out too.
+ * Asks `sprouting` through `asks` with as many of the words a sprout
+ * is asked once more without ({@link ASKED_WITHOUT}) as this
+ * machine's mycelium takes, answering the last run and what was left
+ * out. A word its parser turns away is taken out and the same start
+ * asked again, as it would have been before a session said that
+ * word: the parser refuses before any node is asked, so no lane can
+ * have begun. What mycelium's own asking again of a node from before
+ * a word left out is said too.
  */
 async function askedAsTaken(
 	sprouting: Sprouting,
@@ -463,7 +453,7 @@ async function askedAsTaken(
 	let left: LeftOut = {};
 	for (;;) {
 		const now = asked;
-		const word = OF_THE_PERSON.find(
+		const word = ASKED_WITHOUT.find(
 			(one) => now[one.key] !== undefined && knowsNo(one.flag, ran),
 		);
 		if (word === undefined) break;
@@ -472,9 +462,7 @@ async function askedAsTaken(
 		left = { ...left, [word.left]: true };
 		ran = await asks(asked);
 	}
-	return asked.behind && NODE_BEFORE_BEHIND.test(ran.stderr)
-		? { ran, left: { ...left, behindUnsaid: true } }
-		: { ran, left };
+	return { ran, left: { ...left, ...leftByNode(asked, ran.stderr) } };
 }
 
 /** The codes a parser's refusal ends with: clap's own, and mycelium's. */

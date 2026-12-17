@@ -42,9 +42,8 @@ minutes of a night for a later try to go on, and resting twenty hours once it ha
 
 - `journalctl --user -u night-shift-git-upkeep` holds each run's line. A run that
   failed opens it with `failed run:`, and that line and each resting try's are
-  warnings there, which is how health hears of a failed night. night-shift says each
-  try that ended 75 as an error of its own beside them, one a call held as one that
-  rests, so that line alone tells no failed night. What git itself said is marked
+  warnings there, which is how health hears of a failed night; night-shift says a try
+  held by a call, the balance or a rest as a wait. What git itself said is marked
   `git said:`.
 - `~/.local/state/git-upkeep/lines` keeps the last sixty lines, in a folder an
   agent's fenced command can write, so the journal is the one to go by.

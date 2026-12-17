@@ -121,6 +121,43 @@ function fileRefusal(
 }
 
 /**
+ * What a session is told of choices that give the person nothing to
+ * choose. One press is sometimes a real ask, the press granting a
+ * thing and leaving it the no, so it says how such an ask is put.
+ */
+export const NO_REAL_CHOICE =
+	"This one's choices gave the person nothing to choose (one alone, or all with the same `follows`), so it asks nothing back. Where one press would grant something, ask with the no beside it: two choices that lead to different things, each with its own `follows`.";
+
+/** What it is told beside, where the look was laid all the same. */
+export const WENT_AS_READ =
+	"It went as a look to read, and no pick comes back.";
+
+/**
+ * Whether `pointing` names choices that give the person nothing to
+ * choose: one alone, or several whose follows all say one thing. A
+ * press that only says it was read is no answer (Joel, 11 December
+ * 2026: "the item tells me nothing about what they are wanting to
+ * let me know"). One that takes his own words still asks.
+ */
+export function offersNoChoice(pointing: Pointing): boolean {
+	const labels = pointing.choices ?? [];
+	if (labels.length === 0 || pointing.words === true) return false;
+	const led = new Set(
+		(pointing.follows ?? []).map((one) => one.trim().toLowerCase()),
+	);
+	return labels.length === 1 || led.size === 1;
+}
+
+/**
+ * `pointing` as the read it is: without its choices, what follows
+ * them and the stake only a choice carries.
+ */
+export function asRead(pointing: Pointing): Pointing {
+	const { choices: _, follows: __, stake: ___, ...read } = pointing;
+	return read;
+}
+
+/**
  * Why `pointing` is refused for asking nothing back and opening only
  * a session's window, or nothing where it may be laid: a terminal on
  * every machine; and where `crossing` says its looks cross as wants,

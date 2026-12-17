@@ -73,8 +73,10 @@ pub enum Frame {
         held: Option<String>,
         /// What this end's node says it is stuck on, whole as that
         /// node said it, where it says so, and beside a stub what the
-        /// machine its session lives on said; never a word of the
-        /// session's own, which is why it is no part of `body`. The
+        /// machine its session lives on said. It is a node's word,
+        /// what that node found or what it read the session saying
+        /// of itself, which is why it is no part of `body`, whose
+        /// own key of that name no end reads. The
         /// end that hears it keeps it beside the presence, whole and
         /// unread, and lets it go at a presence that says none
         /// ([`stuck`]). A word of more than 1024 bytes as it is
@@ -355,6 +357,26 @@ pub enum Frame {
         /// asking node kept it.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         held: Option<String>,
+    },
+    /// Ask the other end's node to regrow a session its machine
+    /// keeps the line of ([`crate::wire::RegrowFor`]), answered once
+    /// by [`Frame::Started`]: the session regrown, or why none was,
+    /// in that node's words. Sent only to an end whose hello says
+    /// `regrows` ([`Hello::regrows`]), over the link between the two
+    /// machines and by no third. An end hands it to its node only
+    /// where something proved which machine the other end is, and
+    /// never for a worker of its own machine.
+    Regrow {
+        /// Which ask, so its answer finds it.
+        ask: u64,
+        /// The session, by its id or the address it went by.
+        session: String,
+        /// Who asked this end's node, as that node judged them.
+        by: crate::wire::By,
+        /// The address of the cell that asked, where that node
+        /// proved one.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        asker: Option<String>,
     },
     /// Ask the other end whether it would let the arrival of a
     /// carried session, as this end's machine would ask it

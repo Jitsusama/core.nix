@@ -142,7 +142,8 @@ in order and says each step:
    home, and as `scratch` the archive of its quest's scratch, which
    that key's `file` names as `<session>.scratch.tar` beside the done
    file: at most 64 MiB a file, 448 MiB and 16,384 entries in all,
-   with the paths that stayed behind named), and ends.
+   with the paths that stayed behind named, and as `timed` how long
+   its packing took, as How Long Each Act Took says), and ends.
    Once each has, `pi-carry QEST-... --to <machine>` carries what no
    session held. A cell is read only with the done file it sits beside,
    as that session starts there. A carry taken again here takes away
@@ -540,6 +541,31 @@ in order and says each step:
    each that doesn't, with the words that join its start to see why,
    and one whose record there reads `unreachable` as out of reach,
    whether it runs unknown, not ended; what started stays started.
+   Ahead of that wait, the carry asks this machine's node to send
+   the parts of the scratch of each session started whose done file
+   here names any (The Bulk Road), once the machine says it holds
+   those done files, waited for on the step's own wait: that machine
+   takes a part only under a done file it holds. The carry waits for
+   no part, since the node sends by itself and the session's harness
+   lays them once all have come. Once the sessions run it asks once
+   how the parts fare and says so after how many run, each clause
+   led by `; `: `the 2 parts of ADDRESS's scratch landed on TO`; `1
+   of the 2 parts of ADDRESS's scratch landed on TO, and HERE's node
+   goes on sending the rest`; or, of a part given up, which ends its
+   send, `and the rest stays on HERE:` with the refusal quoted. A
+   look that can't be made says `how the parts of ADDRESS's scratch
+   fare can't be told:` with why. A session whose done file the
+   machine never said it holds, or whose send the node takes none
+   of, has none sent: `the parts of ADDRESS's scratch weren't sent
+   to TO and stay on HERE:` with why. Each of the last three is a
+   line of the carry's log too, and none fails the step. The carry
+   asks for no part again: a node that goes on sending dials an
+   ended stream again by the sending end's own bound (The Bulk Road;
+   RETRIES.md, the row of a bulk stream's sending end). A part given
+   up after that one look is said by no carry: the node answers it
+   to a `BulkFared` asked of it, and the session's scratch stays
+   unlaid where it went, whole only on the machine it left, until a
+   send is asked again.
 
 Each step prints `{"step", "state", "said"}` on a line as it begins
 (`doing`) and ends (`done`, `skipped` or `failed`); a `share` that
@@ -1117,7 +1143,17 @@ once never interleave.
   (until the new session's presence is held); its subject is the new
   session's id.
 - `handover` and `arrive`: kept by `pi-carry` as it packs a session's
-  work and lays it down again, in the same form.
+  work and lays it down again, in the same form. A line stays with
+  the machine and the account that kept it, so each is also said in
+  a file a node reads: a done file's `timed` is
+  `{"handover": {"ms", "steps", "failed"}}`, the packing up to that
+  file's writing, and the word an arrival on a worker leaves in its
+  quest's outbox as `<session>.arrival.json` holds, whole or not,
+  `timed` as `{"arrive": {"ms", "steps", "failed"}}`. Each is in
+  whole milliseconds, with `failed` only where it failed and at most
+  100 steps, any more summed as one step `cut`. Neither file is
+  judged by the key: one without it is read as it was, and a node
+  from before this reads past it.
 - `start`: kept by the armed node that asked a stopped machine
   started, once, as the start ends; `from` is that node's machine and
   `to` and its subject the machine started. Its steps are `provider`
@@ -3209,6 +3245,17 @@ the ten minutes running and carries nothing; a second on end starts
 them again. It puts no session to sleep for its cores, and a machine
 whose pressure can't be felt eases itself by this no more than by
 pressure.
+
+A machine with more work than cores waits no ten minutes. Where the
+last minute's load is at the machine's cores its node judges its
+processors saturated and the machine over them, whatever its
+pressure: a task asleep on memory it is kept from waits on no
+processor, and is in the load. At the second such look on end it
+carries one session, chosen, paced and placed as one carried for busy
+cores, and its line says `NAME over at load N since TIME with more
+work than cores while OTHER has room`. At the first its line says,
+beside why it does nothing, `and it has had more work than cores for
+1 look, not 2 on end`; a look with less work starts the count again.
 
 A session orchestrates others where this node's record of
 orchestrations holds a claim of its naming a quest, or where the
