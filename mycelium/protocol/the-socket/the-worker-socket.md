@@ -2320,12 +2320,16 @@ node tells a lane after them, that it has no repository, is one
 sentence: so at this socket no id is lost with a seed left out for
 its words. Where the seed leaves out a cell that is no address,
 the node's log says `ADDRESS in HOLD sprouts a lane naming an id
-for its hypha:` and why. A known wrong: on a machine whose pi lays
-its own
-fence, a bare `pi` begins told that fence and a sprout's own
-command begins within the launcher the machine declares for it, so
-there a lane that names the id runs within the strict fence's
-launcher where the lane naming none runs as a pi fencing itself.
+for its hypha:` and why. A lane whose asker's presence says a
+starter chose its realm runs a sprout's own command below its
+asker's hold too, handed no seed where it names no id, which sets
+`PI_REALM_CHOSEN_BY=sprout` last before `pi` (`"Sprout"`). A known
+wrong: on a machine whose pi lays its own fence, a bare `pi` begins
+told that fence and a sprout's own command begins within the
+launcher the machine declares for it, so there a lane that names
+the id, or one whose asker's realm a starter chose, runs within the
+strict fence's launcher where another lane naming none runs as a pi
+fencing itself.
 No refusal comes of it: a machine that can run no such launcher is
 placed no lane, whichever it names. A node from
 before it took the key refuses a sprout that says it, as it does

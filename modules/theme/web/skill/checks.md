@@ -278,7 +278,10 @@ through axe-core and its own console.
    `kind: "keyboard"` passes, and `kind: "contrast"` with `and` holds each
    mark and edge against its ground at 3:1 (WCAG 1.4.11, which axe doesn't
    judge). [Keys and Access](#keys-and-access) has the rest of the walk.
-3. **The cold read**, for a page to read; an interface has none. Run
+3. **The cold read**, for a page to read; an interface has none. The
+   message is held to its source first, by three fresh checkers, as
+   soon as it is written (`cold-read.md`, The Message Against Its
+   Source). Then run
    `cold.js` after `seen.js` at 1440 by 900 and 390 by 844, lay out the
    five folders, and start the five readers and then the three judges on
    the words in `cold-read.md`, unchanged. Their marks count to PASS, the

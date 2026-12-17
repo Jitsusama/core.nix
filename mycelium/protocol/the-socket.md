@@ -7364,7 +7364,13 @@ next look. What the other node answers decides what is told:
   this node runs. The log says once `MACHINE's node says the
   session ID runs there, so its lane, held HELD, is told as ended
   to nobody`, or `is parked there`, or `was carried on to OTHER`.
-- `ended`: told as a loss that machine confirms, the line saying
+- `ended` whose `how` is `asked`, or `exited` with `code` 0: told
+  to nobody, as a lane held here that ended so is. The log says
+  once, in the place of `runs there` in the line above, `was ended
+  there as asked, by WHO`, the asker left out where that node says
+  none, or `ended there as its program exited 0`.
+- any other `ended`, one that says `exited` and no `code` among
+  them: told as a loss that machine confirms, the line saying
   `it ended, as MACHINE's node confirms: its session is` `` `ended`
   `` `there since TIME`, the time left out where what that node
   said reads as none.
@@ -7842,7 +7848,9 @@ leave `typed_here` out ``; one an agent asks is refused
 `` `typed_here` says the person typed a sprout's words where it was
 asked, which only the person's own login says, and an agent asks
 this one, so nothing was started: leave `typed_here` out ``; and one
-whose asker the node can't see as the person's own login is refused
+whose asker the node can't see as the person's own login, asking
+from a session signed in to at the machine's own screen and keys
+(The Person's Marks), is refused
 `` `typed_here` says the person typed a sprout's words where it was
 asked, which only the person's own login says, and the node can't
 see that login ask this one, so nothing was started: leave
@@ -7906,17 +7914,20 @@ can't starts nothing. A command that sets
 `PI_REALM_CHOSEN_BY=sprout` last before `pi`, after `PI_SCREEN=none`
 where it has that, is a sprout's own still, once, there, with that
 value, by which its session's presence says a sprout chose its
-realm. A node has a sprout's command say it where the sprout is
-asked at its own socket by a session it proved, begins on that
-machine, and that session's own presence there says under
-`realmChosenBy` a starter's word in shape: a small letter, then
-small letters, digits and dashes, 32 in all at most. So a lane
-takes the realm of the session that sprouts it and says so, and one
-it sprouts in turn says it too. No other command says it: not a
-sprout that begins on another machine, not one asked below a
-worker's hold, and not one whose asker says no word, or one out of
-shape. A session begun again as its machine starts is told the word
-no second time.
+realm. A node has a sprout's command say it where three things
+hold: the sprout is asked at its own socket by a session it proved,
+or at a worker socket by the session of the hold it is asked below
+(The Worker Socket); it begins on that node's machine; and that
+session's own presence there says under `realmChosenBy` a starter's
+word in shape: a small letter, then small letters, digits and
+dashes, 32 in all at most. So a lane takes the realm of the session
+that sprouts it and says so, and one it sprouts in turn says it
+too. A lane below a worker's hold that would run a bare `pi` runs a
+sprout's own command in its place, handed no seed, since only that
+command says the word. No other command says it: not a sprout that
+begins on another machine, and not one whose asker says no word, or
+one out of shape. A session
+begun again as its machine starts is told the word no second time.
 `quest_as` is the id its session's quest is made under, where its
 asker names one: an id the asker minted for a quest no session has
 made, so it can say the new cell's address, the id's last part,
@@ -9331,7 +9342,10 @@ Only the person's own login speaks as the person. A steer whose `from`
 names nobody, `joel` or `person`, in any case, is refused, saying so,
 when the process asking runs as one of the machine's agents: on Linux,
 in a unit of the person's service manager whose name begins
-`agents.slice/pi-host-` or `agents.slice/mycelium-pi-`, or in one under
+`agents.slice/pi-host-`, `agents.slice/mycelium-pi-` or
+`agents.slice/mycelium-run-a-`, the last the scope that holds a run
+an agent laid ([A Laid Run](the-socket/a-laid-run.md#a-laid-run)),
+or in one under
 `jobs.slice/` or `offload.slice/`; on Linux or a Mac, below a process
 named `pi`, or below a Mac's pi host, the `node` its runtime keeps in a
 folder named `pi-host`, as `/proc` or `ps` tells it. It is refused too
