@@ -1,0 +1,302 @@
+// What is told and rung as a to-do Joel answered waits again, run in Qt's
+// own JavaScript engine, the one the shell runs it in. The
+// `needs-you-is-true` check copies WaitingWord.js beside this file with
+// the Waiting.js and WaitingAfar.js that weigh by it,
+// launcher/NeedsYou.js, whose note says why a row is back, and
+// tests/lib/Expect.js, and runs `qml -platform offscreen
+// waiting-word.qml`. Each to-do is as mesh_wait
+// writes one, or as far-record.js beside this file gives one a session
+// on another machine says.
+import QtQuick
+import "Waiting.js" as Waiting
+import "WaitingAfar.js" as Afar
+import "WaitingWord.js" as Word
+import "NeedsYou.js" as NeedsYou
+import "far-record.js" as FarRecord
+import "Expect.js" as Expect
+
+QtObject {
+    // Each case holds, or the first that doesn't fails the test.
+    Component.onCompleted: Expect.run(run)
+
+    // When Joel gave his word, and when each thing after it is read.
+    readonly property real at: Date.parse("2026-12-17T04:00:00Z")
+    readonly property real hour: 3600 * 1000
+
+    // One to-do of the folder's, as mesh_wait writes it: `more` laid over
+    // what it says.
+    function folder(more) {
+        return Object.assign({ v: 2, id: "cable", quest: "QEST-20261101-AAAAAA",
+            title: "Swap the cable", why: "Only he can.", minutes: 2, ready: true,
+            steps: ["Unplug it", "Plug the new one in"], raisedAt: "2026-12-16T18:00:00.000Z",
+            doneWhen: { by: "person" } }, more);
+    }
+    // A row of For You, as WaitingOnYou.qml gives one to be tended.
+    function row(item) {
+        const far = item.far !== undefined;
+        return { id: Waiting.identity(item), far, item,
+            name: Word.named(Waiting.identity(item), far ? Afar.sayer(item)
+                : "this machine's folder") };
+    }
+    // What is remembered and told once `rows` and `held` are heard, each
+    // source `whole` or not, at `now`, under his `words` as they stand
+    // then, where a case gives them: the folder's, or `far` ones'.
+    function tended(memory, rows, held, whole, now, words, far) {
+        return Word.tended(memory, { rows, held, whole,
+            words: far ? { home: {}, afar: words } : { home: words ?? {}, afar: {} } }, now);
+    }
+    // The folder's `items` as they are drawn under what he `settled`.
+    function drawn(items, settled) {
+        const lists = Waiting.sorted(items, {}, settled, null);
+        return lists.now.concat(lists.later);
+    }
+
+    function run() {
+        const expect = Expect.same;
+        const whole = { home: true, afar: true };
+        const cable = "a to-do QEST-20261101-AAAAAA:cable of this machine's folder";
+
+        // His put-off stands through other words, and the journal is
+        // told so once a saying.
+        const put = Waiting.settle({}, folder({}), "notNow", at);
+        const reworded = folder({ why: "Said another way.", minutes: 5 });
+        expect("a put-off holds on one said in other words, and is named as held",
+            Waiting.reworded([reworded], put).map(one => [one.id, one.how]),
+            [["QEST-20261101-AAAAAA:cable", "notNow"]]);
+        expect("one that says what it said, or is ready otherwise, is held in no other words",
+            [Waiting.reworded([folder({})], put),
+                Waiting.reworded([folder({ ready: false })], put)], [[], []]);
+        expect("nor is one whose ask changed held at all",
+            Waiting.reworded([folder({ steps: ["Call first"] })], put), []);
+        const held = Waiting.reworded([reworded], put).map(one => ({ id: one.id,
+            name: row(one.item).name, far: false, how: one.how, says: one.says }));
+        const begun = tended(null, [], [], whole, at);
+        expect("the first time ever is remembered, with nothing to tell",
+            [begun.memory.since, begun.lines], [at, []]);
+        const stood = tended(begun.memory, drawn([reworded], put).map(row), held, whole,
+            at + hour);
+        expect("the journal is told his put-off stands through other words",
+            stood.lines,
+            [`${cable} was said in other words and asks the same, so the person's put-off stands`]);
+        expect("and once a saying",
+            tended(stood.memory, drawn([reworded], put).map(row), held, whole, at + 2 * hour),
+            { memory: stood.memory, lines: [] });
+        expect("one found so the first time ever went back under his put-off at the update",
+            tended(null, drawn([reworded], put).map(row), held, whole, at).lines,
+            [`${cable} went back under the person's put-off at the update: it asks the same in`
+                + " other words"]);
+
+        // (b): its ask changed under his put-off. Drawn, told, silent,
+        // and how long it then stood is told as it goes.
+        const asksMore = folder({ steps: ["Call first"], deadline: "2026-12-18T00:00:00Z" });
+        const back = drawn([asksMore], put).map(row);
+        expect("one whose ask changed is back, saying what of it changed",
+            back.map(one => one.item.back),
+            [{ how: "notNow", at, anew: false, changed: ["steps", "deadline"] }]);
+        const silent = tended(begun.memory, back, [], whole, at + hour);
+        expect("the journal is told it waits again, what changed, and that it is silent",
+            silent.lines, [`${cable} waits again, asking otherwise than the person's put-off was`
+                + " given on: its steps, its deadline (b), silent"]);
+        expect("no bell is owed it", Word.owes(silent.memory, back[0].id, back[0].item), false);
+        expect("it is told once", tended(silent.memory, back, [], whole, at + 2 * hour),
+            { memory: silent.memory, lines: [] });
+        const again = drawn([folder({ steps: ["Call twice"] })], put).map(row);
+        const still = tended(silent.memory, again, [], whole, at + 2 * hour);
+        expect("asking otherwise again it still waits, which is no return to count",
+            [still.lines, Word.owes(still.memory, again[0].id, again[0].item)],
+            [[`${cable} still waits, asking otherwise than the person's put-off was given on:`
+                + " its steps (b), silent"], false]);
+        // A return that leaves is told once, by its letter and how long
+        // it stood, and how it ended: he answered it, it left with no
+        // word of his, or it asks again as his word was given on. Before
+        // 2026-12-17 the first two were one line, and one that had rung
+        // left with no line at all, so a bell for a row its session then
+        // took back could not be counted (MJ1XJC).
+        const asksTwice = folder({ steps: ["Call twice"] });
+        const putAgain = Waiting.settle(put, asksTwice, "notNow", at + 3 * hour);
+        expect("his word on each to-do is told by when he gave it and whether it stands now",
+            [Waiting.wordNow([folder({})], put), Waiting.wordNow([asksTwice], put),
+                Waiting.wordNow([], put), Waiting.wordNow([asksTwice], putAgain),
+                Waiting.wordNow([folder({})], {})],
+            [{ "QEST-20261101-AAAAAA:cable": { at, stands: true } },
+                { "QEST-20261101-AAAAAA:cable": { at, stands: false } },
+                { "QEST-20261101-AAAAAA:cable": { at, stands: false } },
+                { "QEST-20261101-AAAAAA:cable": { at: at + 3 * hour, stands: true } }, {}]);
+        expect("once he answers it, how long it stood silent is told, from when it came back",
+            tended(still.memory, drawn([asksTwice], putAgain).map(row), [], whole, at + 3 * hour,
+                Waiting.wordNow([asksTwice], putAgain)).lines,
+            [`${cable}, back silent (b), stood 7200.0 s until the person answered it`]);
+        expect("one that leaves with no word of his is told as that, apart",
+            tended(still.memory, [], [], whole, at + 3 * hour, Waiting.wordNow([], put)).lines,
+            [`${cable}, back silent (b), stood 7200.0 s and left For You with no word of the`
+                + " person's on it"]);
+        expect("one that asks again as he put it off on goes back under his put-off, told so",
+            tended(still.memory, drawn([folder({})], put).map(row), [], whole, at + 3 * hour,
+                Waiting.wordNow([folder({})], put)).lines,
+            [`${cable}, back silent (b), stood 7200.0 s until it asked again as the person's`
+                + " put-off was given on, which stands"]);
+        const asksThrice = folder({ steps: ["Call thrice"] });
+        const thrice = drawn([asksThrice], putAgain).map(row);
+        const answeredAndBack = tended(still.memory, thrice, [], whole, at + 4 * hour,
+            Waiting.wordNow([asksThrice], putAgain));
+        expect("one he answered that is back under that answer by the next hearing is told as"
+            + " answered and as waiting again, from then",
+            [answeredAndBack.lines, answeredAndBack.memory.back[thrice[0].id].at],
+            [[`${cable}, back silent (b), stood 10800.0 s until the person answered it`,
+                `${cable} waits again, asking otherwise than the person's put-off was given on:`
+                    + " its steps (b), silent"], at + 4 * hour]);
+        expect("one not heard whole is kept, and nothing said of it",
+            tended(silent.memory, [], [], { home: false, afar: true }, at + 3 * hour),
+            { memory: silent.memory, lines: [] });
+        expect("what was kept of what it asked, unreadable, says so",
+            tended(begun.memory, drawn([folder({})], { notNow: {
+                "QEST-20261101-AAAAAA:cable": { said: "what it said", at } } }).map(row), [], whole,
+                at + hour).lines,
+            [`${cable} waits again, asking otherwise than the person's put-off was given on: what`
+                + " it asked then can't be read (b), silent"]);
+
+        // (c): put off, and the time it is for moved to one that has
+        // come: it rings once.
+        const timed = Waiting.settle({}, folder({ at: "2026-12-20T00:00:00Z" }), "notNow", at);
+        const sooner = drawn([folder({ at: "2026-12-17T04:30:00Z" })], timed).map(row);
+        const come = tended(begun.memory, sooner, [], whole, at + hour);
+        expect("a time moved to one that has come rings once", [come.lines,
+            Word.owes(come.memory, sooner[0].id, sooner[0].item)],
+            [[`${cable} waits again, asking otherwise than the person's put-off was given on: its`
+                + " time (c), its time has come, so it rings once"], true]);
+        expect("one that rang for its time and then left is told by its letter",
+            tended(come.memory, [], [], whole, at + 2 * hour, Waiting.wordNow([], timed)).lines,
+            [`${cable}, back (c), stood 3600.0 s and left For You with no word of the person's`
+                + " on it"]);
+        expect("a time moved to one still to come is silent",
+            tended(begun.memory, sooner, [], whole, at + 60 * 1000).lines,
+            [`${cable} waits again, asking otherwise than the person's put-off was given on: its`
+                + " time (b), silent"]);
+
+        // (a): raised anew since his done. It rings once a raising.
+        const done = Waiting.settle({}, folder({}), "done", at);
+        const anew = drawn([folder({ raisedAt: "2026-12-17T05:00:00.000Z" })], done).map(row);
+        const rings = tended(begun.memory, anew, [], whole, at + 2 * hour);
+        expect("one raised anew since his done is told as a new ask that rings once",
+            [rings.lines, Word.owes(rings.memory, anew[0].id, anew[0].item)],
+            [[`${cable} waits again, raised anew since the person's done was given on it (a), a`
+                + " new ask, so it rings once"], true]);
+        const rung = Word.rung(rings.memory, anew[0].id);
+        expect("once rung no bell is owed it, across a restart",
+            [Word.owes(rung, anew[0].id, anew[0].item),
+                Word.owes(JSON.parse(JSON.stringify(rung)), anew[0].id, anew[0].item),
+                tended(rung, anew, [], whole, at + 3 * hour)],
+            [false, false, { memory: rung, lines: [] }]);
+        expect("one that rang and then left with no word of his is told, so its bell is counted",
+            tended(rung, [], [], whole, at + 4 * hour, Waiting.wordNow([], done)).lines,
+            [`${cable}, back (a), stood 7200.0 s and left For You with no word of the person's`
+                + " on it"]);
+        const raisedAnew = folder({ raisedAt: "2026-12-17T05:00:00.000Z" });
+        const doneAgain = Waiting.settle(done, raisedAnew, "done", at + 4 * hour);
+        expect("and one he then said done is told as answered",
+            tended(rung, drawn([raisedAnew], doneAgain).map(row), [], whole, at + 4 * hour,
+                Waiting.wordNow([raisedAnew], doneAgain)).lines,
+            [`${cable}, back (a), stood 7200.0 s until the person answered it`]);
+        expect("one that waits on with no word of his kept on it is told as back no longer",
+            tended(rung, drawn([raisedAnew], {}).map(row), [], whole, at + 4 * hour,
+                Waiting.wordNow([raisedAnew], {})).lines,
+            [`${cable}, back (a), stood 7200.0 s and waits on, no longer back under the`
+                + " person's word"]);
+        expect("one whose source isn't heard whole is kept, whatever letter it is",
+            tended(rung, [], [], { home: false, afar: true }, at + 4 * hour,
+                Waiting.wordNow([], done)), { memory: rung, lines: [] });
+        const twice = drawn([folder({ raisedAt: "2026-12-17T08:00:00.000Z" })], done).map(row);
+        const second = tended(rung, twice, [], whole, at + 5 * hour);
+        expect("raised anew again, a bell is owed that raising",
+            Word.owes(second.memory, twice[0].id, twice[0].item), true);
+        const found = tended(null, anew, [], whole, at + 2 * hour);
+        expect("one found the first time ever, at the update, is told and not rung",
+            [found.lines, Word.owes(found.memory, anew[0].id, anew[0].item)],
+            [[`${cable} waits again, raised anew since the person's done was given on it (a),`
+                + " found at the update, so not rung"], false]);
+        expect("one that isn't back is owed no bell by what is remembered",
+            Word.owes(rings.memory, anew[0].id, folder({})), false);
+
+        // One a session on another machine says is told by its session.
+        const record = more => FarRecord.record("QEST-20261215-KTT752", "sign", more);
+        const sign = Afar.served({ [record({}).key]: record({}) })[0];
+        const words = Afar.worded({}, sign, "done", at);
+        const resaid = Afar.served({ [record({}).key]: record({ why: "Said another way." }) });
+        expect("his done on a far one holds through other words, and is named as held",
+            Afar.reworded(resaid, words).map(one => [one.id, one.how]),
+            [["QEST-20261215-KTT752:sign", "done"]]);
+        expect("and one said as it was is held in no other words",
+            Afar.reworded([sign], words), []);
+        const raised = Afar.served({ [record({}).key]:
+            record({ raisedAt: "2026-12-17T05:00:00.000Z" }) });
+        const farBack = Afar.weighed({ now: [], later: [] }, [], raised, words).now.map(row);
+        const farRings = tended(begun.memory, farBack, [], whole, at + 2 * hour);
+        expect("a far one raised anew is told by its session's address", farRings.lines,
+            ["a to-do QEST-20261215-KTT752:sign of the session KTT752 waits again, raised anew"
+                + " since the person's done was given on it (a), a new ask, so it rings once"]);
+        const farAgain = Afar.worded(words, raised[0], "done", at + 3 * hour);
+        expect("his word on each far to-do is told as the folder's is",
+            [Afar.wordNow([sign], words), Afar.wordNow(raised, words), Afar.wordNow([], words),
+                Afar.wordNow(raised, farAgain), Afar.wordNow([sign], {})],
+            [{ "QEST-20261215-KTT752:sign": { at, stands: true } },
+                { "QEST-20261215-KTT752:sign": { at, stands: false } },
+                { "QEST-20261215-KTT752:sign": { at, stands: false } },
+                { "QEST-20261215-KTT752:sign": { at: at + 3 * hour, stands: true } }, {}]);
+        expect("a far one that leaves is told as the folder's is, answered or not",
+            [tended(farRings.memory, [], [], whole, at + 3 * hour, Afar.wordNow([], words),
+                true).lines,
+                tended(farRings.memory, [], [], whole, at + 3 * hour,
+                    Afar.wordNow(raised, farAgain), true).lines,
+                tended(farRings.memory, [], [], whole, at + 3 * hour,
+                    Afar.wordNow(raised, farAgain)).lines],
+            [["a to-do QEST-20261215-KTT752:sign of the session KTT752, back (a), stood 3600.0 s"
+                + " and left For You with no word of the person's on it"],
+                ["a to-do QEST-20261215-KTT752:sign of the session KTT752, back (a), stood 3600.0"
+                    + " s until the person answered it"],
+                // His word on the folder's to-do of that key is no word on
+                // the far one.
+                ["a to-do QEST-20261215-KTT752:sign of the session KTT752, back (a), stood 3600.0 s"
+                    + " and left For You with no word of the person's on it"]]);
+        expect("a key that is its session's own words is never said",
+            Word.named("QEST-20261215-KTT752:a b", "the session KTT752"),
+            "a to-do whose key is no plain name of the session KTT752");
+
+        // What its row says of it (launcher/NeedsYou.js): that it is back
+        // and why, first.
+        const phrases = { nobody: "nobody's watching this", waitedFor: "waiting {span}",
+            back: "back \u00b7 {why}", backAnewDone: "asked again since you said done",
+            backAnewPutOff: "asked again since you put it off",
+            backChangedDone: "{changed} changed since you said done",
+            backChangedPutOff: "{changed} changed since you put it off",
+            backUnreadDone: "what it asked when you said done can't be read",
+            backUnreadPutOff: "what it asked when you put it off can't be read",
+            askTitle: "its title", askSteps: "its steps", askAt: "its time",
+            askDeadline: "its deadline", askDone: "how it's known done",
+            askAnd: "{all} and {last}" };
+        const told = { watched: true, side: "2 min", ready: true,
+            now: Date.parse("2026-12-17T09:00:00Z") };
+        expect("a row back for a changed ask leads with what changed",
+            NeedsYou.note(back[0].item, phrases, told),
+            "back \u00b7 its steps and its deadline changed since you put it off"
+                + " \u00b7 waiting 15 h");
+        expect("one thing changed is said alone",
+            NeedsYou.backWhy({ how: "done", anew: false, changed: ["done"] }, phrases),
+            "how it's known done changed since you said done");
+        expect("three are said as a list",
+            NeedsYou.backWhy({ how: "notNow", anew: false, changed: ["title", "steps", "at"] },
+                phrases), "its title, its steps and its time changed since you put it off");
+        expect("one raised anew says it was asked again",
+            [NeedsYou.note(anew[0].item, phrases, told),
+                NeedsYou.backWhy({ how: "notNow", anew: true, changed: [] }, phrases)],
+            ["back \u00b7 asked again since you said done \u00b7 waiting 4 h",
+                "asked again since you put it off"]);
+        expect("one whose kept ask can't be read says so",
+            [NeedsYou.backWhy({ how: "notNow", anew: false, changed: [] }, phrases),
+                NeedsYou.backWhy({ how: "done", anew: false, changed: [] }, phrases)],
+            ["what it asked when you put it off can't be read",
+                "what it asked when you said done can't be read"]);
+        expect("one that isn't back says nothing of it",
+            [NeedsYou.note(folder({}), phrases, told), NeedsYou.backWhy(null, phrases),
+                NeedsYou.backWhy(undefined, phrases)], ["waiting 15 h", "", ""]);
+    }
+}
