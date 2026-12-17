@@ -6,6 +6,7 @@
 
 use tokio::time::Instant;
 
+use super::rests::waited_on_a_processor;
 use super::shared_once::made_anew;
 use super::told_lost::started;
 use super::*;
@@ -147,13 +148,10 @@ fn tern_at(at: jiff::Timestamp, busy: Option<f64>) -> facts::Machine {
     let mut said = facts::measure("tern", &facts::Sources::nowhere());
     said.measured_at = at.to_string();
     said.disk_free = Some(at.as_second().unsigned_abs());
-    said.room = busy.map(|cpu| {
-        let room = json!({"said_at": said.measured_at, "memory_available": 0,
-            "pressure": {"cpu": cpu, "memory": 0.0, "io": 0.0},
-            "takes": {"builds": 1, "vm_tests": 0}, "over": []});
-        serde_json::from_value(room).expect("a room said")
-    });
-    said
+    match busy {
+        Some(cpu) => waited_on_a_processor(said, cpu),
+        None => said,
+    }
 }
 
 /// Has `skiff`'s store keep what `machine` says it is, as a link
