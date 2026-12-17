@@ -117,6 +117,101 @@ fn a_marker_that_names_its_boot_is_judged_by_the_token_whatever_its_time() {
     );
 }
 
+/// Set where the case below runs again as a process of its own, which
+/// may run out of open files without starving the suite's.
+#[cfg(target_os = "linux")]
+const STARVED: &str = "DISK_GUARD_TEST_PARKED_OUT_OF_OPEN_FILES";
+
+// A marker that a fault of the moment keeps from being opened says
+// nothing of itself, so it holds and is counted, as the harness's
+// reading of its boot leaves one untold: whatever boot it names, and
+// whether this boot's token is read, unread or, as on a Mac, not
+// asked for. Judged by its time, as one that names no boot is, a
+// clock stepped forward let go a park of this boot for as long as the
+// fault lasted. Its week still ends one, by its file's time. The case
+// runs again in a process that leaves itself one open file more,
+// which the folder's listing takes, so each marker's own open fails
+// as it does for a guard out of them.
+#[cfg(target_os = "linux")]
+#[test]
+fn a_marker_no_file_could_be_opened_for_holds_and_is_counted() {
+    use std::os::fd::AsRawFd;
+    if std::env::var_os(STARVED).is_none() {
+        let case = "parked_boot::a_marker_no_file_could_be_opened_for_holds_and_is_counted";
+        crate::said_in(case, STARVED, "1");
+        return;
+    }
+    let home = tempfile::tempdir().unwrap();
+    let home = real(home.path());
+    let (quests, parked) = (dir(&home.join("quests")), dir(&home.join("parked")));
+    let named = [("s-this", "boot-a", 3600.0), ("s-other", "boot-b", 3600.0)];
+    for (name, boot, ago) in [named[0], named[1], ("s-old", "boot-a", 8.0 * DAY)] {
+        let path = parked.join(format!("{name}.json"));
+        file(&path, &format!(r#"{{"boot":"{boot}"}}"#));
+        written_ago(&path, ago);
+    }
+    // A boot the clock dates a day after the markers, as one stepped
+    // forward dates it.
+    let at = now();
+    let tokens = [
+        Token::Read("boot-a".to_owned()),
+        Token::Unread,
+        Token::Unasked,
+    ];
+    let read = |token: &Token| {
+        let clock = (at + DAY, at);
+        let found = disk_guard::parks::read(&parked, &quests, clock, token, &Awake::default());
+        (found.sessions, found.untold)
+    };
+    let whole = tokens.each_ref().map(read);
+    let lowest = std::fs::File::open("/dev/null").unwrap().as_raw_fd();
+    let mut kept = libc::rlimit {
+        rlim_cur: 0,
+        rlim_max: 0,
+    };
+    // SAFETY: each call reads or sets this process's own limit through
+    // a struct that lives across it.
+    let starved = unsafe {
+        assert_eq!(
+            libc::getrlimit(libc::RLIMIT_NOFILE, &raw mut kept),
+            0,
+            "the limit"
+        );
+        let short = libc::rlimit {
+            rlim_cur: libc::rlim_t::try_from(lowest).unwrap() + 1,
+            ..kept
+        };
+        assert_eq!(
+            libc::setrlimit(libc::RLIMIT_NOFILE, &raw const short),
+            0,
+            "lowered"
+        );
+        let starved = tokens.each_ref().map(read);
+        assert_eq!(
+            libc::setrlimit(libc::RLIMIT_NOFILE, &raw const kept),
+            0,
+            "raised"
+        );
+        starved
+    };
+    let (this, other) = (parked.join("s-this.json"), parked.join("s-other.json"));
+    let both = (set(&["s-this", "s-other"]), vec![other, this]);
+    assert_eq!(
+        whole,
+        [(set(&["s-this"]), vec![]), both.clone(), (set(&[]), vec![])],
+        "read whole under a boot the clock stepped past, with this boot's token read, \
+         unread and unasked: the markers weren't held by the token, held unjudged, \
+         and let go by their time"
+    );
+    assert_eq!(
+        starved,
+        [both.clone(), both.clone(), both],
+        "markers no file could be opened for, dated before a boot the clock stepped \
+         past, weren't each held and counted whatever the token; or one past its week \
+         was; or the case's process had a file to open one with"
+    );
+}
+
 // This boot's token is the kernel's line for it, trimmed, read no
 // further than a token is long; a line that isn't there, is empty or
 // isn't words is no token read. The kernel's own reads as one.
