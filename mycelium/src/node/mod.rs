@@ -25764,6 +25764,8 @@ mod tests {
     mod said_held;
     // And a hold elsewhere two sessions claim, ended for no starter.
     mod shared_afar;
+    // And that no session ends a hold as another's orchestrator.
+    mod ends_anothers;
     // And a cell's end of a hold, which ends that hold alone.
     mod ends_one;
     // And what the kinds a watch is sent are made of, read once.
