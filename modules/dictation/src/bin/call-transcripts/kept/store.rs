@@ -3,14 +3,18 @@
 //! call with several people on it can name their voice (mod.rs).
 //!
 //! They're kept only where the machine says so, the module's
-//! `keepsVoices`, in `call-transcripts/voices.json` in the state folder,
-//! beside what owed.rs keeps. Where the service says it keeps none, no
+//! `keepsVoices`, in `call-transcripts/voices/kept.json` in the state
+//! folder, beside what owed.rs keeps. The file has a folder of its own so
+//! that a fence around a program run for Joel can hide the folder whole:
+//! each write ends in a rename into place, which a hide laid on the file
+//! alone wouldn't hold past. Where the service says it keeps none, no
 //! call keeps a voice, no voice takes a name from one, and a file kept
 //! before is removed as the daemon starts, so that one setting forgets
 //! every voice; where the removal fails, the journal says so. It's
 //! removed only by a service of this program starting with that said: a
 //! machine that drops the module, or goes back to a program from before
-//! voices were kept, leaves the file for Joel to remove. Nothing kept
+//! voices were kept, leaves the file for Joel to remove. The folder is
+//! never removed, so that what hides it has it to hide. Nothing kept
 //! grows old: a voice is let go only by a newer one, or by all of them.
 //!
 //! What's kept of a voice is its name, when the call it was heard on
@@ -99,11 +103,11 @@ pub enum Keeping {
 
 impl Keeps {
     /// Where voices are kept, where the service says they are, by
-    /// `CALL_TRANSCRIPTS_KEEPS_VOICES`: `voices.json` beside what owed.rs
-    /// keeps in the state folder, or none with no state folder to keep
-    /// them in.
+    /// `CALL_TRANSCRIPTS_KEEPS_VOICES`: `voices/kept.json` beside what
+    /// owed.rs keeps in the state folder, or none with no state folder to
+    /// keep them in.
     pub fn settle(voices: Option<&Path>) -> Option<Self> {
-        let file = crate::owed::file()?.with_file_name("voices.json");
+        let file = beside(&crate::owed::file()?);
         let said = std::env::var("CALL_TRANSCRIPTS_KEEPS_VOICES").ok();
         Self::settled(file, said.as_deref(), voices)
     }
@@ -269,6 +273,12 @@ impl KeptVoices {
     }
 }
 
+/// Where voices are kept beside `owed`, the file owed.rs keeps: in a
+/// folder of their own, which the module makes and a hide names.
+fn beside(owed: &Path) -> PathBuf {
+    owed.with_file_name("voices/kept.json")
+}
+
 /// Removes the voices kept in `file`, and a part of it a write left:
 /// whether there was either, or why one of them is still there.
 fn forget(file: &Path) -> std::io::Result<bool> {
@@ -296,7 +306,7 @@ pub(crate) mod tests {
     /// Voices kept in `folder`, of one speaker model.
     pub(crate) fn keeps(folder: &Path) -> Keeps {
         Keeps {
-            file: folder.join("state/voices.json"),
+            file: folder.join("state/voices/kept.json"),
             model: "/models/titanet".to_owned(),
         }
     }
@@ -514,11 +524,20 @@ pub(crate) mod tests {
     }
 
     #[test]
+    fn the_voices_kept_lie_in_a_folder_of_their_own_beside_what_is_owed() {
+        assert_eq!(
+            beside(Path::new("/state/call-transcripts/summaries.json")),
+            Path::new("/state/call-transcripts/voices/kept.json"),
+            "the voices kept aren't in the folder the module makes for them"
+        );
+    }
+
+    #[test]
     fn only_the_services_own_word_forgets_the_voices_kept() {
         let folder = tempfile::tempdir().unwrap();
         let keeps = keeps(folder.path());
         let model = Path::new("/models/titanet");
-        let part = keeps.file.with_file_name(".voices.json.part");
+        let part = keeps.file.with_file_name(".kept.json.part");
         keeps.write(&KeptVoices::default()).unwrap();
         std::fs::write(&part, "{").unwrap();
         assert_eq!(

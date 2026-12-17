@@ -25,8 +25,8 @@
 # A machine may keep voices (`keepsVoices`), and by default keeps none.
 # One that does keeps how the other person sounded on a Meet of two, as
 # numbers under their name and never as sound, in the state folder's
-# call-transcripts/voices.json, which only Joel can read and no program
-# here copies anywhere; never from a call he stopped the transcribing
+# call-transcripts/voices/kept.json, which only Joel can read and no
+# program here copies anywhere; never from a call he stopped the transcribing
 # of. Once two such calls with someone have sounded alike, a voice
 # clearly like theirs on a later call of several is written under their
 # name, and any other stays a numbered voice
@@ -203,7 +203,13 @@ in
   # that nothing reads any more. Kept until no machine still has it.
   # And what Phi-3.5-mini compiled for the NPU, the summarizer before
   # Gemma, that nothing reads either.
+  # And, made rather than removed, the folder kept voices lie in: it's
+  # there before any call is heard, whether or not this machine keeps
+  # them, so that what hides it from a program run for Joel finds it. A
+  # folder made after such a program began isn't hidden from it.
   config.systemd.user.tmpfiles.rules = [
+    "d %S/call-transcripts 0700 - - -"
+    "d %S/call-transcripts/voices 0700 - - -"
     "R %C/call-transcripts/whisper - - - -"
     "R %C/call-transcripts/summarizer - - - -"
   ];
