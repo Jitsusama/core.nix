@@ -44,6 +44,12 @@ export function splitAtBody(text: string): SplitDocument {
 export interface EditRefused {
 	ok: false;
 	reason: string;
+	/**
+	 * The reason without the list of every item it ends on, where it
+	 * ends on one: for a caller that goes on to look elsewhere, whom
+	 * the list tells nothing.
+	 */
+	unlisted?: string;
 }
 
 /** An edit that went through, and whether it changed anything. */
@@ -172,9 +178,11 @@ function findItem(
 			numbered && /^\d+$/.test(wanted)
 				? `: its items are numbered up to ${highestNumber(items)}.`
 				: ".";
+		const unlisted = `No item reads "${item.trim()}"${reach}`;
 		return {
 			ok: false,
-			reason: `No item reads "${item.trim()}"${reach} The items are:\n${listItems(items, !numbered)}`,
+			reason: `${unlisted} The items are:\n${listItems(items, !numbered)}`,
+			unlisted,
 		};
 	}
 	if (matches.length > 1) {
@@ -372,17 +380,17 @@ export interface FoundLine {
 }
 
 /**
- * The lines of a document holding the words asked for, in order, with
- * the section each sits under. The words match without case, as
- * written, and `a|b` (or grep's `a\|b`) asks for either. A session
- * hunting where a code or a phrase appears can't name an item or a
- * section for it, so it searched the file from the shell: of 135 such
- * searches the guard refused in 96 hours to 2026-11-09, 50 were simply
- * run again.
+ * The lines of a document that `holds` says yes to, in order, with the
+ * section each sits under; `sought.ts` says what a search asks of a
+ * line. A session hunting where a code or a phrase appears can't name
+ * an item or a section for it, so it searched the file from the shell:
+ * of 135 such searches the guard refused in 96 hours to 2026-11-09, 50
+ * were simply run again.
  */
-export function linesHolding(body: string, query: string): FoundLine[] {
-	const wanted = alternativesOf(query);
-	if (wanted.length === 0) return [];
+export function linesHolding(
+	body: string,
+	holds: (line: string) => boolean,
+): FoundLine[] {
 	const lines = body.split("\n");
 	const headings = secondLevelHeadings(lines);
 	const found: FoundLine[] = [];
@@ -391,24 +399,11 @@ export function linesHolding(body: string, query: string): FoundLine[] {
 		while ((headings[under + 1]?.index ?? Number.POSITIVE_INFINITY) <= index) {
 			under++;
 		}
-		const lower = text.toLowerCase();
-		if (!wanted.some((one) => lower.includes(one))) return;
+		if (!holds(text)) return;
 		const section = headings[under]?.text;
 		found.push({ line: index + 1, ...(section ? { section } : {}), text });
 	});
 	return found;
-}
-
-/**
- * What a search asks for, in lower case: the words as written, or each
- * side of a `|` when every side holds something, so a table's `| H17 |`
- * stays itself. None for a search that asks for nothing.
- */
-export function alternativesOf(query: string): string[] {
-	const whole = query.trim().replace(/\\\|/g, "|").toLowerCase();
-	if (!whole) return [];
-	const sides = whole.split("|").map((one) => one.trim());
-	return sides.length > 1 && sides.every(Boolean) ? sides : [whole];
 }
 
 function indentOf(line: string): number {

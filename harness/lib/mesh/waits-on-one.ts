@@ -50,6 +50,7 @@
  * may itself have named the cell.
  */
 
+import { namesNoCell } from "./address.ts";
 import { groupNamed } from "./group.ts";
 import type { Message } from "./message.ts";
 import { owesAnswer } from "./owed.ts";
@@ -388,10 +389,21 @@ function shortOf(id: string): string {
 	return id.slice(id.lastIndexOf("-") + 1);
 }
 
+/**
+ * Whether `message` is a question a cell could answer its asker. One
+ * signed as a machine or its node is left out by that name alone: a
+ * day is counted from a machine's records, long after any node could
+ * vouch for a message in them (node-word.ts), and a name written
+ * falsely here only leaves a question out of a count.
+ */
+function counted(message: Message): boolean {
+	return owesAnswer(message) && !namesNoCell(message.from);
+}
+
 /** The one address a question that owes an answer is put to, if it is put to one alone. */
 function askedAlone(message: Message): string | undefined {
 	const [only] = message.to;
-	if (!owesAnswer(message) || message.to.length !== 1 || only === undefined) {
+	if (!counted(message) || message.to.length !== 1 || only === undefined) {
 		return undefined;
 	}
 	return addressIn(only);
@@ -576,7 +588,7 @@ function putTo(
 	const put = new Map<string, number>();
 	for (const message of messages) {
 		const sent = Date.parse(message.at);
-		if (!owesAnswer(message) || !(sent >= from && sent < to)) continue;
+		if (!counted(message) || !(sent >= from && sent < to)) continue;
 		for (const group of message.to) {
 			const address = addressIn(group);
 			if (address === undefined) continue;

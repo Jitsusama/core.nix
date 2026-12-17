@@ -32,6 +32,13 @@ export const GONE = "gone";
  */
 export const UNREAD = "unread";
 
+/**
+ * What a want answers of an answer that named no raising where it has
+ * said more than one ask: no ask reads it, since nothing shows which
+ * of them its writer read.
+ */
+export const UNNAMED = "unnamed";
+
 /** What an ask's `take` says became of the answer, by name. */
 export type Became =
 	| typeof TAKEN
@@ -42,9 +49,10 @@ export type Became =
 
 /**
  * Whether an ask took the answer, or what became of it where none
- * did. False where nothing was there to take it.
+ * did, or the answer named none of several asks. False where nothing
+ * was there to take it.
  */
-export type Took = boolean | Exclude<Became, typeof TAKEN>;
+export type Took = boolean | Exclude<Became, typeof TAKEN> | typeof UNNAMED;
 
 /**
  * What an ask's `take` answered, read as what became of the answer.

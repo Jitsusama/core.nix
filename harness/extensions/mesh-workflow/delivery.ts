@@ -3,7 +3,6 @@
  * glances, one line each.
  */
 
-import { saidByNode } from "../../lib/mesh/address.ts";
 import { homeOf } from "../../lib/mesh/group.ts";
 import {
 	clock,
@@ -16,6 +15,7 @@ import {
 	shortId,
 } from "../../lib/mesh/message.ts";
 import { needAsks, needPutIn } from "../../lib/mesh/need-onward.ts";
+import { saidByNode } from "../../lib/mesh/node-word.ts";
 import { BREAK } from "../../lib/mesh/one-line.ts";
 import { RECEPTOR_SIGNAL, readsAsReceptor } from "../../lib/mesh/receptor.ts";
 import type { StandingContextWording } from "../../lib/prompt/standing.ts";
@@ -31,14 +31,19 @@ export const GLANCES = "mesh-glances";
 export const GLANCE = "mesh-glance";
 
 /**
- * The customType of the log entry for a message under a receptor's name
- * the node didn't vouch for, dropped unshown.
+ * The customType of the log entry for a message under a name only the
+ * node speaks as that the node didn't vouch for: a receptor's, dropped
+ * unshown, a node's own question, read as any peer's, and a line that
+ * a session elsewhere holds an address, which moved nothing
+ * (peer/vouched.ts).
  */
 export const UNVOUCHED = "mesh-unvouched";
 
 /**
- * The customType of the log entry for a node's word that a session on
- * another machine answers to an address this one signed with, after
+ * The customType of the log entry for a line under a node's name that
+ * a session on another machine answers to an address this one signed
+ * with, which its own node bore out or, on a worker, couldn't be asked
+ * (peer/vouched.ts), after
  * which it signs as itself until it starts or reloads again, and for
  * its own node's refusal of a presence, after which it answers to the
  * address no longer: written only when the word moved its signature,
@@ -276,8 +281,9 @@ export const ASKS: Readonly<Record<Intent, string>> = {
 };
 
 /**
- * What a question a machine's node signed asks of its reader, in the
- * place of what a peer's asks. A node asks only to start a turn, as it
+ * What a question a machine's node said asks of its reader, in the
+ * place of what a peer's asks: one the node vouched for as its own
+ * (node-word.ts), never one only signed so. A node asks only to start a turn, as it
  * wakes a parked session whose sense moved, and nobody reads what is
  * said back to its name: told to answer its sender, a session woken so
  * on 16 December 2026 sent its answer to a group of 66 peers.
@@ -479,11 +485,10 @@ export function noted(
 		const said = messages.filter((message) => message.intent === intent);
 		if (intent !== "question") return said.length > 0 ? [ASKS[intent]] : [];
 		// A node's question is said apart from a peer's: it owes no answer.
+		// One only signed as a node is a peer's, and asks its answer.
 		return [
-			...(said.some((message) => !saidByNode(message.from))
-				? [ASKS.question]
-				: []),
-			...(said.some((message) => saidByNode(message.from)) ? [NODE_WAKE] : []),
+			...(said.some((message) => !saidByNode(message)) ? [ASKS.question] : []),
+			...(said.some((message) => saidByNode(message)) ? [NODE_WAKE] : []),
 		];
 	});
 	return [

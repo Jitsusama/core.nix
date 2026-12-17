@@ -8,11 +8,14 @@
 //! answered, never on what the rows keep: a mark let go leaves the
 //! row as its file says. So a row is judged where it lies kept, by the
 //! node's word that its machine left as that word stands, and only a
-//! row that is answered is copied and marked.
+//! row that is answered is copied and marked. And an asker that names
+//! the machines it asks of, as a node does of the one whose record
+//! just moved, has those rows alone read, by their names.
 
+use std::collections::BTreeSet;
 use std::sync::PoisonError;
 
-use super::{Folders, SAID};
+use super::{Folders, SAID, safe};
 use crate::facts::Machine;
 use crate::store::held_left;
 
@@ -20,13 +23,18 @@ impl Folders {
     /// Each machine a row of the claims folder says that `keeps`
     /// keeps, judged by the row and by when this store's node said the
     /// machine left: marked as [`crate::store::Store::machines`]
-    /// answers it, in the order of the names.
+    /// answers it, in the order of the names. Of the rows of those
+    /// `named` alone, where any is: a name no row is kept by names
+    /// none.
     pub(super) fn marked(
         &self,
+        named: Option<&BTreeSet<String>>,
         keeps: impl Fn(&Machine, Option<jiff::Timestamp>) -> bool,
     ) -> Vec<Machine> {
         let mut machines = Vec::new();
         self.write_due();
+        let row = |name: &String| Some(format!("{}{SAID}", safe(name).ok()?));
+        let only: Option<Vec<String>> = named.map(|named| named.iter().filter_map(row).collect());
         // Each row with what is said of it since it was written whole
         // laid over it, and by itself where the two make no record.
         let parse = |name: &str, bytes: &[u8]| {
@@ -40,7 +48,7 @@ impl Folders {
         // machine reads left by the word its row was judged by.
         let left = self.left.lock().unwrap_or_else(PoisonError::into_inner);
         let at = (self.claims.as_path(), SAID);
-        (self.rows).each_laid(at, over, parse, |_, row: &Machine| {
+        (self.rows).each_laid(at, only.as_deref(), over, parse, |_, row: &Machine| {
             let at = left.get(&row.name).copied();
             if keeps(row, at) {
                 let mut machine = row.clone();

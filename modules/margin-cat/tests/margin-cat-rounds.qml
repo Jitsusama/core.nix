@@ -426,7 +426,7 @@ QtObject {
         expect("galloping, he's in the air until its own count lands him, off from its push",
             [named(way(came(far)).way).slice(0, 2), named(way(went(far)).way).slice(-2),
                 way(came(far)).way.filter(on => on.y > 0).length],
-            [[flies, lights], [pushes, flies], 13]);
+            [[flies, lights], [pushes, flies], 12]);
         const borne = Ledge.drawn(came(far, true)).filter(on => on.beat === "comes");
         expect("the letter in his jaws is lifted over the gap with him",
             [borne[0].stands.puppy.pose, borne.some(on => on.stands.puppy.lifted === 8),
@@ -471,20 +471,28 @@ QtObject {
         const short = way(came(screened(32, 32, { ends: 80 })));
         expect("with no ground past a bound's landing to slow on, he drops in there instead",
             [short.past, short.way[0].y, short.way[0].x], [0, 32, 48]);
-        // Along her top when that's quick, from above when it isn't: from
-        // the far end of a wide top a coming ran to 9.2 seconds.
+        // Along her top wherever it reaches the screen's edge, run: at its
+        // trot a coming from the far end of a wide top ran to 9.2 seconds,
+        // and then it dropped in instead wherever its way was over 2.88
+        // (Joel, 2026-12-16 19:24Z: "the puppy is not racing across the
+        // screen, he jumps up and down from the top").
         const whole = at => Math.round(came(at).ends);
+        const ran = at => way(at).way.some(on => Mail.DRAWN.gallops.includes(on.pose));
         const wide = Array.from({ length: 34 }, (_, at) => 60 + 20 * at);
         const longest = gap => Math.max(...wide.map(ends => whole(screened(gap, 32, { ends }))));
         const dropped = at => way(came(at)).way[0].y > 8;
-        expect("no coming is over 8.5 s wherever she sits: a long way along her top is a drop",
+        expect("no coming is over 8.5 s wherever she sits: a long way along her top is run, "
+            + "in at his gallop and out at it, and never a drop where her top reaches the edge",
             [[0, 32, 384].map(gap => longest(gap) <= 8500),
-                whole(Object.assign({}, Ledge.pace, { ends: 688 })) > 8500,
+                whole(Object.assign({}, Ledge.pace, { ends: 688 })) <= 7600,
                 [0, 32].map(gap => [dropped(screened(gap, 32)),
                     dropped(screened(gap, 32, { ends: 688 }))]),
-                whole(screened(384, 32, { ends: 688 })) <= 7400,
+                dropped(screened(384, 32, { ends: 688 })),
+                [0, 32].map(gap => [ran(came(screened(gap, 32, { ends: 688 }))),
+                    ran(went(screened(gap, 32, { ends: 688 }))), ran(came(screened(gap, 32)))]),
                 whole(screened(32, 32)) - whole(Ledge.pace)],
-            [[true, true, true], true, [[false, true], [false, true]], true, 0]);
+            [[true, true, true], true, [[false, false], [false, false]], true,
+                [[true, true, false], [true, true, true]], 0]);
     }
 
     // She changes windows and he goes after her by the air: the pile was

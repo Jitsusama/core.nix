@@ -1,0 +1,22 @@
+# What cargo tells every build it runs from this folder or one under
+# it, the gate's, either shell's and the package's own, whose source
+# holds this file (nix/package.nix). It tells the same to a program it
+# runs itself, as `cargo run` does a node, where these words tell
+# nothing: only a build reads them.
+
+# What the command's own jemalloc is built to do with what a node
+# frees (Cargo.toml says where the command has one): keep it one second
+# before its thread gives it back, where jemalloc keeps it ten, and in
+# two arenas, where jemalloc makes four for each of a machine's
+# processors. A node that never rests holds what it freed in that time
+# in every arena a thread of it freed in, which was most of what the
+# bench of what it shares held while files changed (src/main/keeps.rs
+# has the figures, and what they leave unmeasured). Built in, the words
+# are in no environment of a node a machine was given, which every
+# program that node starts would be handed too. A word of the same
+# name already in a build's environment stands over this one, and
+# tests/freed.rs fails on a command built with any other words. A node
+# is told otherwise with no build, by such words in `_RJEM_MALLOC_CONF`
+# where it starts, which jemalloc reads after those it was built with.
+[env]
+JEMALLOC_SYS_WITH_MALLOC_CONF = "narenas:2,dirty_decay_ms:1000"

@@ -44,6 +44,7 @@ import {
 	isQuest,
 	readmeFor,
 } from "../../../lib/internal/quest/workspace/above.ts";
+import { ROOM_BEFORE } from "../../../lib/internal/room/layout-told-before.ts";
 import { HOST_TOKEN_BEFORE } from "../../../lib/internal/sandbox/host-token-told-before.ts";
 import { SANDBOX_NAMES } from "../../../lib/internal/sandbox/sandbox.ts";
 import {
@@ -62,6 +63,11 @@ import {
 	STRAYED,
 	strayed,
 } from "../../../lib/internal/workplace/own-config.ts";
+import {
+	type RoomTold,
+	settledRoom,
+	whyNoRoom,
+} from "../../../lib/internal/workplace/room.ts";
 import {
 	commandNamed,
 	settledTokenCommand,
@@ -617,8 +623,9 @@ function hiddenSaid(
 
 /**
  * The host this machine's changes live on, how that host's token is
- * asked for and handed to a fenced command, and the command its
- * launcher resolves a gateway key by, as the config tells them, so the
+ * asked for and handed to a fenced command, the command its
+ * launcher resolves a gateway key by and where a cloud machine keeps
+ * what its sessions share, as the config tells them, so the
  * person who set them can see they took. One told nothing says what
  * the machine then does without; a config that tried to tell one and
  * can't be read says so, in the reader's fixed words, rather than pass
@@ -633,6 +640,7 @@ function launcherFactsSaid(own: ConfigLoadResult): string[] {
 	const host = settledChangeHost(own);
 	const token = settledHostToken(own);
 	const command = settledTokenCommand(own);
+	const room = settledRoom(own);
 	const why = (unread: string | false | undefined) =>
 		strayed(own) ? STRAYED : unread || undefined;
 	const whyNoToken = why(token.unread && whyNoHostToken(token.unread));
@@ -661,7 +669,31 @@ function launcherFactsSaid(own: ConfigLoadResult): string[] {
 			"a host with no key in its environment resolves none",
 			why(command.unread && whyNoTokenCommand(command.unread)),
 		),
+		roomSaid(room.value, why(room.unread && whyNoRoom(room.unread))),
 	];
+}
+
+/**
+ * Where a cloud machine keeps what its sessions share, on its line:
+ * its root, the bare repository that marks it and how many further
+ * folders of repositories it tells. Untold, or unread for `why`, it
+ * says the layout held before a config could tell one
+ * (`lib/internal/room/layout-told-before.ts`), since that is what the
+ * machine then goes by.
+ */
+function roomSaid(told: RoomTold | undefined, why: string | undefined): string {
+	const label = "Where a cloud machine keeps what its sessions share";
+	const further = (count: number) => {
+		if (count === 0) return "no further folder";
+		return count === 1 ? "1 further folder" : `${count} further folders`;
+	};
+	const where = ({ root, store, repositories }: RoomTold) =>
+		`under ${root}, marked by ${store} there, with ${further(repositories.length)} of repositories`;
+	if (told !== undefined) return `${label}: ${where(told)}`;
+	const before = `so as it was before a config could say, ${where(ROOM_BEFORE)}`;
+	return why === undefined
+		? `${label}: none told, ${before}`
+		: `${label}: none read, since ${why}, ${before}`;
 }
 
 /**
