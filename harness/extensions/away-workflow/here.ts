@@ -385,7 +385,7 @@ export function hereWants(
 	 */
 	const keepsBlock = (text: string): boolean => {
 		const marked = wanting.standing("blocked")?.writtenTo !== undefined;
-		const line = endingOf(text) === "blocked" ? blockedLine(text) : "";
+		const line = (endingOf(text) === "blocked" && blockedLine(text)) || "";
 		return marked && line !== "" && wanting.says("blocked", line);
 	};
 	/**
