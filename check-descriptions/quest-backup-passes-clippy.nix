@@ -1,3 +1,3 @@
 ''
-  clippy finds nothing in the quest backup or its tests
+  clippy finds nothing in the hypha backup or its tests
 ''

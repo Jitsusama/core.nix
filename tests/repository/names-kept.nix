@@ -26,6 +26,12 @@
       "a pi host's process restarts as systemd restarts it; the machine isn't rebooted";
     "jitsusama.pi.hosts" =
       "a pi host is the harness's process holding many pi conversations, not a machine";
+    "jitsusama.quest-backup.calendar" = "the quest-backup program's options, by its name";
+    "jitsusama.quest-backup.identities" = "the quest-backup program's options, by its name";
+    "jitsusama.quest-backup.machine" = "the quest-backup program's options, by its name";
+    "jitsusama.quest-backup.recipients" = "the quest-backup program's options, by its name";
+    "jitsusama.quest-backup.remote" = "the quest-backup program's options, by its name";
+    "jitsusama.quest-backup.repository" = "the quest-backup program's options, by its name";
     "jitsusama.theme.icons" = "the icon theme is GTK's, named as it names it";
     "jitsusama.theme.palette" = "a theme's palette is its colours, not the launcher";
     "jitsusama.theme.syntax.operator" = "an operator is a code token, such as =, not a person";
@@ -48,6 +54,12 @@
     pi-hosts-restart-waits-on-calls = "a pi host's process restarts as systemd restarts it; the machine isn't rebooted";
     pi-hosts-start-with-the-session = "a pi host is the harness's process holding many pi conversations, not a machine";
     platform-profiles-reach-the-legacy-file = "the kernel's platform_profile file, by its name";
+    quest-backup-compiles-for-macos = "the quest-backup program, by its name";
+    quest-backup-keeps-a-chain-it-opens-again = "the quest-backup program, by its name";
+    quest-backup-passes-clippy = "the quest-backup program, by its name";
+    quest-backup-reads-the-settings-it-is-given = "the quest-backup program, by its name";
+    quest-backup-takes-only-what-it-can-run-with = "the quest-backup program, by its name";
+    quest-backup-yields-the-processor = "the quest-backup program, by its name";
     quickshell-restarts-with-its-files = "a program restarts; the machine isn't rebooted";
     the-mac-pi-host-outlives-a-log-out = "a pi host is the harness's process holding many pi conversations, not a machine";
     the-mac-pi-host-starts-as-its-account = "a pi host is the harness's process holding many pi conversations, not a machine";
