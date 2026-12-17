@@ -11,11 +11,21 @@
  * six tenths of a second were the move's. Then it runs
  * carry/pi-carry.ts, which says what each command line does.
  *
+ * Asked for its help or what its arrival takes, it starts no cache:
+ * both say they read none of the person's state, and the cache lies in
+ * pi's, so those two are stripped by node as they always were.
+ *
  * It stays a `.ts` file of this name because the programs that start
  * it name it so, some of them outside this repository. Node strips
- * these few lines itself at each start, and nothing else.
+ * these few lines and the help's words itself at each start, and
+ * nothing else. On a node whose own compile cache keeps what it
+ * strips, the cache stands aside and this changes nothing.
  */
 
-import "../lib/internal/stripped-source-start.mjs";
+import { asksForHelp } from "../lib/internal/carry/help.ts";
+
+const words = process.argv.slice(2);
+if (!asksForHelp(words) && words[0] !== "takes")
+	await import("../lib/internal/stripped-source-start.mjs");
 
 await import("./carry/pi-carry.ts");

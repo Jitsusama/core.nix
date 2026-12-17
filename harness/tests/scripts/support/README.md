@@ -17,4 +17,6 @@ machine whose list and ref judged-main.sh writes
 cases of pi-machine-ask, which run under each name the program
 answers to (`machine-ask-cases.ts`). And the load hook that orders
 the stripped-source cache's start against the TypeScript node loads,
-for each entry that must start it first (`recording-start.ts`).
+for each entry that must start it first (`recording-start.ts`), and an
+entry of that cache put in other words, to show a second start runs
+what the first kept (`kept-source.ts`).

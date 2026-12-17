@@ -345,6 +345,8 @@ describe("writesInBash", () => {
 		held("node scripts/pi-host.mjs attended", "pi pi-host");
 		held("./scripts/pi-host.mjs --child", "pi pi-host");
 		held("tsx --env-file x scripts/pi-carry.ts", "pi pi-carry");
+		// The program the entry runs keeps the name, wherever it lies.
+		held("node scripts/carry/pi-carry.ts arrive ab12", "pi pi-carry");
 		held(
 			"node --import ./lib/internal/stripped-source-start.mjs scripts/pi-host.ts",
 			"pi pi-host",

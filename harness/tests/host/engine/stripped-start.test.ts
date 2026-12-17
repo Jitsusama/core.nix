@@ -16,6 +16,7 @@ import { promisify } from "node:util";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { whyNot } from "../../../lib/internal/stripped-source.mjs";
 import { ROOT_FILE } from "../../../lib/internal/stripped-source-sweep.mjs";
+import { KEPT_UNDER, keptReads } from "../../scripts/support/kept-source.ts";
 import { hostNodeFor } from "../end-to-end/support/host-pi.ts";
 
 const run = promisify(execFile);
@@ -69,13 +70,10 @@ afterEach(() => {
  * root files or a write's `.part` left torn.
  */
 function keptUnder(state: string): string[] {
-	return readdirSync(
-		join(state, "pi", "agentic-harness.pi", "stripped-source"),
-		{
-			recursive: true,
-			withFileTypes: true,
-		},
-	)
+	return readdirSync(join(state, ...KEPT_UNDER), {
+		recursive: true,
+		withFileTypes: true,
+	})
 		.filter(
 			(entry) =>
 				entry.isFile() &&
@@ -108,20 +106,34 @@ describe("a host's start on the host's node", { timeout: ONE_RUN_MS }, () => {
 });
 
 describe("pi-carry's start on the host's node", { timeout: ONE_RUN_MS }, () => {
-	it("keeps what node stripped of the carry's TypeScript", async () => {
+	it("keeps what node stripped of the carry's TypeScript, and a second start runs what was kept", async () => {
 		const state = join(home, ".local", "state");
-		// Asked what its arrival takes, it reads none of the person's
-		// state and has loaded the whole of the carry by its answer.
-		const ran = await run(node, [CARRY, "takes"], {
-			env: {
-				PATH: process.env.PATH,
-				HOME: home,
-				TMPDIR: home,
-				XDG_STATE_HOME: state,
-			},
-			timeout: ONE_RUN_MS,
-		});
-		expect(ran.stdout).toMatch(/\n$/u);
-		expect(keptUnder(state), ran.stderr).not.toEqual([]);
+		// Asked where a session with no record begins, it answers
+		// nothing and has loaded the whole of the carry by then.
+		const begins = () =>
+			run(node, [CARRY, "begins", "--session", "01a19111-begins"], {
+				env: {
+					PATH: process.env.PATH,
+					HOME: home,
+					TMPDIR: home,
+					XDG_STATE_HOME: state,
+				},
+				timeout: ONE_RUN_MS,
+			});
+
+		const first = await begins();
+		expect(first.stdout).toBe("");
+
+		// The carry program's own entry, put in other words: a second
+		// start that says them read the entry rather than strip the file.
+		keptReads(
+			state,
+			realpathSync(join(CARRY, "..", "carry", "pi-carry.ts")),
+			'process.stdout.write("read back\\n");\n',
+		);
+
+		const second = await begins();
+
+		expect(second.stdout, second.stderr).toBe("read back\n");
 	});
 });
