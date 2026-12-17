@@ -1,7 +1,8 @@
 //! What the node is said of the launcher's view (`in_view.rs`) from a
 //! daemon's own socket, a node standing in: the shell's line believed
 //! only while a watch holds what it names, the rows of the place shown
-//! named as a making moves them, and a drawer's cell named by its key.
+//! named as a making moves them, and a drawer's cell named beside its
+//! place or by a watch of its key.
 //! The loop's turns are taken by the case's own hand.
 
 use serde_json::Value;
@@ -75,8 +76,6 @@ fn the_node_is_said_what_the_shell_says_shown_while_a_watch_holds_it() {
         out["shown"]["drawer"], "drawer:cell:DORY01",
         "a drawer out is taken with its place: {out}"
     );
-    let _drawer = ask(json!({"id": "drawer", "ask": "watch", "kind": "drawer",
-        "keys": ["drawer:cell:DORY01"]}));
     let mut with_drawer = cells.clone();
     with_drawer.push("session:s-dory01".to_owned());
     with_drawer.sort();
@@ -87,7 +86,8 @@ fn the_node_is_said_what_the_shell_says_shown_while_a_watch_holds_it() {
     assert_eq!(
         dialled.said(),
         said(4, &with_drawer),
-        "the cell of a drawer out is said too, once a watch names its key"
+        "the cell of a drawer out is said too, believed with the place said beside it though \
+         no watch names its key"
     );
 
     // A cell asks him something, so Cells lists it: the loop's making
@@ -133,4 +133,37 @@ fn the_node_is_said_what_the_shell_says_shown_while_a_watch_holds_it() {
         "a shell that hung up shows nothing, though it never said so"
     );
     let _ = std::fs::remove_dir_all(&folder);
+}
+
+#[test]
+fn a_drawer_said_with_no_place_is_believed_only_by_a_watch_of_its_key() {
+    let node = Node::at("alone");
+    let wired = wired_to("alone", Some(&node.socket()));
+    let mut dialled = node.dialled();
+    let _hello = dialled.said();
+    assert_eq!(
+        dialled.said(),
+        shows(2, &[]),
+        "a daemon starting says that it shows nothing"
+    );
+    let _inputs = wired.places.holding(crate::contract::inputs());
+    let mut ask = asker(&wired.folder);
+
+    // A cell found by typing where no place is shown: its drawer is
+    // all the shell says.
+    let alone = ask(json!({"id": "at", "ask": "shown", "drawer": "drawer:cell:DORY01"}));
+    assert_eq!(
+        alone["shown"],
+        json!({"place": null, "drawer": "drawer:cell:DORY01"}),
+        "a drawer is taken with no place beside it"
+    );
+    let _drawer = ask(json!({"id": "drawer", "ask": "watch", "kind": "drawer",
+        "keys": ["drawer:cell:DORY01"]}));
+    assert_eq!(
+        dialled.said(),
+        shows(3, &["session:s-dory01"]),
+        "its cell is said once a watch names its key, and the node was said nothing before \
+         that: no place stands beside it to believe it by"
+    );
+    let _ = std::fs::remove_dir_all(&wired.folder);
 }

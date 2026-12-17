@@ -153,8 +153,8 @@ impl Told {
 fn cut_line(all: usize) -> String {
     format!(
         "agents: the launcher shows {all} sessions and a node takes 256 at once, so those \
-         on this machine, those that ended and the rows farthest from the drawer out are left \
-         out of what it is told"
+         on this machine, those that ended and the rows farthest from the one whose drawer is \
+         out are left out of what it is told"
     )
 }
 
