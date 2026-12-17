@@ -65,6 +65,10 @@ import { isRecord } from "../internal/record.ts";
 import { rereadsScrubbed } from "../internal/secrets/scrubbed-reread.ts";
 import { withSecretsListedOnce } from "../internal/secrets/secrets.ts";
 import { eventsFrom, type SessionEvent } from "../internal/session/events.ts";
+import {
+	isLandingWithdrawn,
+	type LandingWithdrawn,
+} from "../internal/session/landing-withdrawn.ts";
 import { isLanding, type Landing } from "../internal/session/landings.ts";
 import type { PersonWord } from "../internal/session/person-word.ts";
 import {
@@ -152,6 +156,14 @@ function isPeerState(value: unknown): value is PeerState {
 /** The well-formed landings in a presence's field, or none. */
 function landingsFrom(value: unknown): Landing[] {
 	return Array.isArray(value) ? value.filter(isLanding) : [];
+}
+
+/** A presence's field of the landings it took back: those well formed, or none. */
+function withdrawnFrom(value: unknown): {
+	landingsWithdrawn?: LandingWithdrawn[];
+} {
+	const marks = Array.isArray(value) ? value.filter(isLandingWithdrawn) : [];
+	return marks.length > 0 ? { landingsWithdrawn: marks } : {};
 }
 
 /** One peer, as it is seen on the mesh, with the roles it says. */
@@ -244,6 +256,14 @@ export interface Presence extends Roles, Spoke, CarriesOn, Run, RealmChoice {
 	 * orchestrator reads it rather than sent. Missing while it has none.
 	 */
 	readonly landings?: readonly Landing[];
+	/**
+	 * Which of those its session took back from its person's list, each
+	 * by the landing's `ref` and `at` letter for letter, with when (see
+	 * internal/session/landing-withdrawn.ts): whatever lists landings
+	 * for the person leaves such a row out, and marks nothing read.
+	 * Said for as long as its landing is. Missing while it has none.
+	 */
+	readonly landingsWithdrawn?: readonly LandingWithdrawn[];
 	/**
 	 * What it did in its repositories and quests within the hour, newest
 	 * first, at most twenty (see internal/session/events.ts).
@@ -1337,6 +1357,7 @@ function presenceRead(value: unknown): Presence | undefined {
 		...(landingsFrom(one.landings).length > 0
 			? { landings: landingsFrom(one.landings) }
 			: {}),
+		...withdrawnFrom(one.landingsWithdrawn),
 		...(isOwner(one.owner) && !hostUnread
 			? { owner: keepTicks(one.owner) }
 			: {}),

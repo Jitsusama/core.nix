@@ -134,6 +134,29 @@ landings, by `#number`, `PR number` or the document's id, reaches
 it as a glance unless it answers that session: the orchestrator
 can read it in presence instead.
 
+A session takes a landing it said by mistake back from its
+person's list with the away tool's `withdraw`, as
+`landing:` and the ref. The tool asks the peer over the bus
+(`session:landing-withdraw-ask:v1`, see
+`lib/internal/session/landing-withdrawn.ts`), and presence says
+which of its `landings` are taken back as `landingsWithdrawn`:
+
+```json
+[{ "ref": "agentic-harness.pi#920", "at": "2026-11-01T15:00:00.000Z", "withdrawn": "2026-11-01T15:20:00.000Z" }]
+```
+
+`ref` and `at` are the landing's own, letter for letter, and
+`withdrawn` is when its session took it back. The landing stays
+in `landings` and in the month's history: a reader that lists
+landings for the person leaves a withdrawn one out and marks
+nothing read. A mark is said for as long as its landing is, so
+after a reload and a rollover too, and nothing takes one away;
+a ref that lands again is another landing and carries none.
+Only the session's own landings are in reach, and never an
+approval or its posts on a change. An ask put before the peer
+is made is left unfilled, and the tool says nothing was
+changed.
+
 A change merged is also told, once, by the mesh itself, to its
 repository's network: `agentic-harness.pi#920` goes to
 `#repo/agentic-harness-pi` as one fyi naming the change, what it

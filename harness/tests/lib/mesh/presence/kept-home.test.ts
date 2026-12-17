@@ -324,6 +324,20 @@ describe("this session's peer on a quest that keeps its documents home", () => {
 		expect(ITS_WORDS.filter((word) => row.includes(word))).toEqual([]);
 	});
 
+	// A mark names its landing's ref, which names the quest's plan.
+	it("says no mark of a landing it takes back, as it says none of the landing", () => {
+		loaded("documents: home\n");
+		const at = around();
+		const peer = localPeer(at);
+		saysItsOwn(peer);
+
+		const took = peer.withdrawLanding("PLAN-20261203-AAAAAA#3");
+
+		expect(took.how).toBe("taken");
+		expect(at.presences.of(session)?.landings).toBeUndefined();
+		expect(at.presences.of(session)?.landingsWithdrawn).toBeUndefined();
+	});
+
 	it("says them as any session on a quest with no mark", () => {
 		loaded("");
 		const at = around();
