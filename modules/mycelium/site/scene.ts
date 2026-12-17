@@ -6,16 +6,7 @@
 
 import { apart, type Part, saidIn } from "./alike.ts";
 import { type Box, type Frame, keepOf, type Place } from "./layout.ts";
-import {
-  bowed,
-  type Line,
-  type Point,
-  quadAt,
-  type Run,
-  steadied,
-  straight,
-  stretchIn,
-} from "./lines.ts";
+import { bowed, type Line, type Point, quadAt, type Run, straight, stretchIn } from "./lines.ts";
 import { brief, SAID, telling } from "./names.ts";
 import { saysBriefly } from "./opened.ts";
 import { ownOf } from "./own.ts";
@@ -433,7 +424,7 @@ function saidOf(
     r: r + (noteOf(mark) === "" ? 0 : RING),
   });
   const marks = stood.map(obstacle);
-  const [heavy, lit] = [steadied(on.lines.heavy.filter(within)), on.lines.lit.filter(within)];
+  const [heavy, lit] = [on.lines.heavy.filter(within), on.lines.lit.filter(within)];
   // Closer, the head keeps only the corner its ink takes, and a name may stand beside it;
   // with a cell open the ground clears under the whole of its band, so no name stands there.
   const closer = open === null && scene.view.z > 1;

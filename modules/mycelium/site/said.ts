@@ -242,7 +242,7 @@ function least(naming: Naming, among: Among, placed: readonly Named[]): Named | 
       const fewer = best === undefined || names < best.names;
       // Only a box over no more names than the best so far is worth counting the web under.
       const most = fewer ? Number.POSITIVE_INFINITY : (best?.web ?? 0);
-      const web = fewer || names === best?.names ? lying(found.box, among, most) : most;
+      const web = fewer || names === best?.names ? lying(found.box, judged.among, most) : most;
       if (best === undefined || fewer || (names === best.names && web < best.web)) {
         best = { named: namedAt(naming, spot, found), names, web };
       }

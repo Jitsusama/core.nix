@@ -9,7 +9,7 @@ import { roundsNear, runsNear } from "./grid.ts";
 import { type Hair, type Led, tangled } from "./hairs.ts";
 import type { Box, Frame } from "./layout.ts";
 import { groundOf, keepOf } from "./layout.ts";
-import { type Point, type Run, stretchIn } from "./lines.ts";
+import { type Point, type Run, steadied, stretchIn } from "./lines.ts";
 import { type Naming, SPRIG, type Spot } from "./spots.ts";
 
 /** How near a line or a mark may come to a name's box, in px. */
@@ -163,7 +163,9 @@ function judgedOf(among: Among): Judged {
   const head = among.head ?? [keepOf(among.frame)];
   const shut = among.room === null ? head : [...head, among.room];
   const passed = among.faint === undefined ? among.marks : [...among.marks, ...among.faint];
-  const judged = { among, ground: groundOf(among.frame), shut, passed };
+  // The same heavy lines as the drawing before are the same list, so what is laid over them stands.
+  const steady = { ...among, lines: steadied(among.lines) };
+  const judged = { among: steady, ground: groundOf(among.frame), shut, passed };
   judgings.set(among, judged);
   return judged;
 }
