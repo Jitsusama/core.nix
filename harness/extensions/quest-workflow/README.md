@@ -1120,6 +1120,14 @@ while it waits its turn leaves without running.
   another, is left running. Concluding or retiring a quest wakes each
   session parked with it loaded, which then ends itself the same way,
   and a session whose quest has ended may not park again first.
+  That wake is a file the session's marker names, which reaches
+  only one parked on this machine under a holder that watches it.
+  One parked on a worker machine, whose marker names no file, or
+  on another machine, is woken by its node for a message alone: the
+  call asks the mesh to send each such session its ending's ask
+  (`lib/internal/session/sealed-parks.ts`), and says after its
+  answer, and in the hypha's log, whom the mesh sent it and whom
+  nothing reached. Only a hypha the call itself sealed is asked of.
   Before it ends, the session is asked once to write its
   necromass line, `necromass: {"learnt": [...], "undone": [...]}`
   alone on a line of its reply, for the next cell on its quest,

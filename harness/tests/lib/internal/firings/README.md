@@ -20,3 +20,6 @@ held and what fired, and the rules read from it.
 - **`line-need.test.ts`**: what is said on the bus of a line the
   person typed, its judge's holding and its need's, heard as said,
   and that nothing else said there is taken for one.
+- **`line-mark.test.ts`**: the holding of a line the machine's node
+  was asked of, heard on the same channel, and that it words no
+  notice of its own.

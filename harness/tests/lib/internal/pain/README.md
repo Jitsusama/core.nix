@@ -18,6 +18,9 @@ pain, the file a machine keeps of them, and the rules read from it.
 - **`own.test.ts`**: a told session's word that a pain was its own
   doing: kept in the mark from the session last told, where every
   line of the pain is its own, and of no program's pain or one put.
+- **`said.test.ts`**: a program's pain said from inside the package:
+  kept by its name and six words as the command keeps one, sore at
+  the fifth alike, and nothing kept of a name that is none.
 - **`strained.test.ts`**: a sore pain's moves as lines of the mesh's
   record of strains, in the record's own shape.
 - **`day.test.ts`**: a UTC day's count of what was met, what went
