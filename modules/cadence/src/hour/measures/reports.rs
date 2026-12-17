@@ -15,6 +15,7 @@ use serde_json::Value;
 use super::cells::{Quest, short_id};
 use super::{Class, Measure, count, seconds};
 use crate::axes::plans::{field, front};
+use crate::hour::lines::NAMED;
 
 mod asks;
 
@@ -153,13 +154,20 @@ pub fn unasked(
     now: i64,
     fallback: &str,
 ) -> Measure {
-    let says = "drafted reports and reviews no look on Joel's list asks him about \
-                within 2 hours (one whose \"Needed from you:\" line says only \
-                \"nothing\" isn't counted; a post on the change itself isn't read)";
+    // The words go whole into the hour's line, each owner's ask and the
+    // ledger, with the count straight after them, so what is named as
+    // left off is said inside the bracket and never last.
+    let says = |left_off: &str| {
+        format!(
+            "drafted reports and reviews no look on Joel's list asks him about \
+             within 2 hours (one whose \"Needed from you:\" line says only \
+             \"nothing\" isn't counted{left_off}; a post on the change itself isn't read)"
+        )
+    };
     let unread = |why: &str| Measure {
         key: "reports-unasked".to_owned(),
         class: Class::Cells,
-        says: format!("{says} ({why})"),
+        says: format!("{} ({why})", says("")),
         now: 0.0,
         target: None,
         owner: fallback.to_owned(),
@@ -211,16 +219,23 @@ pub fn unasked(
         })
         .collect();
     // A report left off is named, so a line misread as nothing can be
-    // seen from the hour and not only from the report.
+    // seen from the hour and not only from the report: the first few by
+    // name, as a row's are, and the rest by their count.
     let left_off: Vec<String> = drafted
         .iter()
         .filter(|(r, _)| !r.asks)
         .map(|(r, _)| format!("{}'s {}", short_id(&r.quest), r.id))
         .collect();
-    let says = if left_off.is_empty() {
-        says.to_owned()
-    } else {
-        format!("{says}; left off as saying so: {}", left_off.join(", "))
+    let says = match left_off.len() {
+        0 => says(""),
+        all => {
+            let named = left_off[..all.min(NAMED)].join(", ");
+            let more = match all.saturating_sub(NAMED) {
+                0 => String::new(),
+                rest => format!(" and {rest} more"),
+            };
+            says(&format!(", as {named}{more} aren't"))
+        }
     };
     Measure {
         key: "reports-unasked".to_owned(),
@@ -256,7 +271,7 @@ mod tests {
             Some(read.clone()),
             "a report's fields were lost, or one that doesn't say what it needs was left off"
         );
-        let needing = format!("{text}\n8. **Needed from you:** nothing.\n");
+        let needing = format!("{text}\n## For the Reader\n\n8. **Needed from you:** nothing.\n");
         assert_eq!(
             report(&needing, NOW),
             Some(Report {
@@ -360,17 +375,18 @@ mod tests {
         );
         assert_eq!(unasked.target, Some(0.0), "a read list went unjudged");
         assert!(
-            unasked
-                .says
-                .ends_with("; left off as saying so: TTTTTT's RPRT-TTTTTT"),
-            "a report left off went unnamed, or another was named: {}",
+            unasked.says.ends_with(
+                "isn't counted, as TTTTTT's RPRT-TTTTTT aren't; \
+                 a post on the change itself isn't read)"
+            ),
+            "a report left off went unnamed, another was named, or the names came last: {}",
             unasked.says
         );
         let asking: Vec<Report> = reports.iter().filter(|r| r.asks).cloned().collect();
         assert!(
             !super::unasked(&asking, Some(&looks), Some(&quests), NOW, "F")
                 .says
-                .contains("left off"),
+                .contains("isn't counted, as"),
             "reports were said left off where none was"
         );
         assert_eq!(
