@@ -98,7 +98,7 @@ import {
 import { workerSocket } from "../../mesh/worker-socket.ts";
 import { namedToStarter } from "../quest/sessions/kept-seed.ts";
 import { isRecord } from "../record.ts";
-import type { NamedModel } from "./asked-models.ts";
+import type { NamedModel, TypedLine } from "./asked-models.ts";
 import { isPersonsOwnText, userTextOf } from "./driven.ts";
 import { type StartWords, startWords, takeStartWords } from "./first-prompt.ts";
 import { openedTheirs, openedWith } from "./first-prompt-slot.ts";
@@ -526,6 +526,42 @@ export function personSpeaksNow(
 	if (!isPersonsOwnText(text)) return false;
 	if (text === openedWith(session)) return openedTheirs(session);
 	return !takeStartWords(startWords(args), text);
+}
+
+/**
+ * The newest line of the person's own that the log `branch` holds
+ * after its first `place` entries, with the entry that holds it, read
+ * as {@link personSpokeIn} reads the whole of it: nothing where they
+ * wrote none there.
+ */
+export function personsNewestAfter(
+	branch: readonly unknown[],
+	place: number,
+	args: readonly string[] = commandLine(),
+	doubted: boolean = startDoubted(),
+): OwnLine | undefined {
+	const before = new Set(branch.slice(0, place));
+	return ownLines(branch, args, doubted)
+		.filter(({ entry }) => !before.has(entry))
+		.at(-1);
+}
+
+/**
+ * The person's own lines in the log `branch` with when each was
+ * typed, oldest first, read as {@link personSpokeIn} reads them and
+ * dated as {@link personLastSpoke} dates one, in whole milliseconds.
+ * A line whose entry's date can't be read is left out, since nothing
+ * says when it was typed.
+ */
+export function personsTypedLines(
+	branch: readonly unknown[],
+	args: readonly string[] = commandLine(),
+	doubted: boolean = startDoubted(),
+): TypedLine[] {
+	return ownLines(branch, args, doubted).flatMap(({ entry, text }) => {
+		const at = personLastWroteAt([entry]);
+		return at === undefined || at < 0 ? [] : [{ text, at: Math.trunc(at) }];
+	});
 }
 
 /**

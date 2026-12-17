@@ -24,6 +24,10 @@
  * A check ends with its session: the one under way is killed with
  * its process group as the session shuts down, and no other starts.
  *
+ * A signal its session hears itself (own-signals.ts) is judged in
+ * the same looks, where the session has what hears one: it is no
+ * command, so it is asked of whichever session owns the item.
+ *
  * Not held: a check is no tool call, so no hook a command of the
  * agent's meets reads it, as none reads one the daemon runs. It
  * starts in the session's shell with its environment, and not with
@@ -65,6 +69,7 @@ import {
 	waitingOff,
 } from "../../../lib/mesh/waiting.ts";
 import type { Waiting } from "../wait.ts";
+import { hearsItself } from "./own-signals.ts";
 
 /** How long a check may run, as mesh_wait says of one. */
 const CHECK_CLOCK_MS = 90_000;
@@ -84,11 +89,43 @@ export type RunsCheck = (
 /** A session as it judges: its owner's mark and its fence, by name. */
 type Judge = Owner & { readonly fence?: string };
 
-/** A check its own session judges, and the verdict it gives once it passes. */
+/**
+ * What its own session judges, and the verdict it gives once it
+ * passes: a check, or a signal with the machine its item names.
+ */
 interface OwnCheck {
 	readonly id: string;
 	readonly state: Verdict["state"];
-	readonly check: string;
+	readonly check?: string;
+	readonly signal?: string;
+	readonly machine?: string;
+}
+
+/** Whether two of them ask the same thing of the same item. */
+const same = (one: OwnCheck, other: OwnCheck) =>
+	one.id === other.id &&
+	one.state === other.state &&
+	one.check === other.check &&
+	one.signal === other.signal &&
+	one.machine === other.machine;
+
+/** The signal of `knowing` that its session hears itself, as one to judge. */
+function heardItself(
+	one: WaitingItem,
+	state: Verdict["state"],
+	knowing: unknown,
+): OwnCheck[] {
+	if (!isKnowing(knowing) || !("signal" in knowing)) return [];
+	if (!hearsItself(knowing.signal)) return [];
+	const machine = one.where?.machine;
+	return [
+		{
+			id: one.id,
+			state,
+			signal: knowing.signal,
+			...(machine ? { machine } : {}),
+		},
+	];
 }
 
 /**
@@ -97,14 +134,23 @@ interface OwnCheck {
  * now, all of them where no `daemon` judges, and only a fenced
  * owner's where one does, since the daemon refuses those. An item
  * not yet ready is asked whether it is done first, and whether it is
- * ready after; a ready check out of shape is none.
+ * ready after; a ready check out of shape is none. Where the session
+ * `hears` signals itself, those of every item it owns come first.
  */
 export function ownChecks(
 	held: readonly WaitingItem[],
 	judge: Judge,
 	daemon: boolean,
+	hears = false,
 ): OwnCheck[] {
-	return held.flatMap((one): OwnCheck[] => {
+	const signals = held.flatMap((one): OwnCheck[] => {
+		if (!hears || one.owner?.session !== judge.session) return [];
+		return [
+			...heardItself(one, "done", one.doneWhen),
+			...(one.ready ? [] : heardItself(one, "ready", one.readyWhen)),
+		];
+	});
+	const checks = held.flatMap((one): OwnCheck[] => {
 		if (one.owner?.session !== judge.session) return [];
 		// The daemon judges all but a fenced owner's, which it refuses.
 		if (daemon && one.owner.sandbox !== "strict") return [];
@@ -121,6 +167,7 @@ export function ownChecks(
 				: []),
 		];
 	});
+	return [...signals, ...checks];
 }
 
 /** A session's own checks, judged at its events and on its clock. */
@@ -193,18 +240,28 @@ export function judgingOwn(
 			waiting.quest() === quest &&
 			waiting.owner?.()?.session === owner.session;
 		const judge = { ...owner, fence: waiting.fence?.() ?? "" };
+		const hears = waiting.hears;
 		try {
 			const daemon = existsSync(verdictsFile(waiting.folder));
 			// Off the thread: a host ticks this for every conversation.
 			const held = await waitingOff(waiting.folder, quest);
 			const passed: OwnCheck[] = [];
-			for (const one of ownChecks(held, judge, daemon)) {
+			for (const one of ownChecks(held, judge, daemon, hears !== undefined)) {
 				if (!stands()) return false;
 				// Found done, it needn't be found ready too.
 				if (passed.some((found) => found.id === one.id)) continue;
 				// One that can't be run isn't done, and the rest are still asked:
 				// a runner may throw before it answers, as on a stale context.
-				const ran = async () => runs(one.check, ended.signal);
+				const ran = async () =>
+					one.check !== undefined
+						? runs(one.check, ended.signal)
+						: (hears?.(
+								{
+									signal: one.signal ?? "",
+									...(one.machine ? { machine: one.machine } : {}),
+								},
+								ended.signal,
+							) ?? false);
 				if (await ran().catch(() => false)) passed.push(one);
 			}
 			if (passed.length === 0 || !stands()) return false;
@@ -215,17 +272,11 @@ export function judgingOwn(
 					waitingOf(waiting.folder, quest),
 					judge,
 					daemon,
+					hears !== undefined,
 				);
 				const found = new Map<string, Verdict>(
 					passed
-						.filter((one) =>
-							still.some(
-								(asked) =>
-									asked.id === one.id &&
-									asked.state === one.state &&
-									asked.check === one.check,
-							),
-						)
+						.filter((one) => still.some((asked) => same(asked, one)))
 						.map((one) => [
 							`${quest}:${one.id}`,
 							{ state: one.state, at: now().toISOString() },

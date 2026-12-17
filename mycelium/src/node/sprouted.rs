@@ -20,6 +20,9 @@ use crate::sprout;
 use crate::store::Store;
 use crate::wire::{Answer, By, Response, Sprout, Start};
 
+mod its_cell;
+mod off_home;
+
 /// `start`, sprouted by `by`, declaring the fence it runs in where it
 /// goes: a worker machine takes a start relayed to it as an agent's,
 /// strict where it declares none, and a strict session there can't
@@ -104,7 +107,12 @@ fn fenced_as_asked(strictly: bool, mut start: Start) -> Start {
 /// might have moved it with nobody told. The person's is judged as
 /// on a machine that declares nothing, since he named where it
 /// begins, and keeps for the log, once it has started, that no rule
-/// moved it ([`sprout::LeftOut::judged_unruled`]).
+/// moved it ([`sprout::LeftOut::judged_unruled`]). One that nothing
+/// says a machine for, on one of the person's own machines outside
+/// the cloud with a cloud machine `reached` from it, is judged again
+/// as needing the cloud ([`off_home::needing_the_cloud`]), so it
+/// begins on that machine only where it names it, and what it is
+/// refused then says so.
 pub(super) fn sprouted_known(
     asked: &Sprout,
     by: By,
@@ -112,7 +120,7 @@ pub(super) fn sprouted_known(
     processes: &Processes,
     home: &Path,
     here: &str,
-    (known, guarded): (&Result<Option<Declared>, NotKnown>, &Guarded),
+    (known, guarded, reached): (&Result<Option<Declared>, NotKnown>, &Guarded, bool),
 ) -> Result<(sprout::Sprouted, Option<String>), Answer> {
     let declared = match (known, by) {
         (Ok(declared), _) => (declared.as_ref(), guarded),
@@ -121,7 +129,15 @@ pub(super) fn sprouted_known(
         }
         (Err(NotKnown), By::Person) => (None, guarded),
     };
-    let (mut judged, moved) = sprouted(asked, by, connected, processes, home, here, declared)?;
+    let (judged, moved) = sprouted(asked, by, connected, processes, home, here, declared)?;
+    let cloud = off_home::needing_the_cloud(asked, &judged, declared, reached);
+    let (mut judged, moved) = match cloud {
+        Some(cloud) => {
+            let judged = sprouted(&cloud, by, connected, processes, home, here, declared);
+            off_home::asked_of_the_cloud(judged, here)?
+        }
+        None => (judged, moved),
+    };
     if known.is_err() {
         judged.left_out.judged_unruled(here);
     }
@@ -258,28 +274,43 @@ impl<S: Store> Shared<S> {
     }
 
     /// Sprouts as [`Self::sprout`] does, waiting `patience` for a session
-    /// of its start to be present.
+    /// of its start to be present. The person's own that no cloud
+    /// machine took is asked again naming this machine
+    /// ([`Self::or_here_for_the_person`]).
     pub(in crate::node) async fn sprouted_within(
         &self,
         asked: Sprout,
         patience: Duration,
     ) -> Answer {
-        self.sprouted_fed(asked, patience, None).await
+        // Each ask is boxed, so what waits on a sprout holds little
+        // for it, though its ask is kept to be asked again.
+        let answered = Box::pin(self.sprouted_fed(asked.clone(), patience, None)).await;
+        self.or_here_for_the_person(asked, answered, patience).await
     }
 
     /// Who asks the sprout `asked`, whether it asks for the strict
     /// fence, whose word is taken from it, and the node's home folder.
     /// The fence is held to the strict one, and to an agent's sprout,
-    /// before anything more of it is judged.
+    /// before anything more of it is judged. An agent's that says
+    /// nothing of who asks it is laid the cell that does
+    /// ([`Self::names_its_cell`]), but for one the node asks itself
+    /// for a desk, `fed`, whose session is told its feeding.
     ///
     /// # Errors
     ///
     /// In the words its asker hears, where its asker can't be judged,
-    /// its fence is refused ([`strict_asked`]) or the node has no
-    /// home folder.
-    async fn sprouts_asker(&self, asked: &mut Sprout) -> Result<(By, bool, PathBuf), String> {
+    /// its fence is refused ([`strict_asked`]), no cell is known to
+    /// ask it or the node has no home folder.
+    async fn sprouts_asker(
+        &self,
+        asked: &mut Sprout,
+        fed: bool,
+    ) -> Result<(By, bool, PathBuf), String> {
         let (by, _) = self.judged().await?;
         let strictly = strict_asked(asked.fence.take().as_deref(), by, &self.machine)?;
+        if !fed {
+            self.names_its_cell(asked, by).await?;
+        }
         let home = std::env::home_dir().ok_or("the node has no home folder")?;
         Ok((by, strictly, home))
     }
@@ -299,11 +330,11 @@ impl<S: Store> Shared<S> {
         if let Some(refused) = self.refused_unread(&asked) {
             return refused;
         }
-        let (by, strictly, home) = match self.sprouts_asker(&mut asked).await {
+        let (by, strictly, home) = match self.sprouts_asker(&mut asked, fed.is_some()).await {
             Ok(judged) => judged,
             Err(why) => return self.refused_said(Answer::Err(why)),
         };
-        let here = self.machine.clone();
+        let (here, reached) = (self.machine.clone(), self.reaches_a_cloud());
         let (declared_at, guarded) = (self.declared.clone(), self.guarded.word().clone());
         let (client, started, processes) =
             (self.client, self.client_started, self.processes.clone());
@@ -327,11 +358,11 @@ impl<S: Store> Shared<S> {
         let judged = tokio::task::spawn_blocking(move || {
             // Read as it starts, so a switch's new word counts from then.
             let known = crate::declared::known(&declared_at);
-            let peer = (client, started);
+            let (peer, asks) = ((client, started), (client, &*processes));
             let surface = super::asker::surface::of_a_sprout(surface, by, peer, &processes, &known);
-            let login = super::marks::started::Login::of(&asked, by, client, &processes);
+            let login = super::marks::started::Login::of(&asked, by, asks, surface.as_ref());
             let connected = client.zip(started);
-            let known = (&known, &guarded);
+            let known = (&known, &guarded, reached);
             let judged = sprouted_known(&asked, by, connected, &processes, &home, &here, known);
             let judged = judged.and_then(|judged| login.refused().map_or(Ok(judged), Err));
             let asking = client.map(|client| (client, started));
@@ -410,7 +441,7 @@ impl<S: Store> Shared<S> {
         let reply = asking.start(start).await;
         self.marks.start_asked(laid, &reply, &self.machine);
         self.logs(|log| left_out.tell_began(&reply, log));
-        match reply {
+        match reply.map_err(|why| left_out.unbegun(why)) {
             Ok(Response::Started(started)) => {
                 // The proof takes the start, and its line is said of
                 // that start whichever way the proof ends.

@@ -26,9 +26,8 @@ use std::collections::{BTreeSet, HashMap};
 use std::fs::{self, File, OpenOptions};
 use std::io::{self, Read, Write};
 use std::path::{Path, PathBuf};
-use std::process::{Command, Stdio};
 use std::sync::atomic::AtomicBool;
-use std::sync::{Arc, Mutex, MutexGuard, PoisonError, mpsc};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::thread;
 use std::time::{Duration, Instant};
 
@@ -37,6 +36,8 @@ use serde_json::{Value, json};
 use super::kept::{self, Kept, State};
 use super::{PI_CARRY, shown};
 
+mod asked;
+mod asks;
 mod seen;
 
 /// How long the node waits on one settling before it says in its log that
@@ -500,110 +501,6 @@ impl Settler {
 
     fn settling(&self) -> MutexGuard<'_, BTreeSet<String>> {
         self.settling.lock().unwrap_or_else(PoisonError::into_inner)
-    }
-
-    /// Asks `pi-carry` to settle `carry`, in the node's own environment
-    /// and its realm,
-    /// saying in the node's log when it takes longer than it may and
-    /// waiting on, never ending it part way, since a settling cut short
-    /// could leave some trees gone and others kept. None where what it
-    /// came to can't be told, as when a signal ended it.
-    fn ask(&self, carry: &Kept) -> Option<Outcome> {
-        for field in ["quest", "session"] {
-            let value = carry.said(field);
-            if value.is_empty() {
-                return Some(Outcome::Kept(format!("it names no {field}")));
-            }
-            if value.starts_with('-') {
-                return Some(Outcome::Kept(format!(
-                    "its {field} {value} would be read as a flag"
-                )));
-            }
-        }
-        let asked = Command::new(&self.settles.program)
-            .args([
-                "settle",
-                carry.said("quest"),
-                "--session",
-                carry.said("session"),
-            ])
-            .env("MYCELIUM_REALM", &self.settles.realm)
-            .stdin(Stdio::null())
-            .stdout(Stdio::piped())
-            // What it says beside its lines goes to the node's own log,
-            // through its writer, which escapes what it quotes.
-            .stderr(Stdio::piped())
-            .spawn();
-        // What asked nothing keeps no line, so a node started afresh asks
-        // again once pi-carry runs and settles.
-        let mut asked = match asked {
-            Ok(asked) => asked,
-            Err(error) => {
-                said!(
-                    "{PI_CARRY} didn't run to settle {}'s carry: {error}; it is asked again once \
-                     the node starts afresh",
-                    carry.said("address")
-                );
-                return None;
-            }
-        };
-        if let Some(beside) = asked.stderr.take() {
-            // Settles run at once, so each line names its session.
-            let session = carry.said("session").to_owned();
-            // Read to its end on a thread of its own, so a full pipe
-            // never stops pi-carry, and nothing waits on it.
-            thread::spawn(move || {
-                let said = said_beside(beside, |line| {
-                    said!("{PI_CARRY} settle of {session} says: {line}");
-                });
-                if let Err(error) = said {
-                    said!(
-                        "{PI_CARRY} settle of {session}: what it says beside couldn't be read \
-                         on, so the rest goes unsaid: {error}"
-                    );
-                }
-            });
-        }
-        let out = asked.stdout.take();
-        let (told, said) = mpsc::channel();
-        thread::spawn(move || {
-            let mut output = Vec::new();
-            if let Some(mut out) = out {
-                // A pipe that fails says nothing more, as one that ends.
-                let _ = out.read_to_end(&mut output);
-            }
-            // Nobody hears it once the settling has been given up on.
-            let _ = told.send(output);
-        });
-        let within = self.settles.answers_within;
-        let output = said.recv_timeout(within).unwrap_or_else(|_| {
-            said!(
-                "{PI_CARRY} settle hasn't answered for {}'s carry within {within:?}; waiting on it",
-                carry.said("address")
-            );
-            // The reader sends once its pipe ends, which a lost one does too.
-            said.recv().unwrap_or_default()
-        });
-        let Some(code) = asked.wait().ok().and_then(|ended| ended.code()) else {
-            said!(
-                "{PI_CARRY} settle of {}'s carry was ended by a signal; it is asked again once \
-                 the node starts afresh",
-                carry.said("address")
-            );
-            return None;
-        };
-        if code == 2 || code == 64 {
-            // A pi-carry that refuses the form as asked wrongly asked
-            // nothing: one from before settling exits 2, and once pi-carry
-            // keeps core.nix's exit table it gives 64 for that refusal.
-            said!(
-                "{PI_CARRY} here can't settle {}'s carry: it exited {code}, and is asked \
-                 again once the node starts afresh",
-                carry.said("address")
-            );
-            return None;
-        }
-        Some(judged(code, &output))
     }
 
     /// What `outcome` of settling `carry` comes to as it is kept: a held

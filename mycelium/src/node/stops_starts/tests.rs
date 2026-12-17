@@ -22,8 +22,12 @@ mod cordons;
 mod empties;
 // And how it fills a machine it started.
 mod fills;
+// And which machines it fills beside those it may stop.
+mod fills_too;
 // And which machines another stopped it keeps to start.
 mod left;
+// And what its look says holds the start of one of those.
+mod left_unstarted;
 // And how it starts one between its looks, the second need rises.
 mod needs;
 // And which machines its look reads past.

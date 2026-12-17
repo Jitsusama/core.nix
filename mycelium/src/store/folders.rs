@@ -11096,8 +11096,8 @@ mod tests {
     }
 
     /// Whether `holdings` say `session` waits on a background command
-    /// not lapsed, as the node reads them before it tells a lane idle
-    /// or lets an orphan's end pass.
+    /// not lapsed, as the node reads them before it tells a lane
+    /// idle.
     fn at_work(holdings: &[Value], session: &str) -> bool {
         let now = jiff::Timestamp::now();
         let waits = |lease: &Value| {
@@ -11274,7 +11274,7 @@ mod tests {
     // Another account's file that no copy is kept of may be a session's
     // own, written by a harness from before it said its leases to the
     // node: what it says isn't read, but reading its session as holding
-    // none would have its lane told idle or let an orphan's end pass.
+    // none would have its lane told idle.
     // For ten minutes from a store's opening it is read as waiting on a
     // background command, until its session says its leases; past that
     // it holds none, so a file laid there keeps no session for good.

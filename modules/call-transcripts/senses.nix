@@ -23,12 +23,14 @@
 # is the daemon's to say, with what it counts for Joel
 # (../dictation/src/bin/call-transcripts/receptor.rs).
 #
-# The calls stay on the machine that writes them down: its word is said
-# to stay (mycelium's `stays`), so its node tells a call to its own
-# cells and to no machine it made, whatever that machine asks. A
-# reading says when a call was on, of any kind, and nothing in a
-# call's record says whether it was of the person's work (the
-# person's steward, WCJQSG 9c40a9ad, 16 Dec 2026).
+# The calls' word is not said to stay on the machine that writes them
+# down (mycelium's `stays`): a cell of the realm on a machine this one
+# made is told what a cell here is, since a realm's cells are to hold
+# the same wherever they run (the person, 17 Dec 2026). A reading says
+# when a call was on, of any kind, and nothing in a call's record says
+# whether it was of the person's work: once the writer can tell one
+# that was not, that call is to be left out (the person's steward,
+# WCJQSG 7e1137e9). The transcript itself stays here.
 #
 # Saying the source opens nothing. Which units cells may sense is the
 # machine's to say (mycelium's `senses`), since each is a reading of the
@@ -160,7 +162,6 @@ in
           inherit (said) fields;
         };
       };
-      jitsusama.mycelium.stays = lib.mkIf senses { calls = [ senseWord ]; };
     })
     # The reader, where a cell may sense a unit of the calls read here.
     (lib.mkIf (senses && lib.any read ofCalls) {

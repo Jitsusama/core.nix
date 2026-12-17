@@ -2393,6 +2393,37 @@ in
     means = "the margin's puppy, in one of its own poses";
     pixels = animals.puppyLanding;
   };
+  # Fallen with the letters as the top they lie on goes from under them (Joel,
+  # 2026-12-16 06:19Z: "the puppy needs more attention on the quality of its
+  # animations and natural flow of what it does"), his bag laid by: off his sit,
+  # side on or facing, his ears and tail flown up and a fore paw out, his head
+  # where his sit has it, so a letter in his jaws lies as it lay; then down on
+  # his haunches, his head two rows low, his ears still up behind it and his tail
+  # flat along the ground. Sat and level through a fall he hung as if on a wire.
+  puppySettlingFalling = {
+    glyph = nerd "f0a43";
+    console = "d";
+    means = "the margin's puppy, in one of its own poses";
+    pixels = animals.puppySettlingFalling;
+  };
+  puppySettlingLanding = {
+    glyph = nerd "f0a43";
+    console = "d";
+    means = "the margin's puppy, in one of its own poses";
+    pixels = animals.puppySettlingLanding;
+  };
+  puppyWaitingFalling = {
+    glyph = nerd "f0a43";
+    console = "d";
+    means = "the margin's puppy, in one of its own poses";
+    pixels = animals.puppyWaitingFalling;
+  };
+  puppyWaitingLanding = {
+    glyph = nerd "f0a43";
+    console = "d";
+    means = "the margin's puppy, in one of its own poses";
+    pixels = animals.puppyWaitingLanding;
+  };
   puppySpringing = {
     glyph = nerd "f0a43";
     console = "d";
@@ -2501,6 +2532,27 @@ in
     console = "d";
     means = "the margin's puppy, in one of its own poses";
     pixels = animals.puppyPostingReaching;
+  };
+  # Two more for a long bound, up from under a top over the screen's edge and away
+  # down over it, where one of the three held twenty frames and more read as a glide
+  # (Joel, 2026-12-16 19:24Z: "he still needs a lot of refinement"). Rising stands
+  # ahead of Leaping: his head and chest two rows up, his ear streaming back, his
+  # tail level, his pack's far end a row down, his fore paws tucked and a hind leg
+  # driving down behind. Falling stands after Reaching: his rump and pack's far end
+  # up, his ear and tail lifted, his hind paws trailing high and his fore legs down
+  # ahead. Twelve and thirteen rows are clear over them, fewer than over the three:
+  # they're shown only well under a top's level, so nothing lifts him by them.
+  puppyPostingRising = {
+    glyph = nerd "f0a43";
+    console = "d";
+    means = "the margin's puppy, in one of its own poses";
+    pixels = animals.puppyPostingRising;
+  };
+  puppyPostingFalling = {
+    glyph = nerd "f0a43";
+    console = "d";
+    means = "the margin's puppy, in one of its own poses";
+    pixels = animals.puppyPostingFalling;
   };
   # The same three with a letter in his jaws too, its top edge at row 21, 21 and 22 in
   # turn, riding his head, which is up as he carries here, 11 rows clear over him.

@@ -40,9 +40,12 @@ pub struct Trees {
     /// nothing; or ends non-zero, saying why, and the tree is left.
     /// It refuses, itself, a tree a session holds and one that holds
     /// work its repository doesn't, since it alone can see the tree.
-    /// A node of this build reads it and says it again, and runs it
-    /// nowhere: a tree is left, as where none is declared. One that
-    /// is no whole path is left out, and spoils nothing else.
+    /// The node runs it, once, for a tree nothing there may begin in
+    /// again: its hold ended for good, or a carry of its session
+    /// landed elsewhere; and again, later, only where it ended 75,
+    /// as one that can't judge the tree now does. Where none is
+    /// declared a tree is left. One that is no whole path is left
+    /// out, and spoils nothing else.
     #[serde(
         default,
         skip_serializing_if = "Option::is_none",

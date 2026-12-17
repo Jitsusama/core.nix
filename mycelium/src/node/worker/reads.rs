@@ -6,7 +6,8 @@
 //! ([`kinds::NEEDS`]), each as the node's own socket answers it (Joel, 4
 //! December: every cloud machine does everything) but for what a
 //! feeding leaves, which no hold is handed ([`fed`]). They start, end and
-//! steer nothing, and ask no other machine for a word.
+//! steer nothing, and ask no other machine for a word; an update asks
+//! this machine's own follower, where it has one ([`follows`]).
 //!
 //! Who reads is never what the ask says. The kernel names the asking
 //! process, the node's record of its holds names the one it runs in, and
@@ -44,6 +45,7 @@ use crate::store::Store;
 use crate::wire::{Answer, By, Reply, Request};
 
 mod fed;
+mod follows;
 mod kinds;
 mod places;
 
@@ -735,7 +737,9 @@ impl<S: Store> daemon::Holds for Listed<S> {
     }
 }
 
-/// Why nothing is steered, updated or carried through the worker socket.
+/// Why nothing is steered or carried through the worker socket. Known
+/// wrong: it says no update is asked there, which this machine's own
+/// follower is ([`follows`]).
 const READS_ALONE: &str = "the worker socket reads the realm and steers, updates and carries \
                            nothing";
 
@@ -752,8 +756,8 @@ impl<S: Store> daemon::Steers for Listed<S> {
         std::future::ready(Err(daemon::Refusal::Refused(READS_ALONE.to_owned())))
     }
 
-    fn update(&self, _machine: &str) -> impl Future<Output = Result<Value, String>> + Send {
-        std::future::ready(Err(READS_ALONE.to_owned()))
+    fn update(&self, machine: &str) -> impl Future<Output = Result<Value, String>> + Send {
+        std::future::ready(follows::asked(&self.0, (&self.1, self.2), machine))
     }
 
     fn carry(

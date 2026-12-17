@@ -60,19 +60,18 @@ import { lowerLook } from "../look-want.ts";
 import { sayEndedLooks, stands } from "../looks-clock.ts";
 import { leavesPaused } from "../pausing.ts";
 import {
-	ANSWER_CARRIED,
 	ANSWER_UNNAMED_WHY,
 	answerLookSteered,
 	answerSteered,
 	createSteering,
 	EARLIER_ENTRY,
 	LOOK_GONE,
-	markAnswer,
 	steerDelivery,
 	steerText,
 	takenAtNextLook,
 	type WroteEarlier,
 } from "../steer.ts";
+import { ANSWER_CARRIED, markAnswer } from "../talks.ts";
 import {
 	answerToDo,
 	sayToDos,
@@ -85,7 +84,7 @@ import {
 import { takeAgain } from "./again.ts";
 import type { MeshState } from "./mesh.ts";
 import { counts, countUnnamed } from "./steer-counts.ts";
-import { steerVouches } from "./steer-vouched.ts";
+import { steerAsks, steerVouches } from "./steer-vouched.ts";
 import { noteToSession } from "./waits.ts";
 
 /**
@@ -298,7 +297,7 @@ export function createSteerer(m: MeshState) {
 		// person's, and the frame they come under says what they were
 		// written to and what is asked now in its place.
 		const answers = to === undefined || to.asking === "again";
-		const gaveWay = to && !answers && to.asking !== "over";
+		const gaveWay = to && !answers && "kind" in to;
 		const stands = gaveWay ? m.wanting.get(to.kind) : undefined;
 		const asks = stands?.ask === undefined ? undefined : stands.said;
 		// What stands was said in the minute before words naming no ask.
@@ -453,7 +452,7 @@ export function createSteerer(m: MeshState) {
 				sessionKeyOf(at),
 				tell,
 				(words, to) => talkedInAnswer(one, words, at.isIdle?.() ?? true, to),
-				(want, raised) => askingsOf(m).of(want, raised),
+				askingsOf(m),
 			);
 		}
 		if (!(m.paths.looks && m.peer)) {
@@ -601,6 +600,7 @@ export function createSteerer(m: MeshState) {
 			addresses: () => m.peer?.addresses ?? [],
 			leaves: leavesForStart,
 			vouches: steerVouches(m),
+			asks: steerAsks(m),
 			deliver: (one, inbox) => {
 				// Never the person's carry: `by` names whom the steer claims
 				// carries it, an orchestrator or this machine's node, not proof

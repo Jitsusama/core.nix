@@ -178,7 +178,7 @@ function writtenAt(written: unknown): number | undefined {
  * What `text` holds for `quest` as `machine`'s, or why it holds
  * nothing, read at `now`: whole or not at all.
  */
-function sharedChangesIn(
+export function sharedChangesIn(
 	text: string,
 	quest: string,
 	machine: string,

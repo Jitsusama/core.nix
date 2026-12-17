@@ -7,6 +7,7 @@ import {
 	keepSystemMessageLeading,
 	systemMessageLeading,
 } from "../../../../lib/internal/cache/head-leads.ts";
+import { extensionRunner } from "../../../support/extension-runner.ts";
 
 /** A message of `role`, told apart by `said`. */
 function message(role: string, said: string) {
@@ -62,18 +63,24 @@ it("changes nothing where no system message was written", () => {
 	expect(systemMessageLeading([])).toBeUndefined();
 });
 
-it("puts each request's messages in that order as pi asks for them", () => {
-	type Handler = (event: { messages: unknown[] }) => unknown;
-	const handlers = new Map<string, Handler>();
-	keepSystemMessageLeading({
-		on: (name: string, handler: Handler) => handlers.set(name, handler),
-	} as unknown as Parameters<typeof keepSystemMessageLeading>[0]);
+it("heads what pi's own dispatcher sends with the first system message", async () => {
+	const { runner, errors } = extensionRunner((pi) => {
+		keepSystemMessageLeading(pi);
+	}, process.cwd());
 	const early = message("custom", "who else is working");
 	const system = message("system", "the prompt and its tools");
+	const asked = message("user", "the work");
+	const loaded = message("system", "a tool loaded since");
 
-	const sent = handlers.get("context")?.({ messages: [early, system] });
-	const untouched = handlers.get("context")?.({ messages: [system, early] });
+	const sent = await runner.emitContext([
+		early,
+		system,
+		asked,
+		loaded,
+	] as never);
+	const leading = await runner.emitContext([system, early, loaded] as never);
 
-	expect(sent).toEqual({ messages: [system, early] });
-	expect(untouched).toBeUndefined();
+	expect(sent).toEqual([system, early, asked, loaded]);
+	expect(leading).toEqual([system, early, loaded]);
+	expect(errors).toEqual([]);
 });

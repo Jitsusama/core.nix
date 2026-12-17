@@ -604,7 +604,7 @@ fn a_folder_a_line_cant_say_as_it_is_is_said_quoted_in_every_line_that_names_it(
 // folder where the last watch found one is said so, as a
 // warning: an automount that lets a folder go answers so after
 // minutes, however many beats found it out, and its disk may
-// then leave what the guard watches with no line. One that
+// then leave what the guard watches. One that
 // finds its disk, or fails, is said as any asking is; so is
 // one of a folder the last watch found none at, which didn't
 // go; and one never said out says nothing. Said as answered,

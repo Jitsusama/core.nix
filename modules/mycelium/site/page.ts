@@ -4,6 +4,8 @@
 
 import type { Frame } from "./layout.ts";
 import type { Parts } from "./stage.ts";
+import type { TalkParts } from "./talking.ts";
+import type { WorkParts } from "./work.ts";
 
 /** A window narrower than this is a phone's: its marks smaller, its names fewer. */
 const PHONE_UNDER = 640;
@@ -32,6 +34,14 @@ function mapParts(map: HTMLElement, hung: HTMLElement): Parts {
       tint: element(".ink-tint", HTMLElement),
       gold: element(".ink-gold", HTMLElement),
       wait: element(".ink-wait", HTMLElement),
+    },
+    dotInks: {
+      strong: element(".ink-strong", HTMLElement),
+      ground: element(".ink-ground", HTMLElement),
+      muted: element(".ink-muted", HTMLElement),
+      gold: element(".ink-gold", HTMLElement),
+      person: element(".ink-person", HTMLElement),
+      alert: element(".ink-alert", HTMLElement),
     },
   };
 }
@@ -119,4 +129,84 @@ function still(): boolean {
   return globalThis.matchMedia("(prefers-reduced-motion: reduce)").matches;
 }
 
-export { element, footStands, frameOf, mapParts, markAt, still, windowChanges };
+/**
+ * Every part of the page its script holds by name: the map and what hangs from it, the
+ * outline in its place, the foot's line and its words, the list of keys, and what each
+ * line and scale of the page is written with.
+ */
+function pageParts() {
+  const [map, hung] = [element("#web", HTMLDivElement), element("#opened", HTMLElement)];
+  return {
+    map,
+    hung,
+    drawn: mapParts(map, hung),
+    tree: element("#outline", HTMLDivElement),
+    asof: element("#asof", HTMLSpanElement),
+    foot: element(".foot", HTMLParagraphElement),
+    keys: element("#keys", HTMLDivElement),
+    outlineWay: element("#outline-way", HTMLButtonElement),
+    sproutWay: element("#sprout-way", HTMLButtonElement),
+    nearWay: element("#near-way", HTMLButtonElement),
+    farWay: element("#far-way", HTMLButtonElement),
+    // The scale of the view's steps, and of the day with the turn of the title that says it.
+    scale: element("#scale", HTMLElement),
+    day: { scale: element("#day", HTMLElement), turn: element("#title em", HTMLElement) },
+    find: [element("#finding", HTMLParagraphElement), element("#find", HTMLInputElement)],
+    talk: {
+      line: element("#talking", HTMLFormElement),
+      words: element("#talk", HTMLInputElement),
+      to: element("#talk-to", HTMLSpanElement),
+    } satisfies TalkParts,
+    work: {
+      line: element("#sprouting", HTMLFormElement),
+      words: element("#sprout", HTMLInputElement),
+      fromLine: element("#sprout-from-line", HTMLLabelElement),
+      from: element("#sprout-from", HTMLInputElement),
+      fromWords: element("#sprout-from-words", HTMLSpanElement),
+    } satisfies WorkParts,
+  } as const;
+}
+
+/**
+ * Puts the outline in the map's place when `shown`, or the map back in its own, and says
+ * on the way between them which the other is.
+ */
+function turnTo(parts: ReturnType<typeof pageParts>, shown: boolean): void {
+  if (shown) {
+    document.documentElement.dataset["view"] = "outline";
+  } else {
+    document.documentElement.removeAttribute("data-view");
+  }
+  parts.tree.hidden = !shown;
+  parts.map.hidden = shown;
+  // An opened cell's outline hangs from the map, so it goes with it, and is drawn again with it.
+  parts.hung.hidden = true;
+  parts.outlineWay.firstChild?.replaceWith(shown ? "As a map " : "As an outline ");
+}
+
+/** A key that is the browser's by itself: Shift, and a function key, as F5 is. */
+const BROWSERS = /^(Shift|F\d+)$/u;
+
+/**
+ * Whether `event` is the browser's own and no act on the map: a key held with another,
+ * or a function key, as either way of loading the page again is.
+ */
+function browsers(event: Event): boolean {
+  return (
+    event instanceof KeyboardEvent &&
+    (event.altKey || event.ctrlKey || event.metaKey || BROWSERS.test(event.key))
+  );
+}
+
+export {
+  browsers,
+  element,
+  footStands,
+  frameOf,
+  mapParts,
+  markAt,
+  pageParts,
+  still,
+  turnTo,
+  windowChanges,
+};

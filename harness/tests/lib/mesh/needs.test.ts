@@ -17,6 +17,18 @@ describe("the cells needing the person", () => {
 		]);
 	});
 
+	it("keeps the id of a cell's session, where its line says one", () => {
+		const listing = [
+			line({ name: "A", asks: "a yes", id: "s-osprey" }),
+			line({ name: "B", asks: "a look", id: 7 }),
+		].join("\n");
+
+		expect(needsFrom(listing)).toEqual([
+			{ name: "A", title: "", asks: "a yes", session: "s-osprey" },
+			{ name: "B", title: "", asks: "a look" },
+		]);
+	});
+
 	it("reads each cell, the oldest session first, and one saying no time last", () => {
 		const listing = [
 			line({

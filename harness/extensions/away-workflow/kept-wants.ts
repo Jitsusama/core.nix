@@ -45,6 +45,10 @@
 import { sweepUnwritten } from "../../lib/internal/files/swept-daily.ts";
 import { scrubSecrets } from "../../lib/internal/secrets/secrets.ts";
 import {
+	marksOf,
+	type WantMarks,
+} from "../../lib/internal/session/first-since.ts";
+import {
 	isKept,
 	KEPT_FOR_MS,
 	type KeptKind,
@@ -76,11 +80,13 @@ import {
 import { askedOnlyByClosing } from "./asking.ts";
 import type { Folded } from "./folded.ts";
 import {
+	type AskedAgain,
 	type KeptCause,
 	type OverCause,
 	outcomeOf,
-	type WrittenOutcome,
 } from "./written-to.ts";
+
+export type { AskedAgain };
 
 /** How long a write may take before what it staged is taken for left behind. */
 const STAGED_FOR_MS = 60 * 1000;
@@ -152,14 +158,16 @@ const keptLine = (said: string): string => scrubSecrets(said).text;
 function moreOf(
 	firstSince: string | undefined,
 	parts: WantParts | undefined,
-	writtenTo: string | undefined = undefined,
+	marks: WantMarks | undefined = undefined,
 ): WantMore | undefined {
-	const said = [firstSince, parts, writtenTo];
+	const times = marksOf(marks);
+	const came = times.changedAfterPersonsWord;
+	const said = [firstSince, parts, times.writtenTo, came];
 	if (said.every((one) => one === undefined)) return undefined;
 	return {
 		...(firstSince === undefined ? {} : { firstSince }),
 		...(parts === undefined ? {} : { parts }),
-		...(writtenTo === undefined ? {} : { writtenTo }),
+		...times,
 	};
 }
 
@@ -227,6 +235,8 @@ export interface KeptWants extends OwnWants {
 	 * session's, `others` of another session of its hypha.
 	 */
 	unfolded(said: string, own: number, others: number): void;
+	/** Say in the log that `said` was left to the go asked since `go`. */
+	leftToGo(said: string, go: Date): void;
 	/** What stands of this kind, as far as its file and this copy know. */
 	standing(kind: KeptKind): KeptWant | undefined;
 	/**
@@ -331,35 +341,6 @@ export const SAME_ASK_WITHIN_MS = 60 * 60 * 1000;
  */
 export const SAME_ASK_FOR_MS = 24 * 60 * 60 * 1000;
 
-/** The log entry that says an ask was taken for the one its session took back. */
-export const ASKED_AGAIN_ENTRY = "away-ask-asked-again";
-
-/**
- * What {@link ASKED_AGAIN_ENTRY} says: the ask, and the one it was
- * taken for, which its session took back unless its `by` says a word
- * of its person's ended it. Where it says `kept` or `over`, it says
- * what became of an ask a line of its person's was written to
- * (written-to.ts).
- */
-export interface AskedAgain extends WrittenOutcome {
-	/** The line asked now. */
-	readonly asked: string;
-	/** The line that ended, when it began, when it ended and by whose word. */
-	readonly taken: TakenAsk;
-	/**
-	 * Set where the line that ended gave way to another question its
-	 * session asked in its place, with no line of its person's between:
-	 * the one asked now is a new asking of the same want, known by a
-	 * count of its own, so it reaches them as a new ask does. It says
-	 * what the session asked, not how it was said: a session reloaded
-	 * in place holds wants from before a count could be made anew,
-	 * and says it under the old one until it starts again. Counted to
-	 * learn how often a session changes what it asks (VV0WMB, 16
-	 * December 2026).
-	 */
-	readonly changed?: true;
-}
-
 /**
  * Whether the line `said` asks another ask than `stood`, a question
  * standing by itself: never one a look asks, which nothing says, nor
@@ -459,6 +440,9 @@ export function keptWants(wants: OwnWants, store: KeptStore): KeptWants {
 			asked === undefined
 				? undefined
 				: wholeAsk(scrubSecrets(asked).text, oneLine(line));
+		const changed = marksOf(more).changedAfterPersonsWord;
+		const after =
+			changed === undefined ? {} : { changedAfterPersonsWord: changed };
 		const next: KeptWant = {
 			kind,
 			said: line,
@@ -466,11 +450,14 @@ export function keptWants(wants: OwnWants, store: KeptStore): KeptWants {
 			since: before?.since ?? now.toISOString(),
 			...(firstSince === undefined ? {} : { firstSince }),
 			...(parts === undefined ? {} : { parts }),
+			...(before?.heardAt === undefined ? {} : { heardAt: before.heardAt }),
+			...after,
 			...(answered ? { answered } : {}),
 			...(look === undefined ? {} : { look }),
 		};
 		if (
 			before?.said === next.said &&
+			before.changedAfterPersonsWord === changed &&
 			before.asked === next.asked &&
 			sameParts(before.parts, next.parts) &&
 			before.answered === next.answered &&
@@ -497,7 +484,7 @@ export function keptWants(wants: OwnWants, store: KeptStore): KeptWants {
 	};
 	/** Say `kept` as its file holds it, in place where it stands. */
 	const sayKept = (kept: KeptWant) => {
-		const more = moreOf(kept.firstSince, kept.parts, kept.writtenTo);
+		const more = moreOf(kept.firstSince, kept.parts, kept);
 		const answer = kept.answered === true;
 		const said = answer ? more : asking(more);
 		const since = new Date(kept.since);
@@ -515,13 +502,14 @@ export function keptWants(wants: OwnWants, store: KeptStore): KeptWants {
 	};
 	/** Log that `stood` gave way to the line `asked` at `now`: a count, as a fold is. */
 	const logChanged = (stood: KeptWant, asked: string, now: Date) => {
-		const { said, since, firstSince } = stood;
+		const { said, since, firstSince, heardAt } = stood;
 		const gave = { said, since, at: now.toISOString() };
 		try {
 			store.askedAgain?.({
 				asked,
 				taken: firstSince ? { ...gave, firstSince } : gave,
 				changed: true,
+				...(heardAt ? { changedAfterPersonsWord: heardAt } : {}),
 			});
 		} catch {
 			// Unwritten: one fewer is counted.
@@ -609,8 +597,15 @@ export function keptWants(wants: OwnWants, store: KeptStore): KeptWants {
 			// same ask reworded is the asking it was, and rings nothing.
 			const stood = held.get(kind);
 			const other = stood !== undefined && otherThan(stood, said);
+			// Changed after something of theirs reached the session since it
+			// rose, it is a new ask: the one that stood ends, so this one
+			// begins now, and it says when theirs came. Changed with nothing
+			// of theirs come, it is a rewording of an ask not yet met.
+			const came = other ? stood.heardAt : stood?.changedAfterPersonsWord;
+			if (other && came !== undefined) end(kind);
 			// Its parts are this saying's; when it first stood is the ask's.
-			const saying = asking(moreOf(first, more?.parts));
+			const marks = came ? { changedAfterPersonsWord: came } : {};
+			const saying = asking(moreOf(first, more?.parts, marks));
 			const takes = other ? { ...saying, anew: true as const } : saying;
 			wants.say(kind, said, began, asked, heldCall, false, takes);
 			const wrote = held.get(kind);
@@ -640,6 +635,9 @@ export function keptWants(wants: OwnWants, store: KeptStore): KeptWants {
 			if (own + others === 0 || pair === beside) return;
 			beside = pair;
 			logFold({ asked, beside: { own, others } });
+		},
+		leftToGo(said, go) {
+			logFold({ asked: keptLine(said), go: go.toISOString() });
 		},
 		sayByLook(said, asked, look, now = new Date(), only = false) {
 			session();
@@ -716,7 +714,8 @@ export function keptWants(wants: OwnWants, store: KeptStore): KeptWants {
 			if (kept === undefined || !theirs) return false;
 			if (kind === "question") store.written?.(kept.said);
 			if (kept.writtenTo !== undefined) return true;
-			const next = { ...kept, writtenTo: at.toISOString() };
+			const came = at.toISOString();
+			const next = { ...kept, writtenTo: came, heardAt: kept.heardAt ?? came };
 			held.set(kind, next);
 			sayKept(next);
 			save();

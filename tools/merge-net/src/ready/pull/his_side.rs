@@ -17,32 +17,58 @@
 //! that main doesn't hold, where none of the listed files the head
 //! moves differs between the two: taking main in leaves a read
 //! standing unless main moved one of those files. The newest status
-//! under the name speaks for a commit, and the newest commit that
-//! bears one speaks for the head, so a reader's no on a later commit
-//! isn't passed over for a yes under it.
+//! under the name speaks for a commit, however many statuses the
+//! commit bears, and the newest commit that bears one speaks for the
+//! head, so a reader's no on a later commit isn't passed over for a
+//! yes under it. A reader writes a no with `--no`, and ready's log
+//! keeps who wrote a yes it takes and the id it was written with.
+//!
+//! A read covers what the reader saw. Where origin's main has moved a
+//! listed file the head moves too, since the commit read left main,
+//! nobody has read what the two make together: a head behind that
+//! main lands a join of both, and one that took main in and kept its
+//! own side drops main's change. Such a read stands no more, and the
+//! head that holds main's move is read.
 //!
 //! Nothing is asked of a head that moves no listed file, nor of one
 //! whose every commit over main undoes a merge main holds by exactly
-//! what that merge changed: a revert waits on no reader. The list
-//! isn't on itself and no build reads it, so a head that moves it
-//! alone is asked nothing here and builds nothing of merge-net.
+//! what that merge changed: a revert waits on no reader. Only a
+//! merge on main's own line of first parents is one, a landing: a
+//! merge that took main into a branch which later landed is in main
+//! too, and undoing it would drop main's changes unread. A landing
+//! that was squashed is no merge, so its revert is read. No build
+//! reads the list, so a head that moves it alone builds nothing of
+//! merge-net; one that adds lines to it is asked nothing, and one
+//! that strikes or changes a line is asked a read as for a listed
+//! file, since the file the line named is asked of no more once it
+//! lands. The list is held to the tree where a head moves it or a
+//! file on it: a line the head adds, or whose file it takes away,
+//! must name a path the head holds, unless a `~` marks it as still to
+//! come. A mark left on a line whose file has come refuses nothing:
+//! the line is asked of as any other, and the check says the mark
+//! can be struck. A renamed file would else leave its line naming nothing and
+//! its new place unguarded, with no word said.
 //!
 //! Statuses that can't be read are no yes: `ready` says what it
 //! couldn't read and judges nothing of the head. What this gives up:
 //! a head made again on a newer main is a new commit with none of
-//! its own under it, so it is read again; no more than [`ASKED`]
-//! commits are asked of GitHub, newest first; and a checkout whose
+//! its own under it, so its yes is carried to it by hand where its
+//! listed files are as they were read (`his_side/carry.rs`), and it
+//! is read again where they aren't; no more than [`ASKED`]
+//! commits are asked of GitHub, newest first, and a head with more
+//! is told that none of those bears a read; and a checkout whose
 //! origin isn't the repository merge-net watches reads no status, so
 //! a head that moves a listed file gets no yes there.
 
 use std::path::Path;
 use std::process::ExitCode;
 
-use serde_json::Value;
-
 use super::super::stamped;
 use crate::pulls;
 use crate::state::short;
+
+pub mod carry;
+pub use carry::write as carried;
 
 /// The list of the person's side, as origin's main has it.
 const LIST: &str = "tools/merge-net/his-side.txt";
@@ -60,6 +86,23 @@ const ASKED: usize = 10;
 /// How many of the files a refusal names before it counts the rest.
 const NAMED: usize = 5;
 
+/// Who a his-side reader is and how one is asked, as a head that
+/// wants one is told: a refusal that named a reader nobody could
+/// look up left its writer asking who that is.
+const READER: &str = "a his-side reader is a session outside the fence, named by the session \
+                      that holds the say on what reaches the person, and is asked by a need \
+                      put to the mesh about \"his-side read\" with the head's whole name; a \
+                      reader inside the fence says its yes by question to one outside it, \
+                      who writes it; a head whose every commit undoes a merge that landed \
+                      on main is asked no read; a head made again from one that bears a \
+                      yes has it carried by merge-net his-side-read NEW ID --carried OLD, \
+                      where its listed files are as they were read";
+
+/// What a commit's newest status under [`CONTEXT`] says: its state,
+/// then who wrote it and the id it was written with, as ready's log
+/// keeps them. Nothing where the commit bears none.
+type Said = Option<(String, String)>;
+
 /// What `ready` makes of a head and its readers.
 #[derive(Debug, PartialEq, Eq)]
 enum Read {
@@ -67,8 +110,12 @@ enum Read {
     /// merges and nothing else.
     Unasked,
     /// A reader's yes stands on the commit `at`, for the listed
-    /// `files` the head moves.
-    Stands { files: Vec<String>, at: String },
+    /// `files` the head moves, written `by` whom and with which id.
+    Stands {
+        files: Vec<String>,
+        at: String,
+        by: String,
+    },
     /// No yes stands for the listed `files` the head moves: no
     /// commit asked of bears a status, or the newest that bears one,
     /// `said` with its state, is no yes.
@@ -76,20 +123,57 @@ enum Read {
         files: Vec<String>,
         said: Option<(String, String)>,
     },
+    /// No yes stands for the listed `files` the head moves, and the
+    /// head has more commits a yes could stand on than [`ASKED`], none
+    /// of the newest of which bears a status: the rest went unasked.
+    Unreached { files: Vec<String> },
+    /// A reader's yes on the commit `at` was written before origin's
+    /// main moved `since`, listed files the head moves too, so it
+    /// covers nothing of what the two make together.
+    Outrun {
+        files: Vec<String>,
+        at: String,
+        since: Vec<String>,
+    },
+    /// The list the head would land names no path with `lines`, each
+    /// one the head adds or takes the file of away.
+    Unheld { lines: Vec<String> },
 }
 
-/// The paths `text` lists, a line each. Blank lines and those that
-/// open with `#` are passed over, and a trailing ` ?`, which marks a
-/// line its owner hasn't read, is cut: the line counts all the same.
-fn listed(text: &str) -> Vec<&str> {
+/// What `head` does to the person's side from where it meets origin's
+/// main: the listed files it moves, and the lines of the list it
+/// would land that name no path.
+#[derive(Default)]
+struct Side {
+    files: Vec<String>,
+    unheld: Vec<String>,
+    spent: Vec<String>,
+}
+
+/// The path a `line` of the list names, and whether the line is
+/// marked as naming a file still to come. A mark is a `?`, for a line
+/// its owner hasn't read, or a `~`, each a word of its own after the
+/// path: either is cut and the line counts all the same.
+fn marked(line: &str) -> (&str, bool) {
+    let (mut path, mut coming) = (line, false);
+    while let Some(rest) = path
+        .strip_suffix(['?', '~'])
+        .filter(|rest| rest.ends_with(char::is_whitespace))
+    {
+        coming |= path.ends_with('~');
+        path = rest.trim_end();
+    }
+    (path, coming)
+}
+
+/// The paths `text` lists, a line each, with whether each is marked
+/// as still to come. Blank lines and those that open with `#` are
+/// passed over.
+fn listed(text: &str) -> Vec<(&str, bool)> {
     text.lines()
         .map(str::trim)
         .filter(|line| !line.is_empty() && !line.starts_with('#'))
-        .map(|line| {
-            line.strip_suffix('?')
-                .filter(|path| path.ends_with(char::is_whitespace))
-                .map_or(line, str::trim_end)
-        })
+        .map(marked)
         .collect()
 }
 
@@ -104,8 +188,8 @@ fn beside(file: &str) -> bool {
 
 /// Whether `file` is on the `list`: named whole by a line, or under a
 /// folder a line names and neither a test nor a README.
-fn on(list: &[&str], file: &str) -> bool {
-    list.iter().any(|line| {
+fn on(list: &[(&str, bool)], file: &str) -> bool {
+    list.iter().any(|(line, _)| {
         if line.ends_with('/') {
             file.starts_with(*line) && !beside(file)
         } else {
@@ -133,16 +217,106 @@ fn read(repo: &Path, main: &str) -> Result<Option<String>, String> {
     crate::said_at(repo, &["cat-file", "blob", &format!("{main}:{LIST}")]).map(Some)
 }
 
-/// The listed files `head` moves from where it meets origin's `main`
-/// in the repository at `repo`, as git orders them.
-fn moved(repo: &Path, head: &str, main: &str) -> Result<Vec<String>, String> {
-    let Some(list) = read(repo, main)? else {
+/// The paths of `paths` that stand in the tree of `rev`, in the
+/// repository at `repo`, a folder asked of by its name with no slash
+/// after it, which is how each is given back.
+fn standing(repo: &Path, rev: &str, paths: &[&str]) -> Result<Vec<String>, String> {
+    if paths.is_empty() {
         return Ok(Vec::new());
+    }
+    let mut asked = vec!["ls-tree", "-z", "--name-only", "--full-tree", rev, "--"];
+    asked.extend(paths.iter().map(|path| path.trim_end_matches('/')));
+    let stand = crate::said_at(repo, &asked)?;
+    let stand = stand.split('\0').filter(|path| !path.is_empty());
+    Ok(stand.map(str::to_owned).collect())
+}
+
+/// What `head` does to the person's side from where it meets origin's
+/// `main` in the repository at `repo` ([`Side`]). The files are those
+/// main's list names, as git orders them, with the list itself where
+/// the head strikes or changes a line it held when the head was cut.
+/// The lines are read of the list that would land, the head's where
+/// it moves the list and main's where it doesn't, and only where the
+/// head moves the list or a file on it.
+fn side(repo: &Path, head: &str, main: &str) -> Result<Side, String> {
+    let Some(mains) = read(repo, main)? else {
+        return Ok(Side::default());
     };
-    let list = listed(&list);
     let base = crate::git_at(repo, &["merge-base", main, head])?;
-    let files = crate::touched_in(repo, &base, head)?;
-    Ok(files.into_iter().filter(|file| on(&list, file)).collect())
+    let touched = crate::touched_in(repo, &base, head)?;
+    let own = touched.iter().any(|file| file == LIST);
+    let (lands, from) = if own {
+        let lands = read(repo, head)?.unwrap_or_default();
+        (lands, read(repo, &base)?.unwrap_or_default())
+    } else {
+        (mains.clone(), String::new())
+    };
+    let (list, lands, from) = (listed(&mains), listed(&lands), listed(&from));
+    let named = |list: &[(&str, bool)], path: &str| list.iter().any(|(line, _)| *line == path);
+    let struck = from.iter().any(|(line, _)| !named(&lands, line));
+    let files: Vec<String> = touched
+        .into_iter()
+        .filter(|file| on(&list, file) || (struck && file == LIST))
+        .collect();
+    if files.is_empty() && !own {
+        return Ok(Side::default());
+    }
+    let due: Vec<&str> = lands
+        .iter()
+        .filter(|(_, coming)| !coming)
+        .map(|(line, _)| *line)
+        .collect();
+    let (now, then) = (standing(repo, head, &due)?, standing(repo, &base, &due)?);
+    let stands = |at: &[String], line: &str| {
+        let path = line.trim_end_matches('/');
+        at.iter().any(|stood| stood == path)
+    };
+    let unheld = due
+        .iter()
+        .filter(|line| !stands(&now, line))
+        .filter(|line| stands(&then, line) || (own && !named(&from, line)))
+        .map(|line| (*line).to_owned())
+        .collect();
+    let coming: Vec<&str> = lands
+        .iter()
+        .filter(|(_, coming)| *coming)
+        .map(|(line, _)| *line)
+        .collect();
+    let spent = standing(repo, head, &coming)?;
+    Ok(Side {
+        files,
+        unheld,
+        spent,
+    })
+}
+
+/// What the list check says, and refuses nothing for, where `head`
+/// holds what a line of the list it would land still marks as to
+/// come: the mark can be struck. Such a line is asked of all the
+/// same, so no file lands unread behind a mark left standing, and no
+/// head that brings the file is turned back for the mark.
+fn spent(repo: &Path, head: &str, main: &str) -> Option<String> {
+    let Side { spent, .. } = side(repo, head, main).ok()?;
+    if spent.is_empty() {
+        return None;
+    }
+    Some(format!(
+        "his-side: marked ~ as still to come in {LIST}, and held by this head: {}; the \
+         mark can be struck",
+        among(&spent)
+    ))
+}
+
+/// The files of `files` origin's `main` has moved since `commit` left
+/// it, in the repository at `repo`: what a read of `commit` saw none
+/// of.
+fn outrun(repo: &Path, commit: &str, main: &str, files: &[String]) -> Result<Vec<String>, String> {
+    let left = crate::git_at(repo, &["merge-base", main, commit])?;
+    let since = crate::touched_in(repo, &left, main)?;
+    Ok(since
+        .into_iter()
+        .filter(|file| files.contains(file))
+        .collect())
 }
 
 /// Whether `commit` undoes a merge origin's `main` holds, by exactly
@@ -172,7 +346,11 @@ fn undoes(repo: &Path, commit: &str, main: &str) -> bool {
     };
     let first = format!("{merge}^1");
     let second = format!("{merge}^2^{{commit}}");
-    crate::git_at(repo, &["merge-base", "--is-ancestor", merge, main]).is_ok()
+    // Main's own line down to the merge: a merge main holds only
+    // through a branch it landed is on no such line.
+    let landed = format!("{first}..{main}");
+    crate::git_at(repo, &["rev-list", "--first-parent", &landed])
+        .is_ok_and(|line| line.lines().any(|landing| landing == merge))
         && crate::git_at(repo, &["rev-parse", "--verify", "--quiet", &second]).is_ok()
         && change(merge, &first).is_ok_and(|undone| change(parent, commit) == Ok(undone))
 }
@@ -193,16 +371,19 @@ fn judged(
     repo: &Path,
     head: &str,
     main: &str,
-    state_of: &dyn Fn(&str) -> Result<Option<String>, String>,
+    state_of: &dyn Fn(&str) -> Result<Said, String>,
 ) -> Result<Read, String> {
     let git = |why: String| unread(head, "which listed files it moves", &why);
-    let files = moved(repo, head, main).map_err(git)?;
-    if files.is_empty() {
+    let Side { files, unheld, .. } = side(repo, head, main).map_err(git)?;
+    if files.is_empty() && unheld.is_empty() {
         return Ok(Read::Unasked);
     }
     let over = over(repo, head, main).map_err(git)?;
     if !over.is_empty() && over.iter().all(|commit| undoes(repo, commit, main)) {
         return Ok(Read::Unasked);
+    }
+    if !unheld.is_empty() {
+        return Ok(Read::Unheld { lines: unheld });
     }
     let mut asked = 0;
     for commit in &over {
@@ -215,17 +396,22 @@ fn judged(
             continue;
         }
         if asked == ASKED {
-            break;
+            return Ok(Read::Unreached { files });
         }
         asked += 1;
         let state = state_of(commit)
             .map_err(|why| unread(head, "whether a his-side reader has read it", &why))?;
         match state {
-            Some(state) if state == "success" => {
+            Some((state, by)) if state == "success" => {
                 let at = commit.clone();
-                return Ok(Read::Stands { files, at });
+                let since = outrun(repo, commit, main, &files).map_err(git)?;
+                return Ok(if since.is_empty() {
+                    Read::Stands { files, at, by }
+                } else {
+                    Read::Outrun { files, at, since }
+                });
             }
-            Some(state) => {
+            Some((state, _)) => {
                 let said = Some((commit.clone(), state));
                 return Ok(Read::Wanted { files, said });
             }
@@ -235,97 +421,193 @@ fn judged(
     Ok(Read::Wanted { files, said: None })
 }
 
-/// How many `files` are, as a line says it.
-fn count(files: usize) -> String {
-    if files == 1 {
-        "1 file".to_owned()
+/// How many of `what` there are, as a line says it.
+fn count(many: usize, what: &str) -> String {
+    if many == 1 {
+        format!("1 {what}")
     } else {
-        format!("{files} files")
+        format!("{many} {what}s")
+    }
+}
+
+/// The first of `named` as a refusal says them, with how many more
+/// there are.
+fn among(named: &[String]) -> String {
+    let first: Vec<&str> = named.iter().take(NAMED).map(String::as_str).collect();
+    let first = super::super::plainly(&first.join(", "));
+    match named.len().saturating_sub(NAMED) {
+        0 => first,
+        more => format!("{first} and {more} more"),
     }
 }
 
 /// What ready's log says of `read`: that a read was asked, of how
-/// many files, and the commit a yes stands on or that the head is
-/// held for want of one. Nothing where none was asked.
+/// many files, and the commit a yes stands on or what the head is
+/// held for. Nothing where none was asked.
 fn line(read: &Read) -> Option<String> {
+    let files = |files: &[String]| count(files.len(), "file");
     match read {
         Read::Unasked => None,
-        Read::Stands { files, at } => Some(format!(
-            "his-side: asked, {}, read at {at}",
-            count(files.len())
+        Read::Stands {
+            files: moved,
+            at,
+            by,
+        } => Some(format!(
+            "his-side: asked, {}, read at {at} by {by}",
+            files(moved)
         )),
-        Read::Wanted { files, .. } => Some(format!(
+        Read::Unreached { files: moved } => Some(format!(
+            "his-side: asked, {}, held: no read on the {ASKED} newest commits asked",
+            files(moved)
+        )),
+        Read::Wanted { files: moved, .. } => Some(format!(
             "his-side: asked, {}, held: no read stands",
-            count(files.len())
+            files(moved)
+        )),
+        Read::Outrun {
+            files: moved, at, ..
+        } => Some(format!(
+            "his-side: asked, {}, held: origin's main moved one since the read at {at}",
+            files(moved)
+        )),
+        Read::Unheld { lines } => Some(format!(
+            "his-side: asked, held: {} of the list would name no path",
+            count(lines.len(), "line")
         )),
     }
 }
 
-/// What `head`, by its whole name, is refused with where `read` finds
-/// no reader's yes: the listed files it moves, what GitHub holds, and
-/// the command a reader writes the yes with.
-fn refusal(head: &str, read: &Read) -> Option<String> {
-    let Read::Wanted { files, said } = read else {
+/// That a head moves `files` of the list, as it is told.
+fn moves(files: &[String]) -> String {
+    format!(
+        "it moves {} of {LIST}, where a change can reach the person ({})",
+        count(files.len(), "file"),
+        among(files)
+    )
+}
+
+/// What `needs` says of `head` where it moves a listed file from
+/// where it meets `main` in the repository at `repo`: that `ready`
+/// will want a reader's yes, so one is asked while the gate runs and
+/// not after it. Nothing where none is asked, nor where git didn't
+/// say, which `ready` says in its turn.
+pub fn owed(repo: &Path, head: &str, main: &str) -> Option<String> {
+    let Side { files, .. } = side(repo, head, main).ok()?;
+    let over = over(repo, head, main).ok()?;
+    let undone = !over.is_empty() && over.iter().all(|commit| undoes(repo, commit, main));
+    if files.is_empty() || undone {
         return None;
-    };
-    let named: Vec<&str> = files.iter().take(NAMED).map(String::as_str).collect();
-    let named = super::super::plainly(&named.join(", "));
-    let more = match files.len().saturating_sub(NAMED) {
-        0 => String::new(),
-        more => format!(" and {more} more"),
-    };
-    let lacks = match said {
-        None => format!(
-            "GitHub holds no status named {CONTEXT} on it, nor on a commit under it that \
-             left those files as they are"
-        ),
-        Some((at, state)) => format!(
-            "the newest status named {CONTEXT} that GitHub holds, on {}, says {state} and \
-             no yes",
-            short(at)
-        ),
-    };
+    }
     Some(format!(
-        "merge-net says no yes of {} until a his-side reader has read it: it moves {} of \
-         {LIST}, where a change can reach the person ({named}{more}), and {lacks}; ask a \
-         his-side reader to read {head}, who then writes the yes with merge-net \
-         his-side-read {head} ID, ID being the id of the message that says so",
+        "his-side: merge-net ready will say no yes of {} until a his-side reader has read \
+         it: {}; ask one to read {head} now; {READER}",
         short(head),
-        count(files.len())
+        moves(&files)
     ))
 }
 
-/// The state of the newest status under [`CONTEXT`] in `listed`,
-/// GitHub's list of a commit's statuses, which it gives newest
-/// first; nothing where none bears the name.
-fn state(listed: &str) -> Result<Option<String>, String> {
-    let statuses: Value = serde_json::from_str(listed).map_err(|error| {
-        format!("GitHub's list of the commit's statuses couldn't be read: {error}")
-    })?;
-    let statuses = statuses
-        .as_array()
-        .ok_or("GitHub's answer was no list of the commit's statuses")?;
-    Ok(statuses
-        .iter()
-        .find(|status| status["context"] == CONTEXT)
-        .map(|status| status["state"].as_str().unwrap_or("no state").to_owned()))
+/// What `head`, by its whole name, is refused with where `read` finds
+/// no reader's yes that covers what lands: the listed files it
+/// moves, what GitHub holds, and the command a reader writes the yes
+/// with; or the lines of the list it would leave naming nothing.
+fn refusal(head: &str, read: &Read) -> Option<String> {
+    let at = short(head);
+    let wanted = |files: &[String], lacks: &str| {
+        format!(
+            "merge-net says no yes of {at} until a his-side reader has read it: {}, and \
+             {lacks}; ask a his-side reader to read {head}, who then writes the yes \
+             with merge-net his-side-read {head} ID, ID being the id of the message \
+             that says so; {READER}",
+            moves(files)
+        )
+    };
+    match read {
+        Read::Unasked | Read::Stands { .. } => None,
+        Read::Wanted { files, said } => {
+            let lacks = match said {
+                None => format!(
+                    "GitHub holds no status named {CONTEXT} on it, nor on a commit under \
+                     it that left those files as they are"
+                ),
+                Some((bears, state)) => format!(
+                    "the newest status named {CONTEXT} that GitHub holds, on {}, says \
+                     {state} and no yes",
+                    short(bears)
+                ),
+            };
+            Some(wanted(files, &lacks))
+        }
+        Read::Unreached { files } => {
+            let lacks = format!(
+                "none of the {ASKED} newest commits a yes could stand on bears a status \
+                 named {CONTEXT} at GitHub, and merge-net asks no further under a head"
+            );
+            Some(wanted(files, &lacks))
+        }
+        Read::Outrun {
+            files,
+            at: under,
+            since,
+        } => Some(format!(
+            "merge-net says no yes of {at} until a his-side reader has read what it and \
+             origin's main make together: {}, and the read on {} was written before \
+             origin's main moved {} too, so it covers neither main's change nor the two \
+             joined; take origin's main in where this head is behind it and push, then \
+             ask a his-side reader to read the head that stands, who writes the yes with \
+             merge-net his-side-read SHA ID, SHA being that head's whole name and ID the \
+             id of the message that says so; {READER}",
+            moves(files),
+            short(under),
+            among(since)
+        )),
+        Read::Unheld { lines } => Some(format!(
+            "merge-net says no yes of {at} while it would leave {LIST} naming what isn't \
+             there: {} of it would name no path in the head ({}), each one this head adds \
+             or takes the file of away; in this head, mend each to name where its file \
+             is, strike it, or end it with a ~ of its own where its file is still to \
+             come, then ask merge-net ready again",
+            count(lines.len(), "line"),
+            among(lines)
+        )),
+    }
+}
+
+/// What the newest status under [`CONTEXT`] says, read from `listed`:
+/// a line for each such status of a commit, newest first, holding
+/// its state, who wrote it and what it says, a tab between them.
+/// Nothing where no status bears the name.
+fn state(listed: &str) -> Said {
+    let mut newest = listed.lines().next()?.split('\t');
+    let mut said = |unsaid: &str| {
+        let word = newest.next().filter(|word| !word.is_empty());
+        word.unwrap_or(unsaid).to_owned()
+    };
+    let (state, by, id) = (said("no state"), said("nobody named"), said("no id"));
+    Some((state, format!("{by}, {id}")))
 }
 
 /// [`state`] of the commit `sha`, read from a checkout whose origin
 /// is `origin` by a merge-net that watches `watched`, GitHub asked by
-/// `gh` for the hundred newest statuses it holds on the commit.
+/// `gh` for every status it holds on the commit, a page of a hundred
+/// after another, and told to say those under [`CONTEXT`] alone: a
+/// no under a hundred newer statuses of other names is still read.
 fn state_by(
     origin: &Result<String, String>,
     watched: &str,
     sha: &str,
     gh: &dyn Fn(&[&str]) -> Result<String, String>,
-) -> Result<Option<String>, String> {
+) -> Result<Said, String> {
     let slug = origin.clone()?;
     if let Some(why) = stamped::elsewhere(&slug, watched) {
         return Err(why);
     }
     let statuses = format!("repos/{slug}/commits/{sha}/statuses?per_page=100");
-    state(&gh(&["api", statuses.as_str()])?)
+    let named = format!(
+        ".[] | select(.context == \"{CONTEXT}\") | [.state, .creator.login, .description] | @tsv"
+    );
+    let paged = ["api", "--paginate", statuses.as_str()];
+    let told = ["--jq", named.as_str()];
+    Ok(state(&gh(&[paged.as_slice(), told.as_slice()].concat())?))
 }
 
 /// What `commit`, by its whole name, is refused with where it moves
@@ -345,19 +627,23 @@ pub fn told(repo: &Path, commit: &str, main: &str) -> Result<Option<String>, Str
     if let Some(line) = line(&read) {
         eprintln!("merge-net: {line}");
     }
+    if let Some(spent) = spent(repo, commit, main) {
+        eprintln!("merge-net: {spent}");
+    }
     Ok(refusal(commit, &read))
 }
 
-/// What `gh` is asked, to write a reader's yes on the commit `sha` of
-/// the repository `slug`, with `id` as what it says.
-fn marking(slug: &str, sha: &str, id: &str) -> Vec<String> {
+/// What `gh` is asked, to write a reader's `yes`, or its no, on the
+/// commit `sha` of the repository `slug`, with `id` as what it says.
+fn marking(slug: &str, sha: &str, id: &str, yes: bool) -> Vec<String> {
+    let state = if yes { "success" } else { "failure" };
     [
         "api",
         "--method",
         "POST",
         &format!("repos/{slug}/statuses/{sha}"),
         "-f",
-        "state=success",
+        &format!("state={state}"),
         "-f",
         &format!("context={CONTEXT}"),
         "-f",
@@ -368,39 +654,49 @@ fn marking(slug: &str, sha: &str, id: &str) -> Vec<String> {
 }
 
 /// [`write`], from a checkout whose origin is `origin` by a merge-net
-/// that watches `watched`, GitHub asked by `gh`.
+/// that watches `watched`, GitHub asked by `gh`. What failed says
+/// its own way on: a checkout of another repository is left for one
+/// of the watched, and a GitHub that didn't answer or wouldn't take
+/// the status is asked again, which another checkout mends nothing of.
 fn written_by(
     origin: Result<String, String>,
     watched: &str,
-    (sha, id): (&str, &str),
+    (sha, id, yes): (&str, &str, bool),
     gh: &dyn Fn(&[&str]) -> Result<String, String>,
 ) -> Result<(), String> {
-    let unwritten = |why: String| {
+    let unwritten = |why: String, way: &str| {
         format!(
-            "merge-net wrote no read on {}, so ready still asks one of it: {why}; ask \
-             merge-net his-side-read again from a checkout that can write a status at GitHub",
+            "merge-net wrote nothing on {}, so what ready asks of it stands as it was: \
+             {why}; ask merge-net his-side-read again {way}",
             short(sha)
         )
     };
-    let slug = origin.map_err(unwritten)?;
+    let elsewhere = "from a checkout of the repository merge-net watches";
+    let slug = origin.map_err(|why| unwritten(why, elsewhere))?;
     if let Some(why) = stamped::elsewhere(&slug, watched) {
-        return Err(unwritten(why));
+        return Err(unwritten(why, elsewhere));
     }
-    let asked = marking(&slug, sha, id);
+    let asked = marking(&slug, sha, id, yes);
     let asked: Vec<&str> = asked.iter().map(String::as_str).collect();
-    gh(&asked).map(drop).map_err(unwritten)
+    let unanswered = "once GitHub answers, from a session whose gh may write a status there";
+    gh(&asked)
+        .map(drop)
+        .map_err(|why| unwritten(why, unanswered))
 }
 
 /// Write a reader's yes on the commit `sha`, by its whole name, at
 /// GitHub under [`CONTEXT`], with `id`, the id of the message that
-/// says the commit was read, as what the status says.
-pub fn write(sha: &str, id: &str) -> Result<ExitCode, String> {
+/// says the commit was read, as what the status says; or, with `no`,
+/// the reader's no, which takes back a yes written on the commit and
+/// speaks for every commit under it.
+pub fn write(sha: &str, id: &str, no: bool) -> Result<ExitCode, String> {
     let watched =
         std::env::var("MERGE_NET_REPOSITORY").unwrap_or_else(|_| crate::REPOSITORY.to_owned());
-    written_by(pulls::origin(), &watched, (sha, id), &|asked| {
+    written_by(pulls::origin(), &watched, (sha, id, !no), &|asked| {
         pulls::gh_within(WITHIN, asked)
     })?;
-    println!("his-side: {sha} is written as read, by {id}");
+    let read = if no { "read and refused" } else { "read" };
+    println!("his-side: {sha} is written as {read}, by {id}");
     Ok(ExitCode::SUCCESS)
 }
 

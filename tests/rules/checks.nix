@@ -436,7 +436,11 @@ import ./waiting-checks.nix { inherit pkgs self waitingLists; }
         };
         firmware-errors-keep = script "firmware-errors-keep" ../../modules/firmware-errors/keep.sh { };
         git-upkeep = script "git-upkeep" ../../modules/git-upkeep/upkeep.sh { };
+        git-upkeep-a-build-is-on =
+          script "git-upkeep-a-build-is-on" ../../modules/git-upkeep/a-build-is-on.sh
+            { };
         git-upkeep-may-start = script "git-upkeep-may-start" ../../modules/git-upkeep/may-start.sh { };
+        git-upkeep-once-free = script "git-upkeep-once-free" ../../modules/git-upkeep/once-free.sh { };
         gnome-keyring-unlock = script "gnome-keyring-unlock" ../../modules/gnome-keyring/unlock.sh { };
         google-opens = script "google-opens" ../../modules/google/opens.sh {
           words = "a-window an-opener";
@@ -505,6 +509,7 @@ import ./waiting-checks.nix { inherit pkgs self waitingLists; }
           script "niri-off-cpu-as-root" ../../modules/niri-off-cpu/off-cpu-as-root.sh
             { };
         niri-off-cpu-begun = script "niri-off-cpu-begun" ../../modules/niri-off-cpu/off-cpu-begun.sh { };
+        open-page = script "open-page" ../../modules/desktop-acts/open-page.sh { };
         option-rom-check = script "option-rom-check" ../../modules/lanzaboote/option-rom-check.sh { };
         own-subvolumes = script "own-subvolumes" ../../modules/subvolumes/own-subvolumes.sh { };
         pi-agent-proxy-os-login =
@@ -529,6 +534,7 @@ import ./waiting-checks.nix { inherit pkgs self waitingLists; }
         say-back = script "say-back" ../../modules/quickshell/say-back.sh { };
         screen-kept = script "screen-kept" ../../modules/swayidle/screen-kept.sh { };
         se-keys = script "se-keys" ../../modules/secure-enclave-signing/se-keys.sh { };
+        second-copy = script "second-copy" ../../modules/second-copy/second-copy.sh { };
         secure-boot-signed-check =
           script "secure-boot-signed-check" ../../modules/lanzaboote/signed-check.sh
             { };

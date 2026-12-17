@@ -1,7 +1,8 @@
 /**
  * Where the person's lines may be carried is the machine's to say: a
  * realm its config lists, or a room where it lists none, and nowhere
- * a guess would send their words.
+ * a guess would send their words. On a machine a person sits at, a
+ * listed realm carries only a session shown to be of it.
  */
 
 import { describe, expect, it } from "vitest";
@@ -29,11 +30,52 @@ describe("whether a session's lines are carried", () => {
 		});
 	});
 
-	it("carries the lines of a realm the config lists, wherever typed", () => {
+	it("carries a room's lines in a realm the config lists, whatever shows its session", () => {
+		const listed = settled({ realms: ["tern"] });
+		const unshown = { shown: false, why: "it only took the realm" } as const;
+
+		expect(carriesIn(listed, "tern", true)).toEqual({ carried: true });
+		expect(carriesIn(listed, "tern", true, unshown)).toEqual({
+			carried: true,
+		});
+	});
+
+	it("carries a person's machine's lines in a realm the config lists, where the session is shown to be of it", () => {
 		const listed = settled({ realms: ["tern"] });
 
-		expect(carriesIn(listed, "tern", false)).toEqual({ carried: true });
-		expect(carriesIn(listed, "tern", true)).toEqual({ carried: true });
+		expect(carriesIn(listed, "tern", false, { shown: true })).toEqual({
+			carried: true,
+		});
+	});
+
+	it("carries nothing from a person's machine in a realm the config lists, where nothing shows the session to be of it, and counts it with why", () => {
+		const listed = settled({ realms: ["tern"] });
+		const why = "it only took the realm its machine starts in";
+
+		expect(carriesIn(listed, "tern", false, { shown: false, why })).toEqual({
+			carried: false,
+			counted: true,
+			why,
+		});
+	});
+
+	// A caller that reads nothing of the session has shown nothing of it.
+	it("carries nothing from a person's machine in a realm the config lists, where what shows the session wasn't read", () => {
+		expect(
+			carriesIn(settled({ realms: ["tern"] }), "tern", false),
+		).toMatchObject({ carried: false, counted: true });
+	});
+
+	it("leaves a realm the config leaves out on a person's machine, though its session is shown to be of it, and counts nothing", () => {
+		const shown = { shown: true } as const;
+
+		expect(
+			carriesIn(settled({ realms: ["tern"] }), "skiff", false, shown),
+		).toEqual({
+			carried: false,
+			counted: false,
+			why: "the realm skiff carries no lines",
+		});
 	});
 
 	it("leaves a realm the config leaves out, on a room too, and counts nothing", () => {

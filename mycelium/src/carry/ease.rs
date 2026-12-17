@@ -27,7 +27,7 @@
 //! latest facts are
 //! fresh enough to place by, placed as any work is, onto ground as
 //! firm as here's, never one in a turn, on the person's screen,
-//! orchestrating other sessions, part way through something a carry
+//! part way through something a carry
 //! would break, or whose quest runs elsewhere too; what can't be told
 //! of a session keeps it here. After a carry it waits [`COOLDOWN`], and it carries at most
 //! the count its node holds ([`DAILY`] where it is told no other)
@@ -195,12 +195,6 @@ pub struct Cell {
     /// Whether it sleeps already: parked, its process ended until it is
     /// started again.
     pub asleep: bool,
-    /// Whether it orchestrates other sessions.
-    pub orchestrates: Option<bool>,
-    /// The session that says it answers to it, and where that session
-    /// stands if it doesn't run, where only that session's word says it
-    /// orchestrates, or may where how that session stands can't be told.
-    pub lane: Option<String>,
     /// What it is part way through.
     pub busy: Option<Vec<Busy>>,
     /// How much of it a carry takes, in bytes: its log's size.
@@ -252,22 +246,6 @@ impl Cell {
                 return Some(format!(
                     "whether the person has written in {who} can't be told"
                 ));
-            }
-        }
-        match self.orchestrates {
-            Some(false) => {}
-            Some(true) => {
-                return Some(match &self.lane {
-                    Some(lane) => format!("{who} orchestrates {lane}, by that session's word"),
-                    None => format!("{who} orchestrates other sessions"),
-                });
-            }
-            None => {
-                return Some(match &self.lane {
-                    // The lane names what of it can't be told.
-                    Some(lane) => format!("{who} may orchestrate {lane}"),
-                    None => format!("whether {who} orchestrates other sessions can't be told"),
-                });
             }
         }
         match self.busy.as_deref() {
@@ -635,8 +613,8 @@ impl History {
     }
 
     /// Notes `why` this machine's look puts no session at all to
-    /// sleep, where it puts none, as where it tells who orchestrates
-    /// with no quest's record to read. A look told so chooses none
+    /// sleep, where it puts none, as where its node serves no list
+    /// of hyphae. A look told so chooses none
     /// for a sleep, says why where memory held short leaves it doing
     /// nothing, and judges a carry as it would, of sessions that
     /// never slept.
@@ -1679,7 +1657,7 @@ fn off_the_persons_own(
 }
 
 /// Those of `peers` a session in the fence `kind` may be carried to by
-/// [`ground::alike`], within `here`'s own system where it runs strict, and
+/// [`ground::alike`], each that says its system where it runs strict, and
 /// why each other is left out, each reason once, so a machine that can't
 /// say its own system says so once rather than of every peer. The carry
 /// judges it again as it is made.
@@ -1804,6 +1782,7 @@ pub(super) mod tests {
     mod looser;
     mod nearly_full;
     mod own_name;
+    mod systems;
 
     pub(in crate::carry) const NOW: &str = "2026-11-16T08:00:00Z";
 
@@ -2065,8 +2044,6 @@ pub(super) mod tests {
             on_screen: Some(false),
             driven: Some(false),
             asleep: true,
-            orchestrates: Some(false),
-            lane: None,
             busy: Some(Vec::new()),
             size: None,
             said_ahead: SaidAhead::Unsaid,
@@ -2726,7 +2703,7 @@ pub(super) mod tests {
     // The shadow lines that showed these gaps were sleeps, so a sleep is
     // where each is shown kept.
     #[test]
-    fn the_persons_and_orchestrators_stay_awake_while_memory_is_short() {
+    fn the_persons_stay_awake_while_memory_is_short() {
         let realm = short_realm();
         let history = minutely(&[&realm[..]; 11]);
         let theirs = |change: &dyn Fn(&mut Cell)| {
@@ -2748,11 +2725,6 @@ pub(super) mod tests {
             theirs(&|one| one.driven = None),
             sleeps(&["s1"], None),
             "as does one nobody can say of"
-        );
-        assert_eq!(
-            theirs(&|one| one.orchestrates = Some(true)),
-            sleeps(&["s1"], None),
-            "and one orchestrating others"
         );
     }
 
@@ -2961,40 +2933,6 @@ pub(super) mod tests {
         assert_eq!(
             with(&|one| one.driven = None),
             "whether the person has written in S1 can't be told"
-        );
-        assert_eq!(
-            with(&|one| one.orchestrates = Some(true)),
-            "S1 orchestrates other sessions"
-        );
-        assert_eq!(
-            with(&|one| {
-                one.orchestrates = Some(true);
-                one.lane = Some("S9, out of reach on tern".to_owned());
-            }),
-            "S1 orchestrates S9, out of reach on tern, by that session's word"
-        );
-        assert_eq!(
-            with(&|one| one.orchestrates = None),
-            "whether S1 orchestrates other sessions can't be told"
-        );
-        assert_eq!(
-            with(&|one| {
-                one.orchestrates = None;
-                one.lane =
-                    Some("S9, out of reach on tern, though since when can't be told".to_owned());
-            }),
-            "S1 may orchestrate S9, out of reach on tern, though since when can't be told",
-            "a lane whose standing can't be told keeps its orchestrator, saying why once"
-        );
-        let awake_orchestrator = Cell {
-            asleep: false,
-            orchestrates: Some(true),
-            ..cell("s1")
-        };
-        assert_eq!(
-            why_not(&chose(&realm, &[awake_orchestrator], &history)),
-            "S1 orchestrates other sessions",
-            "nor is an orchestrator put to sleep, since asleep it steers nothing"
         );
         assert_eq!(
             with(&|one| one.alone = Some(false)),
@@ -5336,82 +5274,6 @@ pub(super) mod tests {
             why_not(&chose(&realm, &[unsaid], &history)),
             "S1: \"the session doesn't say which fence it runs in, so where it lands can't \
              be judged\""
-        );
-    }
-
-    // Each system's strict fence reads and writes its own way, a Mac's
-    // more of the home folder, so easing never carries a strict session
-    // across though both say strict.
-    #[test]
-    fn a_strict_session_is_carried_unasked_only_to_its_own_system() {
-        let kinds = [Kind::None, Kind::Fence, Kind::Strict];
-        let mut realm = realm();
-        realm.push(machine("osprey", 20.0));
-        for one in &mut realm {
-            one.declared = Some(declaring(&kinds));
-            one.system = Some("linux".to_owned());
-        }
-        realm[1].system = Some("macos".to_owned());
-        realm[1].fences_held = true;
-        realm[1].room.as_mut().expect("room").pressure.cpu = 0.0;
-        let mut strict = cell("s1");
-        strict.fence = Some(Kind::Strict);
-        let declared = declaring(&kinds);
-        let chosen = |machines: &[Machine], cell: &Cell| {
-            let here = Here {
-                name: "skiff",
-                declared: Some(&declared),
-                machines,
-                loads: &Loads::new(),
-                workers: &BTreeSet::new(),
-                guarded: &Guarded::of(&[]),
-            };
-            let history = hot_for(machines, 11);
-            choose(
-                &here,
-                std::slice::from_ref(cell),
-                &reading(machines, now()),
-                &history,
-                now(),
-            )
-        };
-        assert_eq!(
-            carries(&chosen(&realm, &strict)),
-            Some(("s1", "osprey")),
-            "the Mac has the most room, but the next Linux machine takes it"
-        );
-        assert_eq!(
-            carries(&chosen(&realm, &cell("s2"))),
-            Some(("s2", "tern")),
-            "a fenced session still goes to the Mac that holds its fence"
-        );
-        realm.pop();
-        assert_eq!(
-            why_not(&chosen(&realm, &strict)),
-            "S1: \"tern runs macos, whose strict fence reads and writes other than linux's, \
-             so only the person carries a strict session there\""
-        );
-        // A node too old to say its system, holding the fence all the
-        // same, is taken as another system's.
-        realm[1].system = None;
-        assert_eq!(
-            why_not(&chosen(&realm, &strict)),
-            "S1: \"tern doesn't say its system, so only the person carries a strict session \
-             there\""
-        );
-        let unsaid = "S1: \"skiff can't say its own system, so only the person carries a \
-                      strict session from it\"";
-        realm[0].system = None;
-        assert_eq!(
-            why_not(&chosen(&realm, &strict)),
-            unsaid,
-            "where neither can say, neither is the other's"
-        );
-        realm[1].system = Some("linux".to_owned());
-        assert_eq!(
-            why_not(&chosen(&realm, &strict)),
-            unsaid,
-            "where this machine can't say its system, none is its own"
         );
     }
 

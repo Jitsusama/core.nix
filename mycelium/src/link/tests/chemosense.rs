@@ -269,12 +269,12 @@ async fn who_asks_a_chemosense_is_judged_before_this_machines_node_hears_of_it()
         waits: None,
     };
     let words = ["night", "repack"];
-    let unheld = "skiff answers a chemosense for a session of tern's that runs in a hold, and this \
-                  ask names no hold";
+    let unheld = "skiff answers a chemosense for a session of tern's that its ask names, and \
+                  this ask names none";
     let untaken = "skiff takes no word of tern's of the hold a session runs in over this link, \
                    so it answers it no chemosense";
-    let not_made = "skiff answers tern a chemosense only over a link it proves, for a hold the \
-                    ask names: ask from a session its node holds";
+    let not_made = "skiff answers tern a chemosense only over a link it proves, for a session \
+                    the ask names: ask from a session its node holds";
     let longest = not_made.len() + 2 * 63 - "skiff".len() - "tern".len();
     assert!(
         longest < 240,
@@ -307,14 +307,41 @@ async fn who_asks_a_chemosense_is_judged_before_this_machines_node_hears_of_it()
     assert_eq!(
         skiff.answers(1, sought(1, &words, 5, &json!({}))).await,
         (Err(unheld.to_owned()), Vec::new()),
-        "a worker beside it whose ask names no hold proves no session either"
+        "a worker beside it whose ask names no hold and no session proves none either"
     );
     let mut skiff = keyed(LASTING, YES).await;
     assert_eq!(
         skiff.answers(1, sought(1, &words, 5, &json!({}))).await,
         (Err(unheld.to_owned()), Vec::new()),
-        "a machine its link proved alone whose ask names no hold proves no session either"
+        "a machine its link proved alone whose ask names neither proves no session either"
     );
+}
+
+// A conversation a pi host runs is in no hold, so its node says the
+// session it proved and no hold: the realm bounds what such a
+// session finds as it does a held one's, at a worker's maker, at a
+// worker beside it and at a machine its link proves alone.
+#[tokio::test]
+async fn a_session_said_with_no_hold_is_answered_a_chemosense_by_the_book_of_its_session() {
+    for mut home in [
+        Home::linked().await,
+        beside(YES).await,
+        keyed(LASTING, YES).await,
+    ] {
+        let asked = sought(1, &["night", "repack"], 5, &json!({"session": SESSION}));
+        let (answer, heard) = home.answers(1, asked).await;
+
+        assert_eq!(
+            answer,
+            skiff_said(&of_its_records()),
+            "the node's own answer, for a session tern's node proved in no hold"
+        );
+        assert_eq!(
+            heard.first(),
+            Some(&json!({"ReadsAsHere": {"machine": "tern", "session": SESSION}})),
+            "the node is asked of the session alone, on a line that bears no hold"
+        );
+    }
 }
 
 /// Skiff as a lasting machine, which tern, linked by its own key, is

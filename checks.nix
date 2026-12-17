@@ -404,7 +404,8 @@ let
   };
   vmTests = vmTestsOn vmHostPkgs;
 
-  # Checks for Linux alone, which a Mac neither builds nor evaluates.
+  # Checks for Linux alone. A Mac builds none of them, but its Nix evaluates
+  # them when changed-checks compares the system with the most checks.
   onLinux = lib.optionalAttrs (pkgs.stdenv.hostPlatform.system == "x86_64-linux");
   # Checks for a Mac alone, as what runs macOS's own tools through macosTools.
   onMacos = lib.optionalAttrs (pkgs.stdenv.hostPlatform.system == "aarch64-darwin");
@@ -641,6 +642,7 @@ gather {
     ./modules/daemon-serve/checks.nix
     ./modules/ddcutil/checks.nix
     ./modules/desk-facts/checks.nix
+    ./modules/desktop-acts/checks.nix
     ./modules/device-check/checks.nix
     ./modules/dictation/checks.nix
     ./modules/disk-account/checks.nix
@@ -792,6 +794,7 @@ gather {
     ./modules/sccache/checks.nix
     ./modules/screen-text/checks.nix
     ./modules/sd-switch/checks.nix
+    ./modules/second-copy/checks.nix
     ./modules/secret-asks/checks.nix
     ./modules/session-backup/checks.nix
     ./modules/sessions-come-back/checks.nix

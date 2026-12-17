@@ -195,6 +195,44 @@ export function machineAskCases(name: string): void {
 		);
 
 		it(
+			"files an ask that runs on its own machine with its folder and key, prints the sealed value as its line, exits 0 and tells the card of the release",
+			RUN_WITHIN,
+			async () => {
+				const told = toldProgram();
+				const sealedTo = "Qxzul9iMwfCIpVdsd6sM9cOseX89lROcbIS1QpxZZio";
+				const run = piMachineAsk(
+					body({ tree: "/home/worker/tree", sealedTo }),
+					"file",
+					"--from",
+					"kestrel",
+					"--told",
+					told.program,
+				);
+				const ask = await answerWhenFiled({
+					state: "sealed",
+					sealed: "c2VhbGVk",
+					why: "",
+				});
+				const ended = await run.ended;
+
+				expect(ended.code, ended.stderr).toBe(0);
+				expect(JSON.parse(ended.stdout)).toEqual({
+					state: "sealed",
+					sealed: "c2VhbGVk",
+					why: "",
+				});
+				expect(ask).toMatchObject({
+					from: "kestrel",
+					tree: "/home/worker/tree",
+					sealed_to: sealedTo,
+				});
+				expect(told.said()).toBe(
+					"released --room kestrel --name op://Work/Registry/token",
+				);
+			},
+		);
+
+		it(
 			"exits 1 and tells the card nothing when Joel refuses",
 			RUN_WITHIN,
 			async () => {

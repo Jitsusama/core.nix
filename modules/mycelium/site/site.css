@@ -178,6 +178,12 @@ kbd {
   cursor: grab;
 }
 
+/* A mark that is painted has no element to say it can be pressed, so the
+   map says it while the pointer is on one. */
+.web[data-pointed] {
+  cursor: pointer;
+}
+
 /* The ground thins out under the foot's line, so no mark runs behind its words. */
 @supports (mask-image: linear-gradient(black, black)) {
   .web {
@@ -211,6 +217,28 @@ kbd {
 
 .ink-wait {
   color: var(--wait);
+}
+
+/* The marks' inks, read the same way where a web's marks are painted
+   (painted.ts): what marks.css sets a mark's element in. */
+.ink-strong {
+  color: var(--strong);
+}
+
+.ink-ground {
+  color: var(--background);
+}
+
+.ink-muted {
+  color: var(--muted);
+}
+
+.ink-person {
+  color: var(--person);
+}
+
+.ink-alert {
+  color: var(--alert);
 }
 
 /* A name and the hair to one take no press: what lies under them does. */

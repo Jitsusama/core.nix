@@ -8,6 +8,10 @@
 # Made from path names, from what its readers have read and from the
 # program files the heads they read moved. Each block's owner corrects
 # it. Lines marked ? are unread and are the owner's to keep or strike.
+# A line marked ~ names a file still to come: every other line names a
+# path that stands, and a head that adds one naming nothing, or takes a
+# line's file away and leaves the line, is refused. A head that strikes
+# or changes a line is read as one that moves a listed file.
 
 # The agents daemon: what it serves as a want, keeps for an unheard or
 # out-of-reach session, hands the node as an answer, and says it let go.
@@ -54,7 +58,7 @@ modules/quickshell/launcher/Now.qml
 modules/quickshell/launcher/AnswerIds.js
 modules/quickshell/launcher/TalkReceipts.js
 modules/quickshell/launcher/TalkAnswers.js
-modules/quickshell/launcher/AnswersUngiven.js
+modules/quickshell/launcher/AnswersUngiven.js ~
 modules/quickshell/launcher/LookStands.js
 modules/quickshell/launcher/LookWants.js
 modules/quickshell/launcher/Looks.js
@@ -69,7 +73,7 @@ modules/quickshell/launcher/Landed.js
 modules/quickshell/launcher/Raised.js
 modules/quickshell/launcher/words/agents.json
 modules/quickshell/launcher/words/on.json
-modules/quickshell/WaitingWord.js
+modules/quickshell/WaitingWord.js ~
 # Left out knowingly, too wide to ask of: modules/quickshell/Sessions.qml
 # (nearly every shell head moves it). A head that changes a close or a
 # return there is its writer's to bring to a reader until those parts
@@ -89,6 +93,18 @@ modules/quickshell/Asks.js ?
 modules/quickshell/Kept.js ?
 modules/local-sites/kit/ask.ts
 modules/local-sites/look-acts.nix
+
+# The portal: which cells its window says need them and what each row
+# says they ask; a look's and a question's answers as drawn; the pick
+# or the words taken there, and the steer that carries them to the node.
+modules/portal/src/cells.rs
+modules/portal/src/looks.rs
+modules/portal/src/looks/
+modules/portal/src/node.rs
+modules/portal/src/window/finding.rs
+modules/portal/src/window/finding/answers.rs
+modules/portal/src/window/finding/asking.rs
+modules/portal/src/window/finding/pointing.rs
 
 # The node: a steer laid, vouched and marked; a want served; an answer
 # carried, kept or turned back; what the person bid.
@@ -178,12 +194,20 @@ harness/lib/guardian/kept-rows.ts
 harness/lib/guardian/typed-lines.ts
 harness/lib/ui/panel/panel-said.ts
 # An ending while an ask of theirs stands.
-harness/extensions/quest-workflow/endings/
-harness/extensions/quest-workflow/sessions/held-as-theirs.ts
-harness/extensions/quest-workflow/sessions/held-by-id.ts
+harness/extensions/quest-workflow/endings/ ~
+harness/extensions/quest-workflow/sessions/held-as-theirs.ts ~
+harness/extensions/quest-workflow/sessions/held-by-id.ts ~
 harness/extensions/quest-workflow/sessions/left-close.ts
 harness/extensions/quest-workflow/verbs/seal-asked.ts
 harness/lib/core/review/posting/
 harness/extensions/review-integration/bidden/
 harness/extensions/review-integration/typed.ts
 harness/extensions/review-integration/tools/draft-shown.ts
+# The secret asks: what an ask's row says, what their yes releases, and
+# where the value goes, sealed for another machine among it.
+modules/secret-asks/src/ask.rs
+modules/secret-asks/src/row.rs
+modules/secret-asks/src/engine.rs
+modules/secret-asks/src/seal.rs
+modules/passwords/src/asks.rs
+modules/passwords/src/asks/

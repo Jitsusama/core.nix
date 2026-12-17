@@ -5,9 +5,9 @@
 
 use std::sync::Mutex;
 
-use super::super::super::moved::Moved;
+use super::super::super::moved::{MOST, Moved};
 use super::super::quest_looked::shares_said;
-use super::super::rests::{WHOLE_EVERY, ahead_here, narrow_here, whole_here};
+use super::super::rests::{WHOLE_EVERY, WOKEN_EVERY, ahead_here, narrow_here, whole_here};
 use super::*;
 
 /// Another quest shared on skiff, which no worker here is given.
@@ -277,6 +277,29 @@ fn a_look_that_rests_is_counted_among_those_that_read_who_was_given_what() {
     );
 }
 
+// A machine given many hyphae has more to judge of who reaches
+// what than one look judges, for as long as its link stands, and
+// what is left over is judged by the next look that reads who was
+// given what. Were it to end the rest of every look between, each
+// look of the busiest links would be whole.
+#[test]
+fn judgings_left_over_wait_for_the_look_that_reads_who_was_given_what() {
+    let (skiff, tern) = (Machine::new("skiff"), Machine::new("tern"));
+    let given = skiff.places.give_to_write("tern", QUEST);
+    given.expect("tern is given the one quest");
+    let mut near = linked_to(&skiff, &tern).for_worker();
+    near.made = Made::ByThisEnd;
+    assert!(rested(&mut near), "a look rests once nothing moves");
+    assert!(!near.rest.looks.reads_next(), "it read them lately");
+    near.judged_to = Some(("heron".to_owned(), QUEST.to_owned()));
+    let between = whole_of(&mut near, 1);
+    assert_eq!(between, 0, "a look that reads no mark rests");
+    let whole: usize = (0..GIVEN_LOOKED_EVERY)
+        .map(|_| whole_of(&mut near, 1))
+        .sum();
+    assert_eq!(whole, 1, "the one that reads them is whole, and judges");
+}
+
 #[test]
 fn a_minute_after_its_last_whole_look_a_link_looks_whole_once() {
     let (skiff, kestrel) = (Machine::new("skiff"), Machine::new("kestrel"));
@@ -486,4 +509,287 @@ fn a_whole_look_that_said_something_is_stood_on_by_the_looks_after() {
     assert_eq!(whole_here() - whole, 1, "the look is whole");
     assert!(says_note(&said), "and says the file: {said:?}");
     assert_eq!(whole_of(&mut near, 3), 0, "and the looks after stand on it");
+}
+
+/// A second of the link's clock, which is a look at its pace.
+const A_LOOK: Duration = Duration::from_secs(1);
+
+/// No time to speak of on the link's clock: a wait that needs none
+/// of it ends within this.
+const AT_ONCE: Duration = Duration::from_millis(1);
+
+/// The end `near` holds.
+fn end(near: &mut Option<Exchange>) -> &mut Exchange {
+    near.as_mut().expect("an end of a link")
+}
+
+/// Tells `near`'s table that the file at `path` moved.
+fn told(near: &mut Option<Exchange>, path: &Path) {
+    end(near).rest.moved.hear(path);
+}
+
+/// Whether `near`'s share calls its link for a look ahead of the
+/// link's pace within `within` of the link's clock, which stands
+/// still but for such waits.
+async fn woken_within(near: &mut Option<Exchange>, within: Duration) -> bool {
+    let woken = tokio::time::timeout(within, Exchange::woken(near));
+    woken.await.is_ok()
+}
+
+// A link looks each second and looked no sooner: a first gift
+// between two nodes took 1.30 s, a second of it spent waiting for
+// looks. A gift to another machine wakes no link but that
+// machine's, or every gift woke every link of its node. And a gift
+// to a worker beside this one wakes no link at all: said before
+// that worker marked the arrival, the hypha's record crosses only
+// by what that worker keeps of it until then, in memory alone.
+#[tokio::test(start_paused = true)]
+async fn a_gift_to_its_other_end_wakes_a_link_and_one_to_another_machine_does_not() {
+    let (skiff, tern) = (Machine::new("skiff"), Machine::new("tern"));
+    let wren = Machine::new("wren");
+    shared(&skiff, BESIDE, "# Beside\n");
+    let given = skiff.places.give_to_write("tern", QUEST);
+    given.expect("tern is given the one quest");
+    let near = &mut Some(linked_to(&skiff, &tern).for_worker());
+    let state = skiff.places.state.clone();
+    assert!(!woken_within(near, A_LOOK).await, "nothing moved yet");
+    // The gift is told while the link waits, as a watch tells it.
+    let table = Arc::clone(&end(near).rest.moved);
+    let tells = async {
+        tokio::time::sleep(AT_ONCE).await;
+        table.hear(&state.join("given").join("tern").join(BESIDE));
+    };
+    let (woken, ()) = tokio::join!(woken_within(near, AT_ONCE * 2), tells);
+    assert!(
+        woken,
+        "tern was given a quest, and its link waits out its pace to say so"
+    );
+    end(near).look().expect("it looks");
+    told(near, &state.join("given").join("osprey").join(BESIDE));
+    told(near, &state.join("begun").join("tern").join(BESIDE));
+    told(near, &ledger_of(&skiff, BESIDE));
+    told(near, &ledger_of(&skiff, QUEST));
+    assert!(
+        !woken_within(near, A_LOOK).await,
+        "a gift to another machine, a mark that is no gift and a ledger, of a quest tern \
+         is given or of one it isn't, each wake a link, where a look at its pace is owed"
+    );
+    for _ in 0..=MOST {
+        told(near, &state.join("begun").join("tern").join(BESIDE));
+    }
+    assert!(
+        !woken_within(near, A_LOOK).await,
+        "more moved than the table keeps, which wakes every link of the node at once"
+    );
+    let mut beside = skiff.exchange(&wren).for_sibling();
+    beside.rest.moved = Arc::clone(&end(near).rest.moved);
+    let beside = &mut Some(beside);
+    assert!(!woken_within(beside, A_LOOK).await, "nothing moved yet");
+    told(near, &state.join("given").join("wren").join(QUEST));
+    told(near, &ledger_of(&skiff, QUEST));
+    assert!(
+        !woken_within(beside, A_LOOK).await,
+        "wren, a worker beside this one, was given a quest, and their link is woken to \
+         say it before wren marked the arrival"
+    );
+}
+
+// Things that move faster than a link can look cost it one look a
+// quarter of a second, and a wait the link's loop gives up for
+// other work, as it does at each frame, loses nothing it found.
+#[tokio::test(start_paused = true)]
+async fn looks_a_link_is_woken_for_come_no_closer_than_a_quarter_of_a_second() {
+    let (skiff, tern) = (Machine::new("skiff"), Machine::new("tern"));
+    let given = skiff.places.give_to_write("tern", QUEST);
+    given.expect("tern is given the one quest");
+    let near = &mut Some(linked_to(&skiff, &tern).for_worker());
+    let mark = skiff.places.state.join("given").join("tern").join(BESIDE);
+    // The gift moves once the link's first look began and before
+    // the link first waits, as one may while a link opens.
+    end(near).look().expect("it looks");
+    told(near, &mark);
+    assert!(
+        woken_within(near, AT_ONCE).await,
+        "tern was given a quest after its link first looked and before the link first \
+         waited, and its link waits out its pace to say so"
+    );
+    end(near).look().expect("it looks");
+    told(near, &mark);
+    assert!(
+        !woken_within(near, WOKEN_EVERY.saturating_sub(AT_ONCE * 2)).await,
+        "it moved again at once, and the link is woken with no time between the two looks"
+    );
+    assert!(
+        woken_within(near, AT_ONCE * 3).await,
+        "the wait was given up and begun again, and the look it had found wanted is \
+         called for no longer once the least time between two has passed"
+    );
+}
+
+// A word heard brings no look with it, so what a worker said it
+// holds, held back as its link heard it, was written at the link's
+// next look at its pace: the second half of a first gift's wait.
+// A ledger that no word of this link's held back is another's to
+// look for: woken for it too, every link that minds a hypha looked
+// whole as each word any worker said of it came due.
+#[tokio::test(start_paused = true)]
+async fn what_a_worker_says_it_holds_wakes_its_link_as_it_comes_due() {
+    /// How long a ledger stays unwritten here, so no look of this
+    /// case finds one due by the machine's clock, however slow.
+    const HELD_BACK: Duration = Duration::from_secs(3600);
+    let (skiff, tern) = (Machine::new("skiff"), Machine::new("tern"));
+    shared(&skiff, BESIDE, "# Beside\n");
+    for quest in [QUEST, BESIDE] {
+        let given = skiff.places.give_to_write("tern", quest);
+        given.expect("tern is given both quests");
+    }
+    let near = &mut Some(linked_to(&skiff, &tern).for_worker());
+    assert!(rested(end(near)), "a look rests once nothing moves");
+    assert!(!woken_within(near, A_LOOK).await, "nothing moved yet");
+    crate::share::ledger::unwritten_for_here(HELD_BACK);
+    let held = skiff.places.ledgers().hold(QUEST).expect("held");
+    held.keep_soon(|_| {}).expect("kept soon");
+    drop(held);
+    end(near).look().expect("it looks");
+    assert!(
+        !woken_within(near, HELD_BACK * 2).await,
+        "the ledger of a quest tern is given was held back by no word this link heard, \
+         and wakes it as it comes due"
+    );
+    skiff.places.ledgers().write_unwritten();
+    for quest in [QUEST, BESIDE] {
+        let holds = Say::Holds {
+            quest: quest.to_owned(),
+            files: BTreeMap::new(),
+        };
+        end(near).hear(holds).expect("it hears");
+        let unwritten = skiff.places.ledgers().unwritten_here();
+        let held_back = unwritten.iter().any(|id| id == quest);
+        assert!(held_back, "what tern first says it holds is held back");
+    }
+    assert!(
+        !woken_within(near, HELD_BACK.saturating_sub(A_LOOK)).await,
+        "the link is woken for what its worker said before that is due to be written"
+    );
+    assert!(
+        woken_within(near, A_LOOK * 2).await,
+        "what tern said it holds came due, and its link waits out its pace to write it"
+    );
+    end(near).look().expect("it looks");
+    assert!(
+        woken_within(near, HELD_BACK * 2).await,
+        "what tern said it holds of a second quest was held back after the first, and \
+         its link waits out its pace to write that"
+    );
+    end(near).look().expect("it looks");
+    assert!(
+        !woken_within(near, HELD_BACK * 2).await,
+        "the looks it was woken for left the ledgers unwritten, and it is woken again"
+    );
+    let holds = Say::Holds {
+        quest: QUEST.to_owned(),
+        files: BTreeMap::new(),
+    };
+    end(near).hear(holds).expect("it hears");
+    assert!(
+        !woken_within(near, HELD_BACK * 2).await,
+        "tern said again what it holds, which held nothing back, and its link is woken \
+         for a ledger held back before that word"
+    );
+    skiff.places.ledgers().write_unwritten();
+}
+
+// The marks of who was given what are read on each tenth look of a
+// link's pace. Looks it is woken for come between those, up to four
+// a second: counted with them, the marks were read that much
+// oftener.
+#[tokio::test(start_paused = true)]
+async fn a_look_a_link_is_woken_for_is_counted_among_none_that_read_who_was_given_what() {
+    let (skiff, tern) = (Machine::new("skiff"), Machine::new("tern"));
+    let given = skiff.places.give_to_write("tern", QUEST);
+    given.expect("tern is given the one quest");
+    let mut near = linked_to(&skiff, &tern).for_worker();
+    near.made = Made::ByThisEnd;
+    let near = &mut Some(near);
+    assert!(rested(end(near)), "a look rests once nothing moves");
+    assert!(!woken_within(near, A_LOOK).await, "nothing moved yet");
+    for _ in 0..GIVEN_LOOKED_EVERY {
+        if !end(near).rest.looks.reads_next() {
+            end(near).look().expect("it looks");
+        }
+    }
+    let reads_next = end(near).rest.looks.reads_next();
+    assert!(reads_next, "the next look that looks reads the marks");
+    // The link's own look comes first to a gift, and reads the
+    // marks: one look since. The look the gift then wakes it for,
+    // which finds nothing more and rests, and those eight more
+    // gifts do, which look, are none of its pace's.
+    let mark = skiff.places.state.join("given").join("tern").join(BESIDE);
+    told(near, &mark);
+    assert_eq!(whole_of(end(near), 1), 1, "a gift may have moved");
+    for gift in 0..GIVEN_LOOKED_EVERY - 1 {
+        let woken = woken_within(near, WOKEN_EVERY + AT_ONCE).await;
+        assert!(woken, "a gift wakes the link, as the {gift}th did not");
+        end(near).look().expect("it looks");
+        told(near, &mark);
+    }
+    assert!(
+        !end(near).rest.looks.reads_next(),
+        "nine looks the link was woken for were counted with the one of its pace, so \
+         the marks are read at the next: woken looks have them read oftener"
+    );
+    for _ in 0..GIVEN_LOOKED_EVERY - 2 {
+        end(near).look().expect("it looks");
+    }
+    assert!(
+        !end(near).rest.looks.reads_next(),
+        "eight looks of its pace after the one that read them, the marks are read at the \
+         next: a look the link was woken for was counted with them"
+    );
+    end(near).look().expect("it looks");
+    assert!(
+        end(near).rest.looks.reads_next(),
+        "nine looks of its pace after the one that read them, the marks are read again"
+    );
+}
+
+// A folder of marks made after the watch began is watched from the
+// next look that asks, and what was written in it before told
+// nothing: that look is owed at once, by one link and no more,
+// since it asks for them all and a node may have dozens. Any other
+// mark is found at each link's pace.
+#[tokio::test(start_paused = true)]
+async fn a_folder_of_marks_made_wakes_one_link_and_a_mark_that_is_no_gift_wakes_none() {
+    let (skiff, kestrel) = (Machine::new("skiff"), Machine::new("kestrel"));
+    let tern = Machine::new("tern");
+    let near = &mut Some(linked_to(&skiff, &kestrel));
+    let mut beside = skiff.exchange(&tern);
+    beside.rest.moved = Arc::clone(&end(near).rest.moved);
+    let beside = &mut Some(beside);
+    let begun = skiff.places.state.join("begun");
+    assert!(rested(end(near)), "a look rests once nothing moves");
+    assert!(!woken_within(near, A_LOOK).await, "nothing moved yet");
+    assert!(!woken_within(beside, A_LOOK).await, "nothing moved yet");
+    told(near, &begun);
+    assert!(
+        woken_within(near, AT_ONCE).await,
+        "a folder of marks was made, and the link waits out its pace to look into it"
+    );
+    told(near, &skiff.places.state.join("siblings"));
+    assert!(
+        !woken_within(beside, A_LOOK).await,
+        "one link was woken to ask the watch again, and the link beside it is woken too, \
+         for that folder or for a second made before the first link looked"
+    );
+    assert!(rested(end(near)), "it looks whole, and rests again after");
+    told(near, &skiff.places.state.join("asking"));
+    assert!(
+        woken_within(beside, AT_ONCE).await,
+        "a look asked the watch again, and the next folder of marks made wakes no link"
+    );
+    told(near, &begun.join("tern").join(BESIDE));
+    assert!(
+        !woken_within(near, A_LOOK).await,
+        "a mark that is no gift wakes every link, where a look at its pace is owed"
+    );
 }

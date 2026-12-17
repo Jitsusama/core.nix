@@ -502,3 +502,21 @@ fn a_budget_lists_the_living_cells_that_draw_on_it_and_no_other() {
         "shared, the same cells under its head and no amount: {said}"
     );
 }
+
+#[test]
+fn only_the_lens_ordered_by_what_each_cell_uses_and_its_fold_show_it() {
+    for (name, shows) in [
+        ("lens/heaviest", true),
+        ("lens/heaviest/rest", true),
+        ("lens/costliest", false),
+        ("lens/heaviest/more", false),
+        ("lens/machine/heaviest", false),
+        ("heaviest", false),
+    ] {
+        assert_eq!(
+            super::shows_uses(name),
+            shows,
+            "whether {name} lists cells by what each uses"
+        );
+    }
+}

@@ -9,13 +9,17 @@
  * theirs. So whoever keeps the rows says which rest, the presence
  * names them through the park and on into the session their pick
  * wakes, and the answer that woke it finds its row whichever
- * extension started first.
+ * extension started first, and whichever approval of the session
+ * that start raised first.
  */
 
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { MeshState } from "../../../extensions/mesh-workflow/peer/mesh.ts";
 import { createSteerer } from "../../../extensions/mesh-workflow/peer/steerer.ts";
+import { ANSWER_TAKEN } from "../../../extensions/mesh-workflow/talks.ts";
+import { ANSWER_ASKED_ANEW } from "../../../lib/guardian/approval-vouch.ts";
 import {
 	forgetWants,
 	type GivenAnswer,
@@ -23,6 +27,7 @@ import {
 } from "../../../lib/internal/session/wants.ts";
 import { createPresences, type Presence } from "../../../lib/mesh/presence.ts";
 import { inboxOf } from "../../../lib/mesh/steer.ts";
+import { talkFile } from "../../../lib/mesh/talk.ts";
 import { heldCloseSaid } from "../../support/heard-wants.ts";
 import { fixture, noNode, session, startSession } from "./support/mesh.ts";
 
@@ -184,7 +189,13 @@ describe("an answer from away to an approval of the session's", () => {
 		// The steerer is wired against the whole peer state; these are
 		// the parts an answer from away reaches.
 		const m = state as unknown as MeshState;
-		const answer = (to: string, given: GivenAnswer, raised?: number) =>
+		const inbox = inboxOf(join(fixture.root, "steer"), ADDRESS);
+		const answer = (
+			to: string,
+			given: GivenAnswer,
+			raised?: number,
+			talk?: string,
+		) =>
 			createSteerer(m).answerFromAway(
 				{
 					text: "",
@@ -193,13 +204,76 @@ describe("an answer from away to an approval of the session's", () => {
 					want: to,
 					given,
 					...(raised === undefined ? {} : { raised }),
+					...(talk === undefined ? {} : { id: talk }),
 					at: "2026-12-16T12:00:00.000Z",
 					file: "f",
 				},
-				inboxOf(join(fixture.root, "steer"), ADDRESS),
+				inbox,
 			);
-		return { answer, emitted, on: state.pi.events.on };
+		/** What their list is told became of the answer sent as `talk`. */
+		const marked = (talk: string): unknown[] =>
+			readFileSync(talkFile(inbox, talk), "utf8")
+				.trim()
+				.split("\n")
+				.map((line) => {
+					const { stage, why, text } = JSON.parse(line);
+					return why ?? text ?? stage;
+				});
+		return { answer, emitted, marked, on: state.pi.events.on };
 	}
+
+	/** When a look of the session was laid: after the row's want began. */
+	const laid = "2026-12-16T11:15:00.000Z";
+
+	/**
+	 * The session that wakes raises a look of its own before its rows,
+	 * as a start does whose looks are read first, and raises its row
+	 * through that start once it is asked to. Answers what each took.
+	 */
+	function wokenBesideLook(on: ReturnType<typeof steered>["on"]) {
+		const took: string[] = [];
+		sessionWants().raise("approval", "Look: the room's page", new Date(laid), {
+			choices: [{ value: "yes:1", label: "Open It" }],
+			take: () => took.push("look"),
+		});
+		on("session:held-asks-due:v1", () => {
+			sessionWants().raise(
+				"approval",
+				row.said,
+				new Date(since),
+				{ choices: row.ask.choices, take: () => took.push("row") },
+				undefined,
+				false,
+				false,
+				{ raised: 7, through: true },
+			);
+		});
+		return took;
+	}
+
+	it("is taken by its row where a look of the session was raised before its rows", () => {
+		const { answer, on, marked } = steered();
+		const took = wokenBesideLook(on);
+
+		answer(want, { value: "yes:1" }, 7, "said-1-ab");
+
+		expect(took, "the pick that woke it went to another ask").toEqual(["row"]);
+		expect(marked("said-1-ab").at(-1)).toBe(ANSWER_TAKEN);
+	});
+
+	// An answer to the look carries its look's id and goes by its
+	// record; one that names only the want the look stood under finds
+	// the row said there, and offers a value the row offers too. The
+	// row still waits, so their list is told to answer it as it shows.
+	it("is given to no row where it names the start the look stood under, and their list says nothing took it", () => {
+		const { answer, on, marked } = steered();
+		const took = wokenBesideLook(on);
+
+		answer(`approval@${laid}`, { value: "yes:1" }, undefined, "said-2-cd");
+
+		expect(took, "an answer to another ask was taken").toEqual([]);
+		expect(marked("said-2-cd")).toEqual([ANSWER_ASKED_ANEW]);
+	});
 
 	it("has the session's held rows raised first, so a pick that woke it is taken by its row", () => {
 		const { answer, on, emitted } = steered();

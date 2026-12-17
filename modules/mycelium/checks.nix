@@ -34,6 +34,49 @@ let
       "two"
     ];
   };
+  # A realm whose links are each held to a host key, one by an account's
+  # name there (links/held.nix). The keys are public halves made for these
+  # checks, whose private halves were never kept.
+  heldKeys = {
+    one = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIN1i2lYpp3uZHK/NE4rGo4E8aDx1gehx7BS6RLpmljmH";
+    two = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIJU/xCQSU2BMCFmIW7v6Xd08Ay12jEA/BH74P6LSgToU";
+  };
+  heldLinks = [
+    {
+      to = "far-one";
+      named = "one";
+      hostKey = heldKeys.one;
+    }
+    {
+      to = "someone@far-two.example";
+      named = "two";
+      hostKey = heldKeys.two;
+    }
+  ];
+  held = {
+    realm = "personal";
+    links = heldLinks;
+  };
+  # The ten words that hold a dial to the key file named for its host in
+  # `folder`, as SSH is given them, `token` being how a node's service
+  # writes SSH's `%n`: mycelium's own for a dial held to a file of keys
+  # (its src/link/dial.rs, `Held::options`). They are said here in a run,
+  # in the order a node is to be given them, and apart from the module's
+  # own list, which a case that read it would prove nothing of.
+  holdsTo =
+    folder: token:
+    lib.splitString " " (
+      "StrictHostKeyChecking=yes VerifyHostKeyDNS=no KnownHostsCommand=none"
+      + " UserKnownHostsFile=${folder}/${token} GlobalKnownHostsFile=/dev/null"
+      + " UpdateHostKeys=no CheckHostIP=no NoHostAuthenticationForLocalhost=no"
+      + " ControlPath=none ControlMaster=no"
+    );
+  # Each word a node's words give after `--ssh-option`, in their order.
+  sshOptions =
+    words:
+    lib.concatMap (
+      at: lib.optional (lib.elemAt words at == "--ssh-option") (lib.elemAt words (at + 1))
+    ) (lib.range 0 (lib.length words - 2));
   # Whether a commit dates this tree. One it doesn't names its own
   # build at no date, so its kit says none and a key refuses it.
   coreDated = builtins.isInt (self.lastModified or null) && self.lastModified >= 1700000000;
@@ -183,7 +226,7 @@ let
   # Whether a node built from `mycelium` may make carries, by
   # carry-guards.nix's own rule, what the switch warns of an account
   # setting it anyway, and whether its node is told to carry.
-  inherit (import ./carry-guards.nix { inherit lib; }) guards keepsTheLed missing;
+  inherit (import ./carry-guards.nix { inherit lib; }) guards keepsThePersons missing;
   warnedOf = account: lib.filter (lib.hasInfix "easesCarry") account.warnings;
   carriesIn =
     account:
@@ -204,45 +247,27 @@ let
   # types the lock reads them into.
   lockedLines = file: lib.splitString "\n" (builtins.readFile "${self.lib.mycelium}/src/${file}");
   rust = import ./rust-items.nix { inherit lib; };
-  # The stand-ins lacking a guard, by what the switch must say of each
-  # file a guard is looked for in: that it has no line matching the
-  # guard's pattern, named so the person can tell what form it takes, that
-  # it is missing, or nothing (`kept`) where it keeps its guard. All but
-  # `without` and `older` lack one in one file alone, so loosening either
-  # pattern lets its own case through.
+  # The stand-ins lacking the guard, by what the switch must say of the
+  # file it is looked for in: that it has no line matching the
+  # guard's pattern, named so the person can tell what form it takes, or
+  # that it is missing. `commented` names the guard in line comments
+  # alone, so loosening the pattern to take one lets its case through.
   refusedSays =
     let
       lacks = file: "${file} has no line of code matching ${guards.${file}}";
       gone = file: "${file} is missing";
-      kept = null;
-      each = says: lib.mapAttrs (file: say: if say == kept then kept else say file) says;
+      each = says: lib.mapAttrs (file: say: say file) says;
       easeFile = "src/carry/ease.rs";
-      easingFile = "src/carry/easing.rs";
     in
     lib.mapAttrs (_: each) {
       without = {
         ${easeFile} = lacks;
-        ${easingFile} = lacks;
       };
       older = {
         ${easeFile} = gone;
-        ${easingFile} = gone;
-      };
-      half = {
-        ${easeFile} = kept;
-        ${easingFile} = lacks;
-      };
-      other-half = {
-        ${easeFile} = lacks;
-        ${easingFile} = kept;
       };
       commented = {
         ${easeFile} = lacks;
-        ${easingFile} = kept;
-      };
-      commented-leads = {
-        ${easeFile} = kept;
-        ${easingFile} = lacks;
       };
     };
   refused = lib.attrNames refusedSays;
@@ -1342,8 +1367,196 @@ onLinux {
         bash ${./tests/kit-is-linked.sh} ${gathered} ${links.realm} ${builtins.storeDir}
         touch "$out"
       '';
+
+  # The words a node is given for links held to their host keys hold SSH
+  # itself to them, which no reading of the words shows: a real ssh dials
+  # a real sshd on this machine with the very options a Mac's node is
+  # given, which a Linux unit's are but for how systemd writes `%`
+  # (mycelium-holds-a-link-to-its-far-end-s-key), the links file and the key
+  # files as the account's configuration lays them. The account's own
+  # SSH configuration there sends each name to another address and port
+  # and takes any key, so each refusal is the words' own
+  # (tests/holds-a-link-to-its-key.sh).
+  mycelium-a-held-link-links-only-by-its-key =
+    let
+      home = mac held;
+      folder = "${home.xdg.configHome}/mycelium/link-keys-personal";
+      options = pkgs.writeText "a-held-link-s-ssh-options" (
+        lib.concatLines (sshOptions home.launchd.agents.mycelium.config.ProgramArguments)
+      );
+      linksFile = pkgs.writeText "links-personal" home.xdg.configFile."mycelium/links-personal".text;
+      laid = lib.filterAttrs (
+        name: _: lib.hasPrefix "mycelium/link-keys-personal/" name
+      ) home.xdg.configFile;
+      keys = pkgs.linkFarm "link-keys-personal" (
+        lib.mapAttrsToList (name: file: {
+          name = baseNameOf name;
+          path = pkgs.writeText "link-key" file.text;
+        }) laid
+      );
+    in
+    pkgs.runCommandLocal "mycelium-a-held-link-links-only-by-its-key"
+      { nativeBuildInputs = [ pkgs.openssh ]; }
+      ''
+        bash ${./tests/holds-a-link-to-its-key.sh} ${linksFile} ${keys} ${folder} ${options}
+        touch "$out"
+      '';
 }
 // {
+  # A link written with the name its machine says and the key its SSH
+  # host answers with is dialled as a line of a file the node reads, which
+  # names the machine that line reaches, with words said before any other
+  # that have SSH take the key from that link's own file alone: so the
+  # node holds the far end to the name, and SSH holds it to the key.
+  # Nothing names a line without its key, since all three are asked for
+  # and none has a default. The words are the node's for every dial it
+  # makes over SSH, so a realm naming both kinds is refused as it is
+  # built, saying the way through, rather than its bare names being
+  # refused as they are dialled. A realm of bare names is given none of
+  # it: the words it had, the options it had and no file. That the words
+  # hold a real ssh is mycelium-a-held-link-links-only-by-its-key's.
+  mycelium-holds-a-link-to-its-far-end-s-key =
+    holds "mycelium-holds-a-link-to-its-far-end-s-key"
+      "A link written with its name and host key isn't dialled as a named line of the file its realm's node reads, with each line's key in a file named for its host, or its node isn't told, before any other SSH option, the ten words that take a host key from that file alone, on Linux with systemd's own percent sign and on a Mac as written, in the home realm and a further one; a link naming no key, name or destination, or one SSH, systemd or a file's name could misread, evaluates; a realm naming both kinds, or one host twice, isn't refused saying the way through; or a realm of bare names alone is given any of it."
+      (
+        let
+          linuxHeld = linux held;
+          macHeld = mac held;
+          linuxWords = toString linuxHeld.systemd.user.services.mycelium.Service.ExecStart;
+          macWords = nodesOwn macHeld.launchd.agents.mycelium.config.ProgramArguments;
+          config = home: home.xdg.configHome + "/mycelium";
+          files = home: home.xdg.configFile;
+          # The node's words for one link, and the files its account
+          # lays for it, forced whole so a value the option's type
+          # refuses fails here.
+          linkNode =
+            link:
+            let
+              home = linux {
+                realm = "personal";
+                links = [ link ];
+              };
+              words = toString home.systemd.user.services.mycelium.Service.ExecStart;
+              laid = lib.filterAttrs (name: _: lib.hasPrefix "mycelium/link" name) (files home);
+            in
+            builtins.deepSeq [
+              words
+              (lib.mapAttrsToList (_: file: file.text) laid)
+            ] words;
+          one = lib.head heldLinks;
+          # What a machine's account refuses of its links, in its words.
+          refusedOf = home: map (check: check.message) (lib.filter (check: !check.assertion) home.assertions);
+          mixed = refusedOf (
+            linux (
+              both
+              // {
+                alsoJoins.other.links = [ "two" ] ++ heldLinks;
+              }
+            )
+          );
+          twice = refusedOf (linux {
+            realm = "personal";
+            links = heldLinks ++ [ (one // { to = "another@far-one"; }) ];
+          });
+          further = linux (both // { alsoJoins.other.links = heldLinks; });
+          furtherWords = toString further.systemd.user.services.mycelium-other.Service.ExecStart;
+          withEnclave =
+            (bareDarwin [
+              self.darwinModules.workstation
+              { home-manager.sharedModules = [ self.homeModules.secure-enclave-signing ]; }
+              { home-manager.users.someone.jitsusama.mycelium = held; }
+            ]).config.home-manager.users.someone;
+          enclaveWords = sshOptions (nodesOwn withEnclave.launchd.agents.mycelium.config.ProgramArguments);
+        in
+        # The file, each line under it the name of the machine it reaches,
+        # and each line's key in a file named for its host.
+        (files linuxHeld)."mycelium/links-personal".text == ''
+          far-one
+          # far-one is named one
+          someone@far-two.example
+          # someone@far-two.example is named two
+        ''
+        && (files linuxHeld)."mycelium/link-keys-personal/far-one".text == "* ${heldKeys.one}\n"
+        && (files linuxHeld)."mycelium/link-keys-personal/far-two.example".text == "* ${heldKeys.two}\n"
+        &&
+          (files macHeld)."mycelium/links-personal".text == (files linuxHeld)."mycelium/links-personal".text
+        # A Mac's node is told the ten first, then the file, and dials no
+        # word of its start.
+        &&
+          sshOptions macWords == holdsTo "${config macHeld}/link-keys-personal" "%n"
+          ++ macHeld.jitsusama.signing.signer.agentSshOptions
+        && lib.take 10 enclaveWords == holdsTo "${config withEnclave}/link-keys-personal" "%n"
+        && lib.elem "IdentityAgent=none" (lib.drop 10 enclaveWords)
+        && lib.hasInfix " --ssh-file ${config macHeld}/links-personal --waiting " (toString macWords)
+        && !(lib.elem "--ssh" macWords)
+        # Linux's is told the same, the percent sign doubled for systemd,
+        # ahead of what sends it to its realm's key's agent.
+        && lib.hasInfix (
+          "--realm personal node "
+          + lib.escapeShellArgs (
+            lib.concatMap (option: [
+              "--ssh-option"
+              option
+            ]) (holdsTo "${config linuxHeld}/link-keys-personal" "%%n")
+          )
+          + " --ssh-file ${config linuxHeld}/links-personal --waiting "
+        ) linuxWords
+        && lib.hasInfix "${ownAgent} --kit " linuxWords
+        && !(lib.hasInfix "--ssh far-one" linuxWords)
+        # A further realm's node is told its own, and the home realm's,
+        # of bare names, none of it.
+        && lib.hasInfix "UserKnownHostsFile=${config further}/link-keys-other/%%n" furtherWords
+        && lib.hasInfix " --ssh-file ${config further}/links-other --waiting " furtherWords
+        && (files further) ? "mycelium/link-keys-other/far-one"
+        && !(lib.hasInfix "StrictHostKeyChecking" (
+          toString further.systemd.user.services.mycelium.Service.ExecStart
+        ))
+        && !((files further) ? "mycelium/links-home")
+        # A realm of bare names alone: the words and options it had, and
+        # no file.
+        && lib.hasInfix "--realm personal node --ssh one --ssh two --waiting " linuxNode
+        && !(lib.hasInfix "--ssh-file" linuxNode)
+        && lib.hasInfix "${ownAgent} --kit " linuxNode
+        && lib.length (lib.splitString "--ssh-option" linuxNode) == 5
+        && sshOptions (nodesOwn macNode) == (mac links).jitsusama.signing.signer.agentSshOptions
+        && !(lib.any (name: lib.hasPrefix "mycelium/link" name) (lib.attrNames (files (linux links))))
+        # No line is named without its key, and nothing SSH, systemd or
+        # a file's name could misread is taken.
+        && lib.hasInfix "--ssh-file" (linkNode one)
+        && lib.all (wrong: !(builtins.tryEval (linkNode wrong)).success) [
+          (removeAttrs one [ "hostKey" ])
+          (removeAttrs one [ "named" ])
+          (removeAttrs one [ "to" ])
+          (one // { hostKey = ""; })
+          (one // { hostKey = "@cert-authority ${heldKeys.one}"; })
+          (one // { hostKey = "${heldKeys.one} someone@far-one"; })
+          (one // { hostKey = "far-one ${heldKeys.one}"; })
+          (one // { hostKey = "ssh-ed25519 AAAA%h"; })
+          (one // { to = "-oProxyCommand=sh"; })
+          (one // { to = "far one"; })
+          (one // { to = "far-one/%n"; })
+          (one // { to = "$HOME"; })
+          (one // { to = "someone@"; })
+          (one // { to = ".."; })
+          (one // { to = "Far-One"; })
+          (one // { named = "one two"; })
+          (one // { named = "one.local"; })
+          (one // { named = ""; })
+        ]
+        # A realm naming both kinds, and one naming a host twice, are
+        # refused, each saying the way through.
+        && refusedOf linuxHeld == [ ]
+        && refusedOf further == [ ]
+        && lib.length mixed == 1
+        && lib.hasInfix "in the realm other" (lib.head mixed)
+        && lib.hasSuffix "Give each of that realm's links its key, as a set of to, named and hostKey." (
+          lib.head mixed
+        )
+        && lib.length twice == 1
+        && lib.hasInfix "name the host far-one more than once" (lib.head twice)
+        && lib.hasSuffix "Name each machine once." (lib.head twice)
+      );
+
   # A flow is kept by both realms' nodes, one way: the sending realm's node
   # hands text into the other, and the receiving realm's takes it from the
   # first, neither naming the reverse. A machine in the sending realm alone
@@ -1552,14 +1765,14 @@ onLinux {
         && lib.any (package: (package.pname or "") == "mycelium") apart.home.packages
       );
 
-  # Core's own lock keeps carry-guards.nix's guards, so a lock moving to
-  # a mycelium that wrote either line in a form the patterns don't accept
+  # Core's own lock keeps carry-guards.nix's guard, so a lock moving to
+  # a mycelium that wrote its line in a form the pattern doesn't accept
   # fails here, naming what it lacks, rather than every machine on core's
   # lock quietly ceasing to carry.
   mycelium-carry-guards-match-its-lock =
     holds "mycelium-carry-guards-match-its-lock"
-      "Core's locked mycelium doesn't keep carry-guards.nix's guards, so every machine on core's lock would stop carrying: change the patterns there to the lines it has, or lock a mycelium with them. What the switch would say: ${missing self.lib.mycelium}"
-      (keepsTheLed self.lib.mycelium);
+      "Core's locked mycelium doesn't keep carry-guards.nix's guard, so every machine on core's lock would stop carrying: change the pattern there to the line it has, or lock a mycelium with it. What the switch would say: ${missing self.lib.mycelium}"
+      (keepsThePersons self.lib.mycelium);
 
   # A Reopen reads three things of mycelium's as text
   # (modules/quickshell/SessionStarts.js): the two phrases its node
@@ -1665,21 +1878,21 @@ onLinux {
       (said == [ ]);
 
   # A machine's node carries only from a mycelium that keeps the person's
-  # and the leading sessions in place. Each stand-in lacking a guard says
-  # which of its files lack one, and all but two lack one in one file
-  # alone, so neither pattern can be loosened unseen; the one keeping both
-  # in other forms carries, so neither can be made too strict. The switch
+  # sessions in place. Each stand-in lacking the guard says how its file
+  # lacks it, one naming it in line comments alone, so the pattern can't
+  # be loosened unseen; the one keeping it in another form carries, so it
+  # can't be made too strict. The switch
   # warns, in the system's own warnings on Linux and a Mac alike, naming
-  # that mycelium and only the files lacking a guard, and never where the
+  # that mycelium and the file lacking the guard, and never where the
   # machine doesn't carry or runs no node.
   mycelium-carries-only-with-its-guards =
     holds "mycelium-carries-only-with-its-guards"
-      "A machine's node is told to carry from a mycelium whose code lacks either guard that keeps the person's and the leading sessions, names one only in a line comment, or has no file to hold it, or the switch doesn't warn of it once in the system's warnings on Linux or a Mac, naming that mycelium and only the files lacking one and how, or a node built from a mycelium keeping both in forms the patterns accept doesn't carry, or a machine that doesn't carry, or runs no node, is warned, or the stand-ins' table doesn't name exactly the files carry-guards.nix's guards read."
+      "A machine's node is told to carry from a mycelium whose code lacks the guard that keeps the person's sessions, names it only in a line comment, or has no file to hold it, or the switch doesn't warn of it once in the system's warnings on Linux or a Mac, naming that mycelium and the file lacking it and how, or a node built from a mycelium keeping it in a form the pattern accepts doesn't carry, or a machine that doesn't carry, or runs no node, is warned, or the stand-ins' table doesn't name exactly the files carry-guards.nix's guards read."
       (
-        keepsTheLed (standIn "reshaped")
+        keepsThePersons (standIn "reshaped")
         && carriesIn staleAccounts.reshaped
         && warnedOf staleAccounts.reshaped == [ ]
-        && !(keepsTheLed { })
+        && !(keepsThePersons { })
         && warnedOf easingLinux == [ ]
         && lib.hasInfix "--eases --eases-sleep " (
           toString stale.systemd.user.services.mycelium.Service.ExecStart
@@ -1688,17 +1901,15 @@ onLinux {
           name:
           let
             warning = staleWarning name;
-            saysOf =
-              file: said: if said == null then !(lib.hasInfix file warning) else lib.hasInfix said warning;
           in
-          !(keepsTheLed (standIn name))
+          !(keepsThePersons (standIn name))
           && !(carriesIn staleAccounts.${name})
           && lib.length (warnedOf staleAccounts.${name}) == 1
           && lib.hasInfix "(stand-in-${name})" warning
           # The table must name the guards' files before its rows are read, so
           # a guard it lacks fails with this check's message, not a missing key.
           && lib.attrNames refusedSays.${name} == lib.attrNames guards
-          && lib.all (file: saysOf file refusedSays.${name}.${file}) (lib.attrNames guards)
+          && lib.all (file: lib.hasInfix refusedSays.${name}.${file} warning) (lib.attrNames guards)
         ) refused
         && warnsOfWithout staleMachines.without == 1
         && warnsOfWithout staleMac == 1
@@ -1719,7 +1930,7 @@ onLinux {
   # one everything that asks them is built from. The node's start, on
   # Linux and a Mac, then names that build and not core's; what the
   # switch reads of a node's source is read there, so a source lacking
-  # the guards is not told to carry, and one that names no mark of the
+  # the guard is not told to carry, and one that names no mark of the
   # person's being here is handed none, though core's own has both; and
   # the command the account is given stays core's. A machine that names
   # none starts its nodes as core's build. The named build is a
@@ -16928,9 +17139,15 @@ onLinux {
         # and behind that name is no key's proof but the word of the
         # line's writer, with a host key only as far as the options the
         # node dials with hold the far end to one, which it neither sets
-        # nor checks. No module of core passes `--ssh-file`. The third
+        # nor checks. Core's home module passes `--ssh-file` for a realm
+        # whose `links` are each written with a host key
+        # (links/held.nix):
+        # its file names the machine each line reaches, and the words
+        # its node dials with have SSH take that line's key from the
+        # one file the machine declares it in. The third
         # is its dial of an `--ssh` word, one for each machine `links`
-        # names, where the far end says that word as its name: it pins
+        # names as a destination alone, where the far end says that
+        # word as its name: it pins
         # no name, and behind it is the word of whoever wrote the word,
         # with a host key only as far as the options the node dials with
         # hold the far end to one. That through a
@@ -16940,7 +17157,8 @@ onLinux {
         # first says. But it goes over a way the program keeps, to a
         # machine the node can give back, so it is no ground. So on a
         # machine core builds the ask is answered over a link that came
-        # in by a key, and over the dial of an `--ssh` word that its far
+        # in by a key, over the dial of a line `links` holds to a host
+        # key, and over the dial of an `--ssh` word that its far
         # end says as its name. Otherwise
         # over a link this node dialled it is refused. Whether a room's
         # end so answers its maker rests on how the provider's program
@@ -16954,8 +17172,11 @@ onLinux {
         # name before it said one: the key its link came in by, or this
         # node's own dial through a provider's program to a place that
         # is that name, which tells that dial from the same program's
-        # to a place that isn't. So none is sent over a line of the SSH
-        # file, over a program's dial of a place that isn't the name
+        # to a place that isn't, or of a line of its SSH file that the
+        # file names as its far end says (src/link/stood.rs), as a line
+        # `links` holds to a host key is named. So none is sent over a
+        # line of the SSH file that its file names nothing for, or
+        # otherwise, over a program's dial of a place that isn't the name
         # said, over an `--ssh` word, or over a link the other machine
         # dialled that no key proved; nor over a link let in by a key
         # pinned to its name from a way passed on to the asking
@@ -17700,6 +17921,72 @@ onLinux {
         # Read: src/link/frames/kinds.rs where it is laid out, and
         # the files named here. Not read: the tests.
         "frame Uses"
+        # Another machine's node asking of this machine's own sessions,
+        # each as this machine's node says it: its id, address, quest
+        # and state, whether a terminal is joined to it, and of its
+        # presence the kinds and instants a judge of what may be moved
+        # off a machine reads (when the person spoke, what stands to
+        # them by kind, its to-dos by quest, id and how each is done,
+        # what it says of a carry but its why), each a word within 128
+        # bytes, a boolean or an instant the node spells, 512 sessions
+        # at most, and none of a session's words. The end hands the ask
+        # to its node only where something proved which machine the
+        # other end is, as for `frame Stands`; refuses an end it hears
+        # as a worker unless its own machine declares itself one, so a
+        # machine that is no worker says this to no worker; and keeps
+        # one ask with its node at a time a link, for the thirty
+        # seconds its asker waits at the most. A refusal is in the
+        # end's own words, said once a reason in its log while the
+        # link stands. The node is asked as any asker at its own
+        # socket asks it of its own machine (`Request::SessionsOn`),
+        # and by the frame's comment it changes nothing here. So a
+        # proved machine this end hears as no worker, and a proved
+        # worker where this machine declares itself one, learns which
+        # sessions run here, on which quests, and whether each has
+        # something standing to the person, a terminal joined or a
+        # carry asked.
+        # Read: src/link/stands/sessions_here.rs whole, `own_sessions`
+        # and `cut` of src/node/ended/asked_there/own_sessions.rs and
+        # src/wire/sessions_on.rs. Not read: the tests.
+        "frame Sessions"
+        # Another machine's node asking this machine's node to let go
+        # now the trees a carry of this machine left here of a
+        # session it names by id, or the one tree it names by whole
+        # path, rather than a day after this node sees the session
+        # arrive. Each end says `settles` in its hello
+        # (`Realm::hello` of src/link/membership.rs), and one for an
+        # end that never said it is answered by the asking end and
+        # never sent (`cannot_carry` of src/link/asks/older.rs). The
+        # end hands the ask to its node only where something proved
+        # which machine the other end is, it names a session of at
+        # most 128 bytes and a tree by a whole path of at most
+        # 4096, and it runs beside a node (`settle` of
+        # src/link/settle.rs); a refusal is in the end's own words,
+        # said once a reason in its log while the link stands. The
+        # node judges again (`settle_asked` of
+        # src/node/carried/settle_asked.rs): it answers only the
+        # end of its own link with the machine named, and only
+        # where the newest carry it keeps of that session is one
+        # from this machine, it doesn't see the session running
+        # here, and it sees it itself running on the machine that
+        # asks. It then runs the harness's `pi-carry settle` for
+        # that carry, one settling of a carry at a time, never for
+        # one kept for good (`settle_asked` of
+        # src/carry/settle/asked.rs), and answers what became of
+        # each tree and of the scratch, each why cut to 240
+        # characters. So by this frame a proved machine can have
+        # let go here, sooner than the day's settling would, the
+        # trees a carry this machine ordered left of a session this
+        # node sees running on that machine: any such session, not
+        # only one whose own process asked, since the asking node's
+        # word of who asked is not this node's to read. The tree it
+        # names is handed to that program as it is said, so what a
+        # named tree may be is the harness's to hold, and is not
+        # held here. It crosses no link with the machine that keeps
+        # copies (`crosses` of src/link/frames/copies.rs).
+        # Read: src/link/frames/kinds.rs where it is laid out, and the
+        # files named here. Not read: the tests, and `pi-carry`.
+        "frame Settle"
         # The machine that made this one handing its node a secret's
         # value, with the one command the person approved for it.
         # No end of this build sends one: a search of src at

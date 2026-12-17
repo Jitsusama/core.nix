@@ -309,6 +309,9 @@ pub enum Frame {
         ask: u64,
         /// What is asked of the starts there.
         act: crate::wire::StartsAct,
+        /// Whose starts, where a worker asks its maker of a machine's.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        machine: Option<String>,
     },
     /// Say the entries of a session's log on the other end's machine
     /// ([`crate::wire::Entries`]), answered by [`Frame::Entered`] a
@@ -428,6 +431,25 @@ pub enum Frame {
         ask: u64,
         /// The sessions asked of, each by its id.
         sessions: Vec<String>,
+    },
+    /// Ask the other end of its machine's own sessions, as its node
+    /// says them ([`crate::wire::SessionOn`]). Sent only to an end
+    /// that said it `sessions`, and answered by [`Frame::Started`]
+    /// with [`crate::wire::Response::SessionsOn`].
+    Sessions {
+        /// Which ask, so its answer finds it.
+        ask: u64,
+    },
+    /// Ask the other end's node to let go the trees a carry left
+    /// there ([`crate::wire::SettleAsked`]); [`Frame::Started`] answers.
+    Settle {
+        /// Which ask, so its answer finds it.
+        ask: u64,
+        /// The session whose carry left the trees.
+        session: String,
+        /// The one tree to let go, where the ask names one.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        tree: Option<String>,
     },
     /// Hand the other end's node a secret's value the person
     /// released at this end's machine, with the one command he

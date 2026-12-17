@@ -208,6 +208,10 @@ pub struct Hello {
     /// one it can't read, so none is asked of it.
     #[serde(default)]
     pub uses: bool,
+    /// Whether it answers [`Frame::Sessions`](super::Frame::Sessions),
+    /// which an end older than this skips, so none is asked of it.
+    #[serde(default)]
+    pub sessions: bool,
     /// Whether it hands its node a secret's value the other end's
     /// machine sends it ([`Frame::Secret`](super::Frame::Secret)),
     /// or refuses it saying why; an end older than this skips the
@@ -390,6 +394,11 @@ pub struct Hello {
     /// An end older than this skips both, so neither is sent it.
     #[serde(default)]
     pub swears: bool,
+    /// Whether it hands its node an ask to let go the trees a carry
+    /// left here ([`Frame::Settle`](super::Frame::Settle)); an end
+    /// from before the ask skips the frame, so none is asked of it.
+    #[serde(default)]
+    pub settles: bool,
 }
 
 /// Which machines a node links with.
@@ -574,6 +583,7 @@ impl Membership for Realm {
             weighs: true,
             stands: true,
             uses: true,
+            sessions: true,
             secrets: true,
             stops: true,
             starts_of: true,
@@ -599,6 +609,7 @@ impl Membership for Realm {
             steers_surface: true,
             got: true,
             swears: true,
+            settles: true,
         }
     }
 

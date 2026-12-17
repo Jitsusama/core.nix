@@ -10,24 +10,34 @@
  *
  * An answer the person gives an open ask from the launcher goes to the
  * ask itself, not the conversation, so it is taken as if picked there.
+ * What its talk then says of it is marked in talks.ts.
  */
 
 import { type FSWatcher, watch } from "node:fs";
 import { withSession } from "../../lib/core/session/index.ts";
+import {
+	ANSWER_ASKED_ANEW,
+	ANSWER_UNVOUCHED,
+	APPROVAL_ASKED_ANEW,
+	APPROVAL_UNVOUCHED,
+} from "../../lib/guardian/approval-vouch.ts";
 import { automatedHeader } from "../../lib/internal/automated.ts";
 import { coalescing } from "../../lib/internal/process/single-flight.ts";
 import { type Earlier, unshown } from "../../lib/internal/session/askings.ts";
+import { givenBy } from "../../lib/internal/session/given-by.ts";
 import { LINE } from "../../lib/internal/session/line-ask.ts";
 import {
 	GONE,
 	UNNAMED,
 	UNREAD,
 	UNTOLD,
+	UNVOUCHED,
 } from "../../lib/internal/session/took.ts";
 import {
 	answerWant,
 	HOME_ASK_WANT,
 	SEEN,
+	sessionWants,
 	wantId,
 } from "../../lib/internal/session/wants.ts";
 import {
@@ -55,9 +65,14 @@ import {
 	FROM_PERSON,
 	isFromPerson,
 } from "../../lib/mesh/steer-who.ts";
-import { isTalkId, sayTalk } from "../../lib/mesh/talk.ts";
 import { ownWordsIn } from "../../lib/mesh/words-want.ts";
-import { earlierFrame, unshownFrame } from "./peer/steer-unshown.ts";
+import {
+	type AskingsRead,
+	earlierFrame,
+	type ToApproval,
+	unshownFrame,
+	writtenToApproval,
+} from "./peer/steer-unshown.ts";
 
 /** What steering needs from the session it delivers to. */
 export interface SteeringHost {
@@ -89,6 +104,8 @@ export interface SteeringHost {
 	 * the name its file claims.
 	 */
 	readonly vouches?: AsksSteered;
+	/** Which steers the node is asked of, where not `asksVouch`'s own. */
+	readonly asks?: (steer: Steer) => boolean;
 }
 
 /** Steering for one session, until it is stopped. */
@@ -143,6 +160,7 @@ export function createSteering(host: SteeringHost): Steering {
 						still,
 						undefined,
 						host.vouches,
+						host.asks,
 					);
 					unread.delete(inbox);
 				} catch {
@@ -263,7 +281,7 @@ export const OVER = { asking: "over" } as const;
 /** The asking the person's words were written to, where it gave way before they arrived. */
 export interface WroteEarlier {
 	/** What became of that asking. */
-	readonly to: Earlier | typeof OVER;
+	readonly to: Earlier | typeof OVER | ToApproval;
 	/** The line of what the session asks now in its place, where it offers an answer. */
 	readonly asks?: string;
 	/** The line it asked before that, where what it asks now was said within the minute before words that named no asking. */
@@ -370,6 +388,9 @@ export const UNNAMED_ENTRY = "mesh-answer-named-no-asking";
 /** How the id of a want that is a secret ask sent home opens. */
 const HOME_ASK = wantId(HOME_ASK_WANT, "");
 
+/** How the id of a want that is an approval opens. */
+const APPROVAL = wantId("approval", "");
+
 /**
  * Whether `steer` is an answer a want may take: the person's own, or
  * the machine's to a secret ask sent home, whose ending is the home
@@ -414,6 +435,17 @@ function mayAnswerWant(steer: Pick<Steer, "want" | "from">): boolean {
  * said written to it ({@link OVER}): a pick means nothing apart from
  * the asking it chose among, but their words are never dropped.
  *
+ * An approval's take is told who gives the answer (`givenBy`), since a
+ * gate said with no screen takes a pick only on the node's vouch. Their
+ * own words to an approval that took none, a gate's or a row held for
+ * their word, answer none and run no call, so they go to `line` said
+ * written to an approval (`peer/steer-unshown.ts`): one that still
+ * waits where the session asks one, one that was over where it asks
+ * none, as a session opened anew from its log does of all it asked
+ * before, and one that was over while another waits where `askings`
+ * heard the one it asks go by another id. A pick nothing took, while
+ * the session asks an approval, says that one still waits.
+ *
  * An answer that names no asking, for a want that has said more than
  * one ask, is taken by none of them (wants.ts): their own words are
  * handed to `line` as naming none, and a pick, or words under their
@@ -426,24 +458,37 @@ export function answerSteered(
 	session: string | undefined,
 	tell: (text: string, onTheirList?: string) => void,
 	line?: (words: string, to?: WroteEarlier["to"]) => void,
-	earlier?: (want: string, raised: number | undefined) => Earlier | undefined,
+	askings?: AskingsRead,
 ): boolean {
 	const { want, given, raised } = steer;
 	const took =
 		mayAnswerWant(steer) &&
 		want !== undefined &&
 		given !== undefined &&
-		withSession(session, () => answerWant(want, given, undefined, raised));
+		withSession(session, () =>
+			givenBy(steer, () => answerWant(want, given, undefined, raised)),
+		);
+	const approval = took !== true && want?.startsWith(APPROVAL) === true;
+	const asks =
+		approval &&
+		withSession(session, () => sessionWants().stands?.("approval") === true);
 	const own = line ? ownWordsIn(steer) : undefined;
 	const gaveWay = took === false && own !== undefined && want !== undefined;
 	const over = took === GONE && own !== undefined ? OVER : undefined;
-	const named = gaveWay ? earlier?.(want, raised) : over;
+	const stands = askings?.standing("approval");
+	const asked = gaveWay && !approval ? askings?.of(want, raised) : over;
+	const named =
+		gaveWay && approval ? writtenToApproval(want, asks, stands) : asked;
 	const to = took === UNNAMED && want !== undefined ? unshown(want) : named;
-	const words = took === LINE || to !== undefined ? own : undefined;
+	const handed = took === LINE || to !== undefined;
+	const words = handed ? own : undefined;
 	if (words !== undefined) line?.(words, to);
 	const taken = took === true || words !== undefined;
 	const said = typeof took === "string" && !taken ? UNTAKEN[took] : undefined;
+	const anew =
+		asks && took === false && given !== undefined && "value" in given;
 	if (said) tell(...said);
+	else if (anew && !taken) tell(APPROVAL_ASKED_ANEW, ANSWER_ASKED_ANEW);
 	else if (took === UNNAMED && !taken) tell(ANSWER_UNNAMED, ANSWER_UNNAMED_WHY);
 	else if (!taken) tell(ANSWER_GONE);
 	return taken;
@@ -491,6 +536,7 @@ const UNTAKEN: Partial<Record<string, readonly [string, string]>> = {
 	[UNTOLD]: [HELD_UNTOLD, ANSWER_UNTOLD],
 	[GONE]: [HELD_OVER, ANSWER_OVER],
 	[UNREAD]: [HELD_UNREAD, ANSWER_UNREAD],
+	[UNVOUCHED]: [APPROVAL_UNVOUCHED, ANSWER_UNVOUCHED],
 };
 
 /** What the window says of an answer that came for a look now gone. */
@@ -682,53 +728,6 @@ export function lookAnswerText(look: Look, from?: string, page?: true): string {
 		? ` The look said this would follow, though his list may not have shown it, so it is no yes to it: ${picked.follows}`
 		: "";
 	return `[${asker(from)}${ANSWERED_A_LOOK}${fromPage(page)}, "${look.title}".${asked} ${said}${promised} Act on it, and take nothing back: the look is already off their list.]`;
-}
-
-/** What an answer's talk says the session made of it, when it took it. */
-export const ANSWER_TAKEN = "Taken: this session has the answer.";
-
-/** Why an answer's talk says it failed, when nothing took it. */
-export const ANSWER_NOT_TAKEN =
-	"nothing here waits for it any more, so nothing took it";
-
-/**
- * Why an answer's talk says it failed where its session is being
- * carried, or was, and takes nothing here: what it answers goes with the
- * session and waits where it lands, so the person's list must not
- * say nothing does. Said under no other failure, so the talks that
- * hold it are the answers of theirs turned back at a carry.
- */
-export const ANSWER_CARRIED =
-	"this session is moving, or has moved, to another machine and takes nothing here, so nothing took the answer: it still waits with the session, so answer it again in a moment, where it now shows";
-
-/**
- * Mark an answer under the talk the node gave it, as a talk is marked,
- * so the person's list says it was taken, or that nothing took it,
- * rather than leaving every answer "not taken up" (KP0L6A, 2 Dec).
- * Nothing took it for `why`, where what it answers gave a reason of
- * its own: a look shown again still waits, and his list must not say
- * nothing does.
- */
-export function markAnswer(
-	inbox: string,
-	talk: string,
-	session: string,
-	taken: boolean,
-	at: Date = new Date(),
-	why: string = ANSWER_NOT_TAKEN,
-): void {
-	if (!isTalkId(talk)) return;
-	try {
-		if (!taken) {
-			sayTalk(inbox, talk, { stage: "failed", why }, at);
-			return;
-		}
-		sayTalk(inbox, talk, { stage: "delivered", session, text: "" }, at);
-		sayTalk(inbox, talk, { stage: "replied", text: ANSWER_TAKEN }, at);
-	} catch {
-		// The answer stands either way; its mark only tells his list of it,
-		// and an inbox that can't be written says nothing either way.
-	}
 }
 
 /**

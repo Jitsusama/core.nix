@@ -252,6 +252,13 @@ fn a_head_that_names_a_merge_driver_for_its_pin_is_judged_by_the_plain_merge() {
         &["config", "core.attributesFile", listed.to_str().unwrap()],
     );
     let by_list = taken(&repo, (&head, "main", &["pin.nix"]), &unmerged());
+    // Council 000071, E (F25): where no plain merge is made here,
+    // asking again says the same, so the head is told what to take
+    // out and not to ask again. Council 000074, F: and the way that
+    // asks for no such merge, which is taking main in.
+    git_in(&repo, &["config", "merge.text.name", "x"]);
+    let refused = under::crossed(&repo, "main", &head);
+    git_in(&repo, &["config", "--unset", "merge.text.name"]);
     // A git that can't make the merge, here for a file of the head's
     // gone from the store, says nothing of what lands.
     let gone = git_in(&repo, &["rev-parse", &format!("{head}:pin.nix")]);
@@ -269,6 +276,17 @@ fn a_head_that_names_a_merge_driver_for_its_pin_is_judged_by_the_plain_merge() {
         }),
         "a head whose merge git couldn't make was taken as one that lands no pin, or \
          as one that clashes: {unmade:?}"
+    );
+    assert!(
+        refused.as_ref().is_err_and(|why| {
+            why.contains("since no plain merge is made here")
+                && why.contains("names the file to take it out of; taking origin's main in")
+                && why.ends_with("after which no such merge is asked for")
+                && !why.contains("ask ready again")
+        }),
+        "a head that crosses main where no plain merge is made was taken as one that \
+         lands no pin, was told to ask again what says the same, or wasn't told the \
+         way that asks for no such merge: {refused:?}"
     );
     assert!(
         kept.starts_with("{ url = \"https://old\"; }"),

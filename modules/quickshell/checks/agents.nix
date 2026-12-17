@@ -769,7 +769,8 @@ in
     '';
 
   # What Super+S's line sends with Joel's words, the quiet line naming who hears
-  # it, and its talk sent, answered and taken back inside the line, as
+  # it and on which realm, read too from the line's own view copied beside the
+  # cases as text, and its talk sent, answered and taken back inside the line, as
   # modules/quickshell/tests/talk-line.qml holds TalkLine.js to in Qt's own
   # engine, with a session's talk under the launcher's field, which
   # SessionTalks.js says, a line opened as its thread, which TalkThread.js
@@ -796,6 +797,7 @@ in
       cp ${../tests/talk-over.qml} talk-over.qml
       cp ${../tests/talk-where.qml} talk-where.qml
       cp ${../tests/talk-void.qml} talk-void.qml
+      cp ${../TalkLine.qml} talk-line-view.txt
       ${copied [
         "SessionTalks.js"
         "TalkAsks.js"

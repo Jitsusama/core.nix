@@ -40,6 +40,28 @@ refused, not held: the report says "refused, nobody answering", and
 nothing is kept for later (away-workflow's README says the whole of
 it).
 
+In a session with no screen of pi's, the approval of a risky history
+command, a commit, a pull request or an issue is said to the window
+you read the session from, with Approve and Reject to pick there.
+The reports say "asked you", then "approved by you" or "rejected by
+you", and one nobody answers in 10 minutes is refused as above. A
+pick is taken only where your machine's node vouches you gave it at
+a window of your own, so one typed as a command in a terminal is
+turned back to be given at that window. Words you write to such an
+approval pick nothing: the session reads them as a line of yours and
+the approval still waits.
+
+Where pi draws the panel, its answer is counted and not said again,
+since the panel's own record stands in the transcript: one entry in
+the session's file says which gate asked, how long its panel stood
+and how it was answered, and `/guards` counts it.
+
+A session whose reply ended on a `Needs you:` line is told the second
+you answer an approval of its own, and which way, so a line that
+asked only for that answer leaves your list then and not when the
+session next runs. A session with no such line is told nothing more
+than its call's result.
+
 ## Defaults
 
 The rule behind the defaults is that a guard blocks only where a
@@ -65,7 +87,8 @@ refusal tells the agent exactly what to do instead:
   of what a hard reset, a checkout of every path, a forced
   branch delete or a forced clean throws away and lets it run,
   and refuses one written where no copy can be kept first: sent
-  again, it is refused again. `production-cloud`
+  again, it is refused again. So is git's upkeep (a gc, a
+  prune, a repack) in a store several trees share. `production-cloud`
   blocks a shell command that deletes, or changes access or keys,
   in a production cloud project your settings name, records its
   other changes, and is pinned like `slack`. `need-cell-spend`

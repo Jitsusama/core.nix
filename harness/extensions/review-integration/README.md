@@ -1063,11 +1063,28 @@ who names a command the merge runs, so it is read narrowly
   runs outside it, and a fenced command can write the refs and
   objects the file is read from; a reload onto a tree is refused
   there for the same reason. Such a merge says why no gate ran.
-- As the checkout last fetched that branch: the branch is not
-  fetched, only the file itself where a clone keeps no file it
-  hasn't checked out. Each sentence that says what was read names
-  the commit, so a checkout behind the commit that names the gate
-  shows as one.
+- Believed only as origin has it now. A fenced command, one of
+  another session that shares the clone too, can write the clone's
+  refs and objects: a commit that holds the file, and the clone's
+  copy of origin's branch at it. So that copy says only whether a
+  file is there to ask about. Where it shows one, origin is asked
+  which branch is its own and where it stands, and the file is read
+  at that commit, the branch fetched first where the clone lacks
+  it; where origin's branch holds none there, none is run, and the
+  merge says so. Where origin can't be asked or fetched, nothing
+  merges: a gate skipped whenever it can't be read guards nothing.
+  The fetch has two minutes, since one stopped part way keeps
+  nothing.
+- With each object held to its name. Git hashes no object again
+  as it reads one, so a pack, a loose file or a replacement written
+  into the clone could answer the commit origin named with other
+  bytes. Each object on the way from the commit to the file is read
+  once and hashed by the merge itself, replacements not followed,
+  and one whose bytes aren't its name's refuses the merge.
+- With nothing asked of origin where the clone's copy shows no
+  file: the branch is not fetched, and the sentence that says none
+  ran names the commit last fetched, so a checkout behind the
+  commit that names the gate shows as one.
 
 A file there that names no gate that can be read refuses the merge,
 naming the file, the commit and the branch to mend it on. It came of
@@ -1081,8 +1098,9 @@ the commit it merged at or the word that a queue took it: "No merge
 gate is named for `github:Jitsusama/core.nix` in this machine's
 config, and none was read from the repository (...), so none ran.",
 the brackets holding why: the branch as last fetched holds no such
-file, the folder is another repo's checkout or none, or the session
-is fenced. Its details carry `mergeGate: "none"`. Where the host
+file, origin's branch holds none though the clone's copy shows one,
+the folder is another repo's checkout or none, or the session is
+fenced. Its details carry `mergeGate: "none"`. Where the host
 then refuses the merge for a status it wants on the head (GitHub's
 "Required status check ... is expected"), the refusal says which
 status, on which head, and why no gate ran that might have earned
@@ -1212,8 +1230,27 @@ would cost the head its gate. A backend that doesn't report the head can't be
 gated, and says so before the gate runs. A push during the
 confirmation after the gate is left to the backend's own guard:
 the merge is held to the head the gate was handed. No backend
-guards the base, so it is read once more after the merge is
-approved, and one that moved meanwhile is refused too.
+guards the base but in the moment it merges, so it is read once
+more after the merge is approved, and one that moved meanwhile is
+refused too.
+
+GitHub does guard the base in that moment, and refuses a merge
+whose base took another commit just then ("Base branch was
+modified"). That no is not passed on at once: the head is held to
+its gate again, as at the merge's start, and the merge is asked
+again, three askings in all (`tools/offer-merge-again.ts`). So a
+yes still standing at the host is taken, a base that moved a path
+of the change's has the gate read the head again, and a head that
+moved, or one its gate now refuses, ends the merge with that
+refusal, said after why the merge was not asked again. The person
+is not asked again, since their yes was to the head, which the
+host is held to at every asking. A merge that then goes through
+says how often its host refused it first, and its details carry
+`askedAgain`; after a third such no the host's words are passed
+on with the count, and the word to merge again as it stands. Any
+other no of the host's is passed on at the first. It came of
+17 December, when a merge refused so went through seconds later,
+asked again unchanged.
 
 A forge that lands a change through a queue puts it onto main's
 newest tip itself and runs its own checks there, so comparing the

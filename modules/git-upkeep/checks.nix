@@ -11,13 +11,44 @@
   self,
   ...
 }:
-onLinux {
+let
+  program = name: lib.getExe (pkgs.callPackage ./package.nix { program = name; });
+in
+{
+  # The program, over repositories git itself makes
+  # (git-upkeep-keeps-every-repository.sh, whose opening says each case),
+  # on a Mac as on Linux, since lsof reads a Mac's processes another way.
+  # The check's own output is a folder on another disk for a Mac's case
+  # of one, where the Mac builds outside its store's volume; the test
+  # says where else it looks.
+  git-upkeep-keeps-every-repository = pkgs.runCommandLocal "git-upkeep-keeps-every-repository" { } ''
+    mkdir $out
+    "$BASH" ${./git-upkeep-keeps-every-repository.sh} ${program "upkeep"} ${lib.getExe pkgs.git} $out
+  '';
+
+  # A Mac's night starts once no bar holds it, and a build is told by
+  # its processes and by the lock of the one that keeps the Mac up
+  # (git-upkeep-waits-for-a-free-machine.sh). The test asks the
+  # machine's own pgrep one thing itself, which a Mac has of its own
+  # and Linux takes from procps, as the command does.
+  git-upkeep-waits-for-a-free-machine =
+    pkgs.runCommandLocal "git-upkeep-waits-for-a-free-machine"
+      { nativeBuildInputs = lib.optional pkgs.stdenv.hostPlatform.isLinux pkgs.procps; }
+      ''
+        "$BASH" ${./git-upkeep-waits-for-a-free-machine.sh} ${program "a-build-is-on"} ${program "once-free"}
+        touch $out
+      '';
+}
+// onLinux {
   # An account that names roots runs git-upkeep at night through
   # night-shift, at the hours and bounds home.nix gives, over those
   # roots and no other, asking first whether a call is on or the pool's
   # balance at work, and starting only where each disk it reads from is
-  # there; one that names none gets the command on its path and no job,
-  # as a Mac's does whatever it names. The module is read alone, on the
+  # there; one that names none gets the command on its path and no job.
+  # A Mac's that names roots runs it from a launchd agent once a night,
+  # behind a call and a build, which git is kept from starting beside as
+  # well, at the lowest priority and for an hour at most; any program a
+  # machine adds to those is asked on both. The module is read alone, on the
   # least machine of each kind, so the night-shift it sets is the one
   # it brings itself. A root that is the home folder whole, lies outside
   # it or holds a dot's folder is refused, and so is a root to name that
@@ -39,7 +70,28 @@ onLinux {
           }
         ];
       };
-      mac = account (bareDarwin [ (alone roots) ]);
+      bar = "/run/current-system/sw/bin/something-at-work";
+      mac = account (bareDarwin [
+        (alone {
+          imports = [ roots ];
+          jitsusama.git-upkeep = {
+            unless = [ bar ];
+            name = [
+              {
+                under = ".cache/scratch";
+                down = 1;
+              }
+            ];
+          };
+        })
+      ]);
+      unnamedMac = account (bareDarwin [ (alone { }) ]);
+      agent = mac.launchd.agents.git-upkeep;
+      starts = agent.config.ProgramArguments;
+      barred = importing {
+        imports = [ roots ];
+        jitsusama.git-upkeep.unless = [ bar ];
+      };
       refusedIn =
         keep: under:
         !(builtins.tryEval (
@@ -99,7 +151,7 @@ onLinux {
       onPath = lib.any (each: lib.getName each == "git-upkeep");
     in
     holds "git-upkeep-runs-at-night"
-      "an account naming roots doesn't run git-upkeep at night through night-shift with a git and its state folder, or runs it without first asking git-upkeep-may-start whether a call is on, by a-call-is-on, or the pool's balance, chunks-given-back.service, at work; is told roots other than those it names, in the order kept then named, each with its depth; tries it other than at 9, 29 and 49 past from 01:00 to 05:59 or rests other than twenty hours after a run; gives it other than 2 GB before it is held back, 3 at most and no swap; reads other than as fast as it says from each disk it names; starts at other than 10% of the machine's memory wait, or stops at other than 1% of the apps' and the desktop's, 25% of the machine's and 50% of the disk's, or at agents'; waits other than ten minutes for the turn, or fails a try that waited them out; lets a run pass two hours; runs it outside jobs.slice; starts it where a disk it reads from is missing, or holds a start condition where it names none; runs it other than forty minutes of a night, its pauses aside; takes a root that is empty, a whole path, a dot's folder or one with nothing between two slashes, or a root to name that lies in one to keep; or an account naming no root gets a job, or no git-upkeep on its path, or a Mac's gets a job, or none on its path."
+      "an account naming roots doesn't run git-upkeep at night through night-shift with a git and its state folder, or runs it without first asking git-upkeep-may-start whether a call is on, by a-call-is-on, or the pool's balance, chunks-given-back.service, at work; is told roots other than those it names, in the order kept then named, each with its depth; tries it other than at 9, 29 and 49 past from 01:00 to 05:59 or rests other than twenty hours after a run; gives it other than 2 GB before it is held back, 3 at most and no swap; reads other than as fast as it says from each disk it names; starts at other than 10% of the machine's memory wait, or stops at other than 1% of the apps' and the desktop's, 25% of the machine's and 50% of the disk's, or at agents'; waits other than ten minutes for the turn, or fails a try that waited them out; lets a run pass two hours; runs it outside jobs.slice; starts it where a disk it reads from is missing, or holds a start condition where it names none; runs it other than forty minutes of a night, its pauses aside; takes a root that is empty, a whole path, a dot's folder or one with nothing between two slashes, or a root to name that lies in one to keep; or an account naming no root gets a job, or no git-upkeep on its path, on a Mac as on Linux; or a program a machine names with unless isn't given to git-upkeep before its git; or a Mac's account naming roots gets a night-shift job or a unit, or no launchd agent that starts once a night at 03:09 at the lowest priority, logs to ~/Library/Logs/git-upkeep.log and runs git-upkeep-once-free with nine tries twenty minutes apart behind a-call-is-on, git-upkeep-a-build-is-on and what the machine names, then git-upkeep under an hour's timeout with each of the three given to --unless, a git, its state folder and the roots; or a Linux account gets that agent."
       (
         lib.take 7 command == [
           (lib.head command)
@@ -164,6 +216,69 @@ onLinux {
         && onPath kept.home.packages
         && onPath mac.home.packages
         && !(mac.jitsusama.night-shift.jobs ? git-upkeep)
+        && !(kept.launchd.agents ? git-upkeep)
+        && !(unnamedMac.launchd.agents ? git-upkeep)
+        && onPath unnamedMac.home.packages
+        &&
+          lib.take 6 (lib.drop 5 barred.jitsusama.night-shift.jobs.git-upkeep.command) == [
+            "--unless"
+            bar
+            (lib.elemAt command 5)
+            "/home/someone/.local/state/git-upkeep"
+            "--keep"
+            "/home/someone/src"
+          ]
+        && agent.enable
+        && lib.hasSuffix "/bin/git-upkeep-once-free" (lib.head starts)
+        &&
+          lib.take 3 (lib.tail starts) == [
+            "03:09"
+            "9"
+            "1200"
+          ]
+        && lib.hasSuffix "/bin/a-call-is-on" (lib.elemAt starts 4)
+        && lib.hasSuffix "/bin/git-upkeep-a-build-is-on" (lib.elemAt starts 5)
+        &&
+          lib.take 2 (lib.drop 6 starts) == [
+            bar
+            "--then"
+          ]
+        && lib.hasSuffix "/bin/timeout" (lib.elemAt starts 8)
+        &&
+          lib.take 2 (lib.drop 9 starts) == [
+            "--kill-after=2m"
+            "1h"
+          ]
+        && lib.hasSuffix "/bin/git-upkeep" (lib.elemAt starts 11)
+        &&
+          lib.take 6 (lib.drop 12 starts) == [
+            "--unless"
+            (lib.elemAt starts 4)
+            "--unless"
+            (lib.elemAt starts 5)
+            "--unless"
+            bar
+          ]
+        && lib.hasSuffix "/bin/git" (lib.elemAt starts 18)
+        &&
+          lib.drop 19 starts == [
+            "/Users/someone/.local/state/git-upkeep"
+            "--keep"
+            "/Users/someone/src"
+            "4"
+            "--name"
+            "/Users/someone/.cache/scratch"
+            "1"
+          ]
+        && lib.length agent.config.StartCalendarInterval == 1
+        && (lib.head agent.config.StartCalendarInterval).Hour == 3
+        && (lib.head agent.config.StartCalendarInterval).Minute == 9
+        && agent.config.ProcessType == "Background"
+        && agent.config.LowPriorityIO
+        && agent.config.Nice == 19
+        && agent.config.StandardOutPath == "/Users/someone/Library/Logs/git-upkeep.log"
+        && agent.config.StandardErrorPath == agent.config.StandardOutPath
+        && !(mac.systemd.user.services ? night-shift-git-upkeep)
         && lib.all refused [
           ""
           "/srv/git"
@@ -179,28 +294,13 @@ onLinux {
         && !(refusedUnderSrc "srcs")
       );
 
-  # The program, over repositories git itself makes
-  # (git-upkeep-keeps-every-repository.sh, whose opening says each case).
-  # On Linux only until a Mac runs it, since lsof reads a Mac's processes
-  # another way.
-  git-upkeep-keeps-every-repository =
-    let
-      upkeep = lib.getExe (pkgs.callPackage ./package.nix { });
-    in
-    pkgs.runCommandLocal "git-upkeep-keeps-every-repository" { } ''
-      "$BASH" ${./git-upkeep-keeps-every-repository.sh} ${upkeep} ${lib.getExe pkgs.git}
-      touch $out
-    '';
-
   # A night's run starts only while no call is on and the pool's balance
   # isn't at work, and a try that may not start runs nothing and leaves
   # with 75 (git-upkeep-waits-out-a-call-and-the-balance.sh).
   git-upkeep-waits-out-a-call-and-the-balance =
-    let
-      mayStart = lib.getExe (pkgs.callPackage ./package.nix { program = "may-start"; });
-    in
-    pkgs.runCommandLocal "git-upkeep-waits-out-a-call-and-the-balance" { } ''
-      "$BASH" ${./git-upkeep-waits-out-a-call-and-the-balance.sh} ${mayStart}
-      touch $out
-    '';
+    pkgs.runCommandLocal "git-upkeep-waits-out-a-call-and-the-balance" { }
+      ''
+        "$BASH" ${./git-upkeep-waits-out-a-call-and-the-balance.sh} ${program "may-start"}
+        touch $out
+      '';
 }

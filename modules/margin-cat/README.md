@@ -104,10 +104,34 @@ every time (Joel, 2026-12-16 19:24Z: "the puppy is not racing across
 the screen, he jumps up and down from the top"). With none lying the
 ledge is laid on the side whose way reaches the screen's edge, her own
 top's or a top's beside it, and by the nearer edge where both do
-(`Comes.sided`); a pile lying is never moved across her. Where neither
-does, a floating window or a window alone on its workspace, which his
-niri sets mid-glass (`always-center-single-column`), it's laid as
-before and comes from above.
+(`Comes.sided`); a pile lying is never moved across her.
+
+A window alone on its workspace has no top between it and either edge:
+his niri sets it mid-glass (`always-center-single-column`), a half 384
+of the puppy's pixels from each edge of his laptop's screen, two
+thirds 267 and a third 501. There it comes in one bound from past the
+screen's edge onto her top's end, in the air from its first drawing
+at its gallop's pace, 42 frames for the half, 30 for two thirds and
+54 for the third, and goes out by one off that end (`Comes.bounds`).
+It's the jump it makes between two
+tops with no cap on its frames. On a top-row window the screen's top
+is right over it and it never leaves by that, so its arc starts low
+rather than fly flat, which read as a thing fired along a wire: it
+comes over the edge 100 pixels under her top's level for the half, 31
+for two thirds, and leaps up onto her top's end, its peak late and no
+higher than its drawing clears; out is the same turned about, a small
+rise and then away down over the edge (`Trots.arcs`). It falls at the
+weight of its other jumps, but for the third, which at that would
+come from 204 pixels under: there its fall is lighter and it comes
+from 117. A rise or fall of over twenty frames is shared between two
+drawings, so none is held half a second (`Trots.aired`). It lands into
+its gallop with no drawing held and is at its bolt by her top's end
+going out (`Trots.banded`), so it neither brakes on her top nor surges
+off it. A side with ground all the way is taken before a bound, and no
+bound passes a window that stands between her top and that edge. The
+bound is no further than 502 pixels of the glass nor longer than
+0.9 s: past that, a third alone on his desk, and beside a floating
+window, the pile is laid as before and it comes from above.
 
 At rest her screen hears her own tile and the keys' alone, so a way
 over another window's top has to be asked for: where her own top
@@ -406,6 +430,25 @@ ledge is drawn there and it runs to her along that top
 (`Hops.back`); for another window its way is found again from where
 it sits; with no way it goes by the air (`Leaps.quits`).
 
+Between the rows of its own column it goes round by the screen's edge
+(`Comes.rounds`, `Leaps.goes`): she climbs the side because she has
+claws, and a dog goes round. It sprang a window's height straight up
+beside the side, one drawing all the way, a thing hoisted on a wire,
+and fell as far the same (a real niri, 2026-12-17; Joel, 2026-12-16
+19:24Z: "the puppy is not racing across the screen"). Where its own
+top and hers both reach the same edge of the screen, each over its own
+end, along level tops or in its one bound (`Comes.edged`), it waits
+130 pixels short of that end, its run-up, turned out; once she's whole
+on her new top it gallops out over the edge at its level and in at
+hers, straight on to the bag's place, and the pile is laid on that
+side of her. It's off the glass for as long as its bolt would take
+over the height between where it went out and where it comes in, never
+under 0.3 s nor over 0.8 (`Leaps.HIDES`): 0.73 s between his laptop's
+two rows on his halves, 0.57 s where it bounds from a stack alone,
+since out at the foot and in at the head a fifth of a second later is
+two dogs. Of two edges it takes the nearer. A stack in a middle column
+has no way to an edge from its lower row, and there it hops yet:
+
 - Down or up its own column it goes to the column's end that's the
   shorter way round, turns to face the window and squats with no stand
   between, up from its sit there in 19 frames, and hops
@@ -413,7 +456,10 @@ it sits; with no way it goes by the air (`Leaps.quits`).
   window's side facing it, in the margin there; and comes in forward on
   the next top's end. It never moves backward but in that one hop. It
   may so come to her other side than the one it stood on, and the pile
-  is laid there, between them.
+  is laid there, between them. It's in under the window over a lower
+  top only at the fall's foot, in two frames, and out from under it as
+  it springs in two, no higher there than its drawing has rows clear
+  (`Leaps.UNDER`): over six its head was behind that window's corner.
 - To the next column it goes forward all the way: off the inner end of
   its top, down or up beside the next column's side in the gap, onto
   that top's end; level tops between it jumps as in its run.
@@ -629,9 +675,10 @@ butterflies disappearing at a window edge instead of a screen edge").
 It leaves the way it came: out over her top's end and the screen's
 edge, from its stand into its gallop; where that end is out in the
 screen, over the gap to the top beside and along the tops to the edge,
-a jump over each gap (`Comes.exits`, `Comes.departs`); and only where
-no run of level tops reaches the edge, by a gather and a spring back up
-over the top. A fall of its own height takes 150 ms and none takes
+a jump over each gap (`Comes.exits`, `Comes.departs`); with no top
+beside, in one bound off her top's end where the edge is within it;
+and only where neither reaches the edge, by a gather and a spring back
+up over the top. A fall of its own height takes 150 ms and none takes
 over 600, so the drop adds 0.78 s to its coming at the most and 0.69 s to
 its going; on his laptop, her top 32 pixels under the screen's, a third
 of a second and a quarter. It never moves along as it falls, and the

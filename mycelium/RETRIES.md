@@ -56,64 +56,65 @@ it to its sshd inside about two seconds.
    (`IN_FLIGHT`), 2 starts a second in all (`STARTS_APART`, half a
    second), 1 a second to any one machine (`STARTS_APART_TO_ONE`), 32
    out unheard at the most (`ALIVE_MOST`, §8 item 9).
-2. BACK-OFF WITH JITTER FROM HALF. Every wait is drawn evenly from half of
-   the doubled wait up to the whole of it, under a cap (links 60 s,
-   `REDIAL_MOST`; joins 30 s). A link draws from 2 s (`REDIAL_FIRST`) where
-   that is more than half, since what its last dial started is always
-   given that long to end. Drawn so, a machine that stays down is dialled
-   a third oftener than its waits say, as a mean. The window a node of
-   many ways draws across (rule 10) is laid on the 2 s and never on the
-   half: for one change it lay on the half, and a node of 55 ways drew a
-   wait of 8 s up to 15.2 s and one of 16 s up to 19.2 s (council
+2. BACK-OFF WITH JITTER FROM HALF. Every wait is drawn evenly from half
+   of the doubled wait up to the whole of it, under a cap (links 60 s,
+   `REDIAL_MOST`; joins 30 s). A link draws from 2 s (`REDIAL_FIRST`)
+   where that is more than half, since what its last dial started is
+   always given that long to end. Drawn so, a machine that stays down is
+   dialled a third oftener than its waits say, as a mean. The window a
+   node of many ways draws across (rule 10) is laid on the 2 s and never
+   on the half: for one change it lay on the half, and a node of 55 ways
+   drew a wait of 8 s up to 15.2 s and one of 16 s up to 19.2 s (council
    000001). Laid on the 2 s it reaches 13.2 s, so a wait under that is
-   still drawn past its whole, and one of 16 s or more is not. Head 2 drew
-   every wait up to a minute from 2 s, so a way at the cap was dialled
-   every 31 s as a mean, about twice as often as its waits said (council
-   000041). The
-   wait after is doubled from the whole and never from the part drawn. No
-   two loops share a fixed tick.
-3. «THE NETWORK IS BACK» SPREADS, IT DOES NOT FIRE. The hurry marks the way
-   as maybe back and each waiter is given a slot across a window sized by
-   how many wait (count over the rate): each takes its turn from the
-   budget, so the window is half a second a waiter. Machines a window
-   watches go first, their link then their window: a machine is watched
-   for ten minutes (`WATCHED_FOR`) after a window last asked its turn
-   there. An ask at a machine has its waiting way dialled 2 s after
+   still drawn past its whole, and one of 16 s or more is not. Head 2
+   drew every wait up to a minute from 2 s, so a way at the cap was
+   dialled every 31 s as a mean, about twice as often as its waits said
+   (council 000041). The
+   wait after is doubled from the whole and never from the part drawn.
+   No two loops share a fixed tick.
+3. «THE NETWORK IS BACK» SPREADS, IT DOES NOT FIRE. The hurry marks the
+   way as maybe back and each waiter is given a slot across a window
+   sized by how many wait (count over the rate): each takes its turn
+   from the budget, so the window is half a second a waiter. Machines a
+   window watches go first, their link then their window: a machine is
+   watched for ten minutes (`WATCHED_FOR`) after a window last asked its
+   turn there. An ask at a machine has its waiting way dialled 2 s after
    its wait began, once in ten minutes (§8), whatever was drawn, the
    stretch after a drop too (rule 10): head 2 left that stretch to run,
    up to 13.2 s for a node of 55 ways, with the person's window waiting
    on it.
 4. A WINDOW ASKS THE NODE FOR ITS TURN. One read, `{"DialTurn":
    {"machine", "within"}}`, at the ask a join already makes after each
-   drop (`Turn` was a session's turn to resume already): the node answers
-   how long to wait, `{"DialTurn": {"In": {"millis"}}}`, counted against
-   the budget no further than 30 s ahead (`COUNTED_AHEAD_MOST`). While the
-   node's own link to that machine is down it answers «not yet»,
-   `{"DialTurn": "NotYet"}`, and the join waits on the node's word that the
-   link stands, not on a tick: the same read with `within` over nothing is
-   held that many seconds, a minute at the most, and answered as the link
-   stands. Where no node answers, the join falls back to rule 2 alone.
-5. A FAR END THAT REFUSES OR IS SLOW WIDENS THE WAIT, never narrows it. A
-   connection that stood ten seconds starts the waits over; a link's waits
-   start over once it stood a minute (`REDIAL_MOST`), as before.
+   drop (`Turn` was a session's turn to resume already): the node
+   answers how long to wait, `{"DialTurn": {"In": {"millis"}}}`, counted
+   against the budget no further than 30 s ahead (`COUNTED_AHEAD_MOST`).
+   While the node's own link to that machine is down it answers «not
+   yet», `{"DialTurn": "NotYet"}`, and the join waits on the node's word
+   that the link stands, not on a tick: the same read with `within` over
+   nothing is held that many seconds, a minute at the most, and answered
+   as the link stands. Where no node answers, the join falls back to
+   rule 2 alone.
+5. A FAR END THAT REFUSES OR IS SLOW WIDENS THE WAIT, never narrows it.
+   A connection that stood ten seconds starts the waits over; a link's
+   waits start over once it stood a minute (`REDIAL_MOST`), as before.
 6. ONE LOOP A WINDOW. The join owns the retry while it lives. The portal
    and the launcher start a join again only after their child ended, and
    ask a turn first.
-7. WHAT THE PERSON SEES: one line that stays and counts, redrawn no faster
-   than once a second.
+7. WHAT THE PERSON SEES: one line that stays and counts, redrawn no
+   faster than once a second.
 8. FLAPS. A way comes back in pieces. A second «address moved» or «back»
-   inside a spread fires no waiter again and resets no wait to its least:
-   the return is declared only once the address has stood still a short
-   stated time, 4 s (`STOOD_STILL`: a look and a second over), and a
-   waiter keeps its slot. An address that leaves again before it has
+   inside a spread fires no waiter again and resets no wait to its
+   least: the return is declared only once the address has stood still a
+   short stated time, 4 s (`STOOD_STILL`: a look and a second over), and
+   a waiter keeps its slot. An address that leaves again before it has
    stood is no return: no way is dialled for it, and the next to come is
    waited on afresh. Head 2 acted four seconds after the count whatever
    the address had done since, dialled every way into no network, and
    the address back for good found those dials running and woke none.
-9. SLEEP AND RESTART ARE RETURNS TOO. A resume from suspend expires every
-   timer in one instant, and a node starting brings every link at once:
-   both get rule 3's spread, since every dial takes its turn from the
-   budget whatever woke it.
+9. SLEEP AND RESTART ARE RETURNS TOO. A resume from suspend expires
+   every timer in one instant, and a node starting brings every link at
+   once: both get rule 3's spread, since every dial takes its turn from
+   the budget whatever woke it.
 10. THE FAR END'S SUM. The budget is per home; a worker machine hears
     every home and the worker machines beside it. The worker machine's
     own bound is stated (its sshd's ten unauthenticated at once, and a
@@ -135,56 +136,58 @@ it to its sshd inside about two seconds.
 
 ## 3. How It Is Proved
 
-Red first: N windows (4 and 20) and M links (55) dropped together for three
-minutes, then the way returns, once whole and once in three pieces; and a
-resume from suspend; and a node's start. A stand-in for ssh and for the
-provider's program writes the second it was started. To be shown, the
-windows' part once the join's change is in: starts a second
-at the far end never pass the budget; every watched window is back within
-10 s of the return for eight windows or fewer, and within count over rate
-plus 10 s beyond; a far end that refuses sees fewer tries each round. Waits
-run on a paused clock with the random part handed in.
+Red first: N windows (4 and 20) and M links (55) dropped together for
+three minutes, then the way returns, once whole and once in three
+pieces; and a resume from suspend; and a node's start. A stand-in for
+ssh and for the provider's program writes the second it was started. To
+be shown, the windows' part once the join's change is in: starts a
+second at the far end never pass the budget; every watched window is
+back within 10 s of the return for eight windows or fewer, and within
+count over rate plus 10 s beyond; a far end that refuses sees fewer
+tries each round. Waits run on a paused clock with the random part
+handed in.
 
-The links' half is `src/node/tests/one_budget.rs`: 55 ways of a node that
-starts, of one whose network returns whole and in pieces, and of one whose
-clock jumps three minutes are dialled two a second and each once; four are
-in flight; a wait is the part handed in; a node of 55 ways draws its wait
-after a drop across 11.2 s; and a turn asked at the node's socket is paced
-with the rest and waits on its machine's link. The windows' half comes with
-the join's.
+The links' half is `src/node/tests/one_budget.rs`: 55 ways of a node
+that starts, of one whose network returns whole and in pieces, and of
+one whose clock jumps three minutes are dialled two a second and each
+once; four are in flight; a wait is the part handed in; a node of 55
+ways draws its wait after a drop across 11.2 s; and a turn asked at the
+node's socket is paced with the rest and waits on its machine's link.
+The windows' half comes with the join's.
 
 ## 4. A New Loop
 
 A loop that dials a far end takes its turn from the budget and its waits
-from rule 2, or says in its change why it need not, and adds its row to the
-table directly after the last row its owner has there, or directly under
-the table's heading where it has none, never at the table's end: a row
-every head lays at the end is a line each lays again when another lands.
+from rule 2, or says in its change why it need not, and adds its row to
+the table directly after the last row its owner has there, or directly
+under the table's heading where it has none, never at the table's end: a
+row every head lays at the end is a line each lays again when another
+lands.
 
 The table holds what asks again of a machine, a node or a person. A test
 that runs itself again is none of those and gets no row.
 
 ## 5. Four Additions, Each With a Red Case
 
-WCJQSG be9946b2, 18:11Z. Rules 8 to 10 of §2 are these, with what the code
-holds.
+WCJQSG be9946b2, 18:11Z. Rules 8 to 10 of §2 are these, with what the
+code holds.
 
 1. FLAPS. A way comes back in pieces (9 Dec: wire 17:49:45Z, Wi-Fi three
-   times to 17:51:10Z, the tunnel 17:52:48Z). A second «address moved» or
-   «back» inside a spread fires no waiter again and resets no wait to its
-   least: the return is declared only once the address has stood still a
-   short stated time, and a waiter keeps its slot.
-2. SLEEP AND RESTART ARE RETURNS TOO. A resume from suspend expires every
-   timer in one instant, and a node starting brings every link at once:
-   both get rule 3's spread.
+   times to 17:51:10Z, the tunnel 17:52:48Z). A second «address moved»
+   or «back» inside a spread fires no waiter again and resets no wait to
+   its least: the return is declared only once the address has stood
+   still a short stated time, and a waiter keeps its slot.
+2. SLEEP AND RESTART ARE RETURNS TOO. A resume from suspend expires
+   every timer in one instant, and a node starting brings every link at
+   once: both get rule 3's spread.
 3. THE FAR END'S SUM. The budget is per home; a worker machine hears
    home, the Mac and the worker machines beside it. State the worker
    machine's own bound (its sshd drops unauthenticated connections past
    ten) and show the per-machine rates from every home together stay
    well under it. The loop of the worker machines beside is read BEFORE
    head 2 merges.
-4. THE PAGE LIVES in mycelium's tree, laid with head 2, the constants named
-   where the code holds them.
+4. THE PAGE LIVES in mycelium's tree, laid with head 2, the constants
+   named where the code holds them.
 
 For head 1: the counting line ticks the terminal no faster than once a
 second.
@@ -255,8 +258,9 @@ Rule 12, beside the ten-unauthenticated bound:
    spent the node answers `NotYet` for that machine until its 15 s
    window clears. Until that head is main the join's own doubling to
    30 s is what stands.
-3. A PROGRAM THAT ONLY MEASURES OR PROVES FINISHES ITS LOGIN, so it leaves
-   no penalty behind for his window (the measure above earned one).
+3. A PROGRAM THAT ONLY MEASURES OR PROVES FINISHES ITS LOGIN, so it
+   leaves no penalty behind for his window (the measure above earned
+   one).
 4. THE FAR END'S OWN CURE (WCJQSG 35b3c1b3, ruled): the worker machine's
    sshd exempts the tunnel's range, `PerSourcePenaltyExemptList` with
    the range the worker machine's image holds, 9R6RA6's, on the next
@@ -316,22 +320,22 @@ cure, each with its red case, and none of it by knowing who asks:
    (`SILENT_WITHIN`), where it held it 30 s. The dial itself goes on
    waiting for its hello as it did; it only stops being one of the four.
    RAW (K205V7 7b875f91): on 9 December a home's path moved, 56 links
-   failed, 29 were up again inside 39 s of the first to fail, and 27 hung
-   four minutes each. Held 30 s each, those 27 would have kept the 29
-   waiting minutes behind them. The number: a living dial at home said
-   hello 1.5 s after it started, and a connect is given 5 s; 3 s is twice
-   the first and under the second. Its cost: where every dial hangs, four
-   start each 3 s and each runs until it ends by itself, so what bounds
-   the dials out at once is no count in flight but item 9's.
+   failed, 29 were up again inside 39 s of the first to fail, and 27
+   hung four minutes each. Held 30 s each, those 27 would have kept the
+   29 waiting minutes behind them. The number: a living dial at home
+   said hello 1.5 s after it started, and a connect is given 5 s; 3 s is
+   twice the first and under the second. Its cost: where every dial
+   hangs, four start each 3 s and each runs until it ends by itself, so
+   what bounds the dials out at once is no count in flight but item 9's.
 8. LOOKED AT AND COUNTED IN ONE TAKE. An ask's look at a machine's count
    and its own count are one take of the budget's lock
    (`Budget::counted`), so asks that come together are never each told
    there is room and all counted, past five. The cure took the lock
    twice (HBZALA, read on 9 December).
-9. NO MORE THAN 32 DIALS ARE OUT UNHEARD AT ONCE (`ALIVE_MOST`). The node
-   counts each dial it began and has neither heard say hello nor seen
-   end, whether or not it still holds a turn, and starts none past 32
-   until one is heard or ends. A way's second dial, made while its
+9. NO MORE THAN 32 DIALS ARE OUT UNHEARD AT ONCE (`ALIVE_MOST`). The
+   node counts each dial it began and has neither heard say hello nor
+   seen end, whether or not it still holds a turn, and starts none past
+   32 until one is heard or ends. A way's second dial, made while its
    link stands (the row of `src/link/successor.rs` above), is counted
    otherwise, as are those under «Its limits» below: until the link
    it makes stands as the way's or its making ends another way, as
@@ -513,29 +517,30 @@ asker waits).
 A node that carried a session on, and kept the carry as failed at its
 answer step, asks the node of the machine the carry went to whether the
 arrival began no session there (`Unbegun`), at its own look at its
-carries: each minute, and as a session is seen to move. It dials nothing,
-so it takes no turn of the budget (§4): the ask rides the link that
-stands, under that link's own wait for an answer, and where no link
-stands nothing is asked and nothing is dialled for it. The numbers are in
-`src/node/unbegun.rs`.
+carries: each minute, and as a session is seen to move. It dials
+nothing, so it takes no turn of the budget (§4): the ask rides the link
+that stands, under that link's own wait for an answer, and where no link
+stands nothing is asked and nothing is dialled for it. The numbers are
+in `src/node/unbegun.rs`.
 
-1. ONE ASK A MACHINE A LOOK, AND FOUR CARRIES A LOOK (`ASKED_EACH`), of the
-   newest carry of each session alone. A look whose asks are out still
-   asks none beside them. An ask its link dropped unanswered is asked
-   once more of a link that took over, as a read is (PROTOCOL.md, frame
-   27): one more at the most, under the same wait for an answer.
-2. A CARRY NOT ANSWERED YES WAITS: 60 s (`AGAIN_AFTER`), doubled each time
-   to 15 min (`AGAIN_MOST`), whatever came back: a no, a refusal, a node
-   too old for the ask, no link, no answer. So one carry costs its far end
-   seven asks in its first hour and four an hour after. No jitter: no
-   connection is opened, and each node asks at its own look's phase.
+1. ONE ASK A MACHINE A LOOK, AND FOUR CARRIES A LOOK (`ASKED_EACH`), of
+   the newest carry of each session alone. A look whose asks are out
+   still asks none beside them. An ask its link dropped unanswered is
+   asked once more of a link that took over, as a read is (PROTOCOL.md,
+   frame 27): one more at the most, under the same wait for an answer.
+2. A CARRY NOT ANSWERED YES WAITS: 60 s (`AGAIN_AFTER`), doubled each
+   time to 15 min (`AGAIN_MOST`), whatever came back: a no, a refusal, a
+   node too old for the ask, no link, no answer. So one carry costs its
+   far end seven asks in its first hour and four an hour after. No
+   jitter: no connection is opened, and each node asks at its own look's
+   phase.
 3. IT ENDS. A carry is asked after for a day from when it was ordered
-   (`ASKED_FOR`), about a hundred asks at the most, and then rests closed
-   until a person opens it. One answered yes is asked after no more, nor
-   one whose session stands or is held here again, or is seen held where
-   it went. A machine that refuses every ask, as one whose sessions run
-   as its node's own account does, having no end it can prove, is asked
-   those hundred for a carry and no more.
+   (`ASKED_FOR`), about a hundred asks at the most, and then rests
+   closed until a person opens it. One answered yes is asked after no
+   more, nor one whose session stands or is held here again, or is seen
+   held where it went. A machine that refuses every ask, as one whose
+   sessions run as its node's own account does, having no end it can
+   prove, is asked those hundred for a carry and no more.
 4. WHAT AN ASK COSTS THE FAR END: one listing of its holds and a look at
    its presences and its records of sessions, off its loop. It answers
    only the end of its link with the machine that asks, so no session
@@ -549,12 +554,12 @@ stands nothing is asked and nothing is dialled for it. The numbers are in
    machine, and the rest at the looks after. So a take of every worker
    machine at once has each worker machine ask after what it left, four
    asks at the most.
-6. A CARRY STILL WAITING ASKS TOO, ONCE AS ITS WAIT RUNS OUT. A carry the
-   node carries on, whose five minutes to see its starts run end with a
-   start unseen, asks the same node the same thing of each such start
-   whose pi hasn't ended there, by the session and the hold its start
-   was answered with. Where that node answers no because a hold of its
-   own that runs is that arrival's or names the session, the arrival
+6. A CARRY STILL WAITING ASKS TOO, ONCE AS ITS WAIT RUNS OUT. A carry
+   the node carries on, whose five minutes to see its starts run end
+   with a start unseen, asks the same node the same thing of each such
+   start whose pi hasn't ended there, by the session and the hold its
+   start was answered with. Where that node answers no because a hold of
+   its own that runs is that arrival's or names the session, the arrival
    still runs, and the five minutes begin again; any other answer, a
    yes, a parked hold, a refusal, a node too old for the ask, no link or
    no answer, leaves the carry to fail as it did. It asks at no other
@@ -594,8 +599,8 @@ none.
 
 A node told the file that says whether the person is at its machine
 (`mycelium node --here-mark FILE`) watches that file's folder, and a
-change that names the file wakes the end of each link the node keeps in
-its own process, which says its machine anew. Until then a link said the
+change that names the file wakes the end of each of its links (item
+3), which says its machine anew. Until then a link said the
 word as it began and at each keep, so a worker machine learnt it up to a
 minute late. It dials nothing and asks nothing far. The numbers are in
 `src/link/here_watch.rs` and `src/facts.rs`.
@@ -616,8 +621,11 @@ minute late. It dials nothing and asks nothing far. The numbers are in
    the next keep says when it was last heard.
 3. IT WAKES NO LINK THAT ISN'T THERE. A link at rest has no end, and
    hears the word as it is dialled again for another reason. The end
-   of a link another machine dialled runs apart from the node and
-   isn't woken: it says the word at its next keep, as before.
+   of a link another machine dialled runs apart from the node, which
+   writes it one line over the connection that carries its asks, where
+   the link said it reads one (section 16, item 3): it weighs the word
+   as an end the node keeps does. One from before that line says the
+   word at its next keep, as before.
 4. THE KEEP IS THE FLOOR. Where the folder can't be watched the node
    says so once and each link says the word a minute apart, as before.
 5. NO MARK IS SAID ONLY WHERE THERE IS NONE. A file met empty within
@@ -1350,3 +1358,59 @@ what one ask may hold, and for how long.
    entries as a session today. The head that brings one brings its
    first wait, its spread, its most tries and what ends them to
    this item, in numbers, before its gate.
+
+## 16. The Watch of What a Machine Lacks
+
+A node told of a queue's record another account keeps, or that looks
+for one in its data home, as a worker machine's does, watches that
+record's folder. A change that names the record has the node read it,
+and where what it says a session started there would lack is another
+than the node read last, wakes the end of each of its links, which
+says its machine anew. Until then a link said it as it began and at
+each keep. So a machine started from stopped, given the token it
+lacked as its first link came up, was read by every other node as
+lacking it for up to a minute more, each ask of it refused
+meanwhile. It dials nothing
+and asks nothing far. The numbers are in `src/link/lacks_watch.rs`
+and `src/link/here_watch.rs`.
+
+1. ONE READ A SECOND (`WAKES_APART`), however often the record
+   changes: 64 KiB at the most, away from the node's own loop. A
+   change heard inside that second is kept, one at the most, and read
+   at its end, so what the record comes to say is always read. Its
+   keeper writes it again each few seconds with what it held, which
+   is read and wakes nothing.
+2. ONE FRAME A LINK A MOVE, AND OFTEN NONE. The node sums what the
+   record says is lacked, once a read, and wakes each end with the
+   sum only where it is another than it read last; its first reading
+   wakes each end too, once the watch is made. An end that last said a
+   machine of that sum measures nothing; another measures its machine
+   and says it only where its node answered and the machine says
+   another than that end said last. An end measures once for each
+   reading: a machine that says no `room`, as one within another
+   does, never sums to what its node read, so each move costs it one
+   measure and no frame. The links of one node share that measure.
+3. A LINK ANOTHER MACHINE DIALLED IS WRITTEN ONE LINE A MOVE, over
+   the connection that carries its node's asks, where it said as it
+   connected that it reads one (`"Carry"`'s `machine_moved`), and the
+   last move as it connects. Its end weighs the line as an end the
+   node keeps weighs a wake, and asks its node what the machine is,
+   once, only where the line says another than it said last. To a
+   link from before that word the node writes none.
+4. THE KEEP IS THE FLOOR. Where the folder can't be watched the node
+   says so once and each link says its machine a minute apart, as
+   before. A record nobody kept within two minutes is no change of
+   the file, and a move at which its node did not answer an end is
+   not weighed by that end again: each is said at the next keep.
+
+Red cases, in `src/link/tests/lacks_moved.rs`: a link its node keeps
+says its machine inside half a minute of the record moving; an end
+woken with the sum it said last measures nothing, and one woken with
+another measures once and says one machine; where the folder can't be
+watched the log says so once and the record's word is said at the
+keep; the end of a link another machine dialled says its machine as
+its node writes the line, and asks its node nothing where the line
+says the sum it said last; and no two readings sum alike. In
+`src/link/carried/tests/machine_moved.rs`: a node writes each move to
+a link that said it reads the line, the last as one connects, and no
+such line to a link that never said so.

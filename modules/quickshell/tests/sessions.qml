@@ -563,6 +563,7 @@ ShellRoot {
         bellLeavesWhatCameUpFromBeneath(live, bells);
         bellLeavesWhatAStartSaysAgain(live, bells);
         noticeLeavesWhatHeAnswered(live, bells);
+        bellRingsOnceForAnAnswerTurnedBack(live, bells);
         bellLeavesWhatAParkHeld(live, bells);
         bellLetsGoOfTheGone(bells);
         unheardAsksAreHis(bells);
@@ -1548,6 +1549,126 @@ ShellRoot {
             JSON.stringify(stood));
     }
 
+    // An answer of his that its session took nothing of leaves him
+    // believing an ask ended that still stands: said again by a start,
+    // as one carried to another machine is, it rang for nothing and put
+    // no notice up, so its session stayed held on him unknown (VV0WMB's
+    // ruling, 2026-12-17). Told of that answer by the launcher
+    // (Sessions.qml's answerTurned), the bell rings once for the ask
+    // as it stands, then or when it next comes, and its notice says it
+    // is back and why, also where it is back at the very count it had,
+    // which he was rung for before he answered. Once for a row: a
+    // second answer to it turned
+    // back rings for nothing. Nor is there a second bell where the ask,
+    // raised anew, came to the bell by itself before the word of the
+    // answer did; nor any where the launcher was open and said so at
+    // its foot, or the window with his keys shows its session. Held
+    // behind the lock it is held as any bell is, its notice up.
+    // sessions-heard.sh counts each line.
+    function bellRingsOnceForAnAnswerTurnedBack(live, bells) {
+        const first = Sessions.wants.LIVE01;
+        const rungWas = Sessions.rung;
+        const keysWere = Niri.current;
+        const now = new Date().toISOString();
+        const started = 1797417048910;
+        const restarted = 1797425627088;
+        const words = { askBack: "back", askBackBecause: "back: {why}" };
+        // Each pile is a want of its own that no case before this one
+        // raised, under a sum of its own, so that nothing here is
+        // judged as an ask come back under another want or sum.
+        const piles = ["carried", "early", "anew", "same", "foot", "keys", "lock"];
+        const asks = (pile, raised) => [{ wants: "approval", since: now, rings: true,
+            putOff: false, said: `Carry ${pile}?`,
+            sum: `eeeeeeeeeeeeeee${piles.indexOf(pile)}`,
+            known: `LIVE01 approval@back-${pile} raised:${raised}`,
+            answers: { want: `approval@back-${pile}`, raised: raised, own: false, choices: [
+                { value: "yes", label: "Yes", description: "", recommended: false }] } }];
+        const served = also => Sessions.wantsKind.said(JSON.stringify({ id: "all",
+            changed: [also === null ? first : Object.assign({}, first, { also: also })] }));
+        const turned = (pile, why, open) =>
+            Sessions.answerTurned("live01", `approval@back-${pile}`, why, open);
+        // The word of an answer turned back, heard while its ask stands
+        // nowhere, and then the ask.
+        const turnedThen = (pile, why, open) => {
+            served(null);
+            turned(pile, why, open);
+            served(asks(pile, started));
+        };
+        const before = bells();
+        // Each step: an ask rings; he answers it from the launcher; a
+        // start says it again; its session's word that it took nothing
+        // of his answer comes; he answers again; that answer is turned
+        // back too, and a start says the ask again; one is turned back
+        // before its ask stands; an ask raised anew rings by itself,
+        // and the word of the answer comes after; one rings, he
+        // answers it, and it is back at the count it had; one the
+        // launcher, open, said at its foot; one with his keys in its
+        // window; and one behind the lock.
+        const stood = [() => served(asks("carried", started)),
+            () => Sessions.visit("live01"),
+            () => served(asks("carried", restarted)),
+            () => turned("carried", "it is moving", false),
+            () => Sessions.visit("live01"),
+            () => turned("carried", "", false),
+            () => served(asks("carried", restarted + 3600000)),
+            () => turnedThen("early", "", false),
+            () => {
+                served(null);
+                served(asks("anew", started));
+            },
+            () => turned("anew", "asked anew", false),
+            () => {
+                served(null);
+                served(asks("same", started));
+            },
+            () => Sessions.visit("live01"),
+            () => turnedThen("same", "", false),
+            () => turnedThen("foot", "", true),
+            () => {
+                Niri.current = live.window.id;
+                turnedThen("keys", "", false);
+                Niri.current = keysWere;
+            },
+            () => {
+                Sessions.behindTheLock = true;
+                turnedThen("lock", "", false);
+                Sessions.behindTheLock = false;
+                Sessions.lockLetGo = true;
+            }].map(step => {
+            step();
+            return [bells() - before, Sessions.ringing === live,
+                Sessions.turnSaid(live, words)];
+        });
+        const rows = Object.keys(Sessions.turnRows).sort()
+            .map(row => [row.replace(` ${now}`, ""), Sessions.turnRows[row]]);
+        const counts = JSON.stringify(Sessions.turnCounts);
+        served(null);
+        Sessions.turnsKeep({});
+        Sessions.rung = rungWas;
+        expect("an ask standing again because its session took nothing of his answer rings "
+            + "once and its notice says it is back, with the why its session gave, heard "
+            + "as the ask stands, before it does or as it is back at the count he was rung "
+            + "for; for nothing for a second answer to it "
+            + "turned back, nor a second time for an ask raised anew that rang by itself, "
+            + "whose notice then says why it is back; for nothing where the launcher said "
+            + "it or his keys are in its window; and held behind the lock with its notice up",
+            JSON.stringify(stood) === JSON.stringify([[1, true, ""], [1, false, ""],
+                [1, false, ""], [2, true, "back: it is moving"], [2, false, ""],
+                [2, false, ""], [2, false, ""], [3, true, "back"], [4, true, ""],
+                [4, true, "back: asked anew"], [5, true, ""], [5, false, ""],
+                [6, true, "back"], [6, false, ""], [6, false, ""], [6, true, "back"]]),
+            JSON.stringify(stood));
+        expect("each row an answer was turned back on is kept with how many, and the journal "
+            + "counts those heard, those the bell rang for, those it was held for and the "
+            + "one past the first of its row",
+            JSON.stringify(rows) === JSON.stringify([["LIVE01 approval@back-anew", 1],
+                ["LIVE01 approval@back-carried", 2], ["LIVE01 approval@back-early", 1],
+                ["LIVE01 approval@back-foot", 1], ["LIVE01 approval@back-keys", 1],
+                ["LIVE01 approval@back-lock", 1], ["LIVE01 approval@back-same", 1]])
+                && counts === JSON.stringify({ all: 8, rang: 3, held: 1, twice: 1 }),
+            JSON.stringify([rows, counts]));
+    }
+
     // An ask the daemon keeps through its session's park is served
     // unheard and silent while that session is away, and its session,
     // woken, says it again under a new count, as any start does
@@ -1697,7 +1818,7 @@ ShellRoot {
             JSON.stringify(got.concat([after, flushed, again, putOff, hushedAs, countsThen]))
                 === JSON.stringify([0,
                     [[256, "GONE44"], [256, "GONE44"], [256, "GONE44"]], true, true,
-                    { first: 3, newest: 3, belled: 3 }, [8, 2], 0, [false, false], 0,
+                    { first: 3, newest: 3, belled: 3, asked: 3 }, [8, 2], 0, [false, false], 0,
                     [false, false], [stands.known], [null, null]]),
             JSON.stringify(got.concat([after, flushed, again, putOff, hushedAs, countsThen])));
     }

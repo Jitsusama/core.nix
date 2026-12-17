@@ -26,7 +26,10 @@
   but a day-old one named as a run names its own, and no folder or link, goes on past a repository
   git fails in and fails, marks what git says as git's so none of it reads as the job's own line,
   folds a large store's small packs in place of git's gc, removes nothing where lsof can't see or
-  doesn't end in its time,
+  doesn't end in its time, asks each program it is given with --unless before git starts in a
+  repository and no look, starts git there and in the rest only where each ends 1, and otherwise,
+  or where one doesn't answer in its time, says which barred it and ends 75 with no mark laid or
+  lifted unless it failed as well, says a stop that came while one was asked as the stop,
   keeps its line and its mark where no link can lead them, into a folder or out of one, nor one
   laid at its state folder's name as it runs, and reads no more than 5,000 lines of the
   repositories it remembers, nor more bytes than those could hold, nor any through a link, nor
@@ -37,5 +40,6 @@
   and starting git in none where it doesn't, which is remembered for nothing, gives a repository
   it was so stopped in git's incremental repack from the next run on, changes nothing with --look,
   which refuses a state folder that is a link as a run does, however it is named, and refuses a
-  wrong call, a git or a state folder that is no whole path among them, on Linux only
+  wrong call, a git, a state folder or a program to ask that is no whole path among them, on a
+  Mac as on Linux
 ''

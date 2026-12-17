@@ -97,6 +97,7 @@ use crate::hold;
 use crate::record::Session;
 use crate::store::Store;
 
+mod fell;
 pub(super) mod maker;
 mod past;
 
@@ -604,6 +605,7 @@ impl<S: Store> Shared<S> {
             return;
         };
         folder.trees_gone(&self.held);
+        self.trees_felled(&folder, &kept);
         self.before_swept(&folder, &kept);
         folder.asides_swept(&kept, now);
         let mut kept: HashMap<String, Line> =
@@ -720,6 +722,7 @@ impl<S: Store> Shared<S> {
 
     /// Takes `line` away from `lines`, the log saying `why`.
     pub(super) fn forget(&self, lines: &Kept, line: &Line, why: &str) {
+        self.tree_due(lines, line);
         match lines.take_away(&line.id) {
             Ok(()) => said!(
                 "the hold {} of {} is no longer kept to come back after a boot: {why}",

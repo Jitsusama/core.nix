@@ -24,7 +24,11 @@
 //! no program it holds, no heavy run in hand and a count of them
 //! said, no leaving declared, no start, run or carry of its own on
 //! its way, and no taint that refuses work for good, past which
-//! nothing would start the machine again; and where no other
+//! nothing would start the machine again, but for what keeps
+//! sessions off a machine that takes runs alone and no run
+//! ([`placement::refuses_sessions_alone`]), which such a machine
+//! carries always and a start brings back as it was; and where no
+//! other
 //! machine of the realm went down inside [`ONE_GOES_IN`], so one
 //! goes at a time ([`Went`]). It reads nothing more than the
 //! realm's balance already does of what a session or another
@@ -250,7 +254,10 @@ pub(super) fn due(line: &Line) -> bool {
 /// its record as the node measures it, weighed as a machine another
 /// node would stop is ([`rests::kept`]), by the same names; and
 /// [`REFUSES`] where that record carries a taint that refuses work
-/// for good, declared or set by what it lacks.
+/// for good, unless all that refuses on it keeps sessions off and
+/// no run ([`placement::refuses_sessions_alone`]): what it says a
+/// session started there would lack, or its own word that it takes
+/// runs alone.
 pub(super) fn kept(seen: rests::Seen, own: &facts::Machine, now: Timestamp) -> Vec<String> {
     // Weighed as a worker is: no node is a worker of its own, and
     // one that isn't is kept whatever is on it.
@@ -260,7 +267,8 @@ pub(super) fn kept(seen: rests::Seen, own: &facts::Machine, now: Timestamp) -> V
     };
     let mut keeps = rests::kept(seen, Some(own), now);
     let refuses = |taint: &Taint| taint.effect == Effect::Never;
-    if placement::taints(own).iter().any(refuses) {
+    let for_good = placement::taints(own).iter().any(refuses);
+    if for_good && !placement::refuses_sessions_alone(own) {
         keeps.push(REFUSES.to_owned());
     }
     keeps

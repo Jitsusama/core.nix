@@ -5,15 +5,22 @@
  * it. Without one a parked session, which has no process to look, is
  * never told that nothing flows to it.
  *
- * The time is named as the session is asked whether it may park, and
- * again as the park is said on the bus, from what the look itself
- * reads: the session's own log, its hypha's record and
+ * The time is named as the park is said on the bus, from what the
+ * look itself reads: the session's own log, its hypha's record and
  * what the mesh holds of it. A park is said with no time to wait in,
  * so the hypha a session is on is learnt as it starts and as each run
- * ends, and only read then. The ask comes first because a worker
- * machine's node is asked to mark the hold before the park is said
+ * ends, and only read then. On a worker machine it is named as the
+ * session is asked whether it may park as well, because its node is
+ * asked to mark the hold before the park is said
  * (lib/mesh/own-hold.ts), and takes the time with that ask; a will
  * that would name no time by then is let go.
+ *
+ * Naming a time reads every hypha the machine holds, and a session
+ * due to park that something holds is asked once a minute for as
+ * long as it is held. So an ask names none where no park can follow
+ * it or nothing takes the time before the park is said: one already
+ * refused, and any off a worker machine. A refusal made by a listener
+ * laid after this one is not seen, and names a time as before.
  *
  * No time is named where the look would say nothing: for a session
  * that something holds, one on no hypha, one whose mission stands by
@@ -60,6 +67,7 @@ import {
 } from "../../lib/mesh/own-wake.ts";
 import { UNTAKEN_AFTER_MS } from "../../lib/mesh/remains.ts";
 import { waitingKnown } from "../../lib/mesh/waiting.ts";
+import { workerSocket } from "../../lib/mesh/worker-socket.ts";
 import { type FlowPlaces, LOOK_EVERY_MS, remainsUntold } from "./flow.ts";
 import type { ReadingPlaces } from "./reading.ts";
 
@@ -148,6 +156,8 @@ function parkDoor(): ParkDoor {
  * one as it parks, and look every `everyMs` for a session parked
  * beside it whose time has come. Only a session somebody can read, on
  * a screen or in a host, since only such a one is told once woken.
+ * `byNode` says whether a node takes the time as the session is asked
+ * whether it may park: on a worker machine, unless a test says.
  */
 export function willWatch(
 	pi: ExtensionAPI,
@@ -156,6 +166,7 @@ export function willWatch(
 	everyMs: number = LOOK_EVERY_MS,
 	flow: string = flowFolder(),
 	door: ParkDoor = parkDoor(),
+	byNode: () => boolean = () => workerSocket() !== undefined,
 ): void {
 	let timer: ReturnType<typeof setInterval> | undefined;
 	let on: { ctx: ExtensionContext; mission?: OnMission } | undefined;
@@ -222,6 +233,9 @@ export function willWatch(
 	};
 	pi.events?.on(PARK_ASK, (data: unknown) => {
 		if (!isParkAsk(data) || data.restart || data.goesOn || data.check) return;
+		// No park follows a refused ask, and only a node takes the time
+		// before the park is said.
+		if (data.refusals.length > 0 || !byNode()) return;
 		name(data.session);
 	});
 	pi.events?.on(PARKING, (data: unknown) => {

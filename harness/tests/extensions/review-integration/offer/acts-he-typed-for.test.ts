@@ -289,9 +289,25 @@ describe("an act on another's change that the person typed for", () => {
 
 		const marked = await offer({ action: "ready" });
 
-		expect(marked).not.toContain("Say why");
+		expect(marked).not.toContain("isn't marked ready");
 		expect(marked).toContain("is now ready for review");
 		expect(marked).toContain("size: ");
+	});
+
+	it("is marking it ready with a why the call gave left unsaid, since it would be a comment under another's change", async () => {
+		const { hears, offer, writes } = over("morgan", "morgan", MOSTLY_TESTS);
+		hears("take it out of draft");
+
+		const marked = await offer({
+			action: "ready",
+			comment: "The cases pin its four ends.",
+		});
+
+		expect(marked).toContain("is now ready for review");
+		expect(marked).toContain(
+			"No why is asked at this head, so comment was not said on the change.",
+		);
+		expect(writes().filter((line) => line.includes("/comments"))).toEqual([]);
 	});
 });
 

@@ -26,6 +26,14 @@ mod wider;
 /// Asked what it `touched`, a head no gate passed at says `wider.rs`'s list alone.
 pub fn needs(base: &str, touched: bool) -> Result<ExitCode, String> {
     let answered = answer(base, touched);
+    // A read `ready` will want is said here, while the gate runs, so
+    // that it isn't first asked for once everything else is green.
+    let owed = git(&["rev-parse", "HEAD"])
+        .ok()
+        .and_then(|head| ready::pull::his_side::owed(Path::new("."), &head, base));
+    if let Some(owed) = owed {
+        eprintln!("merge-net: {owed}");
+    }
     // A tree with edits holds what no gate at its head saw, so its record
     // speaks only of the commit.
     let clean = git(&["status", "--porcelain"]).is_ok_and(|status| status.is_empty());

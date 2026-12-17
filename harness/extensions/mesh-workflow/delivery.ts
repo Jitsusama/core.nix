@@ -61,6 +61,14 @@ export const HELD_ELSEWHERE = "mesh-held-elsewhere";
 export const STEER_UNVOUCHED = "mesh-steer-unvouched";
 
 /**
+ * The customType of the log entry for an answer read as the person's
+ * on a node's vouch, once a file: which node vouched it, when and
+ * from which surface that node proved it asked, and the talk it
+ * names, never what it answered (peer/steer-vouched.ts).
+ */
+export const ANSWER_VOUCHED = "mesh-answer-vouched";
+
+/**
  * The customType of the log entry for what a start's catch-up couldn't
  * take or route, and why: held, the marker stays behind it, so the next
  * start has it. Written whatever the screen, since a session with none

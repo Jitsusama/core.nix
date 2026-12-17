@@ -5,6 +5,16 @@ outside both, and clones of it with commits no remote has, changes never
 committed and files never added, all through real git.
 
 - `machines.ts`: the homes, the origin, its clones and commits.
+- `start.ts`: a checkout a session was started in, files written
+  into it and a moment to weigh them by, for the tests of what a
+  carry takes of the files never added there.
+- `gitleaks.ts`: a stand-in for gitleaks that a case writes, and the
+  lines of one that reports as gitleaks does, for the tests of what
+  a carry reads for a credential.
+- `fenced-said.ts`: runs stood in for the ones a carry makes inside
+  its session's fence, the checkout they are asked of and a pack as
+  one writes it, for the tests of what a carry takes of a fenced read
+  and a fenced pack.
 - `branches.ts`: a checkout of its own with other local branches,
   pushed and not, and the handover folder its carry writes into, for
   the tests of what a carry takes of them.
@@ -19,6 +29,9 @@ committed and files never added, all through real git.
 - `came-without.ts`: a session recorded as come on without its
   scratch's archive, the archive packed and held back until a test
   lands it, for the tests of what lays one late.
+- `rolled-arrival.ts`: a session carried on a rolled log and arrived,
+  its whole log held back until a test lands it, for the tests of
+  what lays that log.
 - `laid-from.ts`: such a session with its scratch laid from the
   archive, which stands beside its done file, for the tests of what
   takes that archive away.

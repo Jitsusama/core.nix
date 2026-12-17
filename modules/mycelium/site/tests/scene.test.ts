@@ -7,6 +7,8 @@ import assert from "node:assert/strict";
 import { test as it } from "node:test";
 import { keepOf, laidOut } from "../layout.ts";
 import type { Frame } from "../layout.ts";
+import { unlitOf } from "../layer.ts";
+import { litOf, strainBarbs, waitRings } from "../lit.ts";
 import { askedOf, cursorAsked, linesOf, type Scene, saidOf, shownOf, walkedOf } from "../scene.ts";
 import { clearings, hangOf, roomOf, viewOf, WHOLE } from "../view.ts";
 import { bodiesOf, nearOf, radiusOf, springsOf, webOf, widthOf } from "../web.ts";
@@ -25,6 +27,9 @@ const drawn = realm();
 const web = webOf(drawn.now);
 assert.ok(web);
 const places = laidOut(bodiesOf(web, false), springsOf(web), DESK);
+
+/** Where the keys can stand for the lit lines to be told from the rest: nowhere, and on each cell that asks. */
+const STANDS: readonly (string | null)[] = [null, drawn.cursor, ...drawn.asks];
 
 /** The realm at rest at a desk, the keys on the drawing's cell, but for what `more` says. */
 const scene = (more: Partial<Scene> = {}): Scene => ({
@@ -100,6 +105,53 @@ it("paints a line a pair, a making and a feeding, the cursor's own last and in t
   );
   const gold = strokes.filter((stroke) => stroke.ink === "gold");
   assert.deepEqual([gold.length, gold[0]?.width, gold[0]?.alpha], [web.makings.length, 1.5, 0.9]);
+});
+
+it("gives the lit lines alone as the last of all the lines, wherever the keys are", () => {
+  for (const cursor of STANDS) {
+    for (const each of [scene({ cursor }), { ...opened(), cursor }]) {
+      const shown = shownOf(each);
+      const { strokes, unlit } = linesOf(each, shown);
+      assert.deepEqual(litOf(each, shown), strokes.slice(unlit), `the keys on ${cursor}`);
+      assert.ok(strokes.slice(0, unlit).every((stroke) => stroke.ink !== "tint"));
+    }
+  }
+  const lit = litOf(scene(), shownOf(scene()));
+  const talk = lit.filter((stroke) => stroke.ink === "tint");
+  assert.equal(talk.length, web.marks.get(drawn.cursor)?.degree, "each of the cursor's ties");
+  assert.ok(lit.length > talk.length, "and what made it or it made, in gold");
+  assert.deepEqual(litOf(scene({ cursor: null }), shownOf(scene())), []);
+});
+
+it("gives every line unlit the same wherever the keys are, so one painting serves them all", () => {
+  const shown = shownOf(scene());
+  const none = linesOf(scene({ cursor: null }), shown);
+  assert.equal(none.unlit, none.strokes.length, "with the keys nowhere no line is lit");
+  for (const cursor of STANDS) {
+    assert.deepEqual(unlitOf(scene({ cursor }), shown), none.strokes, `the keys on ${cursor}`);
+  }
+  // With a cell open its ties are lit whatever the keys are on, and are left out.
+  const inside = shownOf(opened());
+  const { strokes, unlit } = linesOf(opened(), inside);
+  for (const cursor of STANDS) {
+    assert.deepEqual(unlitOf({ ...opened(), cursor }, inside), strokes.slice(0, unlit));
+  }
+});
+
+it("rings what waits and chevrons what is overloaded the same as the lines are drawn with", () => {
+  for (const each of [scene(), opened(), scene({ cursor: null })]) {
+    const shown = shownOf(each);
+    assert.deepEqual(waitRings(each, shown), linesOf(each, shown).rings);
+    assert.deepEqual(strainBarbs(each, shown), linesOf(each, shown).barbs);
+  }
+  // A painted map lays the chevrons over a layer of no cell open, and steps them back once one is.
+  const barbs = strainBarbs(scene({ cursor: null }), shownOf(scene({ cursor: null })));
+  assert.ok(barbs.length > 0 && barbs.every((barb) => barb.alpha === 1));
+  const stepped = strainBarbs(opened(), shownOf(opened()));
+  assert.ok(
+    stepped.some((barb) => barb.alpha < 1),
+    "what isn't the opened cell's steps back",
+  );
 });
 
 it("paints talk as wide as its pair and as bright as it is fresh, the lightest first", () => {
@@ -380,17 +432,16 @@ it("says how a cell stands under the keys' own name in the page's words whole, a
 });
 
 it("says each mark to a screen reader: its name, how it stands, how many it talks with", () => {
-  const said = (id: string) =>
-    described(web.marks.get(id) ?? { id, drawn: "husk", degree: 0, cell: null });
-  assert.equal(said(drawn.cursor), "Mend The Sails, needs you, talks with 46 cells");
+  const said = (id: string) => described(web.marks.get(id) ?? { degree: 0, cell: null });
+  assert.equal(
+    said(drawn.cursor),
+    "Mend The Sails, needs you, talks with 46 cells, overloaded by 135 messages from 14 cells this hour",
+    "the lead of a busy work is put more than one cell can take",
+  );
   assert.equal(said("ENDED0"), "A cell that has ended");
   assert.equal(said("calls@kestrel"), "calls, a receptor, talks with 3 cells");
   const silent = [...web.marks.values()].find((mark) => mark.drawn === "silent");
-  assert.ok(
-    described(silent ?? { id: "", drawn: "husk", degree: 0, cell: null }).endsWith(
-      ", talks with no one",
-    ),
-  );
+  assert.ok(described(silent ?? { degree: 0, cell: null }).endsWith(", talks with no one"));
 });
 
 it("walks every mark at rest, each one in sight", () => {

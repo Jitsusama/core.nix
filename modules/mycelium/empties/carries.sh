@@ -34,6 +34,21 @@ arriving_within=3600
 out=()
 declare -A out_address=() out_quest=() out_began=() out_before=()
 declare -A out_waited=() out_bound=() out_under=()
+# The quests whose carry was asked with no gift: one that ended,
+# which this machine shares no longer (a-machine.sh). No arrival's
+# file comes here of such a quest, so its sessions are read back by
+# the list alone.
+declare -A ungiven=()
+
+# Notes a quest whose giving ended saying it ended (`reason`,
+# `ended`) as given to no machine, and says so. Its session isn't
+# passed over: the carry is asked with no gift, which the machine
+# left makes on its own word.
+gives_none() {
+	ungiven[$1]=1
+	say "gives nothing of $1 to $to: it ended, and this machine shares it no longer, so" \
+		"its carry is asked with no gift"
+}
 
 # How many seconds the order of a carry stands through its session's
 # refusal (RETRIES.md), and whether the node's answer to the carry
@@ -42,6 +57,10 @@ declare -A out_waited=() out_bound=() out_under=()
 # the node that carries it on waits the refusal out. A node from
 # before that word says no time, and a refusal spends its order.
 order_stands=1200 order_said=0
+# Whether this machine's mycelium takes that word (`--stands`): one
+# from before it ends on its own usage, which is no refusal of the
+# carry, so from the first such answer each carry is asked without.
+order_word=1
 # The carries whose session refused while its order stands, by the id
 # of their session: out no longer, so that another is asked in its
 # place, and looked at beside those out until the session stands on
@@ -59,6 +78,19 @@ waits_on=0
 # the quests whose order that look took back (`fits_still`).
 look_judged="" look_back=" "
 
+# One asking of a quest's carry, keeping how it ended (`carried`) and
+# what was said (`answer`): with how long its order stands, or
+# without where this machine's mycelium takes no such word.
+asks_once() {
+	carried=0
+	if ((order_word == 1)); then
+		answer=$("${asks[@]}" carry "$1" --to "$to" --why "$why" --stands "$order_stands" \
+			2>&1 </dev/null) || carried=$?
+	else
+		answer=$("${asks[@]}" carry "$1" --to "$to" --why "$why" 2>&1 </dev/null) || carried=$?
+	fi
+}
+
 # Asks the node the carry of a quest, whose session an address names,
 # and keeps how that ended (`carried`), what was said (`answer`) and
 # the words of the one refusal asked again here (`unheard`). The
@@ -68,22 +100,27 @@ look_judged="" look_back=" "
 # session told nothing. That one refusal is asked again each two
 # seconds, sixteen at the most (RETRIES.md). Each asking says how long
 # its order stands, and whether the answer said until when is kept
-# (`order_said`).
+# (`order_said`), unless this machine's mycelium takes no such word:
+# that is said once, as its usage first ends an asking (64, naming
+# the word), and the carry is asked again at once without it.
 asks_carry() {
 	local again until
 	unheard="never said \"$to\" was given $1,"
-	carried=0 order_said=0
-	answer=$("${asks[@]}" carry "$1" --to "$to" --why "$why" --stands "$order_stands" \
-		2>&1 </dev/null) || carried=$?
+	order_said=0
+	asks_once "$1"
+	if ((carried == 64 && order_word == 1)) && [[ "$answer" == *--stands* ]]; then
+		order_word=0
+		say "asks each carry with no time for its order to stand: this machine's mycelium" \
+			"takes no --stands, so a session that refuses is asked again each time round"
+		asks_once "$1"
+	fi
 	for ((again = 0; carried != 0 && again < 16; again += 2)); do
 		if [[ "$answer" != *"$unheard"* ]]; then
 			break
 		fi
 		sleep 2
 		say "asks the carry of $2 again: $from hadn't heard that $to was given $1"
-		carried=0
-		answer=$("${asks[@]}" carry "$1" --to "$to" --why "$why" --stands "$order_stands" \
-			2>&1 </dev/null) || carried=$?
+		asks_once "$1"
 	done
 	until=$(jq -Rr 'fromjson? | objects | .standsUntil | strings' <<<"$answer")
 	if ((carried == 0)) && [[ -n "$until" ]]; then
@@ -285,15 +322,15 @@ rests() {
 # stands: after a second while one of those out has been looked at
 # for under two minutes, and after five else. The
 # node is asked its list once a look, however many carries are out,
-# and each is read from that one list: none where it can't be read
-# this once, which the next look may mend.
+# and each is read from that one list (`listed`): none where it
+# can't be read this once, which the next look may mend.
 looks() {
 	local id pace=5 listed
 	for id in "${out[@]+"${out[@]}"}"; do
 		((out_waited[$id] >= 120)) || pace=1
 	done
 	sleep "$pace"
-	listed=$("${asks[@]}" sessions -o json </dev/null) || listed=""
+	listed=$(listed sessions 2>/dev/null)
 	look_judged="" look_back=" "
 	for id in "${out[@]+"${out[@]}"}" "${standing[@]+"${standing[@]}"}"; do
 		looks_at "$id" "$pace" "$listed"
@@ -313,10 +350,11 @@ looks() {
 # from its asking where the bound is shorter, and one whose file
 # says it didn't come whole is waited for no longer.
 looks_at() {
-	local id=$1 look stood its whole
+	local id=$1 look stood its whole heard
 	look=$(stands_on "$id" "$3")
 	stood=${look%%"$tab"*}
-	its=$(of_this_carry "${out_before[$id]}" "${look#*"$tab"}")
+	heard=$(carry_told "$id" <<<"${3:-null}")
+	its=$(of_this_carry "${out_before[$id]}" "${look#*"$tab"}" "$heard")
 	if [[ "$stood" != "$to" && "$its" == refused"$tab"* ]]; then
 		stands_by "$id" "${its#*"$tab"}"
 		if ((waits_on == 1)); then
@@ -328,7 +366,7 @@ looks_at() {
 		ends_one "$id" "$stood" "$its"
 		return
 	fi
-	if [[ -n "$arrivals" ]]; then
+	if [[ -n "$arrivals" && -z "${ungiven[${out_quest[$id]}]-}" ]]; then
 		whole=$(came_whole "${out_quest[$id]}" "$id" "${out_began[$id]}")
 		case "$whole" in
 		"still says it is under way"*)
@@ -408,7 +446,11 @@ ends_one() {
 		return
 	fi
 	whole="not read, since no folder of arrivals was named"
-	if [[ -n "$arrivals" ]]; then
+	if [[ -n "${ungiven[$quest]-}" ]]; then
+		whole="none comes of a quest this machine shares no longer, so it is read back"
+		whole+=" by the list alone"
+		brought=(ended)
+	elif [[ -n "$arrivals" ]]; then
 		whole=$(read_whole "$quest" "$id" "$began")
 		if [[ "$whole" != whole ]]; then
 			say "STOPS: $address stands on $to after $took s, and its arrival's file $whole"
@@ -473,6 +515,12 @@ ends_one() {
 		unsaid=$((unsaid + 1))
 		say "of $address's scratch its arrival's file says nothing"
 		keeps_all "$address" "$quest" "not told" "its arrival's file says nothing of it"
+		;;
+	ended)
+		# Nothing of it is one that may be needed: a quest's end takes
+		# its scratch away where it ended, so none was there to stay.
+		say "of $address's scratch no row is kept: its quest ended, which takes its" \
+			"scratch away where it ended"
 		;;
 	*)
 		keeps_all "$address" "$quest" "not told" \

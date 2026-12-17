@@ -461,7 +461,17 @@ to a pick is not listed as answering you):
     too. Each such change is written to the session's log as an
     `away-ask-asked-again` entry that says `changed`, with the
     line that gave way, so how often a session changes what it
-    asks can be counted. A session reloaded in place onto this
+    asks can be counted. Where a line or a pick of yours came
+    for the first question since it rose, the second is a new
+    ask in full: the first ends, the second begins at the second
+    it changed and rings as a new ask does, and it says when
+    yours came (`changedAfterPersonsWord`, a time and never your
+    words, on the want and in that log entry), so a launcher can
+    say on its row that it changed. Where nothing of yours came since
+    it rose, it is a rewording of an ask you have not met: the
+    row keeps its start, shows the new words and says no such
+    time. Your key on an approval of the session's is not yet
+    read as something of yours. A session reloaded in place onto this
     keeps saying another question under the old count until it
     starts again, though its log says `changed`; a `Blocked:`
     line said over another keeps its count; and a question
@@ -659,6 +669,27 @@ looks, with how many of them are the session's own (`own`) and how
 many another session of its hypha laid (`others`), so the pairs left
 as two rows can be counted.
 
+A gate's go is one ask too. A call a guard gates lists an approval
+and rings; where that call runs in the background and a reply of its
+session closes on a `Needs you:` line while the approval stands, the
+line is not listed and nothing rings again: on 17 December one go
+rang twice, 96 seconds apart. The line is held: once the approval
+leaves your list, a session that rests, has no command under way and
+has ended no reply since lists it as a question of its own, since
+then, which rings. A reply ended since lets it go, and so does a run
+or a command under way, whose reply says what the session needs by
+then. It is held in the session's file too, listed nowhere, so a
+session that starts after its host ended lists it then. Each
+line left so is written to the session's log (`away-ask-folded`, with
+`go` saying since when the approval stood; `go-asked.ts`). Listed as
+before: a line while a question already stands by itself, a reply
+that answers a line of yours, a line beside a look or a call held for
+your return, and a line whose approval rose only after its reply
+ended. Nothing tells whether the line asks for that go, so a line
+asking something else is listed only once the approval leaves, and
+where a command is under way then, only if the reply of the run its
+end begins closes on it.
+
 On a machine whose launcher reads the look list, what the session
 keeps of its looks follows that list at each reading of it: a look
 gone from it, ended, laid again by another road or asking nothing
@@ -730,6 +761,17 @@ read what it did and what undoes it; where it ends on a `Needs
 you:` line again, that line reaches you as written, one run later
 than before. Every first ask is sent back, whatever it asks for,
 since reading the line for what kind of decision it is would guess.
+
+Where an approval of the session's already stands on your list, an
+act a guard holds for your word or a panel standing in its window,
+the send-back says so first, with what it asks and since when
+(`approval-stands.ts`). A line that asks only that you let that
+call through is no second ask: the session is told to end its
+reply unmarked and say that it waits on the approval, so one act is
+one row and one bell. A line that asks something else is weighed
+as any first ask is and, said again, is listed and rings. The
+session says which it is, and is told to ask where it is unsure:
+nothing silences a second ask by rule.
 
 A reply that says again an ask already standing is left alone, in
 whatever words; one you have written to stands only on its own
@@ -875,7 +917,49 @@ one a move waits for are left alone, and so, while you are away, is a
 `Done:`, `Blocked:` or `Waiting:` ending, which keep-going already
 rests on the job that will wake it. Anything you type withdraws a send-back not yet
 said and starts afresh; one already said is still answered by the run
-that reads it. `PI_JOB_WAIT=off` turns it off.
+that reads it. `PI_JOB_WAIT=off` turns it off. With you here, a
+reply so sent back that ends `Needs you: nothing`, `Done:` or
+`Waiting:` takes its question back before it is, not when the answer
+comes; while you are away it is taken back as that answer is judged.
+
+## When a Run Is Stopped After Its Last Reply
+
+pi settles a run as stopped whenever something stopped it, and a stop
+can land after the run's last reply was whole. A compaction asked as
+a run's last turn ends is one: pi stops the run under way before it
+compacts, and that run had already said its last word. A stopped
+settle was taken for your Escape, and nothing of a stopped run's last
+reply was judged. On 17 December 2026 a reply ended
+`Needs you: nothing` a millisecond before such a compaction, and the
+question it took back stood on its person's list for 15 min 38 s,
+until they typed to ask what it wanted; a reply that closed on an ask
+or a `Blocked:` at that instant raised no row.
+
+So a stopped settle whose run ended on a finished reply (the last
+the session said ended by itself, with words in it) is
+judged by that reply, as any settled run is: its ask is listed, its
+`Blocked:` is listed, its `Needs you: nothing` takes the question
+back, and a question you wrote a line to is settled by it. That holds
+whatever stopped the run, your Escape in the instant after the reply
+was whole included, since the reply is what the session said to you.
+Nothing is sent back: no ask is sent back to be settled first, no
+bare wait is sent back, and no quiet stretch is waited out, since a
+run sent back may be one you stopped. While you are away the same
+holds for a run stopped from outside its window: what its reply
+closed on is listed as the session rests on it, and the run is left
+where it ended, where one that settled unstopped would be sent back
+to work; nothing counted or remembered for a send-back is spent on
+it. Your own Escape while away is your return first, and that reply
+is then judged as with you here. A line of yours taken up after the
+reply, the run stopped before any word answered it, leaves the reply
+whole: read as stopped, what it asked would reach nobody. A run
+stopped before its last reply was whole is judged as stopped.
+
+Each such judging leaves an `away-stopped-whole` entry in the
+session's log, saying by kind what it did: `raised`, `said blocked`,
+`took back` or `nothing`, with `away` where you were away and
+`unsent` where your absence would have sent the run back to work. A
+reply kept for you to read counts as no ask in it.
 
 ## Coming Back
 

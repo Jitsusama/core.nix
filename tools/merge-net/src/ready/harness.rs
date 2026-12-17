@@ -96,6 +96,7 @@ pub(super) const JUDGES: &str = "the folder harness, judged";
 const PROGRAM: &str = "harness/scripts/merge-gate.sh";
 
 mod by_rules;
+mod by_tests;
 pub(in crate::ready) mod join;
 pub mod merged;
 pub mod met;
@@ -451,6 +452,62 @@ pub fn gate_named(named: &dyn Fn(&str) -> Option<OsString>) -> Option<PathBuf> {
     folder_named(named, FOLDER)
 }
 
+/// What `head`, whose change `moved` what asks for a pass, is told
+/// where the folder `gate` holds a join's word and gives no join for
+/// `why`, each kind by what its head does next (`join.rs`).
+fn unjoined(head: &str, moved: &str, gate: &Path, why: join::Unjoined) -> String {
+    let shown = super::plainly(&gate.display().to_string());
+    let file = join::FILE;
+    match why {
+        join::Unjoined::Word(why) => {
+            let why = format!(
+                "the folder {FOLDER} names, {shown}, is no pass of it: {why}; that file \
+                 is read in the place of the head's own pass, so it is taken out of the \
+                 folder for a pass at the head itself to be read"
+            );
+            refusal(head, moved, &why)
+        }
+        // Council 000077, B: the word is at no fault and no run
+        // mends this, so neither is told: the one thing named to
+        // take out is what the why names.
+        join::Unjoined::Here(why) => owed(
+            head,
+            moved,
+            &format!(
+                "the folder {FOLDER} names, {shown}, holds a {file}, and no join is made \
+                 in this repository: {why}"
+            ),
+        ),
+        // Councils 000078, D, and 000079, A: what couldn't be read
+        // isn't told as no join being made, and the word stays; what
+        // kept the read from being made mostly stands until it is
+        // mended, so the head is sent to that and not to ask again.
+        join::Unjoined::Unread(why) => owed(
+            head,
+            moved,
+            &format!(
+                "the folder {FOLDER} names, {shown}, holds a {file}, and whether a join \
+                 is made in this repository couldn't be read: {why}; the {file} is at no \
+                 fault and stays in the folder, and what the reason names is mended for \
+                 the read to be made"
+            ),
+        ),
+        // Council 000079, C: which of the word and the repository
+        // is at fault isn't known, so no run is told and the word is
+        // taken out only where the command named shows nothing set.
+        join::Unjoined::Differs(why) => owed(
+            head,
+            moved,
+            &format!(
+                "the folder {FOLDER} names, {shown}, is no pass of it as it stands: \
+                 {why}; with what is set taken out the {file} is read as it stands, and \
+                 where nothing is set the {file} is taken out of the folder for a pass \
+                 at the head itself to be read"
+            ),
+        ),
+    }
+}
+
 /// [`judged`], of the folders this ask's environment, `named`, names
 /// by the pass's word and the merged run's, and what git reads of
 /// `main` in the repository at `repo`. An empty word names no folder.
@@ -499,15 +556,7 @@ pub fn here(
     };
     let joined = match (barred(head, files), asked_of(files), &gate) {
         (None, Some(moved), Some(gate)) => {
-            join::left_in(repo, gate, head, main).map_err(|why| {
-                let shown = super::plainly(&gate.display().to_string());
-                let why = format!(
-                    "the folder {FOLDER} names, {shown}, is no pass of it: {why}; that \
-                     file is read in the place of the head's own pass, so it is taken out \
-                     of the folder for a pass at the head itself to be read"
-                );
-                refusal(head, moved, &why)
-            })?
+            join::left_in(repo, gate, head, main).map_err(|why| unjoined(head, moved, gate, why))?
         }
         _ => None,
     };

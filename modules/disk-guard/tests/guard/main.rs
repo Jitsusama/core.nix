@@ -19,6 +19,8 @@ mod band;
 mod battery;
 #[cfg(target_os = "linux")]
 mod beats_told;
+#[cfg(target_os = "linux")]
+mod broker_unread;
 mod budgets;
 mod caches;
 mod carried;
@@ -137,6 +139,7 @@ mod pace;
 mod pain;
 mod parked;
 mod parked_boot;
+mod parked_short;
 mod parked_wakes;
 mod pass;
 #[cfg(target_os = "linux")]
@@ -162,10 +165,14 @@ mod quest_temp_keeps;
 mod quests_gone;
 #[cfg(target_os = "linux")]
 mod quests_unread;
+#[cfg(target_os = "linux")]
+mod readers_refuse;
 mod reclaim;
 mod replaced;
 #[cfg(target_os = "linux")]
 mod replaced_survey;
+#[cfg(target_os = "linux")]
+mod roster_unread;
 mod runs;
 mod runs_unread;
 mod sandbox;
@@ -354,4 +361,52 @@ fn low_byte(n: u64) -> u8 {
 fn odd(bytes: &[u8]) -> std::path::PathBuf {
     use std::os::unix::ffi::OsStrExt;
     std::path::PathBuf::from(std::ffi::OsStr::from_bytes(bytes))
+}
+
+/// What the `date` on the path answers `asked` with, a case's second
+/// opinion of a local time from outside the guard, or what it said of
+/// words it doesn't take: GNU's and a Mac's own ask the same question
+/// in different ones, and a Mac's build has either on its path.
+fn date(asked: &[&str]) -> Result<String, String> {
+    let out = std::process::Command::new("date")
+        .args(asked)
+        .output()
+        .expect("date runs");
+    let said = String::from_utf8(out.stdout).expect("date says text");
+    let said = said.trim();
+    if out.status.success() && !said.is_empty() {
+        return Ok(said.to_owned());
+    }
+    Err(String::from_utf8_lossy(&out.stderr).trim().to_owned())
+}
+
+/// What `date` answers in GNU's words, or else in a Mac's: where it
+/// takes neither, the case ends on what it said of each.
+fn date_either(gnu: &[&str], mac: &[&str]) -> String {
+    date(gnu)
+        .or_else(|first| date(mac).map_err(|second| format!("{first}; {second}")))
+        .unwrap_or_else(|said| panic!("date takes GNU's words or a Mac's: {said}"))
+}
+
+/// The local time `seconds` after the epoch, written in `format` by
+/// `date`, asked in GNU's words and then in a Mac's.
+fn date_at(seconds: u64, format: &str) -> String {
+    let (at, shown) = (seconds.to_string(), format!("+{format}"));
+    date_either(&["-d", &format!("@{at}"), &shown], &["-r", &at, &shown])
+}
+
+/// Seconds since the epoch of the local time `stamp`, a day or a day
+/// with its time, as `date` reads it, asked in GNU's words and then in
+/// a Mac's. A day alone is its midnight, said whole: a Mac's `date`
+/// fills what it isn't given from the time it runs at.
+fn local(stamp: &str) -> f64 {
+    let whole = if stamp.contains('T') {
+        stamp.to_owned()
+    } else {
+        format!("{stamp}T00:00:00")
+    };
+    let mac = ["-j", "-f", "%Y-%m-%dT%H:%M:%S", whole.as_str(), "+%s"];
+    date_either(&["-d", &whole, "+%s"], &mac)
+        .parse()
+        .expect("date says seconds")
 }

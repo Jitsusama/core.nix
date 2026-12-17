@@ -19,6 +19,8 @@ import {
 	heldToRealm,
 	NO_REALM_HERE,
 	NOT_SHOWN,
+	namesAnotherRealm,
+	realmChosenIn,
 	realmNamedIn,
 } from "../../../../lib/internal/carry/above-realm.ts";
 
@@ -105,6 +107,111 @@ describe("the realm a README names as its own, read as the node reads it", () =>
 	it("is none where the text holds a NUL, wherever it lies", () => {
 		expect(realmNamedIn(`${of("work", SEAT)}a\0b`)).toBeUndefined();
 		expect(realmNamedIn(readme(SEAT, "realm: work\0\n"))).toBeUndefined();
+	});
+});
+
+describe("whether a README says a realm that is not a node's, read as the node reads it", () => {
+	/** Those of `readmes` that say a realm that is not tern. */
+	const sayingAnother = (readmes: readonly string[]) =>
+		readmes.filter((one) => namesAnotherRealm(one, "tern"));
+
+	it("does where a line of its front matter that begins realm: says anything else", () => {
+		const each = [
+			of("skiff", SEAT),
+			of("Tern", SEAT),
+			of('"tern"', SEAT),
+			of("tern # ours", SEAT),
+			readme(SEAT, "realm:\n"),
+		];
+
+		expect(sayingAnother(each)).toEqual(each);
+	});
+
+	it("does where one line of several says another", () => {
+		const both = of("tern", SEAT, "realm: skiff\n");
+
+		expect(sayingAnother([both])).toEqual([both]);
+	});
+
+	it("does though the front matter never closes", () => {
+		const open = "---\nrealm: skiff\nid: one\n";
+
+		expect(sayingAnother([open])).toEqual([open]);
+	});
+
+	it("doesn't where every such line says that realm, or none is there", () => {
+		const each = [
+			of("tern", SEAT),
+			of("tern", SEAT, "realm: tern\n"),
+			readme(SEAT),
+			readme(SEAT, " realm: skiff\n"),
+		];
+
+		expect(sayingAnother(each)).toEqual([]);
+	});
+
+	it("doesn't past the line that closes the front matter", () => {
+		const below = `${of("tern", SEAT)}realm: skiff\n`;
+
+		expect(sayingAnother([below])).toEqual([]);
+	});
+
+	it("doesn't where the text opens no front matter, or holds a NUL", () => {
+		const each = [
+			"realm: skiff\n---\n",
+			`\n${of("skiff", SEAT)}`,
+			`${of("skiff", SEAT)}\0`,
+			"",
+		];
+
+		expect(sayingAnother(each)).toEqual([]);
+	});
+});
+
+describe("the starter's word a README says chose its hypha's realm", () => {
+	const CAME = "realm-chosen-by: launcher\n";
+
+	it("is what follows the one line of its front matter that begins realm-chosen-by:", () => {
+		expect(realmChosenIn(of("tern", SEAT, CAME))).toBe("launcher");
+		expect(
+			realmChosenIn(readme(SEAT, "realm-chosen-by:\t re-open2 \r\n")),
+		).toBe("re-open2");
+	});
+
+	it("is none where the README says no such line, as one made before it", () => {
+		expect(realmChosenIn(of("tern", SEAT))).toBeUndefined();
+	});
+
+	it("is none where that can't be told for sure", () => {
+		const each = [
+			readme(SEAT, `${CAME}realm-chosen-by: sprout\n`),
+			readme(SEAT, ` ${CAME}`),
+			`---\n${CAME}`,
+			`\n${readme(SEAT, CAME)}`,
+			`${readme(SEAT, CAME)}\0`,
+			`${readme(SEAT)}${CAME}`,
+		];
+
+		expect(each.map(realmChosenIn)).toEqual(each.map(() => undefined));
+	});
+
+	it("is none where what follows is no starter's word", () => {
+		const each = ["", "Launcher", '"launcher"', "launcher # by hand", "a b"];
+
+		expect(
+			each.map((by) => realmChosenIn(readme(SEAT, `realm-chosen-by: ${by}\n`))),
+		).toEqual(each.map(() => undefined));
+	});
+
+	// The node reads a realm from the lines that begin `realm:` alone.
+	it("leaves the realm the README names as it was read", () => {
+		const both = of("tern", SEAT, CAME);
+
+		expect(realmNamedIn(both)).toBe("tern");
+		expect(
+			[both].filter((one) => namesAnotherRealm(one, "tern")),
+			"saying another realm",
+		).toEqual([]);
 	});
 });
 

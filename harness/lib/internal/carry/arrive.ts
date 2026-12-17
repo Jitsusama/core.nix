@@ -48,6 +48,7 @@ import {
 	readHandover,
 	underHome,
 } from "./handover.ts";
+import { parentNamedIn } from "./log-rolled.ts";
 import { messageOf } from "./message.ts";
 import type { CarriedNote } from "./notes.ts";
 import {
@@ -56,6 +57,7 @@ import {
 	olderLogsAside,
 	putBackBefore,
 } from "./older-logs.ts";
+import { type ParentCame, parentArrives } from "./parent-laid.ts";
 import { isReadForm, type Placing, placeSession } from "./place-session.ts";
 import type { ScratchLaid } from "./scratch-laid.ts";
 import type { TakenSaid } from "./scratch-taken.ts";
@@ -187,6 +189,8 @@ export interface Arriving extends Placing, TreesArriving {
 	readonly scratchLaid?: (laid: ScratchLaid, from: string) => void;
 	/** Hears what an earlier arrival's record says of that archive taken away since. */
 	readonly archiveTaken?: (taken: TakenSaid) => void;
+	/** Hears what became of the whole log its done file says its file was rolled from (parent-laid.ts). */
+	readonly parentCame?: (came: ParentCame) => void;
 	/**
 	 * Hears the trees its done file says its carry left on `from`
 	 * (trees-left.ts); not asked where it names none.
@@ -482,6 +486,7 @@ async function placeArrived(
 				});
 				stood = path;
 			},
+			parentNamedIn(handover) !== undefined,
 		);
 	} catch (error) {
 		// Nothing was placed, so the log kept under a second name for it
@@ -511,6 +516,12 @@ async function placeArrived(
 		return false;
 	}
 	if (before !== undefined) arriving.kept?.(before);
+	const now = arriving.clock.now();
+	const came = await parentArrives(from, handover, placed, {
+		...arriving,
+		now,
+	});
+	if (came !== undefined) arriving.parentCame?.(came);
 	const older = whole
 		? await olderAside(arriving, handover, placed)
 		: NONE_OLDER;

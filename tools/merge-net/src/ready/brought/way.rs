@@ -153,6 +153,11 @@ fn moved_by(git: &Git, base: &str, side: &str) -> Result<Moved, String> {
     })
 }
 
+/// What is said of a tree whose head and main meet at more than one
+/// commit, where no mark of it is read ([`marked`]).
+const CROSSED: &str = "the head and origin's main meet at more than one commit, where this \
+                       tree may mark a file neither is seen to move from one of them";
+
 /// The file the tree `git` reads marks to merge another way than by
 /// lines, by a driver or by no line as `-merge` and `binary` say,
 /// among those the merge of `main` into `head` may make of what both
@@ -170,14 +175,14 @@ fn moved_by(git: &Git, base: &str, side: &str) -> Result<Moved, String> {
 /// The files each side moved are read from the one commit the two
 /// meet at. Where they meet at more, git makes the merge from a base
 /// of its own making, a file can be one both wrote there that one
-/// side left alone since the commit read here, and the tree is left.
+/// side left alone since the commit read here, and the tree is left:
+/// said as a tree whose marks the merge made here wouldn't heed,
+/// which it is, and not as one git couldn't read.
 fn marked(git: &Git, head: &str, main: &str) -> Result<Option<String>, String> {
     let bases = git(&["merge-base", "--all", head, main])?;
     let bases: Vec<&str> = bases.lines().collect();
     let [base] = bases.as_slice() else {
-        let crossed = "the head and origin's main meet at more than one commit, where the \
-                       files a merge makes of both aren't told";
-        return Err(crossed.to_owned());
+        return Ok(Some(CROSSED.to_owned()));
     };
     let sides = [moved_by(git, base, head)?, moved_by(git, base, main)?];
     let [ours, theirs] = &sides;
@@ -272,9 +277,12 @@ pub(super) fn unheeded(git: &Git, head: &str, main: &str) -> Option<String> {
 /// clashes for a union of lines: then the clash named here is one
 /// their merge by hand won't show, so what sets their git apart is
 /// said after the files. Where that can't be read the clash is said
-/// alone, which leaves the tree as well.
+/// alone, which leaves the tree as well; so it is where the two meet
+/// at more than one commit, since no mark was read there and a
+/// guess at one says nothing of this clash (council 000074, E).
 pub(super) fn clashing(clash: &str, git: &Git, head: &str, main: &str) -> String {
     let too = another_way(git, head, main).ok().flatten();
+    let too = too.filter(|what| what != CROSSED);
     let too = too.map_or_else(String::new, |what| {
         format!("; {what}, so its own git may merge the two otherwise")
     });

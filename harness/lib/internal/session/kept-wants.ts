@@ -66,6 +66,14 @@ export interface KeptWant {
 	 */
 	readonly writtenTo?: string;
 	/**
+	 * When a line of its person's first came for it since it rose,
+	 * kept as the mark `writtenTo` leaves: an ask said in its place
+	 * after that is a new one (`changedAfterPersonsWord`, first-since.ts).
+	 */
+	readonly heardAt?: string;
+	/** When what of theirs it changed after came, where it says so. */
+	readonly changedAfterPersonsWord?: string;
+	/**
 	 * It says only that a reply answered the person unseen, so their
 	 * looking at it settles it.
 	 */
@@ -130,6 +138,12 @@ function fileOf(dir: string, session: string): string {
 	return join(dir, `${session.replace(/[^A-Za-z0-9._-]/g, "_")}.json`);
 }
 
+/** `value` where it reads as a time, as it was written. */
+function timeIn(value: unknown): string | undefined {
+	const reads = typeof value === "string" && !Number.isNaN(Date.parse(value));
+	return reads ? value : undefined;
+}
+
 /** A kept want read from a file's entry, or nothing when it isn't one. */
 function keptFrom(data: unknown): KeptWant | undefined {
 	if (!isRecord(data) || typeof data.kind !== "string") return undefined;
@@ -146,6 +160,9 @@ function keptFrom(data: unknown): KeptWant | undefined {
 	const { writtenTo } = data;
 	const written =
 		typeof writtenTo === "string" && !Number.isNaN(Date.parse(writtenTo));
+	const asks = kind === "question";
+	const heardAt = asks ? timeIn(data.heardAt) : undefined;
+	const changed = asks ? timeIn(data.changedAfterPersonsWord) : undefined;
 	return {
 		kind,
 		said,
@@ -154,6 +171,8 @@ function keptFrom(data: unknown): KeptWant | undefined {
 		...(firstSince === undefined ? {} : { firstSince }),
 		...(parts === undefined ? {} : { parts }),
 		...(written ? { writtenTo } : {}),
+		...(heardAt === undefined ? {} : { heardAt }),
+		...(changed === undefined ? {} : { changedAfterPersonsWord: changed }),
 		// Only a question is kept as an answer: a block is never only read.
 		...(answered === true && kind === "question" ? { answered } : {}),
 		...(kind === "question" ? lookFrom(look) : {}),
@@ -189,6 +208,7 @@ type Kept =
 			readonly wants: KeptWant[];
 			readonly named: number;
 			readonly taken?: TakenAsk;
+			readonly held?: HeldLine;
 	  }
 	| "absent"
 	| "unread";
@@ -207,7 +227,13 @@ function keptOf(session: string, dir: string): Kept {
 		if (!isRecord(read)) return "unread";
 		const named = Array.isArray(read.wants) ? read.wants.length : 0;
 		const taken = takenFrom(read.taken);
-		return { wants: keptIn(read.wants), named, ...(taken ? { taken } : {}) };
+		const held = heldFrom(read.held);
+		return {
+			wants: keptIn(read.wants),
+			named,
+			...(taken ? { taken } : {}),
+			...(held ? { held } : {}),
+		};
 	} catch {
 		// Cut short, or never a kept file: nothing is known of what stands.
 		return "unread";
@@ -259,9 +285,85 @@ export function readTaken(
 }
 
 /**
+ * A closing line left to a go a gate asked (away-workflow's
+ * go-asked.ts): no want, so nothing lists it or rings for it, and
+ * kept so a start after its host ended can say it.
+ */
+export interface HeldLine {
+	/** The line, as a question would say it. */
+	readonly said: string;
+	/** The reply it closed, as a question's whole ask is kept. */
+	readonly asked?: string;
+}
+
+/** The line a kept file holds, where it names one whole. */
+function heldFrom(data: unknown): HeldLine | undefined {
+	if (!isRecord(data)) return undefined;
+	const { said, asked } = data;
+	if (typeof said !== "string" || said === "") return undefined;
+	return { said, ...(typeof asked === "string" ? { asked } : {}) };
+}
+
+/** The line `session`'s file holds, or none: as {@link readTaken} reads. */
+export function readHeld(
+	session: string,
+	dir = keptWantsDir(),
+): HeldLine | undefined {
+	const kept = keptOf(session, dir);
+	return typeof kept === "string" ? undefined : kept.held;
+}
+
+/**
+ * Hold `line` in `session`'s file beside what stands, scrubbed and
+ * cut as a question is, or with none hold nothing. Left unwritten
+ * where the file can't be read or names wants that read as none,
+ * since writing it again would end them.
+ */
+export function writeHeld(
+	session: string,
+	line: HeldLine | undefined,
+	dir = keptWantsDir(),
+): void {
+	const kept = keptOf(session, dir);
+	if (kept === "unread") return;
+	if (kept === "absent") {
+		if (line !== undefined) write(session, dir, [], undefined, line);
+		return;
+	}
+	if (kept.wants.length === 0 && kept.named > 0) return;
+	if (line === undefined && kept.held === undefined) return;
+	write(session, dir, kept.wants, kept.taken, line);
+}
+
+/** Write `session`'s file whole. */
+function write(
+	session: string,
+	dir: string,
+	wants: readonly KeptWant[],
+	taken: TakenAsk | undefined,
+	line: HeldLine | undefined,
+): void {
+	const said = line && scrubSecrets(readable(line.said)).text;
+	const asked =
+		line?.asked === undefined || said === undefined
+			? undefined
+			: wholeAsk(scrubSecrets(readable(line.asked)).text, oneLine(said));
+	const held = said ? { said, ...(asked ? { asked } : {}) } : undefined;
+	const kept = {
+		wants,
+		...(taken ? { taken } : {}),
+		...(held ? { held } : {}),
+	};
+	writeWhole(fileOf(dir, session), `${JSON.stringify(kept)}\n`, {
+		mode: 0o600,
+	});
+}
+
+/**
  * Write what stands for `session`, and the question it took back
  * where it remembers one, for its owner alone to read. Written with
- * no `taken`, the file says it remembers none.
+ * no `taken`, the file says it remembers none. A line it holds
+ * ({@link writeHeld}) stays as its file has it.
  */
 export function writeKept(
 	session: string,
@@ -269,11 +371,7 @@ export function writeKept(
 	dir = keptWantsDir(),
 	taken?: TakenAsk,
 ): void {
-	writeWhole(
-		fileOf(dir, session),
-		`${JSON.stringify({ wants, ...(taken ? { taken } : {}) })}\n`,
-		{ mode: 0o600 },
-	);
+	write(session, dir, wants, taken, readHeld(session, dir));
 }
 
 /**

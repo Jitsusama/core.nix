@@ -8,8 +8,10 @@
 //!   days and in at most 2 GiB. Beside them it keeps the kernel's own:
 //!   each time the machine, or the account's app or session slice, made
 //!   something wait for the processor, memory or the disk
-//!   (src/pressure.rs says which), and every ten seconds what the account
-//!   and its slices with memory floors hold (src/held.rs).
+//!   (src/pressure.rs says which), every second the account's apps waited
+//!   for memory at all, named by what moved beside it (src/stalls.rs), and
+//!   every ten seconds what the account and its slices with memory floors
+//!   hold (src/held.rs).
 //! - `collector spans [--at 09:01:57] [--around 5s]` lists every span open
 //!   within that much of the moment, now by default, by when it began.
 //! - `collector traces <id>` shows one trace's spans as the tree they make.
@@ -22,10 +24,15 @@
 //! object holding the spans, and `--format jsonl` a span a line. `--store`,
 //! `--socket` and `--pressure` (where /proc and /sys are) name other places.
 
+mod beside;
+mod cgroups;
 mod held;
+#[cfg(test)]
+mod machine;
 mod otlp;
 mod pressure;
 mod serve;
+mod stalls;
 mod store;
 mod when;
 
@@ -68,6 +75,10 @@ fn help() -> Help {
             .example("collector spans", "every span open now")
             .example("collector spans --at 09:01:57", "every span open then")
             .example("collector spans --around 5s", "five seconds either side")
+            .example(
+                "collector spans --at 2026-12-17T19:35:02Z",
+                "a moment in its own zone, as a span says it",
+            )
             .option("--at TIME", "a moment, as 09:01:57; now by default")
             .option("--around LENGTH", "that much either side, as 500ms or 5s"),
     )

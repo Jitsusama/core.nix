@@ -12,10 +12,15 @@
 //! node, which answers from what it holds. And that ask as this
 //! machine's node makes it of another ([`Asks::stands`]).
 
+use std::path::PathBuf;
+
 use super::starts::{ANSWERED_WITHIN, Asked, Asks, Unsent};
-use super::{End, Frame, starts};
+use super::{End, Frame};
+use crate::client::Client;
 use crate::store::Store;
-use crate::wire::{Reply, Stands};
+use crate::wire::{Reply, Request, Stands};
+
+pub(crate) mod sessions_here;
 
 /// What a link whose other end never said it hands the ask on can't
 /// do, in the words that follow "too old to".
@@ -37,9 +42,33 @@ pub(crate) fn from_before(machine: &str, why: &str) -> bool {
         || why == format!("{machine}'s mycelium is too old to {CANNOT}")
 }
 
+/// Hands the other end's ask how each of `sessions` stands here to
+/// this machine's node at `node`, as any asker at its socket asks
+/// it, and answers what the node says. A node that couldn't be
+/// reached, or went before it answered, is said so: neither says
+/// how a session stands.
+async fn said_here(node: PathBuf, sessions: Vec<String>) -> Reply {
+    let asked = tokio::task::spawn_blocking(move || {
+        let mut client = Client::connect(&node)?;
+        client.ask(&Request::Stands(sessions))
+    })
+    .await;
+    match asked {
+        Ok(Ok(reply)) => reply,
+        Ok(Err(error)) => Err(format!(
+            "its node couldn't be asked, or went before it answered, so nothing is known of \
+             how the sessions stand: {error}"
+        )),
+        Err(error) => Err(format!(
+            "the ask of its node stopped, so nothing is known of how the sessions stand: \
+             {error}"
+        )),
+    }
+}
+
 /// Why an end refuses the other end's ask how sessions stand, each a
 /// bit of those it has said in its log while its link stands
-/// (`End::stands_refused`): nothing proved the other end.
+/// (`End::said_refused`): nothing proved the other end.
 const UNPROVED: u8 = 1;
 
 /// This end runs beside no node to hand the ask to.
@@ -144,8 +173,8 @@ impl<S: Store> End<S> {
         let node = match node {
             Ok(node) => node,
             Err((reason, why)) => {
-                if self.stands_refused & reason == 0 {
-                    self.stands_refused |= reason;
+                if self.said_refused.stands & reason == 0 {
+                    self.said_refused.stands |= reason;
                     said!(
                         "{} asked how sessions stand here, refused: {why}; said once a reason \
                          while this link stands",
@@ -159,7 +188,7 @@ impl<S: Store> End<S> {
         };
         let answering = self.answering.clone();
         tokio::spawn(async move {
-            let reply = starts::stands(node, sessions).await;
+            let reply = said_here(node, sessions).await;
             // A link that dropped meanwhile has nobody to answer.
             let _ = answering.send((ask, reply));
         });

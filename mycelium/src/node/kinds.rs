@@ -22,7 +22,7 @@ pub(super) const LEAVES: &str = crate::store::leaves::KIND;
 
 /// The kinds the node holds itself in the daemon interface, which no
 /// served file may take.
-pub const HOLDS: [&str; 28] = [
+pub const HOLDS: [&str; 29] = [
     "session",
     "machine",
     "message",
@@ -51,6 +51,7 @@ pub const HOLDS: [&str; 28] = [
     ended::gone::KIND,
     starts::KIND,
     LEAVES,
+    tie::spans::KIND,
 ];
 
 /// Each of those kinds with the fields of its records that move
@@ -85,6 +86,7 @@ pub(super) fn live() -> BTreeMap<String, Vec<&'static str>> {
         gone,
         starts,
         leaves,
+        talked,
     ] = HOLDS.map(str::to_owned);
     BTreeMap::from([
         (
@@ -156,5 +158,35 @@ pub(super) fn live() -> BTreeMap<String, Vec<&'static str>> {
         // What the judge answered of a message stands while its
         // record does: a node asks it once of each in a run.
         (leaves, Vec::new()),
+        // A span is folded anew at each ask and watched by none.
+        (talked, Vec::new()),
     ])
+}
+
+#[cfg(test)]
+mod tests {
+    use crate::daemon::Holds as _;
+    use crate::link::membership::{Membership as _, Realm};
+    use crate::node::Shared;
+    use crate::store::memory::Memory;
+
+    // A page reads the latest murmurs first, and the day's landings,
+    // which it caps at so many: a cell's landings come in no order a
+    // file keeps, so each is listed by when it landed.
+    #[tokio::test]
+    async fn murmurs_and_landings_are_listed_newest_first_and_the_other_kinds_by_key() {
+        let (to_dial, _) = tokio::sync::mpsc::unbounded_channel();
+        let membership = Realm {
+            name: "work".to_owned(),
+            machine: "skiff".to_owned(),
+        };
+        let given = crate::node::tests::bare("/nowhere/steer".into(), None);
+        let node = (membership.hello(), "/nowhere/node".into());
+        let skiff = Shared::of(Memory::default(), node, given, to_dial).0;
+        let newest: Vec<&str> = ["murmur", "landing", "session", "cell", "quest"]
+            .into_iter()
+            .filter(|kind| skiff.newest_first(kind))
+            .collect();
+        assert_eq!(newest, ["murmur", "landing"]);
+    }
 }

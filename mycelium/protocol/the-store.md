@@ -188,7 +188,7 @@ holding none would have its lane told idle. So for ten minutes from
 a store's opening each such file reads as the session its name says
 holding one heavy lease, its subject `background command not known`
 and its `until` the end of those ten minutes: that session is told
-idle by no node, no orphan's end passes it and no easing carries it,
+idle by no node and no easing carries it,
 and nothing of it crosses a link. Past ten minutes it reads as none,
 so a file laid there keeps no session at work for good. Ten minutes
 is how long a harness lets a run's lease stand unrenewed, and one
@@ -669,9 +669,14 @@ those whose markers in
 `~/.local/state/pi/agentic-harness.pi/park-workflow/parked/` were
 made this boot, beside the steer inboxes. A marker that names its
 boot, as `boot`, was made this boot where that is this boot's id,
-whatever its file's time, so a clock that steps ends no park; one
-that names none, or any while this boot's id can't be read, where
-its file was written since the machine started. Each is woken by
+whatever its file's time, so a clock that steps ends no park. Such a
+marker is held as made this boot too while this boot's id can't be
+read, since nothing judges it then; one that names none, where its
+file was written since the machine started. Where a fault of the
+moment keeps the node from reading a marker, as when the node is out
+of open files, its session isn't woken for that message: the node's
+journal says how many were left unread and by what fault, and each
+such session reads the message at its next start. Each is woken by
 writing
 `{"session", "messageId", "at"}` whole as the file its marker names as
 `wake`, as the harness does. Only a marker this account wrote, in a
@@ -1029,6 +1034,19 @@ held and what isn't, and where what moved since passes 16 KiB: what
 is older first, and with the hour's record whenever that is written
 whole and it moved, so a node killed between the two leaves a message
 named in both and never one named in neither.
+
+The file is written whole each time, so it costs what it holds. The
+node holds it to 192 KiB: once what it would say passes that, the
+node writes whole the records the file says most of, most first,
+until the file is within it, and says nothing of them after. What is
+held back is written so with what is older beside it. A machine's
+record is written so with only the keys that moved in one of its
+last five keeps written last, and is left as it lies where each key
+written last moved in one of them. A record the file says less than
+2 KiB of is left said, and so are a mark and a tally, which a whole
+makes no smaller, and the records of a machine whose claim the node
+doesn't hold. Known wrong: a file those take past 192 KiB stays past
+it.
 
 One link at a time carries a machine's sessions into a store: it claims
 that machine first, by a lock in `~/.local/state/mycelium/claims/`. A

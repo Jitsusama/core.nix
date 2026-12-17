@@ -43,6 +43,7 @@ const SCRIPT_MODULES: Record<string, () => Promise<unknown>> = {
 	"scripts/ask-sensor.ts": () => import("../../../scripts/ask-sensor.ts"),
 	"scripts/ask-session.ts": () => import("../../../scripts/ask-session.ts"),
 	"scripts/ask-words.ts": () => import("../../../scripts/ask-words.ts"),
+	"scripts/asks-of-realm.ts": () => import("../../../scripts/asks-of-realm.ts"),
 	"scripts/behind-green.ts": () => import("../../../scripts/behind-green.ts"),
 	"scripts/carried-join.ts": () => import("../../../scripts/carried-join.ts"),
 	"scripts/cell-load.ts": () => import("../../../scripts/cell-load.ts"),
@@ -84,7 +85,9 @@ const SCRIPT_MODULES: Record<string, () => Promise<unknown>> = {
 	"scripts/load-check.ts": () => import("../../../scripts/load-check.ts"),
 	"scripts/measure.ts": () => import("../../../scripts/measure.ts"),
 	"scripts/missions.ts": () => import("../../../scripts/missions.ts"),
+	"scripts/number-ledger.ts": () => import("../../../scripts/number-ledger.ts"),
 	"scripts/one-call.ts": () => import("../../../scripts/one-call.ts"),
+	"scripts/overlaps-day.ts": () => import("../../../scripts/overlaps-day.ts"),
 	"scripts/park-windows.ts": () => import("../../../scripts/park-windows.ts"),
 	"scripts/pi-carry.ts": () => import("../../../scripts/pi-carry.ts"),
 	"scripts/pi-cloud-judge.ts": () =>
@@ -94,6 +97,8 @@ const SCRIPT_MODULES: Record<string, () => Promise<unknown>> = {
 	"scripts/pi-host.mjs": () => import("../../../scripts/pi-host.mjs"),
 	"scripts/pi-machine-ask.ts": () =>
 		import("../../../scripts/pi-machine-ask.ts"),
+	"scripts/pi-page-at-home.ts": () =>
+		import("../../../scripts/pi-page-at-home.ts"),
 	"scripts/pi-recall.ts": () => import("../../../scripts/pi-recall.ts"),
 	"scripts/pi-record.ts": () => import("../../../scripts/pi-record.ts"),
 	"scripts/pi-room-ask.ts": () => import("../../../scripts/pi-room-ask.ts"),
@@ -121,6 +126,8 @@ const SCRIPT_MODULES: Record<string, () => Promise<unknown>> = {
 	"scripts/void-cost.ts": () => import("../../../scripts/void-cost.ts"),
 	"scripts/void-line.ts": () => import("../../../scripts/void-line.ts"),
 	"scripts/void-owner.ts": () => import("../../../scripts/void-owner.ts"),
+	"scripts/restarts-came-up.ts": () =>
+		import("../../../scripts/restarts-came-up.ts"),
 	"scripts/waits-of-realm.ts": () =>
 		import("../../../scripts/waits-of-realm.ts"),
 	"scripts/waits-on-one.ts": () => import("../../../scripts/waits-on-one.ts"),

@@ -49,6 +49,12 @@ What `../stops_starts.rs` keeps in files of their own:
   counts; that one machine is filled at a time and none again
   inside two minutes; the program's run with the machine's name
   alone; and what a start whose link never comes keeps.
+- `fills_too.rs`: the machines an armed node fills beside those
+  it may stop. It holds the fourth file of root's, which names
+  them, a name a line, held to the arming file's bounds; that a
+  machine it names is filled and nothing else, its name never
+  among those the node may stop; that only a look that is armed
+  and the one to act reads it; and what a file not taken costs.
 - `needs.rs`: how an armed node starts machines between its
   looks, the second need rises: how often it reads the realm's
   balance, how many readings together have it ask, how many
@@ -66,6 +72,12 @@ What `../stops_starts.rs` keeps in files of their own:
   need, its file of the machines it stopped and the records it
   keeps of the others, and said in the look's line beside why
   the machine isn't stopped.
+- `left_unstarted.rs`: why an armed node starts no machine it
+  keeps as one another stopped at a look: that the machine left
+  the node's records, and the one thing that holds its start
+  then, by the list a start asks by with those that left after
+  the rest, said in the look's line as a machine that reads
+  stopped says it.
 - `passes.rs`: which machines an armed node's look reads the
   balance past, so that one it may never stop holds back no
   stop of another: its own and each root's file doesn't name;

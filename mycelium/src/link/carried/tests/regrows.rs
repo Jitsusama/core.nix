@@ -4,6 +4,11 @@
 
 use super::*;
 
+// An ask of a machine's own sessions, handed to a link.
+mod sessions;
+// An ask of starts that names a machine, handed to a link.
+mod starts_named;
+
 // A link's process from before the ask reads its line as none of a
 // node's, and the node would wait on an answer that never comes for
 // as long as a regrow may take.

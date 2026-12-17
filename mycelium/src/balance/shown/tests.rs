@@ -2670,9 +2670,8 @@ fn a_move_with_nowhere_to_go_names_each_machine_with_room_passed_over_and_why() 
     let said_of = shown(&json!({}), vec![aged("kestrel", None), full()]);
     assert!(
         said_of.contains(
-            "would move: nothing off osprey: none of its sessions is idle and leads no \
-             other, and a session would go to no machine with room: kestrel says no fresh \
-             facts\n"
+            "would move: nothing off osprey: none of its sessions is idle, and a session \
+             would go to no machine with room: kestrel says no fresh facts\n"
         ),
         "{said_of}"
     );
@@ -2749,12 +2748,12 @@ fn a_machine_over_says_what_it_would_move_and_that_nothing_carries_it() {
         (
             json!({"to": "kestrel"}),
             "would move: nothing off osprey, though kestrel has room: none of its sessions \
-             is idle and leads no other\n",
+             is idle\n",
         ),
         (
             json!({}),
-            "would move: nothing off osprey: none of its sessions is idle and leads no \
-             other, and no machine has room\n",
+            "would move: nothing off osprey: none of its sessions is idle, and no machine \
+             has room\n",
         ),
         (
             json!({"session": "C\u{1b}[31m", "to": "kestrel"}),

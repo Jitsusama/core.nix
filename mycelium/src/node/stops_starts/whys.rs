@@ -45,6 +45,10 @@ pub(super) enum Why {
     Kept,
     /// It refuses work, so it is none of those weighed.
     Refuses,
+    /// The look's reading weighs no such machine, and the node
+    /// keeps it as one another stopped that left its records
+    /// ([`super::left`]): nothing proves it stopped.
+    Left,
     /// The look's reading weighs no such machine.
     Unweighed,
     /// The node's watch counts no one fewer.
@@ -52,7 +56,9 @@ pub(super) enum Why {
     /// Its watch counts one fewer of another machine.
     Another,
     /// The machine is the one that would go first, with work in
-    /// hand ([`balance::at_work`]).
+    /// hand ([`balance::at_work`]): said beside the count where
+    /// the watch carried it past this look, the one look alone at
+    /// which its cores read taken and its node said no run.
     AtWork,
     /// Its watch counts one fewer of the machine and hasn't for
     /// long enough.
@@ -74,8 +80,8 @@ pub(super) struct Entry {
     in_hand: Option<u32>,
     /// What keeps this node from stopping it.
     why: Why,
-    /// What holds its start, where it reads stopped and the node
-    /// read what it holds of its starts ([`Start`]).
+    /// What holds its start, where it reads stopped or left and the
+    /// node read what it holds of its starts ([`Start`]).
     #[serde(skip_serializing_if = "Option::is_none")]
     start: Option<Start>,
     /// The machine that why is about, where it is about another:
@@ -84,7 +90,7 @@ pub(super) struct Entry {
     #[serde(skip_serializing_if = "Option::is_none")]
     of: Option<String>,
     /// For how many seconds the watch has counted one fewer of it,
-    /// where that isn't yet long enough.
+    /// where that isn't yet long enough or this look says no act.
     #[serde(skip_serializing_if = "Option::is_none")]
     quiet: Option<i64>,
 }
@@ -99,6 +105,16 @@ impl Entry {
     /// reads stopped.
     pub(super) fn stopped(&self) -> bool {
         self.why == Why::Stopped
+    }
+
+    /// Says it left the node's records, where the look's reading
+    /// weighs no row of it and so it says nothing else: answers
+    /// whether it says so now.
+    pub(super) fn left(&mut self) -> bool {
+        if self.why == Why::Unweighed {
+            self.why = Why::Left;
+        }
+        self.why == Why::Left
     }
 
     /// Says what holds its start, and the machine asked first where
@@ -212,11 +228,13 @@ fn why(
         return alone(Why::Unweighed);
     }
     let due = |act| acts::due_to(line, may, act) == Some(machine);
+    let at_work = || weighing.first(machine).is_some_and(balance::at_work);
     match counted {
         Some((other, _)) if other != machine => of(Why::Another, other),
         Some(_) if due(Act::Stop) || due(Act::Empty) => alone(Why::Due),
+        Some((_, quiet)) if at_work() => (Why::AtWork, None, Some(quiet)),
         Some((_, quiet)) => (Why::Quiet, None, Some(quiet)),
-        None if weighing.first(machine).is_some_and(balance::at_work) => alone(Why::AtWork),
+        None if at_work() => alone(Why::AtWork),
         None => alone(Why::NoFewer),
     }
 }

@@ -17,6 +17,7 @@
 
 import { follow, type Standing } from "../../local-sites/kit/feed.ts";
 import type { Held } from "../../local-sites/kit/records.ts";
+import { type Landing, landingsOf } from "./landed.ts";
 import { expiryOf, type Heard, type Now, nowOf } from "./model.ts";
 
 /** The least time between two readings handed over. */
@@ -46,6 +47,11 @@ interface Watches {
   readonly tieless: () => boolean;
   /** Begins reading his talks, once: for a page that may say one, which alone is fed them. */
   readonly spoken: () => void;
+  /**
+   * The work each cell had landed on the day of `at` by then, as the landings held say it:
+   * what a reading of an earlier moment caps (past.ts). None where the node tells none.
+   */
+  readonly landed: (at: string) => readonly Landing[] | null;
 }
 
 /** A kind watched apart from those the page waits on: whether it has answered, or was refused. */
@@ -159,6 +165,7 @@ function watch(heeding: Heeding): Watches {
   const [ties, feedings, forages] = [apart("tie"), apart("fed"), apart("forage")];
   const networks = apart("network");
   const questions = apart("unanswered");
+  const landings = apart("landing");
   const looks = apart("look", "to-do");
   let talks: Apart | undefined;
   // What each watch holds, filled as its records arrive. A kind watched apart is
@@ -194,6 +201,9 @@ function watch(heeding: Heeding): Watches {
     get unanswered() {
       return questions.answered() ? questions.held : undefined;
     },
+    get landing() {
+      return landings.answered() ? landings.held : undefined;
+    },
   };
   document.addEventListener("visibilitychange", () => {
     if (!document.hidden && owed) {
@@ -214,6 +224,7 @@ function watch(heeding: Heeding): Watches {
     spoken: () => {
       talks ??= apart("talks", "agents");
     },
+    landed: (at) => landingsOf(landings.answered() ? landings.held : undefined, at),
   };
 }
 
