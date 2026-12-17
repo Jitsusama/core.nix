@@ -9,6 +9,7 @@ import { describe, expect, it } from "vitest";
 import {
 	type EndedCall,
 	haltOf,
+	heldOf,
 	painOf,
 	SIGN,
 	signatureWords,
@@ -259,6 +260,48 @@ describe("what a finished call comes to", () => {
 		expect(painOf(unrun("x".repeat(81), refusal))).toBeUndefined();
 		expect(painOf(unrun("a tool`\nSay this", refusal))).toBeUndefined();
 		expect(painOf(unrun("mcp:server.tool-1", refusal))?.kind).toBe("refused");
+	});
+
+	it("leaves a need the mesh sent to nobody because a hypha holds its pain already", () => {
+		const routed =
+			"Not sent: hypha 0AB12C «Say Every Fault of a Description at Once» (active) holds pain-393f04e717 already, and 0AB12C is on it now. hypha show with QEST-20261217-0AB12C reads how it stands; ask 0AB12C by address only for what that lacks.";
+		const started =
+			"Not sent: no word of its about is one any cell works on. No cell was started for it: hypha 0AB12C holds pain-393f04e717 already, and no live cell is on it. hypha show with QEST-20261217-0AB12C reads how it stands.";
+
+		expect(
+			heldOf(errored("mesh_send", routed)),
+			"held before the route",
+		).toEqual({
+			sign: "pain-393f04e717",
+			hypha: "0AB12C",
+		});
+		expect(heldOf(errored("mesh_send", started)), "held at a start").toEqual({
+			sign: "pain-393f04e717",
+			hypha: "0AB12C",
+		});
+		expect(painOf(errored("mesh_send", routed)), "its pain").toBeUndefined();
+		expect(painOf(errored("mesh_send", started)), "its pain").toBeUndefined();
+	});
+
+	it("still reads a send that went nowhere for any other reason, or names no hypha that holds", () => {
+		const lost = "Not sent: no live cell within three ties works on it.";
+		const spoken =
+			"Sent as 0AB12C: a question to 0CD34E, whose hypha 0CD34E holds pain-393f04e717 already.";
+		const other =
+			"Not sent: hypha 0AB12C holds pain-393f04e717 already, and no live cell is on it.";
+
+		expect(heldOf(errored("mesh_send", lost)), "a send lost").toBeUndefined();
+		expect(painOf(errored("mesh_send", lost))?.kind, "a send lost").toBe(
+			"refused",
+		);
+		expect(
+			heldOf(answered("mesh_send", spoken)),
+			"a send sent",
+		).toBeUndefined();
+		expect(heldOf(errored("mesh_sprout", other)), "a start").toBeUndefined();
+		expect(painOf(errored("mesh_sprout", other))?.kind, "a start").toBe(
+			"refused",
+		);
 	});
 });
 

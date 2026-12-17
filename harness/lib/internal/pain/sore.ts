@@ -155,6 +155,11 @@ export interface Mark {
 		readonly at: string;
 		readonly session: string;
 		readonly to: readonly string[];
+		/**
+		 * The hypha that held the pain already, where the mesh answered
+		 * the send by naming it and sent it to nobody.
+		 */
+		readonly held?: string;
 	};
 	/** The told session's word that it was its own doing, and why. */
 	readonly own?: {
@@ -231,12 +236,17 @@ function tellingOf(value: unknown): Telling | undefined {
 /** The send a mark says put its pain, or nothing where it says none. */
 function putOf(value: unknown): Mark["put"] {
 	if (!isRecord(value)) return undefined;
-	const { at, session, to } = value;
+	const { at, session, to, held } = value;
 	if (typeof at !== "string" || typeof session !== "string") return undefined;
 	const reached = Array.isArray(to)
 		? to.filter((one): one is string => typeof one === "string")
 		: [];
-	return { at, session, to: reached };
+	return {
+		at,
+		session,
+		to: reached,
+		...(typeof held === "string" && { held }),
+	};
 }
 
 /** The word a mark says called its pain a session's own, or nothing. */

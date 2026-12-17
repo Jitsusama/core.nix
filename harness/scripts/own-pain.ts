@@ -68,6 +68,9 @@ const clock = (at: string) => `${at.slice(11, 16)}Z`;
 
 /** What became of one pain found sore, as its line says it. */
 function becameOf(one: PainDay["found"][number]): string {
+	if (one.putAt !== undefined && one.held !== undefined) {
+		return `held already by hypha ${one.held}, as the mesh answered ${clock(one.putAt)}, and sent to nobody`;
+	}
 	if (one.putAt !== undefined) {
 		return `put ${clock(one.putAt)} to ${one.to?.join(", ") || "a cell"}, ${one.minutes} min after its first call`;
 	}
@@ -89,7 +92,7 @@ export function describeDay(day: PainDay): string[] {
 				: ` and programs said ${day.programs} of their own`
 		}: ${day.refused} refused, ${day.failed} failed, in ${count(day.signatures, "way")}.`,
 	];
-	const unput = day.found.length - day.put - day.own;
+	const unput = day.found.length - day.put - day.held - day.own;
 	lines.push(
 		day.found.length === 0
 			? "None went sore."
@@ -97,7 +100,7 @@ export function describeDay(day: PainDay): string[] {
 					day.medianMinutes === undefined
 						? ""
 						: `, a median ${Math.round(day.medianMinutes)} min after the first call`
-				}${
+				}${day.held === 0 ? "" : `; ${day.held} held by a hypha already`}${
 					day.own === 0
 						? ""
 						: `; ${day.own} said its own doing by the session told`
@@ -125,7 +128,7 @@ function row(day: PainDay): string {
 		day.medianMinutes === undefined
 			? "none"
 			: String(Math.round(day.medianMinutes));
-	return `| ${day.day} | ${day.met - day.programs} | ${day.sessions} | ${day.programs} | ${day.signatures} | ${day.found.length} | ${day.put} | ${day.found.length - day.put - day.own} | ${median} | ${day.own} |`;
+	return `| ${day.day} | ${day.met - day.programs} | ${day.sessions} | ${day.programs} | ${day.signatures} | ${day.found.length} | ${day.put} | ${day.found.length - day.put - day.held - day.own} | ${median} | ${day.own} | ${day.held} |`;
 }
 
 /**
@@ -148,15 +151,20 @@ export async function painsSection(
 	const sore = counted.reduce((sum, day) => sum + day.found.length, 0);
 	const put = counted.reduce((sum, day) => sum + day.put, 0);
 	const own = counted.reduce((sum, day) => sum + day.own, 0);
+	const held = counted.reduce((sum, day) => sum + day.held, 0);
 	const met = counted.reduce((sum, day) => sum + day.met, 0);
 	const owned =
 		own === 0
 			? ""
 			: `, and ${own} the session told said ${own === 1 ? "was" : "were"} its own doing`;
+	const heldSaid =
+		held === 0
+			? ""
+			: `, ${held} a hypha held already, so ${held === 1 ? "its need" : "their needs"} went to nobody`;
 	const summed =
 		met === 0 && sore === 0
 			? "Nothing was kept as refused or failed in these days: no session or program here met a pain, or none ran a harness that reads them."
-			: `Of ${count(sore, "pain")} that went sore, ${put} ${put === 1 ? "was" : "were"} put to the network by a session, with nobody watching${owned}; the aim is each of them, in minutes.`;
+			: `Of ${count(sore, "pain")} that went sore, ${put} ${put === 1 ? "was" : "were"} put to the network by a session, with nobody watching${heldSaid}${owned}; the aim is each of them, in minutes.`;
 	return [
 		"## Pains This Machine Read on Itself",
 		"",
@@ -164,8 +172,8 @@ export async function painsSection(
 		"",
 		summed,
 		"",
-		"| Day | Calls | Sessions | Said by programs | Ways | Went sore | Put | Not put | Median minutes to put | Its own doing |",
-		"| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |",
+		"| Day | Calls | Sessions | Said by programs | Ways | Went sore | Put | Not put | Median minutes to put | Its own doing | Held already |",
+		"| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |",
 		...counted.map(row),
 		"",
 	].join("\n");

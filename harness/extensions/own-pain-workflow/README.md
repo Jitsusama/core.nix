@@ -199,6 +199,13 @@ what became of the finding:
   signature, `mine:` and why in a few words, as its telling says.
   Nothing more is said of the pain for a week, and the day counts it
   apart.
+- **held**: the told session's need came back unsent with the mesh
+  naming a hypha whose summary holds the same signature. The pain's
+  signature is the same on every machine, so the mesh finds the hypha
+  a first machine's need started and sends a later machine's to
+  nobody. The mark keeps the hypha's tag as the put, nothing more is
+  said of the pain for a week, the answer is no pain of the send's,
+  and the day counts it apart from a put, with no minutes.
 - **given back**: the told session's run ended with nothing put, so
   the next other session to meet the pain is told in its place. After
   three the pain is left, and counted as found and not put.
@@ -254,7 +261,11 @@ A mark lasts a week. A pain still sore after that is found afresh and
 said again, which is the check on whatever was done about it.
 
 Known wrong: a mark is a machine's, so a pain sore on twenty machines
-is put twenty times, once from each. A need is routed by the words
+has a session told on each. Where a hypha holds it already, each of
+those sessions writes a need that goes to nobody, at the cost of one
+send; on a machine whose mesh is from before that answer, the need
+still reaches the cell that holds it. A held pain is quiet for its
+week whether or not the hypha's mend held. A need is routed by the words
 its session chose, and may reach a cell that says it is not its own.
 A program's pain waits on a session being at work on the machine: on
 one with none, it stands in the count as found and not put. A told

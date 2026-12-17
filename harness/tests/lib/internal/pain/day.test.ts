@@ -116,6 +116,7 @@ describe("a day of a machine's pains", () => {
 				},
 			],
 			put: 2,
+			held: 0,
 			own: 0,
 			// The mean of the two, there being no middle one.
 			medianMinutes: (3 * 60 + 10 + 20 * 60 + 3) / 2,
@@ -143,6 +144,7 @@ describe("a day of a machine's pains", () => {
 			kinds: [],
 			found: [],
 			put: 0,
+			held: 0,
 			own: 0,
 		});
 	});
@@ -183,6 +185,27 @@ describe("a day of a machine's pains", () => {
 		expect(day?.found[0]?.ownAt, "when a pain put was said its own").toBe(
 			undefined,
 		);
+	});
+
+	it("counts a pain a hypha held already apart from one put, with no minutes", async () => {
+		for (const hoursAgo of [4, 3, 2, 1]) {
+			await keepPain(folder(), pain(hoursAgo));
+		}
+		await countPain(folder(), pain(0), true);
+		await painPut(folder(), BODY_SIGN, {
+			at: "2026-12-16T12:02:00.000Z",
+			session: "session-a",
+			to: [],
+			held: "0AB12C",
+		});
+
+		const day = await painDay(folder(), "2026-12-16");
+		expect(day, "the day's sums").toMatchObject({ put: 0, held: 1, own: 0 });
+		expect(day?.found, "what became of the pain").toMatchObject([
+			{ sign: BODY_SIGN, putAt: "2026-12-16T12:02:00.000Z", held: "0AB12C" },
+		]);
+		expect(day?.found[0]?.minutes, "its minutes to a put").toBeUndefined();
+		expect(day?.medianMinutes, "the day's median").toBeUndefined();
 	});
 
 	it("counts what a program said of itself apart from any session", async () => {

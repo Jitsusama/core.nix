@@ -23,7 +23,7 @@
  *   work's own answers, and nothing in them says the system is at
  *   fault.
  *
- * Five things that look like one are none:
+ * Six things that look like one are none:
  *
  * - A call the run's stop ended, before or as it ran: nothing refused
  *   it.
@@ -48,6 +48,12 @@
  *   commit on the same paths, is read: a resume that changed nothing
  *   is the tool not taking what was settled, or a session resuming
  *   with nothing settled, and five of either are worth a cell.
+ * - A need the mesh sent to nobody because a hypha holds its pain
+ *   already. On 17 December one pain was put from five machines in
+ *   thirteen hours, each machine counting its own five, and the cell
+ *   that held it answered six times. The mesh now names the hypha in
+ *   place of sending, and that answer is the count's own question
+ *   answered, not a send refused ({@link heldOf}).
  *
  * A pain is known again by its signature: its kind, its tool and the
  * first six words of its answer's first line, with what most often
@@ -133,6 +139,40 @@ export function haltOf(call: EndedCall): string | undefined {
 	const end = under.findIndex((line) => !UNMERGED.test(line));
 	const paths = end === -1 ? under : under.slice(0, end);
 	return paths.length === 0 ? undefined : [head, ...paths].join("\n");
+}
+
+/** The tool a session puts a need to the network with. */
+const SENDS = "mesh_send";
+
+/**
+ * How the mesh answers a need it sent to nobody because a hypha holds
+ * its pain already: the hypha's tag, then, further on in the same
+ * answer, the pain's signature between `holds` and `already`.
+ */
+const HELD_ALREADY =
+	/^Not sent: [\s\S]{0,1200}?\bhypha ([A-Z0-9]{6})\b[\s\S]{0,400}? holds (pain-[0-9a-f]{10}) already\b/u;
+
+/** A pain a hypha holds already, as the mesh answered a need of it. */
+export interface Held {
+	/** The pain's signature. */
+	readonly sign: string;
+	/** The tag of the hypha that holds it. */
+	readonly hypha: string;
+}
+
+/**
+ * The pain `call`'s answer says a hypha holds already, and which
+ * hypha, or nothing for any other answer: only a need's send is
+ * answered so, and an answer that changes its shape is read as a
+ * refusal again.
+ */
+export function heldOf(call: EndedCall): Held | undefined {
+	if (call.tool !== SENDS) return undefined;
+	const said = HELD_ALREADY.exec(call.text.trimStart());
+	const [, hypha, sign] = said ?? [];
+	return hypha === undefined || sign === undefined
+		? undefined
+		: { sign, hypha };
 }
 
 /**
@@ -267,8 +307,8 @@ function kindOf(call: EndedCall): PainKind | undefined {
 /**
  * The pain `call` came to, or nothing where it came to none: a call
  * that went as asked, an error that is the work's own answer, a
- * replay halted at a conflict, or a tool whose name does not read as
- * one. `haltedBefore` is where the session's last replay halted, as
+ * replay halted at a conflict, a need a hypha holds the pain of
+ * already, or a tool whose name does not read as one. `haltedBefore` is where the session's last replay halted, as
  * `haltOf` says it: a halt there again is a pain.
  */
 export function painOf(
@@ -278,6 +318,7 @@ export function painOf(
 	if (!TOOL.test(call.tool)) return undefined;
 	const halt = call.stopped ? undefined : haltOf(call);
 	if (halt !== undefined && halt !== haltedBefore) return undefined;
+	if (!call.stopped && heldOf(call) !== undefined) return undefined;
 	const kind = kindOf(call);
 	if (kind === undefined) return undefined;
 	const words = signatureWords(call.text);
