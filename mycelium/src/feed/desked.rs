@@ -66,13 +66,13 @@ impl Desked {
     pub fn words(&self, source: Source) -> String {
         let owed = self.claimed_by.as_ref().map_or_else(
             || {
-                "No answer is owed to the node: a quest claims it by name in its README, or \
+                "No answer is owed to the node: a hypha claims it by name in its README, or \
                  your desk passes it on by address."
                     .to_owned()
             },
             |quest| {
                 format!(
-                    "Quest {quest} claims it by its README, which proves nothing, and lists \
+                    "Hypha {quest} claims it by its README, which proves nothing, and lists \
                      no live cell here. No answer is owed to the node: your desk passes it on \
                      by address."
                 )

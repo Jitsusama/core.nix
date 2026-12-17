@@ -31,6 +31,8 @@ Its pages, one for each subject, read in this order:
   - [Chemosense](protocol/the-socket/chemosense.md)
   - [Biddings](protocol/the-socket/biddings.md)
   - [Arrangements](protocol/the-socket/arrangements.md)
+  - [A Realm's Bearing](protocol/the-socket/a-realms-bearing.md)
+  - [A Laid Run](protocol/the-socket/a-laid-run.md)
 - [A Held Session](protocol/a-held-session.md)
 - [Coming Next](protocol/coming-next.md)
   - [Ending an Idle Cell](protocol/coming-next/ending-an-idle-cell.md)

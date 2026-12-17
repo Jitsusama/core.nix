@@ -93,6 +93,7 @@
     # the ledge beside each: its letters and the puppy that brings them.
     xdg.configFile."quickshell/surfaces/MarginCatScreen.qml".source = ./MarginCatScreen.qml;
     xdg.configFile."quickshell/surfaces/MarginCatLedge.qml".source = ./MarginCatLedge.qml;
+    xdg.configFile."quickshell/surfaces/MarginCatRow.qml".source = ./MarginCatRow.qml;
     # Quickshell makes a folder's types known only for folders it found
     # by following imports, and a surface is loaded by its path, so
     # MarginCat.qml would find no MarginCatScreen type beside it, nor
@@ -100,10 +101,12 @@
     xdg.configFile."quickshell/surfaces/qmldir".text = ''
       MarginCatScreen 1.0 MarginCatScreen.qml
       MarginCatLedge 1.0 MarginCatLedge.qml
+      MarginCatRow 1.0 MarginCatRow.qml
     '';
     xdg.configFile."quickshell/surfaces/MarginCat.js".source = ./MarginCat.js;
     xdg.configFile."quickshell/surfaces/MarginCatCarried.js".source = ./MarginCatCarried.js;
     xdg.configFile."quickshell/surfaces/MarginCatChases.js".source = ./MarginCatChases.js;
+    xdg.configFile."quickshell/surfaces/MarginCatComes.js".source = ./MarginCatComes.js;
     xdg.configFile."quickshell/surfaces/MarginCatFollows.js".source = ./MarginCatFollows.js;
     xdg.configFile."quickshell/surfaces/MarginCatGames.js".source = ./MarginCatGames.js;
     xdg.configFile."quickshell/surfaces/MarginCatHops.js".source = ./MarginCatHops.js;
@@ -124,6 +127,7 @@
     xdg.configFile."quickshell/surfaces/MarginCatStacked.js".source = ./MarginCatStacked.js;
     xdg.configFile."quickshell/surfaces/MarginCatTiles.js".source = ./MarginCatTiles.js;
     xdg.configFile."quickshell/surfaces/MarginCatTrots.js".source = ./MarginCatTrots.js;
+    xdg.configFile."quickshell/surfaces/MarginCatWaits.js".source = ./MarginCatWaits.js;
     xdg.configFile."quickshell/surfaces/MarginCatWays.js".source = ./MarginCatWays.js;
     xdg.configFile."quickshell/surfaces/MarginCatYarn.js".source = ./MarginCatYarn.js;
     xdg.configFile."quickshell/surfaces/MarginCatFalls.js".source = ./MarginCatFalls.js;

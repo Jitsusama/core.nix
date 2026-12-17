@@ -2,7 +2,10 @@
  * A session's reading of its own calls: each one that ends is read for
  * a pain and counted, the session is told where its call makes a pain
  * sore, and what it then sends is read for the pain's signature, which
- * says the pain was put to the network.
+ * says the pain was put to the network. A need the mesh answers by
+ * naming a hypha that holds the pain already went to nobody: the pain
+ * is kept as held by that hypha, which ends it here as a put does, and
+ * the answer is no pain of the send's (`met.ts`).
  *
  * pi says every call's end with `tool_execution_end`, a call stopped
  * before it ran included, which has no `tool_result`. What a send or a
@@ -14,11 +17,21 @@
  * met no pain and no oftener than {@link LOOK_EVERY_MS}, whether one
  * stands on the machine with nobody told, and is told of it.
  *
+ * A told session may say the pain was its own doing, by a bash call
+ * that only echoes the pain's signature, `mine:` and why
+ * (`telling.ts`). The word is read here from that call's
+ * `tool_result`, where the session's id is known and the harness
+ * itself writes, since a fenced command can write nothing where the
+ * count is kept; it is kept under this session alone, and what became
+ * of it is said under the echo's own answer.
+ *
  * A sore pain's moves are also kept as lines of the mesh's record of
  * strains (`strained.ts`), for a count of a day's strains to read.
  *
  * It hurts nothing: each event is answered at once and with nothing,
- * so no call waits on a file; no model is called and no entry written.
+ * so no call waits on a file, but for the one echo that is a session's
+ * word, which waits on its mark to say what became of it; no model is
+ * called and no entry written.
  * Whatever fails is dropped, and what is kept after it goes on being
  * kept. Only a session's end waits on what is still being kept, so a
  * process that goes just after a call leaves its line, and it waits no
@@ -37,12 +50,21 @@
 import type {
 	ExtensionAPI,
 	ExtensionContext,
+	ToolResultEvent,
 } from "@earendil-works/pi-coding-agent";
 import { type Pain, painsFolder } from "../../lib/internal/pain/kept.ts";
-import { painOf } from "../../lib/internal/pain/met.ts";
+import {
+	cellStarted,
+	haltOf,
+	heldOf,
+	painOf,
+	plainWords,
+} from "../../lib/internal/pain/met.ts";
 import {
 	countPain,
 	markKept,
+	type Owned,
+	painOwn,
 	painPut,
 	programPainFor,
 	type Sore,
@@ -54,13 +76,29 @@ import {
 	soreWhy,
 } from "../../lib/internal/pain/strained.ts";
 import { isRecord } from "../../lib/internal/record.ts";
-import { tellSore } from "./telling.ts";
+import { ownAnswer, tellSore } from "./telling.ts";
 
 /** The tool a session puts a need to the network with. */
 const SENDS = "mesh_send";
 
 /** The tools whose words can put a pain: a need sent, or a cell started. */
 const PUTS: ReadonlySet<string> = new Set([SENDS, "mesh_sprout"]);
+
+/** The tool a session says a pain was its own doing through. */
+const SAYS = "bash";
+
+/** A pain's signature and `mine:`, as a session's word opens. */
+const MINE = "(pain-[0-9a-f]{10}) mine:";
+
+/**
+ * A command that only echoes a pain's signature, `mine:` and why, in
+ * either quotes or bare, with nothing a shell would run in it: a
+ * session's word that the pain was its own doing.
+ */
+const OWN_WORD = new RegExp(
+	`^\\s*echo\\s+(?:"${MINE}([^"\\n$\`\\\\]*)"|'${MINE}([^'\\n]*)'|${MINE}([^"'\\n;&|<>$\`\\\\]*))\\s*$`,
+	"u",
+);
 
 /** A pain's signature, wherever a sent text holds one. */
 const SIGNS = /\bpain-[0-9a-f]{10}\b/gu;
@@ -149,9 +187,22 @@ function canPut(pi: ExtensionAPI): boolean {
 /** The words a put's call sent, by the fields either tool sends them in. */
 function sentWords(input: unknown): string {
 	if (!isRecord(input)) return "";
-	return [input.text, input.words]
+	// The mesh carries what a send is about only for a need.
+	const toNeed =
+		typeof input.to === "string" &&
+		input.to.split(",").some((one) => one.trim() === "need");
+	return [input.text, toNeed ? input.about : undefined, input.words]
 		.filter((one): one is string => typeof one === "string")
 		.join("\n");
+}
+
+/** The pain a command's call says was its session's own doing, and why. */
+function ownWord(input: unknown): { sign: string; why: string } | undefined {
+	if (!isRecord(input) || typeof input.command !== "string") return undefined;
+	const said = OWN_WORD.exec(input.command);
+	const sign = said?.[1] ?? said?.[3] ?? said?.[5];
+	const why = plainWords(said?.[2] ?? said?.[4] ?? said?.[6] ?? "");
+	return sign === undefined || why === "" ? undefined : { sign, why };
 }
 
 /** The peers a send says it reached, where it says. */
@@ -169,6 +220,8 @@ export function registerOwnPain(pi: ExtensionAPI): OwnPain {
 	const told = new Map<string, Strained>();
 	/** When this session last looked for a program's pain. */
 	let looked = 0;
+	/** Where this session's replay last halted at a conflict, if it stands. */
+	let halted: string | undefined;
 
 	/** Do `next` once all before it is kept; what it throws is dropped. */
 	const then = (next: () => Promise<void>) => {
@@ -216,16 +269,34 @@ export function registerOwnPain(pi: ExtensionAPI): OwnPain {
 		told.clear();
 	};
 
-	/** Keep `put` as the send that put the pain `sign`, where it is sore. */
+	/**
+	 * Keep `put` as the send that put the pain `sign`, where it is sore.
+	 * One the mesh answered by naming the hypha that holds the pain
+	 * already went to nobody, and is kept as held by it.
+	 */
 	const putKept = async (
 		sign: string,
-		put: { at: string; session: string; to: string[] },
+		put: {
+			at: string;
+			session: string;
+			to: string[];
+			held?: string;
+			cell?: string;
+		},
 	) => {
 		const before = await markKept(painsFolder(), sign);
 		if (!(await painPut(painsFolder(), sign, put))) return;
 		told.delete(sign);
 		// The first send is the put; one after it says nothing new.
 		if (before === undefined || before.put !== undefined) return;
+		if (put.held !== undefined) {
+			await keepPainMove(before, {
+				moved: "unneeded",
+				held: true,
+				why: `hypha ${put.held} holds it already`,
+			});
+			return;
+		}
 		const took = put.to[0];
 		await keepPainMove(before, {
 			moved: "needed",
@@ -233,8 +304,28 @@ export function registerOwnPain(pi: ExtensionAPI): OwnPain {
 		});
 	};
 
+	/** Keep `session`'s word that the pain `sign` was its own doing. */
+	const ownKept = async (
+		sign: string,
+		why: string,
+		session: string,
+	): Promise<Owned> => {
+		const pain = told.get(sign) ?? (await markKept(painsFolder(), sign));
+		const at = new Date().toISOString();
+		const became = await painOwn(painsFolder(), sign, { at, session, why });
+		if (became !== "kept") return became;
+		told.delete(sign);
+		if (pain !== undefined) {
+			await keepPainMove(pain, {
+				moved: "unneeded",
+				why: "the session told of it said it was its own doing",
+			});
+		}
+		return became;
+	};
+
 	pi.on("tool_execution_end", async (event, ctx) => {
-		const met = painOf({
+		const call = {
 			tool: event.toolName,
 			isError: event.isError,
 			ran: event.durationMs !== undefined,
@@ -242,7 +333,11 @@ export function registerOwnPain(pi: ExtensionAPI): OwnPain {
 			text: openingOf(
 				isRecord(event.result) ? event.result.content : undefined,
 			),
-		});
+		};
+		const met = painOf(call, halted);
+		// Whatever the work tool answers next is where its replay stands:
+		// a halt to be known again, or anything else, which ends that halt.
+		if (event.toolName === "work") halted = haltOf(call);
 		const puts = canPut(pi);
 		const now = Date.now();
 		// A call that went as asked is the moment to look for a program's
@@ -264,25 +359,59 @@ export function registerOwnPain(pi: ExtensionAPI): OwnPain {
 		return undefined;
 	});
 
+	/**
+	 * Where `event` is this session's word that a pain was its own
+	 * doing, keep it and answer what became of it under the echo's own
+	 * answer; nothing for any other command.
+	 */
+	const ownSaid = async (event: ToolResultEvent, ctx: ExtensionContext) => {
+		const word = event.isError ? undefined : ownWord(event.input);
+		const session = word === undefined ? undefined : sessionOf(ctx);
+		if (word === undefined || session === undefined) return undefined;
+		// After the calls before it are kept, so its own telling is there.
+		const became = await new Promise<Owned>((done) => {
+			then(() =>
+				ownKept(word.sign, word.why, session).then(done, () => done("unkept")),
+			);
+		});
+		const answer = {
+			type: "text" as const,
+			text: ownAnswer(word.sign, became),
+		};
+		return { content: [...event.content, answer] };
+	};
+
 	pi.on("tool_result", async (event, ctx) => {
-		if (!PUTS.has(event.toolName) || event.isError) return undefined;
-		const signs = sentWords(event.input).match(SIGNS) ?? [];
+		if (event.toolName === SAYS) return ownSaid(event, ctx);
+		if (!PUTS.has(event.toolName)) return undefined;
+		const signs: readonly string[] = sentWords(event.input).match(SIGNS) ?? [];
 		const session = sessionOf(ctx);
 		if (signs.length === 0 || session === undefined) return undefined;
-		// A send that was refused put nothing; its end is read as a pain.
-		const refused = painOf({
+		const sent = {
 			tool: event.toolName,
 			isError: false,
 			ran: true,
 			stopped: false,
 			text: openingOf(event.content),
-		});
-		if (refused) return undefined;
-		const put = {
-			at: new Date().toISOString(),
-			session,
-			to: reachedBy(event.details),
 		};
+		// A need the mesh sent to nobody because a hypha holds its pain
+		// already is that pain's answer, and of no other the text names.
+		// The mesh answers it as an error, as any send that went nowhere.
+		const held = heldOf(sent);
+		const at = new Date().toISOString();
+		if (held !== undefined) {
+			if (!signs.includes(held.sign)) return undefined;
+			const { hypha, cell } = held;
+			const put = { at, session, to: [], held: hypha, ...(cell && { cell }) };
+			then(() => putKept(held.sign, put));
+			return undefined;
+		}
+		// A need the mesh started a cell for was put, to that cell, though
+		// the mesh gives its answer as an error since no live cell was sent
+		// it. Any other send that went nowhere put nothing.
+		const started = cellStarted(sent);
+		if (!started && (event.isError || painOf(sent))) return undefined;
+		const put = { at, session, to: started ? [] : reachedBy(event.details) };
 		for (const sign of new Set(signs)) then(() => putKept(sign, put));
 		return undefined;
 	});

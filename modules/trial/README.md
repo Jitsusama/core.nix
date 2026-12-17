@@ -15,6 +15,10 @@ model, endpoint, price, harness or test runner: those are the trial's, in
 `git` on the PATH, which keeps what each session changed; `trial check` says
 so where it is missing.
 
+Two trials kept whole lie under [`kept/`][kept], each rerun with this
+command when a model arrives: how models speak to the person from inside a
+real session, and how they make a merged change of this repository again.
+
 ## The Folder
 
 `trial new DIR` lays this down, as a small trial to fill in, with each key
@@ -49,13 +53,26 @@ maker with its models: the rule that no reader judges its own maker's piece
 rests on that word, so two spellings of one maker are two makers.
 
 An arm is a model at an effort. `system_add` lists texts put after what every
-arm holds, `ask_add` texts put before the person's line, and `[request]` is
+arm holds, `ask_add` texts put before the person's line, which is then headed
+`[The person writes]` unless the item's `ask` opens `[The harness asks`, the
+line of an ask no person wrote, and `[request]` is
 passed to the endpoint as it stands, over what a call sends by itself, apart
 from the model, the stream and the limit of tokens, which a record says. An arm
 with `from = "<arm>"` and an `instruction` is made from that arm's piece: it is
 sent the instruction, the person's line and the piece, and the item's context
-too only with `holds_context = true`. Arms sharing a `group` are read side by
-side by a panel.
+too only with `holds_context = true`. With `next_turn = true` the instruction
+is put instead as the next turn of the source's own call: the arm is sent what
+its source was sent, the piece as the model's answer, and then the
+instruction, so it is of the source's model and names nothing more to hold.
+An arm's `rungs` lists the rungs it makes a piece of, every rung where it
+names none.
+
+Arms sharing a `group` are read side by side by a panel. Where `trial.toml`
+holds `[groups]`, each a name and its arms, those are the groups, the arms
+name none, and an arm may stand in several: a model that arrives later is
+read in a group of its own beside the arms it is weighed against, and no
+reading of the groups that stand is made again. A group is read on an item
+only where every arm of it makes a piece of it.
 
 An arm with `way = "session"` is a whole headless session, not one call. Its
 `start` names a script of the trial's that runs the session; `[caps]` says the
@@ -66,7 +83,11 @@ as a patch. [Sessions](#sessions) says what each script is given.
 An item says where it came from (`from`), which is required. Its `context` is
 what an arm holds before the person's line, its `ask` that line. Items of one
 `scenario` are tabled together, and a `rung` names one of several asks of the
-same context. `[real]` names a piece really written at the time, with its
+same context. An item with `cut_from = "<item>"` and `cut =
+"first-paragraph"` asks no model: each arm's piece of it is cut from that
+arm's piece of the item named, and is read as a rung of its own: it shares
+its scenario and rung with no item that isn't cut. `[real]`
+names a piece really written at the time, with its
 maker, which is read beside the arms' as the arm `real`. An item is private
 unless it says `private = false`: `trial publish` copies out the `item.toml`
 only of an item that says so.
@@ -96,7 +117,13 @@ may be an arm's own model; `trial check` notes a key drafted by some arms'
 makers and not others'. A panel says who its reader is (`reader_is`), what each mark means
 (`[measure.marks]`) and what each check asks (`[measure.checks]`); every
 reader meets the pieces under letters in an order made for that reading, and
-then in its mirror.
+then in its mirror. Its `marks_by` names the readers whose marks are tabled,
+so that every arm is marked by the same ones, while each pair is still
+decided by every reader of neither side's maker. With `reads = "patch"` its
+readers meet the change each session left and not what it said last.
+
+A measure's `rungs` and `groups` name the rungs and groups it reads, every
+one where it names none.
 
 Over a session arm, `counts` also tables each run's turns, tool calls a turn,
 tool errors and model minutes, and each of `[measure.habits]`: a name and a
@@ -161,11 +188,28 @@ record can have cost. A piece holds its
 `text`, what it was `given` by hash and size, and for an arm made from
 another, what that arm's piece cost under `from`. A panel reading holds the
 `letters` its pieces stood under, its `given` and its `marks`; a record set
-aside holds `why`, and `said`, what the model answered. A session's piece
+aside holds `why`, and `said`, what the model answered. A piece cut from
+another says so under `cut`. A session's piece
 holds what it said last as its `text`, its `patch` against `tree_as_made`,
 the cap it was stopped at under `capped`, its `turns`, `tools`, `tool_errors`
 and the `shell` commands it ran, and `usd_said`, what the harness itself said
 the turns cost, beside `usd` at the trial's prices.
+
+`trial adopt DIR` takes records another program laid there as the trial's
+own. A trial first run by a script of its own has its pieces and readings in
+that script's files; a small program of the trial's lays each where the
+record of the same thing lies, in the record's shape, saying under `imported`
+what it came from and nothing under `read`. Adopting tells each such record
+what it was read from, as those records now lie, in the order they rest on
+each other, and makes the pieces that are cut from another. It asks no
+model. Until then `trial run` is refused over them: it would pay for each
+again and write over what was brought in. A record brought in without the
+one it was read from is nothing adopt can take; it is counted as waiting,
+and a run then sets it aside and makes both, saying how many: left where it
+lay, it would later be taken as read from the piece made anew. A record
+that already says what it was read from is left as it is, so one read from
+a piece since made again stays stale; and what a record holds is taken on
+trust, as the folder is.
 
 ## Sessions
 
@@ -265,6 +309,11 @@ it spent. A run that was started to outlive its terminal, as under `nohup`,
 still does. A call refused for what it sent, as a wrong key is, is not sent again;
 any other failure is tried three times.
 
+`--measure`, `--arm` and `--item` narrow a run to one of each. `--group`
+narrows it to what one group's tables rest on: its arms' pieces of the items
+it is read on, those items' keys, each reading of one of its arms' pieces
+alone, and its own panel readings.
+
 ## The Report
 
 `trial report DIR` draws, for each scenario and rung of items and each group
@@ -280,7 +329,17 @@ side won, the exact sign test over items, how often the longer piece won, and
 why it is thin. The readers' table says how often each put the first piece
 shown first, flipped, and put its own maker's piece first against how often
 the others did. `--format markdown` quotes; `--json` gives each row as facts
-under `trial.report/1`.
+under `trial.report/1`. `--rung`, `--group` and `--measure` draw one rung's,
+one group's or one measure's tables alone, the person's picks among them,
+which is what to ask of a trial with many of each.
+
+A piece made by one call is priced twice. `$ a piece` is what its record
+says, which follows which call happened to write the cache. `$ as a warm
+turn` prices everything it was sent as read from the cache and its answer as
+output, as an ordinary turn of a session under way costs; an arm that holds
+only another's piece has no cache to read, so its prompt is priced fresh.
+For an arm made from another's piece, `$ warm with its source` adds what
+that piece cost the same way.
 
 Where the trial says what is good enough, a table says how many of each arm's
 pieces met it and what one that did costs, the pieces that didn't counted in.
@@ -299,7 +358,11 @@ pieces that stands; the rest from the pairs the model readers split on or
 flipped over. Which arm is under which letter is kept in
 `records/person/<measure>/set.json` and nowhere in `OUT`. A set once drawn is
 the one kept and laid again, whatever `--pairs` then says, until no pair of it
-stands; to draw another sooner, remove that file. `OUT` holds the pieces' own
+stands; to draw another sooner, remove that file. `--group`, `--rung` and
+`--arms`, a list with commas, draw only from that group's pieces, that rung's
+items and those arms; a kept set drawn from something else is then refused,
+never laid again as if it were what is named. Two pieces that stand side by
+side in several groups are one pair. `OUT` holds the pieces' own
 text, so it lays a `.gitignore` that keeps itself out of a repository; remove
 it once the picks are in.
 
@@ -324,19 +387,23 @@ JSON, `trial.toml`, the arms, the `item.toml` of each item that isn't private
 and the files under `public`, each byte for byte. Pieces, records, trees, the
 models file and what a private item holds (its context, its real piece, the
 tests it is scored by) stay behind, and `public` can name none of them,
-however the path is written and whatever link it goes by; a text sent with an
-ask may be named there. An item is private unless its file says `private =
+however the path is written and whatever link it goes by; a path that climbs
+with `..` is refused. A text sent with an ask may be named
+there. An item is private unless its file says `private =
 false`; one that does sends the person's line in it out, and publish names
 each such item before it lays anything, since a trial laid by an older `trial
 new` says it of every item. Before anything is laid, every run of the trial's
 named files, its private items' files and its pieces, a session's change with
 them, is looked for in what would be published, the files under `public` with
 the rest, wherever in a paragraph it stands, and one found refuses it all. A
-run opens a word and reaches forty characters on, or to the end of its fifth
-word where that is further; one word of forty characters, an address or a
-key, is a run by itself. That is a check, not a proof: a sentence reworded
-passes it, and so does a line or a lone word shorter than that. `OUT` is laid
+run opens a word and reaches forty characters on, or to where its fifth word
+opens where that is further, so a copy that ends in another mark is found;
+forty characters with no gap, an address or a key, are a run by themselves,
+whatever bracket or `=` they were written against. That is a check, not a
+proof: a sentence reworded passes it, and so does a line, an address or a
+key shorter than that. `OUT` is laid
 whole or not at all. `--dry-run` says what would be laid.
 
 [glossary]: ../../docs/glossary.md#trials
+[kept]: kept/README.md
 [skill]: SKILL.md

@@ -14,7 +14,7 @@ under `exports` in [`package.json`](../package.json), and its
 barrel, never from a file behind it.
 
 - **[`budget/`](budget/)**: the contract a budget provider
-  registers over the bus to say what a quest's budget means: the
+  registers over the bus to say what a hypha's budget means: the
   variables a session drawing on it runs with, and a label; and
   the `budget` entry a session writes into its log, saying which
   budget its requests drew on; and the bus ask (`capped.ts`) a
@@ -52,7 +52,8 @@ barrel, never from a file behind it.
   its tool returns and the host that says its result, and
   `jobs/hand-off.ts`, which moves a tool call still running after
   a minute to a job, or soon after the person types a line, as
-  `jobs/steer.ts` says on the bus, `jobs/report.ts`, how a message
+  `jobs/steer.ts` says on the bus, or at once when a call under it
+  asks, as `jobs/move-above.ts` does, `jobs/report.ts`, how a message
   reporting jobs' results reads, `jobs/take-up.ts`, which
   hands work a move carried to the extension that answers for its
   kind, and `jobs/waits.ts`, the jobs a session waits on as its
@@ -65,7 +66,7 @@ barrel, never from a file behind it.
 - **[`prompt/`](prompt/)**: the resident system prompt, frozen once
   per session, and standing context said as messages when it
   changes.
-- **[`quest/`](quest/)**: the quest data model: ids, frontmatter,
+- **[`quest/`](quest/)**: the hypha data model: ids, frontmatter,
   scaffolding and URL hints.
 - **[`refs/`](refs/)**: a registry of reference types (an issue, a
   pull request, a Slack thread) found in text and turned into URLs.
@@ -102,8 +103,9 @@ Two have no barrel yet, and are imported file by file.
 - **[`orchestration/`](orchestration/)**: what an orchestrator may
   put to its sessions, read before it goes. No barrel.
 - **[`prose/`](prose/)**: finding prose-standard violations,
-  wrapping, the prose gate's decision, and the standing note on
-  writing to a session's reader.
+  wrapping, the prose gate's decision, the standing note on
+  writing to a session's reader, and the ask to read a finished
+  reply again.
 - **[`roles/`](roles/)**: which of a provider's models are premium,
   primary, light or archaic.
 - **[`thinking/`](thinking/)**: the thinking levels pi accepts,

@@ -236,11 +236,11 @@ export function stageTransition(
 	if (action === "build") {
 		appendJourneyEntry(state, `Building against ${documentNamed(state)}.`);
 	} else if (action === "conclude") {
-		appendJourneyEntry(state, `Concluded ${documentNamed(state)}.`);
+		appendJourneyEntry(state, `Sporulated ${documentNamed(state)}.`);
 	} else if (action === "retire") {
 		appendJourneyEntry(
 			state,
-			`Retired ${documentNamed(state)}: ${params.reason ?? "no reason given"}.`,
+			`Aborted ${documentNamed(state)}: ${params.reason ?? "no reason given"}.`,
 		);
 	}
 	if (state.questDir) stampQuestUpdated(state);

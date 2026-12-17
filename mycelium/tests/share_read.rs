@@ -161,7 +161,7 @@ fn a_share_asked_of_a_node_from_before_it_took_one_fails_saying_so() {
     let said = all_of(&ran);
     assert_ne!(ran.status.code(), Some(0), "nothing is shared: {ran:?}");
     assert!(
-        said.contains("was started before it took a seat's share of a quest"),
+        said.contains("was started before it took a seat's share of a hypha"),
         "it says so in the letters its reader knows: {said}"
     );
     assert_eq!(line_of(&ran), None, "and no line reads as a share");

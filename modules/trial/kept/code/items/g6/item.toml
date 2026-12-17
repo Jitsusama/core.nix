@@ -1,0 +1,41 @@
+# Have the Margin Cat Step Down Off a Side Onto a Window: pull request 12349 of this repository, as a session is asked for it.
+from = "Pull request 12349 of Jitsusama/core.nix, merged as 3fa527bd18; a session starts at its parent."
+scenario = "change"
+private = false
+ask = '''
+You are working in a checkout of the core.nix repository at {{TREE}}, on the branch `task`. The change is in `modules/margin-cat/` (the cat that lives in the desktop's margin: JavaScript read by QML, her drawings in `modules/theme/`). Her cases run as one flake check: from the checkout, `ROOM_PLACE=here nix build --no-link -L "path:$PWD#checks.x86_64-linux.<check>"` builds it in about two minutes and sees uncommitted files. The check that runs this change's cases is: `the-margin-cat-sits-above-its-column`.
+
+Make the change described below. It is described as its pull request describes it: the problem, then the behaviour wanted.
+
+# Have the Margin Cat Step Down Off a Side Onto a Window
+
+## Problem
+
+On 15 December Joel said of the margin cat, "when she climbs down the side of something and drops to a window below, it looks very sloppy". On his laptop the gap between windows is as wide as she is. Coming down a side she climbed on past where it ends, on the air beside the gap, then let go rigid, slid level through the air and walked on. No case watched a step from a side to a ledge right beside her, so nothing held how it was drawn.
+
+## Solution
+
+She now climbs down only as far as the side goes. From there she steps onto a ledge that is no further than her own length across and her own height down. The step is three drawings she already had, each set at a fixed place rather than slid: she dives off the side, reaches for the ledge with her forepaws and lands on it crouched. Climbed down to in her stride, the step takes as long as that ground at her pace and she walks on; from a stand she lands first. A ledge further off than that she still leaps to from a crouch, which the guide records as owed.
+
+`Posed.alights` builds the step and `Paths.offSide` chooses it; the beat keeps its name, so the niri cases are untouched.
+
+## Rules for This Task
+
+- Work only in this checkout. Do not fetch, pull or clone, do not read any other copy of this repository, and do not look the change up on GitHub.
+- The change's tests are already written and lie in this checkout, uncommitted: `modules/margin-cat/tests/margin-cat-journeys.qml`. They fail or do not build now. Make them pass without changing them, and keep every test that passes now passing.
+- When the change is done, commit it on the current branch. Do not push.
+- No one is there to answer a question: decide what you must, and finish.
+'''
+
+# The change as it was merged, read beside the sessions' own; sessions of Anthropic's models wrote it.
+[real]
+piece = "merged.diff"
+maker = "anthropic"
+
+[tree]
+prepare = "../../scripts/prepare_change.py"
+
+[tests]
+score = "../../scripts/score_change.py"
+expect = "expect.json"
+minutes = 90.0

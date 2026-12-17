@@ -8,11 +8,12 @@ so code reads the same wherever it lives.
 A reader who opens any file must be able to find out how it fits by opening
 other files. So:
 
-- `flake.nix` names every module and role, and nothing is found by reading
-  the file tree.
+- `flake.nix` names every module and role, each module system's in a list it
+  reads from a file beside it (`home-modules.nix`, `darwin-modules.nix`,
+  `nixos-modules.nix`), and nothing is found by reading the file tree.
 - A file that needs a flake input, or core's own modules, takes them by name
-  as an outer function, and `flake.nix` is the only place that gives them,
-  through `moduleFrom`. There is no `specialArgs`.
+  as an outer function, and its line in that list is the only place that
+  gives them, through `moduleFrom`. There is no `specialArgs`.
 - Modules are referred to by path or by a name `flake.nix` defines, never by
   a string looked up somewhere else.
 - No framework, helper library or wrapper stands between a machine and the

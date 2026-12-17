@@ -19,6 +19,20 @@ use super::settle::State;
 /// holds, so the one deletion such a link is waited on for.
 const README: &str = "record/README.md";
 
+/// Enters a file as gone from this machine's disk, unless it was already,
+/// answering whether it was there before: a change of `machine`'s, which
+/// counts from above `said`, the count it said of the file as it was
+/// weighed ([`Ledger::weighed`]).
+pub(super) fn gone(entry: &mut Entry, machine: &str, said: u64) -> bool {
+    if entry.hash.is_none() {
+        return false;
+    }
+    entry.hash = None;
+    entry.seen = None;
+    entry.version = entry.version.changed_past(machine, said);
+    true
+}
+
 impl Ledger {
     /// What this machine holds of file `key`: its entry's state, its
     /// deletion as forgotten where it has none, or a file never held.

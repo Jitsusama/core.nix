@@ -19,6 +19,7 @@ import { askChemosense } from "../../../lib/mesh/chemosense.ts";
 import { cross } from "../../../lib/mesh/crossing.ts";
 import { crossAt } from "../../../lib/mesh/flow.ts";
 import { goneElsewhere } from "../../../lib/mesh/gone-elsewhere.ts";
+import { machineStandsAt } from "../../../lib/mesh/known-cell.ts";
 import { isCurrent, ownerOf } from "../../../lib/mesh/lease.ts";
 import { answeredByName } from "../../../lib/mesh/named-answer.ts";
 import { keepNeedOnce, needAt } from "../../../lib/mesh/need-route.ts";
@@ -92,8 +93,6 @@ export function registerLocal(m: MeshState, f: Waits & Hearing) {
 							m.peer?.addresses ?? [],
 						),
 					onARoom: workerSocket(m.env) !== undefined,
-					keptHub: (gone) => m.hub?.current(gone),
-					nodeAnswered: () => m.hub?.nodeAnswered(),
 					need: (asked, live, stopped) =>
 						needAt(nodeSocket(m.env), asked, {
 							live,
@@ -121,6 +120,12 @@ export function registerLocal(m: MeshState, f: Waits & Hearing) {
 						const claims = m.paths.claims;
 						return claims ? goneElsewhere(address, claims) : undefined;
 					},
+					machineStands: (machine, withinMs) =>
+						machineStandsAt(
+							workerSocket(m.env) ?? nodeSocket(m.env),
+							machine,
+							withinMs,
+						),
 					...(m.nodeKeepsPresence()
 						? { blinkWait: () => delay(BLINK_WAIT_MS) }
 						: {}),

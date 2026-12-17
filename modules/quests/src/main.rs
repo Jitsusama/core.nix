@@ -82,7 +82,7 @@ struct Args {
 
 /// What `quests --help` says: how its unit runs it, and how it ends.
 fn help() -> Help {
-    Help::new("quests", "makes Quests' rows ready for the launcher")
+    Help::new("quests", "makes Hyphae's rows ready for the launcher")
         .example(
             "quests --vocabulary FILE --node SOCKET --socket SOCKET",
             "as its unit runs it",
@@ -91,12 +91,12 @@ fn help() -> Help {
             "--vocabulary FILE",
             "the launcher's words, which rows are said in",
         )
-        .option("--node SOCKET", "the mycelium node, which says the quests")
+        .option("--node SOCKET", "the mycelium node, which says the hyphae")
         .option(
             "--socket SOCKET",
             "where the launcher asks, unless systemd hands one",
         )
-        .option("--asks FILE", "what's asked of each quest, with --looked")
+        .option("--asks FILE", "what's asked of each hypha, with --looked")
         .option("--looked FILE", "where it keeps what Joel last looked at")
         .exit(Exit::Failed, "its socket couldn't be listened on")
         .exit(Exit::Usage, "asked other than its unit asks")

@@ -10,7 +10,9 @@
  * whose changes were merged concluded with nothing of it on a machine
  * of theirs. The machine's node says what each of their machines is
  * built from, so the conclude asks it, and holds a change against the
- * point of trunk that build holds.
+ * point of trunk that build holds. A machine whose build holds none
+ * of the change's repository is left out of that, and the conclude
+ * names it, so «delivered» is never read as true of it.
  *
  * Where the merge is all that is open, the hold is said to the
  * session alone. Five times in ninety minutes on 16 December a
@@ -57,24 +59,27 @@ const place = aRootAndNodeEachCase("quest-undelivered-quests-", "und-");
  * build holds the widgets' trunk as of `made`, reached as a worker
  * machine reaches its node.
  */
-const kestrelHolds = (made: number) => place.kestrelHolds(made, NOON);
+const kestrelHolds = (made: number, beside?: string) =>
+	place.kestrelHolds(made, NOON, beside);
 
 /**
  * A quest the person asked for, made and loaded in a session whose
  * rows are `shown` to them or not, with `changes` of its merged onto
- * main at `mergedAt`, numbered from 51. Its log holds one line of
- * theirs unless `wrote` says not: a record that names nobody is
- * theirs all the same.
+ * main at `mergedAt`, numbered from 51. Its log holds a line of
+ * theirs, after the words its start handed it, which a node doubts,
+ * unless `wrote` says not. Each change is kept with what it `moves`,
+ * where that is said.
  */
 const quest = async (
 	mergedAt: number,
 	shown = true,
 	changes = 1,
 	wrote = true,
+	moves?: "code",
 ) => {
 	const { state, ctx, act, row, picks, startsAgain } = theirSession(
 		place.root(),
-		wrote ? ["make it so"] : [],
+		wrote ? ["You are started for calm water.", "make it so"] : [],
 		shown,
 	);
 	succeeded(await act({ action: "create", title: "Calm Water" }));
@@ -87,6 +92,7 @@ const quest = async (
 			onTrunk: true,
 			base: "main",
 			readAt: NOON,
+			...(moves ? { moves } : {}),
 		});
 	}
 	// It says why unless told not to, which is what raises a row.
@@ -139,7 +145,7 @@ describe("concluding a hypha of theirs that merged a change, with nothing else o
 			"No row is raised for the person and nothing is asked of them",
 		);
 		expect(held).toContain(
-			"conclude by the same call, which asks their machines afresh each time, once each change is on every machine named with it: that needs no word of theirs.",
+			"autolyse by the same call, which asks their machines afresh each time, once each change is on every machine named with it: that needs no word of theirs.",
 		);
 		expect(held, "it was told a reason would ask them").not.toContain("reason");
 		expect(row(), "a row was raised over a merge").toBeUndefined();
@@ -183,7 +189,7 @@ describe("concluding a hypha of theirs that merged a change, with nothing else o
 		expect(state.questStatus).toBe("active");
 	});
 
-	it("concludes on no word of theirs once their machine's build holds the merge", async () => {
+	it("autolyses on no word of theirs once their machine's build holds the merge", async () => {
 		await kestrelHolds(NOON);
 		const { state, concludes, row } = await quest(NOON - MINUTE);
 
@@ -191,7 +197,21 @@ describe("concluding a hypha of theirs that merged a change, with nothing else o
 
 		expect(state.questStatus).toBe("concluded");
 		expect(sealed.message).not.toContain("merged");
+		expect(sealed.message).toContain("Reach is read on kestrel.");
 		expect(row(), "a row was raised for a hypha delivered").toBeUndefined();
+	});
+
+	it("concludes naming the machine its merge could not be held against, where another's build holds it", async () => {
+		await kestrelHolds(NOON, "tern");
+		const { state, concludes, row } = await quest(NOON - MINUTE);
+
+		const sealed = succeeded(await concludes());
+
+		expect(state.questStatus).toBe("concluded");
+		expect(sealed.message).toContain(
+			"Reach is read on kestrel; not known on tern.",
+		);
+		expect(row(), "a row was raised for a machine left out").toBeUndefined();
 	});
 
 	it("concludes where no node answers, saying the merge is all that is known", async () => {
@@ -207,6 +227,61 @@ describe("concluding a hypha of theirs that merged a change, with nothing else o
 	});
 });
 
+// MJ1XJC, 17 December: with their laptop shut or every session there
+// parked, a conclude went on, and a row of theirs was dropped, over a
+// change to the harness nobody could say was live.
+describe("concluding a hypha of theirs that merged a change to the harness, where no living session on their machine says its code", () => {
+	it("is held as a merge not delivered is, with no row, saying the machine, the cause and the way on", async () => {
+		await kestrelHolds(NOON);
+		const { state, concludes, row } = await quest(
+			NOON - MINUTE,
+			true,
+			1,
+			true,
+			"code",
+		);
+
+		const held = refusal(await concludes());
+
+		expect(held, "it named no change as not known yet").toContain(
+			"all that is open of it is 1 change merged and not known yet on kestrel (widgets#51)",
+		);
+		expect(held, "it said no cause, or no way on").toContain(
+			"On kestrel no living session says the code it runs, so whether 1 change to the harness is live there is not known yet: ask again once a session runs there.",
+		);
+		expect(row(), "a row was raised over a merge").toBeUndefined();
+		expect(state.questStatus, "it closed on a change not known live").toBe(
+			"active",
+		);
+	});
+
+	it("leaves a row they answered by keeping the hypha open", async () => {
+		await kestrelHolds(NOON);
+		const { state, concludes, proposed, row, picks } = await quest(
+			NOON - MINUTE,
+			true,
+			1,
+			true,
+			"code",
+		);
+		proposed("open");
+		await concludes();
+		expect(picks("Keep It Open"), "the pick was taken").toBe(true);
+		proposed("closed");
+
+		const held = refusal(await concludes());
+
+		expect(held, "the conclude went on").toContain("not known yet on kestrel");
+		expect(state.questStatus, "it closed over their answer").toBe("active");
+		proposed("open");
+		expect(
+			refusal(await concludes("it waits on a vendor")),
+			"their answer was dropped with the row",
+		).toContain("Keep It Open");
+		expect(row(), "they were asked again inside the half day").toBeUndefined();
+	});
+});
+
 describe("concluding a hypha of theirs with more open than its merge", () => {
 	it("is held on a row where it gives a reason, which says both", async () => {
 		await kestrelHolds(NOON - 5 * MINUTE);
@@ -215,7 +290,7 @@ describe("concluding a hypha of theirs with more open than its merge", () => {
 
 		const held = refusal(await concludes());
 
-		expect(held).toContain("The conclude is held on a row in their launcher");
+		expect(held).toContain("The autolyse is held on a row in their launcher");
 		expect(row()?.asked).toContain(
 			`with 1 change it proposed whose host gave no answer (widgets#70) and 1 change merged and not yet on kestrel (widgets#51); its session says: ${WHY}.`,
 		);
@@ -344,7 +419,7 @@ describe("concluding a quest that merged a change, where nothing holds it", () =
 
 		expect(state.questStatus).toBe("concluded");
 		expect(sealed.message).toContain(
-			"It concluded with 1 change merged and not yet on kestrel (widgets#51): merged, not delivered.",
+			"It autolysed with 1 change merged and not yet on kestrel (widgets#51): merged, not delivered.",
 		);
 	});
 });

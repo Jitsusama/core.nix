@@ -647,9 +647,9 @@ mod tests {
             "--done wasn't read as closing the key"
         );
         assert_eq!(
-            asked(&["--done", "crashes:tec", "core #6000", "and", "core #6001"]),
+            asked(&["--done", "crashes:tex", "core #6000", "and", "core #6001"]),
             Ok(Asked::Done {
-                key: "crashes:tec".to_owned(),
+                key: "crashes:tex".to_owned(),
                 fix: Some("core #6000 and core #6001".to_owned()),
             }),
             "--done didn't read what fixed it after the key"
@@ -774,11 +774,11 @@ mod tests {
     fn a_finding_of_cadences_own_isnt_closed_by_hand() {
         let mut ledger = Vec::new();
         let found = crate::judge::Finding {
-            key: "crashes:tec".to_owned(),
+            key: "crashes:tex".to_owned(),
             bar: None,
             before: None,
             now: 1.0,
-            words: "tec crashed".to_owned(),
+            words: "tex crashed".to_owned(),
         };
         findings::update(
             &mut ledger,
@@ -788,18 +788,18 @@ mod tests {
             &BTreeSet::new(),
         );
         assert!(
-            !settle(&mut ledger, "crashes:tec") && ledger[0].open,
+            !settle(&mut ledger, "crashes:tex") && ledger[0].open,
             "a finding of cadence's own was closed by hand"
         );
-        let unsaid = done(&mut ledger, "crashes:tec", None, DAY).map_err(|f| f.exit);
+        let unsaid = done(&mut ledger, "crashes:tex", None, DAY).map_err(|f| f.exit);
         assert_eq!(
             unsaid,
             Err(Exit::Usage),
             "a finding closed with no fix said"
         );
-        let waits = "cadence: crashes:tec is fixed by core #6000, closing once its figure is back \
+        let waits = "cadence: crashes:tex is fixed by core #6000, closing once its figure is back \
                      two days";
-        let said = done(&mut ledger, "crashes:tec", Some("core #6000"), DAY).map_err(|f| f.exit);
+        let said = done(&mut ledger, "crashes:tex", Some("core #6000"), DAY).map_err(|f| f.exit);
         assert_eq!(
             said,
             Ok(waits.to_owned()),
@@ -812,15 +812,15 @@ mod tests {
             "a key filed nowhere took a fix"
         );
         ledger[0].fixed = None;
-        owe(&mut ledger, owed("crashes:tec", DUE), "d1", DAY);
-        let over = done(&mut ledger, "crashes:tec", None, DAY).map_err(|f| f.exit);
+        owe(&mut ledger, owed("crashes:tex", DUE), "d1", DAY);
+        let over = done(&mut ledger, "crashes:tex", None, DAY).map_err(|f| f.exit);
         assert_eq!(
             (over, ledger[0].open, ledger[0].kind.as_deref()),
-            (Ok("cadence: crashes:tec is done".to_owned()), true, None),
+            (Ok("cadence: crashes:tex is done".to_owned()), true, None),
             "a must filed over a finding's key closed the finding with no fix said"
         );
         assert_eq!(
-            asked(&["--done", "crashes:tec", "core #6000", "--axis"]),
+            asked(&["--done", "crashes:tex", "core #6000", "--axis"]),
             Err("--done takes no --axis: what follows its key is the fix".to_owned()),
             "a flag after the key was taken as the fix"
         );
@@ -1201,11 +1201,11 @@ mod tests {
     fn a_finding_filed_as_a_key_ending_in_a_colon_takes_its_fix() {
         let mut ledger = Vec::new();
         let found = crate::judge::Finding {
-            key: "crashes:tec:".to_owned(),
+            key: "crashes:tex:".to_owned(),
             bar: None,
             before: None,
             now: 1.0,
-            words: "tec crashed".to_owned(),
+            words: "tex crashed".to_owned(),
         };
         findings::update(
             &mut ledger,
@@ -1214,8 +1214,8 @@ mod tests {
             &BTreeMap::new(),
             &BTreeSet::new(),
         );
-        let fixed = done(&mut ledger, "crashes:tec:", Some("core #6000"), DAY);
-        let waits = "cadence: crashes:tec: is fixed by core #6000, closing once its figure is \
+        let fixed = done(&mut ledger, "crashes:tex:", Some("core #6000"), DAY);
+        let waits = "cadence: crashes:tex: is fixed by core #6000, closing once its figure is \
                      back two days";
         assert_eq!(
             fixed.map_err(|f| f.exit),

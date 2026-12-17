@@ -1,6 +1,6 @@
 /**
  * A machine that names pi by its path, as one desktop names its windowed pi
- * so its node never resolves a bare pi to tec's stock one (4 December):
+ * so its node never resolves a bare pi to tex's stock one (4 December):
  * still pi, never another agent in pi's place.
  */
 

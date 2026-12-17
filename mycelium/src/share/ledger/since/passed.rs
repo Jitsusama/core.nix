@@ -1,15 +1,17 @@
 //! What is said and kept of the lines of a ledger that a read passes
 //! over: the log told once a whole of those an older mycelium's whole
 //! orphaned, and the one file a quest keeps of lines passed over
-//! because one of them doesn't read.
+//! because one of them doesn't read, and what the log is told of
+//! those the node's journal keeps.
 
 use std::collections::HashMap;
 use std::fs;
+use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::{LazyLock, Mutex, PoisonError};
 
 use super::super::stamp::Stamp;
-use super::{Lines, beside, lines_at};
+use super::{Lines, beside, journal, lines_at};
 
 /// The whole each ledger's passed lines were last said under
 /// ([`over`]), by its path.
@@ -71,6 +73,29 @@ pub(super) fn set_aside(path: &Path, lines: Lines) {
         "{quest}: a line kept of this ledger's changes doesn't read, so {passed}; the ledger \
          is written whole again, and the file {stood} stood in is kept as {}",
         kept.display()
+    );
+}
+
+/// Keeps `lines`, those the node's journal held of the ledger at
+/// `path` that a read passed over, as the one file of lines passed
+/// over that its quest keeps ([`kept_aside`]), in place of any kept
+/// before, and says so: the ledger is written whole without them,
+/// and a hand can still read what they held. Where they can't be
+/// read or kept so, the log says where they stand still.
+pub(super) fn from_journal(path: &Path, lines: io::Result<Vec<u8>>) {
+    let kept = kept_aside(path);
+    let quest = path.file_stem().unwrap_or_default().to_string_lossy();
+    let written = lines.and_then(|lines| fs::write(&kept, lines));
+    let stand = if written.is_ok() {
+        format!("are kept as {}", kept.display())
+    } else {
+        let journal = journal::beside(path);
+        format!("stand in {} until it is turned", journal.display())
+    };
+    said!(
+        "{quest}: a line the node's journal keeps of this ledger's changes doesn't read, or \
+         the line before it is missing, so it and each line after it are passed over; the \
+         ledger is written whole again, and they {stand}"
     );
 }
 

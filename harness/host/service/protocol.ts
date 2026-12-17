@@ -59,7 +59,11 @@ const request = z.discriminatedUnion("op", [
 		first: text.optional(),
 		// What a sprout seeded it with, as the node wrote it, handed on unread.
 		sprout: text.optional(),
-		// Whether it orchestrates its quest, as the launcher's Orchestrate asks.
+		// Taken and read nowhere: a spawn-decide from an install older than
+		// 16 December sends it for the launcher's Orchestrate entry, and a
+		// host restarts onto a laid harness before every client does, so a
+		// strict schema without it would refuse those opens. It goes once
+		// every machine's laid harness sends it no more (XL4N3E [a034fcc1]).
 		orchestrate: z.boolean().optional(),
 		env: carried,
 	}),
@@ -89,6 +93,10 @@ const request = z.discriminatedUnion("op", [
 	// connection lasts (child.ts): what the supervisor that started it
 	// hears it by.
 	z.strictObject({ ...envelope, op: z.literal("watch") }),
+	// One conversation, tended from the hold its node started it in, for
+	// as long as the connection lasts (tended.ts): what its tender hears
+	// it end or become another by, and what the host ends it by.
+	z.strictObject({ ...session, op: z.literal("tend") }),
 	// Who asks, as the caller names itself (the launcher, a command), for
 	// the line the host's journal writes as it lets the conversation go.
 	z.strictObject({ ...session, op: z.literal("release"), by: caller }),

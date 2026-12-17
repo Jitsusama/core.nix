@@ -8,6 +8,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { codeGround } from "../../../../lib/mesh/looks/grounds.ts";
 import {
 	type OwnChange,
 	ownChanges,
@@ -111,6 +112,84 @@ describe("how far a quest's landings have come", () => {
 				{ repository: WIDGETS, made: NOON - 10 * MINUTE },
 			]),
 		).toEqual({ "widgets/pull/1": "merged-only" });
+	});
+
+	// On 16 December a change to the harness alone ran in every session
+	// on the laptop and read «merged, not live»: the system was older.
+	it("holds a change to the harness alone against the code living sessions run, whatever the system holds", () => {
+		const code = (at: number) =>
+			({
+				state: "merged",
+				mergedAt: at,
+				onTrunk: true,
+				moves: "code",
+			}) as const;
+		standing(pull(1), code(NOON - 10 * MINUTE));
+		standing(pull(2), code(NOON - MINUTE));
+
+		expect(
+			[
+				reaches([
+					{ repository: WIDGETS, made: NOON - 60 * MINUTE },
+					{ repository: codeGround(WIDGETS), made: NOON - 5 * MINUTE },
+				]),
+				reaches([
+					{ repository: WIDGETS, made: NOON },
+					{ repository: codeGround(WIDGETS), made: NOON - 60 * MINUTE },
+				]),
+			],
+			"with the code ahead of the system, and with the system ahead of the code",
+		).toEqual([
+			{ "widgets/pull/1": "reached", "widgets/pull/2": "merged-only" },
+			{ "widgets/pull/1": "merged-only", "widgets/pull/2": "merged-only" },
+		]);
+	});
+
+	it("is not known for a change to the harness where no living session says its code, and never not reached", () => {
+		standing(pull(1), {
+			state: "merged",
+			mergedAt: NOON - MINUTE,
+			onTrunk: true,
+			moves: "code",
+		});
+
+		expect(
+			reaches([{ repository: WIDGETS, made: NOON - 60 * MINUTE }]),
+			"with the system behind it and no code said",
+		).toEqual({ "widgets/pull/1": "unknown" });
+	});
+
+	it("holds a change that moved both against both: reached when both hold it, merged only when one is known not to", () => {
+		standing(pull(1), {
+			state: "merged",
+			mergedAt: NOON - 10 * MINUTE,
+			onTrunk: true,
+			moves: "both",
+		});
+		const on = (system: number, code?: number) =>
+			reaches([
+				{ repository: WIDGETS, made: system },
+				...(code === undefined
+					? []
+					: [{ repository: codeGround(WIDGETS), made: code }]),
+			])["widgets/pull/1"];
+
+		expect(
+			[
+				on(NOON, NOON),
+				on(NOON, NOON - 60 * MINUTE),
+				on(NOON - 60 * MINUTE, NOON),
+				on(NOON),
+				on(NOON - 60 * MINUTE),
+			],
+			"both hold it; the code behind; the system behind; no code said; no code said and the system behind",
+		).toEqual([
+			"reached",
+			"merged-only",
+			"merged-only",
+			"unknown",
+			"merged-only",
+		]);
 	});
 
 	it("counts each kind, since a time where one is given", () => {

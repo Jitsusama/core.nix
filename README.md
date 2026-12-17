@@ -16,9 +16,10 @@ machines want belongs in theirs.
 
 Everything here is plain Nix: no framework, nothing discovered from the file
 tree, nothing passed in from somewhere you can't see. [`flake.nix`][1] is the
-index. It names every module and role, and it is the one place that gives a
+index. It names every module and role, each module system's in a list it
+reads from a file beside it, and those lists are the one place that gives a
 module the inputs it needs. To see how any file fits, search for its path in
-`flake.nix`.
+`flake.nix` and the three lists.
 
 A module is an ordinary module that configures one tool, and its file name
 says which module system it belongs to:
@@ -35,13 +36,14 @@ says which module system it belongs to:
 }
 ```
 
-`flake.nix` gives it a name:
+`flake.nix` gives it a name, in the list it reads for home-manager:
 
 ```nix
-homeModules = {
+# home-modules.nix
+{
   bat = ./modules/bat/home.nix;
   # ...
-};
+}
 ```
 
 A role says what a machine is for, and only imports:
@@ -80,6 +82,10 @@ such as `jitsusama.identity.email`.
 ```text
 core.nix/
 ├── flake.nix              # the index: every module, role and input
+├── home-modules.nix       # its list of home-manager modules and roles
+├── darwin-modules.nix     # its list of nix-darwin modules and roles
+├── nixos-modules.nix      # its list of NixOS modules, roles and hardware
+├── lib-outputs.nix        # its `lib` outputs, for repositories built on core
 ├── modules/<tool>/        # one directory per tool
 │   ├── home.nix           #   its home-manager module
 │   ├── darwin.nix         #   its nix-darwin module

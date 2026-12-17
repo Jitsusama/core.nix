@@ -54,6 +54,7 @@ use portal::held::{self, Heard};
 use portal::journal;
 use portal::keys;
 use portal::last::Last;
+use portal::looks;
 use portal::node::{self, Named};
 use portal::reach::{self, Reach};
 use portal::seen::Seen;
@@ -152,8 +153,9 @@ fn cells_offered(stood: &terminal_kit::Asked) -> Vec<(String, String)> {
     node::cells(&node, |_| {}).map_or_else(
         |_| Vec::new(),
         |held| {
-            let order = Order::of(&held, reach::waits(&node, &held));
-            finder::offered(&cells::sessions(&held), &order)
+            let (waits, read) = reach::waits(&node, &held).unzip();
+            let all = looks::shows::listed(&held, &read.unwrap_or_default());
+            finder::offered(&all, &Order::of(&held, waits))
         },
     )
 }
@@ -440,11 +442,9 @@ fn open(
         // The cell that has waited on him longest is the one to open,
         // so the waits are read before any is; where none waits, the
         // one he was in last.
-        let all = cells::sessions(&held);
         let waits = reach::waits(&reach.node, &held);
-        let order = Order::of(&held, waits.clone());
-        let was = last.read();
-        let opening = finder::opening(&all, &order, was.as_deref(), |cell| reach.joins(cell))?;
+        let (was, joins) = (last.read(), |cell: &_| reach.joins(cell));
+        let opening = looks::shows::opening(&held, waits.as_ref(), was.as_deref(), joins)?;
         let came = if opening.chooses {
             Came::Listed
         } else if opening.cell.standing == Standing::NeedsYou {

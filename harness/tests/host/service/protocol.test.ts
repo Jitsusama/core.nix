@@ -205,7 +205,8 @@ describe("wire validation", () => {
 				sprout: '{"v":1,"words":"mend the harbour"}',
 				env: { PI_SCREEN: "none" },
 			},
-			// The launcher's Orchestrate, started in a host, told nothing.
+			// The launcher's Orchestrate as an install older than 16 December
+			// sends it: the key is still taken, and read nowhere.
 			{
 				v: 1,
 				id: "o",
@@ -230,6 +231,9 @@ describe("wire validation", () => {
 			{ v: 1, id: "d", op: "drain", on: true, by: "integration" },
 			{ v: 1, id: "d", op: "drain", on: false },
 			{ v: 1, id: "m", op: "memory" },
+			// One conversation, tended from its hold for as long as the
+			// connection lasts.
+			{ v: 1, id: "t", op: "tend", sessionId: close.sessionId },
 			{ ...close, op: "heap-snapshot" },
 			// Who asks for a snapshot, for the journal, in up to 128 characters.
 			{ ...close, op: "heap-snapshot", by: "scripts/host-memory.ts" },

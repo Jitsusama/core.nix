@@ -45,8 +45,8 @@ pub(in crate::link) const LONGEST: usize = 4096;
 const WHY_SHOWN: usize = 200;
 
 /// What the other end says that this machine's node takes, as the
-/// link's end holds it to give: the lend it handed last, and each
-/// bidding and each arrangement it told.
+/// link's end holds it to give: the lend it handed last, each
+/// bidding and each arrangement it told, and how holds ended on it.
 pub(in crate::link) struct ForNode {
     /// What the other end handed this machine last.
     pub(in crate::link) hands: watch::Sender<Option<Hands>>,
@@ -60,9 +60,16 @@ pub(in crate::link) struct ForNode {
     telling: told::Telling,
     /// Whether the other machine dialled this link, so that this end
     /// runs apart from its machine's node.
-    dialled: bool,
+    pub(in crate::link::asks) dialled: bool,
     /// Each arrangement it told, as each bidding is held.
     pub(super) arranged: super::arrangements::Told,
+    /// What this end holds of how the holds of relayed starts
+    /// ended: its asking of its own node, and what the other end
+    /// tells.
+    pub(in crate::link) ended: super::relayed_ends::Ends,
+    /// What this end holds of naming to the other end the sessions
+    /// this machine's viewers show.
+    pub(in crate::link) naming: crate::link::presence::told::shown::Naming,
 }
 
 /// What [`ForNode`] gives, as what hands it to the node reads it.
@@ -88,6 +95,8 @@ pub(in crate::link) fn for_node() -> (ForNode, FromEnd) {
         telling: told::Telling::default(),
         dialled: false,
         arranged,
+        ended: super::relayed_ends::Ends::default(),
+        naming: crate::link::presence::told::shown::Naming::default(),
     };
     let from_end = FromEnd {
         hands: handed,
@@ -111,6 +120,7 @@ pub(in crate::link) fn for_end(
     for_node.telling = told::Telling::opening(other, releases);
     let asking = starting.and_then(|starting| starting.asking.as_ref());
     for_node.dialled = matches!(asking, Some(Asking::Dialled));
+    for_node.ended = super::relayed_ends::Ends::opening(other);
     (for_node, from_end)
 }
 

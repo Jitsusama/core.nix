@@ -215,12 +215,7 @@ pub(super) fn a_steer_numbered(ask: u64) -> Frame {
             steer,
             checked,
             ..
-        } => Frame::Steer {
-            ask,
-            address,
-            steer,
-            checked,
-        },
+        } => Frame::steer(ask, &address, steer, checked),
         other => other,
     }
 }

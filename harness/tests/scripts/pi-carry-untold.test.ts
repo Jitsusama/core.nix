@@ -11,11 +11,10 @@ import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { thisMachine } from "../../lib/internal/machine/machine.ts";
 import { STEER_INBOXES_VARIABLE } from "../../lib/mesh/worker-socket.ts";
-import { folder, removeAll } from "../lib/internal/carry/support/machines.ts";
+import { removeAll } from "../lib/internal/carry/support/machines.ts";
 import {
-	leavingWith,
+	leavingAndArriving,
 	linesOf,
-	machineIn,
 	piCarry,
 	piCarrySaid,
 } from "./support/carry-machines.ts";
@@ -30,9 +29,7 @@ describe("pi-carry, arriving whole where it can't tell the session who carried i
 	it("ends as whole, saying on its error stream and in its record what it couldn't tell", {
 		timeout: 60_000,
 	}, async () => {
-		const cache = folder(made, "cache");
-		const from = await leavingWith(made, cache, QUEST, SESSION);
-		const to = machineIn(made, "arriving", cache);
+		const { cache, from, to } = await leavingAndArriving(made, QUEST, SESSION);
 		// A file where the steer inboxes would go: no inbox can be made in it.
 		const inboxes = join(to.home, "inboxes");
 		writeFileSync(inboxes, "");

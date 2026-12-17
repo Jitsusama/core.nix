@@ -134,11 +134,11 @@ fn a_session_told_an_absolute_worker_socket_asks_there_in_its_node_s_scratch() {
     assert_eq!(
         road(
             None,
-            told(Some("/run/node/worker.sock"), Some("/world/quests"))
+            told(Some("/run/node/worker.sock"), Some("/wharf/quests"))
         ),
         Ok(Road::Worker {
             socket: PathBuf::from("/run/node/worker.sock"),
-            scratches: PathBuf::from("/world/quests"),
+            scratches: PathBuf::from("/wharf/quests"),
         }),
         "a session on a lent machine didn't ask its node, or left its request at home"
     );
@@ -148,7 +148,7 @@ fn a_session_told_an_absolute_worker_socket_asks_there_in_its_node_s_scratch() {
 fn a_session_with_no_absolute_worker_socket_keeps_its_own_road_and_scratch() {
     for socket in [Some("node/worker.sock"), Some(""), None] {
         assert_eq!(
-            road(None, told(socket, Some("/world/quests"))),
+            road(None, told(socket, Some("/wharf/quests"))),
             Ok(Road::Node {
                 on: "kestrel".to_owned(),
                 scratches: PathBuf::from("/home/worker/.cache/quests"),
@@ -228,7 +228,7 @@ fn a_worker_s_borrow_needs_its_quest_s_scratch_already_there() {
         !dir.path().join("QEST-20261204-AAAAAA").exists(),
         "the refusal made the scratch it found missing"
     );
-    fs::create_dir(dir.path().join("QEST-20261204-AAAAAA")).expect("the quest's scratch");
+    fs::create_dir(dir.path().join("QEST-20261204-AAAAAA")).expect("the hypha's scratch");
     assert_eq!(
         shared(&worker, "QEST-20261204-AAAAAA")
             .as_ref()
@@ -255,7 +255,7 @@ fn a_worker_s_borrow_needs_its_quest_s_scratch_already_there() {
 fn a_worker_s_session_naming_a_lender_is_refused() {
     let refused = road(
         Some("osprey".to_owned()),
-        told(Some("/run/node/worker.sock"), Some("/world/quests")),
+        told(Some("/run/node/worker.sock"), Some("/wharf/quests")),
     );
     assert_eq!(
         refused.as_ref().map_err(Failure::code),

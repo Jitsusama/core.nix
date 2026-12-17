@@ -29,6 +29,16 @@ pub(super) enum Asked {
         #[serde(deserialize_with = "written")]
         message: Value,
     },
+    /// A message said as the session present in the hold the asking
+    /// process runs in, as the kernel names it
+    /// ([`super::Holdings::said_from_a_hold`]): the first ask of a
+    /// connection, or one after a presence, so a command a session
+    /// runs says a line though it holds no presence.
+    SendOwn {
+        /// The message, as `Send` takes one.
+        #[serde(deserialize_with = "written")]
+        message: Value,
+    },
     /// The leases its session holds, the whole of them, as the harness
     /// writes them in its holding: on the connection that holds its
     /// presence, and again whenever they change.
@@ -65,7 +75,15 @@ pub(super) enum Asked {
     /// ([`own::named`]), naming none, as `EndOwn` names none.
     UnnameOwn {},
     /// The asker's own hold marked parked by the node ([`own::park`]).
-    ParkOwn {},
+    ParkOwn {
+        /// When its node wakes the parked hold, where nothing woke
+        /// it before (`own/timed.rs`): an RFC 3339 time, acted on
+        /// no sooner than an hour after the park. Left out, no time
+        /// wakes it. One that can't be read is passed over and said
+        /// in the node's log, and the park goes on.
+        #[serde(default, deserialize_with = "crate::heard::word")]
+        wakes_at: Value,
+    },
     /// That hold marked as begun with no tree ([`own::stood`]).
     StoodOwn {},
     /// Who its book says started the asker's hold ([`own::started`]),
@@ -175,6 +193,9 @@ pub(super) enum Asked {
     /// Whether the node saw the person ask a steer sent to an address
     /// the session this connection holds goes by, answered once.
     WasSteered(marked::Said<marked::WasSteered>),
+    /// Whether the node began for the person the start of the
+    /// session this connection holds, answered once.
+    WasStarted(marked::Said<marked::WasStarted>),
     /// The messages its session hears ([`Holding::hears`]), on a
     /// connection of its own.
     ///
@@ -274,7 +295,7 @@ pub(super) enum Said {
     /// The hold it runs in is marked as begun with no tree.
     Stood,
     /// Who started the hold it runs in, as this node's book says.
-    StartedOwn(own::Started),
+    StartedOwn(Box<own::Started>),
     /// The lanes its cell sprouted from the hold it runs in, as this
     /// node's book says, those that ended left out.
     SproutedOwn { lanes: Vec<sprout::Sprouted> },
@@ -340,6 +361,8 @@ pub(super) enum Said {
     /// The mark of the steer asked of, dropped as it is answered, or
     /// none where none is held.
     WasSteered(Option<marked::SteerMark>),
+    /// The mark of the start asked of, as a steer's is answered.
+    WasStarted(Option<marked::SteerMark>),
 }
 
 /// A worker socket, as a line of the node's log names it.

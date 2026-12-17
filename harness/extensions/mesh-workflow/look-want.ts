@@ -36,9 +36,13 @@ import {
 	sessionFileRefusal,
 } from "../../lib/internal/sandbox/session-file-fence.ts";
 import { isSaidNoticeKind } from "../../lib/internal/session/notice-kind.ts";
-import type { WantChoice } from "../../lib/internal/session/want-choice.ts";
+import {
+	choiceOfLook,
+	type WantChoice,
+} from "../../lib/internal/session/want-choice.ts";
 import {
 	type GivenAnswer,
+	isLay,
 	LOOK_PART_CHARS,
 	lookFrom,
 	SEEN,
@@ -47,8 +51,12 @@ import {
 	type Wants,
 } from "../../lib/internal/session/wants.ts";
 import type { LookCopy } from "../../lib/mesh/looks/copy.ts";
-import type { Look } from "../../lib/mesh/looks/looks.ts";
+import { type Look, looksIn } from "../../lib/mesh/looks/looks.ts";
 import {
+	askingBeside,
+	countsLooksBeside,
+	listAsking,
+	listStanding,
 	lookLeft,
 	looksStoodAgain,
 	type Raised,
@@ -212,12 +220,7 @@ function lowerWhere(
 /** The choices a look offers as a want's, or the one saying it was seen. */
 function choicesOf(look: Look): WantChoice[] {
 	if (look.choices && look.choices.length > 0) {
-		return look.choices.map((one) => ({
-			value: one.label,
-			label: one.label,
-			...(one.follows ? { description: one.follows } : {}),
-			...(one.bid ? { bid: one.bid } : {}),
-		}));
+		return look.choices.map((one) => choiceOfLook(one));
 	}
 	return [{ value: SEEN, label: look.act?.trim() || "Seen" }];
 }
@@ -259,6 +262,59 @@ export function whereSaid(title: string, listed: boolean): string {
 	return listed
 		? `On the person's look list: ${title}.`
 		: `Kept for the person, behind what this session already asks of them: ${title}. It reaches their look list once that is answered or taken back, and they are not shown it until then.`;
+}
+
+/**
+ * Keep `look`, laid by a run on a machine whose launcher reads the
+ * look list, as one that asks on the session's wants where it does
+ * (raised.ts), so a line the run ends on asking the same thing is
+ * not a second row; and answer what its pointing agent reads.
+ */
+export function listedSaid(look: Look, wants: Wants = sessionWants()): string {
+	listAsking(wants, look, Date.now());
+	return whereSaid(look.title, true);
+}
+
+/**
+ * Hold what the session's wants keep of a list its launcher reads to
+ * `looks`, its own as that list holds them now (raised.ts): nothing
+ * where looks cross, whose wants are each lowered by their own road.
+ */
+export function heldToList(
+	looks: readonly Look[],
+	wants: Wants = sessionWants(),
+): void {
+	if (!looksCross()) listStanding(wants, looks);
+}
+
+/**
+ * Have a start hold its session's own `looks` that stand again:
+ * raised as wants where looks cross ({@link raiseStanding}), and kept
+ * as asking where a launcher reads the list.
+ */
+export function standAgain(
+	looks: readonly Look[],
+	tell: (text: string) => void,
+	wants: Wants = sessionWants(),
+): void {
+	if (looksCross()) raiseStanding(looks, tell, wants);
+	heldToList(looks, wants);
+}
+
+/**
+ * Have the session's wants count, as a question of its own is said,
+ * the looks in `dir` that ask and another session of its hypha laid,
+ * by who `holding` says it is then.
+ */
+export function countBeside(
+	dir: string,
+	holding: () => { session: string; quest?: string },
+	wants: Wants = sessionWants(),
+): void {
+	countsLooksBeside(wants, () => {
+		const { session, quest } = holding();
+		return askingBeside(looksIn(dir), session, quest).length;
+	});
 }
 
 /**
@@ -506,10 +562,21 @@ function saidInPlace(
 }
 
 /**
+ * When `look` was laid, which dates its want at the run that raises it
+ * as at every start that raises it again, so both say one since to the
+ * millisecond and what is kept by it meets the same ask; the clock
+ * only where the record's time does not read.
+ */
+function laidAt(look: Look): Date {
+	const laid = new Date(look.at);
+	return Number.isNaN(laid.getTime()) ? new Date() : laid;
+}
+
+/**
  * Raise `look` with what it carries of its file, answering whether it
  * is said now and which looks raised before it wait beneath it. Its
- * want dates from `since`: now, where a run raises it; a start that
- * raises it again for a look laid earlier gives when that was. A look
+ * want dates from when the look was laid ({@link laidAt}), which a
+ * start that raises it again gives as `since`. A look
  * laid again over the one raising it replaces, offering the same, is
  * said there in place ({@link saidInPlace}).
  */
@@ -532,7 +599,7 @@ function raised(
 		saidInPlace(look, wants, was, carried);
 	const lower = again
 		? was.lower
-		: raisedAnew(look, tell, wants, carried, since ?? new Date());
+		: raisedAnew(look, tell, wants, carried, since ?? laidAt(look));
 	if (!again) {
 		// Kept before the old is lowered, so what hears that one leave
 		// finds this one asking; and raised anew before it, so the want
@@ -576,6 +643,9 @@ function raisedAnew(
 			choices: choicesOf(look),
 			...(look.wants?.words === true ? { allowOther: true } : {}),
 			look: lookSaid(look, carried),
+			// Said as the look's record names it, and never made here: a look
+			// laid before looks carried one says the ask it always said.
+			...(isLay(look.lay) ? { lay: look.lay } : {}),
 			take(given) {
 				const now = asked();
 				// Told before it is lowered, so a pick that can't be told leaves
@@ -649,11 +719,9 @@ export function raiseStanding(
 		)
 		.sort((one, other) => one.at.localeCompare(other.at));
 	for (const look of lost) {
-		const laid = new Date(look.at);
-		const since = Number.isNaN(laid.getTime()) ? new Date() : laid;
 		const kept = look.copy === undefined ? undefined : { copy: look.copy };
 		try {
-			raised(look, tell, wants, kept && { kept }, since);
+			raised(look, tell, wants, kept && { kept }, laidAt(look));
 		} catch {
 			// A record no pi can raise: the rest are raised all the same.
 		}

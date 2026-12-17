@@ -3,10 +3,15 @@
 `person_needs`: read what waits on the person across the machine,
 so every window he is in shows what the launcher shows (Joel, 24
 November: "any interface i'm in should be directly engagable to a
-meaningful level"). It lists every cell needing him, longest
-waiting first, from `mycelium cells --standing needs-you -o json`
-(`lib/mesh/needs.ts`), the one way the surfaces table names, then
-his looks still standing, newest first, then what he said to
+meaningful level"). It lists every cell needing him, the oldest
+session first, from `mycelium cells --standing needs-you -o json`
+(`lib/mesh/needs.ts`), the one way the surfaces table names. A row
+says how long its ask has waited only where the node's line says
+when the ask began, in its `asks_since` or, from a node before that
+field, in its `want`; the line's `since` is when the
+session began, so a row with no such time says no wait at all, and
+the record a model queries names that time `sessionSince`. Then
+come his looks still standing, newest first, then what he said to
 sessions from outside their windows in the last day, from
 `mycelium said` (`lib/mesh/said-to.ts`), each answered, being
 worked on, not taken up yet, ended with no answer, taken by nothing

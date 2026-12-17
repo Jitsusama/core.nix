@@ -1,8 +1,8 @@
 # The checks of gcp-provider, which checks.nix gathers with every other
 # folder's; its opening comment says what each kind of check proves. Each
 # runs the provider as package.nix builds it, on made-up settings, against
-# stand-ins for gcloud, ssh and systemd-run put first on its path, so none
-# reaches a cloud.
+# stand-ins for gcloud, curl, ssh and systemd-run put first on its path,
+# so none reaches a cloud.
 {
   bareNixos,
   holds,
@@ -25,10 +25,21 @@ let
   standInSystemdRun = pkgs.writeShellScriptBin "systemd-run" ''
     exec ${lib.getExe pkgs.bash} ${./stand-in-systemd-run.sh} "$@"
   '';
+  # curl as stand-in-curl.sh answers it, Compute Engine's API from the
+  # stand-in cloud's own folder, which only a provider built with a
+  # token program asks; and that program, as stand-in-api-token.sh.
+  standInCurl = pkgs.writeShellScriptBin "curl" ''
+    STAND_IN_GCLOUD=${./stand-in-gcloud.sh} \
+      exec ${lib.getExe pkgs.bash} ${./stand-in-curl.sh} "$@"
+  '';
+  standInApiToken = pkgs.writeShellScriptBin "api-token" ''
+    exec ${lib.getExe pkgs.bash} ${./stand-in-api-token.sh} "$@"
+  '';
   standIns = pkgs.symlinkJoin {
     name = "gcp-provider-stand-ins";
     paths = [
       standInGcloud
+      standInCurl
       standInSsh
       standInSystemdRun
     ];
@@ -69,16 +80,72 @@ let
       ${lib.getExe (provider script)} 40 ${lib.getExe (providerReading true script)} 44
   '';
   # The check's commands for a provider making one machine type,
-  # n2-standard-96, given its script.
+  # n2-standard-96, given its script, and the locale a machine gives
+  # its units, which the provider is started in once there.
   oneType = script: ''
-    ${lib.getExe pkgs.bash} ${./a-provider-makes-one-machine-type.sh} \
-      ${lib.getExe (
-        providerOn false {
-          machineType = "n2-standard-96";
-          offered = [ "n2-standard-96-room" ];
-        } script
-      )}
+    LOCALE_ARCHIVE=${given.config.i18n.glibcLocales}/lib/locale/locale-archive \
+      ${lib.getExe pkgs.bash} ${./a-provider-makes-one-machine-type.sh} \
+      ${
+        lib.getExe (
+          providerOn false {
+            machineType = "n2-standard-96";
+            offered = [ "n2-standard-96-room" ];
+          } script
+        )
+      } ${given.config.i18n.defaultLocale}
   '';
+  # The check's commands for the join of the image's make and the
+  # provider, given its script: a provider reading the field gcp-image's
+  # tests build theirs with, from the first image logged, and the one
+  # line those tests hold a make to.
+  logged = script: ''
+    ${lib.getExe pkgs.bash} ${./a-provider-boots-the-image-a-make-logged.sh} \
+      ${
+        lib.getExe (
+          providerOn false {
+            imageLandedAs = "landed";
+            imageFloor = 1;
+          } script
+        )
+      } ${../gcp-image/tests/a-make-logged.json}
+  '';
+  # Settings the program refuses on every word it is asked, or offers
+  # nothing for, or a made machine refuses at its boot, each of which
+  # package.nix is to refuse as it's evaluated; and the first of them
+  # it takes, if any.
+  metOnAMachine = [
+    { offered = [ ]; }
+    { offered = [ "c3-standard-4-spott" ]; }
+    {
+      machineType = "n2-standard";
+      offered = [ "n2-standard-96-room" ];
+    }
+    { project = ""; }
+    { project = "a lab"; }
+    { actsAs = ""; }
+    { roomAccount = ""; }
+    { subnet = ""; }
+    { networkTag = ""; }
+    { image = ""; }
+    { labels = ""; }
+    { labels = "owner"; }
+    { imageFloor = 0; }
+    { imageFloor = 1000000; }
+    { placesAtMost = 10000; }
+    { sessionsAtMost = 1000; }
+    { realm = null; }
+    { realm = "-work"; }
+    { realm = "work,room-wake=off"; }
+    { zones = [ ]; }
+    { zones = [ "europe-west4-a" ]; }
+    { zones = [ "us-central1-a --quiet" ]; }
+    { feeders = [ "two words" ]; }
+    { gcloudPath = ""; }
+    { gcloudPath = "bin"; }
+    { gcloudPath = "/bin/$(id)"; }
+    { dataDisk = "read"; }
+  ];
+  taken = lib.findFirst (settings: !refusesDisk settings) null metOnAMachine;
   # The check's commands for a make's waits on the cloud, given the
   # provider's script, apart from `spot`'s so spot waits out none of
   # them: a provider whose makes have six seconds for the cloud, and
@@ -128,6 +195,14 @@ let
     ${lib.getExe pkgs.bash} ${./a-swapped-boot-disk-is-adopted-by-its-id.sh} \
       ${lib.getExe (provider script)}
   '';
+  # The check's commands for a start and a stop by Compute Engine's API,
+  # given the provider's script: a provider built with the stand-in
+  # token program, and `spot`'s own, which names none.
+  starts = script: ''
+    ${lib.getExe pkgs.bash} ${./a-start-reaches-the-cloud-by-its-api.sh} \
+      ${lib.getExe (providerOn false { apiToken = standInApiToken; } script)} \
+      ${lib.getExe (provider script)}
+  '';
   # The check's commands for a tunnel's kept file, given the provider's
   # script, whose text it reads the tunnel's bash from.
   tunnels = script: ''
@@ -170,17 +245,19 @@ let
   # isn't `madeUp`'s, 250 GiB of pd-ssd, given its script: what `spot`,
   # run on those, can't tell from words written in. It's built on a data
   # disk that isn't `madeUp`'s either, 350 GiB of pd-ssd, naming a
-  # startup script and offering the 96-core and 88-core rooms, none of
-  # which `spot`'s provider does; the second provider names a startup
-  # script that isn't there. The third's disks are of two kinds, neither
-  # package.nix's own, which a provider offering the n2 room can't be
-  # built on; it names no startup script and offers no room. The last
-  # two name a startup script that is a folder, and one that is a file
-  # whose path holds a comma.
+  # startup script and a room's door as a metadata file, and offering
+  # the 96-core and 88-core rooms, none of which `spot`'s provider does;
+  # the second provider names a startup script that isn't there. The
+  # third's disks are of two kinds, neither package.nix's own, which a
+  # provider offering the n2 room can't be built on; it names no startup
+  # script and no metadata file, and offers no room. The next two name a
+  # startup script that is a folder, and one that is a file whose path
+  # holds a comma; the last a room's door that isn't there.
   onDisk =
     script:
     let
       roomBar = pkgs.writeText "room-bar-stand-in.sh" "# A stand-in for the rooms' bar.\n";
+      door = pkgs.writeText "room-door-stand-in.sh" "# A stand-in for the rooms' door.\n";
       bars = pkgs.runCommandLocal "room-bar-stand-ins" { } ''
         mkdir -p "$out/a-folder.sh"
         printf '%s\n' "# A stand-in for the rooms' bar." >"$out/room,bar.sh"
@@ -206,12 +283,26 @@ let
     in
     ''
       ${lib.getExe pkgs.bash} ${./a-made-machine-boots-the-disk-package-nix-says.sh} \
-        ${lib.getExe (providerOn false (disks // { inherit roomBar; }) script)} \
+        ${
+          lib.getExe (
+            providerOn false (
+              disks
+              // {
+                inherit roomBar;
+                metadataFiles.room-door = door;
+              }
+            ) script
+          )
+        } \
         250 pd-ssd 350 pd-ssd ${roomBar} \
         ${lib.getExe (providerOn false (disks // { roomBar = "/var/empty/no-room-bar.sh"; }) script)} \
         ${lib.getExe (providerOn false twoKinds script)} pd-ssd hyperdisk-balanced \
         ${lib.getExe (providerOn false (disks // { roomBar = "${bars}/a-folder.sh"; }) script)} \
-        ${lib.getExe (providerOn false (disks // { roomBar = "${bars}/room,bar.sh"; }) script)}
+        ${lib.getExe (providerOn false (disks // { roomBar = "${bars}/room,bar.sh"; }) script)} \
+        ${door} \
+        ${lib.getExe (
+          providerOn false (disks // { metadataFiles.room-door = "/var/empty/no-room-door.sh"; }) script
+        )}
     '';
   inputs = {
     nativeBuildInputs = [
@@ -222,7 +313,23 @@ let
     ];
   };
 
-  # An account given the module with every setting it asks for, and the
+  # Every setting the module takes, each one that has a default given
+  # another value, so a setting the module didn't hand to the program
+  # would leave the program its default and show.
+  everySetting = removeAttrs madeUp [ "realm" ] // {
+    tokenFile = "/run/made-up/access-token";
+    roomReadsCache = true;
+    roomBar = "/etc/made-up/room-bar.sh";
+    metadataFiles.room-door = "/etc/made-up/room-door.sh";
+    machineType = "c3-standard-4";
+    offered = [ "c3-standard-4-spot" ];
+    diskType = "pd-ssd";
+    dataDisk = "kept";
+    dataType = "pd-ssd";
+    tunnelGcloud = standInGcloud;
+    apiToken = standInApiToken;
+  };
+  # An account given the module with every setting it takes, and the
   # realm its node is of.
   given = bareNixos [
     self.nixosModules.workstation
@@ -231,7 +338,7 @@ let
         self.homeModules.gcp-provider
         {
           jitsusama.mycelium.realm = "made-up";
-          jitsusama.gcp-provider = removeAttrs madeUp [ "realm" ];
+          jitsusama.gcp-provider = everySetting;
         }
       ];
     }
@@ -242,7 +349,16 @@ let
   # with say each: the settings given above, not package.nix's own or
   # another account's.
   told = builtins.unsafeDiscardStringContext account.gcp-provider.package.text;
-  tells = name: value: lib.hasInfix "export ${name}='${value}'\n" told;
+  # The program built on those settings with no module between, the
+  # realm the account's and the gatherer where the module links it: the
+  # module's own is to be this one, whole.
+  asGiven = pkgs.callPackage ./package.nix (
+    everySetting
+    // {
+      realm = "made-up";
+      gather = "${given.config.home-manager.users.someone.xdg.configHome}/gcp-provider/necromass-gather";
+    }
+  );
 in
 # The provider's masters and tunnels are Linux's, as its checks' stand-ins
 # are.
@@ -292,7 +408,8 @@ onLinux {
   # and ends with its status and time; a hangup, term or interrupt to
   # the tunnel ends gcloud too, and a file that won't open keeps nothing
   # (modules/gcp-provider/a-tunnel-says-how-it-ended.sh). The sweep never
-  # deletes a file a process holds open, a master keeps its own words in
+  # deletes a file a process holds open, nor within its day one saying
+  # how its WebSocket closed or an error, a master keeps its own words in
   # a file, and one ended for its silence is said in a line
   # (modules/gcp-provider/a-tunnel-file-outlives-no-tunnel.sh). A link is
   # given a master of its own past half an hour, any other call past
@@ -300,8 +417,13 @@ onLinux {
   # (modules/gcp-provider/a-link-rides-a-tunnel-of-its-own-age.sh). A
   # provider of one machine type offers and makes only that type, and
   # package.nix refuses to offer a shape of another
-  # (modules/gcp-provider/a-provider-makes-one-machine-type.sh).
+  # (modules/gcp-provider/a-provider-makes-one-machine-type.sh). Given
+  # the line gcp-image's tests hold its make to, it falls back to the
+  # image that line names, by its id
+  # (modules/gcp-provider/a-provider-boots-the-image-a-make-logged.sh).
   a-made-machine-is-spot-and-holds-no-account =
+    assert lib.assertMsg (taken == null)
+      "package.nix took ${builtins.toJSON taken}, which its program or a made machine refuses once it runs";
     assert lib.assertMsg (refusesDisk {
       machineType = "n2-standard-96";
       offered = [
@@ -339,6 +461,45 @@ onLinux {
       ""
       "room-bar.sh"
     ]) "package.nix took a startup script that isn't the whole path of one";
+    # A key the provider writes itself would reach Compute Engine twice,
+    # or stand in for the provider's own word, and a comma, `=` or space
+    # in a key or a path would have gcloud read it as two.
+    assert lib.assertMsg
+      (lib.all
+        (
+          metadataFiles:
+          refusesDisk {
+            inherit metadataFiles;
+            roomBar = "/etc/made-up/room-bar.sh";
+          }
+        )
+        [
+          { startup-script = "/etc/made-up/room-bar.sh"; }
+          { mycelium-link-key = "/etc/made-up/key.pub"; }
+          { mycelium-run-key = "/etc/made-up/run.pub"; }
+          { mycelium-realm = "/etc/made-up/realm"; }
+          { mycelium-carries = "/etc/made-up/carries"; }
+          { block-project-ssh-keys = "/etc/made-up/keys"; }
+          { room-wake = "/etc/made-up/wake"; }
+          { room-kept = "/etc/made-up/kept"; }
+          { room-no-seats = "/etc/made-up/no-seats"; }
+          { room-builder = "/etc/made-up/builder"; }
+          { "room,door" = "/etc/made-up/room-door.sh"; }
+          { "room=door" = "/etc/made-up/room-door.sh"; }
+          { "room door" = "/etc/made-up/room-door.sh"; }
+          { "" = "/etc/made-up/room-door.sh"; }
+          { room-door = "/etc/made-up/room,door.sh"; }
+          { room-door = "/etc/made-up/room=door.sh"; }
+          { room-door = "/etc/made-up/room door.sh"; }
+          { room-door = "room-door.sh"; }
+          { room-door = ""; }
+        ]
+      )
+      "package.nix took a metadata file under a key the provider writes itself, or whose key or path gcloud would read as two";
+    # With no startup script of the provider's own, the key is free.
+    assert lib.assertMsg (
+      !refusesDisk { metadataFiles.startup-script = "/etc/made-up/room-bar.sh"; }
+    ) "package.nix refused a startup script given as a metadata file by a provider naming none";
     assert lib.assertMsg
       (lib.all (namePrefix: refusesDisk { inherit namePrefix; }) [
         ""
@@ -368,6 +529,9 @@ onLinux {
         ""
         "Landed"
         "landed from"
+        "9th"
+        "id"
+        "image"
       ])
       "package.nix took a field of the image's log that the image's make would write under no such name";
     assert lib.assertMsg (lib.all (dataDisk: refusesDisk { inherit dataDisk; }) [
@@ -388,18 +552,38 @@ onLinux {
       ${tunnels ./provider.sh}
       ${waits ./provider.sh}
       ${oneType ./provider.sh}
+      ${logged ./provider.sh}
       touch $out
     '';
 
   # The person alone keeps a machine made for him, until its release: it
-  # becomes a standard VM with no end, its end put off in the metadata,
-  # labelled as his, started again with the host key kept, and answered
-  # as the node reads it; a stockout leaves it stopped for keep to go on
+  # becomes a standard VM with no end, its end put off in the metadata
+  # with its own room-keep saying yes, labelled as his, started again
+  # with the host key kept, and answered as the node reads it; a
+  # stockout leaves it stopped for keep to go on
   # (modules/gcp-provider/a-kept-machine-is-the-persons.sh).
   a-kept-machine-is-the-persons = pkgs.runCommandLocal "a-kept-machine-is-the-persons" inputs ''
     ${keeps ./keep.sh}
     touch $out
   '';
+
+  # A provider built with a program that says the agents' account's
+  # token starts and stops a place by Compute Engine's API and starts no
+  # gcloud: one token, the VM and its boot disk read by two GETs, the
+  # start asked by one POST and its operation waited out, each guard
+  # held on what the API said, how long after the ask the cloud heard
+  # written down, a stop's label laid before its stop; where no token
+  # is said, or the API answers a read, an ask or the wait on one with
+  # anything but what it asked for, it goes by gcloud as it stood and
+  # says why in `stops`; a start or stop the cloud took and ended with
+  # an error is never asked of gcloud, and the token is in no file
+  # (modules/gcp-provider/a-start-reaches-the-cloud-by-its-api.sh).
+  a-start-reaches-the-cloud-by-its-api =
+    pkgs.runCommandLocal "a-start-reaches-the-cloud-by-its-api" inputs
+      ''
+        ${starts ./provider.sh}
+        touch $out
+      '';
 
   # Each stop, start and release is said to the node by `mycelium made`
   # once, the provider and its asker named, a release written down in
@@ -412,9 +596,12 @@ onLinux {
   a-provider-tells-its-node-what-it-did =
     let
       # A stand-in for the realm's necromass gatherer: it writes down its
-      # words where GATHERED names and ends as GATHER_ENDS says.
+      # words where GATHERED names, says GATHER_SAYS last on its error
+      # output, as the gatherer says what is owed, and ends as
+      # GATHER_ENDS says.
       gatherer = pkgs.writeShellScript "necromass-gather-stand-in" ''
         printf '%s\n' "$*" >>"$GATHERED"
+        [ -z "''${GATHER_SAYS:-}" ] || printf '%s\n' "$GATHER_SAYS" >&2
         exit "''${GATHER_ENDS:-0}"
       '';
     in
@@ -435,17 +622,14 @@ onLinux {
     touch $out
   '';
 
-  # An account given the module, with the settings it asks for, gives its
-  # node the one provider, built on those settings.
+  # An account given the module, with every setting it takes, gives its
+  # node the one provider, built on each of those settings.
   gcp-provider-is-one-of-its-nodes-providers =
     holds "gcp-provider-is-one-of-its-nodes-providers"
-      "an account given gcp-provider's module names ${toString providers} as its node's providers, not the one gcp-provider"
+      "an account given gcp-provider's module names ${toString providers} as its node's providers, not the one gcp-provider, or its provider isn't the one each setting it gave builds"
       (
         providers == [ "${account.gcp-provider.package}/bin/gcp-provider" ]
-        && tells "GCP_PROVIDER_PROJECT" madeUp.project
-        && tells "GCP_PROVIDER_PREFIX" madeUp.namePrefix
-        && tells "GCP_PROVIDER_STATE" madeUp.stateFolder
-        && tells "GCP_PROVIDER_IMAGE_LANDED" madeUp.imageLandedAs
-        && tells "GCP_PROVIDER_REALM" "made-up"
+        && told == builtins.unsafeDiscardStringContext asGiven.text
+        && writtenIn "export GCP_PROVIDER_DATA_DISK='kept'\n" told
       );
 }

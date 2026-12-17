@@ -23,7 +23,7 @@ import type {
 	ChangeState,
 	RepoLocator,
 } from "./change.ts";
-import type { ChecksRollup, RerunOutcome } from "./checks.ts";
+import type { ChecksRollup, CommitStatus, RerunOutcome } from "./checks.ts";
 import type {
 	Message,
 	Posted,
@@ -70,6 +70,17 @@ export interface ChangesFacet {
 	/** Unified diff in git's dialect. */
 	diff(ref: ChangeRef): Promise<string>;
 	checks?(ref: ChangeRef): Promise<ChecksRollup>;
+	/**
+	 * The statuses the host holds on `commit`, by its whole name, in
+	 * the change's repository: the newest first, and no more than the
+	 * host gives at once.
+	 *
+	 * For asking whether something already said its word on one exact
+	 * commit, as a repository's merge gate writes its yes, where
+	 * `checks` reads only what the change stands at now. Absent where
+	 * a host keeps no such thing.
+	 */
+	statuses?(ref: ChangeRef, commit: string): Promise<CommitStatus[]>;
 	list?(repo: RepoLocator, filter: ChangeFilter): Promise<Change[]>;
 	/**
 	 * Materialize the change's commits in a local repo and
@@ -105,7 +116,7 @@ export interface ChangesFacet {
 	/**
 	 * How many lines the change touches, read apart from the change.
 	 *
-	 * For a backend whose change leaves its counts out: Delta sends
+	 * For a backend whose change leaves its counts out: one sends
 	 * none on a pull, though its files listing carries each file's.
 	 * Asked only where a count is needed, as the PR format's depth
 	 * needs one, since it can cost a read of every file. Absent where
@@ -242,7 +253,7 @@ export interface ChangeEdit {
 	labels?: SetEdit<string>;
 	/**
 	 * Assignees, named as the backend names people. GitHub wants logins
-	 * and Meteorite wants work email addresses, which is why this is
+	 * and another wants work email addresses, which is why this is
 	 * a string rather than an {@link Actor}: the caller is passing the
 	 * backend's own identifier through, not a resolved person.
 	 */
@@ -375,7 +386,7 @@ export interface AuthoringFacet {
 
 /** A backend the substrate can review through. */
 export interface ReviewProvider {
-	/** Stable id, e.g. `github`, `meteorite`, `git`. */
+	/** Stable id, e.g. `github`, `gitea`, `git`. */
 	id: string;
 	/**
 	 * Claim priority. Lower numbers are asked first, so a

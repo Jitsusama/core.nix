@@ -11,145 +11,41 @@ Nix, Footprint, Account, The page, The count, What keeps the store, Swap's
 most, Status, A measure sizes only what changed, A place costly to walk
 rests, Wear, Written each day, The ledger, Keeps, Clears, Holds, Notices,
 Pains and A Mac. The sections after it each explain one thing the guard does.
-«Where Things Live», ahead of it, is a table of where the guard's larger
-parts live; it does not name every file.
+«Where Things Live», ahead of it, says where a guard's own files lie on a
+machine; what each source file holds is said by its opening comment.
 
 ## Where Things Live
 
-| Path                      | Holds                                                    |
-| ------------------------- | -------------------------------------------------------- |
-| `src/config.rs`           | the config each daemon reads, and what it refuses        |
-| `src/band.rs`, `decide.rs` | bands, the forecast and the moment                      |
-| `src/plan.rs`, `pass.rs`  | the order, the windows, and a pass that measures as it goes |
-| `src/pace.rs`             | resting between batches, by the disk's own feel          |
-| `src/giving_way.rs`       | what a pass ends its rests and itself for                |
-| `src/survey.rs`           | each source's candidates                                 |
-| `src/survey/`             | what builds and every other kind of source offer, what a workspaces source reads of its sessions and its machine's names, what a survey read, and one narrowed to some folders |
-| `src/store_roots.rs`      | the links a tool keeps its builds by, found through Nix  |
-| `src/store_holders.rs`    | what keeps the Nix store, its roots sorted into declared kinds |
-| `src/store_holders/owners.rs` | who owns each root no kind names, by its link's shape |
-| `src/store_kept.rs`       | the store's holders as read of Nix, kept for every account |
-| `src/surveyed.rs`         | the last pass's survey, kept a boot long for `disk-guard plan` |
-| `src/surveyed/tests.rs`   | its cases of a folder short of room and a plan's reads   |
-| `src/state.rs`            | what the guard keeps between runs, each file written whole |
-| `src/state/paths.rs`      | a path as those files keep it, and as the status tells it |
-| `src/sizes.rs`            | what surveys sized, by each entry's stamp, kept on disk  |
-| `src/uses_kept.rs`        | what uses each source, kept whole and by what changed since |
-| `src/walked.rs`, `walked/opened.rs`, `walked/bulk.rs`, `walked/records.rs`, `walked/roots.rs`, `walked/stat.rs` | a disk with no trees, counted by walking its classes' roots |
-| `src/uses_kept/tests.rs`  | that keeping's cases, which read its private parts       |
-| `src/uses_kept/tests/edges.rs` | its cases at the edges: what is said, and what no guard writes |
-| `src/marks.rs`            | the targets each walk of a root found, kept for the marks |
-| `src/holders.rs`          | what holds each disk, and whose it is                    |
-| `src/holders/walks.rs`    | what each place's last walk cost, and whether it rests   |
-| `src/holders/owed.rs`     | what a guard owes of a measure, as its memory keeps it   |
-| `src/holders/owed/tests.rs` | the cases of what a guard owes                         |
-| `src/holders/spaced.rs`   | how far apart measures are where they keep to no hours   |
-| `src/subvolume.rs`        | when anything in a Btrfs subvolume last changed, as it says |
-| `src/calls.rs`            | whether a call is on, as each account's calls-heard says |
-| `src/carried.rs`          | the quests a carry took a session of, by the marks it left |
-| `src/disk_reads.rs`       | what a walk read from disk, by its thread's count        |
-| `src/disks.rs`            | how hard each disk is written, and how worn              |
-| `src/keeps.rs`            | the folders Joel keeps, and why                          |
-| `src/parks.rs`            | the sessions the harness parked, and what each still holds |
-| `src/pass/lines.rs`       | the lines a pass leaves in the log, and how its seconds were spent  |
-| `src/pass/measuring.rs`   | when a pass settles to measure, what that teaches and what stalls   |
-| `src/pass/sessions.rs`    | what a pass left only for a live session, and the lines that say so |
-| `src/journal/journaled.rs` | a reclaimer that journals each thing it takes           |
-| `src/journal/passed.rs`    | a pass's row, made from its report and its seconds      |
-| `src/workspaces/quests.rs` | a folder of quests, as the guard and an account each read it |
-| `src/workspaces/quests/tests.rs` | its cases of an entry that won't list, and of a frontmatter's fields |
-| `src/workspaces/holds.rs` | who holds a broker's trees, as an account reads it       |
-| `src/ledger.rs`           | what held each disk over two days, and what grew         |
-| `src/swap.rs`             | each day's most swap in use and on the disk, kept 30 days |
-| `src/least.rs`            | each day's least use of each disk, kept 30 days          |
-| `src/least/keeper.rs`     | keeps those days at each heartbeat, and says when they are written |
-| `src/written.rs`          | what each disk was written each day, and its wear, kept 30 days |
-| `src/clears.rs`           | the folders Joel asked cleared now                       |
-| `src/anchor.rs`           | removal that never leaves its root                       |
-| `src/anchor/counted.rs`   | what a size walk counts once, and how it ends            |
-| `src/footprint.rs`        | what files take on a compressed disk, read as root       |
-| `src/accounting.rs`       | a disk's own lines and what holds its data, by class      |
-| `src/budgets.rs`          | what the account is held to, and how far past each it is  |
-| `src/counting.rs`         | a Btrfs disk counted from its trees, unchanged ones unread |
-| `src/counting/said.rs`    | a count's notes, why one stands down, a night with none  |
-| `src/counting/reading.rs` | one subvolume's read: its runs, its parts, when it's full |
-| `src/places.rs`           | the class and item a file's runs are counted in          |
-| `src/moving.rs`           | whether a balance moves a disk, and a count's watch of it |
-| `src/runs.rs`             | files of runs, and the tally that counts each run once   |
-| `src/runs/tests.rs`       | its cases of how many stretches a tally holds at once    |
-| `src/tree_search.rs`      | what a Btrfs tree search's items say, and the searches   |
-| `src/activity.rs`, `locks.rs` | whether something is in use                          |
-| `src/host.rs`, `linux.rs`, `macos.rs` | the machine the guard runs on, through `crate::sys` |
-| `src/collected.rs`        | what a pass's Nix deletes came to, kept past the pass    |
-| `src/linux/pool.rs`       | the Btrfs pool and subvolume a file lies in              |
-| `src/linux/procs.rs`      | what `/proc` says of each process and what it holds      |
-| `src/proc_files.rs`       | one file of a process read as bytes, gone told from unread |
-| `src/procargs.rs`, `pmset.rs`, `memorystatus.rs` | what macOS says, parsed for Linux's tests |
-| `src/daemon.rs`, `serve.rs` | a daemon's step and its loop                           |
-| `src/daemon/asked.rs`     | the clears asked for, and the collects run for them      |
-| `src/daemon/beside.rs` | the disks beside a pass: what it gives way to, and what is held of one a pass gave way to |
-| `src/daemon/counting.rs`  | the thread that counts the disks by night, and its standing down |
-| `src/daemon/counting/lock.rs` | the lock a count reads under, where its machine names one |
-| `src/daemon/counting/night.rs` | a night's count as far as it got, which a pass that didn't end it hands on |
-| `src/daemon/counting/roots.rs` | where a count finds each root a machine declares |
-| `src/daemon/counting/says.rs` | what the log says as a pass of the count begins and ends |
-| `src/daemon/counting/store.rs` | the store's holders read where a night's count is over |
-| `src/daemon/deletes.rs`   | how a pass spaces Nix's deletes, and their rest after it |
-| `src/daemon/hearing.rs`   | marking builds for fanotify, and what says a path is in use |
-| `src/daemon/holds.rs`     | the writers' hold, by a mark or by a call an account hears |
-| `src/daemon/holds/tests.rs` | its cases of a mark's age and of what a pass finds     |
-| `src/daemon/keeps_now.rs` | the keeps judged again as a pass takes each thing        |
-| `src/daemon/measuring.rs` | the thread that measures who holds a disk, and its standing down |
-| `src/daemon/measuring/why.rs` | when a measure begins, in its hours or for a clear, and why |
-| `src/daemon/measuring/says.rs` | what the log says as a measure begins, stands down and ends |
-| `src/daemon/measuring/waits.rs` | what is said of a measure kept waiting, and when it warns |
-| `src/daemon/measuring/again.rs` | what the next measure goes by, and what starts its thread |
-| `src/daemon/left_behind.rs` | the look for the writers a freeze left behind in their scopes |
-| `src/daemon/nix_garbage.rs` | Nix's garbage, generations and linking as the guard runs them |
-| `src/daemon/outage.rs`    | what won't read, said as it begins, a day on and as it ends |
-| `src/daemon/passes.rs`    | which passes are due, how each runs, and a disk's rest after one |
-| `src/daemon/passes/last_pass.rs` | what the status keeps of a pass, and which ends a failure |
-| `src/daemon/quest_trees.rs` | the trees the workspaces sources say are spent, held or pinned |
-| `src/daemon/routine.rs`   | what routine work waits for, and the three days bounding it |
-| `src/daemon/runaways.rs`  | freezing a runaway writer until there is room, and its owners |
-| `src/daemon/running.rs`   | who runs as a step reads them, and the disks their open files lie on, each look held as out |
-| `src/daemon/short.rs`     | which disks a survey walks as for one short of room, and which are calm |
-| `src/daemon/spacing.rs`   | how a long survey spaces the next, and when a held pass could go |
-| `src/daemon/status.rs`    | the status file, its heartbeat, and the previews it answers |
-| `src/daemon/status/beaten.rs` | the status the beats keep between a step's writes, and what is told to it |
-| `src/daemon/status/beaten/kept.rs` | what the heartbeat's thread keeps beside the status, held as out on the guard's state |
-| `src/daemon/status/beaten/seen.rs` | what a case reads of who is out, compiled for tests alone |
-| `src/daemon/status/out.rs` | a disk a measure is out on, and what is said of it as it is found so, followed out and answered |
-| `src/daemon/status/run.rs` | the heartbeat's beats that find the step out with no status reached between them, counted as a run |
-| `src/daemon/status/filesystem.rs` | what the status file says of one disk, and the room it is told from |
-| `src/daemon/status/weighed.rs` | its cases of a step's word of a disk weighed with the beats' |
-| `src/daemon/status/stepped.rs` | its cases of a step out on its own measure, and the status of two disks its cases share |
-| `src/daemon/steps.rs`     | the guard's making and its step, and what it resumes after a sleep |
-| `src/daemon/survey_says.rs` | what a daemon's own survey says once it ends, in the journal and the log |
-| `src/daemon/surveying.rs` | walking a disk's sources for offers, and learning from a pass |
-| `src/daemon/swapping.rs`  | what the heartbeat's thread does besides: swap's most, disks' least |
-| `src/daemon/tests.rs`     | the cases of what a guard decides that need no guard     |
-| `src/daemon/unmeasured.rs` | a disk a step or a beat can't measure: what is kept of it, and what is said |
-| `src/daemon/unrecorded.rs` | a writer found frozen with no record: its disk, and when it thaws |
-| `src/daemon/watching.rs`   | which disks are watched: each a source's folder or the store lies on |
-| `src/daemon/watching/first.rs` | what a disk first watched is named by, what backs it, and what is said of either |
-| `src/daemon/who_writes.rs` | what the status says of who writes: who most, and unread |
-| `src/daemon/wont_run.rs`  | what the status tells of the commands that won't run     |
-| `src/socket.rs`, `vouch.rs` | what the two daemons say to each other                 |
-| `src/garbage.rs`, `generations.rs`, `dedupe.rs` | Nix's garbage, generations and linking |
-| `src/garbage/`            | running Nix's commands, its refused nix.conf lines left out |
-| `src/replaced.rs`, `opens.rs`, `unwatched.rs` | older builds, and the watch that dates them, or a Mac's lack of one |
-| `src/opens/folders.rs`    | which folder a mark is on: its handle, and the mount it's reached through |
-| `src/writers.rs`, `freeze.rs`, `freezer.rs` | who writes most, and freezing them through systemd |
-| `src/desktop.rs`, `notifier.rs` | notices and power saving over D-Bus, or on a Mac |
-| `src/dial.rs`             | dialling a bus no longer than a call waits               |
-| `src/pain.rs`             | the pain the account's guard says of a disk past its bound, and the disks it has said |
-| `src/daemon/pained.rs`    | the step's part of it: which disks left healthy, and the journal's line |
-| `src/words.rs`            | the sentences the status file carries for the desktop     |
-| `src/cli.rs`, `cli/`      | the command line: reads, acts and the two daemons        |
-| `site/`                   | the disk's live page: the account as one outline         |
-| `tests/guard/`            | the scenarios, one file per module                       |
-| `tests/*.sh`              | the check of `merged-on-github.sh`, over a stand-in gh   |
+Each source file opens with a comment that says what it holds, and a
+folder's files say it between them: `src/lib.rs` lists the modules, and
+the cases lie in `tests/guard/`, a file for each module. No table here
+says it a second time: one did, came to lack 35 files, and nothing held
+it to the source.
+
+What no one file says is where a guard's own files lie on a machine. The
+machine's guard is `disk-guard system`, and each account's is
+`disk-guard user`.
+
+| What                 | The machine's guard               | An account's guard                   |
+| -------------------- | --------------------------------- | ------------------------------------ |
+| Its config           | `/etc/disk-guard/config.json`     | `~/.config/disk-guard/config.json`   |
+| What it keeps        | `/var/lib/disk-guard`             | `~/.local/state/disk-guard`          |
+| What it keeps, a Mac | `/var/db/disk-guard`              | `~/.local/state/disk-guard`          |
+| Its status           | `/run/disk-guard/status.json`     | `disk-guard/status.json`, see below  |
+| Its status, a Mac    | `/var/run/disk-guard/status.json` | `disk-guard/status.json`, see below  |
+| Its socket           | `socket`, beside its status       | none                                 |
+| Its log              | the journal, `disk-guard.service` | the journal, the account's unit      |
+| Its log, a Mac       | `/var/log/disk-guard.log`         | `~/Library/Logs/disk-guard.log`      |
+
+The folder a guard keeps things in holds its journal, `journal.jsonl`,
+and every file it keeps between runs, each named by the module that
+writes it. An account's status is in its runtime directory,
+`/run/user/` and the account's number, and on a Mac in the folder macOS
+keeps for the account's temporary files («Status», below). An account
+that sets `XDG_CONFIG_HOME` or `XDG_STATE_HOME` has its config and what
+it keeps there. `src/cli.rs` holds all of these but the logs, which
+[`nixos.nix`][nixos], [`darwin.nix`][darwin] and [`home.nix`][home]
+name.
 
 ## How It Decides
 
@@ -227,7 +123,7 @@ parts live; it does not name every file.
   guard's step, with every pass after it, for good. A producer
   whose watched path said something new runs in that upkeep whatever its
   schedule, as a cache gaining a version ends an older one's use, but no
-  sooner than an hour after it last ran: tec's cache gained a build
+  sooner than an hour after it last ran: one cache gained a build
   every 12 minutes or so, and 638 of the 856 runs that set off from 29
   November to 6 December freed nothing, while its rule lets a build go
   only a day after it is written. A pressed pass waits the hour too,
@@ -590,13 +486,36 @@ parts live; it does not name every file.
   marker named for it that names its quest, until a message or a key
   wakes it. On 10 December a guard took 2,511 entries a quest
   had left beside its `tmp/` while its session was parked and no roster
-  held it. A marker holds from the boot it was written in, as the
+  held it. A marker holds from the boot it was made in, as the
   harness reads one, since what would wake its session goes with the
-  machine, and for a week awake from its writing, so a session parked
-  and forgotten still ages out, and a machine asleep through the week
-  wakes with its sessions as parked as it left them; a Mac says of no
-  boot, to the guard as to the harness, so there the week alone ends
-  one. What a marker holds is its quest's scratch, the trees its quest
+  machine. One that names its boot, in `boot`, is this boot's where
+  the name is the kernel's token for this boot, whenever the clock
+  says the boot began; one that names none is this boot's where its file was written
+  since the boot began. The boot's time is the wall clock less the
+  time since boot, so a clock stepped forward by more than a park's
+  age dates the boot after the marker, and a guard that judged every
+  marker by its time then read as nobody's the quest of a session the
+  harness still held parked. While this boot's token can't be read, a
+  marker that names one holds, and is counted among those that told
+  less. One written since this boot that names another boot is let go
+  and counted with them, since the clock went back or the harness
+  reads another token than the guard. Either kind holds for a week
+  awake from its writing, so a session parked and forgotten still ages
+  out, and a machine asleep through the week wakes with its sessions
+  as parked as it left them; a Mac's guard asks for no token and its
+  boot is its clock's zero, so there the week alone ends one. Known
+  and left: the week is counted on the wall clock, so a clock stepped
+  forward by a week less a park's age still ends a park the harness
+  holds. A marker that a fault of the moment keeps from being opened,
+  the guard out of open files say, says nothing of itself: it holds
+  whatever its time, until its week, and is counted with those that
+  told less, as the harness's reading of a marker's boot leaves one
+  untold. It holds the trees cut for its session; its quest is held
+  only where the session's own record reads. Known and left: the same
+  fault at the folder's listing reads no marker at all, so the guard
+  keeps what one that read none kept. What
+  a marker holds
+  is its quest's scratch, the trees its quest
   lists and the trees cut for its session, and it stays held five
   minutes past the first reading that finds the marker gone or its
   week ended, however long after the last that held it, since a survey
@@ -1819,7 +1738,15 @@ parts live; it does not name every file.
   when the moment ends. It runs only in the night's hours, 01:30 to 07:00
   unless `dedupe.hours` says otherwise, and stops when they end: a run
   reads every file not yet linked, and on a disk with no I/O scheduler its
-  idle weight holds back nothing of that. An account's guard on the same filesystem asks it to
+  idle weight holds back nothing of that. A Mac's guard links none:
+  `dedupe.every` is null there unless its machine names a span, and a
+  null span is due at no time. Nothing confines a run on a Mac, and the
+  one run seen there, begun at 01:30 on 17 December in macOS's background
+  band, went on past forty minutes while programs from outside the
+  system, those a login shell starts with among them, waited over a
+  minute and a half to start. A Mac that names a span pays that for as long as
+  its run goes, up to the night's end.
+  An account's guard on the same filesystem asks it to
   collect rather than collecting itself; with no system daemon answering, it
   collects with `nix store gc --max` once nearly full.
 - **Footprint.** A file's size and blocks are what it holds once read; on a
@@ -2232,8 +2159,8 @@ parts live; it does not name every file.
   (`src/daemon/counting/lock.rs`), so whatever else reads the disk
   hard by night and locks the same file never reads beside a count.
   A count that finds the lock held waits, said as the wait begins and
-  each hour it goes on, with `lslocks` named as what tells the
-  holder; hours that end on the wait say, as a warning, that the
+  each hour it goes on, with the tool named that tells the holder
+  (`lslocks`, or `lsof` on a Mac); hours that end on the wait say, as a warning, that the
   night's count wasn't made, since a holder that never lets go, as a
   process left running with a job's lock, costs every night's.
   Whoever may read the file can hold a count off so. One that finds
@@ -2262,32 +2189,59 @@ parts live; it does not name every file.
   no disk where one could have been, each having failed or had no
   root there, writes no note and the guard says so: the guard that
   made it leaves it until tomorrow, and one started after tries at
-  once, so starting the guard again counts a mended disk. Where every
-  root is on a disk and each disk is of another kind than a count
-  reads, the night ends the same way without a word: no line each
-  night names a mend where none mends anything. A root on no disk, or
-  a link in a root's place, may be all there is of a disk a count
-  reads, so a night with either isn't silent where the nearest folder
-  there above it, reached through no link, is on Btrfs: a root lies
-  where the machine declared it, not where a link in its place or
-  above it leads, which is its owner's to aim and no count follows.
-  Above a disk of another kind neither is: a module declares folders
-  for every machine that most never make, and a machine with no Btrfs
-  disk would hear of them each night, so roots declared with none
-  lost and no disk a count reads make a silent night whether or not
-  any is on a disk. That silence is also what three things known and
-  left give: a link the machine itself made above a root, from a
-  disk of another kind to a Btrfs one; a Btrfs disk not mounted, its
-  roots absent above a disk of another kind; and a mount of its
-  owner's that root can read, laid over a root or a folder above
-  it, since only a link is refused and a mount is a disk like any
-  other to a look. Each is a root that names no Btrfs disk where the
-  machine declared it, and telling one from a folder never made
-  takes knowing what was meant to be there. Where no folder above a
-  root answers a look at all, the root is taken as lost, so a guard
-  that can look at nothing says its night counted nothing. A machine
+  once, so starting the guard again counts a mended disk. A disk of
+  another kind than Btrfs is walked by night only where its machine
+  asks (`account.walks`), as the command walks it by hand («A Disk
+  Counted by Walking»), through the root the night comes to, so its
+  count is renewed each night and not let go for its age beside a
+  Btrfs disk's. It is off unless asked: a walk lists every folder
+  beneath the roots, a root disk's store among them. One walk of a
+  whole ext4 root disk has been measured, by hand at idle priority
+  on a machine busy with other work, as an account that is not root:
+  13.46 million files holding 311 GB took 335 s, read 3.3 GB from
+  the disk and held 139 MiB at its most. That is past the five
+  minutes set before the run for a walk every machine would get, so
+  a machine still asks, and no night has been run with it. Two
+  things of such a night are known and
+  unmended. A walk told to stand down keeps nothing and starts again,
+  and the guard's line says so: one that takes longer than the night
+  leaves it between stand-downs never ends. And its memory is held in
+  the guard's own unit, under the bound that unit was given for a guard
+  that holds far less. The disks after a walk that never ends don't wait
+  behind it: a disk whose count a stop cut short is asked through after
+  every other, that night and those after, until a count of it is kept,
+  and of several cut short the one cut longest ago comes first
+  (`src/daemon/counting/roots.rs`). Which were cut short is held in the
+  guard's memory alone: one started again, as each switch starts one,
+  begins its first night in the classes' order. A root on a mount served
+  from elsewhere is on no disk of the machine's and is looked at no
+  further, said once with its mount, and a mount beneath a root is asked
+  nothing its server would have to answer («A Disk Counted by Walking»).
+  And the count is kept under the topmost folder above its root that is
+  on the same disk, which any account reaches. So
+  the disks a count reads nothing of
+  are a Btrfs one whose trees are out of reach, as where no sysfs is
+  mounted, and one of another kind where no walk is asked for. Where
+  every root is on a disk and each disk is such a one, the night
+  ends the same way without a word: no line each night names a mend
+  where none mends anything. A root on no disk, or a link in a
+  root's place, may be all there is of a disk a count reads, so a
+  night with either isn't silent, unless the nearest folder there
+  above it, reached through no link, is on a disk no count reads: a
+  root lies where the machine declared it, not where a link in its
+  place or above it leads, which is its owner's to aim and no count
+  follows. A module declares folders for every machine that most
+  never make, and a machine with no disk a count reads would hear
+  of them each night, so there roots declared with none lost make a
+  silent night whether or not any is on a disk. A machine that
+  walks, none of whose declared roots was ever made, says each night
+  that nothing was counted, whatever kind its disks are: telling a
+  folder never made from a disk not mounted takes knowing what was
+  meant to be there. Where no folder above a root answers a look at
+  all, the root is taken as lost, so a guard that can look at
+  nothing says its night counted nothing. A machine
   that declares no root says its night counted nothing. A disk is
-  of another kind by the count's own word for it,
+  one no count reads by the count's own word for it,
   not by the kind of error, which a call the kernel doesn't offer
   within a real count gives too, by night and by hand alike. The
   root a disk is counted through is looked for as its own count
@@ -2302,10 +2256,10 @@ parts live; it does not name every file.
   file mounted from another disk or a root removed since the look
   is, leaves its disk to the next root on it, with a line that names
   no command, since the command fails the same way. A root answered
-  as on a disk of another kind leaves the disk the look named to
+  as on a disk no count reads leaves the disk the look named to
   its next root too, without a word: aimed elsewhere between the
   look and its count, it would otherwise end that disk's night in
-  silence. So each root on a disk of another kind is asked through,
+  silence. So each root on a disk no count reads is asked through,
   at the cost of a look at its disk's kind. Any other count that failed ends the night of the disk
   the look named. A count that failed names the command that counts now with
   the root as a shell reads it back. A
@@ -2879,7 +2833,12 @@ parts live; it does not name every file.
   that fails after a pass of any length keeps the fill, as a row
   that never failed does, and steps that fail for two hours drop
   it. Where a beat read between two of a step's failures the row
-  is dated from the later, and what the step set aside with it.
+  is dated from the later, and what the step set aside with it
+  where that beat still said the fill: one it dropped as too old
+  stays dropped. So a disk the beats go on reading through steps
+  that fail says its fill for as long as they do, as it does
+  through a pass, though the fill is as old as the last step to
+  read.
   A step sets them aside as of the
   measure that read the room it holds, so a pass on another disk,
   which keeps the next step hours away, leaves the beats that
@@ -2975,9 +2934,27 @@ parts live; it does not name every file.
   plainly, with no answer after. Either is said of the first
   folder the step looks up and of the first disk it measures,
   and once more of each as it comes to the silent disk: its
-  measure, and the first folder the step looks up at or under
-  that disk's path, which is as likely on it and so the one the
-  step is held at. After either, none beside it is named of
+  measure, and the first folder the step looks up that it
+  last found on that disk, the one the step is held at. The
+  step notes at each watch which watched disk each folder lay
+  on, and a pass's probe which one the guard's state does, so
+  a folder is on the silent disk by where it was found and not
+  by its path: by the two paths, every folder was said on a
+  silent disk mounted at the root, and none that a link led
+  onto one was. Each watch notes its folders anew, so one it
+  found gone, or on another disk, is said on its old disk no
+  longer, and a probe that finds the state on a disk watched
+  nowhere notes it on none. A measure behind the heartbeat's
+  write into a state so found is said of the disk the state
+  lies on, and a folder looked up behind it as on the same
+  disk. What was found on no disk is said as beside the
+  silent disk, which holds whichever disk it lies on: every
+  folder at a guard's first watch, the state until a pass
+  first rests after the guard starts, the state on a Mac,
+  where no probe is made, and any path another program hands
+  the guard, which is noted nowhere so the notes stay as few
+  as the config's folders. After either, none beside it is
+  named of
   that kind: four lines at the most of each kind of asking
   behind one measure of the heartbeat's, and no plain line once
   any was a warning, since said of each thing asked a disk slow at
@@ -3006,12 +2983,17 @@ parts live; it does not name every file.
   keepers are told, so its wait for a status the step is
   writing reads as no write, and it is said back from its
   write as it is let go, not answered: a keeper says its own
-  failure. The step is looked for once, as the keepers
+  failure. Its keepers done, the thread says so before it
+  waits for the status to be let go in, and is out on no
+  write from then: the step holds the status through its own
+  write of it and may take it again first, and found the
+  thread listed still, it warned of a write that had
+  returned. The step is looked for once, as the keepers
   begin: one that goes out as they keep finds them writing
   still. What a pass at rest syncs there, and the opening of
   that probe, is the step's own asking, held as out as its
-  measures are, and said as under the silent disk where the
-  state lies under its path: the heartbeat's thread names a
+  measures are, and said as on the silent disk where a probe
+  found the state there: the heartbeat's thread names a
   state that takes no write at its second beat, and keeps
   nothing meanwhile, so on a disk whose syncs take seconds a
   pass at rest leaves most of that thread's beats keeping
@@ -3024,7 +3006,14 @@ parts live; it does not name every file.
   any, and each look is held as out as a measure is, said as a
   lookup of the folder: one that won't be looked up holds the
   step there, the status goes unstamped, and the folder is
-  named. Held as out by nothing, the disk above such a folder
+  named. One that was said out and then finds no folder
+  where the last watch found one is warned of as a folder no
+  longer, and not said to have answered: where no other
+  folder of the guard's lies on its disk, that disk is watched
+  no longer from that step, and with no failure of it open it
+  goes with no line of its own. A folder the last watch found
+  none at didn't go, and its look answers as any does. Held as
+  out by nothing, the disk above such a folder
   answered the heartbeat's thread, and the status was stamped
   all the while. Each asking is out by itself, so the
   heartbeat's beats that find the step out, the step's thread
@@ -3217,7 +3206,20 @@ parts live; it does not name every file.
   open, and unmeasured still only
   where its last measure failed, a step's or a beat's, whichever
   came last: a beat's read is known by the row the beats keep,
-  where none failed since the last write. A pass is
+  where none failed since the last write. That row is the word of
+  a place, as the beats' record of what they missed is, so a
+  read either says is heeded only while the disk still answers
+  there: a disk that failed and was unmounted goes as unmeasured
+  still, whatever a beat read of the folder left behind. The
+  place is asked as the disk goes, through the one door and only
+  where a failure is open, and one that won't answer isn't known
+  to hold the disk. Known and left: a disk the beats truly read
+  after its step failed, unmounted before the watch that finds
+  it gone, goes as unmeasured still too, since the row can't
+  tell a read of the disk from one of the folder left. After a
+  step's own failure only a read that row says is newer, since a
+  step that fails short of its write leaves the beats' record
+  holding a read from before it. A pass is
   `passing` from its start, the survey before it included, with its
   disk, band and why, since one reaching for room runs up to two hours,
   and on a fuller disk to its last offer; it's cleared in what the beats
@@ -4090,20 +4092,91 @@ disk of another kind, as ext4. There `sudo disk-guard account --count` walks eac
 a folder at a time and lays every file's bytes to the class whose root is nearest above it.
 `src/walked.rs` holds the walk and `src/walked/opened.rs` the machine's own folders, opened
 through no link. A Mac's reading of a folder is in `src/walked/bulk.rs`, parsed by
-`src/walked/records.rs`, and a Linux machine's in `src/walked/stat.rs`. Such a disk is counted
-only when asked: no guard counts one by night. Where the night counts a Btrfs disk beside it,
-a walked count is let go thirty days on, as any disk's not counted since is.
+`src/walked/records.rs`, and a Linux machine's in `src/walked/stat.rs`. Where a machine asks
+for it (`account.walks`), its guard walks such a disk by night too, as a Linux machine's counts
+a Btrfs one: `src/counting/either.rs` is the one count the command and the night then both
+ask. Unasked, no guard counts such a disk by night, so it is counted only when asked; where the
+night counts a Btrfs disk beside it, a walked count is let go thirty days on, as any disk's not
+counted since is. A Mac's guard counts by night as a Linux machine's does, in the same hours,
+on the charger, under the same lock and holds, on a thread it lowers to the background band
+alone. It declares no classes of its own, so it counts nothing until its machine declares
+some and asks for the walk. No night has been run on a Mac: its count by hand is what has.
+Three things of a Mac's night are known and unmended. Its hours are the night's
+(`account.hours`), which a Mac asleep through them never meets, so a Mac that asks names
+hours it is awake in, or none. macOS keeps parts of a home, as its Documents, from a program
+its person hasn't let in, and the guard the system runs may be one where a count by hand from
+a terminal isn't: what a night's walk is refused it says unread, and its count takes the
+place of a fuller one made by hand. And a walk holds a folder open for each level it is deep
+in, up to 128, which by night are the guard's own, of the 256 a Mac starts it with.
 
 - **What a file takes.** One call to macOS answers for many entries of a folder: what each file
-  takes of the disk, what of that it holds alone, and which clone it is a copy of, which no stat
-  says. No file is opened or read, and no folder is opened through a link.
+  takes of the disk, what of that it holds alone, and which clone it is a copy of, which no
+  stat says. No file is opened or read, and no folder is opened through a link. The same answer
+  says of a folder whether it is kept elsewhere, as a cloud's folder not yet brought down is,
+  and whether a filesystem is mounted on it or would be at its first opening. A walk opens none
+  of these that it meets beneath a root: listing the first would fetch it, and opening a mount
+  whose server is gone waits as long as the mount does. A folder kept elsewhere holds nothing
+  of this disk and is passed by unsaid. What is mounted is asked after in the mounts the kernel
+  lists, by the folder's path as the kernel spells it, which asks nothing of the mount. A root
+  is opened by its name, a folder at a time from the top, since nothing lists it first, so
+  three things stand before that open. The kernel's mounts are read, and a root on or under one
+  served from elsewhere, as a network's share or a folder mounted when first opened is, is
+  never opened (`pool::served`): a walk leaves it out without a word, as it leaves any other
+  disk's root, and a count asked by hand of a path there is refused and says why. The walk's
+  thread asks the kernel to fetch nothing for it (`src/macos/fetching.rs`, by a call the guard
+  declares itself), so a root kept elsewhere, or under a folder that is, is refused by the
+  kernel and said as kept elsewhere. And a folder just opened is looked at before it is listed,
+  so one sent away since its listing was read is said too. The one look that places a root for
+  a night, or takes the path a count was asked of, goes by the same two: no mount served from
+  elsewhere is opened, and nothing is fetched by the open, after which its thread is left as it
+  was. A path typed for a count by hand is resolved first, which asks after each folder on the
+  way by name: the path as typed is held to the mounts before that, and nothing is fetched for
+  the command from there on. Four things are still asked by name: a mount made after the mounts
+  were read; one the kernel calls the machine's own though what it reads from isn't, as a disk
+  image kept on a share; a path typed through a link that leads onto a share, which resolving
+  it follows; and the path a walk's count was made of, which a Mac's account asks its disk of
+  each time it is read. A mount is matched by the root's path under either name of a folder on
+  the data volume, which a Mac reaches from its root too, and whatever the case of its letters
+  from A to Z, and no further: a root declared in other letters than the kernel's spelling of
+  its mount, as an accented letter in another case or composed another way, is opened, and on a
+  disk that tells case apart a folder named as a share's mount in another case is left out with
+  it. None of this has met a cloud's folder or a mount whose server is gone: the kernel's
+  answers are held by cases, and what it does then isn't.
 - **On Linux.** A folder's names are listed and each asked of by name through the folder held
   open, never past a link: a file takes the blocks the kernel says it holds. No stat says which
   files share bytes, so a file of several names is counted once and nothing else is: where the
   filesystem lets two files share bytes, as ext4 doesn't, they are counted in each, and the
   count's first note says so. A name gone since its folder listed it holds nothing and isn't
-  said. A Btrfs disk whose trees can't be reached, as where `/sys/fs/btrfs` isn't mounted, is
-  refused and never walked in their place. What follows of clones is a Mac's alone.
+  said. A folder another filesystem is mounted on holds none of this disk's bytes and is passed
+  by unopened, as a Mac's walk passes one: an open would mount what waits to be, and would wait
+  on a mount whose server is gone as long as the mount does. Each name is asked of without
+  mounting what waits there to be mounted (`AT_NO_AUTOMOUNT`), which `statx` does unless told
+  not to, and of what the kernel has in hand (`AT_STATX_DONT_SYNC`), so the name a share is
+  mounted on, or would be at its first opening, is answered without its server; a disk of the
+  machine's own answers the same either way. A machine's test holds the first, a folder that
+  mounts when first opened lying beneath a walked root and left unmounted by the walk; no case
+  can hold the second against a server that is gone. A root is opened by its name, so the
+  kernel's mounts are read first, as on a Mac (`pool::mounts_of`, from `/proc/self/mountinfo`):
+  a root on or under one served from elsewhere is left out as another disk's and never opened,
+  and a count asked by hand of a path there is refused and says why. Served from elsewhere are a
+  network's filesystems, a folder mounted when first opened until what it waited for is mounted
+  over it, and every mount a program serves through FUSE, whatever that program reads from,
+  since nothing says what it waits on; a disk read through FUSE as a block device, an overlay
+  and a virtual machine's own disk are the machine's. A mount is matched by the root's path as
+  spelled, a `..` in it taking back the name before it, and the look that follows stops at a
+  link anywhere on the way (`RESOLVE_NO_SYMLINKS`), so nothing beyond a link is asked after:
+  such a root is passed over as reached through a link. A count asked by hand resolves the path
+  typed once it is refused as spelled, so one typed through a link that leads into a share is
+  followed there and waits with it, as a command at a terminal may. The list is read as bytes, a
+  mount's place being any name. A kind of filesystem not named here is taken for the machine's
+  own and opened, the kernel marking no mount as served, and a mount is taken as covered by a
+  later line at its place, which a mount moved beneath another would belie. The night's one look
+  that places a root goes by the same list, and says once of each root it leaves out so that it
+  isn't counted by night, with its mount: a program's mount is refused as a share is, and a root
+  a walk counted until then would else hold nothing with no word. The account's own look at a
+  kept count's path doesn't go by the list. A Btrfs disk whose trees can't be reached, as where
+  `/sys/fs/btrfs` isn't mounted, is refused and never walked in their place. What follows of
+  clones is a Mac's alone.
 - **A folder once.** A folder is known by its filesystem and its number there, never by its
   name. One filesystem mounted at two places, as a home folder a machine also keeps beneath its
   data disk, gives every folder in it two names: the walk goes into each once, where it first
@@ -4148,18 +4221,25 @@ a walked count is let go thirty days on, as any disk's not counted since is.
   so nothing put in a path's place while the walk runs is counted as this disk's. A class whose
   every root is on another disk is that disk's to count and isn't said here; a disk no class
   has a root on isn't counted at all, and the command says so. The trees' count of a Btrfs disk
-  still names every declared class, one rooted on another disk at nothing. The command holds
-  open the folder it was asked of, asks of that handle whether the disk is Btrfs, and walks
+  still names every declared class, one rooted on another disk at nothing. The count holds
+  open the path it was asked of, asks of that handle whether the disk is Btrfs, and walks
   the handle's disk: asked by name twice, a name aimed at a Btrfs disk between the two would
   have that disk walked and its trees' count replaced.
-- **Whose count.** A disk that isn't Btrfs is known by its device's number, which a restart
-  may give another disk. So a walked count keeps the path it was asked of, and the account says
-  the count only while that path is found on the disk asked about. After a restart that moved
-  the numbers it says in one sentence that a count kept under this disk's number is set aside,
-  where it would have said another disk's classes as this one's at that count's hour, until
-  root counts the disk again. A count whose path is gone since, or closed to whoever asks,
-  reads the same way; one kept before counts kept their path is said as it was. The path is
-  asked by name, through any link on the way.
+- **Whose count.** A disk that isn't Btrfs is known by its device's number, which a restart may give
+  another disk. So a walked count keeps a path of its disk, and the account says the count only
+  while that path is found on the disk asked about. The path kept is the topmost folder above the
+  one the count was asked of that is on the same disk with every folder between them: an account
+  read as anyone finds the disk again only through a path it can reach, and a root may lie in a
+  folder only its owner opens. That folder is where the disk is mounted, which is there on the disk
+  beneath when its own isn't: where a restart hands a disk's number to the disk its mount point
+  stands on, the one that was mounted there being gone, its count is said of that disk until a count
+  of it is made. After a restart that moved the numbers it says in one sentence that a count kept
+  under this disk's number is set aside, where it would have said another disk's classes as this
+  one's at that count's hour, until root counts the disk again. A count whose path is gone since, or
+  closed to whoever asks, reads the same way; one kept before counts kept their path is said as it
+  was. On Linux the path is asked through no link, as the walk that made the count went through
+  none: asked by name, whoever owns a folder on the way to it would say which disk's count this is.
+  A Mac asks it by name, through any link on the way.
 - **Where it stops.** At another class's root, which is walked for its own class; at another
   disk, whose bytes are that disk's; at another volume of this disk, which is said as unread
   with the word to declare it as a root; and 128 folders down, each folder on the way being
@@ -4185,3 +4265,6 @@ For such a count the account's `runs`, `subvolumes` and `read` say the files cou
 given and the roots read.
 
 [1]: ../disk-account/AGENTS.md
+[darwin]: darwin.nix
+[home]: home.nix
+[nixos]: nixos.nix

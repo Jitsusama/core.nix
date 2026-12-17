@@ -153,13 +153,13 @@ function looking(gh: unknown, dt: unknown): Look {
 describe("askedHead", () => {
 	const view = (ref: string) => JSON.stringify({ head: { ref } });
 
-	it("takes GitHub's answer over Delta's", async () => {
+	it("takes GitHub's answer over Ridge's", async () => {
 		expect(await askedHead(looking("drill", view("other")))("o/r", 1)).toBe(
 			"drill",
 		);
 	});
 
-	it("takes Delta's where GitHub tells nothing or throws", async () => {
+	it("takes Ridge's where GitHub tells nothing or throws", async () => {
 		expect(await askedHead(looking(undefined, view("drill")))("o/r", 1)).toBe(
 			"drill",
 		);
@@ -182,7 +182,7 @@ describe("askedHead", () => {
 		expect(await askedHead(looking("  ", view(" ")))("o/r", 1)).toBeUndefined();
 	});
 
-	it("tells nothing where neither says, Delta throwing included", async () => {
+	it("tells nothing where neither says, Ridge throwing included", async () => {
 		const thrown = () => {
 			throw new Error("door down");
 		};

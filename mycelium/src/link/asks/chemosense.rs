@@ -8,10 +8,11 @@
 
 use serde::{Deserialize, Serialize};
 
+use crate::link::asks::quests::{Beside, no_quest_beside, stands_beside};
 use crate::link::hyphae::Between;
 use crate::link::hyphae::chemosense::Stands;
 use crate::link::hyphae::reader::Reader;
-use crate::link::{End, Lending};
+use crate::link::{End, Here, Lending};
 use crate::store::Store;
 
 /// A chemosense as one machine's node asks it of another's
@@ -41,16 +42,48 @@ impl<S: Store> End<S> {
     /// ([`Answering::chemosense`]): only where the other end
     /// is a worker of this machine or a machine its node made, as
     /// for a lend, its ask names the hold its asker runs in, and
-    /// this end takes that word of it ([`Sensing::untaken`]). A
-    /// machine beside this one, and the machine that made it, are
-    /// answered none.
+    /// this end takes that word of it ([`Sensing::untaken`]); or
+    /// where it is a worker beside this one whose link proved its
+    /// name ([`stands_beside`]) and its ask names a hold, which this
+    /// machine's node judges by its own book of starts, no fence
+    /// the other said being weighed. Workers of one maker are of
+    /// one realm, and one asks the others only while that maker
+    /// says nothing. Any other end a link proves
+    /// ([`Beside::Proved`]), the machine that made this one among
+    /// them, is answered for a hold its ask names too, by the same
+    /// book: this machine gave it nothing, so its node is asked of
+    /// the hyphae whose README names this machine's realm alone
+    /// ([`Stands::of_realm`]), as such an end is read a hypha by its
+    /// id. An end nothing proves is answered none.
     ///
     /// [`Answering::chemosense`]: crate::link::hyphae::Answering::chemosense
     /// [`Sensing::untaken`]: crate::link::asks::senses::Sensing::untaken
     pub(in crate::link) fn chemosense_here(&self, ask: u64, sought: Sought) {
+        let (here, other) = (&self.here, &self.other);
+        let beside = if matches!(self.lender, Lending::NotToIt) {
+            let homed = &self.homed;
+            stands_beside((homed.here, homed.there), homed.made, self.proved())
+        } else {
+            Beside::Given
+        };
+        let unanswered = if matches!(beside, Beside::Neither) {
+            Some(format!(
+                "{here} answers {other} a chemosense only over a link it proves, for a hold \
+                 the ask names: ask from a session its node holds"
+            ))
+        } else {
+            no_quest_beside(beside, matches!(self.homed.here, Here::Held), here, other)
+        };
+        // A proved name is the stronger proof, as for a hypha asked.
+        let untaken = if matches!(beside, Beside::Is | Beside::Proved) {
+            None
+        } else {
+            self.sensing.untaken().map(str::to_owned)
+        };
         let stands = Stands {
-            given: !matches!(self.lender, Lending::NotToIt),
-            untaken: self.sensing.untaken().map(str::to_owned),
+            unanswered,
+            untaken,
+            of_realm: matches!(beside, Beside::Proved),
             node: self.node.clone(),
         };
         let between = Between {

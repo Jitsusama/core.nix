@@ -1,4 +1,6 @@
-//! Which candidates a pass takes in a band, and in what order.
+//! Which candidates a pass takes in a band, and in what order, with
+//! each band's windows: how long a candidate must have been idle
+//! before that band takes it.
 
 use crate::band::Band;
 use crate::units::{float, whole};

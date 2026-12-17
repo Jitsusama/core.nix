@@ -19,7 +19,7 @@ A caught write goes. Before it does, what the file held is copied to
 the session's own folder under
 `~/.local/state/pi/agentic-harness.pi/unread-write/`, the folder
 readable by its owner alone and each copy mode 0600, and the write's
-result ends with one line naming the copy. Nothing is kept in a quest
+result ends with one line naming the copy. Nothing is kept in a hypha
 folder, which the mycelium shares, or in any tree. A session keeps its
 newest 32 copies, and a session's folder untouched for 14 days goes.
 

@@ -1,0 +1,7 @@
+{
+	"name": "HELD_FOR_MS",
+	"where": "lib/internal/carry/scratch-late.ts",
+	"number": 2,
+	"unit": "s",
+	"why": "How long a run's beginning is held for `pi-carry lays` to lay a scratch's archive that landed after its session started. A scratch of notes is laid within it and the run that begins is told; a larger one runs on and a later run is told, so no run waits on a laying of hundreds of megabytes."
+}

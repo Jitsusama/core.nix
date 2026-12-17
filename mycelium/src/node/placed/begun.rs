@@ -459,7 +459,7 @@ impl<S: Store> Shared<S> {
         // Last of all, so an asker that hung up while this start
         // waited for room or for its turn has no holder begun.
         self.asker_stands(&asked, &machine)?;
-        let told = (within, asked.command);
+        let told = (within, self.tells_its_realm(asked.command));
         let (held, holder) = (self.holds(starter, folder.clone(), told, how, tree)).await?;
         // Said beside the hold, so what it reads on the worker socket is
         // judged by the fence this node started it in, never by what its
@@ -474,6 +474,10 @@ impl<S: Store> Shared<S> {
         }
         let attach = start::attach_here(&self.realm, &held);
         Ok(Response::Started(Box::new(Started {
+            // As it stands beside the hold, so the answer says the
+            // fence this node judges the hold by, and none where it
+            // couldn't be said there.
+            fence: hold::fenced_in(&self.held, &held),
             folder: own.map_or(folder, |own| home.join(own)),
             // Said only of a launcher that runs it as another account,
             // under whose home its folder was found: where it then

@@ -1,17 +1,18 @@
 //! The person's marks: what this node keeps, in its memory alone, of
-//! each line a pi said the person typed at its own terminal and of
-//! each steer it delivered for an asker it saw was the person's own
-//! login, so whoever would treat words as the person's can ask the
-//! node whether it holds their mark. The protocol's The Person's
-//! Marks says what each proves and what it doesn't.
+//! each line a pi said the person typed at its own terminal, of each
+//! steer it delivered and of each start it began here for an asker
+//! it saw was the person's own login, so whoever would treat words
+//! as the person's can ask the node whether it holds their mark. The
+//! protocol's The Person's Marks says what each proves and what it
+//! doesn't.
 //!
 //! A session's own files say a line was typed in it, and a steer's
 //! file says who asked it, and any process of the person's account
 //! writes either. A mark is laid only on what the node itself saw:
 //! which process is at a connection's other end, and which login
-//! asked a steer. No words reach it. A mark is named by the sum of
-//! the words, and nothing here is written to a disk, so a node that
-//! restarts holds none and says so of each as `null`.
+//! asked a steer or a sprout. No words reach it. A mark is named by
+//! the sum of the words, and nothing here is written to a disk, so a
+//! node that restarts holds none and says so of each as `null`.
 //!
 //! The store is bounded twice, so that nothing a process says often
 //! grows the node: [`MOST`] marks in all, and [`SHARE_MOST`] of one
@@ -20,11 +21,13 @@
 //! whole bound the oldest of all goes. Nothing else ends a typed
 //! line's mark, and no clock does; a steer's is dropped as it is
 //! answered, so a file copied back under its name is vouched no
-//! second time.
+//! second time, and a start's as it is answered, so a second pi
+//! handed the same first words is vouched by no mark of the first.
 
 use std::collections::VecDeque;
 use std::io;
 use std::path::Path;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
 use crate::steer::Steer;
@@ -32,9 +35,10 @@ use crate::wire::Request;
 use crate::wire::marked::{SteerMark, TypedMark};
 
 mod own;
+pub(super) mod started;
 pub(super) use own::{named, within_the_clock};
 
-/// The most marks a node keeps, of both kinds together.
+/// The most marks a node keeps, of every kind together.
 pub(super) const MOST: usize = 4096;
 
 /// The most marks of one share ([`Share`]).
@@ -52,6 +56,7 @@ pub(super) const fn is_one(asked: &Request) -> bool {
         Request::Typed(_)
             | Request::WasTyped(_)
             | Request::WasSteered(_)
+            | Request::WasStarted(_)
             | Request::SteerCrossed(_)
     )
 }
@@ -59,7 +64,7 @@ pub(super) const fn is_one(asked: &Request) -> bool {
 /// Whose bound a mark counts against: the typed lines of one session
 /// said at the node's own socket, those said from one hold at a
 /// worker socket, where a hold is what the node proves of an asker,
-/// and the steers of one address.
+/// the steers of one address, and the starts this node began.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(super) enum Share {
     /// The lines of the session of this id.
@@ -68,6 +73,8 @@ pub(super) enum Share {
     Hold(String),
     /// The steers delivered to this address, in capitals.
     Address(String),
+    /// The starts this node began here, all together.
+    Starts,
 }
 
 /// What names a mark: a mark laid under a name one already has takes
@@ -83,6 +90,10 @@ enum Name {
         name: String,
         sha: String,
     },
+    /// The `nth` start this node's process marked, which handed its
+    /// session first words of the sum `sha`: two starts of the same
+    /// words keep a mark each.
+    Start { sha: String, nth: u64 },
 }
 
 /// What a mark says, as it is answered.
@@ -90,7 +101,7 @@ enum Name {
 enum Says {
     /// Of a line said typed.
     Line(TypedMark),
-    /// Of a steer delivered.
+    /// Of a steer delivered, or of a start begun.
     Steer(SteerMark),
 }
 
@@ -186,6 +197,39 @@ impl Marks {
             matches!(&one.name, Name::Steer { address: to, name: file, sha: sum }
                 if to.eq_ignore_ascii_case(address) && file == name && sum == sha)
         };
+        let at = kept.iter().position(named)?;
+        match kept.remove(at)?.says {
+            Says::Steer(mark) => Some(mark),
+            Says::Line(_) => None,
+        }
+    }
+
+    /// Marks a start that hands its session first words of the sum
+    /// `sha`, as `mark` says it, and answers what takes the mark
+    /// back ([`Self::unstarted`]).
+    fn started(&self, sha: &str, mark: SteerMark) -> u64 {
+        static NEXT: AtomicU64 = AtomicU64::new(0);
+        let nth = NEXT.fetch_add(1, Ordering::Relaxed);
+        let sha = sha.to_owned();
+        self.lay(Mark {
+            name: Name::Start { sha, nth },
+            share: Share::Starts,
+            says: Says::Steer(mark),
+        });
+        nth
+    }
+
+    /// Lets go the mark of the `nth` start marked, where it is kept.
+    fn unstarted(&self, nth: u64) {
+        (self.kept()).retain(|one| !matches!(one.name, Name::Start { nth: its, .. } if its == nth));
+    }
+
+    /// The mark of the oldest start that handed its session first
+    /// words of the sum `sha`, which is kept no longer: it is
+    /// answered once. None where none is kept.
+    pub(super) fn was_started(&self, sha: &str) -> Option<SteerMark> {
+        let mut kept = self.kept();
+        let named = |one: &Mark| matches!(&one.name, Name::Start { sha: sum, .. } if sum == sha);
         let at = kept.iter().position(named)?;
         match kept.remove(at)?.says {
             Says::Steer(mark) => Some(mark),

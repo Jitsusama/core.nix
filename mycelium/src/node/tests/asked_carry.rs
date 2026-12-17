@@ -9,9 +9,12 @@ use super::carried_beside::as_its_links_end;
 use super::carries_itself::skiff_given_a_session_alone;
 use super::carries_itself::told_its_session;
 use super::run_whole::QUEST;
-use super::weighed::{WEIGHED, handed, skiff_given_a_session, weighs_beside};
+use super::weighed::{WEIGHED, handed, skiff_given_a_session, stopped as stops, weighs_beside};
 use super::*;
 use crate::share::exchange::AskedGiven;
+
+mod order_stands;
+mod taken_back_by;
 
 /// The unit the program that asks runs in, on kestrel.
 const UNIT: &str = "mover.service";
@@ -300,7 +303,7 @@ async fn a_makers_ask_keeps_no_more_machines_a_quest_than_its_word_of_them_does(
         }
         let most = format!(
             "7WRKR1 isn't carried: skiff keeps 32 machines as given {QUEST}, the most it keeps \
-             of one quest, and \"tern\" is none of them, so its session is carried to one of \
+             of one hypha, and \"tern\" is none of them, so its session is carried to one of \
              those or not at all"
         );
         assert_eq!(refused(&told), most, "a 33rd machine is kept by no asking");
@@ -517,4 +520,72 @@ async fn a_programs_carry_is_refused_where_a_taking_back_cant_be_read() {
         "wanted the carry refused for a taking back that can't be read, naming both machines"
     );
     assert!(untold(dir.path()), "wanted its session told nothing");
+}
+
+// A carry its node carries on is timed by that node alone, in a log
+// its maker reads none of. So the line says each session it carried,
+// and a machine another made lays it where its maker takes files
+// home.
+#[tokio::test]
+async fn a_programs_carry_is_kept_naming_its_session_and_laid_for_the_machines_maker() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let store = Memory::default();
+    let machine = skiff_given_a_session(dir.path(), &store).await;
+    let end = as_its_links_end(dir.path(), &machine);
+    let scratch = dir.path().join("places").join("scratch");
+    fs::create_dir_all(&scratch).expect("the quests' scratch");
+    let before = jiff::Timestamp::now();
+    let told = answered(&end, Ok(asks("tern"))).await;
+    // Stopped, so the carry it carries on fails, and is kept as it
+    // ends.
+    machine
+        .stopped
+        .store(true, std::sync::atomic::Ordering::Relaxed);
+    assert!(matches!(told, Answer::Ok(Response::Carried(_))), "{told:?}");
+    comes_of_looking("its carry ends", || {
+        carry_timed(&dir.path().join("work.sock"))
+    })
+    .await;
+    let lines = |folder: PathBuf| -> Vec<Value> {
+        let files = fs::read_dir(folder).into_iter().flatten().flatten();
+        let held: String =
+            (files.filter_map(|file| fs::read_to_string(file.path()).ok())).collect();
+        (held.lines())
+            .map(|line| serde_json::from_str(line).expect("a JSON line"))
+            .collect()
+    };
+    let kept = lines(dir.path().join("timings"));
+    let [line] = kept.as_slice() else {
+        panic!("the carry is kept as one line: {kept:?}");
+    };
+    let sessions = line["sessions"].as_array().map(Vec::as_slice);
+    let Some([said]) = sessions else {
+        panic!("its line says the one session it carried: {line}");
+    };
+    let asked = said["asked"].as_str().and_then(|asked| asked.parse().ok());
+    assert_eq!(
+        (&line["act"], &line["subject"], &said["session"]),
+        (&json!("carry"), &json!(QUEST), &json!("01b2")),
+        "by its id, beside the carry's own record: {line}"
+    );
+    assert_eq!(
+        line["by"], "node@skiff",
+        "ordered by its node under its own name, as a program's asking is: {line}"
+    );
+    assert!(
+        asked.is_some_and(|asked: jiff::Timestamp| asked
+            >= before - jiff::SignedDuration::from_secs(1)
+            && asked <= jiff::Timestamp::now()),
+        "with when its carry was asked, before it was told: {said}"
+    );
+    assert_eq!(
+        said.as_object().map(serde_json::Map::len),
+        Some(2),
+        "and nothing of a handover no done file says: {said}"
+    );
+    assert_eq!(
+        lines(scratch.join(QUEST).join("handover").join("outbox")),
+        kept,
+        "and kestrel made skiff, so the same line is laid in the quest's outbox for it"
+    );
 }

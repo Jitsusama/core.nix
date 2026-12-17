@@ -71,6 +71,11 @@ pub enum Kind {
     Other,
     /// One the filesystem wouldn't say anything of, and the error it gave.
     Unread(i32),
+    /// A folder another filesystem is mounted on, where a listing says
+    /// so. What is mounted is asked after by its place and the folder
+    /// is never opened: an open of a mount whose server is gone waits
+    /// as long as the mount does.
+    Mounted,
 }
 
 /// One entry of a folder, as its filesystem says it.
@@ -113,6 +118,16 @@ pub trait Folders {
     /// one that holds more answers `wide` and lists none, since a
     /// folder is listed whole to be walked in its names' order.
     fn list(&self, folder: &Self::Folder, room: usize) -> io::Result<Vec<Entry>>;
+    /// The disk what is mounted on `name` in `parent` shares its room
+    /// with, none where it shares with no other: asked of the mounts
+    /// the machine lists, and never of the mount.
+    ///
+    /// # Errors
+    ///
+    /// Where the machine lists no mount there, or lists none at all.
+    fn mounted(&self, _parent: &Self::Folder, _name: &OsStr) -> io::Result<Option<u64>> {
+        Err(io::Error::from(io::ErrorKind::Unsupported))
+    }
     /// How much a walk of these folders keeps at once.
     fn most(&self) -> Most {
         MOST
@@ -446,6 +461,14 @@ impl<F: Folders> Walk<'_, F> {
                 Kind::File if self.swapped.contains(&known) => {}
                 Kind::File => self.tally(device, &entry, place),
                 Kind::Other => {}
+                Kind::Mounted => match self.folders.mounted(folder, &entry.name) {
+                    Ok(Some(disk)) if disk == self.on => {
+                        self.missed(class, child, VOLUME.to_owned());
+                    }
+                    // Another disk's bytes are another count's.
+                    Ok(_) => {}
+                    Err(error) => self.missed(class, child, error.to_string()),
+                },
                 Kind::Unread(error) => {
                     let why = io::Error::from_raw_os_error(error).to_string();
                     self.missed(class, child, why);

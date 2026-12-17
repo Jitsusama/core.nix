@@ -33,18 +33,88 @@ in
 
   # A machine repository reads core by the flake's outputs, never by a path
   # into its source (docs/architecture.md), while core's own modules call
-  # the files beside them. So nothing else here reads the three outputs
-  # given for what such a repository read by a path, the helper for VM
-  # tests in this folder among them, and one could break with every other
-  # check passing, seen first when that repository next moved its lock.
-  # Nothing is built: the command is compared as a derivation with the one
-  # modules/calls builds, the kit's folder is listed beside the one it's
+  # the files beside them. So nothing else here reads the outputs given
+  # for what such a repository read by a path, the helper for VM tests in
+  # this folder among them, and one could break with every other check
+  # passing, seen first when that repository next moved its lock.
+  # Nothing is built: each command is compared as a derivation with the one
+  # its module builds, the kit's folder is listed beside the one it's
   # cut from, so a file the crate gains is given or named here as core's
   # alone, and the helper is handed a test, whose name and script are read.
+  # What `pi-carry brings` says is held to the files that word it and to
+  # the words a machine's unit believes each by, so a harness that moves
+  # or rewords one fails here, before that unit stops believing it.
   the-flake-gives-what-machines-read =
     let
       built = pkgs.callPackage ../../modules/calls/package.nix { };
       given = self.lib.aCallIsOn pkgs;
+      upkeepBuilt = pkgs.callPackage ../../modules/git-upkeep/package.nix { };
+      upkeep = self.lib.gitUpkeep pkgs;
+      shell = self.lib.shellSource;
+      clock = self.lib.keyTimes pkgs;
+      clockBuilt = pkgs.callPackage ../../modules/quickshell/key-times/package.nix { };
+      lint = self.lib.qmllintCounted pkgs;
+      lintBuilt = pkgs.callPackage ./qmllint-counted.nix { };
+      # Each file the flake gives for its text, by where it lies in core
+      # and a line its reader looks for, so a file that moves or loses
+      # the line fails here and not in a machine's check.
+      writtenIn = {
+        builderRoomWrittenIn = {
+          lies = "modules/linux-builder/room.sh";
+          holds = "<offered> <state folder> <floor %> <hold s> <log>";
+        };
+        staleListMeasureWrittenIn = {
+          lies = "modules/cadence/src/hour/measures/listed.rs";
+          holds = "pub const KEY: &str = \"";
+        };
+        shaperLanesWrittenIn = {
+          lies = "modules/shaper/src/lanes.rs";
+          holds = "pub const NODE_CLASS: &str = \"1:";
+        };
+      };
+      # A row for each of those. The line is found by a split, since
+      # hasInfix runs a pattern over the whole file and the shaper's
+      # lanes are long enough to overflow the evaluator's stack.
+      writtenRow =
+        name:
+        let
+          inherit (writtenIn.${name}) holds lies;
+          file = ../.. + "/${lies}";
+          given = (self.lib.${name} or null) == file && builtins.pathExists file;
+          found = builtins.split (pkgs.lib.escapeRegex holds) (builtins.readFile file);
+        in
+        {
+          name = "lib.${name} is ${lies}, which holds `${holds}`";
+          value = given && builtins.length found > 1;
+        };
+      heldLies = self.lib.heldCountsLieIn;
+      heldRead = import ../rules/held-counts-name-their-days.nix (import (../.. + "/${heldLies}"));
+      spend = self.lib.spendWatch pkgs;
+      spendBuilt = pkgs.callPackage ../../modules/spend-watch/package.nix { };
+      empties = self.lib.emptiesAMachine pkgs;
+      emptiesBuilt = pkgs.callPackage ../../modules/mycelium/empties/package.nix { };
+      # Each name of the shell's source the flake gives, by where it lies in
+      # core, so a file that moves fails here and not in a machine's check.
+      shellLies = {
+        folder = "modules/quickshell";
+        daemon = "modules/quickshell/Daemon.qml";
+        sessions = "modules/quickshell/Sessions.qml";
+        piece = "modules/quickshell/pieces/Piece.qml";
+        queryKeys = "modules/quickshell/QueryKeys.js";
+        qmldir = "modules/quickshell/tests/qmldir.sh";
+        personSource = "modules/people/PersonSource.qml";
+        binds = "modules/niri/binds.nix";
+      };
+      # A row for each of those names, so a failure says which file moved.
+      shellRow =
+        name:
+        let
+          lies = ../.. + "/${shellLies.${name}}";
+        in
+        {
+          name = "lib.shellSource.${name} is ${shellLies.${name}}, which is there";
+          value = (shell.${name} or null) == lies && builtins.pathExists lies;
+        };
       # What the kit's folder holds that only core reads: its own lock,
       # package, checks and tests, none of which a crate built on it takes.
       coresAlone = [
@@ -60,17 +130,63 @@ in
       };
       script = test.config.testScriptString;
       inherit (pkgs.lib) getExe hasInfix hasSuffix;
+      brings = self.lib.carryBrings;
+      # A word a machine's unit believes `pi-carry brings` by, and that the
+      # part of the output it is worded in holds it: a row each, so a
+      # failure names the word that went. That the command prints each is
+      # held by the harness's own tests of it.
+      believed = part: word: {
+        name = "lib.carryBrings.${part} holds what a unit believes: ${word}";
+        value = hasInfix word brings.${part};
+      };
       # Each thing the outputs say of themselves, by whether it's so, so a
       # failure names the ones that aren't.
       said = {
         "lib.aCallIsOn of a package set is modules/calls' package, its command a-call-is-on" =
           given.drvPath == built.drvPath && hasSuffix "/bin/a-call-is-on" (getExe given);
+        "lib.gitUpkeep of a package set is modules/git-upkeep's package, its command git-upkeep" =
+          upkeep.drvPath == upkeepBuilt.drvPath && hasSuffix "/bin/git-upkeep" (getExe upkeep);
         "lib.terminalKit is modules/terminal-kit less what this check names core's alone" =
           builtins.readDir self.lib.terminalKit
           == removeAttrs (builtins.readDir ../../modules/terminal-kit) coresAlone;
         "lib.pytestVmTest of a package set, handed a test, is that test running its file" =
           test.name == "vm-test-run-given" && hasInfix "-vm-pytest-test.py\")" script;
-      };
+        "lib.shellSource gives the names this check holds a row for, and no other" =
+          builtins.attrNames shell == builtins.attrNames shellLies;
+        "lib.qmllintCounted of a package set is tests/lib's package, its command qmllint-counted" =
+          lint.drvPath == lintBuilt.drvPath && hasSuffix "/bin/qmllint-counted" (getExe lint);
+        "lib.heldCountsLieIn is the file lib.heldCounts is read from, by its path from core's top" =
+          heldLies == "tests/rules/held-counts.nix" && heldRead == self.lib.heldCounts;
+        "lib.carryBrings gives three texts: says, ends and folder" =
+          builtins.attrNames brings == [
+            "ends"
+            "folder"
+            "says"
+          ];
+      }
+      # The key clock, spend-watch and the program that empties a machine
+      # build on Linux alone, and such a derivation can't be so much as
+      # read for another system, so only Linux holds their rows.
+      // pkgs.lib.optionalAttrs pkgs.stdenv.hostPlatform.isLinux {
+        "lib.keyTimes of a package set is the shell's key clock built on that set's Qt" =
+          clock.drvPath == clockBuilt.drvPath;
+        "lib.spendWatch of a package set is modules/spend-watch's package and command" =
+          spend.drvPath == spendBuilt.drvPath && hasSuffix "/bin/spend-watch" (getExe spend);
+        "lib.emptiesAMachine of a package set is modules/mycelium/empties' package and command" =
+          empties.drvPath == emptiesBuilt.drvPath
+          && hasSuffix "/bin/mycelium-empties-a-machine" (getExe empties);
+      }
+      // builtins.listToAttrs (map shellRow (builtins.attrNames shellLies))
+      // builtins.listToAttrs (map writtenRow (builtins.attrNames writtenIn))
+      // builtins.listToAttrs [
+        (believed "says" "brings its checkout, ")
+        (believed "says" "leaves nothing of it behind. ")
+        (believed "says" "No carry brings ")
+        (believed "says" "would not bring it, and is refused for it. ")
+        (believed "ends" "export const BRINGS_UNREAD = 66;")
+        (believed "ends" "export const BRINGS_BY_FENCE = 2;")
+        (believed "folder" "never added among them")
+      ];
       untrue = builtins.filter (thing: !said.${thing}) (builtins.attrNames said);
     in
     holds "the-flake-gives-what-machines-read"

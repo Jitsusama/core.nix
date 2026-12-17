@@ -102,13 +102,6 @@ pub struct Hello {
     /// than this can't read who asks, and would end a link that asked.
     #[serde(default)]
     pub ends_starts: bool,
-    /// Whether it carries the end a starting cell's orchestrator asks of
-    /// that cell's start once the cell has ended, asking its node, which
-    /// ends it as a starter's end, but not while the session it holds is
-    /// at work or has steers unread; an end older than this can't read
-    /// who asks, and would end a link that asked.
-    #[serde(default)]
-    pub ends_orphans: bool,
     /// Whether its node judges a reopening relayed to it, taking pi's
     /// bare resume of a session only where that session ended there; an
     /// end older than this takes one as any start, so none is asked of it.
@@ -185,6 +178,14 @@ pub struct Hello {
     /// comes, and none is asked of it.
     #[serde(default)]
     pub unbegun: bool,
+    /// Whether it hands its node the other end's ask to regrow a
+    /// session its machine keeps the line of
+    /// ([`Frame::Regrow`](super::Frame::Regrow)), or refuses it
+    /// saying why; an end older than this skips the frame, as one it
+    /// can't read, so the asker would wait on an answer that never
+    /// comes, and none is asked of it.
+    #[serde(default)]
+    pub regrows: bool,
     /// Whether it weighs an arrival the other end would ask, as it
     /// would answer one, and starts nothing
     /// ([`Frame::Weigh`](super::Frame::Weigh)), or refuses it saying
@@ -200,6 +201,12 @@ pub struct Hello {
     /// answer that never comes, and none is asked of it.
     #[serde(default)]
     pub stands: bool,
+    /// Whether it hands its node the other end's ask what sessions
+    /// use here ([`Frame::Uses`](super::Frame::Uses)), or refuses
+    /// it saying why; an end older than this skips the frame, as
+    /// one it can't read, so none is asked of it.
+    #[serde(default)]
+    pub uses: bool,
     /// Whether it hands its node a secret's value the other end's
     /// machine sends it ([`Frame::Secret`](super::Frame::Secret)),
     /// or refuses it saying why; an end older than this skips the
@@ -312,6 +319,11 @@ pub struct Hello {
     /// skips the frame, as one it can't read, so none is sent it.
     #[serde(default)]
     pub watched: bool,
+    /// How many names of a [`Frame::Watched`](super::Frame::Watched)
+    /// this end takes. An end that says none takes eight and is never
+    /// said a view.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub watched_most: Option<usize>,
     /// Whether it reads which session asks a session's entries (the
     /// key `asker` of [`Frame::Entries`](super::Frame::Entries)) and
     /// hands such an ask to its node as that session's
@@ -340,6 +352,13 @@ pub struct Hello {
     /// can't read, so none is sent to an end that doesn't say this.
     #[serde(default)]
     pub arrangements: bool,
+    /// Whether it takes how the holds its machine's relayed starts
+    /// began on the other end's machine ended
+    /// ([`Frame::EndedHere`](super::Frame::EndedHere)) for its own
+    /// node. An end older than this skips one, as a frame it can't
+    /// read, so none is sent to an end that doesn't say this.
+    #[serde(default)]
+    pub ended_here: bool,
     /// Whether it answers a chemosense asked of its node
     /// ([`Frame::Chemosense`](super::Frame::Chemosense)), or refuses
     /// it saying why, and reads the answer to one it asked. An end
@@ -348,6 +367,21 @@ pub struct Hello {
     /// none it asks is answered.
     #[serde(default)]
     pub chemosense: bool,
+    /// Whether it reads the `surface` a steer's frame says
+    /// ([`Frame::Steer`](super::Frame::Steer)) and has its node mark
+    /// the steer by it, or refuses the steer where a page asked it
+    /// and no mark was laid. An end older than this drops the word
+    /// unread and delivers the steer unmarked, which its session
+    /// reads as the person's own line, so none is sent a steer a
+    /// page asked.
+    #[serde(default)]
+    pub steers_surface: bool,
+    /// Whether it takes a worker's word of the lines it got by
+    /// other links ([`Frame::Got`](super::Frame::Got)) and sends no
+    /// copy of one so named. An end older than this skips the
+    /// frame, as one it can't read, so none is sent it.
+    #[serde(default)]
+    pub got: bool,
 }
 
 /// Which machines a node links with.
@@ -532,7 +566,6 @@ impl Membership for Realm {
             shows: true,
             ends: true,
             ends_starts: true,
-            ends_orphans: true,
             reopens: true,
             lends: true,
             parks: true,
@@ -545,8 +578,10 @@ impl Membership for Realm {
             stood: true,
             stays: true,
             unbegun: true,
+            regrows: true,
             weighs: true,
             stands: true,
+            uses: true,
             secrets: true,
             stops: true,
             starts_of: true,
@@ -562,11 +597,15 @@ impl Membership for Realm {
             lists: true,
             unattended: true,
             watched: true,
+            watched_most: Some(super::presence::told::watched::WATCHED_MOST),
             entries_as: true,
             away: true,
             biddings: true,
             arrangements: true,
+            ended_here: true,
             chemosense: true,
+            steers_surface: true,
+            got: true,
         }
     }
 

@@ -125,7 +125,7 @@ describe("discoverQuests", () => {
 		expect(index.quests.size).toBe(1);
 		expect(index.quests.get("QEST-20260603-AAA111")?.documents.length).toBe(0);
 		expect(errors.map((e) => e.message)).toContainEqual(
-			expect.stringContaining("sits at the quest-dir root"),
+			expect.stringContaining("sits at its hypha's folder root"),
 		);
 	});
 
@@ -304,8 +304,8 @@ describe("renderToc", () => {
 		});
 		const { index } = discoverQuests(root);
 		const toc = renderToc(index);
-		const drivingIdx = toc.indexOf("Driving");
-		const queuedIdx = toc.indexOf("Queued");
+		const drivingIdx = toc.indexOf("## 🚀 Apical");
+		const queuedIdx = toc.indexOf("## 📋 Primordial");
 		expect(drivingIdx).toBeGreaterThan(-1);
 		expect(queuedIdx).toBeGreaterThan(drivingIdx);
 		const firstIdx = toc.indexOf("Driving first");
@@ -314,7 +314,7 @@ describe("renderToc", () => {
 		expect(secondIdx).toBeGreaterThan(firstIdx);
 	});
 
-	it("draws a quest a worker machine left behind under a heading of its own below Queued", () => {
+	it("draws a quest a worker machine left behind under a heading of its own below Primordial", () => {
 		const left = "QEST-20260603-AAA111";
 		writeQuest({ id: left, parent: null, priority: "driving", title: "Left" });
 		writeQuest({
@@ -343,12 +343,16 @@ describe("renderToc", () => {
 
 		const toc = renderToc(discoverQuests(root).index, taken);
 
-		expect(toc).not.toContain("Driving");
+		expect(toc).not.toContain("Apical");
 		expect(toc).toContain(
 			`## 🧳 Left Behind\n\n- \u25c6 ${QUEST_STATUS_MARK.active} \`${left}\` Left (found on kestrel, last written 2026-06-04)\n`,
 		);
-		expect(toc.indexOf("Left Behind")).toBeGreaterThan(toc.indexOf("Queued"));
-		expect(toc.indexOf("Left Behind")).toBeLessThan(toc.indexOf("Bench"));
+		expect(toc.indexOf("Left Behind")).toBeGreaterThan(
+			toc.indexOf("## 📋 Primordial"),
+		);
+		expect(toc.indexOf("Left Behind")).toBeLessThan(
+			toc.indexOf("## 🪑 Sclerotial"),
+		);
 		expect(renderToc(discoverQuests(root).index)).not.toContain("Left Behind");
 	});
 
@@ -390,8 +394,8 @@ describe("renderToc", () => {
 		});
 		const { index } = discoverQuests(root);
 		const toc = renderToc(index);
-		expect(toc).toContain("Concluded and Retired");
-		expect(toc.indexOf("Concluded and Retired")).toBeGreaterThan(
+		expect(toc).toContain("Autolysed and Regressed");
+		expect(toc.indexOf("Autolysed and Regressed")).toBeGreaterThan(
 			toc.indexOf("Live"),
 		);
 	});

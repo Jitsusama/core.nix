@@ -6,7 +6,8 @@
  * Joel, 14 December, of a request he did not expect: "i will want for
  * us to internally review it but then i should be prompted before
  * posting". Until 16 December a session nobody was behind was told to
- * tell its orchestrator, and a press on a row let nothing go.
+ * tell the cell that asked for its work, and a press on a row let
+ * nothing go.
  */
 
 import { existsSync, readFileSync, rmSync } from "node:fs";
@@ -27,6 +28,9 @@ import {
 	over,
 	wentOn,
 } from "../../support/bidden-node.ts";
+
+/** What a session nobody is behind is told to do where no row is laid. */
+const TELL_ABOVE = /tell the cell that asked for this work/;
 
 const ON_A_ROW =
 	/The review is shown to them as it stands, on a row of their list with a press to post it and a press to decline\. It goes by this same call once they press to post it/;
@@ -58,7 +62,7 @@ describe("a review nothing the person said or arranged lets go", () => {
 
 		expect(refused).toMatch(REFUSED);
 		expect(refused).toMatch(ON_A_ROW);
-		expect(refused).not.toMatch(/orchestrator/);
+		expect(refused).not.toMatch(TELL_ABOVE);
 		expect(posts()).toBe(0);
 		expect(rows).toEqual([
 			{
@@ -99,7 +103,7 @@ describe("a review nothing the person said or arranged lets go", () => {
 		expect(shownFolder()).toBe(join(stateDir("review-integration"), "shown"));
 	});
 
-	it("is said at the first read of its change to be shown by its publish, with no orchestrator to tell", async () => {
+	it("is said at the first read of its change to be shown by its publish, with no cell to tell", async () => {
 		await nodeHolding({ bidding: [] });
 		const { call } = over(4210);
 
@@ -108,7 +112,7 @@ describe("a review nothing the person said or arranged lets go", () => {
 		expect(read).toMatch(
 			/Finish the review whole and publish it with review_draft: while it waits on them the publish posts nothing, and shows the review to them on a row/,
 		);
-		expect(read).not.toMatch(/orchestrator/);
+		expect(read).not.toMatch(/tell the cell that asked|orchestrator/);
 	});
 
 	it("goes once they press to post it, and says their bidding let it", async () => {
@@ -235,14 +239,14 @@ describe("a review nothing the person said or arranged lets go", () => {
 		await reviews();
 		rows.length = 0;
 
-		expect(await plans()).toMatch(/tell your orchestrator/);
+		expect(await plans()).toMatch(TELL_ABOVE);
 		expect(rows).toEqual([]);
 	});
 
-	it("is told to its orchestrator as before where no node can be asked, since no press could come back", async () => {
+	it("is told to the cell that asked as before where no node can be asked, since no press could come back", async () => {
 		const { reviews, rows } = over(4208);
 
-		expect(await reviews()).toMatch(/tell your orchestrator/);
+		expect(await reviews()).toMatch(TELL_ABOVE);
 		expect(rows).toEqual([]);
 	});
 
@@ -251,7 +255,7 @@ describe("a review nothing the person said or arranged lets go", () => {
 		const { stub, reviews } = over(4209);
 		stub.handlers.clear();
 
-		expect(await reviews()).toMatch(/tell your orchestrator/);
+		expect(await reviews()).toMatch(TELL_ABOVE);
 		expect(
 			stub.entries.map((one) => one.customType),
 			"what was shown to nobody is kept as no showing",
@@ -346,7 +350,7 @@ describe("a review the person asked to see first", () => {
 		vi.stubEnv("PI_SANDBOX", "strict");
 		const { reviews, rows } = over(4214);
 
-		expect(await reviews()).toMatch(/tell your orchestrator/);
+		expect(await reviews()).toMatch(TELL_ABOVE);
 		expect(rows).toEqual([]);
 		expect(existsSync(postedFile()), "nothing is recorded as posted").toBe(
 			false,

@@ -3,6 +3,7 @@ import {
 	existsSync,
 	mkdirSync,
 	mkdtempSync,
+	readdirSync,
 	readFileSync,
 	rmSync,
 	symlinkSync,
@@ -436,7 +437,8 @@ describe("the count run to write a day's sums", () => {
 	it("counts a closed day and writes a file home would keep", () => {
 		const ran = run(DAY);
 		expect(ran.out).toMatch(/^Wrote the sums of 2026-11-12 to /);
-		const path = ran.out.trim().replace(/^.* to (.*)\.$/, "$1");
+		const [first = ""] = ran.out.split("\n");
+		const path = first.replace(/^.* to (.*)\.$/, "$1");
 		expect(path, "under the state home it was told").toMatch(
 			new RegExp(`^${join(home, "state")}/.*/idle-day/${DAY}\\.json$`),
 		);
@@ -448,6 +450,37 @@ describe("the count run to write a day's sums", () => {
 			cells: 0,
 			wakes: 0,
 		});
+		// No node here says this machine's first realm is the work realm.
+		expect(ran.out).toContain(
+			"- waits-on-one: left out: this machine's mesh is not the work realm's",
+		);
+	}, 30_000);
+
+	it("writes the day's waits on one cell or machine where another machine's run reads them", () => {
+		mkdirSync(join(home, "state", "mycelium"), { recursive: true });
+		writeFileSync(join(home, "state", "mycelium", "realm"), "work\n");
+		const ran = run(DAY);
+		expect(ran.out).toMatch(/\n- waits-on-one: written, \d+ rows\n/);
+		const [counts] = readdirSync(join(home, "state"), {
+			recursive: true,
+			encoding: "utf8",
+		}).filter((name) => name.endsWith(`counts/${DAY}/waits-on-one.json`));
+		const written: unknown = JSON.parse(
+			readFileSync(join(home, "state", counts ?? ""), "utf8"),
+		);
+		expect(written).toMatchObject({ section: "waits-on-one", day: DAY });
+		const days = (written as { rows: { kind: string; day?: string }[] }).rows
+			.filter((row) => row.kind === "day")
+			.map((row) => row.day);
+		expect(days, "the seven days that end with the closed one").toEqual([
+			"2026-11-06",
+			"2026-11-07",
+			"2026-11-08",
+			"2026-11-09",
+			"2026-11-10",
+			"2026-11-11",
+			DAY,
+		]);
 	}, 30_000);
 
 	it("refuses a day that hasn't closed, before it counts", () => {

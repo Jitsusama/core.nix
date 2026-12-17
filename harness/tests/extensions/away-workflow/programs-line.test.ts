@@ -33,6 +33,8 @@ const FIRST = new Date(Date.now() - 27 * 60_000).toISOString();
 const ASK = "merge it now, or hold it for the release?";
 /** The reply that asked it, kept with it: its mark is what tells it asks. */
 const ASKED = `The head is ready.\n\nNeeds you: ${ASK}`;
+/** The same ask in other words: it opens as the ask does and says more. */
+const REWORDED = `${ASK} The head is ready either way.`;
 /**
  * What a node starts a session it carried with, letter for letter as
  * mycelium's carry says it (`carry_on`), the machine's name apart.
@@ -101,14 +103,15 @@ function activate() {
 			const params = { goal: "carry on with the plan" };
 			await tool.execute("t1", params, undefined, undefined, ctx as never);
 		},
-		/** A run ends on `text`. */
-		async runEnds(text: string) {
+		/** A run ends on `text`, having called each tool of `calls`. */
+		async runEnds(text: string, calls: readonly string[] = []) {
+			const called = calls.map((name) => ({ type: "toolCall", name }));
 			await fire("agent_end", {
 				messages: [
 					{
 						role: "assistant",
 						stopReason: "stop",
-						content: [{ type: "text", text }],
+						content: [...called, { type: "text", text }],
 					},
 				],
 			});
@@ -155,7 +158,7 @@ describe("a question a session was carried with", () => {
 		]);
 	});
 
-	it("is the one ask still when the run those words began asks it in other words", async () => {
+	it("is the one want still, from its first start, when the run those words began asks another question", async () => {
 		await session.fire("session_start");
 		await session.reads(CARRIED);
 
@@ -226,6 +229,75 @@ describe("a question a session was carried with", () => {
 				cause: "unmarked",
 			},
 		]);
+	});
+});
+
+// On 17 December 2026 a question rang, its person typed a line asking
+// it back, and the reply ended on the same ask in other words: a second
+// row rose and rang for nothing.
+describe("the ask they wrote to, asked in other words by the reply to their line", () => {
+	it("stays the one want, the mark off and its words the new ones, where the run only read", async () => {
+		await session.fire("session_start");
+		await session.reads("what do you want me to look at?");
+
+		await session.runEnds(`Only the merge.\n\nNeeds you: ${REWORDED}`, [
+			"read",
+		]);
+
+		expect(new Set(session.known()), "one want, never ended").toEqual(
+			new Set([wantId("question", FIRST)]),
+		);
+		expect(readKept(SESSION)).toEqual([
+			expect.objectContaining({ said: REWORDED, since: FIRST }),
+		]);
+		expect(readKept(SESSION)?.[0]).not.toHaveProperty("writtenTo");
+		expect(session.logged()).toMatchObject([
+			{ cause: "reply", reworded: true, asked: ASK, askedAs: REWORDED },
+		]);
+	});
+
+	it("is over, and the ask a new one, where the run ran a command, though the ask sent back is said again by words alone", async () => {
+		await session.fire("session_start");
+		await session.reads("what do you want me to look at?");
+		const reply = `Only the merge.\n\nNeeds you: ${REWORDED}`;
+
+		await session.runEnds(reply, ["bash"]);
+		await session.runEnds(reply);
+
+		expect(session.known(), "the one they wrote to ended").toContain(
+			"question ended",
+		);
+		expect(session.logged().at(0)).toMatchObject({ cause: "other ask" });
+	});
+
+	// The reply that asks is judged though another followed it before
+	// the session settled: by what the whole settling may have changed.
+	it.each([
+		["stays the one want where the reply after it only read", "mesh_read"],
+		["is over where the reply after it ran a command", "bash"],
+	])("%s", async (_title, call) => {
+		await session.fire("session_start");
+		await session.reads("what do you want me to look at?");
+		const text = `Only the merge.\n\nNeeds you: ${REWORDED}`;
+		const asks = {
+			role: "assistant",
+			stopReason: "stop",
+			timestamp: Date.now() + 1_000,
+			durationMs: 0,
+			content: [{ type: "text", text }],
+		};
+		await session.fire("agent_end", { messages: [asks] });
+
+		await session.runEnds("Told the peer where its branch stands.", [call]);
+
+		const quiet = call === "mesh_read";
+		expect(session.logged().at(0)).toMatchObject(
+			quiet ? { cause: "reply", reworded: true } : { cause: "other ask" },
+		);
+		expect(
+			session.known().includes("question ended"),
+			"ended only where something may have changed",
+		).toBe(!quiet);
 	});
 });
 

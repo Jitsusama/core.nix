@@ -418,7 +418,7 @@ fn a_sprout_below_names_a_machine_beside_and_its_zone_to_the_worker_socket() {
     };
     let beside = |zone: serde_json::Value| serde_json::json!({"Sprout": {"words": ["make", "tea"], "on": "wren", "zone": zone}});
 
-    for zone in ["//areas/rows", "areas/rows"] {
+    for zone in ["//banks/rows", "banks/rows"] {
         let (ran, said) = sprout(&["--on", "wren", "--in", zone]);
         assert!(
             !ran && said.contains("asked of the worker socket"),
@@ -433,8 +433,8 @@ fn a_sprout_below_names_a_machine_beside_and_its_zone_to_the_worker_socket() {
     assert_eq!(
         asks(),
         [
-            beside("areas/rows".into()),
-            beside("areas/rows".into()),
+            beside("banks/rows".into()),
+            beside("banks/rows".into()),
             beside(serde_json::Value::Null)
         ],
         "the room and its zone as named, a zone's `//` taken off, and no folder"
@@ -442,7 +442,7 @@ fn a_sprout_below_names_a_machine_beside_and_its_zone_to_the_worker_socket() {
 
     // A zone is plain words, so one that isn't text is refused here
     // rather than sent as a name the room would cut nothing for.
-    let no_text = std::ffi::OsStr::from_bytes(b"areas/\xffrows");
+    let no_text = std::ffi::OsStr::from_bytes(b"banks/\xffrows");
     let ran = Command::new(env!("CARGO_BIN_EXE_mycelium"))
         .args(["--realm", "work", "sprout", "--on", "wren", "--in"])
         .arg(no_text)
@@ -500,7 +500,7 @@ fn a_sprout_beside_cut_short_has_said_the_name_it_asks_under() {
     let (home, rows) = checkout_on_tern();
     let worker = home.path().join("worker.sock");
     let (asked, hangs_up) = node_answering_nothing(&worker);
-    let beside = ["--on", "wren", "--in", "areas/rows"];
+    let beside = ["--on", "wren", "--in", "banks/rows"];
     let mut asking = worker_sprout(home.path(), &rows, Some(&worker), &beside)
         .stderr(std::process::Stdio::piped())
         .spawn()
@@ -553,7 +553,7 @@ fn a_sprout_beside_goes_under_a_name_said_where_it_fails() {
     let answers = vec![refusing(), refusing(), refusing(), refusing()];
     let asked = node_answering(&worker, answers);
     let worker = Some(worker.as_path());
-    let beside = ["--on", "wren", "--in", "areas/rows"];
+    let beside = ["--on", "wren", "--in", "banks/rows"];
     // A lane below its own hold goes under a name only where one is
     // given, which `sprouted_named.rs` holds.
     let mine = [&beside[..], &["--once", "01J-mine"]].concat();
@@ -618,17 +618,17 @@ fn a_sprout_beside_goes_under_a_name_said_where_it_fails() {
 #[test]
 fn a_folder_said_from_where_it_stands_that_isnt_there_is_refused_and_nothing_asked() {
     let (home, rows) = checkout_on_tern();
-    let zone = rows.join("areas/rows");
+    let zone = rows.join("banks/rows");
     std::fs::create_dir_all(&zone).expect("a zone of the checkout");
     let socket = home.path().join("now.sock");
     let asked = node_answering(&socket, vec![started_in(&zone), started_in(&zone)]);
-    let named = ["--on", "wren", "--in", "areas/rows", "make", "tea"];
+    let named = ["--on", "wren", "--in", "banks/rows", "make", "tea"];
 
     let (ran, said) = sprout_asking(home.path(), &socket, &zone, &named);
 
     assert!(!ran, "said from the zone it names, it is refused: {said}");
     // By its end alone: a temporary folder may lie behind a link.
-    let twice = "areas/rows/areas/rows isn't a folder here: --in areas/rows was said from";
+    let twice = "banks/rows/banks/rows isn't a folder here: --in banks/rows was said from";
     assert!(
         said.contains(twice),
         "it says the folder it made of it: {said}"
@@ -649,7 +649,7 @@ fn a_folder_said_from_where_it_stands_that_isnt_there_is_refused_and_nothing_ask
 
     // A folder this machine lacks, said from where it isn't said twice
     // over, is the other machine's to know.
-    let elsewhere = ["--on", "wren", "--in", "areas/cells", "make", "tea"];
+    let elsewhere = ["--on", "wren", "--in", "banks/cells", "make", "tea"];
     let (ran, said) = sprout_asking(home.path(), &socket, &rows, &elsewhere);
     assert!(
         ran,
@@ -661,12 +661,12 @@ fn a_folder_said_from_where_it_stands_that_isnt_there_is_refused_and_nothing_ask
     let asks = asked.lock().expect("the asks kept");
     assert_eq!(asks.len(), 2, "an ask each");
     assert!(
-        asks[0].contains("areas/cells"),
+        asks[0].contains("banks/cells"),
         "of the folder this machine lacks: {}",
         asks[0]
     );
     assert!(
-        asks[1].contains("areas/rows") && !asks[1].contains("areas/rows/areas/rows"),
+        asks[1].contains("banks/rows") && !asks[1].contains("banks/rows/banks/rows"),
         "of the zone once: {}",
         asks[1]
     );

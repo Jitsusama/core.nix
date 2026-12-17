@@ -271,9 +271,14 @@ describe("mesh_sense beside a watch's senses", () => {
 				{ records: [] },
 				{ records: [] },
 				holding(taken(2), watchRecord(3)),
+				holding(taken(2), watchRecord(3)),
 				holding(record({ seq: 4 }), watchRecord(3)),
 			],
-			waits: [{ unanswered: "no node here keeps a tray yet", noTray: true }],
+			// Refused twice running, as a node that can't wait refuses.
+			waits: Array.from({ length: 2 }, () => ({
+				unanswered: "this node waits on no tray",
+				noTray: true as const,
+			})),
 		});
 		one.peer.sense(WATCH);
 		await one.call({ action: "want", said: UNIT });

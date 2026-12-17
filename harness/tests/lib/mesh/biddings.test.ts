@@ -18,49 +18,9 @@ import {
 } from "../../../lib/mesh/biddings.ts";
 import { WORKER_SOCKET_VARIABLE } from "../../../lib/mesh/worker-socket.ts";
 import { dir, node, useStandInNode } from "../../support/worker-node.ts";
-
-const CHANGE = "https://harbour.example/wren/oars/pull/12";
-const AT = "2026-12-15T18:00:00.000Z";
-
-/** A bidding's record as a node lists it, `over` laid on one that reads. */
-const bid = (over: object = {}) => ({
-	key: `bidding:["${CHANGE}","person"]`,
-	kind: "bidding",
-	heard: Date.parse(AT),
-	change: CHANGE,
-	person: "person",
-	mode: "post",
-	by: "press",
-	surface: "launcher",
-	at: AT,
-	...over,
-});
-
-/** An arrangement's record as a node lists it, `over` laid on one that reads. */
-const arranged = (over: object = {}) => ({
-	key: 'arrangement:["person","harbour.example","morgan","wren/oars"]',
-	kind: "arrangement",
-	heard: Date.parse(AT),
-	person: "person",
-	host: "harbour.example",
-	author: "morgan",
-	repository: "wren/oars",
-	paths: [],
-	mode: "post",
-	state: "stands",
-	by: "press",
-	surface: "launcher",
-	at: AT,
-	...over,
-});
+import { AT, arranged, bid, CHANGE, OF } from "./support/bidden-records.ts";
 
 const listing = (...records: object[]) => JSON.stringify({ id: 2, records });
-
-const OF = {
-	host: "harbour.example",
-	author: "morgan",
-	repository: "wren/oars",
-};
 
 describe("a bidding read from a node's list", () => {
 	it("is the one whose change is spelled letter for letter as asked", () => {

@@ -70,7 +70,7 @@ describe("a session nobody is behind, on a change the person bid on", () => {
 		const { reviews, posts, rows } = over(4104);
 
 		expect(await reviews()).toMatch(
-			/^⊘ morgan wrote this change.* tell your orchestrator/,
+			/^⊘ morgan wrote this change.* tell the cell that asked for this work/,
 		);
 		expect(posts()).toBe(0);
 		expect(rows, "no press could come back, so no row is laid").toEqual([]);
@@ -196,7 +196,7 @@ describe("a bidding that holds a post back", () => {
 		expect(posts()).toBe(0);
 	});
 
-	it("holds through a fleet run's log, whose lines are its orchestrator's, though they arranged a post with its author", async () => {
+	it("holds through a fleet run's log, whose lines are its asker's, though they arranged a post with its author", async () => {
 		vi.stubEnv("SUBAGENT_RUN_ID", "run-1");
 		await nodeHolding({
 			bidding: [bid(4132, "decline")],

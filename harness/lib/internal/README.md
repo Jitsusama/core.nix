@@ -24,9 +24,9 @@ no caller reads by.
 - **`calls/`**: asking `a-call-is-on` whether the person is on a
   call, one way for the queue and a cache's warm, and telling each
   caller why when it can't be asked.
-- **`carry/`**: carrying a quest's work to another of the person's
+- **`carry/`**: carrying a hypha's work to another of the person's
   machines: a session's trees, as bundles and patches, its file, its
-  fence and its quest's remembered facts put in the quest's handover
+  fence and its hypha's remembered facts put in the hypha's handover
   with a done file saying so, what `pi-carry` carries of the rest
   and what its help says,
   arriving with it on the other machine, and letting the old place
@@ -93,7 +93,7 @@ no caller reads by.
 - **`process/`**: one process's shared state and how its callers
   take turns: singletons across module instances, a FIFO mutex and
   one flight per key.
-- **`quest/`**: everything behind the quest tool: discovery, the
+- **`quest/`**: everything behind the hypha tool: discovery, the
   documents' fields and edits, sessions and trees, in folders by what
   changes together, its own note naming each.
 - **`refs/`**: the built-in reference types: GitHub issues, pull
@@ -156,7 +156,9 @@ no caller reads by.
   (`stays-running.ts`);
   and, for a park under niri, which of a parked pi's windows may
   close (`park-window.ts`) and the calls to niri, kitty and the
-  launcher that close them (`park-desktop.ts`); and an extension's
+  launcher that close them (`park-desktop.ts`), and a park's
+  marker, what it says and which boot it was made in, by the token
+  it names (`park-marker.ts`); and an extension's
   state, kept as entries in the session's log and restored from the
   last one (`state.ts`); and, for a window whose folder was removed
   and made again under it, the folder at its path for what comes
@@ -207,11 +209,16 @@ no caller reads by.
   config tells it in the `workplace` section: the person's own
   machine, by its node's short name, the projects whose runs the
   queue times, the build tools and the large repositories whose work
-  the queue orders (`heavy.ts`), the host its changes live on, the
-  launcher's command that prints a host's key and the programs a
-  fence's nest runs outside its Landlock. The package holds no place's
-  names, so a machine told nothing does without. The host, the
-  command and the programs are read from the home folder's own
+  the queue orders (`heavy.ts`), the host its changes live on, how
+  that host's token is asked for and handed to a fenced command
+  (`change-host-token.ts`), the
+  launcher's command that prints a host's key, the programs a
+  fence's nest runs outside its Landlock, and the tools the ledger
+  counts by name: those that run another tool by name and those
+  that retrieve (`ledger-tools.ts`). The package holds no place's
+  names, so a machine told nothing does without. The host, how its
+  token is asked, the command and the programs are read from the
+  home folder's own
   config alone
   (`own-config.ts`), and only where no link on the way to that file
   strays from the home's settings, since a fenced command must move
@@ -223,9 +230,9 @@ no caller reads by.
 - **`automated.ts`**: the turns the harness starts itself, through
   pi's prompt path.
 - **`boot-token.ts`**: the token a machine mints as it boots, which
-  quest liveness and the machine queue judge an earlier boot's
-  leftovers by, since a clock that steps moves a boot worked out
-  from uptime.
+  hypha liveness, the machine queue and a park's marker judge an
+  earlier boot's leftovers by, since a clock that steps moves a boot
+  worked out from uptime.
 - **`gateway-key-variables.ts`**: the variables the model gateway's
   key goes under: the harness's own two, and the reading of those a
   machine's config tells of a launcher. Kept here, not in the host,
@@ -237,7 +244,7 @@ no caller reads by.
   reads it.
 - **`nearest.ts`**: the known word nearest one typed wrongly, by
   edit distance, which a command or tool says back when it doesn't
-  know a word: the quest tool's actions, pi-verbs' commands.
+  know a word: the hypha tool's actions, pi-verbs' commands.
 - **`paths.ts`**: the package's configuration, data, state and cache
   paths, by the XDG base directories.
 - **`process-ticks.ts`**: a process's start in the kernel's ticks
@@ -264,6 +271,10 @@ no caller reads by.
   back for node to refuse, and `noSocketName` says why. Every bind
   and connect to a path goes through it, as
   `tests/package/code/sockets-go-by-their-name.test.ts` holds.
+- **`started-here.mjs`**: whether node was started on a file or only
+  loaded it, asked by a file that is both a program and a module. It
+  holds through the link every program of this package is given its
+  path by, where comparing the path as given ran nothing and ended 0.
 - **`stripped-source.mjs`**, **`stripped-source-start.mjs`**,
   **`stripped-source-sweep.mjs`** and
   **`stripped-source-comments.mjs`**: what
@@ -280,8 +291,8 @@ no caller reads by.
   relays from mycelium.
 - **`void-owner.ts`**: who owns a line Joel says into the void, read
   from what he attached (a pi session, a pull request, a page, a
-  window) and from the quests that claim it, for
-  `scripts/void-owner.ts`, and which of those places a quest itself
+  window) and from the hyphae that claim it, for
+  `scripts/void-owner.ts`, and which of those places a hypha itself
   claims, for `void-line/`.
 - **`work-records.ts`**: where the work broker writes down the trees
   it cut, and which trees each session holds, for the work extension

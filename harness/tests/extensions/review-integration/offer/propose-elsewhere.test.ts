@@ -8,7 +8,7 @@
  * can disagree, and the result is a proposal offering a branch to a repo that
  * does not have it.
  *
- * Found by driving: with a Meteorite change attached and a public checkout in
+ * Found by driving: with a Elsewhere change attached and a public checkout in
  * front of me, `propose` would have offered the local branch to the
  * attached change's repository,
  * and the gate named a head and a base and never a repo.
@@ -88,10 +88,10 @@ describe("refusing a proposal aimed at another repo", () => {
 		const refusal = await proposingElsewhere(
 			inCheckout("https://github.com/Jitsusama/agentic-harness.pi.git"),
 			FOLDER,
-			{ repo: { key: "meteorite:quay/world" } },
+			{ repo: { key: "elsewhere:quay/world" } },
 		);
 
-		expect(refusal).toContain("meteorite:quay/world");
+		expect(refusal).toContain("elsewhere:quay/world");
 		expect(refusal).toContain("Jitsusama/agentic-harness.pi");
 	});
 
@@ -102,7 +102,7 @@ describe("refusing a proposal aimed at another repo", () => {
 		const refusal = await proposingElsewhere(
 			inCheckout("git@github.com:Jitsusama/agentic-harness.pi.git"),
 			FOLDER,
-			{ repo: { key: "meteorite:quay/world" } },
+			{ repo: { key: "elsewhere:quay/world" } },
 		);
 
 		expect(refusal).toMatch(/detach/i);
@@ -198,7 +198,7 @@ describe("refusing a proposal aimed at another repo", () => {
 		});
 
 		const refusal = await proposingElsewhere(pi, FOLDER, {
-			repo: { key: "meteorite:quay/world" },
+			repo: { key: "elsewhere:quay/world" },
 		});
 
 		expect(refusal).toBeUndefined();
@@ -212,10 +212,10 @@ describe("refusing a proposal aimed at another repo", () => {
 		});
 
 		const refusal = await proposingElsewhere(pi, FOLDER, {
-			repo: { key: "meteorite:quay/world" },
+			repo: { key: "elsewhere:quay/world" },
 		});
 
-		expect(refusal).toContain("meteorite:quay/world");
+		expect(refusal).toContain("elsewhere:quay/world");
 		expect(refusal).toContain("someone/agentic-harness.pi");
 		expect(refusal).not.toContain("/srv/");
 	});

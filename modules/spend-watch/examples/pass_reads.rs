@@ -34,6 +34,14 @@
 //! that carries no feed's line asks the history nothing, which the cases
 //! of `daemon_pace.rs` hold.
 //!
+//! Last it reads the harness `PASS_HARNESS` times (3) as the loop does
+//! every five minutes, from a database made to hold the history's own
+//! runs as the harness records them, and says the same of each read. The
+//! first brings the history to them; nothing is recorded before the
+//! others, which is how the laptop's harness stood for six days. Only the
+//! history's side is counted: what a read takes from the harness's own
+//! database shows in its seconds alone.
+//!
 //! The counts are SQLite's and don't differ by machine: a page asked of
 //! the cache is a page of the history read, from memory or from the disk.
 //! Nothing is asserted, and the crate's checks compile this and none runs
@@ -105,7 +113,7 @@ static READ: Mutex<BTreeMap<(String, String, String), Cost4>> = Mutex::new(BTree
 
 /// The steps of a pass, by a function on the stack while each runs and
 /// the file it is in.
-const STEPS: [(&str, &str, &str); 11] = [
+const STEPS: [(&str, &str, &str); 12] = [
     ("told", "aged.rs", "logs"),
     ("read_keeping", "picture.rs", "picture"),
     ("all_keeping", "detect/mod.rs", "detect"),
@@ -117,6 +125,7 @@ const STEPS: [(&str, &str, &str); 11] = [
     ("collection", "collection.rs", "status"),
     ("tell", "daemon.rs", "notices"),
     ("weekly", "daemon.rs", "report"),
+    ("harness", "daemon.rs", "harness"),
 ];
 
 /// A counter of a statement's, read and set back to nothing.
@@ -498,6 +507,29 @@ fn config(dir: &Path) -> Config {
     .expect("a config")
 }
 
+/// Makes the harness's database at `runs`, holding the runs of the
+/// history at `history` under the names the harness records them by.
+fn recorded(history: &Path, runs: &Path) {
+    let harness = rusqlite::Connection::open(runs).expect("a harness's database");
+    harness
+        .execute_batch(&format!(
+            "PRAGMA journal_mode = WAL;
+             CREATE TABLE runs (run_id TEXT, subagent_id TEXT, kind TEXT, model TEXT,
+                 persona TEXT, session_id TEXT, started_at INTEGER, ended_at INTEGER,
+                 cost_total REAL, tokens_input INTEGER, tokens_output INTEGER,
+                 tokens_cache_read INTEGER, tokens_cache_write INTEGER,
+                 subagent_session_ids TEXT);
+             ATTACH '{}' AS kept;
+             INSERT INTO runs SELECT run, agent, kind, model, persona, parent,
+                 CAST(started * 1000 AS INTEGER), CAST(ended * 1000 AS INTEGER), cost,
+                 CAST(input AS INTEGER), CAST(output AS INTEGER),
+                 CAST(cache_read AS INTEGER), CAST(cache_write AS INTEGER), sessions
+                 FROM kept.runs;",
+            history.display()
+        ))
+        .expect("the history's runs, as the harness records them");
+}
+
 fn main() {
     let scratch = tempfile::tempdir().expect("a scratch folder");
     let dir = scratch.path();
@@ -577,6 +609,18 @@ fn main() {
         };
         pass(&history, &config, told, &mut kept, now, &mut Steps::begun()).expect("a pass");
         let title = format!("pass {}, {moved} turns since the last", made + 1);
+        said(&title, &taken(&history), began.elapsed().as_secs_f64());
+    }
+    let reads = count("PASS_HARNESS", 3);
+    if reads > 0 {
+        recorded(&dir.join("history.db"), &config.runs);
+    }
+    let mut runs = spend_watch::runs::Kept::default();
+    for read in 0..reads {
+        taken(&history);
+        let began = Instant::now();
+        spend_watch::daemon::harness(&history, &config, &mut runs);
+        let title = format!("the harness, read {}", read + 1);
         said(&title, &taken(&history), began.elapsed().as_secs_f64());
     }
 }

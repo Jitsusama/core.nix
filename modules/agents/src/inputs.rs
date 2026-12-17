@@ -202,6 +202,12 @@ pub struct Inputs {
     /// as a watch not yet heard: this tells the two apart, for a name
     /// asked of them (named.rs).
     pub networks_read: bool,
+    /// How many of that watch's answers moved a network. Only the
+    /// places read the networks (realm.rs), so one moving calls for no
+    /// making of the rows: the places keep the count they were last
+    /// made at and are made where it reads otherwise (watching.rs's
+    /// `serve_moved`).
+    pub networks_moved: u64,
     /// The node's `carry` records, each carry an orchestrator ordered
     /// over the last day, as it stands.
     pub carries: Held,
@@ -544,6 +550,7 @@ impl Inputs {
             &unwindowed,
             at,
         );
+        let kept = kept.with_cells(&self.boot, sessions.iter().copied(), &self.quests);
         let portals = portals::placed(&desk, &portals::open(&self.portals_open, &self.processes));
         let kept = kept.with_portals(&self.arrangement, &self.boot, self.restoring(), portals, at);
         if kept != self.arrangement || self.unwritten.is_some() {
@@ -1108,7 +1115,15 @@ impl Inputs {
             .records()
             .map(|(_, one)| Session(one))
             .collect();
-        let wants = wants::records(sessions, joel_can, (&self.put_off, now_ms));
+        // One asking from a machine out of reach past a redial asks as
+        // an unheard session does (sources.rs's `keep_wants`), so its
+        // own record isn't served beside the one kept of it.
+        let asking: Vec<Session> = sessions
+            .iter()
+            .copied()
+            .filter(|one| !self.beyond_reach(*one, joel_can.now()))
+            .collect();
+        let wants = wants::records(&asking, joel_can, (&self.put_off, now_ms));
         made.with_windows(windows::records(sessions, &self.windows, orchestrating))
             .with_cells(cells::records(&all))
             .with_wants(self.kept_wants.standing(wants))
@@ -2646,6 +2661,172 @@ mod tests {
             ),
             "the node's quest records say KELP01's hypha branches from REEF01's, so KELP01's \
              place names REEF01's cell and REEF01's says it begins first: {kept}"
+        );
+        // Only this case's own folder, which the next run makes afresh.
+        let _ = std::fs::remove_dir_all(&folder);
+    }
+
+    #[test]
+    fn a_place_whose_session_runs_on_in_no_window_takes_its_hyphas_cell_anew() {
+        let mut inputs = inputs();
+        inputs.boot = "this-one".into();
+        let session = |address: &str| {
+            json!({"key": format!("session:{address}"), "standing": "running", "here": true,
+                "presence": {"addresses": [address], "session": format!("s-{address}"),
+                    "quest": format!("QEST-20261201-{address}")}})
+        };
+        // REEF01 alone is in a window; the rest run on in a host, drawn nowhere.
+        let mut shown = session("REEF01");
+        shown["window"] = json!({"terminal": "kitty", "within": "unix:@kitty-4", "id": 1,
+            "app_id": "pi-session.1"});
+        inputs.sessions.took(&json!({"records": [
+            shown, session("KELP01"), session("WRACK1"), session("MATE01")
+        ]}));
+        inputs.quests.took(&json!({"records": [
+            {"key": "quest:QEST-20261201-REEF01", "id": "QEST-20261201-REEF01",
+             "address": "REEF01"},
+            {"key": "quest:QEST-20261201-KELP01", "id": "QEST-20261201-KELP01",
+             "address": "KELP01", "parent": "QEST-20261201-REEF01"},
+            {"key": "quest:QEST-20261201-WRACK1", "id": "QEST-20261201-WRACK1",
+             "address": "WRACK1"},
+            {"key": "quest:QEST-20261201-MATE01", "id": "QEST-20261201-MATE01",
+             "address": "MATE01", "parent": "QEST-20261201-KELP01"}
+        ]}));
+        inputs.workspaces.took(&json!({"records": [
+            {"key": "workspace:1", "id": 1, "idx": 2, "output": "eDP-1"}
+        ]}));
+        inputs.windows.took(&json!({"records": [
+            {"key": "window:7", "id": 7, "pid": 4, "app_id": "kitty", "opened": "pi-session.1",
+             "workspace": 1, "column": 1, "down": 1, "floating": false}
+        ]}));
+        // Each place as a keep left it while a presence still said who
+        // orchestrated its session: under BUOY01, and KELP01 leading.
+        inputs.arrangement = Arrangement::of(&json!({"v": 1, "boots": {"this-one": {
+            "s-KELP01": {"workspace": 4, "column": 5, "leads": false, "under": "BUOY01"},
+            "s-WRACK1": {"workspace": 4, "column": 6, "leads": true, "under": "BUOY01"},
+            "s-MATE01": {"workspace": 4, "column": 7, "leads": false, "under": "BUOY01"},
+            "s-GONE01": {"workspace": 4, "column": 8, "leads": true, "under": "BUOY01"}
+        }}}));
+        let folder =
+            std::env::temp_dir().join(format!("agents-inputs-windowless-{}", std::process::id()));
+        // Only this case's own folder, left by a run that failed.
+        let _ = std::fs::remove_dir_all(&folder);
+        inputs.keep_places(&folder.join("arrangement.json"));
+        let kept = &inputs.arrangement.boots["this-one"];
+        let said = |id: &str| {
+            let place = &kept[id];
+            (
+                place["leads"].clone(),
+                place.get("under").cloned(),
+                place["column"].clone(),
+            )
+        };
+        assert_eq!(
+            [
+                said("s-KELP01"),
+                said("s-WRACK1"),
+                said("s-MATE01"),
+                said("s-GONE01")
+            ],
+            [
+                (json!(true), Some(json!("REEF01")), json!(5)),
+                (json!(false), None, json!(6)),
+                (json!(false), Some(json!("KELP01")), json!(7)),
+                (json!(true), Some(json!("BUOY01")), json!(8)),
+            ],
+            "a session running on here in no window keeps its column, and its place says \
+             anew what the quest records say: KELP01's hypha branches from REEF01's and \
+             MATE01's from KELP01's, so each names that cell and KELP01 leads; WRACK1's \
+             branches from none, so the cell an earlier keep named is gone and it leads no \
+             more; GONE01, which the node lists no more, keeps what it had: {kept}"
+        );
+        // Only this case's own folder, which the next run makes afresh.
+        let _ = std::fs::remove_dir_all(&folder);
+    }
+
+    #[test]
+    fn a_windowless_place_names_no_cell_the_quest_records_dont_once_they_are_heard() {
+        let mut inputs = inputs();
+        inputs.boot = "this-one".into();
+        let session = |address: &str, standing: &str, here: bool| {
+            json!({"key": format!("session:{address}"), "standing": standing, "here": here,
+                "presence": {"addresses": [address], "session": format!("s-{address}"),
+                    "quest": format!("QEST-20261201-{address}")}})
+        };
+        // REEF01 alone is in a window; the rest are drawn nowhere.
+        let mut shown = session("REEF01", "running", true);
+        shown["window"] = json!({"terminal": "kitty", "within": "unix:@kitty-4", "id": 1,
+            "app_id": "pi-session.1"});
+        inputs.sessions.took(&json!({"records": [
+            shown,
+            session("LOST01", "running", true),
+            session("WRACK1", "running", true),
+            session("MARK01", "running", true),
+            session("AWAY01", "running", false),
+            session("PARK01", "parked", true)
+        ]}));
+        inputs.workspaces.took(&json!({"records": [
+            {"key": "workspace:1", "id": 1, "idx": 2, "output": "eDP-1"}
+        ]}));
+        inputs.windows.took(&json!({"records": [
+            {"key": "window:7", "id": 7, "pid": 4, "app_id": "kitty", "opened": "pi-session.1",
+             "workspace": 1, "column": 1, "down": 1, "floating": false}
+        ]}));
+        let place = |column: u64| {
+            json!({"workspace": 4, "column": column, "leads": true,
+            "under": "BUOY01", "orphaned": true})
+        };
+        inputs.arrangement = Arrangement::of(&json!({"v": 1, "boots": {"this-one": {
+            "s-LOST01": place(5), "s-WRACK1": place(6), "s-MARK01": {"unplaced": true},
+            "s-AWAY01": place(8), "s-PARK01": place(9)
+        }}}));
+        let folder =
+            std::env::temp_dir().join(format!("agents-inputs-unsaid-{}", std::process::id()));
+        // Only this case's own folder, left by a run that failed.
+        let _ = std::fs::remove_dir_all(&folder);
+        inputs.keep_places(&folder.join("arrangement.json"));
+        let kept = &inputs.arrangement.boots["this-one"];
+        assert_eq!(
+            [&kept["s-LOST01"], &kept["s-WRACK1"]],
+            [&place(5), &place(6)],
+            "the node has said no hypha record yet, as when the daemon starts, so a place \
+             kept before keeps the cell it named and whether it led: {kept}"
+        );
+        // LOST01's hypha has no record, and WRACK1's branches from one that has none.
+        inputs.quests.took(&json!({"records": [
+            {"key": "quest:QEST-20261201-REEF01", "id": "QEST-20261201-REEF01",
+             "address": "REEF01"},
+            {"key": "quest:QEST-20261201-WRACK1", "id": "QEST-20261201-WRACK1",
+             "address": "WRACK1", "parent": "QEST-20261201-ENDED1"},
+            {"key": "quest:QEST-20261201-MARK01", "id": "QEST-20261201-MARK01",
+             "address": "MARK01", "parent": "QEST-20261201-REEF01"},
+            {"key": "quest:QEST-20261201-AWAY01", "id": "QEST-20261201-AWAY01",
+             "address": "AWAY01", "parent": "QEST-20261201-REEF01"},
+            {"key": "quest:QEST-20261201-PARK01", "id": "QEST-20261201-PARK01",
+             "address": "PARK01", "parent": "QEST-20261201-REEF01"}
+        ]}));
+        inputs.keep_places(&folder.join("arrangement.json"));
+        let kept = &inputs.arrangement.boots["this-one"];
+        let unnamed = |column: u64| {
+            json!({"workspace": 4, "column": column, "leads": false,
+            "orphaned": true})
+        };
+        assert_eq!(
+            [&kept["s-LOST01"], &kept["s-WRACK1"]],
+            [&unnamed(5), &unnamed(6)],
+            "the records name no cell LOST01's hypha or WRACK1's branches from, and no \
+             hypha branching from theirs, so neither place names the cell an earlier keep \
+             did or says it leads, and each sits where it sat, marked as it was: {kept}"
+        );
+        assert_eq!(
+            (
+                kept["s-MARK01"].get("under"),
+                kept["s-MARK01"].get("leads"),
+                [&kept["s-AWAY01"], &kept["s-PARK01"]],
+            ),
+            (None, None, [&place(8), &place(9)]),
+            "a marker of a window with no place says nothing of a cell, and a place of a \
+             session running elsewhere or parked keeps what it had: {kept}"
         );
         // Only this case's own folder, which the next run makes afresh.
         let _ = std::fs::remove_dir_all(&folder);

@@ -137,3 +137,45 @@ fn a_worker_is_sent_the_scratch_archive_a_carry_going_to_it_names() {
         "and not that of a carry going to another machine: {said:?}"
     );
 }
+
+// A carried session's arrival unpacks the archive of its scratch and
+// unlinks the copy, so the scratch stands where it landed once and
+// not twice. Were the share to lay the archive there again, or to
+// take the removal to the machine left, the arrival could do neither.
+#[test]
+fn a_scratch_archive_unlinked_where_it_landed_is_not_laid_again_and_stays_where_it_was_left() {
+    let (skiff, tern) = (Machine::new("skiff"), Machine::new("tern"));
+    shared(&skiff, QUEST, "# Given\n");
+    let folder = carries_of(&skiff);
+    let archive = "moved.scratch.tar";
+    fs::write(folder.join(archive), "an archive\n").expect("written");
+    let scratch = format!(r#"{{"file":"{archive}","files":1,"bytes":11,"stayed":[]}}"#);
+    carry_going(&folder, "moved", &scratch, "tern");
+    skiff.places.name_scratch(QUEST, HANDOVER).expect("named");
+    skiff.places.give_to_write("tern", QUEST).expect("given");
+    let ends = || (skiff.exchange(&tern).for_worker(), tern.exchange(&skiff));
+    let (mut near, mut far) = ends();
+    talked_out(&mut near, &mut far);
+    let landed = scratch_of(&tern, &format!("{HANDOVER}/skiff/{archive}"));
+    fs::remove_file(&landed).expect("the archive landed, and is unlinked there");
+    talked_out(&mut near, &mut far);
+    drop((near, far));
+    // Their link begun again finds what the one before left.
+    let (mut near, mut far) = ends();
+    talked_out(&mut near, &mut far);
+    let left = fs::read_to_string(folder.join(archive)).ok();
+    assert_eq!(
+        (landed.exists(), left.as_deref()),
+        (false, Some("an archive\n")),
+        "an archive unlinked where it landed was laid there again, or went from where \
+         it was left"
+    );
+    // A carry of the session made again writes its archive anew.
+    fs::write(folder.join(archive), "an archive made again\n").expect("written again");
+    talked_out(&mut near, &mut far);
+    assert_eq!(
+        fs::read_to_string(&landed).ok().as_deref(),
+        Some("an archive made again\n"),
+        "an archive written anew where it was left lands again"
+    );
+}

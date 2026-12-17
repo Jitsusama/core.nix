@@ -7,10 +7,13 @@
 //! pi's word to its own node that a line was typed in it, its `sha`
 //! the sum of that line. And `typed` on a steer's mark
 //! ([`SteerMark`], [`SteerCrossed`]) is whether the node laid on the
-//! steer's line that the person typed its words. A `sha` is always a
-//! SHA-256 in 64 lowercase hex digits: of a line's words whole, as
-//! UTF-8, for a typed line, and of the inbox file's bytes whole for
-//! a steer.
+//! steer's line that the person typed its words; on a start's mark,
+//! which is a [`SteerMark`] too, it is whether the sprout said its
+//! words were typed where it was asked ([`super::Sprout`]'s
+//! `typed_here`). A `sha` is always a SHA-256 in 64 lowercase hex
+//! digits: of a line's words whole, as UTF-8, for a typed line, of
+//! the inbox file's bytes whole for a steer, and of the first words
+//! a start hands its session, whole, for a start ([`WasStarted`]).
 //!
 //! An ask of the wrong shape is still an ask ([`Said`]): it is
 //! refused in the words this file keeps, which the page of the
@@ -61,6 +64,12 @@ pub const NAME: &str = "`name` is a steer's file's name as it was delivered, in 
 /// Why a `from` is refused.
 pub const FROM: &str = "`from` is the machine a steer crossed from, by its name, and this is no \
                         machine's name: say the machine at the link's other end";
+
+/// Why a `surface` is refused, after the name of the machine whose
+/// node refuses it.
+pub const SURFACE: &str = "takes no such `surface`: it is which of the person's surfaces asked \
+                           a steer, in 1 to 32 lowercase letters. Say the word its node \
+                           proved, or leave it out";
 
 /// What an ask of a mark says: the ask where it has its shape, and
 /// else why it hasn't, in the words its asker is refused in. It
@@ -201,12 +210,44 @@ impl Shaped for WasSteered {
     }
 }
 
+/// A session's ask of the first words it was handed as it started,
+/// whether the node began that start for an asker it saw was the
+/// person's own login: `{"session", "sha"}`. `session` is the id of
+/// the session that asks, in 1 to [`SESSION_MOST`] bytes; `sha` the
+/// sum of those first words. It is answered a [`SteerMark`], once.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct WasStarted {
+    /// The session that asks.
+    pub session: String,
+    /// The sum of the first words it was handed.
+    pub sha: String,
+}
+
+impl WasStarted {
+    /// Why one that names less than its two words is refused.
+    pub const FIELDS: &'static str = "`WasStarted` names a session and a sha, as {\"session\", \
+                                      \"sha\"}, and this doesn't: say both";
+}
+
+impl Shaped for WasStarted {
+    fn shaped(said: &Value) -> Result<Self, &'static str> {
+        let said = all_of(said, &["session", "sha"]).ok_or(Self::FIELDS)?;
+        Ok(Self {
+            session: session(&said["session"]).ok_or(SESSION)?,
+            sha: sha(&said["sha"]).ok_or(SHA)?,
+        })
+    }
+}
+
 /// A link's end asking its node to mark a steer that crossed its
 /// link, before it names the steer's file in an inbox:
-/// `{"from", "address", "name", "sha", "typed"}`. `from` is the
-/// machine the steer crossed from; `address`, `name` and `sha` are
-/// as [`WasSteered`] says them; `typed` is whether the end laid on
-/// the steer's line that the person typed its words.
+/// `{"from", "address", "name", "sha", "typed", "surface"}`. `from`
+/// is the machine the steer crossed from; `address`, `name` and
+/// `sha` are as [`WasSteered`] says them; `typed` is whether the end
+/// laid on the steer's line that the person typed its words;
+/// `surface` is which of the person's surfaces asked it, as that
+/// machine's node proved and its link carried, left out or `null`
+/// where it proved none.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct SteerCrossed {
     /// The machine the steer crossed from.
@@ -219,6 +260,9 @@ pub struct SteerCrossed {
     pub sha: String,
     /// Whether the line says the person typed its words.
     pub typed: bool,
+    /// The surface the machine it crossed from proved asked it.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub surface: Option<String>,
 }
 
 impl SteerCrossed {
@@ -241,6 +285,7 @@ impl Shaped for SteerCrossed {
             name: name(&said["name"]).ok_or(NAME)?,
             sha: sha(&said["sha"]).ok_or(SHA)?,
             typed: said["typed"].as_bool().ok_or(Self::FIELDS)?,
+            surface: surface(said.get("surface"))?,
         })
     }
 }
@@ -265,8 +310,9 @@ pub struct TypedMark {
     pub fenced: bool,
 }
 
-/// What a node holds of a steer it delivered for an asker it saw was
-/// the person's own login, as it answers [`WasSteered`], once.
+/// What a node holds of a steer it delivered, or of a start it began
+/// here, for an asker it saw was the person's own login, as it
+/// answers [`WasSteered`] or [`WasStarted`], once.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SteerMark {
     /// The surface the node proved asked: none where it proved the
@@ -276,7 +322,8 @@ pub struct SteerMark {
     /// When the node marked it, on its own clock, in milliseconds
     /// since 1970.
     pub at: i64,
-    /// Whether the steer's line says the person typed its words.
+    /// Whether the steer's line says the person typed its words, or
+    /// the start's sprout said they were typed where it was asked.
     pub typed: bool,
 }
 
@@ -287,6 +334,17 @@ fn all_of<'a>(said: &'a Value, keys: &[&str]) -> Option<&'a Map<String, Value>> 
     keys.iter()
         .all(|key| said.contains_key(*key))
         .then_some(said)
+}
+
+/// The surface `said` names: none where it is left out or `null`,
+/// and refused where it is anything but a word a surface is named
+/// by ([`super::Sprout::is_a_surface`]).
+fn surface(said: Option<&Value>) -> Result<Option<String>, &'static str> {
+    match said {
+        None | Some(Value::Null) => Ok(None),
+        Some(Value::String(word)) if super::Sprout::is_a_surface(word) => Ok(Some(word.clone())),
+        Some(_) => Err(SURFACE),
+    }
 }
 
 /// The session `said` names, where it is text of 1 to

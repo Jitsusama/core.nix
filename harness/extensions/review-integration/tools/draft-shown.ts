@@ -2,8 +2,8 @@
  * Showing a review the posting gate holds for the person's say to
  * them, on a row they answer with a press.
  *
- * Until 16 December a session nobody was behind was told to tell its
- * orchestrator what it would post, and one held for a showing was told
+ * Until 16 December a session nobody was behind was told to tell the
+ * cell above it what it would post, and one held for a showing was told
  * to show the review itself: either way the person met the review, if
  * they met it, in a session's own words, and had to type to let it go.
  * Joel, 14 December, of a request he did not expect: "i should be
@@ -46,7 +46,7 @@ import {
 } from "../../../lib/core/review/posting/shown.ts";
 import { stateDir } from "../../../lib/internal/paths.ts";
 import { askShown } from "../../../lib/internal/session/held-review.ts";
-import { writtenAt } from "../../../lib/internal/session/person-behind.ts";
+import { writtenAt } from "../../../lib/internal/session/person-said-since.ts";
 import type { HeldRow } from "../bidden/held-row.ts";
 import type { Says } from "./draft-approved.ts";
 

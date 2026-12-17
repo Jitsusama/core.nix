@@ -29,11 +29,11 @@ import {
 	shownIn,
 } from "../../../lib/core/review/posting/shown.ts";
 import { STRICT, sandboxName } from "../../../lib/internal/sandbox/sandbox.ts";
+import type { BehindReads } from "../../../lib/internal/session/person-behind.ts";
 import {
-	type BehindReads,
 	personSaidSince,
 	writtenAt,
-} from "../../../lib/internal/session/person-behind.ts";
+} from "../../../lib/internal/session/person-said-since.ts";
 import {
 	arrangementAt,
 	biddingAt,

@@ -23,11 +23,11 @@ largest pieces.
 | `opening/` | A link's first lines: the hello, who is let in, and a newer link taking an older one's place | `membership.rs`, `line.rs`, `takeover.rs`, `before_it_stood.rs` | `greet`, `hello`, `let_in` |
 | `named/` | What holds the other end to its name, and which machine made which | `reached.rs`, `dialled.rs` | `pinned`, `known_as`, `bear_out`, `judge_again`, `weighed` |
 | `ways/` | What a link does with the ways a node keeps to machines like its own | `ways_passed.rs` | `ways_of`, `say_ways`, `hear_ways` |
-| `dialling/` | How, when and whether another machine is dialled | `dial.rs`, `dial/`, `discovery.rs`, `budget.rs`, `refused.rs`, `at_rest.rs`, `aside.rs`, `moved.rs`, `successor.rs` | none |
+| `dialling/` | How, when and whether another machine is dialled | `dial.rs`, `dial/`, `discovery.rs`, `discovery/`, `budget.rs`, `refused.rs`, `at_rest.rs`, `aside.rs`, `moved.rs`, `successor.rs` | none |
 | `machines/` | What each machine declares and is: measured, said, kept, and whose links stand | `build_said.rs`, `declared_heard.rs`, `here_watch.rs`, `told_few.rs` | `Homed`, `keep_machine`, `say_machine`, `relink` |
 | `presence/heard/` | What is kept of the other end's sessions | `before.rs`, `twice.rs`, `shown.rs`, `other_words.rs`, `said_again.rs` | `hear_presence`, `names_back`, `put_unkept`, `settle_left` |
 | `presence/told/` | What is told of this machine's sessions | `paced.rs`, `stubs.rs` | `send_presence`, `fewer`, `retell` |
-| `messages/heard/` | The messages the other end sends | `waiting.rs`, `last_words.rs`, `filed.rs`, `late.rs`, `set_aside.rs` | `hear_message`, `message_refused`, `take_waiting`, `tell_refused` |
+| `messages/heard/` | The messages the other end sends | `waiting.rs`, `last_words.rs`, `filed.rs`, `late.rs`, `set_aside.rs`, `said_together.rs` | `hear_message`, `message_refused`, `take_waiting`, `tell_refused` |
 | `messages/sent/` | The messages sent and those held back | `usable.rs`, `ahead.rs`, `fared.rs` | `send_messages`, `HeldBack`, `take_have`, `read_its_own_back` |
 | `asks/` | What one machine's node asks of another's over a link, both halves, a file or a folder for each thing asked: starts, runs, carries, lends, builds, quests, senses and talks | `starts.rs`, `carried.rs`, `node_away.rs`, `steers.rs`, `runs.rs`, `entries.rs`, `hands.rs`, `secret.rs`, `stands.rs`, `unbegun.rs`, `weigh.rs`, `stops.rs`, `starts_of.rs`, `brake.rs`, `beside.rs`, `stood.rs`, `too_old.rs`, `hyphae.rs`, `stand_in.rs` | `ask`, `Handing`, `answer_arrival`, `Runs`, `take_build`, `senses_here`, `follow_again` |
 | `sending/` | What waits to be written and the pace it goes at, a share's files among it | `outbox.rs`, `share_pace.rs` | `share`, `exchange_with`, `hand_over` |

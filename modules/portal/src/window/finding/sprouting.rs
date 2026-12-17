@@ -394,6 +394,7 @@ impl<Out: Write> Window<Out> {
     /// and what's read for it are brought up to them, and a cell
     /// awaited is looked for among them.
     pub(in crate::window) fn cells_moved(&mut self) {
+        self.sees_the_cell_waited_for();
         self.sees();
         self.read_waits();
         self.found_again();
