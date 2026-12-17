@@ -21,7 +21,8 @@
 //! and over in minutes: only a call whose rests for memory have come
 //! to half an hour is said in a notice that opens its transcript,
 //! withdrawn once the summary is made or given up on. One turned back
-//! still, six hours after that, the daemon says as its own pain.
+//! for half an hour more, six hours after that, the daemon says as its
+//! own pain.
 //!
 //! Where there's a program for a smaller model, a call the larger one
 //! has no memory for is given to it at once, so its summary comes the
@@ -130,8 +131,12 @@ const TOLD_AFTER: Duration = AFTER_ASKING;
 /// cache can't be counted on to make its room (ask.rs), each a figure
 /// fitted to a few makings on the XPS 14; a summary those still hold
 /// back this long is the sign they're wrong for the machine, a bound
-/// and no measure. The time a call, the charger or sleep held the
-/// summary meanwhile is counted with the rest.
+/// and no measure. The six hours are by the clock, so they take in
+/// the time a call, the charger or sleep held the summary, and a
+/// first turn-back after such a stretch is as ordinary as any: it's
+/// said only once the rests for memory past them come to `TOLD_AFTER`
+/// as well. Only the call being summed up is counted. One queued
+/// behind it is told, and counted from then, once it's taken up.
 const STILL_AFTER: Duration = Duration::from_hours(6);
 
 /// What the summarizer thread is given and shares.
@@ -440,39 +445,62 @@ fn turn(
 /// rests for memory come to `TOLD_AFTER` and withdrawn once the call
 /// is summed up or given up on, so it never stays saying so; how long
 /// the call has rested for memory, as this run of the daemon counts
-/// it; and whether this run has said it waits still. The rests are
-/// counted and not the time since the first, so a call held meanwhile
-/// by another call or the charger isn't told at the first look after
-/// it.
+/// it, in all and since `STILL_AFTER` after Joel was told; and whether
+/// the daemon has said, as it sums this call up, that it waits still.
+/// The rests are counted and not the time since the first, so a call
+/// held meanwhile by another call or the charger isn't told at the
+/// first look after it.
 #[derive(Default)]
 struct Waiting {
     rested: Duration,
+    rested_late: Duration,
     shown: Option<notices::Shown>,
     said_still: bool,
 }
 
 impl Waiting {
-    /// Takes a wait for memory of the call `record`, as a `rest` for it
-    /// begins at `at`: Joel is told once it's long, and the daemon
-    /// says it as its own pain once it stands long after that.
-    fn waits(&mut self, rest: Duration, owed: &mut Owed, record: &Record, at: u64) {
+    /// Takes a wait of the call `record`, as a `rest` of its models'
+    /// `rests` begins at `at`. Only a wait for memory counts, whichever
+    /// model's it is: Joel is told once it's long, and the daemon says
+    /// it, on stderr with the call and as its own pain without, once
+    /// it stands long after that. A wait on failures alone is the
+    /// failed tries', said as they fail.
+    fn waits(&mut self, rests: &Rests, rest: Duration, owed: &mut Owed, record: &Record, at: u64) {
+        if !rests.for_memory() {
+            return;
+        }
         if self.tells(rest, owed, &record.key, at) {
             self.say(record);
         }
-        if self.still(owed.told_it_waits(&record.key), at) {
+        let told = owed.told_it_waits(&record.key, record.ended.unwrap_or(record.started));
+        if let Some(hours) = self.still(rest, told, at) {
+            eprintln!(
+                "call-transcripts: the summary of {} still waits for memory, {hours} h after \
+                 Joel was told it waits",
+                record.key
+            );
             pain::say(Pain::StillWaits);
         }
     }
 
-    /// Whether the daemon says now, at `at`, that a call turned back
-    /// for memory waits still: once a run, where Joel was `told` it
-    /// waits `STILL_AFTER` ago or longer. `told` is kept across runs
-    /// (owed.rs), so a daemon restarted by an update still says it,
-    /// and each run that finds it so says it once.
-    fn still(&mut self, told: Option<u64>, at: u64) -> bool {
-        let long =
-            told.is_some_and(|told| u128::from(at.saturating_sub(told)) >= STILL_AFTER.as_millis());
-        long && !std::mem::replace(&mut self.said_still, true)
+    /// Whether the daemon says now, as a `rest` for memory begins at
+    /// `at`, that the call waits still, and then how many whole hours
+    /// it is since Joel was `told` it waits. It's said once as a call
+    /// is summed up, where he was told `STILL_AFTER` ago or longer and
+    /// the rests for memory begun since then, before this one, come to
+    /// `TOLD_AFTER`: so one turn-back after a night asleep says
+    /// nothing, and half an hour of them does. `told` is kept across
+    /// runs (owed.rs), so a daemon an update restarted says it too,
+    /// half an hour of rests into its run, and each run that finds it
+    /// so says it once.
+    fn still(&mut self, rest: Duration, told: Option<u64>, at: u64) -> Option<u64> {
+        let since = Duration::from_millis(at.saturating_sub(told?));
+        if since < STILL_AFTER {
+            return None;
+        }
+        let long = self.rested_late >= TOLD_AFTER;
+        self.rested_late += rest;
+        (long && !std::mem::replace(&mut self.said_still, true)).then_some(since.as_secs() / 3600)
     }
 
     /// Whether Joel is told now that `call` waits for memory, as a
@@ -726,10 +754,8 @@ fn sum_up(
                         },
                         rest.after.said()
                     );
-                    if calls.rests.for_memory() {
-                        let whole = Duration::from_mins(rest.minutes());
-                        waiting.waits(whole, &mut calls.owed, &record, now());
-                    }
+                    let whole = Duration::from_mins(rest.minutes());
+                    waiting.waits(&calls.rests, whole, &mut calls.owed, &record, now());
                     not_before = rest.until;
                 }
             }
@@ -1191,6 +1217,8 @@ mod tests {
 
     const SAID: &str = "# Transcript\n\n**Joel**, 0:00: Can we move it?\n";
     const SUMMED: &str = "# Planning\n\n- Joel: \"move it\" [0:00]";
+    const MINUTE: u64 = 60 * 1000;
+    const HOUR: u64 = 60 * MINUTE;
 
     /// A call that ended, in a folder of its own under `calls`, written
     /// down with its summary still to come and a summary.md left from
@@ -1410,7 +1438,6 @@ mod tests {
 
     #[test]
     fn what_became_of_a_call_is_kept_for_the_runs_after() {
-        const MINUTE: u64 = 60 * 1000;
         let folder = tempfile::tempdir().unwrap();
         let file = folder.path().join("summaries.json");
         let (book, record) = ended(folder.path());
@@ -1724,52 +1751,139 @@ mod tests {
     }
 
     #[test]
-    fn a_call_still_turned_back_six_hours_after_joel_was_told_is_said_once_a_run() {
-        const HOUR: u64 = 60 * 60 * 1000;
+    fn a_call_turned_back_half_an_hour_more_six_hours_after_joel_was_told_is_said_once() {
+        let half = Short::Spent.waits();
         let mut waiting = Waiting::default();
         let looks = [
             (None, 9 * HOUR),
-            (Some(HOUR), 6 * HOUR),
+            (Some(HOUR), 7 * HOUR - 1),
             (Some(HOUR), 7 * HOUR),
+            (Some(HOUR), 7 * HOUR + 30 * MINUTE),
             (Some(HOUR), 8 * HOUR),
         ];
         assert_eq!(
-            looks.map(|(told, at)| waiting.still(told, at)),
-            [false, false, true, false],
+            looks.map(|(told, at)| waiting.still(half, told, at)),
+            [None, None, None, Some(6), None],
             "a call Joel wasn't told waits, or was told under six hours ago, is said to \
-             wait still; or one told six hours ago isn't, or is said at every look"
+             wait still or counted as resting since; or one is said at its first \
+             turn-back six hours on, isn't at the next, or is said twice"
         );
-        assert!(
-            Waiting::default().still(Some(HOUR), 8 * HOUR),
-            "the daemon's next run doesn't say a call still waits"
+        // Looks five minutes apart from six hours on: said at the
+        // seventh, the six rests before it coming to the half hour.
+        let short = Short::Unasked.waits();
+        let mut waiting = Waiting::default();
+        let said: Vec<_> = (0..8)
+            .map(|look| waiting.still(short, Some(0), 6 * HOUR + look * 5 * MINUTE))
+            .collect();
+        assert_eq!(
+            said,
+            [None, None, None, None, None, None, Some(6), None],
+            "a call still waiting isn't said once its rests six hours on come to half an hour"
         );
+    }
+
+    /// The rests of a call whose one model is short of memory, a round
+    /// of asks spent, and of one whose models both failed.
+    fn short_and_failed() -> (Rests, Rests) {
+        let short = Rest::begun(AFTER_ASKING, After::Short(Short::Spent));
+        let dead = Rest::begun(AFTER_DYING, After::Failure(Which::Larger));
+        let failed = Rest::begun(AFTER_FAILING, After::Failure(Which::Smaller));
+        (
+            Rests {
+                larger: Some(short),
+                smaller: None,
+            },
+            Rests {
+                larger: Some(dead),
+                smaller: Some(failed),
+            },
+        )
     }
 
     #[test]
     fn a_wait_for_memory_is_told_in_half_an_hour_and_said_as_a_pain_six_hours_after() {
-        const MINUTE: u64 = 60 * 1000;
         let calls = tempfile::tempdir().unwrap();
         let (_, record) = ended(calls.path());
+        let (short, _) = short_and_failed();
         let mut owed = Owed::read(None, 0);
         let mut waiting = Waiting::default();
         let before = pain::said().len();
         let rest = Short::Spent.waits();
-        // A look each half hour, for seven hours: told at the second,
-        // and six hours on from that, at the fourteenth, said.
-        let said: Vec<_> = (0..15)
+        // A look each half hour: told at the second, six hours on from
+        // that at the fourteenth, and said at the fifteenth, half an
+        // hour of rests past them.
+        let said: Vec<_> = (0..16)
             .map(|look| {
-                waiting.waits(rest, &mut owed, &record, look * 30 * MINUTE);
+                waiting.waits(&short, rest, &mut owed, &record, look * 30 * MINUTE);
                 pain::said().len() - before
             })
             .collect();
         assert_eq!(
             said,
-            [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1],
+            [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1],
             "a call turned back for memory still, six hours after Joel was told it \
              waits, isn't said as the daemon's own pain, or is said early or twice"
         );
-        assert_eq!(owed.told_it_waits(&record.key), Some(30 * MINUTE));
+        assert_eq!(owed.told_it_waits(&record.key, 0), Some(30 * MINUTE));
         assert_eq!(pain::said()[before..], [Pain::StillWaits]);
+    }
+
+    #[test]
+    fn a_wait_on_failed_tries_alone_is_neither_told_nor_said_however_long_it_lasts() {
+        let calls = tempfile::tempdir().unwrap();
+        let (_, record) = ended(calls.path());
+        let (_, failed) = short_and_failed();
+        let mut owed = Owed::read(None, 0);
+        let mut waiting = Waiting::default();
+        let before = pain::said().len();
+        let rest = Short::Spent.waits();
+        for look in 0..16 {
+            waiting.waits(&failed, rest, &mut owed, &record, look * 30 * MINUTE);
+        }
+        assert_eq!(
+            (owed.told_it_waits(&record.key, 0), waiting.rested),
+            (None, Duration::ZERO),
+            "a call that waits on its models' failed tries is told as waiting for memory"
+        );
+        assert!(
+            pain::said()[before..].is_empty(),
+            "a call that waits on its models' failed tries is said to wait still for memory"
+        );
+    }
+
+    #[test]
+    fn a_daemon_started_meanwhile_says_a_call_waits_still_half_an_hour_into_its_run() {
+        let calls = tempfile::tempdir().unwrap();
+        let state = tempfile::tempdir().unwrap();
+        let file = state.path().join("summaries.json");
+        let (_, record) = ended(calls.path());
+        let (short, _) = short_and_failed();
+        let rest = Short::Spent.waits();
+        {
+            let mut owed = Owed::read(Some(file.clone()), 0);
+            let mut waiting = Waiting::default();
+            for look in 0..2 {
+                waiting.waits(&short, rest, &mut owed, &record, look * 30 * MINUTE);
+            }
+        }
+        // The next run begins seven hours on, as after a night asleep
+        // and an update: its first turn-back says nothing.
+        let mut owed = Owed::read(Some(file), 7 * HOUR);
+        let mut waiting = Waiting::default();
+        let before = pain::said().len();
+        let said: Vec<_> = (0..3)
+            .map(|look| {
+                let at = 7 * HOUR + look * 30 * MINUTE;
+                waiting.waits(&short, rest, &mut owed, &record, at);
+                pain::said().len() - before
+            })
+            .collect();
+        assert_eq!(
+            said,
+            [0, 1, 1],
+            "a run that finds a call told to wait in an earlier one doesn't say it waits \
+             still, says so at its first turn-back, or says it twice"
+        );
     }
 
     #[test]
