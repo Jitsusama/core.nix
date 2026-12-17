@@ -1,0 +1,7 @@
+{
+	"name": "CUT_RUNNING_MOST",
+	"where": "extensions/mesh-workflow/tools/sense-cut.ts",
+	"number": 15,
+	"unit": "waits",
+	"why": "The most waits running a node may leave unanswered, though it answers each read between, before the wait is told as gone. It bounds a node that takes a wait and drops it again and again, which would otherwise be asked for good; a wait the node answers begins the count again."
+}

@@ -100,7 +100,7 @@ import {
 	startGoing,
 } from "./start-placed.ts";
 import { goneCheckoutOf, headOf, standing } from "./stays-here.ts";
-import { type Stopwatch, stopwatch } from "./timings.ts";
+import { type Stopwatch, stopwatch, timedAs } from "./timings.ts";
 import { treesLeftBy } from "./trees-left.ts";
 import {
 	type StandingCarried,
@@ -355,7 +355,13 @@ async function carryAll(
 					],
 				);
 			}
-			const written = { ...said, at: writtenAt(carrying.notBefore) };
+			// Timed up to here: this step's own time ends after the file is
+			// written, so it can't say it.
+			const written = {
+				...said,
+				at: writtenAt(carrying.notBefore),
+				...timedAs("handover", watch.stop()),
+			};
 			handover = written;
 			return stage.placeLast((folder) => writeHandover(folder, written));
 		}),
@@ -541,6 +547,8 @@ export async function carryQuestTrees(
 					at: writtenAt(),
 					...left,
 					...sizes,
+					// Timed up to here, as a session's done file is.
+					...timedAs("handover", watch.stop()),
 				}),
 			);
 		});

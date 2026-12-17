@@ -156,6 +156,15 @@ export interface Handover {
 	 * the machine it lands on reads it through `treesLeftIn`.
 	 */
 	readonly treesLeft?: unknown;
+	/**
+	 * How long packing it took up to this file's writing, step by step,
+	 * under `handover` (timings.ts's `timedAs`), for the node that
+	 * ordered the carry to say in its one line of the move; absent from
+	 * older harnesses. Nothing here reads it, and it is not judged with
+	 * the rest, so one that doesn't hold up never turns the done file
+	 * away.
+	 */
+	readonly timed?: unknown;
 }
 
 /**

@@ -390,8 +390,8 @@ describe("renderToc", () => {
 		});
 		const { index } = discoverQuests(root);
 		const toc = renderToc(index);
-		expect(toc).toContain("Concluded and Retired");
-		expect(toc.indexOf("Concluded and Retired")).toBeGreaterThan(
+		expect(toc).toContain("Autolysed and Regressed");
+		expect(toc.indexOf("Autolysed and Regressed")).toBeGreaterThan(
 			toc.indexOf("Live"),
 		);
 	});

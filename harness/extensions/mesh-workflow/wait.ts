@@ -321,6 +321,14 @@ export const toDoGone = (why: string): string =>
  * machine can know: what waits on the person's own word is his alone
  * to settle. Answers whether it was taken. The session hears of what
  * settled as it does of a verdict's, at its settle clock's next look.
+ *
+ * The person's done is taken too for an item whose session ended, by
+ * the session that has its hypha loaded now, as a start takes such an
+ * item up (claimEnded): their answer was handed to nobody while the
+ * session they gave it for was gone, and it is read by the one that
+ * holds the hypha next. Only their done, at the saying they answered:
+ * a ready, a machine's finding or another saying of it changes
+ * nothing, and an item whose session runs stays that session's.
  */
 export function answerToDo(
 	waiting: Waiting,
@@ -337,8 +345,12 @@ export function answerToDo(
 	const id = want.slice(opens.length);
 	const change = () => {
 		const held = waitingOf(waiting.folder, quest);
+		const his = isFromPerson(answer.from);
+		const left = (one: WaitingItem) =>
+			his && state === "done" && one.owner?.state === "ended";
 		const was = held.find(
-			(one) => one.id === id && one.owner?.session === owner.session,
+			(one) =>
+				one.id === id && (one.owner?.session === owner.session || left(one)),
 		);
 		// An item from before sayings were numbered answers to an answer
 		// that names none. A number that is none, as the inbox reads one,
@@ -346,18 +358,22 @@ export function answerToDo(
 		if (!was || answer.raised === NO_RAISING) return false;
 		if (sayings(was) !== (answer.raised ?? 0)) return false;
 		const knowing = state === "done" ? was.doneWhen : was.readyWhen;
-		const his = isFromPerson(answer.from);
 		if (!his && (!isKnowing(knowing) || "by" in knowing)) return false;
+		const own = was.owner?.session === owner.session;
 		// Their word on the row a session's own end laid is their say on
 		// that end, kept before the row goes: thrown where it can't be,
 		// so their list says the answer was not written and it still waits.
-		const says = his && state === "done" && isOwnEndRow(id);
+		// A row an ended session's end laid is no say on this session's end.
+		const says = own && his && state === "done" && isOwnEndRow(id);
 		if (says && !keepSaid(flowFolder(), owner.session, now.toISOString())) {
 			throw new Error("the person's say could not be kept");
 		}
 		// Known to the settle watch before it goes, so the session is told
 		// of it at the watch's next look, whoever raised it first.
-		waiting.heard?.(held);
+		// One taken from a session that ended is known as this session's.
+		waiting.heard?.(
+			own ? held : held.map((one) => (one === was ? { ...one, owner } : one)),
+		);
 		// Timed by this session's clock, not by one the answer names.
 		const verdict: Verdict = { state, at: now.toISOString() };
 		const found = new Map([[`${quest}:${id}`, verdict]]);
@@ -365,6 +381,42 @@ export function answerToDo(
 		return true;
 	};
 	return waiting.locked ? waiting.locked(quest, change) : change();
+}
+
+/**
+ * Which to-do of the hypha this session has loaded the person marked
+ * done that nothing here holds, by its id, or nothing where the answer
+ * is another's, names another hypha or no saying, or its item is held.
+ * A session that ended on another machine kept its item there, so the
+ * person's done on it comes to the session that loads its hypha next
+ * with no item to settle; their done on one this session settled
+ * itself as they pressed reads the same. Either is theirs to be read,
+ * not lost.
+ */
+export function unheldAnswer(
+	waiting: Waiting,
+	answer: Pick<Steer, "want" | "given" | "raised" | "from">,
+): string | undefined {
+	const quest = waiting.quest();
+	const opens = `${TO_DO_WANT}${quest}:`;
+	const { want, given } = answer;
+	const done = given && "value" in given && given.value === "done";
+	if (!quest || !waiting.owner?.() || !want?.startsWith(opens))
+		return undefined;
+	if (!done || !isFromPerson(answer.from)) return undefined;
+	if (answer.raised === NO_RAISING) return undefined;
+	const id = want.slice(opens.length);
+	const held = waitingOf(waiting.folder, quest).some((one) => one.id === id);
+	return id && !held ? id : undefined;
+}
+
+/**
+ * What a session is told of the person's done on a to-do it doesn't
+ * hold. An answer carries the to-do's id and none of its words, so the
+ * session is sent to the hypha's record for what waited on it.
+ */
+export function unheldText(id: string): string {
+	return `The person marked done a to-do of this hypha, ${id}, that this session doesn't hold: an earlier session of the hypha raised it and has ended, or this session settled it as they answered. It comes to this session as the one that extends the hypha now. The hypha's record says what waited on it: find that there and carry on with it.`;
 }
 
 /**

@@ -5,6 +5,8 @@
 //! stuck on where the node knows more; never of one that said it
 //! ended, that parked, or whose hold was ended as asked.
 
+mod by_session;
+
 use super::every_end::{began, ends, looks, session};
 use super::told_lost::{ended_here, started};
 use super::*;
