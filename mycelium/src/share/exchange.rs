@@ -55,6 +55,7 @@ mod beside_record;
 mod carried_beside;
 mod carry_named;
 mod emptied;
+mod ended_given;
 mod ended_here;
 mod ended_owed;
 mod failed_named;
@@ -5600,10 +5601,12 @@ impl Exchange {
     /// ([`Places::give_to_write`]) or as a session
     /// ([`Places::give_a_session`]), so what it writes of the quest's
     /// record is asked for ([`Self::written_by_worker`]) and taken
-    /// ([`Self::take_whole`]).
+    /// ([`Self::take_whole`]); or was, and keeps the quest for its
+    /// end alone ([`Self::writes_to_its_end`]).
     fn writes(&self, id: &str) -> bool {
-        let to = &self.other;
-        self.lent() && (self.places.given_to_write(to, id) || self.places.given_a_session(to, id))
+        let (to, places) = (&self.other, &self.places);
+        let given = || places.given_to_write(to, id) || places.given_a_session(to, id);
+        self.lent() && (given() || self.writes_to_its_end(id))
     }
 
     /// Whether quest `id` was given to the other end, a worker, whole
@@ -6995,86 +6998,6 @@ impl Exchange {
     fn has_ended_there(&self, id: &str) -> bool {
         let ended = |theirs: &Theirs| theirs.ended.contains(id) || !theirs.quests.contains(id);
         self.untaken.keeper.is_none() && self.theirs.as_ref().is_some_and(ended)
-    }
-
-    /// Stops sharing quest `id`, ended here and at the other end, once
-    /// its scratch here is taken away ([`Self::swept`]), saying whether
-    /// this look is done with it. One a worker's README ended
-    /// ([`Ledger::ended_by`]) stops at once with none of its scratch
-    /// here taken away, said with where that is: a worker given a quest
-    /// to write may end it, never have this machine's files of it swept
-    /// at its word. Whose end it is is read holding the ledger, as the
-    /// take of a worker's README holds it from before the README is
-    /// written, so a look between the two reads both or neither; one
-    /// another link stopped since this look began is let be, its ledger
-    /// gone with whose end it was. Either end takes the quest back from
-    /// every worker it was given to once its sharing has stopped
-    /// ([`Self::takes_back_ended`]).
-    fn stops_ended(&mut self, ledgers: &Ledgers, id: &str) -> io::Result<bool> {
-        let ended_by = {
-            let held = ledgers.hold_to_look(id)?;
-            if !ledgers.shares(id) {
-                return Ok(true);
-            }
-            if !self.places.ended(id) {
-                return Ok(false);
-            }
-            held.ledger.ended_by.clone()
-        };
-        let Some(worker) = ended_by else {
-            if !self.swept(id) {
-                return Ok(false);
-            }
-            let why = format!("has ended here and on {}", self.other);
-            self.stop(ledgers, id, &why)?;
-            self.takes_back_ended(id);
-            return Ok(true);
-        };
-        let scratch = self.places.scratch.join(id);
-        if scratch.exists() {
-            said!(
-                "{id}'s scratch here is kept, at {}, since what {worker}, a worker, wrote \
-                 of it ended it, and no worker's word takes this machine's files away",
-                scratch.display()
-            );
-        }
-        let why = format!("was ended by what {worker}, a worker, wrote of it");
-        self.stop(ledgers, id, &why)?;
-        self.takes_back_ended(id);
-        Ok(true)
-    }
-
-    /// Takes quest `id`, ended and just stopped, back from every worker
-    /// it was given to ([`Places::take_back_from_all`]), saying which.
-    /// Nothing but an unshare naming the worker took a gift away, so a
-    /// quest that ended, opened and shared again was its worker's to
-    /// write again, unasked.
-    ///
-    /// Once the stop has gone through, never before: a worker's link
-    /// looks only at what its worker is given, so a gift taken ahead of
-    /// a stop that then failed would leave that link never to try the
-    /// stop again. And it fails nothing: a gift that can't be taken
-    /// away is said, with why, and stands. Failing
-    /// the look would keep the link from saying anything of any quest
-    /// for as long as the mark stood, which no later look would mend.
-    fn takes_back_ended(&self, id: &str) {
-        let (taken, left) = self.places.take_back_from_all(id);
-        let escaped = |names: &[String]| crate::declared::controls_escaped(&names.join(", "));
-        if !taken.is_empty() {
-            said!(
-                "{id} has ended, so it is taken back from each worker it was given \
-                 to: {}",
-                escaped(&taken)
-            );
-        }
-        if !left.is_empty() {
-            said!(
-                "{id} has ended, but it couldn't be taken back from {}: each such \
-                 gift stands and isn't tried again, for `mycelium unshare {id} \
-                 --from MACHINE`, naming the worker, to take once that is mended",
-                escaped(&left)
-            );
-        }
     }
 
     /// Forgets whose writing ended quest `id`, whose README here says it
@@ -10373,6 +10296,7 @@ impl Exchange {
         if self.lent() && !self.undeclared {
             self.begin_theirs(&say);
         }
+        self.hears_live(&say);
         let say = self.over_ungiven(say);
         let say = self.over_stopped(say);
         self.above_again |= match &say {
