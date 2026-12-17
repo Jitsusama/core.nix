@@ -240,6 +240,32 @@ fn a_yes_on_its_way_as_it_is_let_go_stands_as_a_record_that_says_it_may_have_gon
     }
 }
 
+/// The node's word that it missed the handing is heard first: the
+/// yes is known not to have gone, and its record says why it was
+/// let go as it did before.
+#[test]
+fn a_yes_the_node_said_it_missed_stands_as_a_record_that_says_why_it_was_let_go() {
+    let gate = asked("approval");
+    let yes = json!({"want": format!("approval@{AT}"), "value": "yes", "unreached": "out"});
+    let mut kept = Kept::default();
+    let _ = served(&mut kept, std::slice::from_ref(&gate), Heard::Held, NOON);
+    assert!(kept.laid("SKIFF", &yes, NOON + 2).0, "his yes wasn't kept");
+    let _ = kept.heard(&[], |_| Heard::Holding { parked: true }, NOON + 2_000);
+    assert_eq!(kept.to_give(NOON + 2_000).len(), 1, "no yes was handed");
+    let _ = kept.given("SKIFF", &Gave::Missed("the node is not there".to_owned()));
+    let _ = kept.heard(&[], |_| Heard::Without, NOON + 3_000);
+    assert_eq!(
+        kept.ungiven().records(),
+        [record(
+            &gate,
+            BACK_WITHOUT,
+            NOON + 3_000,
+            ("answerLabel", "Yes")
+        )],
+        "a yes the node said it missed stands as a record that says it may have gone"
+    );
+}
+
 /// An answered ask let go as the oldest past the most kept stands as
 /// a record: his answer went with it.
 #[test]
