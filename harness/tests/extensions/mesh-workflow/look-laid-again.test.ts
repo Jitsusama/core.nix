@@ -219,7 +219,8 @@ describe("a look laid again that keeps its raising", () => {
 			wants,
 		);
 
-		wants.answer?.(standing(heard).id, { value: "Go Ahead" });
+		const over = standing(heard);
+		wants.answer?.(over.id, { value: "Go Ahead" }, over.raised);
 
 		const said = heard.at(-1);
 		expect(said).toMatchObject({

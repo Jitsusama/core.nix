@@ -25,7 +25,10 @@ and a session's wants with all they said and were told. The tests of
 case gives it, what a node answers a start, and who asks. The tests
 of a carry a machine's node chose share `viewed.ts`: a session a
 window views, the inbox its steers are written into, and why it
-refused.
+refused. The tests of an answer from away handed to a session share
+`own-words.ts`: a session with just enough of a peer's state, the ask
+its reply closes on, the memory its bus keeps of what its wants say,
+and an answer handed in as its inbox does.
 
 The tests of clashing heads, here and under `tests/lib/mesh`, share
 `remote-heads.ts`: a remote with a trunk, and cells' checkouts whose
