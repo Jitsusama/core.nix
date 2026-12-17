@@ -9259,7 +9259,10 @@ Only the person's own login speaks as the person. A steer whose `from`
 names nobody, `joel` or `person`, in any case, is refused, saying so,
 when the process asking runs as one of the machine's agents: on Linux,
 in a unit of the person's service manager whose name begins
-`agents.slice/pi-host-` or `agents.slice/mycelium-pi-`, or in one under
+`agents.slice/pi-host-`, `agents.slice/mycelium-pi-` or
+`agents.slice/mycelium-run-a-`, the last the scope that holds a run
+an agent laid ([A Laid Run](the-socket/a-laid-run.md#a-laid-run)),
+or in one under
 `jobs.slice/` or `offload.slice/`; on Linux or a Mac, below a process
 named `pi`, or below a Mac's pi host, the `node` its runtime keeps in a
 folder named `pi-host`, as `/proc` or `ps` tells it. It is refused too
