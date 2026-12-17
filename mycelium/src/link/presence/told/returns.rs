@@ -125,6 +125,21 @@ impl Returns {
             .collect()
     }
 
+    /// Whether [`Self::ask`] would ask at `now` of any of `held`,
+    /// each a session with the hold that keeps it: none is out, and
+    /// one of them was never asked about, was asked about in
+    /// another hold, or was asked about at least
+    /// [`ASKED_AGAIN_AFTER`] before.
+    pub(in crate::link) fn due_of(&self, held: &[(String, String)], now: Instant) -> bool {
+        let again = |(at, under): &(Instant, String), by: &String| {
+            under != by || now.duration_since(*at) >= ASKED_AGAIN_AFTER
+        };
+        let due = |(session, by): &(String, String)| {
+            (self.asked.get(session)).is_none_or(|asked| again(asked, by))
+        };
+        !self.asking && held.iter().any(due)
+    }
+
     /// Asks the node on `node` what it says of those of the `held`
     /// sessions that are due an ask, each there with the hold that keeps
     /// it, in a task of its own, unless an ask is out already; its

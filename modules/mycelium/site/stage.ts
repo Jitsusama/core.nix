@@ -14,7 +14,6 @@ import type { Named } from "./said.ts";
 import {
   type Asked,
   type Came,
-  described,
   type Lines,
   linesOf,
   type Scene,
@@ -26,6 +25,7 @@ import {
 import { clearings, type Hung, hangOf, leaderOf, roomOf, stacked } from "./view.ts";
 import type { Reached } from "./walk.ts";
 import { RING_LENGTH } from "./web.ts";
+import { described } from "./words.ts";
 import { clearedAt } from "./zoom.ts";
 
 const SVG = "http://www.w3.org/2000/svg";
@@ -97,7 +97,7 @@ class Stage {
     strokes: [],
     plates: [],
     clearings: [],
-    inks: { talk: "", tint: "", gold: "" },
+    inks: { talk: "", tint: "", gold: "", wait: "" },
   };
   #shown = new Map<string, Shown>();
   #walked: readonly Reached[] = [];
@@ -148,12 +148,14 @@ class Stage {
     }
     this.#painting = {
       strokes: lines.strokes,
+      rings: lines.rings,
       plates: named.map(({ box }): Plate => [box.x0, box.y0, box.x1 - box.x0, box.y1 - box.y0]),
       clearings: cleared,
       inks: this.#inks(),
     };
     const took = paint(this.#parts.canvas, this.#painting);
     this.#parts.canvas.dataset["strokes"] = String(lines.strokes.length);
+    this.#parts.canvas.dataset["rings"] = String(lines.rings.length);
     this.#parts.canvas.dataset["paintMs"] = took.toFixed(1);
     this.#clear(frame, cleared);
     this.#drawOpened(scene, shown, hang);
@@ -212,11 +214,12 @@ class Stage {
    * element set in it resolves to, so the canvas follows the look.
    */
   #inks(): Inks {
-    const { talk, tint, gold } = this.#parts.inks;
+    const { talk, tint, gold, wait } = this.#parts.inks;
     return {
       talk: getComputedStyle(talk).color,
       tint: getComputedStyle(tint).color,
       gold: getComputedStyle(gold).color,
+      wait: getComputedStyle(wait).color,
     };
   }
 

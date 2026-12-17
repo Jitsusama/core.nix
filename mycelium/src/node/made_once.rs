@@ -6,13 +6,18 @@
 //! session says its step, its footer and what it has used many times
 //! a minute, and no network and no other cell reads them, so no
 //! model of every cell and network is made for one. Such a cell is
-//! made alone and those words of it set in the record kept.
+//! made alone and those words of it set in the record kept. So is
+//! a machine's, whose measure comes once a minute and says much no
+//! cell reads: of all it says, the networks read what its cell
+//! says, and how busy it is only its own cell does.
 
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
+use super::machines_read::Machines;
 use super::written::Written;
 use super::{MadeFrom, MadeOf, MadeOnce, cell, network, same_but_heard};
+use crate::networks::RecordOf;
 use crate::{daemon, networks};
 
 /// The cells and the networks one making wrote, each beside its
@@ -60,8 +65,10 @@ impl MadeOnce {
     /// same model, so a presence written again that says the same to
     /// the networks makes no model; and the cells of the sessions
     /// that said a word of their own anew said again, where that is
-    /// all that moved ([`MadeFrom::says_own_anew`]). None where one
-    /// must be made, or that kind never was here. A reading found
+    /// all that moved ([`MadeFrom::says_own_anew`]), as are those
+    /// of the machines that say how busy they are anew
+    /// ([`MadeOf::busy_anew`]). None where one must be made, or
+    /// that kind never was here. A reading found
     /// the same is kept as the very one where a telling shares it
     /// (`shared`), so the next kind built of it compares none of it;
     /// a get's or a list's is its own, which no build brings again,
@@ -76,22 +83,35 @@ impl MadeOnce {
         machine: &str,
     ) -> Option<BTreeMap<String, daemon::Record>> {
         let asked = if cells { &self.cells } else { &self.networks };
-        if asked.is_none() || !self.of.but_from(of) {
+        if asked.is_none() || !self.of.woven_as(of) {
             return None;
         }
+        let measured = self.of.records == of.records;
+        let busy = if measured {
+            Vec::new()
+        } else {
+            self.of.busy_anew(of)?
+        };
         // The very reading says the same, with none of it compared.
-        if !Arc::ptr_eq(&self.of.from, &of.from) {
-            let same = *self.of.from == *of.from;
-            if !same {
-                let anew = self.of.from.says_own_anew(&of.from)?;
-                if !self.says_their_own(&anew, of, machine) {
-                    return None;
-                }
-                self.heard_again(of);
+        let very = Arc::ptr_eq(&self.of.from, &of.from);
+        let same = very || *self.of.from == *of.from;
+        if !same {
+            let anew = self.of.from.says_own_anew(&of.from)?;
+            if !self.says_their_own(&anew, of, machine) {
+                return None;
             }
-            if shared || !same {
-                self.of.from = Arc::clone(&of.from);
-            }
+        }
+        if !self.says_busy(&busy) {
+            return None;
+        }
+        if !(same && measured) {
+            self.heard_again(of);
+        }
+        if !measured {
+            self.of.records.clone_from(&of.records);
+        }
+        if !very && (shared || !same) {
+            self.of.from = Arc::clone(&of.from);
         }
         if cells {
             self.cells.clone()
@@ -113,6 +133,16 @@ impl MadeOnce {
             .all(|at| cell::said_again(cells, &from.sessions[*at], machine, from.standing[*at]))
     }
 
+    /// Sets in the cells' records it holds how busy each machine of
+    /// `busy` says it is ([`cell::busy_said`]). False where one
+    /// can't be said so, and a model must be made.
+    fn says_busy(&mut self, busy: &[networks::Cell]) -> bool {
+        let Some(cells) = &mut self.cells else {
+            return true;
+        };
+        busy.iter().all(|machine| cell::busy_said(cells, machine))
+    }
+
     /// Says each record it holds heard when `of` says its cell, or
     /// the latest of its network's, was.
     fn heard_again(&mut self, of: &MadeOf) {
@@ -125,6 +155,79 @@ impl MadeOnce {
             network::heard_again(networks, &self.heard_by, &heard);
         }
     }
+}
+
+impl MadeOf {
+    /// Whether `other` was made with the weaving and the networks
+    /// formed this was.
+    fn woven_as(&self, other: &Self) -> bool {
+        // The very weaving is the same networks, with none of them read.
+        let woven =
+            Arc::ptr_eq(&self.weave, &other.weave) || self.weave.networks == other.weave.networks;
+        woven && self.formed == other.formed
+    }
+
+    /// The cells of the machines of `other` that say how busy they
+    /// are otherwise than this one's do, where the model made of
+    /// `other`'s machines', receptors' and builders' records is
+    /// else the one made of this one's: each kind holds the records
+    /// it did, and each record makes the cell it did
+    /// ([`RecordOf::cell`]), a machine's but for how busy it is,
+    /// which no network and no other cell reads. When each was
+    /// heard is only the time its record says
+    /// ([`network::heard_of`]). None at all where they make another
+    /// model.
+    fn busy_anew(&self, other: &Self) -> Option<Vec<networks::Cell>> {
+        let [machines, receptors, builders] = &self.records;
+        let [machines_now, receptors_now, builders_now] = &other.records;
+        let same = |kind, then, now| {
+            cells_anew(kind, then, now).is_some_and(|anew| anew.iter().all(|[one, now]| one == now))
+        };
+        if !same(RecordOf::Receptor, receptors, receptors_now)
+            || !same(RecordOf::Builder, builders, builders_now)
+        {
+            return None;
+        }
+        let mut busy = Vec::new();
+        for [one, now] in cells_anew(RecordOf::Machine, machines, machines_now)? {
+            let (mut one, now) = (one?, now?);
+            if one == now {
+                continue;
+            }
+            one.busy = now.busy;
+            if one != now {
+                return None;
+            }
+            busy.push(now);
+        }
+        Some(busy)
+    }
+}
+
+/// The cell each record of `kind` among `now` makes, after the one
+/// `then`'s record by the same key made, for each record the two say
+/// otherwise. None where the two hold records by other keys.
+fn cells_anew(
+    kind: RecordOf,
+    then: &Machines,
+    now: &Machines,
+) -> Option<Vec<[Option<networks::Cell>; 2]>> {
+    if Arc::ptr_eq(then, now) {
+        return Some(Vec::new());
+    }
+    if then.len() != now.len() {
+        return None;
+    }
+    let mut anew = Vec::new();
+    for (one, other) in then.iter().zip(now.iter()) {
+        if one.0 != other.0 {
+            return None;
+        }
+        if one.1 != other.1 {
+            anew.push([kind.cell(one.1), kind.cell(other.1)]);
+        }
+    }
+    Some(anew)
 }
 
 impl MadeFrom {

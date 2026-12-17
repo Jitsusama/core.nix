@@ -7743,18 +7743,6 @@ impl Telling {
 #[derive(Default)]
 struct Tellings(Mutex<Option<Arc<Telling>>>);
 
-impl MadeOf {
-    /// Whether all `other` is made of but its sessions and teams is
-    /// what this is: the weaving, the networks formed and the
-    /// machines', the receptors' and the builders' records.
-    fn but_from(&self, other: &Self) -> bool {
-        // The very weaving is the same networks, with none of them read.
-        let woven =
-            Arc::ptr_eq(&self.weave, &other.weave) || self.weave.networks == other.weave.networks;
-        woven && self.formed == other.formed && self.records == other.records
-    }
-}
-
 /// Whether the records `one` and `other` say the same but for when
 /// each was heard.
 fn same_but_heard(
@@ -11484,8 +11472,10 @@ impl<S: Store> Shared<S> {
         let has_sessions = living.is_some();
         let waits: Vec<String> = (self.lock().turns.waiting().map(str::to_owned)).collect();
         stand.extend((waits.into_iter()).filter(|one| self.comes_back(one, has_sessions, now)));
+        let began = self.holds_began(&over);
         let seen = |one: &every::Gone, refused: Option<jiff::Timestamp>| {
-            self.left_for((one, refused), &carries, sessions, &stands)
+            let since = self.kept_since(&began, &one.session);
+            self.left_for((one, refused), since, (&carries, sessions), &stands)
         };
         if has_sessions {
             let standing = here().filter(|one| matches!(stands(one), Some("running" | "parked")));
@@ -11545,12 +11535,14 @@ impl<S: Store> Shared<S> {
     /// once; the mark there that the machine
     /// it went to started it, which alone names that machine; and
     /// another machine's own word of it standing there, as `stands`
-    /// says.
+    /// says. The first three count only where written no earlier
+    /// than `since`, when the hold the session is kept in began
+    /// ([`ended::signs`]).
     fn left_for(
         &self,
         (one, kept_refused): (&ended::every::Gone, Option<jiff::Timestamp>),
-        carries: &[kept::Kept],
-        sessions: &[Session],
+        since: ended::signs::Since,
+        (carries, sessions): (&[kept::Kept], &[Session]),
         stands: &dyn Fn(&Session) -> Option<&'static str>,
     ) -> ended::every::Leaving {
         use ended::every::{CARRIED_WITHIN, LEFT_WITHIN, Leaving, Left, by};
@@ -11582,10 +11574,7 @@ impl<S: Store> Shared<S> {
             if kept_refused == Some(carry.at) || self.handed(carry).refused.is_some() {
                 refused = Some(carry.at);
             } else {
-                ordered = Some(Left {
-                    until: by(carry.at, CARRIED_WITHIN),
-                    to: None,
-                });
+                ordered = since.sign(carry.at, CARRIED_WITHIN, None);
             }
         }
         let here = sessions
@@ -11609,18 +11598,12 @@ impl<S: Store> Shared<S> {
             };
             let handover = through::handover(scratch, quest, &self.hostname);
             if let Some(at) = through::left_at(&handover, session) {
-                said.push(Left {
-                    until: by(at, LEFT_WITHIN),
-                    to: None,
-                });
+                said.extend(since.sign(at, LEFT_WITHIN, None));
             } else {
                 unread |= ended::unread_at(&handover, session, through::DONE);
             }
             if let Some((to, at)) = through::started_on(&handover, session) {
-                said.push(Left {
-                    until: by(at, LEFT_WITHIN),
-                    to,
-                });
+                said.extend(since.sign(at, LEFT_WITHIN, to));
             } else {
                 unread |= ended::unread_at(&handover, session, through::STARTED);
             }

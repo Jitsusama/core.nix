@@ -17,23 +17,31 @@
 //! have given, by the same marks ([`Shared::give_one_told`]), and
 //! only where its hash holds under the key this machine said the
 //! worker it names as left, and the machine it names as gone to is
-//! the worker that tells it. A line read again gives nothing more:
-//! a gift that stands is left, and one a person took back stays
-//! taken back.
+//! the worker that tells it. That key is of the worker's name and
+//! of the way its make booked it over, and the make is the newest
+//! this node's book keeps of the name, released or not: so a
+//! machine made again under a name over another way is told for by
+//! nothing the one before it swore. A line read again gives nothing
+//! more: a gift that stands is left, and one a person took back
+//! stays taken back.
 
 use std::collections::BTreeSet;
 
 use serde_json::Value;
 
-use super::super::Shared;
+use super::super::{Shared, dialled};
 use super::told_beside::Heard;
+use crate::link::dial::Dial as _;
 use crate::share::ledger::is_quest;
 use crate::store::Store;
 
 impl<S: Store> Shared<S> {
     /// Gives, for each sworn line a worker this node made tells it
     /// of, that worker a session on the line's quest, where the line
-    /// holds ([`Places::sworn_holds`]). The worker that tells is one
+    /// holds ([`Places::sworn_holds`]) under the key of the newest
+    /// make the book keeps of the worker the line says the session
+    /// left, the book read once a minute and only where a line is
+    /// judged. The worker that tells is one
     /// by its link's way in, as for a carry told
     /// ([`Self::give_told_beside`]), and the one the line says the
     /// session left need be linked no longer: its marks here say
@@ -48,7 +56,7 @@ impl<S: Store> Shared<S> {
         };
         let others = self.others();
         let linked = |name: &str| others.iter().any(|one| one.worker && one.name == name);
-        let mut judged = BTreeSet::new();
+        let (mut judged, mut made) = (BTreeSet::new(), None);
         for (teller, told) in shares.sworn_told() {
             if !linked(&teller) {
                 continue;
@@ -62,7 +70,22 @@ impl<S: Store> Shared<S> {
                 if !judged.insert((teller.clone(), from.to_owned(), quest.to_owned())) {
                     continue;
                 }
-                match shares.sworn_holds(line) {
+                // The way the newest make of the worker that left
+                // booked it over, as this node's dial of it said the
+                // way; none where the book keeps no make of it.
+                let way = match made.get_or_insert_with(|| self.book.newest_made()) {
+                    Ok(made) => Ok(made.get(from).and_then(|made| dialled(made).lasting())),
+                    Err(error) => Err(format!(
+                        "this node's book of machines made can't be read: {error}"
+                    )),
+                };
+                let holds = way.and_then(|way| match way {
+                    Some(way) => shares
+                        .sworn_holds(line, &way)
+                        .map_err(|error| format!("this node's secret can't be read: {error}")),
+                    None => Ok(false),
+                });
+                match holds {
                     Ok(true) => {
                         self.give_one_told(shares, (from, Heard::Sworn), (&teller, quest), None);
                     }
@@ -74,12 +97,9 @@ impl<S: Store> Shared<S> {
                             )
                         });
                     }
-                    Err(error) => {
+                    Err(why) => {
                         unheld.get_or_insert_with(|| {
-                            format!(
-                                "{about} yet, and it is judged again in a minute: this node's \
-                                 secret can't be read: {error}"
-                            )
+                            format!("{about} yet, and it is judged again in a minute: {why}")
                         });
                     }
                 }

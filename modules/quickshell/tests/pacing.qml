@@ -9,7 +9,8 @@
 // act is said shown by the first frame begun after its refresh, and what
 // waits on a frame runs each in turn, one that throws said and the rest
 // run still; a row asked to run once the launcher is gone joins the frame
-// or the moment waited for already (launcher/OnceGone.js); and an
+// or the moment waited for already, and one his Return took is handed
+// what its row showed (launcher/OnceGone.js); and an
 // opening says its parts slowest first, and weighs the foot's verbs only
 // once the words or the face have changed, and each row's keys once for
 // what's typed, the steps and the mode; an opening's stall is said by the
@@ -2230,6 +2231,48 @@ QtObject {
             view.split("later.start()").length - 1, 1);
     }
 
+    // A row his Return took is handed what it showed after its name, its
+    // note as it was drawn, fitted to its width, by which a start says he
+    // chose the realm its row drew (Sessions.qml's chose): the cursor's
+    // row alone is drawn its note, so any other row, one with no row
+    // drawn, and one whose note gave way whole showed nothing. The
+    // launcher's own source is read for the hand-over, as above, since no
+    // case here runs the launcher. Not held: that the row at the cursor
+    // is the one its Return ran where a talk is picked under a field.
+    function pressing(failures) {
+        const row = { key: "start" };
+        const other = { key: "other" };
+        const showed = [[row, row, { noteWhole: "work \u00b7 this machine" }],
+            [row, row, { noteWhole: "" }], [row, other, { noteWhole: "work" }],
+            [row, null, { noteWhole: "work" }], [row, row, null], [row, row, {}]]
+            .map(([choice, under, drawn]) => OnceGone.press(choice, under, drawn).noted);
+        check(failures, "a press says the note the cursor's row showed, as drawn, and nothing"
+            + " for a row not under the cursor or one drawn no note",
+            JSON.stringify(showed),
+            JSON.stringify(["work \u00b7 this machine", "", "", "", "", ""]));
+        const view = Beside.viewed(Qt.resolvedUrl("launcher-view.txt"));
+        const read = "const press = OnceGone.press(choice, matches[current] ?? null,"
+            + " list.itemAtIndex(current)?.drawnRow ?? null); open = false;"
+            + " if (below && choice.below) choice.below();"
+            + " else if (choice.later) runOnceGone(choice, true, null, press);"
+            + " else choice.run(press);";
+        check(failures, "his Return reads what the cursor's row showed before the launcher"
+            + " shuts, and hands it to the row's run, now or once it's gone",
+            view.includes(read), true);
+        const kept = "pending = pending.concat([{ choice, walkedAs: walkedAs ?? null,"
+            + " press: press ?? null }]);";
+        check(failures, "a row waiting for the launcher to be gone keeps the press it was"
+            + " asked with", view.includes(kept), true);
+        check(failures, "and is handed it as it runs",
+            view.includes("if (one.walkedAs === null) one.choice.run(one.press);"), true);
+        // A walk asked from outside, and a row whose Return does one of
+        // its acts, were pressed on no row of their own.
+        const times = text => view.split(text).length - 1;
+        check(failures, "and no row asked another way is handed one",
+            [times("runOnceGone("), times("runOnceGone(act, shown, asked);"),
+                times("runOnceGone(act, true);")].join(), "5,2,1");
+    }
+
     // Keys refreshed one call each, as Launcher.qml's keyTimed queues them,
     // wait the older first, and the frame begun after shows them all in
     // that order, so the newest is last for keyDrawn, which says a frame by
@@ -3688,6 +3731,7 @@ QtObject {
         framing(failures);
         framingKeys(failures);
         waitingGone(failures);
+        pressing(failures);
         presenting(failures);
         wanting(failures);
         waking(failures);

@@ -73,7 +73,7 @@ describe("the person's words from the launcher, written to an asking that gave w
 
 	// A line that is leave for nothing says nothing of where they
 	// are: the session takes it as written to what it asked before.
-	it.each(["other", "none", "what this session can't read"])(
+	it.each(["other", "none", "unshown", "what this session can't read"])(
 		"are no line typed to the session where it asks %s now, and take back no notice",
 		(asking) => {
 			const { bus, typed, wrote, awaited, earlier, withdrawn } = hearing();

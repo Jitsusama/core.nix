@@ -10,10 +10,11 @@ import { until } from "../../support/until.ts";
 import {
 	type Answer,
 	agreed,
+	answering,
 	answersRead,
+	held,
 	link,
 	linked,
-	type Node,
 	node,
 	presence,
 	useStandInNode,
@@ -26,19 +27,7 @@ const SAID = { session: "sess-1", sha: SHA, at: AT };
 useStandInNode();
 
 /** The node as agreed, answering each `Typed` with `answer`. */
-const marking =
-	(answer: string): Answer =>
-	(asked, on) =>
-		"Typed" in asked ? [answer] : agreed()(asked, on);
-
-/** A link whose presence its node holds, and that node. */
-async function held(answer: Answer): Promise<Node> {
-	const standIn = await node(answer);
-	const session = linked();
-	link?.present(presence());
-	await answersRead(session);
-	return standIn;
-}
+const marking = (answer: string) => answering("Typed", answer);
 
 describe("a line said typed at a worker socket", () => {
 	it("goes on the connection that holds the session's presence, after it, as the session, its sum and when", async () => {
