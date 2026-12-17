@@ -10,6 +10,12 @@
  *
  * - the host says the session ended: this ends, and its hold with it;
  * - the host says the session became another: this tends that one;
+ * - the host says the session left for plain pi, with its log and
+ *   folder: this becomes the pi it was handed as it started, on that
+ *   log and in that folder, the same process, so the hold sees no exit
+ *   and that pi draws on the hold's terminal. Handed no pi, or where
+ *   the folder can't be entered, it says so and ends, and the session
+ *   is opened again from its log;
  * - the hold is stopped (SIGTERM, SIGHUP): this asks the host to close
  *   the session, then ends;
  * - the host stops or restarts: this asks again, more slowly each
@@ -33,17 +39,25 @@
  * a quit typed there (SIGINT, SIGQUIT) is answered with a line saying
  * so, since a stray key must not close a session for good.
  *
- * Plain JavaScript on node's own modules and the one file that names a
- * socket, so it starts without the package's loader and stays small:
- * it is all a hold with no screen keeps in memory. Node reads that
- * file's types away as it loads it, and is started told not to warn
- * that the package names no module type.
+ * Plain JavaScript on node's own modules and two files of the
+ * package's that import none of it, the one that names a socket and
+ * the one that replaces a process, so it starts without the package's
+ * loader and stays small: it is all a hold with no screen keeps in
+ * memory. Node reads those files' types away as it loads them, and is
+ * started told not to warn that the package names no module type.
+ *
+ * Its own flags end at a `--`, and the words after it are the pi to
+ * become: its program and flags, to which `--session FILE` is added.
+ * `--without` names the variables that pi starts without.
  *
  *   node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON tender.mjs \
- *     --socket PATH --session ID [--node PATH]
+ *     --socket PATH --session ID [--node PATH] \
+ *     [--without NAME,NAME] [-- PROGRAM FLAG...]
  */
+import { spawnSync } from "node:child_process";
 import { randomInt, randomUUID } from "node:crypto";
 import { createConnection } from "node:net";
+import { replaceInPlace } from "../../lib/internal/process/replace-in-place.ts";
 import { socketName } from "../../lib/internal/socket-name.ts";
 
 /** The first wait before a host that didn't answer is asked again. */
@@ -219,11 +233,31 @@ function tellNode(path, tending, say) {
 }
 
 /**
+ * Become the pi `plain` names on the log `file`, in this process and
+ * without the variables `without` names, so the hold that kept a
+ * tender keeps the pi that draws its session. It returns only where
+ * the process couldn't be replaced; that pi is then run under this one,
+ * which ends as it does.
+ */
+function become(plain, file, without) {
+	const env = { ...process.env };
+	for (const name of without) delete env[name];
+	const argv = [process.execPath, ...plain, "--session", file];
+	// Node warns that execve is experimental, on the terminal pi draws on.
+	process.removeAllListeners("warning");
+	replaceInPlace(process.execve, argv, env);
+	const ran = spawnSync(argv[0], argv.slice(1), { stdio: "inherit", env });
+	process.exit(ran.status ?? 1);
+}
+
+/**
  * Tend `session` at the host listening on `path` until one of them
  * ends, telling the node listening on `nodePath`, where one is named,
- * which session that is.
+ * which session that is. `plain` is the pi to become should the session
+ * leave its host for plain pi, none where empty, and `without` the
+ * variables that pi starts without.
  */
-function tend(path, session, nodePath) {
+function tend(path, session, nodePath, plain, without) {
 	let tending = session;
 	let wait = ASKS_AGAIN_FIRST_MS;
 	let again;
@@ -239,6 +273,31 @@ function tend(path, session, nodePath) {
 		again = setTimeout(what, wait);
 		wait = Math.min(wait * 2, ASKS_AGAIN_MOST_MS);
 	};
+
+	// The session left its host for plain pi, its log at `file`: this
+	// hold's process becomes the pi that draws it, in the folder it ran in.
+	function released(file, cwd) {
+		const left = `${tending} left its host for plain pi`;
+		const reopened = `the session is opened again from its log, ${file}`;
+		// A hold being stopped starts no pi: it ends, as it was told to.
+		if (stopped)
+			end(0, `${left} as this hold was stopped, so it ends: ${reopened}`);
+		if (plain.length === 0)
+			end(
+				0,
+				`${left}, and this hold was handed no pi to become, so it ends: ${reopened}`,
+			);
+		try {
+			process.chdir(cwd);
+		} catch (error) {
+			end(
+				1,
+				`${left}, and its folder, ${cwd}, can't be entered (${error?.message ?? error}), so this hold ends: ${reopened}`,
+			);
+		}
+		say(`${left}, so this hold becomes the pi that draws it`);
+		become(plain, file, without);
+	}
 
 	function dial() {
 		let answered = false;
@@ -263,7 +322,14 @@ function tend(path, session, nodePath) {
 						socket.destroy();
 						return;
 					}
-					if (value?.type === "ended") end(0);
+					if (
+						value?.type === "released" &&
+						typeof value.file === "string" &&
+						typeof value.cwd === "string"
+					)
+						released(value.file, value.cwd);
+					// One said without its log or folder can only end.
+					if (value?.type === "ended" || value?.type === "released") end(0);
 					if (value?.type === "replaced")
 						end(0, `another hold tends ${tending} now, so this one ends`);
 					if (value?.type === "became" && typeof value.sessionId === "string") {
@@ -337,12 +403,21 @@ function tend(path, session, nodePath) {
 	if (nodePath) node = tellNode(nodePath, () => tending, say);
 }
 
-const socketPath = flag(process.argv, "socket");
-const sessionId = flag(process.argv, "session");
+// Its own flags end at a `--`: what follows is the pi to become.
+const ownEnd = process.argv.indexOf("--");
+const own = ownEnd >= 0 ? process.argv.slice(0, ownEnd) : process.argv;
+const socketPath = flag(own, "socket");
+const sessionId = flag(own, "session");
 if (!socketPath || !sessionId) {
 	process.stderr.write(
-		"usage: tender.mjs --socket PATH --session ID [--node PATH]\n",
+		"usage: tender.mjs --socket PATH --session ID [--node PATH] [--without NAME,NAME] [-- PROGRAM FLAG...]\n",
 	);
 	process.exit(2);
 }
-tend(socketPath, sessionId, flag(process.argv, "node"));
+tend(
+	socketPath,
+	sessionId,
+	flag(own, "node"),
+	ownEnd >= 0 ? process.argv.slice(ownEnd + 1) : [],
+	(flag(own, "without") ?? "").split(",").filter((name) => name !== ""),
+);

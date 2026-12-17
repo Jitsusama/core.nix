@@ -213,6 +213,12 @@ nothing and are taken from anything of his account: a line or a
 window undoes a stop and a park, and a cell may hold and wake a
 session anyway.
 
+One move does ask: a move to plain pi of a session with no screen of
+pi's. The window that shows such a session is not pi's, and the move
+takes it out of that window and onto pi's screen in its hold
+(`host/tender/`), so it is taken only on the node's vouch, and one
+the node didn't lay is told to the session as an act not taken.
+
 A worker's node is asked nothing yet, so there a steer is read by
 its name too. A steer he typed at the machine that made the worker
 crosses a link whose end writes the inbox itself, and the worker's

@@ -624,7 +624,9 @@ export function takeSteers(inbox: string, taker: string): Taken {
  * it is settled, and is the person's only on its answer
  * (steer-vouch.ts). The node answers once for a steer, so it is asked
  * only of one this taker holds, after the claim; a take where none
- * asks settles in the turn it claims, as with no `vouches`.
+ * asks settles in the turn it claims, as with no `vouches`. `asks`
+ * says which steers those are, where the taker knows more of its
+ * session than a steer says.
  */
 export async function takenSteers(
 	inbox: string,
@@ -633,6 +635,7 @@ export async function takenSteers(
 	still: () => boolean = () => true,
 	hereMs: number = HERE_READ_MS,
 	vouches?: AsksSteered,
+	asks: (steer: Steer) => boolean = asksVouch,
 ): Promise<Taken> {
 	await mkdir(inbox, { recursive: true });
 	const read: { name: string; raw: string }[] = [];
@@ -651,7 +654,7 @@ export async function takenSteers(
 		const taking = claim(inbox, name, taker);
 		if (taking === undefined) continue;
 		const steer = steerHere(raw, name, here);
-		if (vouches !== undefined && steer !== undefined && asksVouch(steer))
+		if (vouches !== undefined && steer !== undefined && asks(steer))
 			held.push({ name, raw, taking, steer });
 		else settle(inbox, name, taking, steer, taken);
 	}

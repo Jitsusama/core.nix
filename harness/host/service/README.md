@@ -65,7 +65,10 @@ input pipeline or screen. No unit or running host is installed yet.
   roster is watched for it: a conversation that ends, or is let go,
   has its tender told `ended` and its connection ended, so the hold
   ends with it; one that becomes another has its tender told `became`,
-  and is tended under its new id. A tender's connection that closes
+  and is tended under its new id. One that left for plain pi, as the
+  note its move left says (`to: pi`), has its tender told `released`
+  with its log and folder instead, so the tender becomes the pi that
+  draws it and the hold sees no exit. A tender's connection that closes
   while the host runs on means its hold has gone, so the host closes
   that conversation as a caller's `close` would, and journals why. A
   host that is stopping closes every connection and ends nothing for

@@ -8,7 +8,7 @@
  */
 import { type ChildProcess, spawn } from "node:child_process";
 import { once } from "node:events";
-import { readFileSync, realpathSync } from "node:fs";
+import { existsSync, readFileSync, realpathSync } from "node:fs";
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { createServer, type Server, type Socket } from "node:net";
 import { tmpdir } from "node:os";
@@ -308,7 +308,10 @@ it("becomes the pi it was handed, on its session's log and in its folder, once t
 		kept: "yes",
 	});
 	expect(wrote).toContain("a left its host for plain pi");
-	expect(asked.map((one) => one.op), "it asks no close").toEqual(["tend"]);
+	expect(
+		asked.map((one) => one.op),
+		"it asks no close",
+	).toEqual(["tend"]);
 });
 
 it("ends, naming the log, where it was handed no pi to become", async () => {
@@ -339,6 +342,26 @@ it("ends, saying why, where the folder its session ran in can't be entered", asy
 		`a left its host for plain pi, and its folder, ${gone}, can't be entered`,
 	);
 	expect(wrote).toContain("opened again from its log, /logs/a.jsonl");
+});
+
+it("starts no pi where its hold was stopped before the host said its session left", async () => {
+	const program = join(dir, "stand-in.mjs");
+	const was = join(dir, "was.json");
+	await writeFile(program, STAND_IN);
+	const ended = tending("a", ["--", program, was]);
+	const first = await ask(0);
+	first.ok({ sessionId: "a" });
+
+	tender?.kill("SIGTERM");
+	// Its ask of what the host holds is out, and unanswered.
+	await ask(1);
+	first.say({ type: "released", file: "/logs/a.jsonl", cwd: dir });
+
+	expect(await ended, wrote).toBe(0);
+	expect(wrote).toContain(
+		"a left its host for plain pi as this hold was stopped, so it ends: the session is opened again from its log, /logs/a.jsonl",
+	);
+	expect(existsSync(was), "the pi it was handed never ran").toBe(false);
 });
 
 /** The stand-in node's `at`th word from the tender, once it is said. */

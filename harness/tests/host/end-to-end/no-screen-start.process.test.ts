@@ -288,12 +288,12 @@ onLinux(
 			);
 			hangUp();
 			const terminal = await ended;
+			// pi's frame took the tender's lines' place: it names the session by
+			// its address, which a tender's line, naming its id, never does.
 			expect(
-				terminal.errors.replace(/\s+/g, ""),
-				"its terminal says what its tender became",
-			).toContain(
-				`${listed.sessionId} left its host for plain pi`.replace(/\s+/g, ""),
-			);
+				terminal.screen.join("\n"),
+				"its terminal shows pi's frame for the session",
+			).toContain(sessionAddress(listed.sessionId));
 		});
 	},
 	HAND_MS * 2 + ROUND_TRIP_MS * 2,

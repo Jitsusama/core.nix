@@ -71,13 +71,22 @@ describe("which steers ask the node's word", () => {
 	// Its window is not pi's, and only its person takes it back to pi's.
 	it("his move to plain pi asks, of a session with no screen of pi's", () => {
 		const noScreen = true;
-		const asks = (body: object) => asksVouch(read(body), noScreen);
+		const asks = (body: object) =>
+			asksVouch(read(body), noScreen) ? "asks" : "asks nothing";
 
-		expect(asks({ act: "move", to: "pi", from: "joel" })).toBe(true);
-		expect(asks({ act: "move", to: "pi" }), "naming nobody").toBe(true);
-		expect(asks({ act: "move", to: "background", from: "joel" })).toBe(false);
-		expect(asks({ act: "move", to: "pi", from: "AB12CD" })).toBe(false);
-		expect(asks({ act: "stop", from: "joel" })).toBe(false);
+		expect(asks({ act: "move", to: "pi", from: "joel" })).toBe("asks");
+		expect(asks({ act: "move", to: "pi" }), "naming nobody").toBe("asks");
+		expect(asks({ act: "move", to: "background", from: "joel" })).toBe(
+			"asks nothing",
+		);
+		// A cell moves no session: its move is no steer at all.
+		expect(
+			steerFrom(
+				JSON.stringify({ act: "move", to: "pi", from: "AB12CD" }),
+				"1-a.json",
+			),
+		).toBeUndefined();
+		expect(asks({ act: "stop", from: "joel" })).toBe("asks nothing");
 	});
 });
 

@@ -82,7 +82,7 @@ import {
 } from "../wait.ts";
 import { takeAgain } from "./again.ts";
 import type { MeshState } from "./mesh.ts";
-import { steerVouches } from "./steer-vouched.ts";
+import { steerAsks, steerVouches } from "./steer-vouched.ts";
 import { noteToSession } from "./waits.ts";
 
 /**
@@ -578,6 +578,7 @@ export function createSteerer(m: MeshState) {
 			addresses: () => m.peer?.addresses ?? [],
 			leaves: leavesForStart,
 			vouches: steerVouches(m),
+			asks: steerAsks(m),
 			deliver: (one, inbox) => {
 				// Never the person's carry: `by` names whom the steer claims
 				// carries it, an orchestrator or this machine's node, not proof

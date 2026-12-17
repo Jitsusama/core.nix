@@ -85,6 +85,8 @@ export async function peer(
 		registerEntryRenderer() {},
 		appendEntry() {},
 		sendMessage: (message: { content: string }) => messages.push(message),
+		// What a steer says to the session is told it as its person's line.
+		sendUserMessage: (content: string) => messages.push({ content }),
 		events: {
 			on: (name: string, handler: (data: unknown) => void) =>
 				bus.set(name, [...(bus.get(name) ?? []), handler]),

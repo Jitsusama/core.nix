@@ -12,12 +12,18 @@
  * 2026). There a steer is read by its name, as on a node from before
  * the word, until the worker socket takes the word and the link's end
  * lays its mark.
+ *
+ * Which steers are asked of is the session's to say too: one with no
+ * screen of pi's asks of a move to plain pi as well.
  */
 
+import { drawsNothing } from "../../../lib/internal/session/no-screen.ts";
 import { nodeSocket } from "../../../lib/mesh/node.ts";
 import { wasSteeredAt } from "../../../lib/mesh/node-steered.ts";
+import type { Steer } from "../../../lib/mesh/steer.ts";
 import {
 	type AsksSteered,
+	asksVouch,
 	NOT_LAID,
 	type Vouching,
 } from "../../../lib/mesh/steer-vouch.ts";
@@ -47,6 +53,18 @@ export interface Asking {
 	readonly pi: Pick<MeshState["pi"], "appendEntry">;
 	/** The session's link to a worker's node, where it runs on one. */
 	readonly workerLink: unknown;
+}
+
+/**
+ * Which steers a session's steering asks its node of: `asksVouch`'s,
+ * read with whether the session was bound with no screen of pi's as
+ * each steer is taken, since it is bound after its steering starts.
+ */
+export function steerAsks(
+	m: Pick<MeshState, "ctx">,
+): (steer: Steer) => boolean {
+	return (steer) =>
+		asksVouch(steer, m.ctx !== undefined && drawsNothing(m.ctx));
 }
 
 /**
