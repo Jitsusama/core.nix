@@ -1,11 +1,16 @@
 /**
  * Replaying a branch through the work tool: what it refuses, and how
  * it says a replay that had nothing to do or only moved the branch up.
+ * A halt at a conflict is held here to the words the count of pains
+ * knows it by, so neither moves without the other.
  */
 
+import { writeFileSync } from "node:fs";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { GLYPH } from "../../../extensions/work-integration/render.ts";
-import { git } from "../../support/git-fixture.ts";
+import { painOf } from "../../../lib/internal/pain/met.ts";
+import { git, REAL_GIT_MS } from "../../support/git-fixture.ts";
 import { cut, work } from "./worked.ts";
 
 describe("rebase", () => {
@@ -47,6 +52,40 @@ describe("rebase", () => {
 			"No remote trunk here to judge by, so every commit main lacks was replayed, any of trunk's among them included.",
 		);
 	});
+
+	it(
+		"says a halt at a conflict in words the count of pains leaves out",
+		async () => {
+			const { path } = await cut();
+			for (const { branch, words } of [
+				{ branch: "topic", words: "mine" },
+				{ branch: "main", words: "theirs" },
+			]) {
+				await git(path, "checkout", "-q", branch);
+				writeFileSync(join(path, "notes.md"), `${words}\n`);
+				await git(path, "add", "notes.md");
+				await git(path, "commit", "-q", "-m", words);
+			}
+			await git(path, "checkout", "-q", "topic");
+
+			const answer = await work({ action: "rebase", onto: "main" });
+
+			expect(answer.text, "the halt, as the tool says it").toContain(
+				`${GLYPH.refused} Replay halted: topic onto main`,
+			);
+			expect(
+				painOf({
+					tool: "work",
+					isError: true,
+					ran: true,
+					stopped: false,
+					text: answer.text,
+				}),
+				answer.text,
+			).toBeUndefined();
+		},
+		REAL_GIT_MS,
+	);
 });
 
 describe("resume and abandon", () => {

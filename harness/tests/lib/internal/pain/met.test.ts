@@ -188,6 +188,34 @@ describe("what a finished call comes to", () => {
 		).toBeUndefined();
 	});
 
+	it("leaves a replay halted at a conflict, and reads one nothing accounts for", () => {
+		const halted = (paths: string): string =>
+			`⊘ Replay halted: topic onto main.\n${paths}\n\nSettle these, then resume.`;
+		const stopped = halted(
+			"   nothing is unmerged, so something else stopped it",
+		);
+
+		expect(
+			painOf(errored("work", halted("   ± notes.md"))),
+			"a conflict's halt",
+		).toBeUndefined();
+		expect(
+			painOf(errored("work", "⊘ Replay halted.\n   ± notes.md")),
+			"a later halt of the same replay",
+		).toBeUndefined();
+		expect(
+			painOf(errored("work", stopped)),
+			"a halt with no conflict",
+		).toMatchObject({
+			kind: "refused",
+			words: "⊘ Replay halted: topic onto main.",
+		});
+		expect(
+			painOf(errored("review_offer", halted("   ± notes.md"))),
+			"another tool's answer in those words",
+		).toMatchObject({ kind: "refused" });
+	});
+
 	it("leaves a tool whose name reads as none", () => {
 		const refusal = "A sleep of 120 s holds this session.";
 

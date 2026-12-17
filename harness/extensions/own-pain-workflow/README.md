@@ -49,7 +49,7 @@ As each tool call ends, a rule reads it (`lib/internal/pain/met.ts`):
   `codemode`, `read`, `edit` and `write` are left out: a failing test
   and an edit whose old text was not there are the work's own answers.
 
-Four things that look like a pain are none:
+Five things that look like a pain are none:
 
 - a call the run's stop ended, before or as it ran;
 - the person's own no at a gate, as "User rejected the commit.";
@@ -57,7 +57,10 @@ Four things that look like a pain are none:
   the output limit, arguments that fail their check, a tool that is
   not there, a call a restart cut;
 - what `bash`, `codemode` and the file tools print, however it opens:
-  a file whose first line is `⊘` is content, and often a stranger's.
+  a file whose first line is `⊘` is content, and often a stranger's;
+- a replay the `work` tool halted at a conflict: two sides changed
+  the same lines and the tool did its work. One that halted with
+  nothing unmerged is still read.
 
 A pain is known again by its signature: its kind, its tool and the
 first six words of its answer's first line, with quoted text, paths,

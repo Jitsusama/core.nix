@@ -23,7 +23,7 @@
  *   work's own answers, and nothing in them says the system is at
  *   fault.
  *
- * Four things that look like one are none:
+ * Five things that look like one are none:
  *
  * - A call the run's stop ended, before or as it ran: nothing refused
  *   it.
@@ -37,6 +37,13 @@
  *   work's, and often a stranger's: a file whose first line is "⊘"
  *   or "Blocked:" is content. On 16 December one machine's logs held
  *   eight such answers opening "Not held:" and "Not read:".
+ * - A replay the work tool halted at a conflict. It says so with the
+ *   mark for no, since the tree is not where it was asked to be, but
+ *   two sides changed the same lines and the tool did its work. On 17
+ *   December it went sore on two machines within three hours, and
+ *   each session told had only a conflict to settle. A replay that
+ *   halted with nothing unmerged is still read: something else
+ *   stopped it.
  *
  * A pain is known again by its signature: its kind, its tool and the
  * first six words of its answer's first line, with what most often
@@ -99,6 +106,24 @@ const REFUSAL = /^(?:⊘|Not sent:)/u;
  * review's finding dismissed as asked is marked as left out.
  */
 const DONE_AS_ASKED = /^⊘ F\d+ dismissed\b/u;
+
+/**
+ * How the work tool opens its answer for a replay that halted, and
+ * what that answer holds where no path is unmerged: only the second is
+ * a halt the tool can't account for.
+ */
+const REPLAY_HALTED = /^⊘ Replay halted[:.]/u;
+const HALTED_BY_NO_CONFLICT =
+	"nothing is unmerged, so something else stopped it";
+
+/** Whether `call` is the work tool's replay halted at a conflict. */
+function haltedAtAConflict(call: EndedCall, opening: string): boolean {
+	return (
+		call.tool === "work" &&
+		REPLAY_HALTED.test(opening) &&
+		!opening.includes(HALTED_BY_NO_CONFLICT)
+	);
+}
 
 /**
  * What a call stopped before or as it ran is answered with: pi's own
@@ -225,6 +250,7 @@ function kindOf(call: EndedCall): PainKind | undefined {
 		return call.isError && !nobodys ? "refused" : undefined;
 	}
 	if (OWN_ANSWERS.has(call.tool)) return undefined;
+	if (haltedAtAConflict(call, opening)) return undefined;
 	if (REFUSAL.test(opening) && !DONE_AS_ASKED.test(opening)) return "refused";
 	return call.isError ? "failed" : undefined;
 }
