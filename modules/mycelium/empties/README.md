@@ -442,7 +442,15 @@ between. A release is decided from that file, runs later.
   made it`. The two machines the run names are not read for it: the one
   left may be the node's own, and a machine's line may say no maker. A
   worker whose node reads no maker for itself says none, and its run is
-  judged.
+  judged. The ask ends 64 where the `mycelium` on the run's path is
+  itself from before this ask and takes no such word. The run reads
+  a 64 of this one ask alone as that, and goes as it does at 69, naming
+  that build in the place of the machine left's node: `this machine's
+  mycelium is from before it asks a machine of its own sessions` where
+  it judges by its own list, and `this machine's mycelium is from
+  before it asks a machine of its own sessions and MACHINE, a worker,
+  is told them cut short, so nothing is judged here; run this on MAKER`
+  at a worker's node.
 - **It takes neither machine on trust.** Both must be ready. The landing
   one must say `arrives_fenced`, and the one left that or the unit its
   sessions leave by (`leaves_by`), as the machine a person works at does,
