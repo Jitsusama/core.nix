@@ -59,7 +59,7 @@ For each session: `mycelium share QUEST --to MACHINE
 --for-a-session --wait` gives the quest to the landing machine, `mycelium
 carry QUEST --to MACHINE --why WORDS` asks the carry, which costs the
 session no turn, and `mycelium sessions -o json` is read each second for
-two minutes, then each five seconds,
+two minutes, then each five seconds, once a look for every carry out,
 until the session stands on the landing machine and on no other. Where a
 folder of arrivals is named, the arrival's file must say it came whole, in a
 file written since the carry was asked. The landing machine writes that file
