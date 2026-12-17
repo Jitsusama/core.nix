@@ -198,7 +198,7 @@ impl<'a> Page<'_, 'a> {
         // Why it says less than a whole figure: a floor leaves out what
         // an earlier id spent, and a mark waits on what its cause says.
         let why = match &says {
-            Says::Floor(_) => Some(words.places.word(cell_spend::EARLIER).to_owned()),
+            Says::Floor(_) => Some(words.places.word(cell_spend::EARLIER)),
             Says::Waits(why) => Some(why.clone()),
             _ => None,
         };
@@ -812,6 +812,12 @@ impl<'a> Page<'_, 'a> {
         });
         let figure = |id: &str, word: &str, says: Says| self.figure(Some(PART), id, word, says);
         let mut part = self.part(PART, PART, side);
+        // The part says the mark its Today does, and why with it.
+        if let Says::Waits(cause) = &today {
+            let name = part["name"].clone();
+            part["drawer"] = json!({"title": name, "facts": [{"name": name, "said": cause}]});
+            part["acts"] = json!([{"key": "verb:more", "step": "rows"}, page::peek()]);
+        }
         if let Some(graph) = watch.and_then(|watch| watch["sessionsToday"][id].get("graph")) {
             part["graph"] = graph.clone();
         }

@@ -6,9 +6,12 @@
 //! what a cell uses only while its page is shown.
 //! The loop's turns are taken by the case's own hand.
 
+use std::io::{BufRead, BufReader, Write};
+use std::os::unix::net::UnixStream;
+
 use serde_json::Value;
 
-use super::tests::{Wired, asker, wired_to};
+use super::tests::{SOCKET, Wired, asker, wired_to};
 use super::*;
 use crate::in_view::tests::{Node, shows};
 use crate::measured::Told;
@@ -247,6 +250,60 @@ fn another_machines_node_is_asked_what_a_cell_uses_only_while_its_page_is_shown(
     assert!(
         after.contains("2.00 GB"),
         "and its page says the reading dory's node passed on: {after}"
+    );
+    let _ = std::fs::remove_dir_all(&folder);
+}
+
+#[test]
+fn a_page_under_a_watch_is_told_what_its_cell_uses_as_its_first_reading_comes() {
+    let Wired {
+        shared,
+        mut places,
+        heard: _heard,
+        folder,
+    } = wired_to("pushed", None);
+    // TIDE01 held on this machine, by a node that has said nothing yet.
+    let inputs = places.holding(crate::contract::inputs_but(|realm| {
+        realm["session"]["s-tide01"]["held"] = json!("h-tide01");
+        realm["session"]["s-tide01"]["here"] = json!(true);
+        realm["uses"] = json!([]);
+    }));
+    let mut asking = UnixStream::connect(folder.join(SOCKET)).expect("the daemon's socket");
+    let waits = Some(Duration::from_secs(10));
+    asking.set_read_timeout(waits).expect("a read that ends");
+    let mut reading = BufReader::new(asking.try_clone().expect("the connection read too"));
+    let watch = json!({"id": "rows", "ask": "watch", "kind": ["row", "head"],
+        "place": "cell/TIDE01"});
+    writeln!(asking, "{watch}").expect("the watch is asked");
+    let mut first = String::new();
+    reading.read_line(&mut first).expect("its first answer");
+    assert!(
+        first.contains("was asked a moment ago") && !first.contains("2.00 GB"),
+        "a page first read has no reading yet, and says its node is asked: {first}"
+    );
+    // The reader's answer, heard and served as the loop does both.
+    let record = json!({"held": "h-tide01", "here": true, "machine": "harbour",
+        "presence": {"session": "s-tide01"},
+        "uses": {"at": "2026-12-14T12:00:00Z", "since": "2026-12-14T08:00:00Z",
+            "cpu_usec": 1, "memory_bytes": 2_000_000_000_u64,
+            "memory_peak_bytes": 3_500_000_000_u64, "read_bytes": 2,
+            "written_bytes": 3, "processes": 19}});
+    let reply = json!({"Ok": {"Sessions": [record]}});
+    let answer = crate::uses::Answer::of(Some(&reply), Instant::now());
+    written(&inputs)
+        .measured
+        .hear(Told::Uses(answer), Instant::now());
+    assert!(
+        places.serve_moved(&shared, &read(&inputs)),
+        "a reading heard owes the places a making, with nothing else moved"
+    );
+    let mut pushed = String::new();
+    reading
+        .read_line(&mut pushed)
+        .expect("a line told on the watch, unasked");
+    assert!(
+        pushed.contains("2.00 GB"),
+        "the watch is told the page's figures the moment the reading is in: {pushed}"
     );
     let _ = std::fs::remove_dir_all(&folder);
 }

@@ -278,7 +278,7 @@ fn a_cell_with_no_reading_says_why_it_has_none() {
     silent.hear(failed);
     assert_eq!(
         of(&silent, &here, false),
-        Uses::Unlisted("the node didn't answer in time".to_owned()),
+        Uses::Refused("the node didn't answer in time".to_owned()),
         "and one the reader says why of says that why"
     );
     silent.hear(listing(&[]));

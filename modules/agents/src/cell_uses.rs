@@ -399,7 +399,7 @@ mod tests {
     fn a_figure_that_cant_be_read_yet_is_unread_and_its_drawer_says_why() {
         let unread = vec![json!("\u{2026}")];
         let far = "its machine's node is asked only while its page is open";
-        let asked = "its machine's node was asked a moment ago, and its answer follows";
+        let awaited = "its machine's node was asked a moment ago, and its answer follows";
         let unnamed = "its machine's node lists no such session yet, as of one begun since";
         let unanswered = "its machine's node gave no answer when last asked";
         let unreached = "the node didn't answer in time";
@@ -442,7 +442,7 @@ mod tests {
         let cases = vec![
             (but(&json!({"held": "h-tide01"}), 0), far),
             (refused, refusal.as_str()),
-            (silent, asked),
+            (silent, awaited),
             (held_here(), unnamed),
             (unheard(None), unanswered),
             (unheard(Some(unreached)), unreached),
