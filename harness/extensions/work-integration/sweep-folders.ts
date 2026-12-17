@@ -87,16 +87,30 @@ export async function listFolders(asked: {
 }
 
 /**
- * The listing `--folders` asks for, written whole to `out`, and the
- * code to exit with: 2 where the seconds it was given name no time,
- * which `tell` is told. `claimedBy` reads the quests' claims, and a
- * store it can't read is said in the listing's last line.
+ * The listing where `args` ask for it, written whole to `out`: the
+ * code to exit with, or nothing where they ask for a sweep. The code
+ * is 2 where the seconds they give name no time, which `tell` is
+ * told. `claimedBy` reads the quests' claims, and a store it can't
+ * read is said in the listing's last line.
  */
-export async function foldersWritten(
-	asked: Exclude<ReturnType<typeof foldersAsked>, undefined>,
+export function foldersFor(
+	args: readonly string[],
 	claimedBy: () => Promise<ReadonlyMap<string, readonly string[]>>,
 	tell: (line: string) => void,
 	out: NodeJS.WritableStream = process.stdout,
+): Promise<number> | undefined {
+	const asked = foldersAsked(args);
+	return asked === undefined
+		? undefined
+		: foldersWritten(asked, claimedBy, tell, out);
+}
+
+/** Write the listing `asked` for, and answer the code to exit with. */
+async function foldersWritten(
+	asked: Exclude<ReturnType<typeof foldersAsked>, undefined>,
+	claimedBy: () => Promise<ReadonlyMap<string, readonly string[]>>,
+	tell: (line: string) => void,
+	out: NodeJS.WritableStream,
 ): Promise<number> {
 	if (typeof asked === "string") {
 		tell(asked);

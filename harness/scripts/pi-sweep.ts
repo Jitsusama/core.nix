@@ -107,14 +107,8 @@
  * once. A run by hand rests after no sweep and, where it can stand
  * down, judges past a run's minutes (`sweepMinutes`) to take a backlog.
  *
- * Given `--folders` it sweeps nothing and lists instead, on stdout,
- * every folder where the broker cuts its trees, a line each: its
- * path, who holds it by kind, spent or why it stays in the last
- * sweep's words, and its bytes, walked for a minute or the seconds
- * `--within=` gives (lib/core/work/folders-listed.ts). It takes no
- * turn at the lock, says nothing of starting here, loads no provider
- * and changes no tree or record, so it runs beside a sweep and where
- * a sweeper can't, a Mac among them.
+ * Given `--folders` it sweeps nothing, takes no turn at the lock and
+ * lists every folder under the trees (work-integration/sweep-folders.ts).
  */
 
 import { readFileSync } from "node:fs";
@@ -144,10 +138,7 @@ import {
 	sweepCallWatch,
 	sweepMinutes,
 } from "../extensions/work-integration/sweep-call.ts";
-import {
-	foldersAsked,
-	foldersWritten,
-} from "../extensions/work-integration/sweep-folders.ts";
+import { foldersFor } from "../extensions/work-integration/sweep-folders.ts";
 import { saySweepPain } from "../extensions/work-integration/sweep-pain.ts";
 import { endRowsAndLog } from "../extensions/work-integration/sweep-rows.ts";
 import {
@@ -746,10 +737,8 @@ export function exitCodeOf({ end, troubles }: SweptOutside): number {
 }
 
 if (import.meta.main) {
-	const listing = foldersAsked(process.argv.slice(2));
-	if (listing !== undefined) {
-		process.exit(await foldersWritten(listing, claimsNow, tell));
-	}
+	const listing = foldersFor(process.argv.slice(2), claimsNow, tell);
+	if (listing !== undefined) process.exit(await listing);
 	// Before any provider module loads, which is all it binds.
 	registerHooks({ resolve: harnessFromHere(dirname(import.meta.dirname)) });
 	// Exits outright, so a handle a provider module left open can't keep
