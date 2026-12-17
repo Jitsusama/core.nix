@@ -216,6 +216,137 @@ describe("holding a proposal to the conventions", () => {
 		);
 	});
 
+	describe("a count let through beside a refusal", () => {
+		const words = (n: number) =>
+			Array.from({ length: n }, () => "word").join(" ");
+		/** A body whose Solution holds a 50-word sentence, which goes through. */
+		const nearly = (problem: string) =>
+			composePrBody({
+				tldr: "A leaked file handle is now closed when the parser finishes.",
+				problem,
+				solution: `Close it. ${words(50)}.`,
+				validation: "A test that fails without the change.",
+			});
+		const SPANS = "`a`, `b`, `c`, `d`, `e` and `f` never close the handle.";
+		const DASHED = `The handle ${EMDASH} never closed ${EMDASH} leaks.`;
+		const NOTE = "not why this was refused";
+
+		it("is said after what the body must fix, as no reason of the refusal", () => {
+			const complaint = complaintAbout(
+				"Close the Leaked Handle",
+				nearly(SPANS),
+			);
+			const [refusal = "", note = ""] = complaint?.text.split(NOTE) ?? [];
+
+			expect(complaint?.broke).toEqual(["sections"]);
+			expect(refusal).toContain("- Problem has 6 code spans");
+			expect(note).toContain("Solution has a 50-word sentence");
+			expect(note).toContain("A code span counts as one word");
+			// The learning sensor counts a dashed line as a reason refused.
+			expect(note).not.toMatch(/^\s*- /m);
+		});
+
+		it("is said last where the title and the prose are refused too", () => {
+			const complaint = complaintAbout(
+				"fix(parser): close the handle",
+				nearly(DASHED),
+			);
+
+			expect(complaint?.broke).toEqual(["titles", "prose"]);
+			expect(complaint?.text).toMatch(
+				/Title Case[\s\S]*emdash[\s\S]*not why this was refused[\s\S]*50-word sentence/i,
+			);
+		});
+
+		it("is refused in its own right once the rewrite takes it past the quarter", () => {
+			const grown = nearly("The handle is never closed.").replace(
+				words(50),
+				words(51),
+			);
+
+			expect(proposalComplaint("Close the Leaked Handle", grown)).toContain(
+				"- Solution has a 51-word sentence",
+			);
+		});
+
+		it.each([
+			[
+				"a section's words",
+				{ tldr: `${words(22)}. ${words(23)}.` },
+				"TL;DR is 45 words, over its ceiling of 40.",
+			],
+			[
+				"a section's sentences",
+				{
+					tldr: "The handle closes. The parser stops leaking. Nothing else moves.",
+				},
+				"TL;DR is 3 sentences, over its ceiling of 2.",
+			],
+			[
+				"a section's code spans",
+				{ problem: "`a`, `b`, `c` and `d` never close the handle." },
+				"Problem has 4 code spans, over its ceiling of 3.",
+			],
+		])(
+			"names %s beside a prose refusal, and no count it is refused at",
+			(_, over, line) => {
+				const complaint = complaintAbout(
+					"Close the Leaked Handle",
+					composePrBody({
+						tldr: "A leaked file handle is now closed when the parser finishes.",
+						problem: "The handle is never closed.",
+						solution: "Close it, so the parser stops leaking.",
+						validation: DASHED,
+						...over,
+					}),
+				);
+				const note = complaint?.text.split(NOTE)[1] ?? "";
+
+				expect(complaint?.broke).toEqual(["prose"]);
+				expect(note).toContain(line);
+				expect(note).not.toMatch(/refused at|at \d+ /);
+				expect(note).not.toContain("A code span counts as one word");
+			},
+		);
+
+		it("names a large change's opening as its opening", () => {
+			const opening = Array.from({ length: 21 }, () => `${words(10)}.`);
+			const complaint = complaintAbout(
+				"Close the Leaked Handle",
+				composePrBody({
+					tldr: "A leaked file handle is now closed when the parser finishes.",
+					problem: "The handle is never closed.",
+					solution: `${opening.join(" ")}\n\n#### The Parser\n\nIt closes the handle.`,
+					validation: DASHED,
+				}),
+				{ lines: 12_000 },
+			);
+
+			expect(complaint?.text.split(NOTE)[1]).toContain(
+				"Solution opens with 210 words, over its opening's ceiling of 200.",
+			);
+		});
+
+		it("is left unsaid when only the title is refused", () => {
+			const complaint = complaintAbout(
+				"fix(parser): close the handle",
+				nearly("The handle is never closed."),
+			);
+
+			expect(complaint?.broke).toEqual(["titles"]);
+			expect(complaint?.text).not.toContain("50-word sentence");
+		});
+
+		it("refuses nothing on its own", () => {
+			expect(
+				complaintAbout(
+					"Close the Leaked Handle",
+					nearly("The handle is never closed."),
+				),
+			).toBeUndefined();
+		});
+	});
+
 	it("ignores an empty body rather than calling it malformed", () => {
 		// Absent and empty mean the same thing here: nothing to judge.
 		expect(proposalComplaint(undefined, "   ")).toBeUndefined();

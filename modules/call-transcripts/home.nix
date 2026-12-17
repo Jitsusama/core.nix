@@ -22,6 +22,22 @@
 # (modules/dictation/titanet.nix) on the CPU, and written as Voice 1,
 # Voice 2 and on; who each voice is, the transcript says, isn't known.
 #
+# A machine may keep voices (`keepsVoices`), and by default keeps none.
+# One that does keeps how the other person sounded on a Meet of two, as
+# numbers under their name and never as sound, in the state folder's
+# call-transcripts/voices/kept.json, which only Joel can read and no
+# program here copies anywhere; never from a call he stopped the transcribing
+# of. Once two such calls with someone, begun half a day apart or more,
+# have sounded alike, a voice clearly like theirs on a later call of
+# several is written under their name, and any other stays a numbered
+# voice
+# (../dictation/src/bin/call-transcripts/kept/mod.rs says the rule and
+# kept/store.rs what's kept). Unsaid again, the service removes the file
+# as it next starts, so the one setting forgets every voice, and nothing
+# forgets one person's alone. A machine that drops this module, or goes
+# back to a generation from before voices were kept, leaves the file
+# where it is, for Joel to remove.
+#
 # Once a call is written down whole, it's summed up in its own words:
 # Gemma 4 E4B (summarizer-smaller.nix), or the model the machine names
 # (nixos.nix says why it isn't the 26B the summaries were first made
@@ -93,7 +109,8 @@ let
   words = pkgs.writeText "words.json" (builtins.toJSON config.jitsusama.quickshell.launcher.words);
   model = pkgs.callPackage ../dictation/parakeet.nix { };
   voices = pkgs.callPackage ../dictation/titanet.nix { };
-  device = config.jitsusama.call-transcripts.summarizerDevice;
+  cfg = config.jitsusama.call-transcripts;
+  device = cfg.summarizerDevice;
   realm = config.jitsusama.mycelium.realm or null;
   account = config.jitsusama.google.receptorAccount or null;
   myceliumProgram = lib.getExe mycelium.packages.${pkgs.stdenv.hostPlatform.system}.default;
@@ -103,6 +120,13 @@ let
     osConfig.jitsusama.call-transcripts.summarizerModel
       or (pkgs.callPackage ./summarizer-smaller.nix { });
   smallerModel = osConfig.jitsusama.call-transcripts.summarizerSmallerModel or null;
+  # The least memory free a room's making begins with, which the
+  # machine names (nixos.nix) and holds root's makings to as well; an
+  # account on no such machine is told none, and holds none back.
+  leastFree = osConfig.jitsusama.call-transcripts.summarizerLeastFree or null;
+  # The share of the idle cache a making is counted on to free, the
+  # machine's too; told none, the summarizer counts on all of it.
+  idleCounted = osConfig.jitsusama.call-transcripts.summarizerIdleCounted or null;
   # The program the daemon asks a summary's questions of, which runs in
   # a group of its own held to a soft bar (barred.nix says why).
   summarizer =
@@ -138,6 +162,18 @@ in
     '';
   };
 
+  options.jitsusama.call-transcripts.keepsVoices = lib.mkOption {
+    type = lib.types.bool;
+    default = false;
+    description = ''
+      Whether this machine keeps how people sound on its calls, to name
+      their voices on later ones. It differs by machine since whose calls
+      a machine hears, and what may be kept of them, does. Where it's
+      false, no voice is kept, and those kept before are removed as the
+      service next starts.
+    '';
+  };
+
   config.xdg.configFile = {
     "quickshell/Transcripts.qml".source = ./Transcripts.qml;
     "quickshell/Transcripts.js".source = ./Transcripts.js;
@@ -168,7 +204,13 @@ in
   # that nothing reads any more. Kept until no machine still has it.
   # And what Phi-3.5-mini compiled for the NPU, the summarizer before
   # Gemma, that nothing reads either.
+  # And, made rather than removed, the folder kept voices lie in: it's
+  # there before any call is heard, whether or not this machine keeps
+  # them, so that what hides it from a program run for Joel finds it. A
+  # folder made after such a program began isn't hidden from it.
   config.systemd.user.tmpfiles.rules = [
+    "d %S/call-transcripts 0700 - - -"
+    "d %S/call-transcripts/voices 0700 - - -"
     "R %C/call-transcripts/whisper - - - -"
     "R %C/call-transcripts/summarizer - - - -"
   ];
@@ -203,6 +245,8 @@ in
       Environment = [
         "DICTATION_CACHE=%C/call-transcripts/parakeet"
         "CALL_TRANSCRIPTS_VOICES=${voices}"
+        # Said either way, so it's read from the unit which a machine does.
+        "CALL_TRANSCRIPTS_KEEPS_VOICES=${if cfg.keepsVoices then "1" else "0"}"
         "SUMMARIZER_CACHE=%C/call-transcripts/gemma"
         "SUMMARIZER_SMALLER_CACHE=%C/call-transcripts/gemma-smaller"
         "SUMMARIZER_DEVICE=${toString device}"
@@ -210,6 +254,10 @@ in
         # (nixos.nix); on an account whose machine has no such socket the
         # summarizer finds none and asks its own groups.
         "SUMMARIZER_ROOM=/run/summarizer-room.sock"
+      ]
+      ++ lib.optional (leastFree != null) "SUMMARIZER_LEAST_FREE=${toString leastFree}"
+      ++ lib.optional (idleCounted != null) "SUMMARIZER_IDLE_COUNTED=${toString idleCounted}"
+      ++ [
         "LD_LIBRARY_PATH=${lib.makeLibraryPath [ pkgs.level-zero ]}"
         "OPENVINO_TOKENIZERS_PATH_GENAI=${dictation.openvino-tokenizers}/lib/libopenvino_tokenizers.so"
         "OV_NPU_LOG_LEVEL=LOG_ERROR"

@@ -62,9 +62,9 @@ const kestrelHolds = (made: number) => place.kestrelHolds(made, NOON);
 /**
  * A quest the person asked for, made and loaded in a session whose
  * rows are `shown` to them or not, with `changes` of its merged onto
- * main at `mergedAt`, numbered from 51. Its log holds one line of
- * theirs unless `wrote` says not: a record that names nobody is
- * theirs all the same.
+ * main at `mergedAt`, numbered from 51. Its log holds a line of
+ * theirs, after the words its start handed it, which a node doubts,
+ * unless `wrote` says not.
  */
 const quest = async (
 	mergedAt: number,
@@ -74,7 +74,7 @@ const quest = async (
 ) => {
 	const { state, ctx, act, row, picks, startsAgain } = theirSession(
 		place.root(),
-		wrote ? ["make it so"] : [],
+		wrote ? ["You are started for calm water.", "make it so"] : [],
 		shown,
 	);
 	succeeded(await act({ action: "create", title: "Calm Water" }));
@@ -139,7 +139,7 @@ describe("concluding a hypha of theirs that merged a change, with nothing else o
 			"No row is raised for the person and nothing is asked of them",
 		);
 		expect(held).toContain(
-			"conclude by the same call, which asks their machines afresh each time, once each change is on every machine named with it: that needs no word of theirs.",
+			"autolyse by the same call, which asks their machines afresh each time, once each change is on every machine named with it: that needs no word of theirs.",
 		);
 		expect(held, "it was told a reason would ask them").not.toContain("reason");
 		expect(row(), "a row was raised over a merge").toBeUndefined();
@@ -183,7 +183,7 @@ describe("concluding a hypha of theirs that merged a change, with nothing else o
 		expect(state.questStatus).toBe("active");
 	});
 
-	it("concludes on no word of theirs once their machine's build holds the merge", async () => {
+	it("autolyses on no word of theirs once their machine's build holds the merge", async () => {
 		await kestrelHolds(NOON);
 		const { state, concludes, row } = await quest(NOON - MINUTE);
 
@@ -215,7 +215,7 @@ describe("concluding a hypha of theirs with more open than its merge", () => {
 
 		const held = refusal(await concludes());
 
-		expect(held).toContain("The conclude is held on a row in their launcher");
+		expect(held).toContain("The autolyse is held on a row in their launcher");
 		expect(row()?.asked).toContain(
 			`with 1 change it proposed whose host gave no answer (widgets#70) and 1 change merged and not yet on kestrel (widgets#51); its session says: ${WHY}.`,
 		);
@@ -344,7 +344,7 @@ describe("concluding a quest that merged a change, where nothing holds it", () =
 
 		expect(state.questStatus).toBe("concluded");
 		expect(sealed.message).toContain(
-			"It concluded with 1 change merged and not yet on kestrel (widgets#51): merged, not delivered.",
+			"It autolysed with 1 change merged and not yet on kestrel (widgets#51): merged, not delivered.",
 		);
 	});
 });

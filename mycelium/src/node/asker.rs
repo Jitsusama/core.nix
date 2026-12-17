@@ -3236,9 +3236,8 @@ fn told_as_listed(pid: i32, listed: Asked) -> Told {
 /// itself while `ps` is in good health; and every asker while `ps`
 /// is missing, ends badly or is cut off at its time (`ran`), which a
 /// loaded machine can bring on and a process of the account can at
-/// will. So
-/// there an agent's say marked as the person's can reach a session
-/// of that machine. It stands as a habit of a Mac's, not a fence:
+/// will. So there an agent's say marked as the person's can reach a
+/// session of that machine. It stands as a habit of a Mac's, not a fence:
 /// refusing it would refuse the person's own words while `ps` is
 /// slow, and stop no agent, since one left behind by its pi already
 /// reads there as the person (`Processes::tell`).
@@ -3263,7 +3262,7 @@ pub fn may_say(asker: Option<i32>, processes: &Processes, said: &Value) -> Resul
                 .to_owned(),
         );
     };
-    says_as(processes.tell(pid))
+    says_as(processes.tell(pid)).and_then(|seen| persons::speaks(seen, pid, processes))
 }
 
 /// Whether what claims the person may be said by an asker `told` so,
@@ -9769,5 +9768,6 @@ mod tests {
         );
     }
 
+    mod run_units;
     mod spoken;
 }

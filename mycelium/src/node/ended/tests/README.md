@@ -1,10 +1,8 @@
 # The Ended Sessions' Cases: Their Parts
 
-`stubs.rs` holds the case of which session a telling of lost sessions
-takes for a stub. It is a module of `../tests.rs` that shares its
-helpers, beside it so that file stays under eight hundred lines.
+The cases of the ended sessions that `../tests.rs` keeps apart so
+that file stays under eight hundred lines, each a module of it.
 
-`either_name.rs` holds the cases of the file a node keeps each hold's
-session in, which has two names while one gives way to the other:
-which of the two a node reads, which it writes, and what it makes of
-one it can't read. It shares none of the helpers.
+Each file is named for what its cases share and says what it holds
+in its own opening comment. This note lists no file and no case,
+so a new one adds no line here.

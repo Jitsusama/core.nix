@@ -13,6 +13,9 @@ its path, since the crate's own modules sit beside `../main.rs`.
 - `balancing.rs`: what `mycelium balance` takes and prints, the
   realm's balance now, each minute or over the hours kept, and, asked
   of its providers' programs, what they rent against the node's book.
+- `bulk_landing.rs`: the landing end of a bulk stream, as sshd starts
+  it for a pinned key that asked `mycelium bulk`, landing where this
+  machine's node says it keeps its scratch.
 - `forking.rs`: what `mycelium fork` takes, and the fork it asks
   the node for.
 - `glimpsing.rs`: what `mycelium node --glimpse` takes, the daemons
@@ -34,14 +37,24 @@ its path, since the crate's own modules sit beside `../main.rs`.
   table at a terminal, of the quests that haven't ended, the one
   changed last at its end and the rest counted under it, and every
   row into a pipe, as it always was.
+- `bearing.rs`: what `mycelium bearing` takes: a file's text laid
+  at this machine's node as the realm's bearing, and the bearing
+  the node shows beside the socket printed, the node asked nothing.
 - `began.rs`: what `mycelium sprout` says of where the session it
   started began, and of one its node says has no starter.
 - `keeper.rs`: the machine that keeps copies of the quests a node
   shares, as `--ssh-keeps-copies` names it.
 - `keeps.rs`: what a node keeps going for as long as it runs, beside
   what it serves: its probing, its ways and its counting of itself.
+- `laying.rs`: what `mycelium run --lay` and `mycelium ran` take,
+  the laying and the ask each puts to its node's own socket or the
+  worker socket it was told, and the holder a node starts for a
+  laid run.
 - `made_said.rs`: what `mycelium made` takes, and the word it says
   to this machine's node for the program that made a machine.
+- `node_awaited.rs`: how long a process a pinned key started waits
+  on this machine's node, and what says no node serves at a socket
+  yet.
 - `own_node.rs`: this machine's own node as `mycelium follow` asks
   it: which machine this is, how each machine's last take ended,
   and to take a build.
@@ -59,6 +72,13 @@ its path, since the crate's own modules sit beside `../main.rs`.
   with the rest of the sentence under it.
 - `regrowing.rs`: what `mycelium regrow` takes, and the regrow it
   asks its node's own socket or the worker socket it was told.
+- `running.rs`: what `mycelium run` takes, a run asked at a
+  commit (`--commit REPOSITORY@ID`), asked once of the one machine
+  it names, a run fed its asker's input (`--input`), and a
+  stranger's run (`--stranger`), asked only where a machine says
+  the words one goes through; and a run asked of a node until a
+  machine takes it, asked of another where the one placed turned it
+  away, and how `mycelium run` ends where none ran it.
 - `sending.rs`: what `mycelium send` takes: who says the line, a
   session by its name or a program that is no session by its label,
   and what the node is asked to send for either.
@@ -68,7 +88,11 @@ its path, since the crate's own modules sit beside `../main.rs`.
   the command's name where a program reads them and, at a terminal,
   where it started under the done mark with what opens it under that,
   the line to type alone.
-- `sprouting.rs`: what `mycelium sprout` takes.
+- `sprouting.rs`: what `mycelium sprout` takes, and the surface it
+  says asks.
+- `stands_asked.rs`: what `mycelium stands` takes, and how the
+  sessions it names stand as the node asked answers, on its own
+  machine or on the machine `--on` names.
 - `starts_asked.rs`: `mycelium starts MACHINE`, this machine's node
   asked to have a machine it made stop, resume or list its agents'
   starts.
@@ -79,10 +103,17 @@ its path, since the crate's own modules sit beside `../main.rs`.
   and a table, in place of the line of JSON a pipe still gets, and the
   writing of that line; the table any other list draws for a
   person; and the person a list of several parts is set for, read
-  once, who draws each table and says each line beside them.
+  once, who draws each table and says each line beside them. And
+  what `mycelium business` and `mycelium taken-up` print, each the
+  answer of a node asked one thing, as one line whoever reads it:
+  what it has on each machine it links, or why none of it can be
+  told whole, and the hyphae it took up from the workers that began
+  them, the answer's own object.
 - `taken.rs`: what a worker socket takes of each of the command's
   acts, and the words that refuse one it doesn't where the node on
   the machine runs as another account.
+- `worker_reads.rs`: which socket a read of the realm goes through
+  where a session has no node socket of its own.
 - `unit_said.rs`: what a node's unit said of its start in the node's
   environment, and the node started again with each said as its flag
   instead.

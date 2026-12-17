@@ -1,0 +1,92 @@
+# The lines a program already writes that are pains, for a program that
+# writes plain lines and speaks none of the journal's fields, as the
+# node does: its owner ruled that the node changes nothing and the
+# follower reads its lines as they are said. A row names what the
+# journal itself says of the line's writer, the process's name (`comm`),
+# the unit it runs in (`unit`, which also takes a unit named for it
+# and a realm, as `mycelium-REALM`) and the slice that unit stands in
+# (`slice`), and never the line's identifier: on one laptop the two
+# nodes' lines carried `bash` and `starts-its-link`, the scripts their
+# units start through. The slice keeps out a unit an agent's command
+# starts under the node's name, which lands among the agents' own. The
+# three names are held by nothing: a node's unit renamed, moved to
+# another slice or started by a program that stays leaves a row reading
+# no line with every check green. Then how
+# the line opens, where its opening is fixed, the fixed words it holds,
+# the file of its source that writes it, and what the count is told,
+# under `program`. checks.nix holds each row's opening and words to one
+# line of the file it names, so a line reworded there fails here before
+# it is read by nothing; no opening or word may hold a brace or a
+# backslash, since the source's line is a pattern and the program prints
+# what fills it. A line is counted only where its happening is a pain by
+# itself: a link that failed to dial is not, since every move between
+# networks fails some. Nor, yet, is the node's line for a way that has
+# stayed down: it says one for every way it dials, so a machine awake
+# with no network for five minutes would say five alike by being
+# offline. It is read once the line can tell that from a way down while
+# another stands.
+#
+# A row marked `counted` is a line its program writes only once it has
+# counted the thing to a bar of its own, so the one line is the pain and
+# the count is told so: it is sore at that line, where five would never
+# come. Such a row must say how its line opens, since one line that
+# only quoted its words would be sore too. A row marked `named` is a
+# line that says, right after its opening, one word naming what it is
+# about, which the source fills in: that word is told before the row's
+# words, so each thing named is a pain of its own. Such a line is held
+# whole: after the name come the words the source keeps under the name
+# the row gives as `under`, which open as the row's one `holds` says
+# and close as its `ends` says, with nothing after. The node says many
+# lines that open as its own and go on in another's words, a file's
+# name among them, and none of those ends so.
+#
+# Known wrong: a row with no opening trusts every line of its process.
+# The node quotes what other machines and workers sent it, so a line of
+# its own that quotes such a row's words is counted as that pain. What
+# is counted is the row's fixed words and nothing of the quote.
+[
+  {
+    # A session the node relayed an end of is found still running. The
+    # line opens with the session's own name, so no opening is fixed.
+    program = "mycelium";
+    comm = "mycelium";
+    unit = "mycelium";
+    slice = "agents";
+    said = ../../../mycelium/src/node/ended/lost.rs;
+    holds = [ " runs ten minutes after this node relayed an end of it" ];
+    kind = "failed";
+    words = "A session ran on after its end was relayed";
+  }
+  {
+    # Lanes are told to the cell that started them as ended by nobody.
+    program = "mycelium";
+    comm = "mycelium";
+    unit = "mycelium";
+    slice = "agents";
+    said = ../../../mycelium/src/node/mod.rs;
+    opens = "told ";
+    holds = [ " lanes ended with no end asked" ];
+    kind = "failed";
+    words = "Lanes ended with no end asked";
+  }
+  {
+    # A kind of refusal reached the machine's bar for a day: the node
+    # counts each and says this once a kind a day, naming the kind
+    # first, so each kind is a pain of its own. A line another machine
+    # said comes into this node's log behind where it came from, and
+    # so opens otherwise.
+    program = "mycelium";
+    comm = "mycelium";
+    unit = "mycelium";
+    slice = "agents";
+    said = ../../../mycelium/src/unlike.rs;
+    opens = "mycelium: ";
+    named = true;
+    under = "AT_ITS_BAR";
+    holds = [ "was refused 3 times this UTC day on this machine" ];
+    ends = "refusal counts as a pain of the machine";
+    kind = "refused";
+    words = "was refused at its bar";
+    counted = true;
+  }
+]

@@ -109,6 +109,11 @@ export interface HeldSpawn {
 	 * start held on this machine, whose stage it is (council 000144, D).
 	 */
 	readonly stage?: string;
+	/**
+	 * The word that the spawner's realm was chosen, handed on to a pi in
+	 * its start's environment (`realmHandedOn`); empty where it wasn't.
+	 */
+	readonly chosen?: Readonly<Record<string, string>>;
 	/** The shell command the session runs, as spawn resolved it. */
 	readonly command: string;
 	/**
@@ -1248,6 +1253,7 @@ export function heldWords(
 	sandbox?: DeclaredFence,
 	stage?: string,
 	onRoom = false,
+	chosen: Readonly<Record<string, string>> = {},
 ): string[] {
 	const bare = onRoom ? roomPiWords(command) : undefined;
 	return [
@@ -1256,7 +1262,7 @@ export function heldWords(
 		...(firstWords ? [`${FIRST_WORDS_VARIABLE}=${firstWords}`] : []),
 		...(firstText ? [`${FIRST_TEXT_VARIABLE}=${firstText}`] : []),
 		...(stage ? [`${STAGE_VARIABLE}=${stage}`] : []),
-		...Object.entries(declaredSandbox(sandbox)).map(
+		...Object.entries({ ...declaredSandbox(sandbox), ...chosen }).map(
 			([name, value]) => `${name}=${value}`,
 		),
 		...(bare ?? ["sh", "-c", command]),
@@ -1422,6 +1428,7 @@ export async function spawnHeld(
 			asked.sandbox,
 			here ? asked.stage : undefined,
 			onRoom,
+			asked.chosen,
 		);
 	// Told apart from an earlier start by its command before the session is
 	// named, since the name it is given is that start's when it is a re-ask.

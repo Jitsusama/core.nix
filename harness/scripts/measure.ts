@@ -22,10 +22,13 @@
  * ran on, and each reason one failed or was refused, and last how
  * many cells a cell started that day, by the hyphae the machine
  * keeps, and how many of them on the telling that a session's work
- * had outgrown one cell (splits-on-sign.ts). It then writes the
- * counts a run asked from another machine may read, a file a
- * section, into the `counts` folder of the package's state, and says
- * which it wrote and which it left out (counts-shared.ts). A
+ * had outgrown one cell (splits-on-sign.ts), and after it how many of
+ * that day's recalls here named a record another machine keeps, with
+ * how long this machine's node took over each (recalls-elsewhere.ts).
+ * It then writes the counts a run asked from another machine may
+ * read, a file a section, into the `counts` folder of the package's
+ * state, and says which it wrote and which it left out
+ * (counts-shared.ts). A
  * week's measure is the audit's week and the sensor over the same
  * seven days, by ISO week.
  *
@@ -95,10 +98,15 @@ import {
 	stampedPass,
 } from "../extensions/spend-workflow/keeper.ts";
 import {
+	type ShedSettled,
+	shedHere,
+} from "../extensions/spend-workflow/shed.ts";
+import {
 	openLedgerReader,
 	openTurnStore,
 } from "../lib/core/observability/index.ts";
 import { stateDir } from "../lib/internal/paths.ts";
+import { toldLedgerTools } from "../lib/ledger/index.ts";
 import { renderReport as renderAsks, senseAsks } from "./ask-sensor.ts";
 import { type Ask, ask, section as behindGreen } from "./behind-green.ts";
 import { loadSection } from "./cell-load.ts";
@@ -111,6 +119,7 @@ import { missionsSection } from "./missions.ts";
 import { formatOneCall, oneCallTurns } from "./one-call.ts";
 import { painsSection } from "./own-pain.ts";
 import { formatPurposeCount, purposeCountHere } from "./purpose-count.ts";
+import { recallsSection } from "./recalls-elsewhere.ts";
 import { receptorsSection } from "./receptors-fed.ts";
 import { runsOfDay } from "./runs-by-pair.ts";
 import { lastWholeDay, splitsSection } from "./splits-on-sign.ts";
@@ -175,6 +184,7 @@ export async function measure(opts: {
 						join(ledgerDir, "ledger-watermarks.json"),
 						undefined,
 						lost.signal,
+						toldLedgerTools().relays,
 					),
 				);
 				passed = true;
@@ -295,9 +305,9 @@ export async function measure(opts: {
 /**
  * What a day's measure ends on: each cell's load, the runs across
  * machines, what each node's judge let leave the machine, the cells
- * started, and the counts written where a run
- * from another machine may read them, each section offered there by
- * the count it is of.
+ * started, the recalls that named a record another machine keeps,
+ * and the counts written where a run from another machine may read
+ * them, each section offered there by the count it is of.
  */
 async function daysEnd(now: number): Promise<string[]> {
 	const day = lastWholeDay(now);
@@ -311,6 +321,8 @@ async function daysEnd(now: number): Promise<string[]> {
 		left.section.trimEnd(),
 		"",
 		splitsSection(day).trimEnd(),
+		"",
+		recallsSection(day).trimEnd(),
 		"",
 		shareCounts(day, [runs.counted, left.counted], runs.machines).trimEnd(),
 		"",
@@ -489,6 +501,36 @@ async function main(): Promise<void> {
 	console.log(
 		`Wrote the ${span === "week" ? "weekly" : "daily"} measure to ${out}.`,
 	);
+	if (span === "day") console.log(await shedAfter(() => shedHere()));
+}
+
+/**
+ * Shed the ledger of its old rows once the day's report is written,
+ * here because this unit is the one place it runs by itself: in the
+ * background, its memory bound, in no session. After the report, so a
+ * shedding that fails costs the day no measure, and its failure is
+ * said, not thrown.
+ */
+export async function shedAfter(
+	shed: () => Promise<ShedSettled>,
+): Promise<string> {
+	try {
+		const settled = await shed();
+		if (settled.kind === "none") return "Shed nothing from the ledger.";
+		if (settled.kind === "held") {
+			return "Left the ledger's shedding to a pass that holds it.";
+		}
+		if (settled.kind === "refused") return settled.why;
+		const rows = settled.record.tables.reduce((sum, t) => sum + t.shed, 0);
+		const paused = settled.record.paused;
+		return `Shed ${rows} rows from the ledger${
+			paused === undefined ? "." : `, and paused: ${paused}`
+		}`;
+	} catch (error) {
+		return `The ledger's shedding failed: ${
+			error instanceof Error ? error.message : String(error)
+		}`;
+	}
 }
 
 if (import.meta.main) {

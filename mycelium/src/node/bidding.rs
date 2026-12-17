@@ -32,9 +32,14 @@ use crate::wire::{Bid, Reply, Request, Response, Sprout};
 /// How every refusal of a bid opens.
 const NONE_KEPT: &str = "no bidding is kept";
 
-/// What answers a bid and an arranging, which the node's plain answers
-/// never reach.
-pub(super) const ANSWERED_BY: &str = "answered by `of_a_surface`";
+/// What answers a bid, an arranging and a bearing laid, which the
+/// node's plain answers never reach.
+const ANSWERED_BY: &str = "answered by `of_a_surface`";
+
+/// What the node's plain answers say of one: [`ANSWERED_BY`].
+pub(super) fn elsewhere() -> Reply {
+    Err(ANSWERED_BY.to_owned())
+}
 
 /// What answers a bidding and an arrangement a link heard, which
 /// they never reach either.
@@ -78,12 +83,15 @@ pub(super) fn kept_beside(carries: &Path, realm: &str, links: &link::Asks) -> Ar
 impl<S: Store> Shared<S> {
     /// Answers what the person asks at a surface of a post in their
     /// name: a bid ([`Self::bid_asked`]) or an arranging
-    /// ([`Self::arrange_asked`]).
+    /// ([`Self::arrange_asked`]); and what is laid as the realm's
+    /// bearing ([`Self::lay_bearing_asked`]), which is kept beside
+    /// what they arrange and asks no surface.
     pub(super) async fn of_a_surface(&self, asked: Request) -> Reply {
         match asked {
             Request::Bid(bid) => self.bid_asked(bid).await,
             Request::Arrange(arranged) => self.arrange_asked(arranged).await,
-            _ => Err("only a bid and an arranging are answered so".to_owned()),
+            Request::LayBearing(laid) => self.lay_bearing_asked(laid).await,
+            _ => Err("only a bid, an arranging and a bearing laid are answered so".to_owned()),
         }
     }
 

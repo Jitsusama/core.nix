@@ -135,7 +135,7 @@ export function registerWorkTool(pi: ExtensionAPI): void {
 			tree: Type.Optional(
 				Type.String({
 					description:
-						"Which held tree to act on, by key or path; a path inside a hypha's tree works too, except for release, which is hypha tree-release. Every action but tree, snapshot and trees needs one. Leave it out only when you hold exactly one; holding several, it is refused, since these commit and push.",
+						"Which held tree to act on, by key or path; a path inside a hypha's tree works too, except for release, which is hypha tree-release. Every action but tree, snapshot and trees needs one. Leave it out only when this session itself asked for exactly one worktree (action tree), whatever else the machine holds; having asked for several, it is refused, since these commit and push. A snapshot, a carried tree, a hypha's tree or another session's is always named.",
 				}),
 			),
 			subject: Type.Optional(

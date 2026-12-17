@@ -47,8 +47,12 @@ import {
 	type Wants,
 } from "../../lib/internal/session/wants.ts";
 import type { LookCopy } from "../../lib/mesh/looks/copy.ts";
-import type { Look } from "../../lib/mesh/looks/looks.ts";
+import { type Look, looksIn } from "../../lib/mesh/looks/looks.ts";
 import {
+	askingBeside,
+	countsLooksBeside,
+	listAsking,
+	listStanding,
 	lookLeft,
 	looksStoodAgain,
 	type Raised,
@@ -261,6 +265,59 @@ export function whereSaid(title: string, listed: boolean): string {
 }
 
 /**
+ * Keep `look`, laid by a run on a machine whose launcher reads the
+ * look list, as one that asks on the session's wants where it does
+ * (raised.ts), so a line the run ends on asking the same thing is
+ * not a second row; and answer what its pointing agent reads.
+ */
+export function listedSaid(look: Look, wants: Wants = sessionWants()): string {
+	listAsking(wants, look, Date.now());
+	return whereSaid(look.title, true);
+}
+
+/**
+ * Hold what the session's wants keep of a list its launcher reads to
+ * `looks`, its own as that list holds them now (raised.ts): nothing
+ * where looks cross, whose wants are each lowered by their own road.
+ */
+export function heldToList(
+	looks: readonly Look[],
+	wants: Wants = sessionWants(),
+): void {
+	if (!looksCross()) listStanding(wants, looks);
+}
+
+/**
+ * Have a start hold its session's own `looks` that stand again:
+ * raised as wants where looks cross ({@link raiseStanding}), and kept
+ * as asking where a launcher reads the list.
+ */
+export function standAgain(
+	looks: readonly Look[],
+	tell: (text: string) => void,
+	wants: Wants = sessionWants(),
+): void {
+	if (looksCross()) raiseStanding(looks, tell, wants);
+	heldToList(looks, wants);
+}
+
+/**
+ * Have the session's wants count, as a question of its own is said,
+ * the looks in `dir` that ask and another session of its hypha laid,
+ * by who `holding` says it is then.
+ */
+export function countBeside(
+	dir: string,
+	holding: () => { session: string; quest?: string },
+	wants: Wants = sessionWants(),
+): void {
+	countsLooksBeside(wants, () => {
+		const { session, quest } = holding();
+		return askingBeside(looksIn(dir), session, quest).length;
+	});
+}
+
+/**
  * Whether the session of `ctx` may read a file with its own read
  * tool, which is what lets a look carry that file's text: the text is
  * read in pi's own process, where a fenced session's commands and
@@ -280,7 +337,7 @@ export function readableBy(
  * let be read, whatever sandbox the session asked; and only where its
  * own write tool may write.
  */
-function keepingBy(
+export function keepingBy(
 	ctx: ExtensionContext | undefined,
 	root: string,
 	quest: string | undefined,

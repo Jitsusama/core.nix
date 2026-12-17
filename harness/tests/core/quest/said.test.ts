@@ -13,6 +13,7 @@ import {
 	saidId,
 	saidKind,
 	saidPriority,
+	saidSeal,
 	saidStage,
 	saidStanding,
 	saidStatus,
@@ -137,6 +138,8 @@ describe("the mycelium's words for what the workflow keeps", () => {
 		expect(endsWhat("sporulate")).toBe("document");
 		expect(endsWhat("abort")).toBe("document");
 		expect(endsWhat("conclude")).toBeUndefined();
+		expect(saidSeal("conclude")).toBe("autolyse");
+		expect(saidSeal("retire")).toBe("regress");
 	});
 
 	it("knows the tool by its name and the one it had", () => {

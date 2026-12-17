@@ -174,6 +174,64 @@ pub(super) fn judged_alike(repo: &Path, base: &str, main: &str) -> Result<(), St
     judged.map_err(|why| why.unwrap_or_else(unlisted))
 }
 
+/// Why main's list can't say whether main moved what its gate
+/// judges by.
+#[derive(Debug, PartialEq, Eq)]
+pub enum Unlisted {
+    /// Main keeps no list.
+    Unkept,
+    /// Its list names no path.
+    Pathless,
+    /// This line of its list names no file main holds.
+    Stale(String),
+}
+
+impl Unlisted {
+    /// How a head is told of it.
+    pub(super) fn said(&self) -> String {
+        let untold = "so what its gate judges by, and whether main moved it, can't be told";
+        match self {
+            Self::Unkept => format!("main keeps no {LIST}, {untold}"),
+            Self::Pathless => format!("main's {LIST} names no path, {untold}"),
+            Self::Stale(line) => format!(
+                "main's {LIST} holds the line {}, which names no file main holds, so a \
+                 file its gate judges by may have moved unread",
+                super::super::plainly(line)
+            ),
+        }
+    }
+}
+
+/// The first path origin's main moved, from `at` to `is` in the
+/// repository at `repo`, that the list `is` keeps names, or why that
+/// list can't say: main keeps none, it names no path, or a line of
+/// it names no file main holds. A stacked pass is refused for each
+/// ([`judges_moved`]), and a head that stands by its paths is met
+/// by each, since a list that reads nothing would else pass every
+/// judge by unread. The list's own move is asked beside this by
+/// its name (`met.rs`).
+pub(super) fn moved_a_judge(
+    repo: &Path,
+    at: &str,
+    is: &str,
+) -> Result<Result<Option<String>, Unlisted>, String> {
+    let Some(list) = merged::kept_at(repo, is, LIST)? else {
+        return Ok(Err(Unlisted::Unkept));
+    };
+    let text = crate::said_at(repo, &["cat-file", "blob", &list])?;
+    let paths = listed(&text);
+    // Asked of no path, git would name every file main moved.
+    if paths.is_empty() {
+        return Ok(Err(Unlisted::Pathless));
+    }
+    let globs = paths.iter().map(|path| as_glob(path));
+    if let Some(file) = differing(repo, (at, is), globs)?.into_iter().next() {
+        return Ok(Ok(Some(file)));
+    }
+    let stale = unnamed(repo, is, &paths)?;
+    Ok(stale.map_or(Ok(None), |line| Err(Unlisted::Stale(line.to_owned()))))
+}
+
 /// How a pass over `based`, a base whose `harness` main no longer has,
 /// stands all the same for `commit` on `main` in the repository at
 /// `repo`: nothing where main keeps no list, so offers no such

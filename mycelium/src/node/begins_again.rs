@@ -137,14 +137,16 @@ pub(super) enum Came {
 /// work off itself, which a session's return tolerates: it stood
 /// here when the boot took it, so it is no new seat. Never what its
 /// machine's own record says a session would lack, declared under that
-/// key or not, since that says the session could not run now. A session
-/// brought back after its carry failed tolerates the same
-/// ([`Shared::back_start`]).
+/// key or not, since that says the session could not run now. With
+/// them, the key its work disk lays to take no new work
+/// ([`placement::a_return_tolerates`]). A session brought back after
+/// its carry failed tolerates the same ([`Shared::back_start`]).
 pub(super) fn marks(here: &facts::Machine) -> Vec<String> {
     let declared = here.declared.iter().flat_map(|declared| &declared.taints);
     declared
         .map(|taint| taint.key.clone())
         .filter(|key| !key.starts_with(placement::LACKS))
+        .chain(placement::a_return_tolerates(here))
         .collect()
 }
 
@@ -618,10 +620,10 @@ impl<S: Store> Shared<S> {
     /// where the line says it ran in no fence, since only the
     /// person's start runs in none. A line saying anything looser
     /// than strict is believed only where no other account could
-    /// have written it ([`Kept::own`]). The start is booked as the
-    /// node's own bringing back of the session ([`BroughtBack`]),
-    /// with the starter such a line keeps. A folder that is gone is made
-    /// again first where it may be ([`super::made_again`]).
+    /// have written it ([`Kept::own`]), as is the maker it keeps,
+    /// which the start names ([`Line::maker`]). It is booked as the
+    /// node's own bringing back ([`BroughtBack`]), with the starter
+    /// it keeps; a gone folder is made again ([`super::made_again`]).
     pub(super) async fn begin(&self, kept: &Kept, line: &Line, here: &facts::Machine) -> Came {
         let (ran, own) = (line.ran.unwrap_or(Kind::Strict), kept.own(&line.id));
         if ran != Kind::Strict && !own {
@@ -634,8 +636,8 @@ impl<S: Store> Shared<S> {
             Err(why) => return Came::Ended(why),
         };
         let mut start = self.reopening(&line.session, ran, Some(folder.clone()));
-        start.unattended = line.unattended.into();
-        start.zone = tree.as_ref().map(|tree| tree.zone.clone());
+        (start.unattended, start.made_by) = (line.unattended.into(), line.maker(own));
+        start.zone = tree.as_ref().and_then(crate::wire::CutTree::asked);
         start.work.tolerates = marks(here);
         if starts::reopens(&start.command) != Some(line.session.as_str()) {
             return Came::Ended(UNNAMED.to_owned());

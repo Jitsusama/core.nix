@@ -30,6 +30,11 @@ export interface Queued {
 	readonly noticeKind?: SaidNoticeKind;
 	/** What undoes it, where the merge said a revert is not the whole of it. */
 	readonly undo?: string;
+	/**
+	 * The checkout its merge was asked from, where its branch is ended
+	 * once it lands; none in a note written before branches were.
+	 */
+	readonly checkout?: string;
 }
 
 /** Where every session's notes are kept, a file a session. */

@@ -111,7 +111,7 @@ import {
 } from "../delivery.ts";
 import { takenAtNextLook } from "../steer.ts";
 import type { Handing } from "./handing.ts";
-import { hearLanding } from "./landing-heard.ts";
+import { hearLanding, landingConcern } from "./landing-heard.ts";
 import {
 	answeringAt,
 	countLoad,
@@ -275,8 +275,12 @@ export function createHearing(m: MeshState, f: Handing) {
 		// What the words already show needs no classifier: naming this peer
 		// or what it owns is about its work.
 		if (showsOwn(message, receiver)) return "receiver";
-		// News naming only a repository it shares was never asked about, and
-		// a landing's note reaches every cell there: it is noted unjudged.
+		// A merge the mesh told the repository's network reaches every cell
+		// there: its own quest's change is this peer's, any other another's.
+		const landing = await landingConcern(m, message);
+		if (landing) return landing;
+		// Other news naming only a repository it shares was never asked
+		// about: it is noted unjudged.
 		if (mentions(message, receiver)) return undefined;
 		try {
 			const found = await classifierWithin();

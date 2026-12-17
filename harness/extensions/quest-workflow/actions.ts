@@ -68,7 +68,7 @@ export const QUEST_ACTIONS = [...CORE_ACTIONS, ...LOCAL_ACTIONS] as const;
  * their own: the three spawns that named a layout, which `inoculate`
  * takes in its `layout`, and the three that put a quest straight into
  * a priority, which `feed` and `starve` take in their `priority`. Each
- * is still taken by the word kept (renames.ts). The acts that ranked
+ * is still taken by the word kept (wiring/renames.ts). The acts that ranked
  * one quest above another are offered nowhere either: a hypha keeps a
  * growth and no place in a queue, since Joel said on 21 November 2026
  * that a task list "is not a mycelial network". The name the tool had

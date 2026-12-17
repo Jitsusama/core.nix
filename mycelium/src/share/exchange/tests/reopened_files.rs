@@ -24,9 +24,10 @@ const GONE: &str = "attachments/gone.md";
 /// chart, a plan and a file skiff takes away. While skiff shared the
 /// quest no longer kestrel changed the chart and the plan; skiff,
 /// as it reopened the quest, drew the map again, changed the chart
-/// and took the last file away.
+/// and took the last file away. Nothing is said between the two from
+/// the end until then, so kestrel has yet to be sent it.
 fn reopened_with_files() -> (Machine, Machine, Exchange, Exchange) {
-    let (skiff, kestrel, mut near, mut far) = ended_at_skiff_after(|skiff, kestrel, near, far| {
+    let (skiff, kestrel, near, far) = ended_at_skiff_after(|skiff, kestrel, near, far| {
         skiff.write(CHART, "the chart\n");
         skiff.write(PLAN, "the plan\n");
         skiff.write(GONE, "to take away\n");
@@ -42,9 +43,6 @@ fn reopened_with_files() -> (Machine, Machine, Exchange, Exchange) {
     });
     kestrel.write(CHART, "the chart, kestrel's since\n");
     kestrel.write(PLAN, "the plan, kestrel's since\n");
-    for _ in 0..2 {
-        talk(&mut near, &mut far);
-    }
     let reopened = "changed on kestrel\nended at skiff\nreopened at skiff\n";
     skiff.write("README.md", &readme("active", reopened));
     skiff.write(MAP, "the map, drawn again at skiff\n");

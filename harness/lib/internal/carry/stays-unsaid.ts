@@ -57,6 +57,7 @@ import {
 } from "./room-git.ts";
 import { headOf } from "./stays-here.ts";
 import {
+	type ScratchOf,
 	type ScratchThere,
 	type ScratchUnlisted,
 	scratchIn,
@@ -152,15 +153,29 @@ export interface Leaving {
 	readonly room?: RoomTrees | undefined;
 	readonly to: string;
 	readonly here: string;
+	/**
+	 * The checkout its session was started in, where its carry takes
+	 * it: one read only by runs inside the session's fence (`fenced`)
+	 * has no git started in it here, since a fenced command can write
+	 * its settings, and is said as one git listed nothing of.
+	 */
+	readonly start?:
+		| { readonly folder: string; readonly fenced?: unknown }
+		| undefined;
 	/** The folder its session works in. */
 	readonly folder: string;
 	/** How many facts are remembered in a folder under no quest. */
 	readonly loose: (folder: string) => Promise<number>;
-	/** Its quest and that quest's scratch folder here, where it has one. */
-	readonly scratch?:
-		| { readonly quest: string; readonly folder: string }
-		| undefined;
+	/**
+	 * Its quest and that quest's scratch folder here, where it has one,
+	 * with its temporary folder where that lies apart.
+	 */
+	readonly scratch?: ScratchOf | undefined;
 }
+
+/** Why nothing git ignores is listed of a checkout only a run inside its session's fence reads. */
+const FENCED_UNLISTED =
+	"a sandboxed command can write its git settings, so no git of the carry's own is started in it; what git ignores there stays, unlisted";
 
 /** How a carry writes a note into its session's conversation. */
 type Note = (text: string) => void | Promise<void>;
@@ -280,7 +295,13 @@ export async function whatStaysUnsaid(
 	const exec = ownSettingsAsideOnRoom(leaving.exec, leaving.room);
 	const ignored: (IgnoredThere | Unlisted)[] = [];
 	const offBranch: OffBranch[] = [];
+	const fenced =
+		leaving.start?.fenced === undefined ? undefined : leaving.start.folder;
 	for (const tree of leaving.trees) {
+		if (tree === fenced) {
+			ignored.push({ tree, unread: FENCED_UNLISTED });
+			continue;
+		}
 		const head = await headOf(exec, tree);
 		if (head.kind === "none") offBranch.push({ tree, commit: head.commit });
 		if (head.kind !== "branch") continue;
@@ -300,6 +321,7 @@ export async function whatStaysUnsaid(
 						leaving.scratch.folder,
 						leaving.scratch.quest,
 						leaving.trees,
+						leaving.scratch.temp,
 					),
 	});
 }
@@ -480,8 +502,23 @@ function scratchLine(scratch: StaysUnsaid["scratch"]): string[] {
 					`${counted(scratch.tmp, "entry", "entries")} in its tmp/, the TMPDIR of its commands`,
 				]
 			: []),
+		...apartSaid(scratch.apart),
 	];
 	return [`- ${whose}, outside its handover: ${parts.join("; and ")}`];
+}
+
+/**
+ * What the quest's temporary folder holds where it lies apart from the
+ * scratch, named by where it is since the scratch's path doesn't say.
+ */
+function apartSaid(apart: ScratchThere["apart"]): string[] {
+	if (apart === undefined) return [];
+	const where = `${codesShown(apart.folder)}, the TMPDIR of its commands`;
+	return [
+		apart.held === undefined
+			? `what is in ${where}, which couldn't be listed`
+			: `${counted(apart.held, "entry", "entries")} in ${where}`,
+	];
 }
 
 /** The line for the facts under no quest, where any stay or went uncounted. */

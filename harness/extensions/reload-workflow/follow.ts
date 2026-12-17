@@ -34,6 +34,10 @@
  * first swap after this lands reaches every pi through the reload of
  * the follower it replaces.
  *
+ * A plain pi whose process has grown by reloading in place starts
+ * again likewise at a lay, where its holder can, and reloads as before
+ * where it can't, saying why (lib/internal/reload/grown.ts).
+ *
  * What the session runs and whether it follows is also said on the bus
  * (lib/internal/session/code.ts), for its presence: as it starts, once
  * a move is heard, with each reason it waits for, and that it cannot
@@ -45,6 +49,12 @@
  * A carry that can't wait out the spread asks the follower to reload
  * the session now (follow-now.ts), through what it leaves in the
  * session's cell; a room's seat leaves its own there (room.ts).
+ *
+ * A session at rest that has made no run since it last reloaded
+ * leaves what its install has now for an hour from when that was laid
+ * (lib/internal/reload/rest.ts), so however many lays land an idle
+ * session reloads at most once an hour. One whose run has just ended
+ * reloads then, as ever, and an ask to reload now is no rest's to hold.
  *
  * Long because the follower is one closure over a session's state:
  * its moments, its turn, and its hand-over to a host, a prompt or a
@@ -63,12 +73,11 @@ import {
 	sessionKeyOf,
 	withSession,
 } from "../../lib/core/session/index.ts";
+import { leftForAnotherAt } from "../../lib/internal/carry/current-code.ts";
 import { carryHoldsYet } from "../../lib/internal/carry/under-way.ts";
 import {
-	type LinkChange,
 	linkChanges,
 	linksMovedSince,
-	namedWithVerdicts,
 } from "../../lib/internal/reload/extension-links.ts";
 import {
 	cameIn,
@@ -81,6 +90,7 @@ import {
 	watchHeads,
 	whenToReload,
 } from "../../lib/internal/reload/follow.ts";
+import { type Image, imageAtLay } from "../../lib/internal/reload/grown.ts";
 import {
 	installOfVersion,
 	isSwapped,
@@ -88,6 +98,12 @@ import {
 	runsOf,
 } from "../../lib/internal/reload/loaded.ts";
 import { unheardMove } from "../../lib/internal/reload/removed-move.ts";
+import {
+	lastReloadAt,
+	REST_MS,
+	ranSince,
+	takesLaid,
+} from "../../lib/internal/reload/rest.ts";
 import type { PackageSettings } from "../../lib/internal/reload/settings.ts";
 import { reloadSlot } from "../../lib/internal/reload/slot.ts";
 import {
@@ -99,19 +115,14 @@ import {
 	giveTurnBack,
 	giveTurnBackAfter,
 	OWED_RETRY_MS,
-	passTurnOn,
 	SETTLE_MS,
 	TURN_RETRY_MS,
 	takeTurn,
 } from "../../lib/internal/reload/turn.ts";
 import type { FollowState } from "../../lib/internal/session/code.ts";
 import { moveWaiting } from "../../lib/internal/session/move-waiting.ts";
-import {
-	RESTART_ASK,
-	type RestartAsk,
-} from "../../lib/internal/session/park.ts";
 import { workerSocket } from "../../lib/mesh/worker-socket.ts";
-import { codeTeller } from "./code-said.ts";
+import { codeTeller, LOADED } from "./code-said.ts";
 import { reloadNow } from "./follow-now.ts";
 import { HELD_MS, lettingGoOfHeld } from "./held.ts";
 import {
@@ -122,7 +133,8 @@ import {
 } from "./hosted.ts";
 import { canonical } from "./lifecycle.ts";
 import { installedRoots } from "./roots.ts";
-import { COMMAND, RELOAD_ARG, RESTART_ARG } from "./transitions.ts";
+import { overGrowth, overLinks, startOver } from "./start-over.ts";
+import { COMMAND, RELOAD_ARG } from "./transitions.ts";
 
 /**
  * How often a reload that is waiting on an install looks again, and how
@@ -140,17 +152,18 @@ const RECHECK_MS = 30_000;
  */
 export const WAITING_ENTRY = "reload-waiting";
 
+/**
+ * Its reason for leaving what its install has now: at rest, with no
+ * run made since it last reloaded, and the lay not yet an hour old.
+ */
+export const RESTS =
+	"it has made no run since it last reloaded, so it takes what its install has now once that has been laid an hour, or as its next run ends";
+
 /** Its reason for a move taken while git was asked what came in. */
 export const MOVE_TAKEN_AS_ASKED = "a move waits, taken as git was asked";
 
 /** Why the follower left a host's reload, which a move taken as the run ended held off. */
 export const MOVE_TOOK_HOSTS = "a move waits, taken as the run ended";
-
-/**
- * The entry a session writes as its holder is about to start it again,
- * naming the extension links that moved and what came in.
- */
-export const RESTARTING_ENTRY = "reload-restarting";
 
 /**
  * The session's one follower, so a reload replaces it rather than adding
@@ -203,6 +216,9 @@ export async function follow(
 		settleMs = SETTLE_MS,
 		turnRetryMs = TURN_RETRY_MS,
 		owedRetryMs = OWED_RETRY_MS,
+		restMs = REST_MS,
+		loadedAt = LOADED,
+		image = () => imageAtLay(ctx),
 	}: {
 		env?: NodeJS.ProcessEnv;
 		quietMs?: number;
@@ -217,6 +233,12 @@ export async function follow(
 		turnRetryMs?: number;
 		/** How soon it asks again while a turn put off waits on its reload. */
 		owedRetryMs?: number;
+		/** How long a session with no run since its reload leaves a lay. */
+		restMs?: number;
+		/** When this code was loaded, where no later reload is noted. */
+		loadedAt?: number;
+		/** What this process says of itself, where a test says it. */
+		image?: () => Image;
 	} = {},
 ): Promise<Follower | undefined> {
 	const inHost = hosted() !== undefined;
@@ -483,16 +505,24 @@ export async function follow(
 			// A link made again onto the same store folder loads the same
 			// code through a reload, but not what it imports from outside its
 			// folder, so the session starts again where its holder can and
-			// reloads only where it can't (extension-links.ts).
+			// reloads only where it can't (extension-links.ts). So does one
+			// whose process has grown by reloading in place (grown.ts), but
+			// under a reload asked for while git was, which a start would drop.
 			const changes = linkChanges(extensions, startedAt);
-			if (changes.length > 0) {
-				const same = changes.every((change) => change.verdict === "same");
+			const asked = reloadSlot().request !== undefined;
+			const over =
+				changes.length > 0
+					? overLinks(changes)
+					: asked
+						? undefined
+						: overGrowth(image());
+			if (over !== undefined) {
 				startingAgain = false;
 				if (reloadSlot().turnOwed === true) {
 					// A start again would lose the turn a delivery put off for
 					// this reload, which only a reload's landing starts.
-					if (!turnOwedOver(changes, same)) return false;
-				} else if (restartOver(changes, reason, { orReload: same, going })) {
+					if (!start.turnOwed(over)) return false;
+				} else if (start.restart(over, reason, going)) {
 					return startingAgain;
 				}
 			}
@@ -516,111 +546,6 @@ export async function follow(
 	};
 	// Whether the holder said it starts this session again.
 	let startingAgain = false;
-
-	/**
-	 * Say why a session with a turn put off for its reload asks its
-	 * holder for no start over links that changed; whether it reloads.
-	 * Over links made again onto the same code it does. Over links moved
-	 * onto other code it waits: the delivery that put the turn off starts
-	 * it once this session waits no turn, and the look after that run
-	 * asks for the start.
-	 */
-	const turnOwedOver = (changes: LinkChange[], same: boolean): boolean => {
-		const { links, verdicts } = namedWithVerdicts(changes);
-		sayWhy(
-			same
-				? `its extension links were made again onto the same code (${links.join(", ")}), and a turn put off waits on it, which a start again would lose, so it reloads`
-				: `its extension links moved (${links.join(", ")}), and a turn put off waits on it, which a start again would lose, so it starts that turn first`,
-			{ links, verdicts },
-		);
-		return same;
-	};
-
-	/**
-	 * Have the holder start this session again on its own log, since a
-	 * reload would load the moved links' extensions half from their first
-	 * targets. The park watch answers only when nothing holds the session
-	 * (a bash call within its watch doesn't: it goes with the start) and
-	 * nobody may be looking at it, and it carries the fence and the
-	 * spawner (#1345). Refused, the session keeps the code it runs, asks
-	 * again after {@link HELD_MS}, and says why once for each reason;
-	 * or, `orReload`, where every link was made again onto the same store
-	 * folder, says why once and reloads. Answers whether that was handled
-	 * here, so false means reload.
-	 */
-	const restartOver = (
-		changes: LinkChange[],
-		reason: string,
-		{
-			orReload = false,
-			going,
-		}: { orReload?: boolean; going?: () => void } = {},
-	): boolean => {
-		const { links, verdicts } = namedWithVerdicts(changes);
-		let ask: RestartAsk;
-		try {
-			const sessionFile = ctx.sessionManager.getSessionFile();
-			if (sessionFile === undefined) {
-				if (orReload) {
-					sayWhy(
-						`its extension links were made again onto the same code (${links.join(", ")}), and it has no log to start on, so it reloads`,
-						{ links, verdicts },
-					);
-					return false;
-				}
-				retryAt = Date.now() + HELD_MS;
-				retryWhy = "its extension links moved, and it has no log to start on";
-				sayWhy(retryWhy, { links, verdicts }, "cannot");
-				return true;
-			}
-			ask = { session: ctx.sessionManager.getSessionId(), sessionFile };
-		} catch {
-			// A stale context belongs to a runtime that has gone.
-			sayWhy("its context has gone", {}, null);
-			return true;
-		}
-		going?.();
-		pi.events.emit(RESTART_ASK, ask);
-		if (ask.restarting === true) {
-			startingAgain = true;
-			// The process ends and another starts: the turn outlives it.
-			passTurnOn(holder);
-			try {
-				pi.appendEntry(RESTARTING_ENTRY, {
-					links,
-					verdicts,
-					reason,
-					at: new Date().toISOString(),
-				});
-			} catch {
-				// A stale runtime has no log to write to; the restart goes on.
-			}
-			return true;
-		}
-		if (orReload) {
-			sayWhy(
-				`its extension links were made again onto the same code (${links.join(", ")}), and it can't start again, so it reloads: ${ask.why ?? "nothing here starts it again"}`,
-				{ links, verdicts },
-			);
-			return false;
-		}
-		retryAt = Date.now() + HELD_MS;
-		const why = `its extension links moved (${links.join(", ")}), and it can't start again: ${ask.why ?? "nothing here starts it again"}`;
-		retryWhy = why;
-		// Said again once it holds again, though the log has it already.
-		tell("cannot", why);
-		if (waitingNoted.has(why)) return true;
-		sayWhy(why, { links, verdicts }, "cannot");
-		try {
-			ctx.ui.notify(
-				`${why.charAt(0).toUpperCase()}${why.slice(1)}. It keeps the code it runs; /${COMMAND} ${RESTART_ARG} starts it again to load them afresh.`,
-				"warning",
-			);
-		} catch {
-			// A context with no screen; the entry still says it.
-		}
-		return true;
-	};
 
 	// Read at start, and again while unread: a read that failed as thirty
 	// sessions started at once would leave nothing to follow for good.
@@ -672,6 +597,53 @@ export async function follow(
 
 	// Its own reload, handed on and never run, is asked again (held.ts).
 	const letGoIfHeld = lettingGoOfHeld(pi);
+	// Its start through its holder, where a reload would not do; held
+	// off, it keeps the code it runs for {@link HELD_MS}.
+	const start = startOver(pi, ctx, holder, {
+		sayWhy,
+		tell,
+		said: (why) => waitingNoted.has(why),
+		holdOff: (why) => {
+			retryAt = Date.now() + HELD_MS;
+			retryWhy = why;
+		},
+		starting: () => {
+			startingAgain = true;
+		},
+	});
+
+	/**
+	 * When a session at rest takes what its install has now, or nothing
+	 * where it may now (rest.ts): it has made a run since it last
+	 * reloaded, or the lay it lacks is an hour old and its place in the
+	 * spread past that, so a machine's idle sessions don't all reload at
+	 * the hour. The lay's time is its install's own record of leaving
+	 * the version this session runs, and never later than this runtime
+	 * heard of it. Links that moved under a reload are no lay, and
+	 * rest on nothing, whether or not a lay came with them: the
+	 * session runs code loaded half from what its links left.
+	 */
+	const restsUntil = (): number | undefined => {
+		if (reloadedStale || moved.size === 0) return undefined;
+		const now = Date.now();
+		const heard = heardAt ?? now;
+		const reloadedAt = lastReloadAt(key ?? ctx, loadedAt);
+		const again = takesLaid(
+			{
+				laidAt: Math.min(leftForAnotherAt(running().root) ?? heard, heard),
+				reloadedAt,
+				ranSince: ranSince(key ?? ctx, reloadedAt),
+			},
+			now - place,
+			restMs,
+		);
+		if (again === "now") return undefined;
+		// Said of the hour alone: its place past it is the spread's wait.
+		if (now < again) {
+			sayWhy(RESTS, { until: new Date(again + place).toISOString() });
+		}
+		return again + place;
+	};
 
 	/** Read each install's link for a move the watch missed; whether any moved. */
 	const behindNow = (): boolean => {
@@ -778,6 +750,14 @@ export async function follow(
 		}
 		if (moment === "wait") {
 			recheck = setTimeout(() => consider(), RECHECK_MS);
+			recheck.unref?.();
+			return;
+		}
+		// A session at rest leaves a lay until it has made a run or its
+		// hour is up; one whose run has just ended has made one.
+		const rested = moment === "now" && !afterRun ? restsUntil() : undefined;
+		if (rested !== undefined) {
+			recheck = setTimeout(() => consider(), rested - Date.now());
 			recheck.unref?.();
 			return;
 		}

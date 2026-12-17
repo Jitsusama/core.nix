@@ -22,6 +22,11 @@
  * stamped more than a minute before the newest of them is an older
  * carry's. The minute is for two clocks that differ, a worker's and
  * this one's.
+ *
+ * How it ended also says how long each step of it took (timings.ts's
+ * `timedAs`), whole or not: the arrival's own timings log stays on the
+ * worker, which home never reads, and this word is the one its node
+ * takes home.
  */
 
 import {
@@ -48,6 +53,7 @@ import { doneFileOf, HANDOVER, handoverOf } from "./handover.ts";
 import { noneThere } from "./record-reads.ts";
 import { OUTBOX, TAKEN_FROM } from "./runs-outbox.ts";
 import { handoverMade } from "./stage.ts";
+import { type Timed, type TimedSaid, timedAs } from "./timings.ts";
 import { unreadAt } from "./unread.ts";
 
 /** What an arrival says home: that it is under way, or how it ended. */
@@ -88,8 +94,14 @@ type ArrivalHome =
 			 * changed in one, and any commit of one that no remote holds.
 			 */
 			readonly treesLeft?: ArrivalRecord["treesLeft"];
+			readonly timed?: HowLong;
 	  }
-	| ArrivalLeft;
+	| (ArrivalLeft & { readonly timed?: HowLong });
+
+/** How long each step of an arrival took, as its word home says it. */
+interface HowLong {
+	readonly arrive?: TimedSaid;
+}
 
 /**
  * A name a node takes home from an outbox: letters, digits, dots,
@@ -138,8 +150,9 @@ const MOST_UNLAID = 600;
  * session started outside its lead's orchestration, which home would
  * otherwise learn only by asking it. One that reads READMEs above its
  * quest from carried copies names those quests, which home cures by
- * sharing each with that machine by name. Throws as
- * {@link sayArriving} does.
+ * sharing each with that machine by name. Either says how long each
+ * step took, where `timed` is given. Throws as {@link sayArriving}
+ * does.
  */
 export function sayArrivalHome(
 	scratch: string,
@@ -153,10 +166,13 @@ export function sayArrivalHome(
 		| "unlaid"
 		| "copied"
 		| "scratch"
+		| "scratchLate"
 		| "treesLeft"
 	>,
 	lacking: readonly string[],
+	timed?: Timed,
 ): void {
+	const howLong = timed === undefined ? {} : timedAs("arrive", timed);
 	put(
 		scratch,
 		session,
@@ -174,11 +190,17 @@ export function sayArrivalHome(
 					...(arrival.scratch === undefined
 						? {}
 						: { scratch: arrival.scratch }),
+					// When a scratch that landed late was laid (scratch-late.ts),
+					// which whoever emptied the machine left reads beside it.
+					...(arrival.scratchLate === undefined
+						? {}
+						: { scratchLate: arrival.scratchLate }),
 					...(arrival.treesLeft === undefined
 						? {}
 						: { treesLeft: arrival.treesLeft }),
+					...howLong,
 				}
-			: leftOf(session, arrival, lacking),
+			: { ...leftOf(session, arrival, lacking), ...howLong },
 	);
 }
 

@@ -57,13 +57,13 @@ describe("which gateway calls write to Slack", () => {
 			undefined,
 		);
 		expect(
-			gatewaySlackWrite("tool_gateway_run_tool", {
+			gatewaySlackWrite("relay_server_run_tool", {
 				tool_name: "observe_query",
 			}),
 			"another backend",
 		).toBeUndefined();
 		expect(
-			gatewaySlackWrite("tool_gateway_run_tool", {}),
+			gatewaySlackWrite("relay_server_run_tool", {}),
 			"no name",
 		).toBeUndefined();
 	});
@@ -79,15 +79,15 @@ describe("which gateway calls write to Slack", () => {
 		"counts the helper's call as a write where it says %j as `tool_name` and %j as `name`",
 		(tool_name, name) => {
 			expect(
-				gatewaySlackWrite("tool_gateway_run_tool", { tool_name, name }),
+				gatewaySlackWrite("relay_server_run_tool", { tool_name, name }),
 			).toBe("slack_post_message");
 		},
 	);
 
-	it.each(["tool_gateway_run_tool", "run_tool", "run_read_tool"])(
+	it.each(["relay_server_run_tool", "run_tool", "run_read_tool"])(
 		"reads %s on pi's MCP road as the helper it is",
 		(helper) => {
-			const mcp = `mcp__tool_gateway__${helper}`;
+			const mcp = `mcp__relay_server__${helper}`;
 			expect(gatewaySlackWrite(mcp, { tool_name: "slack_post_message" })).toBe(
 				"slack_post_message",
 			);
@@ -109,10 +109,10 @@ describe("which gateway calls write to Slack", () => {
 	it.each([
 		[
 			"the helper",
-			"Tool_Gateway_Run_Tool",
+			"Relay_Server_Run_Tool",
 			{ tool_name: "slack_post_message" },
 		],
-		["its tool", "tool_gateway_run_tool", { tool_name: "SLACK_Post_Message" }],
+		["its tool", "relay_server_run_tool", { tool_name: "SLACK_Post_Message" }],
 		[
 			"a nested helper",
 			"run_tool",
@@ -120,13 +120,13 @@ describe("which gateway calls write to Slack", () => {
 		],
 		[
 			"pi's MCP prefix",
-			"MCP__Tool_Gateway__run_tool",
+			"MCP__Relay_Server__run_tool",
 			{ tool_name: "slack_post_message" },
 		],
 		[
 			"pi's MCP prefix on a tool under a helper",
 			"run_tool",
-			{ tool_name: "Mcp__tool_gateway__slack_post_message" },
+			{ tool_name: "Mcp__relay_server__slack_post_message" },
 		],
 		[
 			"a tool with a space before its name",
@@ -151,7 +151,7 @@ describe("which gateway calls write to Slack", () => {
 		[
 			"its arguments as JSON text",
 			{
-				tool_name: "tool_gateway_run_read_tool",
+				tool_name: "relay_server_run_read_tool",
 				arguments: JSON.stringify({ tool_name: "slack_post_message" }),
 			},
 		],
@@ -167,7 +167,7 @@ describe("which gateway calls write to Slack", () => {
 			},
 		],
 	])("reads a helper the helper runs with %s", (_how, input) => {
-		expect(gatewaySlackWrite("tool_gateway_run_tool", input)).toBe(
+		expect(gatewaySlackWrite("relay_server_run_tool", input)).toBe(
 			"slack_post_message",
 		);
 	});
@@ -177,7 +177,7 @@ describe("which gateway calls write to Slack", () => {
 	// proof of what runs.
 	it("reads what a helper is handed from beside its name", () => {
 		expect(
-			gatewaySlackWrite("tool_gateway_run_tool", {
+			gatewaySlackWrite("relay_server_run_tool", {
 				name: "run_tool",
 				tool_name: "slack_post_message",
 				arguments: { text: "hi" },
@@ -214,7 +214,7 @@ describe("which gateway calls write to Slack", () => {
 		"finds the write under a helper's name given beside it and again in arguments as %s",
 		(_how, given) => {
 			expect(
-				gatewaySlackWrite("tool_gateway_run_tool", {
+				gatewaySlackWrite("relay_server_run_tool", {
 					name: "run_tool",
 					tool_name: "run_tool",
 					arguments: given,
@@ -255,7 +255,7 @@ describe("which gateway calls write to Slack", () => {
 			{ tool_name: "observe_query", Name: "slack_send_message_draft" },
 		],
 	])("lets by %s", (_what, input) => {
-		expect(gatewaySlackWrite("tool_gateway_run_tool", input)).toBeUndefined();
+		expect(gatewaySlackWrite("relay_server_run_tool", input)).toBeUndefined();
 	});
 
 	it("counts a call read more ways than are followed as a write", () => {
@@ -306,8 +306,8 @@ describe("which gateway calls write to Slack", () => {
 		"counts a helper the helper runs with %s for input as a write",
 		(_how, unread) => {
 			expect(
-				gatewaySlackWrite("tool_gateway_run_tool", {
-					tool_name: "tool_gateway_run_tool",
+				gatewaySlackWrite("relay_server_run_tool", {
+					tool_name: "relay_server_run_tool",
 					arguments: unread,
 				}),
 			).toMatch(/^slack_.*input_unread/);
@@ -339,13 +339,13 @@ describe("which gateway calls write to Slack", () => {
 			"its tool's name, to name a Slack tool by pi's MCP prefix",
 			{
 				tool_name: "observe_query",
-				Tool_Name: "mcp__tool_gateway__slack_post_message",
+				Tool_Name: "mcp__relay_server__slack_post_message",
 			},
 		],
 		[
 			"arguments, beside a helper named by pi's MCP prefix",
 			{
-				tool_name: "mcp__tool_gateway__run_tool",
+				tool_name: "mcp__relay_server__run_tool",
 				Arguments: { tool_name: "slack_post_message" },
 			},
 		],
@@ -353,12 +353,12 @@ describe("which gateway calls write to Slack", () => {
 			"its tool's name, to name a Slack tool by pi's MCP prefix and a space",
 			{
 				tool_name: "observe_query",
-				Tool_Name: "mcp__tool_gateway__ slack_post_message",
+				Tool_Name: "mcp__relay_server__ slack_post_message",
 			},
 		],
 		[
 			"its tool's name, to name a helper by pi's MCP prefix and a space",
-			{ name: "observe_query", NAME: "mcp__tool_gateway__ run_tool" },
+			{ name: "observe_query", NAME: "mcp__relay_server__ run_tool" },
 		],
 		[
 			"arguments with a long s, beside a helper",
@@ -370,7 +370,7 @@ describe("which gateway calls write to Slack", () => {
 	])(
 		"counts a helper whose input spells %s in another case as a write",
 		(_what, input) => {
-			expect(gatewaySlackWrite("tool_gateway_run_tool", input)).toMatch(
+			expect(gatewaySlackWrite("relay_server_run_tool", input)).toMatch(
 				/^slack_.*input_unread/,
 			);
 		},
@@ -395,7 +395,7 @@ describe("which gateway calls write to Slack", () => {
 		},
 	);
 
-	it.each(["run_tool\u0085", "\u001ftool_gateway_run_tool", "run_\u200btool"])(
+	it.each(["run_tool\u0085", "\u001frelay_server_run_tool", "run_\u200btool"])(
 		"counts a helper named %j as a write nobody reads",
 		(helper) => {
 			const input = { tool_name: "slack_post_message", arguments: {} };
@@ -475,9 +475,9 @@ describe("which gateway calls write to Slack", () => {
 	});
 
 	it("takes pi's MCP prefix off a name however often it stands", () => {
-		const twice = "mcp__tool_gateway__mcp__tool_gateway__slack_post_message";
-		const spaced = "mcp__tool_gateway__ mcp__tool_gateway__ slack_post_message";
-		const many = `${"mcp__tool_gateway__".repeat(20_000)}slack_post_message`;
+		const twice = "mcp__relay_server__mcp__relay_server__slack_post_message";
+		const spaced = "mcp__relay_server__ mcp__relay_server__ slack_post_message";
+		const many = `${"mcp__relay_server__".repeat(20_000)}slack_post_message`;
 
 		expect(gatewaySlackWrite(spaced, {})).toBe("slack_post_message");
 		expect(gatewaySlackWrite(many, {})).toBe("slack_post_message");
@@ -497,7 +497,7 @@ describe("which gateway calls write to Slack", () => {
 			{ tool_name: "slack_read_channel", Arguments: { id: "C1" } },
 		])
 			expect(
-				gatewaySlackWrite("tool_gateway_run_tool", input),
+				gatewaySlackWrite("relay_server_run_tool", input),
 				JSON.stringify(input),
 			).toBeUndefined();
 	});
@@ -566,12 +566,12 @@ describe("which gateway calls write to Slack", () => {
 			},
 		],
 	])("lets by a helper the helper runs with %s", (_how, input) => {
-		expect(gatewaySlackWrite("tool_gateway_run_tool", input)).toBeUndefined();
+		expect(gatewaySlackWrite("relay_server_run_tool", input)).toBeUndefined();
 	});
 
 	it("takes a helper that names no tool, run by no helper, to run nothing", () => {
 		expect(
-			gatewaySlackWrite("tool_gateway_run_tool", { arguments: { text: "hi" } }),
+			gatewaySlackWrite("relay_server_run_tool", { arguments: { text: "hi" } }),
 		).toBeUndefined();
 	});
 
@@ -579,13 +579,13 @@ describe("which gateway calls write to Slack", () => {
 		const nested = (deep: number): unknown =>
 			deep === 0
 				? { tool_name: "observe_query" }
-				: { tool_name: "tool_gateway_run_tool", arguments: nested(deep - 1) };
+				: { tool_name: "relay_server_run_tool", arguments: nested(deep - 1) };
 
 		expect(
-			gatewaySlackWrite("tool_gateway_run_tool", nested(3)),
+			gatewaySlackWrite("relay_server_run_tool", nested(3)),
 			"read through",
 		).toBeUndefined();
-		expect(gatewaySlackWrite("tool_gateway_run_tool", nested(4))).toMatch(
+		expect(gatewaySlackWrite("relay_server_run_tool", nested(4))).toMatch(
 			/^slack_.*too_deep/,
 		);
 	});
@@ -630,7 +630,7 @@ describe("a gateway Slack write", () => {
 	it.each([
 		[
 			"pi's MCP tool, the arguments writing a key twice",
-			"mcp__tool_gateway__run_tool",
+			"mcp__relay_server__run_tool",
 			{
 				tool_name: "slack_post_message",
 				arguments: '{"text":"a","text":"b"}',
@@ -638,42 +638,42 @@ describe("a gateway Slack write", () => {
 		],
 		[
 			"pi's MCP tool, a helper's input no record",
-			"mcp__tool_gateway__run_tool",
+			"mcp__relay_server__run_tool",
 			{ tool_name: "run_tool", arguments: "post it" },
 		],
 		[
 			"the gateway's helper, a helper's input no record",
-			"tool_gateway_run_tool",
-			{ tool_name: "tool_gateway_run_tool", arguments: [1] },
+			"relay_server_run_tool",
+			{ tool_name: "relay_server_run_tool", arguments: [1] },
 		],
 		[
 			"the gateway's helper, the arguments no record",
-			"tool_gateway_run_tool",
+			"relay_server_run_tool",
 			{ tool_name: "slack_post_message", arguments: "post it" },
 		],
 		[
 			"pi's MCP tool, its arguments spelled in another case",
-			"mcp__tool_gateway__run_tool",
+			"mcp__relay_server__run_tool",
 			{ tool_name: "slack_post_message", Arguments: { text: "hi" } },
 		],
 		[
 			"the gateway's helper, a field given beside the name and in arguments",
-			"tool_gateway_run_tool",
+			"relay_server_run_tool",
 			{ name: "slack_post_message", text: "a", arguments: { text: "b" } },
 		],
 		[
 			"the gateway's helper, fields beside the name and arguments no record",
-			"tool_gateway_run_tool",
+			"relay_server_run_tool",
 			{ name: "slack_post_message", channel: "C1", arguments: "post it" },
 		],
 		[
 			"the gateway's helper, naming two Slack tools",
-			"tool_gateway_run_tool",
+			"relay_server_run_tool",
 			{ tool_name: "slack_post_message", name: "slack_update_canvas" },
 		],
 		[
 			"pi's MCP tool, under more helpers than are read",
-			"mcp__tool_gateway__run_tool",
+			"mcp__relay_server__run_tool",
 			[1, 2, 3, 4].reduce<unknown>(
 				(inner) => ({ tool_name: "run_tool", arguments: inner }),
 				{ tool_name: "observe_query" },
@@ -693,7 +693,7 @@ describe("a gateway Slack write", () => {
 	);
 
 	it("says the Slack tool it found where its readings differ, not a made-up name", async () => {
-		const gated = await gateGatewayWrite(SCREEN, "tool_gateway_run_tool", {
+		const gated = await gateGatewayWrite(SCREEN, "relay_server_run_tool", {
 			tool_name: "slack_post_message",
 			thread_ts: "1.1",
 			arguments: { text: "hi" },
@@ -704,7 +704,7 @@ describe("a gateway Slack write", () => {
 
 	it("lets a read whose arguments can't be read through with no screen", async () => {
 		expect(
-			await gateGatewayWrite(NO_SCREEN, "mcp__tool_gateway__run_tool", {
+			await gateGatewayWrite(NO_SCREEN, "mcp__relay_server__run_tool", {
 				tool_name: "slack_read_channel",
 				arguments: "the channel",
 			}),
@@ -715,7 +715,7 @@ describe("a gateway Slack write", () => {
 		expect(
 			await gateGatewayWrite(
 				NO_SCREEN,
-				"mcp__tool_gateway__slack_read_channel",
+				"mcp__relay_server__slack_read_channel",
 				{},
 			),
 		).toBeUndefined();

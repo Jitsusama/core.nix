@@ -94,7 +94,7 @@ export function reparent(
 	if (plan.errors.length > 0) return refusedBatch(plan.errors, "moved");
 	if (plan.changes.length === 0) {
 		return nothingToChange(
-			"Nothing to reparent; every target is already there.",
+			"Nothing to rebranch; every target is already there.",
 			params,
 		);
 	}
@@ -199,7 +199,7 @@ export function bulkConcludeOrRetire(
 	const reason = params.reason?.trim();
 	if (action === "retire" && !reason) {
 		return refuse(
-			"Bulk retire needs a `reason`: why are these being abandoned?",
+			"Bulk regress needs a `reason`: why are these being abandoned?",
 		);
 	}
 	const newStatus = action === "conclude" ? "concluded" : "retired";
@@ -352,7 +352,7 @@ function revertField(
 	// Reparenting announces itself in the Journey, and undoing one has
 	// to say so too, or the original line stands uncontradicted.
 	if (change.field === "parent") {
-		appendJourneyByPath(dir, `Reparented to ${change.old ?? "top level"}.`);
+		appendJourneyByPath(dir, `Rebranched to ${change.old ?? "top level"}.`);
 	}
 	return { ok: true };
 }

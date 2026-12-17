@@ -12,10 +12,12 @@
 //! verdict looks back ten minutes, and a machine stopped on ten quiet
 //! minutes is started again by the next burst. It is said to stop
 //! only where it holds no session and has no work in hand either, as
-//! a run lent to it ([`IN_HAND`]), and to empty only where it has
-//! said no heavy run in hand through the whole count ([`at_work`]):
-//! a session with a run out is carried nowhere, and a machine
-//! emptied about a run is refused its stop and filled again. The
+//! a run lent to it ([`IN_HAND`], [`at_work`]). It is said to empty
+//! where it holds a session, whatever heavy runs it has in hand:
+//! runs are lent to whichever machine has cores free, so a machine
+//! that had to say none for the whole count would seldom be said,
+//! and what empties it turns new work from it first and waits for
+//! it to say none before it moves a session. The
 //! count is of lines read:
 //! minutes no line was read in begin it again ([`MISSED_SECONDS`]).
 //! A line the watch holds nothing of only for being short of
@@ -219,20 +221,17 @@ impl Held {
     }
 }
 
-/// Whether the machine a pack `named` has work in hand, so is
-/// neither to stop nor to empty. One that holds no session has it
-/// where its room says a heavy run in hand or [`IN_HAND`] of its
-/// cores are taken, which a run that says no count still takes.
-/// One that holds sessions has it unless its room says none in
-/// hand: its cores taken hold its sessions' own work, which moves
-/// with them, so they say nothing of a run, and a line that says no
-/// count of its runs, as one kept by a build from before it, is no
-/// word that it has none.
+/// Whether the machine a pack `named` has work in hand that keeps
+/// it from being said at all: only one that holds no session, which
+/// would be stopped where it stands, has it, where its node says a
+/// heavy run in hand or [`IN_HAND`] of its cores are taken, which a
+/// run that says no count still takes. One that holds sessions is
+/// said to empty whatever it has in hand: nothing is moved off it
+/// on that word until it says no run, and its cores taken hold its
+/// sessions' own work, which moves with them.
 fn at_work(named: &Emptiest) -> bool {
-    if named.sessions > 0 {
-        return named.in_hand != Some(0);
-    }
-    named.in_hand.is_some_and(|runs| runs > 0) || named.cores_taken >= IN_HAND
+    let runs = named.in_hand.is_some_and(|runs| runs > 0);
+    named.sessions == 0 && (runs || named.cores_taken >= IN_HAND)
 }
 
 /// Those `pack` says could go together with `machine`, the emptiest
@@ -270,7 +269,7 @@ impl Unbroken {
     /// held some: a machine just emptied is quiet for the whole of
     /// the count before it would stop, and a line that reads its
     /// sessions wrongly for a minute stops nothing. A machine with
-    /// work in hand ([`at_work`]) is neither to stop nor to empty,
+    /// no session and work in hand ([`at_work`]) is not to stop,
     /// and a pack whose emptiest isn't the machine held says nothing
     /// of that machine, so each breaks the count too. Beside a stop
     /// or an emptying it names those that may go at once with the

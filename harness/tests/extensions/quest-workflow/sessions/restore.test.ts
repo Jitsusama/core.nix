@@ -613,7 +613,6 @@ describe("restore through the desktop's launcher", () => {
 			id: string;
 			cwd: string;
 			replaces?: string;
-			orchestratedBy?: string;
 			title?: string;
 		};
 		const handed: Handed[][] = [];
@@ -651,7 +650,7 @@ describe("restore through the desktop's launcher", () => {
 		);
 	});
 
-	it("says each one's orchestrator and title, so it opens on that workspace in its place", async () => {
+	it("says each one's title and the place it takes, and no lead or workspace above it", async () => {
 		const quests = join(tmpRoot, "quests");
 		const readme = (id: string, fields: string) => {
 			mkdirSync(join(quests, id), { recursive: true });
@@ -675,9 +674,10 @@ describe("restore through the desktop's launcher", () => {
 		expect(shell.handed[0]?.[0]).toMatchObject({
 			id: "sess-A",
 			replaces: "sess-A",
-			orchestratedBy: "LEADER",
 			title: "Edge Checks",
 		});
+		expect(shell.handed[0]?.[0]).not.toHaveProperty("orchestratedBy");
+		expect(shell.handed[0]?.[0]).not.toHaveProperty("workspace");
 	});
 
 	it("opens them itself, paced, when the launcher refuses them", async () => {

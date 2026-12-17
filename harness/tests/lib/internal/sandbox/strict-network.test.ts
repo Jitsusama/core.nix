@@ -41,12 +41,20 @@ afterEach(() => rmSync(base, { recursive: true, force: true }));
 /** The node's worker socket, as a machine with one serves it. */
 const WORKER = "/run/mycelium/work-worker.sock";
 
-/** The text a strict command runs as in the work, under `grants`. */
-function wrapped(grants: MachineGrants, bwrap?: string): string {
+/**
+ * The text a strict command runs as in the work, under `grants`; a
+ * language server's where `served`.
+ */
+function wrapped(
+	grants: MachineGrants,
+	bwrap?: string,
+	served = false,
+): string {
 	const sandbox: Sandbox = {
 		kind: "strict",
 		landrun: "/bin/landrun",
 		grants: () => grants,
+		...(served ? { served } : {}),
 		...(bwrap ? { bwrap } : {}),
 	};
 	const env = { PATH: "/bin", MYCELIUM_WORKER_SOCKET: WORKER };
@@ -76,6 +84,18 @@ describe("a strict command's network", () => {
 		expect(wrapped(CLOSED, "/bin/bwrap")).toContain(
 			"'/bin/bwrap' --unshare-user --unshare-net --dev-bind / / -- '/bin/landrun'",
 		);
+	});
+
+	it("is closed to a language server too where the grants close it, which is granted no path all the same", () => {
+		const text = wrapped(
+			{ read: ["/work/src"], write: [], network: false },
+			"/bin/bwrap",
+			true,
+		);
+
+		expect(text).not.toContain("--unrestricted-network");
+		expect(text).toContain("--unshare-net");
+		expect(text).not.toContain("/work/src");
 	});
 
 	it("runs no command where the grants close it and no bubblewrap is found", () => {

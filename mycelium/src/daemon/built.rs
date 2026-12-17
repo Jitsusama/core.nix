@@ -1,5 +1,6 @@
 //! Each kind's records built once for every watch of it, and at most once
-//! for each [`BETWEEN_SENDS`], however its watches' wakings fall.
+//! for each [`BETWEEN_SENDS`], however its watches' wakings fall, and the
+//! one moment the watches woken of any kind ask at.
 
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex, PoisonError};
@@ -14,7 +15,8 @@ use super::{BETWEEN_SENDS, Holds};
 struct Last {
     /// The count its `told` had reached when they were built.
     told: u64,
-    /// When they were built.
+    /// The moment the watch they were built for waited until, or when
+    /// they were built where it waited to none.
     at: Instant,
     /// The records.
     build: Arc<Build>,
@@ -42,15 +44,46 @@ pub struct Given {
 /// rather than its own (14 November: 93 watches each held a copy of
 /// every record, and compared every field of each on every change).
 ///
-/// A kind is built at most once each [`BETWEEN_SENDS`]. While sessions
+/// A kind is built at most once each [`BETWEEN_SENDS`], counted from
+/// the moment its watch waited to where it waited to one. While sessions
 /// change steadily, watches of one kind wake at different moments and
 /// read different counts, so a build for each count made one for each
 /// watch: on 27 November a node's watches spent 54% of its one thread
 /// building records, and a watch took 4 to 6 seconds to go live.
+///
+/// The watches woken of any kind ask at one moment ([`Built::due`]), so
+/// the kinds they watch are built one after another there, each of what
+/// the daemon reads the same while nothing moves between them. A watch
+/// waiting [`BETWEEN_SENDS`] from its own waking had each kind built at
+/// a moment of its own, of its own reading of the daemon: a node of 349
+/// sessions made its teams for their own build and again for its cells'
+/// and its networks', whose watches said their lines within 50 ms of
+/// each other two times in five.
 #[derive(Default)]
-pub struct Built(Mutex<HashMap<String, Last>>);
+pub struct Built {
+    /// Each kind's records as last built, held while one is built.
+    builds: Mutex<HashMap<String, Last>>,
+    /// The moment the watches woken since the last such moment ask at,
+    /// once one has been woken. Never held while a kind is built, so a
+    /// watch reads it without waiting on a build.
+    due: Mutex<Option<Instant>>,
+}
 
 impl Built {
+    /// The moment a watch woken now asks at: the one the watches woken
+    /// before it wait for, of whatever kind, while that is still to come,
+    /// else [`BETWEEN_SENDS`] from now. So no watch asks later than
+    /// [`BETWEEN_SENDS`] after it was woken, and two such moments are
+    /// never nearer than that.
+    pub fn due(&self) -> Instant {
+        let mut due = self.due.lock().unwrap_or_else(PoisonError::into_inner);
+        let now = Instant::now();
+        match *due {
+            Some(waited) if now < waited => waited,
+            _ => *due.insert(now + BETWEEN_SENDS),
+        }
+    }
+
     /// `kind`'s records as `holds` holds them once its `told` has counted
     /// to `told`. The build made at that count is shared by every watch
     /// asking at it; one made within [`BETWEEN_SENDS`] before is shared
@@ -58,9 +91,26 @@ impl Built {
     /// change asked at. A daemon changes what it holds before it counts,
     /// so records built at a count hold at least that change.
     pub fn records(&self, holds: &impl Holds, kind: &str, told: u64) -> Option<Given> {
+        self.records_at(holds, kind, told, None)
+    }
+
+    /// [`Self::records`], for a watch that waited until `moment` to
+    /// ask, where it waited to one, which `holds` is asked as of
+    /// ([`Holds::records_at`]). A build made for such a watch is dated
+    /// at its moment, not when its turn among that moment's builds
+    /// came: two such moments are never nearer than [`BETWEEN_SENDS`],
+    /// so the kind built last at one is built anew though it is asked
+    /// first at the next, less than that after its build.
+    pub fn records_at(
+        &self,
+        holds: &impl Holds,
+        kind: &str,
+        told: u64,
+        moment: Option<Instant>,
+    ) -> Option<Given> {
         // Held while building, so watches woken by one change wait for the
         // first's build rather than each making their own.
-        let mut builds = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        let mut builds = self.builds.lock().unwrap_or_else(PoisonError::into_inner);
         let now = Instant::now();
         if let Some(last) = builds.get(kind) {
             let build = Arc::clone(&last.build);
@@ -77,13 +127,13 @@ impl Built {
                 });
             }
         }
-        let fresh = holds.records(kind)?;
+        let fresh = holds.records_at(kind, moment)?;
         let before = builds.get(kind).map(|last| last.build.shared_records());
         let records = shared(before.as_deref(), fresh);
         let build = Arc::new(Build::after(records, before));
         let last = Last {
             told,
-            at: now,
+            at: moment.unwrap_or(now),
             build: Arc::clone(&build),
         };
         builds.insert(kind.to_owned(), last);

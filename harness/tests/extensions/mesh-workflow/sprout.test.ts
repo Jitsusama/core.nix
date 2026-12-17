@@ -8,6 +8,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { sproutFrom } from "../../../extensions/mesh-workflow/tools/sprout.ts";
+import { seededId } from "../../../lib/internal/quest/sessions/seeded-id.ts";
 import {
 	callsName,
 	type Ran,
@@ -412,8 +413,19 @@ describe("mesh_sprout", () => {
 			"--on=skiff",
 		]);
 		expect(args[5]).toBe(`--once=${callsName("sprout-seat", "call-1")}`);
-		expect(args.slice(6)).toEqual(["--", "build the reef"]);
+		// The id it mints is one the session started makes its hypha
+		// under, and its tag the address the answer says.
+		const under = args[6]?.replace(/^--quest-as=/u, "") ?? "";
+		expect(
+			seededId(under, {
+				now: new Date(),
+				stands: () => false,
+				answers: () => false,
+			}),
+		).toEqual({ use: under });
+		expect(args.slice(7)).toEqual(["--", "build the reef"]);
 		expect(text).toMatch(/^Sprouted on skiff, held there as 221afaaf: /u);
+		expect(text).toContain(`Its address will be ${under.slice(-6)}, unless`);
 	});
 
 	it("asks as a session at its own node where no worker socket is named", async () => {

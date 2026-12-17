@@ -13,6 +13,7 @@ import { createQuestState } from "../../../../extensions/quest-workflow/state.ts
 import { handle } from "../../../../extensions/quest-workflow/transitions.ts";
 import { QUEST_PARAMETERS } from "../../../../extensions/quest-workflow/wiring/parameters.ts";
 import { defaultWorkspaceRoot } from "../../../../extensions/quest-workflow/workspace.ts";
+import { clearReviewProviders } from "../../../../lib/core/review/index.ts";
 import { stateDir } from "../../../../lib/internal/paths.ts";
 import { harnessLogPath } from "../../../../lib/internal/quest/documents/harness-log.ts";
 import { mutateQuestFrontMatter } from "../../../../lib/internal/quest/fields/mutate.ts";
@@ -22,6 +23,7 @@ import {
 	ownChangesBeside,
 } from "../../../../lib/mesh/looks/own-changes.ts";
 import { fakePi } from "../../../support/fake-pi.ts";
+import { registerDraftProvider } from "../../../support/stub-provider.ts";
 import { journeyOf } from "../_helpers.ts";
 
 let root: string;
@@ -44,6 +46,7 @@ afterEach(() => {
 	if (savedCache === undefined) delete process.env.XDG_CACHE_HOME;
 	else process.env.XDG_CACHE_HOME = savedCache;
 	rmSync(root, { recursive: true, force: true });
+	clearReviewProviders();
 });
 
 /**
@@ -180,6 +183,28 @@ describe("sweeping hyphae by id", () => {
 		).toContain(said);
 	});
 
+	it("closes on a retire each swept quest's drafts, and names them under it", async () => {
+		const { state, ids, sweep } = await twoQuests();
+		const [first, second] = ids;
+		if (first === undefined || second === undefined) throw new Error("two");
+		const draft = "https://github.com/acme/widgets/pull/52";
+		keepProposed(ownChangesBeside(stateDir("looks")), first, [draft]);
+		const closed = registerDraftProvider({ writer: "wren" });
+
+		const result = await sweep("retire");
+
+		const said = `Closed 1 draft it proposed, since nothing takes an abandoned hypha's draft up: ${draft}. review_offer reopen with its link opens one again.`;
+		if (!result.ok) throw new Error(result.guidance);
+		expect(closed.map((one) => one.url)).toEqual([draft]);
+		expect(result.message).toContain(
+			`The changes they proposed:\n- ${first}: ${said}`,
+		);
+		expect(result.message).not.toContain(`- ${second}: Closed`);
+		expect(
+			readFileSync(harnessLogPath(join(state.questsRoot, first)), "utf8"),
+		).toContain(said);
+	});
+
 	it("says in its answer that each scratch folder went and undo keeps only status and priority", async () => {
 		const { ids, sweep } = await twoQuests();
 		const result = await sweep("conclude");
@@ -267,7 +292,7 @@ describe("sweeping hyphae by id", () => {
 		const result = await sweep("conclude");
 		expect(result).toMatchObject({ ok: false });
 		if (result.ok) return;
-		expect(result.guidance).toContain("nothing was concluded");
+		expect(result.guidance).toContain("nothing was autolysed");
 		expect([0, 1].map(status)).toEqual(["active", "active"]);
 	});
 

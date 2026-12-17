@@ -8,7 +8,9 @@
  * of a review to post in their name, says there is one. This says
  * the harness's own answer (lib/internal/session/person-behind.ts)
  * and what it rests on: a line of theirs in the session's log, or
- * its node's word of who asked its start. It opens a line of its own
+ * its node's word of who asked its start; and where it reads nobody,
+ * which way: its node said so, was not asked, or has not said. It
+ * opens a line of its own
  * with its own heading, as each part of the listing does, since what
  * stands above it is partly peers' words.
  *
@@ -19,26 +21,14 @@
 
 import type { ExtensionContext } from "@earendil-works/pi-coding-agent";
 import {
-	type Behind,
+	type BehindRead,
+	noneBehindSaid,
 	personBehind,
 } from "../../../lib/internal/session/person-behind.ts";
-import { behindStart } from "../../../lib/mesh/started-own.ts";
 
 /** What the answer is worth, said after each yes. */
 const WORTH =
 	" This is the harness's reading, one thing it judges an act in their name by: no proof of who asked, and no word of what they asked for.";
-
-/** How long the node gets to answer the one ask a listing makes. */
-const NODE_WITHIN_MS = 3_000;
-
-/**
- * Ask the node at `socket` once who is behind this process's start. A
- * start its node says is still going is given no time here: the reads
- * a session makes as it begins wait one out, and a hold its node
- * keeps no line of says the same for good (lib/mesh/started-own.ts),
- * which would cost every listing three seconds and some fifteen asks.
- */
-const askedOnce = (socket: string) => behindStart(socket, NODE_WITHIN_MS, 1, 0);
 
 /**
  * How the line names the `surface` a node proved asked a start: a
@@ -51,10 +41,17 @@ function askedBy(surface: string | undefined): string {
 	return `, from their ${surface}`;
 }
 
-/** The line mesh_groups says of who is `behind` its session. */
-function behindText(behind: Behind | undefined): string {
+/**
+ * The line mesh_groups says of who is behind its session, as `read`.
+ * A node that has not said is no word that nobody is, so the line
+ * says a later call may read otherwise of that alone.
+ */
+function behindText(read: BehindRead): string {
+	const { behind } = read;
 	if (behind === undefined) {
-		return "\nPerson behind: none, as the harness reads it now. It finds no line of theirs in this session's log and no word of its node that they asked its start, or it runs for another session, or its node says its start has no person. A node not asked, or one that gave no answer, reads the same, and a later call may read otherwise.";
+		const later =
+			read.none.node === "no-answer" ? " A later call may read otherwise." : "";
+		return `\nPerson behind: none, as the harness reads it now. ${noneBehindSaid(read.none)}${later}`;
 	}
 	if (behind.by === "line") {
 		return `\nPerson behind: yes. This session's log, or the one it rolled from, holds a line of theirs.${WORTH}`;
@@ -67,7 +64,8 @@ function behindText(behind: Behind | undefined): string {
 }
 
 /**
- * The line for `session`, read as the call is made; nothing where the
+ * The line for `session`, read as the call is made, its node asked
+ * once (lib/internal/session/person-behind.ts); nothing where the
  * call brings no session to read.
  */
 export async function behindSaid(
@@ -77,7 +75,6 @@ export async function behindSaid(
 	return behindText(
 		await personBehind(session, {
 			branch: session.sessionManager.getEntries(),
-			ask: askedOnce,
 		}),
 	);
 }

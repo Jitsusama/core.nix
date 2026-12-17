@@ -24,7 +24,9 @@ use crate::store::memory::Memory;
 use crate::wire::Ran;
 
 mod act;
+mod at_commit;
 mod maker;
+mod stranger;
 mod through;
 
 /// How long a test waits on an answer before failing.
@@ -294,6 +296,37 @@ async fn a_run_refused_the_machine_it_names_is_counted_each_time() {
         [("socket:run-there".to_owned(), 2)],
         "one a person works at and its own machine, each as it is refused, and \
          not wren, which no link reaches now for a session anywhere"
+    );
+}
+
+// A hold its node doesn't say it started looser than strict asks no
+// run beside its machine, and what it was told was counted nowhere. A
+// session on a machine made for the person asks its node's own
+// socket, which asks no such word of its hold: so each is counted, as
+// its fence's and not as the machine's it named.
+#[tokio::test]
+async fn a_run_refused_for_its_holds_fence_is_counted_each_time() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (mut skiff, _given, _book) = skiff_made_to_work(dir.path());
+    let state = dir.path().join("state");
+    keeps_in(&mut skiff, &state);
+    let _tern = skiff.asks.running_as("tern", Vec::new());
+    let asks_none = "so 5e551011 asks no run on a room beside skiff: only a hold its node says \
+                     it started looser than strict asks one";
+    fs::remove_file(skiff.held.join("5e551011.fenced")).expect("what said its fence goes");
+    assert_eq!(
+        refused(&skiff, on("tern")).await,
+        format!("this node said no fence it started 5e551011 in, {asks_none}"),
+    );
+    crate::hold::say_fenced(&skiff.held, "5e551011", Kind::Strict).expect("said strict");
+    assert_eq!(
+        refused(&skiff, on("tern")).await,
+        format!("this node says 5e551011 runs strictly fenced, {asks_none}"),
+    );
+    assert_eq!(
+        counted(&state),
+        [("socket:run-fence".to_owned(), 2)],
+        "one whose fence was never said and one said strict"
     );
 }
 
@@ -655,4 +688,95 @@ async fn a_hold_asks_a_fifth_run_beside_while_four_of_its_go() {
         "nothing to run: name a command",
         "a run of nothing is refused for that still"
     );
+}
+
+// A session a worker machine holds reaches a node only at its worker
+// socket, so a run it lays, and its ask of one laid before, go by it:
+// asked as its run is, of the machine it names, the command inside
+// the laying and none beside it.
+#[tokio::test]
+async fn a_session_lays_a_run_on_a_machine_beside_its_own_and_asks_of_it_after() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (machine, _given, _book) = skiff_made_to_work(dir.path());
+    let tern = machine.asks.running_as("tern", vec![Ran::Exited(0)]);
+    let laid = json!({"command": ["nix", "build"], "life": 900, "word": "gate-1"});
+    let mut asking = asks(&machine, json!({"on": "tern", "laid": laid}));
+    assert_eq!(
+        asking.next().await,
+        Some(json!({"Ok": {"Running": {"machine": "tern"}}})),
+        "where it is laid, as a run is answered"
+    );
+    assert_eq!(asking.next().await, Some(json!({"Exited": 0})));
+    let name = "tern:abcdefghijklmnop";
+    let mut asking = asks(
+        &machine,
+        json!({"on": "tern", "ran": {"name": name, "within": 60, "output": true}}),
+    );
+    assert_eq!(
+        asking.next().await,
+        Some(json!({"Ok": {"Running": {"machine": "tern"}}})),
+        "the machine its name says is asked of it"
+    );
+    assert_eq!(asking.next().await, Some(json!({"Exited": 0})));
+
+    let asked = asked_of(&tern);
+    let [lay, of] = asked.as_slice() else {
+        panic!("tern is asked the laying and then of the run: {asked:?}");
+    };
+    assert!(lay.command.is_empty(), "its command is inside its laying");
+    let said = lay.laid.as_deref().expect("it says it is laid");
+    assert_eq!(said.command, ["nix", "build"]);
+    assert_eq!(
+        (said.life, said.word.as_deref()),
+        (Some(900), Some("gate-1"))
+    );
+    assert_eq!(
+        (lay.quest.as_deref(), lay.by),
+        (Some(QUEST), Some(By::Agent(Kind::Fence)))
+    );
+    let said = of.ran.as_deref().expect("it asks of a run laid before");
+    assert_eq!(
+        (said.name.as_str(), said.within, said.output, said.end),
+        (name, Some(60), true, false)
+    );
+    assert!(of.command.is_empty() && of.laid.is_none(), "{of:?}");
+    assert_eq!(
+        of.quest.as_deref(),
+        Some(QUEST),
+        "for the hypha its session works on"
+    );
+}
+
+#[tokio::test]
+async fn a_laying_or_an_ask_of_one_that_names_more_is_refused_before_anything_is_asked() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (machine, _given, _book) = skiff_beside_machines(dir.path());
+    let tern = machine.asks.running_as("tern", Vec::new());
+    let laid = json!({"command": ["true"]});
+    let both = json!({"on": "tern", "command": ["true"], "laid": laid});
+    let both = refused(&machine, both).await;
+    assert!(
+        both.contains("names a command of its own, an act, or both"),
+        "{both}"
+    );
+    let acted = json!({"on": "tern", "act": "tidy", "ran": {"name": "tern:abcdefghijklmnop"}});
+    let acted = refused(&machine, acted).await;
+    assert!(
+        acted.contains("names a command of its own, an act, or both"),
+        "{acted}"
+    );
+    let elsewhere = json!({"on": "tern", "ran": {"name": "osprey:abcdefghijklmnop"}});
+    assert_eq!(
+        refused(&machine, elsewhere).await,
+        "\"osprey:abcdefghijklmnop\" names no run laid on \"tern\": a laid run's name opens \
+         with its machine, and it is asked of that machine"
+    );
+    let unlaid = json!({"on": "tern", "laid": {"command": []}});
+    assert_eq!(
+        refused(&machine, unlaid).await,
+        "nothing to run: name a command"
+    );
+    let unknown = json!({"on": "tern", "laid": {"command": ["true"], "tied": true}});
+    assert!(asked_of(&tern).is_empty(), "tern is asked nothing");
+    drop(unknown);
 }

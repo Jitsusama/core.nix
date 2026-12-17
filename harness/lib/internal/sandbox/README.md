@@ -18,13 +18,22 @@ sandbox its hour-long tokens.
   the fence they hold it to, so the host's record says what really
   runs under it.
 - **`strict-rules.ts`**: what the strict profile lets a command reach,
-  as landrun's rules, and how far pi's own file tools reach under it.
+  as landrun's rules, and how far pi's own file tools reach under it;
+  and whether a process is itself a strict command, as a pi started
+  inside pi-fence's strict run is, which fences each command it runs
+  once more without the machine's hidden rows, closed to it there.
   Of pi's state it reads the day's counts alone
   (`../counts-folder.ts`).
 - **`sandbox-folders.ts`**: makes the strict profile's own folders
   before a command, refusing one that is a link, not a folder or
   another account's, since its next command is granted write there;
   and empties a pid's temporary folder the first time, once checked.
+- **`folders-pass.ts`**: takes those folders of sessions and processes
+  gone, a bounded pass at a time: one nothing changed in for seven
+  days, that no roster holds, no session on the mesh is named by and
+  no process stands in. It removes through the folder held open, and
+  a machine takes none until a pass of it has counted one that may
+  go.
 
 - **`strict-said.ts`**: what a strict session is told its sandbox
   holds: no credentials, or, where its machine grants more, that the
@@ -38,8 +47,9 @@ sandbox its hour-long tokens.
   `PI_STRICT_GRANTS`, by a name and never a path, as `stranger`
   names `/etc/pi-sandbox/strict-stranger-grants.json` for a session
   that runs a stranger's code; a name of another shape, or a named
-  file that isn't there, grants nothing, never the machine's own
-  file. A file that says `"network": false` closes the network to
+  file that isn't there or can't be taken, grants nothing, never
+  the machine's own file, and closes the network, which the file
+  its launcher meant may have closed. A file that says `"network": false` closes the network to
   every strict command under it: landrun is told of no network, so
   Landlock refuses TCP, and the command runs in a network namespace
   of its own, bubblewrap's, since a datagram leaves under Landlock
@@ -51,7 +61,8 @@ sandbox its hour-long tokens.
   folder, in the plain form `fenceRuntimeDir` gives, so a slashed or
   relative `XDG_RUNTIME_DIR` can't slip a grant past the guard),
   through a reader a test may stand in for, and a served sandbox
-  takes no grant. The agent fence reads the same file and binds back
+  takes no grant, though a network the file closes is closed to it
+  too. The agent fence reads the same file and binds back
   only what its own mounts hide (`../fence/fence-grants.ts`): an entry
   below the runtime folder, and a device below `/dev`. Of `/dev`
   only a single device file is laid (`grantArgs`), never a folder, a
@@ -74,20 +85,25 @@ sandbox its hour-long tokens.
   background every few minutes for the strict sandbox.
 - **`github-broker.ts`**: the hour-long GitHub tokens the machine's
   github-broker gives the strict sandbox, asked for every few minutes.
-- **`delta-token.ts`**: the change host's token for the agent fence,
-  asked of mint outside it once a quarter hour, for `dt` and the
-  workplace's CI command. The host is the one the home folder's own
-  config names (`workplace.changeHost`), read at each ask and kept
-  with its token; a machine that names none, or whose config is
-  reached through a link out of the home's settings, asks mint for
-  nothing.
+- **`host-token.ts`**: the change host's token for the agent fence,
+  asked for outside it once a quarter hour, for the tools of a place
+  of work. The host is the one the home folder's own config names
+  (`workplace.changeHost`), and the program asked, its words and the
+  two variables a command is handed are the ones it tells
+  (`workplace.changeHostToken`), each read at each ask and kept with
+  its token; a machine that names no host, or whose config is reached
+  through a link out of the home's settings, asks for nothing.
+- **`host-token-told-before.ts`**: how that token was asked for and
+  handed on before a config could say, read only where the config
+  says nothing of it; it goes once every machine tells the key.
 - **`sandbox-shell.ts`**: the shell text both sandboxes build on: a
   word quoted for the shell, and the variable a command travels in.
 - **`sandbox-trees.ts`**: which tree a fenced command stands in, and
   the git folder a call outside the fence is held to there.
 - **`quest-folders.ts`**: the folders a session's quest keeps on this
   machine, as the sandbox binds them: its scratch, its shared folder,
-  and those a fenced command's direnv trusts an `.envrc` in.
+  its temporary folder where those lie apart from the scratches, and
+  those a fenced command's direnv trusts an `.envrc` in.
 - **`sandbox-files.ts`**: the check `sandbox-file-interceptor` holds
   pi's own file tools to, under either sandbox.
 - **`session-file-fence.ts`**: that check asked for a session, with

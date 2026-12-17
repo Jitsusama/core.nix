@@ -122,10 +122,10 @@ impl Documents {
             return Err(SLOW.to_owned());
         };
         let said = read
-            .map_err(|error| format!("the reading of this node's quests stopped: {error}"))?
+            .map_err(|error| format!("the reading of this node's hyphae stopped: {error}"))?
             .map_err(|missing| missing.said().to_owned())?;
         self.told(format!(
-            "mycelium: {by} asked which of this node's quests say {words} words, and was \
+            "mycelium: {by} asked which of this node's hyphae say {words} words, and was \
              answered {} rows",
             said.rows.len()
         ));
@@ -153,25 +153,29 @@ impl Documents {
             .words
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner);
-        let (kept_home, pending) = map.look(&root, &records)?;
-        let mut said = map.read(&root, &records, asked);
+        let (kept_home, pending) = map.look((store, &root), &records)?;
+        let mut said = map.read((store, &root), &records, asked);
         said.kept_home = kept_home;
         said.unread += pending;
         Ok(said)
     }
 }
 
+/// The store opened and the path it was opened at, by which its
+/// node's realm is known ([`marked_home`]).
+type Root<'a> = (&'a Path, &'a fs::File);
+
 /// The folder of the quest `id` in `root` and whether it keeps its
 /// documents home, or none where the store holds no such quest now.
 /// A README that can't be read keeps them home.
-fn quest_in(root: &fs::File, id: &str) -> Result<Option<(fs::File, bool)>, Errno> {
+fn quest_in((store, root): Root<'_>, id: &str) -> Result<Option<(fs::File, bool)>, Errno> {
     let Some(folder) = folder_in(root, id)? else {
         return Ok(None);
     };
     let Some(readme) = file_in(&folder, "README.md")? else {
         return Ok(None);
     };
-    let home = marked_home(readme).unwrap_or(true);
+    let home = marked_home(store, readme).unwrap_or(true);
     Ok(Some((folder, home)))
 }
 
@@ -242,7 +246,7 @@ impl Map {
     /// and what the store holds no more is let go. How many quests
     /// keep their documents home, and how many documents wait to be
     /// read.
-    fn look(&mut self, root: &fs::File, records: &[Value]) -> Result<(u64, u64), Errno> {
+    fn look(&mut self, root: Root<'_>, records: &[Value]) -> Result<(u64, u64), Errno> {
         let (mut kept_home, mut pending, mut left) = (0, 0, READ_A_LOOK);
         let mut seen = BTreeSet::new();
         for record in records {
@@ -282,7 +286,7 @@ impl Map {
     /// What the map says of `asked`, with a passage cut from each of
     /// the quests whose documents say the most, read anew from the
     /// store in `root` as an ask for each by name would be.
-    fn read(&self, root: &fs::File, records: &[Value], asked: &Chemosense) -> OneSaid {
+    fn read(&self, root: Root<'_>, records: &[Value], asked: &Chemosense) -> OneSaid {
         let parts = asked.parts();
         let wanted: Vec<Vec<u32>> = (parts.iter())
             .map(|word| word.iter().map(|part| words::key(part)).collect())

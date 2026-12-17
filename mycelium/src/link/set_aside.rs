@@ -17,7 +17,9 @@
 //! wrong. The first keep of a link to set any aside says so, a keep
 //! says them again once [`SAID_EVERY`] has passed since the last
 //! line, and the link's end says what is left, however it ends: one
-//! that leaves and one dropped where it stood both do.
+//! that leaves and one dropped where it stood both do. A keep's line
+//! is said with those of the other links of its node, one in a
+//! minute ([`super::said_together`]).
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::time::Duration;
@@ -71,6 +73,11 @@ impl Gathered {
     /// says it is sent to ([`SetAside::add`]).
     pub(super) fn add(&mut self, id: &str, aim: Option<&Aim>) {
         self.aside.add(id, aim);
+    }
+
+    /// How many are gathered, set aside since the last line.
+    pub(super) const fn count(&self) -> usize {
+        self.aside.count
     }
 
     /// What the log says at `at`, at a keep, of those gathered, set

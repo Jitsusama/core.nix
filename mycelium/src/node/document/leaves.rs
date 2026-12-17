@@ -18,6 +18,13 @@
 //! documents home, and one whose README or store can't be read.
 //! Nothing is asked of which machine would be sent them.
 //!
+//! One session is shown to be the realm's work without its quest
+//! saying so: one whose presence says the person chose its realm
+//! as it started ([`chosen::by_the_person`]). It may be on no quest,
+//! or on one whose README says no realm; a quest that says another
+//! realm, one that can't be read and one kept home hold it back as
+//! they hold any other.
+//!
 //! That is of what a node sends. A read is another road: a session
 //! of another machine, of this node's realm by the link it asks
 //! over, asks for what one here wrote ([`Road::Entries`]). The
@@ -62,10 +69,12 @@
 use std::collections::BTreeMap;
 use std::fs;
 use std::io::Read as _;
+use std::path::Path;
 
 use serde_json::{Value, json};
 
-use super::{README_READ, judged, opened};
+use super::judged::Shown;
+use super::{README_READ, chosen, judged, opened};
 use crate::group::Group;
 use crate::link::messages::sent::leaves::asked_of;
 use crate::link::messages::sent::theirs::{Holder, answering_here, holder};
@@ -158,11 +167,11 @@ impl Stays {
     /// How the log says it.
     const fn why(self) -> &'static str {
         match self {
-            Self::NoQuest => "this node's record shows it on no quest",
-            Self::NoStore => "this node keeps no store of quests to show it by",
-            Self::NotShown => "its quest's README doesn't name this node's realm",
-            Self::KeptHome => "its quest keeps its documents home",
-            Self::Anothers => "its quest's README names another realm",
+            Self::NoQuest => "this node's record shows it on no hypha",
+            Self::NoStore => "this node keeps no store of hyphae to show it by",
+            Self::NotShown => "its hypha's README doesn't name this node's realm",
+            Self::KeptHome => "its hypha keeps its documents home",
+            Self::Anothers => "its hypha's README names another realm",
         }
     }
 }
@@ -171,7 +180,9 @@ impl<S: Store> Shared<S> {
     /// Whether what `session` wrote may be sent to another machine
     /// by `road`: this node's record lists it on a quest whose
     /// README names this node's realm and whose documents this
-    /// node sends by name. Why not, where that can't be shown. Of
+    /// node sends by name, or its presence says the person chose
+    /// its realm and no quest of it says otherwise
+    /// ([`Self::shown_to_leave`]). Why not, where that can't be shown. Of
     /// a read ([`Road::Entries`]) it is asked the other way: the
     /// words leave unless the session's quest says it is none of
     /// this realm's ([`Self::said_anothers`]). The answer is kept
@@ -182,11 +193,11 @@ impl<S: Store> Shared<S> {
     /// Why the session's words stay on this machine.
     pub(in crate::node) fn words_may_leave(&self, road: Road, session: &str) -> Result<(), Stays> {
         let answered = match road {
-            Road::Entries => self.said_anothers(session),
+            Road::Entries => self.said_anothers(session).map(|()| Shown::OfTheRealm),
             Road::Carry | Road::TypedLine | Road::Run => self.shown_to_leave(session),
         };
-        self.judged_once(road, session, answered.err());
-        answered
+        self.judged_once(road, session, answered);
+        answered.map(|_| ())
     }
 
     /// Whether the session `address` names, `session` by its id,
@@ -230,6 +241,34 @@ impl<S: Store> Shared<S> {
         Err(self.not_carried(address, &format!("start a new session {there} instead")))
     }
 
+    /// Whether the session `address` names, `held` by its id and the
+    /// quest it is carried in, may be carried to `to`, a worker
+    /// machine beside this one, on this machine's own word, and the
+    /// carry's refusal where not, as [`Self::session_may_be_carried`]
+    /// words it. The judge is asked on a machine made to work too,
+    /// and of the quest the carry is made in: the machine that made
+    /// both said nothing of `to` and that quest, so nothing else
+    /// holds what goes to this node's realm, and a quest that names
+    /// another, or keeps its documents home, stays.
+    ///
+    /// # Errors
+    ///
+    /// What the carry is refused with.
+    pub(in crate::node) fn carried_on_its_word(
+        &self,
+        address: &str,
+        (session, quest): (&str, &str),
+        to: &str,
+    ) -> Result<(), String> {
+        let answered = self.quest_shown(quest, false);
+        self.judged_once(Road::Carry, session, answered);
+        if answered.is_ok() {
+            return Ok(());
+        }
+        let there = to.escape_debug();
+        Err(self.not_carried(address, &format!("start a new session on {there} instead")))
+    }
+
     /// Whether a carry of `session` to `to` takes off a person's
     /// own machines nothing that isn't shown to be the realm's
     /// work, as [`Self::session_may_be_carried`] says it: the judge
@@ -270,14 +309,14 @@ impl<S: Store> Shared<S> {
         let shown = if let Some(session) = session {
             self.words_may_leave(Road::Run, session).is_ok()
         } else {
-            self.judged_once(Road::Run, "", Some(Stays::NoQuest));
+            self.judged_once(Road::Run, "", Err(Stays::NoQuest));
             false
         };
         if shown {
             return Ok(());
         }
         Err(format!(
-            "{here} sends {to} no run of this session: its node finds it on no quest its realm \
+            "{here} sends {to} no run of this session: its node finds it on no hypha its realm \
              shares, so its words stay: run it on {here} instead",
             here = self.machine,
             to = to.escape_debug()
@@ -373,7 +412,7 @@ impl<S: Store> Shared<S> {
             return Some(true);
         }
         let reading = self.store.reading();
-        let stays = match holder(&reading, &message.from) {
+        let each: Vec<(&str, Result<Shown, Stays>)> = match holder(&reading, &message.from) {
             None => {
                 let unread = format!(
                     "leaves: who holds the name the message {} was said under can't be read \
@@ -386,18 +425,19 @@ impl<S: Store> Shared<S> {
                 return None;
             }
             Some(Holder::Elsewhere) => return Some(true),
-            Some(Holder::Nobody) => Some(("", Stays::NoQuest)),
+            Some(Holder::Nobody) => vec![("", Err(Stays::NoQuest))],
             Some(Holder::Here) => (answering_here(&reading, &message.from).into_iter())
-                .find_map(|session| Some((session, self.shown_to_leave(session).err()?))),
+                .map(|session| (session, self.shown_to_leave(session)))
+                .collect(),
         };
-        let Some((session, stays)) = stays else {
-            for session in answering_here(&reading, &message.from) {
-                self.line_judged(message, session, None);
+        let Some((session, stays)) = each.iter().find(|(_, answered)| answered.is_err()) else {
+            for &(session, shown) in &each {
+                self.line_judged(message, session, shown);
             }
             return Some(true);
         };
-        self.line_judged(message, session, Some(stays));
-        let why = "its node finds your session on no quest its realm shares, so nothing shows \
+        self.line_judged(message, session, *stays);
+        let why = "its node finds your session on no hypha its realm shares, so nothing shows \
                    its words may leave";
         self.line_stays(message, why, "say it to a cell here instead");
         Some(false)
@@ -406,23 +446,23 @@ impl<S: Store> Shared<S> {
     /// Keeps what the judge answered of `session` for the line
     /// `message` bears as a line of the day's record, and says it
     /// in the log: each message, none folded into a day's one.
-    fn line_judged(&self, message: &Message, session: &str, stays: Option<Stays>) {
+    fn line_judged(&self, message: &Message, session: &str, answered: Result<Shown, Stays>) {
         let (id, by) = (&message.id, Road::TypedLine.said());
         let whose = match session {
             "" => "no session here".to_owned(),
             session => format!("session {session}"),
         };
-        match stays {
-            None => said!(
-                "leaves: the message {id} of {whose} may leave this machine as {by}: its \
-                 quest names this node's realm and sends its documents"
+        match answered {
+            Ok(shown) => said!(
+                "leaves: the message {id} of {whose} may leave this machine as {by}: {}",
+                shown.why()
             ),
-            Some(stays) => said!(
+            Err(stays) => said!(
                 "leaves: the message {id} of {whose} stays on this machine, {by}: {}",
                 stays.why()
             ),
         }
-        let answer = stays.map_or(judged::MAY_LEAVE, Stays::name);
+        let answer = answered.err().map_or(judged::MAY_LEAVE, Stays::name);
         self.keep_answer((Road::TypedLine, session, answer), Some(id));
     }
 
@@ -467,7 +507,7 @@ impl<S: Store> Shared<S> {
     /// `way`, what its asker may do.
     fn not_carried(&self, address: &str, way: &str) -> String {
         format!(
-            "{} doesn't carry {address}: its node finds it on no quest its realm shares, so \
+            "{} doesn't carry {address}: its node finds it on no hypha its realm shares, so \
              nothing shows its words may leave: {way}",
             self.machine
         )
@@ -549,25 +589,49 @@ impl<S: Store> Shared<S> {
         Ok(())
     }
 
-    /// [`Self::words_may_leave`], keeping nothing of its answer. A
-    /// quest's realm is asked before its mark, so one that can't be
-    /// read is not shown rather than kept home.
-    fn shown_to_leave(&self, session: &str) -> Result<(), Stays> {
-        let quest = (self.lock().state.each_session())
+    /// [`Self::words_may_leave`] of what a node sends, keeping
+    /// nothing of its answer. A quest's realm is asked before its
+    /// mark, so one that can't be read is not shown rather than
+    /// kept home. A session this node's record lists whose presence
+    /// says the person chose its realm ([`chosen::by_the_person`])
+    /// is shown on no quest, and on one whose README opens and says
+    /// no realm but this node's ([`names_another`]); a README that
+    /// can't be opened, a store this node doesn't keep and a quest
+    /// kept home hold it back as they hold any other.
+    fn shown_to_leave(&self, session: &str) -> Result<Shown, Stays> {
+        let listed = (self.lock().state.each_session())
             .find(|one| one.id == session)
-            .and_then(|one| one.quest.clone())
-            .ok_or(Stays::NoQuest)?;
+            .map(|one| one.quest.clone());
+        let chosen = listed.is_some() && chosen::by_the_person(&self.store.reading(), session);
+        let Some(quest) = listed.flatten() else {
+            return if chosen {
+                Ok(Shown::Chosen)
+            } else {
+                Err(Stays::NoQuest)
+            };
+        };
+        self.quest_shown(&quest, chosen)
+    }
+
+    /// Whether `quest` is shown to be this node's realm's work whose
+    /// documents it sends, as [`Self::shown_to_leave`] asks of the
+    /// quest a session is on, `chosen` where the session's presence
+    /// says the person chose its realm.
+    fn quest_shown(&self, quest: &str, chosen: bool) -> Result<Shown, Stays> {
         let places = self.shares.as_deref().ok_or(Stays::NoStore)?;
-        let named = opened(&places.quests, &quest)
-            .ok()
-            .and_then(|(_, readme)| realm_named(readme));
-        if named.as_deref() != Some(self.realm.as_str()) {
-            return Err(Stays::NotShown);
-        }
-        if super::kept_home(&places.quests, &quest) {
+        let shown = opened(&places.quests, quest).ok().and_then(|(_, readme)| {
+            if chosen {
+                (!names_another(readme, &self.realm)).then_some(Shown::Chosen)
+            } else {
+                let named = realm_named(readme);
+                (named.as_deref() == Some(self.realm.as_str())).then_some(Shown::ByQuest)
+            }
+        });
+        let shown = shown.ok_or(Stays::NotShown)?;
+        if super::kept_home(&places.quests, quest) {
             return Err(Stays::KeptHome);
         }
-        Ok(())
+        Ok(shown)
     }
 
     /// Why what `session` wrote is read to no session of another
@@ -588,14 +652,7 @@ impl<S: Store> Shared<S> {
         let (Some(quest), Some(places)) = (quest, self.shares.as_deref()) else {
             return Ok(());
         };
-        let readme = opened(&places.quests, &quest).ok();
-        if readme.is_some_and(|(_, readme)| names_another(readme, &self.realm)) {
-            return Err(Stays::Anothers);
-        }
-        match super::readme_says_home(&places.quests, &quest) {
-            Ok(super::OnDisk::Marked) | Err(_) => Err(Stays::KeptHome),
-            Ok(super::OnDisk::Unmarked | super::OnDisk::Unsure) => Ok(()),
-        }
+        none_of(&places.quests, &quest, &self.realm).map_or(Ok(()), Err)
     }
 
     /// Keeps what the judge answered of `session` on `road` as a
@@ -606,20 +663,16 @@ impl<S: Store> Shared<S> {
     /// started again, or one that has said many things since, keeps
     /// a second line of the same: a reader counts the sessions, not
     /// the lines. A record that can't be kept changes no answer.
-    fn judged_once(&self, road: Road, session: &str, stays: Option<Stays>) {
+    fn judged_once(&self, road: Road, session: &str, answered: Result<Shown, Stays>) {
         let now = jiff::Timestamp::now();
         let day = judged::day_of(now);
         let by = road.said();
-        let line = match stays {
-            None if road == Road::Entries => format!(
-                "leaves: what session {session} wrote may leave this machine by {by}: this \
-                 node keeps it and no quest of it says another realm or keeps home"
+        let line = match answered {
+            Ok(shown) => format!(
+                "leaves: what session {session} wrote may leave this machine by {by}: {}",
+                shown.why()
             ),
-            None => format!(
-                "leaves: what session {session} wrote may leave this machine by {by}: its \
-                 quest names this node's realm and sends its documents"
-            ),
-            Some(stays) => format!(
+            Err(stays) => format!(
                 "leaves: what session {session} wrote stays on this machine, asked for by \
                  {by}: {}",
                 stays.why()
@@ -629,7 +682,7 @@ impl<S: Store> Shared<S> {
             return;
         }
         said!("{line}; said once a day");
-        let answer = stays.map_or(judged::MAY_LEAVE, Stays::name);
+        let answer = answered.err().map_or(judged::MAY_LEAVE, Stays::name);
         self.keep_answer((road, session, answer), None);
     }
 
@@ -660,6 +713,40 @@ impl<S: Store> Shared<S> {
     }
 }
 
+/// Why the quest `quest` in `store` is none of `realm`'s by what
+/// its README says on the disk, where it says so: a realm that is
+/// not `realm` ([`names_another`]), or the mark that keeps its
+/// documents home ([`super::readme_says_home`]). A store that
+/// can't be read now reads as the mark.
+fn none_of(store: &Path, quest: &str, realm: &str) -> Option<Stays> {
+    let readme = opened(store, quest).ok();
+    if readme.is_some_and(|(_, readme)| names_another(readme, realm)) {
+        return Some(Stays::Anothers);
+    }
+    match super::readme_says_home(store, quest) {
+        Ok(super::OnDisk::Marked) | Err(_) => Some(Stays::KeptHome),
+        Ok(super::OnDisk::Unmarked | super::OnDisk::Unsure) => None,
+    }
+}
+
+/// Whether the quest `quest` in `store` says it is `realm`'s: its
+/// README on the disk names `realm` and no other ([`realm_named`])
+/// and surely bears no mark that keeps its documents home
+/// ([`super::readme_says_home`]). One that names no realm says it
+/// of none, so nothing says it where `realm` is none, nor does a
+/// README that can't be opened or read to the end of its front
+/// matter. For the share, which serves a worker the README of a
+/// quest above one it writes only while that quest says so: a
+/// worker names what stands above, and a quest that names no realm
+/// may be the person's own. And for a link, which reads a quest to
+/// a machine it gave nothing only where the quest says so.
+pub(crate) fn says_it_is_of(store: &Path, quest: &str, realm: &str) -> bool {
+    let named = opened(store, quest).ok();
+    let named = named.and_then(|(_, readme)| realm_named(readme));
+    let home = || super::readme_says_home(store, quest);
+    named.as_deref() == Some(realm) && matches!(home(), Ok(super::OnDisk::Unmarked))
+}
+
 /// What `machine`'s node tells the sender of the message `id` that
 /// it sends to no other machine: the machine first, `why`, and
 /// `way` last, what the sender may do.
@@ -687,37 +774,17 @@ fn realm_named(readme: fs::File) -> Option<String> {
 }
 
 /// Whether `readme`, a quest's as [`opened`], says a realm that is
-/// not `realm`: any line of its front matter that begins `realm:`
-/// is followed by something other than `realm` to the letter, a
-/// word quoted, one with a note after it and nothing at all among
-/// them, whether or not the front matter closes within what is
-/// read. One that says the key on no such line, and one that
-/// isn't text or opens with no front matter, says none.
+/// not `realm`, read as every answer of the store reads it
+/// ([`super::front::names_another`]).
 fn names_another(readme: fs::File, realm: &str) -> bool {
     realms_said(readme).is_some_and(|(said, _)| said.iter().any(|one| one != realm))
 }
 
 /// What follows `realm:` on each line of the front matter of
-/// `readme` that begins so, less the space around it, and whether
-/// that front matter closes within what is read. None of a README
-/// that isn't text or has no front matter on its first line.
+/// `readme` that begins so, and whether that front matter closes
+/// within what is read ([`super::front::realms_in`]).
 fn realms_said(readme: fs::File) -> Option<(Vec<String>, bool)> {
-    const KEY: &str = "realm:";
     let mut front = Vec::new();
     readme.take(README_READ).read_to_end(&mut front).ok()?;
-    let text = std::str::from_utf8(&front).ok()?;
-    let mut lines = text.split('\n');
-    if text.contains('\0') || lines.next()?.trim_end() != "---" {
-        return None;
-    }
-    let mut said = Vec::new();
-    let closed = lines.any(|line| {
-        let closes = line.trim_end() == "---";
-        said.extend(line.strip_prefix(KEY).filter(|_| !closes));
-        closes
-    });
-    Some((
-        said.into_iter().map(|one| one.trim().to_owned()).collect(),
-        closed,
-    ))
+    super::front::realms_in(&front)
 }

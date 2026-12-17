@@ -133,13 +133,15 @@ Everything else belongs in the hypha's scratch folder, at
 `$XDG_CACHE_HOME/pi/agentic-harness.pi/quest-workspace/<ID>/`
 (`~/.cache/…` by default): clones, raw data, labs, runs,
 builds and downloads. Its `tmp/` folder is the agent's
-`TMPDIR` while a session extends the hypha. The whole
-scratch folder is removed when the hypha is autolysed or
-regressed, by the session extending it or swept by id, and
-`undo` never brings it back; one a process still works in
-is left for the disk guard. The scratch folder is never
-backed up, so nothing a later reader needs may live only
-there.
+`TMPDIR` while a session extends the hypha; on a cloud
+room, whose scratches lie in a store its node's group
+writes, `TMPDIR` is a folder of its own beside them
+instead. The whole scratch folder, and that folder with
+it, is removed when the hypha is autolysed or regressed,
+by the session extending it or swept by id, and `undo`
+never brings it back; one a process still works in is left
+for the disk guard. The scratch folder is never backed up,
+so nothing a later reader needs may live only there.
 
 Cite what the record stands on. An attachment counts as
 cited when a document or the README mentions its path

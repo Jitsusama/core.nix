@@ -3,14 +3,20 @@
 //! worker socket for the node to judge, and none stops the command
 //! before it asks. And as the person asks it, naming a zone that isn't
 //! checked out here and what its machine must be: what it asks its
-//! node to begin it in.
+//! node to begin it in, and the name its start goes under, which the
+//! node's own socket takes as a worker's does.
 
+use std::io::{BufRead as _, BufReader};
+use std::os::unix::net::UnixListener;
 use std::path::Path;
 use std::process::Command;
+use std::sync::{Arc, Mutex};
 
 mod sprout;
 
-use sprout::{always, checkout_on_tern, node_answering, node_answering_apart, worker_sprouts};
+use sprout::{
+    Answer, always, checkout_on_tern, node_answering, node_answering_apart, worker_sprouts,
+};
 
 // Joel, 7 December 2026: "NO BLOCKS UNLESS THEY PROVIDE VALUE!
 // PERIOD!" A room's session asked for a lane on a named model was
@@ -106,8 +112,8 @@ fn a_sprout_below_says_what_it_names_besides_to_the_worker_socket() {
 
 // The lead's rule of 11 December 2026 (ce089263): a refusal ends on
 // the call that works from where its asker stands. The worker
-// socket's refusals of a sprout's words and of the folder it names
-// end on `mycelium --realm REALM sprout -- WORDS`, so that call is
+// socket's refusal of a sprout's words past the most ends on
+// `mycelium --realm REALM sprout -- WORDS`, so that call is
 // held by a run: told a worker socket and naming its words alone,
 // after the two dashes that let them open with one, it asks that
 // socket once, for a lane of those words in no folder named, which is
@@ -574,4 +580,201 @@ fn a_sprout_into_a_place_nothing_names_is_refused_by_the_command_in_names_and_no
             "the command refused {named} itself, asking its node nothing"
         );
     }
+}
+
+/// What a node answers a sprout it started in `folder`.
+fn began(folder: &Path) -> serde_json::Value {
+    let held = serde_json::json!({
+        "machine": "tern", "held": "0a0a", "folder": folder, "attach": ["mycelium"]
+    });
+    serde_json::json!({"Ok": {"Started": held}})
+}
+
+// Pinned, and so before the name went with a sprout here: one that
+// names none says no such key at the node's own socket, so a node
+// from before the key reads the ask.
+#[test]
+fn a_sprout_at_a_nodes_own_socket_naming_no_name_says_none() {
+    let (home, _) = checkout_on_tern();
+    let socket = home.path().join("now.sock");
+    let asked = node_answering(&socket, vec![always(began(home.path()))]);
+
+    let ran = sprout_from(home.path(), &socket, &["make", "tea"]);
+
+    let said = String::from_utf8_lossy(&ran.stderr);
+    assert!(ran.status.success(), "it started: {said}");
+    let asked = asked.lock().expect("the asks kept");
+    assert_eq!(asked.len(), 1, "one ask: {asked:?}");
+    let ask: serde_json::Value = serde_json::from_str(&asked[0]).expect("an ask is JSON");
+    assert_eq!(
+        ask["Sprout"].get("once"),
+        None,
+        "it names none, so the key is left out: {ask}"
+    );
+}
+
+/// The words that name a sprout `01J-mine`, then its own.
+const NAMED: [&str; 4] = ["--once", "01J-mine", "make", "tea"];
+
+/// What the command says of a sprout asked once more under no name.
+const UNDER_NONE: &str = "mycelium sprout: the node here is from before its own socket took a \
+                          sprout's name, so it is asked once more under none: asking again \
+                          begins a second";
+
+/// The asks `asked` keeps, each read as JSON.
+fn read(asked: &Mutex<Vec<String>>) -> Vec<serde_json::Value> {
+    let asked = asked.lock().expect("the asks kept");
+    asked
+        .iter()
+        .map(|line| serde_json::from_str(line).expect("an ask is JSON"))
+        .collect()
+}
+
+/// What a node from before its own socket took a sprout's name
+/// answers the line it was asked: a sprout that says one it refuses
+/// in serde's own words for a key it doesn't know, wrapped as the
+/// node wraps any line it can't read, and one that says none it
+/// starts in `folder`.
+fn as_a_node_before_names(folder: &Path) -> Answer {
+    #[derive(Debug, serde::Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct Unnamed {}
+    let started = began(folder);
+    Box::new(move |ask: &str| {
+        let ask: serde_json::Value = serde_json::from_str(ask.trim_end()).expect("an ask is JSON");
+        let named = ask["Sprout"]
+            .get("once")
+            .map(|name| serde_json::json!({"once": name}));
+        match named.map(serde_json::from_value::<Unnamed>) {
+            Some(Err(error)) => serde_json::json!({"Err": format!("not a request: {error}")}),
+            _ => started,
+        }
+    })
+}
+
+// The node's own socket reads a sprout's name, and the command
+// refused to send it one: an asker there whose answer was lost could
+// ask again only under none, which begins a second session.
+#[test]
+fn a_sprout_at_a_nodes_own_socket_goes_under_the_name_its_asker_gives() {
+    let (home, _) = checkout_on_tern();
+    let socket = home.path().join("now.sock");
+    let asked = node_answering(&socket, vec![always(began(home.path()))]);
+
+    let ran = sprout_from(home.path(), &socket, &NAMED);
+
+    let said = String::from_utf8_lossy(&ran.stderr);
+    assert!(ran.status.success(), "it started under its name: {said}");
+    let asks = read(&asked);
+    assert_eq!(asks.len(), 1, "one ask: {asks:?}");
+    assert_eq!(
+        asks[0]["Sprout"]["once"], "01J-mine",
+        "the name goes with it: {}",
+        asks[0]
+    );
+    assert!(
+        !said.contains("asked once more"),
+        "a node that reads the name is asked once: {said}"
+    );
+}
+
+// A node from before the name at its own socket refuses a sprout that
+// says one, naming the key, and began nothing: it is asked once more
+// under none, since a refusal there starts nothing for a cause its
+// asker can't mend, and the command says another ask begins a second.
+#[test]
+fn a_sprout_an_older_node_refuses_at_its_own_socket_for_its_name_is_asked_once_more_under_none() {
+    let (home, _) = checkout_on_tern();
+    let socket = home.path().join("old.sock");
+    let older = || as_a_node_before_names(home.path());
+    let asked = node_answering(&socket, vec![older(), older()]);
+
+    let ran = sprout_from(home.path(), &socket, &NAMED);
+
+    let said = String::from_utf8_lossy(&ran.stderr);
+    assert!(ran.status.success(), "its second ask started: {said}");
+    let told: Vec<&str> = said.lines().filter(|line| *line == UNDER_NONE).collect();
+    assert_eq!(told.len(), 1, "said once, in these words: {said}");
+    let mut asks = read(&asked);
+    assert_eq!(asks.len(), 2, "asked, and once more: {asks:?}");
+    let dropped = asks[0]["Sprout"]
+        .as_object_mut()
+        .and_then(|sprout| sprout.remove("once"));
+    assert_eq!(
+        dropped,
+        Some(serde_json::json!("01J-mine")),
+        "the first says its name"
+    );
+    assert_eq!(asks[0], asks[1], "the second leaves the name alone out");
+}
+
+// Only that one refusal is asked again. Any other is the sprout's
+// answer, and under it the first ask may have begun something, so the
+// name is never dropped there.
+#[test]
+fn a_named_sprout_refused_at_a_nodes_own_socket_for_anything_else_is_not_asked_again() {
+    let (home, _) = checkout_on_tern();
+    let socket = home.path().join("refusing.sock");
+    let stopped = "the person stopped agents here";
+    let refused = || always(serde_json::json!({"Err": stopped}));
+    let asked = node_answering(&socket, vec![refused(), refused()]);
+
+    let ran = sprout_from(home.path(), &socket, &NAMED);
+
+    let said = String::from_utf8_lossy(&ran.stderr);
+    assert!(!ran.status.success(), "it was refused: {said}");
+    assert!(said.contains(stopped), "saying why: {said}");
+    assert!(
+        !said.contains("asked once more"),
+        "and nothing of another ask: {said}"
+    );
+    let asks = read(&asked);
+    assert_eq!(asks.len(), 1, "one ask: {asks:?}");
+    assert_eq!(
+        asks[0]["Sprout"]["once"], "01J-mine",
+        "under its name: {}",
+        asks[0]
+    );
+}
+
+// Nor is a node that hangs up with no answer: it may have begun the
+// start, and an ask under none would begin a second.
+#[test]
+fn a_named_sprout_a_node_answers_nothing_is_not_asked_again() {
+    let (home, _) = checkout_on_tern();
+    let socket = home.path().join("silent.sock");
+    let listener = UnixListener::bind(&socket).expect("the node's socket");
+    let asked = Arc::new(Mutex::new(Vec::new()));
+    let kept = Arc::clone(&asked);
+    std::thread::spawn(move || {
+        for client in listener.incoming() {
+            let Ok(client) = client else {
+                return;
+            };
+            let mut ask = String::new();
+            let _ = BufReader::new(&client).read_line(&mut ask);
+            // Kept before the connection closes, which is the hang-up
+            // the command reads.
+            kept.lock().expect("the asks kept").push(ask);
+        }
+    });
+
+    let ran = sprout_from(home.path(), &socket, &NAMED);
+
+    let said = String::from_utf8_lossy(&ran.stderr);
+    assert!(
+        !ran.status.success(),
+        "no answer came, and it says so: {said}"
+    );
+    let asks = read(&asked);
+    assert_eq!(
+        asks.len(),
+        1,
+        "asked once, since it may have begun: {asks:?}"
+    );
+    assert_eq!(
+        asks[0]["Sprout"]["once"], "01J-mine",
+        "under its name: {}",
+        asks[0]
+    );
 }

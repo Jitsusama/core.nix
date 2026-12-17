@@ -115,7 +115,9 @@
   the contract writes it, with the same parts and figures whatever its cell has to say,
   and none for a cell the realm doesn't hold nor by another spelling of its address,
   twelve of the networks holding it listed and the rest folded to a place of their own,
-  those it started listed likewise under a heading of their own, the most urgent first,
+  those the node's book says it started listed likewise under a heading of their own,
+  never by what a presence claims, a floor where a word of the book names nobody, the
+  most urgent first,
   who started it said as the node reads it, an address of the node's own length whole
   and a cell the node names no starter of by nobody where a carry says it left where it
   began or the carries are unread,
@@ -149,8 +151,10 @@
   he wrote, one stamped ahead of a look read at the look that reaches it;
   and Networks, Machines, Health and Footprint, a network's page and a machine's and
   the drawer of each are made as the contract writes them: the networks under their
-  shapes' headings with those at rest folded and the closed orchestrators among
-  them, one whose folder is gone saying so ahead of all else at its right
+  shapes' headings, none for a shape with no network and no orchestrator closed under
+  it, with those at rest folded and the closed orchestrators among them, heading
+  Orchestrations alone where none is open, one whose folder is gone saying so
+  ahead of all else at its right
   and, where its quest's start folder is gone too, each of the two in a drawer,
   a repository's network naming its repository by the key its cells' trees
   say where they name one the mesh spells as the network is named and none where
@@ -220,7 +224,9 @@
   said of none whose every part wasn't read, a hold or a measure summed only where
   every cell or machine has a reading, no list past fifty rows, the node's machines
   followed for the fields a row shows and made from ten seconds apart while no place
-  is on screen, a node that doesn't answer said beside each of their headlines with
+  is on screen, what is watched at a pace alone made no oftener than it is told and made
+  for at once as a watch begins or one of it is told at once, a node that doesn't
+  answer said beside each of their headlines with
   since when and its last figures left standing, and the agents' slice read only
   while a page or a drawer shows a hold; and Carried is a place of its own, made as
   the contract writes it from the node's carries: a carry stuck or refused leading in

@@ -18,6 +18,7 @@ pub fn help() -> Help {
         "the last day's landings, and what each gave Joel to see",
     )
     .subcommand(tick())
+    .subcommand(idle())
     .subcommand(day())
     .subcommand(units())
     .subcommand(axes())
@@ -64,6 +65,37 @@ fn tick() -> Help {
     .exit(
         Exit::Failed,
         "the card couldn't be written or a question sent",
+    )
+}
+
+fn idle() -> Help {
+    Help::new(
+        "idle",
+        "asks this machine's idle sessions to take a step or stop",
+    )
+    .example(
+        "cadence idle",
+        "each session whose pi runs here, by the mesh's folder",
+    )
+    .example(
+        "cadence idle --realm work --home /home/worker",
+        "each the realm's node runs here, said by that node, for its account",
+    )
+    .option(
+        "--realm NAME",
+        "the realm whose node says which sessions run here, and says each line",
+    )
+    .option(
+        "--home FOLDER",
+        "the home of the account whose sessions it asks, where another runs it",
+    )
+    .exit(
+        Exit::Usage,
+        "a flag it doesn't take, or one with no value it reads",
+    )
+    .exit(
+        Exit::Failed,
+        "the account names no home to keep its record in",
     )
 }
 
@@ -290,9 +322,10 @@ mod tests {
         )
     }
 
-    /// The words each unit runs cadence with, as home.nix spells them, and
-    /// cadence-spec's ask for Spec's rows (spec/src/main.rs).
-    const UNITS: [&[&str]; 7] = [
+    /// The words each unit runs cadence with, as home.nix spells them,
+    /// cadence-spec's ask for Spec's rows (spec/src/main.rs), and last the
+    /// idle pass a machine a node made runs for its own sessions.
+    const UNITS: [&[&str]; 8] = [
         &[
             "tick",
             "--watcher",
@@ -364,6 +397,7 @@ mod tests {
             "--rank",
             "keep what he's typing in working=A",
         ],
+        &["idle", "--realm", "work", "--home", "/home/worker"],
     ];
 
     #[test]
@@ -475,6 +509,8 @@ mod tests {
             (&["tock"], "try  cadence tick"),
             (&["tick", "--sideways", "x"], "cadence tick --help"),
             (&["day", "--to", "O"], "cadence day --help"),
+            (&["idle", "--orchestrator", "O"], "cadence idle --help"),
+            (&["idle", "--realm"], "cadence idle --help"),
             (&["units", "--at", "soon"], "cadence units --help"),
             (&["axes", "speed", "again"], "cadence axes"),
             // A flag of another command's that takes no value would

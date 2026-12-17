@@ -110,7 +110,7 @@ describe("an ending", () => {
 		);
 		const endings = said.filter(([channel]) => channel === QUEST_CONCLUDED);
 		expect(endings.map(([, event]) => event)).toEqual([
-			{ how: "concluded", ids: [id], said: `Concluded ${id}.` },
+			{ how: "concluded", ids: [id], said: `Autolysed ${id}.` },
 		]);
 	});
 
@@ -136,7 +136,7 @@ describe("an ending", () => {
 
 		const endings = said.filter(([channel]) => channel === QUEST_CONCLUDED);
 		expect(endings.map(([, event]) => event)).toEqual([
-			{ how: "concluded", ids: [id], said: `Concluded ${id}.` },
+			{ how: "concluded", ids: [id], said: `Autolysed ${id}.` },
 		]);
 	});
 

@@ -63,7 +63,7 @@ export interface HeldFolder {
  * marks its name holds.
  */
 export function saidOfHeld(
-	folder: HeldFolder,
+	folder: Pick<HeldFolder, "at">,
 	dir: string,
 	error: unknown,
 ): string {

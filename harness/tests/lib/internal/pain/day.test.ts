@@ -11,6 +11,7 @@ import { signOf } from "../../../../lib/internal/pain/met.ts";
 import {
 	countPain,
 	countProgramPain,
+	painOwn,
 	painPut,
 } from "../../../../lib/internal/pain/sore.ts";
 import { scratchFolder } from "../../../support/firings-scratch.ts";
@@ -115,6 +116,7 @@ describe("a day of a machine's pains", () => {
 				},
 			],
 			put: 2,
+			own: 0,
 			// The mean of the two, there being no middle one.
 			medianMinutes: (3 * 60 + 10 + 20 * 60 + 3) / 2,
 		});
@@ -141,7 +143,46 @@ describe("a day of a machine's pains", () => {
 			kinds: [],
 			found: [],
 			put: 0,
+			own: 0,
 		});
+	});
+
+	it("counts a pain its told session said was its own doing apart from one put", async () => {
+		for (const hoursAgo of [4, 3, 2, 1]) {
+			await keepPain(folder(), pain(hoursAgo));
+		}
+		await countPain(folder(), pain(0), true);
+		await painOwn(folder(), BODY_SIGN, {
+			at: "2026-12-16T12:02:00.000Z",
+			session: "session-a",
+			why: "A clock of my own",
+		});
+
+		expect(await painDay(folder(), "2026-12-16")).toMatchObject({
+			found: [
+				{
+					sign: BODY_SIGN,
+					told: 1,
+					ownAt: "2026-12-16T12:02:00.000Z",
+					why: "A clock of my own",
+				},
+			],
+			put: 0,
+			own: 1,
+		});
+
+		// The session went on to put it after all: a put outranks the word.
+		await painPut(folder(), BODY_SIGN, {
+			at: "2026-12-16T12:10:00.000Z",
+			session: "session-a",
+			to: ["PPXNM0"],
+		});
+
+		const day = await painDay(folder(), "2026-12-16");
+		expect(day).toMatchObject({ put: 1, own: 0 });
+		expect(day?.found[0]?.ownAt, "when a pain put was said its own").toBe(
+			undefined,
+		);
 	});
 
 	it("counts what a program said of itself apart from any session", async () => {

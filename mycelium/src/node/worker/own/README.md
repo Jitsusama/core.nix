@@ -6,10 +6,20 @@ What `../own.rs` keeps apart from itself:
   the machine it left is still heard to say it: that word is let
   go, where the hold its process runs in and the node's book of
   starts say that machine relayed the arrival.
+- `marks.rs`: the person's marks at a worker socket. A line is
+  said typed only on the connection that holds its session's
+  presence, marked unfenced always; a steer's mark is answered
+  only on the connection that holds a presence going by its
+  address; and whether a line was typed is answered to any asker.
 - `started.rs`: who started the hold a session runs in, as the
   node's book of starts keeps it, and the answer a session that
   asks is given. Finding the hold a process runs in stays in
   `../own.rs`.
+- `timed.rs`: a parked hold woken at the time its session named as
+  it asked the hold marked parked, kept beside the hold: once, the
+  earliest first, an hour after its park at the soonest, one in
+  five minutes and 24 in a day on a machine. The look for owed
+  lines (`../rouse/wakes.rs`) makes it.
 - `steers.rs`: which steers wake a session parked in a hold, told
   to that hold's holder as the node marks the hold parked: the
   inbox of each address its presence is judged by and the steers

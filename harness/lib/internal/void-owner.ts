@@ -73,6 +73,14 @@ export interface Candidate {
 	readonly address: string;
 	readonly title: string;
 	readonly how: string;
+	/**
+	 * That its quest itself claims what the line attaches: an alias it
+	 * holds names the pull request, the tree or the page, or the file
+	 * sits in its folder. A place found any other way is a guess a
+	 * reader weighs against his words, which a program can't
+	 * (lib/internal/void-line/claim.ts).
+	 */
+	readonly claim?: true;
 }
 
 /** Every place a line could go, best first, and what was looked at. */
@@ -241,7 +249,7 @@ function byFile(
 		};
 	return {
 		tried: `the file ${file}`,
-		found: [fromQuest(quest, "the file sits in its folder")],
+		found: [claimedBy(quest, "the file sits in its folder")],
 	};
 }
 
@@ -274,7 +282,7 @@ function byPull(
 		return {
 			tried: `the pull request ${ref}`,
 			found: claimed.map((quest) =>
-				fromQuest(quest, `holds ${ref} as an alias`),
+				claimedBy(quest, `holds ${ref} as an alias`),
 			),
 		};
 	const files = sources.filesOf?.(pull);
@@ -319,7 +327,7 @@ function byTree(
 		)
 		.sort((a, b) => b.path.length - a.path.length || b.under - a.under)
 		.map(({ quest, path, under }) =>
-			fromQuest(
+			claimedBy(
 				quest,
 				`claims ${path}, where ${under} of its ${count(files.length, "file")} sit`,
 			),
@@ -362,7 +370,11 @@ function byPage(
 		return {
 			tried: `the page ${host}`,
 			found: withParents(
-				claimed.map((quest) => ({ quest, how: `holds ${host} as an alias` })),
+				claimed.map((quest) => ({
+					quest,
+					how: `holds ${host} as an alias`,
+					claim: true as const,
+				})),
 				sources.quests,
 			),
 		};
@@ -500,10 +512,12 @@ function hostOf(url: string): string | undefined {
  * parent's work, which may be what his words are about.
  */
 function withParents(
-	matches: readonly { quest: OpenQuest; how: string }[],
+	matches: readonly { quest: OpenQuest; how: string; claim?: true }[],
 	quests: readonly OpenQuest[],
 ): Candidate[] {
-	const found = matches.map(({ quest, how }) => fromQuest(quest, how));
+	const found = matches.map(({ quest, how, claim }) =>
+		claim ? claimedBy(quest, how) : fromQuest(quest, how),
+	);
 	const first = matches[0]?.quest;
 	const parent = first?.parent
 		? quests.find((q) => q.id === first.parent)
@@ -519,6 +533,11 @@ function withParents(
 
 function fromQuest(quest: OpenQuest, how: string): Candidate {
 	return { address: questAddress(quest.id), title: quest.title, how };
+}
+
+/** A place whose quest itself claims what the line attaches. */
+function claimedBy(quest: OpenQuest, how: string): Candidate {
+	return { ...fromQuest(quest, how), claim: true };
 }
 
 function wordsOf(text: string): string[] {

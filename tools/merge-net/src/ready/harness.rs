@@ -96,8 +96,9 @@ pub(super) const JUDGES: &str = "the folder harness, judged";
 const PROGRAM: &str = "harness/scripts/merge-gate.sh";
 
 mod by_rules;
-mod join;
+pub(in crate::ready) mod join;
 pub mod merged;
+pub mod met;
 mod stacked;
 
 /// What a pass's log says of the base its run judged the head

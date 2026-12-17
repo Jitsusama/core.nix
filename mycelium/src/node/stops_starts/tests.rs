@@ -16,10 +16,20 @@ use crate::facts::{Heard, Machine, Sources, measure};
 mod acts;
 // And the file that arms it.
 mod armed;
+// And how it cordons a machine before it empties it.
+mod cordons;
 // And how it empties a machine before it stops it.
 mod empties;
+// And how it fills a machine it started.
+mod fills;
+// And how it starts one between its looks, the second need rises.
+mod needs;
+// And what its machine's record says of its arming.
+mod says_armed;
 // And how it starts a machine it stopped.
 mod starts;
+// And how long a start or a stop it asked took.
+mod timed;
 
 /// The time of a look made `minute` minutes after three.
 fn at(minute: u64) -> String {
@@ -35,12 +45,20 @@ fn when(minute: u64) -> Timestamp {
 /// it this run, its node saying it last looked at `looked` minutes
 /// after three, or saying no such word.
 fn machine(name: &str, looked: Option<u64>) -> Machine {
-    let mut machine = measure(name, &Sources::nowhere());
+    let mut machine = saying(name, looked.map(|minute| json!({"looked": at(minute)})));
     machine.heard = Heard::ThisRun;
-    machine.stops_and_starts = looked.map(|minute| StopsAndStarts {
-        looked: when(minute),
-    });
     machine
+}
+
+/// The machine `name` as a store holds it, no link having spoken of
+/// it this run, its node saying `word` of stopping and starting
+/// machines as its record says it, or no such word.
+fn saying(name: &str, word: Option<serde_json::Value>) -> Machine {
+    let mut record = serde_json::to_value(measure(name, &Sources::nowhere())).expect("a record");
+    if let Some(word) = word {
+        record["stops_and_starts"] = word;
+    }
+    serde_json::from_value(record).expect("a machine")
 }
 
 /// The realm's balance read `minute` minutes after three, of a pack
@@ -449,6 +467,7 @@ fn a_line_is_kept_in_its_days_file_until_the_day_is_full() {
         unknown: Vec::new(),
         unknown_more: 0,
         would: None,
+        turned: false,
     };
     let (gone, stays) = ("2026-11-30.jsonl", "2026-12-01.jsonl");
     for day in [gone, stays] {
@@ -726,4 +745,28 @@ fn its_log_is_told_of_keeping_only_as_it_fails_or_mends() {
         "as it mends"
     );
     assert_eq!(looped.kept(Ok(true)), None, "a line kept after");
+}
+
+// A node's own record is one no link speaks of, and it is by that
+// record that a node reads whether it is armed itself: so its look
+// takes its own in beside those a link spoke of, and an armed node
+// stands down to none that only looks.
+#[test]
+fn an_armed_nodes_look_reads_its_own_record_and_stands_down_to_none_that_only_looks() {
+    let both = |minute: u64| {
+        let mut heron = saying("heron", Some(json!({"looked": at(minute), "armed": false})));
+        heron.heard = Heard::ThisRun;
+        let skiff = saying("skiff", Some(json!({"looked": at(minute), "armed": true})));
+        vec![heron, skiff]
+    };
+    let looks: Vec<Vec<Machine>> = (0..4).map(both).collect();
+
+    let found = looked(&looks, Instant::now());
+
+    let (line, _) = &found[3];
+    assert_eq!(
+        (line.acts, line.yields_to.as_deref()),
+        (true, None),
+        "wanted skiff, armed by its own record, to act beside heron, which only looks: {line:?}"
+    );
 }
