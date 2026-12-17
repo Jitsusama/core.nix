@@ -1,0 +1,147 @@
+//! How long a carry's hands sleep between their looks at what a
+//! wait is for: little at first and longer look by look, and little
+//! again as the carry goes on to wait for something else. Each look
+//! is read from what the share step's own wait gives back to the
+//! carry's, which is exactly what it slept, so no case here is held
+//! to a clock.
+
+use std::sync::Arc;
+use std::time::{Duration, Instant};
+
+use super::super::{Hands, LOOK_EVERY, PATIENCE, Through};
+use super::{hands_at, held_of, held_set, held_spans, hold_afresh, hold_wait};
+use crate::carry::{Done, arriving};
+
+/// How long a wait sleeps before its first look.
+const FIRST: Duration = Duration::from_millis(50);
+
+/// A look of the share step's own wait of `hands`, which has an hour
+/// left, as how long it slept.
+fn look(hands: &mut Through) -> Duration {
+    let far = Instant::now() + Duration::from_secs(60 * 60);
+    held_set(hands, far, far);
+    let before = hands.until;
+    assert!(hold_wait(hands), "a look within the wait");
+    hands.until - before
+}
+
+// The second council on the wait for done files (000002 of 8
+// December 2026): nothing ran the hands' own wait, where its
+// bounds and what it gives back to the carry's live. It found
+// too that four hours of it could put a carry back's starts past
+// the hour the machine that asked lets them in, by the link's
+// `CARRIES_BACK_WITHIN`, read there and tied to it by this test
+// alone; and that five minutes of it failed a carry whose done
+// file an arrival would have waited ten for.
+#[test]
+fn the_wait_for_done_files_is_bounded_and_gives_back_what_it_slept() {
+    let (within, most) = held_spans();
+    assert_eq!(
+        within,
+        Duration::from_secs(10 * 60),
+        "as long as an arrival waits for its done file"
+    );
+    assert!(
+        most > within && PATIENCE + most < Duration::from_secs(60 * 60),
+        "with the sessions' time to carry, inside the hour a carry back's starts \
+         are let in: {most:?}"
+    );
+    let (_dir, _at, mut hands) = hands_at("QEST-20261208-HELD02");
+    assert_eq!(held_of(&hands), None, "no wait until it first waits");
+    let before = Instant::now();
+    hold_afresh(&mut hands);
+    let after = Instant::now();
+    let (until, by) = held_of(&hands).expect("begun");
+    assert!(
+        until >= before + within && until <= after + within,
+        "it lasts its span from when it began"
+    );
+    assert!(
+        by >= before + most && by <= after + most,
+        "and none begun afresh ends later than its most from the first"
+    );
+    let near = Instant::now() + Duration::from_secs(1);
+    held_set(&mut hands, near, near);
+    hold_afresh(&mut hands);
+    assert_eq!(
+        held_of(&hands),
+        Some((near, near)),
+        "one begun afresh near its most ends at it, and the most stays"
+    );
+    let carrys = hands.until;
+    let slept = Instant::now();
+    assert!(hold_wait(&mut hands), "a look within the wait");
+    assert!(slept.elapsed() >= FIRST, "which waits a look");
+    assert_eq!(
+        hands.until,
+        carrys + FIRST,
+        "and gives the carry's own wait back what it slept"
+    );
+    let past = Instant::now();
+    held_set(&mut hands, past, past);
+    let asked = Instant::now();
+    assert!(!hold_wait(&mut hands), "none once it has ended");
+    assert!(asked.elapsed() < LOOK_EVERY, "nor is a look slept");
+
+    let (_dir, _at, hands) = hands_at("QEST-20261208-HELD03");
+    let stopped = Arc::new(std::sync::atomic::AtomicBool::new(true));
+    let mut hands = hands.stopping(stopped);
+    let asked = Instant::now();
+    assert!(
+        !hold_wait(&mut hands) && asked.elapsed() < LOOK_EVERY,
+        "and none, slept for no look, once whoever carries has stopped"
+    );
+}
+
+// A move's rehearsal read a push of thirty-two seconds as sixteen
+// looks to the millisecond, and a wait that was over within moments
+// still slept its two seconds: so a wait's looks begin close and
+// come twice as far apart each time, and no farther than they stood.
+#[test]
+fn a_waits_looks_begin_close_and_come_twice_as_far_apart_up_to_the_steady_pace() {
+    let (_dir, _at, mut hands) = hands_at("QEST-20261217-LOOKS1");
+    let slept: Vec<Duration> = (0..7).map(|_| look(&mut hands)).collect();
+    assert_eq!(
+        slept,
+        [50, 100, 200, 400, 800, 1600, 2000].map(Duration::from_millis),
+        "each look twice as late as the last"
+    );
+    assert_eq!(
+        slept.last(),
+        Some(&LOOK_EVERY),
+        "and none later than the steady pace"
+    );
+}
+
+// What a carry waits for next is as likely to be so within moments
+// as what it waited for first, however long that took.
+#[test]
+fn a_carry_that_goes_on_to_wait_for_something_else_looks_close_again() {
+    let quest = "QEST-20261217-LOOKS2";
+    let (_dir, _at, mut hands) = hands_at(quest);
+    let lengthened = |hands: &mut Through| {
+        assert_eq!(look(hands), FIRST, "the first look of a wait");
+        assert_eq!(look(hands), 2 * FIRST, "and its second, twice as late");
+    };
+    lengthened(&mut hands);
+    // No node answers these hands, so the share and the start each
+    // fail: what is held to is that each was begun.
+    hands.share(quest, "skiff").expect_err("no node to ask");
+    lengthened(&mut hands);
+    let one = Done {
+        session: "s-first".to_owned(),
+        started_before: None,
+    };
+    let start = arriving(quest, "tern", "skiff", &one, None);
+    hands.start(start).expect_err("no node to ask");
+    lengthened(&mut hands);
+    hands.wait_afresh();
+    lengthened(&mut hands);
+    hands.wait_afresh();
+    assert_eq!(
+        look(&mut hands),
+        4 * FIRST,
+        "but no closer as the answer's wait begins afresh, which every move of its \
+         quest does"
+    );
+}
