@@ -32,9 +32,9 @@ mod leaves;
 const TURN_HELD: Duration = Duration::from_secs(60 * 60);
 
 /// The most turns a pair of machines holds at once, each a quest's
-/// own: the fifth quest's carry between them is refused until one
+/// own: one more quest's carry between them is refused until one
 /// goes.
-const TURNS_A_PAIR: usize = 4;
+const TURNS_A_PAIR: usize = 16;
 
 /// What an answer and the log say of a seat a window here is joined
 /// to: its asker chooses, since this node refuses nothing for it.
