@@ -449,7 +449,8 @@ fn named(
 /// read first (lib's `unreads::unnamed`), so each one's read mark can be
 /// said by the name Slack's own notices give it. One Slack names nothing
 /// isn't asked again this run; Slack too busy ends this round's naming,
-/// said once, and it carries on next round.
+/// said once, and it carries on next round. Once none is left the bots
+/// are said settled (lib's `bots`).
 fn name_more(
     slack: &Slack,
     account: &Account,
@@ -466,6 +467,11 @@ fn name_more(
     .into_iter()
     .map(str::to_owned)
     .collect();
+    // With none left to name, every bot among them is learned, which
+    // the notices daemon waits on before it lets one it knew go.
+    if next.is_empty() {
+        bots.settle();
+    }
     for id in next {
         match slack.called(account, &id) {
             Ok(called) if !called.name.is_empty() => {

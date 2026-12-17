@@ -9,9 +9,14 @@
 //! `addressed` says those of the workspace signed in to; and they're
 //! kept in a file through a restart, since the rounds take minutes to
 //! name every conversation again and a bot's message would knock until
-//! they had. Read on 2026-12-16: of Joel's 85 direct messages 14 were
-//! a bot's, each with a real name and none with a name it shows, and
-//! each of the three a machine typed was one of them by that name.
+//! they had. After a boot that file is gone, so `addressed` says with
+//! them whether the rounds are still naming the conversations he's
+//! read, `learning`: until they've named them all the list may be short
+//! of a bot it knew before, and the notices daemon, which keeps what it
+//! was last told, holds to those too meanwhile. Read on 2026-12-16: of
+//! Joel's 85 direct messages 14 were a bot's, each with a real name and
+//! none with a name it shows, and each of the three a machine typed was
+//! one of them by that name.
 //!
 //! Anybody who may add a program to the workspace names it, so a bot
 //! that goes by the name of a person he has a direct message with is
@@ -80,6 +85,9 @@ struct Known {
     /// Whether the journal said they can't be kept, so it says so once
     /// and not at every round until they can.
     failed: bool,
+    /// Whether this run's rounds have named every conversation he's
+    /// read, so no bot among them is still to be learned.
+    settled: bool,
 }
 
 impl Bots {
@@ -132,6 +140,19 @@ impl Bots {
         let names = names.entry(team.to_owned()).or_default();
         let new = names.insert(called.name.clone());
         known.unkept |= new && called.with == With::Bot;
+    }
+
+    /// The rounds have named every conversation he's read: one read
+    /// later is named the round it's first seen in.
+    pub fn settle(&self) {
+        self.lock().settled = true;
+    }
+
+    /// Whether the rounds are still naming the conversations he's read
+    /// since this started, so a bot known before may not be said yet.
+    #[must_use]
+    pub fn learning(&self) -> bool {
+        !self.lock().settled
     }
 
     /// The bots of the workspace `team`, in order, but for any that
@@ -200,6 +221,11 @@ mod tests {
         bots.learn("T2", &named("Pager", With::Bot));
         bots.learn("T2", &named("#deploys", With::Many));
         assert_eq!(bots.of("T1"), ["Deploys", "Merge Bot"]);
+        // Until the rounds say every conversation is named, more may
+        // come, and it says so.
+        assert!(bots.learning(), "one still naming said it was done");
+        bots.settle();
+        assert!(!bots.learning(), "one done naming said it wasn't");
         assert_eq!(bots.of("T2"), ["Pager"]);
         assert_eq!(bots.of("T3"), Vec::<String>::new());
         bots.keep();

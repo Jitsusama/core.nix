@@ -167,15 +167,16 @@ fn a_bot_learned_is_still_known_by_the_daemon_started_after_it() {
         command.env("SLACK_BOTS", &known);
         unreads_from(command, &stand_in, &path, &run)
     };
-    let bots = || {
-        let set = asked(&run, &serde_json::json!({"id": 1, "ask": "addressed"}));
-        set["bots"].clone()
-    };
+    let set = || asked(&run, &serde_json::json!({"id": 1, "ask": "addressed"}));
+    let bots = || set()["bots"].clone();
     let deploys = serde_json::json!(["Deploys"]);
     let mut program = started();
     until("the socket never came", || socket(&run).exists());
     // The bot's direct message is learned as it's named, and Ada's isn't.
     until("the bot was never learned", || bots() == deploys);
+    // With both his direct messages named, it says it has none left to
+    // learn, which the notices daemon waits on to let a bot it knew go.
+    until("its naming never settled", || set()["learning"] == false);
     until("the bot was never kept", || known.exists());
     let mode = std::fs::metadata(&known).unwrap().permissions().mode() & 0o777;
     assert_eq!(mode, 0o600, "the file is his alone to read");
@@ -187,6 +188,9 @@ fn a_bot_learned_is_still_known_by_the_daemon_started_after_it() {
     let mut again = started();
     until("the socket never came back", || socket(&run).exists());
     assert_eq!(bots(), deploys, "the one started after didn't know it");
+    // Slack names the bot's direct message no more, so this one never
+    // has them all named, and says it's still learning.
+    assert_eq!(set()["learning"], true, "one still naming said it was done");
     again.stop();
     drop(again);
     // One given nowhere to keep them knows none.
