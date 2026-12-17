@@ -159,6 +159,8 @@ describe("an answer from away to an approval of the session's", () => {
 		const state = {
 			peer: { addresses: [ADDRESS], session: SESSION },
 			paths: {},
+			wanting: new Map(),
+			pausing: { talked: () => undefined, paused: false },
 			ctx: {
 				isIdle: () => true,
 				hasUI: false,
