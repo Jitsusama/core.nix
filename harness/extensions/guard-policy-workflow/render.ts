@@ -37,6 +37,9 @@ const KIND_VERB: Record<GuardReport["kind"], string> = {
 	said: "let run, and said",
 	held: "held for your return",
 	unanswered: "refused, nobody answering",
+	asked: "asked you",
+	approved: "approved by you",
+	rejected: "rejected by you",
 	refused: "refused",
 };
 
@@ -156,6 +159,9 @@ const COUNT_WORD = {
 	shown: "shown",
 	held: "held",
 	unanswered: "unanswered",
+	asked: "asked",
+	approved: "approved",
+	rejected: "rejected",
 } as const satisfies Record<GuardReportKind, string>;
 
 const COUNT_KINDS = Object.keys(COUNT_WORD).filter(isGuardReportKind);

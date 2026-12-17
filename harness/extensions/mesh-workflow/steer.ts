@@ -15,6 +15,7 @@
 
 import { type FSWatcher, watch } from "node:fs";
 import { withSession } from "../../lib/core/session/index.ts";
+import { approvalUnvouched } from "../../lib/guardian/approval-vouch.ts";
 import { automatedHeader } from "../../lib/internal/automated.ts";
 import { coalescing } from "../../lib/internal/process/single-flight.ts";
 import { type Earlier, unshown } from "../../lib/internal/session/askings.ts";
@@ -435,6 +436,12 @@ export function answerSteered(
 	earlier?: (want: string, raised: number | undefined) => Earlier | undefined,
 ): boolean {
 	const { want, given, raised } = steer;
+	// An approval said with no screen is given only what its node vouched.
+	const unvouched = withSession(session, () => approvalUnvouched(steer));
+	if (unvouched) {
+		tell(...unvouched);
+		return false;
+	}
 	const took =
 		mayAnswerWant(steer) &&
 		want !== undefined &&
