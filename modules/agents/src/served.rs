@@ -4,7 +4,8 @@
 //! `row:agents:<id>` with the row's fields under `row`, placed by a
 //! spaced `order` the shell never sorts. A fold holds its members' keys,
 //! each member saying the fold it's in, and each session's drawer is a
-//! record of its own kind, `drawer`, watched by key while it's shown.
+//! record of its own kind, `drawer`, watched by key while it's shown
+//! and made only while a watch names it (`served_drawn.rs`).
 //! Each making is held against the last, so a change sends only the
 //! records that read differently and the keys gone, and a session whose
 //! step alone moved sends nothing.
@@ -31,8 +32,11 @@ use serde_json::{Value, json};
 use crate::figures::Item;
 use crate::row::{Row, Shown};
 
+#[path = "served_drawn.rs"]
+mod drawn;
 #[path = "served_part.rs"]
 mod part;
+pub use drawn::Drawn;
 // The places that space their own rows read it here, beside `PLACE`.
 pub use crate::spacing::SPACING;
 
@@ -114,6 +118,9 @@ pub struct Served {
     /// rather than a copy, which held 24 MB more than the daemon had
     /// before (2026-11-16).
     landed_at: BTreeMap<String, usize>,
+    /// The sessions whose drawers are made for it, and those drawn as
+    /// a watch first named them (`served_drawn.rs`).
+    drawing: drawn::Drawing,
 }
 
 /// What a making moved: the records that read differently, whole, and

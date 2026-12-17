@@ -366,6 +366,19 @@ A compaction applied while the session is idle interrupts nothing, so
 it resumes only a run begun after it was asked for, such as one a job's
 result started, which its abort cut.
 
+A turn that ends its run is not interrupted at all. pi hands that turn
+on at `agent_end`, where the run still counts as under way, so a
+compaction asked there stopped a run with nothing left: it settled as
+aborted though its reply was whole, every `agent_settled` listener read
+a run somebody stopped, and words queued at its end stayed queued. On
+17 December a reply that ended `Needs you: nothing` took no row back
+for 15 minutes 46 seconds that way. So where the turn that tripped the
+decision ended its run and made no tool call, what it found due is held
+until pi settles the run and asked half a second on, once pi rests with
+no compaction under way and no prompt begun since. A run that goes on
+past that turn, or one begun as the first settles, decides afresh at its
+own turns (`at-settle.ts`).
+
 The runtime that asked may be gone by the time its compaction lands: a
 reload replaced it, or the host or pi stopped. On 19 November 64 of
 109 stalled compactions had a reload between the abort and the next
@@ -799,6 +812,9 @@ and keeps sessions its own way:
 - `index.ts`: registration, the decision at each turn's end (heard
   off pi's boundary, at the next turn's start) and the idle
   compaction.
+- `at-settle.ts`: what a run's last turn finds due, held until the
+  run has settled.
+- `turn-read.ts`: what the trigger reads from a turn's answer.
 - `idle.ts`: the timer that waits out an idle session.
 - `warm.ts`: warming an idle session's cache, and what stops it.
 - `warm-neighbours.ts`: warming the carries of parked sessions no

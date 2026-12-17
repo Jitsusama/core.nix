@@ -9,8 +9,8 @@ use serde_json::{Value, json};
 use super::super::super::ended::Listed;
 use super::super::*;
 use super::{
-    AT, Gave, Heard, Kept, NOON, WORDS_AGAIN_MS, YES_STANDS_MS, answered, asked, record, scratch,
-    served,
+    AT, Gave, Heard, Kept, NOON, WORDS_AGAIN_MS, YES_STANDS_MS, answered, asked, asks, record,
+    scratch, served,
 };
 
 /// The record `ask`'s answer makes where it may have gone, let go at
@@ -52,7 +52,8 @@ fn an_old_yes_the_node_was_handed_and_never_answered_for_may_have_gone() {
 /// core#14264). Where the node took the handing nothing says which
 /// session read it, so its record says it may have gone; where the
 /// node said it missed it the yes reached nobody, and its record
-/// says the gate is asked no more.
+/// says a new session took its place, never that its session is
+/// back, which did not happen (VV0WMB, 2026-12-17).
 #[test]
 fn a_yes_let_go_once_another_session_began_says_whether_it_may_have_gone() {
     let gate = asked("approval");
@@ -64,7 +65,12 @@ fn a_yes_let_go_once_another_session_began_says_whether_it_may_have_gone() {
         (Gave::Took, sent(&gate, let_go, chose)),
         (
             Gave::Missed("out".to_owned()),
-            record(&gate, BACK_WITHOUT, let_go, chose),
+            record(
+                &gate,
+                "a new session took its place and no longer asks that",
+                let_go,
+                chose,
+            ),
         ),
     ];
     for (gave, stands) in cases {
@@ -91,6 +97,38 @@ fn a_yes_let_go_once_another_session_began_says_whether_it_may_have_gone() {
              or as one that says the wrong thing of whether it may have gone"
         );
     }
+}
+
+/// Where the session begun under SKIFF's address asks him something
+/// else, the yes the node missed is let go at once, and its record
+/// says that of a new session too (VV0WMB, 2026-12-17).
+#[test]
+fn a_yes_let_go_as_another_session_asks_something_else_says_a_new_session_does() {
+    let gate = asked("approval");
+    let yes = json!({"want": format!("approval@{AT}"), "value": "yes", "unreached": "out"});
+    let other = HashMap::from([("SKIFF".to_owned(), vec!["session:b".to_owned()])]);
+    let mut kept = Kept::default();
+    let made = std::slice::from_ref(&gate);
+    let _ = served(&mut kept, made, Heard::Held, NOON);
+    kept.said_by("SKIFF", &["session:a".to_owned()]);
+    assert!(kept.laid("SKIFF", &yes, NOON + 2).0, "his yes wasn't kept");
+    let _ = served(&mut kept, made, Heard::Held, NOON + 2_000);
+    kept.begun(&other, NOON + 3_000);
+    let _ = kept.heard(&[], |_| Heard::Without, NOON + 3_000);
+    let _ = kept.given("SKIFF", &Gave::Missed("out".to_owned()));
+    let asks_else = [asks("SKIFF", "2026-12-15T12:00:08.000Z", "bb")];
+    let _ = kept.heard(&asks_else, |_| Heard::Held, NOON + 9_000);
+    assert_eq!(
+        kept.ungiven().records(),
+        [record(
+            &gate,
+            "a new session took its place and asks something else now",
+            NOON + 9_000,
+            ("answerLabel", "Yes")
+        )],
+        "a yes let go as another session asks something else stands as no record, or as \
+         one that says its own session is back"
+    );
 }
 
 /// No row says `sent`: the word is a record's alone. A yes the node
