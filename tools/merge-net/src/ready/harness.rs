@@ -524,6 +524,19 @@ pub fn here(
                             join::FILE
                         ),
                     ),
+                    // Council 000078, D: what couldn't be read is no
+                    // standing fact of the repository, so it isn't
+                    // told as one, and nothing is named to take out.
+                    join::Unjoined::Unread(why) => owed(
+                        head,
+                        moved,
+                        &format!(
+                            "the folder {FOLDER} names, {shown}, holds a {}, and whether a \
+                             join is made in this repository couldn't be read: {why}; \
+                             nothing is taken out for that, and the next ask reads it anew",
+                            join::FILE
+                        ),
+                    ),
                 }
             })?
         }

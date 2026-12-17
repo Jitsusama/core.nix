@@ -57,6 +57,9 @@ function body(over: Record<string, unknown> = {}): string {
 	});
 }
 
+/** A key as a session makes one for an ask: 43 characters of base64url. */
+const KEY = "Qxzul9iMwfCIpVdsd6sM9cOseX89lROcbIS1QpxZZio";
+
 /** Where an ask is filed in these cases, with `over` laid on it. */
 function filing(over: Partial<Filing> = {}): Filing {
 	return {
@@ -133,9 +136,24 @@ describe("an ask's body from another machine", () => {
 		["no variable", body({ given: undefined }), "the ask names no variable"],
 		["minutes as words", body({ minutes: "2" }), "the ask says no minutes"],
 		[
-			"one naming a folder to run in",
-			body({ tree: "/home/joel" }),
-			"the ask holds a field no ask has",
+			"one naming a folder to run in and no key to seal its value to",
+			body({ tree: "/home/worker/tree" }),
+			"the ask names a folder and no key to seal its value to",
+		],
+		[
+			"one naming a key and no folder to run in",
+			body({ sealedTo: KEY }),
+			"the ask names a key and no folder to run in",
+		],
+		[
+			"one whose folder isn't text",
+			body({ tree: 7, sealedTo: KEY }),
+			"the ask's folder isn't a path",
+		],
+		[
+			"one whose key is no key",
+			body({ tree: "/home/worker/tree", sealedTo: "a key, and yes was said" }),
+			"the ask's key isn't one a value is sealed to",
 		],
 		[
 			"one naming the machine it's from",
@@ -144,6 +162,12 @@ describe("an ask's body from another machine", () => {
 		],
 	])("is no ask when it is %s", (_what, sent, why) => {
 		expect(machineAskOf(sent)).toEqual({ refused: why });
+	});
+
+	it("is read with the folder its command runs in on its own machine and the key its value is sealed to", () => {
+		expect(
+			machineAskOf(body({ tree: "/home/worker/tree", sealedTo: KEY })),
+		).toMatchObject({ tree: "/home/worker/tree", sealedTo: KEY });
 	});
 
 	it("is an ask however long its item's reference runs, as one made on this machine is", () => {
@@ -208,6 +232,53 @@ describe("filing an ask from another machine", () => {
 		});
 		expect(ask, "it named a tree").not.toHaveProperty("tree");
 		expect(filed(), "the ask was left behind").toEqual([]);
+	});
+
+	// The person, 17 December 2026: a cloud machine's cell is given what
+	// one at home is, so its command runs on its own machine, in its tree.
+	it("files one that runs on its own machine with the machine as this node names it, its folder there and its key, and says the sealed value back", async () => {
+		let released = 0;
+		const ended = fileMachineAsk(
+			body({ tree: "/home/worker/tree", sealedTo: KEY }),
+			filing({ released: () => released++ }),
+		);
+		const ask = await answerWhenFiled({
+			state: "sealed",
+			sealed: "c2VhbGVk",
+			why: "",
+			value: "never passed on",
+		});
+
+		expect(await ended).toEqual({
+			state: "sealed",
+			sealed: "c2VhbGVk",
+			why: "",
+		});
+		expect(ask).toMatchObject({
+			from: "kestrel",
+			tree: "/home/worker/tree",
+			sealed_to: KEY,
+			argv: [
+				"curl",
+				"-H",
+				"Authorization: Bearer $TOKEN",
+				"https://example.com",
+			],
+		});
+		expect(released, "the item's release went untold").toBe(1);
+	});
+
+	it("refuses unseen one whose folder on its own machine is no whole path", async () => {
+		const ended = await fileMachineAsk(
+			body({ tree: "tree", sealedTo: KEY }),
+			filing(),
+		);
+
+		expect(ended).toEqual({
+			state: "refused",
+			why: "refused before it reached Joel: the folder it runs in on its own machine isn't a whole path",
+		});
+		expect(filed()).toEqual([]);
 	});
 
 	it("says a session where the other machine's word for who asked is no address", async () => {

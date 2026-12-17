@@ -16,7 +16,9 @@
  * its own checks (peer/own-checks.ts) and nothing hears a signal, so
  * the answer says the owner moves such an item on itself: on 31
  * October QGB4ON's item waiting on a switch stayed not ready past that
- * switch, read as a fault in how commits compare.
+ * switch, read as a fault in how commits compare. On a machine made
+ * to run sessions, where no daemon ever will, the session hears a
+ * switch to a commit itself (peer/own-signals.ts).
  */
 
 import { existsSync } from "node:fs";
@@ -48,6 +50,7 @@ import {
 } from "../../lib/mesh/waiting.ts";
 import { isLaid } from "../../lib/mesh/waiting-laid.ts";
 import { judgingOwn, type OwnJudging } from "./peer/own-checks.ts";
+import { type HearsSignal, hearsItself } from "./peer/own-signals.ts";
 import { firstRaising, type SaidAgain } from "./tools/wait-first-raised.ts";
 
 /** Where what waits on the person is kept, and whose it is here. */
@@ -62,6 +65,12 @@ export interface Waiting {
 	owner?(): Owner | undefined;
 	/** The fence this session's commands run in, by name, or "" for none. */
 	fence?(): string;
+	/**
+	 * What hears, for this session's own items, a signal no daemon
+	 * hears on this machine (peer/own-signals.ts): left out where a
+	 * desktop's daemon would, or nothing does.
+	 */
+	readonly hears?: HearsSignal;
 	/**
 	 * Run a change to a quest's file under that quest's lock, so two
 	 * sessions on one quest never each drop the other's item. Left out,
@@ -450,15 +459,21 @@ const HEARD_THERE = /^(?:file:|device:|switch:|signin:)/;
  * Why an item raised on a machine no launcher reads would never clear
  * by the signal it names, or nothing where it would: the person's own
  * machine judges, of a signal, only its own boot, switch and sign-in,
- * and only for an item that names it.
+ * and only for an item that names it. A switch to a commit is no such
+ * signal where the session `hears` one itself.
  */
-function unheardFar(params: WaitParams): string | undefined {
-	const signals = [params.doneWhen, params.readyWhen].flatMap((knowing) =>
-		isKnowing(knowing) && "signal" in knowing ? [knowing.signal] : [],
-	);
+function unheardFar(params: WaitParams, hears: boolean): string | undefined {
+	const signals = [params.doneWhen, params.readyWhen]
+		.flatMap((knowing) =>
+			isKnowing(knowing) && "signal" in knowing ? [knowing.signal] : [],
+		)
+		.filter((signal) => !(hears && hearsItself(signal)));
 	const there = signals.find((signal) => HEARD_THERE.test(signal));
 	if (there) {
-		return `Nothing was kept: nothing hears ${there} for an item raised on this machine, since no desktop's daemon runs here and the person's own machine judges for such an item only its own boot or plain switch. For a fact of this machine give a check that succeeds once it is so, which this session runs itself; else signal: "boot" or "switch" with the person's machine named, or by: "person".`;
+		const itself = hears
+			? ' signal: "switch:<commit>", which this session hears itself, or'
+			: "";
+		return `Nothing was kept: nothing hears ${there} for an item raised on this machine, since no desktop's daemon runs here and the person's own machine judges for such an item only its own boot or plain switch. For a fact of this machine give a check that succeeds once it is so, which this session runs itself; else${itself} signal: "boot" or "switch" with the person's machine named, or by: "person".`;
 	}
 	if (signals.length > 0 && !params.machine?.trim()) {
 		return `Nothing was kept: an item that waits on ${signals[0]} names no machine, and the person's own machine judges a boot or a switch only for an item that names it. Say which with machine, by the name that machine's node gives it (one that names this machine is judged by nothing), or give a check, or by: "person".`;
@@ -555,7 +570,8 @@ export function waitOnPerson(
 			`Nothing was kept: readyWhen, when given, is one of ${KNOWING}; leave it out when he can do it now.`,
 		);
 	}
-	const unheard = far ? unheardFar(params) : undefined;
+	const hears = waiting.hears !== undefined;
+	const unheard = far ? unheardFar(params, hears) : undefined;
 	if (unheard) return refused(unheard);
 	const signin = [params.doneWhen, params.readyWhen].find(awaitsSignin);
 	if (signin) {
@@ -636,9 +652,12 @@ export function waitOnPerson(
 	});
 	waiting.heard?.(items);
 	const replaced = before.some((one) => one.id === id);
+	const waitsFirst = item.ready ? undefined : readyWhen;
 	const unjudged = existsSync(verdictsFile(waiting.folder))
 		? ""
-		: unjudgedOf(item.ready ? undefined : readyWhen, doneWhen);
+		: unjudgedOf(waitsFirst, doneWhen, hears);
+	// Said where its steward was told nothing too: the session hears it.
+	const heard = hears ? heardItselfSaid(waitsFirst, doneWhen) : "";
 	// The time kept, which is the item's own where it stood already.
 	const since =
 		first === undefined
@@ -655,11 +674,11 @@ export function waitOnPerson(
 		far: wasLaid
 			? {
 					relayed: `${wrote} ${LAID_BEFORE} ${RELAYED}${unjudged}`,
-					unreached: `${wrote} ${LAID_BEFORE} ${LAID_BEFORE_UNREACHED}`,
+					unreached: `${wrote} ${LAID_BEFORE} ${LAID_BEFORE_UNREACHED}${heard}`,
 				}
 			: {
 					relayed: `${wrote} ${RELAYED}${unjudged}`,
-					unreached: `${wrote} ${unreachedSaid(item.ready)}`,
+					unreached: `${wrote} ${unreachedSaid(item.ready)}${heard}`,
 				},
 		items,
 		written: true,
@@ -687,20 +706,43 @@ function awaitsSignin(
 	);
 }
 
+/** Whether `knowing` is a signal its item's own session hears. */
+const itself = (knowing: Knowing | undefined) =>
+	knowing !== undefined && "signal" in knowing && hearsItself(knowing.signal);
+
+/**
+ * What an item's answer says of a switch to a commit its own session
+ * hears (peer/own-signals.ts), or nothing where it waits on none.
+ */
+function heardItselfSaid(
+	readyWhen: Knowing | undefined,
+	doneWhen: Knowing,
+): string {
+	return itself(readyWhen) || itself(doneWhen)
+		? " No desktop's daemon hears a switch here, so this session asks its node what each machine the person works at is built from, and the commit's host whether that build is the commit or past it, while it runs: as it starts, as each run of it ends and on its clock between. An item that names a machine is held to that machine; one that names none is heard once any of them is built so. Once this session has ended nothing hears it: say the item again from the session that takes it up, or settle it with done: true."
+		: "";
+}
+
 /**
  * What stands in for the desktop's daemon while it judges nothing: the
  * session runs a check itself (peer/own-checks.ts), and a signal, which
  * nothing hears, is the owner's to say: again with ready: true once it
  * is ready, and done: true once it is done. Nothing for what only the
- * person says.
+ * person says. A switch to a commit is the session's own to hear
+ * where it `hears` one (peer/own-signals.ts), as a check is to run.
  */
-function unjudgedOf(readyWhen: Knowing | undefined, doneWhen: Knowing): string {
+function unjudgedOf(
+	readyWhen: Knowing | undefined,
+	doneWhen: Knowing,
+	hears: boolean,
+): string {
 	const waits = (kind: "check" | "signal", knowing: Knowing | undefined) =>
-		knowing !== undefined && kind in knowing;
+		knowing !== undefined && kind in knowing && !(hears && itself(knowing));
+	const heard = hears ? heardItselfSaid(readyWhen, doneWhen) : "";
 	const own =
 		waits("check", readyWhen) || waits("check", doneWhen)
-			? " No desktop's daemon judges checks here, so this session runs its own while it runs: as it starts, as each run of it ends and on its clock between. Once it has ended nothing judges them: say the item again from the session that takes it up, or settle it with done: true."
-			: "";
+			? `${heard} No desktop's daemon judges checks here, so this session runs its own while it runs: as it starts, as each run of it ends and on its clock between. Once it has ended nothing judges them: say the item again from the session that takes it up, or settle it with done: true.`
+			: heard;
 	const moves = [
 		...(waits("signal", readyWhen)
 			? ["say it again with ready: true once it is"]

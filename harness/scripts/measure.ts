@@ -22,7 +22,10 @@
  * ran on, and each reason one failed or was refused, and last how
  * many cells a cell started that day, by the hyphae the machine
  * keeps, and how many of them on the telling that a session's work
- * had outgrown one cell (splits-on-sign.ts), and after it how many of
+ * had outgrown one cell (splits-on-sign.ts), then that day's
+ * overlaps between cells: the hyphae sessions were told they share
+ * and whether each said what it holds, who found what was settled and
+ * how long it took (overlaps-day.ts), and after it how many of
  * that day's recalls here named a record another machine keeps, with
  * how long this machine's node took over each (recalls-elsewhere.ts).
  * It then writes the counts a run asked from another machine may
@@ -118,6 +121,7 @@ import { countHere, formatIdleCells } from "./idle-cells.ts";
 import { renderReport, sense } from "./learning-sensor.ts";
 import { missionsSection } from "./missions.ts";
 import { formatOneCall, oneCallTurns } from "./one-call.ts";
+import { overlapsSection } from "./overlaps-day.ts";
 import { painsSection } from "./own-pain.ts";
 import { formatPurposeCount, purposeCountHere } from "./purpose-count.ts";
 import { recallsSection } from "./recalls-elsewhere.ts";
@@ -318,7 +322,7 @@ export async function measure(opts: {
 /**
  * What a day's measure ends on: each cell's load, the runs across
  * machines, what each node's judge let leave the machine, the cells
- * started, the recalls that named a record another machine keeps,
+ * started, the overlaps between cells, the recalls that named a record another machine keeps,
  * and the counts written where a run from another machine may read
  * them, each section offered there by the count it is of: `above`
  * are the waits on one named cell or machine and the asks that
@@ -342,6 +346,8 @@ async function daysEnd(
 		left.section.trimEnd(),
 		"",
 		splitsSection(day).trimEnd(),
+		"",
+		overlapsSection(day).trimEnd(),
 		"",
 		recallsSection(day).trimEnd(),
 		"",

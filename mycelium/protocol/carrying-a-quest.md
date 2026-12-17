@@ -1809,14 +1809,21 @@ the node's own record, never from what a session says of itself:
   read, whoever asks. So a session brought back after a restart, as a
   Mac's are by its login agent, which declares no fence, resumes no
   looser than it ran.
-- A strict session goes only to a machine whose `system` is this
-  machine's, since each system's strict fence reads and writes its own
-  way: a Mac's reads more of the home folder than Linux's, so carried
-  across it would land looser though both say strict. A machine that
-  names no system is taken as another's. This holds for every carry a
-  node makes, eased, a program's or a session's of itself; only the
-  person,
-  whose carry no node makes, takes a strict session across.
+- A strict session goes only between machines that each say their
+  `system`: one that names none is a node from before this, and what
+  can't be told can't be judged. Each system's strict fence reads
+  and writes its own way: a Mac's reads more of the home folder than
+  Linux's. Between two systems that differ, only the carry a node
+  makes by itself, to ease its machine, takes a strict session
+  across. Every carry asked is refused: the session's own, since a
+  session that read a stranger's text may choose itself no fence
+  that reads more, and one a program asks by its machine's unit with
+  it: the judge refuses whatever is asked, so a way of asking it
+  knows nothing of is shut too. The refusal ends on what works: ask
+  the cell that started the session to start the work there, or the
+  person where none did. Known wrong: under the node's own carry the
+  session lands under the other system's own strict fence, and
+  nothing weighs that difference.
 
 A carry a node takes is told with `by` and `from` as the node proved
 them, whatever the client gave, so none reads as the person's.
@@ -3234,12 +3241,16 @@ by anyone stays put for a day, by the carries kept here, and nothing
 goes to a machine a session came from within the hour, nor to a Mac
 whose node doesn't say `fences_held` (see The Socket), since the node
 starts what it carries in the agent fence at the least. A strict
-session goes only to a machine of its own
-system, by each machine's `system`, since a Mac's strict fence reads
-more of the home folder than Linux's: carried across, it would land
-looser though both say strict. A machine that names no system is
-taken as another. As with every carry a node makes (see A Carry an
-Orchestrator Orders), only the person takes such a session across.
+session goes only to a machine that says its `system`, from one that
+says its own: one that names none is a node from before this, and
+what can't be told can't be judged. It goes to a machine of another
+system as to one of its own, though a Mac's strict fence reads more
+of the home folder than Linux's. A made machine's node takes a
+session by the session's own word, so its carry is judged as one
+asked and goes only within its system. Known wrong: a session
+carried to another system lands under that machine's own strict
+fence, and nothing weighs the difference (see A Carry an
+Orchestrator Orders).
 Nor does anything go to a machine whose facts are too old to place by
 (the `stale` flag: past 150 seconds, or saying no time they were
 measured at or one further ahead than that), since it may have filled

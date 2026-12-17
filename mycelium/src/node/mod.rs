@@ -254,6 +254,7 @@ mod unattended;
 mod unbegun;
 mod uncounted;
 mod unfenced_asking;
+mod waited;
 mod waiting_here;
 mod watched;
 mod watches;
@@ -7385,6 +7386,7 @@ impl<S: Store + Clone + Send + Sync + 'static> daemon::Holds for Shared<S> {
             forage::KIND => Some(self.forage_records()),
             murmur::KIND => Some(self.murmur_records()),
             tie::KIND => return Some(self.tie_records()),
+            tie::spans::KIND => return Some(self.talked_records()),
             ended::KIND => Some(self.ended_records()),
             ended::every::KIND => Some(self.end_records()),
             ended::gone::KIND => Some(self.let_gone.records(&self.lock().state.sessions())),
@@ -7477,6 +7479,10 @@ impl<S: Store + Clone + Send + Sync + 'static> daemon::Holds for Shared<S> {
             starts::KIND => Some(self.starts.told()),
             _ => self.served.told(kind),
         }
+    }
+
+    fn unwatched(&self, kind: &str) -> Option<String> {
+        (kind == tie::spans::KIND).then(|| tie::spans::unwatched(&self.machine))
     }
 
     fn built(&self) -> Option<&daemon::Built> {
@@ -10433,49 +10439,6 @@ impl<S: Store> Shared<S> {
         // at the minute's look.
         self.keep_sessions_lines(&held);
         held
-    }
-
-    /// The questions waiting and holds standing on the mesh as the daemon
-    /// interface holds them, a peer going by each address its sessions'
-    /// presences give it.
-    fn unanswered_records(&self) -> BTreeMap<String, serde_json::Value> {
-        let now = jiff::Timestamp::now().as_millisecond();
-        let inner = self.lock();
-        let mut aliases: HashMap<String, Vec<String>> = HashMap::new();
-        for session in inner.state.each_session() {
-            let mut addresses: Vec<String> = session.presence["addresses"]
-                .as_array()
-                .into_iter()
-                .flatten()
-                .filter_map(serde_json::Value::as_str)
-                .map(str::to_ascii_uppercase)
-                .collect();
-            addresses.push(session.address.to_ascii_uppercase());
-            for address in &addresses {
-                aliases
-                    .entry(address.clone())
-                    .or_default()
-                    .extend(addresses.iter().cloned());
-            }
-        }
-        let open = inner.state.unanswered(
-            |address| {
-                aliases
-                    .get(&address.to_ascii_uppercase())
-                    .cloned()
-                    .unwrap_or_default()
-            },
-            now,
-        );
-        drop(inner);
-        open.iter()
-            .map(|open| {
-                let (id, fields) = open.fields();
-                let heard = millis_at(&open.message.at);
-                let record = daemon::record(unanswered::KIND, &id, heard, fields);
-                (daemon::key(unanswered::KIND, &id), record)
-            })
-            .collect()
     }
 
     /// The carries this node ordered over the last day, as the daemon
@@ -18633,7 +18596,6 @@ impl<S: Store> Shared<S> {
         // agent runs, so it is judged in the session's fence and in the
         // stricter of the two, for the ground it lands on as well.
         let declared = there.as_ref().and_then(|machine| machine.declared.as_ref());
-        let system = there.as_ref().and_then(|machine| machine.system.as_deref());
         let look = |kind| ground::refused_there(to, there.as_ref(), kind);
         let raised = kind.zip(asks).map(|(kind, asks)| kind.max(asks));
         let refused = look(kind).or_else(|| {
@@ -18657,10 +18619,10 @@ impl<S: Store> Shared<S> {
                  be refused: {why}"
             ));
         }
-        // Every carry a node makes is an agent's or its own to ease, never
-        // the person's, so a strict session goes only within this machine's
-        // system, judged again here whatever a look saw.
-        if let Some(why) = ground::alike(kind, (this, Some(facts::SYSTEM)), (to, system)) {
+        // A strict session goes nowhere a system can't be told, and to another
+        // system's fence only as this node eases itself, whatever a look saw.
+        let eases = matches!(for_whom, ForWhom::Itself);
+        if let Some(why) = ground::between(kind, eases, this, (to, there.as_ref())) {
             return Err(format!("{address} isn't carried to {to}: {why}"));
         }
         let tainted = |there| arrival_tainted(&address, there);
@@ -25678,6 +25640,8 @@ mod tests {
     mod fold_unlocked;
     mod from_demand;
     mod read_abreast;
+    // And the day's talk by ten-minute spans, folded when asked.
+    mod talked;
     // And a machine shown at its maker's cost and by its maker's name.
     mod shown_as_made;
     // And a room saying how the take of the build it runs went.
@@ -38303,14 +38267,13 @@ esac
             .expect("what it said is kept");
     }
 
-    /// Why HARBOR, strictly fenced on skiff, isn't carried to a Mac.
+    /// Why HARBOR, strictly fenced on skiff, doesn't carry itself to a Mac.
     const ACROSS: &str = "HARBOR isn't carried to tern: tern runs macos, whose strict fence reads \
-                          and writes other than linux's, so only the person carries a strict \
-                          session there";
+                          and writes other than linux's: ask this session's starter, or else \
+                          the person, to start the work there";
 
-    // Our council, round 1 of #393 (2026-11-23): easing alone kept a
-    // strict session on its system, so a session could carry itself
-    // across by asking.
+    // A session that read a stranger's text may choose itself no fence
+    // that reads more, so its own ask takes it to no other system.
     #[tokio::test]
     async fn an_ordered_carry_takes_a_strict_session_only_within_its_system() {
         let dir = tempfile::tempdir().expect("a temporary folder");
@@ -38344,7 +38307,7 @@ esac
                  carries a strict session there"
                     .to_owned()
             ),
-            "a node too old to say is taken as another system's"
+            "a node too old to say its system can't be judged"
         );
         assert_eq!(
             held_in(&inboxes(&socket).join("HARBOR")),

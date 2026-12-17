@@ -773,6 +773,23 @@ QtObject {
                     Answers.naming(Answers.asked(counted(0), true))],
                 [{ want: answers.want, raised: 7 }, { want: answers.want },
                     { want: answers.want }, { want: answers.want }]);
+            // An ask of no choices that takes his words says the count of its raising for
+            // them to name, under a name of its own (the daemon's wants/own_words.rs): his
+            // words name it as a pick names its, and his Return is held by what the ask
+            // says, never by that count, which moves where the ask doesn't.
+            const wordsAt = raised => Answers.asked(Object.assign({}, want, { answers: {
+                want: answers.want, own: true, choices: [], ownRaised: raised } }), true);
+            Expect.same("his own words to an ask of no choices name the raising drawn, a count"
+                + " alone; a later raising of the same words is the same ask to his Return;"
+                + " and an ask that lists a choice names its own count as ever",
+                [Answers.naming(wordsAt(7)), ["7", 0, undefined].map(none =>
+                    Answers.naming(wordsAt(none))), Answers.askMoved(wordsAt(7),
+                    wordsAt(8).says),
+                    Answers.naming(Object.assign({}, shown, { ownRaised: 9 })),
+                    Answers.naming(Object.assign({}, drew, { ownRaised: 9 }))],
+                [{ want: answers.want, raised: 7 }, [{ want: answers.want },
+                    { want: answers.want }, { want: answers.want }], false,
+                    { want: answers.want, raised: 7 }, { want: answers.want }]);
             // A row that read an ask off its session's presence, as a look raised as a want
             // is, draws it by its id and count: held then to the raising as the Talk's is.
             Expect.same("a row drawing an ask by its id and count is held to that raising, as"

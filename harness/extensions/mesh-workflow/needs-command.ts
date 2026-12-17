@@ -64,7 +64,10 @@ export interface NeedsDeps {
 	readonly now?: () => number;
 	/** This machine's short name, for a cell that names none. */
 	readonly machine?: string;
-	/** The environment, which says whether this machine names a worker socket. */
+	/**
+	 * The environment, which says whether this machine names a worker
+	 * socket, and whether it has a display to open a window on.
+	 */
 	readonly env?: NodeJS.ProcessEnv;
 	/** Where his word on a to-do is kept and given on this machine. */
 	readonly toDos?: ToDosAt;
@@ -148,8 +151,12 @@ export async function needsCommand(deps: NeedsDeps): Promise<void> {
 	const needs = waits.needs.ok ? waits.needs.needs : [];
 	const looks = waits.looks.ok ? waits.looks.looks : [];
 	const toDos = waits.toDos?.ok ? waits.toDos : undefined;
+	const opens = opensWindows(deps.env ?? process.env);
 	const rows: Row[] = [
-		...needs.map((need) => ({ label: needLine(need, now), need })),
+		...needs.map((need) => ({
+			label: needLine(need, now, need.answeredOn !== undefined && !opens),
+			need,
+		})),
 		...looks.map((look) => ({ label: `Look: ${lookLine(look)}`, look })),
 		...(toDos?.toDos ?? []).map((toDo) => ({
 			label: `To-do: ${toDoLine(toDo, now)}`,
@@ -171,8 +178,12 @@ export async function needsCommand(deps: NeedsDeps): Promise<void> {
 	const row = rows.find((one) => one.label === picked);
 	if (!row) return;
 	if ("need" in row) {
-		if (await goesOn(deps, row.need)) {
-			await goTo(deps, row.need.name, row.need.machine);
+		const { need } = row;
+		// An ask answered on another machine is gone to where a window of
+		// it opens; where none does, its row said so and a pick does nothing.
+		if (need.answeredOn !== undefined && !opens) return;
+		if (await goesOn(deps, need)) {
+			await goTo(deps, need.name, need.answeredOn ?? need.machine);
 		}
 		return;
 	}
@@ -270,7 +281,8 @@ async function putOff(
 /**
  * Show `need`'s want whole, with the answers it offers, and answer
  * whether he goes to its cell. A cell whose want the node gave only a
- * line of has nothing more to show, and is gone to as it was.
+ * line of has nothing more to show, and is gone to as it was. An ask
+ * answered on another machine says which, and offers no answer here.
  */
 async function goesOn(deps: NeedsDeps, need: Need): Promise<boolean> {
 	if (need.asked === undefined && need.choices === undefined) return true;
@@ -278,10 +290,19 @@ async function goesOn(deps: NeedsDeps, need: Need): Promise<boolean> {
 	const offers = need.choices?.length
 		? `It offers: ${need.choices.join(" · ")}. `
 		: "";
+	const where = need.answeredOn === undefined ? "" : `on ${need.answeredOn}, `;
 	return deps.ui.confirm(
 		`Go to ${need.name}${about}?`,
-		`${need.asked ?? need.asks}\n\n${offers}You answer it in its window.`,
+		`${need.asked ?? need.asks}\n\n${offers}You answer it ${where}in its window.`,
 	);
+}
+
+/**
+ * Whether this machine opens a window: it has a desktop's display, as
+ * a machine with no desktop, a Mac among them, has none of these.
+ */
+function opensWindows(env: NodeJS.ProcessEnv): boolean {
+	return Boolean(env.WAYLAND_DISPLAY || env.DISPLAY);
 }
 
 /** Take the act he picks on `look`. */
