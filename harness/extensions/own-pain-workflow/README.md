@@ -49,7 +49,7 @@ As each tool call ends, a rule reads it (`lib/internal/pain/met.ts`):
   `codemode`, `read`, `edit` and `write` are left out: a failing test
   and an edit whose old text was not there are the work's own answers.
 
-Four things that look like a pain are none:
+Five things that look like a pain are none:
 
 - a call the run's stop ended, before or as it ran;
 - the person's own no at a gate, as "User rejected the commit.";
@@ -57,7 +57,13 @@ Four things that look like a pain are none:
   the output limit, arguments that fail their check, a tool that is
   not there, a call a restart cut;
 - what `bash`, `codemode` and the file tools print, however it opens:
-  a file whose first line is `⊘` is content, and often a stranger's.
+  a file whose first line is `⊘` is content, and often a stranger's;
+- a replay the `work` tool halted at a conflict, its answer naming
+  the paths left unmerged: two sides changed the same lines and the
+  tool did its work. A halt that names no unmerged path is still
+  read, and so is one that is the session's last halt over again, at
+  the same commit on the same paths: a resume that changed nothing.
+  A stack's restack halted at a conflict is still read as refused.
 
 A pain is known again by its signature: its kind, its tool and the
 first six words of its answer's first line, with quoted text, paths,
@@ -102,6 +108,14 @@ ones the sessions can't use. It says where the line was kept, or on
 standard error why it was not, and exits 0 either way, 2 only where
 it was asked wrongly. A node that can't load the script exits
 otherwise, which is why the line above ends as it does.
+
+A tool of this package that finds a pain no finished call shows says
+it the same way without starting a node, through `sayProgramPain`
+(`lib/internal/pain/said.ts`). The hypha tool does, as
+`program:hypha-state`: a hypha open with nobody alive, and a hypha
+with two live sessions, each hypha once a day
+(`extensions/quest-workflow/sessions/hypha-state.ts`). So five hyphae
+left open on one machine in a day are sore, and one alone never is.
 
 A session's calls pace themselves and a program that loops does not,
 so thirty lines an hour are kept of all the machine's programs

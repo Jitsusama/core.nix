@@ -287,7 +287,7 @@ const drawerParts = [["from", "followed", "before it followed"],
 function drawerSaid(one) {
     return `launcher: drawer for ${quoted(one.key)} presented ${Math.round(one.at - one.from)} ms `
         + `from the key${partsSwapped([one], drawerParts)}, ${one.came ?? "the frame after"}`
-        + screensSaid([one]);
+        + (one.before ?? "") + screensSaid([one]);
 }
 
 // How long after its key a drawer is still timed from it. One served apart comes a round trip after

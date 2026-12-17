@@ -11,6 +11,7 @@ mod its_own;
 mod names_nothing;
 mod steers;
 mod surface;
+mod timed;
 mod unattended;
 
 use std::fs;

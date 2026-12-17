@@ -30,8 +30,10 @@
  * their answer has waited half a day, and the row it then raises
  * says nothing of the answer before it. Kept beside the record, it
  * has delivery pass the hypha over whatever was asked since. A line
- * they type lowers a row and forgets what it held, so that a row
- * stands is kept as well, read from the sessions' kept rows once
+ * they typed lowered a row and forgot what it held, until one that
+ * is no yes was kept as their answer (lib/guardian/wanted.ts), and
+ * a row raised before that still goes so. So that a row stands is
+ * kept as well, read from the sessions' kept rows once
  * the seal has answered and never from the call: one that stood
  * and stands no more as the next conclude is asked was answered,
  * and is kept as left. A row the seal itself lowers unanswered, as

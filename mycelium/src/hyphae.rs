@@ -114,7 +114,7 @@ pub fn list(through: Through<'_>, after: Option<&str>) -> io::Result<Value> {
         Through::Node(socket) => {
             if after.is_some_and(|after| !is_quest_id(after)) {
                 // A worker's node refuses it in these words.
-                let no_id = "the index is listed from after a quest's id";
+                let no_id = "the index is listed from after a hypha's id";
                 return Err(io::Error::other(no_id));
             }
             let within = waits(through, false);
@@ -240,10 +240,10 @@ fn older(through: Through<'_>, error: io::Error) -> io::Error {
     let why = error.to_string();
     match through {
         Through::Worker(_) if why.starts_with(NO_SUCH_ASK) => io::Error::other(
-            crate::from_before::told("answered a read of its quests", Some(&why)),
+            crate::from_before::told("answered a read of its hyphae", Some(&why)),
         ),
         Through::Node(socket) if why.starts_with("not a request") => io::Error::other(format!(
-            "the node at {} was started before it answered this read of its quests: restart \
+            "the node at {} was started before it answered this read of its hyphae: restart \
              it on this build ({why})",
             socket.display()
         )),
@@ -261,7 +261,7 @@ fn unlisted(socket: &Path, error: io::Error, within: Duration) -> io::Error {
         io::ErrorKind::WouldBlock | io::ErrorKind::TimedOut => unheard(socket, &error, within),
         _ if error.to_string().starts_with("no node answers at") => error,
         _ => io::Error::other(format!(
-            "the node at {} didn't list its quests: {error}",
+            "the node at {} didn't list its hyphae: {error}",
             socket.display()
         )),
     }
@@ -316,7 +316,7 @@ fn answered(socket: &Path, ask: &Value, said: &str, within: Duration) -> io::Res
     let given = answer.get_mut("Ok").and_then(|ok| ok.get_mut(said));
     given.map(Value::take).ok_or_else(|| {
         let other = format!(
-            "the node at {} answered a read of its quests as none is answered",
+            "the node at {} answered a read of its hyphae as none is answered",
             socket.display()
         );
         io::Error::other(other)
@@ -330,7 +330,7 @@ fn unheard(socket: &Path, error: &io::Error, within: Duration) -> io::Error {
     match error.kind() {
         io::ErrorKind::InvalidData => io::Error::other(format!(
             "the node at {at} said more than {LONGEST} bytes in one line, which is more than \
-             any page or document of its quests runs to, so it was read no further"
+             any page or document of its hyphae runs to, so it was read no further"
         )),
         // A read that ran out of time says only what the system calls
         // it, which names neither the node nor the wait.
@@ -386,10 +386,10 @@ mod tests {
             "only what it read elsewhere, each column as wide as its widest word"
         );
         let none = json!({"records": [], "more": 0});
-        assert_eq!(listed(&none, None), "The node lists no quest.\n");
+        assert_eq!(listed(&none, None), "The node lists no hypha.\n");
         // One its own index answered names no machine.
         let own = json!({"record": of("QEST-A", "active")});
-        let shown = shown(&own, None).expect("a quest shown");
+        let shown = shown(&own, None).expect("a hypha shown");
         assert_eq!(shown, "QEST-A  Dives\nstatus active\n", "and says none");
     }
 
@@ -463,7 +463,7 @@ mod tests {
             "documents": [{"name": "read from kestrel"}]});
         let answer = json!({"record": record, "from": "tern"});
         assert_eq!(
-            shown(&answer, None).expect("a quest shown"),
+            shown(&answer, None).expect("a hypha shown"),
             "read from tern\nQEST-A  Dives\nread from kestrel\n",
             "the node's word of the machine comes before any word of the record"
         );
@@ -471,7 +471,7 @@ mod tests {
         assert_eq!(
             shown(&kept, Some("plans/a.md")).expect_err("a document kept"),
             "plans/a.md of QEST-A stays on tern\\u{1b}, the machine it was read from: \
-             its quest is marked to keep its documents home"
+             its hypha is marked to keep its documents home"
         );
         assert_eq!(
             shown(&answer, Some("plans/a.md")).expect_err("a document unsaid"),
@@ -483,7 +483,7 @@ mod tests {
         assert_eq!(
             shown(&own, Some("plans/a.md")).expect_err("a document kept"),
             "plans/a.md of QEST-A stays on the machine that holds it: \
-             its quest is marked to keep its documents home"
+             its hypha is marked to keep its documents home"
         );
         assert_eq!(
             shown(&json!({"record": record}), Some("plans/a.md")).expect_err("a document unsaid"),
@@ -631,7 +631,7 @@ mod tests {
         let (_, _, machines) =
             one(Through::Node(socket), "QEST-A", Some("README.md")).expect("a machine's ask");
         for (read, within) in [
-            ("a machine's read of one quest", machines),
+            ("a machine's read of one hypha", machines),
             (
                 "the wait for a machine's index",
                 waits(Through::Node(socket), false),

@@ -1,9 +1,7 @@
 //! What the tray keeps of what receptors found, what it tells each
 //! sense and when, who may say what was found, and how it rests.
 
-use std::fs;
-use std::os::unix::fs::PermissionsExt as _;
-use std::path::Path;
+use std::{fs, os::unix::fs::PermissionsExt as _, path::Path};
 
 use serde_json::json;
 
@@ -14,6 +12,7 @@ use crate::sense::{Refused, Sense, Wanted, changes};
 use crate::store::memory::Memory;
 
 mod again;
+mod again_moved;
 mod asked;
 mod behind;
 mod bounds;
@@ -32,6 +31,7 @@ mod keys;
 mod links;
 mod machines;
 mod named;
+mod older;
 mod passed;
 mod refusals;
 mod rest;
@@ -716,9 +716,9 @@ fn what_changes_hold_rests_for_the_nodes_account_alone_and_is_taken_up_again() {
         "counted on from nine by one, for the one unit taken, which rested with no count"
     );
     planted.stand(&one(&[TERN]), 1_000);
-    found(&planted, &[line(13, json!({"draft": "yes"}))], 2);
+    let same = found(&planted, &[line(13, json!({"draft": "yes"}))], 2).same;
     let told = &read(&planted, 0)[0]["told"];
-    assert_eq!(told.as_array().map(Vec::len), Some(1), "{told}");
+    assert_eq!((same, told.as_array().map(Vec::len)), (1, Some(1)));
     assert_eq!(told[0]["fields"], json!({"draft": "yes"}));
     fs::write(&file, "[1, 2").expect("written");
     let (empty, why) = Tray::at(Some(&folder));

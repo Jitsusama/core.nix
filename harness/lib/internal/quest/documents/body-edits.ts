@@ -398,10 +398,11 @@ export function linesHolding(body: string, query: string): FoundLine[] {
 }
 
 /**
- * What a search asks for: the words as written, or each side of a `|`
- * when every side holds something, so a table's `| H17 |` stays itself.
+ * What a search asks for, in lower case: the words as written, or each
+ * side of a `|` when every side holds something, so a table's `| H17 |`
+ * stays itself. None for a search that asks for nothing.
  */
-function alternativesOf(query: string): string[] {
+export function alternativesOf(query: string): string[] {
 	const whole = query.trim().replace(/\\\|/g, "|").toLowerCase();
 	if (!whole) return [];
 	const sides = whole.split("|").map((one) => one.trim());

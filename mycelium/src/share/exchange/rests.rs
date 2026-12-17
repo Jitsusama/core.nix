@@ -211,6 +211,7 @@ impl Exchange {
             || self.untaken.above.contains(id)
             || self.places.given(&self.other, id)
             || self.places.began(&self.other, id)
+            || self.says_record_beside(id)
     }
 
     /// Whether anything this link asked, owes or put off waits on a
@@ -230,8 +231,8 @@ impl Exchange {
                 told_untrue, cut_said, beside_as, apart_beside, unseen_said, readme_ended,
                 stands_over, full, long, waited, settled, held_journeys, rehashed,
                 whole_refused, users, mover, take_up_wait, refused, stopped_holds,
-                stopped_said, ended, unnamed, refused_holds, living_there, named,
-                worker, undeclared, beside, held_back, ungiven_holds, whole, passed_over,
+                stopped_said, ended, unnamed, refused_holds, living_there, worker,
+                undeclared, beside, held_back, ungiven_holds, whole, passed_over,
                 unsaid_told, gates, outbox_said, outbox_hashes, outbox_failed, made, record,
                 given_said, judge, linked, cuts, reached, reaches_said, judged, rest,
             ],
@@ -239,10 +240,10 @@ impl Exchange {
                 unsaid, spent_owed, cloning, wanted, to_want, unanswered, unbegun, unplaced,
                 owed, above_again, look_failed, unlooked, passed_by, named_alone, took_in,
                 gate_wanted, outbox_passed, judged_to, deleted_whole, no_body, above,
-                untaken, take_up_again, sweep_again, unread, made_here,
+                untaken, take_up_again, sweep_again, unread, made_here, known,
             ]
         );
-        let said = !(unsaid.is_empty() && spent_owed.is_empty() && owed.is_empty());
+        let said = known.owed() || !(unsaid.is_empty() && spent_owed.is_empty() && owed.is_empty());
         let asked = !(wanted.is_empty()
             && to_want.is_empty()
             && unanswered.is_empty()

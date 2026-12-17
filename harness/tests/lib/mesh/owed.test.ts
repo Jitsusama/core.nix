@@ -351,6 +351,49 @@ describe("answers awaited", () => {
 		]);
 	});
 
+	// What a session says of itself stands while it holds, so the
+	// questions out are read as often as asked and none is used up.
+	it("names the questions out past their time, as often as asked, oldest first", () => {
+		const awaiting = createAwaiting();
+		const one = question({ from: "FZ9MFJ", to: ["@ZYT5ZL", "@SS241B"] });
+		const later = question({ id: "2", from: "FZ9MFJ", to: ["@SS241B"] });
+		awaiting.asked(later, ["FZ9MFJ"], asked + 1000);
+		awaiting.asked(one, ["FZ9MFJ"], asked);
+		expect(awaiting.silent(asked + ASK_AGAIN_MS - 1)).toEqual([]);
+		awaiting.stuck(asked + ASK_AGAIN_MS + 1000);
+
+		const silent = awaiting.silent(asked + ASK_AGAIN_MS + 1000);
+
+		expect(silent).toEqual([
+			{ message: one, waitingOn: ["ZYT5ZL", "SS241B"], sent: asked },
+			{ message: later, waitingOn: ["SS241B"], sent: asked + 1000 },
+		]);
+		expect(awaiting.silent(asked + ASK_AGAIN_MS + 1000)).toEqual(silent);
+	});
+
+	it("names a question out no more once it is answered, withdrawn or an hour old", () => {
+		const awaiting = createAwaiting();
+		const one = question({ from: "FZ9MFJ", to: ["@ZYT5ZL"] });
+		const other = question({ id: "2", from: "FZ9MFJ", to: ["@SS241B"] });
+		const third = question({ id: "3", from: "FZ9MFJ", to: ["@P9R1KI"] });
+		for (const each of [one, other, third]) {
+			awaiting.asked(each, ["FZ9MFJ"], asked);
+		}
+		awaiting.stuck(asked + ASK_AGAIN_MS);
+
+		awaiting.answered(one.id, () => ["ZYT5ZL"]);
+		awaiting.asked(
+			question({ id: "4", intent: "fyi", supersedes: other.id }),
+			["FZ9MFJ"],
+			asked + ASK_AGAIN_MS,
+		);
+
+		expect(
+			awaiting.silent(asked + ASK_AGAIN_MS).map(({ message }) => message),
+		).toEqual([third]);
+		expect(awaiting.silent(asked + OWED_FOR_MS)).toEqual([]);
+	});
+
 	it("looks up who answered only for a question it awaits", () => {
 		// Every peer sees every answer, and looking one up reads every presence.
 		const awaiting = createAwaiting();

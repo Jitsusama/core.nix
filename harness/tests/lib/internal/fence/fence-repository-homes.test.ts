@@ -115,27 +115,27 @@ describe("the repository homes the person's settings name", () => {
 		readNamedHomes(home, {
 			platform,
 			install: "/opt/harness",
-			own: ["/world/cache/pi"],
+			own: ["/wharf/cache/pi"],
 			disk,
 		});
 
 	// F48, F60: the fence binds a quest's scratch and the session's trees
 	// back writable there, a writable spot in a home the guard trusts.
 	it("refuses a home holding or lying in pi's own cache and state", () => {
-		naming(home, ["/world", "/world/cache/pi/trees"]);
-		const disk = standIn([home, "/world", "/world/cache/pi/trees"]);
+		naming(home, ["/wharf", "/wharf/cache/pi/trees"]);
+		const disk = standIn([home, "/wharf", "/wharf/cache/pi/trees"]);
 		expect(read(disk).homes, "no home is kept").toEqual([]);
 		expect(read(disk).refused, "each is said").toEqual([
-			"/world holds or lies in /world/cache/pi, pi's own folder, where the fence lets commands write",
-			"/world/cache/pi/trees holds or lies in /world/cache/pi, pi's own folder, where the fence lets commands write",
+			"/wharf holds or lies in /wharf/cache/pi, pi's own folder, where the fence lets commands write",
+			"/wharf/cache/pi/trees holds or lies in /wharf/cache/pi, pi's own folder, where the fence lets commands write",
 		]);
 	});
 
 	it("keeps a plain folder outside the home folder, once however often it's named", () => {
-		naming(home, ["/world/runs/a/src", "/world/runs/a/src"]);
-		const disk = standIn([home, "/world/runs/a/src"]);
+		naming(home, ["/wharf/runs/a/src", "/wharf/runs/a/src"]);
+		const disk = standIn([home, "/wharf/runs/a/src"]);
 		expect(read(disk), "the named folder is kept, once").toEqual({
-			homes: ["/world/runs/a/src"],
+			homes: ["/wharf/runs/a/src"],
 			refused: [],
 		});
 	});
@@ -151,10 +151,10 @@ describe("the repository homes the person's settings name", () => {
 		);
 		writeFileSync(
 			join(home, ".config", "pi", "agentic-harness.pi", "config.json"),
-			'{"sections": {"fence": {"repositoryHomes": ["/world/runs"]',
+			'{"sections": {"fence": {"repositoryHomes": ["/wharf/runs"]',
 		);
 		expect(
-			read(standIn([home, "/world/runs"])),
+			read(standIn([home, "/wharf/runs"])),
 			"a file that doesn't parse names none",
 		).toEqual({ homes: [], refused: [] });
 	});
@@ -162,13 +162,13 @@ describe("the repository homes the person's settings name", () => {
 	// A missing home's parent is writable to a fenced command, which could
 	// make the home and fill it for git outside the fence to trust.
 	it("makes a missing home, and refuses one pi can't make", () => {
-		naming(home, ["/world/runs/new", "/world/runs/gone"]);
-		const disk = standIn([home], [], {}, ["/world/runs/new"]);
+		naming(home, ["/wharf/runs/new", "/wharf/runs/gone"]);
+		const disk = standIn([home], [], {}, ["/wharf/runs/new"]);
 		expect(read(disk), "the one made is kept").toEqual({
-			homes: ["/world/runs/new"],
-			refused: ["/world/runs/gone is missing, and pi can't make it"],
+			homes: ["/wharf/runs/new"],
+			refused: ["/wharf/runs/gone is missing, and pi can't make it"],
 		});
-		expect(disk.kind("/world/runs/new"), "it was made").toBe("folder");
+		expect(disk.kind("/wharf/runs/new"), "it was made").toBe("folder");
 	});
 
 	it("makes no home it refuses", () => {
@@ -221,37 +221,37 @@ describe("the repository homes the person's settings name", () => {
 	});
 
 	it("refuses what isn't a whole, plainly written path, or isn't a path", () => {
-		naming(home, ["world/runs", "/world/../etc", "/world/runs/", 7]);
-		const { homes, refused } = read(standIn([home, "/etc", "/world/runs"]));
+		naming(home, ["wharf/runs", "/wharf/../etc", "/wharf/runs/", 7]);
+		const { homes, refused } = read(standIn([home, "/etc", "/wharf/runs"]));
 		expect(homes, "none is kept").toEqual([]);
 		expect(refused, "each is refused with its reason").toEqual([
-			"world/runs is not a whole path written plainly",
-			"/world/../etc is not a whole path written plainly",
-			"/world/runs/ is not a whole path written plainly",
+			"wharf/runs is not a whole path written plainly",
+			"/wharf/../etc is not a whole path written plainly",
+			"/wharf/runs/ is not a whole path written plainly",
 			"7 is no path",
 		]);
 	});
 
 	it("refuses a link, and a folder reached past one", () => {
-		naming(home, ["/world/link", "/world/past/src"]);
-		const disk = standIn([home, "/world/past/src"], ["/world/link"], {
-			"/world/past/src": "/elsewhere/src",
+		naming(home, ["/wharf/link", "/wharf/past/src"]);
+		const disk = standIn([home, "/wharf/past/src"], ["/wharf/link"], {
+			"/wharf/past/src": "/elsewhere/src",
 		});
 		expect(read(disk), "both are refused").toEqual({
 			homes: [],
-			refused: ["/world/link is a link", "/world/past/src lies past a link"],
+			refused: ["/wharf/link is a link", "/wharf/past/src lies past a link"],
 		});
 	});
 
 	it("refuses every home off Linux, whose fence keeps nothing outside the home folder read-only", () => {
-		naming(home, ["/world/runs"]);
+		naming(home, ["/wharf/runs"]);
 		expect(
-			read(standIn([home, "/world/runs"]), "darwin"),
+			read(standIn([home, "/wharf/runs"]), "darwin"),
 			"a Mac keeps none",
 		).toEqual({
 			homes: [],
 			refused: [
-				"/world/runs is outside the home folder, which only Linux's fence keeps read-only",
+				"/wharf/runs is outside the home folder, which only Linux's fence keeps read-only",
 			],
 		});
 	});

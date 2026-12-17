@@ -10,6 +10,9 @@
  * rewritten mid-replay, so those are named as the one thing left to do.
  * A commit that had already landed keeps the base's side of its Markdown,
  * and the answer says where it landed, so a dropped change is never unseen.
+ * A resume stages the tracked files changed while the replay stood halted
+ * (core's `work/resume-stage.ts`), and the answer names each, so nothing
+ * joins a commit unseen.
  */
 
 import type { Settling } from "../../../lib/core/work/rebase.ts";
@@ -20,6 +23,11 @@ import { GLYPH } from "../render.ts";
 export function settlingLines(said: Settling = {}): string[] {
 	const { settled = [], recited = [], stale = [], landed = [] } = said;
 	const lines: string[] = [];
+	if (said.taken !== undefined && said.taken.length > 0) {
+		lines.push(
+			`   ${GLYPH.clean} ${said.taken.join(", ")}: changed while the replay stood halted, so taken into the commit beside the settled files.`,
+		);
+	}
 	for (const one of landed) {
 		lines.push(
 			`   ${GLYPH.clean} ${one.paths.join(", ")}: ${one.commit} had already landed as ${one.as}, so the base's side was kept, with whatever the base changed since.`,

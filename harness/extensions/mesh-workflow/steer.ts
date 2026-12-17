@@ -658,8 +658,9 @@ export function leftHow(how: LookResolution | undefined): string {
 			return "a newer look replaced it";
 		case "seen":
 			return "they had opened it";
+		case "its hypha ended":
 		case "its quest ended":
-			return "its quest ended";
+			return "its hypha ended";
 		case "its session ended":
 			return "the session that put it up ended";
 		case "cleared by you":

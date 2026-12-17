@@ -32,7 +32,8 @@
 //! never passed over for another head's. The gate that ran for the
 //! lender is the one that would run for the head only while main has
 //! moved nothing the gate is made of between their two bases: its
-//! scripts, mycelium's Nix and the list of checks left to it. Where
+//! scripts, the two of the pages aside ([`ASIDE`]), mycelium's Nix
+//! and the list of checks left to it. Where
 //! it has, the log lends nothing. Nor does it where main moved,
 //! between the two bases, a file of the change that is no page: git
 //! merges it cleanly, but no gate compiled it as it lands
@@ -141,6 +142,30 @@ const LOGS: usize = 8;
 /// What the writers' gate is made of: the folders of its scripts and
 /// of mycelium's Nix, and the list of checks left to it.
 const GATE: [&str; 3] = ["mycelium/scripts", "mycelium/nix", super::LEFT];
+
+/// Two files under [`GATE`]'s folders, the scripts that cut and test
+/// the pages: the gate is made of neither. Only a check of the pages
+/// runs them, in the second step (`mycelium/nix/checks.nix`). On 17
+/// December 2026 main moved the second, and every head made again
+/// across that was lent no gate with only pages apart. A head whose
+/// own change moves one that main moved too is still lent nothing:
+/// it is a file of the change that is no page ([`unmoved`]).
+const ASIDE: [&str; 2] = [
+    "mycelium/scripts/protocol-pages.sh",
+    "mycelium/scripts/protocol-pages-test.sh",
+];
+
+/// Whether `file` is one the writers' gate is made of: [`GATE`]'s
+/// list or a file under one of its folders, and none of [`ASIDE`].
+/// A yes that stands past a move of main asks it too
+/// (`weighed/apart.rs`), so one list says the gate in both places.
+pub(in crate::ready) fn of_the_gate(file: &str) -> bool {
+    let within = |gate: &&str| {
+        let rest = file.strip_prefix(*gate);
+        rest.is_some_and(|rest| rest.is_empty() || rest.starts_with('/'))
+    };
+    GATE.iter().any(within) && !ASIDE.contains(&file)
+}
 
 /// The most letters GitHub keeps of a status's description.
 pub(in crate::ready) const DESCRIBED: usize = 140;
@@ -432,8 +457,8 @@ fn unmoved(repo: &Path, base: &str, branched: &str, head: &str) -> Result<(), St
 
 /// Why a gate run for a head cut from `base` isn't the one that
 /// would run for a head cut from `branched`, in the repository at
-/// `repo`: main moved a file the gate is made of between the two, or
-/// git couldn't say.
+/// `repo`: main moved a file the gate is made of between the two, one
+/// of [`ASIDE`] being none, or git couldn't say.
 fn regated(repo: &Path, base: &str, branched: &str) -> Result<(), String> {
     let asked = ["diff", "--name-only", "-z", "--no-renames"];
     let between = [base, branched, "--"];
@@ -445,7 +470,7 @@ fn regated(repo: &Path, base: &str, branched: &str) -> Result<(), String> {
             super::super::plainly(&why)
         )
     })?;
-    match moved.split('\0').find(|file| !file.is_empty()) {
+    match moved.split('\0').find(|file| of_the_gate(file)) {
         None => Ok(()),
         Some(file) => Err(format!(
             "main moved {}, which the gate is made of, between that head's base and this \

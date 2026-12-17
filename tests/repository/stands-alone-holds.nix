@@ -22,8 +22,11 @@
 #
 # Each name is a pattern of PCRE2's, since several are a common word but
 # for their case or the marks beside them: the code host's name is one
-# only with its capital, and the build program's three letters only as a
-# word of their own. A line stands-alone-waits already counts, by one of
+# only with its capital and where no path of a program's names lead to it,
+# since another crate has a type of that name, and the build program's
+# three letters only as a word of their own. A zone's top folder after two
+# slashes isn't one where a file's address in a home folder puts them
+# there. A line stands-alone-waits already counts, by one of
 # its eight spellings, is that list's and isn't counted here, so no line is
 # owed twice. The repository's bare name as a capitalised word waits on a
 # reading of its lines: it is the commonest of them, and a word of plain
@@ -37,7 +40,7 @@ let
   names = [
     ''(?i:(?:~|\$HOME|/home/[a-z]+)/world\b|/world/|\bworld\.git\b)''
     ''(?i:\bworld[-_ ](?:tree|git|walk|build|zone|prefetch|checkout)s?\b)''
-    ''\bDelta\b(?!::)|(?i:\bdelta[-_](?:token|provider|changes?|review|skill|host|api)\b)''
+    ''(?<!::)\bDelta\b(?!::)|(?i:\bdelta[-_](?:token|provider|changes?|review|skill|host|api)\b)''
     ''\bdelta/config\b''
     ''(?i:\bmeteorite\b)''
     ''\btec\b''
@@ -47,7 +50,7 @@ let
     ''(?i:\bbinks\b)''
     ''(?i:\bgrokt\b)''
     ''(?i:\bclouddo\b)''
-    "//(?:areas|system|home)/"
+    "(?<!file:/)//(?:areas|system|home)/"
   ];
   # The eight spellings stands-alone-waits counts, whose lines are its own.
   inherit (import ./stands-alone-waits.nix { inherit lib pkgs; }) leaving;

@@ -710,6 +710,16 @@ holding a space, as one broken across two lines does, is counted too.
 - Over costs him: nothing judged. It shows what a count of idle sessions is made of: those
   between turns, waiting, holding a step, a day without a turn, parked, or on a benched quest.
 
+## Idle Sessions Asked
+
+- Measures: `idle-asked`
+- Target: none, shown and never judged.
+- Joel, 16 Dec 20:22Z: "work should be constantly moving towards done. we need flow, not
+  scheduling"
+- Over costs him: nothing judged. It shows how many idle sessions each machine's tick asked
+  in the last whole hour and how each ended: at work, parked, answered and sat, or
+  unanswered, a row a machine.
+
 ## Open Work Nobody Carries
 
 - Measures: `open-work-uncarried`, `asks-uncarried`

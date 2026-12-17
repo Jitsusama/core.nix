@@ -16,6 +16,7 @@ import {
 	handsOn,
 	personBehind,
 } from "../../../lib/internal/session/person-behind.ts";
+import { mintedAt } from "../../../lib/internal/void-line/minted.ts";
 import type { NodeStarted } from "../../../lib/mesh/node.ts";
 import {
 	callsName,
@@ -29,6 +30,7 @@ import {
 	shapedAsName,
 	sprout,
 } from "../../../lib/mesh/sprout.ts";
+import { seedReaches } from "../../../lib/mesh/sprout-left-out.ts";
 import { workerSocket } from "../../../lib/mesh/worker-socket.ts";
 import { type Answer, answer } from "./local.ts";
 
@@ -69,6 +71,13 @@ export interface Seat {
 	 * does.
 	 */
 	readonly strict?: true;
+	/**
+	 * Mints the id of the hypha the session a start begins makes, so
+	 * the answer can say that cell's address, the id's tag, at once.
+	 * A seat that mints none asks as before, and its answer says the
+	 * address follows.
+	 */
+	readonly mints?: () => string;
 }
 
 /**
@@ -76,7 +85,9 @@ export interface Seat {
  * reaches its node through the worker socket, and whether the person
  * is behind it, each read as the call is made, and the name its
  * start goes under, drawn from the call's own id so the same call
- * made twice joins the start it began.
+ * made twice joins the start it began. It mints a hypha's id as the
+ * void's line does, dated in UTC, which is the only one the session
+ * started makes its hypha under (quest/sessions/seeded-id.ts).
  */
 export async function seatOf(
 	session: Pick<ExtensionContext, "sessionManager">,
@@ -85,11 +96,13 @@ export async function seatOf(
 	const worker = workerSocket() !== undefined;
 	const name = (again = "") =>
 		callsName(session.sessionManager.getSessionId(), `${call}${again}`);
-	if (sandboxName() === STRICT) return { worker, name, strict: true };
+	const mints = () => mintedAt(Date.now());
+	if (sandboxName() === STRICT) return { worker, name, mints, strict: true };
 	const { behind } = await personBehind(session, {
 		branch: session.sessionManager.getEntries(),
 	});
-	return { worker, name, ...(handsOn(behind) ? { behind: true } : {}) };
+	const said = handsOn(behind) ? { behind: true as const } : {};
+	return { worker, name, mints, ...said };
 }
 
 /** A person's own machine, whose sessions ask the node itself. */
@@ -127,7 +140,7 @@ export function sproutTool(strict = sandboxName() === STRICT) {
 /** What the tool says of itself and takes. */
 const SPROUT_SAYS = {
 	description:
-		"Start new work as a cell of its own, in one step: words or a link (a PR, an issue, a Slack thread) go to the node, which starts a new pi session in the work's repository, on the machine named or, naming none, on a cloud machine the node chooses (this machine or another where none takes it, which the answer says). That session makes its own top-level hypha, which records that it split from this cell; or it joins a live hypha already holding the work beside whoever works there, which doesn't. It takes no hypha to work on: for a session on a hypha that already exists, use hypha inoculate with that hypha's id and a machine or needs, which shares the hypha with that machine before the session starts. From a cloud room, where hypha inoculate starts nothing, sprout all the same and name the hypha in the words. Where this session holds a line of the person's own, or they asked its start themselves, the start says they are behind it, so the session it starts may post in their name as this one may; that goes one start and no further, so a session started on such a word says nothing with a start of its own, and the one it starts posts by their list alone. The answer says so where this machine's mycelium or its node is from before the word. A strict session's start says nothing of who is behind it, whoever is; the answer to a start that began, or may have, says that too. Use it by your own judgement, asking nobody, when the work in hand holds a piece with an outcome of its own that is not this hypha's, as when the person says to start, branch out or hand off a piece of work rather than do it here. Nothing opens on their screen: the answer says how to reach it. The new session's address is not in the answer: where the node sends it, it follows in a finding once that session stands, and a start the person asked for is told to them with its address in the reply that reads it.",
+		"Start new work as a cell of its own, in one step: words or a link (a PR, an issue, a Slack thread) go to the node, which starts a new pi session in the work's repository, on the machine named or, naming none, on a cloud machine the node chooses (this machine or another where none takes it, which the answer says). That session makes its own top-level hypha, which records that it split from this cell; or it joins a live hypha already holding the work beside whoever works there, which doesn't. It takes no hypha to work on: for a session on a hypha that already exists, use hypha inoculate with that hypha's id and a machine or needs, which shares the hypha with that machine before the session starts. From a cloud room, where hypha inoculate starts nothing, sprout all the same and name the hypha in the words. Where this session holds a line of the person's own, or they asked its start themselves, the start says they are behind it, so the session it starts may post in their name as this one may; that goes one start and no further, so a session started on such a word says nothing with a start of its own, and the one it starts posts by their list alone. The answer says so where this machine's mycelium or its node is from before the word. A strict session's start says nothing of who is behind it, whoever is; the answer to a start that began, or may have, says that too. Use it by your own judgement, asking nobody, when the work in hand holds a piece with an outcome of its own that is not this hypha's, as when the person says to start, branch out or hand off a piece of work rather than do it here. Nothing opens on their screen: the answer says how to reach it. The answer says the address the new session will stand as, or that none is known yet. Where the node sends it, a finding follows once that session stands, opening with the address it stands as. A start the person asked for is told to them with its address in the first reply that reads one.",
 	parameters: Type.Object({
 		words: Type.String({
 			description:
@@ -136,7 +149,7 @@ const SPROUT_SAYS = {
 		folder: Type.Optional(
 			Type.String({
 				description:
-					"The folder it works in: a repository's, or one within it such as a World zone's, which it starts in as named; left out, the link's repository under ~/src, else this session's folder when it is a repository. Never home. From a session on a cloud machine naming no machine, leave it out: the lane begins where that machine cuts its trees and its session cuts one of its own, so say the repository or zone in the words; a folder named is refused unless it lies within that place and the machine's node can read it, so a zone's path, the session's own tree and the machine's checkout are each refused. From one naming a cloud machine beside its own, the zone alone, as a path within that machine's checkout, never an absolute folder",
+					"The folder it works in: a repository's, or one within it such as a zone's, which it starts in as named; left out, the link's repository under ~/src, else this session's folder when it is a repository. Never home. From a session on a cloud machine naming no machine, leave it out: the lane begins where that machine cuts its trees and its session cuts one of its own, so say the repository or zone in the words; a folder named is refused unless it lies within that place and the machine's node can read it, so a zone's path, the session's own tree and the machine's checkout are each refused. From one naming a cloud machine beside its own, the zone alone, as a path within that machine's checkout, never an absolute folder",
 			}),
 		),
 		machine: Type.Optional(
@@ -188,6 +201,7 @@ export async function sproutFrom(
 	// answered once its lane's session stands; any other is answered as
 	// its node takes the ask, so it is said only to be asked.
 	const waited = seat.worker && Boolean(params.machine?.trim());
+	const madeAs = mintedFor(params, seat);
 	const sprouting: Sprouting = {
 		words: params.words,
 		...(params.folder !== undefined ? { folder: params.folder } : {}),
@@ -197,6 +211,7 @@ export async function sproutFrom(
 		...(seat.worker ? { worker: true } : {}),
 		...(seat.behind && !seat.strict ? { behind: true } : {}),
 		...(params.fence === "strict" ? { fence: "strict" } : {}),
+		...(madeAs ? { madeAs } : {}),
 	};
 	// A node weighs how new a machine's kit is only for work that needs a
 	// cloud machine, so a start it places says the need. A worker's start
@@ -243,9 +258,12 @@ export async function sproutFrom(
 		return answered.behindUnsaid ? saying(said, BEHIND_UNSAID) : said;
 	};
 	const asked = params.fence === "strict";
+	// The id's tag is the cell's address only where the id went with
+	// the ask that began it.
+	const stands = answered.madeAsUnsaid ? undefined : tagOf(madeAs);
 	if ("sprouted" in answered) {
 		const lane = answered.sprouted;
-		const said = began(lane, waited ? name : undefined);
+		const said = began(lane, waited ? name : undefined, stands);
 		const fence = fenceSaid(lane.fence, asked);
 		return whole(fence ? saying(said, fence) : said);
 	}
@@ -254,6 +272,7 @@ export async function sproutFrom(
 		answered.started,
 		seat.worker ? undefined : address,
 		seat,
+		stands,
 	);
 	// A session's start answers no fence, so one asked strict is said
 	// to be one nobody's word holds strict.
@@ -447,14 +466,47 @@ function unstarted(answered: Extract<SproutAnswer, { ok: false }>): Answer {
 }
 
 /**
- * What every start that began, or was asked, says of the address of
- * its session. The node answers before that session stands, so no
- * answer holds an address, and a session that read nothing of one
- * coming told the person a machine and a hold, which name no cell they
- * can follow. The node's finding is the one place the address is said.
+ * What a start that began, or was asked, says of the address of its
+ * session where no id minted for its hypha went with the ask. The
+ * node answers before that session stands, so such an answer holds
+ * no address, and a session that read nothing of one coming told the
+ * person a machine and a hold, which name no cell they can follow.
+ * The node's finding is then the one place the address is said.
  */
 const ADDRESS_FOLLOWS =
 	"Its address is not in this answer: where the node sends it, a finding that opens with the address comes to this session once the new session stands. Where the person asked for this start, tell them in this reply that its address follows, and say it to them in the reply that reads that finding.";
+
+/**
+ * What such a start says of it where the id went: the address its
+ * session's cell will stand as, `stands`, which the id's tag is,
+ * since the person asked on 9 December 2026 for the cell's id as it
+ * is made, to follow along. It is no proof the session stands, and a
+ * session that joins a live hypha, or whose harness leaves the id
+ * unused, stands as another, so the node's finding is still named as
+ * the proof. Given no address, that it follows.
+ */
+function addressSaid(stands: string | undefined): string {
+	if (!stands) return ADDRESS_FOLLOWS;
+	return `Its address will be ${stands}, unless its session joins a live hypha or makes its own under another id. Where the node sends it, a finding still comes to this session once the new session stands, opening with the address it stands as. Where the person asked for this start, tell them in this reply that it will stand as ${stands}; where the finding names another address, say that one to them in the reply that reads it.`;
+}
+
+/**
+ * The id the session `params` starts makes its hypha under, where
+ * `seat` mints one and it can reach that session. An ask again under
+ * a name mints none: the start it joins may have begun under the id
+ * of the ask before. Neither do words whose seed never reaches the
+ * session, since the id goes with the seed.
+ */
+function mintedFor(params: SproutParams, seat: Seat): string | undefined {
+	if (params.name?.trim()) return undefined;
+	if (!seedReaches(params.words)) return undefined;
+	return seat.mints?.();
+}
+
+/** The address of the cell whose hypha is made under `id`: its tag. */
+function tagOf(id: string | undefined): string | undefined {
+	return id?.slice(id.lastIndexOf("-") + 1);
+}
 
 /**
  * What the `lane` a sprout was answered with says. Given the `name` of
@@ -462,34 +514,41 @@ const ADDRESS_FOLLOWS =
  * waited for the lane's session, so it began. Given none it came
  * before the lane's program stood, and one that exited in the second
  * it was asked was answered the same: such a start is said to be
- * asked, no more.
+ * asked, no more. Either says the address its cell will stand as,
+ * `stands`, where one is known.
  */
-function began(lane: Lane, name: string | undefined): Answer {
+function began(
+	lane: Lane,
+	name: string | undefined,
+	stands: string | undefined,
+): Answer {
 	const reached =
 		"It runs in no window, and nothing here opens it: it is reached over the mesh once it joins, like any peer.";
 	const at = `on ${lane.machine}, held there as ${lane.held}`;
 	if (!name) {
 		return answer(
-			`Asked ${at}: its node took the ask to begin a lane of its own from this session's cell, and answered before the lane's program stood, so this says it was asked, not that it runs. The node tells this session in a finding if it ends at once. ${reached} ${ADDRESS_FOLLOWS}`,
+			`Asked ${at}: its node took the ask to begin a lane of its own from this session's cell, and answered before the lane's program stood, so this says it was asked, not that it runs. The node tells this session in a finding if it ends at once. ${reached} ${addressSaid(stands)}`,
 			{ sprouted: lane },
 		);
 	}
 	return answer(
-		`Sprouted ${at}: a lane of its own starts on the work, begun from this session's cell as its node has it. ${reached} ${ADDRESS_FOLLOWS}`,
+		`Sprouted ${at}: a lane of its own starts on the work, begun from this session's cell as its node has it. ${reached} ${addressSaid(stands)}`,
 		{ sprouted: lane, name },
 	);
 }
 
 /**
  * What a session the node `cell` started says: where, the cell at
- * `address` a quest it makes splits from when one was named, and how to
- * reach it,
- * through the launcher only from a seat that has one.
+ * `address` a quest it makes splits from when one was named, the
+ * address its own cell will stand as, `stands`, where one is known,
+ * and how to reach it, through the launcher only from a seat that has
+ * one.
  */
 function started(
 	cell: NodeStarted,
 	address: string | undefined,
 	seat: Seat,
+	stands: string | undefined,
 ): Answer {
 	const { machine, folder, attach } = cell;
 	const split = address
@@ -499,7 +558,7 @@ function started(
 		? "join it"
 		: "Go To on it in the launcher's Agents opens it, or join it";
 	return answer(
-		`Sprouted on ${machine} in ${folder}: a session of its own makes its hypha, or joins a live one already holding the work, and starts on it. ${ADDRESS_FOLLOWS}${split} It runs in no window; ${reach} from a terminal with: ${attach.join(" ")}`,
+		`Sprouted on ${machine} in ${folder}: a session of its own makes its hypha, or joins a live one already holding the work, and starts on it. ${addressSaid(stands)}${split} It runs in no window; ${reach} from a terminal with: ${attach.join(" ")}`,
 		{ started: cell },
 	);
 }

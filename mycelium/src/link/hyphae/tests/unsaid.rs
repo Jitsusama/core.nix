@@ -40,7 +40,7 @@ async fn one_ask_unsaid_is_said_as_one_past_its_minute_and_as_its_link_ends() {
     drop(answering);
     assert_eq!(
         told().last().map(String::as_str),
-        Some("mycelium: 1 ask for quests over a link went unsaid as it ended")
+        Some("mycelium: 1 ask for hyphae over a link went unsaid as it ended")
     );
 }
 

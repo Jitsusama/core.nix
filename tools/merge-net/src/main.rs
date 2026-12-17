@@ -397,7 +397,8 @@ fn may_merge_with(
     if let Err(said) = round_beside(commit, main, files).and_then(|()| {
         // Last, as the one step that builds: a head refused above is
         // refused without it. A pass lent across pages has them read.
-        ready::merged::weighed(commit, main, &ready::writers::lent::with(passes, also))
+        let of = ready::merged::held::Head::by(commit, main, passes);
+        ready::merged::weighed(&of, &ready::writers::lent::with(passes, also))
     }) {
         eprintln!("merge-net: {said}");
         return ExitCode::FAILURE;

@@ -113,7 +113,12 @@ describe("how a look that left his list closes its ask", () => {
 		["its change closed", { how: "closed" as const }, "its change closed"],
 		["its session took it back", { how: "taken back" as const }, "taken back"],
 		["another took its place", { how: "replaced" as const }, "replaced"],
-		["its quest ended", { how: "its quest ended" as const }, "its quest ended"],
+		["its hypha ended", { how: "its hypha ended" as const }, "its hypha ended"],
+		[
+			"its hypha ended, as an older look says it",
+			{ how: "its quest ended" as const },
+			"its hypha ended",
+		],
 		[
 			"its session ended",
 			{ how: "its session ended" as const },
@@ -215,10 +220,10 @@ describe("an ask whose look or to-do left the person's list", () => {
 			"it went a day unopened",
 		],
 		[
-			"its quest ended",
-			{ state: "resolved" as const, how: "its quest ended" as const },
-			"its quest ended",
-			"its quest ended",
+			"its hypha ended",
+			{ state: "resolved" as const, how: "its hypha ended" as const },
+			"its hypha ended",
+			"its hypha ended",
 		],
 	])("is withdrawn, never settled, once %s", async (_, over, why, since) => {
 		stewarded();
@@ -315,8 +320,8 @@ describe("an ask whose look or to-do left the person's list", () => {
 		await pass(2);
 
 		expect(kept()[1]).toMatchObject({
-			text: `${MARK}Withdrawn, since its quest ended: ${TO_DO.title}`,
-			omni: { withdraws: { why: "its quest ended" } },
+			text: `${MARK}Withdrawn, since its hypha ended: ${TO_DO.title}`,
+			omni: { withdraws: { why: "its hypha ended" } },
 		});
 	});
 

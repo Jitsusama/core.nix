@@ -73,6 +73,35 @@ of its record or of its scratch; each map of the ledger (`files`,
 `clones`, `theirs`, `forgotten`, `away`, `read`, `held_by`,
 `cut_by`, `sent`, `written`, `landed` and `weighed`) it finds as
 the last whole write left it.
+A node may keep the lines of all its ledgers in one journal,
+`ledgers.since` in the folder of its ledgers, in place of a file
+beside each. This build writes no journal and reads one, so it runs
+beside a build that writes one, and such a build may be taken back
+to it. A line of the journal stands alone, written with a newline
+before it and after, so what a machine's stop cut short joins no
+line added later:
+`{"quest":"QEST-…","follows":N,"line":K,"moved":{…}}` names its
+quest, the number of the whole it follows, its count among the
+lines that follow that whole, from 1, and what moved, as a line
+beside a ledger holds it. A read of a ledger with no file of lines
+beside it lays the journal's lines that name its quest and its
+whole's number, each one past the count laid before it; a line
+whose count was laid already is no line, and one whose count is
+further on, or whose `moved` doesn't read, is passed over with each
+after it, as each of them is where a file of lines stands beside
+the ledger, no build keeping lines of one whole in both. A
+process reads the journal once for every ledger and then only what
+was added to it, and reads a journal put in the place of the one it
+read from its start. A keep of a ledger with any line in the
+journal writes the whole, which those lines follow no longer, and
+then keeps its lines beside it; where some were passed over the log
+says so once, and they stand in the journal. A link at
+`<QUEST>.since` is no lines: the keep that would begin lines there
+writes the whole and takes it away. A journal that can't be read
+fails the read of each ledger, naming itself. A node from before
+this reads no journal: beside a build that writes one, it reads and
+keeps a ledger as its whole and the file beside it left it, without
+the journal's lines.
 Two changes are written later than they are made, which come once
 a file
 for each worker a quest is given to: which copy a worker was sent,
@@ -332,13 +361,18 @@ and again each time the worker sends its README of the quest, by the
 README this machine then holds, so a quest a worker began, which has
 no README here as it is first taken up, is served what it names above
 once that README has come. The walk ends before the first quest that
-says it is none of this machine's realm: one whose README names a
-realm that is not the one this machine's state records, or marks the
-quest to keep its documents home; where the state records no realm, a
-README that names any ends it. A quest whose README names no realm
-and carries no such mark says neither, and is walked. What a quest
-says is asked again at each look, so one that comes to say so while
-its line stands is served no longer, nor is any above it. The walk
+doesn't say it is this machine's realm's: one whose README doesn't
+name the realm this machine's state records, and that one alone, or
+marks the quest to keep its documents home, or can't be read to the
+end of its front matter; where the state records no realm, every
+README ends it. A quest whose README names no realm says it of none,
+and ends the walk: it may be the person's own, and a worker names
+what stands above. What a quest says is asked again at each look, so
+one that says it no longer while its line stands is served no
+longer from the next look, nor is any above it. One that comes to
+say it is served from the next look where its line names it still;
+a line kept while it didn't ends before it until the line is next
+kept. The walk
 ends too before a quest a person stopped sharing here that nothing
 shares since, so a worker's word shares none again. A quest kept so
 that isn't shared here yet is shared for its README alone, with
@@ -362,8 +396,10 @@ machine given that quest or reaching it. What it says it changed of
 that quest, a journal of its own among it, is said once a link to the
 log and told to that quest's sessions as a reader's change is, in
 words of its own that name no gift. One given to the worker itself is
-served as that gift says. A wait counts those of them this machine
-shares still, where its node holds the worker as one by its way in.
+served as that gift says. A wait counts those of them served as it
+begins that this machine shares still, where its node holds the
+worker as one by its way in; one served no longer since is lacked
+by that wait until its bound.
 They are found again at each look, so a gift is served them within a
 look of being made, and one taken back, by `--read` or by `unshare`
 with `--from`, is served them no longer, nor is one of a quest this
@@ -403,11 +439,14 @@ its record, as a carried session starts from its handover. `--seat`
 in `--write`'s place gives it a seat: its mark in `given` holds the
 one line `seat`, ended as a line is, what it writes of the quest's
 record is taken as a writer's is, and it is sent what a worker left
-to read is, as the rest of this paragraph says of one, so a session
-seated there to work the quest writes its record home and is sent
-no handover. `--seat` is taken with none of `--write`, `--read` and
-`--attachments`, and its mark is written over one that gave the
-machine the attachments whole, which stderr says. A share that says
+to read is, as the rest of this paragraph says of one, with each
+attachment whatever its size, as a reader given them whole is, so
+a session seated there to work the quest writes its record home
+and is sent no handover, and one moved there lands with every
+attachment of its quest. `--seat` is taken with none of `--write`,
+`--read` and `--attachments`, and its mark is written over one
+that gave the machine the attachments whole, which it is sent all
+the same. A share that says
 nothing of writing leaves a seat
 as it leaves a writer, saying so on stderr, and `--read` takes its
 writing back the same way. A machine given the quest whole stays
@@ -454,7 +493,8 @@ home, and nothing of those that join them later, until the link
 ends, says the quest to that worker no longer, or has said them to
 it, given the quest to write, or given its attachments where those
 were all that stayed. Of a worker given a seat the line says so,
-in place of that it only reads. Given the quest to write, as a carry
+in place of that it only reads, and that its attachments are given
+it whole. Given the quest to write, as a carry
 and a lane's start give a seat its own quest, the worker is said
 each of them at the next look that stands, as any worker given it
 to write is, so one of over 16 MiB that no carry names is withheld
@@ -469,7 +509,8 @@ rest are, and it is taken away only by a deletion here, which is
 said to a reader as any other, sending nothing. An attachment that
 shrinks to the bound is sent again. A reader whose mark in `given`
 holds the one line `attachments`, ended as a line is, is given the
-quest's attachments whole: each past the bound that stayed home is
+quest's attachments whole, and so is a worker given a seat: each
+past the bound that stayed home is
 said it at the next look that stands and sent when asked, as one
 that changes is from then, and the scratch stays home all the same,
 which is then all the log's line counts and names. That line is
@@ -691,9 +732,10 @@ merge that would make a file larger than 16 MiB isn't made. Where the
 worker's copy adds nothing, this machine's stands, said in the node's
 log, and is said again, newer than the worker's.
 A worker's copy of a record's file that holds nothing is never taken
-over one here that holds something, whatever it was built on, as its
-deletion never is: a file cut to nothing loses what a deleted one
-does. It is let be: nothing is written here, no copy is laid beside,
+over one here that holds something, whatever it was built on: a file
+cut to nothing loses what a deleted one does, and a worker's deletion
+is taken only as said below. It is let be: nothing is written here,
+no copy is laid beside,
 this machine's version doesn't move and its copy is not said newer,
 so nothing is laid over the worker's file either, and the node's log
 says so once a link a file. A command whose output goes into a file
@@ -753,7 +795,7 @@ again by the worker as it is, is answered with this machine's said
 newer once more, and isn't asked for again on that link until the
 worker has held this machine's copy or this machine's has changed: the
 same bytes said after that are a change like any other. Its harness
-log and a deletion are never taken, nor
+log is never taken, nor a deletion but as said below, nor
 anything of its scratch or clones, and the worker is kept apart from the
 machines sharing the quest, so none of its runs reaches this machine's
 trees. Each file taken, written over this machine's or merged into
@@ -762,6 +804,47 @@ FILE of QUEST from WORKER, a worker given it to write`. One put
 beside is said as that, with where it is, and never as taken: `put
 FILE of QUEST from WORKER, a worker given it to write, beside this
 machine's copy of it, as PATH`.
+
+A file of the record that a worker given the quest to write removes
+is taken away here only where all of this holds. A session of the
+quest lives on that worker's machine, as this node knows it by that
+machine alone, one parked there apart: the removal is then the
+session's, and a sweep of a machine the session left takes nothing.
+Only workers given the quest ever changed the file. The copy this
+machine holds is the one that worker last said it held. And the file
+is not the README, nor the harness log. Which files only workers
+changed is told by file and by no machine, so a session carried from
+one worker to another removes there what it wrote on the first: the
+file's version names, beside this machine, only workers whose writing
+of it was taken here, and this machine's own count of it is one, the
+taking of a file made on a worker, or the count the quest's ledger
+keeps as `by_workers`, which is entered at each later taking of a
+worker's copy over a file that was only workers' before it, or over
+none. A file this machine made or changed, and one another machine
+sharing the quest changed, is never taken away so, whichever session
+wrote it there. The file is kept first: moved to
+`~/.local/state/mycelium/before-share/deleted/<QUEST>/<when>/record/`
+at its path, as a file that goes at another machine's word is, held to
+the same size, in no quest's record and crossing to no machine. One
+that can't be kept stays, and the log says `left FILE of QUEST here
+though WORKER, a worker given it to write, removed it there, as it
+couldn't be kept first: WHY`. This machine then holds the file deleted
+at a version newer than the worker's and than every other machine's,
+so each machine sharing the quest takes the deletion as any, a
+machine the quest is given to after is laid no copy, and what the
+worker writes at that name next is taken as a file written anew. The
+log says, once for all a `Holds` named, `removed N files of QUEST
+here, under FOLDERS, as WORKER, a worker given it to write, removed
+them where a session of the quest lives and only workers given the
+quest ever changed them; each is kept under PATH`, the folders quoted,
+eight at most and the rest counted. A removal that is not taken leaves
+the file here, deleted on the worker, and it is laid on a machine the
+quest is given to after; the log says so once a link a quest, naming
+the first such file: `left FILE of QUEST here though WORKER, a worker
+given it to write, removed it there: a worker's removal is taken only
+of a file of the record, its README apart, that only workers given
+the quest ever changed, removed as this machine holds it, where a
+session of the quest lives; said once on this link of this quest`.
 
 A worker given a quest only to read has one file of the quest's record
 taken: the journal a session on it keeps of a day,
@@ -950,6 +1033,25 @@ having ended, eight by name and the rest counted. All but the first
 are said once in six walks of one link while they hold, an hour apart
 at the least, and a link made anew says them again.
 
+A walk judges by the worker's own folders, so a quests' folder that
+outlived its machine's state reads as holding only quests never
+shared, each of which the machine that made the worker may hold as its
+own. That machine takes up none it knows, and only it can say so. So a
+machine names to a worker, with what it shares, in `known` of its
+`Shares`, each quest the worker named as shared on the link that it
+knows and never gave that worker, judged as the worker first names it,
+up to the 1,024 names a link takes. A worker that hears a quest so
+named by the machine kept as having made it stops its own share of
+it, as a share it decides to stop itself stops: nothing of the record
+is written or moved, and the line of a share once stopped is kept, so
+no walk comes to it again. Its log says once a link `ID is kept here
+and MAKER holds it as its own, so it is not shared from here`. A
+quest the same `Shares` names as shared with the worker is left, as
+one its maker gave it since; no other end's `known` is heeded, and an
+end older than `known` reads a `Shares` that carries it as it reads
+any. The walk that first comes to such a quest still shares it once,
+and says so, until the maker's word is heard.
+
 Known wrongs of that walk. Its turn, what it has said and its first
 walk are a standing link's alone: a link made anew walks once it heard
 what its maker shares, begins at the newest and says again what holds,
@@ -1033,8 +1135,11 @@ files there to the carry going to the other end or having started
 on it, as a worker's are. The other end
 takes that only of a quest marked as taken from this end for a carry:
 an empty file `siblings/<machine>/<quest>/carry` in the shares'
-state, made on the word of the end that made the taking machine and
-never on the sending end's, which stands until the quest is taken
+state, made on the word of the end that made the taking machine, or,
+of a quest the taking machine holds nothing of, on the sending
+machine's own word for a session it carries there, kept as
+`siblings/<machine>/<quest>/on-its-word` beside it (A Link). It
+stands until the quest is taken
 back from that machine (`mycelium unshare --from`). Of a marked quest
 it takes the files under the sending end's folder of the handover and
 nothing else, whatever that end says: no file of the record, no other
@@ -1246,6 +1351,14 @@ quest's id, 32 machines a quest, in a record last kept with no fault.
 The maker's next `Shares` is kept whole over it, so a machine it
 leaves out then is taken out.
 
+A mark that is no word of the maker's stands in the same folder:
+`siblings/<machine>/<quest>/on-its-word`, this machine's own record
+that it took the quest's handover on that machine's word, its maker
+having said nothing of the two (A Link). No `Shares` writes it or
+takes it out, and nothing reads it as `given`: a machine beside is
+answered of no quest by it and no run is let by it. It goes as a
+person takes the quest back from that machine here.
+
 That end also says what a worker can't judge while its maker is away:
 which machines reach a quest. It judges as it answers a quest asked
 of it ([A Link](a-link.md#a-link), `Hypha`): a quest given, or one under such
@@ -1326,6 +1439,38 @@ leaves none kept. A machine taken back to a build older than
 `reaches` neither reads nor removes the marks kept by that word, so
 its `siblings` folder is removed with the build, and its maker's next
 `Shares` writes it again.
+
+With `given` that end names, in `writes`, those of the machines
+given each quest that write it: each given it to write or given a
+seat. The machine made keeps it as an empty file
+`siblings/<machine>/<quest>/writes`, only of a machine it keeps as
+given that quest, and on every other term as `given` is kept. An
+end older than `writes` names none, and none is then kept as
+writing.
+
+By those two words two worker machines the same machine made share
+a quest's record over their own link, with nothing asked of that
+machine, and so while it can't be reached. A worker says the record
+of a quest to a worker beside it that its maker said was given the
+quest: as much of it as a worker given a quest only to read is
+sent, and never the README, a deletion, a file whose name says it
+holds a secret or anything of the quest's scratch. It takes what a
+worker beside it changed only where its maker said that worker
+writes the quest: a plain file of the record that a worker may
+write, held to a worker's sizes. A change
+from a worker its maker never said writes the quest is turned
+away, and the log says so once a link for the quest, naming the
+worker first and ending on what gives it. A file both wrote apart
+is settled by neither: each keeps its own until the machine that
+made them settles the two, as it does today. What a worker took
+from a worker beside it it doesn't say on to its maker until the
+maker says the same text, so the maker never takes it for that
+worker's own writing and lays it beside its own copy. Known wrong:
+two workers that different machines made hear no `writes` of each
+other and share by their makers still; a README, and a file whose
+name says it holds a secret, cross by the maker alone; and a file
+one worker wrote and the worker beside it then changed, with their
+maker silent, comes home as written apart.
 
 Any end that dials in can say `releases` in its hello, so a machine
 keeps as the one that made it the first that does over a link a
@@ -1745,8 +1890,12 @@ a machine about to leave doesn't say it has handed over (A Link,
 A change found while hearing the other end is said at the next look:
 
 - `{"Shares": {"quests", "scratch", "clones", "ended", "above",
-  "given"}}`: every quest it shares, the other machines given each
-  where the end made the other's machine (`given`, above), the scratch
+  "given", "reaches", "known", "writes"}}`: every quest it shares,
+  the other machines given each, those that reach each and those
+  that write each where the end made the other's machine (`given`,
+  `reaches` and `writes`, above), the quests that
+  machine named which this end knows and never gave it (`known`,
+  above), the scratch
   folders named of each, by quest, the
   clones in them, each `{"remote", "branch"}` by its path and none
   to a worker given the quest only to read, the quests
@@ -2553,7 +2702,8 @@ all it needs. It counts every file of the record and of the named
 scratch this end holds, but those a wait for a worker leaves out as
 said below, and the README of each quest above it that the machine
 is served, which for a worker are those last kept for its gift of
-the quest to write or as a seat and no other, named by
+the quest to write or as a seat, as far as the first that doesn't
+say now that it is this machine's realm's, and no other, named by
 its quest as `QEST-.../record/README.md`, at the version its link's next
 look will say, from a copy of the ledger it never keeps, and holds once
 the machine holds each at that version or newer. A git clone and a deletion aren't
@@ -2597,7 +2747,13 @@ the quest was offered:
   result, one it named and one it holds already, and the wait leaves
   those out with the rest. A reader marked `attachments` in `given`
   is counted its attachments whole, as the link sends them, and
-  still nothing of its scratch. A file of the quest that a
+  still nothing of its scratch, and so is a worker given a seat. A
+  wait that counts an attachment larger than 256 KiB says how many
+  it counts as `large_attachments` and their bytes together as
+  `large_attachment_bytes`, whoever the machine is, so a wait they
+  hold long shows by itself. KNOWN WRONG: the start of a session
+  waits on every attachment of its quest, whatever they weigh.
+  A file of the quest that a
   worker cut to nothing from the very copy this machine holds is
   counted as held and named in `cut_there`, up to 20 of them with
   how many there are as `cut_there_in_all`: the worker's own writer

@@ -803,7 +803,7 @@ describe("the budget a folder's work draws on", () => {
 
 		events.emit(BUDGET_REGISTER_PROVIDER, {
 			...provider("odd", 0, {
-				delta: { kind: "drawn", env: { K: "v" }, label: "Delta" },
+				delta: { kind: "drawn", env: { K: "v" }, label: "Ridge" },
 			}),
 			budgetFor: "delta",
 		});
@@ -1035,7 +1035,7 @@ describe("the budget some work draws on, judged from what it is", () => {
 			events,
 			judging("company", 10, async () => ({
 				name: "delta",
-				why: "walgit is Delta's",
+				why: "walgit is Ridge's",
 				sure: true,
 			})),
 		);
@@ -1050,7 +1050,7 @@ describe("the budget some work draws on, judged from what it is", () => {
 
 		expect(await host.budgetForWork(work, noClassifier)).toEqual({
 			name: "delta",
-			why: "walgit is Delta's",
+			why: "walgit is Ridge's",
 			sure: true,
 			provider: "company",
 		});

@@ -51,6 +51,7 @@ use crate::placement::{self, Loads, Need, Placement, Work};
 use crate::record::{Session, State};
 use crate::room::Limit;
 
+mod crowded;
 pub(super) mod empties;
 mod screens;
 
@@ -397,6 +398,7 @@ pub struct History {
     daily: usize,
     hot_since: Option<Timestamp>,
     cool_since: Option<Timestamp>,
+    crowd: crowded::Crowd,
     /// When the latest reading saying the machine is past its memory
     /// limit came.
     last_short: Option<Timestamp>,
@@ -446,6 +448,7 @@ impl Default for History {
             daily: DAILY,
             hot_since: None,
             cool_since: None,
+            crowd: crowded::Crowd::default(),
             last_short: None,
             last_at: None,
             short: VecDeque::new(),
@@ -920,7 +923,7 @@ pub fn choose(
 ) -> Choice {
     let since = match over(here.name, reading, history, now) {
         Ok(since) => since,
-        Err(why) => return nothing(why),
+        Err(why) => return crowded::choose(here, cells, reading, history, now, why),
     };
     let carries = held_over_while_cool(here.name, reading);
     // A sleep frees memory and eases a busy processor nothing, so only
@@ -1070,7 +1073,7 @@ fn carry(
     // into the cloud, so while any is set aside, none goes to a machine
     // of the person's own in its place.
     let aside = starts_nowhere(here);
-    let peers: Vec<Machine> = peers(here, reading, history, now)
+    let peers: Vec<Machine> = crowded::peers(here, reading, history, now)
         .into_iter()
         .filter(|machine| !ground::starts_no_carried(machine, here.guarded))
         .filter(|machine| aside.is_none() || ground::kept_as_lent(machine, here.guarded))
@@ -1189,47 +1192,6 @@ fn over(
              can't either"
         )),
     }
-}
-
-/// The machines `here` may carry to: those with room while it is over,
-/// as the watch holds it and in `reading` itself, peers or workers that
-/// declare they take carries and that `here` names, whose facts in
-/// `reading` aren't too old to place by, and none a session came from
-/// within the hour; [`carry`] then leaves out those where no carried
-/// session starts, and [`carried`] the person's own outside the cloud,
-/// those unheard, those cordoned that refuse by nothing, and those
-/// whose work disk is nearly full. A worker
-/// is where the person's load
-/// goes off their machines, so one named that says it takes carries
-/// takes a session where their ground in the cloud takes none; [`ground::firm`] still keeps a strict session off it. A
-/// machine last heard minutes ago may have filled up since, or its link
-/// may be down, so a carry there may close a session here that it can't
-/// open there.
-fn peers(here: &Here, reading: &Reading, history: &History, now: Timestamp) -> Vec<Machine> {
-    let cool = |flags: &[Flag], name: &str| {
-        flags.iter().any(
-            |flag| matches!(flag, Flag::HotWhileCool { hot, cool } if hot == here.name && cool == name),
-        )
-    };
-    let stale = |name: &str| {
-        reading
-            .flags
-            .iter()
-            .any(|flag| matches!(flag, Flag::Stale { machine } if machine == name))
-    };
-    let held = reading.held.as_deref().unwrap_or_default();
-    here.machines
-        .iter()
-        .filter(|machine| {
-            machine.name != here.name
-                && cool(held, &machine.name)
-                && cool(&reading.flags, &machine.name)
-                && !stale(&machine.name)
-        })
-        .filter(|machine| takes_from(here, machine))
-        .filter(|machine| !history.came_from(here.name, &machine.name, now))
-        .cloned()
-        .collect()
 }
 
 /// Whether `machine` takes a session carried from `here` by what stands
@@ -1786,9 +1748,7 @@ fn why(here: &str, to: &Taker, reading: &Reading, history: &History) -> String {
         .find(|load| load.machine == here)
         .and_then(|load| load.load)
         .map_or_else(String::new, |load| format!(" at load {load:.2}"));
-    let since = history
-        .hot_since
-        .map_or_else(String::new, |since| format!(" since {since}"));
+    let since = history.crowd.said(history.hot_since);
     let stands = to.standing.map_or_else(
         || "has room".to_owned(),
         |why| format!("takes it though it {why}"),
@@ -4455,7 +4415,7 @@ pub(super) mod tests {
         // Round 000084, F19: each step of placement's order past the
         // first, the room that goes first given the less room, so that
         // headroom never decides it.
-        let steps = [
+        let steps = vec![
             (
                 kept(busier()),
                 over(roomy()),

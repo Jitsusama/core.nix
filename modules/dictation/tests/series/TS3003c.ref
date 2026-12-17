@@ -1,0 +1,63 @@
+# AMI TS3003c, its first 600 s: AMI Meeting Corpus, CC BY 4.0.
+21.26 33.46 A Okay Uh good afternoon This is our third meeting already I hope you enjoyed your lunch I did anyway
+24.09 24.64 D Good afternoon
+33.46 36.02 A Um let's see
+39.62 53.17 A Presentation three Okay this is um the second phase uh we're going to discuss today It's the conceptual design meeting And a
+53.17 67.11 A few points of interest in this meeting um are the conceptual specification of components Uh conceptual specification of design And also trend-watching Um
+67.11 75.80 A these are hopefully the points you addressed in uh your uh presentations you're going to show me in a few minutes
+77.08 90.18 A Um but first I'll show you the agenda Uh first the opening Then we have three presentations Uh after that we have to come to a decision on remote control
+90.18 98.00 A concepts How we're going to make it And then we're closing We have about forty minutes
+99.11 107.47 A Uh so I suggest let's get started Uh did someone encounter any problems during the preparation
+109.64 112.56 A No Everything fine That's nice
+109.75 109.97 B No
+114.80 128.41 A Then a little uh thing about the last meeting Uh these are the points um we agreed on The requirements and the target market Uh requirements
+128.41 139.87 A are uh teletext docking station audio signal small screen with some extras that uh button information And we are going to use default materials
+141.37 155.26 A Um does somebody have any comments on these requirements Maybe No These are just the the things we thought of so maybe if you figured something else or thought of something else just
+155.26 157.55 A let me know And maybe we can uh work it out
+158.44 163.34 A And we're going to target uh sixty to to eighty year old customers
+165.11 174.02 A So now everybody knows what we're we're doing um I suggest let's get started with the presentations
+175.32 180.12 A So shall we keep the same uh line-up as uh last time
+180.27 183.00 D Sure I'll start off then
+180.89 181.24 A Okay
+182.67 184.52 A Good luck
+192.77 193.34 D Doh
+203.97 216.10 D 'Kay I'm uh gonna inform you about the trend-watching I've done over the past few days Um we've done some market research We distributed some more enquetes questionnaires
+216.70 229.26 D And um besides that um I deployed some trend-watchers to Milan and Paris to well get all of the newest trends And I've consulted some additional
+229.99 235.25 D trend-watchers after the original trend-watchers return about what the
+236.85 250.71 D the best design would be Um okay these are some overall findings Um most important thing is the fancy design Um the
+250.71 263.84 D research indicated that that was by far the most important factor Um innovativeness was about half as important as the fancy design By innovativeness this means
+263.84 267.76 D um functions which are not featured in other remote controls
+268.97 282.92 D Um about half of half as important as the innovativeness was the was easy to use Um for our um group we're focusing
+282.92 291.93 D on the people of sixty to eighty years old this is um these factors are slightly more equal
+295.07 308.94 D 'Kay these are some more group specific findings Uh the older people prefer dark colours Uh they like recognisable shapes and familiar material And our surveys have indicated that especially
+308.94 310.93 D wood is pretty much
+312.00 325.94 D the material for older people Um this is this image will give you a little bit of an impression about um the look-and-feel that
+325.94 327.64 D um the remote should have
+331.07 339.33 D Um this leads us to some personal preferences Uh the remote control and the docking station should uh blend in in the
+340.45 353.89 D in the room Um so this would mean no uh eye-catching designs Just keep it simple and Well the docking station and small screen would be
+353.89 362.70 D our main points of interest because this would be the These would uh be the innovativeness in the remote control
+363.93 377.46 D So this would be very important that we at least include these features Um well the trend-watchers I consulted advised that it should be the remote control and the docking station should be
+377.46 384.70 D telephone-shaped So you could imagine that uh the remote control will be standing up straight in the docking station
+385.50 397.93 D This is not really This is pretty much a new shape to uh older people So they would prefer uh a design where the remote control just lies flat in the docking
+397.93 401.70 D station So it would be kinda more telephone-shaped
+402.66 415.52 D Um besides that we would advise um to bring two editions one with a wood-like colour and maybe feel and one with a grey-black colour The wood-like for the more uh
+415.52 422.27 D exclusive people People with more money Uh the grey-black colour for well
+425.33 427.30 D people with less means
+430.97 432.03 D That would be all
+432.55 437.36 A Okay Thank you Any questions about the the trends
+436.35 437.11 D Any questions
+438.38 439.43 B Mm no
+440.59 443.65 A No Okay we go on to the next one
+464.17 477.66 B Um 'kay um yeah uh some uh research uh about um designing of an interface Um the uh last meeting uh we had about um
+477.66 485.34 B uh using a few buttons So uh um uh that's what I what I want to uh
+486.81 500.72 B uh to do in uh our design So um finding an attractive uh way to control uh the remote control Um the uh I found some
+500.72 512.68 B uh something about uh speech uh recognition So maybe uh we can uh use uh that Um Uh and uh using a little uh display So
+512.68 526.53 B um findings Um yeah just um we have just to focus on the primary um functions So uh only uh buttons uh for uh sound um for uh
+526.53 531.17 B on-off um uh shifting up uh uh
+531.80 539.20 B channel or uh down shifting down Um uh let's see Um yeah and
+540.53 554.51 B Uh we uh need some uh new attractive functions uh uh which attract uh uh people for using it So uh it's uh like a speak uh
+554.51 562.47 B speech uh recognition and um a special button for selecting uh subtitles Just uh what we uh mentioned uh last uh meeting
+563.40 571.70 B Um and yeah overall um user-friendly So uh using uh large large buttons Um
+574.59 588.48 B It's uh possible to uh uh to make um quite cheap uh system for uh speech uh recognition Um you can think about um uh when you lost your um remote control you can uh call it and um
+588.48 598.12 B it gives an um signal So uh uh yeah And and uh for uh shifting up a uh
+598.85 600.00 B channel or uh for

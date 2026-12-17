@@ -64,7 +64,7 @@ describe("where one of my threads stands", () => {
 
 	it("does not read a backend that never marks anything stale as proof nothing moved", () => {
 		// The fault this test exists for. GitHub's flag is whether the diff hunk
-		// is still present, so false correlates with unchanged code. Meteorite
+		// is still present, so false correlates with unchanged code. Elsewhere
 		// reports false always, because its server keeps the witness commit
 		// reachable and an anchor cannot strand. Reading that as "nothing
 		// changed" would accuse an author who fixed the code, on the backend
@@ -77,9 +77,9 @@ describe("where one of my threads stands", () => {
 		expect(receptionOf(onSilentBackend, ME)).toBe("resolved-quietly");
 
 		// The words, not the reception, carry which one you are looking at.
-		const [meteorite] = followUpOn([onMeteorite], ME);
+		const [elsewhere] = followUpOn([onMeteorite], ME);
 		const [silent] = followUpOn([onSilentBackend], ME);
-		expect(meteorite?.because).toContain("anchor still describes");
+		expect(elsewhere?.because).toContain("anchor still describes");
 		expect(silent?.because).toContain("does not say whether the code moved");
 	});
 
