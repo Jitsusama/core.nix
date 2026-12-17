@@ -19,13 +19,15 @@ import {
 import { beforeEach, describe, expect, it } from "vitest";
 import { keptRowsDir } from "../../../lib/guardian/kept-rows.ts";
 import {
+	dropWanted,
 	forgetWanted,
 	noteWanted,
 	tellHeldThrough,
 	yesTo,
 } from "../../../lib/guardian/wanted.ts";
-import { UNTOLD } from "../../../lib/internal/session/took.ts";
+import { GONE, UNTOLD } from "../../../lib/internal/session/took.ts";
 import {
+	type AskedWant,
 	createWants,
 	onWants,
 	type WantEvent,
@@ -98,5 +100,38 @@ describe("a pick on a held row where no load is there to tell the session", () =
 
 		expect(took, "the same row, answered again").toBe(true);
 		expect(told).toHaveLength(1);
+	});
+});
+
+describe("a pick on a held row whose act is no longer held", () => {
+	it("is answered gone, never taken: it did nothing", () => {
+		const told: string[] = [];
+		tellHeldThrough(SESSION, (text) => told.push(text));
+		// Wants that keep the row showing whatever lowers it, as a copy
+		// from another load does.
+		const asks: AskedWant[] = [];
+		const wants = {
+			raise: (_kind: string, _said: string, _since: Date, ask: AskedWant) => {
+				asks.push(ask);
+				return () => {};
+			},
+		} as unknown as ReturnType<typeof createWants>;
+		noteWanted(SESSION, KEY, "merging a#1", NOON, {
+			yes: "Merge a#1",
+			typed: false,
+			wants,
+			now: () => NOON,
+		});
+		const yes = asks[0]?.choices.find((one) => one.label === "Merge a#1");
+		dropWanted(SESSION, KEY);
+
+		const took = asks[0]?.take({ value: yes?.value ?? "" });
+
+		expect(took, "nothing was there for it to answer").toBe(GONE);
+		expect(told, "and the session is told of no pick").toEqual([]);
+		expect(
+			yesTo(SESSION, KEY, NOON),
+			"no word of theirs is kept",
+		).toBeUndefined();
 	});
 });
