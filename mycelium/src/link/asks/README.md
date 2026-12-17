@@ -71,8 +71,10 @@ folder for each thing asked.
   process; a link that opens, and one its node doesn't keep,
   measures for itself.
 - `older.rs`: what an end is too old to be asked, by what it said
-  in its hello. The end's file names it still, for the cases there
-  and in `carried.rs` in the folder above.
+  in its hello, and the one ask no end is asked whatever it said:
+  an end for an ended starter's orchestrator, with the words such
+  an end is refused in. The end's file names it still, for the
+  cases there and in `carried.rs` in the folder above.
 - `own_word.rs`: a session's own arrival let on the word of the
   worker machine that asks it, where the machine that made this one
   said nothing of that machine and hypha: what holds that word (a
@@ -153,7 +155,13 @@ folder for each thing asked.
   the carries that left it, and what that machine's end keeps of
   them: only over a link whose far name a make of its own node
   booked, and only lines that name that machine as where their
-  session left. Which worker's telling is dropped is here too.
+  session left. Which worker's telling is dropped is here too,
+  and the carries a made machine's node owes that machine past
+  their day, told after the day's and kept as told for its node.
+- `sworn.rs`: the carries a worker swears to, as a link says them:
+  the key the machine that made a worker says it, the lines a worker
+  swears to the worker beside it, and those that worker tells the
+  machine that made it, each said once and again as it changes.
 - `unlike.rs`: the asks an end answers no because the other end is
   a worker's, counted on this machine as refusals a machine made for
   the person wouldn't meet, and the answer each such refusal is:

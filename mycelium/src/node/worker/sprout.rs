@@ -72,7 +72,8 @@ use within::{asks_none, folder_within};
 /// begun here is answered once a session of it is present, with that
 /// session's address, or with none where none is present by the time
 /// its answer must leave ([`below::present`]). Its start says how
-/// the asking hold stood and what was said typed ([`stood`]). One
+/// the asking hold stood and what was said typed ([`stood`]), and
+/// its seed holds the models its asker said the person named. One
 /// that names the id its quest is made under runs a sprout's own
 /// command here too, that id in its seed ([`lane`]). One that names a
 /// machine beside this one ([`beside::begins`]) is placed there by the
@@ -112,7 +113,9 @@ pub(super) async fn sprout<S: Store>(
     let (on, folder, zone) = named(shared, (&hold, &session.address), begins, sent_on);
     let beside = on != shared.machine;
     let who = (hold.as_str(), session.address.as_str());
-    let (command, hashed) = lane(who, names, words, (own, beside), asked.model.as_ref());
+    let stood = stood(shared, (&record, who.1), client, asked.says());
+    let told = (asked.model.as_ref(), stood.models());
+    let (command, hashed) = lane(who, names, words, (own, beside), told);
     let needs = std::iter::once(Need::Machine(on));
     let mut start = Start {
         work: Work {
@@ -128,13 +131,7 @@ pub(super) async fn sprout<S: Store>(
         },
         folder,
         strict: true,
-        asked: Some(stood(
-            shared,
-            (&record, (&session.id, &session.address)),
-            hashed,
-            client,
-            asked.says(),
-        )),
+        asked: Some(stood.asked((&session.id, &session.address), hashed)),
         command,
         may_cost: false,
         carries: false,

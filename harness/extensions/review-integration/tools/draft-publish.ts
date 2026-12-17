@@ -53,6 +53,7 @@ import {
 	type Says,
 	sayApproved,
 } from "./draft-approved.ts";
+import { shownOnRow, spentBy } from "./draft-shown.ts";
 import { sayPosted } from "./posted-said.ts";
 import { publishTabs } from "./publish-gate.ts";
 import { type Answer, hostedChange, refuse, say } from "./shared.ts";
@@ -90,9 +91,19 @@ export async function planOrPublish(
 	}
 	const posting = await postingFor(bound, ctx, { draft: draft.state });
 	if (!posting.may) {
-		return posts
-			? notPosted(GUARDS.reviewPublish.name, label, posting)
-			: refuse(posting.why);
+		if (!posts) return refuse(posting.why);
+		// What waits on their say is shown to them, on a row they press.
+		// A node yet to answer names no row, and the call is made again.
+		const shown =
+			posting.row === undefined
+				? undefined
+				: await shownOnRow(pi, posting.row, label, draft, ctx, signal);
+		return notPosted(
+			GUARDS.reviewPublish.name,
+			label,
+			posting,
+			shown ?? posting.why,
+		);
 	}
 	// What lands is written down for the person, whatever let it go.
 	// The approval is read now, since what lands leaves the draft.
@@ -111,6 +122,8 @@ export async function planOrPublish(
 		};
 		keepPosted(ctx.sessionManager.getSessionId(), post);
 		sayPosted(pi, ctx.sessionManager.getEntries(), post);
+		// A press is spent by what it let go, whatever of it landed.
+		spentBy(pi, post, draft);
 		// An approval past the list is said where the person reads it.
 		sayApproved(pi, approved, outcomes);
 	};
@@ -379,6 +392,10 @@ export async function publishStack(
 		// gated or sent: a stack's changes can be by different authors.
 		const posting = await postingFor(at, ctx, { draft: one.state });
 		if (!posting.may) {
+			const shown =
+				posting.row === undefined
+					? undefined
+					: await shownOnRow(pi, posting.row, change.label, one, ctx, signal);
 			// A node yet to answer refused nothing, so the whole publish is
 			// made again and no change is sent apart.
 			const apart = posting.again
@@ -388,7 +405,7 @@ export async function publishStack(
 				GUARDS.reviewPublish.name,
 				change.label,
 				posting,
-				`${node.ref}: ${posting.why}${apart}`,
+				`${node.ref}: ${shown ?? posting.why}${apart}`,
 			);
 		}
 		on.set(node.ref, postedFacts(posting));
@@ -505,6 +522,7 @@ async function sendAcross(
 				};
 				keepPosted(ctx.sessionManager.getSessionId(), post);
 				sayPosted(pi, ctx.sessionManager.getEntries(), post);
+				if (sent?.draft) spentBy(pi, post, sent.draft);
 				said = sayApproved(
 					pi,
 					approved.get(one.ref),

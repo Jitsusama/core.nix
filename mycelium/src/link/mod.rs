@@ -1479,7 +1479,7 @@ async fn run_paced<S: Store>(
         asks: HashMap::new(),
         carrying_back: CarryingBack {
             booked: name_booked,
-            asked: HashMap::new(),
+            ..CarryingBack::default()
         },
         runs,
         runless,
@@ -3692,11 +3692,7 @@ impl<S: Store> End<S> {
         // go ([`Self::put_told`]). An end the record names another
         // against tells the same way, so what it told is let go here
         // too, though what it tells is kept as a peer's.
-        if self.lets_told_go_as_it_opens() {
-            let record = format!("{}'s carries", self.other);
-            self.kept(&record, self.put_told(&[]));
-        }
-        self.send_carries(writing).await?;
+        self.open_carries(writing).await?;
         self.send_presence(writing).await?;
         self.send_follow(writing).await
     }
@@ -4120,6 +4116,8 @@ impl<S: Store> End<S> {
             Frame::Watched { sessions } => self.hear_watched(sessions, writing).await?,
             Frame::Got { ids } => self.hear_got(ids),
             Frame::Carries { carries } => self.keep_carries(&carries),
+            Frame::SwearBy { key } => self.hear_swear_by(&key),
+            Frame::Sworn { carries } => self.hear_sworn(&carries),
             Frame::Start { ask, start, within } => self.hear_start(ask, *start, within),
             steer @ Frame::Steer { .. } => self.hear_steer(steer, writing).await?,
             renews @ (Frame::Update { .. } | Frame::Take { .. }) => self.renew(renews),
@@ -4374,6 +4372,9 @@ impl<S: Store> End<S> {
             // [`Self::hear_got`]): neither opens what a worker's own don't.
             | Frame::Watched { .. }
             | Frame::Got { .. }
+            // Kept or let go by what the other end is to this one, as
+            // each is heard (`asks/sworn.rs`).
+            | Frame::SwearBy { .. } | Frame::Sworn { .. }
             | Frame::HandedOver
             | Frame::Started { .. }
             // What a run this machine asked of the worker says, and how a
@@ -5317,6 +5318,7 @@ impl<S: Store> End<S> {
             || self.linked.leaves_due(stands, ENDS_AFTER)
             || self.stubs_lapse.is_some_and(|lapses| now() >= lapses)
             || self.linked.spared.due(tokio::time::Instant::now())
+            || self.linked.unsaid.due()
             || self.parks_ended.moved(self.held.as_deref())
         {
             self.send_presence(writing).await?;
@@ -5529,6 +5531,8 @@ impl<S: Store> End<S> {
             said.talked = None;
         }
         let relinked = links != self.linked.there;
+        let tells = self.tells_maker();
+        self.linked.unsaid.keep(tells, &self.linked.there, &links);
         self.linked.there = links;
         // What it told of a machine it links no longer leaves the
         // list, whatever else becomes of these facts, but for one
@@ -6191,9 +6195,7 @@ impl<S: Store> End<S> {
         // behind what is within it, once.
         self.read_its_own_back(writing).await?;
         // A watch may have missed this node's carries changing too.
-        if matches!(self.arrivals, Arrivals::Tells | Arrivals::Keeps) {
-            self.send_carries(writing).await?;
-        }
+        self.catch_up_carries(writing).await?;
         // Every session is judged again, whatever stood: whether a
         // quest is kept home, and whether the person gave it, are
         // read from files that tell a link nothing as they change.
@@ -6769,7 +6771,8 @@ impl<S: Store> End<S> {
         if !self.tells_maker() {
             return HashSet::new();
         }
-        let (stubs, left) = stubs::beside(reading, &self.other, &self.linked.there);
+        let theirs = self.linked.unsaid.with(&self.linked.there);
+        let (stubs, left) = stubs::beside(reading, &self.other, &theirs);
         if left != std::mem::replace(&mut self.beside_left, left) && left > 0 {
             said!(
                 "{} is told of {} sessions living on machines {} links itself, and of \
@@ -7938,6 +7941,7 @@ mod tests {
     mod successor;
     mod successor_stands;
     mod taken_over;
+    mod unsaid_back;
     mod wants_over;
     mod watched;
     mod ways_counted;
@@ -19987,11 +19991,12 @@ mod tests {
         );
     }
 
-    // KP0L6A (3043a61a): an ended starter's end, passed to its
-    // orchestrator, is asked only of an end that reads who it passed to,
-    // since an older one would take it as the starter's own.
+    // No session answers to one above it, so an ended starter's end,
+    // passed to its orchestrator, is asked of no end, whatever its hello
+    // says, and no hello says it takes one: a node that still asks it
+    // reads what ends such a start.
     #[test]
-    fn an_orphans_end_is_asked_only_of_an_end_that_takes_one() {
+    fn an_ended_starters_end_is_asked_of_no_end() {
         let end = Asked::End {
             held: "h-1".to_owned(),
             by: hold::end::Asker::Orphaned(hold::end::Orphaned {
@@ -20001,23 +20006,34 @@ mod tests {
                 tree: hold::end::Tree::Pushed,
             }),
         };
-        assert_eq!(cannot_carry(&end, &realm("kestrel").hello()), None);
-        let older = Hello {
-            ends_orphans: false,
-            ..realm("kestrel").hello()
-        };
+        let cannot = cannot_carry(&end, &realm("kestrel").hello());
         assert_eq!(
-            cannot_carry(&end, &older),
-            Some("end a start for its ended starter's orchestrator")
+            cannot,
+            Some("end a start for its ended starter's orchestrator"),
+            "of an end of this build"
         );
+        let why = asks::older::too_old_for("kestrel", "skiff", cannot.unwrap_or_default());
+        assert_eq!(why, ENDS_FOR_NO_ENDED_STARTER, "what its asker reads");
+        assert_eq!(
+            asks::older::refusal(&end, &why, "kestrel"),
+            why,
+            "and nothing after what still ends such a start"
+        );
+        let said = serde_json::to_value(realm("kestrel").hello()).expect("a hello is written");
+        assert_eq!(said.get("ends_orphans"), None, "no hello says it takes one");
         assert!(
-            serde_json::from_value::<Hello>(
-                json!({"machine": "tern", "realm": "work", "version": VERSION})
-            )
-            .is_ok_and(|said| !said.ends_orphans),
-            "an end whose hello doesn't say it takes none"
+            serde_json::from_value::<Hello>(json!({"machine": "tern", "realm": "work",
+                "version": VERSION, "ends_orphans": true}))
+            .is_ok(),
+            "a hello from before this that says it is read past the word"
         );
     }
+
+    /// What a node that still asks an end for an ended starter's
+    /// orchestrator reads from skiff's link, asking or asked.
+    const ENDS_FOR_NO_ENDED_STARTER: &str = "skiff carries no end of a start for the \
+        orchestrator of a starter that has ended: the person ends it, or the session itself, \
+        its starter while it stands, or a worker a provider lent, of the lane it sprouted";
 
     /// The presence of `session`, held unless `held` says not, as a far
     /// end says it with `started_by`, the presence itself naming a starter
@@ -22482,11 +22498,12 @@ mod tests {
         (reply, ended)
     }
 
-    // Council F12 on #609: an ended starter's end passed to its
-    // orchestrator goes to the node as the starter's end does, carrying
-    // who it passed to and the word on its tree, so the node bars it.
+    // An end from before this may still ask an ended starter's end for
+    // its orchestrator: it is refused in words that end on what ends
+    // such a start, proved or not, and this machine's node is asked
+    // nothing.
     #[tokio::test]
-    async fn an_orphans_end_goes_to_the_node_with_who_it_passed_to() {
+    async fn an_ended_starters_end_is_refused_and_its_node_asked_nothing() {
         let orphaned = hold::end::Orphaned {
             starter: "OSPREY".to_owned(),
             ender: "WCJQSG".to_owned(),
@@ -22497,28 +22514,13 @@ mod tests {
             by: realm("skiff"),
             far: "kestrel".to_owned(),
         };
+        let refused = Err(ENDS_FOR_NO_ENDED_STARTER.to_owned());
         let by = hold::end::Asker::Orphaned(orphaned.clone());
         let (reply, ended) = an_end_as_handed_on(proven, by).await;
-        assert_eq!(
-            reply,
-            Err("it starts nothing".to_owned()),
-            "the node's answer"
-        );
-        assert_eq!(
-            ended,
-            Some(crate::wire::Request::EndOrphan {
-                held: "h-1".to_owned(),
-                from: "kestrel".to_owned(),
-                orphaned: orphaned.clone(),
-            })
-        );
+        assert_eq!((reply, ended), (refused.clone(), None), "a proven link");
         let by = hold::end::Asker::Orphaned(orphaned);
         let (reply, ended) = an_end_as_handed_on(realm("skiff"), by).await;
-        assert!(
-            reply.is_err_and(|why| why.contains("only when asked over a link its key proved")),
-            "an unproven end is refused"
-        );
-        assert_eq!(ended, None, "its node is never asked");
+        assert_eq!((reply, ended), (refused, None), "one nothing proved");
     }
 
     // Only the node judges a starter's end, by its own book of starts, and
@@ -32629,7 +32631,7 @@ mod tests {
                 "fed with it only where feeding: {feeding}"
             );
             let minted = crate::lend::Fed {
-                name: "delta".to_owned(),
+                name: "atoll".to_owned(),
                 token: crate::lend::Key(FED.to_owned()),
                 until: 4_000_000_000,
             };
@@ -32698,7 +32700,7 @@ mod tests {
         let fed = dir.join("feeds.json");
         let shell = std::env::var("BASH").unwrap_or_else(|_| "/bin/sh".to_owned());
         let printed = format!("printf '%s\\n' {FED}");
-        let feeds = json!({"delta": {"command": [shell, "-c", printed]}});
+        let feeds = json!({"atoll": {"command": [shell, "-c", printed]}});
         std::fs::write(&fed, feeds.to_string()).expect("the feeds written");
         let declarers = vec![0, 65534, rustix::process::getuid().as_raw()];
         handing_tern(dir).feeding(Some(Feeds::new(fed, declarers)))
@@ -36599,25 +36601,18 @@ mod tests {
         );
     }
 
-    // The machine that made a room says back which of the machines the
-    // room links its own links reach too. Of those it hears each
-    // session from the session's own machine, so the room tells it
-    // none, ends what it told, and tells again once that machine says
-    // it reaches the room beside no longer.
+    // The machine that made a worker says back which of the machines
+    // the worker links its own links reach too. Of those it hears each
+    // session from the session's own machine, so the worker tells it
+    // none, ends what it told, and tells again once that machine has
+    // said for as long as a stub stands that it reaches one no longer.
     #[tokio::test(start_paused = true)]
     async fn a_machine_tells_its_maker_of_no_machine_the_makers_own_links_reach() {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let skiff = skiff_beside_wren(&["wren01"]);
         let machine = dir.path().join("worker");
-        let (_end, mut lines, mut writing) = skiff_linking(&skiff, (&machine, true), HOME).await;
-        heard_until(&mut lines, |frame| presence_of(frame, "wren01")).await;
-
-        says(&mut writing, &[tern_linking(&["wren"])]).await;
-        let ended =
-            |frame: &Frame| matches!(frame, Frame::Ended { session } if session == "wren01");
-        heard_until(&mut lines, ended).await;
-
-        says(&mut writing, &[tern_linking(&[])]).await;
+        let (_end, mut lines, _writing) = unsaid_back::stopped_saying(&skiff, &machine).await;
+        time_passes(stubs::STANDS).await;
         let again = heard_until(&mut lines, |frame| presence_of(frame, "wren01")).await;
         assert_eq!(
             again.last().and_then(said_to_live_on),

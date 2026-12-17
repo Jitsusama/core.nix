@@ -90,7 +90,7 @@ export interface QuestHere {
 	/**
 	 * Each tree the work broker cut, with the sessions holding it, as its
 	 * record names it: settle asks the broker of a tree by that name, and
-	 * the broker names a World tree by its src.
+	 * the broker names a heavy checkout's tree by its src.
 	 */
 	readonly held: readonly RecordedTree[];
 	/**

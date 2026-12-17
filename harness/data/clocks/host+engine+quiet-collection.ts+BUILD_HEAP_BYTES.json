@@ -1,0 +1,7 @@
+{
+	"name": "BUILD_HEAP_BYTES",
+	"where": "host/engine/quiet-collection.ts",
+	"number": 943718400,
+	"unit": "bytes",
+	"why": "The heap a build may use in a host of one conversation before the host collects beside it: 900 MB. A cold load that goes well peaks at 701 MB, and one whose garbage V8 left standing passes this about 6 s later and reaches 1.8 GB uncollected. Raise it before a good load's peak nears it: a collection in a build's last seconds leaves the quiet one little to give back."
+}

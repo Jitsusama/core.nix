@@ -688,8 +688,9 @@ QtObject {
         expect("her seat unsaid, or moved under her and her ride not yet said, is unsettled",
             [Letters.unsettled(null, doing()), Letters.unsettled(along, doing()),
                 Letters.unsettled(along, aboard), Letters.unsettled(home, doing()),
-                Letters.unsettled(along, doing({ sitting: false }))],
-            [true, true, false, false, false]);
+                Letters.unsettled(along, doing({ sitting: false })),
+                Letters.unsettled(null, aboard)],
+            [true, true, false, false, false, false]);
         const top = Letters.laid(Ledge.sat({ count: 2 }));
         const walks = x => doing({ place: { x, y: 0 }, sitting: false, departing: true });
         expect("he sets off only once she's off his top: past an end, off its line, sat elsewhere",

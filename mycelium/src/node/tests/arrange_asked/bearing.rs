@@ -91,7 +91,8 @@ fn shown(skiff: &Shared<Memory>) -> Option<String> {
     fs::read_to_string(skiff.node.with_file_name("work.bearing")).ok()
 }
 
-/// Skiff asked by `by`, shown unfenced by the kernel where `unfenced`.
+/// Skiff asked by `by`, as its judge names the asker, which a second
+/// reading shows unfenced where `unfenced`.
 fn asked_by(by: By, unfenced: bool) -> (Shared<Memory>, PathBuf, tempfile::TempDir) {
     let (mut skiff, dir, kept) = proving(by);
     skiff.vouched = Some(Arc::new(Vouched {
@@ -162,42 +163,44 @@ async fn a_bearing_the_person_lays_is_kept_whole_with_its_sum_and_shown_beside_t
 /// What ends each refusal of an asker that may lay none.
 const WAY: &str = "lay it from a session begun outside every fence, or at the person's own login";
 
-// A bearing is in every session's prompt, so a fenced session, which
-// reads what strangers wrote, lays none. An agent lays one only where
-// the kernel shows what it says of itself.
+// A bearing is in every session's prompt, so a session that reads
+// what strangers wrote lays none. The node's judge names every agent
+// as in the agent's fence at the least, a session begun outside
+// every fence too, so whether one runs unfenced is a second reading,
+// of what each session claiming it says and what the kernel shows.
+// An agent lays one where that reading shows it unfenced, whichever
+// fence the judge named short of the strict one: held to the judge's
+// name, no agent laid one, the steward's own session among them.
 #[tokio::test]
 async fn an_agent_lays_a_bearing_only_where_it_is_judged_and_shown_unfenced() {
-    let (skiff, _, _dir) = asked_by(By::Agent(Kind::None), true);
-    assert_eq!(
-        kept_as(laid(&skiff, WORDS).await),
-        (WORDS.to_owned(), sum(WORDS), None),
-        "an agent judged unfenced and shown so lays one"
-    );
-    let (skiff, _, _dir) = asked_by(By::Agent(Kind::None), false);
-    assert_eq!(
-        laid(&skiff, WORDS).await,
-        Err(format!(
-            "skiff lays no bearing: its asker says it runs unfenced, which the kernel doesn't \
-             show; {WAY}"
-        )),
-        "one that only says it is unfenced lays none"
-    );
-    assert_eq!(shown(&skiff), None, "and nothing is shown");
-    for (kind, named) in [
-        (Kind::Fence, "a fenced agent"),
-        (Kind::Strict, "a strictly fenced agent"),
-    ] {
-        let (skiff, _, _dir) = asked_by(By::Agent(kind), true);
+    for judged in [Kind::Fence, Kind::None] {
+        let (skiff, _, _dir) = asked_by(By::Agent(judged), true);
+        assert_eq!(
+            kept_as(laid(&skiff, WORDS).await),
+            (WORDS.to_owned(), sum(WORDS), None),
+            "an agent the judge names {judged}, shown unfenced, lays one"
+        );
+        let (skiff, _, _dir) = asked_by(By::Agent(judged), false);
         assert_eq!(
             laid(&skiff, WORDS).await,
             Err(format!(
-                "skiff lays no bearing: {named} asks it, and only the person's own login or \
-                 an unfenced agent lays one; {WAY}"
+                "skiff lays no bearing: an agent asks it that isn't shown unfenced, by each \
+                 session claiming it and by the kernel; {WAY}"
             )),
-            "{named} lays none"
+            "one the judge names {judged} that isn't shown unfenced lays none"
         );
-        assert_eq!(shown(&skiff), None, "and nothing is shown of {named}'s");
+        assert_eq!(shown(&skiff), None, "and nothing is shown");
     }
+    let (skiff, _, _dir) = asked_by(By::Agent(Kind::Strict), true);
+    assert_eq!(
+        laid(&skiff, WORDS).await,
+        Err(format!(
+            "skiff lays no bearing: a strictly fenced agent asks it, and only the person's own \
+             login or an unfenced agent lays one; {WAY}"
+        )),
+        "a strictly fenced agent lays none, whatever is shown of it"
+    );
+    assert_eq!(shown(&skiff), None, "and nothing is shown of its");
 }
 
 // Two machines of a realm that each laid one would read different

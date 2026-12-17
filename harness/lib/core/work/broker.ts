@@ -300,7 +300,7 @@ export interface BrokerDeps {
 	/**
 	 * How long to wait for a sweep to finish removing a tree asked for
 	 * meanwhile, in milliseconds, before saying so; {@link GOING_WAIT_MS}
-	 * when absent. Removing a World tree can take minutes.
+	 * when absent. Removing a heavy checkout's tree can take minutes.
 	 */
 	goingWaitMs?: number;
 	/**

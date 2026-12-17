@@ -124,19 +124,38 @@ they are; and a file one side adds in a folder the other renamed is a
 conflict. So a file marked `merge=union` clashes where both sides wrote the
 same lines. What that gives up is the other side: a file marked `-merge` or
 `binary`, which git would refuse to merge by lines, merges here by lines, as
-it does on the host. What is not pinned stays the asker's: how many renames
-git looks for, a merge driver its config names `text`, the repository's own
-`info/attributes` and its replace refs. No head can write one of them, and
+it does on the host. No pin reaches two things, so a repository that holds
+either has no plain merge made in it, and `ready` says which: a program its
+git's config names to merge text by (`merge.text.driver`), which git would
+start for each file both sides moved, and a line in the repository's own
+`info/attributes`, which git reads whatever it is told
+(`tools/merge-net/src/earlier/unpinned.rs`). What is not pinned stays the
+asker's: how many renames git looks for and the repository's replace refs.
+No head can write one of them, and
 the host makes the merge itself after any yes. The harness's join alone is
 made by its run's own words, which read no attributes either
 (`tools/merge-net/src/ready/harness/join.rs`). The merge `ready` commits
 into a writer's tree has no merge of the host's after it, so a tree set to
 merge another way is left to its writer and told what sets it so: one of
-the settings the plain merge pins, set otherwise in the tree's git, or a
-file both moved that the tree marks to merge by a driver or by no line. The
-settings and the mark are read, and no merge is made by the tree's own git,
-which would run whatever driver its config names
-(`tools/merge-net/src/ready/brought/way.rs`). A page both moved stops no yes
+the settings the plain merge pins, set otherwise in the tree's git, said
+with what the plain merge has; how its git lays lines beside each other
+(`diff.algorithm`), which a merge of the tree's own heeds and the plain one
+never reads; or a file the tree marks to merge by a
+driver or by no line, among those the merge may make of what both wrote.
+Git reads the mark by the name the merge writes, so a file a side added is
+asked of too where that side took away one the other moved and kept, which
+is how a rename reads, and the name a file was renamed from is not. A head
+that meets main at more than one commit is left as well: the files both
+wrote aren't told there. The settings and the mark are read, and no merge
+is made by the tree's own git. A tree no plain merge is made in has none
+weighed for it, whether or not it is `ready`'s to move, and its writer is
+told that what a merge by hand would write over went unread. A merge driver
+nothing can start leaves no tree. Where the plain merge clashes in a tree
+that merges another way, the
+clash is told with what sets the tree apart, since a merge by hand there
+may show none (`tools/merge-net/src/ready/brought/way.rs`).
+
+A page both moved stops no yes
 where git merges it and no build or check reads it as data: a file whose
 name ends in `.md`, and none of these. One named `AGENTS.md`,
 `AGENTS.override.md` or `CLAUDE.md` in either case, which a size's ceiling
@@ -153,7 +172,8 @@ times in seventy minutes with no yes.
 
 Some moves have the head weighed again whatever paths they are. A main that
 moved `flake.nix` or `flake.lock`, which every check is built from, a list
-of modules the flake reads, held as when it was the flake's lines, or
+of modules or the `lib` outputs the flake reads from a file beside it
+(`lib-outputs.nix`), held as when they were the flake's lines, or
 merge-net's own files, and a main that doesn't come after the one weighed,
 are never read as leaving a head alone. Nor is a move under a weighing one
 of whose gates judged nothing of the head, which the head is told. Any head
@@ -205,11 +225,14 @@ or under `leant` where a gate of the weighing judged nothing
 (`tools/merge-net/src/ready/weighed/apart/lines.rs`). A `stopped` line bears
 a `why` too, what stopped the yes as the head was told it, since `moved`
 names only the first three files main moved: so the stops can be counted by
-their cause. Where git makes no tree of the head and main the head is told
-that, as where the two conflict, and the weighing made again says which it
-was. A main that doesn't come after the one weighed is no move of main's,
-and is said as that ahead of any stop. Until 17 December 2026 such a head
-heard only that main moved, and no line was kept.
+their cause. It is a sentence with the file in it and no fixed word, since
+the file is read by a person: a count by cause matches on its words, and a
+sentence reworded since is counted apart. Where git makes no tree of the
+head and main the head is told that, as where the two conflict, and the
+weighing made again says which it was. A main that doesn't come after the
+one weighed is no move of main's, and is said as that ahead of any stop.
+Until 17 December 2026 such a head heard only that main moved, and no line
+was kept.
 
 Lines kept on or before that day may bear older words. `met-unlisted` stood
 for the three of a list that can't say, written then at any move of main.
@@ -745,7 +768,8 @@ on main until one is fixed forward or reverted, and each yes said this
 way is kept as a line of `left.jsonl` in the net's state folder.
 
 A few such heads are weighed as they were before that day: one sharing
-`flake.nix`, one of the module lists it reads or `flake.lock` with
+`flake.nix`, one of the module lists or the `lib` outputs it reads or
+`flake.lock` with
 main's moves, or a list each change adds to beside another file; one
 whose change took a path away that what main moved still names once git
 has merged the two
@@ -1312,7 +1336,8 @@ shared, and formatting went red on main.
 runs alone, and its writer merges on its yes: nothing queues a head. A
 head that shares files with what main moved merges on its own pass where
 git merges the two with no conflict; one that shares `flake.nix`, one of
-the module lists it reads or `flake.lock` with it has the checks its pass
+the module lists or the `lib` outputs it reads or `flake.lock` with it has
+the checks its pass
 named built again at the merge, by `ready` itself; where that can't be
 done, or git can't merge the two, it takes main in, and on the head that makes `ready` starts the run
 again itself. Asked with `MERGE_NET_TAKES_MAIN_IN=1` set, `ready` makes

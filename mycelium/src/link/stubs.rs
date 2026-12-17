@@ -9,7 +9,7 @@
 //! the other crosses this node. Never a peer's to another peer, which
 //! link each other themselves, and never a stub again, so a stub is one
 //! hop. A stub told stands a while after the link that carried its
-//! session drops ([`STANDS`]), so a link back in time, whose sessions
+//! session drops ([`stands::STANDS`]), so a link back in time, whose sessions
 //! say their presence again, leaves each standing wherever its stub
 //! was told.
 //!
@@ -61,12 +61,17 @@ mod before;
 mod choice;
 mod reach;
 mod spared;
+mod stands;
 
 use before::{Before, Row, Was};
 use spared::Opening;
 #[cfg(test)]
 pub use spared::SPARED_FOR;
 pub use spared::Spared;
+#[cfg(test)]
+pub(super) use stands::STANDS;
+pub use stands::Unsaid;
+use stands::lapses_at;
 
 /// The field naming the machine a stub's session lives on, which only a
 /// home node writes.
@@ -465,6 +470,9 @@ pub struct Linked {
     pub spared: Spared,
     /// Whether its stubs wait on the other end's first word of them.
     pub opening: Opening,
+    /// The machines the other end, which made this one, said its
+    /// own links reach and says so no longer.
+    pub unsaid: Unsaid,
     /// Whether the other end takes a word of who lives on the
     /// machines this end links itself
     /// ([`super::membership::Hello::lists`]).
@@ -684,7 +692,8 @@ pub struct There<'a> {
 /// `reading` living in reach by its own machine's word, which says
 /// of none told that it ended ([`super::says_ended`]), on a machine
 /// that is neither `maker` nor among `theirs`, those the maker said
-/// its own links reach too. Each lists no more addresses than a
+/// its own links reach too, or said so until a while ago
+/// ([`Unsaid`]). Each lists no more addresses than a
 /// maker's row says ([`super::shown`], its `row_says`). No more than
 /// [`MOST_FROM`] of one machine, the first by their ids, with how many
 /// were left over that.
@@ -796,7 +805,7 @@ pub fn told(
 /// One no link carries now, its machine out of reach, is told only
 /// where `told_before` says `there` holds its stub already, and only
 /// until [`lapses_at`]: a link that drops and comes back inside
-/// [`LINKS_WITHIN`], as a worker's node replaced as it runs has its do, then ends
+/// [`stands::LINKS_WITHIN`], as a worker's node replaced as it runs has its do, then ends
 /// no session and begins none anew at the machines told of it. One new
 /// to `there` has no stub to stand, so it waits for the session's
 /// presence, and a session that went with its machine reads as living
@@ -947,41 +956,6 @@ fn stands_until(since: i64, now: i64) -> Option<i64> {
     }
     let until = lapses_at(since);
     (now < until).then_some(until)
-}
-
-/// How long a link with a machine out of reach has to come back for
-/// the stubs told of its sessions to stand through it: as long as
-/// each session then has to say its presence.
-const LINKS_WITHIN: Duration = super::PRESENTS_WITHIN;
-
-/// How long a stub told of a session stands once its machine is out
-/// of reach: [`LINKS_WITHIN`] for a link with the machine to come
-/// back, the [`super::PRESENTS_WITHIN`] a home node then holds each
-/// session that link's `Have` leaves unnamed, and two looks, since
-/// that node lets go at the look after of one that hasn't said its
-/// presence again: a look comes a second after the last ended, so a
-/// longer one lets go that much later. A stub of a session whose
-/// machine is back in time, by a link that then stands, ends with
-/// the record and never before it, and one that says its presence
-/// again stands wherever its stub was told, as it does at home. One
-/// back later, or back in time by a link that drops and is made
-/// again past it, has its sessions held at home from the later
-/// link's Have: they end where their stubs were told, and begin
-/// again as each says its presence. It is counted from the mark alone, which
-/// stays however often the link drops and returns: no end told a
-/// stub hears of a link's return, so no stub stands past this though
-/// its machine links again and again and never says its sessions.
-/// A session whose node never answers, or whose link never returns,
-/// reads as living this long where its stub was told, and what is
-/// sent to it there waits that much longer for its refusal.
-pub(super) const STANDS: Duration = LINKS_WITHIN
-    .saturating_add(super::PRESENTS_WITHIN)
-    .saturating_add(super::LOOK_EVERY.saturating_mul(2));
-
-/// When a stub told of a session out of reach since `since` stops
-/// standing, both in milliseconds since the epoch: [`STANDS`] after.
-fn lapses_at(since: i64) -> i64 {
-    since.saturating_add(i64::try_from(STANDS.as_millis()).unwrap_or(i64::MAX))
 }
 
 /// Those of the addresses `names` that no other session standing goes

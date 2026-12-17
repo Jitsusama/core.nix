@@ -92,6 +92,7 @@ mod unreached;
 
 pub use ended::Listed;
 pub use let_go::listed_near;
+pub(crate) use let_go::said_why;
 
 /// The file beside the daemon's others that keeps the asks, so a daemon
 /// started again still holds each one standing.
@@ -1789,7 +1790,7 @@ fn own_words(record: &Value) -> Option<Value> {
 /// `text` as the words quote it: on one line, its own double quotes
 /// made single so none closes the quote it stands in, and cut at
 /// `QUOTED_AT_MOST` letters, said so.
-fn quoted(text: &str) -> String {
+pub(crate) fn quoted(text: &str) -> String {
     let plain: String = text
         .chars()
         .map(|one| match one {
@@ -2204,7 +2205,7 @@ mod tests {
 
     /// SKIFF's question of `sum` begun at `since`, as a record says it
     /// beside its first (`also`): what it asks alone, under no session.
-    fn beside(since: &str, sum: &str) -> Value {
+    pub(super) fn beside(since: &str, sum: &str) -> Value {
         let mut thing = asks("SKIFF", since, sum);
         for part in ["key", "kind", "address", "also"] {
             let _ = thing.as_object_mut().and_then(|said| said.remove(part));

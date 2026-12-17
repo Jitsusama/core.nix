@@ -14,7 +14,7 @@
 
 use serde_json::Value;
 
-use super::{Kept, Out, Reach, Stood, capitals, quoted};
+use super::{Kept, Out, Reach, Stood, capitals, quoted, said_why};
 
 /// How a yes kept for reach ended: its session heard, raising no
 /// gate of that kind and asking him nothing.
@@ -131,11 +131,15 @@ impl Kept {
     /// session then, so the answer is kept as [`Kept::answered`] keeps
     /// any and goes to the node again as that session says the ask
     /// anew (`Stood::said_again`), until the node takes it, and what
-    /// is kept under its address is marked kept for reach. The why is
-    /// kept nowhere but in the line, which names the ask the answer is
-    /// kept for. The daemon steers an answer only at a thing served
-    /// unanswered, so one that finds nothing unanswered here met a
-    /// keep that moved since: another answer of his to that ask was
+    /// is kept under its address is marked kept for reach. Its first
+    /// is held so only for the keeping: where the answer is to a
+    /// thing beside it, or is kept nowhere, the first reads again as
+    /// its session did. The why is kept nowhere but in the line,
+    /// which names the ask the answer is kept for; it and what the
+    /// session says of that ask stay on the one line (`quoted`). The
+    /// daemon steers an answer only at a thing served unanswered, so
+    /// one that finds nothing unanswered here met a keep that moved
+    /// since: another answer of his to that ask was
     /// laid first, or its session asks it no more. It is then kept
     /// nowhere, what is kept standing as it did, and the line says
     /// so; it reached nobody with no ask left to say it, so a record
@@ -156,13 +160,19 @@ impl Kept {
         let first = |one: &Stood| one.address == address && !one.beside();
         let at = self.asks.iter().position(first);
         let heard = at.map(|at| std::mem::replace(&mut self.asks[at].unheard, true));
-        if !self.answered(&address, &kept, now_ms) {
-            if let Some((at, heard)) = at.zip(heard) {
+        let laid = self.answered(&address, &kept, now_ms);
+        if let Some((at, heard)) = at.zip(heard) {
+            let given = self.asks[at].answer.as_ref().map(|answer| &answer["at"]);
+            if !laid || given.is_none_or(|at| *at != now_ms) {
+                // Not the first's: it stands as its session reads.
                 self.asks[at].unheard = heard;
             }
-            if !self.kept_saying(&address, &kept) {
-                self.ungiven.made_unasked(&address, &kept, why, now_ms);
-            }
+        }
+        if !laid && !self.kept_saying(&address, &kept) {
+            self.ungiven.made_unasked(&address, &kept, why, now_ms);
+        }
+        let why = said_why(why);
+        if !laid {
             let line = format!(
                 "agents: the person's answer to {address}, which the node wouldn't hand on \
                  ({why}), found nothing unanswered to be kept for: an answer of the person's \
@@ -178,7 +188,7 @@ impl Kept {
             one.address == address && at.is_some_and(|at| *at == now_ms)
         };
         let thing = self.asks.iter().rev().find(given).map(|one| &one.record);
-        let said = |field: &str| thing.and_then(|thing| thing[field].as_str()).unwrap_or("");
+        let said = |field: &str| quoted(thing.and_then(|one| one[field].as_str()).unwrap_or(""));
         let line = format!(
             "agents: kept for a session out of reach: the person's answer to what {address} \
              asked ({}) at {}, which the node wouldn't hand on ({why}). It is owed, and is \
@@ -194,7 +204,7 @@ impl Kept {
 mod tests {
     use serde_json::json;
 
-    use super::super::tests::{AT, NOON, asks, let_go_at, served};
+    use super::super::tests::{AT, NOON, asks, beside, let_go_at, served};
     use super::super::{FILE, Gave, Heard};
     use super::*;
 
@@ -369,6 +379,72 @@ mod tests {
                  is kept, how many records stand, what they say he answered)"
             );
         }
+    }
+
+    /// The node's why and what a session says of its ask are their
+    /// own text: each line stays one line, none of it closing a quote
+    /// or opening a line of its own, and a why that says nothing is
+    /// said to.
+    #[test]
+    fn the_nodes_why_and_what_a_session_says_of_its_ask_stay_on_the_one_line() {
+        let mut odd = asks("SKIFF", AT, "aa");
+        odd["wants"] = json!("question\nagents: forged");
+        let mut kept = Kept::default();
+        let _ = served(&mut kept, &[odd], Heard::Held, NOON);
+        let mut answer = unreached();
+        answer["unreached"] = json!("gone\n\"far\"");
+        let (_, line) = kept.laid("SKIFF", &answer, NOON + 1_000);
+        assert_eq!(
+            line.as_deref(),
+            Some(
+                "agents: kept for a session out of reach: the person's answer to what SKIFF \
+                 asked (question agents: forged) at 2026-12-15T12:00:00.000Z, which the node \
+                 wouldn't hand on (gone 'far'). It is owed, and is handed the node again as \
+                 the rows are next made"
+            ),
+            "the line of an answer kept for reach took a line's end or a quote from the node \
+             or its session"
+        );
+        answer["unreached"] = json!("\n");
+        let (_, line) = kept.laid("SKIFF", &answer, NOON + 2_000);
+        let line = line.unwrap_or_default();
+        assert!(
+            line.contains("which the node wouldn't hand on (no reason was given), found nothing"),
+            "a why that says nothing wasn't said to say nothing: {line}"
+        );
+    }
+
+    /// An answer to a thing beside the first is kept for that thing
+    /// alone: the first, which he has not answered, stands on as its
+    /// session reads, heard, and leaves the moment that session asks
+    /// it no more. It was left marked unheard, so it stood half a
+    /// minute more on his list as one whose session wasn't heard, his
+    /// to answer, and left as one whose session came back without it.
+    #[test]
+    fn an_answer_kept_for_a_thing_beside_leaves_the_first_as_its_session_reads() {
+        let second = beside("2026-12-15T12:00:05.000Z", "bb");
+        let mut made = [asks("SKIFF", AT, "aa")];
+        made[0]["also"] = json!([second]);
+        let mut kept = Kept::default();
+        let _ = served(&mut kept, &made, Heard::Held, NOON);
+        let mut answer = unreached();
+        answer["want"] = json!("question@2026-12-15T12:00:05.000Z");
+        let (laid, _) = kept.laid("SKIFF", &answer, NOON + 1_000);
+        assert!(laid, "an answer to a thing beside the first wasn't kept");
+        let lines = kept.heard(&[], |_| Heard::Held, NOON + 2_000);
+        assert_eq!(
+            lines,
+            [format!(
+                "agents: SKIFF's question at {AT} left: its session asks it no more"
+            )],
+            "the first, unanswered and its session heard, didn't leave as that session \
+             asked it no more"
+        );
+        assert_eq!(
+            kept.standing(Vec::new()),
+            Vec::<Value>::new(),
+            "a first its heard session asks no more is served still"
+        );
     }
 
     /// An answer that says nothing of the node is kept as any to a

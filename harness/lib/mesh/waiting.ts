@@ -173,6 +173,18 @@ export interface WaitingItem {
 	 */
 	readonly said?: number;
 	/**
+	 * The saying their machine's to-do daemon said is laid at the
+	 * person's side, on a worker machine (waiting-laid.ts): the item is
+	 * laid there exactly while this is its `said`.
+	 */
+	readonly laid?: number;
+	/**
+	 * The saying its session was told stands unmarked two minutes on,
+	 * on a worker machine, so it is told once and a later call knows
+	 * its ask was written (waiting-laid.ts).
+	 */
+	readonly unlaidTold?: number;
+	/**
 	 * Set while an item only the person settles was ready but no session
 	 * runs on its quest, so it waits later rather than now (see
 	 * {@link sweptItems}); a session that takes the quest up makes it
@@ -649,7 +661,7 @@ export async function waitingOff(
 }
 
 /** The items a quest's file's text holds; it throws on a torn one. */
-function itemsOf(text: string): WaitingItem[] {
+export function itemsOf(text: string): WaitingItem[] {
 	const read: unknown = JSON.parse(text);
 	const items =
 		typeof read === "object" && read !== null && "items" in read

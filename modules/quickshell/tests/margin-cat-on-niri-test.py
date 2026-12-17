@@ -2320,7 +2320,9 @@ def gone_with_no_going(shell: Shell, since: int) -> list[str]:
 
     The margin asks for letters yet and the report before had the puppy there: it may be gone
     only by a way it's drawn leaving by, its spring off her top into the air (the ledge's
-    `goes`), or with the workspace she moves from, which takes the whole row. Anything else is
+    `goes`), with the workspace she moves from, which takes the whole row, or wholly off the
+    glass already, where her window took the row with her sat by it, a scroll's doing or a
+    column's opened beside hers, and nobody saw it go. Anything else is
     the pile and the puppy vanishing, to be brought again from the screen's top: her screen
     says no seat for her for a report as the keys go to another window, and the ledge took
     the ground for gone (Joel, 2026-12-16 19:24Z: "the puppy is not racing across the screen,
@@ -2330,6 +2332,13 @@ def gone_with_no_going(shell: Shell, since: int) -> list[str]:
     said, _ = shell.said_since(since)
     sat = [placed(report[len(SITS) :]) for report in said if report.startswith(SITS)]
     seen = [at for at in sat if at is not None]
+    across = json.loads(shell.as_account("niri msg --json focused-output"))["logical"]["width"]
+
+    def in_sight(at: Json) -> bool:
+        """Say whether any of the puppy's drawing in this report is on the glass."""
+        left = at["ledge"]["puppy"]["x"]
+        return bool(left < across and left + at["size"] > 0)
+
     return [
         f"after {before['ledge']}: {after}"
         for before, after in itertools.pairwise(seen)
@@ -2338,6 +2347,7 @@ def gone_with_no_going(shell: Shell, since: int) -> list[str]:
         and after["ledge"]["asked"] > 0
         and before["ledge"]["beat"] != "goes"
         and not (before.get("move") or after.get("move"))
+        and in_sight(before)
     ]
 
 
@@ -2367,6 +2377,53 @@ def scrolled_with_her_sat_on_it(shell: Shell, hers: Json, other: Json, since: in
     laid_beside(shell, other, since, letters=2)
 
 
+def running_after_her(said: str) -> bool:
+    """Say whether a report has the puppy packed and running after her along the tops."""
+    at = placed(said)
+    return at is not None and at["ledge"]["puppy"] is not None and at["ledge"]["beat"] == "follows"
+
+
+def scrolled_as_it_runs(shell: Shell, first: Json, second: Json) -> list[str]:
+    """Step through two columns, the second step scrolling the strip as the puppy runs.
+
+    Three columns half the screen wide, as Joel's are, she sat on the first: the keys go to the
+    one beside it, which scrolls nothing, and once the puppy has packed and is running after
+    her they go on to the third, off the glass, so niri scrolls every column under it. Its run
+    stands against the tops, moved with them, and it comes on along them: it gives each report
+    from the first step on that has the puppy gone from the glass or sprung off into the air
+    (Joel, 2026-12-16 19:24Z: "the puppy is not racing across the screen, he jumps up and down
+    from the top").
+    """
+    wake(shell)
+    shell.as_account("niri msg action set-column-width 50%")
+    shell.as_account(f"niri msg action focus-window --id {first['id']}")
+    shell.as_account("niri msg action set-column-width 50%")
+    since = shell.mark()
+    middle = shell.opened("a top the puppy is running to as the strip scrolls")
+    shell.as_account("niri msg action set-column-width 50%")
+    laid_beside(shell, middle, since, letters=2)
+    wake(shell)
+    since = shell.mark()
+    shell.as_account(f"niri msg action focus-window --id {first['id']}")
+    laid_beside(shell, first, since, letters=2)
+    wake(shell)
+    since = shell.mark()
+    shell.as_account(f"niri msg action focus-window --id {middle['id']}")
+    heard(shell, running_after_her, since)
+    was_at = layout_now(shell, middle)["tile_pos_in_workspace_view"][0]
+    shell.as_account(f"niri msg action focus-window --id {second['id']}")
+    now_at = layout_now(shell, middle)["tile_pos_in_workspace_view"][0]
+    assert now_at != was_at, f"niri left the middle window at {was_at}, no scroll: the case's own"
+    laid_beside(shell, second, since, letters=2)
+    said, _ = shell.said_since(since)
+    seen = [placed(report[len(SITS) :]) for report in said if report.startswith(SITS)]
+    return [
+        f"{at['ledge']}"
+        for at in seen
+        if at is not None and (at["ledge"]["puppy"] is None or at["ledge"]["beat"] == "goes")
+    ]
+
+
 def test_the_puppy_keeps_beside_her_with_a_letter_lying(shell: Shell) -> None:
     """With a letter lying, the puppy lays it beside her again wherever her own screen takes her.
 
@@ -2381,7 +2438,8 @@ def test_the_puppy_keeps_beside_her_with_a_letter_lying(shell: Shell) -> None:
     journal, 23:52Z), which no stand-in for her screen made; the shell fixture fails this
     part on any such line. And from the first letter lying to the end, a change of window
     that scrolls the strip among them, the puppy is never gone from the glass but by a way
-    it's drawn leaving by (gone_with_no_going).
+    it's drawn leaving by (gone_with_no_going); nor off the tops at all where the strip
+    scrolls as it runs after her (scrolled_as_it_runs).
     """
     since = shell.mark()
     first = shell.opened("a top the puppy follows her to")
@@ -2432,5 +2490,9 @@ def test_the_puppy_keeps_beside_her_with_a_letter_lying(shell: Shell) -> None:
     heard(shell, moving, since)
     laid_beside(shell, lower, since, letters=2)
     scrolled_with_her_sat_on_it(shell, lower, second, since)
+    aloft = scrolled_as_it_runs(shell, first, second)
+    assert not aloft, "the strip scrolled as the puppy ran, and it left the tops:\n" + "\n".join(
+        aloft
+    )
     gone = gone_with_no_going(shell, lain)
     assert not gone, "the puppy was gone from beside her, never drawn going:\n" + "\n".join(gone)

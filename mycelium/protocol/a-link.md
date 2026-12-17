@@ -39,14 +39,14 @@ The lines are:
 
 1. `{"Hello": {"machine", "realm", "version", "facts", "starts",
    "steers", "releases", "updates", "runs", "carries", "shows",
-   "ends", "ends_starts", "ends_orphans", "lends", "reopens",
+   "ends", "ends_starts", "lends", "reopens",
    "parks", "plain_runs", "feeds", "hands", "patches", "takes",
    "hyphae",
    "senses", "views", "ways", "many", "seats", "stood", "stays",
    "brakes", "homes", "lists", "unbegun", "regrows", "secrets", "stops",
    "weighs", "stands", "uses", "starts_of", "entries", "unattended",
    "watched", "watched_most", "entries_as", "away", "chemosense",
-   "steers_surface", "ended_here", "got"}}`,
+   "steers_surface", "ended_here", "got", "swears"}}`,
    first, from each end. Each end's
    membership admits the other or refuses it, and nothing else crosses
    until it has. `facts` says the end hears and says what a machine is; an end
@@ -69,9 +69,10 @@ The lines are:
    `ends_starts` says it takes an end asked for a start's starter, as
    below; an end older than it is asked none, since it would read
    that asker as no frame it knows and close the link.
-   `ends_orphans` says it takes an end passed, once a start's starter
-   has ended, to that starter's orchestrator, as below; an end older
-   than it is asked none, for the same reason. `lends`
+   A hello from before this may say `ends_orphans`, that it takes an
+   end passed, once a start's starter has ended, to that starter's
+   orchestrator; the word is read past, since no end is asked such
+   an end (`End`, below). `lends`
    says it carries lends, as below; an end older than it is asked none.
    `reopens` says its node judges a reopening relayed to it
    (`"Start"`); an end older than it is asked none. `parks` says it
@@ -243,6 +244,12 @@ The lines are:
    sends on itself for that word; an end older than it skips the
    frame, as one it can't read, so none is sent to an end that
    doesn't say it. Each end says `"got": true`.
+   `swears` says it keeps the key its carries are sworn by, said it
+   by the machine that made its own (`SwearBy`, frame 44), and takes
+   the lines of carries a made machine swore to (`Sworn`, frame 45);
+   an end older than it skips both frames, as ones it can't read,
+   so neither is sent to an end that doesn't say it. Each end says
+   `"swears": true`.
    `machine` is the name the end's machine goes by, one name for every
    command there: the node's `--machine`, else the system's name up to
    its first dot, which the node records in its folder's `machine` file
@@ -2499,7 +2506,13 @@ The lines are:
     And one way back: the machine told tells the end it keeps as
     having made it of the carries its own node tells of that left
     its machine, each whole as any is told, and only where they
-    differ from what it last told over that link. That end keeps
+    differ from what it last told over that link. After them it
+    tells of those its node lays apart as owed that end past their
+    day (Carrying a Quest), which it reads again at each keep of
+    the link, all of them within what crosses at once, the oldest
+    left out; and it keeps for its node each it told as left, the
+    time its link was let in at and when it first told it over
+    that link, by which the node reads a carry as heard. That end keeps
     them under the machine's name, in place of what it kept of it
     before, only where the link's way in is a worker's and a make
     of its own node booked that name: no hello chooses whose
@@ -2526,11 +2539,7 @@ The lines are:
     `Ended`. `by` is who this end's node judged asks: `"Person"` for the
     person's own login, `{"Session": address}` for the session asking,
     or `{"Starter": address}` for the cell this end's book of starts
-    names as that start's starter, proved to be asking, or
-    `{"Orphaned": {"starter", "ender", "hypha", "tree"}}` for that
-    starter's orchestrator `ender`, once the starter has ended, with the
-    quest its work returns to and what the ender says of its tree
-    (`handed_back`, `pushed`, `clean` or `drop`). The other end
+    names as that start's starter, proved to be asking. The other end
     takes it only if its membership proved which machine asked, as for
     an update, and `by` is the person or the starter, since a session's
     orchestration is proved only where both run; otherwise it refuses,
@@ -2541,15 +2550,19 @@ The lines are:
     own book took that start as relayed from this end's machine, an
     agent's or, over a link its key proved, the person's, refusing one
     asked there or relayed over a link no key proved, as its log says.
-    An orphan's end is sent only where both hellos say `ends_orphans`,
-    and its link hands it to its node as `EndOrphan`, which a node too
-    old to bar it refuses. It is ended as a starter's, the asking node's
-    word naming `starter`, since that node's book names the start's
-    starter and this one booked the link's end; but it is refused
-    while `starter` stands on this machine, while no presence here shows
-    the hold, and while the session held is at work or steers wait
-    unread for it, as `holds <id> end` below says.
-    It ends the hold itself, as `"End"` on the socket does.
+    An end from before this may say
+    `{"Orphaned": {"starter", "ender", "hypha", "tree"}}` for `by`:
+    the orchestrator `ender` of the starter `starter`, once that
+    starter has ended. No session answers to one above it, so no end
+    sends that and no hello says it is taken. One a node from before
+    this still asks its own link for, or one such an end sends, is
+    refused whatever proved the link, and the node of the machine
+    asked is told nothing:
+    `<machine> carries no end of a start for the orchestrator of a
+    starter that has ended: the person ends it, or the session
+    itself, its starter while it stands, or a worker a provider
+    lent, of the lane it sprouted`.
+    An end taken ends the hold itself, as `"End"` on the socket does.
     No time limits the answer, since the session has ten seconds to
     save what it holds and what is killed past them two more to go.
 19. `{"Lend": {"ask", "lend"}}`: answer a model call through the other
@@ -4540,6 +4553,57 @@ The lines are:
     connected. The asking node dials nothing for it and waits for
     no link, and the answer is waited on thirty seconds; an ask
     whose link dropped before it answered is not asked again.
+44. `{"SwearBy": {"key"}}`: the key the receiving end's machine
+    swears its carries by (frame 45), 64 hex digits. The machine
+    that made a worker says it, over its own dial of a name a make
+    of its node's booked and only to an end whose hello says
+    `swears`, once as the link opens and again where the key
+    changed. The key is that machine's one secret hashed with the
+    worker's name, so it keeps nothing of a worker and reads the
+    word of one long gone. The secret is the file `sworn-secret` of
+    its node's state, its account's alone to read, made as the
+    first key is asked for. A machine that lost its secret makes
+    another, says each worker a new key at its next dial, and takes
+    no line sworn under the old. The end that hears a key keeps it,
+    as the file `sworn-by` of its node's state, its account's alone
+    to read, only from the machine kept as having made its own
+    (`made-by`, A Shared Quest), over a link a key a hand pinned
+    proved; any other end's is let go, which its log says once a
+    link. A key is written to no log, told to no watch and relayed
+    by no end.
+45. `{"Sworn": {"carries"}}`: the lines of carries a made machine
+    swore to, each `{"from", "to", "quest", "session", "at",
+    "sworn"}`: the machine a session left, the one it went to, its
+    quest's id, the session's id, when its node told of the carry,
+    and the hash of those five under the key of the machine it
+    left (frame 44), as 64 hex digits: each word's length in eight
+    bytes, least first, and then the word, in that order. Only to
+    an end whose hello says `swears`. A made machine that keeps a
+    key swears the made machine beside it, one a pinned key proved,
+    a line of each carry its node told of that left it for that
+    machine, its session gone and nothing refused, 32 at the most,
+    first as there is one and again as they change. The machine
+    that hears them, where both are worker machines, neither made
+    the other and a pinned key proved the sender, keeps them
+    under the sender's name (`sworn/<machine>` of its node's
+    state) where each names the sender as `from` and itself as
+    `to`. Each takes the place of the line it kept of the same
+    quest; it keeps 32 of one machine and 64 of all, for six hours
+    and for as long after as it holds some of the quest, and none
+    of a quest a person took back from that machine there. Lines
+    past either count, or with one among them that is no such line,
+    are dropped whole, which its log says once a link. A line kept
+    is nobody's word there: it lets no arrival, no run and no read.
+    A made machine tells the end kept as having made it the lines
+    it keeps so: as each link opens, even where it keeps none, and
+    at the catch-up after they change. That end keeps them under
+    the made machine's name (`sworn-told/<machine>`) where a make
+    of its own node's booked that name and each line names that
+    machine as `to`, 64 at the most, in place of what it told
+    before. Any other telling is dropped whole, which its log says
+    once a link, and what a machine told over one link is let go as
+    the next under its name opens. What its node gives by them is
+    in Carrying a Quest. From any other end the frame is let go.
 
 Two ends of one `version` link whichever of them is newer, for as
 long as each change keeps to three rules. A new field is optional, so
@@ -5390,7 +5454,12 @@ Three seams shape a link:
   place of `it stood before`. Those seconds are counted only while
   another link this node dialled stands: a dial that fails with
   none standing starts the count again and says nothing of it, so a
-  machine with no network says the line of no way. One a
+  machine with no network says the line of no way. Nor are they
+  counted while a way is left undialled, where it stands aside for
+  another way that carries its machine, rests on a link that
+  machine dialled, or waits on what its way in said. The count
+  starts again at its next dial, and the time it stays down from
+  there is said once, as a stretch of its own. One a
   `--vias-file` line names, said gone, waits to be named afresh; one
   that turned this machine away waits for that to be withdrawn, or
   to lapse where the node was given `--refused-again-after`; and one
@@ -6373,9 +6442,11 @@ Three seams shape a link:
   What that session writes of the quest here is taken by the
   machine that made this one once it gives this machine the quest,
   as it does on hearing of the carry from the machine the session
-  left (Carrying a Quest), and not before: it takes nothing of a
-  quest it never gave this machine. KNOWN WRONG: where it never
-  hears of the carry, what was written stays here.
+  left, or from this machine by the line that one swore to it
+  (`Sworn`; Carrying a Quest), and not before: it takes nothing of
+  a quest it never gave this machine. KNOWN WRONG: where it hears
+  of the carry neither way, as where the machine the session left
+  kept no key to swear by, what was written stays here.
   An arrival that names who ordered it or its reason wrongly is
   refused saying how, since those are its asker's words. One refused by
   what this machine keeps, its maker's word, its own share of
@@ -6879,8 +6950,13 @@ Three seams shape a link:
   that drops such a word whole where they are more than eight, so a
   worker cuts its list; a maker since keeps eight of it, so a
   session shows there whichever end is the older. It ends one as any
-  session it told, and tells them anew at once as the maker's
-  `links` move.
+  session it told, at once as the maker's `links` come to name its
+  machine. Those of a machine the maker's `links` name no longer it
+  tells anew only 122 seconds after: the maker may hold that
+  machine's sessions itself, out of reach, for as long as a stub
+  told of one stands (Stubs, above), and drops a worker's word of a
+  session it holds. Of a machine the maker names again meanwhile it
+  tells none.
   Where a
   machine is told a stub of a session and links that session's own
   machine too, that machine's own word is the one kept, whichever

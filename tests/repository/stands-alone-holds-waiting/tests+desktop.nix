@@ -1,1 +1,0 @@
-{ "tests/desktop" = 5; }

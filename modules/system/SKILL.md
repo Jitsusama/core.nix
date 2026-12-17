@@ -130,7 +130,7 @@ system status --json | jq -c '{health, parts: [.parts[] | {part, health, says}]}
   whose code wants a look is worth a look; its node carries that word
   in its machine record. Only code is taken from it, since the network,
   machines and mycelium are the same whole read from every machine.
-  The machine `system` runs on also says its quest backup once the time
+  The machine `system` runs on also says its hypha backup once the time
   it last backed up (its time file, `quest-backup/landed` under the
   state home, epoch seconds) is over 2 hours old, worth a look, or 7
   whole hours or more, bad, said in whole hours. A time file that can't
