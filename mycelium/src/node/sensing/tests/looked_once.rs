@@ -12,7 +12,7 @@ use super::*;
 
 /// The pi that owns the session these cases look at, by its id and
 /// when it started.
-const PI: (i32, u64) = (58, 500);
+pub(super) const PI: (i32, u64) = (58, 500);
 
 /// A node looking at `dir`, where the pi [`PI`] owns the session
 /// `aaaaaa` and began in no fence, with its table of open units.
