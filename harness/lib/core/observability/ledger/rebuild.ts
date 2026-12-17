@@ -107,6 +107,9 @@ export interface Put {
 	readonly folded: boolean;
 }
 
+/** What a put-in took, where the run got as far as one. */
+export type PutIfAny = Partial<Put>;
+
 /** How a run that writes the ledger anew ended. */
 export type Rebuilt<T> =
 	| ({ readonly built: T } & Put)

@@ -45,7 +45,7 @@ import {
 	type Made,
 	madeIn,
 	PIECE_ROWS,
-	type Put,
+	type PutIfAny,
 	type RebuildAsks,
 	rebuildLedger,
 	tablesOf,
@@ -96,7 +96,7 @@ export interface NumberOptions extends RebuildAsks {
 }
 
 /** What a change of shape did. */
-export interface Numbered extends Partial<Put> {
+export interface Numbered extends PutIfAny {
 	/** The shape the ledger stands in now. */
 	readonly shape: number;
 	/** How many turns, tool calls, inner calls and dropped marks were written anew. */
