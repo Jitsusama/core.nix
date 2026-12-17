@@ -166,6 +166,26 @@ pub async fn join(
     join_as(socket, opening, input, output, sizes).await
 }
 
+/// Joins a holder elsewhere through `stream`, what is read of it and
+/// what is written to it, as [`join`] joins one here: the stream's far
+/// end is piped to the holder ([`super::piped`]), which hears each
+/// frame as this says it. The join is marked where the holder is.
+///
+/// # Errors
+///
+/// As [`join`] fails.
+pub async fn join_through(
+    stream: (impl AsyncRead + Unpin, impl AsyncWrite + Unpin),
+    size: Size,
+    window: Option<Window>,
+    input: impl AsyncRead + Unpin,
+    output: impl AsyncWrite + Unpin,
+    sizes: mpsc::UnboundedReceiver<Size>,
+) -> io::Result<()> {
+    let _ = (stream, size, window, input, output, sizes);
+    Err(io::Error::other("a join through a stream isn't written yet"))
+}
+
 /// Joins the holder serving `socket` as [`join`] does, saying `opening`
 /// first: the names its viewer draws ahead of its size, where it says
 /// any, since its holder counts a terminal at its first size by the

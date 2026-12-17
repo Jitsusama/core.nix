@@ -78,6 +78,7 @@ pub mod modes;
 pub mod named;
 pub mod outcome;
 mod passed;
+pub mod piped;
 mod said;
 pub mod start;
 pub mod steering;
@@ -596,6 +597,7 @@ mod tests {
     mod kit_followed;
     mod listed_anew;
     mod listed_once;
+    mod piped;
     mod start_ends;
 
     use super::*;

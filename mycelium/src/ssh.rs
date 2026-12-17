@@ -85,6 +85,12 @@ pub enum Asked {
     Link,
     /// Joining the session held here by this id.
     Attach(String),
+    /// Joining the session held here by this id for a terminal on
+    /// another machine, through a pipe: what the asker sends goes to
+    /// its holder as it came, and what the holder shows goes back
+    /// ([`crate::hold::piped`]). An attach by name, so a key that may
+    /// join a hold may join it so.
+    AttachPiped(String),
     /// Joining a conversation a pi host here holds, by the host's key and
     /// the conversation's session id.
     AttachHosted {
@@ -113,7 +119,7 @@ impl Asked {
     pub fn name(&self) -> &'static str {
         match self {
             Self::Link => "link",
-            Self::Attach(_) => "attach",
+            Self::Attach(_) | Self::AttachPiped(_) => "attach",
             Self::AttachHosted { .. } => "attach-hosted",
             Self::AttachOn { .. } => "attach-on",
             Self::Bulk => "bulk",

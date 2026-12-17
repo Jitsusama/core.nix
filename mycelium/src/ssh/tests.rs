@@ -543,3 +543,52 @@ fn an_attach_of_a_held_session_ends_in_no_other_words() {
         "and a conversation a pi host holds is asked with none"
     );
 }
+
+// A window on a machine whose link another machine dialled is joined
+// back: the dialler pipes a stream to the hold, by its link key where
+// the hold is on a machine it dials. That ask names a hold by its id
+// alone, shaped as one, and ends there.
+#[test]
+fn a_piped_attach_names_a_hold_by_its_id_alone() {
+    let piped = asked(
+        Some("mycelium --realm work attach --piped 7bf12940"),
+        "work",
+    );
+    assert_eq!(
+        piped,
+        Ok(Asked::AttachPiped("7bf12940".to_owned())),
+        "joining a held session through a pipe"
+    );
+    assert_eq!(
+        piped.map(|ask| ask.name()),
+        Ok("attach"),
+        "which is an attach, to a key's line that lists its asks"
+    );
+    assert_eq!(
+        asked(Some("mycelium --realm work attach --piped self"), "work"),
+        Err("\"self\" is shaped as no hold's id".to_owned()),
+        "a word that is no holder's id picks no hold"
+    );
+    for wrong in [
+        "attach --piped",
+        "attach --piped 7bf12940 --viewers status-line",
+        "attach --piped 7bf12940 7bf12941",
+        "attach --piped --on tern 7bf12940",
+        "attach --on tern --piped 7bf12940",
+        "holds 7bf12940 attach --piped",
+    ] {
+        let original = format!("mycelium --realm work {wrong}");
+        assert!(
+            asked(Some(&original), "work").is_err(),
+            "{wrong:?} is no ask a key may make"
+        );
+    }
+    assert_eq!(
+        asked(
+            Some("mycelium --realm home attach --piped 7bf12940"),
+            "work"
+        ),
+        Err("a link key of realm work can't ask in realm home".to_owned()),
+        "and it reaches no other realm's holds"
+    );
+}

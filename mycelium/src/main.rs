@@ -202,6 +202,8 @@ mod tabled;
 use tabled::{print_line, write_line};
 #[path = "main/bulk_landing.rs"]
 mod bulk_landing;
+#[path = "main/piped.rs"]
+mod piped;
 #[path = "main/helped.rs"]
 mod helped;
 #[path = "main/reader.rs"]
@@ -5866,6 +5868,7 @@ fn run_as_asked(
         Ok(KeyAsked::Attach(id)) => {
             attach(&place::held(&realm), &id, Joining::OverALink).map(|()| ExitCode::SUCCESS)
         }
+        Ok(KeyAsked::AttachPiped(id)) => piped::attach_piped(&realm, &id),
         Ok(KeyAsked::AttachHosted { host, session }) => attach_hosted(
             &realm,
             &socket,
