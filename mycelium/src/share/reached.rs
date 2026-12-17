@@ -249,7 +249,7 @@ pub fn awaited(
 /// that its link serves it now ([`Places::above_served`]) and this
 /// machine shares still, since a worker's link serves no other, and
 /// where none is kept those the READMEs here name ([`Places::above`]).
-/// [`reach`] counts either only while the link serves them.
+/// [`reach`] counts either once, as its wait begins, and asks at each look.
 fn above_for(places: &Places, quest: &str, to: &str) -> Vec<String> {
     if places.above_given(to, quest).is_empty() {
         return places.above(quest);
@@ -315,12 +315,12 @@ pub fn lacking(here: &BTreeMap<String, State>, there: &BTreeMap<String, State>) 
 /// over: a node silent for [`HOLDS_SAID_WITHIN`] is said as that, never
 /// as no link. A quest this machine shares no longer is said at once,
 /// as ended where it did, as stopped where it didn't. The READMEs of
-/// the quests above it
-/// are waited for only while the link serves them to `to`: a worker
-/// given the quest to write or as a session is served those last kept
-/// for it ([`Places::above_served`]) and waited for them where
-/// this machine's node holds it as a worker by its way in
-/// ([`Watching::worker`]), and any other worker,
+/// the quests above it are waited for where the link serves them to
+/// `to` as the wait begins, one served no longer since being lacked
+/// until the bound: a worker given the quest to write or as a session
+/// is served those last kept for it ([`Places::above_served`]) and
+/// waited for them where this machine's node holds it as a worker by
+/// its way in ([`Watching::worker`]), and any other worker,
 /// served the quest alone, holds it once it holds the quest's own files,
 /// but for the scratch files it is never sent for their size, which are
 /// named as withheld and not waited for. One given the quest only to
