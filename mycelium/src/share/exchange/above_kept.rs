@@ -15,7 +15,8 @@
 //! taken. A quest that names no realm may be the person's own, so
 //! no worker is served it by naming it above. What a quest says is
 //! asked again at each look, so one that says it no longer is
-//! served no longer from that look on.
+//! served no longer from that look on, and again as the worker
+//! asks for its README, so none is sent between two looks either.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
@@ -259,6 +260,18 @@ impl Places {
 }
 
 impl Exchange {
+    /// Whether the other end, asking for a file of quest `id`, is
+    /// served that quest ([`Self::serves`]) as the ask is heard:
+    /// one it is served only as a quest above one it writes
+    /// ([`Self::above_alone`]) is asked of the READMEs as they
+    /// stand now ([`Places::above_kept_for`]), since a README may
+    /// leave off saying it is the realm's between two looks, and
+    /// what can't be asked is served to no ask.
+    pub(super) fn serves_an_ask(&self, id: &str) -> bool {
+        let now = || self.places.above_kept_for(&self.other);
+        self.serves(id) && (!self.above_alone(id) || now().is_ok_and(|kept| kept.contains(id)))
+    }
+
     /// Keeps anew what stands above quest `id` once file `key` of
     /// it, its README, was taken from the other end, a worker that
     /// writes the quest ([`Places::keep_above_anew`]), so the next

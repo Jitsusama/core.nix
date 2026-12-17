@@ -369,7 +369,10 @@ README ends it. A quest whose README names no realm says it of none,
 and ends the walk: it may be the person's own, and a worker names
 what stands above. What a quest says is asked again at each look, so
 one that says it no longer while its line stands is served no
-longer from the next look, nor is any above it. One that comes to
+longer from the next look, nor is any above it, and again as the
+worker asks for its README, so that is sent to no ask between two
+looks either; a look that can't list what is kept for a worker
+serves it none above. One that comes to
 say it is served from the next look where its line names it still
 and this machine shares it still; a line kept while it didn't ends
 before it until the line is next kept. The walk
