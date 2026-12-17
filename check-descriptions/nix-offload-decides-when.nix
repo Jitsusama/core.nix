@@ -33,7 +33,9 @@
   builder's room let any run's that isn't bulk go first, waiting or coming; a tree's files
   are read against a commit, for where a pass is kept, what a change touches, whether
   cargo's suite may go and what `ask` gates, with no program run that the tree's config,
-  attributes or submodules name; a tree's
+  attributes or submodules name; its history is read with no commit it replaces or grafts
+  and no object fetched that it lacks, and `ask` fetches origin's main apart from its
+  repository, by the person's config alone; a tree's
   uncommitted changes go as a commit of what its index holds, files staged or added with -N
   included and untracked ones left, with the branch and index untouched; with
   --print-out-paths, what was built is copied into this store from the builder and only then
