@@ -202,20 +202,7 @@ fn a_nix_that_said_nothing_of_an_earlier_pass_ends_the_ask_on_asking_again() {
 
 #[test]
 fn another_changes_pass_is_never_read() {
-    use crate::tests::{commit, git_in, scratch};
-    let repo = scratch("before-another");
-    fs::write(repo.join("w"), "a\n").unwrap();
-    git_in(&repo, &["add", "w"]);
-    let base = commit(&repo, "a\n");
-    let passed = commit(&repo, "a\nb\n");
-    git_in(&repo, &["checkout", "-q", &base]);
-    let other = commit(&repo, "a\nc\n");
-    // Main moves another file, and the change is made again on it.
-    git_in(&repo, &["checkout", "-q", &base]);
-    fs::write(repo.join("moved"), "since\n").unwrap();
-    git_in(&repo, &["add", "moved"]);
-    let main = commit(&repo, "a\n");
-    let head = commit(&repo, "a\nb\n");
+    let (repo, [_, passed, other, main, head]) = crate::tests::made_again("before-another");
     let recent = [head.clone(), other, passed.clone()];
     let earlier = earlier_in(&repo, (&head, &main, &owned(&["w"])), &recent);
     fs::remove_dir_all(&repo).unwrap();

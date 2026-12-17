@@ -749,19 +749,7 @@ mod tests {
 
     #[test]
     fn a_needs_answer_is_carried_to_the_same_change_made_again_and_not_to_another() {
-        let repo = scratch("needs-carried");
-        fs::write(repo.join("w"), "a\n").unwrap();
-        git_in(&repo, &["add", "w"]);
-        let base = commit(&repo, "a\n");
-        let passed = commit(&repo, "a\nb\n");
-        git_in(&repo, &["checkout", "-q", &base]);
-        let other = commit(&repo, "a\nc\n");
-        // Main moves another file, and the change is made again on it.
-        git_in(&repo, &["checkout", "-q", &base]);
-        fs::write(repo.join("moved"), "since\n").unwrap();
-        git_in(&repo, &["add", "moved"]);
-        let main = commit(&repo, "a\n");
-        let head = commit(&repo, "a\nb\n");
+        let (repo, [base, passed, other, main, head]) = made_again("needs-carried");
         let kept = carried_of(&repo, &main, &head, vec![other.clone(), passed.clone()]);
         // Told the base as main, the head is read as cut from there,
         // moving main's file itself, and is no one's change made again.
@@ -774,6 +762,27 @@ mod tests {
              moved, was carried to a commit that makes another tree, or each commit's \
              base wasn't read against the main handed on"
         );
+    }
+
+    /// A change made twice and another beside it, in a repository named
+    /// for `name`: the base each is cut from, the change, another
+    /// change, a main that has moved another file since, and the change
+    /// made again on that main.
+    pub(crate) fn made_again(name: &str) -> (PathBuf, [String; 5]) {
+        let repo = scratch(name);
+        fs::write(repo.join("w"), "a\n").unwrap();
+        git_in(&repo, &["add", "w"]);
+        let base = commit(&repo, "a\n");
+        let passed = commit(&repo, "a\nb\n");
+        git_in(&repo, &["checkout", "-q", &base]);
+        let other = commit(&repo, "a\nc\n");
+        // Main moves another file, and the change is made again on it.
+        git_in(&repo, &["checkout", "-q", &base]);
+        fs::write(repo.join("moved"), "since\n").unwrap();
+        git_in(&repo, &["add", "moved"]);
+        let main = commit(&repo, "a\n");
+        let head = commit(&repo, "a\nb\n");
+        (repo, [base, passed, other, main, head])
     }
 
     /// Commits `words` as the file `w` and gives the commit.

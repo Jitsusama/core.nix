@@ -1162,7 +1162,9 @@ same build, so its pass there is one of what the head builds
 (`ready/carried/before.rs`). Only a test with no pass at the head is
 asked of, once, at the newest earlier commit that keeps its pass, among
 the commits a `needs` answer is carried from; another change's pass is
-never read. Where the derivations differ, or nix refuses to say, the
+never read. A pass by subtests stands on the whole check's derivation
+being one at both commits: the subtests' own derivation isn't asked.
+Where the derivations differ, or nix refuses to say, the
 test is owed at the head; where nix was stopped, killed or never ran,
 `ready` says to ask again. A machine that builds none of its own checks
 asks nix nothing, and counts no earlier pass. A test
