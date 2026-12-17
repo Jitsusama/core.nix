@@ -91,7 +91,7 @@ pub use run::Run;
 mod saying;
 pub use saying::Saying;
 mod sprout;
-pub use sprout::{Screen, Sprout};
+pub use sprout::{PersonsModel, Screen, Sprout};
 mod stands;
 pub use stands::{Stands, StandsOn};
 mod start;

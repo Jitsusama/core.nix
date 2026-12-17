@@ -342,6 +342,103 @@ fn what_holds_a_cell_stuck_is_said_on_its_row_its_page_and_its_drawer() {
     );
 }
 
+/// What the page of the cell at `address` says it waits on, what its
+/// drawer's Waiting On says, and the side of its Since.
+fn waits_and_since(inputs: &crate::inputs::Inputs, address: &str) -> (Value, Value, Value) {
+    let drawn = format!("drawer:cell:{address}");
+    let page = contract::made_of(inputs, &format!("cell/{address}"), &[&drawn]);
+    let side = |id: &str| page[&format!("row:cell/{address}:{id}")]["row"]["side"].clone();
+    let facts = page[&drawn]["drawer"]["facts"].as_array().cloned();
+    let mut facts = facts.unwrap_or_default().into_iter();
+    let fact = facts.find(|fact| fact["name"] == "Waiting On");
+    (
+        side("waiting-on")[0]["said"].clone(),
+        fact.map_or(Value::Null, |fact| fact["said"].clone()),
+        side("since"),
+    )
+}
+
+// A cell whose session said `peer-silent` read «stuck» on its row while
+// its page and its drawer said only the line its strip waits on, and
+// its Since a bare «…» beside a row that said since when (XY9H5C at
+// Joel's laptop, 2026-12-17).
+#[test]
+fn what_holds_a_stuck_cell_leads_what_its_strip_says_it_waits_on() {
+    let said = "a question of its goes unanswered \u{b7} [4c1d09aa] to TIDE01";
+    let strip = |text: &str| {
+        contract::inputs_but(|realm| {
+            realm["session"]["s-nets01"]["presence"]["strip"] =
+                json!({"waitingOn": {"text": text, "at": "2026-12-14T11:41:00.000Z"}});
+        })
+    };
+    let (page, drawer, since) = waits_and_since(&strip("the tide tables"), "NETS01");
+    assert_eq!(
+        page,
+        json!(format!("{said} \u{b7} the tide tables")),
+        "its page leads with the sentence its row notes, then its strip's own line"
+    );
+    assert_eq!(
+        drawer,
+        json!(format!("{said} \u{b7} the tide tables \u{b7} {{time}}")),
+        "and so does its drawer, ahead of when its strip said that"
+    );
+    assert_eq!(
+        since,
+        json!([{"as": "moment", "at": 1_797_248_880_000_i64}]),
+        "Since says the moment its row's lasted counts from"
+    );
+    let (page, drawer, _) = waits_and_since(&strip(said), "NETS01");
+    assert_eq!(
+        (page, drawer),
+        (json!(said), json!(format!("{said} \u{b7} {{time}}"))),
+        "a strip that says the same thing is said once"
+    );
+}
+
+#[test]
+fn a_stuck_cell_always_says_what_holds_it_and_since_never_guesses() {
+    let until = contract::now_ms() - 7 * 60_000;
+    let late = contract::inputs_but(|realm| {
+        realm["session"]["s-tide01"]["presence"]["waits"] =
+            json!([{"job": "j7", "until": clock::text_of(until)}]);
+    });
+    let (page, drawer, since) = waits_and_since(&late, "TIDE01");
+    assert_eq!(
+        (page, drawer),
+        (
+            json!("a job it waits on is past its time"),
+            json!("a job it waits on is past its time")
+        ),
+        "a late job that has no label is still said, in the place's words"
+    );
+    assert_eq!(
+        since,
+        json!([{"as": "moment", "at": until}]),
+        "and it stands since the job's time ended"
+    );
+    let stuck = |stuck: Value| {
+        let inputs = contract::inputs_but(|realm| {
+            realm["session"]["s-nets01"]["presence"]["stuck"] = stuck;
+        });
+        waits_and_since(&inputs, "NETS01")
+    };
+    let (page, _, since) = stuck(json!({"by": "session", "since": "soon"}));
+    assert_eq!(
+        (page, since),
+        (
+            json!("it says it is stuck, and not why"),
+            json!([{"said": "\u{2026}"}])
+        ),
+        "one that says no reason says so, and a time it writes that can't be read is unread"
+    );
+    let (_, _, since) = stuck(json!({"by": "session", "why": "peer-silent"}));
+    assert_eq!(
+        since,
+        json!([{"said": "not said"}]),
+        "one whose record holds no such time says so in words"
+    );
+}
+
 #[test]
 fn a_quest_of_no_ids_shape_is_no_quest_on_the_page_or_its_row() {
     let said = "QEST-1\nrm -rf ~";

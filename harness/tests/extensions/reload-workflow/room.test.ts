@@ -1881,8 +1881,8 @@ describe("a room's seat at rest as its node lays another harness", () => {
 		await until("the seat to quit", () => room.quits.length > 0);
 	});
 
-	it("starts again at once for an ordered carry's ask, whatever its rest", async () => {
-		const room = resting();
+	it("starts again at once for an ordered carry's ask past the bar, whatever its rest", async () => {
+		const room = resting({ at: LAID + 16 * MINUTE });
 
 		const answer = await startAgainOf(room.ctx as never)?.now();
 
@@ -1906,7 +1906,7 @@ describe("a room's seat at rest as its node lays another harness", () => {
 });
 
 describe("a room's seat asked to start again now", () => {
-	/** A seat whose place in the spread never comes while the test runs. */
+	/** A seat begun on another harness, whose place in the spread never comes. */
 	const waiting = (given: Seat = {}) => {
 		const room = seat({ spreadMs: MINUTE, at: 1_000, ...given });
 		const now = (before?: () => void) =>

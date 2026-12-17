@@ -8,25 +8,25 @@ use super::*;
 /// Why a mint by [`failing`]'s command fails, as the log says it.
 const FAILED: &str = "its mint failed: its command ended exit status: 1";
 
-/// What the log says of `delta`'s token, which ended at `until`, run
+/// What the log says of `atoll`'s token, which ended at `until`, run
 /// out for `why`.
 fn ran_out(until: i64, why: &str) -> String {
     format!(
-        "mycelium: the delta feed ran out at {} with none minted in its place: {why}",
+        "mycelium: the atoll feed ran out at {} with none minted in its place: {why}",
         feeds::stamp(until)
     )
 }
 
-/// The feeds file's word for `delta` minted by a command that fails.
+/// The feeds file's word for `atoll` minted by a command that fails.
 fn failing() -> serde_json::Value {
-    json!({"delta": {"command": ["/bin/sh", "-c", "exit 1"]}})
+    json!({"atoll": {"command": ["/bin/sh", "-c", "exit 1"]}})
 }
 
-/// The feeds file's word for `delta` minted as a token that ends at
+/// The feeds file's word for `atoll` minted as a token that ends at
 /// `until`.
 fn ending(until: i64) -> serde_json::Value {
     let prints = format!("printf '%s\\n' '{}'", lasting(until));
-    json!({"delta": {"command": ["/bin/sh", "-c", prints]}})
+    json!({"atoll": {"command": ["/bin/sh", "-c", prints]}})
 }
 
 /// Each line the log holds of a feed's end, in order.

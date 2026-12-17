@@ -74,9 +74,25 @@ leaves_each() {
 
 # Passes over those asked together, of a quest, where this program
 # asked one of them thirty times inside thirty minutes: that one for
-# it, and the others since their quest goes whole.
+# it, and the others since their quest goes whole. And where a carry
+# of one, asked by this run, is kept for an order that stands
+# (carries.sh): each for what a minute may end, that one as it was
+# said as it refused, since the node tells no session a second carry
+# beside one on its way.
 asked_enough() {
 	local n at times most=0 worst=""
+	enough=0
+	for n in "${!group[@]}"; do
+		[[ -z "${out_why[${group[n]}]-}" ]] || enough=1
+	done
+	if ((enough == 1)); then
+		for n in "${!group[@]}"; do
+			at=${out_why[${group[n]}]-}
+			later "${group_at[n]}" "$1" \
+				"${at:-its quest goes whole, and an order of it to $to stands}"
+		done
+		return 0
+	fi
 	for n in "${!group[@]}"; do
 		times=$(asked_lately "${group[n]}")
 		((times <= most)) || most=$times worst=${group_at[n]}
