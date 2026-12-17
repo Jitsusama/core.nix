@@ -252,8 +252,9 @@ rules, and where it doesn't yet.
   `skills/*/scripts/*.sh` have no shellcheck, and markdown no
   linter.
 - **Test levels:** the `unit` project, `tests/**/*.test.ts`; the
-  `process` project, the files `PROCESS_TESTS` in
-  `vitest.config.ts` names, one at a time but on a lender;
+  `process` project, each file named `*.process.test.ts` and those
+  `PROCESS_TESTS` in `vitest.config.ts` names, a list now closed,
+  one at a time but on a lender;
   `tests/screen/`, real
   pi on a terminal read back; `tests/core/browser/`, a real
   Chrome; and `tests/package/`, rules read across every file.
@@ -319,8 +320,9 @@ rules, and where it doesn't yet.
 - **After pi upgrades, restart rather than reload.** Subagents are
   pinned to the install the session started from.
 - **A test that spawns node from node goes in the `process`
-  lane**; keep its budget small enough that a starved run says so
-  in seconds.
+  lane by its name, `<name>.process.test.ts`, and in no list**;
+  keep its budget small enough that a starved run says so in
+  seconds.
 
 ## What Not to Do
 
