@@ -438,12 +438,15 @@ mod tests {
             let made = contract::made_of(&inputs, &place, &[]);
             let row = &made[&format!("row:{place}:spend:month")]["row"];
             let acts = row["acts"].as_array().map_or(0, Vec::len);
-            let peeks = if said.is_null() { 1 } else { 2 };
+            // A drawer brings its peek, and the unread mark takes the
+            // copy away, since a mark is nothing to paste.
+            let marked = row["side"] == json!([{"said": "\u{2026}"}]);
+            let peeks = usize::from(!said.is_null()) + usize::from(!marked);
             assert_eq!(
                 (&row["drawer"]["facts"][0]["said"], acts),
                 (&said, peeks),
-                "{case}: Month's drawer on {machine}'s page, and Peek beside Copy only \
-                 where it has one"
+                "{case}: Month's drawer on {machine}'s page, Peek only where it has \
+                 one and Copy only of an amount"
             );
         }
     }
@@ -658,9 +661,9 @@ mod tests {
         };
         assert_eq!(
             said(&survey, SpendSeen::Unread),
-            all(json!([{"said": "\u{2026}"}]), 2),
-            "a collection that read no day says no amount, whatever it holds, and its \
-             drawer says why"
+            all(json!([{"said": "\u{2026}"}]), 1),
+            "a collection that read no day says no amount, whatever it holds: its \
+             drawer says why, a peek away, and the mark copies nothing"
         );
         assert_eq!(
             said(&survey, SpendSeen::Hidden),
