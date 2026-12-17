@@ -39,7 +39,7 @@ The lines are:
 
 1. `{"Hello": {"machine", "realm", "version", "facts", "starts",
    "steers", "releases", "updates", "runs", "carries", "shows",
-   "ends", "ends_starts", "ends_orphans", "lends", "reopens",
+   "ends", "ends_starts", "lends", "reopens",
    "parks", "plain_runs", "feeds", "hands", "patches", "takes",
    "hyphae",
    "senses", "views", "ways", "many", "seats", "stood", "stays",
@@ -69,9 +69,10 @@ The lines are:
    `ends_starts` says it takes an end asked for a start's starter, as
    below; an end older than it is asked none, since it would read
    that asker as no frame it knows and close the link.
-   `ends_orphans` says it takes an end passed, once a start's starter
-   has ended, to that starter's orchestrator, as below; an end older
-   than it is asked none, for the same reason. `lends`
+   A hello from before this may say `ends_orphans`, that it takes an
+   end passed, once a start's starter has ended, to that starter's
+   orchestrator; the word is read past, since no end is asked such
+   an end (`End`, below). `lends`
    says it carries lends, as below; an end older than it is asked none.
    `reopens` says its node judges a reopening relayed to it
    (`"Start"`); an end older than it is asked none. `parks` says it
@@ -2515,11 +2516,7 @@ The lines are:
     `Ended`. `by` is who this end's node judged asks: `"Person"` for the
     person's own login, `{"Session": address}` for the session asking,
     or `{"Starter": address}` for the cell this end's book of starts
-    names as that start's starter, proved to be asking, or
-    `{"Orphaned": {"starter", "ender", "hypha", "tree"}}` for that
-    starter's orchestrator `ender`, once the starter has ended, with the
-    quest its work returns to and what the ender says of its tree
-    (`handed_back`, `pushed`, `clean` or `drop`). The other end
+    names as that start's starter, proved to be asking. The other end
     takes it only if its membership proved which machine asked, as for
     an update, and `by` is the person or the starter, since a session's
     orchestration is proved only where both run; otherwise it refuses,
@@ -2530,15 +2527,19 @@ The lines are:
     own book took that start as relayed from this end's machine, an
     agent's or, over a link its key proved, the person's, refusing one
     asked there or relayed over a link no key proved, as its log says.
-    An orphan's end is sent only where both hellos say `ends_orphans`,
-    and its link hands it to its node as `EndOrphan`, which a node too
-    old to bar it refuses. It is ended as a starter's, the asking node's
-    word naming `starter`, since that node's book names the start's
-    starter and this one booked the link's end; but it is refused
-    while `starter` stands on this machine, while no presence here shows
-    the hold, and while the session held is at work or steers wait
-    unread for it, as `holds <id> end` below says.
-    It ends the hold itself, as `"End"` on the socket does.
+    An end from before this may say
+    `{"Orphaned": {"starter", "ender", "hypha", "tree"}}` for `by`:
+    the orchestrator `ender` of the starter `starter`, once that
+    starter has ended. No session answers to one above it, so no end
+    sends that and no hello says it is taken. One a node from before
+    this still asks its own link for, or one such an end sends, is
+    refused whatever proved the link, and the node of the machine
+    asked is told nothing:
+    `<machine> carries no end of a start for the orchestrator of a
+    starter that has ended: the person ends it, or the session
+    itself, its starter while it stands, or a worker a provider
+    lent, of the lane it sprouted`.
+    An end taken ends the hold itself, as `"End"` on the socket does.
     No time limits the answer, since the session has ten seconds to
     save what it holds and what is killed past them two more to go.
 19. `{"Lend": {"ask", "lend"}}`: answer a model call through the other

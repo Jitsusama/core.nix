@@ -71,8 +71,10 @@ folder for each thing asked.
   process; a link that opens, and one its node doesn't keep,
   measures for itself.
 - `older.rs`: what an end is too old to be asked, by what it said
-  in its hello. The end's file names it still, for the cases there
-  and in `carried.rs` in the folder above.
+  in its hello, and the one ask no end is asked whatever it said:
+  an end for an ended starter's orchestrator, with the words such
+  an end is refused in. The end's file names it still, for the
+  cases there and in `carried.rs` in the folder above.
 - `own_word.rs`: a session's own arrival let on the word of the
   worker machine that asks it, where the machine that made this one
   said nothing of that machine and hypha: what holds that word (a
