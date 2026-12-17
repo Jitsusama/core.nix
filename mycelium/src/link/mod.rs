@@ -4046,12 +4046,16 @@ impl<S: Store> End<S> {
             self.unread.now = self.unread_at_a_take();
             self.homed.made = said && !self.unread.now;
         }
+        let have = matches!(frame, Frame::Have { .. });
         let taken = self.take_as_weighed(frame, writing).await;
         // Put back by a statement: a link whose loop is dropped while
         // a refusal is written ends with this end, and nothing reads
         // either word of it after.
         self.homed.made = said;
         self.unread.now = false;
+        if self.linked.opening.hears_behind(have) && taken.is_ok() {
+            return self.send_presence(writing).await;
+        }
         taken
     }
 
@@ -5309,7 +5313,8 @@ impl<S: Store> End<S> {
         // longer, or that the hold a park naming no wake waits on ended.
         let back = self.says_links_back();
         let stands = |machine: &str| back || link_stands(&self.store, machine);
-        if self.linked.leaves_due(stands, ENDS_AFTER)
+        if self.linked.opening.waited_out()
+            || self.linked.leaves_due(stands, ENDS_AFTER)
             || self.stubs_lapse.is_some_and(|lapses| now() >= lapses)
             || self.linked.spared.due(tokio::time::Instant::now())
             || self.parks_ended.moved(self.held.as_deref())
@@ -5459,7 +5464,7 @@ impl<S: Store> End<S> {
     ) -> io::Result<()> {
         let (few, waited) = (self.homed.tells_few(), self.waits_on_a_word());
         let few = (few, self.most_between_workers(), self.homed.few_by_a_hold());
-        let relinked = self.keep_machine(said);
+        let relinked = self.linked.opening.hears() | self.keep_machine(said);
         self.keep_few()?;
         self.follow_awaited();
         self.retell(few, waited, writing).await?;
@@ -6793,12 +6798,16 @@ impl<S: Store> End<S> {
     /// ([`left_out`]).
     fn stubs_into(&mut self, reading: &Reading, living: &mut Living) -> Option<Arc<stubs::Told>> {
         self.unstubbed.as_ref()?;
+        if self.linked.opening.holds(self.worker && self.said.facts) {
+            return None;
+        }
         let at = tokio::time::Instant::now();
         let held = self.linked.spared.held(at);
         let there = stubs::There {
             name: &self.other,
             worker: self.worker,
             bare: self.worker || !self.homed.reads_all(self.said.facts),
+            many: self.said.many,
             links: &self.linked.there,
             held: &held,
         };
