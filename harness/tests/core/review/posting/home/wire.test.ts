@@ -13,7 +13,7 @@ import {
 	linesAlone,
 	postedFrom,
 	postedWritten,
-} from "../../../../lib/core/review/home/wire.ts";
+} from "../../../../../lib/core/review/posting/home/wire.ts";
 
 const HEAD = "0123456789abcdef0123456789abcdef01234567";
 

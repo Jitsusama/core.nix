@@ -3,7 +3,7 @@
  * pull another machine sent a review for: their bidding on the pull,
  * read first since it names the pull itself, then their arrangement
  * with its author for its repository (lib/mesh/biddings.ts keeps
- * both; ../posting/bidden.ts says what each means for a session's
+ * both; ../bidden.ts says what each means for a session's
  * own post).
  *
  * Read narrower here than for a session at that machine. A bidding
@@ -20,8 +20,8 @@ import type {
 	Arranged,
 	Arrangement,
 	BiddingHeard,
-} from "../../../mesh/biddings.ts";
-import { arrangedBy } from "../posting/bidden.ts";
+} from "../../../../mesh/biddings.ts";
+import { arrangedBy } from "../bidden.ts";
 import type { NodeSaid, PullSaid } from "./judge.ts";
 
 /** How the node is asked, which a test stands in for. */

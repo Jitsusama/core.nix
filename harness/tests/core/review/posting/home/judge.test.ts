@@ -14,8 +14,11 @@ import {
 	type HomeKeeps,
 	judged,
 	type PullSaid,
-} from "../../../../lib/core/review/home/judge.ts";
-import { ENDS, type HomeDraft } from "../../../../lib/core/review/home/wire.ts";
+} from "../../../../../lib/core/review/posting/home/judge.ts";
+import {
+	ENDS,
+	type HomeDraft,
+} from "../../../../../lib/core/review/posting/home/wire.ts";
 
 const PAGE = "https://github.com/harbour/world/pull/7";
 const HEAD = "0123456789abcdef0123456789abcdef01234567";

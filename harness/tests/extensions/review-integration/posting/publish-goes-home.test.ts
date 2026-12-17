@@ -15,10 +15,14 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import {
 	boundHome,
 	GOES_HOME,
-} from "../../../extensions/review-integration/tools/draft-at-home.ts";
-import type { BoundTarget } from "../../../lib/core/review/engine.ts";
-import type { HomeDraft } from "../../../lib/core/review/home/wire.ts";
-import { activate, HEADLESS, toolNamed } from "../support/review-extension.ts";
+} from "../../../../extensions/review-integration/tools/draft-at-home.ts";
+import type { BoundTarget } from "../../../../lib/core/review/engine.ts";
+import type { HomeDraft } from "../../../../lib/core/review/posting/home/wire.ts";
+import {
+	activate,
+	HEADLESS,
+	toolNamed,
+} from "../../support/review-extension.ts";
 
 const PAGE = "https://github.com/harbour/wharf/pull/9";
 const HEAD = "0123456789abcdef0123456789abcdef01234567";

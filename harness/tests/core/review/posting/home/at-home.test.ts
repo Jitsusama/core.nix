@@ -11,24 +11,24 @@ import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import type { Exec } from "../../../../lib/core/exec/index.ts";
+import type { Exec } from "../../../../../lib/core/exec/index.ts";
+import type { WireReview } from "../../../../../lib/core/review/index.ts";
 import {
 	asked,
 	gated,
 	type HomeDeps,
 	keptIn,
 	postAtHome,
-} from "../../../../lib/core/review/home/at-home.ts";
+} from "../../../../../lib/core/review/posting/home/at-home.ts";
 import {
 	draftWritten,
 	ENDS,
 	type HomeDraft,
 	postedFrom,
-} from "../../../../lib/core/review/home/wire.ts";
-import type { WireReview } from "../../../../lib/core/review/index.ts";
-import type { ListedAuthor } from "../../../../lib/core/review/posting/posting.ts";
-import { claimGitHubReference } from "../../../../lib/core/review/providers/github/claims.ts";
-import { createGitHubProvider } from "../../../../lib/core/review/providers/github/index.ts";
+} from "../../../../../lib/core/review/posting/home/wire.ts";
+import type { ListedAuthor } from "../../../../../lib/core/review/posting/posting.ts";
+import { claimGitHubReference } from "../../../../../lib/core/review/providers/github/claims.ts";
+import { createGitHubProvider } from "../../../../../lib/core/review/providers/github/index.ts";
 
 const PAGE = "https://github.com/harbour/world/pull/7";
 const HEAD = "0123456789abcdef0123456789abcdef01234567";

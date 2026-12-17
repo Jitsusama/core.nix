@@ -25,8 +25,8 @@
  * host says the person is asked anew.
  */
 
-import type { Verdict } from "../conversation.ts";
-import { type ListedAuthor, postingOn } from "../posting/posting.ts";
+import type { Verdict } from "../../conversation.ts";
+import { type ListedAuthor, postingOn } from "../posting.ts";
 import { ENDS, type HomeDraft, type LetBy } from "./wire.ts";
 
 /** What the host says of a pull, read with the person's own sign-in. */

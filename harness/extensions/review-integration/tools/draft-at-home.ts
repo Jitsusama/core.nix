@@ -1,7 +1,7 @@
 /**
  * A `review_draft` publish on a change whose host refuses this
  * machine: the review is sent to the person's own machine, which
- * posts it (lib/core/review/home/asked.ts says the road).
+ * posts it (lib/core/review/posting/home/asked.ts says the road).
  *
  * A machine made for the work has an address its repositories' owner
  * does not list, so the host answers it nothing of the change: not
@@ -12,15 +12,15 @@
  * here can read the head the review is of, the call names it.
  */
 
+import type { BoundTarget } from "../../../lib/core/review/index.ts";
 import {
 	draftOf,
 	type PostsHome,
 	postedFromHome,
 	postingHome,
 	strictRefusal,
-} from "../../../lib/core/review/home/asked.ts";
-import type { HomePosted } from "../../../lib/core/review/home/wire.ts";
-import type { BoundTarget } from "../../../lib/core/review/index.ts";
+} from "../../../lib/core/review/posting/home/asked.ts";
+import type { HomePosted } from "../../../lib/core/review/posting/home/wire.ts";
 import {
 	GITHUB_PROVIDER_ID,
 	ownerRepoFromKey,

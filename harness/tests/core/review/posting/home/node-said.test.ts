@@ -12,12 +12,12 @@ import {
 	type NodeReads,
 	nodeSaid,
 	type SaidOf,
-} from "../../../../lib/core/review/home/node-said.ts";
+} from "../../../../../lib/core/review/posting/home/node-said.ts";
 import type {
 	Arranged,
 	Arrangement,
 	Bidding,
-} from "../../../../lib/mesh/biddings.ts";
+} from "../../../../../lib/mesh/biddings.ts";
 
 const PAGE = "https://github.com/harbour/world/pull/7";
 const AT = Date.parse("2026-12-17T10:00:00Z");

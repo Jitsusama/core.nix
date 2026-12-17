@@ -1,6 +1,6 @@
 # A Review Posted From Home
 
-Tests of `lib/core/review/home/`: a review posted from the person's
+Tests of `lib/core/review/posting/home/`: a review posted from the person's
 own machine for a machine the change's host refuses by its address.
 A file here for each file there: what the refused machine asks its
 node and says where nothing was posted (`asked`), the draft and the

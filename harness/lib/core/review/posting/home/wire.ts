@@ -17,9 +17,9 @@
  * was and what let it go, as the person's own machine judged them.
  */
 
-import { isRecord } from "../../../internal/record.ts";
-import type { Capabilities } from "../capabilities.ts";
-import type { Verdict } from "../conversation.ts";
+import { isRecord } from "../../../../internal/record.ts";
+import type { Capabilities } from "../../capabilities.ts";
+import type { Verdict } from "../../conversation.ts";
 
 /** The act a machine declares for posting a review for another. */
 export const HOME_ACT = "review-post";

@@ -19,12 +19,6 @@ consumer talks to. `index.ts` is the whole surface.
   sessions, compiled into a plan of what each provider will
   accept, and published, across a stack too, or written down as a
   document where nothing can take it.
-- `home/`: a review posted from the person's own machine for a
-  machine the change's host refuses by its address: what the
-  refused machine asks its node and says where nothing was posted,
-  the draft and the answer as they cross, the rule the person's
-  machine judges a post by, and what the program its act runs
-  (`scripts/pi-review-at-home.ts`) does.
 - `providers/`: the providers this package ships, one folder each:
   `git/` for a repo with no forge behind it and `github/` for
   GitHub. Their registry is in `lib/core/internal/review`.

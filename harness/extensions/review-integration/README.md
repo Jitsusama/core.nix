@@ -787,7 +787,7 @@ the same level of access?!"
 
 `review_draft publish` on such a change sends the review to the
 person's own machine instead (`tools/draft-at-home.ts`,
-`lib/core/review/home/`). The call names the commit the review
+`lib/core/review/posting/home/`). The call names the commit the review
 read as `head`, by its whole name, since nothing here can read
 the change's head. The plan is compiled here without the diff,
 as one review of a verdict, a summary and line remarks, and is

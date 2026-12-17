@@ -27,11 +27,11 @@ import {
 	ASKS_MOST,
 	type HomeRoad,
 	type Ran,
-} from "../../web/at-home.ts";
-import type { Anchor } from "../anchor.ts";
-import type { Posted, WireReview } from "../conversation.ts";
-import type { BoundTarget } from "../engine.ts";
-import type { ConversationFacet } from "../provider.ts";
+} from "../../../web/at-home.ts";
+import type { Anchor } from "../../anchor.ts";
+import type { Posted, WireReview } from "../../conversation.ts";
+import type { BoundTarget } from "../../engine.ts";
+import type { ConversationFacet } from "../../provider.ts";
 import {
 	draftWritten,
 	ENDS,

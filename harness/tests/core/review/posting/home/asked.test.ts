@@ -8,23 +8,23 @@
  */
 
 import { describe, expect, it } from "vitest";
-import type { BoundTarget } from "../../../../lib/core/review/engine.ts";
+import type { BoundTarget } from "../../../../../lib/core/review/engine.ts";
+import type { WireReview } from "../../../../../lib/core/review/index.ts";
 import {
 	draftOf,
 	type HomePostRefused,
 	postedFromHome,
 	postingHome,
 	strictRefusal,
-} from "../../../../lib/core/review/home/asked.ts";
+} from "../../../../../lib/core/review/posting/home/asked.ts";
 import {
 	draftFrom,
 	ENDS,
 	type HomeDraft,
 	type HomePosted,
 	postedWritten,
-} from "../../../../lib/core/review/home/wire.ts";
-import type { WireReview } from "../../../../lib/core/review/index.ts";
-import type { HomeRoad, Ran } from "../../../../lib/core/web/at-home.ts";
+} from "../../../../../lib/core/review/posting/home/wire.ts";
+import type { HomeRoad, Ran } from "../../../../../lib/core/web/at-home.ts";
 
 const PAGE = "https://github.com/harbour/world/pull/7";
 const HEAD = "0123456789abcdef0123456789abcdef01234567";

@@ -78,7 +78,7 @@ export function postedFile(): string {
 
 /**
  * Where this machine keeps the reviews it posted for a machine the
- * change's host refuses (../home/at-home.ts writes and reads it): a
+ * change's host refuses (home/at-home.ts writes and reads it): a
  * record of its own, since no session of this machine posted them.
  */
 export function postedForMachinesFile(): string {

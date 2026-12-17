@@ -65,7 +65,7 @@ describe("explaining a failure against a hosted change", () => {
 		for (const via of ["claim", "config-repo"] as const) {
 			const said = explainFailure(refused, { ...claimed, via });
 
-			expect(said.startsWith(refused)).toBe(true);
+			expect(said.split("\n")[0]).toBe(refused);
 			expect(said).toContain(
 				"publish it with head set to the whole name of the commit it read",
 			);

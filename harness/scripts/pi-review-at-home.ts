@@ -7,7 +7,7 @@
  * A machine made for the work has an address of its own, which an
  * owner that lists the addresses its repositories answer refuses, so
  * a review written there asks its node for the act `review-post` on
- * the machine that made it (lib/core/review/home/asked.ts). That
+ * the machine that made it (lib/core/review/posting/home/asked.ts). That
  * machine's configuration declares the act as the words of one
  * command, to which its node adds the one page asked, and the draft
  * is this program's standard input:
@@ -19,10 +19,10 @@
  * The sign-in never crosses. The draft is one JSON object of the
  * commit the review read, its verdict, its summary and its line
  * remarks, read whole or not at all and never as a word of a command
- * (lib/core/review/home/wire.ts). Whether it is posted is judged here,
+ * (lib/core/review/posting/home/wire.ts). Whether it is posted is judged here,
  * from what the host says of the pull and what this machine keeps,
  * and from nothing the asker says of itself
- * (lib/core/review/home/judge.ts).
+ * (lib/core/review/posting/home/judge.ts).
  *
  * It needs of the fence an act runs in: `gh` on its path with this
  * machine's sign-in to the host, and the host's API in reach; the
@@ -47,9 +47,12 @@ import {
 	workingsComplaint,
 } from "../extensions/review-integration/in-his-name.ts";
 import { spawnExec } from "../lib/core/exec/index.ts";
-import { postAtHome } from "../lib/core/review/home/at-home.ts";
-import { nodeSaid } from "../lib/core/review/home/node-said.ts";
-import { DRAFT_MOST_BYTES, ENDS } from "../lib/core/review/home/wire.ts";
+import { postAtHome } from "../lib/core/review/posting/home/at-home.ts";
+import { nodeSaid } from "../lib/core/review/posting/home/node-said.ts";
+import {
+	DRAFT_MOST_BYTES,
+	ENDS,
+} from "../lib/core/review/posting/home/wire.ts";
 import { postedForMachinesFile } from "../lib/core/review/posting/posted.ts";
 import { claimGitHubReference } from "../lib/core/review/providers/github/claims.ts";
 import { createGitHubProvider } from "../lib/core/review/providers/github/index.ts";

@@ -23,14 +23,16 @@ const GIT_SAID =
 
 describe("a host refusing this machine by its address", () => {
 	it("is read from what its API says of a refused call", () => {
-		expect(saidMachineRefused(API_SAID)).toBe(true);
+		expect(saidMachineRefused(API_SAID), "the API's refusal is read").toBe(
+			true,
+		);
 		expect(machineRefusedMeans(API_SAID)).toContain(
 			"the host refusing this machine by its address",
 		);
 	});
 
 	it("is read from what git says of a refused fetch", () => {
-		expect(saidMachineRefused(GIT_SAID)).toBe(true);
+		expect(saidMachineRefused(GIT_SAID), "git's refusal is read").toBe(true);
 	});
 
 	it.each([
@@ -38,7 +40,7 @@ describe("a host refusing this machine by its address", () => {
 		["a change that is not there", "gh: Not Found (HTTP 404)"],
 		["a list that is named and refuses nothing", "IP allow list enabled"],
 	])("is not read from %s", (_what, said) => {
-		expect(saidMachineRefused(said)).toBe(false);
+		expect(saidMachineRefused(said), `read as a refusal: ${said}`).toBe(false);
 		expect(machineRefusedMeans(said)).toBeUndefined();
 	});
 

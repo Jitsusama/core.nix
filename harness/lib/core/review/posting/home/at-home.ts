@@ -24,16 +24,16 @@
 
 import { appendFileSync, mkdirSync, readFileSync } from "node:fs";
 import { dirname } from "node:path";
-import { isRecord } from "../../../internal/record.ts";
-import { detectProseViolations } from "../../../prose/index.ts";
-import { type Exec, run } from "../../exec/index.ts";
-import type { ChangeRef } from "../change.ts";
-import { type DiffModel, parseUnifiedDiff } from "../diff.ts";
-import { compilePlan } from "../draft/plan.ts";
-import { publishPlan } from "../draft/publish.ts";
-import { addFinding, emptyDraft, setVerdict } from "../draft/state.ts";
-import { queuesMerge } from "../posting/merge-command.ts";
-import type { ReviewProvider } from "../provider.ts";
+import { isRecord } from "../../../../internal/record.ts";
+import { detectProseViolations } from "../../../../prose/index.ts";
+import { type Exec, run } from "../../../exec/index.ts";
+import type { ChangeRef } from "../../change.ts";
+import { type DiffModel, parseUnifiedDiff } from "../../diff.ts";
+import { compilePlan } from "../../draft/plan.ts";
+import { publishPlan } from "../../draft/publish.ts";
+import { addFinding, emptyDraft, setVerdict } from "../../draft/state.ts";
+import type { ReviewProvider } from "../../provider.ts";
+import { queuesMerge } from "../merge-command.ts";
 import {
 	type HomeKeeps,
 	judged,
