@@ -4,16 +4,23 @@
  * lands in his name, and none goes with no screen, whatever a session
  * or config sets (item 234, slice 2).
  *
- * The gateway's Slack tools are reached three ways: its helper
- * `tool_gateway_run_tool`, a direct tool its integration registers,
- * and pi's own MCP tool `mcp__tool_gateway__<tool>`, which codemode
- * scripts call, the helper among them. Every one passes pi's
- * `tool_call`, codemode's included.
+ * The gateway's Slack tools are reached three ways: a helper of its
+ * server's that runs a tool by name (`SERVER_run_tool`), a direct tool
+ * its integration registers, and pi's own MCP tool
+ * `mcp__SERVER__<tool>`, which codemode scripts call, the helper among
+ * them. Every one passes pi's `tool_call`, codemode's included. No
+ * server is named here: a helper is known by how its name ends and an
+ * MCP tool by how it begins, whichever server it is of, so a gateway
+ * set up under another name is held the same.
  * The integration's own write gate already asks at a screen, so this
  * asks only where nothing else is known to: for pi's MCP tool, and for
  * a write found under more than one helper, of which that gate is
  * handed the outer helper alone. That keeps Joel from being asked
  * twice; with no screen, or while he's away, it refuses all three.
+ * It rests on a server's integration asking of its own writes at a
+ * screen: a helper or a direct tool of a server whose integration asks
+ * nothing is refused away from a screen and asked about by nobody at
+ * one, which wants that integration's word that it asks.
  *
  * A gateway Slack tool counts as a write unless its name says it reads
  * (`slack_read_`, `slack_search_`, `slack_find_`, `slack_get_`,
@@ -35,22 +42,29 @@ import type { ExtensionContext } from "@earendil-works/pi-coding-agent";
 import { confirmGatewayWrite, unasked } from "./confirmation.ts";
 
 /**
- * The gateway's helpers that run one of its tools by name, by their
- * long names and by the short ones they bear as an MCP server's tools:
- * either is a helper on every road and at every depth, since a tool
- * registered under a short name is the same helper. Those that run
- * only what the gateway labels a read are read all the same, since
- * that label is the gateway's to change.
+ * A helper that runs one of its server's tools by name, by how its
+ * name ends: `run_tool` or `run_read_tool`, alone as an MCP server's
+ * tool bears it or after its server's name and a stroke, as the tool
+ * pi's MCP surface registers does (`lib/mcp/surface/helpers.ts`).
+ * Either is a helper on every road and at every depth, since a tool
+ * registered under a short name is the same helper. One that runs
+ * only what its server labels a read is read all the same, since that
+ * label is the server's to change. A tool of another kind whose name
+ * ends so is read as a helper too, and asked about only where its
+ * input names a Slack tool that writes.
  */
-const RUN_TOOLS = new Set([
-	"tool_gateway_run_tool",
-	"tool_gateway_run_read_tool",
-	"run_tool",
-	"run_read_tool",
-]);
+const RUNS_BY_NAME = /(?:^|_)run(?:_read)?_tool$/;
 
-/** How pi names the gateway's tools as an MCP server's. */
-const MCP_PREFIX = "mcp__tool_gateway__";
+/** Whether a tool, by its folded name, is such a helper. */
+function isHelper(tool: string): boolean {
+	return RUNS_BY_NAME.test(tool);
+}
+
+/** How pi's name for an MCP server's tool begins, before the server's. */
+const MCP_OPENS = "mcp__";
+
+/** What parts an MCP server's name from its tool's, in pi's name for it. */
+const MCP_PARTS = "__";
 
 /** How many helpers deep a call is read. */
 const DEEPEST = 4;
@@ -185,14 +199,21 @@ function folded(name: string): string {
  * A tool's name as a reader takes it: folded, and with pi's MCP prefix
  * off however often it stands, trimmed again after each, since a
  * reader that takes the prefix off may trim what is left. And whether
- * the prefix stood there. The name is folded once and walked once,
- * so a name of many prefixes costs no more than its length.
+ * the prefix stood there. The prefix is `mcp__`, a server's name and
+ * `__`, the server's name ending at the first `__` as pi's own reader
+ * of it has it (`loadout-workflow/servers.ts`), and whatever server it
+ * names. The name is folded once and walked once, so a name of many
+ * prefixes costs no more than its length.
  */
 function bare(name: string): { tool: string; mcp: boolean } {
 	const whole = folded(name);
 	let at = 0;
-	while (whole.startsWith(MCP_PREFIX, at)) {
-		at += MCP_PREFIX.length;
+	while (whole.startsWith(MCP_OPENS, at)) {
+		const named = at + MCP_OPENS.length;
+		const parts = whole.indexOf(MCP_PARTS, named);
+		// No server named, or nothing parting it from a tool: no prefix.
+		if (parts <= named) break;
+		at = parts + MCP_PARTS.length;
 		while (at < whole.length && whole.charAt(at).trim() === "") at += 1;
 	}
 	return { tool: whole.slice(at), mcp: at > 0 };
@@ -205,7 +226,7 @@ function bare(name: string): { tool: string; mcp: boolean } {
  */
 function isOddName(tool: string): boolean {
 	const plain = tool.replace(/[^a-z0-9_]/g, "");
-	return plain !== tool && (plain.startsWith("slack_") || RUN_TOOLS.has(plain));
+	return plain !== tool && (plain.startsWith("slack_") || isHelper(plain));
 }
 
 /**
@@ -244,7 +265,7 @@ function spelledAnotherWay(fields: Record<string, unknown>): string[] {
 function namesWhatMayWrite(value: unknown): boolean {
 	if (typeof value !== "string") return false;
 	const { tool } = bare(value);
-	return writesToSlack(tool) || RUN_TOOLS.has(tool) || isOddName(tool);
+	return writesToSlack(tool) || isHelper(tool) || isOddName(tool);
 }
 
 /**
@@ -318,7 +339,7 @@ function gatewayCalls(
 	if (readings.left < 0) return [{ tool: GARBLED, ...unread }];
 	// A name the gateway names no tool with is shown to nobody.
 	if (isOddName(tool)) return [{ tool: GARBLED, ...unread, why: ODD_NAME }];
-	if (!RUN_TOOLS.has(tool)) {
+	if (!isHelper(tool)) {
 		if (isPastShowing(fields)) return [{ tool, ...unread, why: PAST_SHOWING }];
 		const garbled = fields === undefined;
 		return [{ tool, args: fields ?? {}, unread: garbled, ...found }];
@@ -334,7 +355,7 @@ function gatewayCalls(
 	});
 	// Arguments spelled another way beside a helper's name may be what
 	// that helper is handed, which is read nowhere here.
-	const handsOn = runs.some(({ name }) => RUN_TOOLS.has(bare(name).tool));
+	const handsOn = runs.some(({ name }) => isHelper(bare(name).tool));
 	if (named.some((key) => namesWhatMayWrite(fields[key])) || (given && handsOn))
 		return [{ tool: GARBLED, ...unread }];
 	const calls = runs.flatMap(({ by, name }) =>
