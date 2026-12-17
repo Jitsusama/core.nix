@@ -133,13 +133,58 @@ describe("a command an arrival runs inside a session's fence", () => {
 		expect(unrunInFence(failed), failed.stderr).toBeUndefined();
 	});
 
-	it("answers a command as failed where its run is stopped before it answers", async () => {
+	it("answers a command as failed where its clock stops it before it answers, saying so", async () => {
 		const exec = fencedExec(inside(), folder(made, "stood"), 1);
 
 		// Longer than its one second, so its clock stops it.
 		const ran = await exec("sleep", ["30"]);
 
 		expect(ran.code).not.toBe(0);
-		expect(ran.stderr).toContain("before it answered");
+		expect(ran.stderr).toContain("run past the 1 seconds it had");
 	}, 20_000);
+
+	it("is stopped as its arrival is, and says so", async () => {
+		const stop = new AbortController();
+		const exec = fencedExec(inside(), folder(made, "stood"), 60, stop.signal);
+		const began = Date.now();
+
+		// Long enough for the command to be running when the stop comes.
+		setTimeout(() => stop.abort(), 500);
+		const ran = await exec("sleep", ["30"]);
+
+		expect(ran.code).not.toBe(0);
+		expect(ran.stderr).toContain("stopped there as its arrival was");
+		expect(Date.now() - began, "how long it ran on").toBeLessThan(10_000);
+	}, 20_000);
+
+	it("answers as its command ends, whatever that left running with its output closed", async () => {
+		const exec = fencedExec(inside(), folder(made, "stood"), 60);
+		const began = Date.now();
+
+		// As git's own upkeep goes on: in the background, its output closed.
+		// It ends by itself fifteen seconds on.
+		const ran = await exec("sh", [
+			"-c",
+			"sleep 15 >/dev/null 2>&1 </dev/null & echo went",
+		]);
+
+		expect(ran, ran.stderr).toMatchObject({ code: 0, stdout: "went\n" });
+		expect(Date.now() - began, "how long it waited").toBeLessThan(10_000);
+	}, 30_000);
+
+	it.each([
+		[126, "the fence refused to run it"],
+		[127, "no shell could be started"],
+		[141, "written more than the 128 MiB"],
+		[74, "its run there ended 74 before it answered"],
+	])("says why a run that ended %i answered nothing", async (code, why) => {
+		const ended: FenceAt = async () => ({
+			into: async () => ({ code, bytes: 0 }),
+			said: async () => ({ code, bytes: 0, said: "" }),
+		});
+
+		const ran = await fencedExec(ended, folder(made, "stood"), 60)("true", []);
+
+		expect(unrunInFence(ran), "read as a run no fence made").toContain(why);
+	});
 });

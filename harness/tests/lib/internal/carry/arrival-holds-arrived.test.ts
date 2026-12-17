@@ -5,6 +5,7 @@
  */
 
 import {
+	existsSync,
 	mkdirSync,
 	readdirSync,
 	readFileSync,
@@ -19,11 +20,14 @@ import { createTreeMemory } from "../../../../lib/core/work/memory.ts";
 import {
 	arrivedOf,
 	carryOf,
+	type Grants,
 	grantsOf,
 	holdArrived,
 } from "../../../../lib/internal/carry/arrival-holds.ts";
+import { strayClonesGone } from "../../../../lib/internal/carry/clone-aside.ts";
 import { oneAfterAnother } from "../../../../lib/internal/carry/several-at-once.ts";
 import { standsAs } from "../../../../lib/internal/carry/stands-as.ts";
+import { cloningAt } from "../../../../lib/internal/carry/twin.ts";
 import { SESSION } from "./support/arriving.ts";
 import { folder, removeAll } from "./support/machines.ts";
 
@@ -107,6 +111,62 @@ describe("what names a session on a folder made for a tree before a fence is lai
 			"the records left",
 		).toEqual([]);
 		expect(grantsOf(undefined, oneAfterAnother())).toBeUndefined();
+	});
+});
+
+describe("a clone an earlier arrival of the session was killed making", () => {
+	/** A folder named as a clone begun at `at`, beside the tree's place. */
+	const cloneOf = (tree: string, at: number) => {
+		const path = cloningAt(tree, at);
+		mkdirSync(join(path, ".git"), { recursive: true });
+		return path;
+	};
+
+	it("is taken out with its record once it is old, and a young one stays", async () => {
+		const { records, tree, holding } = arrivedAt();
+		const grants = grantsOf(holding, oneAfterAnother()) as Grants;
+		const old = cloneOf(tree, 1_000);
+		const young = cloneOf(tree, 9_000);
+		await grants.hold(old);
+		await grants.hold(young);
+
+		await strayClonesGone(grants, 5_000);
+
+		expect(
+			[existsSync(old), existsSync(young)],
+			"the old one, the young one",
+		).toEqual([false, true]);
+		expect(recordIn(records)).toMatchObject({ path: young });
+	});
+
+	it("is never a folder the work tool wrote down, another session's, or one not named as a clone", async () => {
+		const { records, tree, holding } = arrivedAt();
+		const grants = grantsOf(holding, oneAfterAnother()) as Grants;
+		const others = grantsOf(
+			{ ...holding, session: "s-other" },
+			oneAfterAnother(),
+		) as Grants;
+		const cut = cloneOf(join(tree, "cut"), 1_000);
+		const theirs = cloneOf(join(tree, "theirs"), 1_000);
+		createTreeMemory(records).remember({
+			identity: { key: "worktree-app", shareable: false },
+			path: cut,
+			providerId: "git-worktree",
+			sessions: [SESSION],
+		});
+		await others.hold(theirs);
+		await grants.hold(tree);
+
+		await strayClonesGone(grants, 5_000);
+
+		expect(
+			[cut, theirs, tree].map((path) => existsSync(path)),
+			"the work tool's, another session's, a tree at its place",
+		).toEqual([true, true, true]);
+		expect(
+			readdirSync(records).filter((one) => one.endsWith(".json")),
+			"the records left",
+		).toHaveLength(3);
 	});
 });
 

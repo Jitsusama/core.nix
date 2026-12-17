@@ -12,7 +12,11 @@ import {
 	arrivalFence,
 	arrivalFenceKind,
 } from "../../../../lib/internal/carry/arrival-fence.ts";
-import { arriveTree } from "../../../../lib/internal/carry/arrive-tree.ts";
+import {
+	arriveTree,
+	treesHere,
+} from "../../../../lib/internal/carry/arrive-tree.ts";
+import { oneAfterAnother } from "../../../../lib/internal/carry/several-at-once.ts";
 import { sandboxFor } from "../../../../lib/internal/sandbox/sandbox.ts";
 import { git } from "../../../support/git-fixture.ts";
 import { handedAhead, ranAsItself, removeAll } from "./support/machines.ts";
@@ -56,13 +60,51 @@ describe("the fence an arrival lays for the session it brings", () => {
 		expect(
 			arrivalFence("s-arriving", "none", naming("fence")),
 			"a done file saying none loosened it",
-		).toBeTypeOf("function");
+		).toMatchObject({ strict: false });
 	});
 
-	it("is one where only the done file names a fence", () => {
-		expect(arrivalFence("s-arriving", "strict", naming())).toBeTypeOf(
-			"function",
+	it("is a strict one where only the done file names one", () => {
+		expect(arrivalFence("s-arriving", "strict", naming())).toMatchObject({
+			strict: true,
+		});
+	});
+});
+
+describe("what an arrival's trees are made with", () => {
+	it("is the fence of the session asked to arrive, as its done file names it, and the arrival's own stop", () => {
+		const at = async () => undefined;
+		const asked: unknown[] = [];
+		const stop = new AbortController();
+
+		const here = treesHere(
+			{
+				session: "s-arriving",
+				signal: stop.signal,
+				fenceFor: (session, named) => {
+					asked.push([session, named]);
+					return { at, strict: true };
+				},
+			},
+			"strict",
+			undefined,
+			oneAfterAnother(),
 		);
+
+		expect(asked).toEqual([["s-arriving", "strict"]]);
+		expect(here).toMatchObject({ inFence: at, strict: true });
+		expect(here.stopped).toBe(stop.signal);
+		expect(here.grants, "with no session to write down").toBeUndefined();
+	});
+
+	it("is no fence where none is named for its session", () => {
+		const here = treesHere(
+			{ session: "s-arriving", fenceFor: () => undefined },
+			undefined,
+			undefined,
+			oneAfterAnother(),
+		);
+
+		expect([here.inFence, here.strict]).toEqual([undefined, undefined]);
 	});
 });
 
@@ -92,7 +134,7 @@ describe.skipIf(!laysHere())(
 				home,
 				trees: join(home, "state", "work", "pi", "trees"),
 				left: () => 600,
-				inFence: arrivalFence("s-arriving", "fence", process.env),
+				inFence: arrivalFence("s-arriving", "fence", process.env)?.at,
 			});
 
 			expect(came.did, came.why).toBe("cloned");
