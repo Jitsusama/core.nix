@@ -5483,17 +5483,11 @@ pub(crate) mod tests {
         let busy = |cpu: f64| pressed(rented("tern", 60), cpu);
         assert_eq!(
             (
-                taken(&[wren.clone(), busy(75.0)], 0),
-                taken(&[wren.clone(), busy(76.0)], 0)
+                taken(&[wren.clone(), busy(49.0)], 0),
+                taken(&[wren.clone(), busy(50.0)], 0)
             ),
             (("tern".to_owned(), 1), ("wren".to_owned(), 1)),
-            "nor is one with under a quarter of its processors idle, saturated or not"
-        );
-        assert_eq!(
-            taken(&[wren.clone(), pressed(rented("tern", 16), 75.0)], 0),
-            ("tern".to_owned(), 1),
-            "one that keeps exactly 1.0, its headroom of 0.75 with its disk counted as \
-             empty, is taken"
+            "nor is one that spends half its processors or more, saturated or not"
         );
         assert_eq!(
             taken(&[pressed(wren, 85.0), pressed(rented("tern", 40), 85.0)], 0),
