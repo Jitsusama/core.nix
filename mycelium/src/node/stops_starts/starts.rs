@@ -7,10 +7,9 @@
 //! now; then what another stopped ([`to_start`]), a machine whose
 //! record reads stopped on its provider's word for twenty minutes
 //! or more, so a node that stopped nothing, or that forgot what it
-//! stopped, starts a machine too. Neither is started where the
-//! last record it said refuses work outright ([`refuses`]): a hand
-//! that sets a machine aside and stops it leaves that mark on it,
-//! and it would come up taking none.
+//! stopped, starts a machine too. Neither is started while it is
+//! cordoned outright ([`set_aside`]): a hand that sets a machine
+//! aside and stops it says so, and it would come up taking none.
 //!
 //! A start a look begins is one of the node's askings ([`Acting`]):
 //! one at a time with those to stop, and none of a machine inside
@@ -44,6 +43,7 @@ use crate::balance::Act;
 use crate::declared::Effect;
 use crate::facts::{self, Readiness};
 use crate::made::{self, Made};
+use crate::placement::CORDONED;
 use crate::store::Store;
 
 /// The file, in the folder a node's looks are kept in, of the
@@ -197,7 +197,7 @@ pub(super) enum By {
 /// started inside twenty minutes of its stop, whoever stopped it.
 /// One that reads stopped and runs still, its link at rest or
 /// holding the node off, is none to start, nor is one of either
-/// kind that last said it refuses work ([`refuses`]).
+/// kind that is cordoned outright ([`set_aside`]).
 pub(super) fn to_start(
     may: &May,
     others: &[facts::Machine],
@@ -205,7 +205,7 @@ pub(super) fn to_start(
     now: Timestamp,
 ) -> Vec<String> {
     let long = i64::try_from(ASKED_AGAIN_AFTER.as_secs()).unwrap_or(i64::MAX);
-    let aside: Vec<&str> = (others.iter().filter(|one| refuses(one)))
+    let aside: Vec<&str> = (others.iter().filter(|one| set_aside(one)))
         .map(|one| one.name.as_str())
         .collect();
     let mut elsewhere: Vec<(i64, &str)> = (others.iter())
@@ -223,15 +223,21 @@ pub(super) fn to_start(
         .collect()
 }
 
-/// Whether `machine`, as it last said itself, refuses work outright:
-/// a mark of its own on it says never ([`Effect::Never`]), as the
-/// one a hand lays to set it aside does. Started, it would take no
-/// work, so it is none to start until the mark is lifted.
-fn refuses(machine: &facts::Machine) -> bool {
-    let never = |its: &crate::declared::Declared| {
-        (its.taints.iter()).any(|one| one.effect == Effect::Never)
+/// Whether `machine`, as the node holds it, is cordoned outright:
+/// the mark [`CORDONED`] on it says never ([`Effect::Never`]), as
+/// a hand lays it to set a machine aside, where the node's own
+/// cordon only prefers not. It reads so by the last record the
+/// machine said, which stands while it is stopped, or by a line of
+/// the node's taints file, which a hand takes out again with the
+/// machine still down. No other taint that says never is read:
+/// the node lays one of its own on each machine its ways mark as
+/// reaching world, and on every machine while its taints file is
+/// unread, and work that names those lands there all the same.
+fn set_aside(machine: &facts::Machine) -> bool {
+    let outright = |its: &crate::declared::Declared| {
+        (its.taints.iter()).any(|one| one.key == CORDONED && one.effect == Effect::Never)
     };
-    machine.declared.as_ref().is_some_and(never)
+    machine.declared.as_ref().is_some_and(outright)
 }
 
 /// When an armed node's last start ended well, in memory alone.

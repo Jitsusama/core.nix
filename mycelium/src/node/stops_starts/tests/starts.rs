@@ -18,11 +18,11 @@ use crate::balance::Act;
 use crate::declared::{Effect, Taint};
 use crate::facts::{self, Readiness};
 use crate::node::stops_starts::acts::{ASKED_AGAIN_AFTER, Acting};
-use crate::placement::CORDONED;
 use crate::node::stops_starts::starts::{
     Begun, By, SETTLES_WITHIN, STOPPED, STOPPED_MOST, Started, Starting, due_start, forget_stopped,
     keep_stopped, stopped, to_start,
 };
+use crate::placement::CORDONED;
 use crate::store::Store as _;
 
 /// `names`, each its own.
