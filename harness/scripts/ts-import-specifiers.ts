@@ -34,7 +34,7 @@ import {
 	writeFileSync,
 } from "node:fs";
 import { dirname, join, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
+import { startedHere } from "../lib/internal/started-here.mjs";
 
 /** Where a relative specifier can appear: import, export, import() and vi.mock(). */
 const SPECIFIER =
@@ -115,6 +115,6 @@ function main(): void {
 	console.log(`rewrote ${specifiers} specifiers in ${files} files`);
 }
 
-// Not import.meta.main: sibling packages import this module and
-// typecheck it against older Node types that do not declare it.
-if (process.argv[1] === fileURLToPath(import.meta.url)) main();
+// Not import.meta.main read here: sibling packages import this module
+// and typecheck it against older Node types that do not declare it.
+if (startedHere(import.meta, process.argv[1])) main();

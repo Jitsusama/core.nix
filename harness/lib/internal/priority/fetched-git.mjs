@@ -24,7 +24,7 @@
 
 import { spawnSync } from "node:child_process";
 import { realpathSync, writeFileSync } from "node:fs";
-import { pathToFileURL } from "node:url";
+import { startedHere } from "../started-here.mjs";
 
 /** What a fetch sets to walk from the remote past the checkout's prefetch. */
 export const FROM_DELTA = "WORLD_GIT_WALK_FROM_DELTA";
@@ -213,9 +213,4 @@ function run(argv) {
 	process.exitCode = ran.status ?? 127;
 }
 
-if (
-	process.argv[1] &&
-	import.meta.url === pathToFileURL(process.argv[1]).href
-) {
-	run(process.argv.slice(2));
-}
+if (startedHere(import.meta, process.argv[1])) run(process.argv.slice(2));
