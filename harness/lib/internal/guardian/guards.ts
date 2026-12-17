@@ -154,6 +154,16 @@ export const GUARDS = {
 		defaultMode: "redirect",
 		groups: ["shell"],
 	}),
+	remotePoll: declare({
+		name: "remote-poll",
+		class: "form",
+		description:
+			"Refuses once a loop that waits beside a git fetch, pull or ls-remote of a remote, naming the sense that watches a pull request or a main branch's head in its place; the same call made again runs",
+		// A poll reaches nobody else, and a node may sense no such unit
+		// or refuse the want, so the loop goes ahead when it is sent again.
+		defaultMode: "redirect",
+		groups: ["shell"],
+	}),
 	mixedTurn: declare({
 		name: "mixed-turn",
 		class: "form",

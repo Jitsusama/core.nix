@@ -21,6 +21,12 @@
  * mended only once every other check here has let the call through. A
  * pause that spins a core is still refused wherever it runs.
  *
+ * `remote-poll` refuses a loop that waits beside a fetch or a listing
+ * of a remote, in the background as in the session, naming the sense
+ * that watches a pull request or a main branch's head in its place
+ * (lib/internal/shell/remote-poll.ts). It redirects, so a repeat of
+ * the same command goes ahead.
+ *
  * `mixed-turn` refuses VM work chained after a build in one call,
  * which would hold a VM slot through the build, printing the call split
  * in two. It redirects, so a repeat of the same command goes ahead.
@@ -49,6 +55,7 @@ import {
 import { mendUnder, refusalUnder, sayUnder } from "../../lib/guardian/apply.ts";
 import { declareGuards, GUARDS } from "../../lib/internal/guardian/guards.ts";
 import { toldByConfig } from "../../lib/internal/priority/told-workplace.ts";
+import { remotePollRefusal } from "../../lib/internal/shell/remote-poll.ts";
 import {
 	mixedTurnRefusal,
 	STASH_SAID,
@@ -68,7 +75,13 @@ const SENT_BACK =
 	"It sleeps ten seconds or more, so it was sent to the background rather than hold the session; its result arrives as a message of its own.";
 
 export default function shellHabitInterceptor(pi: ExtensionAPI) {
-	declareGuards(GUARDS.stash, GUARDS.sleep, GUARDS.shellEdit, GUARDS.mixedTurn);
+	declareGuards(
+		GUARDS.stash,
+		GUARDS.sleep,
+		GUARDS.remotePoll,
+		GUARDS.shellEdit,
+		GUARDS.mixedTurn,
+	);
 	// The calls sent to the background for their sleep, by id.
 	const sentBack = new Set<string>();
 	// What a call's result is to say of what it stashed or rewrote.
@@ -97,6 +110,16 @@ export default function shellHabitInterceptor(pi: ExtensionAPI) {
 					GUARDS.sleep.name,
 					{ block: true, reason: spinning },
 					"A spinning pause",
+					command,
+				);
+				if (refused) return refused;
+			}
+			const poll = remotePollRefusal(command);
+			if (poll) {
+				const refused = refusalUnder(
+					GUARDS.remotePoll.name,
+					{ block: true, reason: poll },
+					"A loop that polls a remote",
 					command,
 				);
 				if (refused) return refused;
