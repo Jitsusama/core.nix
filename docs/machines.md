@@ -127,7 +127,7 @@ rule sees a path that follows the input's own name, so `inputs` lists every
 name the repository takes core by, and a path built through another name is
 unseen.
 
-Five things such lines have read are outputs already:
+Eight things such lines have read are outputs already:
 
 ```nix
 # The command that exits 0 while a call is on, 1 while none is and 69 when
@@ -159,6 +159,16 @@ boots = core.lib.pytestVmTest pkgs {
 # `core.lib.carryBrings or null`, a lock from before it reads as null:
 # build the unit to believe nothing then, never as if every word held.
 brings = core.lib.carryBrings;
+# The shell's source, for a piece of the machine's own linted beside it as
+# an account's shell lays them out: its folder whole, and by name the
+# daemon, the sessions list, the piece every piece builds on, the keys a
+# query binds, the script that writes the folder's module list, the people
+# source and the compositor's binds.
+shell = core.lib.shellSource;
+# The shell's key clock, which its daemon imports, for that lint's path.
+keyTimesQml = "${core.lib.keyTimes pkgs}/lib/qt-6/qml";
+# qmllint printing every message it counts toward its exit.
+qmllint = lib.getExe (core.lib.qmllintCounted pkgs);
 ```
 
 A unit that runs `gitUpkeep` gives it what `homeModules.git-upkeep` gave its

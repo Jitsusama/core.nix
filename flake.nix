@@ -440,6 +440,35 @@
         ];
       }}";
 
+      # The shell's source, for a repository built on core whose own piece
+      # of the shell is linted beside core's, laid out as an account's shell
+      # has them, and whose check reads the keys the shell and the
+      # compositor bind: `folder` is the shell's folder whole, since its
+      # files import each other by name, and each other name is the one
+      # file such a check has read. `qmldir` is the script that writes
+      # the folder's module list for a lint (modules/quickshell/README.md).
+      lib.shellSource = {
+        folder = ./modules/quickshell;
+        daemon = ./modules/quickshell/Daemon.qml;
+        sessions = ./modules/quickshell/Sessions.qml;
+        piece = ./modules/quickshell/pieces/Piece.qml;
+        queryKeys = ./modules/quickshell/QueryKeys.js;
+        qmldir = ./modules/quickshell/tests/qmldir.sh;
+        personSource = ./modules/people/PersonSource.qml;
+        binds = ./modules/niri/binds.nix;
+      };
+
+      # The shell's own key clock, a QML module its daemon imports, for
+      # such a lint to find: `"${core.lib.keyTimes pkgs}/lib/qt-6/qml"`,
+      # built with the pkgs the machine is.
+      lib.keyTimes = pkgs: pkgs.callPackage ./modules/quickshell/key-times/package.nix { };
+
+      # qmllint as core runs it, printing every message it counts toward
+      # its exit, which its own report can leave out
+      # (tests/lib/qmllint-counted.sh): `lib.getExe (core.lib.qmllintCounted
+      # pkgs)`.
+      lib.qmllintCounted = pkgs: pkgs.callPackage ./tests/lib/qmllint-counted.nix { };
+
       # How a repository built on core holds its docs to naming only what
       # exists, as core does: `core.lib.docsNameWhatExists pkgs { src = ./.;
       # exempt = [ ... ]; }` is a check that fails on a link or a backticked

@@ -50,6 +50,24 @@ in
       given = self.lib.aCallIsOn pkgs;
       upkeepBuilt = pkgs.callPackage ../../modules/git-upkeep/package.nix { };
       upkeep = self.lib.gitUpkeep pkgs;
+      shell = self.lib.shellSource;
+      clock = self.lib.keyTimes pkgs;
+      clockBuilt = pkgs.callPackage ../../modules/quickshell/key-times/package.nix { };
+      lint = self.lib.qmllintCounted pkgs;
+      lintBuilt = pkgs.callPackage ./qmllint-counted.nix { };
+      # Each file of the shell's source the flake names, by where it lies in
+      # core, so a file that moves fails here and not in a machine's check.
+      shellLies = {
+        folder = ../../modules/quickshell;
+        daemon = ../../modules/quickshell/Daemon.qml;
+        sessions = ../../modules/quickshell/Sessions.qml;
+        piece = ../../modules/quickshell/pieces/Piece.qml;
+        queryKeys = ../../modules/quickshell/QueryKeys.js;
+        qmldir = ../../modules/quickshell/tests/qmldir.sh;
+        personSource = ../../modules/people/PersonSource.qml;
+        binds = ../../modules/niri/binds.nix;
+      };
+      shellThere = name: shell.${name} == shellLies.${name} && builtins.pathExists shell.${name};
       # What the kit's folder holds that only core reads: its own lock,
       # package, checks and tests, none of which a crate built on it takes.
       coresAlone = [
@@ -86,6 +104,13 @@ in
           == removeAttrs (builtins.readDir ../../modules/terminal-kit) coresAlone;
         "lib.pytestVmTest of a package set, handed a test, is that test running its file" =
           test.name == "vm-test-run-given" && hasInfix "-vm-pytest-test.py\")" script;
+        "lib.shellSource names the shell's folder and seven files of it, each there" =
+          builtins.attrNames shell == builtins.attrNames shellLies
+          && builtins.all shellThere (builtins.attrNames shell);
+        "lib.keyTimes of a package set is the shell's key clock's package" =
+          clock.drvPath == clockBuilt.drvPath;
+        "lib.qmllintCounted of a package set is tests/lib's package, its command qmllint-counted" =
+          lint.drvPath == lintBuilt.drvPath && hasSuffix "/bin/qmllint-counted" (getExe lint);
         "lib.carryBrings gives three texts: says, ends and folder" =
           builtins.attrNames brings == [
             "ends"
