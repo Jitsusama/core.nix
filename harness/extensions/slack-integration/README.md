@@ -108,8 +108,14 @@ slack-integration/
   they're called and whatever name the gateway's server is set up
   under: its tools are known by how their names are made, a
   helper's ending in `run_tool` or `run_read_tool` and pi's own
-  beginning `mcp__`, a server's name and `__`. With no screen, or while you're away, they're
-  refused; at the screen you're asked once. Reads go through,
+  beginning `mcp__`, a server's name and `__`. A Slack tool of any
+  such server counts as a write unless its name says it reads, as
+  below, so another server's read named otherwise is asked about.
+  With no screen, or while you're away, they're
+  refused; at the screen you're asked once, by the gateway's own
+  integration where a helper or a direct tool is called and by this
+  guard on pi's MCP road. A server whose integration asks nothing
+  is asked about only on that road. Reads go through,
   and so do drafts, since you send a draft yourself. A gateway
   Slack tool not known to read is treated as a write; one is
   known to read by how its name opens: `slack_read_`,

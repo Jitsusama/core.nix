@@ -204,8 +204,12 @@ function folded(name: string): string {
  * the prefix stood there. The prefix is `mcp__`, a server's name and
  * `__`, the server's name ending at the first `__` as pi's own reader
  * of it has it (`loadout-workflow/servers.ts`), and whatever server it
- * names. The name is folded once and walked once, so a name of many
- * prefixes costs no more than its length.
+ * names, none included. A server whose own name holds `__`, or ends
+ * in a stroke, leaves the rest of its name before its tool's: what
+ * follows a later `__` is taken where it opens `slack_`, and strokes
+ * that lead what is left come off, so such a server's Slack tools are
+ * held too. The name is folded once and walked once, so a name of
+ * many prefixes costs no more than its length.
  */
 function bare(name: string): { tool: string; mcp: boolean } {
 	const whole = folded(name);
@@ -213,22 +217,42 @@ function bare(name: string): { tool: string; mcp: boolean } {
 	while (whole.startsWith(MCP_OPENS, at)) {
 		const named = at + MCP_OPENS.length;
 		const parts = whole.indexOf(MCP_PARTS, named);
-		// No server named, or nothing parting it from a tool: no prefix.
-		if (parts <= named) break;
+		// Nothing parting a server from a tool: no prefix.
+		if (parts === -1) break;
 		at = parts + MCP_PARTS.length;
 		while (at < whole.length && whole.charAt(at).trim() === "") at += 1;
 	}
-	return { tool: whole.slice(at), mcp: at > 0 };
+	const left = whole.slice(at);
+	if (at === 0) return { tool: left, mcp: false };
+	const later = left.indexOf(`${MCP_PARTS}slack_`);
+	const tool =
+		later === -1
+			? left.replace(/^_+/, "")
+			: left.slice(later + MCP_PARTS.length);
+	return { tool, mcp: true };
 }
 
 /**
+ * A helper's name whole, with what its server's name may hold before
+ * it: a tool's own letters, and a hyphen or a dot, which a server's
+ * name may have and a tool's may bear.
+ */
+const SERVED_HELPER = /^(?:[a-z0-9_.-]*_)?run(?:_read)?_tool$/;
+
+/**
  * Whether a name is a Slack tool's, or a helper's, with more in it
- * than the gateway names a tool with: a mark before it, in it or
+ * than a gateway names a tool with: a mark before it, in it or
  * after it, which another reader may drop where this one keeps it.
+ * A hyphen or a dot in the server's name a helper bears is no such
+ * mark: a helper of a server so named is read as any other, where
+ * holding it odd would refuse every tool it runs, Slack's or not.
  */
 function isOddName(tool: string): boolean {
 	const plain = tool.replace(/[^a-z0-9_]/g, "");
-	return plain !== tool && (plain.startsWith("slack_") || isHelper(plain));
+	if (plain === tool) return false;
+	return (
+		plain.startsWith("slack_") || (isHelper(plain) && !SERVED_HELPER.test(tool))
+	);
 }
 
 /**

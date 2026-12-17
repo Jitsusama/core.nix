@@ -9,7 +9,7 @@ import { describe, expect, it } from "vitest";
 import { gatewaySlackWrite } from "../../../extensions/slack-integration/gateway-writes.ts";
 
 describe("a gateway's Slack writes, whatever its server is named", () => {
-	it.each(["relay_server", "tern", "holm_two"])(
+	it.each(["relay_server", "tern", "holm_two", "holm-two", "holm.two"])(
 		"holds a server named %s by its helper and by pi's MCP road alike",
 		(server) => {
 			const write = { tool_name: "slack_post_message" };
@@ -67,11 +67,34 @@ describe("a gateway's Slack writes, whatever its server is named", () => {
 		},
 	);
 
-	it("takes `mcp__` for a prefix only where a server's name follows", () => {
+	// A helper held odd for a mark in its server's name would be refused
+	// for every tool it runs, Slack's or not.
+	it.each(["holm-two_run_tool", "holm.two_run_read_tool"])(
+		"lets %s run a tool that isn't Slack's",
+		(helper) => {
+			expect(
+				gatewaySlackWrite(helper, { tool_name: "observe_query" }),
+			).toBeUndefined();
+		},
+	);
+
+	it.each([
+		["holds `__`", "mcp__ebb__tide__slack_post_message"],
+		["ends in a stroke", "mcp__ebb___slack_post_message"],
+		["is none", "mcp____slack_post_message"],
+	])("holds the Slack tool of a server whose name %s", (_, tool) => {
+		expect(gatewaySlackWrite(tool, {})).toBe("slack_post_message");
+	});
+
+	it("reads a helper of a server whose name holds `__` as the helper it is", () => {
 		expect(
-			gatewaySlackWrite("mcp____slack_post_message", {}),
-			"no server named",
-		).toBeUndefined();
+			gatewaySlackWrite("mcp__ebb__tide__run_tool", {
+				name: "slack_post_message",
+			}),
+		).toBe("slack_post_message");
+	});
+
+	it("takes `mcp__` for a prefix only where `__` parts a server from a tool", () => {
 		expect(
 			gatewaySlackWrite("mcp__relay_server_slack_post_message", {}),
 			"nothing parts a server from a tool",
