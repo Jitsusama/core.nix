@@ -105,6 +105,9 @@ pub(super) struct Weighed<'a> {
     main: &'a str,
     made: &'a str,
     rules: &'a str,
+    /// How many test files it says ended 0 over that folder, where it
+    /// says so.
+    tests: Option<usize>,
 }
 
 /// Whether `name` is an object's whole name, as git writes one.
@@ -129,6 +132,7 @@ pub(super) fn read(text: &str) -> Option<Weighed<'_>> {
         main,
         made,
         rules,
+        tests: None,
     })
 }
 
