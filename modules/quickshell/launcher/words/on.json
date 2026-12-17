@@ -970,17 +970,6 @@
       "glyph": "link"
     },
     {
-      "id": "verb:on:look:read",
-      "act": "do",
-      "in": "on",
-      "name": "Read It",
-      "verb": "read",
-      "glyph": "done",
-      "said": {
-        "outside": "a look is read only by Return on it in the launcher \u00b7 nothing asked from outside reads one"
-      }
-    },
-    {
       "id": "verb:on:look:pick",
       "act": "do",
       "in": "on",
