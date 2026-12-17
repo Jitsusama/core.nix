@@ -62,9 +62,9 @@ import {
 	whyKeptOn,
 } from "./change-size.ts";
 import {
+	checkoutEnds,
 	proposalSize,
 	proposingElsewhere,
-	withCheckoutEnds,
 } from "./offer-checkout.ts";
 import { endClosedBranchOf, restoreBranchOf } from "./offer-close.ts";
 import { edit } from "./offer-edit.ts";
@@ -249,13 +249,12 @@ export async function runOffer(
 			}
 		}
 
-		bound = await boundFor(
-			pi,
+		const ends =
 			params.action === "propose"
-				? await withCheckoutEnds(params, sessionCwd(ctx))
-				: params,
-			sessionCwd(ctx),
-		);
+				? await checkoutEnds(params, sessionCwd(ctx))
+				: { params };
+		if (ends.unread !== undefined) return refuse(ends.unread);
+		bound = await boundFor(pi, ends.params, sessionCwd(ctx));
 		const authoring = bound.provider.authoring;
 
 		// Proposing takes its repo from the checkout whenever the call
