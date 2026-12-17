@@ -18,10 +18,22 @@
  * holds (lib/mesh/heads-recorded.ts), which reaches a cell on another
  * machine. The session's own trees are those it asked for and those
  * its hypha's record names on this machine.
+ *
+ * A fenced session writes its tree's git settings and the record that
+ * names the tree, and git runs what those settings name. So where the
+ * session has a fence, the git of its trees runs inside it, as an
+ * arrival's does (lib/internal/carry/fenced-git.ts): it reaches what
+ * the session's own commands reach and no more. Where the fence can't
+ * be laid nothing is asked out here, and the note says nothing.
  */
 
 import { join } from "node:path";
 import { type Exec, spawnExec } from "../../../../lib/core/exec/index.ts";
+import { arrivalFence } from "../../../../lib/internal/carry/arrival-fence.ts";
+import {
+	type FenceAt,
+	fencedExec,
+} from "../../../../lib/internal/carry/fenced-git.ts";
 import { keptTreesHeldBy } from "../../../../lib/internal/work-records.ts";
 import {
 	ABOUT_HEADS,
@@ -89,7 +101,10 @@ export interface HeadsOf {
 
 /** What an asking is made with, which a test stands in for. */
 export interface HeadsAsked {
+	/** The git of a session with no fence; a test's own, which asks for no fence either. */
 	readonly exec?: Exec;
+	/** The runs inside a session's fence, or nothing where it has none. */
+	readonly fenceOf?: (session: string) => FenceAt | undefined;
 	/** The checkouts a session holds, or nothing while they aren't read yet. */
 	readonly trees?: (session: string) => readonly string[] | undefined;
 	readonly now?: () => number;
@@ -97,7 +112,25 @@ export interface HeadsAsked {
 
 /** This session's reading of where its heads stand. */
 export function createHeads(m: HeadsOf, asked: HeadsAsked = {}): Heads {
-	const exec = asked.exec ?? spawnExec({ timeoutMs: GIT_WITHIN_MS });
+	const plain = asked.exec ?? spawnExec({ timeoutMs: GIT_WITHIN_MS });
+	const fenceOf =
+		asked.fenceOf ??
+		(asked.exec === undefined
+			? (session: string) => arrivalFence(session, undefined)?.at
+			: () => undefined);
+	// One git a folder, kept: a fence is laid at its first command.
+	const gits = new Map<string, Exec>();
+	const gitAt = (session: string, folder: string): Exec => {
+		const known = gits.get(folder);
+		if (known !== undefined) return known;
+		const fence = fenceOf(session);
+		const git =
+			fence === undefined
+				? plain
+				: fencedExec(fence, folder, GIT_WITHIN_MS / 1000);
+		gits.set(folder, git);
+		return git;
+	};
 	const trees =
 		asked.trees ??
 		// No folder of records named, as in a test's machine: no trees,
@@ -163,7 +196,12 @@ export function createHeads(m: HeadsOf, asked: HeadsAsked = {}): Heads {
 		// remote is asked only once one has moved or the last asking aged.
 		const ids: string[] = [];
 		for (const tree of held) {
-			const at = await exec("git", ["-C", tree.path, "rev-parse", "HEAD"]);
+			const at = await gitAt(peer.session, tree.path)("git", [
+				"-C",
+				tree.path,
+				"rev-parse",
+				"HEAD",
+			]);
 			ids.push(`${tree.path}@${at.stdout.trim()}`);
 		}
 		const heads = ids.join(" ");
@@ -206,7 +244,7 @@ export function createHeads(m: HeadsOf, asked: HeadsAsked = {}): Heads {
 		};
 		for (const tree of held.slice(0, MOST_TREES)) {
 			const one = await headsFound(
-				exec,
+				gitAt(peer.session, tree.path),
 				tree.path,
 				tree.branch,
 				othersIn(tree.repo),

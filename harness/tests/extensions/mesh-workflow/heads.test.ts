@@ -177,6 +177,67 @@ describe("a session's reading of where its head stands", () => {
 		expect(one.said()).toBeNull();
 	});
 
+	describe("for a session that has a fence", () => {
+		/** The lines run inside the fence, and the folder each fence was laid in. */
+		const lines: string[] = [];
+		const laid: string[] = [];
+		/** A reading whose session's fence runs each line in a shell here. */
+		const fenced = (lays: boolean): Heads =>
+			createHeads(
+				{
+					peer: { session: "self", quest: QUEST, signature: "7M6JKG" },
+					paths: { quests },
+					presences: { listed: async () => everyone },
+				},
+				{
+					trees: () => held,
+					now: () => clock,
+					fenceOf: () => async (folder) => {
+						laid.push(folder);
+						if (!lays) return undefined;
+						const said = async (line: string) => {
+							lines.push(line);
+							const ran = await real("bash", ["-c", line]);
+							return {
+								code: ran.code,
+								bytes: ran.stdout.length,
+								said: ran.stdout,
+							};
+						};
+						return { said, into: async () => ({ code: 1, bytes: 0 }) };
+					},
+				},
+			);
+
+		beforeEach(() => {
+			lines.length = 0;
+			laid.length = 0;
+		});
+
+		it("runs its trees' git inside the fence, laid once in the tree", async () => {
+			const one = fenced(true);
+
+			await looked(one);
+
+			expect(one.said()).toContain("ABC123, on same-line: shared.txt.");
+			expect(laid).toEqual([remote.mine]);
+			expect(
+				lines.filter((line) => line.includes("ls-remote")),
+				"the remote, asked inside the fence",
+			).toHaveLength(1);
+		});
+
+		it("asks nothing out here, and says nothing, where the fence can't be laid", async () => {
+			const one = fenced(false);
+
+			await looked(one);
+
+			expect(one.said()).toBeNull();
+			expect(laid).toEqual([remote.mine]);
+			expect(asked).toEqual([]);
+		});
+	});
+
 	describe("read from the hyphae's records", () => {
 		/** Have the session's tree read as a hosted repository's, still asked of the remote here. */
 		const hosted = async () => {
