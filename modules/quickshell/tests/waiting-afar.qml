@@ -128,9 +128,11 @@ QtObject {
         const item = servedOf([sign])[0];
         const done = Afar.worded({}, item, "done", at);
         const put = Afar.worded({}, item, "notNow", at);
-        expect("his word names the saying: when it was first raised and what it says",
-            done[item.far.key], { how: "done", raised: "2026-12-15T18:00:00.000Z",
-                steady: Waiting.said(Object.assign({}, item, { ready: null })), at: at });
+        expect("his word names the saying: when it was first raised, what it says and how it"
+            + " is known done", done[item.far.key],
+            { how: "done", raised: "2026-12-15T18:00:00.000Z",
+                steady: Waiting.said(Object.assign({}, item, { ready: null })),
+                done: "person", at: at });
         expect("one he said done is gone, though the daemon tells it as waiting",
             Afar.weighed(none, [], [item], done), none);
         expect("one he put off waits under Later, put off",
@@ -141,11 +143,44 @@ QtObject {
         expect("it holds as its session says it again, another counts it or it turns unready",
             [Afar.stands(done[item.far.key], carried),
                 Afar.weighed(none, [], [carried], done)], [true, none]);
+        // It holds to what the to-do asks of him and to nothing else it
+        // says, as the folder's does (Waiting.js's asksOtherwise): its
+        // session's count moves each time it says the to-do, so only when
+        // it was first raised tells one raised anew.
+        const otherWords = servedOf([record("sign", { said: 4, why: "Nobody else may.",
+            when: "tonight", minutes: 9, detail: "More.", window: "π - Signs" })])[0];
+        expect("said again in other words that ask the same, his word stands and the row is away",
+            [Afar.stands(done[item.far.key], otherWords), Afar.stands(put[item.far.key], otherWords),
+                Afar.weighed(none, [], [otherWords], done),
+                Afar.weighed(none, [], [otherWords], put).later.map(one => one.putOff)],
+            [true, true, none, [true]]);
         const reworded = servedOf([record("sign", { title: "Do Something Else" })])[0];
         const raisedAnew = servedOf([record("sign", { raisedAt: "2026-12-17T05:00:00.000Z" })])[0];
-        expect("one said in other words, or settled and raised anew, waits on him again",
+        expect("one that asks something else, or settled and raised anew, waits on him again",
             [ids(Afar.weighed(none, [], [reworded], done).now),
                 ids(Afar.weighed(none, [], [raisedAnew], put).now)], [["sign"], ["sign"]]);
+        expect("and says whose word it is back under, and what of its ask changed",
+            [Afar.weighed(none, [], [reworded], done).now[0].back,
+                Afar.weighed(none, [], servedOf([record("sign", { steps: ["Open it", "Sign"],
+                    deadline: "2026-12-18T00:00:00.000Z" })]), put).now[0].back],
+            [{ how: "done", at: at, anew: false, changed: ["title"] },
+                { how: "notNow", at: at, anew: false, changed: ["steps", "deadline"] }]);
+        expect("one raised anew says that, and nothing of what changed",
+            Afar.weighed(none, [], servedOf([record("sign", { title: "Other",
+                raisedAt: "2026-12-17T05:00:00.000Z" })]), done).now[0].back,
+            { how: "done", at: at, anew: true, changed: [] });
+        expect("one under his word, or with no word of his, is not back",
+            [Afar.weighed(none, [], [item], put).later[0].back,
+                Afar.weighed(none, [], [item], {}).now[0].back], [null, null]);
+        const older = { [item.far.key]: { how: "notNow", raised: "2026-12-15T18:00:00.000Z",
+            steady: Waiting.said(Object.assign({}, item, { ready: null })), at: at } };
+        expect("a word kept before it named how the to-do was known done holds as it held",
+            [Afar.stands(older[item.far.key], item), Afar.stands(older[item.far.key], otherWords),
+                Afar.stands(older[item.far.key],
+                    servedOf([record("sign", { doneWhen: { by: "session" } })])[0]),
+                Afar.stands(done[item.far.key],
+                    servedOf([record("sign", { doneWhen: { by: "session" } })])[0])],
+            [true, true, true, false]);
         expect("a word taken back leaves the rest",
             Object.keys(Afar.unworded(Afar.worded(done, carried, "done", at), "nobody:x")),
             [item.far.key]);
@@ -176,12 +211,11 @@ QtObject {
         // His words as the daemon's are heard: one on another saying is
         // let go, and one told no longer is kept a week, should it come back.
         const kept = Afar.tended(done, [item], true, at + 1000);
-        expect("a word whose to-do still says the same is left as it was",
-            [kept.words === done, kept.returned, kept.left], [true, [], []]);
+        expect("a word whose to-do still asks the same is left as it was",
+            [kept.words === done, kept.left], [true, []]);
         const anew = Afar.tended(put, [reworded], true, at + 1000);
-        expect("a word on another saying is let go, and its to-do is said to wait again",
-            [anew.words, anew.returned.map(one => [one.key, one.how])],
-            [{}, [[item.far.key, "notNow"]]]);
+        expect("a word its to-do no longer asks the same as is kept, so its row says it is back",
+            [anew.words === put, anew.left], [true, []]);
         expect("a word whose to-do isn't told is kept while the daemon's answer isn't whole",
             Afar.tended(done, [], false, at + 1000).words === done, true);
         const left = Afar.tended(done, [], true, at + 4000);
