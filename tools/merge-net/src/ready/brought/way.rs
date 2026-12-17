@@ -51,22 +51,109 @@ pub(super) struct Weighed {
     /// Where the merge clashes, as a refusal names the files, if it
     /// does.
     pub clash: Option<String>,
-    /// What its writer is told where the tree's own git makes
-    /// another merge of the two than the plain one.
-    pub otherwise: Option<String>,
 }
 
-/// What a writer is told where the tree's own git, set as the tree
-/// and its writer set it, makes another merge of the two than the
-/// plain one weighed here. The merge made here is committed on the
+/// Whether `value`, a setting git reads as a yes or a no, is a no.
+fn off(value: &str) -> bool {
+    let value = value.to_ascii_lowercase();
+    matches!(value.as_str(), "false" | "no" | "off" | "0")
+}
+
+/// The setting by which the tree `git` reads merges another way
+/// than the plain merge, if one does: each word `plain` pins
+/// (`gits.rs`) is read as the tree has it, and one set otherwise is
+/// said with what it is set to. Unset, git follows renames in a
+/// merge as it is set to in a diff.
+fn set_apart(git: &Git) -> Result<Option<String>, String> {
+    let read = |key: &str, unset: &str| git(&["config", "--default", unset, "--get", key]);
+    let renames = read("merge.renames", &read("diff.renames", "true")?)?;
+    let renormalize = read("merge.renormalize", "false")?;
+    let folders = read("merge.directoryRenames", "conflict")?;
+    let driver = read("merge.default", "text")?;
+    let each = [
+        ("merge.renames or diff.renames", off(&renames), renames),
+        ("merge.renormalize", !off(&renormalize), renormalize),
+        (
+            "merge.directoryRenames",
+            !folders.eq_ignore_ascii_case("conflict"),
+            folders,
+        ),
+        ("merge.default", driver != "text", driver),
+    ];
+    let found = each.into_iter().find(|(_, apart, _)| *apart);
+    Ok(found.map(|(key, _, set)| {
+        format!(
+            "this tree's git is set to merge another way ({key} is {})",
+            plainly(&set)
+        )
+    }))
+}
+
+/// The file both `head` and `main` moved that the tree at `folder`
+/// marks to merge another way than by lines, if it marks one: by a
+/// driver, or by no line, as `-merge` and `binary` say. Only a file
+/// both moved is merged by its lines, so a mark on any other costs
+/// nothing: a tree that marks its pictures `binary` is still moved
+/// where main changed one. Git is asked what the mark is and runs no
+/// driver for it.
+fn marked(git: &Git, folder: &Path, head: &str, main: &str) -> Result<Option<String>, String> {
+    let base = git(&["merge-base", head, main])?;
+    let theirs = crate::touched_in(folder, &base, main)?;
+    let both = crate::touched_in(folder, &base, head)?
+        .into_iter()
+        .filter(|file| theirs.contains(file));
+    let files: Vec<String> = both.collect();
+    if files.is_empty() {
+        return Ok(None);
+    }
+    let asked: Vec<&str> = ["check-attr", "-z", "merge", "--"]
+        .into_iter()
+        .chain(files.iter().map(String::as_str))
+        .collect();
+    let said = crate::said_at(folder, &asked)?;
+    // Git answers a file, the attribute's name and what it is set to.
+    let mut words = said.split('\0');
+    while let (Some(file), Some(_), Some(how)) = (words.next(), words.next(), words.next()) {
+        if !matches!(how, "unspecified" | "set" | "text") {
+            return Ok(Some(format!(
+                "this tree marks {}, which both moved, to merge another way (merge: {})",
+                plainly(file),
+                plainly(how)
+            )));
+        }
+    }
+    Ok(None)
+}
+
+/// What a writer is told where the tree `git` reads, at `folder`,
+/// would merge `main` into `head` another way than the plain merge
+/// made here, if it would. The merge made here is committed on the
 /// writer's branch, and no merge of the host's comes after it to
 /// refuse what the tree's marks would have: so such a tree is left
 /// to its writer, as one set for another strategy is (`brought.rs`).
-const OTHERWISE: &str = "merge-net takes origin's main in itself only by the plain merge \
-                         the host makes, and this tree's own git makes another of the \
-                         two, as where the tree marks a file for a merge driver, to \
-                         merge by no line or as binary, which the merge made here \
-                         wouldn't heed";
+/// What is read is what the plain merge pins against, a setting or
+/// a file's mark, and each is named, so its writer knows what to
+/// look at. Until 17 December the tree's own git was asked to make
+/// the merge beside the plain one: that ran whatever driver the
+/// asker's config names, with no limit of time, and could say only
+/// that the two differed.
+pub(super) fn unheeded(git: &Git, folder: &Path, head: &str, main: &str) -> Option<String> {
+    let found = set_apart(git)
+        .and_then(|set| set.map_or_else(|| marked(git, folder, head, main), |set| Ok(Some(set))));
+    match found {
+        Ok(what) => what.map(|what| {
+            format!(
+                "merge-net takes origin's main in itself only by the plain merge the host \
+                 makes, and {what}, which the merge made here wouldn't heed"
+            )
+        }),
+        Err(why) => Some(format!(
+            "merge-net couldn't read how this tree's own git merges, so it takes origin's \
+             main in for no one here: {}",
+            plainly(&why)
+        )),
+    }
+}
 
 /// What merging `main` into `head`, the commit asked of, makes in the
 /// tree at `folder`, or what its writer is told where git can't say.
@@ -92,28 +179,16 @@ pub(super) fn weighed(folder: &Path, head: &str, main: &str) -> Result<Weighed, 
             .output()
             .map_err(|error| unweighed(&format!("running git: {error}")))
     };
-    let asked = [
+    let merged = ran(&[
         "merge-tree",
         "--write-tree",
         "--name-only",
         "-z",
         head,
         main,
-    ];
-    let merged = ran(&asked)?;
+    ])?;
     let said = String::from_utf8_lossy(&merged.stdout);
     let tree = said.split('\0').next().unwrap_or_default();
-    // The same merge by the tree's own git: another end or another
-    // tree is a mark or a setting the plain merge passed over.
-    let own = crate::gits::git()
-        .arg("-C")
-        .arg(folder)
-        .args(asked)
-        .output()
-        .map_err(|error| unweighed(&format!("running git: {error}")))?;
-    let owns = String::from_utf8_lossy(&own.stdout);
-    let alike = own.status.code() == merged.status.code() && owns.split('\0').next() == Some(tree);
-    let otherwise = (!alike).then(|| OTHERWISE.to_owned());
     let clash = match merged.status.code() {
         Some(0) if !tree.is_empty() => None,
         // A clash exits 1 and writes a tree with its marks in.
@@ -147,7 +222,6 @@ pub(super) fn weighed(folder: &Path, head: &str, main: &str) -> Result<Weighed, 
         tree: tree.to_owned(),
         writes,
         clash,
-        otherwise,
     })
 }
 

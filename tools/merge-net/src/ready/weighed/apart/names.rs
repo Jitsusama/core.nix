@@ -95,27 +95,48 @@ pub(super) fn page(file: &str) -> bool {
     kind.is_some_and(|kind| kind == "md") && !rules && !data && !file.starts_with(GATED)
 }
 
-/// Whether one of `pages` lies in a crate in the tree `joined` of
-/// the repository at `repo`: a `Cargo.toml` lies in a folder above
-/// it. A crate's page is one its build may compile in and its
-/// suite read and count, as `mycelium/tests/calls.md` is read row
-/// by row, so two heads that each pass alone can fail joined. No
-/// tree is read where no page is shared.
-pub(super) fn in_a_crate(repo: &Path, joined: &str, pages: &[String]) -> Result<bool, String> {
-    let above = |folder: &Path| folder.join(BUILT_FROM[0]).to_string_lossy().into_owned();
-    let folders = pages
-        .iter()
-        .flat_map(|page| Path::new(page).ancestors().skip(1));
-    let manifests: Vec<String> = folders.map(above).collect();
+/// The manifest a crate would keep in each folder above `page`.
+fn manifests_over(page: &str) -> impl Iterator<Item = String> {
+    let folders = Path::new(page).ancestors().skip(1);
+    folders.map(|folder| folder.join(BUILT_FROM[0]).to_string_lossy().into_owned())
+}
+
+/// The first of `pages` that lies in a crate in the tree `joined`
+/// of the repository at `repo`, if one does: a `Cargo.toml` lies in
+/// a folder above it. A crate's page is one its build may compile
+/// in and its suite read and count, as `mycelium/tests/calls.md` is
+/// read row by row, so two heads that each pass alone can fail
+/// joined. No tree is read where no page is shared. Git names each
+/// manifest it holds as the tree has it, so the page is told by the
+/// one above it.
+pub(super) fn in_a_crate(
+    repo: &Path,
+    joined: &str,
+    pages: &[String],
+) -> Result<Option<String>, String> {
+    let over = pages.iter().flat_map(|page| manifests_over(page));
+    let manifests: Vec<String> = over.collect();
     if manifests.is_empty() {
-        return Ok(false);
+        return Ok(None);
     }
     let named = manifests.iter().map(String::as_str);
-    let asked: Vec<&str> = ["ls-tree", "--full-tree", "--name-only", joined, "--"]
+    let asked: Vec<&str> = ["ls-tree", "--full-tree", "--name-only", "-z", joined, "--"]
         .into_iter()
         .chain(named)
         .collect();
-    Ok(!crate::said_at(repo, &asked)?.trim().is_empty())
+    let said = crate::said_at(repo, &asked)?;
+    let held: Vec<&str> = said.split('\0').filter(|name| !name.is_empty()).collect();
+    let within =
+        |page: &&String| manifests_over(page).any(|manifest| held.contains(&manifest.as_str()));
+    match pages.iter().find(within) {
+        Some(page) => Ok(Some(page.clone())),
+        None if held.is_empty() => Ok(None),
+        None => Err(format!(
+            "git holds a crate's manifest above a page both moved, and names it as no \
+             page here lies under: {}",
+            plainly(&held.join(", "))
+        )),
+    }
 }
 
 /// What keeps a head that moves `head` from standing past a main

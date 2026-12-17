@@ -130,8 +130,12 @@ git looks for, a merge driver its config names `text`, the repository's own
 the host makes the merge itself after any yes. The harness's join alone is
 made by its run's own words, which read no attributes either
 (`tools/merge-net/src/ready/harness/join.rs`). The merge `ready` commits
-into a writer's tree has no merge of the host's after it, so a tree whose
-own git makes another merge of the two is left to its writer
+into a writer's tree has no merge of the host's after it, so a tree set to
+merge another way is left to its writer and told what sets it so: one of
+the settings the plain merge pins, set otherwise in the tree's git, or a
+file both moved that the tree marks to merge by a driver or by no line. The
+settings and the mark are read, and no merge is made by the tree's own git,
+which would run whatever driver its config names
 (`tools/merge-net/src/ready/brought/way.rs`). A page both moved stops no yes
 where git merges it and no build or check reads it as data: a file whose
 name ends in `.md`, and none of these. One named `AGENTS.md`,
@@ -198,8 +202,14 @@ caused: it is kept whatever else stopped the yes too.
 A move that stops a yes any other way is told to the head with what stopped
 it, the first of main's files that did among them, and kept under `stopped`,
 or under `leant` where a gate of the weighing judged nothing
-(`tools/merge-net/src/ready/weighed/apart/lines.rs`). Until 17 December 2026
-such a head heard only that main moved, and no line was kept.
+(`tools/merge-net/src/ready/weighed/apart/lines.rs`). A `stopped` line bears
+a `why` too, what stopped the yes as the head was told it, since `moved`
+names only the first three files main moved: so the stops can be counted by
+their cause. Where git makes no tree of the head and main the head is told
+that, as where the two conflict, and the weighing made again says which it
+was. A main that doesn't come after the one weighed is no move of main's,
+and is said as that ahead of any stop. Until 17 December 2026 such a head
+heard only that main moved, and no line was kept.
 
 Lines kept on or before that day may bear older words. `met-unlisted` stood
 for the three of a list that can't say, written then at any move of main.
