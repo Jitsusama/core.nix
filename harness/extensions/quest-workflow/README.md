@@ -1256,11 +1256,13 @@ while it waits its turn leaves without running.
   is told so, and a row they answered Keep It Open stays
   (`sessions/put-down.ts`). A session with no window has no typed
   yes, so where they answer it in a line of their own, it says
-  the close again with `answered: true`: that goes on where a
-  line of theirs stands in its log since the row rose, and is
-  refused where none does. Only that a line is there is read,
-  not what it says, so the answer and the hypha's Journey quote
-  the line taken and say when it was written
+  the close again with `answered: true`. Their newest line in
+  its log since the row rose is then read, the launcher's frame
+  taken off, as a window reads a typed line: a plain yes closes,
+  a plain no is kept as Keep It Open, and any other line answers
+  nothing, so the call is refused and the row stands, as where
+  no line of theirs does. The answer and the hypha's Journey
+  quote their yes and say when it was written
   (`sessions/answered-in-log.ts`).
 - A session on screen ends itself once its hypha has ended
   (`ends-with-quest.ts`), as Joel asked on 4 November: "make

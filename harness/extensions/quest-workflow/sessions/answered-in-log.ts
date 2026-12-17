@@ -12,17 +12,27 @@
  * of theirs stands in the session's log since the row rose, and the
  * row is lowered as their yes on it would lower it.
  *
- * What is read is that a line of theirs is there, not what it says:
- * the session says it answers the row, as a window's reader says a
- * typed line is a yes. So nothing of theirs ends on a word that is
- * not on the record: the answer and the quest's Journey quote the
- * line taken and say when it was written, which shows a wrong taking
- * and gives a reopen its why. With no such line the call is refused
- * and the row stands. A row they answered by keeping the quest open
- * is their answer, and no line after it is taken for another.
+ * The session says only that they answered: what they said is read
+ * here, by the reader a window's typed line goes by
+ * (lib/core/review/posting/plain-yes.ts), from the newest such line
+ * with the launcher's frame taken off. Nobody answers a row in their
+ * name, and a session reading that a line is there as their yes
+ * would (DM2UB0, 17 December). A plain yes closes; a plain no is
+ * kept as their leaving it open, as Keep It Open on the row is; any
+ * other line answers nothing, so the call is refused and the row
+ * stands, theirs to answer. The answer and the quest's Journey
+ * quote their words taken as a yes and say when they were written,
+ * which gives a reopen its why. With no such line the call is
+ * refused and the row stands. A row they answered by keeping the
+ * quest open is their answer, and no line after it is taken for
+ * another.
  */
 
 import type { ExtensionContext } from "@earendil-works/pi-coding-agent";
+import {
+	saysPlainNo,
+	saysPlainYes,
+} from "../../../lib/core/review/posting/plain-yes.ts";
 import {
 	answeredInLine,
 	heldOnRow,
@@ -31,6 +41,7 @@ import {
 } from "../../../lib/guardian/wanted.ts";
 import { discoverQuests } from "../../../lib/internal/quest/discovery/discovery.ts";
 import { appendJourneyByPath } from "../../../lib/internal/quest/documents/append-journey.ts";
+import { ownLineOf } from "../../../lib/internal/session/own-lines.ts";
 import { personsNewestAfter } from "../../../lib/internal/session/person-behind.ts";
 import { writtenAt } from "../../../lib/internal/session/word-came-in.ts";
 import { sealActKey } from "../../../lib/mesh/looks/awaited.ts";
@@ -49,7 +60,24 @@ const MOST_QUOTED = 120;
 
 /** What a held close says last, on a session with no window. */
 const HOW =
-	"Where they answer in a line to this session rather than on the row, say the call again with `answered: true`.";
+	"Where they answer in a line to this session rather than on the row, say the call again with `answered: true`. Their newest line is read: a plain yes closes it, a plain no keeps it open, and any other line answers nothing.";
+
+/** What ends the frame a launcher puts over a line of theirs. */
+const FRAME_ENDS = "]\n\n";
+
+/**
+ * The person's own words in `line`, a line of theirs as its session
+ * read it: what follows the launcher's frame where one is over them,
+ * and nothing of an answer picked from the look list, which holds no
+ * words of theirs.
+ */
+function theirWords(line: string): string {
+	const { how, words } = ownLineOf(line, []);
+	if (how === "look") return "";
+	if (how !== "outside") return words;
+	const ends = words.indexOf(FRAME_ENDS);
+	return ends < 0 ? "" : words.slice(ends + FRAME_ENDS.length);
+}
 
 /** The quests `params` names to conclude or retire by id. */
 function named(params: QuestToolParams): string[] {
@@ -72,15 +100,17 @@ function folderOf(state: QuestState, id: string): string | undefined {
 }
 
 /**
- * Take a line of the person's in `session`'s log as their yes to each
- * row that holds the close `params` asks, where it says they
- * `answered`: nothing for a call that doesn't say so, or where the
- * only rows are ones they answered by keeping the quest open, which
- * the seal answers for. Answers the refusal where no row of the
- * session's holds the close, or where no line of theirs stands in
- * its log since a row rose, and what the close says first where the
- * line was taken: the line and when it was written, which each
- * quest's Journey is told as well.
+ * Take the newest line of the person's in `session`'s log as their
+ * answer to each row that holds the close `params` asks, where it
+ * says they `answered`: nothing for a call that doesn't say so, or
+ * where the only rows are ones they answered by keeping the quest
+ * open, their plain no in that line among them, which the seal
+ * answers for. Answers the refusal where no row of the session's
+ * holds the close, where no line of theirs stands in its log since
+ * a row rose, or where that line is neither a plain yes nor a plain
+ * no, and what the close says first where their yes was taken:
+ * their words and when they were written, which each quest's
+ * Journey is told as well.
  */
 export function takenInLog(
 	state: QuestState,
@@ -111,18 +141,26 @@ export function takenInLog(
 			"No line of the person's stands in this session's log since the row rose, so their answer is read from the row alone: leave it there.",
 		);
 	}
+	const words = theirWords(line.text);
+	const yes = saysPlainYes(words);
+	if (!yes && !saysPlainNo(words)) {
+		return refuse(
+			"The person's newest line in this session's log since the row rose is neither a plain yes nor a plain no, so it answers nothing: the row stands, theirs to answer by a press or a plain line.",
+		);
+	}
 	const written = `${new Date(writtenAt(line.entry) ?? since).toISOString().slice(0, "2026-12-16T22:14".length)}Z`;
-	const quoted = `"${cutWhole(oneLine(line.text), MOST_QUOTED)}"`;
+	const quoted = `"${cutWhole(oneLine(words), MOST_QUOTED)}"`;
 	const to = currentSessionId(session, undefined) ?? "unknown";
 	for (const { id, key } of rose) {
-		if (!answeredInLine(session, key, line.text, Date.now())) continue;
-		const folder = folderOf(state, id);
+		if (!answeredInLine(session, key, words, Date.now(), yes)) continue;
+		const folder = yes ? folderOf(state, id) : undefined;
 		if (folder === undefined) continue;
 		appendJourneyByPath(
 			folder,
 			`The person's line to session ${to}, written ${written}, was taken as their answer to the row that held its ${action}: ${quoted}.`,
 		);
 	}
+	if (!yes) return undefined;
 	return `Taken as the person's answer to its row: the line of theirs in this session's log since the row rose, written ${written}: ${quoted}.`;
 }
 

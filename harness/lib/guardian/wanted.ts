@@ -790,7 +790,7 @@ function raiseKept(
  * it `ends` them: one that begins other work or takes a yes back,
  * not one that speaks to the run a yes began. An act held where no
  * window stands waits on: its row answers it, or a line of theirs
- * the session says does ({@link answeredInLine}). An act that is
+ * read in its log does ({@link answeredInLine}). An act that is
  * one ask ({@link HeldRow.asks}) and that the line does not take is
  * kept as left: by this line, or as they left it on its row. One
  * left that awaits their yes ({@link awaitTheirYes}) is taken by
@@ -1073,8 +1073,7 @@ export function heldOnRow(session: ExtensionContext, key: string): boolean {
 
 /**
  * When the act `key` was first held in `session` on the row it still
- * waits on, in ms: nothing where no row holds it, or they answered
- * the row by leaving the act undone.
+ * waits on, in ms: nothing where no row holds it, or they left it.
  */
 export function rowRoseAt(
 	session: ExtensionContext,
@@ -1085,24 +1084,25 @@ export function rowRoseAt(
 }
 
 /**
- * Take `line`, a line of the person's own in `session`'s log, as
- * their yes at `now` to the act `key`, where it waits on a row they
- * have not answered: the row is lowered and no start raises it again,
- * as on a yes picked on it. Whoever calls has read that the line is
- * theirs and came after the row rose; this file reads no log. Answers
- * whether a row was so answered.
+ * Take `line`, a line of the person's own in `session`'s log that
+ * whoever calls has read, as their answer at `now` to the act `key`
+ * where a row they have not answered holds it: their `yes`, or their
+ * leaving it undone. Its row is lowered. Answers whether one was.
  */
 export function answeredInLine(
 	session: ExtensionContext,
 	key: string,
 	line: string,
 	now: number,
+	yes: boolean,
 ): boolean {
-	if (rowRoseAt(session, key) === undefined) return false;
 	const state = wanted(session);
-	state.held.get(key)?.lower?.();
+	const held = state.held.get(key);
+	if (held === undefined || rowRoseAt(session, key) === undefined) return false;
 	state.held.delete(key);
-	state.yeses.set(key, { line, at: now });
+	if (yes) state.yeses.set(key, { line, at: now });
+	else state.held.set(key, leftAs(held, true, line));
+	held.lower?.();
 	keepRows(idOf(session), state);
 	return true;
 }
