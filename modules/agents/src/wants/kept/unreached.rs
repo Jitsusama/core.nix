@@ -956,6 +956,50 @@ mod tests {
         );
     }
 
+    /// His yes the node took for its session, two seconds past noon,
+    /// that session saying its gate still.
+    fn taken_by_the_node() -> Kept {
+        let (mut kept, gate) = yes_kept_for_reach();
+        let _ = served(
+            &mut kept,
+            std::slice::from_ref(&gate),
+            Heard::Held,
+            NOON + 2_000,
+        );
+        let _ = kept.given("SKIFF", &Gave::Took);
+        kept
+    }
+
+    /// A yes the node took is owed again where its session goes
+    /// unheard, or ends and another begins, before it is known to
+    /// have read it. Nothing says it did not: let go later, such a
+    /// yes is said as one that may have gone. Its line said never
+    /// given, of a yes the node took (DM2UB0, 2026-12-17).
+    #[test]
+    fn a_yes_the_node_took_before_its_session_went_is_never_said_never_given() {
+        let mut unheard = taken_by_the_node();
+        let _ = unheard.heard(&[], |_| Heard::Unheard, NOON + 3_000);
+        unheard.begun(&under_skiff(&["session:a"]), NOON + 9_000);
+        let back = unheard.heard(&[], |_| Heard::Without, NOON + 9_000);
+        let mut anew = taken_by_the_node();
+        let _ = anew.heard(&[], |_| Heard::Anew, NOON + 3_000);
+        let begun = anew.heard(&[], |_| Heard::Without, NOON + 33_000);
+        let says = |lines: &[String], how: &str| lines.len() == 1 && lines[0].contains(how);
+        assert!(
+            says(
+                &back,
+                "is let go, and may have gone: its session is heard again and raises that \
+                 gate no more"
+            ) && says(
+                &begun,
+                "is let go, and may have gone: another session began under its address and \
+                 raises that gate no more"
+            ),
+            "his yes the node took before its session went wasn't let go as one that may \
+             have gone: its session unheard, then back, {back:?}; another begun {begun:?}"
+        );
+    }
+
     /// The wait for another session is its own. A yes pressed on a
     /// row still shown while its session, back in reach, stood heard
     /// without the gate is to a gate that session raises no more,
