@@ -423,3 +423,167 @@ fn a_told_carrys_mark_alone_brings_the_handover_and_none_of_the_record() {
         "tern, which holds the quest on no word of skiff's own, takes none of its record"
     );
 }
+
+/// The second of `ends` looks three times, as the machine a session
+/// lands on does once its mark is made, what it says and each
+/// answer passing between the two until neither has more to say,
+/// and answers each file of a record it named to the first, however
+/// it did. The first never looks, so it says nothing again of what
+/// it said before.
+fn lands_looks(ends: &mut (Exchange, Exchange)) -> Vec<String> {
+    let (left, landed) = ends;
+    let mut named = BTreeSet::new();
+    for _ in 0..3 {
+        landed.watch.hear_anything();
+        let mut says = landed.look().expect("the machine landed on looks");
+        for _ in 0..20 {
+            if says.is_empty() {
+                break;
+            }
+            named.extend(files_named(&says));
+            let mut answers = Vec::new();
+            for say in says.drain(..) {
+                answers.extend(left.hear(say).expect("the machine left hears"));
+            }
+            for say in answers {
+                says.extend(landed.hear(say).expect("the machine landed on hears"));
+            }
+        }
+        assert!(says.is_empty(), "the two ends never stopped talking");
+    }
+    let record = |(_, file): &(String, String)| file.starts_with("record/");
+    let named = named.into_iter().filter(record);
+    named.map(|(_, file)| file).collect()
+}
+
+// A told carry's mark is made on the maker's word, which says who
+// writes a quest itself. What skiff said of the record before that
+// mark is heard by it no more than what skiff says after, and tern
+// names no file of it to skiff, which would say what tern lacks.
+#[test]
+fn a_record_said_before_a_told_carrys_mark_is_made_is_heard_by_that_mark_never() {
+    let (_osprey, skiff, tern) = two_workers();
+    shares_for_a_carry(&skiff, &tern);
+    let mut ends = beside(&skiff, &tern);
+    talk_twice(&mut ends);
+    let marked = tern.places.take_for_a_carry("skiff", QUEST);
+    marked.expect("marked as a told carry is");
+    let named = lands_looks(&mut ends);
+    assert_eq!(
+        in_scratch(&tern, QUEST, HANDED).as_deref(),
+        Some(&b"its talk\n"[..]),
+        "the control: the handover skiff said before the mark crossed on it"
+    );
+    assert_eq!(
+        (tern.read(NOTES), tern.read("README.md")),
+        (None, None),
+        "tern, which holds the quest on no word of skiff's own, takes none of its record"
+    );
+    assert!(
+        named.is_empty(),
+        "and names no file of that record to skiff: {named:?}"
+    );
+}
+
+// Only the machine a session came from on its own word is taken
+// from. Wren said its copy of the record to tern before tern held
+// the quest on any word; tern then holds it on skiff's. What wren
+// said is heard by that mark never, and tern tells wren nothing of
+// what it holds or lacks.
+#[test]
+fn what_a_third_worker_said_of_a_record_before_another_machines_mark_is_heard_by_no_mark() {
+    let (osprey, skiff, tern) = two_workers();
+    let wren = Machine::new("wren");
+    hears_its_maker(&osprey, &wren);
+    shared(&wren, QUEST, "# Carried, as wren says it\n");
+    wren.write(NOTES, "written on wren\n");
+    wren.write("attachments/wrens.md", "only on wren\n");
+    shares_for_a_carry(&wren, &tern);
+    let mut wrens = beside(&wren, &tern);
+    talk_twice(&mut wrens);
+
+    shares_for_a_carry(&skiff, &tern);
+    lets_on_its_word(&tern, &skiff).expect("tern holds nothing of it");
+    let mut named = lands_looks(&mut wrens);
+    talk_twice(&mut beside(&skiff, &tern));
+    named.extend(lands_looks(&mut wrens));
+    let took = [NOTES, "README.md"].map(|path| tern.read(path));
+    assert_eq!(
+        took.each_ref().map(Option::as_deref),
+        [Some("written on skiff\n"), Some(AS_SHARED)],
+        "the control: tern took skiff's record, on skiff's word"
+    );
+    assert_eq!(
+        tern.read("attachments/wrens.md"),
+        None,
+        "tern takes no file only wren holds"
+    );
+    assert_eq!(
+        in_scratch(&tern, QUEST, "handover/wren/session.jsonl"),
+        None,
+        "nor any of wren's handover"
+    );
+    assert!(
+        named.is_empty(),
+        "and names no file of the record to wren: {named:?}"
+    );
+}
+
+// The README crosses as a first copy and no more. One tern came to
+// hold between its mark and the look that finds the mark stands
+// over what skiff said of its own before the mark.
+#[test]
+fn a_readme_said_before_the_mark_is_written_over_none_that_stands_once_the_mark_is_found() {
+    let (_osprey, skiff, tern) = two_workers();
+    shares_for_a_carry(&skiff, &tern);
+    let mut ends = beside(&skiff, &tern);
+    talk_twice(&mut ends);
+    lets_on_its_word(&tern, &skiff).expect("tern holds nothing of it");
+    tern.write("README.md", "# Carried, as tern began it\n");
+    lands_looks(&mut ends);
+    assert_eq!(
+        in_scratch(&tern, QUEST, HANDED).as_deref(),
+        Some(&b"its talk\n"[..]),
+        "the control: the handover skiff said before the mark crossed on it"
+    );
+    assert_eq!(
+        tern.read("README.md").as_deref(),
+        Some("# Carried, as tern began it\n"),
+        "a README that stands on tern is never written over on skiff's word"
+    );
+}
+
+// No person gave tern the quest by a word tern can read, so a file
+// whose name says it holds a secret crosses by the maker alone,
+// whenever a worker beside names it: before the mark as after.
+#[test]
+fn a_file_named_as_a_secret_said_before_the_mark_is_asked_for_and_taken_never() {
+    let (_osprey, skiff, tern) = two_workers();
+    skiff.write("attachments/id_rsa", "a key held on skiff\n");
+    shares_for_a_carry(&skiff, &tern);
+    let mut ends = beside(&skiff, &tern);
+    talk_twice(&mut ends);
+    let key = "record/attachments/id_rsa";
+    let said = Say::Holds {
+        quest: QUEST.to_owned(),
+        files: BTreeMap::from([(key.to_owned(), held_as(b"a key held on skiff\n"))]),
+    };
+    let answered = ends.1.hear(said).expect("tern hears");
+    assert!(
+        answered.is_empty(),
+        "unmarked, tern answers nothing of it: {answered:?}"
+    );
+    lets_on_its_word(&tern, &skiff).expect("tern holds nothing of it");
+    let named = lands_looks(&mut ends);
+    assert_eq!(
+        in_scratch(&tern, QUEST, HANDED).as_deref(),
+        Some(&b"its talk\n"[..]),
+        "the control: the handover skiff said before the mark crossed on it"
+    );
+    assert_eq!(
+        named.iter().filter(|file| *file == key).count(),
+        0,
+        "tern asks for no file whose name says it holds a secret: {named:?}"
+    );
+    assert_eq!(tern.read("attachments/id_rsa"), None, "and takes none");
+}
