@@ -107,6 +107,15 @@ function layAll(): void {
 	expect(keepOverlap(questDir, TOLD, MACHINE), "the line is kept").toBe(true);
 }
 
+/** What the gate says of a call by a session with no hypha loaded. */
+function gated(toolName: string, input: Record<string, unknown>) {
+	return enforceQuest(createQuestState({ questsRoot }), toolName, input, root, {
+		tempRoots: [],
+		workspaceRoot,
+		home: root,
+	});
+}
+
 beforeEach(() => {
 	root = mkdtempSync(join(tmpdir(), "harness-own-files-"));
 	questsRoot = join(root, "quests");
@@ -149,13 +158,9 @@ describe("a hypha's folder holding only what the harness writes there", () => {
 			const rel = relative(questDir, path);
 			const moved = join(scratch, rel);
 			lay(moved);
-			const verdict = await enforceQuest(
-				createQuestState({ questsRoot }),
-				"bash",
-				{ command: `mkdir -p ${dirname(path)} && mv ${moved} ${path}` },
-				root,
-				{ tempRoots: [], workspaceRoot, home: root },
-			);
+			const verdict = await gated("bash", {
+				command: `mkdir -p ${dirname(path)} && mv ${moved} ${path}`,
+			});
 			expect(verdict, rel).toBeUndefined();
 		}
 	});
@@ -184,13 +189,7 @@ describe("a file that only looks like one of the harness's", () => {
 			"attachments/looks/0123456789ab-events.jsonl",
 		];
 		for (const rel of others) {
-			const verdict = await enforceQuest(
-				createQuestState({ questsRoot }),
-				"write",
-				{ path: join(questDir, rel) },
-				root,
-				{ tempRoots: [], workspaceRoot, home: root },
-			);
+			const verdict = await gated("write", { path: join(questDir, rel) });
 			expect(verdict?.reason, rel).toContain("which is raw data");
 			lay(join(questDir, rel));
 		}
