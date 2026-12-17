@@ -93,7 +93,7 @@ onLinux {
       onPath = lib.any (each: lib.getName each == "git-upkeep");
     in
     holds "git-upkeep-runs-at-night"
-      "an account naming roots doesn't run git-upkeep at night through night-shift with a git and its state folder, or runs it without first asking git-upkeep-may-start whether a call is on, by a-call-is-on, or the pool's balance, chunks-given-back.service, at work; is told roots other than those it names, in the order kept then named, each with its depth; tries it other than at 9, 29 and 49 past from 01:00 to 05:59 or rests other than twenty hours after a run; gives it other than 2 GB before it is held back, 3 at most and no swap; reads other than as fast as it says from each disk it names; starts at other than 10% of the machine's memory wait, or stops at other than 1% of the apps' and the desktop's, 25% of the machine's and 50% of the disk's, or at agents'; waits other than ten minutes for the turn, or fails a try that waited them out; lets a run pass an hour; runs it outside jobs.slice; starts it where a disk it reads from is missing, or holds a start condition where it names none; runs it other than forty minutes of a night, its pauses aside; takes a root that is empty, a whole path, a dot's folder or one with nothing between two slashes; or an account naming no root gets a job, or no git-upkeep on its path, or a Mac's gets a job, or none on its path."
+      "an account naming roots doesn't run git-upkeep at night through night-shift with a git and its state folder, or runs it without first asking git-upkeep-may-start whether a call is on, by a-call-is-on, or the pool's balance, chunks-given-back.service, at work; is told roots other than those it names, in the order kept then named, each with its depth; tries it other than at 9, 29 and 49 past from 01:00 to 05:59 or rests other than twenty hours after a run; gives it other than 2 GB before it is held back, 3 at most and no swap; reads other than as fast as it says from each disk it names; starts at other than 10% of the machine's memory wait, or stops at other than 1% of the apps' and the desktop's, 25% of the machine's and 50% of the disk's, or at agents'; waits other than ten minutes for the turn, or fails a try that waited them out; lets a run pass two hours; runs it outside jobs.slice; starts it where a disk it reads from is missing, or holds a start condition where it names none; runs it other than forty minutes of a night, its pauses aside; takes a root that is empty, a whole path, a dot's folder or one with nothing between two slashes; or an account naming no root gets a job, or no git-upkeep on its path, or a Mac's gets a job, or none on its path."
       (
         lib.take 7 command == [
           (lib.head command)
@@ -141,7 +141,7 @@ onLinux {
         && job.stopIo == 50
         && lib.hasInfix " --wait-at-most 600 " started
         && service.SuccessExitStatus == 75
-        && service.RuntimeMaxSec == "1h"
+        && service.RuntimeMaxSec == "2h"
         && job.runsAtMost == 2400
         && lib.hasInfix " --runs-at-most 2400 " started
         && service.Slice == "jobs.slice"

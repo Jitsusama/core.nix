@@ -14,8 +14,9 @@
   failed once more, though none a stop ended, passes over one a link is laid in after its first
   look, never opens one whose folders are links, one with a link anywhere among its objects, refs,
   logs, the stores beside them or its worktrees' folders, or a root reached through a link, leaves
-  one the disk has no room to repack and every repository under a root it is only to name, naming there each past
-  git's bars with the lock it stands behind, where one does, by its name's plain letters alone,
+  one the disk has no room to repack and every repository under a root it is only to name, naming
+  there each past git's bars with the lock it stands behind, where one does, by its name's plain
+  letters alone,
   finds a bare repository and one named by itself, passes over a worktree, a package folder and
   what was thrown away, looks no deeper than told, stops a root's listing at 5,000 folders and
   fails, opens the line of a run that failed, over a root or in a repository, with «failed run:»

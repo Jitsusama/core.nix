@@ -5,7 +5,7 @@
   twenty hours after a run, held to 2 GB before it gives some back, 3 at most and no swap, reading
   from each disk it names no faster than it says, starting and stopping at night-shift's bars for
   the machine, the disk, the apps and the desktop and never at agents', waiting ten minutes for
-  the turn, running forty of a night at most, its pauses aside, and an hour at the longest, in
+  the turn, running forty of a night at most, its pauses aside, and two hours at the longest, in
   jobs.slice, and starting only where each disk it reads from is there, with no such condition
   where it names none; the module alone brings the night-shift it sets; a root that is empty, a
   whole path, a dot's folder or has nothing between two slashes is refused; and an account naming

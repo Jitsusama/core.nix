@@ -52,9 +52,12 @@
 # has none skips it, which fails nothing, and so does a machine whose
 # disk is misnamed, where systemctl --user status of the unit is all
 # that says so. It runs forty minutes of a night at most, its pauses
-# aside, after which night-shift stops it and a later try goes on:
-# with the ten it may wait for the turn, that leaves the unit's hour
-# ten more for pauses before systemd would end it as failed.
+# aside, after which night-shift stops it and a later try goes on.
+# The unit's two hours are only the backstop against a hang: with the
+# ten minutes it may wait for the turn, they leave seventy for pauses
+# before systemd would end it as failed, which a job Joel waits on may
+# well hold the turn for. A night systemd so ended is the sign to
+# look at them again.
 #
 # journalctl --user -u night-shift-git-upkeep says how each night went,
 # and ~/.local/state/git-upkeep/lines keeps the last sixty runs' lines,
@@ -171,7 +174,7 @@ in
         readsAtMost = settings.reads;
         waitsAtMost = 600;
         runsAtMost = 2400;
-        longest = "1h";
+        longest = "2h";
       };
 
       systemd.user.services.night-shift-git-upkeep = {
