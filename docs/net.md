@@ -287,24 +287,39 @@ over that merge, by `git patch-id --stable` of its diff taken from the
 folder; `ready` makes each id both ways and says the first twelve, each
 cut to twelve letters, with the main it read, the base and the merge's
 tree, so a landing line can quote them. A file whose id moved is read
-once more with no lines around its change (`--unified=0`), whatever the
-file is, since git's id carries three lines around each change and a
-line main laid beside the head's own moves it with no conflict, though
-none of the head's own lines differ: the same both ways then, the head
-keeps its gate and its second step, no owner's read is asked, and both
-ids are said both ways. What main laid beside the change is judged by
-what is still to run on the merge's tree, as of any file main moved. A
-conflict, or a file whose own lines' id moved too or that git gave none
-of, is told as a head to remake on main and gate again; a merge or an
-id git couldn't make is told as a road not read, the writer's to read.
+once more with no lines around its change (`--unified=0`) where it is
+the folder's Rust, the old-words list or its prose, a page, a folder's
+note or other Markdown outside `scripts/` and `nix/`, since git's id
+carries three lines around each change and a line main laid beside the
+head's own moves it with no conflict, though none of the head's own
+lines differ: the same both ways then, the head keeps its gate and its
+second step, no owner's read is asked, and both ids are said both ways.
+What main laid beside a change in Rust or the list is judged by what is
+still to run on the merge's tree, as of any file main moved. No run
+reads prose for its sense, so of a page, a folder's note no Rust takes
+in or other Markdown the head is told that plainly, and its landing
+line names the file for mycelium's lead, who reads what main added to
+them. Any other file is one a build or a check runs and no run reads
+once the two are joined, a manifest, a script, the folder's Nix, the
+scripts' own note: two edits a line apart can break a build that
+nothing then runs, so its moved id remakes the head, and the head is
+told only those kinds are read by their own lines. A conflict, or a
+file whose own lines' id moved too or that git gave none of over the
+merge, is told as a head to remake on main and gate again. A merge git
+couldn't make, a change at the head it gave no id for, or a search for
+Rust taking a note in that failed, is told as a road not read, the
+writer's to read, with what git failed at. Git joins the two as the head's
+`.gitattributes` would have it: none stands in the tree today, and a
+head that adds one is a head `ready` should refuse to lend across,
+which nothing here does yet.
 A folder's note, a `README.md` under the folder's `src` or `tests`,
 asks for no test where no Rust under `mycelium/` holds both an
 `include` macro and the name `README.md`: where main
 moved such notes alone of the head's files, rumdl and `nix/tree.sh` are
 still to run on the merge's tree and nothing more, and where it moved
 one and another file, the other file says the runs and those two go
-with them. A note beside such Rust, or one that search couldn't be made
-for, asks what any other file does. Wherever main moved the old-words
+with them. A note beside such Rust asks the library's tests, as code
+does. Wherever main moved the old-words
 list, `mycelium/tests/old-words.txt`, its id moved or not,
 `cargo test --test sources`, which holds each line to its file and its
 place, is still to run on the merge's tree: it is said before what the
