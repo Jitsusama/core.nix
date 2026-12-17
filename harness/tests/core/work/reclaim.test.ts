@@ -15,6 +15,7 @@ import { reclaimTrees } from "../../../lib/core/work/reclaim.ts";
 import { orphanedTrees } from "../../../lib/core/work/tidy.ts";
 import { disposeRepo, freshRepo, git } from "../../support/git-fixture.ts";
 import { emptiedSnapshot } from "./support/emptied-snapshot.ts";
+import { monitorWatch } from "./support/monitor-off.ts";
 
 const exec = (command: string, args: readonly string[]) =>
 	new Promise<{ code: number; stdout: string; stderr: string }>((done) =>
@@ -73,6 +74,20 @@ describe("taking back a snapshot whose only changes are files deleted and not st
 
 		expect(outcome.trees).toEqual([{ kind: "reclaimed", path: tree }]);
 		expect(existsSync(tree), `${tree} is reclaimed`).toBe(false);
+	});
+
+	it("is read its last time with git's file monitor off", async () => {
+		const { local, tree, commit } = await repoWithEmptiedSnapshot();
+		const { read, leftOn, watched } = monitorWatch(exec);
+
+		await reclaimTrees({ exec: watched, mainPath: local }, [
+			{ path: tree, deletedAt: commit },
+		]);
+
+		expect(read, "the reads of its index").toEqual([
+			{ command: "status", tree },
+		]);
+		expect(leftOn, "the reads that left the monitor on").toEqual([]);
 	});
 
 	it("is left to git's refusal once it holds more than those deletions", async () => {

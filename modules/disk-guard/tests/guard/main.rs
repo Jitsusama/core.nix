@@ -5,6 +5,8 @@ mod account_kept;
 #[cfg(target_os = "linux")]
 mod account_kept_files;
 #[cfg(target_os = "linux")]
+mod account_own_disk;
+#[cfg(target_os = "linux")]
 mod account_short;
 mod accounting;
 mod activity;
@@ -213,6 +215,7 @@ mod variants;
 mod vouch;
 mod waiting;
 mod walked;
+mod walked_bounds;
 #[cfg(any(target_os = "linux", target_os = "macos"))]
 mod walked_here;
 mod walked_twice;

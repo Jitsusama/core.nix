@@ -26,7 +26,7 @@ import {
 import { refusalUnder } from "../../lib/guardian/apply.ts";
 import { declareGuards, GUARDS } from "../../lib/internal/guardian/guards.ts";
 import { refusedHere, whereItRuns } from "../../lib/internal/priority/send.ts";
-import { timedProjectsFor } from "../../lib/internal/priority/told-workplace.ts";
+import { toldByConfig } from "../../lib/internal/priority/told-workplace.ts";
 
 export default function remoteCheckInterceptor(pi: ExtensionAPI) {
 	declareGuards(GUARDS.vmHere);
@@ -42,14 +42,14 @@ export default function remoteCheckInterceptor(pi: ExtensionAPI) {
 			(event.input as { command: string }).command = sent;
 			return undefined;
 		}
-		// A timed run is known by the words this machine's config tells,
-		// read for a command that may be one.
+		// A timed run and a place's own builder are known by what this
+		// machine's config tells, read for each command.
 		const refused = await refusedHere(
 			event.toolCallId,
 			event.input.command,
 			ctx.cwd,
 			ctx.signal,
-			await timedProjectsFor(event.input.command),
+			await toldByConfig(),
 		);
 		return refusalUnder(
 			GUARDS.vmHere.name,

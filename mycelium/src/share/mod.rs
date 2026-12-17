@@ -24,6 +24,7 @@ pub mod landed;
 pub mod ledger;
 mod lock;
 pub mod log;
+mod moved;
 pub mod pieces;
 mod plain;
 pub mod reached;

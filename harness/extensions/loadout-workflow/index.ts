@@ -19,6 +19,8 @@
  *   index from a session that reloaded onto this code;
  * - loads the ones a skill names when the model reads that skill, since
  *   reading the skill is the moment it is about to use them;
+ * - loads the tool a search names and not what its words brought with
+ *   it (narrowed.ts);
  * - puts down, at a compaction, the ones loaded and then left alone
  *   since the one before (idle.ts), so a session does not read them on
  *   every turn for the rest of its life.
@@ -39,6 +41,7 @@ import {
 } from "../../lib/internal/config/loader.ts";
 import { idleTools } from "./idle.ts";
 import { loadable, loadableIndex, namedIn } from "./loadable.ts";
+import { changes, narrowed, narrowedSaid } from "./narrowed.ts";
 import {
 	serversRegistered,
 	serversTheSessionHad,
@@ -65,6 +68,14 @@ export const PUT_DOWN_MESSAGE = "loadout-put-down";
  */
 function putDownNote(names: readonly string[]): string {
 	return `[Put down at this compaction, unused since the one before: ${names.join(", ")}. They are not gone, whatever is said of their being no longer available: tool_search loads any of them again.]`;
+}
+
+/** The tools a search's result says it loaded, or none it can read. */
+function loadedBy(details: unknown): string[] | undefined {
+	if (typeof details !== "object" || details === null) return undefined;
+	const loaded: unknown = Reflect.get(details, "loaded");
+	if (!Array.isArray(loaded)) return undefined;
+	return loaded.filter((name): name is string => typeof name === "string");
 }
 
 /** The prompt section the index is rendered into. */
@@ -195,15 +206,70 @@ export default function loadoutWorkflow(pi: ExtensionAPI) {
 		}
 	});
 
+	// The tools the searches of the turn under way have named and the
+	// skills read in it use, which no search of that turn takes out again.
+	const namedThisTurn = new Set<string>();
+	pi.on("turn_start", async () => {
+		namedThisTurn.clear();
+	});
+
+	/**
+	 * Declare the tools a search named and no other it loaded, and
+	 * answer what the session reads of it; nothing where the search
+	 * named none or loaded just what it named. pi works out what was
+	 * added to a session's tools at its next model call, so a tool taken
+	 * out here was never declared.
+	 */
+	function narrowTo(event: {
+		input: Record<string, unknown>;
+		details: unknown;
+	}) {
+		const found = loadedBy(event.details);
+		const query = event.input.query;
+		if (found === undefined || typeof query !== "string") return undefined;
+		const active = pi.getActiveTools();
+		const search = narrowed(
+			query,
+			found,
+			loadable(pi.getAllTools(), new Set()),
+			new Set(active),
+			namedThisTurn,
+		);
+		if (search === undefined) return undefined;
+		for (const tool of search.loaded) namedThisTurn.add(tool.name);
+		for (const name of search.held) namedThisTurn.add(name);
+		if (!changes(search, found)) return undefined;
+		const left = new Set(search.left);
+		const loaded = search.loaded.map((tool) => tool.name);
+		pi.setActiveTools([
+			...active.filter((name) => !left.has(name)),
+			...loaded.filter((name) => !active.includes(name)),
+		]);
+		return {
+			content: [{ type: "text" as const, text: narrowedSaid(search) }],
+			details: { ...(event.details as object), loaded },
+		};
+	}
+
 	// pi's own tool_search declares what it finds without saying so, so
-	// what is newly declared after any call counts as loaded.
+	// what is newly declared after any call counts as loaded. A search is
+	// narrowed first, so what it leaves is never counted.
 	pi.on("tool_result", async (event) => {
 		idle.used(event.toolName);
+		const search =
+			event.toolName === TOOL_SEARCH && !event.isError
+				? narrowTo(event)
+				: undefined;
 		idle.saw(pi.getActiveTools());
+		if (search) return search;
 		if (event.isError || !isSkillRead(event)) return undefined;
 		const text = event.content
 			.map((part) => (part.type === "text" ? part.text : ""))
 			.join("\n");
+		// A search of the same turn may have loaded a tool this skill uses
+		// beside the one it named, with its result still to be read.
+		const uses = namedIn(text, loadable(pi.getAllTools(), new Set()));
+		for (const name of uses) namedThisTurn.add(name);
 		const names = namedIn(text, waiting());
 		if (names.length === 0) return undefined;
 		pi.setActiveTools([...pi.getActiveTools(), ...names]);

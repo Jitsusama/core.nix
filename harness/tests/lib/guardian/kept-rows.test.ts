@@ -10,7 +10,9 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
+	dropKeptRowsOf,
 	type KeptRow,
+	keptRowOf,
 	readKeptRows,
 	sweepKeptRows,
 	takeKeptRows,
@@ -209,6 +211,41 @@ describe("the rows a session takes from the one it carries on from", () => {
 		takeKeptRows("s-2", "s-2", dir);
 
 		expect(readKeptRows("s-2", dir)).toEqual([CLOSE]);
+	});
+});
+
+describe("an act done by another road than its session", () => {
+	it("leaves every session's file without its row, and with the rows of other acts", () => {
+		const retire = { ...CLOSE, key: "seal:retire:H1" };
+		writeKeptRows("s-1", [CLOSE, MERGE], dir);
+		writeKeptRows("s-2", [CLOSE, retire], dir);
+		writeKeptRows("s-3", [MERGE], dir);
+		fs.writeFileSync(join(dir, "note.txt"), "no session's file");
+
+		dropKeptRowsOf([CLOSE.key, retire.key], dir);
+
+		expect(readKeptRows("s-1", dir)).toEqual([MERGE]);
+		expect(readKeptRows("s-2", dir)).toEqual([]);
+		expect(readKeptRows("s-3", dir)).toEqual([MERGE]);
+		expect(fs.readFileSync(join(dir, "note.txt"), "utf8")).toBe(
+			"no session's file",
+		);
+	});
+
+	it("is known as left where any session's file says so of it, as standing where one holds it, and as neither where none does", () => {
+		const none = keptRowOf(CLOSE.key, dir);
+		writeKeptRows("s-1", [CLOSE, { ...MERGE, left: true }], dir);
+		const stands = keptRowOf(CLOSE.key, dir);
+		writeKeptRows("s-2", [{ ...CLOSE, left: true }], dir);
+
+		expect(none).toBeUndefined();
+		expect(stands).toBe("stands");
+		expect(keptRowOf(CLOSE.key, dir)).toBe("left");
+		expect(keptRowOf(CLOSE.key, join(dir, "none"))).toBeUndefined();
+	});
+
+	it("does nothing where no session kept a row", () => {
+		expect(() => dropKeptRowsOf([CLOSE.key], join(dir, "none"))).not.toThrow();
 	});
 });
 

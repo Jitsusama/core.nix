@@ -8,12 +8,12 @@
  * command, and a fetch of anything else, runs the real git, found on the
  * PATH past this one's folder, with its exit kept. A fetch that sets
  * {@link FROM_DELTA} never comes here: the queue reads it as a walk of
- * its own (world-walk.ts's `walkOf`), so its shell is never given this
+ * its own (heavy-walks.ts's `walkOf`), so its shell is never given this
  * git. Only the queue decides, since a real fetch run here would walk
  * past the walks' count.
  *
  * The queue reads a fetch as main's through this file's own
- * `mainFetchOf` (world-walk.ts's `answersFetch`), so the fetch it
+ * `mainFetchOf` (heavy-walks.ts's `answersFetch`), so the fetch it
  * answers is the one this answers.
  *
  * Run as `node fetched-git.mjs <its folder> <World's git> <git's args>`
@@ -26,7 +26,7 @@ import { spawnSync } from "node:child_process";
 import { realpathSync, writeFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 
-/** What a fetch sets to walk from Delta past World's prefetch. */
+/** What a fetch sets to walk from the remote past the checkout's prefetch. */
 export const FROM_DELTA = "WORLD_GIT_WALK_FROM_DELTA";
 
 /** A fetch's options that change nothing of what it leaves. */

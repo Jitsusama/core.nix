@@ -79,6 +79,14 @@ export interface Sprouting {
 	 */
 	readonly behind?: true;
 	/**
+	 * The fence its session's commands must run in, where its asker
+	 * says one: only the strict one, for work that reads or runs what a
+	 * stranger wrote. It can only tighten what the node would declare,
+	 * and it is never left out to get a start: a mycelium that takes
+	 * no such word begins nothing.
+	 */
+	readonly fence?: "strict";
+	/**
 	 * The cell that asks, by address, where a cell and not the person
 	 * does, as a need's own words do: the session started is told that
 	 * cell sprouted it, its words a peer's. Said only at a node's own
@@ -97,11 +105,24 @@ export interface Sprouting {
 export const BEFORE_ASKER =
 	"this machine's mycelium is from before a sprout could say that a cell asks it and not the person (--asker), so nothing was started: the same start without the word would tell its session the person asked";
 
+/** The fences a node declares for a start, as its answer says them. */
+const DECLARED = ["none", "fence", "strict"] as const;
+
+/** A fence a node declared for a lane's start. */
+export type DeclaredFence = (typeof DECLARED)[number];
+
 /** A lane a worker's sprout began: its machine, and its hold there. */
 export interface Lane {
 	readonly machine: string;
 	/** The id its holder keeps it by there. */
 	readonly held: string;
+	/**
+	 * The fence its node declared for its start, which the machine that
+	 * begins the lane runs it in or refuses: the asking node's word of
+	 * what it asked, and none of that machine's. Left out where the
+	 * answer says none, as a node's from before it said one.
+	 */
+	readonly fence?: DeclaredFence;
 }
 
 /** What a start that began says was left out of its ask. */
@@ -338,6 +359,10 @@ export function sproutArguments(sprouting: Sprouting): string[] {
 		"sprout",
 		"-o",
 		"json",
+		// First of its flags: a parser names the first word it doesn't
+		// know, so a mycelium from before this one refuses it by name
+		// whatever else it doesn't know.
+		...named(FENCE_FLAG, sprouting.fence),
 		...named(
 			"--in",
 			sprouting.folder?.trim().replace(/^~(?=\/|$)/u, homedir()),
@@ -375,6 +400,12 @@ export async function sprout(
 	const { ran, left } = await askedAsTaken(sprouting, asks);
 	const never = neverRan(ran, cwd);
 	if (never) return { ok: false, reason: never };
+	// Its parser refused before any node was asked, so nothing began;
+	// the start is never asked again without its fence, and no name
+	// goes back to ask again under.
+	if (sprouting.fence && knowsNo(FENCE_FLAG, ran)) {
+		return { ok: false, reason: TAKES_NO_FENCE };
+	}
 	// Its parser's refusal, or its node's of the key: neither began a
 	// lane, and the start is never asked again without the word.
 	if (sprouting.asker !== undefined && beforeAsker(ran)) {
@@ -389,6 +420,13 @@ export async function sprout(
 	const name = nameOf(sprouting);
 	return name ? { ...answer, under: name } : answer;
 }
+
+/** The flag mycelium takes a sprout's fence under. */
+const FENCE_FLAG = "--fence";
+
+/** Why a start asked strict began nothing on a mycelium from before the word. */
+const TAKES_NO_FENCE =
+	"this machine's mycelium takes no fence on a sprout, so nothing was asked and nothing began: a start asked strict is never begun looser. Ask again once this machine's mycelium takes --fence, or start it where a strict session can be asked for";
 
 /**
  * What a session says of its person with a start, each by the flag
@@ -637,7 +675,8 @@ function startedOrMayLand(
  * A sprout's answer read: the lane a worker's sprout began, which the
  * node answers as `Ok.Sprouted` with its hold and its machine and no
  * more, each taken only in a name's shape, else what a start's answer
- * reads as (node.ts).
+ * reads as (node.ts). The fence it says its node declared is kept
+ * where it is one a node declares, and any other word is no fence.
  */
 function answeredBy(line: string): SproutAnswer {
 	let reply: unknown;
@@ -655,7 +694,15 @@ function answeredBy(line: string): SproutAnswer {
 		shapedAsName(lane.machine) &&
 		shapedAsName(lane.held)
 	) {
-		return { ok: true, sprouted: { machine: lane.machine, held: lane.held } };
+		const fence = DECLARED.find((kind) => kind === lane.fence);
+		return {
+			ok: true,
+			sprouted: {
+				machine: lane.machine,
+				held: lane.held,
+				...(fence ? { fence } : {}),
+			},
+		};
 	}
 	return startedFrom(line);
 }

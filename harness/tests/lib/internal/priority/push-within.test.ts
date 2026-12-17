@@ -6,9 +6,10 @@
 
 import { describe, expect, it } from "vitest";
 import {
+	pushesHeavy,
 	pushesWithin,
-	pushesWorld,
 } from "../../../../lib/internal/priority/queue.ts";
+import { BEFORE_TOLD } from "../../../../lib/internal/priority/told-before.ts";
 
 describe("a push in a checkout the caller names", () => {
 	const home = "/home/someone";
@@ -45,11 +46,15 @@ describe("a push in a checkout the caller names", () => {
 		// For World a path named by position still counts: only a caller
 		// that names its own checkout reads it as the remote.
 		expect(
-			pushesWorld("git push ~/world/git main", { cwd: "/srv/other", home }),
+			pushesHeavy("git push ~/world/git main", {
+				...BEFORE_TOLD,
+				cwd: "/srv/other",
+				home,
+			}),
 			"a World path named by position",
 		).toBe(true);
 		expect(
-			pushesWorld("git push", { cwd: "/srv/repo", home }),
+			pushesHeavy("git push", { ...BEFORE_TOLD, cwd: "/srv/repo", home }),
 			"a named checkout is no World",
 		).toBe(false);
 	});

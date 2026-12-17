@@ -1,6 +1,6 @@
 /**
  * The mesh's tools: send, read back, join, leave or list groups, stop
- * a peer reaching this one, end a session of this orchestration,
+ * a peer reaching this one, end this session itself,
  * sprout new work as a cell of its own, and ask for word of something
  * outside the machine.
  *
@@ -81,6 +81,7 @@ import {
 	tiesText,
 } from "./tools/groups.ts";
 import { type Answer, answer, type Local, peers } from "./tools/local.ts";
+import { carryingBy, onlyWindowRefusal } from "./tools/look-only-window.ts";
 import { NO_LIST, NOT_TAKEN, refusalsMet } from "./tools/look-refused.ts";
 import {
 	NOTICE_KIND_LEFT_OFF,
@@ -197,7 +198,7 @@ export function registerTools(
 		// one a session reading it after a reload concluded it had no mesh
 		// tools and went through codemode; one line names them all.
 		promptSnippet:
-			"Message the other pi sessions on this machine; mesh_read, mesh_groups, mesh_join, mesh_leave and mesh_stop read the mesh and shape who hears what, mesh_wait says what waits on the person, mesh_sprout starts new work as a cell of its own, mesh_bearing reads the one bearing a group keeps or lays the next, mesh_recall finds which cell, live or ended, holds context you lack and says it in that cell's own words, mesh_sense sets up a receptor that watches (monitors) a pull request (PR), Slack, a meeting on the calendar, a call or a main branch's head rather than polling it, and mesh_end ends this session itself with its work unfinished, what it held put to its web first, or lets an orchestrator end a session of its own.",
+			"Message the other pi sessions on this machine; mesh_read, mesh_groups, mesh_join, mesh_leave and mesh_stop read the mesh and shape who hears what, mesh_wait says what waits on the person, mesh_sprout starts new work as a cell of its own, mesh_bearing reads the one bearing a group keeps or lays the next, mesh_recall finds which cell, live or ended, holds context you lack and says it in that cell's own words, mesh_sense sets up a receptor that watches (monitors) a pull request (PR), Slack, a meeting on the calendar, a call or a main branch's head rather than polling it, and mesh_end ends this session itself with its work unfinished, what it held put to its web first; no session ends another.",
 		description: `Send a message to other pi sessions (peers) on this machine; it joins their conversation as context. Only a question or hold put to a peer, or an answer to its question, starts its turn; an fyi or finding is read with its next turn. Send only what changes what a peer should do (a hold before a reboot, a switch or a merge; a question only it can answer) or concerns what it owns (a finding). Never send progress, acknowledgements, thanks or word of heavy work, which the machine's queue orders by itself. Address the narrowest group that reaches everyone affected: a peer's address (5GV2AH), alone for a question to it, since everyone in a group reads what goes there; its quest's (#quest/5gv2ah, quests under it too) or repository's (#repo/agentic-harness-pi); a named group (#harness), which sending joins; or #machine, which everyone hears and which takes only holds and the answers ending them. When you don't know who holds what you need, send to need with about saying what it is about: it goes to the one live cell that works on it, found by the node's hubs and ties, and is refused, passed to nobody in its place, when none is within reach. A question or finding about words no listed cell works on at all starts a cell for it, with nobody's word, where the session's node can say who asked (on a cloud machine), and the answer says where; so put a need to the network before asking a named cell that only might know. A need that reached you and is no work of yours is not yours to answer in its asker's place: answer it with re and notMine, and it goes on by itself. ${NEED_GRANTS_NOTHING} A question goes to peers' addresses alone: with a named group in \`to\`, or with \`to\` left out where the mesh would pick one, it is refused, since it would start a turn in every member. A question to several peers asks each. A message opening by naming peers ('P9R1KI: may I') goes to them alone. When the person asks to pause other sessions' work, as before a reboot, send a hold to #machine asking each peer to answer once parked, then answer it yourself with re and endsHold when work may resume; a reboot ends it too. Answering your own hold without endsHold leaves it held. A pause sent as a question or fyi leaves sessions parked. When the person says another peer's hold is over, answer it with endsHold. Leave \`to\` out and the mesh picks, saying where. mesh_groups lists the groups.`,
 		parameters: Type.Object({
 			to: Type.Optional(
@@ -355,11 +356,11 @@ export function registerTools(
 		exposure: "deferred",
 		label: "Mesh",
 		...END_TOOL,
-		execute: using((at, params: EndParams, ctx, signal) => {
+		execute: using((at, params: EndParams, ctx) => {
 			const after = (run: () => Promise<unknown>) => {
 				atTurnEnd = run;
 			};
-			return end(at, params, signal, after, ctx);
+			return end(at, params, after, ctx);
 		}),
 	});
 
@@ -469,15 +470,18 @@ export function registerTools(
 
 	pi.registerTool({
 		name: "show_person",
+		// Loaded on demand: on 16 December one cloud room's sessions read
+		// its 4,983 characters on every turn, and 14 of 146 called it.
+		exposure: "deferred",
 		label: "Mesh",
 		promptSnippet:
-			"Point the person at something to look at (a PR, a page, a file, a diff, a terminal): it goes on their look list, never opened for them.",
+			"Point the person at something to look at (a PR, a page, a file, a diff): it goes on their look list, never opened for them.",
 		description:
-			"Point the person at something to look at: a pull request, a page, a file, a diff or a session's terminal. It goes on their look list in the launcher, newest first, where they open it in its place or clear it; nothing opens by itself. It stays until they do, through reboots, apart from notices and Needs You, naming this session, what it is and why they should look. A look that offers no choices and takes none of their words is a read: it leaves once they open it, and one that asks nothing back (an act of 'Just See') leaves a day on unopened too. A look with choices leaves a day after they open it unanswered, and you are told. Any look leaves once its session ends with no session left on its quest or at its address to carry it on. Pointing at the same thing again from this session or another on its quest replaces the look in its place rather than adding it twice: a pull request's tabs and diffs count as the pull request, and a page's fragment as the page. Use it whenever you would otherwise tell them a link or a path to go and find, but never for a pull request you or another session put up: review it yourself, take it out of draft and ask for review (Joel, 24 November); one this session or its quest proposed is refused, whatever kind it is said as. Never lay one to hold back a review they asked for, either: publish it with review_draft once you are confident in it, and only their own line asking to see it before it is posted (as \"show me first\" or \"give me an overview before posting\") makes it wait: said to you, or passed on to you word for word, with its time, by the session they said it to. Write title, happened, matters, act and follows for the person reaching it hours later, in plain words: no message or quest ids, session addresses, paths or code. When it no longer applies (the question was answered, the work moved on), take it back with withdraw.",
+			"Point the person at something to look at: a pull request, a page, a file or a diff. It goes on their look list in the launcher, newest first, where they open it in its place or clear it; nothing opens by itself. It stays until they do, through reboots, apart from notices and Needs You, naming this session, what it is and why they should look. A look that offers no choices and takes none of their words is a read: it leaves once they open it, and one that asks nothing back (an act of 'Just See') leaves a day on unopened too. A read is refused where all it would open is a session's window, which holds nothing for them to read: kind terminal, and from a worker machine a diff, an address that is not https or a file none of whose words go with it; point at the thing you report, or lay no look. A look with choices leaves a day after they open it unanswered, and you are told. Any look leaves once its session ends with no session left on its quest or at its address to carry it on. Pointing at the same thing again from this session or another on its quest replaces the look in its place rather than adding it twice: a pull request's tabs and diffs count as the pull request, and a page's fragment as the page. Use it whenever you would otherwise tell them a link or a path to go and find, but never for a pull request you or another session put up: review it yourself, take it out of draft and ask for review (Joel, 24 November); one this session or its quest proposed is refused, whatever kind it is said as. Never lay one to hold back a review they asked for, either: publish it with review_draft once you are confident in it, and only their own line asking to see it before it is posted (as \"show me first\" or \"give me an overview before posting\") makes it wait: said to you, or passed on to you word for word, with its time, by the session they said it to. Write title, happened, matters, act and follows for the person reaching it hours later, in plain words: no message or quest ids, session addresses, paths or code. When it no longer applies (the question was answered, the work moved on), take it back with withdraw.",
 		parameters: Type.Object({
 			kind: StringEnum([...LOOK_KINDS], {
 				description:
-					"What it opens: pr or page (a URL, in their browser), file or diff (a file's absolute path, or a diff's URL, in their editor), terminal (a session's window)",
+					"What it opens: pr or page (a URL, in their browser), file or diff (a file's absolute path, or a diff's URL, in their editor), terminal (a session's window, taken only with choices, for what you ask them where nothing else opens)",
 			}),
 			target: Type.String({
 				description:
@@ -589,6 +593,15 @@ export function registerTools(
 				);
 				if (authored) return refusals.answer(authored, at.quests, quest);
 			}
+			// One that asks nothing back and would open only a session's
+			// window gives the person nothing: refused before anything is kept.
+			const windowed = onlyWindowRefusal(
+				pointing,
+				looksCross(),
+				quest,
+				carryingBy(pointing, ctx, quest),
+			);
+			if (windowed) return refusals.answer(windowed, at.quests, quest);
 			const now = new Date();
 			const pointer = {
 				session: at.peer.session,

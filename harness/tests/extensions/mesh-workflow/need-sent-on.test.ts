@@ -21,7 +21,6 @@ import {
 	NEED_SCHEMA,
 	needPutIn,
 	needPutOmni,
-	notMineOmni,
 } from "../../../lib/mesh/need-onward.ts";
 import { findNeedRoad } from "../../../lib/mesh/need-road.ts";
 import { folderTransport } from "../../../lib/mesh/transport.ts";
@@ -41,6 +40,7 @@ import {
 	sending,
 	standInNode,
 	tiedTo,
+	turnedAway,
 } from "./support/need.ts";
 import { closeNodes, node } from "./support/node.ts";
 
@@ -75,20 +75,6 @@ function needSent(): Message {
 
 /** The id of the need a message carries. */
 const idOf = (need: Message): string => needPutIn(need)?.id ?? "";
-
-/** `from` saying of `need` that it is no work of its own. */
-function turnedAway(need: Message, from: string, holder?: string): string {
-	const text = `Not mine: ${from} holds nothing of a carry.`;
-	fromElsewhere({
-		from,
-		to: ["@7M6JKG"],
-		intent: "fyi",
-		text,
-		re: need.id,
-		omni: notMineOmni({ id: idOf(need), ...(holder ? { holder } : {}) }),
-	});
-	return text;
-}
 
 /** Every line of today's kept needs. */
 const keptNeeds = (): Record<string, unknown>[] =>

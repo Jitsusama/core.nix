@@ -81,6 +81,9 @@ const proposal: Change = {
 /** The changes a backend was asked to fetch into a checkout, to diff them there. */
 const fetchedAsRef: string[] = [];
 
+/** Whether a backend's diff that never answers has been asked. */
+let diffHangs = false;
+
 /** The descriptions a backend was asked to give the change, in order. */
 const describedAs: (string | undefined)[] = [];
 
@@ -124,7 +127,10 @@ function backend(outcome: {
 								throw new Error("this backend can't read a diff");
 							}
 						: outcome.diff === "hangs"
-							? () => new Promise<string>(() => {})
+							? () => {
+									diffHangs = true;
+									return new Promise<string>(() => {});
+								}
 							: async () => outcome.diff ?? "",
 				fetchAsRef: async (ref) => {
 					fetchedAsRef.push(ref.id);
@@ -343,6 +349,7 @@ describe("what merging says it landed", () => {
 		vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
 		try {
 			let done = false;
+			diffHangs = false;
 			const merging = attachThenMerge({
 				kind: "merged",
 				diff: "hangs",
@@ -351,10 +358,13 @@ describe("what merging says it landed", () => {
 			});
 			// The bound's timer is set only once the merge's real file work
 			// is done, so each step lets a real turn pass before moving the
-			// clock; the test's own timeout ends a merge that never answers.
+			// clock, and the clock moves only once the diff is asked: what
+			// the merge reads before then, as its checkout for the
+			// repository's gate, is bounded by timers of its own. The test's
+			// own timeout ends a merge that never answers.
 			while (!done) {
 				await new Promise((next) => setImmediate(next));
-				await vi.advanceTimersByTimeAsync(CHANGED_PATHS_MS);
+				if (diffHangs) await vi.advanceTimersByTimeAsync(CHANGED_PATHS_MS);
 			}
 			const { landed } = await merging;
 

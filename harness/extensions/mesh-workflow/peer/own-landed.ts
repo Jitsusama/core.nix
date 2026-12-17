@@ -242,12 +242,13 @@ async function judgeLanded(
 ): Promise<void> {
 	const label = (pass.labelOf ?? hostedLabelOf)(change.url);
 	const note = label === undefined ? undefined : noteOf(label, live);
+	const came = cameBy(change.file);
 	const verdict = judge(
 		change,
 		{
 			said: await landingKept(pass.history, change.url, refOf(change, label)),
 			byFault: wentByFault(change.file),
-			...cameBy(change.file),
+			...came,
 			...(label === undefined ? {} : { label }),
 			...(note === undefined ? {} : { note }),
 		},
@@ -271,7 +272,8 @@ async function judgeLanded(
 	pass.pi.sendMessage(
 		{
 			customType: UNTOLD_LANDING,
-			content: untoldTelling(verdict.landing),
+			// A carried change by its name alone, whatever its row says.
+			content: untoldTelling(verdict.landing, came.carriedAt !== undefined),
 			display: true,
 		},
 		{ triggerTurn: false },
