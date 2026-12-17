@@ -1901,7 +1901,8 @@ daemon's `carry-withdrawn`, each session of the quest still running
 where the order was told is told `ordered-carry-withdrawn` and keeps
 the order no more, and the last line names those told, `{"step":
 "withdrawn", "sessions": [ADDRESS, ...]}`. A session that already
-left goes on. `--stands` is refused with `--itself` or
+left goes on, and so does one that took the order up before it read
+the steer: its node carries it on. `--stands` is refused with `--itself` or
 `--though-unshown`, and `--withdrawn` with `--why`, `--stands`,
 `--itself` or `--though-unshown`.
 
