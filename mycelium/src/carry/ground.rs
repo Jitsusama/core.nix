@@ -605,20 +605,23 @@ pub fn alike(
     }
 }
 
-/// Why the carry `by` asks of the session `address`, running in the fence
-/// `kind`, may not go from `here`, this machine, which says its own
-/// system, to `to`, as `there` last said itself where the realm knows it,
-/// if it may not: where [`alike`] refuses it, and where a strict session
-/// asks its own carry between two systems that differ.
+/// Why the carry of a session running in the fence `kind` may not go from
+/// `here`, this machine, which says its own system, to `to`, as `there`
+/// last said itself where the realm knows it, if it may not: where
+/// [`alike`] refuses it, and where a strict session would go between two
+/// systems that differ by any carry but the one this node makes by
+/// itself to ease its machine, which `eases` says this is.
 /// Each system's strict fence reads and writes its own way, a Mac's more
 /// of the home folder than Linux's, and a session that read a stranger's
-/// text may choose itself no fence that reads more. A carry the node makes
-/// to ease its machine lands under the other system's own strict fence,
-/// and nothing weighs that difference.
+/// text may choose itself no fence that reads more. A carry asked for it
+/// is held to the same, whoever asks, so a way of asking this knows
+/// nothing of is shut too. A carry the node makes to ease its machine
+/// lands under the other system's own strict fence, and nothing weighs
+/// that difference.
 #[must_use]
 pub fn between(
     kind: Option<Kind>,
-    (by, address): (&str, &str),
+    eases: bool,
     here: &str,
     (to, there): (&str, Option<&Machine>),
 ) -> Option<String> {
@@ -626,8 +629,8 @@ pub fn between(
     let theirs = there.and_then(|machine| machine.system.as_deref());
     alike(kind, (here, Some(ours)), (to, theirs)).or_else(|| {
         let theirs = theirs?;
-        let chooses = kind == Some(Kind::Strict) && by == address && ours != theirs;
-        chooses.then(|| {
+        let asked = kind == Some(Kind::Strict) && !eases && ours != theirs;
+        asked.then(|| {
             format!(
                 "{to} runs {theirs}, whose strict fence reads and writes other than {ours}'s: \
                  ask this session's starter, or else the person, to start the work there"

@@ -18702,9 +18702,10 @@ impl<S: Store> Shared<S> {
                  be refused: {why}"
             ));
         }
-        // A strict session goes nowhere a system can't be told, nor by its own
-        // ask to another system's fence, judged here whatever a look saw.
-        if let Some(why) = ground::between(kind, (by, &address), this, (to, there.as_ref())) {
+        // A strict session goes nowhere a system can't be told, and to another
+        // system's fence only as this node eases itself, whatever a look saw.
+        let eases = matches!(for_whom, ForWhom::Itself);
+        if let Some(why) = ground::between(kind, eases, this, (to, there.as_ref())) {
             return Err(format!("{address} isn't carried to {to}: {why}"));
         }
         let tainted = |there| arrival_tainted(&address, there);
