@@ -47,15 +47,22 @@ A change to a module's source that `must-run.txt` lists with the word
 `subtests` owes the VM tests its line names by the subtests that reach
 what it touched, as a test that owns one of its files is owed, and none
 of them whole: the agents daemon's, `modules/agents/src` with its manifest,
-its lock and the source of the four crates it is compiled with, owes
-`vm-desktop-launcher-finds-sessions` and `vm-desktop-looks` so, 72 namings
+its lock and the source and manifest of each of the four crates it is
+compiled with, owes `vm-desktop-launcher-finds-sessions` and
+`vm-desktop-looks` so, 72 namings
 a day at main's pace of 17 December, where whole they would hold each of
 36 heads seventeen minutes for a red a revert mends. No desktop test owns
 a crate's source, so on 16 December a change to that one named no VM
 test, and the two failed on main for three hours and twelve minutes.
 `merge-net needs` says such tests apart from those that own a file, under
 the area and the files that named them, since none owns a file of the
-change and which subtests walk it is the writer's to pick.
+change and which subtests walk it is the writer's to pick. Those four
+crates are read by other programs too, so a change to one may be walked
+by no subtest of either test; `ready` holds it all the same until each
+has passed by a subtest or whole, so its writer runs one of each, which
+`needs` says. The list `merge-net needs --touched` gives before any
+evaluation names each such area and its files too, and `ready`'s refusal
+sends its reader to `merge-net needs` for them.
 
 Of the VM tests an area names, it names only the ones whose derivation moved from main, since the
 rest would give main's result.
