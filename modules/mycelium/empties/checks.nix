@@ -42,9 +42,11 @@ onLinux {
   # that failed at a step), ../tests/empties-a-machine-laid-late.sh
   # (what it makes of a scratch laid late),
   # ../tests/empties-a-machine-cordons.sh (how it cordons the machine
-  # left, under the lock it takes with flock) and
+  # left, under the lock it takes with flock),
   # ../tests/empties-a-machine-stands.sh (what it makes of an order
-  # that stands), whose stand-in mycelium
+  # that stands) and
+  # ../tests/empties-a-machine-ended.sh (what it makes of a session
+  # whose quest ended), whose stand-in mycelium
   # (../tests/a-node-an-emptying-asks.sh) and sleep, laid by their kit
   # (../tests/empties-a-machine-kit.sh), go ahead of any other on its
   # path, which the built command's own tools would not let them. The
