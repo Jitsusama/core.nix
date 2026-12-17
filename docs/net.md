@@ -103,7 +103,12 @@ A yes is said, printed and kept where origin's main, read again, still
 stands where the head was weighed against it, or moved and left the head
 alone. The yes is then said for the main that was weighed. Left alone is by
 paths: main moved no path the head moves, one it took away or renamed
-counted as moved, and git merges the two with no conflict. Until 17 December
+counted as moved, no file either moved names a path the other took away,
+and git merges the two with no conflict. A page both moved stops no yes
+where git merges it: a file whose name ends in `.md`, none named `AGENTS.md`
+or `SKILL.md`, which a size's ceiling judges, and none under `harness/`,
+whose suite reads and counts its pages. The line of the yes names each such
+page, and the net's round after the merge reads them joined. Until 17 December
 2026 it was by what reaches the change, and a head of `mycelium/` was weighed
 again at every move of that folder; that night main moved 70 times in an
 hour, a weighing took minutes, and #13662 was weighed whole and green seven
@@ -113,25 +118,33 @@ Some moves have the head weighed again whatever paths they are. A main that
 moved `flake.nix` or `flake.lock`, which every check is built from, or
 merge-net's own files, and a main that doesn't come after the one weighed,
 are never read as leaving a head alone. Nor is a move under a weighing one
-of whose gates judged nothing of the head, which the head is told. A head
+of whose gates judged nothing of the head, which the head is told. Any head
+is weighed again where main moved a `Cargo.toml` or `Cargo.lock` in a folder
+above a file the head moves, which that file's crate is built from; a crate
+the head's reads by a path is not asked after. A head
 that moves a file under `mycelium/` is weighed again where main moved a
-`Cargo.lock` at the top or under `mycelium/`, `mycelium/Cargo.toml`, or a
+`Cargo.lock` under `mycelium/`, or a
 file the crate's gate is made of, which ready's gate for the crate reads
 from main for every head: any file under `mycelium/scripts` or
 `mycelium/nix` but the two scripts of the pages, by the one list a lent gate
 is held to (`GATE` less `ASIDE` in
 `tools/merge-net/src/ready/writers/lent.rs`). A head that moves a file under
 `harness/` is weighed again where main moved an entry its gate refuses, a
-file that gate reads from main for every head (a script or a list at the
-top of `harness/scripts/`, `harness/package.json`, `harness/pnpm-lock.yaml`)
-or a path its list of judges names; and where its pass is read at a join,
-the paths are asked from the join's main, an earlier one than the main
-weighed (`tools/merge-net/src/ready/harness/met.rs`). Where the move met the
+file the package is installed from (`harness/package.json`,
+`harness/pnpm-lock.yaml`, `harness/pnpm-workspace.yaml`, `harness/.npmrc`),
+a file that gate reads from main for every head (a script or a list at the
+top of `harness/scripts/`) or a path its list of judges names; and at any
+move where that list can't say, main keeping none, or one that names no
+path, or one with a line that names no file main holds. A pass read at a
+join is asked no more than one read at the head, but where the join's file
+names no main the one weighed holds
+(`tools/merge-net/src/ready/harness/met.rs`). Where the move met the
 harness's gate and git can merge the two, the head is told which of those it
 was before it is weighed again, whatever else has it weighed again, and that
 the weighing made again says what is asked of its writer. The move is kept
-as a line of `through.jsonl` under a word for it (`met-refused`, `met-read`,
-`met-judge`, `met-join` or `met-since`), so the causes can be counted.
+as a line of `through.jsonl` under a word for it (`met-refused`,
+`met-install`, `met-read`, `met-judge`, `met-unlisted` or `met-join`), so
+the causes can be counted.
 
 What this gives up: two changes that share no path, each green at the main
 weighed, can be red together, and that red lands on main. For a head of
