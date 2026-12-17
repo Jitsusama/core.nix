@@ -6,11 +6,7 @@ merge = "29d04fce5f2760ac2bf64565daaf0a2979c5ea0d"
 area = "shell"
 # Whether the merge's tests lie in the tree a session starts in, or are kept from it.
 tests_given = true
-hidden = [
-  "modules/quickshell/tests",
-  "modules/quickshell/checks/core.nix",
-  ":(exclude)*.md",
-]
+hidden = ["modules/quickshell/tests", "modules/quickshell/checks/core.nix", ":(exclude)*.md"]
 
 [[scope]]
 kind = "nixcheck"

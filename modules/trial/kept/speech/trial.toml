@@ -21,18 +21,8 @@ before = "texts/before.txt"
 after = "texts/after.txt"
 
 [groups]
-bare = [
-  "astra-high-bare",
-  "neon-high-bare",
-  "fable-high-bare",
-  "opus-high-bare",
-]
-guided = [
-  "astra-high-guided",
-  "neon-high-guided",
-  "fable-high-guided",
-  "opus-high-guided",
-]
+bare = ["astra-high-bare", "neon-high-bare", "fable-high-bare", "opus-high-bare"]
+guided = ["astra-high-guided", "neon-high-guided", "fable-high-guided", "opus-high-guided"]
 edit = [
   "fable-high-guided",
   "fable-high-guided-reread",

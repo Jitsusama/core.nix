@@ -6,11 +6,7 @@ merge = "02033d813b31bb15cc58dfb195b9370b9e540007"
 area = "cat"
 # Whether the merge's tests lie in the tree a session starts in, or are kept from it.
 tests_given = true
-hidden = [
-  "modules/margin-cat/tests",
-  "modules/theme/checks.nix",
-  ":(exclude)*.md",
-]
+hidden = ["modules/margin-cat/tests", "modules/theme/checks.nix", ":(exclude)*.md"]
 
 [[scope]]
 kind = "nixcheck"

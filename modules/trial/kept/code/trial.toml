@@ -23,13 +23,7 @@ hold_minutes = 30.0
 
 [groups]
 # The five arms the rig this was first run by read side by side, with the merged change.
-sessions = [
-  "opus-high",
-  "fable-high",
-  "fable-medium",
-  "astra-high",
-  "neon-high",
-]
+sessions = ["opus-high", "fable-high", "fable-medium", "astra-high", "neon-high"]
 # A small model beside the two it would be weighed against: made and read through this tool
 # on 17 December 2026, on one change, to show the trial runs whole.
 with-haiku = ["haiku-high", "fable-high", "opus-high"]
