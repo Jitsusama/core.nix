@@ -934,6 +934,13 @@ pub struct Counting {
     /// reader that makes it later locks a file no count holds.
     #[serde(default)]
     pub reads_lock: Option<PathBuf>,
+    /// Whether a disk that keeps no trees a count can read, as any
+    /// that isn't Btrfs, is counted by night too, by a walk of each
+    /// class's roots on it. Off unless its machine asks: a walk lists
+    /// every folder beneath the roots, a root disk's store among them,
+    /// which no night has been measured at.
+    #[serde(default)]
+    pub walks: bool,
     /// Where the night's balance keeps its word while it left a disk
     /// short of room in no chunk, on a machine that runs one
     /// (../../disko/chunks-given-back.sh): the account of that disk
@@ -995,6 +1002,7 @@ impl Default for Counting {
             budgets: Budgets::default(),
             store: crate::store_holders::Declared::default(),
             reads_lock: None,
+            walks: false,
             chunks_short: None,
         }
     }

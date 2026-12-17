@@ -359,6 +359,20 @@ their own line that says not to is held for no yes. Nothing is
 held in a session with no window: no yes can be typed there, so
 none is promised.
 
+A session that no longer wants an act it holds takes it back
+itself. On 16 December six sessions held rows asking for a yes
+to acts they no longer wanted, one an edit since done by
+another road, and none had a call that lowered its row. So
+each refusal that holds an act quotes the name it is held
+under, and the away tool's `withdraw` given that name takes it
+back (`takeBackWanted` in `lib/guardian/wanted.ts`): the row
+leaves their list and the session's file, so no start raises
+it again, and nothing else happens. The act is not done,
+nothing is closed, no yes of theirs is given or undone, an act
+they left on its row stays left, and only the calling
+session's own acts are in reach. Tried again, the act is held
+and asked anew.
+
 The words of a start the person asked, where the session's node
 says so, are read as a line typed in its window is, dated when
 they asked, for an act that lands and posts nothing. A merge and
@@ -962,7 +976,11 @@ refusal like any other. Once the gate passes, the head and where
 the base is on origin (`git ls-remote` in the checkout) are read
 again, and a merge whose head or base moved while the gate ran is
 refused: two gated merges overlapping would otherwise land a pair
-nothing built. A backend that doesn't report the head can't be
+nothing built. One move of the base goes on to the merge, since a
+busy base moves under nearly every read: a base that still holds
+the commit the gate read it at and has moved no path the change
+moves, asked of the checkout's own objects as a standing yes's base
+is, and the answer says the move. A backend that doesn't report the head can't be
 gated, and says so before the gate runs. A push during the
 confirmation after the gate is left to the backend's own guard:
 the merge is held to the head the gate was handed. No backend

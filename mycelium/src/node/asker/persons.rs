@@ -108,7 +108,7 @@ pub(super) fn speaks(seen: bool, pid: i32, processes: &Processes) -> Result<bool
 /// while the machine runs, beside the folder of its processes. None
 /// of any other process, and none on a machine that reads no
 /// control groups.
-fn commanded(pid: i32, processes: &Processes) -> Option<String> {
+pub(super) fn commanded(pid: i32, processes: &Processes) -> Option<String> {
     let Processes::Folder(procs) = processes else {
         return None;
     };
@@ -130,10 +130,10 @@ const ASK_AS_ITSELF: &str = "Ask it from the session itself, which is judged as 
 /// named.
 const NAMED_TO: usize = 40;
 
-/// How a refusal of an ask from `unit`, a service a command started,
-/// begins ([`commanded`]): by the unit's name, plain, cut at
+/// How `unit`, a service a command started ([`commanded`]), is
+/// named and told for what it is: its name plain, cut at
 /// [`NAMED_TO`] letters with the cut marked.
-fn a_commands(unit: &str) -> String {
+pub(super) fn told(unit: &str) -> String {
     let plain = unit.escape_debug().to_string();
     let named: String = plain.chars().take(NAMED_TO).collect();
     let cut = if named.len() < plain.len() {
@@ -141,7 +141,13 @@ fn a_commands(unit: &str) -> String {
     } else {
         ""
     };
-    format!("this asks from {named}{cut}, a unit a command started")
+    format!("{named}{cut}, a unit a command started")
+}
+
+/// How a refusal of an ask from `unit`, a service a command started,
+/// begins: by the unit, as it is [`told`].
+fn a_commands(unit: &str) -> String {
+    format!("this asks from {}", told(unit))
 }
 
 /// What an ask from the agents' unit `unit` of what only the person's
