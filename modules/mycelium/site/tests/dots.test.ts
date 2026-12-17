@@ -1,11 +1,13 @@
 // A mark as it is painted on a canvas, where a web has more marks than the
 // page keeps an element each for: each way a mark stands painted as
 // marks.css draws its element, the ring a cell wears for needing him or
-// being stuck, a busy mark painted over a small one, and how far a mark's
-// ink reaches, which is what decides whether it is painted at all.
+// being stuck, the cap and the bud a mark wears past its rings, a busy mark
+// painted over a small one, and how far a mark's ink reaches, which is
+// what decides whether it is painted at all.
 
 import assert from "node:assert/strict";
 import { test as it } from "node:test";
+import { wornOf } from "../buds.ts";
 import {
   type Dot,
   type DotInks,
@@ -47,6 +49,12 @@ const shown = shownOf({
   settled: true,
 });
 
+/** When the cap and the bud tried here were worn. */
+const AT = "2026-12-17T12:00:00Z";
+
+/** A mark drawn as `way`, with nothing else known of it. */
+const stands = (way: Drawn): Mark => ({ id: "M", drawn: way, degree: 3 });
+
 /** A dot of radius 10 at (100, 100) that stands as `more` says. */
 const dot = (more: Partial<Dot> = {}): Dot => ({
   x: 100,
@@ -54,9 +62,19 @@ const dot = (more: Partial<Dot> = {}): Dot => ({
   r: 10,
   drawn: "idle",
   ring: "",
+  worn: [],
   recedes: false,
   ...more,
 });
+
+// A path as the pen is given one: node has no canvas, so this keeps what it was made of.
+class Path {
+  readonly d: string;
+  constructor(d: string) {
+    this.d = d;
+  }
+}
+Object.assign(globalThis, { Path2D: Path });
 
 /** What a pen was asked to do, in order: each fill and stroke with the ink and alpha it had. */
 interface Told {
@@ -67,18 +85,28 @@ interface Told {
   readonly dash: readonly number[];
   /** The radius of the arc traced, or the side of the square. */
   readonly size: number;
+  /** The path painted, where one was given, where the pen then stood, and its line's ends. */
+  readonly path?: string;
+  readonly at?: readonly [number, number];
+  readonly cap?: string;
 }
 
 /** A pen that paints nothing and keeps what it was told, as far as a mark is painted by. */
 function pen(): { readonly pen: CanvasRenderingContext2D; readonly told: Told[] } {
   const told: Told[] = [];
-  const state = { size: 0, dash: [] as number[] };
+  const state = { size: 0, dash: [] as number[], at: [0, 0] as [number, number] };
+  const given = (path: Path | undefined): Partial<Told> =>
+    path === undefined ? {} : { path: path.d, at: [...state.at], cap: keeps.lineCap };
   const keeps = {
     globalAlpha: 1,
     fillStyle: "",
     strokeStyle: "",
     lineWidth: 1,
     lineDashOffset: 0,
+    lineCap: "butt",
+    translate(x: number, y: number): void {
+      state.at = [state.at[0] + x, state.at[1] + y];
+    },
     beginPath(): void {
       state.size = 0;
     },
@@ -91,7 +119,7 @@ function pen(): { readonly pen: CanvasRenderingContext2D; readonly told: Told[] 
     setLineDash(dash: number[]): void {
       state.dash = dash;
     },
-    fill(): void {
+    fill(path?: Path): void {
       told.push({
         did: "fill",
         ink: keeps.fillStyle,
@@ -99,9 +127,10 @@ function pen(): { readonly pen: CanvasRenderingContext2D; readonly told: Told[] 
         width: 0,
         dash: [],
         size: state.size,
+        ...given(path),
       });
     },
-    stroke(): void {
+    stroke(path?: Path): void {
       told.push({
         did: "stroke",
         ink: keeps.strokeStyle,
@@ -109,6 +138,7 @@ function pen(): { readonly pen: CanvasRenderingContext2D; readonly told: Told[] 
         width: keeps.lineWidth,
         dash: state.dash,
         size: state.size,
+        ...given(path),
       });
     },
   };
@@ -185,6 +215,51 @@ it("fades a mark that stepped back as one thing, its fill ending where its strok
   assert.equal(painted(dot({ drawn: "silent", recedes: true }))[0]?.alpha, 0.3 * 0.55);
 });
 
+it("paints the cap and the bud a mark wears in its own strong ink, about its middle", () => {
+  const both = { landed: { count: 2, last: AT }, budded: true } as const;
+  const worn = wornOf({ ...stands("moving"), ...both }, 10, 7.6);
+  assert.deepEqual(
+    worn.map((each) => each.name),
+    ["cap", "bud", "bud-tip"],
+  );
+  const [, cap, bud, tip] = painted(dot({ drawn: "moving", worn }));
+  const about = { ink: "strong", alpha: 1, at: [100, 100] };
+  // The cap and the bud's round tip are filled; its hypha is a line, with round ends.
+  assert.deepEqual(
+    [cap, bud, tip].map((each) => [each?.did, each?.path, each?.cap]),
+    [
+      ["fill", worn[0]?.d, "butt"],
+      ["stroke", worn[1]?.d, "round"],
+      ["fill", worn[2]?.d, "butt"],
+    ],
+  );
+  for (const each of [cap, bud, tip]) {
+    assert.deepEqual({ ink: each?.ink, alpha: each?.alpha, at: each?.at }, about);
+  }
+  assert.equal(bud?.width, 1.6);
+});
+
+it("leaves the pen where it was and its lines' ends square after what a mark wears", () => {
+  const on = pen();
+  const worn = wornOf({ ...stands("idle"), budded: true }, 10, 7.6);
+  paintDot(on.pen, dot({ worn }), INKS, 5);
+  paintDot(on.pen, dot({ drawn: "husk", worn: wornOf(stands("husk"), 10, 7.6) }), INKS, 5);
+  assert.equal(on.pen.lineCap, "butt", "a husk's dashes would else end round");
+  const back = pen();
+  paintDot(back.pen, dot({ x: 40, y: 60, worn }), INKS, 5);
+  paintDot(back.pen, dot({ x: 40, y: 60, worn }), INKS, 5);
+  assert.deepEqual(back.told.at(-1)?.at, [40, 60], "the second was painted where the first was");
+});
+
+it("fades what a mark that stepped back wears with it", () => {
+  const worn = wornOf({ ...stands("moving"), landed: { count: 1, last: AT } }, 10, 7.6);
+  const told = painted(dot({ drawn: "silent", recedes: true, worn }));
+  assert.deepEqual(
+    told.map((each) => each.alpha),
+    [0.3 * 0.55, 0.3],
+  );
+});
+
 it("has a way to paint every way a mark is drawn", () => {
   const ways: Drawn[] = ["moving", "idle", "silent", "unreached", "husk", "receptor"];
   for (const way of ways) {
@@ -205,7 +280,7 @@ it("gives a cell the ring its standing asks for, and a receptor none for asking"
 });
 
 it("paints every mark shown, the smallest first, each where and as large as it is shown", () => {
-  const dots = dotsOf(shown.values());
+  const dots = dotsOf(shown.values(), 7.6);
   assert.equal(dots.length, shown.size);
   const sizes = [...shown.values()].map((each) => each.own).sort((one, other) => one - other);
   const byPlace = new Map([...shown.values()].map((each) => [`${each.x} ${each.y}`, each]));
@@ -219,10 +294,26 @@ it("paints every mark shown, the smallest first, each where and as large as it i
       [each.r, each.drawn, each.recedes, each.ring],
       [from?.r, from?.mark.drawn, from?.recedes, from === undefined ? "" : ringOf(from.mark)],
     );
+    assert.deepEqual(each.worn, from === undefined ? [] : wornOf(from.mark, from.r, 7.6));
   }
 });
 
 it("says how far a mark's ink reaches: past its edge, and past its ring where it wears one", () => {
   assert.equal(reachOf(dot(), 5), 11);
   assert.equal(reachOf(dot({ ring: "stuck" }), 5), 10 + 5 + 2.25);
+});
+
+it("reaches past everything a mark wears, on a receptor's corner too", () => {
+  const both = { landed: { count: 1, last: AT }, budded: true } as const;
+  for (const way of ["moving", "receptor"] as const) {
+    for (const r of [2, 6, 14, 30]) {
+      const worn = wornOf({ ...stands(way), ...both }, r, 7.6);
+      const reach = reachOf(dot({ r, drawn: way, worn }), 3.6);
+      // Every number of a path is a place on it or a size no larger than it reaches.
+      const furthest = Math.max(
+        ...worn.flatMap((each) => (each.d.match(/-?\d+(\.\d+)?/g) ?? []).map(Number)).map(Math.abs),
+      );
+      assert.ok(reach >= furthest * Math.SQRT2, `${way} of ${r}: ${reach} < ${furthest}`);
+    }
+  }
 });

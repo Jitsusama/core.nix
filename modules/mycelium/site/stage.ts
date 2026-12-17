@@ -205,8 +205,10 @@ class Stage {
     let whole = true;
     if (paints) {
       const dotInks: DotInks = inksOf(this.#parts.dotInks);
-      const out = ringsOf(frame.phone).state;
-      whole = this.#painted.draw({ scene, shown, plates, clearings: cleared, inks, dotInks, out });
+      const rings = ringsOf(frame.phone);
+      const [out, furthest] = [rings.state, Math.max(rings.state, rings.here)];
+      const marks = { dotInks, out, furthest };
+      whole = this.#painted.draw({ scene, shown, plates, clearings: cleared, inks, ...marks });
     } else {
       paint(this.#parts.canvas, this.#painting);
     }

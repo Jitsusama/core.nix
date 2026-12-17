@@ -6,6 +6,7 @@
 // is painted as is decided here from how it stands, apart from the canvas,
 // so it can be tried without one.
 
+import { SQUARE_SIDE, type Worn, wornOf } from "./buds.ts";
 import { type Drawn, type Mark, RING_LENGTH } from "./web.ts";
 
 /** A mark to paint: where it falls, how large, how it stands, and whether it stepped back. */
@@ -16,6 +17,8 @@ interface Dot {
   readonly drawn: Drawn;
   /** The ring it wears for needing him or being stuck, if it wears one. */
   readonly ring: "asks" | "stuck" | "";
+  /** What it wears past its rings: a cap, a bud (buds.ts), each a path about its middle. */
+  readonly worn: readonly Worn[];
   readonly recedes: boolean;
 }
 
@@ -44,9 +47,16 @@ interface Shape {
 const RECEDED = 0.3;
 /** How wide the ring of one that needs him or is stuck is painted, in px. */
 const RING_WIDTH = 2.25;
-/** How round a receptor's square is at its corners, and how wide beside its radius. */
+/** How round a receptor's square is at its corners. */
 const SQUARE_ROUND = 1.2;
-const SQUARE_SIDE = 1.7;
+/** How wide a bud's hypha is stroked, in px, as marks.css strokes it. */
+const BUD_WIDTH = 1.6;
+/**
+ * How far past a mark's edge a cap or a bud may reach, in px: a cap's top
+ * stands 9.2 px past the furthest ring, itself 7.6 px off at the most, and
+ * a bud's tip 15.2 px past the edge.
+ */
+const WORN_REACH = 20;
 
 const WHOLE: Pick<Shape, "dash" | "shares" | "offset" | "alpha"> = {
   dash: [],
@@ -129,6 +139,34 @@ function paintDot(pen: CanvasRenderingContext2D, dot: Dot, inks: DotInks, out: n
     pen.lineWidth = RING_WIDTH;
     pen.stroke();
   }
+  if (dot.worn.length > 0) {
+    wear(pen, dot, inks.strong, faded);
+  }
+}
+
+/**
+ * Paints what `dot` wears past its rings, in `ink`: its cap and its bud's
+ * tip filled, its bud's hypha stroked with round ends, as marks.css draws
+ * each. A path is said about the mark's middle, so the pen is moved there.
+ */
+function wear(pen: CanvasRenderingContext2D, dot: Dot, ink: string, alpha: number): void {
+  pen.globalAlpha = alpha;
+  pen.fillStyle = ink;
+  pen.strokeStyle = ink;
+  pen.translate(dot.x, dot.y);
+  for (const { name, d } of dot.worn) {
+    const path = new Path2D(d);
+    if (name === "bud") {
+      pen.lineWidth = BUD_WIDTH;
+      pen.lineCap = "round";
+      pen.stroke(path);
+      // A ring's dashes end square, so the next mark's are not left round.
+      pen.lineCap = "butt";
+    } else {
+      pen.fill(path);
+    }
+  }
+  pen.translate(-dot.x, -dot.y);
 }
 
 /** The ring `mark` wears: for a cell that needs him, and for one that is stuck. */
@@ -150,8 +188,12 @@ interface Placed {
   readonly recedes: boolean;
 }
 
-/** The marks `shown` as they are painted, the smallest first, so a busy one lies over a small. */
-function dotsOf(shown: Iterable<Placed>): Dot[] {
+/**
+ * The marks `shown` as they are painted, the smallest first, so a busy one
+ * lies over a small. What each wears stands clear of every ring a mark may
+ * wear, the furthest of which stands `rings` px off its edge.
+ */
+function dotsOf(shown: Iterable<Placed>, rings: number): Dot[] {
   return [...shown]
     .sort((one, other) => one.own - other.own)
     .map(({ mark, x, y, r, recedes }) => ({
@@ -160,12 +202,20 @@ function dotsOf(shown: Iterable<Placed>): Dot[] {
       r,
       drawn: mark.drawn,
       ring: ringOf(mark),
+      worn: wornOf(mark, r, rings),
       recedes,
     }));
 }
 
-/** How far a mark's ink reaches from its middle, its ring's with it, in px. */
+/**
+ * How far a mark's ink reaches from its middle at the most, in px: its
+ * ring's with it, standing `out` off its edge, and what it wears past that.
+ */
 function reachOf(dot: Dot, out: number): number {
+  if (dot.worn.length > 0) {
+    // A receptor's bud grows from its square's corner, which is further out than its side.
+    return dot.r * SQUARE_SIDE + WORN_REACH;
+  }
   return dot.ring === "" ? dot.r + 1 : dot.r + out + RING_WIDTH;
 }
 

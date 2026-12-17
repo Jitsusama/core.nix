@@ -57,6 +57,8 @@ interface Picture {
   readonly dotInks: DotInks;
   /** How far the ring of a mark that needs him or is stuck stands off it, in px. */
   readonly out: number;
+  /** How far the furthest ring a mark may wear stands off it: a cap and a bud stand past it. */
+  readonly furthest: number;
 }
 
 /** The glide under way: where it goes, and how far along it was as its layer came whole. */
@@ -227,7 +229,7 @@ class Painted {
         shown,
         strokes: lines?.strokes ?? unlitOf(scene, shown),
         rings: lines?.rings ?? [],
-        dots: dotsOf(shown.values()),
+        dots: dotsOf(shown.values(), picture.furthest),
         inks: picture.inks,
         dotInks: picture.dotInks,
         out: picture.out,

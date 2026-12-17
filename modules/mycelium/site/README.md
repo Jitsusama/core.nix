@@ -290,8 +290,8 @@ sheet). The lines and the marks are each painted once into a layer
 changed: the web, its places, the window, the view, the cell open, what
 is found and the look. Where the keys are is none of those, so the keys
 walking the marks paint nothing again: the lines the keys' cell lights
-(`lit.ts`) are stroked over the layer's lines once for each cell, the
-unlit line erased from under each first. Two layers are kept, the view
+(`lit.ts`) are stroked over the layer's lines once for each cell. Two
+layers are kept, the view
 he has and the one before or the one a cell opens to.
 
 A layer is painted in slices, 8 ms beside a drawing and 12 ms in a frame
@@ -339,8 +339,8 @@ wrong:
 - A screen reader is told one mark, where the outline lists every cell.
 - A press that begins on a painted mark may begin a drag in a closer
   view, since a drag asks for a mark's element.
-- A lit line leaves a hair of dark where it crosses others, the erasing
-  being 2 px wider than the line.
+- Under a lit line lies the same line unlit, of which a quarter shows
+  through at the most, where a web drawn as elements draws only the lit.
 - About five paintings as large as the window are kept at rest, and two
   more in a glide.
 - Nothing was measured on a browser that paints on a graphics card.

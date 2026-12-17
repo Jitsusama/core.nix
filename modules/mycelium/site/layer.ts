@@ -16,8 +16,6 @@ import type { Web } from "./web.ts";
 
 /** How many strokes or marks are painted between two looks at the clock. */
 const EVERY = 64;
-/** How much wider than a lit line the ground under it is cleared of the line it was, in px. */
-const LIT_ROOM = 2;
 /** How near two views are for a layer painted in one to be the other's, in px and in times. */
 const SAME_PX = 0.01;
 const SAME_Z = 1e-6;
@@ -294,8 +292,10 @@ class Layer {
 
 /**
  * Paints the lit lines of `scene` and its rings, over the lines of a layer
- * of no opened cell. That holds each lit line as it is unlit, which goes
- * from under it first.
+ * of no opened cell. That holds each lit line as it is unlit, and it is
+ * left under the lit one, which is as wide and hides three quarters of it
+ * or more: cleared from under it, every line a lit one crosses went too,
+ * and a lit line read lighter than it does on a web drawn as elements.
  */
 function lightOn(
   pen: CanvasRenderingContext2D,
@@ -304,11 +304,6 @@ function lightOn(
 ): void {
   const lit = litOf(scene, shown);
   pen.lineCap = "round";
-  pen.globalCompositeOperation = "destination-out";
-  for (const stroke of lit) {
-    strokeOn(pen, { ...stroke, width: stroke.width + LIT_ROOM, alpha: 1 }, inks);
-  }
-  pen.globalCompositeOperation = "source-over";
   for (const stroke of lit) {
     strokeOn(pen, stroke, inks);
   }
