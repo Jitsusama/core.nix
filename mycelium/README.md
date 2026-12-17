@@ -575,9 +575,17 @@ The harness mesh's messages and presence, carried between machines:
   how it went. An entry says no `start` where the node's file of the
   machines it stopped can't be read. A file that names no machine
   adds no `machines`. Where such a node is the one to act
-  and its watch would stop a machine the file names, it asks that
-  machine stopped, one machine at a time and none again inside
-  twenty minutes of its last asking's end. The asking judges anew:
+  and its watch would stop a machine the file names, it cordons
+  that machine first, as one it would empty is cordoned below,
+  says in a line of the day's file that the cordon began, and
+  asks nothing at that look. Its stop is asked no sooner than
+  three minutes on, at a look where its watch would stop it
+  still: a placer that reads the cordon sends new work there
+  last meanwhile, and the record the stop is judged by is
+  measured once the cordon stands. It asks one machine stopped
+  at a time and none again
+  inside twenty minutes of its last asking's end. The asking
+  judges anew:
   the machine is a make the node's own book holds standing, its
   time not up, whose provider the node still asks, or else one
   the file says the place and asker of, which itself says this
@@ -628,8 +636,9 @@ The harness mesh's messages and presence, carried between machines:
   own placing sends new work there last, and it says the machine
   under `cordons` in its own machine's record, so every node that
   hears that record does the same for a machine that names this
-  node as its maker. One machine is cordoned at a time: while one
-  is, the node cordons no other, whichever its watch names. A line
+  node as its maker. One machine is cordoned to be emptied at a
+  time: while one is, the node cordons no other so, whichever its
+  watch names. A line
   of the day's file says the cordon began, as `{"at":
   "2026-12-16T09:00:00Z", "machine": "skiff", "word": "armed",
   "cordon": "osprey", "began": true}`, and one says it ended and

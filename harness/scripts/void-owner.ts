@@ -8,9 +8,9 @@
  * saying what was looked at, which goes to the orchestrator when no
  * place fits. It reads only: open quests' READMEs and, when a pull
  * request is attached, the last two days of mesh messages and the
- * files it touches, asked of Delta through `dt` or of GitHub through
+ * files it touches, asked of a change host by its tool or of GitHub through
  * `gh` with the sign-ins already on the machine (about a second).
- * Delta is the host this machine's config names as its change host
+ * That host is the one this machine's config names as its change host
  * (`lib/internal/workplace/change-host.ts`): a machine told none asks
  * GitHub alone, and a line naming any other host is placed without its
  * files.
