@@ -152,6 +152,12 @@ export interface WaitingItem {
 	/** When it was first raised. */
 	readonly raisedAt?: string;
 	/**
+	 * The item it says again, by that one's quest, a colon and its id,
+	 * where another session raised its ask first: `raisedAt` is then
+	 * that item's (extensions/mesh-workflow/tools/wait-first-raised.ts).
+	 */
+	readonly saysAgain?: string;
+	/**
 	 * When it was last found still true: said again by its session, or
 	 * found ready by the desktop's daemon.
 	 */

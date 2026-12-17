@@ -47,6 +47,11 @@ import {
 	withVerdicts,
 } from "../../lib/mesh/waiting.ts";
 import { judgingOwn, type OwnJudging } from "./peer/own-checks.ts";
+import {
+	earlier,
+	firstRaising,
+	type SaidAgain,
+} from "./tools/wait-first-raised.ts";
 
 /** Where what waits on the person is kept, and whose it is here. */
 export interface Waiting {
@@ -189,7 +194,7 @@ export function settleFromVerdicts(waiting: Waiting, now = new Date()): void {
 }
 
 /** What mesh_wait is given. */
-export interface WaitParams {
+export interface WaitParams extends SaidAgain {
 	readonly id: string;
 	readonly title?: string;
 	readonly why?: string;
@@ -500,6 +505,8 @@ export function waitOnPerson(
 			`Nothing was kept: ${badTime} is a time, such as 2026-10-31T09:00:00-04:00, not ${params[badTime]}.`,
 		);
 	}
+	const first = firstRaising(params, id, quest, waiting.folder, now);
+	if (first !== undefined && "refused" in first) return refused(first.refused);
 	const steps = (params.steps ?? []).map((step) => step.trim());
 	if (steps.some((step) => step === "")) {
 		return refused("Nothing was kept: a step is a few words, never empty.");
@@ -545,7 +552,11 @@ export function waitOnPerson(
 			...(owner
 				? { owner, wrote: { session: owner.session, fence: fenceNow } }
 				: {}),
-			raisedAt: was?.raisedAt ?? now.toISOString(),
+			// Its ask's first raising, where it says again another's item.
+			raisedAt: earlier(was?.raisedAt, first?.at) ?? now.toISOString(),
+			...((first?.of ?? was?.saysAgain)
+				? { saysAgain: first?.of ?? was?.saysAgain }
+				: {}),
 			// Its time, so a settle and a raise again give no number twice.
 			said: Math.max(sayings(was) + 1, now.getTime()),
 			checkedAt: now.toISOString(),
@@ -557,7 +568,8 @@ export function waitOnPerson(
 	const unjudged = existsSync(verdictsFile(waiting.folder))
 		? ""
 		: unjudgedOf(item.ready ? undefined : readyWhen, doneWhen);
-	const what = `as waiting on the person: ${item.title} (${item.minutes} min).`;
+	const since = first === undefined ? "" : ` ${first.said}`;
+	const what = `as waiting on the person: ${item.title} (${item.minutes} min).${since}`;
 	const head = `${replaced ? "Replaced" : "Kept"} ${id} ${what}`;
 	// Written is all that is known of it where no launcher reads the file.
 	const wrote = `Wrote ${id}${replaced ? " anew" : ""} on this machine ${what}`;
