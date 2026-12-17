@@ -32,7 +32,7 @@ import {
 	toolNamed,
 } from "../../support/review-extension.ts";
 
-const world: RepoLocator = { key: "elsewhere:quay/world" };
+const world: RepoLocator = { key: "elsewhere:quay/wharf" };
 
 const BODY = composePrBody({
 	tldr: "Each target in a session keeps its own answer.",
@@ -90,7 +90,7 @@ function recordingProvider() {
 							provider: "elsewhere",
 							repo: request.repo,
 							id: request.head,
-							label: `quay/world#${request.head}`,
+							label: `quay/wharf#${request.head}`,
 						},
 						title: request.title,
 						body: request.body,
@@ -165,7 +165,7 @@ describe("several targets in one session", () => {
 describe("an edit that touches several fields", () => {
 	it("shows the body whole rather than a slice of it", () => {
 		const panel = editPanel({
-			label: "quay/world#438",
+			label: "quay/wharf#438",
 			edits: {
 				title: { action: "set", value: "A New Title" },
 				body: { action: "set", value: BODY },
@@ -181,7 +181,7 @@ describe("an edit that touches several fields", () => {
 
 	it("names the body once, not twice", () => {
 		const panel = editPanel({
-			label: "quay/world#438",
+			label: "quay/wharf#438",
 			edits: { body: { action: "set", value: BODY } },
 		});
 
@@ -191,7 +191,7 @@ describe("an edit that touches several fields", () => {
 	it("says which way a set edit is going", () => {
 		// "labels: risky" reads as a replacement and usually is not one.
 		const panel = editPanel({
-			label: "quay/world#438",
+			label: "quay/wharf#438",
 			edits: { labels: { action: "add", value: ["risky"] } },
 		});
 
@@ -200,7 +200,7 @@ describe("an edit that touches several fields", () => {
 
 	it("reads an untouched field as unchanged, never as cleared", () => {
 		const panel = editPanel({
-			label: "quay/world#438",
+			label: "quay/wharf#438",
 			edits: {
 				title: { action: "set", value: "A New Title" },
 				labels: undefined,

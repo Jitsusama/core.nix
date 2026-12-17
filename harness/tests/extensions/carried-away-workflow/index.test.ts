@@ -165,7 +165,7 @@ describe("a start on a session that runs on another machine now", () => {
 		for (const word of [{ whole: true }, { arriving: true }]) {
 			const holder = holderFor(4242);
 			const handlers = loaded({
-				workspaces: saidHome(carried(), "v2s-gcp-provider-lane-1", word),
+				workspaces: saidHome(carried(), "skiff-cloud-room-lane-1", word),
 				process: { env: holder.env, pid: 4242, args: [] },
 			});
 
@@ -176,7 +176,7 @@ describe("a start on a session that runs on another machine now", () => {
 				"--session",
 				SESSION,
 				"--to",
-				"v2s-gcp-provider-lane-1",
+				"skiff-cloud-room-lane-1",
 			]);
 		}
 	});
@@ -186,21 +186,21 @@ describe("a start on a session that runs on another machine now", () => {
 		const lines: string[] = [];
 		for (const word of [{ whole: true }, { arriving: true }]) {
 			const handlers = loaded({
-				workspaces: saidHome(carried(), "v2s-gcp-provider-lane-1", word),
+				workspaces: saidHome(carried(), "skiff-cloud-room-lane-1", word),
 			});
 			const { ctx, said } = context("tui");
 
 			await exitListenersOf(async () => start(handlers, ctx));
 
 			lines.push(said[0]?.line ?? "");
-			expect(said[0]?.line).toMatch(joinOn("v2s-gcp-provider-lane-1"));
+			expect(said[0]?.line).toMatch(joinOn("skiff-cloud-room-lane-1"));
 		}
 
 		expect(lines[0]).toContain(
-			`Session ${SESSION} was carried to v2s-gcp-provider-lane-1, which said it arrived whole, so its log here wasn't opened: ${KEEPS}. Join it there with: `,
+			`Session ${SESSION} was carried to skiff-cloud-room-lane-1, which said it arrived whole, so its log here wasn't opened: ${KEEPS}. Join it there with: `,
 		);
 		expect(lines[1]).toContain(
-			`Session ${SESSION} was carried to v2s-gcp-provider-lane-1, where its arrival is under way, so its log here wasn't opened: ${KEEPS}. Join it there with: `,
+			`Session ${SESSION} was carried to skiff-cloud-room-lane-1, where its arrival is under way, so its log here wasn't opened: ${KEEPS}. Join it there with: `,
 		);
 	});
 
@@ -530,7 +530,7 @@ describe("a session turned away, for as long as its pi lasts", () => {
 describe("a start on a session whose arrival said it didn't come whole", () => {
 	/** Quests' scratch where a worker said the session's arrival didn't come whole. */
 	const unstarted = () =>
-		saidHome(carried(), "v2s-gcp-provider-lane-1", {
+		saidHome(carried(), "skiff-cloud-room-lane-1", {
 			whole: false,
 			why: "No file came in 25 minutes.",
 			lacking: [],
@@ -551,7 +551,7 @@ describe("a start on a session whose arrival said it didn't come whole", () => {
 		expect(said).toEqual([
 			{
 				kind: "error",
-				line: `Session ${SESSION} was carried to v2s-gcp-provider-lane-1, which said its arrival didn't come whole ("No file came in 25 minutes."). Its log here still wasn't opened: an arrival tried again there would run beside it. \`mycelium sessions\` says where each session runs. To open it here, once it runs nowhere: ${THROUGH}`,
+				line: `Session ${SESSION} was carried to skiff-cloud-room-lane-1, which said its arrival didn't come whole ("No file came in 25 minutes."). Its log here still wasn't opened: an arrival tried again there would run beside it. \`mycelium sessions\` says where each session runs. To open it here, once it runs nowhere: ${THROUGH}`,
 			},
 		]);
 		expect(existsSync(holder.again), "there is nothing to join").toBe(false);
@@ -739,7 +739,7 @@ describe("a host's start on a session carried away", () => {
 		const reasons: string[] = [];
 		for (const looking of [
 			{ rows: [on("skiff", "ended")] },
-			{ workspaces: saidHome(carried(), "v2s-gcp-provider-lane-1", notWhole) },
+			{ workspaces: saidHome(carried(), "skiff-cloud-room-lane-1", notWhole) },
 		]) {
 			const runtime = folder("runtime");
 			const { closed, uninstall } = host();
@@ -775,7 +775,7 @@ describe("a host's start on a session carried away", () => {
 		vi.spyOn(process.stderr, "write").mockReturnValue(true);
 		try {
 			const handlers = loaded({
-				workspaces: saidHome(carried(), "v2s-gcp-provider-lane-1", {
+				workspaces: saidHome(carried(), "skiff-cloud-room-lane-1", {
 					whole: true,
 				}),
 				process: { env: { AGENTS_RUNTIME_DIR: runtime }, pid: 1, args: [] },
@@ -785,13 +785,13 @@ describe("a host's start on a session carried away", () => {
 			await settled();
 
 			expect(closed.map((one) => one.reason)).toEqual([
-				"closed, asked by carried-away, since it was carried to v2s-gcp-provider-lane-1",
+				"closed, asked by carried-away, since it was carried to skiff-cloud-room-lane-1",
 			]);
 			expect(
 				JSON.parse(
 					readFileSync(join(runtime, "pi-carried", `${SESSION}.json`), "utf8"),
 				),
-			).toMatchObject({ to: "v2s-gcp-provider-lane-1" });
+			).toMatchObject({ to: "skiff-cloud-room-lane-1" });
 		} finally {
 			uninstall();
 		}

@@ -28,7 +28,7 @@ import {
 	toolNamed,
 } from "../../support/review-extension.ts";
 
-const world: RepoLocator = { key: "elsewhere:quay/world" };
+const world: RepoLocator = { key: "elsewhere:quay/wharf" };
 
 const BODY = composePrBody({
 	tldr: "A change waits for our own council before anyone is asked.",
@@ -59,7 +59,7 @@ const unused = (method: string) => async (): Promise<never> => {
 
 function changeAt(id: string, head: string, draft: boolean): Change {
 	return {
-		ref: { provider: "elsewhere", repo: world, id, label: `quay/world#${id}` },
+		ref: { provider: "elsewhere", repo: world, id, label: `quay/wharf#${id}` },
 		title: "Wait for Our Own Council",
 		body: BODY,
 		state: "open",
@@ -87,7 +87,7 @@ function recordingProvider(
 			provider: "elsewhere",
 			repo: world,
 			id: input,
-			label: `quay/world#${input}`,
+			label: `quay/wharf#${input}`,
 		}),
 		capabilities: { authoring: CAN_DO_IT_ALL },
 		facets: {
@@ -360,7 +360,7 @@ describe("waiting for our own council", () => {
 			rmSync(runDir(), { recursive: true, force: true });
 			witnessCouncilsWith(undefined);
 			await createRunStore(runDir()).record(
-				{ provider: "elsewhere", repo: world, id: "7", label: "quay/world#7" },
+				{ provider: "elsewhere", repo: world, id: "7", label: "quay/wharf#7" },
 				{
 					id: "council-on-seven",
 					round: "council",
@@ -381,7 +381,7 @@ describe("waiting for our own council", () => {
 
 			expect(did).toEqual(done);
 			expect(listed, "the change its host was asked about").toEqual([
-				"quay/world#7",
+				"quay/wharf#7",
 			]);
 		},
 	);

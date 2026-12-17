@@ -67,10 +67,10 @@ describe("resolveTreeProvider", () => {
 
 	it("skips providers whose appliesTo returns false", () => {
 		registerTreeProvider(
-			stubProvider("only-world", 50, (p) => p.startsWith("/world")),
+			stubProvider("only-world", 50, (p) => p.startsWith("/wharf")),
 		);
 		registerTreeProvider(stubProvider("fallback", 100, () => true));
-		expect(resolveTreeProvider("/world/foo")?.id).toBe("only-world");
+		expect(resolveTreeProvider("/wharf/foo")?.id).toBe("only-world");
 		expect(resolveTreeProvider("/elsewhere")?.id).toBe("fallback");
 	});
 });

@@ -61,7 +61,7 @@ const ctx = {
 } as unknown as ExtensionContext;
 
 /** A room, as its provider names one. */
-const ROOM = "v2s-gcp-provider-lane-1";
+const ROOM = "skiff-cloud-room-lane-1";
 
 /**
  * What is said of a tree made here that `ROOM` doesn't take: named as

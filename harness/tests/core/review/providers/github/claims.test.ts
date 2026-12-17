@@ -8,7 +8,7 @@ const provider: ReviewProvider = createGitHubProvider({
 	exec: async () => ({ code: 0, stdout: "", stderr: "" }),
 });
 
-const repo = { key: "github:Harbour/world" };
+const repo = { key: "github:Harbour/wharf" };
 
 describe("the GitHub provider's identity", () => {
 	it("is called github and claims after any specialist", () => {
@@ -20,13 +20,13 @@ describe("the GitHub provider's identity", () => {
 describe("claiming a reference", () => {
 	it("reads a pull request URL", () => {
 		const change = provider.claimReference(
-			"https://github.com/Harbour/world/pull/123",
+			"https://github.com/Harbour/wharf/pull/123",
 		);
 		expect(change).toEqual({
 			provider: "github",
-			repo: { key: "github:Harbour/world" },
+			repo: { key: "github:Harbour/wharf" },
 			id: "123",
-			label: "Harbour/world#123",
+			label: "Harbour/wharf#123",
 		});
 	});
 
@@ -35,37 +35,37 @@ describe("claiming a reference", () => {
 		// name a change after reloading it from disk, without
 		// a live provider or a request.
 		const fromUrl = provider.claimReference(
-			"https://github.com/Harbour/world/pull/123",
+			"https://github.com/Harbour/wharf/pull/123",
 		);
-		const fromShortForm = provider.claimReference("Harbour/world#123");
+		const fromShortForm = provider.claimReference("Harbour/wharf#123");
 		const fromNumber = provider.claimReference("123", repo);
-		expect(fromUrl?.label).toBe("Harbour/world#123");
-		expect(fromShortForm?.label).toBe("Harbour/world#123");
-		expect(fromNumber?.label).toBe("Harbour/world#123");
+		expect(fromUrl?.label).toBe("Harbour/wharf#123");
+		expect(fromShortForm?.label).toBe("Harbour/wharf#123");
+		expect(fromNumber?.label).toBe("Harbour/wharf#123");
 	});
 
 	it("reads a URL with a trailing path or query", () => {
 		const change = provider.claimReference(
-			"https://github.com/Harbour/world/pull/123/files?w=1",
+			"https://github.com/Harbour/wharf/pull/123/files?w=1",
 		);
 		expect(change?.id).toBe("123");
 	});
 
 	it("reads a Graphite URL, since it is a view onto the same PR", () => {
 		const change = provider.claimReference(
-			"https://app.graphite.com/github/pr/Harbour/world/123",
+			"https://app.graphite.com/github/pr/Harbour/wharf/123",
 		);
-		expect(change?.repo.key).toBe("github:Harbour/world");
+		expect(change?.repo.key).toBe("github:Harbour/wharf");
 		expect(change?.id).toBe("123");
 	});
 
 	it("reads the owner/repo#number short form", () => {
-		expect(provider.claimReference("Harbour/world#123")?.id).toBe("123");
+		expect(provider.claimReference("Harbour/wharf#123")?.id).toBe("123");
 	});
 
 	it("reads a bare number when the repo is known", () => {
 		const change = provider.claimReference("123", repo);
-		expect(change?.repo.key).toBe("github:Harbour/world");
+		expect(change?.repo.key).toBe("github:Harbour/wharf");
 		expect(change?.id).toBe("123");
 	});
 
@@ -79,18 +79,18 @@ describe("claiming a reference", () => {
 
 	it("refuses a bare number against a repo it does not own", () => {
 		expect(
-			provider.claimReference("123", { key: "longshore:quay/world" }),
+			provider.claimReference("123", { key: "longshore:quay/wharf" }),
 		).toBeNull();
 	});
 
 	it("ignores surrounding whitespace", () => {
-		expect(provider.claimReference("  Harbour/world#7  ")?.id).toBe("7");
+		expect(provider.claimReference("  Harbour/wharf#7  ")?.id).toBe("7");
 	});
 
 	it("claims nothing it does not recognize", () => {
 		for (const input of [
-			"https://meteorite.longshore.example/repos/quay/world/pulls/2000970",
-			"https://github.com/Harbour/world/issues/5",
+			"https://wharfside.longshore.example/repos/quay/wharf/pulls/2000970",
+			"https://github.com/Harbour/wharf/issues/5",
 			"refs/heads/topic",
 			"",
 		]) {
@@ -102,42 +102,42 @@ describe("claiming a reference", () => {
 describe("claiming a repo", () => {
 	it("reads an https remote", () => {
 		const claimed = provider.claimRepo({
-			remoteUrls: ["https://github.com/Harbour/world.git"],
+			remoteUrls: ["https://github.com/Harbour/wharf.git"],
 		});
-		expect(claimed?.key).toBe("github:Harbour/world");
+		expect(claimed?.key).toBe("github:Harbour/wharf");
 	});
 
 	it("reads an ssh remote", () => {
 		const claimed = provider.claimRepo({
-			remoteUrls: ["git@github.com:Harbour/world.git"],
+			remoteUrls: ["git@github.com:Harbour/wharf.git"],
 		});
-		expect(claimed?.key).toBe("github:Harbour/world");
+		expect(claimed?.key).toBe("github:Harbour/wharf");
 	});
 
 	it("reads a remote carrying credentials", () => {
 		const claimed = provider.claimRepo({
-			remoteUrls: ["https://x-access-token:secret@github.com/Harbour/world"],
+			remoteUrls: ["https://x-access-token:secret@github.com/Harbour/wharf"],
 		});
-		expect(claimed?.key).toBe("github:Harbour/world");
+		expect(claimed?.key).toBe("github:Harbour/wharf");
 	});
 
 	it("keeps the checkout path and remote it was given", () => {
 		const claimed = provider.claimRepo({
-			repoRoot: "/src/world",
-			remoteUrls: ["git@github.com:Harbour/world.git"],
+			repoRoot: "/src/wharf",
+			remoteUrls: ["git@github.com:Harbour/wharf.git"],
 		});
-		expect(claimed?.localPath).toBe("/src/world");
-		expect(claimed?.remoteUrl).toBe("git@github.com:Harbour/world.git");
+		expect(claimed?.localPath).toBe("/src/wharf");
+		expect(claimed?.remoteUrl).toBe("git@github.com:Harbour/wharf.git");
 	});
 
 	it("takes the first github remote when several are configured", () => {
 		const claimed = provider.claimRepo({
 			remoteUrls: [
-				"git@longshore.example:quay/world.git",
-				"git@github.com:Harbour/world.git",
+				"git@longshore.example:quay/wharf.git",
+				"git@github.com:Harbour/wharf.git",
 			],
 		});
-		expect(claimed?.key).toBe("github:Harbour/world");
+		expect(claimed?.key).toBe("github:Harbour/wharf");
 	});
 
 	it("claims nothing for a repo hosted elsewhere", () => {

@@ -37,7 +37,7 @@ import {
 /** What every merge here asks with: no merge goes through without a line for its person. */
 const MERGE = { action: "merge", person: "The bar keeps its branch." } as const;
 
-const KEY = "delta:quay/world";
+const KEY = "delta:quay/wharf";
 /** That no gate ran, as a pattern: why none was read turns on the folder asked from. */
 const UNGATED = `No merge gate is named for ${KEY} in this machine's config, and none was read from the repository \\(.+\\), so none ran\\.`;
 
@@ -125,7 +125,7 @@ describe("a change that merged where its attachment can't be let go", () => {
 		expect(merges, "it merged once").toHaveLength(1);
 		expect(text).toMatch(
 			new RegExp(
-				`^✔ quay/world#438 merged at deadbeefcafe\\. ${UNGATED} What undoes it, to tell the person with what changed: ${UNDO}\\. Whether their machine runs it yet, to tell them beside anything they could type or press: not known here, since quay/world is on a host that is never asked what their machines hold of it\\. It is still attached here, since letting go of it failed \\(.*EACCES.*\\): detach it, or later calls take it for the change in play\\.$`,
+				`^✔ quay/wharf#438 merged at deadbeefcafe\\. ${UNGATED} What undoes it, to tell the person with what changed: ${UNDO}\\. Whether their machine runs it yet, to tell them beside anything they could type or press: not known here, since quay/wharf is on a host that is never asked what their machines hold of it\\. It is still attached here, since letting go of it failed \\(.*EACCES.*\\): detach it, or later calls take it for the change in play\\.$`,
 				"u",
 			),
 		);
@@ -141,7 +141,7 @@ describe("a change that merged where its attachment can't be let go", () => {
 			"its landing is said once on the bus all the same",
 		).toEqual([
 			expect.objectContaining({
-				ref: "world#438",
+				ref: "wharf#438",
 				commit: "deadbeefcafe",
 			}),
 		]);
@@ -176,7 +176,7 @@ describe("a change a queue took where that can't be noted", () => {
 		expect(merges, "the queue took it once").toHaveLength(1);
 		expect(text).toMatch(
 			new RegExp(
-				`^▷ quay/world#438 enqueued\\. ${UNGATED} It lands when the queue reaches it, and not at all if its checks fail, so do not prune the branch on the strength of this\\. It couldn't be noted as queued here \\(.+\\), so nothing here says when it lands: read the change to see\\.$`,
+				`^▷ quay/wharf#438 enqueued\\. ${UNGATED} It lands when the queue reaches it, and not at all if its checks fail, so do not prune the branch on the strength of this\\. It couldn't be noted as queued here \\(.+\\), so nothing here says when it lands: read the change to see\\.$`,
 				"u",
 			),
 		);

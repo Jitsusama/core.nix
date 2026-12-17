@@ -6,7 +6,7 @@ import {
 } from "../../../lib/core/work/provider.ts";
 
 const world: RepoLocator = {
-	key: "github:Harbour/world",
+	key: "github:Harbour/wharf",
 	localPath: "/Users/someone/quay/trees/root/src",
 };
 const elsewhere: RepoLocator = { key: "github:Jitsusama/other" };
@@ -42,7 +42,7 @@ describe("chooseTreeProvider", () => {
 	it("skips providers that do not apply to this repo", () => {
 		const choice = chooseTreeProvider(
 			[
-				provider("dev-tree", 50, "github:Harbour/world"),
+				provider("dev-tree", 50, "github:Harbour/wharf"),
 				anyRepo("git-worktree"),
 			],
 			elsewhere,
@@ -60,7 +60,7 @@ describe("chooseTreeProvider", () => {
 		const choice = chooseTreeProvider(
 			[
 				anyRepo("git-worktree"),
-				provider("dev-tree", 50, "github:Harbour/world"),
+				provider("dev-tree", 50, "github:Harbour/wharf"),
 			],
 			world,
 		);
@@ -73,7 +73,7 @@ describe("chooseTreeProvider", () => {
 
 	it("does not depend on the order providers were registered in", () => {
 		const general = anyRepo("git-worktree");
-		const special = provider("dev-tree", 50, "github:Harbour/world");
+		const special = provider("dev-tree", 50, "github:Harbour/wharf");
 
 		expect(chooseTreeProvider([general, special], world)).toEqual(
 			chooseTreeProvider([special, general], world),
@@ -82,7 +82,7 @@ describe("chooseTreeProvider", () => {
 
 	it("reports that nothing applies rather than inventing a provider", () => {
 		const choice = chooseTreeProvider(
-			[provider("dev-tree", 50, "github:Harbour/world")],
+			[provider("dev-tree", 50, "github:Harbour/wharf")],
 			elsewhere,
 		);
 
@@ -101,8 +101,8 @@ describe("chooseTreeProvider", () => {
 		// enough to go unnoticed.
 		const choice = chooseTreeProvider(
 			[
-				provider("dev-tree", 50, "github:Harbour/world"),
-				provider("other-tree", 50, "github:Harbour/world"),
+				provider("dev-tree", 50, "github:Harbour/wharf"),
+				provider("other-tree", 50, "github:Harbour/wharf"),
 			],
 			world,
 		);
@@ -114,8 +114,8 @@ describe("chooseTreeProvider", () => {
 	});
 
 	it("names an ambiguity the same way whichever order they registered in", () => {
-		const a = provider("dev-tree", 50, "github:Harbour/world");
-		const b = provider("other-tree", 50, "github:Harbour/world");
+		const a = provider("dev-tree", 50, "github:Harbour/wharf");
+		const b = provider("other-tree", 50, "github:Harbour/wharf");
 
 		expect(chooseTreeProvider([b, a], world)).toEqual(
 			chooseTreeProvider([a, b], world),
@@ -129,7 +129,7 @@ describe("chooseTreeProvider", () => {
 			[
 				anyRepo("git-worktree"),
 				anyRepo("other-general"),
-				provider("dev-tree", 50, "github:Harbour/world"),
+				provider("dev-tree", 50, "github:Harbour/wharf"),
 			],
 			world,
 		);

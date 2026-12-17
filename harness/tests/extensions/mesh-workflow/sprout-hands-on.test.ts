@@ -79,7 +79,7 @@ describe("a session asking a start", () => {
 			typed: {
 				line: "b".repeat(64),
 				at: AT - 5_000,
-				changes: ["acme/world#281"],
+				changes: ["acme/wharf#281"],
 			},
 		});
 

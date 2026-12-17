@@ -3,38 +3,38 @@ import { changeInPlay, chooseChange } from "../../../lib/core/review/attach.ts";
 
 describe("changeInPlay", () => {
 	it("never second-guesses a change the caller named", () => {
-		const chosen = changeInPlay("Harbour/world#7", undefined, [
-			"Harbour/world#1",
+		const chosen = changeInPlay("Harbour/wharf#7", undefined, [
+			"Harbour/wharf#1",
 		]);
 
-		expect(chosen).toEqual({ label: "Harbour/world#7" });
+		expect(chosen).toEqual({ label: "Harbour/wharf#7" });
 	});
 
 	it("uses the only attached change and says which", () => {
-		const chosen = changeInPlay(undefined, undefined, ["Harbour/world#1"]);
+		const chosen = changeInPlay(undefined, undefined, ["Harbour/wharf#1"]);
 
-		expect(chosen).toMatchObject({ label: "Harbour/world#1" });
-		expect("note" in chosen && chosen.note).toContain("Harbour/world#1");
+		expect(chosen).toMatchObject({ label: "Harbour/wharf#1" });
+		expect("note" in chosen && chosen.note).toContain("Harbour/wharf#1");
 	});
 
 	it("prefers the hinted change when several are attached", () => {
-		const chosen = changeInPlay(undefined, "Harbour/world#2", [
-			"Harbour/world#1",
-			"Harbour/world#2",
+		const chosen = changeInPlay(undefined, "Harbour/wharf#2", [
+			"Harbour/wharf#1",
+			"Harbour/wharf#2",
 		]);
 
-		expect(chosen).toEqual({ label: "Harbour/world#2" });
+		expect(chosen).toEqual({ label: "Harbour/wharf#2" });
 	});
 
 	it("ignores a hint that is not attached", () => {
 		// It falls through to recency rather than to a refusal: a stale hint
 		// is no reason to stop working.
-		const chosen = changeInPlay(undefined, "Harbour/world#9", [
-			"Harbour/world#1",
-			"Harbour/world#2",
+		const chosen = changeInPlay(undefined, "Harbour/wharf#9", [
+			"Harbour/wharf#1",
+			"Harbour/wharf#2",
 		]);
 
-		expect(chosen).toMatchObject({ label: "Harbour/world#1" });
+		expect(chosen).toMatchObject({ label: "Harbour/wharf#1" });
 	});
 
 	it("takes the most recently attached change, and says so", () => {
@@ -79,10 +79,10 @@ describe("chooseChange", () => {
 	});
 
 	it("lists the changes to choose between and says why it will not", () => {
-		const text = chooseChange(["Harbour/world#1", "Harbour/world#2"]);
+		const text = chooseChange(["Harbour/wharf#1", "Harbour/wharf#2"]);
 
-		expect(text).toContain("Harbour/world#1");
-		expect(text).toContain("Harbour/world#2");
+		expect(text).toContain("Harbour/wharf#1");
+		expect(text).toContain("Harbour/wharf#2");
 		expect(text.toLowerCase()).toContain("wrong change");
 	});
 });

@@ -514,7 +514,7 @@ describe("where a session carried from this machine went", () => {
 			expect(
 				where(workspaces, [
 					row("laptop"),
-					row("v2s-gcp-provider-lane-1", SESSION, []),
+					row("skiff-cloud-room-lane-1", SESSION, []),
 					row("skiff", SESSION, ["ssh", "skiff"], state),
 				]),
 				state,
@@ -527,7 +527,7 @@ describe("where a session carried from this machine went", () => {
 	it("runs on the machine whose row says how to join it, over a worker that said it came whole", () => {
 		const workspaces = folder(made, "workspaces");
 		done(workspaces, HERE, LEFT);
-		said(workspaces, "v2s-gcp-provider-lane-1", { whole: true });
+		said(workspaces, "skiff-cloud-room-lane-1", { whole: true });
 
 		expect(
 			where(workspaces, [row("skiff", SESSION, ["ssh", "skiff"])]),
@@ -546,13 +546,13 @@ describe("where a session carried from this machine went", () => {
 				state,
 			).toEqual({ kind: "listed", to: "skiff" });
 		}
-		said(workspaces, "v2s-gcp-provider-lane-1", { whole: true });
+		said(workspaces, "skiff-cloud-room-lane-1", { whole: true });
 		expect(
 			where(workspaces, [row("skiff", SESSION, ["ssh", "skiff"], "ended")]),
 			"under a worker that said it came whole",
 		).toEqual({
 			kind: "there",
-			to: "v2s-gcp-provider-lane-1",
+			to: "skiff-cloud-room-lane-1",
 			seen: "arrived",
 		});
 	});
@@ -560,11 +560,11 @@ describe("where a session carried from this machine went", () => {
 	it("arrived on a worker that said it came whole, over a machine whose row has no words", () => {
 		const workspaces = folder(made, "workspaces");
 		done(workspaces, HERE, LEFT);
-		said(workspaces, "v2s-gcp-provider-lane-1", { whole: true });
+		said(workspaces, "skiff-cloud-room-lane-1", { whole: true });
 
 		expect(where(workspaces, [row("laptop")])).toEqual({
 			kind: "there",
-			to: "v2s-gcp-provider-lane-1",
+			to: "skiff-cloud-room-lane-1",
 			seen: "arrived",
 		});
 	});
@@ -583,12 +583,12 @@ describe("where a session carried from this machine went", () => {
 	it("is the worker that said home it arrived whole, where the node holds no row of it or didn't answer", () => {
 		const workspaces = folder(made, "workspaces");
 		done(workspaces, HERE, LEFT);
-		said(workspaces, "v2s-gcp-provider-lane-1", { whole: true });
+		said(workspaces, "skiff-cloud-room-lane-1", { whole: true });
 
 		for (const rows of [[], undefined]) {
 			expect(where(workspaces, rows)).toEqual({
 				kind: "there",
-				to: "v2s-gcp-provider-lane-1",
+				to: "skiff-cloud-room-lane-1",
 				seen: "arrived",
 			});
 		}
@@ -599,7 +599,7 @@ describe("where a session carried from this machine went", () => {
 	it("never started where the worker said its arrival didn't come whole, saying its why", () => {
 		const workspaces = folder(made, "workspaces");
 		done(workspaces, HERE, LEFT);
-		said(workspaces, "v2s-gcp-provider-lane-1", {
+		said(workspaces, "skiff-cloud-room-lane-1", {
 			whole: false,
 			why: "No file came in 25 minutes.",
 			lacking: [],
@@ -607,7 +607,7 @@ describe("where a session carried from this machine went", () => {
 
 		expect(where(workspaces, [])).toEqual({
 			kind: "unstarted",
-			to: "v2s-gcp-provider-lane-1",
+			to: "skiff-cloud-room-lane-1",
 			why: "No file came in 25 minutes.",
 		});
 	});
@@ -615,31 +615,31 @@ describe("where a session carried from this machine went", () => {
 	it("is where the node holds it, whatever a worker said of an arrival that didn't come whole", () => {
 		const workspaces = folder(made, "workspaces");
 		done(workspaces, HERE, LEFT);
-		said(workspaces, "v2s-gcp-provider-lane-1", {
+		said(workspaces, "skiff-cloud-room-lane-1", {
 			whole: false,
 			why: "No file came in 25 minutes.",
 			lacking: [],
 		});
 
-		expect(where(workspaces, [row("v2s-gcp-provider-lane-1")])).toEqual({
+		expect(where(workspaces, [row("skiff-cloud-room-lane-1")])).toEqual({
 			kind: "listed",
-			to: "v2s-gcp-provider-lane-1",
+			to: "skiff-cloud-room-lane-1",
 		});
 	});
 
 	it("is a worker that said it came whole over one that said it didn't", () => {
 		const workspaces = folder(made, "workspaces");
 		done(workspaces, HERE, LEFT);
-		said(workspaces, "v2s-gcp-provider-lane-1", {
+		said(workspaces, "skiff-cloud-room-lane-1", {
 			whole: false,
 			why: "No file came in 25 minutes.",
 			lacking: [],
 		});
-		said(workspaces, "v2s-gcp-provider-lane-2", { whole: true });
+		said(workspaces, "skiff-cloud-room-lane-2", { whole: true });
 
 		expect(where(workspaces, [])).toEqual({
 			kind: "there",
-			to: "v2s-gcp-provider-lane-2",
+			to: "skiff-cloud-room-lane-2",
 			seen: "arrived",
 		});
 	});
@@ -647,16 +647,16 @@ describe("where a session carried from this machine went", () => {
 	it("is a worker whose arrival is under way over one that said it didn't come whole", () => {
 		const workspaces = folder(made, "workspaces");
 		done(workspaces, HERE, LEFT);
-		said(workspaces, "v2s-gcp-provider-lane-1", {
+		said(workspaces, "skiff-cloud-room-lane-1", {
 			whole: false,
 			why: "No file came in 25 minutes.",
 			lacking: [],
 		});
-		said(workspaces, "v2s-gcp-provider-lane-2", { arriving: true });
+		said(workspaces, "skiff-cloud-room-lane-2", { arriving: true });
 
 		expect(where(workspaces, [])).toEqual({
 			kind: "there",
-			to: "v2s-gcp-provider-lane-2",
+			to: "skiff-cloud-room-lane-2",
 			seen: "arriving",
 		});
 	});
@@ -674,7 +674,7 @@ describe("where a session carried from this machine went", () => {
 	it("is the worker that said its arrival is under way, for as long as an arrival may take", () => {
 		const workspaces = folder(made, "workspaces");
 		done(workspaces, HERE, LEFT);
-		said(workspaces, "v2s-gcp-provider-lane-1", { arriving: true });
+		said(workspaces, "skiff-cloud-room-lane-1", { arriving: true });
 		const stamped = LEFT + 60_000;
 
 		expect(
@@ -682,12 +682,12 @@ describe("where a session carried from this machine went", () => {
 			"over a row with no words",
 		).toEqual({
 			kind: "there",
-			to: "v2s-gcp-provider-lane-1",
+			to: "skiff-cloud-room-lane-1",
 			seen: "arriving",
 		});
 		expect(where(workspaces, [], stamped + 20 * 60_000), "at its end").toEqual({
 			kind: "there",
-			to: "v2s-gcp-provider-lane-1",
+			to: "skiff-cloud-room-lane-1",
 			seen: "arriving",
 		});
 		expect(
@@ -711,11 +711,11 @@ describe("where a session carried from this machine went", () => {
 			trees: [],
 			sizes: { [log]: 150 * 1024 * 1024 },
 		});
-		said(workspaces, "v2s-gcp-provider-lane-1", { arriving: true });
+		said(workspaces, "skiff-cloud-room-lane-1", { arriving: true });
 		const stamped = LEFT + 60_000;
 
 		expect(where(workspaces, [], stamped + 170 * 60_000), "at its end").toEqual(
-			{ kind: "there", to: "v2s-gcp-provider-lane-1", seen: "arriving" },
+			{ kind: "there", to: "skiff-cloud-room-lane-1", seen: "arriving" },
 		);
 		expect(
 			where(workspaces, [], stamped + 170 * 60_000 + 1),
@@ -728,7 +728,7 @@ describe("where a session carried from this machine went", () => {
 	it("is no worker whose latest word says neither that it ended nor that it is under way", () => {
 		const workspaces = folder(made, "workspaces");
 		done(workspaces, HERE, LEFT);
-		said(workspaces, "v2s-gcp-provider-lane-1", { arriving: "soon" });
+		said(workspaces, "skiff-cloud-room-lane-1", { arriving: "soon" });
 
 		expect(where(workspaces, [])).toEqual({ kind: "unknown" });
 	});
@@ -736,12 +736,12 @@ describe("where a session carried from this machine went", () => {
 	it("is a worker whose arrival came whole over one whose arrival is under way", () => {
 		const workspaces = folder(made, "workspaces");
 		done(workspaces, HERE, LEFT);
-		said(workspaces, "v2s-gcp-provider-lane-1", { arriving: true });
-		said(workspaces, "v2s-gcp-provider-lane-2", { whole: true });
+		said(workspaces, "skiff-cloud-room-lane-1", { arriving: true });
+		said(workspaces, "skiff-cloud-room-lane-2", { whole: true });
 
 		expect(where(workspaces, [])).toEqual({
 			kind: "there",
-			to: "v2s-gcp-provider-lane-2",
+			to: "skiff-cloud-room-lane-2",
 			seen: "arrived",
 		});
 	});
@@ -753,7 +753,7 @@ describe("where a session carried from this machine went", () => {
 		done(workspaces, HERE, LEFT - 1, "QEST-20261107-OTHER1", {});
 		said(
 			workspaces,
-			"v2s-gcp-provider-lane-1",
+			"skiff-cloud-room-lane-1",
 			{ whole: true },
 			"QEST-20261107-OTHER1",
 		);

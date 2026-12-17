@@ -33,9 +33,9 @@ afterEach(() => {
 const note = (id: string, person?: string): Queued => ({
 	change: {
 		provider: "delta",
-		repo: { key: "delta:quay/world" },
+		repo: { key: "delta:quay/wharf" },
 		id,
-		label: `quay/world#${id}`,
+		label: `quay/wharf#${id}`,
 	},
 	since: "2026-12-16T11:00:00.000Z",
 	...(person ? { person } : {}),
@@ -43,16 +43,16 @@ const note = (id: string, person?: string): Queued => ({
 
 describe("the note kept of a change", () => {
 	it("is none where no session noted it", () => {
-		expect(noteOf("quay/world#7", new Set())).toBeUndefined();
+		expect(noteOf("quay/wharf#7", new Set())).toBeUndefined();
 		keepQueuedIn(queuedFile(GONE), [note("8")]);
 
-		expect(noteOf("quay/world#7", new Set())).toBeUndefined();
+		expect(noteOf("quay/wharf#7", new Set())).toBeUndefined();
 	});
 
 	it("is one a session that ended left, whatever the label's case", () => {
 		keepQueuedIn(queuedFile(GONE), [note("7", "Try it.")]);
 
-		expect(noteOf("Quay/World#7", new Set([RUNNING]))).toEqual({
+		expect(noteOf("Quay/Wharf#7", new Set([RUNNING]))).toEqual({
 			file: queuedFile(GONE),
 			note: note("7", "Try it."),
 			kept: false,
@@ -63,7 +63,7 @@ describe("the note kept of a change", () => {
 		keepQueuedIn(queuedFile(GONE), [note("7", "The ended session's.")]);
 		keepQueuedIn(queuedFile(RUNNING), [note("7", "The running session's.")]);
 
-		expect(noteOf("quay/world#7", new Set([RUNNING]))).toEqual({
+		expect(noteOf("quay/wharf#7", new Set([RUNNING]))).toEqual({
 			file: queuedFile(RUNNING),
 			note: note("7", "The running session's."),
 			kept: true,
@@ -74,7 +74,7 @@ describe("the note kept of a change", () => {
 		keepQueuedIn(queuedFile(GONE), [note("7")]);
 		writeFileSync(queuedFile(RUNNING), "[{");
 
-		expect(noteOf("quay/world#7", new Set())?.kept, "the whole file's").toBe(
+		expect(noteOf("quay/wharf#7", new Set())?.kept, "the whole file's").toBe(
 			false,
 		);
 	});
@@ -84,7 +84,7 @@ describe("a note whose landing another session said", () => {
 	it("goes from its file, and the rest stay", () => {
 		keepQueuedIn(queuedFile(GONE), [note("7"), note("8")]);
 
-		dropNote(queuedFile(GONE), "quay/world#7");
+		dropNote(queuedFile(GONE), "quay/wharf#7");
 
 		expect(queuedIn(queuedFile(GONE))).toEqual([note("8")]);
 	});
@@ -92,8 +92,8 @@ describe("a note whose landing another session said", () => {
 	it("takes the file with it where it was the last", () => {
 		keepQueuedIn(queuedFile(GONE), [note("7")]);
 
-		dropNote(queuedFile(GONE), "quay/world#7");
+		dropNote(queuedFile(GONE), "quay/wharf#7");
 
-		expect(noteOf("quay/world#7", new Set())).toBeUndefined();
+		expect(noteOf("quay/wharf#7", new Set())).toBeUndefined();
 	});
 });

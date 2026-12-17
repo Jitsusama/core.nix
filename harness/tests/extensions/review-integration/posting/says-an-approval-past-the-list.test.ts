@@ -32,7 +32,7 @@ const ASKED = "session:approval-withdraw:v1";
 
 /** What the host answers a review posted on `pull`: its id, where given. */
 const reviewed = (pull: number, id?: number) => ({
-	[`--method POST repos/Harbour/world/pulls/${pull}/reviews`]: {
+	[`--method POST repos/Harbour/wharf/pulls/${pull}/reviews`]: {
 		stdout: JSON.stringify(id === undefined ? {} : { id }),
 	},
 });
@@ -118,8 +118,8 @@ afterEach(() => rmSync(packageConfigPath(), { force: true }));
 /** The landing an approval of `pull` is said as, with `more` of its own. */
 const approvalOf = (pull: number, more: Record<string, unknown>) => ({
 	at: expect.any(String),
-	ref: `world#${pull} review${more.review ? ` ${more.review}` : ""}`,
-	what: `Approved Harbour/world#${pull}`,
+	ref: `wharf#${pull} review${more.review ? ` ${more.review}` : ""}`,
+	what: `Approved Harbour/wharf#${pull}`,
 	approval: { change: link(pull), author: "morgan", ...more },
 });
 
@@ -180,7 +180,7 @@ describe("an approving review on a change the list doesn't cover", () => {
 			3206,
 			windowHolding(`approve ${link(3206)}`),
 			{
-				"--method POST repos/Harbour/world/pulls/3206/reviews": {
+				"--method POST repos/Harbour/wharf/pulls/3206/reviews": {
 					code: 1,
 					stderr: "HTTP 502: Bad Gateway",
 				},
@@ -235,7 +235,7 @@ describe("the person's word to take an approval back", () => {
 		expect(dismissals()[0]).toEqual(
 			expect.arrayContaining([
 				"PUT",
-				"repos/Harbour/world/pulls/3211/reviews/77/dismissals",
+				"repos/Harbour/wharf/pulls/3211/reviews/77/dismissals",
 			]),
 		);
 		expect(again).toEqual({

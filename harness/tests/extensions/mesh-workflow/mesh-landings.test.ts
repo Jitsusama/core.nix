@@ -97,7 +97,7 @@ describe("a session's landings", () => {
 		const { emit } = await startSession();
 
 		emit(SESSION_LANDED, {
-			...landing("world#88", { what: "Approved Harbour/world#88" }),
+			...landing("wharf#88", { what: "Approved Harbour/wharf#88" }),
 			approval: { change: "https://github.com/Harbour/wharf/pull/88" },
 		});
 
@@ -106,7 +106,7 @@ describe("a session's landings", () => {
 
 	it("names each repository's network as its scope does", () => {
 		expect(repositoryOf(landing("core.nix#5061"))).toBe("#repo/core-nix");
-		expect(repositoryOf(landing("world#88"))).toBe("#repo/world");
+		expect(repositoryOf(landing("wharf#88"))).toBe("#repo/wharf");
 		expect(repositoryOf(landing("PLAN-20261030-QMUYBH#15"))).toBeUndefined();
 		expect(repositoryOf(landing("#12"))).toBeUndefined();
 		expect(repositoryOf(landing("notes#draft"))).toBeUndefined();

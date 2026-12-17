@@ -23,7 +23,7 @@ const ROOTS_FOLDER: GrantStat = { uid: 0, mode: 0o40755, kind: "folder" };
 
 const WORLD = JSON.stringify({
 	read: ["/run/worker-signing", "/run/user/1001/delta"],
-	write: ["/world", "/dev/kvm"],
+	write: ["/wharf", "/dev/kvm"],
 });
 
 /** The account whose grants are read, and its home. */
@@ -89,7 +89,7 @@ describe("a machine's grants to the strict profile", () => {
 		const given = disk(WORLD);
 		expect(machineGrants(MACHINE_GRANTS, given), "the grant").toEqual({
 			read: ["/run/worker-signing", "/run/user/1001/delta"],
-			write: ["/world", "/dev/kvm"],
+			write: ["/wharf", "/dev/kvm"],
 		});
 		expect(given.said, "nothing said of a good grant").toEqual([]);
 	});
@@ -97,7 +97,7 @@ describe("a machine's grants to the strict profile", () => {
 	it("are honoured inside a namespace where root shows as overflow", () => {
 		const given = disk(WORLD, NOBODYS_FILE, NOBODYS_FOLDER, 65534);
 		expect(machineGrants(MACHINE_GRANTS, given).write, "the grant").toEqual([
-			"/world",
+			"/wharf",
 			"/dev/kvm",
 		]);
 	});
@@ -188,7 +188,7 @@ describe("a machine's grants to the strict profile", () => {
 
 	it.each([
 		["a path that isn't a string", { read: [7] }],
-		["a list that isn't a list", { write: "/world" }],
+		["a list that isn't a list", { write: "/wharf" }],
 	])("grant nothing from a file naming %s", (_, shape) => {
 		const given = disk(JSON.stringify(shape));
 		expect(machineGrants(MACHINE_GRANTS, given, HOME), "no grant").toEqual(
@@ -201,10 +201,10 @@ describe("a machine's grants to the strict profile", () => {
 
 	it.each([
 		["a relative path", "write", "world", "isn't an absolute path"],
-		["a path not in its plainest form", "write", "/world/../x", "plainest"],
+		["a path not in its plainest form", "write", "/wharf/../x", "plainest"],
 		["the root folder", "write", "/", "other than /"],
-		["a path with a trailing slash", "read", "/world/", "plainest"],
-		["a comma", "read", "/world,/home/worker", "holds a comma"],
+		["a path with a trailing slash", "read", "/wharf/", "plainest"],
+		["a comma", "read", "/wharf,/home/worker", "holds a comma"],
 		["this account's home", "read", HOME, "a home (/home/*)"],
 		["a folder in a home", "write", "/home/worker/cache", "a home"],
 		["a home elsewhere", "write", "/srv/me", "a home (/srv/me)"],
@@ -308,15 +308,15 @@ describe("a machine's grants to the strict profile", () => {
 
 	it("grant a path whose folders are plain", () => {
 		const given = disk(
-			JSON.stringify({ write: ["/world/trees"] }),
+			JSON.stringify({ write: ["/wharf/trees"] }),
 			ROOTS_FILE,
 			ROOTS_FOLDER,
 			0,
 			[],
-			["/world", "/world/trees"],
+			["/wharf", "/wharf/trees"],
 		);
 		expect(machineGrants(MACHINE_GRANTS, given, HOME).write, "granted").toEqual(
-			["/world/trees"],
+			["/wharf/trees"],
 		);
 	});
 
@@ -331,59 +331,59 @@ describe("a machine's grants to the strict profile", () => {
 	});
 
 	it.each([
-		["the repository home itself", "/world/git"],
-		["a folder holding it", "/world"],
-		["a folder in it", "/world/git/hooks"],
+		["the repository home itself", "/wharf/git"],
+		["a folder holding it", "/wharf"],
+		["a folder in it", "/wharf/git/hooks"],
 	])(
 		"grant nothing from a write naming %s of a repository home",
 		(_, entry) => {
 			const given = disk(JSON.stringify({ write: [entry] }));
 			expect(
-				machineGrants(MACHINE_GRANTS, given, HOME, ["/world/git"]),
+				machineGrants(MACHINE_GRANTS, given, HOME, ["/wharf/git"]),
 				"no grant",
 			).toEqual(NONE);
 			expect(given.said.join("\n"), "names the repository home").toContain(
-				`${JSON.stringify(entry)} under write is, holds or lies in a repository home (/world/git)`,
+				`${JSON.stringify(entry)} under write is, holds or lies in a repository home (/wharf/git)`,
 			);
 		},
 	);
 
 	it("grant a read of a repository home, which the fence lays read-only anyway", () => {
-		const given = disk(JSON.stringify({ read: ["/world/git"] }));
+		const given = disk(JSON.stringify({ read: ["/wharf/git"] }));
 		expect(
-			machineGrants(MACHINE_GRANTS, given, HOME, ["/world/git"]).read,
+			machineGrants(MACHINE_GRANTS, given, HOME, ["/wharf/git"]).read,
 			"granted",
-		).toEqual(["/world/git"]);
+		).toEqual(["/wharf/git"]);
 	});
 
 	it("grant a write beside a repository home it neither holds nor lies in", () => {
-		const given = disk(JSON.stringify({ write: ["/world/trees"] }));
+		const given = disk(JSON.stringify({ write: ["/wharf/trees"] }));
 		expect(
-			machineGrants(MACHINE_GRANTS, given, HOME, ["/world/git"]).write,
+			machineGrants(MACHINE_GRANTS, given, HOME, ["/wharf/git"]).write,
 			"granted",
-		).toEqual(["/world/trees"]);
+		).toEqual(["/wharf/trees"]);
 	});
 
 	it.each([
 		[
 			"a read",
-			{ read: ["/world/keys"], write: ["/world"] },
-			'"/world/keys" under read',
+			{ read: ["/wharf/keys"], write: ["/wharf"] },
+			'"/wharf/keys" under read',
 		],
 		[
 			"the same read",
-			{ read: ["/world"], write: ["/world"] },
-			'"/world" under read',
+			{ read: ["/wharf"], write: ["/wharf"] },
+			'"/wharf" under read',
 		],
 		[
 			"another write",
-			{ write: ["/world", "/world/trees"] },
-			'"/world/trees" under write',
+			{ write: ["/wharf", "/wharf/trees"] },
+			'"/wharf/trees" under write',
 		],
 		[
 			"the same write twice",
-			{ write: ["/world", "/world"] },
-			'"/world" under write',
+			{ write: ["/wharf", "/wharf"] },
+			'"/wharf" under write',
 		],
 	])(
 		"grant nothing where %s lies within a write, and name both",
@@ -391,7 +391,7 @@ describe("a machine's grants to the strict profile", () => {
 			const given = disk(JSON.stringify(shape));
 			expect(machineGrants(MACHINE_GRANTS, given), "no grant").toEqual(NONE);
 			expect(given.said.join("\n"), "names both").toContain(
-				`${inner} lies within "/world" under write`,
+				`${inner} lies within "/wharf" under write`,
 			);
 		},
 	);
@@ -407,7 +407,7 @@ describe("a machine's grants to the strict profile", () => {
 	});
 
 	it("grant nothing from a file naming a key it doesn't know", () => {
-		const given = disk(JSON.stringify({ read: [], writes: ["/world"] }));
+		const given = disk(JSON.stringify({ read: [], writes: ["/wharf"] }));
 		expect(machineGrants(MACHINE_GRANTS, given), "no grant").toEqual(NONE);
 		expect(given.said.join("\n"), "why it grants nothing").toContain(
 			"it names writes, which is neither read, write, nest nor network",
@@ -581,7 +581,7 @@ describe("a World cloud node's grants, as its file is laid", () => {
 			"/run/user/1001/delta",
 			"/run/user/1001/dev-cloudsmith",
 		],
-		write: ["/world", "/dev/kvm"],
+		write: ["/wharf", "/dev/kvm"],
 	};
 
 	/**
@@ -597,7 +597,7 @@ describe("a World cloud node's grants, as its file is laid", () => {
 			"/run/user",
 			"/run/user/1001/delta",
 			"/run/user/1001/dev-cloudsmith",
-			"/world",
+			"/wharf",
 			"/dev",
 		];
 		given.lstat = (path) =>
@@ -621,7 +621,7 @@ describe("a World cloud node's grants, as its file is laid", () => {
 		const { grants, said } = onNode({
 			read: [],
 			write: [
-				"/world",
+				"/wharf",
 				"/dev/kvm",
 				"/run/user/1001/delta",
 				"/run/user/1001/dev-cloudsmith",

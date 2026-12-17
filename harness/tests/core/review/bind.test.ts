@@ -12,16 +12,16 @@ import {
 } from "../../../lib/core/review/index.ts";
 import { claimingProvider, stubProvider } from "../../support/stub-provider.ts";
 
-const world = { key: "longshore:quay/world" };
-const mirror = { key: "github:Harbour/world" };
+const world = { key: "longshore:quay/wharf" };
+const mirror = { key: "github:Harbour/wharf" };
 
 const hosted: ReviewTarget = {
 	kind: "change",
 	change: {
-		provider: "meteorite",
+		provider: "wharfside",
 		repo: world,
 		id: "2000970",
-		label: "quay/world#2000970",
+		label: "quay/wharf#2000970",
 	},
 };
 
@@ -41,14 +41,14 @@ describe("resolveTarget", () => {
 	it("refuses when the target's provider is not registered", () => {
 		const result = resolveTarget(hosted);
 		expect(result).toMatchObject({ resolved: false });
-		expect(!result.resolved && result.message).toMatch(/meteorite/);
+		expect(!result.resolved && result.message).toMatch(/wharfside/);
 	});
 
 	it("takes the provider a hosted change already names", () => {
-		registerReviewProvider(claimingProvider("meteorite", 50, world));
+		registerReviewProvider(claimingProvider("wharfside", 50, world));
 		registerReviewProvider(claimingProvider("github", 10, mirror));
 		const result = resolveTarget(hosted);
-		expect(result.resolved && result.provider.id).toBe("meteorite");
+		expect(result.resolved && result.provider.id).toBe("wharfside");
 	});
 
 	it("claims a local target by its repo", () => {
@@ -87,7 +87,7 @@ describe("resolveTarget", () => {
 	});
 
 	it("keeps the provider a target was bound to", () => {
-		registerReviewProvider(claimingProvider("meteorite", 50, world));
+		registerReviewProvider(claimingProvider("wharfside", 50, world));
 		registerReviewProvider(claimingProvider("github", 10, mirror));
 		bindTarget(hosted, "github");
 		const result = resolveTarget(hosted);
@@ -126,7 +126,7 @@ describe("resolveTarget", () => {
 		// world checkout resolves to a hosted change.
 		registerReviewProvider(
 			stubProvider({
-				id: "meteorite",
+				id: "wharfside",
 				priority: 50,
 				claimRepo: () => world,
 			}),
@@ -226,7 +226,7 @@ describe("resolving a local target from what the probe found", () => {
 					return (probe.remoteUrls ?? []).some((url) =>
 						url.includes("github.com"),
 					)
-						? { key: "github:Harbour/world" }
+						? { key: "github:Harbour/wharf" }
 						: null;
 				},
 			}),
@@ -235,14 +235,14 @@ describe("resolving a local target from what the probe found", () => {
 		const resolution = resolveTarget(localRange, {
 			probe: {
 				repoRoot: "/src/app",
-				remoteUrls: ["git@github.com:Harbour/world.git"],
+				remoteUrls: ["git@github.com:Harbour/wharf.git"],
 			},
 		});
 
-		expect(seen).toEqual([["git@github.com:Harbour/world.git"]]);
+		expect(seen).toEqual([["git@github.com:Harbour/wharf.git"]]);
 		expect(resolution).toMatchObject({ resolved: true });
 		expect(resolution.resolved && resolution.repo.key).toBe(
-			"github:Harbour/world",
+			"github:Harbour/wharf",
 		);
 	});
 
@@ -261,7 +261,7 @@ describe("resolving a checkout with nothing to review yet", () => {
 	// change. Answering it used to require inventing a base and a head.
 	const probe = {
 		repoRoot: "/src/app",
-		remoteUrls: ["git@github.com:Harbour/world.git"],
+		remoteUrls: ["git@github.com:Harbour/wharf.git"],
 	};
 
 	it("answers with the provider that claims the checkout", () => {
@@ -276,14 +276,14 @@ describe("resolving a checkout with nothing to review yet", () => {
 
 	it("prefers a repo mapping over claim order, as a target does", () => {
 		registerReviewProvider(claimingProvider("github", 10, mirror));
-		registerReviewProvider(claimingProvider("meteorite", 900, world));
+		registerReviewProvider(claimingProvider("wharfside", 900, world));
 		const config: ReviewConfig = {
-			repos: [{ match: "Harbour/world", providers: ["meteorite"] }],
+			repos: [{ match: "Harbour/wharf", providers: ["wharfside"] }],
 		};
 
 		const resolution = resolveRepo(probe, { config });
 
-		expect(resolution.resolved && resolution.provider.id).toBe("meteorite");
+		expect(resolution.resolved && resolution.provider.id).toBe("wharfside");
 		expect(resolution.resolved && resolution.via).toBe("config-repo");
 	});
 
@@ -314,9 +314,9 @@ describe("resolving a checkout with nothing to review yet", () => {
 		registerReviewProvider(claimingProvider("github", 10, mirror));
 		resolveRepo(probe);
 
-		registerReviewProvider(claimingProvider("meteorite", 1, world));
+		registerReviewProvider(claimingProvider("wharfside", 1, world));
 
 		const again = resolveRepo(probe);
-		expect(again.resolved && again.provider.id).toBe("meteorite");
+		expect(again.resolved && again.provider.id).toBe("wharfside");
 	});
 });

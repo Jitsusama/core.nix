@@ -26,7 +26,7 @@ describe("the mesh senders a pull request is looked up in", () => {
 	it("reads recent messages and the last two days' folders, and no older", () => {
 		scratch = mkdtempSync(join(tmpdir(), "void-owner-"));
 		const now = Date.parse("2026-11-14T16:00:00Z");
-		message(scratch, "1-a.json", "2AF2DH", "opened quay/world#2430582");
+		message(scratch, "1-a.json", "2AF2DH", "opened quay/wharf#2430582");
 		message(
 			join(scratch, "2026-11-14"),
 			"2-b.json",
@@ -37,20 +37,20 @@ describe("the mesh senders a pull request is looked up in", () => {
 			join(scratch, "2026-11-13"),
 			"3-c.json",
 			"5FWIUS",
-			"saw quay/world#2430582",
+			"saw quay/wharf#2430582",
 		);
 		message(
 			join(scratch, "2026-11-12"),
 			"4-d.json",
 			"OLD000",
-			"quay/world#2430582",
+			"quay/wharf#2430582",
 		);
 		message(scratch, "5-e.json", "ZZZZZZ", "something else");
 		writeFileSync(join(scratch, "6-f.json"), "{ half written");
 
 		const senders = sendersIn(
 			scratch,
-			["quay/world#2430582", "/pull/2430582"],
+			["quay/wharf#2430582", "/pull/2430582"],
 			now,
 		);
 
@@ -92,7 +92,7 @@ describe("the files a pull request touches", () => {
 		const files = filesOf(
 			{
 				host: "changes.tideline.example",
-				repo: "quay/world",
+				repo: "quay/wharf",
 				number: "2431000",
 			},
 			(command, args) => {
@@ -113,8 +113,8 @@ describe("the files a pull request touches", () => {
 				"--host",
 				"https://changes.tideline.example",
 				"-R",
-				"quay/world",
-				"/api/v3/repos/quay/world/pulls/2431000/files?per_page=100",
+				"quay/wharf",
+				"/api/v3/repos/quay/wharf/pulls/2431000/files?per_page=100",
 			],
 		]);
 	});
@@ -135,7 +135,7 @@ describe("the files a pull request touches", () => {
 		vi.stubEnv("HOME", scratch);
 		const asked: string[][] = [];
 		filesOf(
-			{ host: "changes.shoal.example", repo: "quay/world", number: "7" },
+			{ host: "changes.shoal.example", repo: "quay/wharf", number: "7" },
 			(command, args) => {
 				asked.push([command, ...args]);
 				return listing;
@@ -167,7 +167,7 @@ describe("the files a pull request touches", () => {
 	it("knows nothing of a change host's pull request on a machine told another, or none", () => {
 		const pull = {
 			host: "changes.tideline.example",
-			repo: "quay/world",
+			repo: "quay/wharf",
 			number: "2431000",
 		};
 		const asked: string[] = [];

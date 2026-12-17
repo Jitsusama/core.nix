@@ -66,7 +66,7 @@ afterEach(() => {
 	removeAll(made);
 });
 
-const ROOM = "v2s-gcp-provider-lane-1";
+const ROOM = "skiff-cloud-room-lane-1";
 const QUEST = "QEST-20261210-ALONGQ";
 
 /** Another quest, whose session may hold a tree this one lists. */

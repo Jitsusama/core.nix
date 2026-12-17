@@ -1563,10 +1563,10 @@ function diskOf(paths: readonly string[]): Disk {
 }
 
 describe("a fence whose working folder holds a repository", () => {
-	// A World node starts its lanes in /world, beside world.git. git runs
+	// A World node starts its lanes in /wharf, beside world.git. git runs
 	// the settings and hooks there at the next commit, outside the fence.
 	const home = "/home/worker";
-	const git = "/world/world.git";
+	const git = "/wharf/wharf.git";
 	const own = `${git}/worktrees/zone`;
 	const disk = diskOf([
 		`${git}/HEAD`,
@@ -1578,13 +1578,13 @@ describe("a fence whose working folder holds a repository", () => {
 		`${git}/logs/`,
 		`${own}/HEAD`,
 		`${own}/gitdir`,
-		"/world/trees/zone/.git",
-		"/world/notes.txt",
+		"/wharf/trees/zone/.git",
+		"/wharf/notes.txt",
 	]);
 	const place = {
 		home,
 		runtimeDir: "/run/user/1001",
-		cwd: "/world",
+		cwd: "/wharf",
 		ownGitFolder: own,
 	};
 	const args = fenceArgs(place, disk);
@@ -1635,19 +1635,19 @@ describe("a fence whose working folder holds a repository", () => {
 			).toBe(false);
 		}
 		expect(
-			fenceRefusesWrite("/world/notes.txt", place, disk),
+			fenceRefusesWrite("/wharf/notes.txt", place, disk),
 			"a file in the working folder is not refused",
 		).toBe(false);
 	});
 
-	// A fenced command writes /world, so it can plant a .git at its top;
+	// A fenced command writes /wharf, so it can plant a .git at its top;
 	// the machine's root-written grants still name world.git.
 	it("keeps a repository the machine's grants name below a planted .git", () => {
 		const planted = diskOf([
 			`${git}/HEAD`,
 			`${git}/config`,
 			`${git}/objects/`,
-			"/world/.git/HEAD",
+			"/wharf/.git/HEAD",
 		]);
 		const granted = {
 			...place,
@@ -1663,7 +1663,7 @@ describe("a fence whose working folder holds a repository", () => {
 		expect(
 			last("--ro-bind", git),
 			"the named git folder bound read-only after the folder",
-		).toBeGreaterThan(last("--bind", "/world"));
+		).toBeGreaterThan(last("--bind", "/wharf"));
 		expect(
 			fenceRefusesWrite(`${git}/config`, granted, planted),
 			"a granted repository's config below a planted .git is refused",
@@ -1679,7 +1679,7 @@ describe("a fence whose working folder holds a repository", () => {
 	it("keeps a repository the machine's grants name beside the working folder", () => {
 		const beside = {
 			...place,
-			cwd: "/world/trees/zone",
+			cwd: "/wharf/trees/zone",
 			// As a session passes them: none the fence hides, so none laid.
 			grants: { read: [], write: [] },
 			naming: { read: [git], write: [`${git}/objects`] },
@@ -1729,7 +1729,7 @@ describe("a fence whose working folder holds a repository", () => {
 		]);
 		const lane = {
 			...place,
-			cwd: "/world/trees/zone",
+			cwd: "/wharf/trees/zone",
 			grants: { read: [], write: [] },
 			naming: {
 				read: [git],
@@ -1780,10 +1780,10 @@ describe("a fence whose working folder holds a repository", () => {
 		const onRoom = {
 			...lane,
 			trees: {
-				root: "/world/trees/.pi-work/lane-a/trees",
-				records: "/world/trees/.pi-work/lane-a/records",
+				root: "/wharf/trees/.pi-work/lane-a/trees",
+				records: "/wharf/trees/.pi-work/lane-a/records",
 				held: [],
-				kept: "/world/trees/.pi-work",
+				kept: "/wharf/trees/.pi-work",
 			},
 		};
 		const roomLaid = fenceArgs(onRoom, tables);

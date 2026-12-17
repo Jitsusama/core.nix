@@ -63,9 +63,9 @@ const unused = (method: string) => async (): Promise<never> => {
 const proposal: Change = {
 	ref: {
 		provider: "elsewhere",
-		repo: { key: "elsewhere:quay/world" },
+		repo: { key: "elsewhere:quay/wharf" },
 		id: "438",
-		label: "quay/world#438",
+		label: "quay/wharf#438",
 	},
 	title: "Make a Panel Cover What It Is Drawn Over",
 	body: "### 🌐 Situation\n\nIt did not.\n",
@@ -106,15 +106,15 @@ function backend(outcome: {
 	return stubProvider({
 		id: "elsewhere",
 		priority: 50,
-		claimRepo: () => ({ key: "elsewhere:quay/world" }),
+		claimRepo: () => ({ key: "elsewhere:quay/wharf" }),
 		claimReference: (input) => ({
 			provider: "elsewhere",
 			repo: {
-				key: "elsewhere:quay/world",
+				key: "elsewhere:quay/wharf",
 				...(outcome.checkout ? { localPath: outcome.checkout } : {}),
 			},
 			id: input,
-			label: `quay/world#${input}`,
+			label: `quay/wharf#${input}`,
 		}),
 		capabilities: { authoring: CAN_MERGE },
 		facets: {
@@ -221,7 +221,7 @@ describe("what merging does to the attachment", () => {
 	it("lets the change go once it has landed", async () => {
 		const { listed } = await attachThenMerge({ kind: "merged" });
 
-		expect(listed).not.toContain("quay/world#438");
+		expect(listed).not.toContain("quay/wharf#438");
 	});
 
 	it("says so, rather than letting it be discovered", async () => {
@@ -237,7 +237,7 @@ describe("what merging does to the attachment", () => {
 		// fail, so it is still the thing being watched.
 		const { listed } = await attachThenMerge({ kind: "enqueued" });
 
-		expect(listed).toContain("quay/world#438");
+		expect(listed).toContain("quay/wharf#438");
 	});
 });
 
@@ -249,7 +249,7 @@ describe("what merging says it landed", () => {
 
 		expect(landed).toEqual([
 			expect.objectContaining({
-				ref: "world#438",
+				ref: "wharf#438",
 				what: "Make a Panel Cover What It Is Drawn Over",
 			}),
 		]);
@@ -427,7 +427,7 @@ describe("what merging says it landed", () => {
 
 		expect(merged).toContain(MERGE_NEEDS_PERSON);
 		expect(landed).toEqual([]);
-		expect(listed).toContain("quay/world#438");
+		expect(listed).toContain("quay/wharf#438");
 	});
 
 	// Joel, 8 December, to a session holding a merge for his word:
@@ -448,7 +448,7 @@ describe("what merging says it landed", () => {
 
 			expect(merged).toContain(MERGE_NEEDS_PERSON);
 			expect(landed).toEqual([]);
-			expect(listed).toContain("quay/world#438");
+			expect(listed).toContain("quay/wharf#438");
 		},
 	);
 
@@ -476,7 +476,7 @@ describe("what merging says it landed", () => {
 			expect(merged).toContain(lineOpensOnStatus(word));
 			expect(lineOpensOnStatus(word)).toContain(LINE_THAT_PASSES);
 			expect(landed).toEqual([]);
-			expect(listed).toContain("quay/world#438");
+			expect(listed).toContain("quay/wharf#438");
 		},
 	);
 
@@ -495,7 +495,7 @@ describe("what merging says it landed", () => {
 
 		expect(landed).toHaveLength(1);
 		expect(landed[0]).not.toHaveProperty("person");
-		expect(listed).not.toContain("quay/world#438");
+		expect(listed).not.toContain("quay/wharf#438");
 		expect(merged).toContain(
 			"No line is kept for the person, since the change alters nothing they meet.",
 		);
@@ -510,7 +510,7 @@ describe("what merging says it landed", () => {
 		const { merged } = await attachThenMerge({ kind: "merged" });
 
 		expect(merged).toContain(
-			"Whether their machine runs it yet, to tell them beside anything they could type or press: not known here, since quay/world is on a host that is never asked what their machines hold of it.",
+			"Whether their machine runs it yet, to tell them beside anything they could type or press: not known here, since quay/wharf is on a host that is never asked what their machines hold of it.",
 		);
 	});
 
@@ -603,7 +603,7 @@ describe("what merging says it landed", () => {
 			expect(landed).toEqual([]);
 			expect(queuedHere()).toEqual([
 				expect.objectContaining({
-					change: expect.objectContaining({ label: "quay/world#438" }),
+					change: expect.objectContaining({ label: "quay/wharf#438" }),
 					person: "nothing",
 					undo: "put the setting back",
 				}),
@@ -653,9 +653,9 @@ describe("a merge handed to whoever merges the change", () => {
 		const { merged, landed, listed } = await handedOver({ person: LINE });
 
 		expect(landed, "no landing is said").toEqual([]);
-		expect(listed, "still the change in play").toContain("quay/world#438");
+		expect(listed, "still the change in play").toContain("quay/wharf#438");
 		expect(merged).toContain(
-			"quay/world#438 handed to whoever merges it, with your line under its description. Nothing was merged. The person is told when it lands, with your line and what undoes it.",
+			"quay/wharf#438 handed to whoever merges it, with your line under its description. Nothing was merged. The person is told when it lands, with your line and what undoes it.",
 		);
 		expect(merged).toContain(
 			'"details":{"ok":true,"merged":false,"handed":true}',
@@ -679,7 +679,7 @@ describe("a merge handed to whoever merges the change", () => {
 
 		expect(queued).toEqual([
 			expect.objectContaining({
-				change: expect.objectContaining({ label: "quay/world#438" }),
+				change: expect.objectContaining({ label: "quay/wharf#438" }),
 				person: LINE,
 				undo: "put it back",
 			}),
@@ -705,7 +705,7 @@ describe("a merge handed to whoever merges the change", () => {
 			);
 
 			expect(merged).toContain(
-				`quay/world#438 is ${state} already, so there is nobody left to hand its line to. Nothing was kept.`,
+				`quay/wharf#438 is ${state} already, so there is nobody left to hand its line to. Nothing was kept.`,
 			);
 			expect(describedAs, "the description is as it was").toEqual([]);
 			expect(queued).toEqual([]);

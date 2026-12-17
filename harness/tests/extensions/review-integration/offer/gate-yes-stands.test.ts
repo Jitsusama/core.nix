@@ -41,7 +41,7 @@ import {
 	reviewIs,
 } from "../../support/merging-backend.ts";
 
-const KEY = "delta:quay/world";
+const KEY = "delta:quay/wharf";
 
 /** The status the repository says its gate's yes is written as. */
 const STATUS = "gate-tool/ready";
@@ -206,7 +206,7 @@ function yesSaid(
 }
 
 /**
- * A host of quay/world whose change 438 stands at the topic, and that
+ * A host of quay/wharf whose change 438 stands at the topic, and that
  * holds `held` as the topic's statuses, newest first, and none on any
  * other commit; `asked` keeps each commit its statuses were asked for.
  * `held` left out, it is a host that reads no commit's statuses.
@@ -238,7 +238,7 @@ const merged = () => mergeAsked(checkout);
 function ranAsBefore(merges: unknown[], text: string): void {
 	expect(gateRan(), "the gate ran with the head").toEqual([at("topic")]);
 	expect(merges, text).toEqual([{ expectedHead: at("topic") }]);
-	expect(text).toMatch(/^✔ quay\/world#438 merged at deadbeefcafe\./u);
+	expect(text).toMatch(/^✔ quay\/wharf#438 merged at deadbeefcafe\./u);
 	expect(text, "no yes is said to have stood").not.toContain(
 		"was not run again here",
 	);
@@ -252,7 +252,7 @@ beforeEach(() => {
 	// What the gate keeps each head it is run with in, empty until it runs.
 	writeFileSync(join(root, "ran"), "");
 	// The origin's folder ends as the repository is named, so the
-	// checkout reads as one of quay/world; git makes the folder above it.
+	// checkout reads as one of quay/wharf; git makes the folder above it.
 	origin = join(root, ...KEY.slice("delta:".length).split("/"));
 	checkout = join(root, "checkout");
 });
@@ -337,7 +337,7 @@ describe("a merge whose gate's yes already stands on the head at its host", () =
 		const { text } = await merged();
 
 		expect(text).toContain(
-			`quay/world#438 was not merged: its host wants the status "${STATUS}" on ${at("topic").slice(0, 12)}, though a yes of its merge gate was read as standing there before the merge was asked, so the gate was not run here. Where a no has since been written over that yes, merge again and the gate runs here; where it is another check still running, wait for it.`,
+			`quay/wharf#438 was not merged: its host wants the status "${STATUS}" on ${at("topic").slice(0, 12)}, though a yes of its merge gate was read as standing there before the merge was asked, so the gate was not run here. Where a no has since been written over that yes, merge again and the gate runs here; where it is another check still running, wait for it.`,
 		);
 		expect(text, "the host's own words are kept").toContain(
 			`Required status check "${STATUS}" is expected.`,

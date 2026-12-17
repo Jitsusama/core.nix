@@ -44,7 +44,7 @@ import {
 	isQuest,
 	readmeFor,
 } from "../../../lib/internal/quest/workspace/above.ts";
-import { ROOM_BEFORE } from "../../../lib/internal/room/layout-told-before.ts";
+import { roomBefore } from "../../../lib/internal/room/layout.ts";
 import { HOST_TOKEN_BEFORE } from "../../../lib/internal/sandbox/host-token-told-before.ts";
 import { SANDBOX_NAMES } from "../../../lib/internal/sandbox/sandbox.ts";
 import {
@@ -690,7 +690,7 @@ function roomSaid(told: RoomTold | undefined, why: string | undefined): string {
 	const where = ({ root, store, repositories }: RoomTold) =>
 		`under ${root}, marked by ${store} there, with ${further(repositories.length)} of repositories`;
 	if (told !== undefined) return `${label}: ${where(told)}`;
-	const before = `so as it was before a config could say, ${where(ROOM_BEFORE)}`;
+	const before = `so as it was before a config could say, ${where(roomBefore())}`;
 	return why === undefined
 		? `${label}: none told, ${before}`
 		: `${label}: none read, since ${why}, ${before}`;

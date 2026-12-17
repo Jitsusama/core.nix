@@ -25,7 +25,7 @@ import {
 import { activate, HEADLESS, toolNamed } from "../support/review-extension.ts";
 
 const URL = "https://delta.example/quay/wharf/pull/2373695";
-const LABEL = "quay/world#2373695";
+const LABEL = "quay/wharf#2373695";
 
 /** A conversation that records which provider was asked to comment. */
 function conversation(id: string, said: string[]): ConversationFacet {
@@ -48,7 +48,7 @@ function conversation(id: string, said: string[]): ConversationFacet {
 }
 
 /**
- * Two providers that both host `quay/world`, as Ridge and the GitHub
+ * Two providers that both host `quay/wharf`, as Ridge and the GitHub
  * mirror do: the first claims its URL, and its short form only from a
  * checkout of its own; the second claims any short form by shape.
  */
@@ -60,16 +60,16 @@ function twoHosts(said: string[]): void {
 			claimReference: (input, repo) => {
 				const id =
 					/\/pull\/(\d+)$/.exec(input)?.[1] ??
-					(repo?.key === "delta:quay/world"
-						? /^quay\/world#(\d+)$/.exec(input)?.[1]
+					(repo?.key === "delta:quay/wharf"
+						? /^quay\/wharf#(\d+)$/.exec(input)?.[1]
 						: undefined);
 				return id === undefined
 					? null
 					: {
 							provider: "delta",
-							repo: { key: "delta:quay/world" },
+							repo: { key: "delta:quay/wharf" },
 							id,
-							label: `quay/world#${id}`,
+							label: `quay/wharf#${id}`,
 						};
 			},
 			facets: {
@@ -83,14 +83,14 @@ function twoHosts(said: string[]): void {
 			id: "github",
 			priority: 100,
 			claimReference: (input) => {
-				const id = /^quay\/world#(\d+)$/.exec(input)?.[1];
+				const id = /^quay\/wharf#(\d+)$/.exec(input)?.[1];
 				return id === undefined
 					? null
 					: {
 							provider: "github",
-							repo: { key: "github:quay/world" },
+							repo: { key: "github:quay/wharf" },
 							id,
-							label: `quay/world#${id}`,
+							label: `quay/wharf#${id}`,
 						};
 			},
 			facets: {

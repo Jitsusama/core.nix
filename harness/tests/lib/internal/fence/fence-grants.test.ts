@@ -33,7 +33,7 @@ const disk: Disk = {
 
 const grants = {
 	read: ["/run/worker-signing", "/run/user/1001/delta"],
-	write: ["/world", "/dev/kvm"],
+	write: ["/wharf", "/dev/kvm"],
 };
 
 const place = { home: "/home/worker", runtimeDir: "/run/user/1001" };
@@ -71,7 +71,7 @@ describe("a machine's grants inside the fence", () => {
 			"the signing folder is bound read-only",
 		).toBeGreaterThan(-1);
 		expect(
-			at(args, ["--bind", "/world", "/world"]),
+			at(args, ["--bind", "/wharf", "/wharf"]),
 			"the World disk is bound writable",
 		).toBeGreaterThan(-1);
 	});
@@ -83,7 +83,7 @@ describe("a machine's grants inside the fence", () => {
 		const binds = [
 			["--ro-bind", "/run/worker-signing", "/run/worker-signing"],
 			["--ro-bind", "/run/user/1001/delta", "/run/user/1001/delta"],
-			["--bind", "/world", "/world"],
+			["--bind", "/wharf", "/wharf"],
 			["--dev-bind", "/dev/kvm", "/dev/kvm"],
 		];
 		for (const bind of binds) {
@@ -121,7 +121,7 @@ describe("a machine's grants inside the fence", () => {
 		const args = fenceArgs({ ...place, grants }, noKvm);
 		expect(args, "no kvm to bind").not.toContain("/dev/kvm");
 		expect(
-			at(args, ["--bind", "/world", "/world"]),
+			at(args, ["--bind", "/wharf", "/wharf"]),
 			"the rest still bound",
 		).toBeGreaterThan(-1);
 	});
@@ -193,7 +193,7 @@ describe("a machine's grants inside the fence", () => {
 			"kvm is bound",
 		).toBeGreaterThan(at(args, ["--dev", "/dev"]));
 		expect(
-			at(args, ["--bind", "/world", "/world"]),
+			at(args, ["--bind", "/wharf", "/wharf"]),
 			"the World disk is bound",
 		).toBeGreaterThan(-1);
 		expect(

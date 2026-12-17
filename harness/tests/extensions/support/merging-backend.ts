@@ -21,19 +21,19 @@ import {
 import { activate, HEADLESS, toolNamed } from "./review-extension.ts";
 
 /** The repo the change is of, as its backend keys it. */
-const KEY = "delta:quay/world";
+const KEY = "delta:quay/wharf";
 
 /** How a stubbed merge ends: merged, taken by a queue, or refused in the host's words. */
 export type MergeEnding = "merged" | "enqueued" | { readonly refused: string };
 
-/** quay/world#438, open and ready, standing at `headCommit` and bound for main. */
+/** quay/wharf#438, open and ready, standing at `headCommit` and bound for main. */
 export function panelChange(headCommit: string, body = ""): Change {
 	return {
 		ref: {
 			provider: "delta",
 			repo: { key: KEY },
 			id: "438",
-			label: "quay/world#438",
+			label: "quay/wharf#438",
 		},
 		title: "Make a Panel Cover What It Is Drawn Over",
 		body,
@@ -48,7 +48,7 @@ export function panelChange(headCommit: string, body = ""): Change {
 }
 
 /**
- * A backend of quay/world whose every change reads as `change` and
+ * A backend of quay/wharf whose every change reads as `change` and
  * whose merge ends as `ending` says. `merges` keeps what each merge
  * that went through was asked with, its trailer left out, and `edits`
  * what each edit of the change was asked with. Given `statuses`, it
@@ -70,7 +70,7 @@ export function mergingBackend(
 			provider: "delta",
 			repo: { key: KEY },
 			id: input,
-			label: `quay/world#${input}`,
+			label: `quay/wharf#${input}`,
 		}),
 		capabilities: { authoring: MERGES_ONLY },
 		facets: {

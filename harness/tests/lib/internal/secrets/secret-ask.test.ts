@@ -260,7 +260,7 @@ describe("an ask for a secret", () => {
 	});
 
 	it("takes a machine's name only as a host's label", () => {
-		for (const name of ["room-8", "v2s-gcp-provider-1796225162", "a", "a.b"]) {
+		for (const name of ["room-8", "skiff-cloud-room-1796225162", "a", "a.b"]) {
 			expect(namesAMachine(name), name).toBe(true);
 		}
 		for (const name of [

@@ -85,12 +85,12 @@ describe("the folder a start names", () => {
 		expect(folderFor("/home/joelle", "/home/joel", false)).toBeUndefined();
 	});
 
-	// A room lays its repositories under /world/src, the same on every
+	// A room lays its repositories under /wharf/src, the same on every
 	// room, and a session started anywhere else there can't reach them
 	// (5HJZ8Z's probes, 2 December).
 	it("names a room's own folder as it is on another machine", () => {
-		expect(folderFor("/world/src/mycelium", "/home/joel", false)).toBe(
-			"/world/src/mycelium",
+		expect(folderFor("/wharf/src/mycelium", "/home/joel", false)).toBe(
+			"/wharf/src/mycelium",
 		);
 		expect(folderFor("/worldly", "/home/joel", false)).toBeUndefined();
 	});
@@ -98,8 +98,8 @@ describe("the folder a start names", () => {
 	// A strict start naming nothing begins at home, which its node refuses
 	// (S5O7Z5's spawn of a node writer on a room, 3 December).
 	it("names the room's root itself, with or without its slash", () => {
-		expect(folderFor("/world", "/home/joel", false)).toBe("/world");
-		expect(folderFor("/world/", "/home/joel", false)).toBe("/world/");
+		expect(folderFor("/wharf", "/home/joel", false)).toBe("/wharf");
+		expect(folderFor("/wharf/", "/home/joel", false)).toBe("/wharf/");
 	});
 
 	// A strict room session works only in a tree it is seated in, which
@@ -113,11 +113,11 @@ describe("the folder a start names", () => {
 				: undefined;
 
 		expect(roomFolderFor("/home/joel/src/core.nix", "/home/joel", none)).toBe(
-			"/world/src/core.nix",
+			"/wharf/src/core.nix",
 		);
 		expect(
 			roomFolderFor("/home/joel/.local/state/trees/t1", "/home/joel", tree),
-		).toBe("/world/src/core.nix");
+		).toBe("/wharf/src/core.nix");
 		expect(
 			roomFolderFor("/home/joel/src/core.nix/lib", "/home/joel", none),
 			"a folder within a checkout",
@@ -142,7 +142,7 @@ describe("the folder a start names", () => {
 		expect(
 			roomFolderFor("/home/joel/src/core.nix-t3", "/home/joel", relativeTree),
 			"a relative gitdir is read from the tree's folder",
-		).toBe("/world/src/core.nix");
+		).toBe("/wharf/src/core.nix");
 	});
 
 	it("asks a room's node for a lane's folder, and another machine's for the folder in home", async () => {
@@ -167,7 +167,7 @@ describe("the folder a start names", () => {
 		await spawnHeld(asked(kitty), toMac.start, shares);
 
 		expect(toRoom.asked[0]?.folder, "a room by its need").toMatch(
-			/^\/world\/trees\/4uhc5q-\d{10}-[0-9a-f]{8}$/,
+			/^\/wharf\/trees\/4uhc5q-\d{10}-[0-9a-f]{8}$/,
 		);
 		expect(toMac.asked[0]?.folder, "the Mac").toBe("src/core.nix");
 	});
@@ -175,7 +175,7 @@ describe("the folder a start names", () => {
 	// Council 000001, A and E: the machine alone makes it a room's.
 	it("asks a room named with no cloud need for a lane's folder", async () => {
 		const kitty = fakeDriver("kitty");
-		const room = "v2s-gcp-provider-pur3w9-1796239325";
+		const room = "skiff-cloud-room-pur3w9-1796239325";
 		const toRoom = node({
 			ok: true,
 			started: { ...kestrel.started, machine: room },
@@ -189,16 +189,16 @@ describe("the folder a start names", () => {
 		);
 
 		expect(toRoom.asked[0]?.folder, "a room by its name").toMatch(
-			/^\/world\/trees\/4uhc5q-\d{10}-[0-9a-f]{8}$/,
+			/^\/wharf\/trees\/4uhc5q-\d{10}-[0-9a-f]{8}$/,
 		);
 	});
 
-	// A folder that only reads as under /world before its dots are
+	// A folder that only reads as under /wharf before its dots are
 	// resolved is no room's (council 000041, C).
 	it("names no folder that climbs out of a room's own", () => {
-		expect(folderFor("/world/../etc", "/home/joel", false)).toBeUndefined();
-		expect(folderFor("/world/src/../src/mycelium", "/home/joel", false)).toBe(
-			"/world/src/mycelium",
+		expect(folderFor("/wharf/../etc", "/home/joel", false)).toBeUndefined();
+		expect(folderFor("/wharf/src/../src/mycelium", "/home/joel", false)).toBe(
+			"/wharf/src/mycelium",
 		);
 	});
 

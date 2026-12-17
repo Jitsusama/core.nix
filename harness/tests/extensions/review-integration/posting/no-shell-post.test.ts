@@ -17,11 +17,11 @@ import { setGuardReportSink } from "../../../../lib/guardian/report.ts";
 import { packageConfigPath } from "../../../../lib/internal/paths.ts";
 import { keeping, link, session, WINDOW } from "../../support/asked-review.ts";
 
-/** A checkout of Harbour/world, as git answers of it. */
+/** A checkout of Harbour/wharf, as git answers of it. */
 const CHECKOUT = {
 	"rev-parse --show-toplevel": { stdout: "/repo\n" },
 	"--get-regexp": {
-		stdout: "remote.origin.url https://github.com/Harbour/world\n",
+		stdout: "remote.origin.url https://github.com/Harbour/wharf\n",
 	},
 };
 
@@ -60,7 +60,7 @@ afterEach(() => rmSync(packageConfigPath(), { force: true }));
 describe("a comment typed in the shell on a change the person did not write", () => {
 	it.each([
 		["its page", `gh pr comment ${link(3501)} --body 'Two things.'`],
-		["its number and repository", "gh pr comment 3501 -R Harbour/world -b x"],
+		["its number and repository", "gh pr comment 3501 -R Harbour/wharf -b x"],
 		["its number in the checkout", "gh pr comment 3501 --body 'Two things.'"],
 		["its number after a cd", "cd /repo && gh pr comment 3501 --body x"],
 	])(
@@ -71,7 +71,7 @@ describe("a comment typed in the shell on a change the person did not write", ()
 			const refused = await types(command);
 
 			expect(refused).toMatch(
-				/^Not run: morgan wrote Harbour\/world#3501, and no comment is posted on a change the person did not write/,
+				/^Not run: morgan wrote Harbour\/wharf#3501, and no comment is posted on a change the person did not write/,
 			);
 			expect(refused).toContain("review_draft");
 			expect(refused).toContain("review_say reply");
@@ -95,7 +95,7 @@ describe("a comment typed in the shell on a change the person did not write", ()
 		});
 
 		expect(await types("gh pr comment --body 'Two things.'")).toMatch(
-			/^Not run: morgan wrote Harbour\/world#3503/,
+			/^Not run: morgan wrote Harbour\/wharf#3503/,
 		);
 		expect(stub.commands.map((one) => one.join(" "))).toContain(
 			"gh pr view --json url --jq .url",
@@ -116,7 +116,7 @@ describe("a review typed in the shell on a change the person did not write", () 
 			const refused = await types(`gh pr review ${link(3511)} ${flags}`);
 
 			expect(refused).toMatch(
-				/^Not run: morgan wrote Harbour\/world#3511, and a review of a change the person did not write is posted by the review tools alone/,
+				/^Not run: morgan wrote Harbour\/wharf#3511, and a review of a change the person did not write is posted by the review tools alone/,
 			);
 			expect(refused).toContain("review_draft");
 			expect(refused).toContain("nothing here waits on the person");
@@ -215,14 +215,14 @@ describe("a comment or review whose change can't be told from the person's own",
 
 describe("a comment whose verb is written another way", () => {
 	it.each([
-		"gh pr -R Harbour/world comment 3561 -b x",
+		"gh pr -R Harbour/wharf comment 3561 -b x",
 		"gh pr 'comment' 3561 -b x",
 		"gh pr \\\ncomment 3561 -b x",
 	])("is refused as the plain one is: %s", async (command) => {
 		const { types, refusals } = over([3561]);
 
 		expect(await types(command)).toMatch(
-			/^Not run: morgan wrote Harbour\/world#3561, and no comment is posted on a change the person did not write/,
+			/^Not run: morgan wrote Harbour\/wharf#3561, and no comment is posted on a change the person did not write/,
 		);
 		expect(refusals).toEqual([{ guard: "review-say", kind: "refused" }]);
 	});
@@ -250,7 +250,7 @@ describe("a comment said as an issue's", () => {
 			});
 
 			expect(await types(command)).toMatch(
-				/^Not run: morgan wrote Harbour\/world#3571, and no comment is posted on a change the person did not write/,
+				/^Not run: morgan wrote Harbour\/wharf#3571, and no comment is posted on a change the person did not write/,
 			);
 			expect(refusals).toEqual([{ guard: "review-say", kind: "refused" }]);
 			expect(stub.commands.map((one) => one.join(" "))).toContainEqual(
@@ -298,7 +298,7 @@ describe("a close typed in the shell that carries a comment", () => {
 		const refused = await types("gh pr close 3581 --comment 'Not this way.'");
 
 		expect(refused).toMatch(
-			/^Not run: morgan wrote Harbour\/world#3581, and no comment is posted on a change the person did not write, a close's among them/,
+			/^Not run: morgan wrote Harbour\/wharf#3581, and no comment is posted on a change the person did not write, a close's among them/,
 		);
 		expect(refused).toContain("review_offer close");
 		expect(refused).toContain("nothing here waits on the person");
@@ -328,7 +328,7 @@ describe("a reopening typed in the shell that carries a comment", () => {
 		const refused = await types("gh pr reopen 3585 --comment 'Once more.'");
 
 		expect(refused).toMatch(
-			/^Not run: morgan wrote Harbour\/world#3585, and no comment is posted on a change the person did not write, a reopening's among them/,
+			/^Not run: morgan wrote Harbour\/wharf#3585, and no comment is posted on a change the person did not write, a reopening's among them/,
 		);
 		expect(refused).toContain("review_offer reopen");
 		expect(refused).toContain("nothing here waits on the person");
@@ -364,7 +364,7 @@ describe("an edit typed in the shell", () => {
 			const refused = await types(command);
 
 			expect(refused).toMatch(
-				/^Not run: morgan wrote Harbour\/world#3591, and a change the person did not write is not edited from the shell/,
+				/^Not run: morgan wrote Harbour\/wharf#3591, and a change the person did not write is not edited from the shell/,
 			);
 			expect(refused).toContain("review_offer edit");
 			expect(refused).toContain("review_offer reviewers");

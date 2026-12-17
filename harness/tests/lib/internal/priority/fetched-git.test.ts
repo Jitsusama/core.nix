@@ -55,7 +55,7 @@ const answered = (...args: string[]) =>
 beforeEach(() => {
 	root = mkdtempSync(join(tmpdir(), "fetched-git-"));
 	queue = join(root, "jobs");
-	world = join(root, "world", "git");
+	world = join(root, "wharf", "git");
 	git(root, "init", "-q", "--bare", world);
 	const tree = git(world, "mktree");
 	main = git(world, "commit-tree", tree, "-m", "main");
@@ -64,7 +64,7 @@ beforeEach(() => {
 		world,
 		"config",
 		"remote.origin.url",
-		"https://u@delta.example/quay/world.git",
+		"https://u@delta.example/quay/wharf.git",
 	);
 	expect(
 		placeFetchedGit(queue, world),
@@ -86,7 +86,7 @@ describe("the git an answered shell runs", () => {
 			`Answered by the machine queue: a fetch of origin main ended moments ago, and origin/main is ${main.slice(0, 12)}.`,
 		);
 		expect(readFileSync(join(world, "FETCH_HEAD"), "utf8")).toBe(
-			`${main}\t\tbranch 'main' of https://delta.example/quay/world\n`,
+			`${main}\t\tbranch 'main' of https://delta.example/quay/wharf\n`,
 		);
 		expect(git(world, "rev-parse", "FETCH_HEAD")).toBe(main);
 	});

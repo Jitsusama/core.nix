@@ -62,7 +62,7 @@ describe("a row held for the person's word, once its act is let through", () => 
 
 		const done = await offer("close");
 
-		expect(held).toBe("Held for your word: closing Harbour/world#71");
+		expect(held).toBe("Held for your word: closing Harbour/wharf#71");
 		expect(done).toContain("closed");
 		expect(row(), "the row stood on").toBeUndefined();
 	});
@@ -75,7 +75,7 @@ describe("a row held for the person's word, once its act is let through", () => 
 
 		await offer("edit", { title: "Teach It" });
 
-		expect(held).toBe("Held for your word: an edit of Harbour/world#74");
+		expect(held).toBe("Held for your word: an edit of Harbour/wharf#74");
 		expect(row(), "the row stood on").toBeUndefined();
 	});
 
@@ -89,7 +89,7 @@ describe("a row held for the person's word, once its act is let through", () => 
 
 		const { row } = await over(72);
 
-		expect(held).toBe("Held for your word: closing Harbour/world#72");
+		expect(held).toBe("Held for your word: closing Harbour/wharf#72");
 		expect(row(), "a start raised it again").toBeUndefined();
 	});
 });
@@ -103,7 +103,7 @@ describe("a row held for the person's word, as another act is let through", () =
 
 		await offer("close");
 
-		expect(row()?.said).toBe("Held for your word: merging Harbour/world#73");
+		expect(row()?.said).toBe("Held for your word: merging Harbour/wharf#73");
 	});
 
 	it("stands where the other act shares its yes, and still takes their yes", async () => {
@@ -116,10 +116,10 @@ describe("a row held for the person's word, as another act is let through", () =
 		hears("yes");
 
 		expect(stands).toBe(
-			"Held for your word: running the checks again on Harbour/world#75",
+			"Held for your word: running the checks again on Harbour/wharf#75",
 		);
 		expect(told.at(-1)).toBe(
-			"Your yes takes: running the checks again on Harbour/world#75.",
+			"Your yes takes: running the checks again on Harbour/wharf#75.",
 		);
 	});
 

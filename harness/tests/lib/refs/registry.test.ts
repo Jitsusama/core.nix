@@ -73,14 +73,14 @@ describe("github-issue", () => {
 	it("matches a /issues/ URL", () => {
 		const issue = getRefType("github-issue");
 		expect(
-			issue?.matchAll("https://github.com/quay/world/issues/47281"),
-		).toEqual(["quay/world#47281"]);
+			issue?.matchAll("https://github.com/quay/wharf/issues/47281"),
+		).toEqual(["quay/wharf#47281"]);
 	});
 
 	it("matches the bare owner/repo#N form", () => {
 		const issue = getRefType("github-issue");
-		expect(issue?.matchAll("see quay/world#47281 for context")).toEqual([
-			"quay/world#47281",
+		expect(issue?.matchAll("see quay/wharf#47281 for context")).toEqual([
+			"quay/wharf#47281",
 		]);
 	});
 
@@ -91,15 +91,15 @@ describe("github-issue", () => {
 		const issue = getRefType("github-issue");
 		expect(
 			issue?.matchAll(
-				"see https://github.com/quay/world/issues/47281 and quay/world#47281",
+				"see https://github.com/quay/wharf/issues/47281 and quay/wharf#47281",
 			),
-		).toEqual(["quay/world#47281"]);
+		).toEqual(["quay/wharf#47281"]);
 	});
 
 	it("builds a URL from a canonical value", () => {
 		const issue = getRefType("github-issue");
-		expect(issue?.url?.("quay/world#47281")).toBe(
-			"https://github.com/quay/world/issues/47281",
+		expect(issue?.url?.("quay/wharf#47281")).toBe(
+			"https://github.com/quay/wharf/issues/47281",
 		);
 	});
 
@@ -114,10 +114,10 @@ describe("github-pr", () => {
 
 	it("matches a /pull/ URL only", () => {
 		const pr = getRefType("github-pr");
-		expect(pr?.matchAll("https://github.com/quay/world/pull/47281")).toEqual([
-			"quay/world#47281",
+		expect(pr?.matchAll("https://github.com/quay/wharf/pull/47281")).toEqual([
+			"quay/wharf#47281",
 		]);
-		expect(pr?.matchAll("https://github.com/quay/world/issues/47281")).toEqual(
+		expect(pr?.matchAll("https://github.com/quay/wharf/issues/47281")).toEqual(
 			[],
 		);
 	});
@@ -126,13 +126,13 @@ describe("github-pr", () => {
 		// We can't tell a bare ref apart from an issue.
 		// PRs require the explicit /pull/ URL surface.
 		const pr = getRefType("github-pr");
-		expect(pr?.matchAll("quay/world#47281")).toEqual([]);
+		expect(pr?.matchAll("quay/wharf#47281")).toEqual([]);
 	});
 
 	it("builds a /pull/ URL", () => {
 		const pr = getRefType("github-pr");
-		expect(pr?.url?.("quay/world#47281")).toBe(
-			"https://github.com/quay/world/pull/47281",
+		expect(pr?.url?.("quay/wharf#47281")).toBe(
+			"https://github.com/quay/wharf/pull/47281",
 		);
 	});
 });
@@ -142,21 +142,21 @@ describe("github-repo", () => {
 
 	it("matches a bare repo URL", () => {
 		const repo = getRefType("github-repo");
-		expect(repo?.matchAll("https://github.com/quay/world")).toEqual([
-			"quay/world",
+		expect(repo?.matchAll("https://github.com/quay/wharf")).toEqual([
+			"quay/wharf",
 		]);
 	});
 
 	it("does not match a URL with further path components", () => {
 		const repo = getRefType("github-repo");
 		expect(
-			repo?.matchAll("https://github.com/quay/world/issues/47281"),
+			repo?.matchAll("https://github.com/quay/wharf/issues/47281"),
 		).toEqual([]);
 	});
 
 	it("builds a repo URL", () => {
 		const repo = getRefType("github-repo");
-		expect(repo?.url?.("quay/world")).toBe("https://github.com/quay/world");
+		expect(repo?.url?.("quay/wharf")).toBe("https://github.com/quay/wharf");
 	});
 });
 
@@ -241,9 +241,9 @@ describe("parseRef and parseAllRefs", () => {
 	beforeEach(() => registerBuiltinRefTypes());
 
 	it("parseRef returns the first matching type", () => {
-		expect(parseRef("https://github.com/quay/world/issues/47281")).toEqual({
+		expect(parseRef("https://github.com/quay/wharf/issues/47281")).toEqual({
 			type: "github-issue",
-			value: "quay/world#47281",
+			value: "quay/wharf#47281",
 		});
 	});
 
@@ -253,24 +253,24 @@ describe("parseRef and parseAllRefs", () => {
 
 	it("parseAllRefs returns every match across types in registration order", () => {
 		const text = [
-			"Look at https://github.com/quay/world/pull/47281",
+			"Look at https://github.com/quay/wharf/pull/47281",
 			"and https://github.com/shop/runtime/issues/123",
 			"plus https://harbour.slack.com/archives/C0AJY0FLK8Q/p1778683833000200",
 		].join("\n");
 		expect(parseAllRefs(text)).toEqual([
 			{ type: "github-issue", value: "shop/runtime#123" },
-			{ type: "github-pr", value: "quay/world#47281" },
+			{ type: "github-pr", value: "quay/wharf#47281" },
 			{ type: "slack-message", value: "harbour/C0AJY0FLK8Q/p1778683833000200" },
 		]);
 	});
 
 	it("parseAllRefs deduplicates the same {type, value} pair", () => {
 		const text =
-			"see https://github.com/quay/world/issues/47281 and quay/world#47281";
+			"see https://github.com/quay/wharf/issues/47281 and quay/wharf#47281";
 		const refs = parseAllRefs(text);
 		const issueMatches = refs.filter((r) => r.type === "github-issue");
 		expect(issueMatches).toEqual([
-			{ type: "github-issue", value: "quay/world#47281" },
+			{ type: "github-issue", value: "quay/wharf#47281" },
 		]);
 	});
 });
@@ -279,8 +279,8 @@ describe("urlForRef", () => {
 	beforeEach(() => registerBuiltinRefTypes());
 
 	it("builds a URL via the registered type", () => {
-		expect(urlForRef({ type: "github-issue", value: "quay/world#47281" })).toBe(
-			"https://github.com/quay/world/issues/47281",
+		expect(urlForRef({ type: "github-issue", value: "quay/wharf#47281" })).toBe(
+			"https://github.com/quay/wharf/issues/47281",
 		);
 	});
 

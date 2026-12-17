@@ -371,7 +371,7 @@ describe("a place a room's shared trees take by its name alone", () => {
 	// A tree outside home is named as it stands, and a room's home
 	// reaches its shared trees only through its own world/trees.
 	it.each([
-		["/world/trees/app", "a place outside home, named as it stands"],
+		["/wharf/trees/app", "a place outside home, named as it stands"],
 		["world/trees/app", "a place under no home"],
 		["~/world/trees/", "the trees folder, written with a slash after it"],
 		["~/world/trees//src", "a src under no name"],

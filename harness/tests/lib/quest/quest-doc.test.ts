@@ -26,7 +26,7 @@ const SAMPLE_README = [
 	"started: 2026-06-03",
 	"updated: 2026-06-03",
 	"aliases:",
-	"  - github-issue:quay/world#47281",
+	"  - github-issue:quay/wharf#47281",
 	"sessions: []",
 	"---",
 	"",
@@ -64,7 +64,7 @@ const SAMPLE_README = [
 	"- [ ] Land the fix",
 	"",
 	"See also QEST-20260601-RELATE for context, and",
-	"https://github.com/quay/world/pull/47282 for context.",
+	"https://github.com/quay/wharf/pull/47282 for context.",
 ].join("\n");
 
 beforeEach(() => {
@@ -282,7 +282,7 @@ describe("extractMentions", () => {
 		expect(mentions.ids).toContain("QEST-20260601-RELATE");
 		expect(mentions.refs).toContainEqual({
 			type: "github-pr",
-			value: "quay/world#47282",
+			value: "quay/wharf#47282",
 		});
 	});
 });

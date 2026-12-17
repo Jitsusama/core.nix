@@ -75,9 +75,9 @@ afterEach(() => {
 
 const change = (id: string): ChangeRef => ({
 	provider: "delta",
-	repo: { key: "delta:quay/world" },
+	repo: { key: "delta:quay/wharf" },
 	id,
-	label: `quay/world#${id}`,
+	label: `quay/wharf#${id}`,
 });
 
 /** What a bus was told, by event. */
@@ -140,7 +140,7 @@ describe("a change sent to a queue", () => {
 			{
 				event: SESSION_LANDED,
 				data: expect.objectContaining({
-					ref: "world#2399124",
+					ref: "wharf#2399124",
 					what: "Delete Unread Settings",
 					url: "https://delta.example/quay/wharf/pull/2399124",
 					person: "Nothing to try.",
@@ -240,15 +240,15 @@ describe("a change sent to a queue", () => {
 			"8": open,
 			"9": { state: "closed", title: "Dropped", url: "https://d/9" },
 		} as const;
-		noteQueued(change("7"), { checkout: "/work/world" }, NOW);
-		noteQueued(change("8"), { checkout: "/work/world" }, NOW);
-		noteQueued(change("9"), { checkout: "/work/world" }, NOW);
+		noteQueued(change("7"), { checkout: "/work/wharf" }, NOW);
+		noteQueued(change("8"), { checkout: "/work/wharf" }, NOW);
+		noteQueued(change("9"), { checkout: "/work/wharf" }, NOW);
 
 		await settleQueued(reading(states), told, NOW, () => true, landed);
 		await settleQueued(reading(states), told, NOW, () => true, landed);
 
 		// Only the one that merged, and only at the look that saw it land.
-		expect(ended).toEqual(["7 in /work/world"]);
+		expect(ended).toEqual(["7 in /work/wharf"]);
 		expect(queuedHere().map((one) => one.change.id)).toEqual(["8"]);
 	});
 
@@ -339,7 +339,7 @@ describe("what sends a change to the queue", () => {
 
 		expect(said).toEqual(["/merge", "Looks good."]);
 		expect(queuedHere().map((one) => one.change.label)).toEqual([
-			"quay/world#7",
+			"quay/wharf#7",
 		]);
 	});
 });
@@ -353,7 +353,7 @@ async function boundIn(
 	diff: string | Error,
 ): Promise<{ bound: BoundTarget; asked: string[] }> {
 	const asked: string[] = [];
-	const repo = { key: "delta:quay/world", localPath: root };
+	const repo = { key: "delta:quay/wharf", localPath: root };
 	registerReviewProvider(
 		stubProvider({
 			id: "delta",

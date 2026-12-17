@@ -5,20 +5,20 @@ import { treeSource } from "../../../lib/core/work/tree.ts";
 describe("treeSource", () => {
 	it("uses a checkout the substrate already found", () => {
 		const repo: RepoLocator = {
-			key: "github:Harbour/world",
-			localPath: "/Users/someone/src/github.com/Harbour/world",
+			key: "github:Harbour/wharf",
+			localPath: "/Users/someone/src/github.com/Harbour/wharf",
 			remoteUrl: "https://github.com/Harbour/wharf.git",
 		};
 
 		expect(treeSource(repo)).toEqual({
 			kind: "checkout",
-			path: "/Users/someone/src/github.com/Harbour/world",
+			path: "/Users/someone/src/github.com/Harbour/wharf",
 		});
 	});
 
 	it("asks for a clone when only the remote is known", () => {
 		const repo: RepoLocator = {
-			key: "github:Harbour/world",
+			key: "github:Harbour/wharf",
 			remoteUrl: "https://github.com/Harbour/wharf.git",
 		};
 
@@ -29,9 +29,9 @@ describe("treeSource", () => {
 	});
 
 	it("refuses rather than guessing when it knows neither", () => {
-		expect(treeSource({ key: "elsewhere:quay/world" })).toEqual({
+		expect(treeSource({ key: "elsewhere:quay/wharf" })).toEqual({
 			kind: "unknown",
-			repoKey: "elsewhere:quay/world",
+			repoKey: "elsewhere:quay/wharf",
 		});
 	});
 
@@ -43,7 +43,7 @@ describe("treeSource", () => {
 		// the answer carries no path at all rather than a plausible
 		// one. Echoing the repo's own key back is fine; deriving a
 		// directory from it is not.
-		const source = treeSource({ key: "elsewhere:quay/world" });
+		const source = treeSource({ key: "elsewhere:quay/wharf" });
 
 		expect(source).not.toHaveProperty("path");
 		expect(JSON.stringify(source)).not.toContain("/src/");
@@ -52,7 +52,7 @@ describe("treeSource", () => {
 
 	it("prefers the checkout even when a remote is also known, since a local repo is the cheaper source", () => {
 		const repo: RepoLocator = {
-			key: "elsewhere:quay/world",
+			key: "elsewhere:quay/wharf",
 			localPath: "/Users/someone/quay/trees/root/src",
 			remoteUrl: "https://longshore.example/quay/wharf.git",
 		};
@@ -65,7 +65,7 @@ describe("treeSource", () => {
 
 	it("treats an empty local path as no local path", () => {
 		const repo: RepoLocator = {
-			key: "github:Harbour/world",
+			key: "github:Harbour/wharf",
 			localPath: "",
 			remoteUrl: "https://github.com/Harbour/wharf.git",
 		};

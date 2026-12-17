@@ -47,8 +47,8 @@ describe("refusing a batch that cannot be read", () => {
 		// Naming the change alongside a batch is not saying anything twice.
 		expect(
 			batchRefusal({
-				change: "quay/world#1",
-				repo: "/src/world",
+				change: "quay/wharf#1",
+				repo: "/src/wharf",
 				items: [{ action: "reply", thread: 26, body: "yes" }],
 			}),
 		).toBeUndefined();

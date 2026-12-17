@@ -74,7 +74,7 @@ function context(
 	} as unknown as ExtensionAPI;
 	const ctx = {
 		hasUI: false,
-		cwd: "/src/world",
+		cwd: "/src/wharf",
 		sessionManager: {
 			getEntries: () =>
 				stored.map((data) => ({
@@ -94,7 +94,7 @@ function hostingProvider() {
 		priority: 50,
 		claimRepo: (probe) =>
 			probe.remoteUrls?.includes(ELSEWHERE)
-				? { key: "elsewhere:quay/world" }
+				? { key: "elsewhere:quay/wharf" }
 				: null,
 		capabilities: {
 			authoring: {

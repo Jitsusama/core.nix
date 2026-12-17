@@ -142,11 +142,11 @@ describe("what the net does of a change found on trunk", () => {
 	it("names the change as its host's tools do where one claims it", () => {
 		const verdict = judge(
 			landed(MERGED, "https://changes.example/acme/widgets/41"),
-			{ said: false, label: "quay/world#41" },
+			{ said: false, label: "quay/wharf#41" },
 			NOON,
 		);
 
-		expect(verdict).toMatchObject({ landing: { ref: "world#41" } });
+		expect(verdict).toMatchObject({ landing: { ref: "wharf#41" } });
 	});
 
 	it("says nothing more of one a session said landed here", () => {

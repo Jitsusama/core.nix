@@ -195,8 +195,8 @@ describe("fetched-git.mjs reading a git command line", () => {
 	});
 
 	it("writes FETCH_HEAD's line as git does, without credentials or .git", () => {
-		expect(fetchHeadLine(A, "https://u:t@delta.example/quay/world.git/")).toBe(
-			`${A}\t\tbranch 'main' of https://delta.example/quay/world\n`,
+		expect(fetchHeadLine(A, "https://u:t@delta.example/quay/wharf.git/")).toBe(
+			`${A}\t\tbranch 'main' of https://delta.example/quay/wharf\n`,
 		);
 	});
 

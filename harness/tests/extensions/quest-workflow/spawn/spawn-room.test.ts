@@ -31,7 +31,7 @@ vi.mock("node:os", async (actual) => ({
 	hostname: () => "osprey",
 }));
 
-const ROOM = "v2s-gcp-provider-pur3w9-1796385722";
+const ROOM = "skiff-cloud-room-pur3w9-1796385722";
 
 /** The refusals said for a node to count, in each test. */
 const unlikeSaid = useUnlikeSaid();
@@ -286,7 +286,7 @@ describe("the level a pi starts at on a cloud room", () => {
 		expect(
 			asked[0]?.folder,
 			"it begins where the room's node can enter, not the worker's home",
-		).toBe("/world/trees");
+		).toBe("/wharf/trees");
 	});
 
 	it("refuses no strict pi elsewhere", async () => {
@@ -395,15 +395,15 @@ describe("the words a pi is started by on a cloud room", () => {
 describe("the folder a lane begins in on a cloud room", () => {
 	it("is named for its quest, its start's time and its start's name", () => {
 		expect(roomLaneFor(QUEST, ONCE)).toBe(
-			"/world/trees/85pkb2-1204162129-4e5ff6da",
+			"/wharf/trees/85pkb2-1204162129-4e5ff6da",
 		);
 	});
 
 	it("holds only lowercase letters, digits and hyphens, whatever names it", () => {
 		expect(roomLaneFor("QEST 1/../x", "not; a name $(rm)")).toMatch(
-			/^\/world\/trees\/[a-z0-9-]+$/,
+			/^\/wharf\/trees\/[a-z0-9-]+$/,
 		);
-		expect(roomLaneFor("", "")).toBe("/world/trees/lane");
+		expect(roomLaneFor("", "")).toBe("/wharf/trees/lane");
 	});
 
 	it("is made on the room first, then named to its node", async () => {
@@ -422,7 +422,7 @@ describe("the folder a lane begins in on a cloud room", () => {
 		expect(outcome.ok && outcome.message).toContain(`begun in ${folder}`);
 	});
 
-	// 85PKB2 [955c7747]: a start naming a checkout under /world/src, which
+	// 85PKB2 [955c7747]: a start naming a checkout under /wharf/src, which
 	// the room didn't hold, began in the worker's home; and the room bar
 	// begins a session only under its trees, whatever checkout it holds.
 	it("is a lane's own for work in a repository too, whose checkout the room may not hold", async () => {
@@ -442,7 +442,7 @@ describe("the folder a lane begins in on a cloud room", () => {
 
 	it("is a lane's own where the spawn named the room's trees themselves, or a folder beside them", async () => {
 		const folder = roomLaneFor(QUEST, ONCE);
-		for (const cwd of ["/world/trees", "/world/trees/", "/world/src/world"]) {
+		for (const cwd of ["/wharf/trees", "/wharf/trees/", "/wharf/src/world"]) {
 			const { asked, start } = room();
 			const { made, make } = making();
 			await spawnHeld(
@@ -468,7 +468,7 @@ describe("the folder a lane begins in on a cloud room", () => {
 			make,
 		);
 		expect(made).toEqual([]);
-		expect(asked[0]?.folder).toBe("/world/src/core.nix");
+		expect(asked[0]?.folder).toBe("/wharf/src/core.nix");
 	});
 
 	it("is a room's folder the spawn named, as it named it", async () => {
@@ -476,7 +476,7 @@ describe("the folder a lane begins in on a cloud room", () => {
 		const { made, make } = making();
 		await spawnHeld(
 			{
-				...lane({ sandbox: "fence", cwd: "/world/trees/mine" }),
+				...lane({ sandbox: "fence", cwd: "/wharf/trees/mine" }),
 				cwdSource: "given",
 			},
 			start,
@@ -485,7 +485,7 @@ describe("the folder a lane begins in on a cloud room", () => {
 			make,
 		);
 		expect(made).toEqual([]);
-		expect(asked[0]?.folder).toBe("/world/trees/mine");
+		expect(asked[0]?.folder).toBe("/wharf/trees/mine");
 	});
 
 	// A start the node never answered may still land, so it is asked
@@ -501,7 +501,7 @@ describe("the folder a lane begins in on a cloud room", () => {
 		const { made, make } = making();
 		await spawnHeld(asking, silent, sharing().share, names, make);
 		await spawnHeld(asking, silent, sharing().share, names, make);
-		expect(folders[0]).toMatch(/^\/world\/trees\/85pkb2-\d{10}-[0-9a-f]{8}$/);
+		expect(folders[0]).toMatch(/^\/wharf\/trees\/85pkb2-\d{10}-[0-9a-f]{8}$/);
 		expect(folders[1], "the folder the first ask made").toBe(folders[0]);
 		expect(made.map(([, folder]) => folder)).toEqual(folders);
 	});
@@ -560,9 +560,9 @@ describe("the folder a lane begins in on a cloud room", () => {
 			make,
 		);
 		const folder = roomLaneFor(QUEST, ONCE);
-		expect(asked[0]?.folder, "never the worker's home").toBe("/world/trees");
+		expect(asked[0]?.folder, "never the worker's home").toBe("/wharf/trees");
 		expect(outcome.ok && outcome.message).toContain(
-			`Its folder ${folder} couldn't be made there (no link reaches it), so it begins in /world/trees and is told to make its own.`,
+			`Its folder ${folder} couldn't be made there (no link reaches it), so it begins in /wharf/trees and is told to make its own.`,
 		);
 		const told = asked[0]?.command.find((word) =>
 			word.startsWith(`${FIRST_TEXT_VARIABLE}=`),
@@ -584,7 +584,7 @@ describe("the folder a lane begins in on a cloud room", () => {
 		expect(made).toEqual([]);
 		expect(asked).toEqual([]);
 		expect(outcome.ok && outcome.message).toContain(
-			"to start a held session in a folder of its own made under /world/trees",
+			"to start a held session in a folder of its own made under /wharf/trees",
 		);
 	});
 });
@@ -716,7 +716,7 @@ describe("the quest a room's lane is given", () => {
 });
 
 describe("making a lane's folder through mycelium", () => {
-	const folder = "/world/trees/85pkb2-1204162129-4e5ff6da";
+	const folder = "/wharf/trees/85pkb2-1204162129-4e5ff6da";
 
 	it("runs mkdir on the room, begun in its trees, and takes its word that the folder is ready", async () => {
 		const ran: (readonly string[])[] = [];
@@ -731,7 +731,7 @@ describe("making a lane's folder through mycelium", () => {
 			"--need",
 			`machine=${ROOM}`,
 			"--folder",
-			"/world/trees",
+			"/wharf/trees",
 			"--",
 			"/run/current-system/sw/bin/bash",
 		]);
@@ -750,7 +750,7 @@ describe("making a lane's folder through mycelium", () => {
 		});
 		const other = makeFolderThrough(async () => ({
 			code: 0,
-			stdout: "folder-ready /world/trees/another\n",
+			stdout: "folder-ready /wharf/trees/another\n",
 			stderr: "",
 		}));
 		expect((await other(ROOM, folder)).ok, "another folder's word").toBe(false);
@@ -761,7 +761,7 @@ describe("making a lane's folder through mycelium", () => {
 	it("says what mycelium said of the room itself, of a line naming every machine", async () => {
 		const others = Array.from(
 			{ length: 40 },
-			(_, at) => `v2s-gcp-provider-other-${at} isn't ${ROOM}`,
+			(_, at) => `skiff-cloud-room-other-${at} isn't ${ROOM}`,
 		).join("; ");
 		const make = makeFolderThrough(async () => ({
 			code: 255,

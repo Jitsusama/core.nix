@@ -313,7 +313,7 @@ describe("a session being carried", () => {
 	// Looked at before its run is touched, so a carry that can't go ends
 	// nothing and marks nothing.
 	it("is never marked where the room it would go to takes no tree it holds", async () => {
-		const room = "v2s-gcp-provider-lane-1";
+		const room = "skiff-cloud-room-lane-1";
 		const seen: Seen[] = [];
 		const { ctx, home } = session("s-untaken", 0, seen);
 		const tree = join(home, "src", "app");

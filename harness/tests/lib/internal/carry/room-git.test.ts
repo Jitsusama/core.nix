@@ -719,7 +719,7 @@ describe("the room a carry leaves, by the machine it goes to", () => {
 	const room = { trees: "/room/trees", store: "/room/store.git" };
 
 	it("keeps its store for a carry to another room, which makes a tree from its store alone", () => {
-		expect(roomLeftFor("v2s-gcp-provider-lane-2", room)).toEqual(room);
+		expect(roomLeftFor("skiff-cloud-room-lane-2", room)).toEqual(room);
 	});
 
 	// Such a machine fetches what a bundle left out, so a bundle sized by
@@ -729,7 +729,7 @@ describe("the room a carry leaves, by the machine it goes to", () => {
 	});
 
 	it("is none off a room, wherever the carry goes", () => {
-		expect(roomLeftFor("v2s-gcp-provider-lane-2", undefined)).toBeUndefined();
+		expect(roomLeftFor("skiff-cloud-room-lane-2", undefined)).toBeUndefined();
 		expect(roomLeftFor("desk", undefined)).toBeUndefined();
 	});
 });

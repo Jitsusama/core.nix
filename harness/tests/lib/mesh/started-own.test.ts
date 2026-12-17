@@ -233,7 +233,7 @@ describe("a start a cell asked for a line it says the person typed", () => {
 	const typed = {
 		line: "b".repeat(64),
 		at: AT - 5_000,
-		changes: ["acme/world#281"],
+		changes: ["acme/wharf#281"],
 	};
 	const of = { address: "CELL42", at: AT, words: HASH, joined: 1 };
 	/** What a node answers of such a start, with `more` over it. */

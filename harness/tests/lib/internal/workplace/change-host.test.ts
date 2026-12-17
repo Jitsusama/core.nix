@@ -52,7 +52,7 @@ describe("the change host a machine's config names", () => {
 		for (const changeHost of [
 			`https://${HOST}`,
 			`${HOST}:443`,
-			`${HOST}/quay/world`,
+			`${HOST}/quay/wharf`,
 			"Changes.Tideline.Example",
 			"-fresh.tideline.example",
 			"changes..tideline.example",

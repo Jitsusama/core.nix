@@ -439,7 +439,7 @@ describe("whether a landing is a change merged", () => {
 			"a merge whose read-back failed",
 		).toBe(true);
 		expect(
-			isMerge({ at: "", ref: "quay/world#2623228", what: "x" }),
+			isMerge({ at: "", ref: "quay/wharf#2623228", what: "x" }),
 			"World's",
 		).toBe(true);
 	});
@@ -458,8 +458,8 @@ describe("whether a landing is a change merged", () => {
 	it("is not, for a review the session approved", () => {
 		const approved = {
 			at: "",
-			ref: "world#3101",
-			what: "Approved Harbour/world#3101",
+			ref: "wharf#3101",
+			what: "Approved Harbour/wharf#3101",
 			approval: { change: "https://github.com/Harbour/wharf/pull/3101" },
 		};
 
@@ -470,8 +470,8 @@ describe("whether a landing is a change merged", () => {
 		expect(
 			isMerge({
 				at: "",
-				ref: "Harbour/world#3301 posts",
-				what: "Reviewed Harbour/world#3301",
+				ref: "Harbour/wharf#3301 posts",
+				what: "Reviewed Harbour/wharf#3301",
 				posted: {
 					kind: "review",
 					change: "https://github.com/Harbour/wharf/pull/3301",

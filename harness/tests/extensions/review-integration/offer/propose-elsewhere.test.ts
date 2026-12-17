@@ -88,10 +88,10 @@ describe("refusing a proposal aimed at another repo", () => {
 		const refusal = await proposingElsewhere(
 			inCheckout("https://github.com/Jitsusama/agentic-harness.pi.git"),
 			FOLDER,
-			{ repo: { key: "elsewhere:quay/world" } },
+			{ repo: { key: "elsewhere:quay/wharf" } },
 		);
 
-		expect(refusal).toContain("elsewhere:quay/world");
+		expect(refusal).toContain("elsewhere:quay/wharf");
 		expect(refusal).toContain("Jitsusama/agentic-harness.pi");
 	});
 
@@ -102,7 +102,7 @@ describe("refusing a proposal aimed at another repo", () => {
 		const refusal = await proposingElsewhere(
 			inCheckout("git@github.com:Jitsusama/agentic-harness.pi.git"),
 			FOLDER,
-			{ repo: { key: "elsewhere:quay/world" } },
+			{ repo: { key: "elsewhere:quay/wharf" } },
 		);
 
 		expect(refusal).toMatch(/detach/i);
@@ -198,7 +198,7 @@ describe("refusing a proposal aimed at another repo", () => {
 		});
 
 		const refusal = await proposingElsewhere(pi, FOLDER, {
-			repo: { key: "elsewhere:quay/world" },
+			repo: { key: "elsewhere:quay/wharf" },
 		});
 
 		expect(refusal).toBeUndefined();
@@ -212,10 +212,10 @@ describe("refusing a proposal aimed at another repo", () => {
 		});
 
 		const refusal = await proposingElsewhere(pi, FOLDER, {
-			repo: { key: "elsewhere:quay/world" },
+			repo: { key: "elsewhere:quay/wharf" },
 		});
 
-		expect(refusal).toContain("elsewhere:quay/world");
+		expect(refusal).toContain("elsewhere:quay/wharf");
 		expect(refusal).toContain("someone/agentic-harness.pi");
 		expect(refusal).not.toContain("/srv/");
 	});
@@ -260,10 +260,10 @@ describe("refusing a proposal aimed at another repo", () => {
 				"url.https://example.com/quay/.insteadOf",
 				"w:",
 			);
-			await git(repo, "remote", "add", "origin", "w:world");
+			await git(repo, "remote", "add", "origin", "w:wharf");
 
 			const refusal = await proposingElsewhere(REAL, repo, {
-				repo: { key: "github:quay/world" },
+				repo: { key: "github:quay/wharf" },
 			});
 
 			expect(refusal).toBeUndefined();
@@ -271,24 +271,24 @@ describe("refusing a proposal aimed at another repo", () => {
 
 		it("reads a local clone's other remotes as git lists them", async () => {
 			repo = await freshRepo("propose-elsewhere");
-			await git(repo, "remote", "add", "origin", "/srv/clones/world");
+			await git(repo, "remote", "add", "origin", "/srv/clones/wharf");
 			await git(
 				repo,
 				"remote",
 				"add",
 				"host.one",
-				"https://example.com/quay/world",
+				"https://example.com/quay/wharf",
 			);
 
 			const permitted = await proposingElsewhere(REAL, repo, {
-				repo: { key: "github:quay/world" },
+				repo: { key: "github:quay/wharf" },
 			});
 			const refused = await proposingElsewhere(REAL, repo, {
 				repo: { key: "github:quay/other" },
 			});
 
 			expect(permitted).toBeUndefined();
-			expect(refused).toContain("https://example.com/quay/world");
+			expect(refused).toContain("https://example.com/quay/wharf");
 		});
 	});
 

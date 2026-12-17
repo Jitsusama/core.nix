@@ -101,8 +101,8 @@ useLauncherFileForTests(join(sandbox, "launcher-says"));
 // every machine. A case about a told layout names a home folder of
 // its own.
 holdRoomLayoutForTests({
-	root: "/atoll",
-	store: "atoll.git",
+	root: "/wharf",
+	store: "wharf.git",
 	repositories: [
 		["home", "basin", "git"],
 		["home", "basin", "trees"],

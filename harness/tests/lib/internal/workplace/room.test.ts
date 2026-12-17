@@ -116,6 +116,36 @@ describe("the layout a machine's config tells for its cloud machines", () => {
 		});
 	});
 
+	// The opening of each cloud machine's name tells one from afar, so
+	// it is whole to its hyphen: a bare word would take in every
+	// machine whose name merely opens with it.
+	it("is the opening of each cloud machine's name too, where the config tells one", () => {
+		expect(settledRoom(telling({ ...TOLD, machines: "skiff-room-" }))).toEqual({
+			value: {
+				root: "/atoll",
+				store: "reef.git",
+				repositories: [],
+				machines: "skiff-room-",
+			},
+		});
+	});
+
+	it.each([
+		["one with no hyphen at its end", "skiff"],
+		["a hyphen alone", "-"],
+		["one that opens with a hyphen", "-skiff-"],
+		["capitals", "Skiff-"],
+		["a dot", "skiff.room-"],
+		["nothing in it", ""],
+		["65 characters", `${"a".repeat(64)}-`],
+		["a list", ["skiff-"]],
+		["a number", 7],
+	])("is unread with an opening that is %s", (_, machines) => {
+		expect(settledRoom(telling({ ...TOLD, machines }))).toEqual({
+			unread: "shape",
+		});
+	});
+
 	it.each([
 		["a word", "/atoll"],
 		["a list", [TOLD]],
@@ -143,5 +173,8 @@ describe("the layout a machine's config tells for its cloud machines", () => {
 		expect(why).toContain("room, spelt so, is a set holding root");
 		expect(why).toContain("store, one such part that is neither src nor trees");
 		expect(why).toContain("none opening with the store");
+		expect(why).toContain(
+			"at most machines, the opening every cloud machine's name has, of 2 to 64 lower-case letters, digits and hyphens, a letter or digit first and a hyphen last",
+		);
 	});
 });

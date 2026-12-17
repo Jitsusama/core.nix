@@ -571,7 +571,7 @@ describe("find with extended filters", () => {
 		const a = await loadedQuest(state, "Aliased");
 		await act(state, {
 			action: "alias-add",
-			ref: "github-pr:quay/world#1",
+			ref: "github-pr:quay/wharf#1",
 		});
 		await createQuest(state, "Plain");
 		const result = await act(state, {

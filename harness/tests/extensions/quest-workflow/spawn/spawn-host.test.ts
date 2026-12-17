@@ -37,7 +37,6 @@ import {
 import { machineRecordOf } from "../../../../lib/internal/machine/machine.ts";
 import { packageConfigPath } from "../../../../lib/internal/paths.ts";
 import { openRecord } from "../../../../lib/internal/quest/sessions/session-registry.ts";
-import { ROOM_BEFORE } from "../../../../lib/internal/room/layout-told-before.ts";
 import {
 	isSigningAsk,
 	SIGNING_ASK,
@@ -1791,7 +1790,8 @@ describe("spawn into a host", () => {
 				await handle(state, fakePi(), fakeCtx("spawner"), { action: "config" }),
 			);
 		const label = "Where a cloud machine keeps what its sessions share";
-		const before = `so as it was before a config could say, under ${ROOM_BEFORE.root}, marked by ${ROOM_BEFORE.store} there, with 2 further folders of repositories`;
+		const before =
+			"so as it was before a config could say, under /wharf, marked by wharf.git there, with 2 further folders of repositories";
 
 		expect(await report()).toContain(`${label}: none told, ${before}\n`);
 		setSections({
@@ -1811,7 +1811,9 @@ describe("spawn into a host", () => {
 		expect(unread).toContain(
 			`${label}: none read, since the workplace section of this machine's package config isn't in the shape read, where room, spelt so, is a set holding root, an absolute path of 1 to 16 plain parts`,
 		);
-		expect(unread).toContain(`none opening with the store, ${before}\n`);
+		expect(unread).toContain(
+			`a letter or digit first and a hyphen last, ${before}\n`,
+		);
 	});
 
 	// JSON's own parser quotes the file where it broke, a command's

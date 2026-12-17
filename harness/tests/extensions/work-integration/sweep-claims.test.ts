@@ -526,7 +526,7 @@ it("counts each reason naming its tree's branch, lock or folder as one reason, a
 	for (const tree of ["a", "b", "c", "d", "e"]) {
 		keeps.push({
 			path: `/t/${tree}`,
-			why: `git can't read /world/trees/${tree}/src`,
+			why: `git can't read /wharf/trees/${tree}/src`,
 		});
 	}
 	for (const branch of ["one", "two", "three", "four", "five", "six"]) {
@@ -641,7 +641,7 @@ it("says which kinds of refusal kept the trees pi's git wouldn't run in, and the
 				said: "/t/linked's .git is a link, which pi won't follow outside the sandbox: git would run whatever settings it leads to.",
 			},
 		],
-		othersFirstSlowest: { path: "/world/trees/big", ms: 98_000 },
+		othersFirstSlowest: { path: "/wharf/trees/big", ms: 98_000 },
 	};
 
 	await sweepAndLog({
@@ -658,7 +658,7 @@ it("says which kinds of refusal kept the trees pi's git wouldn't run in, and the
 			{ count: 1, first: "/t/linked" },
 	});
 	expect(line.othersFirstSlowest, "the slowest turn").toEqual({
-		path: "/world/trees/big",
+		path: "/wharf/trees/big",
 		ms: 98_000,
 	});
 });

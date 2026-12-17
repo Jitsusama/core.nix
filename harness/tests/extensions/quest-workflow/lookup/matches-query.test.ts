@@ -60,10 +60,10 @@ describe("matchesQuery", () => {
 		const e = entry({
 			title: "Reopening core",
 			id: "QEST-20260604-ZZZ999",
-			aliases: [{ type: "github-pr", value: "Harbour/world#42" }],
+			aliases: [{ type: "github-pr", value: "Harbour/wharf#42" }],
 		});
 		expect(
-			matchesQuery(e, "reopening ZZZ999 world"),
+			matchesQuery(e, "reopening ZZZ999 wharf"),
 			"tokens spread across title, id and aliases match",
 		).toBe(true);
 	});
