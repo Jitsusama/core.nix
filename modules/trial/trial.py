@@ -5,6 +5,9 @@
     trial run DIR       make every piece, key and reading still missing
     trial status DIR    how much is made, set aside and spent
     trial report DIR    the tables, as text, Markdown or JSON
+    trial export DIR    lay a blind set of pairs out for the person to pick from
+    trial pick DIR      keep the person's picks, from a file or asked at the terminal
+    trial publish DIR   copy out the report and the declaration, and nothing private
 
 README.md beside this file draws the folder and the records; SKILL.md teaches a session to
 design a trial that isn't fooled. The files beside this one are its parts: trial_folder reads
@@ -13,7 +16,9 @@ makes one call to a model, trial_makes says what is asked and reads the answers,
 trial_session runs a whole session in a fresh tree and scores what it left, trial_queue
 gives heavy work its turn on the machine, trial_run works out what is owed and makes it,
 trial_prose counts over a piece, trial_stats and trial_panel work the figures out,
-trial_report draws the tables and trial_says is how the command speaks.
+trial_report draws the tables, trial_best says what good enough costs and who leads,
+trial_person holds the person as a reader, trial_publish copies out what isn't private and
+trial_says is how the command speaks.
 """
 
 from __future__ import annotations
@@ -26,7 +31,10 @@ import time
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+import trial_best as best
 import trial_folder as folder
+import trial_person as person
+import trial_publish as publishing
 import trial_report as report
 import trial_run as run
 import trial_says as says
@@ -46,6 +54,7 @@ IGNORED = (
 )
 
 MODELS = Option("--models", "FILE", "Read the models from FILE, not the trial's own")
+PANEL = Option("--measure", "MEASURE", "The panel the person reads for")
 DIR = ("DIR", "The trial's folder")
 
 ROOT = Command(
@@ -99,6 +108,49 @@ ROOT = Command(
                 ("trial report replies", "Tables to read"),
                 ("trial report replies --format markdown", "Tables to quote"),
                 ("trial report replies --json", "Rows as facts, for a script"),
+            ),
+        ),
+        Command(
+            "export",
+            "Lay a blind set of pairs out for the person to pick from",
+            arguments=(DIR,),
+            options=(
+                MODELS,
+                PANEL,
+                Option("--into", "OUT", "The folder to lay the set in, not there yet"),
+                Option("--pairs", "COUNT", f"How many pairs to draw (default {person.PAIRS})"),
+            ),
+            examples=(
+                ("trial export replies --into picks", "A page a pair, a list to fill"),
+                ("trial export replies --into picks --pairs 12", "A shorter sitting"),
+            ),
+        ),
+        Command(
+            "pick",
+            "Keep the person's picks from the blind set",
+            arguments=(DIR,),
+            options=(
+                MODELS,
+                PANEL,
+                Option("--from", "FILE", "Read the picks from FILE, not asked at the terminal"),
+            ),
+            examples=(
+                ("trial pick replies", "Asks pair by pair; q stops for now"),
+                ("trial pick replies --from picks/picks.json", "Picks filled in by hand"),
+            ),
+        ),
+        Command(
+            "publish",
+            "Copy out the report and the declaration, and nothing private",
+            arguments=(DIR,),
+            options=(
+                MODELS,
+                Option("--into", "OUT", "The folder to publish to, not there yet"),
+                Option("--dry-run", "", "Say what would be laid, and lay nothing"),
+            ),
+            examples=(
+                ("trial publish replies --into out --dry-run", "What would leave"),
+                ("trial publish replies --into out", "Lay it, or refuse"),
             ),
         ),
     ),
@@ -289,17 +341,113 @@ def status(asked: says.Asked) -> int:
     return says.DONE
 
 
-def report_it(asked: says.Asked) -> int:
-    """Draw every table a trial's records give."""
-    trial = _trial(asked)
+def _reported(trial: folder.Trial, form: str) -> str:
+    """Give a trial's whole report in one form: every measure's tables, then what they add up to.
+
+    What good enough costs, who leads and what the person picked go before the spend, which
+    closes every report.
+    """
+    return _formed(trial, _drawn(trial), form)
+
+
+def _drawn(trial: folder.Trial) -> list[report.Drawn]:
+    """Draw every table of a trial's report, once, from the records as they stand."""
     drawn = report.tables(trial)
-    if asked.form == "json":
-        print(json.dumps(report.record(trial, drawn)))
-        return says.DONE
-    markdown = asked.form == "markdown"
+    drawn[-1:-1] = [*best.tables(trial), *person.tables(trial)]
+    return drawn
+
+
+def _formed(trial: folder.Trial, drawn: list[report.Drawn], form: str) -> str:
+    """Give a report's tables in one form."""
+    if form == "json":
+        return json.dumps(report.record(trial, drawn))
+    markdown = form == "markdown"
     blocks = ["\n\n".join(report.opening(trial)) if markdown else "\n".join(report.opening(trial))]
     blocks.extend(one.table().markdown() if markdown else one.table().text() for one in drawn)
-    print("\n\n".join(blocks))
+    return "\n\n".join(blocks)
+
+
+def report_it(asked: says.Asked) -> int:
+    """Draw every table a trial's records give."""
+    print(_reported(_trial(asked), asked.form))
+    return says.DONE
+
+
+def _into(asked: says.Asked) -> Path:
+    """Read the folder a line lays its answer in, which it has to name."""
+    into = asked.options.get("--into")
+    if not into:
+        says.fail(
+            says.USAGE,
+            f"{asked.typed()} needs --into",
+            "it lays files in a folder of their own",
+            f"{asked.typed()} {asked.arguments[0]} --into OUT",
+        )
+    return Path(into)
+
+
+def export(asked: says.Asked) -> int:
+    """Lay a blind set of pairs out for the person, keeping which arm is under which letter."""
+    trial = _trial(asked)
+    said = asked.options.get("--pairs", str(person.PAIRS))
+    if not said.isdigit() or int(said) < 1:
+        says.fail(says.USAGE, f"--pairs takes no {said}", "it takes a count of pairs, as 24")
+    into = _into(asked)
+    measure = person.measure_of(trial, asked.options.get("--measure", ""))
+    laid = person.export(trial, measure, into, int(said))
+    for name in laid:
+        says.note(f"laid {into / name}")
+    says.note(
+        f"\n{len(laid) - 2} pairs laid in {into}, each piece's text with them: fill in "
+        f"picks.json, then trial pick {trial.folder} --from {into / 'picks.json'}"
+    )
+    _answer(asked, {"schema": "trial.export/1", "folder": str(into), "files": laid}, [str(into)])
+    return says.DONE
+
+
+def pick(asked: says.Asked) -> int:
+    """Keep the person's picks from the blind set."""
+    trial = _trial(asked)
+    measure = person.measure_of(trial, asked.options.get("--measure", ""))
+    source = asked.options.get("--from")
+    held = person.pick(trial, measure, Path(source) if source else None)
+    _answer(asked, held, [f"{held['picked']} of {held['of']} pairs picked"])
+    return says.DONE
+
+
+def publish(asked: says.Asked) -> int:
+    """Copy out the report and the declaration, refusing a line of anything private."""
+    trial = _trial(asked)
+    into = _into(asked)
+    dry = "--dry-run" in asked.options
+    # Drawn once, so the three forms rest on the same records.
+    drawn = _drawn(trial)
+    reports = {
+        "report.txt": _formed(trial, drawn, "text") + "\n",
+        "report.md": _formed(trial, drawn, "markdown") + "\n",
+        "report.json": _formed(trial, drawn, "json") + "\n",
+    }
+    shown = sorted(item.name for item in trial.items.values() if not item.private)
+    if shown:
+        # Said before anything is laid: a trial laid by an older scaffold says it of every item.
+        says.note(
+            f"{len(shown)} items say `private = false`, so what the person asked in each "
+            f"goes out: {', '.join(shown)}"
+        )
+    laid = publishing.publish(trial, reports, into, dry_run=dry)
+    for name in laid:
+        says.note(f"{'would lay' if dry else 'laid'} {into / name}")
+    says.note(
+        f"\n{len(laid)} files {'would be ' if dry else ''}laid in {into}; every piece, record "
+        "and item's material stays behind, and so does the models file"
+    )
+    held: dict[str, object] = {
+        "schema": "trial.publish/1",
+        "dry_run": dry,
+        "folder": str(into),
+        "files": laid,
+    }
+    _answer(asked, held, [str(into)])
     return says.DONE
 
 
@@ -309,6 +457,9 @@ LEAVES: dict[str, Callable[[says.Asked], int]] = {
     "run": run_it,
     "status": status,
     "report": report_it,
+    "export": export,
+    "pick": pick,
+    "publish": publish,
 }
 
 

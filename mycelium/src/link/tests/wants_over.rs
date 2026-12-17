@@ -1,0 +1,77 @@
+//! What a session asks its person, over a running link, at both of
+//! its ends: the end that says it, inside the pace of its session's
+//! last send, and the end of a home node that keeps a worker's.
+
+use super::*;
+
+#[tokio::test(start_paused = true)]
+async fn what_a_session_asks_its_person_crosses_inside_its_pace() {
+    // Proves what a session asks its person goes over a running link
+    // at once, inside the pace of its last send and behind a step
+    // that pace still holds back: the person waits on it, so a step
+    // held back must not hold it back too.
+    let skiff = Memory::default();
+    let saying = |step: &str, wants: Option<&str>| {
+        let mut body = json!({"session": "tide01", "step": step});
+        if let Some(said) = wants {
+            body["wants"] = json!({"kind": "approval", "said": said});
+        }
+        body
+    };
+    skiff.start_here("tide01", saying("reads", None), true);
+    let (_skiff_end, _far_writing, mut lines) = heard_first_presence_of(&skiff, "tide01").await;
+    let sent_at = tokio::time::Instant::now();
+    tokio::time::advance(Duration::from_secs(3)).await;
+    skiff.start_here("tide01", saying("writes", None), true);
+    tokio::time::advance(Duration::from_secs(1)).await;
+    skiff.start_here(
+        "tide01",
+        saying("writes", Some("Run the tide table?")),
+        true,
+    );
+    let asks = |frame: &Frame| {
+        matches!(frame, Frame::Presence { session, body, .. }
+            if session == "tide01" && body["wants"]["said"] == "Run the tide table?")
+    };
+    let heard = heard_until(&mut lines, asks).await;
+    let crossed = sent_at.elapsed();
+
+    assert!(
+        crossed < paced::PACE,
+        "what it asks its person crossed {crossed:?} after its last send: {heard:?}"
+    );
+    assert!(
+        matches!(heard.last(), Some(Frame::Presence { body, .. }) if body["step"] == "writes"),
+        "the step held back went with what it asks: {heard:?}"
+    );
+}
+
+#[tokio::test(start_paused = true)]
+async fn what_a_workers_session_asks_its_person_is_kept_as_it_is_heard() {
+    // Proves a home node keeps what a worker's session asks its
+    // person as it is heard, before any look, though a session of
+    // its own moved its presence on either side of the word: nothing
+    // lays it among the unkept to be judged at a later look.
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let skiff = Memory::default();
+    let (_tern_end, _reading, mut writing) = home_over(skiff.clone(), true, dir.path());
+    says(&mut writing, &opening("tern")).await;
+    says(&mut writing, &[lane()]).await;
+    until(&skiff, |store| standing(store, "lane01")).await;
+    let stepping = |step: &str| json!({"session": "tide01", "step": step});
+    skiff.start_here("tide01", stepping("reads"), true);
+    let said_at = tokio::time::Instant::now();
+    let wants = json!({"kind": "approval", "said": "Run the tide table?"});
+    says(&mut writing, &[with(lane(), "wants", wants.clone())]).await;
+    skiff.start_here("tide01", stepping("writes"), true);
+    let asks = |store: &Memory| {
+        (store.presences().iter()).any(|one| one.session == "lane01" && one.body["wants"] == wants)
+    };
+    until(&skiff, asks).await;
+    let kept_after = said_at.elapsed();
+
+    assert!(
+        kept_after < LOOK_EVERY,
+        "what a worker's session asks its person was kept {kept_after:?} after it was said"
+    );
+}

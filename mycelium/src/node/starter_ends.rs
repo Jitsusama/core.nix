@@ -40,12 +40,13 @@
 //! carry's arrival began is that carry's, and one another cell's
 //! start began is that cell's, so each is refused in words that say
 //! which it is and name the session to ask, which ends itself. A
-//! follow ends the one hold it leads to with what that hold
-//! sprouted, nothing the hold asked sprouted beside it, and answers
-//! of the hold asked, which is the one its asker knows.
+//! follow ends the one hold it leads to, as every end a cell asks
+//! ends one hold: nothing that hold sprouted and nothing the hold
+//! asked sprouted, and answers of the hold asked, which is the one
+//! its asker knows.
 
 use super::comes_back::Line;
-use super::{Shared, asker, end_with_its_sprouts, since_unlisted, starts};
+use super::{Shared, asker, end_asked, since_unlisted, starts};
 use crate::hold;
 use crate::store::Store;
 use crate::wire::{Reply, Response};
@@ -70,9 +71,9 @@ impl<S: Store> Shared<S> {
     /// machine's, or one relayed over a link no key proved. Where
     /// nothing is held as `held`, the hold its session stands in
     /// since is ended in its place, as [`Self::stands_since`] finds
-    /// it, and the answer still names `held`. It ends as the person's
-    /// own end does, what it sprouted with it
-    /// ([`end_with_its_sprouts`]), and each is said, with its hold,
+    /// it, and the answer still names `held`. It ends that one hold,
+    /// who asked kept beside it ([`end_asked`]), a cell's end as any
+    /// other, so what it sprouted lives, and each is said, with its hold,
     /// cell and relaying machine. Where `orphaned` says the cell has
     /// ended and its orchestrator asks in its place, it ends only as
     /// [`Self::orphan_barred_here`] lets it, and its quest and the
@@ -133,9 +134,12 @@ impl<S: Store> Shared<S> {
                 return Err(why);
             }
         }
-        let folder = self.held.clone();
-        let id = ends.to_owned();
-        let ending = tokio::task::spawn_blocking(move || end_with_its_sprouts(&folder, &id))
+        let (folder, id) = (self.held.clone(), ends.to_owned());
+        let by = match orphaned {
+            Some(orphaned) => hold::end::Asker::Orphaned(orphaned.clone()),
+            None => hold::end::Asker::Starter(cell.to_owned()),
+        };
+        let ending = tokio::task::spawn_blocking(move || end_asked(&folder, &id, &by, false))
             .await
             .map_err(|error| format!("its end stopped: {error}"))?
             .map_err(|error| {

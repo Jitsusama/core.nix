@@ -6,6 +6,10 @@ use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
 
+use super::super::super::Shared;
+use crate::store::Store;
+use crate::unlike::Kind;
+
 /// Whether `asked` is the word that asks for no repository
 /// ([`crate::sprout::NONE`]), in any case and nothing more, where the
 /// hold's tree `tree` holds nothing so named. A folder so named there,
@@ -29,24 +33,33 @@ pub(super) enum Outside {
     /// The asking hold's own tree can't be found, so no folder is
     /// within it and none named would be.
     Tree(String),
-    /// What the ask names is no folder within that tree.
+    /// What the ask names is no folder at all.
     Named(String),
+    /// What the ask names is a folder, and not within that tree: the
+    /// one of these a session on a machine made for the person isn't
+    /// refused, since it names any folder there ([`Kind::SproutFolder`]).
+    Beyond(String),
 }
 
 impl Outside {
-    /// The refusal `hold` is answered in a node of `realm`. A folder
+    /// The refusal `hold` is answered by the node `shared`, which
+    /// counts a folder beyond its tree as it says so. A folder
     /// named wrongly ends on the call that works from where its asker
     /// stands, a sprout of its words alone after two dashes, which
     /// begins in the tree itself; a tree that is gone ends by saying
     /// that no call from there begins a lane, since that one would
     /// find it gone too, and who to tell.
-    pub(super) fn said_to(self, hold: &str, realm: &str) -> String {
+    pub(super) fn said_to<S: Store>(self, shared: &Shared<S>, hold: &str) -> String {
+        let realm = &shared.realm;
+        if matches!(self, Self::Beyond(_)) {
+            super::super::unlike::counted(shared, Kind::SproutFolder, None);
+        }
         match self {
             Self::Tree(why) => format!(
                 "{why}, so {hold} sprouts nothing there: no call from here begins a lane while \
                  that tree is gone: tell your orchestrator, as a finding"
             ),
-            Self::Named(why) => format!(
+            Self::Named(why) | Self::Beyond(why) => format!(
                 "{why}, so {hold} sprouts nothing there: a lane begins in a folder within its \
                  asker's tree, named with --in, or in that tree itself, with `mycelium --realm \
                  {realm} sprout -- WORDS`"
@@ -80,7 +93,7 @@ pub(super) fn folder_within(tree: &Path, asked: Option<&Path>) -> Result<PathBuf
         )));
     }
     if !found.starts_with(&tree) {
-        return Err(Outside::Named(format!(
+        return Err(Outside::Beyond(format!(
             "{} isn't within its hold's tree, {}",
             found.display(),
             tree.display()

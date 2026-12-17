@@ -214,8 +214,7 @@ async fn a_machine_says_whether_an_arrival_began_to_no_asker_but_the_end_of_its_
 /// answered and whose session was never seen there stands: its
 /// harness knowing the step of a start that began nothing, its start
 /// marked beside its done file as begun on `marked`, its session
-/// closed, and nothing started again here. With it, when the carry
-/// began.
+/// closed, and nothing started again here. With it, when the carry began.
 async fn failed_at_its_answer(dir: &Path, marked: &str) -> (Shared<Memory>, jiff::Timestamp) {
     let (skiff, session, began) = carried_on(dir, "WCJQSG");
     harness_knows_unsent(&skiff);
@@ -1130,6 +1129,7 @@ async fn a_machine_paces_together_what_it_answers_past_the_arrivals_it_remembers
 }
 
 // Kept apart for this file's length, each said in `unbegun/README.md`.
+mod carried_from;
 mod ends_arrival;
 mod still_arriving;
 mod turn_over;

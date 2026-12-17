@@ -37,6 +37,9 @@ its path, since the crate's own modules sit beside `../main.rs`.
   table at a terminal, of the quests that haven't ended, the one
   changed last at its end and the rest counted under it, and every
   row into a pipe, as it always was.
+- `bearing.rs`: what `mycelium bearing` takes: a file's text laid
+  at this machine's node as the realm's bearing, and the bearing
+  the node shows beside the socket printed, the node asked nothing.
 - `began.rs`: what `mycelium sprout` says of where the session it
   started began, and of one its node says has no starter.
 - `keeper.rs`: the machine that keeps copies of the quests a node
@@ -65,6 +68,9 @@ its path, since the crate's own modules sit beside `../main.rs`.
   with the rest of the sentence under it.
 - `regrowing.rs`: what `mycelium regrow` takes, and the regrow it
   asks its node's own socket or the worker socket it was told.
+- `running.rs`: what `mycelium run` takes, and a run asked at a
+  commit (`--commit REPOSITORY@ID`), asked once of the one machine
+  it names.
 - `sending.rs`: what `mycelium send` takes: who says the line, a
   session by its name or a program that is no session by its label,
   and what the node is asked to send for either.
@@ -74,7 +80,8 @@ its path, since the crate's own modules sit beside `../main.rs`.
   the command's name where a program reads them and, at a terminal,
   where it started under the done mark with what opens it under that,
   the line to type alone.
-- `sprouting.rs`: what `mycelium sprout` takes.
+- `sprouting.rs`: what `mycelium sprout` takes, and the surface it
+  says asks.
 - `starts_asked.rs`: `mycelium starts MACHINE`, this machine's node
   asked to have a machine it made stop, resume or list its agents'
   starts.
@@ -89,6 +96,8 @@ its path, since the crate's own modules sit beside `../main.rs`.
 - `taken.rs`: what a worker socket takes of each of the command's
   acts, and the words that refuse one it doesn't where the node on
   the machine runs as another account.
+- `worker_reads.rs`: which socket a read of the realm goes through
+  where a session has no node socket of its own.
 - `unit_said.rs`: what a node's unit said of its start in the node's
   environment, and the node started again with each said as its flag
   instead.

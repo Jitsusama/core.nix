@@ -144,7 +144,7 @@ describe("pi-carry, leaving with a hypha above its own of another realm", () => 
 	}, 60_000);
 });
 
-describe("pi-carry, with a quest that has quests above it", () => {
+describe("pi-carry, with a hypha that has hyphae above it", () => {
 	it("lays their READMEs on a room, and none on a machine with the person's desk", async () => {
 		const cache = folder(made, "cache");
 		const scratches = await carriedUnderHub(cache);
@@ -155,7 +155,7 @@ describe("pi-carry, with a quest that has quests above it", () => {
 		expect(atDesk.code, "it arrived at the desk").toBe(0);
 		expect(
 			existsSync(join(scratches, ".above", QUEST)),
-			"a done file sets no session's rules where the person's quests live",
+			"a done file sets no session's rules where the person's hyphae live",
 		).toBe(false);
 
 		const onRoom = await arriving(onRoomOf(machineIn(made, "room", cache)));
@@ -186,7 +186,7 @@ describe("pi-carry, with a quest that has quests above it", () => {
 			"again",
 		);
 		expect(record.unlaid).toMatch(
-			/^The READMEs of the quests above QEST-20261107-CARRY7 weren't laid: .*is a link or no folder/,
+			/^The READMEs of the hyphae above QEST-20261107-CARRY7 weren't laid: .*is a link or no folder/,
 		);
 	}, 60_000);
 
@@ -206,7 +206,7 @@ describe("pi-carry, with a quest that has quests above it", () => {
 
 		expect(onRoom.code, "it still starts").toBe(0);
 		const why =
-			/^Its done file names no README of the quests above QEST-20261107-CARRY7, as a harness from before carries took them along writes one: /;
+			/^Its done file names no README of the hyphae above QEST-20261107-CARRY7, as a harness from before carries took them along writes one: /;
 		const record = JSON.parse(
 			readFileSync(
 				join(scratches, QUEST, "arrivals", `${SESSION}.json`),
@@ -226,7 +226,7 @@ describe("pi-carry, with a quest that has quests above it", () => {
 			"the session is told so once",
 		).toEqual([
 			expect.stringContaining(
-				`the READMEs of the quests above its own weren't laid. ${record.unlaid} Unless this machine holds those READMEs already, in its own quests or as an earlier carry laid them, it is in no orchestration here`,
+				`the READMEs of the hyphae above its own weren't laid. ${record.unlaid} Unless this machine holds those READMEs already, in its own hyphae or as an earlier carry laid them, it is in no orchestration here`,
 			),
 		]);
 		const home = JSON.parse(
@@ -268,7 +268,7 @@ describe("pi-carry, with a quest that has quests above it", () => {
 
 		expect(onRoom.code, "it still starts").toBe(0);
 		expect(onRoom.stderr).toContain(
-			`pi-carry: couldn't tell ${SESSION} that the READMEs of the quests above its own weren't laid: `,
+			`pi-carry: couldn't tell ${SESSION} that the READMEs of the hyphae above its own weren't laid: `,
 		);
 		expect(onRoom.stderr, "and where its record lies").toMatch(
 			/weren't laid: [^\n]+; its arrival's record says what it wasn't told, \S+\/arrivals\/01a19111-pi-carry-above\.json\n/,
@@ -285,7 +285,7 @@ describe("pi-carry, with a quest that has quests above it", () => {
 
 	// No share of a session's quest brings a machine the quests above
 	// it: each is held only where it was shared there by name.
-	it("says which quests above it reads from carried copies, in its record, to the session and home", async () => {
+	it("says which hyphae above it reads from carried copies, in its record, to the session and home", async () => {
 		const cache = folder(made, "cache");
 		const scratches = await carriedUnderHub(cache);
 		const room = machineIn(made, "room", cache);
@@ -297,7 +297,7 @@ describe("pi-carry, with a quest that has quests above it", () => {
 
 		expect(onRoom.code, "it arrived on the room").toBe(0);
 		expect(onRoom.stderr, "it says so on its own line").toContain(
-			`pi-carry: ${SESSION} reads the README of each of ${HUB} from a copy a carry brought, since this machine's quests hold none; sharing each with ${thisMachine()} by name cures it.\n`,
+			`pi-carry: ${SESSION} reads the README of each of ${HUB} from a copy a carry brought, since this machine's hyphae hold none; sharing each with ${thisMachine()} by name cures it.\n`,
 		);
 		const record = JSON.parse(
 			readFileSync(
@@ -334,7 +334,7 @@ describe("pi-carry, with a quest that has quests above it", () => {
 		expect(home).toMatchObject({ whole: true, copied: [HUB] });
 	}, 60_000);
 
-	it("says nothing of copies where the room's quests hold each quest above", async () => {
+	it("says nothing of copies where the room's hyphae hold each hypha above", async () => {
 		const cache = folder(made, "cache");
 		const scratches = await carriedUnderHub(cache);
 		const room = machineIn(made, "room", cache);
@@ -415,7 +415,7 @@ describe("pi-carry, with a quest that has quests above it", () => {
 
 	// A session's pi reads the quests root its config names, where no
 	// node names one for it.
-	it("walks the quests root the session's own pi reads, where its config names one", async () => {
+	it("walks the hyphae root the session's own pi reads, where its config names one", async () => {
 		const cache = folder(made, "cache");
 		const scratches = await carriedUnderHub(cache);
 		const room = machineIn(made, "room", cache);
@@ -483,11 +483,11 @@ describe("pi-carry, with a quest that has quests above it", () => {
 			QUEST,
 		],
 		[
-			"a session whose own file didn't come, which lays its quest's copy",
+			"a session whose own file didn't come, which lays its hypha's copy",
 			SESSION,
 		],
 	])(
-		"says nothing of the quests above for %s",
+		"says nothing of the hyphae above for %s",
 		async (_, asked) => {
 			const cache = folder(made, "cache");
 			const scratches = scratchesIn(cache);
@@ -527,7 +527,7 @@ describe("pi-carry, with a quest that has quests above it", () => {
 			expect(onRoom.code, "it arrived on the room").toBe(0);
 			expect(
 				existsSync(join(copy, "README.md")),
-				"the quest's copy stands",
+				"the hypha's copy stands",
 			).toBe(true);
 			const record = JSON.parse(
 				readFileSync(
@@ -567,12 +567,12 @@ describe("pi-carry, with a quest that has quests above it", () => {
 		[
 			"they couldn't be laid",
 			[{ quest: HUB, readme: readme(HUB) }],
-			/^The READMEs of the quests above QEST-20261107-CARRY7 weren't laid: .*is a link or no folder/,
+			/^The READMEs of the hyphae above QEST-20261107-CARRY7 weren't laid: .*is a link or no folder/,
 		],
 		[
 			"its done file names none, as an older pi writes",
 			undefined,
-			/^Its done file names no README of the quests above QEST-20261107-CARRY7/,
+			/^Its done file names no README of the hyphae above QEST-20261107-CARRY7/,
 		],
 	])(
 		"keeps why none was laid for a session whose own file didn't come, where %s",

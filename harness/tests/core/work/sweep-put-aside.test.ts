@@ -322,7 +322,7 @@ describe("putting a tree's work aside", () => {
 
 		const record = await git(main, "log", "-1", "--format=%B", aside.ref);
 		expect(record.split("\n")).toContain(
-			"A quest claimed it (QEST-1, QEST-2 forged: a line of its own), and its work went aside because a node said so.",
+			"A hypha claimed it (QEST-1, QEST-2 forged: a line of its own), and its work went aside because a node said so.",
 		);
 	});
 
@@ -336,7 +336,7 @@ describe("putting a tree's work aside", () => {
 
 		const record = await git(main, "log", "-1", "--format=%B", aside.ref);
 		expect(record.split("\n")).toContain(
-			`A quest claimed it (${quests.slice(0, 8).join(", ")}, 2 more), and its work went aside because a node said so.`,
+			`A hypha claimed it (${quests.slice(0, 8).join(", ")}, 2 more), and its work went aside because a node said so.`,
 		);
 	});
 
@@ -352,7 +352,7 @@ describe("putting a tree's work aside", () => {
 
 		const record = await git(main, "log", "-1", "--format=%B", aside.ref);
 		expect(record.split("\n")).toContain(
-			"A quest claimed it, and its work went aside because a node said so.",
+			"A hypha claimed it, and its work went aside because a node said so.",
 		);
 	});
 

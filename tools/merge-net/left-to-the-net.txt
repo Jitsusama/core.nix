@@ -1,0 +1,33 @@
+# The checks no run before a merge builds, each with the twin a gate
+# builds in its place (tools/changed-checks/src/left/net.rs).
+#
+# A line is two names, a space between: the check left to the net, then
+# its twin. `changed-checks --build` leaves the first unbuilt whatever
+# the change moves and says so, by both names, in a line of what it
+# prints; `merge-net ready` says that line again with its yes. A run
+# that only names leaves nothing, so the net, which asks what moved
+# between two mains and builds each check named, builds the first at
+# each main that moved it: red there twice at one main, it is said to
+# the merge's writer, and mended or its cause taken out, as any check's
+# failure at main is.
+#
+# changed-checks reads this list from the change's merge base, so a
+# change can't write the line that leaves its own check out, and a
+# change that moves this file has every check it names built in its own
+# gate. A name added here is left unbuilt only by changes cut after its
+# merge.
+#
+# Both names are checks as the flake holds them, never a derivation's
+# own, and the twin is no check left itself: a line that isn't so fails
+# every-check-left-to-the-net-has-its-twin, so nothing is left to the
+# net that has no sibling a gate runs.
+#
+# The first line, of 17 December 2026: the launcher's cases on niri
+# over the mycelium a machine takes. On 16 December that package took
+# 254 to 386 s to build in 30 gates, 330 s at the median, and the cases
+# began only once it had, the longest chain of a gate that moved
+# mycelium's crate. Their twin asks a dev build of the same source,
+# which took 138 to 149 s. Known wrong: a fault that shows only under
+# the release build's optimising, in those cases, goes unseen for the
+# minutes until the net.
+an-agents-return-does-its-harmless-act-on-niri-as-shipped an-agents-return-does-its-harmless-act-on-niri

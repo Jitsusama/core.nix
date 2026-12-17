@@ -62,7 +62,7 @@ describe("who orchestrator reaches", () => {
 		const at = reading({ questHeads: "7M6JKG" });
 
 		expect(await aboveFor(at)).toEqual({
-			none: "this peer's quest heads its own orchestration, whose head is 7M6JKG, so nothing is above it for `orchestrator` to reach; write to 7M6JKG by its address",
+			none: "this peer's hypha heads its own orchestration, whose head is 7M6JKG, so nothing is above it for `orchestrator` to reach; write to 7M6JKG by its address",
 		});
 		expect(at.ties).not.toHaveBeenCalled();
 	});

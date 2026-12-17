@@ -68,8 +68,15 @@ what an arm holds before the person's line, its `ask` that line. Items of one
 `scenario` are tabled together, and a `rung` names one of several asks of the
 same context. `[real]` names a piece really written at the time, with its
 maker, which is read beside the arms' as the arm `real`. An item is private
-unless it says `private = false`; nothing acts on that yet, and it marks what
-a step that copies results out must leave behind.
+unless it says `private = false`: `trial publish` copies out the `item.toml`
+only of an item that says so.
+
+`trial.toml` may say two things of its report. `[good_enough]` names a
+`measure` and the least a piece's figure by it has to be, `at_least`: a
+panel's overall mark, a quiz's share of its key answered right from 0 to 1,
+or tests' 1 for an item solved, the only figure tests give. `public` lists
+files of the trial's that hold nothing private, which publishing copies out
+with the report.
 
 ## The Measures
 
@@ -140,6 +147,8 @@ records/readings/<measure>/<item>/<arm>.<repeat>.json                    trial.t
 records/runs/<item>/<arm>/<repeat>.<when>.events.jsonl      a session's events, each try's
 records/set-aside/<the same path>.<when>.json               a failed call, with why
 records/declared.json                                       trial.declared/1
+records/person/<measure>/set.json                           trial.person-set/1
+records/person/<measure>/picks.json                         trial.person-picks/1
 ```
 
 Every record of a call holds its `usage` (`input`, `output`, `cache_read`,
@@ -167,11 +176,13 @@ runner. Each is an executable file under the trial's folder:
   `TRIAL_EFFORT`, `TRIAL_TREE` and `TRIAL_SYSTEM_ADD` (a file, or empty) in its
   environment. It runs one headless session on the prompt in the file PROMPT,
   keeping its state under STATE, and prints the session's events on stdout,
-  one JSON object a line, as pi's `--mode json` does: a `turn_end` carries the
-  turn's `usage`, `durationMs` and `stopReason`, a `tool_execution_start` the
-  tool's name and arguments. Dollars are those tokens at the trial's prices
-  and model time the turns' own durations, never the clock. It is given the
-  caller's environment whole, the models' keys with it.
+  one JSON object a line, as pi's `--mode json` does: a `turn_start` opens
+  each turn, a `turn_end` carries the turn's `usage`, `durationMs` and
+  `stopReason`, a `tool_execution_start` the tool's name and arguments.
+  Dollars are those tokens at the trial's prices and model time the turns'
+  own durations, never the clock; a turn that says no duration counts as
+  none. It is given the caller's environment, the models' keys with it, but
+  for where the caller had pointed git.
 - `prepare TREE`, an item's, makes the tree a session starts from, in the
   empty folder TREE. It runs once for the session and once for each scoring,
   and has to make the same tree each time: keep it to a checkout, and leave
@@ -180,7 +191,9 @@ runner. Each is an executable file under the trial's folder:
   `{"compiled": true, "tests": {"<name>": "passed"}}`. The item's `expect`
   file lists the tests a finished change must make pass (`fail_to_pass`, at
   least one) and those it mustn't break (`pass_to_pass`). Neither `prepare`
-  nor `score` is given a model's key.
+  nor `score` is given a model's key, or where the caller had pointed git.
+  A scoring ended at its `minutes`, or by a signal, is set aside whatever it
+  had written.
 
 A session has finished when its last turn's `stopReason` is `stop`. It is
 stopped once it has taken its `turns` and asks for another, once its turns'
@@ -199,8 +212,9 @@ isn't there. Git reads a tree through a repository of the command's own
 beside it, with none of the caller's settings, ignored names or attributes,
 so a repository in the tree, or one the trial lies in, is neither read nor
 written; a repository nested inside the tree is kept as a link, not as its
-files. A tree `prepare` left without a repository is given an empty one, so
-the session's own git finds its tree and no folder above it.
+files, and one with nothing committed isn't kept. A tree `prepare` left
+without a repository is given an empty one, so the session's own git finds
+its tree and no folder above it.
 
 The trees lie outside the trial's folder, under `~/.cache/trial/work/`, so a
 session isn't started inside the folder that holds its tests. `[heavy] work`
@@ -210,7 +224,9 @@ can be removed whole whenever no run is under way. None of this confines a
 session: it is a program run as the caller, which can read what the caller
 can, the trial's folder, its records and the folders of other arms' failed
 tries included. `start` is where it is confined, and `prepare` mustn't leave
-the answer in the tree, as a clone's history does. The files the trial names
+the answer in the tree, as a clone's history does. Confining `start` doesn't
+confine what the session wrote: `score` runs that change's code as the
+caller, so it is confined in `score` where that matters. The files the trial names
 are kept by their hash before the first session starts, so a named test or
 script changed under a run shows in the report; a file they read in turn
 isn't hashed.
@@ -219,13 +235,16 @@ A session and a scoring are heavy. `[heavy]` in `trial.toml` says how many
 run `at_once`, the one-minute load (`load_most`) and the share of the disk
 (`disk_percent_most`) above which none starts, and how long one waits
 (`hold_minutes`) before it is left unmade for the next run, which is exit 75
-and never a failure. The wait is counted only while the run holds no place
+and never a failure. Once one has waited that long the run starts no more
+heavy work, so it gives up after one wait, not one for each. The wait is
+counted only while the run holds no place
 itself, since until then the load may be its own. The places are the
 account's: two trials on one machine take turns, as far as they allow the
 same number at once. Every script and session runs in a process group of its
 own, told to end at its time, at its cap or when the run is told to stop,
 and ended outright a little later; what leaves that group, as by `setsid`,
-isn't reached, and isn't waited on.
+isn't reached, and isn't waited on. A run killed outright, as by
+`kill -9`, ends nothing it started: its sessions run on to their own ends.
 
 ## A Run
 
@@ -238,8 +257,10 @@ one is started only where its own cap of dollars, with the caps of those
 under way, leaves the run under that ceiling, and is left unmade otherwise;
 no call is started while those caps could reach it. Ctrl+C, or being told to
 end as a service is, starts nothing more, lets the calls under way end and
-be kept, and ends the sessions under way, each set aside with what it spent.
-A second Ctrl+C leaves at once, ending whatever still runs and dropping what
+be kept, and ends the sessions under way, each set aside with what its
+finished turns cost, which is the least it spent; one that had already said
+its last is kept. A call that fails after that isn't sent again. A second
+Ctrl+C leaves at once, ending whatever still runs and dropping what
 it spent. A run that was started to outlive its terminal, as under `nohup`,
 still does. A call refused for what it sent, as a wrong key is, is not sent again;
 any other failure is tried three times.
@@ -260,6 +281,65 @@ why it is thin. The readers' table says how often each put the first piece
 shown first, flipped, and put its own maker's piece first against how often
 the others did. `--format markdown` quotes; `--json` gives each row as facts
 under `trial.report/1`.
+
+Where the trial says what is good enough, a table says how many of each arm's
+pieces met it and what one that did costs, the pieces that didn't counted in.
+One row for each scenario and group then says which arm leads on the primary
+measure, which is next, how their pair went by items, whether that is settled
+and why not, and the cheapest arm for a good-enough piece.
+
+## The Person
+
+A panel of models stands in for a reader, and is trusted as far as it agrees
+with them. `trial export DIR --into OUT` draws a blind set of pairs, 24 unless
+`--pairs` says, and lays it in `OUT`: a page for each pair with the person's
+line and the two pieces under A and B, the same as `set.json`, and a
+`picks.json` to fill in. Half the pairs are drawn evenly from every pair of
+pieces that stands; the rest from the pairs the model readers split on or
+flipped over. Which arm is under which letter is kept in
+`records/person/<measure>/set.json` and nowhere in `OUT`. A set once drawn is
+the one kept and laid again, whatever `--pairs` then says, until no pair of it
+stands; to draw another sooner, remove that file. `OUT` holds the pieces' own
+text, so it lays a `.gitignore` that keeps itself out of a repository; remove
+it once the picks are in.
+
+`trial pick DIR` asks for each pair at the terminal, `a`, `b`, `=` for neither
+or `q` to stop for now, and keeps each pick as it is made; `trial pick DIR
+--from FILE` reads the `picks.json` that was laid, filled in by hand, each
+pair's number against `A`, `B` or `=`. That file names its measure and its
+set, and is taken for no other. The report then says, for each model reader,
+on how many pairs it chose as the person did, how often it flipped, the same
+count over the evenly drawn pairs alone, which is the one that says how often
+it agrees overall, and for that count the chance a coin does as well and how
+many agreements would clear one. Pairs of one item aren't tosses apart, so
+with few items a coin is cleared too easily; and a pair with the piece really
+sent isn't blind to the person it was sent to. A second table says how often
+the person picked each arm's piece. A pick is counted only while both its
+pieces stand as they were shown and their arms are still read side by side.
+
+## Publishing
+
+`trial publish DIR --into OUT` lays in `OUT` the report as text, Markdown and
+JSON, `trial.toml`, the arms, the `item.toml` of each item that isn't private
+and the files under `public`, each byte for byte. Pieces, records, trees, the
+models file and what a private item holds (its context, its real piece, the
+tests it is scored by) stay behind, and `public` can name none of them,
+however the path is written and whatever link it goes by; a path that climbs
+with `..` is refused. A text sent with an ask may be named
+there. An item is private unless its file says `private =
+false`; one that does sends the person's line in it out, and publish names
+each such item before it lays anything, since a trial laid by an older `trial
+new` says it of every item. Before anything is laid, every run of the trial's
+named files, its private items' files and its pieces, a session's change with
+them, is looked for in what would be published, the files under `public` with
+the rest, wherever in a paragraph it stands, and one found refuses it all. A
+run opens a word and reaches forty characters on, or to where its fifth word
+opens where that is further, so a copy that ends in another mark is found;
+forty characters with no gap, an address or a key, are a run by themselves,
+whatever bracket or `=` they were written against. That is a check, not a
+proof: a sentence reworded passes it, and so does a line, an address or a
+key shorter than that. `OUT` is laid
+whole or not at all. `--dry-run` says what would be laid.
 
 [glossary]: ../../docs/glossary.md#trials
 [skill]: SKILL.md

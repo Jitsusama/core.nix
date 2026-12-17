@@ -13,7 +13,8 @@ its own machine, a file for each part of it.
   says so ahead of its Have.
 - `held_once.rs`: the holds each session has taken, read once for
   each reading of presence and not once by each link that reads it,
-  as the folder's kept listing has them.
+  as the folder's kept listing has them, and what one counts of
+  the terminals joined to it, as it goes with a presence.
 - `interest.rs`: what of this machine's sessions a worker reads, so
   a worker's link sends only that. The fields only the person's
   launcher reads, which go to no worker; which sessions a worker or
