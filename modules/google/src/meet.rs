@@ -27,9 +27,20 @@ pub struct Call {
     /// Everyone in it or who was, by when they first joined.
     pub people: Vec<Person>,
     /// How many more are in it or were whom Meet gave no name for, or no
-    /// time they joined at: each is someone all the same, so whoever
-    /// reads the people never takes a call of three for a call of two.
+    /// time they joined at: each is someone all the same, so a reader
+    /// that adds them never takes a call of three for a call of two.
+    /// One with a name and no time is among them, their name unsaid,
+    /// since a person here is someone who joined at a time.
     pub unnamed: usize,
+}
+
+impl Call {
+    /// Takes in who Meet `said` is in it: the people it names, and how
+    /// many more it lists, the one never without the other.
+    pub fn holds(&mut self, said: &Value) {
+        self.people = people(said);
+        self.unnamed = unnamed(said);
+    }
 }
 
 /// Someone in a call, by the name Meet shows them by.
@@ -74,7 +85,7 @@ pub fn under_way(records: &Value) -> Option<(String, Option<i64>)> {
 /// Everyone a list of participants names, by when they first joined. Meet
 /// keeps a signed-in person's, an anonymous one's and a phone's name under
 /// a field for each.
-pub fn people(said: &Value) -> Vec<Person> {
+fn people(said: &Value) -> Vec<Person> {
     let mut people: Vec<Person> = said
         .get("participants")
         .and_then(Value::as_array)
@@ -100,7 +111,7 @@ pub fn people(said: &Value) -> Vec<Person> {
 
 /// How many of a list of participants `people` leaves out, for want of
 /// a name or of when they joined.
-pub fn unnamed(said: &Value) -> usize {
+fn unnamed(said: &Value) -> usize {
     let listed = said
         .get("participants")
         .and_then(Value::as_array)
@@ -175,5 +186,16 @@ mod tests {
              call of several reads as a call with Grace alone"
         );
         assert_eq!(unnamed(&json!({})), 0, "a call Meet lists nobody in");
+        let mut call = Call::default();
+        call.holds(&said);
+        let served = serde_json::to_value(&call).unwrap();
+        assert_eq!(
+            (
+                served["people"][0]["name"].as_str(),
+                served["unnamed"].as_u64()
+            ),
+            (Some("Grace Hopper"), Some(3)),
+            "a call doesn't serve how many it leaves unnamed beside those it names"
+        );
     }
 }

@@ -1158,6 +1158,27 @@ fn someone_on_the_call_meet_gave_no_time_for_keeps_a_voice_from_another_name() {
 }
 
 #[test]
+fn someone_meet_gave_no_name_for_keeps_every_voice_numbered() {
+    let unnamed = crate::presence::UNNAMED;
+    let mut lines = vec![take_of(0, 10, 15), take_of(1, 600, 605)];
+    let seen = seen(&[present("Ada", 300)]);
+    let guesses = give_names(&mut lines, &in_meet(&["Ada", unnamed, unnamed]), &seen);
+    assert_eq!(
+        names(&lines),
+        [None, None],
+        "a voice was written under a name while someone Meet hasn't named was on the \
+         call, who counts as in throughout and may be several"
+    );
+    assert_eq!(
+        guesses,
+        Some(format!(
+            "Voice 1 may be {unnamed}. Voice 2 may be Ada or {unnamed}."
+        )),
+        "the voices left numbered weren't said to be, each, one of those it may be"
+    );
+}
+
+#[test]
 fn what_was_said_after_the_meet_was_last_looked_at_names_no_voice() {
     let mut lines = vec![line(Side::Theirs, 600, Some(0))];
     let seen = Attendance {
