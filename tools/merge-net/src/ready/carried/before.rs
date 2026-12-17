@@ -13,9 +13,22 @@
 //! test whose derivation at the head is the very one at an earlier
 //! commit is the same build, so its pass there is a pass of what the
 //! head builds, and stands. Where they differ it doesn't, and the
-//! test is owed at the head, as it is where nix refuses to say. A nix
-//! that was stopped, killed or never ran says nothing of the tests,
-//! so the ask is made again, and that ends it.
+//! test is owed at the head, as it is where nix refuses to say or
+//! gives fewer derivations than it was asked for. A nix that was
+//! stopped, killed or never ran says nothing of the tests: each it
+//! was asked of stays owed, no commit is asked of after it, and what
+//! it left to do is said last, after the refusal that names every
+//! test still owed.
+//!
+//! A kept line is a pass by more than the derivation. A whole check's
+//! line may be a failure main's quarantine list excused when it was
+//! kept (`passes.rs`), so a pass stands only for a test that list
+//! names no subtest of, at the earlier commit's base on main, that it
+//! doesn't name now. That reads the list at two commits and not at
+//! each main between them, so an entry laid and lifted between the
+//! two is not seen. A pass by subtests was made by the subtests'
+//! runner as that commit held it, which the whole check's derivation
+//! doesn't hold.
 //!
 //! Only a test with no pass at the head is asked of, one main's
 //! quarantine list names whole aside, which holds nothing. Each is
@@ -30,8 +43,8 @@
 //! never read, whatever nix would say of it. A commit nix-offload
 //! replayed the change as is read as any other of them.
 //!
-//! What asks git, the records and nix of this machine is `here.rs`;
-//! `kept.rs` keeps nothing of what nix said yet.
+//! What asks git, the records and nix of this machine is `here.rs`,
+//! and what nix said is kept by `kept.rs`.
 
 use std::path::Path;
 
@@ -180,6 +193,14 @@ fn stands<'a>(
             return Ok(Vec::new());
         }
     };
+    // Only a derivation for each test at both commits says how each
+    // is built: a test a shorter answer leaves out is not built alike.
+    if there.len() != tests.len() || here.len() != tests.len() {
+        (asks.say)(&unknown(
+            "nix gave no derivation for each of them at both commits, so each is owed there",
+        ));
+        return Ok(Vec::new());
+    }
     let apart = moved(tests, &there, &here);
     if !apart.is_empty() {
         (asks.say)(&format!(
@@ -207,9 +228,32 @@ fn stands<'a>(
 /// others don't stand is said, and none stands where the list at that
 /// base doesn't read.
 fn unexcused<'a>(earlier: &str, alike: Vec<&'a str>, list: &Value, asks: &Asks) -> Vec<&'a str> {
-    // Not asked yet: each stands as it did.
-    let _ = (earlier, list, asks.listed, subtests_of(list, ""));
-    alike
+    if alike.is_empty() {
+        return alike;
+    }
+    let before = short(earlier);
+    let then = match (asks.listed)(earlier) {
+        Ok(then) => then,
+        Err(why) => {
+            (asks.say)(&format!(
+                "whether the pass of {} kept at {before}, {CHANGE}, is a failure main's \
+                 quarantine list excused there isn't known, so it doesn't stand: {why}",
+                alike.join(", ")
+            ));
+            return Vec::new();
+        }
+    };
+    let lifted = |test: &&str| !subtests_of(&then, test).is_subset(&subtests_of(list, test));
+    let (lifted, same): (Vec<&str>, Vec<&str>) = alike.into_iter().partition(lifted);
+    if !lifted.is_empty() {
+        (asks.say)(&format!(
+            "main's quarantine list named subtests of {} at the base of {before}, {CHANGE}, \
+             that it names no longer, and the pass kept there may be a failure in those, \
+             excused then, so it doesn't stand",
+            lifted.join(", ")
+        ));
+    }
+    same
 }
 
 /// The earlier commits of the change the head `of.0` holds on the

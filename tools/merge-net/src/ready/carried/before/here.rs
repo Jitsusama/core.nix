@@ -9,10 +9,21 @@
 //! a case can hand in, a repository, two folders and a nix, so the
 //! cases drive what `ready` runs.
 //!
-//! They mend nothing yet: nix is asked on any machine that builds
-//! the checks' system, which drops an earlier pass without a word
-//! where it doesn't, and a nix that said nothing ends the ask before
-//! any test is named.
+//! Nix is asked only on a machine that builds its own checks, as it
+//! is of a head's VM tests at the merge (`overlap.rs`): an evaluation
+//! of VM tests holds a gigabyte a test, and elsewhere evaluation
+//! leaves the machine (`docs/delivery.md`). The gate was the checks'
+//! system alone, while every line said of it named the other. Where
+//! nix isn't asked, an earlier pass that might have stood is said,
+//! with where it can be asked: dropped without a word, a refusal
+//! that says such a pass counts read as one that had weighed it.
+//!
+//! A nix that said nothing of an earlier pass ended the ask before
+//! any test was named, so a writer waited out its limit to be told
+//! less than the refusal said at once, and the no was a judged one,
+//! written over a yes the host held on the head. The refusal is said
+//! first, then what nix left to do, and the no is marked as one that
+//! learnt nothing (`stands.rs`).
 
 use std::path::Path;
 
@@ -58,8 +69,7 @@ const UNASKED: &str = "this machine doesn't build its own checks, so nix isn't a
 /// the checks' `system` or not, and `itself` its own checks or not:
 /// nothing where it does both.
 pub(in crate::ready::carried) fn unasked(system: bool, itself: bool) -> Option<&'static str> {
-    let _ = itself;
-    (!system).then_some(UNASKED)
+    (!(system && itself)).then_some(UNASKED)
 }
 
 /// What the VM tests the `heard` needs named for the head `of.0`,
@@ -107,16 +117,15 @@ pub(in crate::ready::carried) fn passed_by(
     let records = kept(commit);
     let named = heard.named.as_ref();
     let left = named.map(|named| left_by(here, of, (named, &records), list, &kept));
-    if let Some(unsaid) = left.as_ref().and_then(|left| left.unsaid.as_ref()) {
-        (here.say)(unsaid);
-        let _ = here.unjudged;
-        return Tests::Owed;
-    }
     let wanted = left.as_ref().map(|left| &left.named);
     let tests = held(commit, wanted, &records, list, here.root).unwrap_or_else(|said| {
         (here.say)(&said);
         Tests::Owed
     });
+    if let Some(unsaid) = left.and_then(|left| left.unsaid) {
+        (here.say)(&unsaid);
+        (here.unjudged)();
+    }
     tests
 }
 
@@ -134,12 +143,6 @@ fn left_by(
     kept: &dyn Fn(&str) -> Vec<String>,
 ) -> Left {
     let (head, main, _) = of;
-    if here.unasked.is_some() {
-        return Left {
-            named: named.0.clone(),
-            unsaid: None,
-        };
-    }
     let git = |asked: &[&str]| crate::git_at(here.repo, asked);
     let earlier = || {
         let brought = brought(here.root, "");

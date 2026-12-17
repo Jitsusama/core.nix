@@ -43,8 +43,9 @@
 //! moved and keeps a pass only when all of it passes, and one
 //! nix-offload replayed onto a main a lent builder keeps is kept under
 //! the replay's commit, which isn't the commit merged (round 2 of
-//! #8135) and counts as an earlier commit of the change does; a
-//! machine no builder is lent to replays none.
+//! #8135) and counts as an earlier commit of the change does, on a
+//! machine that builds its own checks; a machine no builder is lent
+//! to replays none.
 
 use std::fmt::Write as _;
 use std::fs;
@@ -240,7 +241,7 @@ fn refusal(commit: &str, owed: &Owed, root: &Path) -> String {
              run builds every VM test the change moved and keeps a pass only when all of \
              it passes; where nix-offload says it replayed the change, the pass is kept \
              under the replay's commit, which counts as an earlier commit of the change \
-             does.",
+             does, on a machine that builds its own checks.",
             owed.whole.join(" ")
         );
     }
@@ -580,7 +581,8 @@ mod tests {
             "changed-checks --build at the clean tree",
             "excuses a failure in those alone and keeps its pass",
             "keeps a pass only when all of it passes",
-            "under the replay's commit, which counts as an earlier commit of the change does",
+            "under the replay's commit, which counts as an earlier commit of the change does, \
+             on a machine that builds its own checks.",
             "/var/lib/nix-offload-passed/COMMIT where it runs the keeper",
             "else passed/COMMIT in nix-offload's state folder",
             "to the file /state/passed-elsewhere/0123456789abcdef here, making its folder",
