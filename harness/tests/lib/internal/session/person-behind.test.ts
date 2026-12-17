@@ -8,6 +8,8 @@ import { type Host, installHost } from "../../../../lib/core/session/host.ts";
 import { automatedText } from "../../../../lib/internal/automated.ts";
 import {
 	personBehind,
+	personLastSpoke,
+	personSpeaksNow,
 	personSpokeAfter,
 	personSpokeIn,
 	personsNewestLine,
@@ -145,6 +147,81 @@ describe("a line of the person's in a session's log", () => {
 				[rolled(driven)],
 			].map((log) => personSpokeIn(log, [])),
 		).toEqual([true, false, false, true]);
+	});
+});
+
+// The mesh's mark of when the person spoke reads the log as the gate
+// on posting in their name does, so the two never say otherwise.
+describe("when the person last spoke in a session's log", () => {
+	const at = (text: string, timestamp: unknown) => ({
+		...said(text),
+		timestamp,
+	});
+	const TYPED = "2026-12-15T05:48:54.000Z";
+
+	it("is the date of their newest line, and no time where that line bears none it can read", () => {
+		const turn = automatedText("background work is reporting", "Done.");
+
+		expect(
+			personLastSpoke(
+				[
+					at("first", "2026-12-15T05:00:00.000Z"),
+					at("second", TYPED),
+					at(turn, "2026-12-15T06:00:00.000Z"),
+				],
+				[],
+				false,
+			),
+		).toEqual({ at: Date.parse(TYPED) });
+		expect(personLastSpoke([at("odd", "noon")], [], false)).toEqual({});
+	});
+
+	// P2VUG0, 15 December: a cell's sprout handed a plain pi its first
+	// words on the command line, and the mesh said the person spoke then.
+	it("is never a line a start handed it, by this command line or one its log kept", () => {
+		const words = "The cell VTE40Q sprouted this session from its words";
+		const log = [handed(words), at(words, "2026-12-15T05:17:32.000Z")];
+
+		expect(
+			[
+				personLastSpoke(log, [words], false),
+				personLastSpoke(log, [], false),
+				personLastSpoke([...log, at("go on", TYPED)], [], false),
+			],
+			"this start's, an earlier start's, and a line typed after",
+		).toEqual([undefined, undefined, { at: Date.parse(TYPED) }]);
+	});
+
+	it("leaves out the first line of a log that keeps no start, where a node can be asked", () => {
+		const log = [at("mend the harbour", TYPED)];
+
+		expect([
+			personLastSpoke(log, [], true),
+			personLastSpoke(log, [], false),
+		]).toEqual([undefined, { at: Date.parse(TYPED) }]);
+	});
+});
+
+describe("a line pi reads now", () => {
+	it("is the person's where no header opens it and this command line handed it none", () => {
+		const words = "review the pool change";
+		const turn = automatedText("background work is reporting", "Done.");
+
+		expect(
+			[
+				personSpeaksNow("and the build", [words]),
+				personSpeaksNow(words, [words]),
+				personSpeaksNow(words, []),
+				personSpeaksNow(turn, []),
+			],
+			"typed, handed, the same words handed by nothing, the harness's",
+		).toEqual([true, false, true, false]);
+	});
+
+	it("is read in a pi host by its words alone, whatever the host's own command line holds", () => {
+		inHost(() => {
+			expect(personSpeaksNow(LAUNCH), "a launcher's first words").toBe(true);
+		});
 	});
 });
 
