@@ -260,6 +260,7 @@ use weighed::{Ask, Owing};
 mod worker;
 pub use worker::Worker;
 pub(crate) use worker::{end_asked, end_with_its_sprouts};
+mod written;
 
 /// The most of its newest starts a node lists when asked.
 const STARTS_LISTED: usize = 100;
@@ -7788,6 +7789,8 @@ struct MadeOnce {
     /// The names each network is heard by, by its record's key, where
     /// the networks' records were made.
     heard_by: Vec<(String, Vec<String>)>,
+    /// The cells and the networks its records were written of.
+    written: made_once::Kept,
 }
 
 /// The last making of the networks and the cells, kept while all it
@@ -12838,23 +12841,11 @@ impl<S: Store> Shared<S> {
         #[cfg(test)]
         MODELS_MADE.set(MODELS_MADE.get() + 1);
         let read = (self.leans).of(&of.from.sessions, &of.from.standing, &self.machine);
-        let mut made = network::made_of(&holding, read.into_iter().map(Arc::unwrap_or_clone));
-        // The cells first, each let go as its record is made, so none
-        // is held beside the networks' records.
+        let made = network::made_of(&holding, read.into_iter().map(Arc::unwrap_or_clone));
         let asked =
             |kind: &std::sync::atomic::AtomicBool| kind.load(std::sync::atomic::Ordering::Relaxed);
-        let networks = asked(&kept.networks);
-        let made = MadeOnce {
-            cells: asked(&kept.cells).then(|| cell::records_of(&mut made)),
-            heard_by: if networks {
-                network::heard_by(&made)
-            } else {
-                Vec::new()
-            },
-            networks: networks.then(|| network::records_of(&mut made)),
-            holding: made.holding,
-            of,
-        };
+        let asked = [asked(&kept.cells), asked(&kept.networks)];
+        let made = MadeOnce::of(made, of, asked, last.as_ref());
         let records = records(&made).unwrap_or_default();
         *last = Some(made);
         records
