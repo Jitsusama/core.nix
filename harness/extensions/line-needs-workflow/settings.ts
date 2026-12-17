@@ -12,6 +12,14 @@
  * that realm's machine; on a machine a person sits at, which may be in
  * two realms, nothing is carried until its config names them.
  *
+ * A listed realm is not enough on a machine a person sits at: every
+ * session started there with no realm asked lands in the machine's
+ * first realm, a session of the person's own among them. So there a
+ * line is carried only where its session is shown to be of its realm
+ * as well (`shown.ts`), by a starter's word or by its hypha. A room is
+ * lent to one realm and holds no session of another, so there the
+ * list alone settles it, as before.
+ *
  * `judge` names the model that reads every line first; left out, it is
  * the cheapest model of the session's provider. `off` set true stops
  * the judging and the carrying both.
@@ -25,6 +33,7 @@ import {
 } from "../../lib/internal/config/loader.ts";
 import { isRealmName } from "../../lib/internal/machine/realm.ts";
 import { isRecord } from "../../lib/internal/record.ts";
+import type { Shown } from "./shown.ts";
 
 /** The section of the package's config the settings are in. */
 export const LINE_NEEDS_SECTION = "line-needs";
@@ -134,14 +143,20 @@ export type Carries =
 			readonly counted: boolean;
 	  };
 
+/** Why nothing is carried where what shows a session was never read. */
+const UNSHOWN = "nothing was read that shows this session to be of its realm";
+
 /**
  * Whether lines typed to a session in the realm named `realm`, on a
- * room or not, may be carried under `settled`.
+ * room or not, may be carried under `settled`. `shown` is whether the
+ * session is shown to be of that realm, asked only off a room in a
+ * realm the config lists; left out, nothing shows it.
  */
 export function carriesIn(
 	settled: SettledLineNeeds,
 	realm: string | undefined,
 	onRoom: boolean,
+	shown?: Shown,
 ): Carries {
 	if ("unread" in settled) {
 		return {
@@ -162,13 +177,18 @@ export function carriesIn(
 		};
 	}
 	if (settings.realms !== undefined) {
-		return settings.realms.includes(realm)
-			? { carried: true }
-			: {
-					carried: false,
-					why: `the realm ${realm} carries no lines`,
-					counted: false,
-				};
+		if (!settings.realms.includes(realm)) {
+			return {
+				carried: false,
+				why: `the realm ${realm} carries no lines`,
+				counted: false,
+			};
+		}
+		// Counted: the machine said this realm's lines travel, so one
+		// that stays for want of a sign of whose its session is may be
+		// the realm's own work unshown, which only its reason tells.
+		if (onRoom || shown?.shown === true) return { carried: true };
+		return { carried: false, why: shown?.why ?? UNSHOWN, counted: true };
 	}
 	return onRoom
 		? { carried: true }
