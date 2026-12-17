@@ -69,7 +69,8 @@
  * Told when the session asked for began, a file never added counts
  * only where it was made or changed since (older-files.ts): an older
  * one is the person's, named for the patch to leave out, and set
- * against nothing the share carries. Whoever asks of a folder and no
+ * against nothing the share carries, unless the commit checked out
+ * holds it, as it does one the session moved. Whoever asks of a folder and no
  * session is told no start, and every such file counts.
  *
  * The program that asks runs for each idle session again and again.
@@ -101,6 +102,7 @@ import {
 	type ExecResult,
 	spawnExec,
 } from "../../core/exec/index.ts";
+import { plainQuotes } from "../../mesh/one-line.ts";
 import { count } from "../../ui/count.ts";
 import { guardsGitFolder } from "../fence/fence.ts";
 import { isGone } from "../files/errno.ts";
@@ -111,6 +113,7 @@ import { messageOf } from "./message.ts";
 import {
 	type Began,
 	byAge,
+	lostAgain,
 	named,
 	OLDER_MOST,
 	type Older,
@@ -542,16 +545,25 @@ async function heldWithin(
 			`It holds another repository, ${named(nested)}, never added and not ignored, which a patch names and can't carry: have git ignore it, or move it out, first.`,
 		);
 	}
-	const { going: files, older } = byAge(
+	const weighed = byAge(
 		real,
 		others.filter((name) => !name.endsWith("/")),
 		began,
 	);
-	if (older.length > OLDER_MOST) {
+	const [unnamed] = weighed.unnamed;
+	if (unnamed !== undefined) {
 		throw new Refused(
-			`It holds ${count(older.length, "file")} never added that lay there before its session began, more than the ${OLDER_MOST} a carry leaves out by name: have git ignore them, or move them out, first.`,
+			`It holds a file never added whose name is no text, read here as "${plainQuotes(named(unnamed))}", which a carry can neither weigh against its session's start nor leave out by name: name it anew, or move it out, first.`,
 		);
 	}
+	if (weighed.older.length > OLDER_MOST) {
+		throw new Refused(
+			`It holds ${count(weighed.older.length, "file")} never added that ${began === "unknown" ? "can't be weighed, since nothing says when its session began" : "lay there before its session began"}, more than the ${OLDER_MOST} a carry leaves out by name: have git ignore them, or move them out, first.`,
+		);
+	}
+	const back = await lostAgain(asks, real, weighed.older, largest);
+	const files = [...weighed.going, ...back];
+	const older = weighed.older.filter((name) => !back.has(name));
 	let added = 0;
 	for (const name of files) {
 		try {

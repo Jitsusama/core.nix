@@ -173,7 +173,7 @@ export async function startTakenBy(
 	if (read.kind === "clean" && read.left !== undefined) {
 		return {
 			folder: read.left.folder,
-			stays: `It holds nothing this session made that a carry takes.${olderSaid(read.left)}`,
+			stays: `It holds no commit of its own and no change to a file git tracks for a carry to take.${olderSaid(read.left)}`,
 		};
 	}
 	if (read.kind !== "brought") return undefined;

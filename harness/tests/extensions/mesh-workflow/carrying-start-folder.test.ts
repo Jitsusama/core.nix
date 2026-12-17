@@ -59,10 +59,13 @@ afterEach(() => {
 	leaving.cleared();
 });
 
-/** The file of the session `id`, as pi keeps one, saying where it ran. */
-function fileOf(cwd: string, id = ID): string {
+/** The file of the session `id`, as pi keeps one, saying where it ran and, where given, the log it was rolled over from. */
+function fileOf(cwd: string, id = ID, parentSession?: string): string {
 	const file = join(folder(made, "sessions"), `2026-12-16_${id}.jsonl`);
-	writeFileSync(file, `${JSON.stringify({ type: "session", id, cwd })}\n`);
+	writeFileSync(
+		file,
+		`${JSON.stringify({ type: "session", id, cwd, parentSession })}\n`,
+	);
 	return file;
 }
 
@@ -251,12 +254,34 @@ describe("a steered session's carry and the checkout it was started in", () => {
 		expect(patch, "its change goes").toContain("+changed, never committed");
 		expect(patch, "and the older file doesn't").not.toContain("draft.txt");
 		expect(told.join("\n"), "the session is told").toContain(
-			"1 file lay there before this session began and is unchanged since, so it stayed in the checkout and went with no carry: draft.txt. Ask for one where it is needed.",
+			'1 file lay there before this session began and is unchanged since, so it stayed in the checkout and went with no carry. Its name, as the checkout gives it and nothing checked: "draft.txt". Ask for one where it is needed.',
 		);
 		expect(
 			readFileSync(join(tree, "draft.txt"), "utf8"),
 			"and it stands where it lay",
 		).toBe("never added\n");
+	});
+
+	// A session rolled over into a fresh log has a fresh id: read by
+	// that alone, what it made before the roll would stay behind.
+	it("takes a file never added that the session made before it was rolled over into a fresh log", async () => {
+		const home = folder(made, "home");
+		const { tree } = await started(home);
+		const rolled = session(LATE, tree, fileOf(tree, LATE, fileOf(tree, ID)));
+		loaded(LATE, QUEST);
+
+		await carryThisSession(rolled, "skiff", {
+			home,
+			trees: treesOf(home),
+		});
+
+		const patch = readFileSync(
+			join(handover(), late.done()?.trees[0]?.patch ?? ""),
+			"utf8",
+		);
+		expect(patch, "made by the log it was rolled over from").toContain(
+			"draft.txt",
+		);
 	});
 
 	it("leaves the checkout as it stood, on no record of the work tool's", async () => {

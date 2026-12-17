@@ -211,7 +211,7 @@ describe("a checkout read and packed by pi-carry, run as its session's commands 
 			older: { count: 1, names: [], since: began },
 		});
 		expect(saidOfStart(going, home)).toContain(
-			"1 file lay there before this session began and is unchanged since, so it stayed in the checkout and went with no carry; a listing made there names it.",
+			"1 file lay there before this session began and is unchanged since, so it stayed in the checkout and went with no carry. No name of it is said from inside this session's fence; a listing of that checkout names it.",
 		);
 		const into = folder(made, "stage");
 		const packed = await packedAway(going.fenced, tree, into, "app", home);

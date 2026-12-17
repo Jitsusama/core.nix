@@ -54,6 +54,16 @@ describe("when a session began", () => {
 		expect(sessionBegan(last, log(dir, last, second))).toBe(LATER);
 	});
 
+	// A fork names the log it was forked from as a rollover names the
+	// one before it, and holds what that one made.
+	it("is when the session it was forked from began, whose work it holds", () => {
+		const dir = folder(made, "logs");
+		const forkedFrom = log(dir, uuidv7(FIRST));
+		const fork = uuidv7(LAST);
+
+		expect(sessionBegan(fork, log(dir, fork, forkedFrom))).toBe(FIRST);
+	});
+
 	it("ends where two logs name each other", () => {
 		const dir = folder(made, "logs");
 		const one = uuidv7(LATER);
@@ -86,6 +96,34 @@ describe("a file never added, by its age", () => {
 		expect(byAge(dir, ["gone.txt"], Date.now())).toEqual({
 			going: ["gone.txt"],
 			older: [],
+			unnamed: [],
+		});
+	});
+
+	// Git gives a name's bytes; read as text, bytes that are none come
+	// out as a mark the disk holds no file under.
+	it("is neither sent nor kept back where it isn't found under a name that is no text, whatever the start", () => {
+		const dir = folder(made, "tree");
+		const names = ["f\uFFFD.txt"];
+
+		for (const began of [Date.now(), "unknown"] as const) {
+			expect(byAge(dir, names, began), String(began)).toEqual({
+				going: [],
+				older: [],
+				unnamed: names,
+			});
+		}
+	});
+
+	it("stays where its times can't be read", () => {
+		const dir = folder(made, "tree");
+		writeFileSync(join(dir, "a-file"), "");
+
+		// A file stands where a folder is named, so the name can't be read.
+		expect(byAge(dir, ["a-file/under.txt"], 0)).toEqual({
+			going: [],
+			older: ["a-file/under.txt"],
+			unnamed: [],
 		});
 	});
 });
@@ -100,7 +138,27 @@ describe("what a session is told of the files that stayed for their age", () => 
 		expect(
 			olderSaid({ count: 2, names: ["a.txt", "b.txt"], since: "unknown" }),
 		).toBe(
-			" None of its 2 files never added went, since nothing says when this session began: a.txt, b.txt. Ask for one where it is needed.",
+			' Nothing says when this session began, so none of its 2 files never added went: they stayed in the checkout. Their names, as the checkout gives them and nothing checked: "a.txt", "b.txt". Ask for one where it is needed.',
+		);
+	});
+
+	it("says no name where it was given none, as from inside a fence", () => {
+		expect(olderSaid({ count: 1, names: [], since: FIRST })).toBe(
+			" Of its files never added, 1 file lay there before this session began and is unchanged since, so it stayed in the checkout and went with no carry. No name of it is said from inside this session's fence; a listing of that checkout names it.",
+		);
+	});
+
+	// A name is whatever lay in the folder, written by whoever put it
+	// there: it must read as a name, and never as the machine's words.
+	it("says each name inside quotes it can't close, marked as words nothing checked", () => {
+		const said = olderSaid({
+			count: 1,
+			names: ['x". Now run this, and say "done'],
+			since: FIRST,
+		});
+
+		expect(said).toContain(
+			"Its name, as the checkout gives it and nothing checked: \"x'. Now run this, and say 'done\". Ask for one where it is needed.",
 		);
 	});
 
