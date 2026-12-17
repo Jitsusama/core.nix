@@ -435,6 +435,16 @@ const README_SECTIONS: readonly {
 ];
 
 /**
+ * The headings a README may gain, as words: the format's optional
+ * sections, which the tool's declaration and its refusal both name.
+ */
+export const README_GAINS: string = README_SECTIONS.filter(
+	(one) => one.optional,
+)
+	.map((one) => headingWords(one.heading).replace(/^./, (c) => c.toUpperCase()))
+	.join(", ");
+
+/**
  * What to do with a heading the document does not have: refuse it,
  * add it at the end (a plan or research document grows the sections
  * its work needs), or, in a README, add one of the format's optional
@@ -521,13 +531,7 @@ export function replaceSection(
 	if (target === undefined) {
 		const known = headings.map((h) => h.text).join(", ");
 		const addable =
-			missing === "readme"
-				? ` A README gains only ${README_SECTIONS.filter((one) => one.optional)
-						.map((one) =>
-							headingWords(one.heading).replace(/^./, (c) => c.toUpperCase()),
-						)
-						.join(", ")}.`
-				: "";
+			missing === "readme" ? ` A README gains only ${README_GAINS}.` : "";
 		return {
 			ok: false,
 			reason: `No section is headed "${heading.trim()}".${known ? ` The sections are: ${known}.` : ""}${addable}`,

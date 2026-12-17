@@ -1,0 +1,169 @@
+//! What the node is said of the launcher's view (`in_view.rs`) from a
+//! daemon's own socket, a node standing in: the shell's line believed
+//! only while a watch holds what it names, the rows of the place shown
+//! named as a making moves them, and a drawer's cell named beside its
+//! place or by a watch of its key.
+//! The loop's turns are taken by the case's own hand.
+
+use serde_json::Value;
+
+use super::tests::{Wired, asker, wired_to};
+use super::*;
+use crate::in_view::tests::{Node, shows};
+
+/// The node's keys of the sessions the cells' rows of `answer` name,
+/// sorted as the node is said them.
+fn sessions_of(answer: &Value) -> Vec<String> {
+    let records = answer["records"].as_array().into_iter().flatten();
+    let mut keys: Vec<String> = records
+        .filter_map(|record| record["row"]["held"]["session"].as_str())
+        .map(|session| format!("session:{session}"))
+        .collect();
+    keys.sort();
+    keys
+}
+
+/// The `shows` a node is asked with the id `id`, naming `keys`.
+fn said(id: u64, keys: &[String]) -> Value {
+    let keys: Vec<&str> = keys.iter().map(String::as_str).collect();
+    shows(id, &keys)
+}
+
+#[test]
+fn the_node_is_said_what_the_shell_says_shown_while_a_watch_holds_it() {
+    let node = Node::at("wired");
+    let Wired {
+        shared,
+        mut places,
+        heard,
+        folder,
+    } = wired_to("view", Some(&node.socket()));
+    let mut dialled = node.dialled();
+    let _hello = dialled.said();
+    assert_eq!(
+        dialled.said(),
+        shows(2, &[]),
+        "a daemon starting says that it shows nothing"
+    );
+    let inputs = places.holding(crate::contract::inputs());
+    let mut ask = asker(&folder);
+
+    let taken = ask(json!({"id": "at", "ask": "shown", "place": "cells"}));
+    assert_eq!(
+        taken,
+        json!({"id": "at", "shown": {"place": "cells", "drawer": null}}),
+        "the shell's line is answered as it was taken"
+    );
+    let rows = ask(
+        json!({"id": "rows", "ask": "watch", "kind": ["row", "head"],
+        "place": "cells"}),
+    );
+    let cells = sessions_of(&rows);
+    assert!(
+        cells.len() > 3,
+        "the contract's Cells lists cells: {cells:?}"
+    );
+    assert_eq!(
+        dialled.said(),
+        said(3, &cells),
+        "a place said shown is believed once a watch holds its rows, and the sessions those \
+         rows name are said to the node"
+    );
+
+    let out = ask(json!({"id": "at", "ask": "shown", "place": "cells",
+        "drawer": "drawer:cell:DORY01"}));
+    assert_eq!(
+        out["shown"]["drawer"], "drawer:cell:DORY01",
+        "a drawer out is taken with its place: {out}"
+    );
+    let mut with_drawer = cells.clone();
+    with_drawer.push("session:s-dory01".to_owned());
+    with_drawer.sort();
+    assert!(
+        !cells.contains(&"session:s-dory01".to_owned()),
+        "the contract's Cells doesn't list DORY01, which only its drawer names: {cells:?}"
+    );
+    assert_eq!(
+        dialled.said(),
+        said(4, &with_drawer),
+        "the cell of a drawer out is said too, believed with the place said beside it though \
+         no watch names its key"
+    );
+
+    // A cell asks him something, so Cells lists it: the loop's making
+    // tells the watch a row, and the node is said its session.
+    let mut asking = crate::contract::realm()["session"]["s-nets01"].clone();
+    asking["key"] = json!("session:s-nets01");
+    asking["presence"]["wants"] = json!({"kind": "approval", "title": "May I cast?"});
+    assert!(
+        !with_drawer.contains(&"session:s-nets01".to_owned()),
+        "NETS01 is in no row of the contract's Cells: {with_drawer:?}"
+    );
+    {
+        let mut inputs = written(&inputs);
+        inputs.sessions.took(&json!({"changed": [asking]}));
+        inputs.stamp(crate::contract::now_ms());
+    }
+    places.serve(&shared, &read(&inputs));
+    // Read on a connection of its own, which holds no watch.
+    let listed = asker(&folder)(json!({"id": "now", "ask": "list", "kind": "row",
+        "place": "cells"}));
+    let mut moved = sessions_of(&listed);
+    assert!(
+        moved.contains(&"session:s-nets01".to_owned()),
+        "the making lists the cell that asks: {moved:?}"
+    );
+    moved.push("session:s-dory01".to_owned());
+    moved.sort();
+    assert_eq!(
+        dialled.said(),
+        said(5, &moved),
+        "a making that tells the watch a row says the node the sessions its rows name now"
+    );
+
+    drop(ask);
+    // Its watches end with its connection, which the loop is stirred
+    // for; what the shell said stands, and is believed no more.
+    let ended = std::iter::from_fn(|| heard.recv_timeout(Duration::from_secs(10)).ok())
+        .any(|_| !shared.watches("row", "cells") && shared.keys_watched().is_empty());
+    assert!(ended, "the shell's watches end with its connection");
+    assert_eq!(
+        dialled.said(),
+        shows(6, &[]),
+        "a shell that hung up shows nothing, though it never said so"
+    );
+    let _ = std::fs::remove_dir_all(&folder);
+}
+
+#[test]
+fn a_drawer_said_with_no_place_is_believed_only_by_a_watch_of_its_key() {
+    let node = Node::at("alone");
+    let wired = wired_to("alone", Some(&node.socket()));
+    let mut dialled = node.dialled();
+    let _hello = dialled.said();
+    assert_eq!(
+        dialled.said(),
+        shows(2, &[]),
+        "a daemon starting says that it shows nothing"
+    );
+    let _inputs = wired.places.holding(crate::contract::inputs());
+    let mut ask = asker(&wired.folder);
+
+    // A cell found by typing where no place is shown: its drawer is
+    // all the shell says.
+    let alone = ask(json!({"id": "at", "ask": "shown", "drawer": "drawer:cell:DORY01"}));
+    assert_eq!(
+        alone["shown"],
+        json!({"place": null, "drawer": "drawer:cell:DORY01"}),
+        "a drawer is taken with no place beside it"
+    );
+    let _drawer = ask(json!({"id": "drawer", "ask": "watch", "kind": "drawer",
+        "keys": ["drawer:cell:DORY01"]}));
+    assert_eq!(
+        dialled.said(),
+        shows(3, &["session:s-dory01"]),
+        "its cell is said once a watch names its key, and the node was said nothing before \
+         that: no place stands beside it to believe it by"
+    );
+    let _ = std::fs::remove_dir_all(&wired.folder);
+}

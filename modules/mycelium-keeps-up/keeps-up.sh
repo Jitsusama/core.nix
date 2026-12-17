@@ -134,8 +134,8 @@ esac
 # What it says goes to the agent's log, which keeps no time of its own,
 # so each line opens with when it was said. A log that can't be
 # written ends no look: what a look keeps and tells is worth more
-# than what it says of it, and its record holds each line all the
-# same.
+# than what it says of it, and the record's own lines are written
+# all the same.
 say() {
   TZ=UTC printf 'keeps-up %(%FT%TZ)T: %s\n' -1 "$*" >&2 || true
 }
@@ -584,8 +584,12 @@ ask() {
     # take the line has no look ask again. And that line ends the
     # look only once the node is read and a silent one told: the
     # switch has started the node again by now, and no later look
-    # reads it after an ask that is kept.
-    echo "${target} ${EPOCHSECONDS}" >"${state}/asked"
+    # reads it after an ask that is kept. One that can't be kept is
+    # said and ends no look either: the node is read all the same,
+    # and the next look asks again, which moves a Mac already there
+    # nowhere.
+    echo "${target} ${EPOCHSECONDS}" >"${state}/asked" ||
+      say "the ask for ${target} couldn't be kept in ${state}/asked, so the next look asks again"
     owes_telling=true
     printf -v row '{"step":"asked","at":"%s","sha":"%s","input":"%s"}' \
       "${at}" "${target}" "${input}"

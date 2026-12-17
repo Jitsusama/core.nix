@@ -1,0 +1,7 @@
+{
+	"name": "NOBODY_ALIVE_MS",
+	"where": "lib/internal/quest/sessions/left-open.ts",
+	"number": 1,
+	"unit": "d",
+	"why": "How long an active hypha a machine holds a tree or scratch of has had no living session, and no cell present on the mesh with it loaded, before it reads as open with nobody alive. Shorter, and a hypha whose session ended for the night to be taken up in the morning would be said as left; longer, and what a finished cell never concluded would hold its trees for days unsaid."
+}

@@ -1,3 +1,11 @@
+/**
+ * registerGuardian's pipeline, a stage at a time: detect, the shape
+ * check, parse, review and what is reported of each.
+ *
+ * Long because every case is held against the one fake pi and
+ * guardian set up here, and a second file would copy them.
+ */
+
 import { beforeEach, describe, expect, it } from "vitest";
 import type {
 	CommandGuardian,
@@ -348,6 +356,89 @@ describe("registerGuardian pipeline", () => {
 
 		expect(result).toMatchObject({ block: true });
 		expect(parsed, "whether the refused line was parsed").toBe(false);
+	});
+
+	it("hands a guardian that reads substitutions each one's line, a quoted word's too", async () => {
+		const reading = captureHandler();
+		const plain = captureHandler();
+		const detected: string[] = [];
+		const detect = (detectable: string) => {
+			detected.push(detectable);
+			return true;
+		};
+		registerGuardian(reading.pi, guardian({ detect }), {
+			readsSubstitutions: true,
+		});
+		registerGuardian(plain.pi, guardian({ detect }));
+		const command =
+			"msg=\"at $(git commit -m 'y')\"; cat <<'EOF' | wc -l; date\ngit commit\nEOF";
+
+		await reading.handler()(bashEvent(command), ctx(true));
+		await plain.handler()(bashEvent(command), ctx(true));
+
+		expect(detected, "the unfolded skeleton, a held line, the plain").toEqual([
+			"msg=\"\"; cat  | wc -l; date\ngit commit -m ''",
+			// Each substitution's line, asked alone before its shape is held.
+			"git commit -m ''",
+			'msg=""; cat ',
+		]);
+	});
+
+	it("detects a word a substitution is joined to, as the line is written", async () => {
+		const { pi, handler } = captureHandler();
+		const detect = (text: string) => /(?:^|\W)git commit/.test(text);
+		registerGuardian(pi, guardian({ detect }), { readsSubstitutions: true });
+
+		const joined = await handler()(bashEvent("$()git commit -m y"), ctx(true));
+
+		expect(joined, "cut, the word reads `$_git`").toMatchObject({
+			block: true,
+		});
+	});
+
+	it("holds no substitution's line to a shape where detect doesn't fire on it", async () => {
+		const { pi, handler } = captureHandler();
+		let parsed = 0;
+		const parse = (command: string) => {
+			parsed++;
+			return command;
+		};
+		const detect = (text: string) => text.includes("git commit");
+		registerGuardian(pi, guardian({ detect, parse }), {
+			readsSubstitutions: true,
+		});
+
+		const result = await handler()(
+			bashEvent('git commit -m "$(for f in a b; do echo $f; done)"'),
+			ctx(true),
+		);
+
+		expect(result, "a loop that names no git commit").toBeUndefined();
+		expect(parsed, "read as a line in a simple form").toBe(1);
+	});
+
+	it("blocks a shape it can't read inside a quoted substitution, for a guardian that reads them", async () => {
+		const { pi, handler } = captureHandler();
+		let parsed = 0;
+		const parse = (command: string) => {
+			parsed++;
+			return command;
+		};
+		registerGuardian(pi, guardian({ parse }), { readsSubstitutions: true });
+
+		const quoted = await handler()(
+			bashEvent('x="$( (git commit -m y) )"'),
+			ctx(true),
+		);
+		const plain = await handler()(
+			bashEvent('x="$(git commit -m y)"'),
+			ctx(true),
+		);
+
+		expect(quoted).toMatchObject({ block: true });
+		expect(quoted?.reason).toContain("a subshell (...) is not supported");
+		expect(plain).toBeUndefined();
+		expect(parsed).toBe(1);
 	});
 
 	it("names the guard that refuses an unsupported shape, and what it says it holds", async () => {

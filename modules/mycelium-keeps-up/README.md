@@ -127,7 +127,11 @@ its line never written later. An ask that went through is kept before
 its line of the record, and a record that can't take that line, or the
 line of its read, ends the look only once the node is read and a
 silent one told: so the ask is made once, and the read's line is
-written before its telling, which may take a minute. And a log that
+written before its telling, which may take a minute. Such an ask's
+line is never written later either, and the looks after it say
+nothing, the commit being asked for already. An ask that can't itself
+be kept is said, its node read all the same, and the next look asks
+again. And a log that
 can't be written ends no look, which then builds, asks and tells with
 nothing said of it but in the record's lines. What is held so
 is a record or a log that fails by itself, as where a folder lies at

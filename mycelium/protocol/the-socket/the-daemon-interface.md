@@ -1226,6 +1226,30 @@ record keeps so may be answered so while the node can't read all the
 `end` kind needs. The answer names no address, title or quest, and an
 ask of more ids is refused in words.
 
+How sessions stand on another machine is asked of a node at its own
+socket by `{"StandsOn": {"machine", "sessions"}}`, 256 ids at most
+and each within 128 bytes, and answered `{"Stands": {session:
+stands}}` as the ask above is, each id asked once. Named its own
+machine, the node answers as above. Of another it asks that machine
+once over the link that reaches it now, waiting thirty seconds, and
+passes on what came back of the ids asked alone, an id left out as
+`{"is": "unknown"}`. That is the word of the machine a link here
+reaches under that name, which chose each word of it: nothing a node
+does goes by it, and whoever purges purges on none of it. It is passed
+on whole or not at all, so a word longer than 128 bytes or one a log
+line would escape, an `ended` judged by more than eight rules and an
+answer to anything else each pass on nothing. The node dials nothing
+for it, a machine whose link it let rest no more than one no link
+reaches, and keeps one such ask out to a machine at a time, a second
+refused while it is. Every refusal is in words that open with the
+machine's name and end on what to do: no link reaches it now, one is
+out to it, it or its link here is from before the ask, or it answered
+nothing that can be passed on, in time or at all, its own words
+following where it said any. A worker socket takes no such line.
+`mycelium stands --on MACHINE SESSION...` asks it, and prints each
+line opening with the machine, or with `-o json` the answer in one
+line.
+
 `mycelium claims FOLDER --socket SOCKET` is such a reader, and removes
 nothing: it says which trees may go, and what removes one is the harness
 that cut it. A claim is a file of JSON in FOLDER whose name ends

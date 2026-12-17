@@ -1,9 +1,7 @@
 //! What the tray keeps of what receptors found, what it tells each
 //! sense and when, who may say what was found, and how it rests.
 
-use std::fs;
-use std::os::unix::fs::PermissionsExt as _;
-use std::path::Path;
+use std::{fs, os::unix::fs::PermissionsExt as _, path::Path};
 
 use serde_json::json;
 
@@ -14,6 +12,7 @@ use crate::sense::{Refused, Sense, Wanted, changes};
 use crate::store::memory::Memory;
 
 mod again;
+mod again_moved;
 mod asked;
 mod behind;
 mod bounds;
@@ -42,6 +41,7 @@ mod taken;
 mod ties;
 mod unread;
 mod waits;
+mod whole;
 
 const TERN: &str = "changes/git.example/jsama/tern";
 

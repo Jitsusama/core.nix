@@ -552,6 +552,7 @@ mod refused_early;
 mod regrows;
 mod regrows_refused;
 mod relayed_asker;
+mod relayed_told;
 mod shown;
 mod sprouted_own;
 #[cfg(target_os = "linux")]
