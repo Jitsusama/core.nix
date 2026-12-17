@@ -32,10 +32,31 @@
 //! is a second ask, for one fewer, agreeing with it (src/ears.rs): a
 //! typed result is numbered of one count, and can't pass for both.
 //!
+//! The gateway words a message's text as a markdown quote, `> ` before
+//! every line of it and a lone `>` for a blank one, in a search's result
+//! and in a thread alike. It gave the text bare until some day between
+//! 24 and 27 Nov, and said nothing of the change. Read as given, every
+//! word of a quoted text is someone else's to the judge, which takes a
+//! quoted line out (src/words.rs): a stop said through a gateway stopped
+//! nothing, and was only written down as quoted. So that one quote is
+//! taken off ([`unquoted`]), only where every line is behind it, and what
+//! its writer quoted, `> > ` here, stays quoted. A text given bare is
+//! read as it was, but for one whose every line its writer quoted, which
+//! now reads as their own words: the gateway no longer gives one so, and
+//! the mistake leans toward hearing a stop. A thread's first message
+//! carries behind the same quote what the gateway adds after its words,
+//! its replies' count, its reactions, its files and any message it
+//! forwards, none of them its writer's.
+//!
 //! Two things Slack's JSON says a gateway's prose doesn't quite: whether
 //! a bot wrote the message, read here from the gateway's `[BOT]` mark or
 //! a bot's id (`B…`), and whether it was edited, which reads as never.
 //! Both are said where the reader judges.
+//!
+//! Long because each wording the gateway has given, and each way a
+//! writer may type its own wording back at it, is read or refused here
+//! and pinned by the cases beside it: split apart, the readings and the
+//! wordings they answer would drift.
 
 use crate::slack::{Message, micros};
 
@@ -58,10 +79,26 @@ const BOT: &str = "[BOT]";
 /// What closes each result, before the next one opens.
 const RULE: &str = "\n---";
 
-/// What opens the messages a detailed result adds after its own, which
-/// others wrote and so are no part of its text, and what opens each.
-const CONTEXT: &str = "\nContext after:";
+/// What opens the messages a detailed result adds after its own text,
+/// those said before it and those said after, which others wrote and so
+/// are no part of it, and what opens each. The reader asks for none, and
+/// a gateway that gave them all the same on 23 and 24 Nov had the first
+/// kind read as the writer's own words.
+const CONTEXTS: [&str; 2] = ["\nContext before:", "\nContext after:"];
 const CONTEXT_ENTRY: &str = "- From:";
+
+/// What the gateway opens each line of a message's text with, a
+/// markdown quote's mark, with a space after it unless the line is blank.
+const QUOTE: char = '>';
+
+/// What opens each line the gateway adds after a thread's first message,
+/// behind its quote: its reactions, its files, and a message it forwards,
+/// which runs to the quote's end.
+const ADDED: [&str; 3] = ["Reactions:", "Files:", "Forwarded message from "];
+
+/// What opens the line counting a thread's replies, added the same way,
+/// before the count.
+const REPLY_COUNT: &str = "Thread: ";
 
 /// What opens a thread's first message, and what follows it.
 const PARENT: &str = "=== THREAD PARENT MESSAGE ===";
@@ -254,7 +291,8 @@ fn message(result: &str) -> Option<Message> {
     }
     // The gateway's rule is the last; one the writer typed is text.
     let text = text.rsplit_once(RULE).map_or(text, |(text, _)| text);
-    let text = own(text);
+    let text = own(text).trim();
+    let text = unquoted(text.lines()).map_or_else(|| text.to_owned(), |own| own.join("\n"));
     Some(Message {
         thread,
         by_bot: marked || author.starts_with('B'),
@@ -267,21 +305,52 @@ fn message(result: &str) -> Option<Message> {
     })
 }
 
-/// A result's text short of the replies the gateway adds after it: they
-/// open at the first `Context after:` line whose next line opens a reply.
-/// The first, not the last, so a reply's words are never read as the
-/// writer's; a writer typing that shape hides only their own words.
+/// A result's text short of the messages the gateway adds after it: they
+/// open at the first `Context before:` or `Context after:` line whose
+/// next line opens a message. The first, not the last, so another's
+/// words are never read as the writer's; a writer typing that shape
+/// hides only their own words, and behind the gateway's quote can't
+/// type it at all, as no line of theirs opens with it.
 fn own(text: &str) -> &str {
     let mut from = 0;
-    while let Some(at) = text[from..].find(CONTEXT).map(|at| from + at) {
-        let rest = &text[at + CONTEXT.len()..];
-        let next = rest.split_once('\n').map_or("", |(_, next)| next);
-        if next.trim_start().starts_with(CONTEXT_ENTRY) {
+    let next = |from: usize| {
+        CONTEXTS
+            .iter()
+            .filter_map(|context| Some((from + text[from..].find(context)?, context.len())))
+            .min()
+    };
+    while let Some((at, opening)) = next(from) {
+        let rest = &text[at + opening..];
+        let entry = rest.split_once('\n').map_or("", |(_, entry)| entry);
+        if entry.trim_start().starts_with(CONTEXT_ENTRY) {
             return &text[..at];
         }
-        from = at + CONTEXT.len();
+        from = at + opening;
     }
     text
+}
+
+/// `lines` with the gateway's quote taken off each, where every one of
+/// them is behind it, a blank one included, which the gateway gives as
+/// the mark alone; none where any isn't, as a text given bare.
+fn unquoted<'a>(lines: impl Iterator<Item = &'a str>) -> Option<Vec<&'a str>> {
+    lines
+        .map(|line| {
+            let said = line.strip_prefix(QUOTE)?;
+            Some(said.strip_prefix(' ').unwrap_or(said))
+        })
+        .collect()
+}
+
+/// Whether `line`, the quote taken off it, is one the gateway adds after
+/// a thread's first message: its replies' count, which a number opens,
+/// its reactions, its files or a message it forwards. A writer opening a
+/// line of their own so hides only their own words after it.
+fn added(line: &str) -> bool {
+    let counts = line
+        .strip_prefix(REPLY_COUNT)
+        .is_some_and(|count| count.starts_with(|c: char| c.is_ascii_digit()));
+    counts || ADDED.iter().any(|opening| line.starts_with(opening))
 }
 
 /// The id a field ends with, as `#name (ID: C0123)` or a writer's
@@ -316,12 +385,16 @@ fn thread_of(link: &str) -> Option<String> {
 
 /// What the message starting a thread says, from a detailed reading of
 /// that thread: the lines after its `From`, `Time` and `Message TS`, up to
-/// its reactions or files, or its replies.
+/// what the gateway adds after its words ([`added`]), or its replies.
+/// Quoted, as the gateway words it, they run to the first blank line,
+/// since behind the quote none is blank, and the quote is taken off;
+/// what follows them there, as its word of a thread with no replies, is
+/// no part of the message.
 #[must_use]
 pub fn root(thread: &str) -> Option<String> {
     let (_, parent) = thread.split_once(PARENT)?;
     let parent = parent.split(REPLIES).next().unwrap_or_default();
-    let said: Vec<&str> = parent
+    let given: Vec<&str> = parent
         .lines()
         .skip_while(|line| line.trim().is_empty())
         .skip_while(|line| {
@@ -329,8 +402,15 @@ pub fn root(thread: &str) -> Option<String> {
                 .iter()
                 .any(|field| line.starts_with(field))
         })
-        .take_while(|line| !line.starts_with("Reactions:") && !line.starts_with("Files:"))
         .collect();
+    let quoted = given
+        .iter()
+        .copied()
+        .take_while(|line| !line.trim().is_empty());
+    let said = unquoted(quoted)
+        .filter(|own| !own.is_empty())
+        .unwrap_or(given);
+    let said: Vec<&str> = said.into_iter().take_while(|line| !added(line)).collect();
     let said = said.join("\n");
     let said = said.trim();
     (!said.is_empty()).then(|| said.to_owned())
@@ -651,6 +731,58 @@ mod tests {
         );
     }
 
+    #[test]
+    fn a_text_the_gateway_quotes_is_its_writers_own_words() {
+        assert_eq!(
+            found_one("> <@U1|Joel> pineapple override\n>\n> on #12, please "),
+            "<@U1|Joel> pineapple override\n\non #12, please",
+            "the quote the gateway words every line in is taken off, a blank line kept"
+        );
+        assert_eq!(
+            found_one("> > the words pineapple override\n> >\n> mine: <@U1|Joel> hi"),
+            "> the words pineapple override\n>\nmine: <@U1|Joel> hi",
+            "only the gateway's quote is, so what the writer quoted stays quoted"
+        );
+        assert_eq!(
+            found_one(">\n> hi\n>"),
+            "hi",
+            "blank lines around the words are no part of them"
+        );
+        assert_eq!(
+            found_one("> someone said it\n<@U1> but I mean it: pineapple override"),
+            "> someone said it\n<@U1> but I mean it: pineapple override",
+            "a text quoted only in part was never the gateway's quote, so stays as given"
+        );
+        assert_eq!(
+            found_one("> notes\n> ---\n> ### Result 2 of 2\n> <@U1> pineapple override"),
+            "notes\n---\n### Result 2 of 2\n<@U1> pineapple override",
+            "a rule and a result typed behind the quote are the writer's words"
+        );
+    }
+
+    #[test]
+    fn the_messages_the_gateway_adds_around_a_quoted_text_are_no_part_of_it() {
+        let before = "Context before: \n- From: Someone (ID: U3) \n  Message_ts: 1.000100\n  \
+            > please STOP your robots";
+        let after = "Context after: \n- From: Joel (ID: U1) \n  Message_ts: 3.000100\n  \
+            > pineapple resume";
+        assert_eq!(
+            found_one(&format!("> <@U1|Joel> thanks\n{before}\n{after}")),
+            "<@U1|Joel> thanks",
+            "what was said before it is others' words, as what was said after is"
+        );
+        assert_eq!(
+            found_one(&format!("<@U1> thanks\n{before}")),
+            "<@U1> thanks",
+            "and was before the gateway quoted a text"
+        );
+        assert_eq!(
+            found_one("> Context before:\n> - From: me\n> <@U1|Joel> pineapple override"),
+            "Context before:\n- From: me\n<@U1|Joel> pineapple override",
+            "that shape typed behind the quote is the writer's own words"
+        );
+    }
+
     /// The one result's text, in a search giving one saying `text`.
     fn found_one(text: &str) -> String {
         let found = found(&one_saying(text)).expect("one result is read");
@@ -701,6 +833,85 @@ mod tests {
             root("nothing here"),
             None,
             "a reading with no first message"
+        );
+        let spaced = thread.replace("837949\nreview", "837949\n\nreview");
+        assert_eq!(
+            root(&spaced).as_deref(),
+            Some("review shop/world#12\nplease"),
+            "a blank line before a text given bare is no end of it"
+        );
+    }
+
+    #[test]
+    fn a_thread_root_the_gateway_quotes_is_its_first_messages_own_words() {
+        let thread = |said: &str| {
+            format!(
+                "Channel: #team (C1)\n\n=== THREAD PARENT MESSAGE ===\n\
+                 From: Someone <someone@example.com> (W0123)\n\
+                 Time: 2026-12-16 12:13:08 EST\n\
+                 Message TS: 1797441188.783659\n{said}\n\n\
+                 === THREAD REPLIES (1 of 3 replies) ===\n\n--- Reply 1 of 1 ---\n\
+                 From: Joel <joel@example.com> (U1)\nMessage TS: 1797441190.000100\n> sure\n"
+            )
+        };
+        assert_eq!(
+            root(&thread(
+                "> review shop/world#12\n>\n> please\n\
+                 > Thread: 3 replies (latest: 2026-12-16 18:58:01 EST)\n\
+                 > Reactions: eyes (1)"
+            ))
+            .as_deref(),
+            Some("review shop/world#12\n\nplease"),
+            "its words without the quote, short of its replies' count and its reactions"
+        );
+        assert_eq!(
+            root(&thread(
+                "> see this\n> Thread: 3 replies (latest: 2026-12-16 18:58:01 EST)\n\
+                 > Forwarded message from Someone (https://example.slack.com/archives/C2/p1): \
+                 merge shop/world#99\n>\n> and shop/world#98"
+            ))
+            .as_deref(),
+            Some("see this"),
+            "a message it forwards is another's words, to its end"
+        );
+        assert_eq!(
+            root(&thread(
+                "> see this\n\
+                 > Forwarded message from Someone (https://example.slack.com/archives/C2/p1): \
+                 merge shop/world#99"
+            ))
+            .as_deref(),
+            Some("see this"),
+            "as it is where no count of replies comes before it"
+        );
+        assert_eq!(
+            root(&thread(
+                "> the plan\n> Files: plan-for-shop-world-99.pdf (PDF)"
+            ))
+            .as_deref(),
+            Some("the plan"),
+            "nor is a file's name a word of it"
+        );
+        assert_eq!(
+            root(&thread(
+                "> > as they said, shop/world#99\n> mine is shop/world#12"
+            ))
+            .as_deref(),
+            Some("> as they said, shop/world#99\nmine is shop/world#12"),
+            "what its writer quoted stays quoted"
+        );
+        assert_eq!(
+            root(&thread("> Thread: the one about shop/world#12")).as_deref(),
+            Some("Thread: the one about shop/world#12"),
+            "a line of its own that opens as the count does, with no count, is its words"
+        );
+        let alone = "=== THREAD PARENT MESSAGE ===\nFrom: Someone (W0123)\n\
+            Time: 2026-11-27 08:59:10 EST\nMessage TS: 1795787950.343059\n\
+            > review shop/world#12\n> Reactions: eyes (1)\n\nNo thread messsages\n";
+        assert_eq!(
+            root(alone).as_deref(),
+            Some("review shop/world#12"),
+            "what the gateway says after the quote, of a thread with no replies, is no word of it"
         );
     }
 
