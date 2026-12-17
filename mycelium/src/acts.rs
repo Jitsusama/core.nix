@@ -43,6 +43,8 @@ mod refused;
 pub mod takes;
 #[cfg(test)]
 mod takes_word;
+#[cfg(test)]
+mod typed_within_row;
 pub mod unhanded;
 mod unread;
 
