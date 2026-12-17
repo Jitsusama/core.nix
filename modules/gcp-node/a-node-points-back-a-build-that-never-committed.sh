@@ -33,7 +33,8 @@ here=${PWD}
 source "${begins:?a-nodes-start-begins.sh, by its path}"
 printf '#!%s\nexit 0\n' "${BASH}" >bin/nix
 chmod +x bin/nix
-sed "s|^links=/home/mycelium/.local/state/mycelium/links\$|links=${here}/links|" "${source}" >start.sh
+sed -e "s|^home=/home/mycelium\$|home=${here}/no-home|" \
+  -e "s|^links=/home/mycelium/.local/state/mycelium/links\$|links=${here}/links|" "${source}" >start.sh
 cmp -s "${source}" start.sh && fail "no longer keeps its links at mycelium's own folder"
 # Started once, as the unit starts it, saying what $2 says and that the
 # unit's own build is the image's own, else failing as $1 says.

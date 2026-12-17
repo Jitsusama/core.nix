@@ -69,3 +69,8 @@ in its own `tests`, under `tests/`, and:
   aside for that end's copy, which the record of a quest reopened
   where it ended never does, and what refuses a share or a carry of
   one that waits.
+- `took_said.rs`: what a link's end says of the files it takes from
+  its worker, one line a minute at the most: the first as it is
+  taken, and those taken before the minute has passed as how many
+  they were, with the first named, at the next file taken or the
+  next look.

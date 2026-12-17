@@ -260,3 +260,38 @@ async fn a_find_at_a_node_keeps_the_feeding_it_counts_for_the_node_that_starts_n
         "a node that starts there says it"
     );
 }
+
+// A machine's node stops at each update of the machine, seventeen
+// times on one day, as seen: a minute's feedings lost at each would
+// leave the day's count short by as many as were fed in them.
+#[tokio::test]
+async fn a_node_that_stops_keeps_a_feeding_it_counted_inside_the_minute() {
+    let dir = tempfile::tempdir().expect("a folder");
+    let shared = node(dir.path());
+    let now = jiff::Timestamp::now().as_millisecond();
+    let tied = &shared.sensing.tied;
+    assert!(tied.fed("slack", ["AAAAAA"], now), "a feeding counts");
+    shared.keep_fed().await;
+    assert!(
+        tied.fed("mail", ["AAAAAA"], now),
+        "and so does another source's, that second"
+    );
+    shared.keep_fed().await;
+    let (running, _) = started(dir.path(), now);
+    assert_eq!(
+        (running.fed_of("slack", now), running.fed_of("mail", now)),
+        ((1, 1), (0, 0)),
+        "while the node runs the minute holds the second back"
+    );
+
+    let gathering = tokio::spawn(std::future::pending::<()>());
+    shared.stop_sensing(&gathering);
+
+    let (again, why) = started(dir.path(), now);
+    assert_eq!(why, None, "what the node kept as it stopped is taken up");
+    assert_eq!(
+        (again.fed_of("slack", now), again.fed_of("mail", now)),
+        ((1, 1), (1, 1)),
+        "a node that starts there says both, whatever the minute"
+    );
+}

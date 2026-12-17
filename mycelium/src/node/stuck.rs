@@ -333,7 +333,7 @@ impl<S: Store> Shared<S> {
         // Newest first as read, so the newer of two is laid last.
         let mut carries = self.carries_here(shown_since());
         carries.reverse();
-        let sightings = self.sightings();
+        let sightings = self.sightings_for(&carries);
         carries
             .into_iter()
             .filter_map(|carry| {

@@ -332,7 +332,7 @@ impl Tray {
         asked: &BTreeSet<(String, String)>,
         now: i64,
     ) -> Vec<String> {
-        let at = at(now);
+        let (at, named) = (at(now), self.names());
         let mut held = self.lock();
         let Held {
             seq,
@@ -368,7 +368,7 @@ impl Tray {
                 if !stands {
                     // What nothing sensed until this sense came is
                     // behind its source for all the tray knows.
-                    unsensed::lay(units, records, (&*machines, &*asking), sense.unit());
+                    unsensed::lay(units, records, (&*machines, &*asking), sense.unit(), &named);
                 }
                 let mut back = (!stands).then(|| aside.taken(&key, cell, sense, units));
                 if let (Some(None), Some(from)) = (&back, from) {
@@ -394,7 +394,7 @@ impl Tray {
                     });
                     *seq += 1;
                     let newly = || {
-                        let record = Record::taken(cell, sense, units, *seq, &at);
+                        let record = Record::taken(cell, sense, units, *seq, &at, &named);
                         match &before {
                             Some(was) => record.marked_since(was),
                             None => record,

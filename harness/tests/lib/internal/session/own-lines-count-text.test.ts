@@ -217,4 +217,20 @@ describe("the count of the person's lines, in words", () => {
 			"1 line in the files read names no time or session as the record writes one, and is not counted.",
 		);
 	});
+
+	// KP0L6A, 16 December: so no model reads a worker's count as his day.
+	it("says, on a machine that runs sessions away from the person's own, that the count is of that machine alone", () => {
+		const text = ownLinesCountedText(counted([session()]), FROM, TO, true);
+
+		expect(text.split("\n").slice(0, 2)).toEqual([
+			`By the record kept on this machine, between ${at(FROM)} and ${at(TO)} the person said 2 lines to 1 session.`,
+			"This machine runs sessions for the person away from their own machine, so this counts only the lines said to sessions here, never their whole day.",
+		]);
+	});
+
+	it("says no such thing on the person's own machine", () => {
+		const text = ownLinesCountedText(counted([session()]), FROM, TO);
+
+		expect(text).not.toContain("never their whole day");
+	});
 });

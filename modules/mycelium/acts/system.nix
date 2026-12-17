@@ -29,7 +29,10 @@
 # is a command that is harmless run again and whenever it is asked. One
 # that costs something each time it runs names how far apart its runs
 # are held (`apart`), the seconds its node leaves after one ends before
-# it begins the next.
+# it begins the next. One meant for the sessions of some hyphae alone
+# names them (`hyphae`), and its node then runs it for no other
+# session: a filter by what each session's own node says of it, and
+# no proof.
 {
   config,
   lib,
@@ -46,6 +49,9 @@ let
   # comma or sign that would name more accounts or another rule. A dot
   # is none of those, and a Mac's accounts are often named with one.
   plain = name: builtins.match "[a-z_][a-z0-9_.-]*" name != null;
+  # A hypha's id as mycelium takes one: the word its tool says or the
+  # older one, a date and six capital letters or digits.
+  hypha = id: builtins.match "(HYPH|QEST)-[0-9]{8}-[0-9A-Z]{6}" id != null;
   unit = name: "mycelium-act-${name}.service";
   # Where the system links its programs, which root alone writes and a
   # switch moves at once. The words below name their program there and
@@ -155,6 +161,24 @@ in
                   account starts the act by its road as before.
                 '';
               };
+              hyphae = lib.mkOption {
+                type = lib.types.listOf lib.types.str;
+                default = [ ];
+                example = [ "QEST-20261216-AAAAAA" ];
+                description = ''
+                  The hyphae whose sessions may ask the act, each by
+                  its id: the node refuses a session of any other, and
+                  one it holds no hypha of, in words that name the
+                  first of these. Left empty, the act runs for any
+                  session the node answers and its declaration says no
+                  such word. The hypha judged is what the asking
+                  session's own node says of it, so this keeps an act
+                  from sessions it wasn't meant for and proves nothing
+                  against a node that says otherwise. A node from
+                  before the word leaves the whole act out, and runs
+                  it for no one.
+                '';
+              };
               says = lib.mkOption {
                 type = lib.types.singleLineStr;
                 example = "starts the builder again";
@@ -229,7 +253,7 @@ in
       type = lib.types.attrsOf (lib.types.attrsOf lib.types.anything);
       internal = true;
       readOnly = true;
-      description = "Each act as the machine's declaration says it to the node: the words to run, what it does, and how far apart its runs are held where it names that.";
+      description = "Each act as the machine's declaration says it to the node: the words to run, what it does, and, where it names them, how far apart its runs are held and the hyphae it runs for.";
     };
   };
 
@@ -256,6 +280,10 @@ in
         message = "Each name in jitsusama.mycelium.acts is 1 to 64 of a-z, 0-9 and -, opening with a letter or digit.";
       }
       {
+        assertion = lib.all (act: lib.all hypha act.hyphae) (lib.attrValues cfg.acts);
+        message = "Each hypha in jitsusama.mycelium.acts is named by its id: HYPH- or QEST-, its date of eight digits, a dash and its six capital letters or digits.";
+      }
+      {
         assertion = lib.all (act: lib.hasPrefix "${builtins.storeDir}/" (lib.head act.command)) (
           lib.attrValues cfg.acts
         );
@@ -265,7 +293,9 @@ in
 
     # The seconds between runs go to the node only where an act names
     # them: the node reads the key left out as none, and the key in any
-    # other shape than whole seconds as no act at all.
+    # other shape than whole seconds as no act at all. The hyphae an
+    # act runs for go the same way: left out, the node runs it for any
+    # session, and an empty list would run it for none.
     jitsusama.mycelium.actsDeclared = lib.mapAttrs (
       name: act:
       {
@@ -273,6 +303,7 @@ in
         does = act.says;
       }
       // lib.optionalAttrs (act.apart != null) { apart_s = act.apart; }
+      // lib.optionalAttrs (act.hyphae != [ ]) { inherit (act) hyphae; }
     ) cfg.acts;
 
     # A system links what its node runs for each act its account does

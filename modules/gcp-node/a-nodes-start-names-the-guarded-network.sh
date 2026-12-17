@@ -11,7 +11,9 @@
 # such word at all. The mycelium a made machine runs ($2) knows the
 # word in the help the start reads, its standard output alone, and a node of
 # it started by the start's words for it, in the realm work, with folders of
-# its own, takes the word and says as it starts that it guards that network.
+# its own, takes the word and says as it starts that it guards that network;
+# and that help knows every word the start gives a node, so none it gives
+# unasked stops a node starting.
 # Run against a stand-in for the image's mycelium, written here, that answers
 # `--help` as the made machine's mycelium does, or with the help a file
 # holds where there is one, and otherwise says each word it was given, a
@@ -80,6 +82,31 @@ network=${named[0]}
   fail "names the guarded network by no plain name: ${network@Q}" "${said}"
 [[ "${network}" == "${built}" ]] ||
   fail "names ${network@Q}, not ${built@Q}, the network it was built to name" "${said}"
+
+# Every word the start gives a node is one the made machine's mycelium
+# knows for its node, by the help the start itself reads: given each
+# word it gives only where its unit or its build names something for
+# it, it gives them all, and each word after `node` is in that help
+# whole. One mycelium no longer knew would stop the node starting, and
+# only on a machine already made.
+reader=/nix/store/0123456789abcdfghijklmnpqrsvwxyz-reader/bin/reader
+said=$(env -i PATH="${PATH}" XDG_RUNTIME_DIR="${here}" said="${here}/said" kit=/nix/store/kit \
+  workerUid=1001 senses=/nix/store/senses mycelium="${here}/bin/mycelium" guards="${built}" \
+  feeds=made-up=/run/made-up-feed recalls="${reader}" entries="${reader}" \
+  taints=/var/lib/mycelium-taints/vias-taints "${BASH}" start.sh 2>&1) ||
+  fail "ends in error given every word it may give" "${said}"
+mapfile -t words <<<"${said}"
+for word in --guards --feeds-dir --recalls-with --entries-with --vias-taints; do
+  [[ $'\n'"${said}"$'\n' == *$'\n'"${word}"$'\n'* ]] ||
+    fail "gives no ${word} where it is named something for it" "${said}"
+done
+after=0
+for word in "${words[@]}"; do
+  [[ ${word} != node ]] || after=1
+  ((after)) && [[ ${word} == --* ]] || continue
+  [[ "${help}" =~ (^|[[:space:],])${word}([[:space:]=,]|$) ]] ||
+    fail "gives ${word}, which the made machine's mycelium doesn't know for its node" "${help}"
+done
 
 grep -v -e '--guards' knowing >given
 starts "to a mycelium that doesn't know --guards"

@@ -25,10 +25,22 @@
 #   system it runs now beside its stop's: the same ends 0, another ends
 #   3 and is written down, and none read ends 1 and is written down.
 # - A provider with a necromass gatherer linked runs it as `once
-#   --leaving PLACE --by gcp-provider-for-ASKER` before a release, one
-#   word, as the gatherer takes a who, and
-#   releases whatever it ends, writing one that didn't end 0 down in
-#   `stops`; one with none linked gathers nothing.
+#   --leaving PLACE --by gcp-provider-for-ASKER` before a release and
+#   before a stop, one word, as the gatherer takes a who; one with none
+#   linked gathers nothing (KP0L6A fb267f90).
+# - A stop goes whatever the gatherer ends, and its line in `stops`
+#   says how it ended and the last line it said.
+# - A release goes on a gatherer that ended 0 or failed some other way
+#   than 75, writing one that didn't end 0 down in `stops`. One that
+#   ended 75, a line owed, holds it while the VM still runs: the
+#   release fails, the place stays and the node hears nothing, unless
+#   the gatherer's last line says only that the VM has no necromass,
+#   whose lines nothing can read there. A VM that no longer runs, as
+#   one stopped, can't be reached, so on a 75 it goes where our own
+#   stop since it last ran gathered every line, or where the cloud
+#   preempted it, saying which lines are lost; otherwise it is held,
+#   said once in `stops` with its disks and their cost a day, until a
+#   release says `--lines-lost` (KP0L6A c96bf77d, 74f6472c).
 # - A release asks a forge to remove no key, even with a forge's command
 #   on its path, gh or glab: a key gone from a forge leaves every commit
 #   it signed unverified, and a VM released can't sign one again.
@@ -160,7 +172,7 @@ written=$(tail -n 1 "${state}/stops")
   fail "a release wasn't written down in stops with its time and asker: ${written}"
 [[ ! -s "${GATHERED}" ]] || fail "a provider with no gatherer linked gathered: $(<"${GATHERED}")"
 
-for ends in 0 75; do
+for ends in 0 3; do
   made=$(MYCELIUM_ASKER=person "${gathering}" make c3-standard-4-spot --lasting 600) ||
     fail "the gathering provider's make failed"
   place=$(jq -r .place <<<"${made}")
@@ -174,6 +186,113 @@ for ends in 0 75; do
   [[ "${owed}" = "$((ends == 0 ? 0 : 1))" ]] ||
     fail "a gatherer ending ${ends} was written down ${owed} times in stops"
 done
+
+# A stop runs the gatherer too, and goes whatever it ends, its line
+# saying how it ended and the last line it said.
+made=$(MYCELIUM_ASKER=person "${gathering}" make c3-standard-4-spot --lasting 600) ||
+  fail "the make before a gathered stop failed"
+place=$(jq -r .place <<<"${made}")
+: >"${GATHERED}"
+answers 0
+GATHER_ENDS=75 GATHER_SAYS="  ${place} holds 2 logs with no line here" MYCELIUM_ASKER=person \
+  "${gathering}" stop "${place}" 2>/dev/null || fail "a stop whose gatherer ended 75 failed"
+[[ "$(<"${GATHERED}")" = "once --leaving ${place} --by gcp-provider-for-person" ]] ||
+  fail "a stop didn't run the gatherer once, leaving its place, by its asker: $(<"${GATHERED}")"
+written=$(tail -n 1 "${state}/stops")
+[[ "${written}" == *" ${place} person stopped, the gatherer ended 75: ${place} holds 2 logs with no line here" ]] ||
+  fail "a gathered stop didn't write how the gatherer ended in its line: ${written}"
+[[ "$(<"${HEARD}")" = "--realm work made --by gcp-provider for person -- ${place} stopped" ]] ||
+  fail "a stop whose gatherer ended 75 wasn't said as stopped"
+
+# A release of a VM that runs, whose gatherer says a line is owed, is
+# held: it fails, keeps its place and says nothing to the node.
+answers 0
+MYCELIUM_ASKER=person "${gathering}" start "${place}" || fail "the start before a held release failed"
+answers 0
+ended=0
+GATHER_ENDS=75 GATHER_SAYS=$'x a machine being let go would take a line with it\n  '"${place} holds 2 logs with no line here" \
+  MYCELIUM_ASKER=person "${gathering}" release "${place}" 2>/dev/null || ended=$?
+((ended != 0)) || fail "a release of a running VM that owes a line went"
+[[ -d "${state}/places/${place}" ]] || fail "a held release took its place away"
+[[ ! -s "${HEARD}" ]] || fail "a held release said something to the node: $(<"${HEARD}")"
+grep -q " ${place} release refused, the gatherer ended 75: ${place} holds 2 logs with no line here$" \
+  "${state}/stops" || fail "a held release wasn't written down with the line owed"
+
+# One whose last line says only that the VM has no necromass goes.
+answers 0
+GATHER_ENDS=75 GATHER_SAYS=$'x a machine being let go would take a line with it\n  '"${place} has no necromass, so no log there has its line" \
+  MYCELIUM_ASKER=person "${gathering}" release "${place}" 2>/dev/null ||
+  fail "a release of a VM with no necromass was held"
+[[ "$(<"${HEARD}")" = "--realm work made --by gcp-provider for person -- ${place} released" ]] ||
+  fail "a release of a VM with no necromass wasn't said as released"
+
+# A VM that no longer runs can't be reached, so its release on a 75
+# reads how its lines were last taken. One our own stop gathered whole
+# goes, its line naming that stop. Each such release keeps how it
+# ended in `ended`.
+unreached() {
+  ended=0
+  GATHER_ENDS=75 GATHER_SAYS="  $1 wasn't reached" MYCELIUM_ASKER=person \
+    "${gathering}" release "$@" 2>/dev/null || ended=$?
+}
+made=$(MYCELIUM_ASKER=person "${gathering}" make c3-standard-4-spot --lasting 600) ||
+  fail "the make before a stopped VM's release failed"
+place=$(jq -r .place <<<"${made}")
+answers 0
+GATHER_ENDS=0 MYCELIUM_ASKER=person "${gathering}" stop "${place}" ||
+  fail "the gathered stop before a stopped VM's release failed"
+answers 0
+unreached "${place}"
+((ended == 0)) || fail "a release of a VM whose stop gathered every line was held"
+[[ "$(<"${HEARD}")" = "--realm work made --by gcp-provider for person -- ${place} released" ]] ||
+  fail "a stopped VM's release on a 75 wasn't said as released"
+grep -qE " ${place} release gathered not every line, the gatherer ended 75: ${place} wasn't reached, its VM is TERMINATED, its stop at [0-9T:-]+Z gathered every line$" \
+  "${state}/stops" || fail "a stopped VM released on a 75 wasn't written down with its stop's gather"
+
+# One whose stop gathered nothing is held, said once in stops with its
+# disks and their cost, and goes on its holder's word that its lines
+# may be lost.
+made=$(MYCELIUM_ASKER=person "${gathering}" make c3-standard-4-spot --lasting 600) ||
+  fail "the make before an ungathered VM's release failed"
+place=$(jq -r .place <<<"${made}")
+answers 0
+MYCELIUM_ASKER=person "${provider}" stop "${place}" || fail "the ungathered stop failed"
+for _ in 1 2; do
+  answers 0
+  unreached "${place}"
+  ((ended != 0)) || fail "a release of a stopped VM whose lines were never taken went"
+  [[ -d "${state}/places/${place}" ]] || fail "a held release of a stopped VM took its place away"
+  [[ ! -s "${HEARD}" ]] || fail "a held release of a stopped VM said something to the node: $(<"${HEARD}")"
+done
+held=$(grep -c " ${place} release held, " "${state}/stops") || true
+[[ "${held}" = 1 ]] || fail "a stopped VM's held release was written down ${held} times, not once"
+grep -q " ${place} release held, the gatherer ended 75: ${place} wasn't reached, its VM is TERMINATED, and no stop here gathered every line since it last ran; its disks hold 300 GiB, about 1.00 USD a day, till a release says --lines-lost$" \
+  "${state}/stops" || fail "a stopped VM's held release didn't name its disks and their cost"
+answers 0
+unreached "${place}" --lines-lost
+((ended == 0)) || fail "a release said --lines-lost was held"
+[[ "$(<"${HEARD}")" = "--realm work made --by gcp-provider for person -- ${place} released" ]] ||
+  fail "a release said --lines-lost wasn't said as released"
+grep -q " ${place} release gathered not every line, the gatherer ended 75: ${place} wasn't reached, its VM is TERMINATED, its lines let go by person$" \
+  "${state}/stops" || fail "a release said --lines-lost wasn't written down as letting its lines go"
+
+# One stopped by another hand, with no stop here, is held the same way;
+# one the cloud preempted goes, saying which of its lines are lost.
+made=$(MYCELIUM_ASKER=person "${gathering}" make c3-standard-4-spot --lasting 600) ||
+  fail "the make before an unstopped VM's release failed"
+place=$(jq -r .place <<<"${made}")
+answers 0
+VM_STATUS=TERMINATED unreached "${place}"
+((ended != 0)) || fail "a release of a VM stopped by another hand went"
+mkdir -p "${CLOUD}-beside"
+date -u -d '+1 minute' +%Y-%m-%dT%H:%M:%S.000-00:00 >"${CLOUD}-beside/${place}.preempted"
+answers 0
+VM_STATUS=TERMINATED unreached "${place}"
+((ended == 0)) || fail "a release of a preempted VM was held"
+[[ "$(<"${HEARD}")" = "--realm work made --by gcp-provider for person -- ${place} released" ]] ||
+  fail "a preempted VM's release wasn't said as released"
+grep -qE " ${place} release gathered not every line, the gatherer ended 75: ${place} wasn't reached, its VM is TERMINATED, preempted at [0-9T:.-]+, so every line since its make is lost$" \
+  "${state}/stops" || fail "a preempted VM's release didn't say which lines are lost"
 
 # A release with two forges' commands on its path, gh and glab: each
 # stand-in writes down whatever it is asked, so a release that asked a
@@ -196,4 +315,4 @@ FORGE_ASKED=${work}/forge-asked PATH=${work}/forge:${PATH} MYCELIUM_ASKER=signer
 [[ ! -s "${work}/forge-asked" ]] ||
   fail "a release asked a forge to remove its key: $(<"${work}/forge-asked")"
 
-echo "a-provider-tells-its-node-what-it-did: each stop, start and release is said to the node, each stop's system kept, each release gathered first and asking a forge nothing"
+echo "a-provider-tells-its-node-what-it-did: each stop, start and release is said to the node, each stop's system kept, each stop and release gathered first, a release held by a line owed on a running VM, and asking a forge nothing"
