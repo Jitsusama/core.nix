@@ -11,6 +11,14 @@ import { afterEach, describe, expect, it } from "vitest";
 import { runDir } from "../../../../extensions/review-integration/engine.ts";
 import { witnessCouncilsWith } from "../../../../extensions/review-integration/reviewed-first.ts";
 import {
+	type CouncilRange,
+	startCouncilsWith,
+} from "../../../../extensions/review-integration/tools/offer-council.ts";
+import {
+	refuse,
+	say,
+} from "../../../../extensions/review-integration/tools/shared.ts";
+import {
 	type AuthoringCapabilities,
 	type Change,
 	type ChangeRef,
@@ -160,11 +168,13 @@ const STACK_COMMITS = {
 async function offer(
 	params: Record<string, unknown>,
 	read: boolean | ReadonlySet<string>,
+	starting?: () => void,
 ) {
 	const stub = activate({
 		"log -1 --format=%s": { stdout: "A Tip Subject" },
 		...STACK_COMMITS,
 	});
+	starting?.();
 	const asked = judging(read);
 	const tool = toolNamed(stub, "review_offer");
 	const answer = await tool.execute(
@@ -190,6 +200,113 @@ afterEach(() => {
 	clearTargetBindings();
 	// A case that read the real ledgers leaves the stand-in for the next.
 	witnessCouncilsWith(async () => true);
+});
+
+describe("a proposal for review that no council of ours has read", () => {
+	/** A start that records its range and, once begun, counts as a read. */
+	function startingOne(counts: boolean) {
+		const started: CouncilRange[] = [];
+		const starting = () =>
+			startCouncilsWith(async (range) => {
+				started.push(range);
+				if (counts) witnessCouncilsWith(async () => true);
+				return say("Started council-1 in the background.");
+			});
+		return { started, starting };
+	}
+
+	it("starts one over the range as the checkout reads it, then proposes", async () => {
+		const { provider, did } = recordingProvider();
+		registerReviewProvider(provider);
+		const { started, starting } = startingOne(true);
+
+		const { text } = await offer(
+			{ ...proposal, draft: false },
+			false,
+			starting,
+		);
+
+		expect(started).toEqual([
+			{ checkout: process.cwd(), base: "origin/main", head: "origin/topic" },
+		]);
+		expect(did).toEqual(["propose topic"]);
+		expect(text).toContain(
+			"No council of ours had read origin/main..origin/topic, so one was started over it first: Started council-1 in the background.",
+		);
+	});
+
+	it("starts none where a council has read it", async () => {
+		const { provider, did } = recordingProvider();
+		registerReviewProvider(provider);
+		const { started, starting } = startingOne(true);
+
+		const { text } = await offer({ ...proposal, draft: false }, true, starting);
+
+		expect(started).toEqual([]);
+		expect(did).toEqual(["propose topic"]);
+		expect(text).not.toContain("was started over it");
+	});
+
+	it("starts none for a draft that asks nobody", async () => {
+		const { provider, did } = recordingProvider();
+		registerReviewProvider(provider);
+		const { started, starting } = startingOne(true);
+
+		await offer({ ...proposal, draft: true }, false, starting);
+
+		expect(started).toEqual([]);
+		expect(did).toEqual(["propose topic draft"]);
+	});
+
+	it("proposes nothing where the start is refused, and says why", async () => {
+		const { provider, did } = recordingProvider();
+		registerReviewProvider(provider);
+
+		const { text } = await offer({ ...proposal, draft: false }, false, () =>
+			startCouncilsWith(async () => refuse("The roster names nobody.")),
+		);
+
+		expect(did).toEqual([]);
+		expect(text).toContain("No council of ours has read main..topic");
+		expect(text).toContain(
+			"This proposal started that council itself, over origin/main..origin/topic, and the start was refused, so nothing was proposed: The roster names nobody.",
+		);
+	});
+
+	it("says the round it started where the backend then refuses the proposal", async () => {
+		const { provider } = recordingProvider();
+		provider.authoring = {
+			...provider.authoring,
+			propose: async () => {
+				throw new Error("the host is down");
+			},
+		} as typeof provider.authoring;
+		registerReviewProvider(provider);
+		const { starting } = startingOne(true);
+
+		const failing = offer({ ...proposal, draft: false }, false, starting);
+
+		await expect(failing).rejects.toThrow(
+			"the host is down\n   No council of ours had read origin/main..origin/topic, so one was started over it first: Started council-1 in the background.",
+		);
+	});
+
+	it("proposes nothing where the council it started doesn't count", async () => {
+		const { provider, did } = recordingProvider();
+		registerReviewProvider(provider);
+		const { started, starting } = startingOne(false);
+
+		const { text } = await offer(
+			{ ...proposal, draft: false },
+			false,
+			starting,
+		);
+
+		expect(started).toHaveLength(1);
+		expect(did).toEqual([]);
+		expect(text).toContain("it still doesn't count for this change");
+		expect(text).toContain("No council of ours has read main..topic");
+	});
 });
 
 describe("waiting for our own council", () => {

@@ -260,14 +260,21 @@ and the title from the last commit's subject, with a conventional type
 and scope taken off and the rest put in Title Case. A title you give
 is held to the same form, so never give a commit's subject as one.
 `draft:false` asks people to look, so outside the person's own
-repositories it is refused until a council of ours has read the
-change, as below: there, put it up with `draft:true`, which needs no
-council unless it names reviewers, or start the council first.
+repositories it waits on a council of ours having read the change,
+as below. Where none has, the proposal starts one itself in the
+background, over the range as the checkout reads it, and goes on: its
+answer names the round, so call no `review_ask start` before it. It
+is refused only where that start is, or where the wait is for
+something no round mends, as a branch not pushed. Put it up with
+`draft:true`, which needs no council unless it names reviewers, when
+no round is wanted yet.
 
 **Our own council reads it first.** A proposal that isn't a draft, a
-move to ready and a request for reviewers are each refused until a
+move to ready and a request for reviewers each wait until a
 council of ours has read one of the change's own commits, from its
-base to its head, or was started on one within two hours. Start one
+base to its head, or was started on one within two hours. A proposal
+starts that council itself; a move to ready, a request for reviewers
+and a stack are refused until one is. For those, start one
 at the head with `review_ask start` and go on: the change may go ready
 and merge at its green gate, and what the council finds that holds
 lands as the next change. A council read before a last fix counts, and so

@@ -397,7 +397,7 @@ async function offered(
 		// the gate that shows them.
 
 		if (params.action === "propose") {
-			return propose(ctx, bound, authoring, params, pi.events);
+			return propose(ctx, bound, authoring, params, pi);
 		}
 
 		if (params.action === "propose-stack") {

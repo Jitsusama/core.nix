@@ -9,7 +9,7 @@
  * somewhere else.
  */
 
-import type { EventBus, ExtensionAPI } from "@earendil-works/pi-coding-agent";
+import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import type { BoundTarget, Change } from "../../../lib/core/review/index.ts";
 import { fillProposal } from "../../../lib/core/review/index.ts";
 import { sessionCwd } from "../../../lib/core/session/index.ts";
@@ -18,9 +18,14 @@ import { sayProposed } from "../../../lib/internal/session/landings.ts";
 import { REVIEW_COMMANDS, reviewExec } from "../commands.ts";
 import { isOwnRepository, withOwnListUnread } from "../own.ts";
 import { GLYPH, proposalLine } from "../render.ts";
-import { councilBeforeReady, councilFirst } from "../reviewed-first.ts";
+import {
+	type CouncilWait,
+	councilBeforeReady,
+	councilOwed,
+} from "../reviewed-first.ts";
 import { draftSize, sizeLine, whyKeptOn } from "./change-size.ts";
 import { checkoutFacts } from "./offer-checkout.ts";
+import { startOwnCouncil } from "./offer-council.ts";
 import { confirmWrite, missingMethod, proposePanel } from "./offer-gates.ts";
 import type { OfferParams } from "./offer-request.ts";
 import { type Answer, declined, messageOf, refuse, say } from "./shared.ts";
@@ -31,8 +36,9 @@ export async function propose(
 	bound: BoundTarget,
 	authoring: NonNullable<BoundTarget["provider"]["authoring"]>,
 	params: OfferParams,
-	bus?: Pick<EventBus, "emit">,
+	pi: ExtensionAPI,
 ): Promise<Answer> {
+	const bus = pi.events;
 	if (params.draft === undefined) {
 		// Not defaulted, on purpose, and not guessable from the checkout
 		// either. One backend opens a new change ready and another opens
@@ -66,19 +72,32 @@ export async function propose(
 	const named = (params.reviewers?.length ?? 0) > 0;
 	const others = named || !(await isOwnRepository(bound));
 	const asksPeople = named || (!params.draft && others);
-	if (asksPeople) {
-		const waits = await councilFirst(
+	const checkout = params.repo ?? sessionCwd(ctx);
+	const owed = () =>
+		councilOwed(
 			reviewExec,
-			{
-				repo: bound.repo.key,
-				checkout: params.repo ?? sessionCwd(ctx),
-				base,
-				head,
-			},
+			{ repo: bound.repo.key, checkout, base, head },
 			"proposed for review",
 		);
-		if (waits) return refuse(await withOwnListUnread(waits));
+	// A wait that a council started at the head would end is ended here,
+	// once the gate below has shown it, rather than handed back as a
+	// refusal naming the call to make (offer-council.ts). One the
+	// person's own list was meant to lift, had it read, is still said:
+	// a round there would be spent on a slip.
+	let waits: CouncilWait | undefined;
+	if (asksPeople) {
+		waits = await owed();
+		if (waits) {
+			const said = await withOwnListUnread(waits.said);
+			if (waits.start === undefined || said !== waits.said) return refuse(said);
+		}
 	}
+	const starts = waits?.start;
+	const starting = starts
+		? [
+				`No council of ours has read ${starts.base}..${starts.head}, so one is started over it first.`,
+			]
+		: [];
 
 	const decision = await confirmWrite(
 		ctx,
@@ -92,10 +111,32 @@ export async function propose(
 			draft: params.draft,
 			...(params.reviewers?.length ? { reviewers: params.reviewers } : {}),
 			...(guessed.length > 0 ? { guessed } : {}),
-			...(warnings.length > 0 ? { warnings } : {}),
+			...(warnings.length + starting.length > 0
+				? { warnings: [...warnings, ...starting] }
+				: {}),
 		}),
 	);
 	if (!decision.approved) return declined(decision, "Not proposed.");
+
+	let begun = "";
+	if (waits && starts) {
+		const range = `${starts.base}..${starts.head}`;
+		const started = await startOwnCouncil(pi, ctx, { checkout, ...starts });
+		if ("refused" in started) {
+			return refuse(
+				`${waits.said} This proposal started that council itself, over ${range}, and the start was refused, so nothing was proposed: ${started.refused}`,
+			);
+		}
+		// Judged again rather than taken on trust: a round that read
+		// something other than this change's own commits lifts nothing.
+		const still = await owed();
+		if (still) {
+			return refuse(
+				`A council of ours was started over ${range} (${started.said}), and it still doesn't count for this change, so nothing was proposed. ${still.said}`,
+			);
+		}
+		begun = `\n   No council of ours had read ${range}, so one was started over it first: ${started.said} Its findings land as the next change: read them with review_ask collect over that base and head.`;
+	}
 
 	// Where the reviewers go depends on when the backend can take them. One
 	// that takes them only at creation has to be told now, because after
@@ -105,17 +146,27 @@ export async function propose(
 		bound.capabilities.authoring?.reviewersAt === "creation" &&
 		(params.reviewers?.length ?? 0) > 0;
 
-	const made: Change = await authoring.propose({
-		repo: bound.repo,
-		base,
-		head,
-		title,
-		body,
-		draft: params.draft,
-		...(params.labels?.length ? { labels: params.labels } : {}),
-		...(params.assignees?.length ? { assignees: params.assignees } : {}),
-		...(atCreation && params.reviewers ? { reviewers: params.reviewers } : {}),
-	});
+	const made: Change = await authoring
+		.propose({
+			repo: bound.repo,
+			base,
+			head,
+			title,
+			body,
+			draft: params.draft,
+			...(params.labels?.length ? { labels: params.labels } : {}),
+			...(params.assignees?.length ? { assignees: params.assignees } : {}),
+			...(atCreation && params.reviewers
+				? { reviewers: params.reviewers }
+				: {}),
+		})
+		.catch((error: unknown) => {
+			// A round begun for a proposal its backend then refused still
+			// runs, and counts when the proposal is made again, so the
+			// failure says it rather than leaving the round unknown.
+			if (begun === "") throw error;
+			throw new Error(`${messageOf(error)}${begun}`, { cause: error });
+		});
 
 	// Otherwise after the change exists, since there is nothing to ask
 	// anyone to look at before that. A failure here leaves a real change
@@ -164,7 +215,7 @@ export async function propose(
 	const council =
 		others && !asksPeople ? `\n   ${councilBeforeReady(base, head)}` : "";
 	return say(
-		`${GLYPH.lands} ${proposalLine(made)}${asking}\n   ${sized.line}${why}${council}`,
+		`${GLYPH.lands} ${proposalLine(made)}${asking}\n   ${sized.line}${why}${council}${begun}`,
 		{
 			ok: true,
 			change: made.ref.label,
