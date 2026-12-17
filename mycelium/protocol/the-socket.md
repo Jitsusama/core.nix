@@ -11646,7 +11646,8 @@ It does as any run does, by the same record and the same rules, but
 for two things: a build of mycelium is held by no take before it
 (7); and where no line failed and it asked nothing of mycelium
 because its node may still be starting on the build (5), it ends
-75, so whoever ran it keeps the session's ask for its next run. A run not given the word
+75, so whoever ran it keeps the session's ask for its next run.
+A run not given the word
 never ends 75, and a `mycelium` from before this refuses the word as
 one it doesn't know, so whoever runs the follower asks its help
 whether it names the word before giving it. A run that stops
