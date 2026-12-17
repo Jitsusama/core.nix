@@ -111,6 +111,11 @@ pub enum Asked {
     /// of a carried session's scratch, landed where this machine
     /// keeps them ([`crate::bulk`]).
     Bulk,
+    /// Joining back the window that waits here by this token, for
+    /// the machine that dialled this one's link: what the asker
+    /// sends goes to the window as it came, and what the window says
+    /// goes back ([`crate::hold::back`]).
+    AttachBack(String),
 }
 
 impl Asked {
@@ -123,6 +128,7 @@ impl Asked {
             Self::AttachHosted { .. } => "attach-hosted",
             Self::AttachOn { .. } => "attach-on",
             Self::Bulk => "bulk",
+            Self::AttachBack(_) => "attach-back",
         }
     }
 }

@@ -5831,6 +5831,7 @@ fn run_as_asked(
             attach(&place::held(&realm), &id, Joining::OverALink).map(|()| ExitCode::SUCCESS)
         }
         Ok(KeyAsked::AttachPiped(id)) => piped::attach_piped(&realm, &id),
+        Ok(KeyAsked::AttachBack(token)) => piped::attach_back(&realm, &token),
         Ok(KeyAsked::AttachHosted { host, session }) => attach_hosted(
             &realm,
             &socket,
