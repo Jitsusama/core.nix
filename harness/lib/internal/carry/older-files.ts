@@ -68,7 +68,10 @@ import { sessionLogHeader } from "../session/log-header.ts";
 /**
  * What this harness's carry leaves where it lies, as a session's
  * presence says it: `older-files` for a file never added that is
- * older than its session, which {@link byAge} keeps back. It speaks
+ * older than its session, which {@link byAge} keeps back, and
+ * `credential-files` for one that would go and is read as holding a
+ * credential, or read by nothing, which credential-files.ts keeps
+ * back and a session on a room doesn't say. It speaks
  * of the checkout a session was started in, where its carry takes
  * that by its folder (start-taken.ts): a tree the session or its
  * hypha holds by a record goes whole, every file never added with
@@ -79,7 +82,10 @@ import { sessionLogHeader } from "../session/log-header.ts";
  * weighs nothing, and the case that carries a session's start
  * folder holds it to that carry.
  */
-export const CARRY_LEAVES: readonly string[] = ["older-files"];
+export const CARRY_LEAVES: readonly string[] = [
+	"older-files",
+	"credential-files",
+];
 
 /** When a session began, in milliseconds; `unknown` where nothing says, which sends no file never added. */
 export type Began = number | "unknown";
