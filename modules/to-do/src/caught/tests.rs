@@ -159,7 +159,7 @@ fn a_word_the_reader_does_not_know_is_passed_over_and_the_rest_is_read() {
         assert_eq!(records.len(), 1, "{said} wasn't read");
         let told = records[0].to_string();
         assert!(
-            !["asked", "harbour", "osprey", "loud"]
+            ![r#""asked""#, "directly", "harbour", "osprey", "loud"]
                 .iter()
                 .any(|word| told.contains(word)),
             "{said} was told on: {told}"
@@ -425,8 +425,9 @@ fn a_reviews_file_is_read_as_mycelium_writes_one_and_never_with_a_place_of_its_o
         "what mycelium wrote is one change, opening where this machine says"
     );
     // Where a change opens is this machine's to say: an item saying a
-    // place, a host or a link of its own is no item, so nothing a file's
-    // writer says picks the page.
+    // place, a host or a link of its own has that word passed over, as
+    // any word the reader doesn't know is, so nothing a file's writer
+    // says picks the page.
     for said in [
         r#""at": "https://elsewhere.example""#,
         r#""host": "elsewhere.example""#,
@@ -441,11 +442,20 @@ fn a_reviews_file_is_read_as_mycelium_writes_one_and_never_with_a_place_of_its_o
         caught.read(folder.path());
         assert_eq!(
             caught.standing(),
-            json!({"state": "failing",
-                "reason": "reviews' items aren't read: it isn't shaped as an items file is"}),
-            "{said}"
+            json!({"state": "answering"}),
+            "an item saying {said} was said to fail"
         );
-        assert_eq!(caught.records(at(NOW)), [] as [Value; 0], "{said}");
+        let records = caught.records(at(NOW));
+        assert_eq!(records.len(), 1, "an item saying {said} wasn't read");
+        assert_eq!(
+            records[0]["at"], "https://changes.example",
+            "an item saying {said} opened where its writer said"
+        );
+        assert!(
+            !records[0].to_string().contains("elsewhere"),
+            "an item saying {said} had its writer's place told: {}",
+            records[0]
+        );
     }
 }
 
