@@ -17,8 +17,10 @@
  * ({@link partsFor}): its node's, in the order to carry, that its
  * road for large files reaches the machine the session lands on; and
  * that machine's harness's, in what its arrival takes, that it lays a
- * scratch that came in parts (arrival-takes.ts). With either missing
- * the one archive goes as before and what is past it stays, named.
+ * scratch that came in parts, and lays them once they land after its
+ * session started, as a node sends them (arrival-takes.ts). With
+ * either missing the one archive goes as before and what is past it
+ * stays, named.
  *
  * The parts are a second copy of what goes, on the disk the session
  * leaves, until the node has sent them. So before a byte is written
@@ -52,7 +54,7 @@ import {
 import { join } from "node:path";
 import { count } from "../../ui/count.ts";
 import { errnoOf } from "../files/errno.ts";
-import { scratchPartsSaid } from "./arrival-takes.ts";
+import { scratchPartsAwaitedSaid, scratchPartsSaid } from "./arrival-takes.ts";
 import { messageOf } from "./message.ts";
 import type { Going as GoingTo } from "./room-takes.ts";
 import {
@@ -188,13 +190,16 @@ const LIMITS: Limits = {
  * Whether the carry `going` names may pack its scratch in parts, as
  * a field to spread: the machine it leaves, `machine`, where its
  * node's order says its bulk road reaches the machine it goes to
- * and that machine's own word says its arrival lays parts. Neither
- * word stands in for the other.
+ * and that machine's own word says its arrival lays parts, and lays
+ * them once they land after its session started: a node sends them
+ * behind the session, so a landing that reads its parts only as it
+ * comes on would call each one missing. No word stands in for
+ * another.
  */
 export function partsFor(going: GoingTo, machine: string): PartsGo {
-	return going.bulk === true && scratchPartsSaid(going.takes)
-		? { parts: machine }
-		: {};
+	const lays =
+		scratchPartsSaid(going.takes) && scratchPartsAwaitedSaid(going.takes);
+	return going.bulk === true && lays ? { parts: machine } : {};
 }
 
 /**
