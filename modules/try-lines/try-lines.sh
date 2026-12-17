@@ -158,7 +158,7 @@ looks_like_key() {
 
 # Whether a word after hit, tap, hold or pressing, or joined on by a comma,
 # and or then, is a key rather than the prose going on (the request hit
-# Cloudflare; press Return, Disk opens; hold down Super): key-like, and
+# Lighthouse; press Return, Disk opens; hold down Super): key-like, and
 # short, a chord, a capital arrow or bound, and never a lowercase direction.
 # One joined on by or is a key whenever it looks like one.
 joined_key() {

@@ -70,7 +70,7 @@ in
     "modules/spend-watch/feeds/claude/tests/logins/garbled.json"
     # try-lines' stand-in for the launcher's table, spaced and commented
     # unevenly on purpose, as the real table may be; a formatter would
-    # even out what try-lines-press-only-bound-keys tests it reads.
+    # even out what what-a-landing-says-to-press-is-bound tests it reads.
     "modules/try-lines/tests/QueryKeys.js"
     # What programs and devices answered, recorded for the tests to compare
     # byte for byte, and the stand-in keys and signatures they sign with.

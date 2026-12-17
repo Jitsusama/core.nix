@@ -19,7 +19,7 @@ core_keys=$3
 core_binds=$4
 
 fail() {
-  printf 'try-lines-press-only-bound-keys: %s\n' "$1" >&2
+  printf 'what-a-landing-says-to-press-is-bound: %s\n' "$1" >&2
   exit 1
 }
 
@@ -61,7 +61,7 @@ passes "press Return, then Disk opens."
 passes "press Return and then press Tab for the next row."
 passes "press and hold Return."
 passes "Open Machine (press Return) to see it."
-passes "it was hit by a retry, and the request hit Cloudflare."
+passes "it was hit by a retry, and the request hit Lighthouse."
 passes "the most pressing bug is gone."
 passes "press \`Space w\` to close it."
 passes "press Space ? for the keys."
