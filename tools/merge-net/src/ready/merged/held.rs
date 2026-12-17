@@ -383,21 +383,57 @@ mod tests {
                 told,
                 format!(
                     "{}; duplicated-lines rises by 54 with this head, from 38112 at origin's \
-                     main to 38166 at the merge, and the room is 3, the figure 38115 less \
-                     main's count: fold 51 of what it adds, or more",
+                     main to 38166 at the merge, and that main's room is 3, the figure 38115 \
+                     less its count: {WEIGHED}, so fold 51 of what it adds, or more, and ask \
+                     again, or ask again once a fold on main leaves room for 54",
                     refusal(38166)
                 ),
-                "a head 54 over a main three under its figure isn't told so"
+                "a head 54 over a main three under its figure isn't told so, with both \
+                 ways through"
             );
         }
         let over = roomed(refusal(38130), &|| Some(mains_log(38123, "held at", false)));
         assert!(
             over.ends_with(
-                "mend it there and ask again; duplicated-lines rises by 7 with this head, \
-                 from 38123 at origin's main to 38130 at the merge, and there is no room, \
-                 main's count being at the figure 38115 or over it: fold all 7"
+                format!(
+                    "mend it there and ask again; duplicated-lines rises by 7 with this head, \
+                     from 38123 at origin's main to 38130 at the merge, and that main has no \
+                     room, its count being at the figure 38115 or over it: {WEIGHED}, so \
+                     fold all 7 of what it adds and ask again, or ask again once a fold on \
+                     main leaves room for 7"
+                )
+                .as_str()
             ),
-            "a head that raises a count main is over isn't told to fold its rise: {over}"
+            "a head that raises a count main is over isn't told to fold its rise, or to \
+             wait for a fold: {over}"
+        );
+    }
+
+    /// What a refusal says of the room a rise is weighed against.
+    const WEIGHED: &str = "the rise is weighed against that room alone, not the room at the \
+                           main the head's gate ran on";
+
+    // A rise of 37 that fitted the room of 49 at the main its gate ran
+    // on, weighed on a main other merges had left room for seven on.
+    #[test]
+    fn a_rise_that_fitted_where_its_gate_ran_is_weighed_by_the_room_at_the_main_it_lands_on() {
+        let asked = Cell::new(0);
+        let weighed_on = || {
+            asked.set(asked.get() + 1);
+            Some(mains_log(38108, UNDER_ITS, false))
+        };
+        let told = roomed(refusal(38145), &weighed_on);
+        let rise = format!(
+            "; duplicated-lines rises by 37 with this head, from 38108 at origin's main to \
+             38145 at the merge, and that main's room is 7, the figure 38115 less its \
+             count: {WEIGHED}, so fold 30 of what it adds, or more, and ask again, or ask \
+             again once a fold on main leaves room for 37"
+        );
+        assert_eq!(
+            (told.strip_prefix(refusal(38145).as_str()), asked.get()),
+            (Some(rise.as_str()), 1),
+            "a head whose rise fits no room at the main it is weighed on wasn't refused \
+             with that room and both ways through, or another main's count was read"
         );
     }
 
