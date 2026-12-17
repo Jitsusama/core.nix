@@ -1894,10 +1894,20 @@ mod tests {
     }
 
     /// `record` as it stands again once his answer to it, given at
-    /// `at`, was let go for `why` (`let_go.rs`).
+    /// `at`, was let go for `why` (`let_go.rs`): the sentence, and
+    /// beside it the one word of its kind (`let_by.rs`), each kind's
+    /// sentence and word written out here so that neither moves
+    /// unseen under what reads the word.
     pub(super) fn let_go_at(mut record: Value, at: i64, why: &str) -> Value {
         record["answeredAt"] = json!(at);
         record["answerRefused"] = json!(why);
+        record["answerRefusedBy"] = json!(match why {
+            "what it asks changed after you answered" => "reworded",
+            "your yes was more than twelve hours old, so it is asked again" => "aged",
+            "it was raised again after your yes, so it is asked again" => "raised",
+            "its session ended" => "ended",
+            _ => "node",
+        });
         record
     }
 
@@ -3337,9 +3347,15 @@ mod tests {
         let stood = served(&mut read, &[], Heard::Unheard, NOON + 5);
         let first = stood.first().cloned().unwrap_or_default();
         assert_eq!(
-            (stood.len(), &first["answeredAt"], &first["unheard"]),
-            (1, &json!(NOON + 2), &json!(true)),
-            "the ask didn't come back saying when he answered it: {stood:?}"
+            (
+                stood.len(),
+                &first["answeredAt"],
+                &first["unheard"],
+                first.get("answerRefusedBy")
+            ),
+            (1, &json!(NOON + 2), &json!(true), None),
+            "the ask didn't come back saying when he answered it, or names a kind of \
+             refusal where none was made: {stood:?}"
         );
 
         // Started once more, it says so still, and the journal no more.
