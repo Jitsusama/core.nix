@@ -38,6 +38,17 @@ pub(super) async fn hand_on_run<S: Store>(
     lines: tokio::io::Lines<BufReader<OwnedReadHalf>>,
     writing: OwnedWriteHalf,
 ) {
+    // An ask of a run laid before runs nothing: it is answered of
+    // this machine's own, or passed to the machine it names.
+    if asked.ran.is_some() {
+        return told(shared.ran(asked).await, lines, writing).await;
+    }
+    // A laying is read before the road a fed run or one at a commit
+    // takes, so one that says either too is refused on neither.
+    let mut asked = asked;
+    if let Err(why) = super::laid_run::named(&mut asked) {
+        return told(Err(why), lines, writing).await;
+    }
     if asked.fed.is_some() {
         return hand_on_fed(shared, asked, lines.into_inner(), writing).await;
     }
@@ -161,7 +172,7 @@ pub(super) async fn afar(
     mut asked: Run,
     input: Option<Pieces>,
 ) -> Result<mpsc::Receiver<Ran>, String> {
-    if asked.fed.is_some() {
+    if asked.fed.is_some() || asked.laid.is_some() {
         asked.command.clear();
     }
     let at_commit = run_at_commit::carried(&mut asked);

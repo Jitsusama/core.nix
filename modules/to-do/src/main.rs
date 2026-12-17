@@ -89,6 +89,7 @@ mod far;
 mod history;
 mod interface;
 mod judge;
+mod laid;
 mod looked;
 mod owed;
 mod pace;
@@ -1053,6 +1054,7 @@ struct Sockets {
 fn follow_node(node: PathBuf, tell: &Sender<Woken>, acts: Option<&Arc<Acts>>) {
     if let Some(acts) = acts {
         acts.sending(sends::Sends::through(node.clone(), waking(tell)));
+        acts.laying(laid::Lays::through(node.clone()));
     }
     let sessions = |answer| Woken::Far(far::Heard::Sessions(answer));
     watch::follow(node.clone(), "session", sessions, tell.clone());

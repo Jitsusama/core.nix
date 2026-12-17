@@ -218,7 +218,7 @@ fn no_word_of_a_message_shows_in_anything_the_daemon_writes_or_says() {
     // The receptor was said beside it, naming the change the message
     // links to, and the journal says how the round went.
     until("the receptor never named the change", || {
-        sensing.kept("asked").contains("acme/world#7")
+        sensing.kept("asked").contains("acme/wharf#7")
     });
     until("the round was never said in the journal", || {
         sensing.journalled(ROUND) > 0

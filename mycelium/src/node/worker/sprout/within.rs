@@ -44,13 +44,14 @@ pub(super) enum Outside {
 impl Outside {
     /// The refusal `hold` is answered by the node `shared`, which
     /// counts a folder beyond its tree as it says so. A folder
-    /// named wrongly ends on the call that works from where its asker
-    /// stands, a sprout of its words alone after two dashes, which
-    /// begins in the tree itself; a tree that is gone ends by saying
-    /// that no call from there begins a lane, since that one would
-    /// find it gone too, and who to tell.
+    /// named wrongly ends on what `--in` may name from where its
+    /// asker stands, a folder within its tree or a repository, which
+    /// begins in a tree this machine cuts of its own checkout of it
+    /// ([`super::repository`]), and on leaving it out, which begins
+    /// in the tree itself; a tree that is gone ends by saying that
+    /// no call from there begins a lane, since any would find it
+    /// gone too, and who to tell.
     pub(super) fn said_to<S: Store>(self, shared: &Shared<S>, hold: &str) -> String {
-        let realm = &shared.realm;
         if matches!(self, Self::Beyond(_)) {
             super::super::unlike::counted(shared, Kind::SproutFolder, None);
         }
@@ -60,9 +61,9 @@ impl Outside {
                  that tree is gone: tell your orchestrator, as a finding"
             ),
             Self::Named(why) | Self::Beyond(why) => format!(
-                "{why}, so {hold} sprouts nothing there: a lane begins in a folder within its \
-                 asker's tree, named with --in, or in that tree itself, with `mycelium --realm \
-                 {realm} sprout -- WORDS`"
+                "{why}, so {hold} sprouts nothing there: name with --in a folder within its \
+                 asker's tree or a repository as <host>:<owner>/<repo>, or leave --in out for \
+                 that tree itself"
             ),
         }
     }

@@ -932,7 +932,7 @@ fn the_machine_that_keeps_copies_is_sent_nothing_an_open_view_would_keep() {
     for unsent in ["README.md", "plans/PLAN-20261118-HARBOR.md"] {
         assert!(
             !record(far, KEPT).join(unsent).exists(),
-            "{unsent} of a quest that keeps its documents home stays home"
+            "{unsent} of a hypha that keeps its documents home stays home"
         );
     }
 }

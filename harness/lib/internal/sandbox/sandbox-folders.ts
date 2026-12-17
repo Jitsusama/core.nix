@@ -42,11 +42,13 @@
  * reload another, and each would otherwise empty the folder again under
  * the commands that write there.
  *
- * Nothing yet removes the folders of sessions gone. A sweep by path
- * would run through `~/.cache`, which the fence lets commands write: one
+ * The folders of sessions and processes gone are taken by the hourly
+ * sweeper's pass, once nothing in one changed for seven days and
+ * nothing holds it (`folders-pass.ts`). A sweep by path would run
+ * through `~/.cache`, which the fence lets commands write: one
  * swapping `tmp` for a link to the home after the sweep's checks would
- * have pi remove `~/src`. A sweep must hold the folder it removes from
- * first (`remove-tree.ts` says why).
+ * have pi remove `~/src`. So that pass holds the folder it removes
+ * from open first (`remove-tree.ts` says why).
  */
 import { chmodSync, lstatSync, mkdirSync } from "node:fs";
 import { basename, resolve } from "node:path";

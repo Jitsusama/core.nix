@@ -11,3 +11,9 @@ What `../watched.rs` keeps apart from itself, each a module of it:
   session nobody is joined to says that is no word for a viewer to
   draw each keep the pace, the lines its load says it was handed
   among them.
+- `in_view.rs`: the same session told to an end that says which
+  sessions its viewers show. One it names keeps the pace as a joined
+  one does, and takes what was held back as its pace allows, never
+  sooner. One it leaves unnamed waits out ten minutes, as to a
+  worker. An end that named more than a frame takes keeps the
+  minute, as one that never said what it shows.

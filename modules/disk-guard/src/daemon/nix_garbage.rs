@@ -432,7 +432,7 @@ impl Guard {
         let Some(space) = space else {
             return Ok(());
         };
-        let every = system.dedupe.every.0.as_secs_f64();
+        let every = system.dedupe.every;
         let due = dedupe::due(self.memory.deduped.as_ref(), tick.wall, every, space.total);
         if band > Band::Healthy || !spare_moment || !in_hours || failed_lately || !due {
             return Ok(());

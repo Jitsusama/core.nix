@@ -52,6 +52,7 @@ use tokio::time::Instant;
 pub use self::choice::{Chosen, chosen_for, tells};
 pub use self::reach::reach;
 use super::interest::quest_of;
+use super::usable::Known;
 use crate::facts::Machine;
 use crate::store::folders::safe;
 use crate::store::{Presence, Reading};
@@ -378,7 +379,9 @@ fn made(reading: &Reading, now: i64, home: impl Fn(&str, &str) -> bool) -> (Arc<
         {
             return (Arc::clone(made), kept.number);
         }
-        let made = Arc::new(make(&reading.presences, &mut kept.stubs, now, home));
+        let known = super::usable::known(reading, now);
+        let presences = &reading.presences;
+        let made = Arc::new(make(presences, &known, &mut kept.stubs, now, home));
         kept.read = Some((reading.id, Instant::now(), Arc::clone(&made)));
         kept.numbered(&reading.presences, &made);
         (made, kept.number)
@@ -399,15 +402,17 @@ fn made(reading: &Reading, now: i64, home: impl Fn(&str, &str) -> bool) -> (Arc<
 /// Whether a quest is kept home from a room is asked of `home`, by
 /// the id a session says it works on ([`quest_of`]) and the machine
 /// the session lives on: a worker's stub of such a session says no
-/// title, which is the quest's own.
+/// title, which is the quest's own. Which of its names a session
+/// alone goes by is read of `known`, what is known of those very
+/// presences ([`own_of`]).
 fn make(
     presences: &[Presence],
+    known: &Known,
     before: &mut Before,
     now: i64,
     home: impl Fn(&str, &str) -> bool,
 ) -> Made {
     before.making += 1;
-    let held = held_by(presences, now, before);
     let mut made: Made = Vec::with_capacity(presences.len());
     let mut anew: Vec<(&str, Was)> = Vec::new();
     let mut stood: Vec<&str> = Vec::new();
@@ -417,7 +422,7 @@ fn make(
             made.push(None);
             continue;
         };
-        let own = own_of(&before.named(&presence.session, &presence.body), &held);
+        let own = own_of(&before.named(&presence.session, &presence.body), known);
         let was = before.stubs.get(&presence.session);
         let stands = was.filter(|was| {
             std::ptr::eq(was.body.as_ptr(), Arc::as_ptr(&presence.body))
@@ -805,8 +810,8 @@ pub struct There<'a> {
 
 /// What a room tells the machine that made it, `maker`, of who lives
 /// on the machines it links itself ([`super::shown`]): a stub, as a
-/// worker is told one, with no fence, of each session among
-/// `presences` living in reach by its own machine's word, which says
+/// worker is told one, with no fence, of each session of
+/// `reading` living in reach by its own machine's word, which says
 /// of none told that it ended ([`super::says_ended`]), on a machine
 /// that is neither `maker` nor among `theirs`, those the maker said
 /// its own links reach too. Each lists no more addresses than a
@@ -814,10 +819,11 @@ pub struct There<'a> {
 /// [`MOST_FROM`] of one machine, the first by their ids, with how many
 /// were left over that.
 pub fn beside(
-    presences: &[Presence],
+    reading: &Reading,
     maker: &str,
     theirs: &BTreeSet<String>,
 ) -> (BTreeMap<String, Value>, usize) {
+    let presences = &reading.presences;
     let told = |presence: &&Presence| {
         presence.lives
             && !super::says_ended(&presence.body)
@@ -834,12 +840,12 @@ pub fn beside(
     if of.is_empty() {
         return (BTreeMap::new(), 0);
     }
-    let held = held_by(presences, super::now(), &mut Before::default());
+    let known = super::usable::known(reading, super::now());
     let (mut stubs, mut left) = (BTreeMap::new(), 0);
     for (machine, sessions) in of {
         left += sessions.len().saturating_sub(MOST_FROM);
         for (session, presence) in sessions.into_iter().take(MOST_FROM) {
-            let own = own_of(&addresses(&presence.session, &presence.body), &held);
+            let own = own_of(&addresses(&presence.session, &presence.body), &known);
             let own = super::shown::row_says(&presence.session, &own);
             let mut stub = stub_of(presence, machine, &own);
             if let Some(said) = stub.as_object_mut() {
@@ -885,7 +891,9 @@ pub fn told(
     told_before: impl Fn(&str) -> bool,
 ) -> Told {
     let now = super::now();
-    let made = KEPT.with_borrow_mut(|kept| make(presences, &mut kept.stubs, now, |_, _| false));
+    let known = Known::of(presences, now);
+    let made =
+        KEPT.with_borrow_mut(|kept| make(presences, &known, &mut kept.stubs, now, |_, _| false));
     let there = There {
         name: there,
         worker,
@@ -1101,36 +1109,14 @@ fn lapses_at(since: i64) -> i64 {
     since.saturating_add(i64::try_from(STANDS.as_millis()).unwrap_or(i64::MAX))
 }
 
-/// How many sessions standing go by each address, upper case, as
-/// addresses are matched: living, parked this boot or woken here, as a
-/// worker's word of an id is judged ([`super::kept_standing`]), less the
-/// addresses of one on a machine long out of reach at `now`, or of
-/// one whose own word says it ended, which holds none against such
-/// a word and its id still ([`super::holds_name`]): a lane kept
-/// with a name so is told with it.
-/// A session answers to its own id too ([`super::names`]), so an id
-/// counts as one of its names, once.
-fn held_by(presences: &[Presence], now: i64, before: &mut Before) -> HashMap<String, usize> {
-    let mut held = HashMap::new();
-    for presence in (presences.iter()).filter(|presence| super::kept_standing(presence)) {
-        let names = before.named(&presence.session, &presence.body);
-        for name in names.iter() {
-            if super::holds_name(presence, name, now) {
-                *held.entry(name.clone()).or_default() += 1;
-            }
-        }
-        let id = presence.session.to_ascii_uppercase();
-        if !names.contains(&id) {
-            *held.entry(id).or_default() += 1;
-        }
-    }
-    held
-}
-
 /// Those of the addresses `names` that no other session standing goes
-/// by, as `held` counts them: the ones a stub is told by.
-fn own_of(names: &[String], held: &HashMap<String, usize>) -> Vec<String> {
-    let alone = |address: &&String| held.get(*address).copied().unwrap_or_default() <= 1;
+/// by, as `known` counts them ([`Known::standing_as`]), a session's
+/// own id among its names: the ones a stub is told by. The count is
+/// kept from reading to reading with where sessions live, so a making
+/// reads who goes by what only of a presence that came, went or said
+/// something new.
+fn own_of(names: &[String], known: &Known) -> Vec<String> {
+    let alone = |address: &&String| known.standing_as(address) <= 1;
     names.iter().filter(alone).cloned().collect()
 }
 
@@ -1208,7 +1194,11 @@ pub(super) fn read_by_the_mesh(body: &Value) -> bool {
 mod tests {
     use super::*;
 
+    mod names_read;
+    mod of_presences;
     mod words_moved;
+
+    use of_presences::{beside, make};
 
     fn presence(session: &str, elsewhere: Option<&str>, body: Value) -> Presence {
         Presence {
