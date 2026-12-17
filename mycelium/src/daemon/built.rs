@@ -15,7 +15,8 @@ use super::{BETWEEN_SENDS, Holds};
 struct Last {
     /// The count its `told` had reached when they were built.
     told: u64,
-    /// When they were built.
+    /// The moment the watch they were built for waited until, or when
+    /// they were built where it waited to none.
     at: Instant,
     /// The records.
     build: Arc<Build>,
@@ -43,7 +44,8 @@ pub struct Given {
 /// rather than its own (14 November: 93 watches each held a copy of
 /// every record, and compared every field of each on every change).
 ///
-/// A kind is built at most once each [`BETWEEN_SENDS`]. While sessions
+/// A kind is built at most once each [`BETWEEN_SENDS`], counted from
+/// the moment its watch waited to where it waited to one. While sessions
 /// change steadily, watches of one kind wake at different moments and
 /// read different counts, so a build for each count made one for each
 /// watch: on 27 November a node's watches spent 54% of its one thread
@@ -94,7 +96,11 @@ impl Built {
 
     /// [`Self::records`], for a watch that waited until `moment` to
     /// ask, where it waited to one, which `holds` is asked as of
-    /// ([`Holds::records_at`]).
+    /// ([`Holds::records_at`]). A build made for such a watch is dated
+    /// at its moment, not when its turn among that moment's builds
+    /// came: two such moments are never nearer than [`BETWEEN_SENDS`],
+    /// so the kind built last at one is built anew though it is asked
+    /// first at the next, less than that after its build.
     pub fn records_at(
         &self,
         holds: &impl Holds,
@@ -127,7 +133,7 @@ impl Built {
         let build = Arc::new(Build::after(records, before));
         let last = Last {
             told,
-            at: now,
+            at: moment.unwrap_or(now),
             build: Arc::clone(&build),
         };
         builds.insert(kind.to_owned(), last);

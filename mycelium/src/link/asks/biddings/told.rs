@@ -18,6 +18,7 @@
 
 use super::ForNode;
 use crate::facts::Here;
+use crate::link::asks::measured::Measured;
 use crate::link::frames::read_and_sent::send;
 use crate::link::frames::tally::Counted;
 use crate::link::membership::Hello;
@@ -43,7 +44,10 @@ pub(in crate::link) struct Woke {
     here: Option<Here>,
     /// How many moves the node has said. Each is heard as another,
     /// the same word said again too.
-    moves: u64,
+    pub(in crate::link) moves: u64,
+    /// The last measure of this machine one of the node's links
+    /// took, which stands a while for them all ([`Measured`]).
+    pub(in crate::link) measured: Measured,
     /// Every bidding the node keeps that stands, as it last handed
     /// them: none until it hands any.
     told: Option<Arc<Vec<Value>>>,

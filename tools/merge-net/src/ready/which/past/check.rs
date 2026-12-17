@@ -1,5 +1,19 @@
-//! The fourth term, run: `cargo check --all-targets --locked` in the
-//! merge's `mycelium/`, in that tree's own shell.
+//! The fourth term, run: clippy over every target of the merge's
+//! `mycelium/`, in that tree's own shell.
+//!
+//! Two heads that each pass clippy can fail it joined: on 17
+//! December 2026 a future one head awaited grew past clippy's bound
+//! by what main had laid since, and main's own check stood red for
+//! forty minutes, each head's lint green. A tree clippy passes
+//! compiles, so the lint stands where a compile alone once did and
+//! nothing is run beside it.
+//!
+//! What clippy is asked is no word of this file's. Main's check,
+//! `mycelium-passes-clippy`, runs a program that holds its flags
+//! (`mycelium/nix/checks.nix`), the crate's shell has that program
+//! on its path, and it is run here by its name, [`LINTS`], handed
+//! `--locked` alone: the flags and the clippy are those of the check
+//! at the commit the merge lands as, whatever they come to be.
 //!
 //! The folder is laid afresh each ask in the net's state, as
 //! `fourth/tree`, and cargo builds into `fourth/target` beside it,
@@ -12,17 +26,20 @@
 //! seconds.
 //!
 //! Only a check that ran and failed is a failure. Cargo ends
-//! [`FAILED`] for a tree that doesn't compile and for a machine short
-//! of memory or disk alike, so a failure is that end where cargo
-//! names a line of the tree an error lies at, or a lock the manifest
-//! has left behind. Any other end but 0, a shell nix couldn't make,
-//! crates that couldn't be fetched, a compiler the machine killed, a
-//! stop at the bound, is a check that couldn't run, which is said
-//! with its why and stays the writer's.
+//! [`FAILED`] for a tree clippy refuses, for one that doesn't compile
+//! and for a machine short of memory or disk alike, so a failure is
+//! that end where cargo names a line of the tree an error lies at, a
+//! lint's among them, or a lock the manifest has left behind. Any
+//! other end but 0, a shell nix couldn't make, one with no such
+//! program, crates that couldn't be fetched, a compiler the machine
+//! killed, a stop at the bound, is a check that couldn't run, which
+//! is said with its why and stays the writer's.
 //!
-//! A check that passed isn't run again on a tree that would compile
+//! A check that passed isn't run again on a tree clippy would read
 //! the same: one whose crate's folder, flake and lock are those of a
-//! tree it passed on, kept a line each in `fourth/passed`. Main moves
+//! tree it passed on, kept a line each in `fourth/linted`, a file of
+//! the lint's own, since `fourth/passed` holds the trees a compile
+//! alone passed on. Main moves
 //! every minute or two in files the crate never reads, each move a
 //! new tree, and a head asked again was checked again for nothing.
 //! What that leans on: nothing outside those three reaches the
@@ -37,14 +54,28 @@ use std::time::Instant;
 use super::super::JUDGED;
 use crate::state::State;
 
+/// The program of the crate's shell that asks clippy what main's
+/// check asks it: the check's own, by the name the check gives it.
+macro_rules! lints {
+    () => {
+        "lints-as-mycelium-passes-clippy"
+    };
+}
+
+/// [`lints!`], named.
+pub const LINTS: &str = lints!();
+
 /// What is run, as a head is told it.
-pub const ASKED: &str = "`cargo check --all-targets --locked`";
+pub const ASKED: &str = concat!("`", lints!(), " --locked`");
+
+/// What that is, said once where a head hears how it ended.
+pub const BEING: &str = "clippy over every target as main's check asks it";
 
 /// The folder of the net's state the check keeps its own in.
 const FOLDER: &str = "fourth";
 
 /// The file, in that folder, of the trees the check passed on.
-const PASSED: &str = "passed";
+const PASSED: &str = "linted";
 
 /// How many of them are kept, the newest.
 const KEPT: usize = 200;
@@ -56,8 +87,9 @@ pub const WITHIN: u64 = 900;
 /// each.
 pub const SAID: (usize, usize) = (8, 200);
 
-/// What cargo ends with at any error of its own: a target that
-/// doesn't compile, and a compiler the machine killed.
+/// What cargo ends with at any error of its own: a line clippy
+/// refuses, a target that doesn't compile, and a compiler the
+/// machine killed.
 const FAILED: i32 = 101;
 
 /// What [`SCRIPT`] ends with where the check failed behind a fetch
@@ -90,14 +122,18 @@ const ASKERS: [&str; 6] = [
 ];
 
 /// What the shell runs in the folder. The crates are fetched first
-/// and the check made with no fetch of its own, whatever the fetch
-/// said: crates already here need none, and a manifest or a lock
-/// cargo won't take is then said by the check itself. A check that
-/// failed behind a fetch that failed ends apart, since a machine
-/// that can't reach the crates fails it as well.
-const SCRIPT: &str = "cargo fetch --locked >&2; fetched=$?; \
-     cargo check --all-targets --locked --offline; checked=$?; \
-     [ \"$checked\" = 101 ] && [ \"$fetched\" != 0 ] && exit 90; exit \"$checked\"";
+/// and the check made with no fetch of its own, as the shell's
+/// program asks cargo, whatever the fetch said: crates already here
+/// need none, and a manifest or a lock cargo won't take is then said
+/// by the check itself. A check that failed behind a fetch that
+/// failed ends apart, since a machine that can't reach the crates
+/// fails it as well.
+const SCRIPT: &str = concat!(
+    "cargo fetch --locked >&2; fetched=$?; ",
+    lints!(),
+    " --locked; checked=$?; \
+     [ \"$checked\" = 101 ] && [ \"$fetched\" != 0 ] && exit 90; exit \"$checked\""
+);
 
 /// A merge the check is asked of.
 pub struct Merge<'a> {
@@ -312,6 +348,13 @@ fn read(code: Option<i32>, seconds: u64, said: &str) -> Checked {
         )),
         Some(124 | 137) => Checked::Unrun(format!(
             "it wasn't done within {WITHIN} seconds and was stopped"
+        )),
+        // A shell ends 127 at a program it doesn't find.
+        Some(127) => Checked::Unrun(format!(
+            "what ran it ended 127 in {seconds} s, as a shell ends it that has no `{LINTS}` \
+             on its path, which the crate's shell has from the commit main's check first \
+             carried that program: {}",
+            last()
         )),
         Some(code) => Checked::Unrun(format!(
             "what ran it ended {code} in {seconds} s, which is no end of a check: {}",

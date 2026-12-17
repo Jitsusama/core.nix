@@ -55,7 +55,15 @@ shipped and tested.
   minted.
 - **Priority and rank**: `promote`, `demote`, `drive`,
   `park`, `defer`, `top`, `bottom`, `bump`, `sink`,
-  `before`, `after`, `renumber`.
+  `before`, `after`, `renumber`. The hypha tool offers none
+  of the seven that rank one quest above another, since a
+  hypha keeps a growth and no place in a queue; the name the
+  tool had still takes them.
+- **Ties**: `tie` keeps on a quest's front matter the quests
+  it is tied to, each by its cause (`fuses`, `nourishes` or
+  `draws`), `untie` takes one off, and `tie` with no `ref`
+  reads the web around a quest from both ends
+  (`ties/tie.ts`).
 - **The machine's queue**: `queue-first` marks the quest `id`
   names with `queue: first`, so its sessions' builds and checks go
   ahead of other agents' bulk work; `queue-normal` takes it off.
@@ -976,7 +984,13 @@ while it waits its turn leaves without running.
   that machine in turn: it answers the quest's record, its
   documents by name and its README's outline, one section or
   item with `title` or `query`, and a document of a quest
-  shown this way by that document's id. Nothing is laid on the
+  shown this way by that document's id. A node is asked by a
+  long id alone, so a tag no folder here ends in is given the
+  one long id ending in it that the session holds, asking
+  nothing: a quest it was shown this way, the one such a
+  record sits under, or the one a cell the mesh shows is on.
+  With none, or two, the refusal says to give the long id.
+  Nothing is laid on the
   room's disk and no verb that edits takes such an id; `load`
   keeps its own refusal and says where such a quest is read,
   asking nothing, and names word for word the share that lets

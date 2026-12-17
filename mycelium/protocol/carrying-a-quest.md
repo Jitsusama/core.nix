@@ -2587,14 +2587,17 @@ it lets a session only of a quest it holds nothing of, 32 such quests
 of one machine and 64 of all, and none a person took back from that
 machine there (A Link). Its no reads as any other of its refusals, so
 the leaving machine learns nothing of what it holds. The node's log
-says of a carry so asked `, on MACHINE's own word`. KNOWN WRONG: what
-a session so carried writes of its quest on the machine it landed on
-reaches the machine that made the two by no road, since that machine
-gave the landing machine no such quest and takes nothing of one it
-never gave; the quest's record doesn't cross with the session, only
-its handover; the session can't carry itself back to the machine it
-left, which holds the quest, nor on to a third before the quest's
-README is on the machine it landed on; and a session of a quest the
+says of a carry so asked `, on MACHINE's own word`. The quest's
+record crosses with a session so carried, over the same link and
+from the leaving machine alone: each file of it a made machine may
+write, and its README as a first copy (A Shared Quest). KNOWN WRONG:
+what a session so carried writes of its quest on the machine it
+landed on reaches the machine that made the two by no road, since
+that machine gave the landing machine no such quest and takes nothing
+of one it never gave; the session can't carry itself back to the
+machine it left, which holds the quest, nor on to a third before the
+quest's README has crossed to the machine it landed on, at the two
+machines' next look of their link; and a session of a quest the
 machine beside holds any of waits on its maker's word as before.
 
 Before a made machine's node keeps or tells a carry of a session to a
@@ -2912,9 +2915,10 @@ its facts are, not how long ago they were measured: facts dated ahead
 read fresh for the five minutes around the time they say, whenever
 that comes, and are stale before and after.
 
-Each choice to sleep or carry, and each change in why it does nothing,
-is a JSON line in the state folder's `eases`, a file each day of at
-most 8 MiB but for carries, the folder its owner's alone. Each line
+Each choice to sleep or carry, each change in why it does nothing, and
+the same reason again ten minutes after a line last said it, is a JSON
+line in the state folder's `eases`, a file each day of at most 8 MiB
+but for carries, the folder its owner's alone. Each line
 holds `at`, `would: true`, `choice` (`nothing` with `why`, `sleep`
 with `sessions`, or `carry` with `session`, `to` and `why`) and the
 `reading` it was chosen by. A sleep made only because no carry could
@@ -3211,7 +3215,9 @@ Whether its own machine is over it judges only from what the kernel
 says, read afresh each look and kept in memory: the `some` `avg10`
 processor, memory and I/O pressure in `/proc/pressure`, the memory
 free in `/proc/meminfo`, the last minute's load in `/proc/loadavg`
-and the cores in `/proc/stat`. Over is the queue's lines judged by
+and the cores in `/proc/stat`, and the memory of the groups its
+sessions share, found by `/proc/self/cgroup` and
+`/proc/self/mounts`. Over is the queue's lines judged by
 the node: processor pressure of 70 or more on a machine whose load
 is at half its cores or more, or memory pressure of 10 or more on a
 machine with under a fifth of its memory free. The kernel's pressure
@@ -3220,6 +3226,20 @@ a run held to its share of the cores, so with memory free or cores
 idle it is that lane's or that run's, not the machine's. A kernel
 that says no load or no cores is judged on its processors by its
 pressure alone.
+A machine is over its memory too where a control group that every
+session of its node runs below is spent. Such a group is the agents'
+slice of the account's service manager the node runs under, that
+manager's own group, or any group above it. One is spent where under
+a fifth of its ceiling is left, the ceiling being the lesser of its
+`memory.high` and `memory.max`, and all its work at once stalled a
+tenth or more of the last ten seconds, the `full` `avg10` of its
+`memory.pressure`. Sessions stalled together at such a ceiling are
+crowded with most of the machine's memory free, and a session begun
+beside them begins under it. A lane at a cap of its own fills none of
+these groups. A session of the account can lower such a ceiling,
+which crowds its sessions in truth; what a group uses and its stall
+are the kernel's alone to write. A node under no account's service
+manager reads none.
 The queue's record, the store's facts and every presence are files or
 words a session can write, so none of them moves that verdict. A
 machine whose kernel says none of this, as a Mac's, whose files can't

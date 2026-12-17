@@ -71,7 +71,7 @@ const AHEAD_MOST: i64 = 60;
 
 /// What a record gone old, or said by a machine out of reach, is
 /// named among what keeps a machine up.
-const OLD: &str = "old";
+pub(super) const OLD: &str = "old";
 
 /// Why a line isn't kept in a day's file that holds all it may.
 const FULL: &str = "its day's file is full";
@@ -115,6 +115,13 @@ impl Acting {
         let mut asked = self.0.lock().unwrap_or_else(PoisonError::into_inner);
         asked.asking = None;
         asked.ended.insert(machine.to_owned(), now);
+    }
+
+    /// Lets go of the asking under way and keeps no end of it, so
+    /// its machine may be asked again at once: for one begun only
+    /// to judge whether an asking is to be made.
+    pub(super) fn let_go(&self) {
+        (self.0.lock().unwrap_or_else(PoisonError::into_inner)).asking = None;
     }
 }
 
@@ -334,7 +341,8 @@ impl<S: Store> Shared<S> {
 
     /// One asking to stop `machine`, begun by a look: made, its end
     /// told the node's log and kept as a line of the day's file in
-    /// `folder`, and laid in `acting` so the next may begin.
+    /// `folder`, and laid in `acting` so the next may begin. A
+    /// machine stopped is cordoned no longer, where it was.
     pub(super) async fn asks_stop(
         self,
         (machine, outside): (String, Option<Outside>),
@@ -345,6 +353,7 @@ impl<S: Store> Shared<S> {
         acting.end(&machine, Instant::now());
         if ended == Ended::Stopped {
             starts::stopped_now(&folder, &machine).await;
+            self.demand.uncordon(&machine);
         }
         said!("{}", ended.said(&machine));
         let at = Timestamp::now().to_string();
