@@ -256,7 +256,9 @@ export async function roomTree(
 			: undefined;
 	if (shut !== undefined) return no(shut);
 	// Where it is made, before it is put in place: nothing there is written after.
-	const along = await branchesArrive(git, tree, from);
+	// Each need is held whole by the store, and its own head is by now.
+	const whole = [...tree.needs.map((need) => need.commit), tree.head];
+	const along = await branchesArrive(git, tree, from, whole);
 	// The folder judged the session's own to put aside, by the disk's
 	// number for it, looked at before it is read: only that one is moved.
 	let judged: string | undefined;

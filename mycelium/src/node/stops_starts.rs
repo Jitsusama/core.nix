@@ -283,6 +283,12 @@ pub(super) struct Line {
     /// by the node's own acts and kept in no line.
     #[serde(skip)]
     turned: bool,
+    /// The machines its reading says are kept by their own word:
+    /// none of them is one to empty or to stop, so a cordon on one
+    /// comes off ([`cordons`]). Read by the node's own acts and
+    /// kept in no line.
+    #[serde(skip)]
+    stays: Vec<String>,
 }
 
 /// Whether `count` is none of its kind, which a kept line leaves
@@ -349,6 +355,8 @@ impl Looking {
             held.and_then(|held| held.verdict),
             Some(Verdict::OneMore | Verdict::AsIs)
         );
+        let stays = reading.pack.as_deref().map(|pack| pack.kept.clone());
+        let stays = stays.unwrap_or_default();
         let line = Line {
             at: reading.at,
             machine: own.to_owned(),
@@ -360,6 +368,7 @@ impl Looking {
             unknown_more,
             would: reading.pack.and_then(|pack| pack.would),
             turned,
+            stays,
         };
         (line, said)
     }

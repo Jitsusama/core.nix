@@ -100,7 +100,7 @@ sandbox its hour-long tokens.
   word quoted for the shell, and the variable a command travels in.
 - **`sandbox-trees.ts`**: which tree a fenced command stands in, and
   the git folder a call outside the fence is held to there.
-- **`quest-folders.ts`**: the folders a session's quest keeps on this
+- **`quest-folders.ts`**: the folders a session's hypha keeps on this
   machine, as the sandbox binds them: its scratch, its shared folder,
   its temporary folder where those lie apart from the scratches, and
   those a fenced command's direnv trusts an `.envrc` in.

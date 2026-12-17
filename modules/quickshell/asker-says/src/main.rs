@@ -75,9 +75,9 @@ impl Says {
 
     fn said(&self) -> String {
         match (&self.quest, &self.session) {
-            (None, None) => "it says no quest or session\n".to_owned(),
+            (None, None) => "it says no hypha or session\n".to_owned(),
             (quest, session) => format!(
-                "quest {}{}, session {}\n",
+                "hypha {}{}, session {}\n",
                 quest.as_deref().unwrap_or("unsaid"),
                 self.title
                     .as_deref()
@@ -255,7 +255,7 @@ fn says(proc: &Path, quests: &Path, pid: u32) -> Says {
 fn help() -> Help {
     Help::new(
         "asker-says",
-        "says the quest, its title and the session a process says it runs under",
+        "says the hypha, its title and the session a process says it runs under",
     )
     .command("PID", "what PID, or the nearest parent, says")
     .example(

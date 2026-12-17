@@ -4,6 +4,11 @@
 //! home, and gives nothing the worker that told of it doesn't hold
 //! by this node's own marks.
 //!
+//! A worker tells so too of a quest a sprout of its gave the worker
+//! beside it, in a line named by the sprout's id where a carry's
+//! names its session: the node gives by it as by a carry, and its
+//! log says a sprout where it says a carry of the other.
+//!
 //! A gift is made off the node's thread and tells nothing as it is,
 //! so a case that asks what a minute left ungiven has the worker
 //! tell, last, of a carry that does give, and looks once that gift
@@ -73,6 +78,31 @@ fn left_for(from: &str, to: &str, quest: &str) -> Value {
     })
 }
 
+/// The id of the sprout tern tells of.
+const SPROUT: &str = "sprout-1797510000000-0a1b2c3d";
+
+/// A line the node of `from` tells of a gift a sprout of its made:
+/// `quest`, given `to` for the lane it sprouted there.
+fn gave_for_a_lane(from: &str, to: &str, quest: &str) -> Value {
+    json!({
+        "at": jiff::Timestamp::now().to_string(), "sprout": SPROUT,
+        "quest": quest, "from": from, "to": to, "left": true,
+    })
+}
+
+/// What skiff's log says as it gives by the carries told it, in one
+/// minute's look made on a thread of its own that no runtime runs:
+/// there the node gives on the thread that looks, and a log's lines
+/// are kept for a test on the thread that said them.
+fn said_giving(skiff: &Shared<Memory>) -> Vec<String> {
+    let skiff = skiff.clone();
+    let looked = std::thread::spawn(move || {
+        skiff.carries_each_minute();
+        crate::lines::said()
+    });
+    looked.join().expect("the look ends")
+}
+
 /// Keeps `told` as what `teller`'s node told skiff of its carries,
 /// as skiff's end of that machine's link keeps it.
 fn tells(store: &Memory, teller: &str, told: &[Value]) {
@@ -119,6 +149,67 @@ async fn a_worker_tells_of_a_carry_to_the_worker_beside_it_which_is_given_a_sess
     assert!(
         shares.given_to_write("tern", QUEST),
         "and tern holds what it was given"
+    );
+}
+
+// A worker's sprout gives the worker beside it the quest its lane
+// works on its own word, and what the lane writes there came home
+// by no road: the worker tells of the gift as of a carry that left
+// it, named by the sprout's id, and the log says which it was.
+#[tokio::test]
+async fn a_worker_tells_of_a_sprouts_gift_to_the_worker_beside_it_which_is_given_a_session() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (skiff, store, shares) = skiff_that_made_two(dir.path());
+    tells(&store, "tern", &[gave_for_a_lane("tern", "osprey", QUEST)]);
+    let said = said_giving(&skiff);
+    assert!(
+        shares.given_a_session_for_a_carry("osprey", QUEST),
+        "osprey is given a session on the quest, marked as a carry's own is"
+    );
+    assert!(
+        !shares.given_to_write("osprey", QUEST) && shares.given_to_write("tern", QUEST),
+        "not the quest whole, and tern holds what it was given"
+    );
+    let gave = format!(
+        "mycelium: osprey is given a session on {QUEST}, the sprout's own, since tern told \
+         this node it sprouted a lane of it there, {SPROUT}; it stays so until the hypha \
+         ends or `mycelium unshare {QUEST} --from osprey`"
+    );
+    assert!(
+        said.contains(&gave),
+        "the log says a sprout of it: {said:?}"
+    );
+}
+
+// A sprout's gift gives no more than a carry does: nothing of a
+// quest the worker that tells of it isn't given here to write.
+#[tokio::test]
+async fn a_told_sprouts_gift_gives_nothing_the_worker_that_told_of_it_doesnt_hold() {
+    const UNGIVEN: &str = "QEST-20261115-MOORED";
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (skiff, store, shares) = skiff_that_made_two(dir.path());
+    shares_a_quest(&shares, UNGIVEN);
+    let told = [
+        gave_for_a_lane("tern", "osprey", UNGIVEN),
+        gave_for_a_lane("tern", "osprey", LAST),
+    ];
+    tells(&store, "tern", &told);
+    let said = said_giving(&skiff);
+    assert!(
+        shares.given_a_session("osprey", LAST),
+        "a quest tern was given is given, so all told before it was judged"
+    );
+    assert!(
+        !shares.given("osprey", UNGIVEN) && !shares.given_a_session("osprey", UNGIVEN),
+        "a quest tern was never given gives osprey nothing of it"
+    );
+    let withheld = format!(
+        "mycelium: tern told of a sprout of a hypha it isn't given here to write, {UNGIVEN} \
+         to osprey, so its word gives none of it"
+    );
+    assert!(
+        said.contains(&withheld),
+        "the log says a sprout of it: {said:?}"
     );
 }
 

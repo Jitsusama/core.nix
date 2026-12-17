@@ -196,7 +196,7 @@ fn stops_at_a_process_it_cant_read() {
 fn a_process_gone_says_nothing() {
     let proc = Proc::new("gone");
     assert_eq!(proc.says(40), Says::default());
-    assert_eq!(proc.says(40).said(), "it says no quest or session\n");
+    assert_eq!(proc.says(40).said(), "it says no hypha or session\n");
 }
 
 #[test]

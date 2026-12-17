@@ -125,6 +125,9 @@ export function pickUpKept(
 	reloaded = false,
 ): void {
 	for (const want of m.wanting.values()) peer.want(want);
+	// After its wants: a row raised again is said before its name goes.
+	const heldAsks = m.heldAsks?.get(peer.session);
+	if (heldAsks) peer.holds(heldAsks);
 	if (m.strip?.session === peer.session) peer.setStrip(m.strip.strip);
 	const footer = m.footers?.get(peer.session);
 	if (footer) offerFooter(m, peer, footer);

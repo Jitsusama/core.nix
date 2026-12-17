@@ -26,6 +26,7 @@ import {
 	startCellFor,
 	startSaid,
 	startsAtAWorkersDoor,
+	TAKES_NO_NEED,
 } from "../../../extensions/mesh-workflow/tools/need-start.ts";
 import type { NeedRecord } from "../../../lib/mesh/need-route.ts";
 import {
@@ -124,7 +125,7 @@ describe("starting a cell for a need", () => {
 		);
 	});
 
-	it("names its asker at a node's own socket, so the cell is told a cell asked and never the person", async () => {
+	it("names its asker and asks for a cloud machine at a node's own socket, so the cell is told a cell asked and begins on no machine its asker sits at", async () => {
 		const node = answering({ code: 0, stdout: AT_ITS_OWN_NODE, stderr: "" });
 
 		const came = await startCellFor(fonts(), {
@@ -136,16 +137,64 @@ describe("starting a cell for a need", () => {
 
 		expect(came.went, "a cell began").toBe("started");
 		const [asked] = node.asked;
-		expect(asked?.args.slice(0, 5)).toEqual([
+		expect(asked?.args.slice(0, 6)).toEqual([
 			"sprout",
 			"-o",
 			"json",
 			"--asker=8XK2PQ",
+			"--need=cloud",
 			"--",
 		]);
-		expect(asked?.args[5]).toMatch(
+		expect(asked?.args[6]).toMatch(
 			/^A need no live cell holds started this session \(need 8XK2PQ\/mxp1\.abc\), with nobody's word/,
 		);
+	});
+
+	it("starts none where this machine's mycelium takes no need on a sprout, and never asks without the word", async () => {
+		const node = answering({
+			code: 2,
+			stdout: "",
+			stderr:
+				"error: unexpected argument '--need' found\n\nUsage: mycelium sprout [OPTIONS] [WORDS]...\n",
+		});
+
+		const came = await startCellFor(fonts(), {
+			dir,
+			cwd: "/work/reef",
+			run: node.run,
+			env: ownEnv(),
+		});
+
+		expect(came).toEqual({ went: "unstarted", reason: TAKES_NO_NEED });
+		expect(TAKES_NO_NEED).toBe(
+			"this machine's mycelium takes no need on a sprout, so nothing was started: a need's cell begins on a cloud machine or not at all, never on the machine its asker sits at. Ask again once this machine's mycelium takes --need",
+		);
+		expect(node.asked, "asked once, with the word").toHaveLength(1);
+		const [, last] = keptLines();
+		expect(last?.unstarted).toBe(TAKES_NO_NEED);
+	});
+
+	it("starts none where no cloud machine takes it, in the node's words, and asks once", async () => {
+		const nowhere =
+			"nowhere: osprey isn't a cloud machine; and no provider offers a machine";
+		const node = answering({
+			code: 1,
+			stdout: `${JSON.stringify({ Err: nowhere })}\n`,
+			stderr: "",
+		});
+
+		const came = await startCellFor(fonts(), {
+			dir,
+			cwd: "/work/reef",
+			run: node.run,
+			env: ownEnv(),
+		});
+
+		expect(came.went).toBe("unstarted");
+		expect(came).toHaveProperty("reason", expect.stringContaining(nowhere));
+		expect(node.asked.map((one) => one.args.includes("--need=cloud"))).toEqual([
+			true,
+		]);
 	});
 
 	it.each([

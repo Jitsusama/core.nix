@@ -486,13 +486,29 @@ name.
   marker named for it that names its quest, until a message or a key
   wakes it. On 10 December a guard took 2,511 entries a quest
   had left beside its `tmp/` while its session was parked and no roster
-  held it. A marker holds from the boot it was written in, as the
+  held it. A marker holds from the boot it was made in, as the
   harness reads one, since what would wake its session goes with the
-  machine, and for a week awake from its writing, so a session parked
-  and forgotten still ages out, and a machine asleep through the week
-  wakes with its sessions as parked as it left them; a Mac says of no
-  boot, to the guard as to the harness, so there the week alone ends
-  one. What a marker holds is its quest's scratch, the trees its quest
+  machine. One that names its boot, in `boot`, is this boot's where
+  the name is the kernel's token for this boot, whenever the clock
+  says the boot began; one that names none is this boot's where its file was written
+  since the boot began. The boot's time is the wall clock less the
+  time since boot, so a clock stepped forward by more than a park's
+  age dates the boot after the marker, and a guard that judged every
+  marker by its time then read as nobody's the quest of a session the
+  harness still held parked. While this boot's token can't be read, a
+  marker that names one holds, and is counted among those that told
+  less. One written since this boot that names another boot is let go
+  and counted with them, since the clock went back or the harness
+  reads another token than the guard. Either kind holds for a week
+  awake from its writing, so a session parked and forgotten still ages
+  out, and a machine asleep through the week wakes with its sessions
+  as parked as it left them; a Mac's guard asks for no token and its
+  boot is its clock's zero, so there the week alone ends one. Known
+  and left: the week is counted on the wall clock, so a clock stepped
+  forward by a week less a park's age still ends a park the harness
+  holds, and a marker that can't be opened is judged by its time. What
+  a marker holds
+  is its quest's scratch, the trees its quest
   lists and the trees cut for its session, and it stays held five
   minutes past the first reading that finds the marker gone or its
   week ended, however long after the last that held it, since a survey
@@ -2984,9 +3000,13 @@ name.
   lookup of the folder: one that won't be looked up holds the
   step there, the status goes unstamped, and the folder is
   named. One that was said out and then finds no folder
-  there is warned of as that, and not said to have answered:
-  its disk is watched no longer from that step, with no line
-  of its own. Held as out by nothing, the disk above such a folder
+  where the last watch found one is warned of as a folder no
+  longer, and not said to have answered: where no other
+  folder of the guard's lies on its disk, that disk is watched
+  no longer from that step, and with no failure of it open it
+  goes with no line of its own. A folder the last watch found
+  none at didn't go, and its look answers as any does. Held as
+  out by nothing, the disk above such a folder
   answered the heartbeat's thread, and the status was stamped
   all the while. Each asking is out by itself, so the
   heartbeat's beats that find the step out, the step's thread

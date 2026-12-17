@@ -193,7 +193,8 @@ impl Guard {
             // nothing that guard read as at work, the disk above the
             // folder answering the heartbeat's thread all the while.
             let lookup = &*self.lookup;
-            let looked = looked_as_out(&self.beaten, path, || lies_on(path, lookup));
+            let was = (path, lay_on.contains_key(path));
+            let looked = looked_as_out(&self.beaten, was, || lies_on(path, lookup));
             // A folder that can't be looked up is held to lie where it
             // last did, so its disk stays watched with all that is
             // held of it, and the step's measure says what the disk

@@ -135,7 +135,7 @@ class Builds:
     def told_of(self, etc: str) -> str:
         """Run the build in /etc/<etc> to its end, and read what vm-first said of it."""
         self.machine.succeed(f"{NIX_BUILD} /etc/{etc}")
-        start = f"A build for `{NIX_BUILD} /etc/{etc}`, for no quest"
+        start = f"A build for `{NIX_BUILD} /etc/{etc}`, for no hypha"
         self.machine.wait_until_succeeds(
             f"journalctl -u vm-first.service -o cat | grep -qF '{start}'", timeout=ACTING
         )
@@ -409,4 +409,4 @@ def test_a_stopped_build_leaves_nothing_running_nor_its_cgroup(builds: Builds) -
     builds.machine.wait_until_fails("pgrep -x qemu-system-x86 || pgrep -x cc1", timeout=STARTING)
     builds.machine.wait_until_fails(f"ls -d {DAEMON}/nix-build-*", timeout=STARTING)
     told = builds.told()
-    assert "/etc/quest-build.nix`, for quest qestabc, wrote" in told, told
+    assert "/etc/quest-build.nix`, for hypha qestabc, wrote" in told, told

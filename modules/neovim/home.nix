@@ -39,6 +39,11 @@ let
   aerial = vimPlugins.aerial-nvim.overrideAttrs (old: {
     patches = (old.patches or [ ]) ++ [ ./patches/aerial-fzf-lua.patch ];
   });
+  # octo.nvim, built without its check on a Mac (octo.nix says why).
+  octo = import ./octo.nix {
+    inherit (pkgs.stdenv.hostPlatform) isDarwin;
+    inherit (vimPlugins) octo-nvim;
+  };
   pi = pkgs.vimUtils.buildVimPlugin {
     pname = "neovim-pi";
     version = neovim-pi.shortRev or "dev";
@@ -459,7 +464,7 @@ in
       # Neotest adapter for Minitest.
       (waits vimPlugins.neotest-minitest null { })
       # Edit and review GitHub issues and pull requests.
-      (waits vimPlugins.octo-nvim ./plugins/octo.lua { })
+      (waits octo ./plugins/octo.lua { })
       # The Refactoring library based off the refactoring book by Martin Fowler.
       (waits vimPlugins.refactoring-nvim ./plugins/refactoring.lua { })
       # Visualize undo history as a tree structure.

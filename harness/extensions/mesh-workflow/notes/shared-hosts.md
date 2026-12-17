@@ -32,7 +32,7 @@ says the move the same way.
 The close goes only after the turn's `agent_end`, run detached. The host's
 close runs in the conversation's own control turn and waits for it, so
 a close sent from inside the tool call could wait on itself. A plain pi
-quits then, as it does once its quest has ended, and is never signalled.
+quits then, as it does once its hypha has ended, and is never signalled.
 An unreachable socket, a refusal or a lost reply leaves the conversation
 alone and is never retried; the shared pid is never signalled. The steer
 inbox taker remains a process id: each peer has its own address directory,

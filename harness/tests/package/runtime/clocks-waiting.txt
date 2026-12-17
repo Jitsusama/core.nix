@@ -537,7 +537,6 @@ lib/internal/calls/watch.ts CALL_LOOK_EVERY_MS
 lib/internal/carry/arrival-from.ts AHEAD_MS
 lib/internal/carry/arrival-home.ts CLOCKS_DIFFER_MS
 lib/internal/carry/arrive.ts ARRIVAL_WAIT_MS
-lib/internal/carry/arrive.ts LOOK_MS
 lib/internal/carry/arrive.ts LOST_LOOK_MS
 lib/internal/carry/arrive.ts WAITING_SAID_MS
 lib/internal/carry/beside-record.ts AHEAD_MOST_MS

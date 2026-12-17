@@ -1,6 +1,6 @@
 # Reopening
 
-Putting sessions back: where a quest's reopen lands and which session it
+Putting sessions back: where a hypha's reopen lands and which session it
 resumes, settling a session so a restart replaces its window, the restore
 file the launcher reads and which hosted windows the person closed so it
 leaves them out, sessions carried home from a machine that left,
