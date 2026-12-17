@@ -272,3 +272,110 @@ async fn only_the_newest_carries_beside_are_owed_the_machine_that_made_a_worker(
         "the newest {MOST} are owed, newest first, and the one before them is not"
     );
 }
+
+/// Has `session` refuse its carry from tern, ordered `minutes` ago,
+/// a minute after it, as the harness writes a refusal: whole, beside
+/// its name, and renamed into place.
+fn refuses(tern: &Shared<Memory>, shares: &Places, session: &str, minutes: i64) {
+    let handover = through::handover(&shares.scratch, QUEST, &tern.hostname);
+    fs::create_dir_all(&handover).expect("the handover");
+    let at = jiff::Timestamp::now() - jiff::SignedDuration::from_mins(minutes - 1);
+    let refusal = json!({"session": session, "why": "it holds a lease", "at": at.to_string()});
+    let written = handover.join(format!("{session}.refused.json.new"));
+    fs::write(&written, refusal.to_string()).expect("its refusal");
+    fs::rename(&written, handover.join(format!("{session}.refused.json"))).expect("put in place");
+}
+
+// What a worker's node owes the machine that made it is a carry by
+// which that machine's node would give: none it heard of as its own,
+// none another machine tells of, and none whose session stayed.
+#[tokio::test]
+async fn only_a_carry_that_left_for_a_machine_beside_is_owed_the_machine_that_made_a_worker() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (tern, terns) = terns_node(dir.path(), true);
+    let old = 30 * 60;
+    // Home, to the machine that made it.
+    leaves(&tern, &terns, "home", old);
+    ordered(&tern, "home", ("tern", "skiff"), old);
+    // One this node asked of osprey's, which is osprey's to tell of.
+    leaves(&tern, &terns, "anothers", old);
+    ordered(&tern, "anothers", ("osprey", "kestrel"), old);
+    // Only ordered: its session never left.
+    ordered(&tern, "stayed", ("tern", "osprey"), old);
+    // Its session refused, whatever its done file says.
+    leaves(&tern, &terns, "refused", old);
+    refuses(&tern, &terns, "refused", old);
+    ordered(&tern, "refused", ("tern", "osprey"), old);
+    assert_eq!(
+        owed(&tern, &terns),
+        Vec::<Value>::new(),
+        "a carry home, another machine's, one only ordered and one refused are owed nothing"
+    );
+}
+
+// A carry the machine that made a worker heard of within its day
+// ages out at the day, as every carry does.
+#[tokio::test]
+async fn a_carry_beside_its_maker_heard_within_its_day_ages_out_at_the_day() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (tern, terns) = terns_node(dir.path(), true);
+    let id = carried_beside(&tern, &terns, "s1", 30 * 60);
+    let said = jiff::Timestamp::now() - jiff::SignedDuration::from_hours(29);
+    let heard = json!({"heard": id, "said": said.to_string()});
+    let mut kept = fs::read_to_string(record(&tern)).expect("the record reads");
+    kept.push_str(&heard.to_string());
+    kept.push('\n');
+    fs::write(record(&tern), kept).expect("the record is kept");
+    assert_eq!(
+        owed(&tern, &terns),
+        Vec::<Value>::new(),
+        "heard an hour after it was ordered, it is owed nothing once its day ends"
+    );
+    assert_eq!(
+        told_every_link(&tern),
+        Vec::<Value>::new(),
+        "and no link is told of it"
+    );
+}
+
+// A machine nothing made has no machine to owe a carry: it tells its
+// links of its last day's and keeps nothing more.
+#[tokio::test]
+async fn a_machine_nothing_made_owes_no_machine_a_carry_past_its_day() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (tern, terns) = terns_node(dir.path(), false);
+    carried_beside(&tern, &terns, "s1", 30 * 60);
+    assert_eq!(
+        owed(&tern, &terns),
+        Vec::<Value>::new(),
+        "no machine made tern, so its carry to osprey is owed to none"
+    );
+    assert!(
+        !terns.state.join("carries-owed-home.jsonl").exists(),
+        "and it lays nothing for an end to tell"
+    );
+}
+
+// A carry of the last day is told every link, the machine that made a
+// worker among them, so it is owed that machine apart from them only
+// once its day ends.
+#[tokio::test]
+async fn a_carry_beside_within_its_day_is_told_every_link_and_owed_apart_to_none() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (tern, terns) = terns_node(dir.path(), true);
+    carried_beside(&tern, &terns, "s1", 60);
+    assert_eq!(
+        owed(&tern, &terns),
+        Vec::<Value>::new(),
+        "an hour old, it is laid apart for no end"
+    );
+    let told = told_every_link(&tern);
+    let [carry] = &told[..] else {
+        panic!("tern tells every link of the carry it made an hour ago: {told:?}");
+    };
+    assert_eq!(
+        (&carry["session"], &carry["to"], &carry["left"]),
+        (&json!("s1"), &json!("osprey"), &json!(true)),
+        "as one that left for osprey: {carry}"
+    );
+}
