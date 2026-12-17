@@ -152,7 +152,7 @@ import {
 } from "../../../lib/internal/quest/fields/asker.ts";
 import { noPersonHere } from "../../../lib/internal/session/no-person.ts";
 import { personWroteIn } from "../../../lib/internal/session/person-behind.ts";
-import { wantsShown } from "../../../lib/internal/session/wants.ts";
+import { type Wants, wantsShown } from "../../../lib/internal/session/wants.ts";
 import { FROM_PERSON, questAddress } from "../../../lib/mesh/address.ts";
 import { hostedChange } from "../../../lib/mesh/looks/own-asked.ts";
 import { ownChangesBeside } from "../../../lib/mesh/looks/own-changes.ts";
@@ -620,6 +620,7 @@ export function saidWithSeal(
  * is: a line of theirs in the log of a session that only names the
  * hypha by id (../sessions/held-by-id.ts) is no line in its session,
  * and the logs of the sessions its record lists are read either way.
+ * A row is raised on `wants` where given (../sessions/one-ring.ts).
  */
 export function sealHeld(
 	state: QuestState,
@@ -631,6 +632,7 @@ export function sealHeld(
 	start?: SealStart,
 	closing?: number,
 	onIt = true,
+	wants?: Wants,
 ): QuestResult | undefined {
 	const quest = state.questId;
 	const reason = params.reason?.trim() ?? "";
@@ -761,6 +763,7 @@ export function sealHeld(
 				since: why.since,
 				typed,
 				asks: asked,
+				...(wants ? { wants } : {}),
 			}
 		: undefined;
 	// A row they lowered, by a line or on its row, is back for their

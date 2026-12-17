@@ -1267,7 +1267,11 @@ while it waits its turn leaves without running.
   id, round a row that stood on over it. The rest of a list is
   swept and the answer names each one held; one whose close
   another session holds on a row is not closed from there, and
-  no second row is raised. A session that puts a hypha down, or
+  no second row is raised. The rows one such call raises ring
+  them once between them: each after the first is said a
+  start's count past the one before it, which the bell of
+  their shell reads as that ask said again
+  (`sessions/one-ring.ts`). A session that puts a hypha down, or
   takes up another in its place, lowers the row it raised and
   is told so, and a row they answered Keep It Open stays
   (`sessions/put-down.ts`). A session with no window has no typed
