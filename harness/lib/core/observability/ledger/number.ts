@@ -244,7 +244,7 @@ async function sessionsCopied(db: Db): Promise<void> {
 	);
 	await db.exec(
 		`INSERT INTO main.sessions (session_id, ${facts})
-			SELECT session_id, ${facts} FROM old.sessions WHERE true
+			SELECT session_id, ${facts} FROM old.sessions WHERE true ORDER BY rowid
 			ON CONFLICT (session_id) DO UPDATE SET ${said}`,
 	);
 }

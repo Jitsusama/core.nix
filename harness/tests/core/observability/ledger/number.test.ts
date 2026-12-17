@@ -196,6 +196,35 @@ describe("numbering a ledger's sessions", () => {
 		expect(await store.costBy("session")).toMatchObject([{ key: "unmet" }]);
 	});
 
+	it("says when a session was seen once its log gives a row made for want of one", async () => {
+		await store.recordTurns([turnAged("t1", 1, 1, { sessionId: "unmet" })]);
+		await numberLedger(path);
+
+		await store.recordSession(session("unmet"));
+
+		expect(await store.sessions()).toEqual([session("unmet")]);
+	});
+
+	it("makes the turns' old name again where an opening left the ledger without it", async () => {
+		await fill(store);
+		await numberLedger(path);
+		const raw = await openDb(path);
+		await raw.exec("DROP VIEW turn_facts; DROP VIEW turns");
+		await raw.close();
+
+		const opened = await openTurnStore(path);
+		await opened.close();
+
+		expect(
+			await readRows(path, "SELECT session_id FROM turns WHERE digest = 't1'"),
+		).toEqual([{ session_id: "s1" }]);
+		const raw2 = await openDb(path);
+		await expect(
+			raw2.exec("UPDATE turns SET quest = 'q' WHERE digest = 't1'"),
+		).rejects.toThrow(/keeps its sessions as numbers/);
+		await raw2.close();
+	});
+
 	it("is written after it as a ledger never numbered is, by a store that held it open and by one opened since", async () => {
 		const twinPath = join(dir, "twin.db");
 		const twin = await openTurnStore(twinPath);

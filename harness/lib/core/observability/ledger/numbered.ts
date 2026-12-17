@@ -171,8 +171,12 @@ export async function shapeNumbered(db: Db): Promise<void> {
 		const as = NUMBERED_AS[fact.column];
 		return as === undefined ? fact : { column: as.column, type: "INTEGER" };
 	});
-	// The view names every column, so it is made again where one came.
-	if (await addColumns(db, "turn_rows", facts)) {
+	// The view names every column, so it is made again where one came:
+	// by this opening, or by one that ended before it made the view.
+	const came = await addColumns(db, "turn_rows", facts);
+	const named = await columnsIn(db, "main", "turns");
+	const held = await columnsIn(db, "main", "turn_rows");
+	if (came || named.length !== held.length) {
 		// Its refusals go with the view and come back with it.
 		const again = await turnsAndRefusals(db, true);
 		await asOneStep(db, `DROP VIEW IF EXISTS turns;\n${again}`);
