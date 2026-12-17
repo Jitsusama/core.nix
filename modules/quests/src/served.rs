@@ -69,9 +69,20 @@ fn row(
         .then_some(kind_said)
         .and_then(said);
     // An open quest says its priority; one ended, the day it was last
-    // touched, as the shell's calendar says it.
+    // touched, as the shell's calendar says it; and one open that no
+    // session works on, that and the day it last moved, in place of a
+    // priority nobody holds it to.
+    let unworked = quest.unworked().filter(|_| open).and_then(|unworked| {
+        let key = if unworked.written {
+            "unworked-written"
+        } else {
+            "unworked-taken"
+        };
+        let ms = quest::moment(unworked.moved)?;
+        Some(time::said(ms, Form::Day, &inputs.words.fill(key, &[])))
+    });
     let when = if open {
-        said(inputs.words.word("priority", quest.priority()))
+        unworked.or_else(|| said(inputs.words.word("priority", quest.priority())))
     } else {
         touched.map(|ms| time::at(ms, Form::Day))
     };
@@ -96,12 +107,14 @@ fn row(
     })
 }
 
-/// How many are open and how many of those drive, or that none is.
+/// How many are open and how many of those drive, or that none is. One
+/// no session works on is open still and drives nothing.
 fn summary(quests: &[Quest], words: &Words) -> String {
     let open = quests.iter().filter(|quest| quest.open()).count();
     let driving = quests
         .iter()
         .filter(|quest| quest.open() && quest.priority() == "driving")
+        .filter(|quest| quest.unworked().is_none())
         .count();
     match (open, driving) {
         (0, _) => words.fill("empty", &[]),
@@ -275,6 +288,52 @@ mod tests {
         assert_eq!(rows[1]["held"]["touched"], rows[1]["side"][0]["at"]);
         assert_eq!(rows[1]["glyph"], "done");
         assert_eq!(rows[1]["unfinished"], false);
+    }
+
+    #[test]
+    fn one_no_session_works_on_says_so_and_when_it_last_moved_and_never_counts_as_driving() {
+        let open = [
+            quest(
+                "WRITTEN",
+                &json!({"status": "active", "priority": "driving", "rank": 1,
+                    "leftBehind": {"on": "kestrel", "written": "2026-12-02T09:00:00Z",
+                        "takenUp": "2026-12-01T09:00:00Z"}}),
+            ),
+            quest(
+                "TAKEN",
+                &json!({"quest.kind": "subquest", "status": "active", "priority": "driving",
+                    "leftBehind": {"on": "kestrel", "takenUp": "2026-12-01T09:00:00Z"}}),
+            ),
+            quest(
+                "DRIVEN",
+                &json!({"status": "active", "priority": "driving"}),
+            ),
+        ];
+        let (rows, said) = making(&open, &[], &[]);
+        assert_eq!(said, "3 open, 1 driving", "still open, no longer driving");
+        let keys: Vec<&Value> = rows.iter().map(|row| &row["key"]).collect();
+        assert_eq!(
+            keys,
+            [
+                "row:quests:DRIVEN",
+                "row:quests:WRITTEN",
+                "row:quests:TAKEN"
+            ]
+        );
+        let day = 86_400_000_i64;
+        assert_eq!(
+            rows[1]["side"],
+            json!([{"at": 20_789 * day + 9 * 3_600_000, "as": "day",
+                "said": "no session on it · last written {time}"}]),
+            "in place of its priority, its day for the shell to word"
+        );
+        assert_eq!(
+            rows[2]["side"],
+            json!([{"said": "subquest"}, {"at": 20_788 * day + 9 * 3_600_000, "as": "day",
+                "said": "no session on it · taken up {time}"}]),
+            "when it was taken up, where nothing says when it was last written"
+        );
+        assert_eq!(rows[1]["held"]["priority"], "driving", "its own stands");
     }
 
     #[test]

@@ -25,7 +25,9 @@
 # once more, then kept and told, and told a second time after the
 # node's read where the first telling failed and that read didn't
 # leave the node silent and untold, and told though the record can't
-# be written by then; a file named held holds every look,
+# be written by then, as a red kept and a node silent after an ask
+# that went through are, or the log can't be; a file named held
+# holds every look,
 # and the ask of one it was laid under, and is one line of the record;
 # a green behind what it asked for isn't built; the build's cache is
 # made anew once it is as old as words are kept; and it can't tell,
@@ -77,6 +79,16 @@ $2
 EOF
   chmod +x "${bin}/$1"
 }
+# A telling that fails a giving up's first telling alone, and keeps
+# the opening line of every other.
+first_telling_fails() {
+  stand_in tell "
+read -r first
+case \"\${first}\" in
+update-to-main*) exit 3 ;;
+*) echo \"\${first}\" >>${world}/told ;;
+esac"
+}
 kept_main="--git-dir ${state}/main.git"
 reads_main="fetch -q --no-tags --filter=tree:0 https://example.com/core"
 stand_in git "
@@ -119,6 +131,14 @@ exit \"\$(cat ${world}/nix)\""
 # asked, which the look's own words can't show once both are written.
 stand_in update-to-main "
 cat >/dev/null
+# Where the test says so, the record stops taking lines while the
+# ask is made, which is before its line is written.
+if [ -e ${world}/record-goes-at-ask ] && [ -f ${state}/record.jsonl ]; then
+  mv ${state}/record.jsonl ${world}/record-was
+  mkdir ${state}/record.jsonl
+fi
+# Or the ask itself can't be kept once it has gone through.
+[ ! -e ${world}/asked-goes-at-ask ] || mkdir -p ${state}/asked
 grep -c 'asking update-to-main for ' ${world}/said >>${world}/said-by-the-ask || true
 [ ! -e ${world}/switches ] || echo '{\"step\":\"switching\",\"commit\":\"${one}\"}'
 [ ! -e ${world}/says ] || cat ${world}/says
@@ -130,6 +150,12 @@ stand_in rm "
 if [ -e ${world}/rm-stops ] && [ \"\$*\" = '-rf ${state}/cache' ]; then
   ${removes} -f ${state}/cache/kept
   exit 1
+fi
+# Where the test says so, the record stops taking lines as the lock
+# is let go, which is between a build's end and its red's keeping.
+if [ -e ${world}/record-goes ] && [ \"\$*\" = '-f ${lock}' ]; then
+  ${removes} -f ${state}/record.jsonl
+  mkdir ${state}/record.jsonl
 fi
 exec ${removes} \"\$@\""
 stand_in pmset "
@@ -227,7 +253,9 @@ fresh() {
   rm -rf "${state}" "${lock%/*}" "${world}/calls" "${world}/told" "${world}/limits" \
     "${world}/taken" "${world}/leaves" "${world}/holds" "${world}/holds-waiting" \
     "${world}/switches" "${world}/rm-stops" "${world}/says" "${world}/said-by-the-ask" \
-    "${world}/reads" "${world}/kept-at-the-read"
+    "${world}/reads" "${world}/kept-at-the-read" "${world}/record-goes" \
+    "${world}/record-goes-at-read" "${world}/record-goes-at-ask" "${world}/record-was" \
+    "${world}/record-at-the-telling" "${world}/asked-goes-at-ask"
   echo "$1	refs/checks/green" >"${world}/green"
   echo holds >"${world}/main"
   : >"${world}/behind"
@@ -252,14 +280,24 @@ fresh() {
 pace_is=21600
 unset GIT_NO_LAZY_FETCH
 
+# A case that sets this has its one look given nowhere to say
+# anything, as a log that can't be written leaves it.
+unsaid=""
 # One look, held to how it ended and to a line it said holding `says`,
 # or to saying nothing where `says` is empty.
 look() {
   local case=$1 want=$2 says=$3 ended=0
   shift 3
-  PATH=${bin}:${PATH} "${BASH}" "${keeps_up}" https://example.com/core refs/checks/green \
-    github:example/core checks.aarch64-darwin.mycelium node-core "${state}" "${lock}" \
-    "${pace_is}" 30720 25 3 5 120 "${given}" "$@" 2>"${world}/said" || ended=$?
+  local -a its=("${BASH}" "${keeps_up}" https://example.com/core refs/checks/green
+    github:example/core checks.aarch64-darwin.mycelium node-core "${state}" "${lock}"
+    "${pace_is}" 30720 25 3 5 120 "${given}" "$@")
+  if [ -n "${unsaid}" ]; then
+    : >"${world}/said"
+    PATH=${bin}:${PATH} "${its[@]}" 2>&- || ended=$?
+  else
+    PATH=${bin}:${PATH} "${its[@]}" 2>"${world}/said" || ended=$?
+  fi
+  unsaid=""
   # A pace a case names is one look's.
   pace_is=21600
   if [ -z "${says}" ] && [ -s "${world}/said" ]; then
@@ -975,6 +1013,12 @@ holds "its count starts at nothing" "${counted:-none}" 1
 # the read ends as the case names.
 stand_in answers "
 echo read >>${world}/reads
+# Where the test says so, the record stops taking lines as the node
+# is first read, which is after its ask was kept.
+if [ -e ${world}/record-goes-at-read ] && [ -f ${state}/record.jsonl ]; then
+  mv ${state}/record.jsonl ${world}/record-was
+  mkdir ${state}/record.jsonl
+fi
 if [ -e ${state}/asked ] && grep -qF '\"step\":\"asked\"' ${state}/record.jsonl; then
   echo asked >>${world}/kept-at-the-read
 elif grep -qF '\"step\":\"refused\"' ${state}/record.jsonl 2>/dev/null; then
@@ -1265,12 +1309,7 @@ limits "so each look tells its read and the second its giving up" "60 ${bin}/tel
 # may go through, and a read that couldn't be run found no node
 # silent: after either the giving up is told once more. The stand-in
 # fails the giving up's first telling alone.
-stand_in tell "
-read -r first
-case \"\${first}\" in
-update-to-main*) exit 3 ;;
-*) echo \"\${first}\" >>${world}/told ;;
-esac"
+first_telling_fails
 for ends in 4 126; do
   fresh "${one}"
   echo 1 >"${world}/asks"
@@ -1363,12 +1402,7 @@ grep -qF "so this Mac's node stays where it is until a newer green passes" "${wo
 # failed is said with its answer kept nowhere. And a put-off that
 # can't be removed is said as the second answer is, the giving up
 # told past it.
-stand_in tell "
-read -r first
-case \"\${first}\" in
-update-to-main*) exit 3 ;;
-*) echo \"\${first}\" >>${world}/told ;;
-esac"
+first_telling_fails
 fresh "${one}"
 echo 1 >"${world}/asks"
 : >"${world}/switches"
@@ -1385,14 +1419,17 @@ lines "is told a second time though its answer can't be kept" "${world}/told" \
   "told a second time, the first telling having ended 3: update-to-main" 1
 grep -qF "that second telling ended well; its answer could be kept nowhere" "${world}/said" ||
   fail "a second telling kept nowhere wasn't said so: $(<"${world}/said")"
+grep -qF "${one}.again.tell.log: Is a directory" "${world}/said" ||
+  fail "why an answer couldn't be kept wasn't left in bash's words: $(<"${world}/said")"
 grep -qF "what was put off, ${state}/put-off, couldn't be removed" "${world}/said" ||
   fail "a put-off that couldn't be removed wasn't said: $(<"${world}/said")"
 unkept="the telling ended 3, so it is told nowhere but here; its answer could be kept nowhere"
 grep -qF "${unkept}" "${world}/said" ||
   fail "a first telling that failed, kept nowhere, wasn't said so: $(<"${world}/said")"
 # The put-off that stays counts for nothing at the look after, and
-# ends none later: the green after it is built and asked for, and
-# the node read after that ask, with what couldn't be removed said.
+# ends neither the pass of the green after it nor an ask for it that
+# goes through: the node is read after that ask, with what couldn't
+# be removed said.
 look "a look after a put-off that stays" 0 "" "${bin}/tell" -- "${bin}/answers"
 names "${two}"
 passed_ago "${one}" 21600
@@ -1424,7 +1461,10 @@ stand_in tell "cat >${world}/told"
 # A record that can't be written as a commit is given up, here a
 # folder laid since the look before, mustn't cost the telling: the
 # giving up is kept by then and no later look tells it. So it is
-# told, and the look then ends as one that can't write its record.
+# told, the node read and, the first telling having failed here, the
+# giving up told again, and only then does the look end as one that
+# can't write its record.
+first_telling_fails
 fresh "${one}"
 echo 1 >"${world}/asks"
 : >"${world}/switches"
@@ -1435,10 +1475,99 @@ mv "${state}/record.jsonl" "${world}/record-was"
 mkdir "${state}/record.jsonl"
 look "a giving up whose record can't be written" 69 "it can't write ${state}/record.jsonl" \
   "${bin}/tell" -- "${bin}/answers"
-grep -qF "so this Mac's node stays where it is until a newer green passes" "${world}/told" ||
-  fail "a giving up whose record couldn't be written wasn't told: $(<"${world}/said")"
+limits "is told twice, the first telling failing" "60 ${bin}/tell" 2
+lines "the second time past the node's read" "${world}/told" \
+  "told a second time, the first telling having ended 3: update-to-main" 1
 rmdir "${state}/record.jsonl"
-mv "${world}/record-was" "${state}/record.jsonl"
+stand_in tell "cat >${world}/told"
+# So is a red kept whose record stops taking lines between its
+# build's end and its keeping.
+fresh "${one}"
+echo 101 >"${world}/nix"
+look "a first red, before a record that stops as the second is kept" 0 "built once more" \
+  "${bin}/tell"
+: >"${world}/record-goes"
+look "a red kept whose record can't be written" 69 "it can't write ${state}/record.jsonl" \
+  "${bin}/tell"
+grep -qF "failed here twice running" "${world}/told" ||
+  fail "a red kept whose record couldn't be written wasn't told: $(<"${world}/said")"
+rmdir "${state}/record.jsonl"
+# And a node silent after an ask that went through, which that look
+# alone reads: a record that stops taking lines while it is read
+# ends the look only once the silence is told.
+fresh "${one}"
+: >"${world}/record-goes-at-read"
+look "a silent node whose record can't be written by its read" 69 \
+  "it can't write ${state}/record.jsonl" "${bin}/tell" -- "${bin}/answers"
+grep -qF "the node doesn't answer after the ask for ${one} went through" "${world}/told" ||
+  fail "a silent node whose record couldn't be written wasn't told: $(<"${world}/said")"
+rmdir "${state}/record.jsonl"
+# Nor is the node left unread where the record stops while the ask
+# itself is made. The ask is kept all the same: the node is read
+# and its silence told, and the look after asks for nothing.
+fresh "${one}"
+: >"${world}/record-goes-at-ask"
+look "a silent node whose record can't be written by its ask's end" 69 \
+  "it can't write ${state}/record.jsonl" "${bin}/tell" -- "${bin}/answers"
+grep -qF "the node doesn't answer after the ask for ${one} went through" "${world}/told" ||
+  fail "a silent node whose ask couldn't be recorded wasn't told: $(<"${world}/said")"
+look "the look after an ask that couldn't be recorded" 0 "" "${bin}/tell" -- "${bin}/answers"
+calls "is asked for once" "update-to-main" 1
+rmdir "${state}/record.jsonl"
+# An ask that can't itself be kept ends no look either: it is said,
+# its line written and its node read, and the next look asks again.
+fresh "${one}"
+: >"${world}/asked-goes-at-ask"
+look "an ask that can't be kept" 0 "couldn't be kept in ${state}/asked" \
+  "${bin}/tell" -- "${bin}/answers"
+recorded "its line is written" '"step":"asked"' 1
+grep -qF "the node doesn't answer after the ask for ${one} went through" "${world}/told" ||
+  fail "a silent node whose ask couldn't be kept wasn't told: $(<"${world}/said")"
+rmdir "${state}/asked"
+rm "${world}/asked-goes-at-ask"
+look "the look after an ask that couldn't be kept" 0 "asked for node-core at ${one}" \
+  "${bin}/tell" -- "${bin}/answers"
+calls "is asked for again" "update-to-main" 2
+# Nor is a silence left untold where no telling was owed before the
+# read, as after a switch that failed once: a record that stops
+# taking lines at that read ends the look only once it has told.
+fresh "${one}"
+echo 1 >"${world}/asks"
+: >"${world}/switches"
+: >"${world}/record-goes-at-read"
+look "a switch that failed, its node silent and its record gone by the read" 69 \
+  "it can't write ${state}/record.jsonl" "${bin}/tell" -- "${bin}/answers"
+grep -qF "the node doesn't answer after update-to-main said it was switching" "${world}/told" ||
+  fail "a silent node after a failed switch, its record gone, wasn't told: $(<"${world}/said")"
+rmdir "${state}/record.jsonl"
+# The read's line is kept by the time the silence is told: the
+# telling goes through the silent node and may take a minute, and a
+# look stopped in it would else leave no line of the read.
+stand_in tell "cat >${world}/told; cp ${state}/record.jsonl ${world}/record-at-the-telling"
+fresh "${one}"
+look "a silent node, its read kept before it is told" 0 "the node doesn't answer" \
+  "${bin}/tell" -- "${bin}/answers"
+lines "its read is kept as it is told" "${world}/record-at-the-telling" '"step":"read"' 1
+stand_in tell "cat >${world}/told"
+# Nor does a log that can't be written end a look, here one given
+# nowhere to say anything: it gives up, tells and ends well.
+fresh "${one}"
+echo 1 >"${world}/asks"
+: >"${world}/switches"
+echo 1 >"${world}/answers-at"
+look "a switch that failed, before a log that can't be written" 0 \
+  "and is asked once more" "${bin}/tell" -- "${bin}/answers"
+unsaid=1
+look "a giving up whose log can't be written" 0 "" "${bin}/tell" -- "${bin}/answers"
+grep -qF "so this Mac's node stays where it is until a newer green passes" "${world}/told" ||
+  fail "a giving up whose log couldn't be written wasn't told"
+# And such a look builds and asks as any other, the record's lines
+# alone showing it.
+fresh "${one}"
+unsaid=1
+look "a build and an ask whose log can't be written" 0 ""
+calls "builds" "nix build" 1
+recorded "and its ask is in the record" '"step":"asked"' 1
 
 # A green behind the commit it asked for is the ref set back.
 fresh "${one}"
@@ -1512,9 +1641,11 @@ names fails
 look "and unread a third time" 69 "named no commit"
 recorded "is kept a third time" "\"why\":\"the remote named no commit" 3
 fresh "${one}"
-mkdir -p "${state}/record.jsonl"
+mkdir -p "${state}/record.jsonl" "${state}/logs"
+echo "what the build before said" >"${state}/logs/${one}.1.log"
 look "a record it can't write" 69 "it can't write ${state}/record.jsonl"
 calls "builds nothing" "nix build" 0
+lines "and empties no words kept" "${state}/logs/${one}.1.log" "what the build before said" 1
 rm -r "${state}/record.jsonl"
 # Nor from words it can't keep. The shell runs no command whose words
 # it can't open a file for, and ends 1 as a check that went red or an

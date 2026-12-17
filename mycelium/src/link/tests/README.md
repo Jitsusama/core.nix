@@ -324,6 +324,17 @@ module:
 - `starts_read.rs`: when a start's line was read off the link, kept
   until the link's loop hears it. One read past the most kept takes
   the place of the one read longest ago.
+- `steered.rs`: a steer the person asked on the machine that made
+  this one, as this end has its node mark it. The node is asked
+  before any of the steer is written, by the surface the frame says
+  where its maker's node checked the steer; a word that is no
+  surface is read as none; a node that lays no mark leaves the steer
+  delivered without one, said once a link; and one that answered
+  nothing is asked of no steer for a minute after. A steer a page
+  asked is refused unwritten where no mark is laid. The other
+  end's half is here too: the surface its node proved rides the
+  frame, and none of the steer's own words, and a page's steer
+  stays there where this end's hello reads no surface.
 - `successor.rs`: a link its node keeps, handed on to a newer one once
   it is ten hours old, with no drop marked at either machine. A newer
   one that can't be made, or says nothing, leaves the older standing
@@ -415,7 +426,8 @@ module:
   frame. The log says of an ask that named no hold that it named
   none, and of a quest kept home from a session read as here that
   it is; of an id shaped as no quest's and of a machine beside it
-  says only that the quest isn't reached.
+  says only that the quest isn't reached. A quest refused an end
+  that doesn't reach it is counted in this machine's own folder.
 - `refused_roads.rs`: what a refusal ends by where this end starts
   nothing for a worker, where the other end is too old for an ask
   and where the person's run comes over a link nothing proved. How
@@ -425,7 +437,9 @@ module:
   where a run says it is theirs, and the words this machine's node
   reads, which gain none. And an ask answered no because its asker
   is a worker, counted in this machine's own folder by what was
-  asked, its answer as it was. A sprout of a machine only declared
+  asked, its answer as it was, a start refused where gates are
+  answered by why it was, and a run refused a worker for its input
+  or its folder. A sprout of a machine only declared
   a worker is refused as each start of one no key proved.
   `refused_roads/` holds a run one of the person's machines asks
   another: handed to the node over a link a key proved or this

@@ -12,6 +12,8 @@ use std::sync::{Mutex, OnceLock};
 use super::*;
 use crate::link::moved::{Moved, Sends, Watching};
 
+mod stayed_down;
+
 /// A way in to wren by a provider's program, at the place named
 /// wren, which tells `dialled` each time it is dialled. Wren's end
 /// answers what it is asked where `answering`.

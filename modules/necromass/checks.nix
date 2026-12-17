@@ -138,7 +138,11 @@ onLinux {
   # gatherer passes over, saying nothing. And the words the harness's
   # count of a machine's own pains takes one by, which the watch says its
   # own in: a count that took others would keep none of them, and say so
-  # only to a program that reads nothing it says.
+  # only to a program that reads nothing it says. And the words core's
+  # locked mycelium takes an ask of how sessions stand on another machine
+  # by and says an end and its asker in, by which a line names who asked
+  # its end: a node that said them otherwise would be asked in vain, and
+  # every line would say no asker, as its log alone does.
   necromass-gathers-by-words-still-said =
     let
       saying = file: words: lib.all (some: lib.hasInfix some (builtins.readFile file)) words;
@@ -153,7 +157,7 @@ onLinux {
       ];
     in
     holds "necromass-gathers-by-words-still-said"
-      "Core's locked mycelium no longer names the machine that made one `made_by` in what it answers of a machine, no longer says of a run a machine's node refused what the gatherer's watch ends itself on, or of a machine that takes only tolerating work the flags the gatherer asks it again with, necromass no longer says of a log it couldn't read what the gatherer tells that by, or no longer takes the words a machine is asked to write a line with or answers the line as the gatherer reads it, so the gatherer finds no machine it made, watches on past a refusal, reads no machine being emptied, tries for good a log no necromass reads, or takes no line; or the harness no longer writes what it summed of a day's idle cells where the gatherer looks for it, under the word and within the bytes the gatherer takes one by, so no machine's sum comes home; or the harness's count of a machine's own pains no longer takes one in the words the gatherer's watch says its own in, so a watch the node doesn't hear is found by nobody."
+      "Core's locked mycelium no longer names the machine that made one `made_by` in what it answers of a machine, no longer says of a run a machine's node refused what the gatherer's watch ends itself on, or of a machine that takes only tolerating work the flags the gatherer asks it again with, necromass no longer says of a log it couldn't read what the gatherer tells that by, or no longer takes the words a machine is asked to write a line with or answers the line as the gatherer reads it, so the gatherer finds no machine it made, watches on past a refusal, reads no machine being emptied, tries for good a log no necromass reads, or takes no line; or the harness no longer writes what it summed of a day's idle cells where the gatherer looks for it, under the word and within the bytes the gatherer takes one by, so no machine's sum comes home; or the harness's count of a machine's own pains no longer takes one in the words the gatherer's watch says its own in, so a watch the node doesn't hear is found by nobody; or core's locked mycelium no longer takes `stands --on` or says an end, how it came and who asked it in the words the gatherer reads them by, so no line names who asked its end."
       (
         saying "${self.lib.mycelium}/src/facts.rs" [ "    pub made_by: Option<String>," ]
         && saying "${self.lib.mycelium}/src/link/runs.rs" [ "{here} refused the run: {why}" ]
@@ -191,6 +195,20 @@ onLinux {
           "const [kind, name, ...rest] = argv;"
           "(kind !== \"refused\" && kind !== \"failed\") ||"
           "const NAME = /^[A-Za-z0-9_.-]{1,60}$/u;"
+        ]
+        && saying "${self.lib.mycelium}/src/main/stands_asked.rs" [
+          "    #[arg(long, value_name = \"MACHINE\")]\n    on: Option<String>,"
+        ]
+        && saying "${self.lib.mycelium}/src/wire/stands.rs" [
+          "#[serde(tag = \"is\", rename_all = \"lowercase\")]"
+          "    Ended {"
+          "        how: Option<String>,"
+          "        asked_by: Option<String>,"
+        ]
+        && saying ./gather.py [
+          "[ask.mycelium, \"stands\", \"--on\", machine, *sessions, \"-o\", \"json\"]"
+          "(within(one, \"is\"), within(one, \"how\")) == (\"ended\", \"asked\")"
+          "words(within(one, \"asked_by\"))"
         ]
         && saying ./gather.py [
           "[runs, quiet, count, \"met\", \"failed\", PAINED, said]"

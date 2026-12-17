@@ -34,7 +34,11 @@
   named held holds every look and the ask of one it is laid under, as one line of the record;
   the build's cache is made anew once it is as old as words are kept, by a time kept beside
   it that a removal stopped part-way leaves; a remote naming no commit, wrong words, a record
-  it can't write or a link among what it keeps build nothing; and, over git
+  it can't write, a build's words it can't keep or a link among what it keeps build nothing,
+  and an ask's words it can't keep ask for nothing, while a read whose words it can't keep is
+  made all the same; a giving up, a red kept and a node silent after an ask that went through
+  are each told though the record can't be written by then, and a giving up though the log
+  can't be; and, over git
   itself, a green on a side branch is neither built nor read, a main that moved is read again
   with no tree, a green behind what it asked for isn't built, and a pass is given up or asked
   for by whether the green holds it

@@ -171,6 +171,8 @@
         "status-active": "growing",
         "status-concluded": "autolysed",
         "status-retired": "regressed",
+        "unworked-written": "no session on it · last written {time}",
+        "unworked-taken": "no session on it · taken up {time}",
         "unsearched": "open hyphae only: Hyphae isn't answering",
         "moved-landed": "landed: {words}",
         "moved-landed-more": "landed: {words}, and {more} more",

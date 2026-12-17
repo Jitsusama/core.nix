@@ -859,6 +859,51 @@ and the full head) as what to run where that is what writes the
 status. Where a gate did pass and the status is still wanted, the
 refusal says the gate left none.
 
+A gate that writes its yes on the head as a commit status need not
+run twice. A repository says which status that is, and how long a
+yes stands, in a file beside its gate's:
+
+```json
+{ "status": "merge-net/ready", "minutes": 2 }
+```
+
+in `.pi/merge-gate-yes.json`, with `minutes` from 1 to 60. It is a
+file of its own, not a key of the gate's, because a session that
+reads no such key refuses every merge of a gate file that holds
+one. It is read from the commit of origin's own branch the gate was
+read at, so under the same rules: never in a sandboxed session, and
+never where the machine's config names the gate. Before the gate
+runs, the merge asks the host for the head's statuses, and goes to
+the merge with the gate not run again where a yes stands
+(`tools/offer-yes-stands.ts`):
+
+- The newest status of that name on the head, by its whole name, is
+  a success.
+- It was written no more than `minutes` ago, after which the gate is
+  asked again.
+- Its words name the base it was said with, as `with main at` and
+  twelve characters of a commit, for a change bound for `main`.
+- That commit is where the base stands on origin now, or an ancestor
+  of it with no path moved since that the change moves too. The
+  checkout is asked this of its own objects, nothing fetched.
+
+The answer then says the gate was not run again here, with the
+status's own words and the minute it was written, and its details
+carry `mergeGate: "standing"`. The host still judges the merge, and
+the base is read once more after the merge is approved, as for any
+gate. Anything else runs the gate as before: no such status, a
+failure or a pending one, a yes past its minutes, a base that moved
+a path of the change's, a checkout that lacks one of the commits, a
+host that can't be read or reads no statuses, or a file that can't
+be read as one. Where the gate then refuses, the refusal opens with
+why the yes wasn't taken. It reads paths alone, not what a moved
+neighbour means to the change, which is why a yes stands for
+minutes only. Whoever holds the host's token can write the status
+by hand, as they could merge by hand: the host holds the gate, and
+this spares a second run of it. It came of 17 December, when a
+worker machine's gate program was older than its repository's own
+branch builds and twice refused a head that already held its yes.
+
 A machine's entry is written under the repo's key as that sentence
 writes it. On `github:`, which reads a repo's name without
 case, a key that differs from the repo's only by case names the same
@@ -936,8 +981,12 @@ compared, while its head is read again as any gate's is:
   { "command": "zone-gate ready", "base": "queued" } } } }
 ```
 
-Only a forge known here to land every change through a queue may
-say it, and today that is `delta` alone. On any other the gate is
+Only a gate on a repo whose provider says a queue lands every
+change may say it: `landsByQueue`, among what a provider can author
+(`queueLands` in `merge-gate.ts`), since the package holds no
+forge's name for it. A forge read so before a provider could say it
+is read so still, from the one list that file keeps until that
+provider says it on every machine. On any other the gate is
 refused as unreadable when a merge is asked, since the base its
 gate read may be the one the change lands on. A queued change that
 names no base is still refused.

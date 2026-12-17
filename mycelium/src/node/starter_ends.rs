@@ -40,9 +40,10 @@
 //! carry's arrival began is that carry's, and one another cell's
 //! start began is that cell's, so each is refused in words that say
 //! which it is and name the session to ask, which ends itself. A
-//! follow ends the one hold it leads to with what that hold
-//! sprouted, nothing the hold asked sprouted beside it, and answers
-//! of the hold asked, which is the one its asker knows.
+//! follow ends the one hold it leads to, as every end a cell asks
+//! ends one hold: nothing that hold sprouted and nothing the hold
+//! asked sprouted, and answers of the hold asked, which is the one
+//! its asker knows.
 
 use super::comes_back::Line;
 use super::{Shared, asker, end_asked, since_unlisted, starts};
@@ -70,9 +71,9 @@ impl<S: Store> Shared<S> {
     /// machine's, or one relayed over a link no key proved. Where
     /// nothing is held as `held`, the hold its session stands in
     /// since is ended in its place, as [`Self::stands_since`] finds
-    /// it, and the answer still names `held`. It ends as the person's
-    /// own end does, what it sprouted with it and who asked kept
-    /// beside it ([`end_asked`]), and each is said, with its hold,
+    /// it, and the answer still names `held`. It ends that one hold,
+    /// who asked kept beside it ([`end_asked`]), a cell's end as any
+    /// other, so what it sprouted lives, and each is said, with its hold,
     /// cell and relaying machine. Where `orphaned` says the cell has
     /// ended and its orchestrator asks in its place, it ends only as
     /// [`Self::orphan_barred_here`] lets it, and its quest and the

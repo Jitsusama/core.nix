@@ -31,8 +31,11 @@
 //! reads it.
 
 mod apart;
+pub mod hyphae;
 #[cfg(test)]
 mod left_out;
+#[cfg(test)]
+mod names_hyphae;
 mod refused;
 mod unread;
 
@@ -113,11 +116,16 @@ pub struct Act {
     /// other shape is no act ([`declared`]).
     #[serde(default, deserialize_with = "apart::declared")]
     pub apart_s: Option<NonZeroU32>,
+    /// The hyphae whose sessions it runs for, by id, where it names
+    /// any ([`hyphae`]): left out, it runs for any session.
+    #[serde(default)]
+    pub hyphae: Option<Vec<String>>,
 }
 
 /// The acts the configuration at `file` declares, by name: its `acts`,
-/// each `{"runs": [words], "does": "a line", "apart_s": seconds}`, the
-/// last two left out where it names none. They are taken only
+/// each `{"runs": [words], "does": "a line", "apart_s": seconds,
+/// "hyphae": [ids]}`, the
+/// last three left out where it names none. They are taken only
 /// from a file no account but `declarers` can change, as a fence's
 /// launcher is ([`crate::declared::launcher`]), and no program they
 /// name is looked at. A row whose name is
@@ -174,6 +182,9 @@ pub fn asked(file: &Path, name: &str, declarers: &[u32], machine: &str) -> Resul
              in {machine}'s configuration, which is for whoever keeps {machine} to bring \
              about. No ask runs {name} there until then: {TELLS}"
         ));
+    }
+    if act.hyphae.as_deref().is_some_and(hyphae::unnamed) {
+        return Err(hyphae::refuses_all(machine, name));
     }
     Ok(act.clone())
 }

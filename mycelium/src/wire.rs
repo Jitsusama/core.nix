@@ -30,8 +30,12 @@ mod agent_machines;
 pub use agent_machines::{AgentMachines, AgentMachinesAct, AgentMachinesNamed};
 mod asked;
 pub use asked::{ArrivalKept, Asked, Asker, Behind};
+mod bearing;
+pub use bearing::{Bearing, LayBearing, TEXT_MOST, sum_of};
 mod bid;
 pub use bid::{Bid, Bidden};
+mod by;
+pub use by::By;
 mod business;
 pub use business::{Business, Linked};
 mod chemosense;
@@ -69,7 +73,7 @@ pub use saying::Saying;
 mod sprout;
 pub use sprout::{Screen, Sprout};
 mod stands;
-pub use stands::Stands;
+pub use stands::{Stands, StandsOn};
 mod started;
 pub use started::{CutTree, Started};
 mod stay;
@@ -147,6 +151,10 @@ pub enum Request {
     /// something in a session's name asks it, to learn whether that
     /// session is over; a worker socket takes the same line.
     Stands(Vec<String>),
+    /// How each session named stands on the machine named, asked of
+    /// it by this node over the link that reaches it now, once
+    /// ([`StandsOn`]). A node takes it at its own socket alone.
+    StandsOn(StandsOn),
     /// How each line the end of a link judged fared there, said by an
     /// end that runs apart from this node, as one another machine
     /// dialled does, whose notes of its far end the node can't read.
@@ -273,7 +281,7 @@ pub enum Request {
         /// an ask that can't be read.
         #[serde(
             default,
-            deserialize_with = "asked_by",
+            deserialize_with = "hypha::asked_by",
             skip_serializing_if = "Option::is_none"
         )]
         asked_by: Option<AskedBy>,
@@ -602,6 +610,8 @@ pub enum Request {
     Arrange(Arrange),
     /// Keep an arrangement a link of this node's heard ([`Arranged`]).
     Arranged(Arranged),
+    /// Lay the realm's bearing ([`LayBearing`]); answered [`Response::Bearing`].
+    LayBearing(LayBearing),
     /// The machines named rooms for agents to share, after naming
     /// `machine` one or taking it out, as `act` asks: the node writes
     /// `agent-rooms` so, and names only a machine its own book holds as
@@ -1579,33 +1589,12 @@ pub struct Run {
     /// [`Self::act`], and runs nothing with no commit laid.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub commit: Option<Box<crate::run::at_commit::Commit>>,
-}
-
-/// Who asks a run: the person, or an agent and the fence it runs in.
-/// Ordered from loosest to strictest.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
-pub enum By {
-    /// The person's own login.
-    Person,
-    /// An agent, in this fence.
-    Agent(Kind),
-}
-
-impl std::fmt::Display for By {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            By::Person => f.write_str("the person"),
-            By::Agent(kind) => write!(f, "a {kind} agent"),
-        }
-    }
-}
-
-/// Reads who asked ([`AskedBy`]), or nobody where it is said as JSON
-/// of a shape this build doesn't read: it is for the log alone, so an
-/// ask is never refused for its shape.
-fn asked_by<'de, D: serde::Deserializer<'de>>(said: D) -> Result<Option<AskedBy>, D::Error> {
-    let said = crate::heard::word(said)?;
-    Ok(serde_json::from_value(said).ok())
+    /// Whether the code it runs is not the person's own
+    /// ([`crate::run::stranger`]). Written only where it is, and a
+    /// node from before the word reads past it, so it is asked only
+    /// of a machine that says the words such a run goes through.
+    #[serde(default, skip_serializing_if = "crate::run::stranger::Whose::is_own")]
+    pub stranger: crate::run::stranger::Whose,
 }
 
 /// The word that asks for a quest's open view ([`Open`]), standing
@@ -2078,9 +2067,9 @@ pub enum Response {
         /// say carries on this one alone, as `carries_on` says.
         #[serde(default, skip_serializing_if = "std::ops::Not::not")]
         carries_with: bool,
-        /// The surface the node proved asks it and laid on its line, where
-        /// it laid one: a word [`Sprout::is_a_surface`] passes, though any
-        /// text reads here. A node too old to say lays none.
+        /// The surface the node proved asks it, where it laid one on its
+        /// line, or on its mark where it crossed a link: a word
+        /// [`Sprout::is_a_surface`] passes, though any text reads here.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         surface: Option<String>,
     },
@@ -2175,6 +2164,8 @@ pub enum Response {
     /// The arrangement the node keeps of a [`Request::Arrange`], its
     /// person and its instant with it; boxed, as the widest answer.
     Arrangement(Box<crate::record::arrangement::Arrangement>),
+    /// The bearing the node keeps ([`Request::LayBearing`]), summed.
+    Bearing(Box<Bearing>),
     /// The machines named rooms for agents to share, after the act asked.
     Rooms {
         /// Each, by name, in order.
@@ -3435,44 +3426,5 @@ mod tests {
                  {other}"
             );
         }
-    }
-
-    // Between nodes an act is a run that names no command and says
-    // its act, with who asked it where a node proved a session asks.
-    // A run that is none writes no such key, so a node from before the
-    // word is sent every run as it was. What that node makes of a run
-    // that says its act is shown where a node hears it
-    // (`src/node/tests/acted.rs`), not here.
-    #[test]
-    fn a_run_says_the_act_it_is_only_where_it_is_one_and_any_other_writes_no_such_key() {
-        let act = r#""act":{"name":"wake-watcher","asker":"K3STR1"}"#;
-        let said = format!(r#"{{"Run":{{"work":{{}},"command":[],"from":"tern",{act}}}}}"#);
-        let request = serde_json::from_str::<Request>(&said).expect("a run saying its act reads");
-        let written = serde_json::to_string(&request).expect("a run writes");
-        assert!(
-            written.contains(act),
-            "its act and who asked it are written as said: {written}"
-        );
-        assert_eq!(
-            serde_json::from_str::<Request>(&written).expect("it reads back"),
-            request,
-            "what it writes reads back as the run it was, its act and asker among it"
-        );
-        let unasked = r#"{"Run":{"work":{},"command":[],"act":{"name":"wake-watcher"}}}"#;
-        let request = serde_json::from_str::<Request>(unasked).expect("an act of no asker reads");
-        let written = serde_json::to_string(&request).expect("a run writes");
-        assert!(
-            written.contains(r#""act":{"name":"wake-watcher"}"#),
-            "an act no session was proved to ask says no asker: {written}"
-        );
-        let plain = r#"{"Run":{"work":{},"command":["true"]}}"#;
-        let request = serde_json::from_str::<Request>(plain).expect("a run reads");
-        let written = serde_json::to_value(&request).expect("a run writes");
-        assert_eq!(
-            written["Run"].get("act"),
-            None,
-            "a run that is no act writes no such key, as nodes before the word wrote \
-             runs: {written}"
-        );
     }
 }

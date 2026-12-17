@@ -1,0 +1,7 @@
+{
+	"name": "LOOK_EVERY_MS",
+	"where": "extensions/quest-workflow/sessions/hypha-state.ts",
+	"number": 1,
+	"unit": "h",
+	"why": "How often, at the most, one machine looks through its hyphae for one open with nobody alive, whichever of its sessions lists or loads. Shorter, and every list of every session would walk each hypha's session records again for a state that changes over days; longer, and a hypha left on a machine whose sessions list rarely would wait more than its day before it is said."
+}
