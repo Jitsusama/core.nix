@@ -160,6 +160,7 @@ import { insideMacSandbox, macSandboxExec } from "./mac-sandbox.ts";
 import {
 	type GrantsReader,
 	grantPlace,
+	type MachineGrants,
 	machineGrants,
 	NO_GRANTS,
 } from "./machine-grants.ts";
@@ -168,6 +169,7 @@ import {
 	makeScratches,
 	makeShares,
 	questScratch,
+	questTemp,
 } from "./quest-folders.ts";
 import { makeSandboxFolders } from "./sandbox-folders.ts";
 import { quoted, SANDBOXED_COMMAND } from "./sandbox-shell.ts";
@@ -177,6 +179,7 @@ import {
 	STRICT_TMPDIR,
 	sandboxFolders,
 	sessionFolderName,
+	strictCommand,
 	strictRules,
 } from "./strict-rules.ts";
 import {
@@ -391,6 +394,9 @@ export function sandboxedCommand(
 		].join(" "),
 	].join("\n");
 }
+
+/** A machine that hides nothing of its own, read from no config. */
+const NO_ROWS: MachineHidden = { places: [], from: "" };
 
 /**
  * How a strict command's network is closed where its machine's grants
@@ -1012,6 +1018,7 @@ export function wrapFor(
 	makeScratches();
 	const scratch = questScratch(place.env.TMPDIR);
 	const share = makeShares(scratch);
+	const temp = questTemp(scratch);
 	switch (sandbox.kind) {
 		case "none":
 			return sandbox.asked === "strict" ? heldBackCommand : undefined;
@@ -1115,6 +1122,7 @@ export function wrapFor(
 				...worktrees,
 				scratch,
 				share,
+				...(temp ? { temp } : {}),
 				sshConfig: fenceSshConfig(runtimeDir),
 				npmrc: fenceNpmrc(home, runtimeDir),
 				docker: dockerHoldsCredentials(home),
@@ -1251,7 +1259,21 @@ export function wrapFor(
 		case "strict": {
 			// Strict lays no hide of its own: it refuses a folder that holds
 			// or lies in a hidden place, so it too needs the machine's rows.
-			const machine = hidden();
+			// A pi that is itself a strict command, as one a node starts
+			// inside pi-fence's strict run is, can't read them: the home
+			// folder is closed to it, the config that holds them too. The
+			// fence it is in was judged by them before it began, and Landlock
+			// laid again only narrows, so its commands are judged by none.
+			// Only where nothing was read of them: a pi that says it is a
+			// strict command and reads its config all the same, as one
+			// started outside every fence with those variables set would,
+			// is judged by its rows and refused as they refuse.
+			const told = hidden();
+			const unread =
+				"refused" in told &&
+				told.read === undefined &&
+				strictCommand(home, place.env);
+			const machine = unread ? NO_ROWS : told;
 			if ("refused" in machine) return () => refused(machine.refused);
 			const unfenced = unfencedFolder(place.cwd, home, undefined, {
 				hides: hiddenHome(machine),
@@ -1265,9 +1287,16 @@ export function wrapFor(
 			const nixAgents = agentsNixDoor(sandbox.nixDoors, { room: false });
 			// A language server runs for no one's ask, so the machine
 			// grants it nothing: its grants are for the person's commands.
-			const grants = served
-				? NO_GRANTS
-				: (sandbox.grants ?? machineGrants)(grantPlace(home, runtimeDir));
+			// What the grants close, though, they close to it too: a
+			// network shut to every command is shut to what serves them.
+			const machines = (sandbox.grants ?? machineGrants)(
+				grantPlace(home, runtimeDir),
+			);
+			const servedGrants: MachineGrants =
+				machines.network === false
+					? { ...NO_GRANTS, network: false }
+					: NO_GRANTS;
+			const grants = served ? servedGrants : machines;
 			const closed: NetworkClosed | undefined =
 				grants.network === false
 					? { by: "bwrap", bwrap: sandbox.bwrap }

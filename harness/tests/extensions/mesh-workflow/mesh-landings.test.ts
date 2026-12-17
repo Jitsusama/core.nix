@@ -61,6 +61,30 @@ describe("a session's landings", () => {
 		);
 	});
 
+	// The person's list keeps no line for such a merge, and the note is
+	// where a count of merges that gave them nothing reads it.
+	it("says nothing for the person where the merge said so", async () => {
+		const { emit } = await startSession();
+		const page = "https://github.com/Jitsusama/agentic-harness.pi/pull/922";
+
+		emit(
+			SESSION_LANDED,
+			landing("agentic-harness.pi#922", {
+				what: "Fold the Widget Counter",
+				nothingForPerson: true,
+				url: page,
+			}),
+		);
+		// One whose merge gave no line at all says none, as before.
+		emit(SESSION_LANDED, landing("agentic-harness.pi#923", { url: page }));
+
+		const [said, unsaid] = sentOut();
+		expect(said?.text).toBe(
+			`${said?.from} landed agentic-harness.pi#922, Fold the Widget Counter. For the person: nothing. ${page} Said by the mesh; feedback to ${said?.from}.`,
+		);
+		expect(unsaid?.text).not.toContain("For the person");
+	});
+
 	it("tells nobody of a plan item ticked", async () => {
 		const { emit } = await startSession();
 
@@ -74,7 +98,7 @@ describe("a session's landings", () => {
 
 		emit(SESSION_LANDED, {
 			...landing("world#88", { what: "Approved Harbour/world#88" }),
-			approval: { change: "https://github.com/Harbour/world/pull/88" },
+			approval: { change: "https://github.com/Harbour/wharf/pull/88" },
 		});
 
 		expect(sentOut(), "an approval merges nothing").toEqual([]);

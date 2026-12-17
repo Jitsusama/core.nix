@@ -64,3 +64,139 @@ fn a_run_saying_where_it_was_asked_reads_and_writes_as_said() {
         "a run no node passed on says nothing of it, as nodes before it wrote runs"
     );
 }
+
+#[test]
+fn a_run_says_a_link_proved_it_only_where_one_did() {
+    let said = r#"{"Run":{"work":{},"command":["true"],"from":"tern"}}"#;
+    let Request::Run(run) = serde_json::from_str::<Request>(said).expect("a run reads") else {
+        panic!("a run: {said}");
+    };
+    assert!(
+        !run.proven,
+        "a run saying nothing of it is proven by no link"
+    );
+    assert!(
+        !serde_json::to_string(&run)
+            .expect("a run writes")
+            .contains("proven"),
+        "and says nothing of it, as nodes before it wrote runs"
+    );
+    let proven = Run {
+        proven: true,
+        ..run
+    };
+    let written = serde_json::to_string(&proven).expect("a run writes");
+    assert!(written.contains(r#""proven":true"#), "{written}");
+    assert_eq!(
+        serde_json::from_str::<Run>(&written).expect("it reads back"),
+        proven
+    );
+}
+
+// KP0L6A's ruling (915bf27f) on a run at a commit:
+// its word carries its command, so a node from before the word reads
+// a run that names none and runs nothing, where one that read the
+// command beside it would run it with no commit laid.
+#[test]
+fn a_run_at_a_commit_names_its_command_beside_the_commit_and_none_of_its_own() {
+    let said = r#"{"Run":{"work":{},"command":[],"commit":{"repository":"nest","id":"0123456789abcdef0123456789abcdef01234567","command":["true"]}}}"#;
+    let request = serde_json::from_str::<Request>(said).expect("a run reads");
+    let written = serde_json::to_value(&request).expect("a run writes");
+    assert_eq!(
+        written["Run"]["commit"],
+        serde_json::json!({
+            "repository": "nest",
+            "id": "0123456789abcdef0123456789abcdef01234567",
+            "command": ["true"],
+        }),
+        "the commit is written as it was read, its command inside it: {written}"
+    );
+    assert_eq!(
+        written["Run"]["command"],
+        serde_json::json!([]),
+        "and the run names no command of its own, which an older node refuses: {written}"
+    );
+    let plain = r#"{"Run":{"work":{},"command":["true"]}}"#;
+    let plain = serde_json::from_str::<Request>(plain).expect("a run reads");
+    assert!(
+        !serde_json::to_string(&plain)
+            .expect("a run writes")
+            .contains("commit"),
+        "a run at no commit says nothing of one, as nodes before it wrote runs"
+    );
+}
+
+// A word inside the commit that this build doesn't know may change
+// what is laid, so the whole run is refused, never read past.
+#[test]
+fn a_run_at_a_commit_saying_a_word_no_commit_holds_is_no_run() {
+    let said = r#"{"Run":{"work":{},"command":[],"commit":{"repository":"nest","id":"0123456789abcdef0123456789abcdef01234567","command":["true"],"depth":1}}}"#;
+    assert!(
+        serde_json::from_str::<Request>(said).is_err(),
+        "a commit holds its repository, its id and its command and no other word"
+    );
+}
+
+// Between nodes an act is a run that names no command and says
+// its act, with who asked it where a node proved a session asks.
+// A run that is none writes no such key, so a node from before the
+// word is sent every run as it was. What that node makes of a run
+// that says its act is shown where a node hears it
+// (`src/node/tests/acted.rs`), not here.
+#[test]
+fn a_run_says_the_act_it_is_only_where_it_is_one_and_any_other_writes_no_such_key() {
+    let act = r#""act":{"name":"wake-watcher","asker":"K3STR1"}"#;
+    let said = format!(r#"{{"Run":{{"work":{{}},"command":[],"from":"tern",{act}}}}}"#);
+    let request = serde_json::from_str::<Request>(&said).expect("a run saying its act reads");
+    let written = serde_json::to_string(&request).expect("a run writes");
+    assert!(
+        written.contains(act),
+        "its act and who asked it are written as said: {written}"
+    );
+    assert_eq!(
+        serde_json::from_str::<Request>(&written).expect("it reads back"),
+        request,
+        "what it writes reads back as the run it was, its act and asker among it"
+    );
+    let unasked = r#"{"Run":{"work":{},"command":[],"act":{"name":"wake-watcher"}}}"#;
+    let request = serde_json::from_str::<Request>(unasked).expect("an act of no asker reads");
+    let written = serde_json::to_string(&request).expect("a run writes");
+    assert!(
+        written.contains(r#""act":{"name":"wake-watcher"}"#),
+        "an act no session was proved to ask says no asker: {written}"
+    );
+    let plain = r#"{"Run":{"work":{},"command":["true"]}}"#;
+    let request = serde_json::from_str::<Request>(plain).expect("a run reads");
+    let written = serde_json::to_value(&request).expect("a run writes");
+    assert_eq!(
+        written["Run"].get("act"),
+        None,
+        "a run that is no act writes no such key, as nodes before the word wrote runs: {written}"
+    );
+}
+
+// WCJQSG's outcome: a run of code that is not the person's own gets
+// no sign-in, no network and no write to his disk. Between nodes
+// such a run says so, and one that is none writes no such key, so
+// a node from before the word is sent every other run as it was.
+#[test]
+fn a_run_says_it_is_a_strangers_only_where_it_is_one() {
+    let said = r#"{"Run":{"work":{},"command":["true"],"stranger":true}}"#;
+    let request = serde_json::from_str::<Request>(said).expect("a stranger's run reads");
+    let written = serde_json::to_value(&request).expect("a run writes");
+    assert_eq!(
+        written["Run"]["stranger"],
+        serde_json::json!(true),
+        "what it is is written as it was read: {written}"
+    );
+    for plain in ["", r#","stranger":false"#] {
+        let said = format!(r#"{{"Run":{{"work":{{}},"command":["true"]{plain}}}}}"#);
+        let request = serde_json::from_str::<Request>(&said).expect("a run reads");
+        let written = serde_json::to_value(&request).expect("a run writes");
+        assert_eq!(
+            written["Run"].get("stranger"),
+            None,
+            "a run that is no stranger's writes no such key: {written}"
+        );
+    }
+}

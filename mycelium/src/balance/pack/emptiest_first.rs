@@ -2,9 +2,26 @@
 //! how many of them together: what a reading says beside a verdict
 //! of one fewer. So a reader that may not take the first takes the
 //! next with the verdict still deciding, and one that empties
-//! several abreast knows how many the rest would carry.
+//! several abreast knows how many the rest would carry. And what a
+//! reading says of the emptiest itself ([`Emptiest`]).
+
+use serde::{Deserialize, Serialize};
 
 use super::{Weighed, may_fill, within};
+use crate::facts::Machine;
+
+/// Whether `machine` is kept: never software's to drain or stop, by
+/// what it declares ([`crate::declared::Declared::kept`]). This is the
+/// one place that reads it: a kept machine is weighed as any other
+/// that doesn't refuse, named as kept whether it does or not, and
+/// never the one to go. Its own word alone keeps it: a machine that
+/// runs within it isn't weighed, and that one's word, which lapses
+/// with its node and which any machine could say of another, keeps
+/// no other.
+pub(super) fn kept(machine: &Machine) -> bool {
+    let declared = machine.declared.as_ref();
+    declared.is_some_and(|said| said.kept == crate::declared::Kept::Yes)
+}
 
 /// Those of `weighed` that may be drained, as none named in `kept`
 /// may, the one that would go first leading: the one holding the
@@ -96,4 +113,37 @@ pub(super) fn said(
     let fewer = (1..=alone.len()).take_while(together).count();
     let names = alone.iter().map(|one| one.machine.name.clone());
     (names.collect(), (fewer > 0).then_some(fewer))
+}
+
+/// The machine that would be drained first.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Emptiest {
+    /// The machine.
+    pub machine: String,
+    /// The sessions it holds, which would move.
+    pub sessions: usize,
+    /// The cores work may use on it.
+    pub cores: u32,
+    /// How many of those are taken, in whole cores.
+    pub cores_taken: f64,
+    /// The heavy runs its node says it has in hand, running and
+    /// waiting summed. A machine is weighed only where its node,
+    /// heard lately, says that count, so a reading always says it,
+    /// and none where a line was kept by a build from before it:
+    /// which is no word that it has none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub in_hand: Option<u32>,
+}
+
+impl Emptiest {
+    /// What a reading says of `one`, the emptiest of those weighed.
+    pub(super) fn of(one: &Weighed) -> Self {
+        Self {
+            machine: one.machine.name.clone(),
+            sessions: one.sessions,
+            cores: one.cores,
+            cores_taken: one.taken,
+            in_hand: one.in_hand,
+        }
+    }
 }

@@ -14,6 +14,23 @@ tree record the broker keeps, and each changes for its own reason;
 the eighteen sweep files, which share the most, are the first to go to
 a folder of their own.
 
+## A Record Before Its Tree
+
+A tree is written down before it is cut, where its provider says where
+it will stand (`willStandAt`), marked as being cut, and the mark goes
+once the provider answers (`cut-afresh.ts`). A cut that throws clears
+the record unless it left something standing; a cut that was killed
+leaves it, so the next ask has the provider finish the tree and a
+sweep judges it as any other. A provider that can't say where is
+written down after its cut, as every provider once was.
+
+A record whose path doesn't read is its provider's to judge
+(`stands`), asked through the memory the session's broker keeps
+(`standsBy`, `being-cut.ts`). Only its word that the tree is gone drops
+the record. A provider without the method is asked of the folder
+alone, and a record nobody can speak for, its provider not loaded or
+its folder unreadable, stays on disk and out of every listing.
+
 ## Hosted Holders
 
 Tree memory records the calling conversation's session owner in a host,
@@ -94,6 +111,9 @@ says why each exists and shows the section written out.
   `git.ts` is the general case, a git worktree of a checkout on
   disk, so the broker works before anything else registers; a
   downstream provider that knows a repo is more specific and wins.
+- `kept-work/`: when the work kept for an ended session goes (a
+  ref under `refs/pi-aside/`, a folder moved out of a tree set
+  aside): thirty days from its making, and the listing of each.
 - `set-aside/`: what a sweep counts of the trees set aside whole,
   the read with no git by which it takes one back, and the folders
   in the work state folder that the harness never wrote.

@@ -41,10 +41,12 @@
   # made. A source whose receptor a daemon already says, with what it
   # counts for the person, as google's says the calendar's, has a reader
   # that says nothing of itself: it says no count, so each round's saying
-  # would take the daemon's away. Such a reader isn't told how often its
-  # rounds come, which only a saying needs, so a node silent as it starts
-  # fails that one round (../sense-reader/src/silent.rs), and there is no
-  # unit to say it off, since it was never said on.
+  # would take the daemon's away. Such a reader is told how far apart
+  # its rounds come by a word that makes it say nothing (`--apart`), so
+  # a node silent as it starts, or a daemon its programs ask that is
+  # starting, fails no round (../sense-reader/src/silent.rs and
+  # away.rs), and there is no unit to say it off, since it was never
+  # said on.
   says ? true,
 }:
 let
@@ -61,8 +63,8 @@ let
     "--realm"
     realm
   ]) realms
-  ++ lib.optionals says [
-    "--every"
+  ++ [
+    (if says then "--every" else "--apart")
     (toString every)
   ];
   stands = "sense-reader-${source}-stands.service";

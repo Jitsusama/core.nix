@@ -1,0 +1,7 @@
+{
+	"name": "STEP_SILENT_MS",
+	"where": "lib/mesh/own-stuck.ts",
+	"number": 15,
+	"unit": "min",
+	"why": "How long a run under way goes with no sign of it (a step starting, a word of the model's, a tool's update) before its session says in its presence that it is stuck, as step-silent, since that time passed."
+}

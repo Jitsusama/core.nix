@@ -2,13 +2,18 @@
  * The step between a fleet being asked for and its jobs being built:
  * read the config, refuse a fleet over the cap, fill each job's
  * settings from the layers in `sizing.ts`, and refuse a model the agent
- * named that the person didn't (lib/internal/session/asked-models.ts).
+ * named that the person didn't, to this session or to the one that
+ * started it (lib/internal/session/asked-models.ts).
  */
 
 import type { ExtensionContext } from "@earendil-works/pi-coding-agent";
 import { loadPackageConfig } from "../../lib/internal/config/loader.ts";
 import { packageConfigPath } from "../../lib/internal/paths.ts";
 import { refusedModel } from "../../lib/internal/session/asked-models.ts";
+import {
+	namesStartCarried,
+	seedsLogOf,
+} from "../../lib/internal/session/person-behind.ts";
 import { fleetPlace } from "./place.ts";
 import type { ToolJobInput } from "./run.ts";
 import {
@@ -28,7 +33,9 @@ export type SizedFleet =
 /**
  * Size a fleet: its cap, then every job's settings, then the model each
  * runs on, held to the one it would use unnamed unless the person, in
- * `said`, asked for another.
+ * `said`, asked for another, or named one to the session that started
+ * this one, as the seed its log keeps says where its node says a
+ * person is behind its start.
  */
 export async function sizeFleet(
 	ctx: ExtensionContext,
@@ -46,6 +53,7 @@ export async function sizeFleet(
 	const run = readRunDefaults(runDefaults);
 	if ("error" in run) return { refusal: run.error };
 
+	const carried = await namesStartCarried(ctx, seedsLogOf(ctx));
 	const place = await fleetPlace(ctx, run.settings);
 	const settled = jobs.map((job) => ({
 		job,
@@ -58,7 +66,7 @@ export async function sizeFleet(
 			...place,
 			...(place.run ? { run: { ...place.run, model: undefined } } : {}),
 		});
-		const refused = refusedModel(s.model, unnamed.model, said);
+		const refused = refusedModel(s.model, unnamed.model, said, carried);
 		if (refused) return { refusal: `Job ${job.id}: ${refused}` };
 	}
 	return {

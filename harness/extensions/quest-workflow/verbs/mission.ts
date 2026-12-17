@@ -71,7 +71,11 @@ import {
 	type Stated,
 	withMission,
 } from "../../../lib/internal/quest/fields/mission.ts";
-import { readsCold } from "../../../lib/internal/quest/fields/mission-cold.ts";
+import {
+	coinedByHalf,
+	coinedSaid,
+	readsCold,
+} from "../../../lib/internal/quest/fields/mission-cold.ts";
 import { mutateQuestFrontMatter } from "../../../lib/internal/quest/fields/mutate.ts";
 import { isRecord } from "../../../lib/internal/record.ts";
 import { wordCameIn } from "../../../lib/internal/session/word-came-in.ts";
@@ -91,16 +95,18 @@ import {
 } from "./shared.ts";
 
 /** How one is stated, said wherever none reads. */
-const HOW = `To state one: \`note\` what its cell is for, in one sentence of at most ${MISSION_MOST_BYTES} bytes, and either \`until\` what ends it, as short, or \`role\` keeper, owner or lead for a cell that stands with no end.`;
+const HOW = `To state one: \`note\` what its cell is for, in one sentence of at most ${MISSION_MOST_BYTES} bytes, and either \`until\` what ends it, in a few words, or \`role\` keeper, owner or lead for a cell that stands with no end.`;
 
 /**
  * What a create answers the session it puts on the quest it made:
  * that session is the quest's cell, and a cell says what it is for
  * and what ends it before it does anything else. Told only as a
  * standing line a turn later, 22 of the 43 quests made on 16 December
- * stated one and 4 of the 51 made the two days before.
+ * stated one and 4 of the 51 made the two days before. The end is
+ * asked for «in a few words»: asked for «as short», a cell on 17
+ * December gave the word short as what ends it.
  */
-export const STATE_IT_FIRST = `It states no mission yet. State it now, before other work: \`hypha mission\` with \`note\` what this cell is for, in one sentence of at most ${MISSION_MOST_BYTES} bytes and in the words of who asked for it where they said it so, and \`until\` what ends it, as short, or \`role\` keeper, owner or lead for a cell that stands with no end.`;
+export const STATE_IT_FIRST = `It states no mission yet. State it now, before other work: \`hypha mission\` with \`note\` what this cell is for, in one sentence of at most ${MISSION_MOST_BYTES} bytes and in the words of who asked for it where they said it so, and \`until\` what ends it, in a few words, or \`role\` keeper, owner or lead for a cell that stands with no end.`;
 
 /** How one that stands is stated anew, said wherever one is read. */
 const ANEW =
@@ -143,7 +149,7 @@ export function mission(
 	if ("refusal" in target) return refuse(target.refusal);
 	if (target.documentId) {
 		return refuse(
-			`${target.documentId} is a document; only a quest states a mission. Name its quest, ${target.questId}, instead.`,
+			`${target.documentId} is a document; only a hypha states a mission. Name its hypha, ${target.questId}, instead.`,
 		);
 	}
 	const note = given(params.note);
@@ -237,6 +243,29 @@ function heldSaid(id: string, held: Mission) {
 }
 
 /**
+ * Why a cell's restating of the mission `held` as `stated`, with no
+ * word, is not yet one in plain words, and what to give; nothing
+ * where the mission that stands read cold, so no such restating was
+ * asked for. It names one half, the purpose first: a cell asked to
+ * say its mission again cold that left a coined name in a half was
+ * told only that it lacked a word, and could not tell what was wrong.
+ */
+function stillCoinedSaid(
+	id: string,
+	held: Mission,
+	stated: Stated,
+): string | undefined {
+	if (readsCold(held)) return undefined;
+	const still = coinedByHalf(stated);
+	const [kinds, half, giving] =
+		still.purpose.length > 0
+			? [still.purpose, "its purpose", "note"]
+			: [still.end, "what ends it", "until"];
+	if (kinds.length === 0) return undefined;
+	return `${id}'s mission as given still holds ${coinedSaid(kinds)} in ${half}. Say it plainly with \`${giving}\` and no \`reason\`, or give \`reason\` a new word from who asked for this cell.`;
+}
+
+/**
  * What a Journey says of what a cell's change was let on. A word its
  * log holds reads apart from one it doesn't, so whoever reads the
  * Journey, or counts from it, tells a word found from one only said
@@ -275,8 +304,11 @@ function saidOf(
 	}
 	const purpose = note === undefined ? undefined : missionLine(note);
 	if (purpose !== undefined && "refused" in purpose) {
+		// Most that run past the bound hold both halves in the one `note`:
+		// the same refusal opened five times in a day on each of four
+		// machines, and said nothing of where the other half goes.
 		return {
-			refused: `The purpose can't be kept: ${purpose.refused}.`,
+			refused: `The purpose can't be kept: ${purpose.refused}, and give what ends it apart in \`until\`.`,
 		};
 	}
 	const when = until === undefined ? undefined : missionLine(until);
@@ -352,12 +384,20 @@ function stateIt(
 	});
 	if (!outcome.ok) return refuse(outcome.guidance);
 	if (stated === undefined) {
-		return refuse(
-			`${target.questId} states no mission yet, so give both: \`note\` what its cell is for, and \`until\` what ends it or \`role\` keeper, owner or lead.`,
-		);
+		// A session new to the verb gave what ends it as `reason`, five
+		// times in a day on one machine, and was told only to give both.
+		const give =
+			word.quote !== undefined && said.end === undefined
+				? ": give `note` what its cell is for, and beside it `until` what ends it or `role` keeper, owner or lead. `reason` is left out, since it is never what ends one."
+				: ", so give both: `note` what its cell is for, and `until` what ends it or `role` keeper, owner or lead.";
+		return refuse(`${target.questId} states no mission yet${give}`);
 	}
 	if (held !== undefined) {
-		return refuse(heldSaid(target.questId, held));
+		const still =
+			word.quote === undefined
+				? stillCoinedSaid(target.questId, held, stated)
+				: undefined;
+		return refuse(still ?? heldSaid(target.questId, held));
 	}
 	if (changes === undefined) {
 		return ok(
@@ -492,7 +532,7 @@ function read(target: Address): QuestResult {
 	const extra = extraOf(target.questDir);
 	if (extra === undefined) {
 		return refuse(
-			`${target.questId}'s README can't be read as a quest's, so what it states of a mission can't be said, and one stated now would not be kept. Mend the README first.`,
+			`${target.questId}'s README can't be read as a hypha's, so what it states of a mission can't be said, and one stated now would not be kept. Mend the README first.`,
 		);
 	}
 	const stated = missionFrom(extra);

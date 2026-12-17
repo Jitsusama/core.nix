@@ -56,13 +56,13 @@ async fn a_running_node_tells_of_an_idle_lane_at_its_next_minute_and_not_before(
 
     // Tern's word of the lane comes, as a link writes it: in reach,
     // and idle past the mark.
-    lane_idle(&store, 31);
+    lane_idle(&store, 36);
     let half = crate::idle_bounds::LOOKS_FOR_IDLE_EVERY / 2;
     // To half a minute after the loop's first tick.
     tokio::time::sleep(half).await;
     // Its word comes again: a loop whose minute began over at each
     // thing the node hears would tell of the lane half a minute late.
-    lane_idle(&store, 31);
+    lane_idle(&store, 36);
     // To short of a minute after the loop's first tick.
     tokio::time::sleep(half.saturating_sub(Duration::from_secs(3))).await;
     assert_eq!(told_idle(&store), 0, "not before the minute comes round");

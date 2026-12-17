@@ -19,7 +19,13 @@
  * a say»). A record that names nobody is read as theirs only where no
  * cell is live on the mission to answer for it: a cell another cell
  * started keeps no asker in its record yet, and a row for every such
- * end would be noise where its web can judge.
+ * end would be noise where its web can judge. A row the cell laid
+ * while its record named nobody is its own to take back once the
+ * record names a cell, by an `asker` line or the cell its work split
+ * from: the work was then never the person's, and the row would hold
+ * a session on a say they owe nobody (17 December, a cell another
+ * cell had sprouted, held by a row for work the person never asked
+ * for). So the row's mark keeps who the record named as it was laid.
  *
  * The question's words are the cell's own beside counts of its record;
  * nothing a stranger wrote goes in.
@@ -145,8 +151,8 @@ export function remainsSaid(remains: Remains): string {
 	const open = remains.open;
 	const record =
 		remains.quest === undefined
-			? "It is on no quest, so no record holds anything of it."
-			: `Its quest ${remains.quest} holds open ${counted(open?.planUnchecked, "unchecked plan item", "unchecked plan items")}, ${counted(open?.liveChildren, "live quest under it", "live quests under it")}, ${counted(open?.changes, "open change", "open changes")} and ${counted(open?.waiting, "row waiting on the person", "rows waiting on the person")}; the quest is left open, not sealed.`;
+			? "It is on no hypha, so no record holds anything of it."
+			: `Its hypha ${remains.quest} holds open ${counted(open?.planUnchecked, "unchecked plan item", "unchecked plan items")}, ${counted(open?.liveChildren, "live hypha under it", "live hyphae under it")}, ${counted(open?.changes, "open change", "open changes")} and ${counted(open?.waiting, "row waiting on the person", "rows waiting on the person")}; the hypha is left open, not sealed.`;
 	return [
 		`${REMAINS_OPEN}${remains.cell} means to end itself with its work unfinished: nothing flows to it and nothing holds it.`,
 		record,
@@ -309,17 +315,22 @@ export interface UnansweredLine {
 /** What a session keeps a time of, beside its remains. */
 type Mark = "row" | "said";
 
-/** Keep the time `at` as `session`'s `mark`. Whether it was kept. */
+/**
+ * Keep the time `at` as `session`'s `mark`, with a `word` on the
+ * line under it where one is given. Whether it was kept.
+ */
 function keepMark(
 	dir: string,
 	session: string,
 	mark: Mark,
 	at: string,
+	word?: string,
 ): boolean {
 	const file = remainsFile(dir, session);
 	if (file === undefined) return false;
 	try {
-		writeWhole(`${file}.${mark}`, `${at}\n`);
+		const under = word === undefined ? "" : `${word}\n`;
+		writeWhole(`${file}.${mark}`, `${at}\n${under}`);
 		return true;
 	} catch {
 		// Unkept, what the mark stands for is taken as not having been.
@@ -327,32 +338,73 @@ function keepMark(
 	}
 }
 
-/** The time kept as `session`'s `mark`, or nothing where none is. */
-function markOf(dir: string, session: string, mark: Mark): string | undefined {
+/**
+ * The lines kept as `session`'s `mark`, the time first: none where no
+ * mark is kept or its first line is no time.
+ */
+function markLines(dir: string, session: string, mark: Mark): string[] {
 	const file = remainsFile(dir, session);
-	if (file === undefined) return undefined;
+	if (file === undefined) return [];
 	try {
-		const at = readFileSync(`${file}.${mark}`, "utf8").trim();
-		return Number.isNaN(Date.parse(at)) ? undefined : at;
+		const lines = readFileSync(`${file}.${mark}`, "utf8").trim().split("\n");
+		return Number.isNaN(Date.parse(lines[0] ?? "")) ? [] : lines;
 	} catch {
 		// None kept.
-		return undefined;
+		return [];
 	}
 }
 
+/** The time kept as `session`'s `mark`, or nothing where none is. */
+function markOf(dir: string, session: string, mark: Mark): string | undefined {
+	return markLines(dir, session, mark)[0];
+}
+
+/** Who a record can name as asker when a row is laid for the person's say. */
+const NAMED_AT_ROW: readonly string[] = ["person", "nobody", "cell"];
+
 /**
  * Keep that `session` laid the row for the person's say `at`, a UTC
- * ISO time, so a row they settled is told from one never laid.
+ * ISO time, so a row they settled is told from one never laid, and
+ * who its record `named` as asker then, so a row laid for a record
+ * that named the person is never taken for one that named nobody.
  * Whether it was kept: unkept, the row is laid again at the next
  * call, under the same name, so the person still reads one.
  */
-export function keepRowLaid(dir: string, session: string, at: string): boolean {
-	return keepMark(dir, session, "row", at);
+export function keepRowLaid(
+	dir: string,
+	session: string,
+	at: string,
+	named: OwnReading["asker"]["by"],
+): boolean {
+	return keepMark(dir, session, "row", at, named);
 }
 
 /** When `session` laid the row for the person's say, or nothing where it laid none. */
 export function rowLaid(dir: string, session: string): string | undefined {
 	return markOf(dir, session, "row");
+}
+
+/**
+ * Who the record named as asker when `session` laid the row for the
+ * person's say: nothing where it laid none, or where its mark says
+ * no such word, as one kept before 17 December 2026 does.
+ */
+export function rowLaidOn(dir: string, session: string): string | undefined {
+	const named = markLines(dir, session, "row")[1];
+	return named !== undefined && NAMED_AT_ROW.includes(named)
+		? named
+		: undefined;
+}
+
+/**
+ * Forget that `session` laid the row for the person's say, and
+ * nothing else it keeps: for a row it took back because its record
+ * came to name a cell as who asked for its work, so no later call
+ * reads a row as laid that was never the person's to settle.
+ */
+export function dropRowLaid(dir: string, session: string): void {
+	const file = remainsFile(dir, session);
+	if (file !== undefined) rmSync(`${file}.row`, { force: true });
 }
 
 /**

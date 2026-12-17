@@ -24,10 +24,10 @@ import {
 	runSteps,
 	shellSteps,
 } from "../../../../lib/internal/priority/steps.ts";
-import { BEFORE_TOLD } from "../../../../lib/internal/priority/told-before.ts";
+import { PLACE_TOLD } from "./place-told.ts";
 import { job, NOW, ROOMY, startedAgo } from "./queue-line.ts";
 
-// A session that walks from Delta would read every fetch here as one.
+// A session that walks from Ridge would read every fetch here as one.
 beforeEach(() => {
 	vi.stubEnv("WORLD_GIT_WALK_FROM_DELTA", undefined);
 });
@@ -35,15 +35,15 @@ afterEach(() => {
 	vi.unstubAllEnvs();
 });
 
-describe("a walk of World's objects", () => {
+describe("a walk of Wharf's objects", () => {
 	const home = "/home/j";
-	const tree = `${home}/world/trees/w-main/src`;
-	const inWorld = { ...BEFORE_TOLD, cwd: tree, home };
-	const elsewhere = { ...BEFORE_TOLD, cwd: `${home}/src/core.nix`, home };
+	const tree = `${home}/wharf/trees/w-main/src`;
+	const inWharf = { ...PLACE_TOLD, cwd: tree, home };
+	const elsewhere = { ...PLACE_TOLD, cwd: `${home}/src/core.nix`, home };
 
-	it("reads git's object walks run in a World checkout as a walk", () => {
+	it("reads git's object walks run in a Wharf checkout as a walk", () => {
 		// 11-04, 08:04 to 08:22: six OOM kills while 3 to 5 of these ran at
-		// once from different sessions' World checkouts, each mapping 3 to
+		// once from different sessions' Wharf checkouts, each mapping 3 to
 		// 6 GB of packs, with no turn.
 		for (const walking of [
 			"git push delta HEAD:refs/heads/x",
@@ -56,48 +56,48 @@ describe("a walk of World's objects", () => {
 			"git -c core.askPass=true fetch delta",
 			// 11-21, 06:08: two rebases of 3.8 and 3.9 GB beside other walks.
 			"git rebase origin/main",
-			"git -C ~/world/trees/w-main/src rebase --continue",
+			"git -C ~/wharf/trees/w-main/src rebase --continue",
 			"git rebase --skip",
 			"git cherry-pick abc123",
 			"git revert abc123",
 			"git merge origin/main",
 			"git sparse-checkout add areas/tools",
 		]) {
-			expect(kindOf(walking, inWorld), walking).toBe("world-walk");
+			expect(kindOf(walking, inWharf), walking).toBe("world-walk");
 		}
 		expect(
-			kindOf("git push", { ...BEFORE_TOLD, cwd: `${home}/world`, home }),
+			kindOf("git push", { ...PLACE_TOLD, cwd: `${home}/wharf`, home }),
 		).toBe("world-walk");
 	});
 
-	it("reads a walk against World from wherever the command names it", () => {
+	it("reads a walk against Wharf from wherever the command names it", () => {
 		for (const walking of [
-			"git -C ~/world/trees/w-main/src push origin x",
+			"git -C ~/wharf/trees/w-main/src push origin x",
 			`git -C ${tree} fetch`,
-			"git -C $HOME/world/trees/a/src -C ../../b/src push",
-			"cd ~/world/trees/w-main/src && git push",
-			"T=$HOME/world/trees/a/src; cd $T && git fetch origin",
-			"git clone ~/world/git /tmp/copy",
-			"git fetch file:///home/j/world/git main",
-			"git --git-dir=/home/j/world/git fetch origin",
+			"git -C $HOME/wharf/trees/a/src -C ../../b/src push",
+			"cd ~/wharf/trees/w-main/src && git push",
+			"T=$HOME/wharf/trees/a/src; cd $T && git fetch origin",
+			"git clone ~/wharf/git /tmp/copy",
+			"git fetch file:///home/j/wharf/git main",
+			"git --git-dir=/home/j/wharf/git fetch origin",
 			// git takes these long options' values as the next word too.
-			"git --git-dir ~/world/git rebase x",
-			"git --work-tree /home/j/world/trees/a/src --namespace n merge x",
+			"git --git-dir ~/wharf/git rebase x",
+			"git --work-tree /home/j/wharf/trees/a/src --namespace n merge x",
 			// Run from outside the tree, naming it.
-			"git -C /home/j/world/trees/w-main/src rebase origin/main",
+			"git -C /home/j/wharf/trees/w-main/src rebase origin/main",
 		]) {
 			expect(kindOf(walking, elsewhere), walking).toBe("world-walk");
 		}
 		// Named outright, it needs no folder to be read from.
 		expect(
-			kindOf("cd ~/world/trees/a/src && git push", { ...BEFORE_TOLD, home }),
+			kindOf("cd ~/wharf/trees/a/src && git push", { ...PLACE_TOLD, home }),
 		).toBe("world-walk");
 		// The step said is the walk, not the `cd` before it.
 		expect(
-			whatOf("cd ~/world/trees/a/src && timeout 3600 git push origin x"),
+			whatOf("cd ~/wharf/trees/a/src && timeout 3600 git push origin x"),
 		).toBe("timeout 3600 git push origin x");
 		// A build in the same call takes the turn as a build.
-		expect(kindOf("git push && nix build .#tool", inWorld)).toBe("build");
+		expect(kindOf("git push && nix build .#tool", inWharf)).toBe("build");
 		expect(whatOf("git push && nix build .#tool")).toBe("nix build .#tool");
 	});
 
@@ -109,7 +109,7 @@ describe("a walk of World's objects", () => {
 		]) {
 			expect(kindOf(other, elsewhere), other).toBeUndefined();
 		}
-		expect(kindOf("cd ~/src/core.nix && git push", inWorld)).toBeUndefined();
+		expect(kindOf("cd ~/src/core.nix && git push", inWharf)).toBeUndefined();
 		for (const reading of [
 			"git log --oneline -20",
 			"git diff origin/main",
@@ -144,7 +144,7 @@ describe("a walk of World's objects", () => {
 			"gh pr create --title 'git push it'",
 			"rg 'git fetch' scripts",
 		]) {
-			expect(kindOf(reading, inWorld), reading).toBeUndefined();
+			expect(kindOf(reading, inWharf), reading).toBeUndefined();
 		}
 	});
 
@@ -162,11 +162,11 @@ describe("a walk of World's objects", () => {
 		const runs = ["--a-b ".repeat(400), "-c ".repeat(60), "-C x ".repeat(60)];
 		for (const options of runs) {
 			const started = performance.now();
-			expect(kindOf(`git ${options}rebase x`, inWorld)).toBe("world-walk");
-			expect(kindOf(`git ${options}nothing`, inWorld)).toBeUndefined();
-			expect(kindOf(`git ${options}status`, inWorld)).toBeUndefined();
+			expect(kindOf(`git ${options}rebase x`, inWharf)).toBe("world-walk");
+			expect(kindOf(`git ${options}nothing`, inWharf)).toBeUndefined();
+			expect(kindOf(`git ${options}status`, inWharf)).toBeUndefined();
 			expect(
-				kindOf(`timeout ${"--a-b ".repeat(400)}5 git ${options}x`, inWorld),
+				kindOf(`timeout ${"--a-b ".repeat(400)}5 git ${options}x`, inWharf),
 			).toBeUndefined();
 			expect(performance.now() - started).toBeLessThan(1_000);
 		}
@@ -304,14 +304,14 @@ describe("a walk of World's objects", () => {
 	});
 });
 
-describe("walks of World's objects among themselves", () => {
+describe("walks of Wharf's objects among themselves", () => {
 	const home = "/home/j";
-	const inWorld = {
-		...BEFORE_TOLD,
-		cwd: `${home}/world/trees/w-main/src`,
+	const inWharf = {
+		...PLACE_TOLD,
+		cwd: `${home}/wharf/trees/w-main/src`,
 		home,
 	};
-	const elsewhere = { ...BEFORE_TOLD, cwd: `${home}/src/core.nix`, home };
+	const elsewhere = { ...PLACE_TOLD, cwd: `${home}/src/core.nix`, home };
 	const long = startedAgo(RAMP_MS + 60_000);
 	const plenty = { ...ROOMY, availableGib: 100 };
 	const walk = (id: string, over: Partial<Job> = {}) =>
@@ -329,18 +329,18 @@ describe("walks of World's objects among themselves", () => {
 			"git fetch -q origin refs/heads/main:refs/remotes/origin/main",
 			"git fetch origin main > $L 2>&1",
 		]) {
-			expect(walkOf(fetching, inWorld), fetching).toBe("main-fetch");
+			expect(walkOf(fetching, inWharf), fetching).toBe("main-fetch");
 		}
 		expect(
-			walkOf("cd ~/world/trees/a/src && git fetch origin main", {
-				...BEFORE_TOLD,
+			walkOf("cd ~/wharf/trees/a/src && git fetch origin main", {
+				...PLACE_TOLD,
 				home,
 			}),
 		).toBe("main-fetch");
 	});
 
-	it("reads a fetch of main asked to walk from Delta as one no answer may take", () => {
-		// World's push gate lets such a fetch reach Delta (world#2613391),
+	it("reads a fetch of main asked to walk from Ridge as one no answer may take", () => {
+		// World's push gate lets such a fetch reach Ridge (wharf#2613391),
 		// so it must run git rather than take an answered turn.
 		for (const fetching of [
 			"WORLD_GIT_WALK_FROM_DELTA=1 git fetch origin main",
@@ -349,65 +349,65 @@ describe("walks of World's objects among themselves", () => {
 			'env "WORLD_GIT_WALK_FROM_DELTA=1" git fetch origin main',
 			"WORLD_GIT_WALK_FROM_DELTA='1' git fetch origin main",
 		]) {
-			expect(walkOf(fetching, inWorld, {}), fetching).toBe("other");
+			expect(walkOf(fetching, inWharf, {}), fetching).toBe("other");
 		}
 		expect(
-			walkOf("git fetch origin main", inWorld, {
+			walkOf("git fetch origin main", inWharf, {
 				WORLD_GIT_WALK_FROM_DELTA: "1",
 			}),
 			"set for the whole session",
 		).toBe("other");
 		expect(
-			walkOf("git fetch origin main", inWorld, {
+			walkOf("git fetch origin main", inWharf, {
 				WORLD_GIT_WALK_FROM_DELTA: "",
 			}),
 			"set empty, which asks nothing",
 		).toBe("main-fetch");
 		expect(
-			walkOf("WORLD_GIT_WALK_FROM_DELTA='' git fetch origin main", inWorld, {}),
+			walkOf("WORLD_GIT_WALK_FROM_DELTA='' git fetch origin main", inWharf, {}),
 			"set empty in its words",
 		).toBe("main-fetch");
 	});
 
 	it("reads pushes alone as a push, and one after other walks as given its hooks", () => {
-		expect(walkOf("git push origin x", inWorld)).toBe("push");
+		expect(walkOf("git push origin x", inWharf)).toBe("push");
 		// One that leaves out the stale-cutoff hook runs through the queue's
 		// hooks too, which is where it is left out (push-hooks.mjs).
 		expect(
-			walkOf("PI_PUSH_SKIPS_STALE_CUTOFF=1 git push origin x", inWorld),
+			walkOf("PI_PUSH_SKIPS_STALE_CUTOFF=1 git push origin x", inWharf),
 		).toBe("push");
 		// A fetch before it would walk past every walk's limit on the push's
 		// quick turn, so the two wait as a branch's own work.
 		expect(
-			walkOf("git fetch origin main && git push origin HEAD:x", inWorld),
+			walkOf("git fetch origin main && git push origin HEAD:x", inWharf),
 		).toBe("branch");
 		for (const pushing of [
 			"git push origin x",
 			"git fetch origin main && git push origin HEAD:x",
 			"git rebase origin/main && git push",
 		]) {
-			expect(pushesHeavy(pushing, inWorld), pushing).toBe(true);
+			expect(pushesHeavy(pushing, inWharf), pushing).toBe(true);
 		}
 		expect(
-			pushesHeavy("git rebase origin/main", inWorld),
+			pushesHeavy("git rebase origin/main", inWharf),
 			"a rebase is no push",
 		).toBe(false);
 		expect(
 			pushesHeavy("git push", elsewhere),
-			"a push outside World is no World push",
+			"a push outside Wharf is no Wharf push",
 		).toBe(false);
 	});
 
 	it("reads a lone & as the end of a step, as the shell does", () => {
 		// The fetch sent to the background is a walk of its own, so the
 		// command is no push alone, and the build after it takes the turn.
-		expect(walkOf("git push origin x & git fetch origin y", inWorld)).toBe(
+		expect(walkOf("git push origin x & git fetch origin y", inWharf)).toBe(
 			"other",
 		);
-		expect(kindOf("git push & nix build .#tool", inWorld)).toBe("build");
+		expect(kindOf("git push & nix build .#tool", inWharf)).toBe("build");
 		// Read whole, the line would open with a look and build nothing;
 		// read a step at a time, its build after the `&` is a build (F79).
-		expect(kindOf("echo hi & nix build .#tool", inWorld)).toBe("build");
+		expect(kindOf("echo hi & nix build .#tool", inWharf)).toBe("build");
 		expect(whatOf("git push & nix build .#tool")).toBe("nix build .#tool");
 		expect(stepsOf("curl 'https://x/?a=1&b=2' & nix build")).toEqual([
 			"curl 'https://x/?a=1&b=2'",
@@ -424,7 +424,7 @@ describe("walks of World's objects among themselves", () => {
 			"git push origin x \\& ",
 			"git push origin x &",
 		]) {
-			expect(walkOf(pushing, inWorld), pushing).toBe("push");
+			expect(walkOf(pushing, inWharf), pushing).toBe("push");
 		}
 		// Read by the steps alone, as a reader that takes the last step's
 		// walk would miss them: each is one step, none behind a lone &.
@@ -455,52 +455,52 @@ describe("walks of World's objects among themselves", () => {
 	});
 
 	it("moves no folder for a cd the shell runs in a subshell", () => {
-		const atHome = { ...BEFORE_TOLD, cwd: home, home };
+		const atHome = { ...PLACE_TOLD, cwd: home, home };
 		// A cd sent to the background moves its own subshell, not the shell.
-		expect(walkOf("cd /tmp & git push", inWorld)).toBe("push");
+		expect(walkOf("cd /tmp & git push", inWharf)).toBe("push");
 		expect(
-			pushesHeavy("cd /tmp & git push", inWorld),
-			"a backgrounded cd leaves the push in World",
+			pushesHeavy("cd /tmp & git push", inWharf),
+			"a backgrounded cd leaves the push in Wharf",
 		).toBe(true);
 		for (const command of [
-			"cd ~/world/trees/x/src & git push",
-			"pushd ~/world/trees/x/src & git push",
-			"{ cd ~/world/trees/x/src; } & git push",
-			"if true; then cd ~/world/trees/x/src; fi & git push",
-			"(cd ~/world/trees/x/src); git push",
-			"cd ~/world/trees/x/src | cat; git push",
-			"cd ~/world/trees/x/src &&\n true &\ngit push",
+			"cd ~/wharf/trees/x/src & git push",
+			"pushd ~/wharf/trees/x/src & git push",
+			"{ cd ~/wharf/trees/x/src; } & git push",
+			"if true; then cd ~/wharf/trees/x/src; fi & git push",
+			"(cd ~/wharf/trees/x/src); git push",
+			"cd ~/wharf/trees/x/src | cat; git push",
+			"cd ~/wharf/trees/x/src &&\n true &\ngit push",
 		]) {
 			expect(walkOf(command, atHome), command).toBeUndefined();
 		}
 		// Within its own subshell the cd moves what runs after it there.
 		for (const command of [
-			"cd ~/world/trees/x/src && git push &",
-			"(cd ~/world/trees/x/src && git push)",
-			"{ cd ~/world/trees/x/src; git push; } &",
+			"cd ~/wharf/trees/x/src && git push &",
+			"(cd ~/wharf/trees/x/src && git push)",
+			"{ cd ~/wharf/trees/x/src; git push; } &",
 		]) {
 			expect(walkOf(command, atHome), command).toBe("push");
 		}
 		// A search reads from where the shell is, not where the cd went.
-		const rootSearch = "cd ~/world/trees/x/src & rg x";
+		const rootSearch = "cd ~/wharf/trees/x/src & rg x";
 		expect(
-			searchesCheckoutWhole("cd ~/world/trees/x/src && rg x", atHome),
-			"a cd the shell runs moves the search to a World checkout's root",
+			searchesCheckoutWhole("cd ~/wharf/trees/x/src && rg x", atHome),
+			"a cd the shell runs moves the search to a Wharf checkout's root",
 		).toBe(true);
 		expect(
 			searchesCheckoutWhole(rootSearch, atHome),
 			"a backgrounded cd leaves the search at home, outside any checkout",
 		).toBe(false);
 		expect(
-			searchesCheckoutWhole("cd ~/src & rg x", inWorld),
-			"a backgrounded cd leaves the search at the World checkout's root",
+			searchesCheckoutWhole("cd ~/src & rg x", inWharf),
+			"a backgrounded cd leaves the search at the Wharf checkout's root",
 		).toBe(true);
 	});
 
 	// F76, F77, F91 of ce03a6df's round on #2506: a body that may never run
-	// moves the walk only into World, and an array's line moves nothing.
-	it("reads a push as World's when a branch may keep it there", () => {
-		const atTmp = { ...BEFORE_TOLD, cwd: "/tmp", home };
+	// moves the walk only into Wharf, and an array's line moves nothing.
+	it("reads a push as Wharf's when a branch may keep it there", () => {
+		const atTmp = { ...PLACE_TOLD, cwd: "/tmp", home };
 		for (const command of [
 			"if false; then cd /tmp; fi; git push",
 			"if [ -d x ]; then cd /tmp; else :; fi; git push",
@@ -511,16 +511,16 @@ describe("walks of World's objects among themselves", () => {
 			"[ -d x ] && cd /tmp; git push",
 			"test -d /tmp || cd /tmp; git push",
 		]) {
-			expect(pushesHeavy(command, inWorld), command).toBe(true);
+			expect(pushesHeavy(command, inWharf), command).toBe(true);
 		}
 		for (const command of [
-			"if [ -d x ]; then cd ~/world/trees/x/src; fi; git push",
-			"if false; then :; else cd ~/world/trees/x/src; fi; git push",
-			"[ -d x ] && cd ~/world/trees/x/src; git push",
+			"if [ -d x ]; then cd ~/wharf/trees/x/src; fi; git push",
+			"if false; then :; else cd ~/wharf/trees/x/src; fi; git push",
+			"[ -d x ] && cd ~/wharf/trees/x/src; git push",
 			// F2, F23 of 63969155's round: where it may have gone, a relative
-			// cd after it may reach World from there.
-			"test -d ~ && cd ~; cd world/trees/x/src && git push",
-			"[ -d x ] && cd ~; [ -d y ] && cd world; cd trees/x/src; git push",
+			// cd after it may reach Wharf from there.
+			"test -d ~ && cd ~; cd wharf/trees/x/src && git push",
+			"[ -d x ] && cd ~; [ -d y ] && cd wharf; cd trees/x/src; git push",
 		]) {
 			expect(pushesHeavy(command, atTmp), command).toBe(true);
 		}
@@ -533,7 +533,7 @@ describe("walks of World's objects among themselves", () => {
 			"[ -d ~/src/x ] && cd ~/src/x && (make) && git push",
 			"[ -d a ] && cd ~/src && [ -d x ] && cd x && git push",
 		]) {
-			expect(pushesHeavy(command, inWorld), command).toBe(false);
+			expect(pushesHeavy(command, inWharf), command).toBe(false);
 		}
 		// F41-F51, F63, F64 of the rounds after: a cd after ||, a ; or || after
 		// it (behind a dropped step too), a subshell's cd, a negated cd, popd
@@ -554,15 +554,15 @@ describe("walks of World's objects among themselves", () => {
 			"[ -d x ] && cd ~/src/x; pnpm exec vitest run a.test.ts && git push",
 			"([ -d x ] && cd ~/src/x) && git push",
 		]) {
-			expect(pushesHeavy(command, inWorld), command).toBe(true);
+			expect(pushesHeavy(command, inWharf), command).toBe(true);
 		}
 		// A block always runs, so its cd moves the shell; an array's never does.
 		expect(
-			pushesHeavy("{ cd /tmp; }; git push", inWorld),
-			"a block's cd moves the push out of World",
+			pushesHeavy("{ cd /tmp; }; git push", inWharf),
+			"a block's cd moves the push out of Wharf",
 		).toBe(false);
 		expect(
-			pushesHeavy("kw=(\ncd ~/world/trees/x/src\n); git push", atTmp),
+			pushesHeavy("kw=(\ncd ~/wharf/trees/x/src\n); git push", atTmp),
 			"an array's cd moves nothing",
 		).toBe(false);
 	});
@@ -570,8 +570,8 @@ describe("walks of World's objects among themselves", () => {
 	// F31, F43 on #2506: a paren the shell doesn't read as one opens no
 	// subshell, so the cd beside it still moves the shell.
 	it("opens no subshell at a paren quoted, escaped or substituted", () => {
-		const atHome = { ...BEFORE_TOLD, cwd: home, home };
-		const cd = "cd ~/world/trees/x/src";
+		const atHome = { ...PLACE_TOLD, cwd: home, home };
+		const cd = "cd ~/wharf/trees/x/src";
 		for (const command of [
 			`echo "(" ; ${cd}; echo ")" ; git push`,
 			`echo '(x' ; ${cd} ; git push`,
@@ -599,8 +599,8 @@ describe("walks of World's objects among themselves", () => {
 
 	// F49, F64, F69 on #2506: a subshell ends where the shell ends it.
 	it("ends a subshell's cd at a glued closer or past an escaped quote", () => {
-		const atHome = { ...BEFORE_TOLD, cwd: home, home };
-		const cd = "cd ~/world/trees/x/src";
+		const atHome = { ...PLACE_TOLD, cwd: home, home };
+		const cd = "cd ~/wharf/trees/x/src";
 		for (const command of [
 			`${cd} && (cd /tmp; if test -f x; then rm x; fi); git push`,
 			`${cd} && (cd /tmp; for f in x; do rm $f; done); git push`,
@@ -614,7 +614,7 @@ describe("walks of World's objects among themselves", () => {
 		expect(walkOf(escaped, atHome), escaped).toBeUndefined();
 	});
 
-	it("knows a push of World that skips its pre-push hooks", () => {
+	it("knows a push of Wharf that skips its pre-push hooks", () => {
 		// Each as an agent ran it on 6 November.
 		for (const skipping of [
 			"git push --no-verify -u origin jitsusama/refscale-replay 2>&1",
@@ -622,7 +622,7 @@ describe("walks of World's objects among themselves", () => {
 			"timeout 3000 git -c protocol.version=2 -c push.negotiate=true push --no-verify origin HEAD:refs/heads/x",
 			"git fetch origin main && git push origin x --no-verify",
 		]) {
-			expect(skipsPushHooks(skipping, inWorld), skipping).toBe(true);
+			expect(skipsPushHooks(skipping, inWharf), skipping).toBe(true);
 		}
 		for (const keeping of [
 			"git push origin x",
@@ -632,15 +632,15 @@ describe("walks of World's objects among themselves", () => {
 			"git commit --no-verify -m wip",
 			"echo 'git push --no-verify origin x'",
 		]) {
-			expect(skipsPushHooks(keeping, inWorld), keeping).toBe(false);
+			expect(skipsPushHooks(keeping, inWharf), keeping).toBe(false);
 		}
 		expect(
 			skipsPushHooks("git push --no-verify origin x", elsewhere),
-			"a push that skips hooks outside World is none of this",
+			"a push that skips hooks outside Wharf is none of this",
 		).toBe(false);
 	});
 
-	it("reads every other walk as other, and nothing outside World", () => {
+	it("reads every other walk as other, and nothing outside Wharf", () => {
 		for (const other of [
 			"timeout 300 git fetch origin river/deferred-metadata",
 			"git fetch origin main river/deferred-metadata",
@@ -651,14 +651,14 @@ describe("walks of World's objects among themselves", () => {
 			"git fetch delta main",
 			// A git by its path never finds the queue's first on the PATH.
 			"/run/current-system/sw/bin/git fetch origin main",
-			"git --git-dir=/home/j/world/git fetch origin main",
+			"git --git-dir=/home/j/wharf/git fetch origin main",
 			"git pull origin main",
 			"git fetch origin main && git fetch origin x",
 			"git push origin x && git fetch origin x",
 			"git gc --auto",
 			"git fetch origin x && git rebase FETCH_HEAD",
 		]) {
-			expect(walkOf(other, inWorld), other).toBe("other");
+			expect(walkOf(other, inWharf), other).toBe("other");
 		}
 		for (const own of [
 			"git rebase origin/main",
@@ -670,10 +670,10 @@ describe("walks of World's objects among themselves", () => {
 			"git rebase origin/main && git push",
 			"git merge x; git push origin HEAD:x",
 		]) {
-			expect(walkOf(own, inWorld), own).toBe("branch");
+			expect(walkOf(own, inWharf), own).toBe("branch");
 		}
 		expect(walkOf("git fetch origin main", elsewhere)).toBeUndefined();
-		expect(walkOf("git log origin/main", inWorld)).toBeUndefined();
+		expect(walkOf("git log origin/main", inWharf)).toBeUndefined();
 	});
 
 	it("puts pushes and fetches of main ahead of other walks, leaving other work its place", () => {

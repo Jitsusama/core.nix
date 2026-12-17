@@ -778,9 +778,9 @@ async fn a_carry_off_gives_nothing_again_that_a_person_took_back() {
     let answered = asks_carried(&socket, "tern").await;
     let refused = message(&answered);
     assert!(
-        refused.starts_with(&format!("{QUEST} was taken back from tern here at "))
+        refused.starts_with(&format!("{QUEST} was taken back from tern on skiff at "))
             && refused.ends_with(
-                ", and no person gave it there by hand since, so HARBOR isn't carried there \
+                ", and no person gave it back by hand since, so HARBOR isn't carried to tern \
                  at a program's asking"
             ),
         "what a person took back stays back: {answered}"

@@ -22,12 +22,14 @@
  * session started in place, and marks the hold for any other, for
  * good: a marked hold is told of no asker again. It knows a hold's own
  * session by the command the hold was started with, where that names
- * one, and else by the session it first saw there at a look of its
- * own, a minute apart, which nothing tells a pi of. So a pi names only
- * where its hold's record shows that command names its session
- * (KP0L6A's ruling, 16 December), read from the node itself
- * (`askHeld`), and one whose hold's command names none, as a sprout's
- * first pi, is named nothing and says so, so each can be counted.
+ * one, and else by the session it took first in that hold, which it
+ * says beside the hold's record (`own_session`). So a pi names only
+ * where that record, read from the node itself (`askHeld`), shows the
+ * command names its session or the node says the hold's own is it.
+ * One whose hold's command names none, as a sprout's first pi, is
+ * named nothing while its node says no such session, as a node from
+ * before that word never does, or says another; it says so, so each
+ * can be counted, and asks again after a while.
  *
  * Nor is one named where a wake would not come back as itself, where
  * its launcher keeps no record across a start, or where it runs
@@ -47,14 +49,15 @@ import {
 	type AgainAnswer,
 	againCommand,
 	askHeld,
-	BEGINS_CARRIED_ENV,
+	BEGINS_CARRIED,
 	type HeldAnswer,
-	KEEPS_SESSIONS_ENV,
+	KEEPS_SESSIONS,
 	nameAgain,
 	roomStartReads,
 	startMisses,
 	takeBackAgain,
 } from "../reload/laid.ts";
+import { launcherFile, launcherSays } from "../reload/launcher-says.ts";
 import { SANDBOX_VARIABLE } from "../sandbox/sandbox.ts";
 import { restartNamed, restartUnnamed } from "./hand-over.ts";
 import { type HolderFiles, holderFiles, restartCommand } from "./park.ts";
@@ -124,9 +127,16 @@ export const KEEPS_NONE =
 export const STRICT_NAMED_NONE =
 	"it runs strictly fenced, where its node names no command: one named would start within what its hold was first started in, which may be looser";
 
-/** Why none is named for a pi whose hold's command names no session. */
+/**
+ * Why none is named for a pi whose hold's command names no session
+ * and whose node says no session that hold is its own.
+ */
 export const FIRST_PI_UNNAMED =
-	"its hold's command names no session, as a sprout's first pi's, so its node can't yet tell a naming of it from another's and would mark its hold for good";
+	"its hold's command names no session, as a sprout's first pi's, and its node hasn't said this session is its hold's own, so a naming could mark its hold for good";
+
+/** Why none is named for a pi whose node holds another as its hold's own. */
+export const OWN_IS_ANOTHER =
+	"its node holds another session as its hold's own, so a naming of this one would mark its hold for good";
 
 /** A held pi, as it knows itself at a start. */
 export interface HeldPi {
@@ -167,13 +177,14 @@ export function unnamedLine({ session, why, first }: Unnamed): string {
  * would: its record lies where such a start reads it, and a wake of it
  * drops nothing its starter named and begins where it was made
  * (worker-clock.ts), as the idle clock's park of one is held to.
+ * What its launcher says is read now, from the file at `saysAt` or,
+ * where none is laid, from what it runs with.
  */
-function wouldStray(its: HeldPi): string | undefined {
+function wouldStray(its: HeldPi, saysAt: string): string | undefined {
 	const reads = roomStartReads();
-	const begins =
-		its.env[BEGINS_CARRIED_ENV] === "1"
-			? { session: its.session, asks: askBegins }
-			: undefined;
+	const begins = launcherSays(BEGINS_CARRIED, its.env, saysAt)
+		? { session: its.session, asks: askBegins }
+		: undefined;
 	return (
 		startMisses(its.sessionFile, reads, begins) ??
 		wakeAstray(
@@ -185,6 +196,7 @@ function wouldStray(its: HeldPi): string | undefined {
 				...(begins === undefined ? {} : { begins }),
 			},
 			its.env,
+			saysAt,
 		)
 	);
 }
@@ -195,6 +207,8 @@ export interface NamerOptions {
 	readonly say: (unnamed: Unnamed) => void;
 	/** Why a start made again would not come back as this pi, or nothing. */
 	readonly astray?: (pi: HeldPi) => string | undefined;
+	/** The file its launcher's words are read from; the machine's own unless given. */
+	readonly saysAt?: string;
 	readonly held?: (socket: string) => Promise<HeldAnswer>;
 	readonly name?: (
 		socket: string,
@@ -233,6 +247,7 @@ interface Refused {
  */
 export function recordNamer(options: NamerOptions): RecordNamer {
 	const now = options.now ?? Date.now;
+	const saysAt = options.saysAt ?? launcherFile();
 	let pi: HeldPi | undefined;
 	// What stands named, and what was refused for good, by session and record.
 	let named: string | undefined;
@@ -253,19 +268,27 @@ export function recordNamer(options: NamerOptions): RecordNamer {
 		socket: string,
 		its: HeldPi,
 	): Promise<Refused | undefined> => {
-		if (its.env[KEEPS_SESSIONS_ENV] !== "1") return { why: KEEPS_NONE };
+		if (!launcherSays(KEEPS_SESSIONS, its.env, saysAt)) {
+			return { why: KEEPS_NONE };
+		}
 		if (its.env[SANDBOX_VARIABLE]?.trim() === "strict") {
 			return { why: STRICT_NAMED_NONE };
 		}
-		const astray = (options.astray ?? wouldStray)(its);
+		const astray =
+			options.astray === undefined
+				? wouldStray(its, saysAt)
+				: options.astray(its);
 		if (astray !== undefined) return { why: astray };
 		const held = await (options.held ?? askHeld)(socket);
 		if (!held.ok) {
 			const why = `its node wouldn't say what its hold starts with: ${held.why}`;
 			return { why, passing: true };
 		}
-		if (!commandNames(held.command, its.session)) {
-			return { why: FIRST_PI_UNNAMED, first: true };
+		const own = held.ownSession;
+		if (own !== its.session && !commandNames(held.command, its.session)) {
+			return own === undefined
+				? { why: FIRST_PI_UNNAMED, first: true, passing: true }
+				: { why: OWN_IS_ANOTHER, passing: true };
 		}
 		const command = againCommand(
 			its.session,

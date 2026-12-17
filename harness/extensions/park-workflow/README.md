@@ -119,6 +119,14 @@ It is off until one of these turns it on:
   job or a draft that holds it says itself. An answer picked in the
   launcher to a question it asked is not yet counted as a line.
 - **`PI_PARK=on`,** read at start, as the line `on` does.
+- **A line `awake` and a session's id** in the switch keeps that
+  session from the clock whatever else the switch says, for one that
+  acts in its person's name or watches the machine and must answer
+  at once. A line that opens `awake` and names no session, or more
+  than one, keeps every session from the clock, since whoever wrote
+  it meant one to stay awake. Its awake note says `the switch keeps
+  it awake`, and the line holds no park its person asks for
+  ([`idle-wait.ts`](../../lib/internal/session/idle-wait.ts)).
 - **An ask to ease,** `ease/<session>` beside the switch, which the
   node writes for an idle session of its machine while the machine
   reads over, and takes back once it reads calm. An ask written in
@@ -336,6 +344,15 @@ wakes it where no conversation is found. A pi that a
 seat's command started never parks: its
 node finds a hold by the asker's forebears, so its park would name
 and mark the seat's.
+
+Each thing a launcher says here is read as the park is judged, from
+the file its machine lays at `/etc/pi-launcher/says`, a word a line
+(`keeps-sessions`, `begins-carried`, `begins-where-held`,
+`cut-takes-moved`), and from the variable named above only where no
+file is laid (`lib/internal/reload/launcher-says.ts`). So a launcher
+laid under a running session is read at its next look, and a word
+the file lacks is taken back whatever the session began with.
+Something laid there that can't be read says nothing.
 
 Nothing takes the node's mark back, and a marked hold is parked by
 its next exit whatever the code. So a turn or a typed line begun

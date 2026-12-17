@@ -29,8 +29,10 @@ COMING_UP = dt.timedelta(seconds=30)
 # How long a pin may take: a round, about 45 s, since the server answers expired probes six at
 # once and then one a second, as Linux does, so most of the hundred wait out their half second;
 # then the 35 s the round's probes hold their ports in conntrack, and the shaper's look every
-# five seconds. The first run took 73 s.
-PINNING = dt.timedelta(seconds=150)
+# five seconds. The first run took 73 s. A round can miss a near port among the waits and pin
+# nothing, as on 14 December, so there's time for the next, 30 s after the first's ports let
+# go, and its own 80 s.
+PINNING = dt.timedelta(seconds=240)
 # How long the far end may take to hear the VPN from its new port: the next keepalive.
 MOVING = dt.timedelta(seconds=15)
 # How long a pin no flow gets through may take to let go: the shaper's look every five

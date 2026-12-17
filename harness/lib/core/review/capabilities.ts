@@ -223,7 +223,8 @@ export interface AuthoringCapabilities {
 	 * Whether a merged change's branch is the merge's to take from its
 	 * remote, by a push from a checkout of the repo; and a closed
 	 * change's the close's, where the host keeps its head besides
-	 * (`keptHead` on the authoring facet).
+	 * (`keptHead` on the authoring facet, or `keepsClosedHead` where
+	 * it keeps the head under no ref the remote shows).
 	 *
 	 * Left out rather than required: it is true only where the host
 	 * keeps a change's branch as a plain git branch that whoever may
@@ -232,6 +233,29 @@ export interface AuthoringCapabilities {
 	 * by one road alone, says nothing and has nothing ended.
 	 */
 	endsMergedBranch?: boolean;
+	/**
+	 * Whether the host keeps the head it recorded as a change closed,
+	 * whatever becomes of the branch and under no ref its remote shows,
+	 * and hands that commit to a fetch that names it. It is what lets a
+	 * close take the branch where `keptHead` names no ref, held to that
+	 * head, and a reopen put it back by fetching the commit and pushing
+	 * it where no such branch stands.
+	 *
+	 * Left out where a branch is all that holds a closed change's
+	 * commits: said wrongly, a close would lose them.
+	 */
+	keepsClosedHead?: boolean;
+	/**
+	 * Whether every change here lands through a queue onto its base's
+	 * newest tip, whatever the base was when the merge was asked. It is
+	 * what lets a merge gate say its base is queued, so the base it read
+	 * isn't held against the one the change lands on.
+	 *
+	 * Left out where a merge lands a change on the base as it then
+	 * stands, a host that only offers a queue among them: said wrongly,
+	 * a gate would pass a head never held against what landed before it.
+	 */
+	landsByQueue?: boolean;
 }
 
 /** Everything a provider declares about itself, per repo. */

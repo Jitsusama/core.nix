@@ -1,0 +1,189 @@
+### The Person's Marks
+
+A session's own files say a line was typed in it, and a steer's file
+says who asked it, and any process of the person's account can write
+either. So a node keeps marks of its own, in its memory alone: one of
+each line a pi says the person typed at its own terminal, and one of
+each steer it delivered for an asker it saw was the person's own
+login. Whoever would treat words as the person's asks the node
+whether it holds their mark. No words reach a node: a mark is named
+by the SHA-256 of the words, written as 64 lowercase hex digits, and
+no file carries one.
+
+A pi says a line was typed with
+`{"Typed": {"session", "sha", "at"}}`, only for a line its own
+terminal's input gave it: never one its command line handed it, a
+host's prompt, a steer, or words under a header. `session` is the
+session's id, in 1 to 256 bytes; `sha` is the SHA-256 of the line's
+words whole, as UTF-8; `at` is when it was typed, a whole number of
+milliseconds since 1970, none before it, within 60 seconds of the
+node's clock. A key it knows none of is passed over. The node answers
+`"Typed"`, and keeps `at`, the session, and two things only it knows:
+`joined`, whether a terminal was joined to that session then, and
+`fenced`, whether what the session runs is fenced away from it.
+
+At the node's own socket a pi says it on a connection of its own,
+which it may keep, and never on the one it says `Present` on, where a
+node from before this page answers nothing. The node takes it from
+one process alone: the kernel names the process at the connection's
+other end, its number and its start read as the connection was taken
+up, and at each `Typed` that process must be the one the node proves
+owns `session`, as a carry's owner is proved: by the session's claim,
+its start as the kernel tells it, its host's record where a pi host
+holds it, and its log held open. It is proved at each line and not
+once for the connection, since one pi owns one session after another.
+A command a session runs is another process, so its `Typed` is
+refused, whatever it names. `fenced` is `true` only where the node
+reads that session's commands as running in the agent fence or a
+stricter one at that look, on a machine whose kernel tells when a
+process started and lets none trace another of its user; anywhere
+else it is `false`, which says a program of the person's account
+could have been the pi or typed at its terminal. `joined` is `true`
+where the hold the session runs in counted a terminal joined, or, of
+a conversation a pi host holds, where a join of it stood; `false`
+where it counted none; and `null` where the node can't count: the
+session runs in no hold it keeps, its holder counts none, or the look
+failed.
+
+At a worker socket a pi says it on the connection that holds its
+session's presence, and of that session alone. That door proves which
+connection holds a session and not that its process is the pi, since
+a pi there and the commands it runs are one account in one fence. So
+a mark said there bears `fenced: false`, always. `joined` is read of
+the hold the connection's process runs in.
+
+A reader asks `{"WasTyped": {"sha"}}`, and may name a `session`
+beside it; one that names none writes `{"sha"}` alone, and a key
+beside those two is refused. It is answered
+`{"WasTyped": {"at", "session", "machine", "joined", "fenced"}}`,
+`machine` being the node's own, or `{"WasTyped": null}` where the
+node holds no such mark. `joined` is said always, `null` written, and
+a reader takes one left out as `null`. With no `session` it is the
+newest mark of that sum; with one, that session's alone, since two
+sessions may be typed the same words. Any client of the node's own
+socket may ask, and any asker of a worker socket, on a connection of
+its own or on the one that holds its presence. A node answers from
+its memory alone: of marks said to it, at a socket of its own, since
+it last started. It asks no other machine.
+
+A session asks of a steer it takes from its inbox with
+`{"WasSteered": {"address", "name", "sha"}}`: the address the inbox
+is named by, the file's name as it was delivered, in 1 to 128 bytes,
+and the SHA-256 of the file's bytes whole. It is answered
+`{"WasSteered": {"surface", "at", "typed"}}` or
+`{"WasSteered": null}`. The node marks a steer as it writes it into
+an inbox, before the file is named there, where it saw the person's
+own login ask it: `surface` is the surface it proved asked, said
+always, and `null` where it proved the login and no surface; `at` is
+when, on the node's clock; `typed` is whether it laid on the line
+that the person typed its words. On a machine no person works on it
+marks so too a carry it took its own link's end's word that the
+person asked. A mark is answered once and then dropped, so a file
+copied back under its name is vouched no second time. At the node's
+own socket it is answered only to the process the node proves owns a
+session here that goes by `address`; at a worker socket, only on the
+connection that holds a presence that goes by it. A refusal drops no
+mark.
+
+A steer that crossed a link is written into its inbox by the link's
+end, which may run apart from the node. That end asks its node to lay
+the mark first, with
+`{"SteerCrossed": {"from", "address", "name", "sha", "typed",
+"surface"}}`, and is answered `"SteerCrossed"`: `from` is the machine
+the steer crossed from, and `surface` which of the person's surfaces
+asked it there, left out or `null` where none is said. The node takes
+it only from the end of its own link with `from`, proved as an end
+that hands it a secret is, and only where `from` is the machine that
+made this one. The mark bears that surface, and `null` where none is
+said. The proof of it is not this node's: the node of `from` proved
+it and the link carried the word (A Link, `Steer`), so it says which
+surface a steer came by and guards nothing against a node that lies.
+It is a word of the node's own socket alone: a worker socket answers
+it as it does any word it doesn't know.
+The end asks before it writes any of the steer, by the name the
+file is to have and the sum of its bytes, so a link that ends while
+its node is asked leaves nothing in the inbox, and the steer's asker
+hears that no answer came, as of any ask its link let go. An end
+answered nothing in 2 s, or refused, delivers the steer unmarked,
+and says so once in its log while its link stands, with why. One
+answered nothing asks its node of no steer for the 60 s after, and
+delivers each that crosses in them unmarked at once, since its
+link carries nothing else while it waits. A steer a page asked in
+the person's name is never delivered unmarked: the end refuses it,
+writing nothing, wherever no mark bearing that surface was laid
+(A Link, `Steer`). A mark laid of a steer its inbox then refuses
+stands for no file until the bounds below drop it. One function
+makes the sum both writers say (`steer::sum`), so they can't come
+to differ.
+
+The node keeps 4096 marks at most, of both kinds together, and 256
+at most of one share: the typed lines of one session at its own
+socket, those of one hold at a worker socket, and the steers of one
+address. A session's line said again under the same sum takes the
+place of its mark. Past a share's bound that share's oldest mark goes
+first, so no session, hold or address spends another's; past the
+whole bound the oldest of all goes first, whichever kind. Nothing
+else ends a typed line's mark but the node's own restart, and no
+clock does.
+
+Each refusal is one line that ends on what its asker does next, and
+none opens as an unknown word's does, so a reader tells a node from
+before this page by the words every such node says: `not a request`
+at its own socket, and `not an ask of the worker socket` at a
+worker's. A word of the wrong shape is refused in these words too,
+never in a parser's, and a word one byte past its bound is refused
+whole. A session or an address is said back cut at 64 characters,
+its control characters escaped.
+
+| Asked | Where | Refused as |
+| --- | --- | --- |
+| `Typed` | either | `` `Typed` names a session, a sha and a time, as {"session", "sha", "at"}, and this doesn't: say all three `` |
+| `Typed`, `WasTyped` | either | `` `session` is a session's id in 1 to 256 bytes, and this isn't one: say the id its presence says `` |
+| any | either | `` `sha` is a SHA-256 in 64 lowercase hex digits, and this isn't one: say the SHA-256 of the words' bytes in lowercase hex `` |
+| `Typed` | either | `` `at` is when the line was typed, in whole milliseconds since 1970 and within 60 seconds of this node's clock, and this isn't: say `Typed` as the line is typed `` |
+| `Typed` | own | `the node can't tell which process is at the other end, so it marks no line typed: say it from the session's own pi on this machine` |
+| `Typed` | own | `` process PID isn't the pi this node proves owns SESSION, so it marks no line typed for it: only that session's own pi says `Typed`, never a command it runs `` |
+| `Typed`, `WasSteered` | own | `the process that asked can't be told from one that took its number since: say it again on a new connection` |
+| `Typed`, `WasSteered` | own | `this node's look at its processes gave no answer in time, so who asks isn't proved: ask again` |
+| `Typed` | worker | `` a line is said typed on the connection that holds its session's presence, and this one holds none: say `Typed` after that session's `Presence` `` |
+| `Typed` | worker | `` SESSION isn't the session this connection holds, so no line is marked typed for it: say `Typed` on the connection that holds its presence `` |
+| `WasTyped` | either | `` `WasTyped` names a sha, as {"sha"}, and a session beside it or none, and this doesn't: say the sum asked of `` |
+| `WasTyped` | either | `` `WasTyped` names a sha and a session and nothing else, and this names more: say those two alone `` |
+| `WasSteered`, `SteerCrossed` | either | `` `address` is an address a steer reaches, of letters and digits alone, and this isn't one: say the one the inbox is named by `` |
+| `WasSteered`, `SteerCrossed` | either | `` `name` is a steer's file's name as it was delivered, in 1 to 128 bytes with no `/`, and this isn't one: say the file's own name `` |
+| `WasSteered` | either | `` `WasSteered` names an address, a name and a sha, as {"address", "name", "sha"}, and this doesn't: say all three `` |
+| `WasSteered` | own | `the node can't tell which process is at the other end, so it is told nothing of a steer: ask from the session's own pi on this machine` |
+| `WasSteered` | own | `process PID isn't the pi this node proves goes by ADDRESS, so it is told nothing of a steer sent there: ask from that session's own pi` |
+| `WasSteered` | worker | `this connection holds no presence that goes by ADDRESS, so it is told nothing of a steer sent there: ask on the connection that holds that session's presence` |
+| `SteerCrossed` | own | `` `SteerCrossed` names where a steer crossed from, its address, its name, its sha and whether it was typed, and this doesn't: say all five `` |
+| `SteerCrossed` | own | `` `from` is the machine a steer crossed from, by its name, and this is no machine's name: say the machine at the link's other end `` |
+| `SteerCrossed` | own | `` HERE takes no such `surface`: it is which of the person's surfaces asked a steer, in 1 to 32 lowercase letters. Say the word its node proved, or leave it out `` |
+| `SteerCrossed` | own | `HERE marks a steer that crossed only for the end of its link with the machine that made it, and this asker isn't proved that end: deliver it unmarked` |
+
+What a mark does not say. A node that restarted holds none of the
+marks said before, so a line typed before it, and a steer delivered
+before it, are answered `null`: not marked, which says nothing of
+whose the words are. A reader holds a line to its mark's `session`
+and `at`, never to its sum alone, since a typed «yes» stays
+answerable. `at` is the pi's word, held only to the node's clock.
+`joined` counts terminals and not whose they are. Where `fenced` is
+`false` the mark says a pi of the person's account said so and no
+more, and nothing that can't be undone rests on it. `true` says this
+session's own commands were fenced, and nothing of another session's
+on the same machine. A reader that trims a line, or joins it again,
+before it sums it asks of another sum and reads `null`. A steer's
+`surface: null` says a process of the person's login outside every
+hold asked, no more than `fenced: false` says, and nothing that can't
+be undone rests on it either. Of a steer that crossed a link it says
+the node of the machine it crossed from proved no surface, or that an
+end of that link is from before the word. A worker's mark is always
+`fenced: false`. A Mac's node says `fenced: false` of every line: its
+kernel counts no start the node reads. A steer between two of the
+person's machines neither of which made the other is not marked. A
+sum of few words can be guessed, so whoever may ask `WasTyped` can
+learn that words it already holds were typed, in which session and
+when; no words leave the node.
+
+A node does not ask another machine's node for a mark, and marks no
+line it handed a session itself, as a start's first words: each is a
+word still to come.

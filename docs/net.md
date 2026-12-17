@@ -43,6 +43,16 @@ first (`tests/desktop/desktop.nix` says why), so a builder that keeps node
 0 from its builds can't start it: the run ends in half a minute with the
 driver's connection reset and no subtest run.
 
+A change to a module's source that `must-run.txt` lists with the word
+`subtests` owes the VM tests its line names by the subtests that reach
+what it touched, as a test that owns one of its files is owed, and none
+of them whole: the agents daemon's, `modules/agents/src`, owes
+`vm-desktop-launcher-finds-sessions` and `vm-desktop-looks` so, 72 namings
+a day at main's pace of 17 December, where whole they would hold each of
+36 heads seventeen minutes for a red a revert mends. No desktop test owns
+a crate's source, so on 16 December a change to that one named no VM
+test, and the two failed on main for three hours and twelve minutes.
+
 Of the VM tests an area names, it names only the ones whose derivation moved from main, since the
 rest would give main's result.
 
@@ -88,9 +98,20 @@ ends 1, nothing being left to merge, before it asks whether it is main's own.
 A yes is said, printed and kept where origin's main, read again, still
 stands where the head was weighed against it, or moved and left the head
 alone: it moved nothing that reaches the head's change, as a kept weighing
-is asked, and git merges the two with no conflict. A head that moves a file
-under `harness/`, a main that moved merge-net's own files, and
-a main that doesn't come after the one weighed are never read so. A head
+is asked, and git merges the two with no conflict. A main that moved
+merge-net's own files, and a main that doesn't come after the one weighed,
+are never read so. A head that moves a file under `harness/` is read so only
+where main's move left alone what the harness's gate reads of main and the
+folder that lands: main's `harness/` is the same tree, the `harness/` git
+makes of the head and main is the same tree, main moved no entry that gate
+refuses and no path its list of judges names, and the pass is not read at a
+join (`tools/merge-net/src/ready/harness/met.rs`). The yes then says which
+main its gate was read on. Where the move met the gate and git can merge the
+two, the head is told which of those it was before it is weighed again,
+whatever else has it weighed again, and that the weighing made again says
+what is asked of its writer. The move is kept as a line of `through.jsonl`
+under a word for it (`met-folder`, `met-refused`, `met-join`, `met-judge` or
+`met-landed`), so the causes can be counted. A head
 that moves a file under `mycelium/` is read so only where main moved no file
 of `mycelium/` or `modules/mycelium/`, and no gate of its weighing judged
 nothing of the head: the crate's folder then lands as it was
@@ -112,8 +133,9 @@ refuses the head, at a main that doesn't hold it, it writes a failure over
 that yes, so a head `ready` has since refused doesn't keep its yes; a head
 with no yes written gains no mark. A no that learnt nothing of the head
 leaves the yes: a build stopped at its limit, a main that couldn't be read
-again, a machine that keeps no run of the head, an ask handed to main's
-merge-net, which tells its own. The yes stays written after main moves, and
+again, a machine that keeps no run of the head, a seat where no folder names
+the pass of a head's writers' gate, an ask handed to main's merge-net, which
+tells its own. The yes stays written after main moves, and
 where the no couldn't be written, which is said after the refusal. An asker
 inside the harness's fence writes both through its GitHub door, which
 carries that one status (`tools/merge-net/src/ready/stamped.rs`,
@@ -148,6 +170,63 @@ told as owing no such line, so a run from before the part stands for a head
 cut before it, and no date ends that. Nothing signs the folder
 (`tools/merge-net/src/ready/writers.rs`).
 
+A head made again on main keeps an earlier head's gate and second step
+where only pages are apart. On 16 December 2026 #13380 was gated three
+times because main rewrote the row above its own in `mycelium/RETRIES.md`:
+git merged the two only with a conflict in that table, and the head made
+again, its row laid by hand, owed the gate and its second step anew. So
+where the folder `WRITERS_GATE_OUT` names holds no log of the head's own,
+`ready` reads each other head's log there that is a pass of that head's,
+and lends it where git's merge of that head with the new head's base on
+main conflicts in pages alone and differs from the new head's tree in
+pages alone: the pages the road names below, and a folder's note while no
+Rust takes one in for the compiler. A log lends nothing where main moved a
+file under `mycelium/scripts/` or `mycelium/nix/`, or the list of checks
+left to the gate, between the two heads' bases, since the gate that ran is
+then not the one that would run; `protocol-pages.sh` and
+`protocol-pages-test.sh` are read as no such file, since the gate neither
+runs nor reads them. Nor does it where main moved, between the
+two bases, a file of the change that is no page: git merges it with no
+conflict, but no gate compiled it as it lands, and the road's words, read
+from the new head's base, would no longer say so. The earlier head's
+changed-checks run speaks for the new head by the same test of trees, as an
+earlier commit of a change does, and for that second step what main moved
+since the earlier head's base is weighed as before. Where a page
+differs, `mycelium-says-its-pages`, `mycelium-protocol-reads-as-one` and
+`mycelium-markdown-is-clean` are built at what the head lands as, and
+`mycelium-tree-keeps-its-rules` where a note does, so a machine that builds
+none of them lends nothing. Nothing of cargo is built for a note: the tests
+that read the source run in the run laid on what lands, and the yes says so.
+A yes that stands on a lent pass says so: the head that lent it, the log and
+each page apart, in the line of the yes and in the status at GitHub. A head
+refused for want of its gate is told of each pass in the folder that lends
+it nothing, with the file that is no page, and to lay the gate again. A head
+that was lent a gate leaves no log, so no lend rests on another. A head
+whose own log is in the folder is judged by it alone.
+
+The second step is lent across one change of lines as well: a head made
+again once main took the change's own lines out of a folder's note, as a
+head that takes every file's row out of the notes does to each open head
+that held one. The two are read as one change where their ids are one once
+each note the earlier head's change holds is left out of both and the new
+head's own change holds no line of any note, so that what lands of each
+note is main's, byte for byte. It is lent by the same merge, with the
+tree's rules built, and its yes names each note left out. A head whose own
+change is the notes keeps its second step the same way with its own side
+kept: each note its change holds is the earlier head's, byte for byte, it
+holds no other, and the two trees are apart in notes alone. `ready` then
+says each row main added to such a note since that the head drops, a line a
+row, for whoever lands it to tell the row's writer, and builds
+`mycelium-counts-only-fall` as well. No check runs the tests that read the
+source alone, so such a head is lent its step only on its writer's word of
+them: the writer runs `cargo test --test sources` at the head and asks as
+`MERGE_NET_SOURCES='N passed; 0 failed' merge-net ready COMMIT`, and the
+yes says the count as that writer's word, which `ready` checks no further.
+A head
+that adds a line to a note, or whose own lines in a page differ from the
+earlier head's, finds no second step
+(`tools/merge-net/src/ready/writers/lent.rs`).
+
 changed-checks leaves to that gate the checks
 `tools/merge-net/left-to-the-gate.txt` names at the head's merge base, which
 build the crate again to run the tests the gate runs (`docs/testing.md`). So
@@ -158,6 +237,14 @@ head's, and it holds a line opening `lib-build-rc=0`, which the gate writes
 as that build ends well. The log alone is still the pass. The checks left
 are built on what merged, by the set mycelium's keeper lays at each main,
 which is where what only an optimised or a static build shows is found.
+
+A check `tools/merge-net/left-to-the-net.txt` names first on a line is built
+by no run before a merge, whatever the change moves; the line's second name
+is the twin a gate builds in its place (`docs/testing.md`). The net builds
+such a check as it builds any, at each main that moved it, and holds its
+failure as any check's. `ready` reads no list for it: it says again, with its
+yes, each line in which a run the head merges on said what it left
+(`tools/merge-net/src/ready/own/left.rs`).
 
 Such a head is held to mycelium's counts as well, which no pass carries:
 `ready` runs main's copy of `mycelium/scripts/merge-gate.sh --lists`, in the
@@ -187,8 +274,8 @@ Such a head is also told which of three roads it is on where main moved
 under it since their base, as `mycelium/AGENTS.md` sets them. Main moved
 none of the files it moves under `mycelium/`: a gate and a second step
 that passed stand and nothing is run again. Main moved pages alone,
-`PROTOCOL.md`, a page under `protocol/` or `RETRIES.md`: the three
-programs that read the pages, the pages' own cases
+`PROTOCOL.md`, a page under `protocol/` or `RETRIES.md` or a row's file
+under `retries/`: the three programs that read the pages, the pages' own cases
 (`mycelium/scripts/protocol-pages-test.sh`) and rumdl are still to run on
 the merge's tree, and the library's tests with them where the head touches the
 crate's code and no earlier merge's tree was run. Main moved any other of
@@ -268,7 +355,7 @@ both moved since, no line main changed lies ten lines or fewer from one
 the head changed, in the merged file, and where one does, the file and
 both lines, the old-words list aside, which the first term holds, and,
 in the folder's pages (`PROTOCOL.md`, `RETRIES.md` and each under
-`protocol/`), two that are each rows of a table or that a blank line
+`protocol/` or `retries/`), two that are each rows of a table or that a blank line
 neither of them laid parts, which are passed over, counted and the
 nearest of each page named, since a row reads the same whatever lies
 near it, and the programs that pin a page's sentences read it with each
@@ -446,6 +533,32 @@ commits, or no one address stands in more than half of their fields,
 `ready` refuses on no guess
 (`tools/merge-net/src/ready/address.rs`).
 
+A head that meets origin's main at more than one commit, as one that took
+main in while main took in a commit under it, is refused before anything
+else is asked of it and told to take origin's main in by one merge. Git
+here merges such a head with no conflict, and on 16 December GitHub refused
+one as a conflict after `ready`'s yes, its whole gate run for a merge that
+couldn't come (`tools/merge-net/src/ready/pull/crosses.rs`). As the yes is said,
+GitHub is asked whether the head's pull request merges as it stands, and a
+head it calls conflicting is refused. Where GitHub hasn't said after a
+second asking, or can't be asked, the yes is said without its word and the
+head is told so (`tools/merge-net/src/ready/pull/host.rs`).
+
+A pull request someone holds is refused by its number, whatever its head,
+and told why and until when. A hold is a line of
+`tools/merge-net/held-pulls.txt`, read as origin's main has it and never
+the head's own copy: the pull request's number, the hour the hold is void
+from, written as `2026-12-17T03Z`, and why. A hold that has to bind before
+main's gate would land it goes in the file `MERGE_NET_HOLDS` names on the
+machine that merges, in the same shape, and `ready` reads both. A line with
+no hour doesn't read, there or in merge-net's tests of main's list, so
+every hold ends. While a hold stands GitHub is asked which pull request
+the head is of, and a head it can't name is refused as unlearnt and asks
+again; while none stands nothing is asked. Before 16 December such a word
+lived in a file of whoever merged by hand, and `ready` said yes to a pull
+request its writer had taken back
+(`tools/merge-net/src/ready/pull/held.rs`).
+
 ## A Head Behind Main
 
 A head behind origin's main merges as it stands where
@@ -588,7 +701,8 @@ named to run whole, but for `vm-desktop-keeps-pace` and
 on that list that main itself moved since the head parted from it, which
 nothing has run with both changes. A lock main moved by inputs
 `lock-after.txt` lets through counts as those inputs' areas and not the
-lock's, and an area sent through one test end to end holds none. The pace
+lock's, and an area sent through one test end to end holds none, nor
+does one whose tests are owed by their subtests. The pace
 test's pass at the head, and the pass of any other test that needn't run
 again, stands while the
 head is no more than ninety minutes behind main, counted from the first
@@ -739,6 +853,65 @@ reason of its own, or that fails them together and none alone, is said as
 unknown, never as failing. What a build said is quoted with each control character made a
 space, so an escape a check's log carries reaches no terminal as one;
 other marks, and lines that read as merge-net's own, pass as they are.
+
+A head refused for a held count is told its own rise and the room: how
+much higher the count is at the merge than at main, how far main's count
+stands under the figure, and how many lines the head folds to fit. Nix's
+words name the count at the merge and its figure alone, and on 16
+December a head that added 54 lines where main had room for three read
+only that the tree stood 51 over. Main's count is read from the log of
+main's own build of the check, which nix keeps or says again by building
+it once more, and where it says neither the refusal ends as it did
+(`tools/merge-net/src/ready/merged/held.rs`).
+
+Where the build at the merge fails for a held count alone, the head is
+judged by its own rise against the room at the main its gate was joined
+on, and not again for lines that landed since, as was ruled on 17
+December. On the night of 16 December main stood two to four
+repeated lines under its figure, and heads green twice, whose rise of
+eight or nine fitted the room when their gate was joined, were refused
+at the merge because other merges had taken the room meanwhile; each
+cost a fold, a new commit and a new gate. The other checks are built at
+the merge without the count's, and it alone, and the rule holds only
+where they pass and it fails as code-health ends for a count over its
+figure. The rise is the merge's count less origin's main's, and the room
+the figure less what the gate's main counted. A head whose every rise
+fits merges, with the rise, that main and its room said beside the yes
+(`tools/merge-net/src/ready/merged/held/fits.rs`).
+
+The main a gate was joined on is read by the kind of head. One that
+moves `harness/` names it in the folder `HARNESS_GATE_OUT` names: the
+`main` of its `join.txt`, or with none the base its log names in the
+line `head SHA base SHA tip none`. One that moves `mycelium/` names it
+in that line of its log in the folder `WRITERS_GATE_OUT` names. One that
+moves both names two, and the lesser room holds. Any other was joined
+on the newest of origin's main's first parents held by the commit its
+changed-checks pass was made at, itself or the earlier commit of the
+same change that speaks for it. A base a log names is held to being one
+of origin's main's first parents
+(`tools/merge-net/src/ready/merged/held/joined.rs`).
+
+That main's count is read as origin's main's is, from the log of the
+check's build there, and the check is built there for the first time
+where the machine never built it. A log names no line for a count that
+stands at its figure, which is read as the figure where the tree there
+holds the count at one (`tests/rules/held-counts.nix`). A figure that
+differs at the merge, at origin's main or at the gate's main, a main or
+a count that can't be read, a pass lent by another head, and another
+check failing beside the count's each leave the head refused as before.
+A head whose rise fits neither room is told the larger of the two and
+how many lines to fold.
+
+So main may stand over a figure by the rises of the heads in flight:
+each fitted the room at its own gate's main, and two joined on one main
+each have that main's whole room. A head joined on a main already over
+has no room, and merges only by raising nothing. Main's own check of
+held counts fails from the merge that crossed the figure, which the net
+tells as it tells any broken check, until a fold or the figure's keeper
+brings main back under. No second block stands over a figure: its keeper
+sets it to main's count and 100 whenever main counts more than 100 under
+it, and a head joined before such a set is judged as before, against
+the room origin's main has.
 
 Two heads asked of at the same main still pass each other, and the net after the
 merge is what sees those.
@@ -1147,9 +1320,13 @@ next head, as a held test does, since only a test's own output earns a hold.
 
 A run that ran nothing is no failure either: one no builder took, one whose
 builder couldn't fetch the commit's own source, or one the nix store on the
-net's machine wouldn't take a connection from is tried again two minutes on,
-fifteen times a round in all, then left for the next round, and the net's
-journal says when it was the store. Only what the run itself wrote to its log
+net's machine kept from building is tried again two minutes on, fifteen times
+a round in all, then left for the next round, and the net's journal says when
+it was the store. The store keeps a run from building where it wouldn't take
+the run's connection, or where it couldn't clear a path to make it again
+because something on the machine held the file (nix's `cannot unlink` with
+`Device or resource busy`); the journal names the path, since a held path
+stays the machine's to mend. Only what the run itself wrote to its log
 is read for that, and a line saying a build failed outranks it. A quarantine
 whose own checks no builder took, or that the store shut any build of out, says
 so in its finding, and its test is listed the next time it is found flaky. A

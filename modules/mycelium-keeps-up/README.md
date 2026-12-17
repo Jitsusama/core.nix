@@ -110,15 +110,55 @@ stopped while it reads forgets no failure and leaves no giving up
 untold. That telling goes through a node the failed switch had only
 just started again, so where it didn't end well it is made once more
 after the read, which waited for the node, and no more. It isn't made
-through a node the read found silent, unless what was told of that
-read went through, which a silent node wouldn't have taken; a read
-that couldn't be run found no node silent. So a giving up whose two
+through a node the read found silent, unless the telling of that read
+ended well, which is the most a look knows of a node having taken one;
+a read that couldn't be run found no node silent. So a giving up whose two
 tellings both failed, or whose node stayed silent and took no telling,
 is in the record and the log alone, and so is one whose look was
 stopped while it read: every look after it says nothing of it. The
 second telling opens by saying that it is one, and its answer is kept
 apart from the first's, as `<commit>.again.tell.log`, which the
-commit's next giving up removes. Whether a node that answers the read
+commit's next giving up removes where it can. One that stays is said,
+and so is a put-off that can't be removed, and neither ends the look
+before the giving up is told. Nor does a record that can't be written
+by then: the look says so, tells, and only then ends as any look that
+can't write its record does, so such a giving up is in the log alone,
+its line never written later. An ask that went through is kept before
+its line of the record, and a record that can't take that line, or the
+line of its read, ends the look only once the node is read and a
+silent one told: so the ask is made once, and the read's line is
+written before its telling, which may take a minute. Such an ask's
+line is never written later either, and the looks after it say
+nothing, the commit being asked for already. An ask that can't itself
+be kept is said, its line written and its node read all the same, and
+only then ends the look, 69. The next look asks again, and each after
+it while the file stays so, building nothing: that moves the node of a
+Mac already there nowhere, though update-to-main then takes whatever
+the machine's own main has moved to. Where the green was set back
+behind the commit meanwhile, the next look gives the pass up instead.
+What is kept of an ask that ended badly ends its look the same way
+where it can't be written: one put off counts no further, one that
+failed is asked for as if for the first time, each said and each after
+the node a switch started is read. A giving up that can't be kept is
+told to nobody, since every look after would tell it again, and the
+commit is asked for at the next look. And a log that
+can't be written ends no look, which then builds, asks and tells with
+nothing said of it but in the record's lines. What is held so
+is a record or a log that fails by itself, as where a folder lies at
+its name: on a volume with no room the giving up's own keeping fails
+first, the look ends there, and the commit is asked for again once
+there is room. A telling whose answer can't be written,
+as where a folder lies at its name, is made all the same and its answer
+kept nowhere, which the look says under the shell's own words for why;
+nothing then says afterwards whether one that ended well was sent. A
+read's words that can't be written are kept nowhere the same way, the
+read made all the same. A build's or an ask's end the look before
+either is run, saying which file: the shell runs no command whose
+words it can't open a file for, and its ending would be kept as a red
+check or a switch that failed. Such a look is told to nobody, at every
+look until the file can be written, and is one line of the record,
+which alone shows it where the log can't be written either; an ask so
+held holds every newer green behind it. Whether a node that answers the read
 can yet deliver a telling is unread: the telling's own ending says. A
 telling that ends 124 or 137, as one
 stopped at its limit does, is said as one that may have been sent, and
@@ -273,7 +313,7 @@ switched to. It doesn't keep the Mac awake: one that sleeps under a
 build goes on with it as it wakes. It holds no build for a call:
 update-to-main refuses the ask during one, and the build runs beside it,
 its pass asked for at each look after. It never asks again
-for a green it asked for, so a node a person moved back by hand stays
+for a green whose ask it kept, so a node a person moved back by hand stays
 until the green moves. Its ask is a person's as update-to-main reads it,
 so the switch itself doesn't wait for quiet a second time: the two
 minutes are read as the ask is made, and a switch that takes ten minutes

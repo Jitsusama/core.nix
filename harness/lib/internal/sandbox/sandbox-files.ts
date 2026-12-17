@@ -50,7 +50,12 @@ import {
 	machineGrants,
 	NO_GRANTS,
 } from "./machine-grants.ts";
-import { makeScratches, makeShares, questScratch } from "./quest-folders.ts";
+import {
+	makeScratches,
+	makeShares,
+	questScratch,
+	questTemp,
+} from "./quest-folders.ts";
 import { SANDBOX_NAMES, SANDBOX_VARIABLE, STRICT } from "./sandbox.ts";
 import { brokerTrees, heldWorktrees, lanesOwn } from "./sandbox-trees.ts";
 import { type FileUse, fileReach } from "./strict-rules.ts";
@@ -269,6 +274,7 @@ function fenceRefusal(
 	const trees = brokerTrees(place.env.PI_SESSION_ID);
 	makeScratches();
 	const scratch = questScratch(place.env.TMPDIR);
+	const temp = questTemp(scratch);
 	const runtimeDir = fenceRuntimeDir(place.env);
 	const inboxes = steerInboxes(place.env);
 	const mac = place.mac ?? process.platform === "darwin";
@@ -294,6 +300,7 @@ function fenceRefusal(
 		// Made as a command's wrap makes them, so a first write before any
 		// command finds the session's own share its own.
 		share: makeShares(scratch),
+		...(temp ? { temp } : {}),
 		trees,
 		// The repositories the machine names stay kept, as its commands keep
 		// them (sandbox.ts), a served session's too, since a language server's
@@ -351,7 +358,7 @@ function fenceRefusal(
 				[named, sits, real].some((path) => fenceRefusesWrite(path, each)),
 			)
 		) {
-			return `${SANDBOX_VARIABLE}=${FENCE} keeps the settings and startup files that run as the person, the checkouts under ~/src and ~/world, the work tool's trees but the session's own, the folders the person browses in the home folder but the one the session works in, and other quests' scratch and shared folders read-only, and the runtime folder out of reach: ${path} leads to ${real}, so ${toolName} didn't run. That keeps text a stranger wrote, which the session may have read, from changing the person's own files or another session's work, or writing code where the person's shell runs it later. Work in a tree the work tool cuts (\`work tree\`), change settings through core and a switch, and another quest's files through its sessions.`;
+			return `${SANDBOX_VARIABLE}=${FENCE} keeps the settings and startup files that run as the person, the checkouts under ~/src and ~/world, the work tool's trees but the session's own, the folders the person browses in the home folder but the one the session works in, and other hyphae's scratch and shared folders read-only, and the runtime folder out of reach: ${path} leads to ${real}, so ${toolName} didn't run. That keeps text a stranger wrote, which the session may have read, from changing the person's own files or another session's work, or writing code where the person's shell runs it later. Work in a tree the work tool cuts (\`work tree\`), change settings through core and a switch, and another hypha's files through its sessions.`;
 		}
 		if (fences.some((each) => fenceRefusesRead(real, each))) {
 			return `${SANDBOX_VARIABLE}=${FENCE} keeps other processes, the runtime folder and the files holding keys or registry tokens out of reach: ${path} leads to ${real}, so ${toolName} didn't run. ${readRoute(real, place, machine.places)}`;

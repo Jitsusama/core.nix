@@ -13,6 +13,9 @@ const KEY: &str = "stops_and_starts";
 /// What tells the log of the word said in a way that isn't read.
 const WHAT: &str = "a machine's word that it stops and starts machines";
 
+/// What tells the log of a word of arming that isn't read.
+const WHETHER: &str = "whether a machine's node that looks is armed";
+
 /// How the log's line of such a word ends.
 const NONE_SAID: &str = "which this build doesn't know and reads as none said";
 
@@ -88,4 +91,47 @@ fn a_looked_that_is_no_instant_is_none_said_and_the_log_is_told_once() {
         let line = format!("{WHAT} was said as {shown}, {NONE_SAID}");
         assert_eq!(told, [line], "{word}: one line, heard twice");
     }
+}
+
+// A node that looks says too whether root armed it, and a record
+// keeps that as it was said, a yes or a no: which node acts is
+// judged by it.
+#[test]
+fn a_record_keeps_whether_a_node_that_looks_says_it_is_armed() {
+    for armed in [true, false] {
+        let word = format!(r#"{{"looked":"2026-12-15T15:00:00Z","armed":{armed}}}"#);
+        assert_eq!(
+            heard_from_text(KEY, &word),
+            json!({"looked": "2026-12-15T15:00:00Z", "armed": armed}),
+            "wanted the word of arming kept as it was said: {armed}"
+        );
+    }
+}
+
+// A word of arming that is no yes or no is unsaid, as a node from
+// before it says none: the record keeps when the node looked and
+// nothing of arming, and the log is told once, however often it is
+// heard.
+#[test]
+fn an_armed_that_is_no_yes_or_no_is_unsaid_and_the_log_is_told_once() {
+    let word = r#"{"looked":"2026-12-15T15:00:00Z","armed":7}"#;
+    let heard = || {
+        let kept = ["first", "again"].map(|_| heard_from_text(KEY, word));
+        (kept, crate::lines::said_holding(WHETHER))
+    };
+    let (kept, told) = std::thread::scope(|scope| scope.spawn(heard).join())
+        .unwrap_or_else(|_| panic!("{word} costs more than itself"));
+    let looked = json!({"looked": "2026-12-15T15:00:00Z"});
+    assert_eq!(
+        kept,
+        [looked.clone(), looked],
+        "wanted when it looked kept and nothing of arming, twice"
+    );
+    assert_eq!(
+        told,
+        [format!(
+            "{WHETHER} was said as a number, which this build doesn't know and reads as unsaid"
+        )],
+        "wanted the log told once of a word of arming it doesn't read"
+    );
 }

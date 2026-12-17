@@ -94,6 +94,7 @@ import { looksToSay, type SaidLook } from "./presence-looks.ts";
 import { type Outgrown, outgrownToSay } from "./presence-outgrown.ts";
 import { ranksByHand, WORDS_EVERY_MS, wordsPace } from "./presence-pace.ts";
 import { personToSay, spokeKept, spokeNow } from "./presence-person.ts";
+import { realmChosenKept } from "./presence-realm.ts";
 import { liveRoles, type Roles } from "./presence-roles.ts";
 import { rolledFromSaid } from "./presence-rolled-from.ts";
 import { type QuestRead, roomsRefusedOf } from "./presence-rooms.ts";
@@ -101,6 +102,7 @@ import { beganKept, sameRun } from "./presence-run.ts";
 import { type ScreenFocus, screenToSay } from "./presence-screen.ts";
 import type { Share } from "./presence-shares.ts";
 import { type Strip, stripToSay } from "./presence-strip.ts";
+import { stuckHeld } from "./presence-stuck.ts";
 import { type SaidToDo, toDosNow, toDosToSay } from "./presence-to-dos.ts";
 import { waitsToSay } from "./presence-waits.ts";
 import { heldTreesOf, sharedRepositories } from "./scope.ts";
@@ -159,6 +161,12 @@ export interface Peer {
 	 * the log it rolled over from.
 	 */
 	readonly driven: boolean;
+	/**
+	 * When its person last wrote in it, as its presence says it; none
+	 * while no time is known. Its own word, where a store read back may
+	 * lag what it said or hold no file of it.
+	 */
+	readonly spokenAt: string | undefined;
 	/** Whether it is its person's own window (own-window.ts). */
 	readonly ownWindow: boolean;
 	/** What it says of its window's focus; nothing while that is unknown. */
@@ -339,10 +347,10 @@ export interface Peer {
 	/** What the mesh took of its hour and its day, carried in from its last presence. */
 	readonly load: SaidLoad | undefined;
 	/**
-	 * Keep this load (load.ts), said with the next presence written for
-	 * another reason, and at once where it tells a reader something it
-	 * acts on (`tellsAnew`), so a sender reads it before it sends the
-	 * next. A count that only moved lays no presence.
+	 * Keep this load (load.ts), said at once where it tells a reader
+	 * something it acts on (`tellsAnew`), so a sender reads it before it
+	 * sends the next, and as it stands at a run's end. A count that only
+	 * moved lays no presence, and no other record written says it.
 	 */
 	setLoad(load: SaidLoad): void;
 	/**
@@ -378,6 +386,8 @@ export interface Peer {
 	 * (see Presence's `person`).
 	 */
 	setPerson(word: unknown): void;
+	/** Say why it is stuck, or nothing once it isn't (presence-stuck.ts). */
+	setStuck(word: unknown): void;
 	/**
 	 * Say the looks it holds, as their folder keeps them, at once: those
 	 * still standing are said and the rest left out, and none says it
@@ -465,6 +475,11 @@ export interface Surroundings {
 	readonly history?: LandingKeeper;
 	/** How its commands are fenced, when the harness says. */
 	readonly fence?: FenceKind;
+	/**
+	 * The word the starter of this run left that it chose the session's
+	 * realm, as the start took it from its environment (presence-realm.ts).
+	 */
+	readonly realmChosenBy?: string;
 	/** The failed-carry steps its harness believes, when it says. */
 	readonly carryFailedSteps?: readonly string[];
 	/** What its harness leases, when it says (see Presence's `leases`). */
@@ -643,19 +658,11 @@ export function localPeer(at: Surroundings): Peer {
 	let pausedBy = paused ? before?.pausedBy : undefined;
 	// A move outlasts a reload, in the same process; the conversation that
 	// takes the moved file up runs in another, and must not move again.
-	let moving =
-		before?.moving !== undefined &&
-		before.owner !== undefined &&
-		before.owner.pid === at.owner?.pid
-			? before.moving
-			: undefined;
+	const sameProcessAsBefore =
+		before?.owner !== undefined && before.owner.pid === at.owner?.pid;
+	let moving = sameProcessAsBefore ? before?.moving : undefined;
 	// Why its last move was called off, kept as its move would be.
-	let moveOff =
-		before?.moveOff !== undefined &&
-		before.owner !== undefined &&
-		before.owner.pid === at.owner?.pid
-			? before.moveOff
-			: undefined;
+	let moveOff = sameProcessAsBefore ? before?.moveOff : undefined;
 	// What it said of its window stands through a reload, which leaves
 	// its process and so its window as they were. A park ends the process
 	// or the screen, and what wakes is shown wherever it is opened next.
@@ -670,11 +677,15 @@ export function localPeer(at: Surroundings): Peer {
 	// What the person said in it of themselves is a dated state, which
 	// stands through a start until they say otherwise in it.
 	let person = at.presences.of(at.session)?.person;
+	const stuck = stuckHeld();
 	// Judged anew by each start, from its window and its log.
 	let ownWindow = false;
 	let parked = false;
 	// When its run began, read once: the same at every write after.
 	const began = beganKept(before, at, now());
+	// Who chose its realm: what this start took, or what the session's
+	// own presence here last said, read once as the peer is made.
+	const realmChosenBy = realmChosenKept(before, at);
 	// When its session ended for good, once it has.
 	let ended: string | undefined;
 	// Whether the end it is making was chosen, once it has said so.
@@ -821,7 +832,7 @@ export function localPeer(at: Surroundings): Peer {
 		} = want;
 		return {
 			...standing,
-			said: `kept home with ${keptQuest ?? "its quest"}`,
+			said: `kept home with ${keptQuest ?? "its hypha"}`,
 		};
 	};
 	/** Whether the step it is on was said on a quest kept home. */
@@ -882,8 +893,7 @@ export function localPeer(at: Surroundings): Peer {
 	};
 	let usage = carriedUsage(before?.usage, new Date(now()));
 	let load = before?.load;
-	// The load its presence last carried, which a count that only moved
-	// leaves standing (see publish).
+	// The load its presence carries: as last told (setLoad, setBusy).
 	let loadSaid = load;
 	// Never carried from its last presence: its job host says them again
 	// at each start, and a start asks it (lib/jobs/waits.ts).
@@ -965,6 +975,7 @@ export function localPeer(at: Surroundings): Peer {
 			...(paused && pausedBy !== undefined ? { pausedBy } : {}),
 			...(parked && wakeFile ? { wake: wakeFile } : {}),
 			began,
+			...(realmChosenBy ? { realmChosenBy } : {}),
 			...(ended ? { ended } : {}),
 			...(endChosen ? { endChosen: true as const } : {}),
 			...(busy && since ? { since } : {}),
@@ -1008,6 +1019,7 @@ export function localPeer(at: Surroundings): Peer {
 			// Said by an ended session too: it is the person's word, not
 			// the session's state.
 			...(person ? { person } : {}),
+			...stuck.said(paused || parked || Boolean(ended)),
 			// A look's words are its quest's, so one kept home says none; an
 			// ended session holds none, since whoever carries its quest on
 			// says them and the rest resolve.
@@ -1071,29 +1083,27 @@ export function localPeer(at: Surroundings): Peer {
 			...stepsToSay(at.carryFailedSteps),
 			...(at.leases ? { leases: at.leases } : {}),
 		};
-		if (JSON.stringify(said) === published) {
+		const text = JSON.stringify(said);
+		if (text === published) {
 			dropHeld();
 			return;
 		}
-		// Laid for another reason, it says the load as it stands.
-		const whole = load ? { ...said, load } : said;
 		// A parked or ended session tells its words now: no clock of its
 		// own is left to tell them on. So does one whose file a refresh
 		// found gone or another's, which is told whole.
 		const holdFor =
 			atOnce || published === undefined || parked || ended
 				? 0
-				: pace.holdsFor(whole);
+				: pace.holdsFor(said);
 		if (holdFor > 0) {
 			dueTelling ??= tellLater(holdFor);
 			return;
 		}
 		dropHeld();
 		try {
-			at.presences.publish({ ...whole, at: new Date().toISOString() });
-			loadSaid = load;
-			published = JSON.stringify(whole);
-			pace.told(whole);
+			at.presences.publish({ ...said, at: new Date().toISOString() });
+			published = text;
+			pace.told(said);
 		} catch {
 			// Unpublished, this peer still hears its groups until it ends;
 			// it is only other senders who cannot see it there.
@@ -1317,6 +1327,9 @@ export function localPeer(at: Surroundings): Peer {
 		get driven() {
 			return spoke.driven;
 		},
+		get spokenAt() {
+			return spoke.spoken_at;
+		},
 		get ownWindow() {
 			return ownWindow;
 		},
@@ -1404,6 +1417,9 @@ export function localPeer(at: Surroundings): Peer {
 			if (next === undefined) return;
 			person = next;
 			publish();
+		},
+		setStuck(word) {
+			if (stuck.told(word)) publish();
 		},
 		setLooks(next) {
 			// A look's file outlives the session that laid it, so one laid on
@@ -1519,6 +1535,9 @@ export function localPeer(at: Surroundings): Peer {
 			if (running && !busy) since = stamp;
 			if (!running) since = undefined;
 			if (running !== busy) changed = stamp;
+			// A run's end says the load as it stands, in the record it lays
+			// anyway; a step or a footer says it as last told (setLoad).
+			if (busy && !running) loadSaid = load;
 			step = undefined;
 			busy = running;
 			publish();

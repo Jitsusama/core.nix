@@ -181,7 +181,7 @@ function cellStands(
 	if (ended === undefined) {
 		return {
 			as: "untold",
-			why: `its quest${shown(cell.quest)} can't be read here`,
+			why: `its hypha${shown(cell.quest)} can't be read here`,
 		};
 	}
 	if (!ended) return { as: "working", quest: cell.quest };
@@ -320,19 +320,19 @@ export function lanesSaid(outcome: LanesOutcome): string | undefined {
 	const said: string[] = [];
 	if (outcome.ended.length > 0) {
 		said.push(
-			`Ended, as their starter, the lanes this session sprouted whose own quest is ended: ${outcome.ended.map(named).join(", ")}.`,
+			`Ended, as their starter, the lanes this session sprouted whose own hypha is ended: ${outcome.ended.map(named).join(", ")}.`,
 		);
 	}
 	const left: string[] = [];
 	for (const { lane, quest } of outcome.working) {
-		left.push(`${named(lane)} has open work on its quest${shown(quest)}`);
+		left.push(`${named(lane)} has open work on its hypha${shown(quest)}`);
 	}
 	for (const lane of outcome.idle ?? []) {
-		left.push(`${named(lane)} has no quest loaded yet`);
+		left.push(`${named(lane)} extends no hypha yet`);
 	}
 	for (const { lane, quest } of outcome.ending ?? []) {
 		left.push(
-			`${named(lane)} is mid-turn on its ended quest${shown(quest)} and ends itself`,
+			`${named(lane)} is mid-turn on its ended hypha${shown(quest)} and ends itself`,
 		);
 	}
 	for (const { lane, why } of outcome.untold) {

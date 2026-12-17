@@ -263,7 +263,10 @@ The harness mesh's messages and presence, carried between machines:
   go. Those are named in `kept`, in order, whatever else is said
   and whether weighed or refusing,
   and where every one is kept the `emptiest` is null and the verdict
-  `as_is`, unless they want one more. A machine's word reaches the
+  `as_is`, unless they want one more. The emptiest's `in_hand` is
+  how many heavy runs its room says it has in hand, running and
+  waiting summed; only a line kept by a build from before it says
+  none of it. A machine's word reaches the
   reading only through builds that say it, so `kept` is where to
   check that it arrived, and a machine that runs within another
   keeps nothing by it: its host says it. Work
@@ -319,6 +322,14 @@ The harness mesh's messages and presence, carried between machines:
   word that names no list is a file any command of its machine's
   account may write. A node that acts on it starts one at a look
   and reads again.
+  `waited` is the runs nodes SAY they turned away for want of cores
+  or memory, summed as `runs`, `cores` and `for_memory` over each
+  machine a reading counts that says it, weighed or not, with
+  `since`, the second the one that has waited longest was first
+  turned away: a machine silent, stopped, or whose facts are too
+  old to place by, counts as none, so the figure is a floor, and a
+  line leaves it out where none waits. No verdict reads it and
+  nothing is started by it.
   While any of them doesn't say its figures now
   it is listed in `unsaid` as `{"machine": "tern", "lacks":
   ["runs_in_hand"]}` and counted as no room and no load: the sums
@@ -410,15 +421,20 @@ The harness mesh's messages and presence, carried between machines:
   in every line since one read twenty minutes before or earlier:
   `stop` where the pack's emptiest, that machine, holds no session
   and has under one core taken in each of those lines, and `empty`
-  where it holds some in each, which would move first. Its
+  where it holds some in each, which would move first, and says no
+  heavy run `in_hand` in any of them: a session with a run out is
+  carried nowhere, and a machine emptied about a run is refused its
+  stop and filled again. Its
   `since` is the `at` of the first of those lines. A line that holds
   nothing, holds `as_is`, names another machine, says no time, is
   dated before the one it follows or more than two and a half
   minutes after it begins the twenty minutes again, and so does one
   in which the machine holds sessions where it held none, or none
-  where it held some, or holds none and has a core or more taken, as
-  by a run lent to it: a machine just emptied, or just done with its
-  work, is quiet for twenty minutes before it would stop. One line
+  where it held some, or holds none and has a core or more taken or
+  says a run in hand, as by a run lent to it, or holds some and says
+  a run in hand or no count of its runs: a machine just emptied, or
+  just done with its work, is quiet for twenty minutes before it
+  would stop or be emptied. One line
   that holds nothing doesn't begin them again: a line whose `held`
   says no verdict, fewer than eight `readings` and no `taken`, while
   its own `verdict` is `one_fewer` and its emptiest that machine,
@@ -581,7 +597,10 @@ The harness mesh's messages and presence, carried between machines:
   and is weighed. Its end is a line of the day's file, as
   `{"at": "2026-12-16T09:00:00Z", "machine": "skiff", "word":
   "armed", "start": "osprey", "ended": "started"}`: `ended` is
-  `started`, `{"not_ours": WHY}` or `{"refused": WORDS}`. A
+  `started`, `{"not_ours": WHY}` or `{"refused": WORDS}`. How
+  long each stop and each start it asked took, a start's through
+  to the machine's first run or session, is a line of its
+  timings, which `mycelium timings` reads. A
   machine it stopped that says itself now was started by another
   and is kept as stopped no longer. It makes no machine: where
   none the arming file names is stopped, a watch that would
@@ -670,7 +689,8 @@ The harness mesh's messages and presence, carried between machines:
   each choice a line in the state folder's `eases`, one file a day. It
   does none of it yet; PROTOCOL.md says how it chooses.
 - `mycelium timings` says how long the carries, resumes and forks this
-  machine kept over the last day took (`--hours` for more), as one JSON
+  machine kept over the last day took, and each start and stop of a
+  machine its node asked (`--hours` for more), as one JSON
   line: for each act, how many there were and how many failed, the
   middle, the ninetieth and the worst of the whole and of each step, and
   the slowest step. PROTOCOL.md says what each line in its `timings`

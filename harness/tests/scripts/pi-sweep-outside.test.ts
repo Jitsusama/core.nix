@@ -24,7 +24,7 @@ import {
 	writeFileSync,
 } from "node:fs";
 import { hostname, tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { liveQuestTrees } from "../../extensions/quest-workflow/claims.ts";
 import type { SweepEnd } from "../../extensions/work-integration/sweep.ts";
@@ -1841,7 +1841,7 @@ it("fails before sweeping when the quests aren't where the config says", async (
 	expect(ran.end, "how the run ended").toBe("failed");
 	expect(seen.claims, "the sweeps it ran").toEqual([]);
 	expect(logLines()[0]?.failed, "the line it logged").toBe(
-		`the quests aren't at ${seen.quests}`,
+		`the hyphae aren't at ${seen.quests}`,
 	);
 	expect(stamp(), "the stamp it left").toBeUndefined();
 });
@@ -1876,7 +1876,7 @@ it("fails before sweeping when another realm's quests can't be listed", async ()
 		expect(ran.end, "how the run ended").toBe("failed");
 		expect(seen.claims, "the sweeps it ran").toEqual([]);
 		expect(String(logLines()[0]?.failed), "the line it logged").toContain(
-			`the quests at ${realm} can't be looked at`,
+			`the hyphae at ${realm} can't be looked at`,
 		);
 		expect(stamp(), "the stamp it left").toBeUndefined();
 	} finally {
@@ -1901,6 +1901,76 @@ it("has the quest that listed a tree journal where its work went aside", async (
 	);
 });
 
+it("notes the repository a tree's work went aside in, and judges the kept work by the hyphae on disk", async () => {
+	// The runner's own joins: the note at each putting aside, the
+	// kept work judged in a run that had its turn, and who lives read
+	// from the quests' own folder.
+	const checkout = join(root, "repository");
+	mkdirSync(checkout);
+	seen.aside = { aside: "refs/pi-aside/spent", asideIn: checkout };
+	// A folder moved out of a tree set aside long ago, named as a tree
+	// that a hypha begun today, living by that alone, still lists.
+	const folder = join(
+		dirname(cutTreeDir()),
+		"stranded-kept",
+		"osprey-0a1b2c3d",
+	);
+	mkdirSync(folder, { recursive: true });
+	const long = new Date(Date.now() - 90 * 24 * 60 * 60 * 1000);
+	utimesSync(folder, long, long);
+	const living = "QEST-20261216-BBBBBB";
+	mkdirSync(join(seen.quests, living));
+	writeFileSync(
+		join(seen.quests, living, "README.md"),
+		`---\nid: ${living}\nkind: quest\nstatus: active\npriority: active\n` +
+			`rank: 1\nstarted: ${new Date().toISOString().slice(0, 10)}\n` +
+			"updated: 2026-12-16\ntrees:\n  - path: /trees/osprey\n" +
+			"    providerId: git-worktree\n    repoRoot: /trees/osprey\n" +
+			"    origin: scaffolded\n---\n\n# Living\n\n## Summary\n\nA hypha.\n",
+	);
+	const said = vi.spyOn(process.stderr, "write").mockReturnValue(true);
+
+	const ran = await sweepOutside({ env: {}, ioPressure: () => CALM });
+
+	expect(ran.end, "how the run ended").toBe("ran");
+	const notes = join(work(), "aside-refs");
+	expect(
+		execFileSync("ls", [notes], { encoding: "utf8" })
+			.split("\n")
+			.filter((name) => name.endsWith(".json"))
+			.map((name) => JSON.parse(readFileSync(join(notes, name), "utf8"))),
+		"the note the putting aside left",
+	).toEqual([{ checkout }]);
+	const journal = said.mock.calls.map(([line]) => String(line)).join("");
+	expect(journal).toContain(
+		`couldn't list the refs that hold ended trees' work in ${checkout} (`,
+	);
+	expect(journal).toContain(
+		`1 past it stays (${folder}: ${living}, which has a living session, lists a tree of its name)`,
+	);
+	expect(existsSync(folder), `${folder} stands`).toBe(true);
+});
+
+it("judges no kept work in a run that didn't have its turn", async () => {
+	const folder = join(
+		dirname(cutTreeDir()),
+		"stranded-kept",
+		"osprey-0a1b2c3d",
+	);
+	mkdirSync(folder, { recursive: true });
+	const long = new Date(Date.now() - 90 * 24 * 60 * 60 * 1000);
+	utimesSync(folder, long, long);
+	seen.rested = "a sweep ended 5 minutes ago";
+	const said = vi.spyOn(process.stderr, "write").mockReturnValue(true);
+
+	await sweepOutside({ env: {}, ioPressure: () => CALM });
+
+	expect(said.mock.calls.map(([line]) => String(line)).join("")).not.toContain(
+		"kept for ended sessions",
+	);
+	expect(existsSync(join(work(), "aside-refs")), "no mark is made").toBe(false);
+});
+
 it("fails before sweeping when a quest can't be read for its claims", async () => {
 	// The walk leaves such a quest out, so the trees it lists would go.
 	questListing(SPENT);
@@ -1912,7 +1982,7 @@ it("fails before sweeping when a quest can't be read for its claims", async () =
 		expect(ran.end, "how the run ended").toBe("failed");
 		expect(seen.claims, "the sweeps it ran").toEqual([]);
 		expect(String(logLines()[0]?.failed), "the line it logged").toContain(
-			`the quest at ${quest} can't be read for its claims`,
+			`the hypha at ${quest} can't be read for its claims`,
 		);
 	} finally {
 		chmodSync(quest, 0o700);
@@ -1934,12 +2004,12 @@ it("fails before sweeping when a quest's README won't parse", async () => {
 	expect(ran.end, "how the run ended").toBe("failed");
 	expect(seen.claims, "the sweeps it ran").toEqual([]);
 	expect(String(logLines()[0]?.failed), "the line it logged").toContain(
-		`the quest at ${quest} can't be read for its claims: Front-matter invalid`,
+		`the hypha at ${quest} can't be read for its claims: Front-matter invalid`,
 	);
 	// A host with a provider this sweeper doesn't load sweeps on, and
 	// misses the same quest's claims.
 	expect(told.mock.calls.join(""), "what it told the journal").toContain(
-		"no session sweeps in its place while it starts here, so mend that; a host that sweeps beside it misses the same quests' claims",
+		"no session sweeps in its place while it starts here, so mend that; a host that sweeps beside it misses the same hyphae's claims",
 	);
 });
 
@@ -2017,7 +2087,7 @@ it("says a README that won't parse, though another folder holds its id", async (
 
 	expect(ran.end, "how the run ended").toBe("failed");
 	expect(String(logLines()[0]?.failed), "the line it logged").toContain(
-		`the quest at ${broken} can't be read for its claims: Front-matter invalid`,
+		`the hypha at ${broken} can't be read for its claims: Front-matter invalid`,
 	);
 });
 
@@ -2054,7 +2124,7 @@ it("fails before sweeping when a quest's folder is a link to nothing", async () 
 
 	expect(ran.end, "how the run ended").toBe("failed");
 	expect(String(logLines()[0]?.failed), "the line it logged").toContain(
-		`the quest at ${quest} can't be read for its claims: it is a link`,
+		`the hypha at ${quest} can't be read for its claims: it is a link`,
 	);
 });
 
@@ -2069,7 +2139,7 @@ it("fails before sweeping when a quest's folder is a link", async () => {
 
 	expect(ran.end, "how the run ended").toBe("failed");
 	expect(String(logLines()[0]?.failed), "the line it logged").toContain(
-		`the quest at ${quest} can't be read for its claims: it is a link`,
+		`the hypha at ${quest} can't be read for its claims: it is a link`,
 	);
 });
 
@@ -2103,7 +2173,7 @@ it("fails before sweeping when another realm's quests are a link to nothing", as
 	expect(ran.end, "how the run ended").toBe("failed");
 	expect(seen.claims, "the sweeps it ran").toEqual([]);
 	expect(String(logLines()[0]?.failed), "the line it logged").toContain(
-		`the quests aren't at ${store}`,
+		`the hyphae aren't at ${store}`,
 	);
 });
 
@@ -2122,7 +2192,7 @@ function resolvedFrom(specifier: string, parentURL: string | undefined) {
 }
 
 it("resolves this package, named from outside its install, as the install, keeping the rest of the context", () => {
-	const module = "file:///packages/world/sweep-providers.ts";
+	const module = "file:///packages/wharf/sweep-providers.ts";
 	for (const specifier of [
 		"agentic-harness.pi",
 		"agentic-harness.pi/core/exec",
@@ -2155,7 +2225,7 @@ it("leaves the install's own imports, and every other package, to node", () => {
 		)?.context.parentURL,
 		"a module in a folder beside the install",
 	).toBe("file:///harness/package.json");
-	const module = "file:///packages/world/sweep-providers.ts";
+	const module = "file:///packages/wharf/sweep-providers.ts";
 	for (const specifier of [
 		"agentic-harness.pi-more",
 		"@scope/agentic-harness.pi",

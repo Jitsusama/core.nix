@@ -365,6 +365,7 @@ mod tests {
             held_before: Vec::new(),
             joined: None,
             unjoined_since: None,
+            uses: None,
             attach: None,
             host: None,
             conversation: None,

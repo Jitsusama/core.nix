@@ -44,3 +44,17 @@ file says and a make of the book for whom it was made, that one
 its provider doesn't start stays one it stopped, that one nothing
 says how to start is left stopped, and that an asking to stop that
 ends well keeps the machine as one to start.
+
+`says_armed.rs` holds the case of what an armed node's record says
+of its arming: that it only looks until a look acts by root's file,
+that root armed it from then, and that it only looks again once it
+acts no more.
+
+`timed.rs` holds the cases of how long a start or a stop took:
+that a start's line holds its provider's call, the machine heard
+of another boot, its room lacking nothing and its first run or
+session, each timed from the step before, that a machine that took
+no work is kept ten minutes after it was ready and one never ready
+is kept failed twenty minutes after its asking, and that an asking
+to start or to stop keeps its line in the node's timings, failed at
+its provider where the provider refused.

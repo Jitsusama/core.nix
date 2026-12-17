@@ -41,6 +41,8 @@
 //! - `recent`: the sessions closed this boot that Recent lists.
 //! - `landed`: what the sessions landed, and what of it Joel has read.
 //! - `seen`: the landings seen in a presence, kept past the five it holds.
+//! - `read`: the ask that says he read landings, taken from the launcher alone.
+//! - `withdrawn`: the landings a session says it withdrew, each its own.
 //! - `closed`: the closed orchestrators, and what reopening each needs.
 //! - `closed_row`: what a closed orchestrator's row says, its folder gone too.
 //! - `answered`: the sessions' answers to Joel's talks he hasn't read.
@@ -51,6 +53,7 @@
 //! - `kept_places`: where a session moving onto pi's host sat, for its
 //!   viewer.
 //! - `tell`: whom a line Joel says from anywhere goes to, and sending it.
+//! - `void`: a line said into the void, done by a program at his Return.
 //! - `feedback`: what Joel says of a landing, sent where it came from.
 //! - `wants`: what each session asks Joel, and his answer sent to it.
 //! - `inboxes`: each session's talks as the launcher shows them under
@@ -62,6 +65,8 @@
 //! - `realm`: the realm as one making reads it, each cell judged once.
 //! - `ready`: the mycelium's places, each made only while it's watched.
 //! - `watching`: which of those places the watches name, as each begins.
+//! - `rested`: the rest between makings of what is watched at a pace alone.
+//! - `in_view`: the sessions the launcher shows, said to the node.
 //! - `desk`: the cells Joel starred and was with lately, kept by address.
 //! - `tally`: how many cells of a list stand each way, and how it's said.
 //! - `cell_row`: a cell's row, the same in every place that shows one.
@@ -144,6 +149,7 @@ pub mod footprint;
 pub mod heads;
 pub mod health;
 pub mod holds;
+pub mod in_view;
 pub mod inboxes;
 pub mod inputs;
 pub mod joels;
@@ -171,12 +177,14 @@ pub mod peered;
 pub mod places;
 pub mod portals;
 pub mod posted;
+pub mod read;
 pub mod ready;
 pub mod realm;
 pub mod receipts;
 pub mod recent;
 pub mod rent;
 pub mod reopen;
+pub mod rested;
 pub mod returning;
 pub mod ride;
 pub mod row;
@@ -211,6 +219,8 @@ pub mod tree;
 pub mod turns;
 pub mod typed;
 pub mod unjoined;
+pub mod void;
 pub mod wants;
 pub mod watching;
 pub mod windows;
+pub mod withdrawn;

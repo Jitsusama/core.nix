@@ -19,8 +19,13 @@
 //! or the subvolume comes to lie in another place, whose its files under
 //! no root of its own are.
 
+#[cfg(target_os = "linux")]
+mod either;
 mod reading;
 pub mod said;
+
+#[cfg(target_os = "linux")]
+pub use either::of_any_kind;
 
 use crate::places::{Entry, Mark, Placing, Subvolume, Trees};
 use crate::runs::{self, Kept, Partly, Run, Source, Tally};
@@ -521,8 +526,13 @@ pub fn let_go_where(account: &Path, ours: &Path, old: &dyn Fn(&Path) -> bool) {
         // Asked again once the lock is held: a count of that disk that
         // ended between the first look and the lock left a fresh note
         // and fresh runs, which are no longer old.
-        if rustix::fs::flock(&lock, asked).is_ok() && old(&folder) {
-            emptied(&folder);
+        if rustix::fs::flock(&lock, asked).is_err() {
+            continue;
+        }
+        // Let go as a count lets its own disk go.
+        let held = Alone { folder, lock };
+        if old(&held.folder) {
+            emptied(&held.folder);
         }
     }
 }
@@ -559,6 +569,61 @@ fn emptied(folder: &Path) {
         // One that stays is asked of again, old as it is.
         let _ = fs::remove_file(folder.join(READ));
     }
+}
+
+/// A disk held for one count of it, until this is dropped.
+pub struct Alone {
+    /// The disk's own folder beneath the account's, which the count's
+    /// working files are kept in.
+    pub folder: PathBuf,
+    lock: fs::File,
+}
+
+impl Drop for Alone {
+    fn drop(&mut self) {
+        // Unlocked, and not left to the closing of the file: a command
+        // started while the count ran holds a copy of every file its
+        // starter had open until it becomes its program, and a count
+        // asked next would find the disk still held.
+        let _ = rustix::fs::flock(&self.lock, rustix::fs::FlockOperation::Unlock);
+    }
+}
+
+/// Holds the disk numbered `disk` for one count of it, in the folder
+/// of its own beneath `account`: held until what is answered is
+/// dropped, and let go by the kernel however its holder ends. A disk
+/// another count holds is answered as under way, of whichever kind
+/// either count is.
+///
+/// # Errors
+///
+/// Where another count holds the disk, or the folder or its lock
+/// can't be made.
+pub fn alone(account: &Path, disk: u64) -> io::Result<Alone> {
+    use std::os::unix::fs::{DirBuilderExt, PermissionsExt};
+    let folder = account.join(format!("{disk:016x}"));
+    // The state folder above is any account's to pass through, to the
+    // counts kept there for all to read: made so where a count is the
+    // first to need it, since made with the rest it would be closed.
+    if let Some(state) = account.parent().filter(|state| !state.exists()) {
+        let open = fs::Permissions::from_mode(0o711);
+        fs::DirBuilder::new().recursive(true).create(state)?;
+        fs::set_permissions(state, open)?;
+    }
+    // The guard's own working files, which nothing else reads: made
+    // the machine's alone, and one made otherwise closed.
+    let mut closed = fs::DirBuilder::new();
+    closed.recursive(true).mode(0o700).create(&folder)?;
+    fs::set_permissions(account, fs::Permissions::from_mode(0o700))?;
+    let lock = fs::File::create(folder.join(LOCK))?;
+    // One another count holds is said as that, since a file a writer
+    // holds a lease on refuses its open with the same error.
+    let locked = rustix::fs::flock(&lock, rustix::fs::FlockOperation::NonBlockingLockExclusive);
+    locked.map_err(|held| match held {
+        rustix::io::Errno::WOULDBLOCK => said::under_way(),
+        other => other.into(),
+    })?;
+    Ok(Alone { folder, lock })
 }
 
 /// What the class roots and swap files of one disk are on it.
@@ -645,7 +710,6 @@ pub fn disk(
     stop: &dyn Fn() -> bool,
 ) -> io::Result<Option<crate::accounting::Counted>> {
     use crate::accounting::{Counted, SWAP};
-    use std::os::unix::fs::{DirBuilderExt, PermissionsExt};
     let walk = crate::disk_reads::Walk::start();
     // One handle says the disk's pool, its sysfs folder and the folder
     // its trees are searched through, so the disk watched, marked and
@@ -682,21 +746,8 @@ pub fn disk(
     // the subvolumes placed file by file read again.
     let declared_as = fingerprint(&format!("{names:?} {marks:?}"));
     let account = state.join("account");
-    let folder = account.join(format!("{disk:016x}"));
-    // The guard's own working files, which nothing else reads: made
-    // the machine's alone, and one made otherwise closed.
-    let mut closed = fs::DirBuilder::new();
-    closed.recursive(true).mode(0o700).create(&folder)?;
-    fs::set_permissions(&account, fs::Permissions::from_mode(0o700))?;
-    let lock = fs::File::create(folder.join(LOCK))?;
-    // Held until this returns; the kernel lets it go however that is.
-    // One another count holds is said as that, since a file a writer
-    // holds a lease on refuses its open with the same error.
-    let locked = rustix::fs::flock(&lock, rustix::fs::FlockOperation::NonBlockingLockExclusive);
-    locked.map_err(|held| match held {
-        rustix::io::Errno::WOULDBLOCK => said::under_way(),
-        other => other.into(),
-    })?;
+    // Held until this returns.
+    let ours = alone(&account, disk)?;
     // Any folder of the disk serves a search, so a root that is a
     // file is searched through the folder it was found in. It is held
     // to the file's disk besides: one on another disk would have that
@@ -710,13 +761,13 @@ pub fn disk(
         classes: &names,
         marks: marks.into_iter().collect(),
         declared: declared_as,
-        folder: &folder,
+        folder: &ours.folder,
         stop,
     };
     let Some(count) = crate::moving::watched(&trees, &asked, &watch)? else {
         return Ok(None);
     };
-    let_go(&account, &folder, std::time::SystemTime::now());
+    let_go(&account, &ours.folder, std::time::SystemTime::now());
     let classes = by_class(&names, declared, &swaps, &count);
     let mut notes = notes;
     notes.extend(said::cut_short(&names, &count.unnamed));

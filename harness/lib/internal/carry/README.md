@@ -39,7 +39,9 @@ last),
 `scratch-bulk.ts` for the folder `bulk` right in a scratch, kept
 for a carry's parts and named as staying where it holds anything
 else,
-`above-left.ts`,
+`above-left.ts`, `above-realm.ts` for whether the README of a hypha
+above the carried one names the node's realm, asked before it leaves
+a machine nothing made,
 `set-aside.ts`,
 `second-name.ts`,
 `closed-here.ts` for whether a carry closed a session on this
@@ -65,19 +67,33 @@ at every quest's handover and at what is staged, and
 `left.ts` for whether each session this machine holds left it by a
 carry, which whoever would stop the machine asks,
 `start-folder.ts` for whether a carry would bring the checkout a
-session was started in, which is only one whose git settings the
-fence keeps from a sandboxed command, `start-taken.ts` for that checkout as the session's
-own carry takes it by its folder, `start-placed.ts` for where its
+session was started in, read by the carry's own git only where the
+fence keeps its git settings from a sandboxed command,
+`start-fenced.ts` for one whose settings such a command can write,
+read and packed by pi-carry run inside the session's fence and
+taken off a pipe as a stranger's, `fenced-forms.ts` for the two
+forms of pi-carry that run there, `start-taken.ts` for that
+checkout as the session's own carry takes it by its folder, `start-placed.ts` for where its
 done file names it and the session's folder,
 `brings.ts` for `pi-carry brings`, which whoever moves idle
-sessions off a machine asks of a folder, and `asked-to-read.ts`
+sessions off a machine asks of a folder, `fenced-ran.ts` for what a run
+inside a fence is to whoever asks one, `fenced-run.ts` for a
+command the carry runs inside its session's fence, taking what it
+wrote off a pipe to a size, and `asked-to-read.ts`
 for the two forms of pi-carry that only read), arriving
 (`arrive.ts`, `arrive-tree.ts`,
 `arrival-*.ts`, `cut.ts`, `twin.ts`, `origin-view.ts`, `room-tree.ts`,
-`room-store.ts`, `room-takes.ts`, `earlier-tree.ts`, `held-folder.ts`, `stands-as.ts`,
+`room-store.ts`, `room-takes.ts`, `earlier-tree.ts`,
+`earlier-kept.ts` for the trees put aside listed as kept work, which
+a sweep takes thirty days on, `held-folder.ts`, `stands-as.ts`,
 `arriving-here.ts`, `clone-aside.ts`, `older-logs.ts`, `log-in-use.ts`,
+`tree-turns.ts` for the turns every arrival on a machine takes to
+make a tree, so their sum is bounded,
 `scratch-laid.ts` for the archive laid where its session lands,
 `scratch-told.ts` for the session told what of its scratch it lacks,
+`scratch-late.ts` for the archive that lands after its arrival came
+on, laid by `pi-carry lays`, which the session's pi asks as a run of
+it begins,
 `scratch-parts-laid.ts` for its parts laid from where the node
 brought them, each counted against its done file's sum before any
 is laid and taken away once it is,
@@ -88,7 +104,8 @@ stands between two archives),
 `trees-left.ts` for the trees a carry left where they stood, which
 its done file names and arriving says on,
 `listed-here.ts` for the quest's record of a tree that came, written
-for the machine it came to,
+for the machine it came to (the end of its hypha gives such a tree
+back, by `../quest/workspace/carried-here.ts`),
 `unlaid-told.ts`, `above-copied.ts`, `arrived-wants.ts` for
 the question and `Blocked:` a session keeps where it lands, and
 `looks-along.ts` for the looks it has standing on its person's

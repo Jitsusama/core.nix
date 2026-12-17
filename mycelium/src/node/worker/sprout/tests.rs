@@ -538,6 +538,7 @@ mod ends_with;
 #[cfg(target_os = "linux")]
 mod hosted;
 mod kept;
+mod made_as;
 mod made_there;
 pub(in crate::node::worker) mod maker;
 pub(in crate::node::worker) mod named;
@@ -551,12 +552,14 @@ mod refused_early;
 mod regrows;
 mod regrows_refused;
 mod relayed_asker;
+mod relayed_told;
 mod shown;
 mod sprouted_own;
 #[cfg(target_os = "linux")]
 mod start_behind;
 #[cfg(target_os = "linux")]
 mod started_again;
+mod told_own;
 mod tolerated;
 mod typed;
 pub(in crate::node::worker) mod unlike;

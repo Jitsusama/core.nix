@@ -119,7 +119,7 @@ import {
 	saidOnScreen,
 	saidUnseen,
 } from "../../lib/internal/carry/stayed-said.ts";
-import { scratchOf } from "../../lib/internal/carry/stays-scratch.ts";
+import { scratchHere } from "../../lib/internal/carry/stays-scratch.ts";
 import { tellOfUnnamedBy } from "../../lib/internal/carry/stays-unnamed.ts";
 import { toldWhatStays } from "../../lib/internal/carry/stays-unsaid.ts";
 import {
@@ -561,8 +561,8 @@ function standsYet(stood: Stood, next: string | undefined): string {
 	if (stood.unsaid) return ` Of its done file: ${leftUnsaid(stood)}`;
 	const then =
 		next === undefined
-			? `so a later carry of its quest would push it again: ${byHand(stood)}`
-			: `and the carry under way writes its own under that name, so leave it as it is while that carry goes; should that carry be refused before it writes one, a later carry of its quest would push this one again: ${byHand(stood)}`;
+			? `so a later carry of its hypha would push it again: ${byHand(stood)}`
+			: `and the carry under way writes its own under that name, so leave it as it is while that carry goes; should that carry be refused before it writes one, a later carry of its hypha would push this one again: ${byHand(stood)}`;
 	return ` Its done file, ${file}, couldn't be set aside, ${then}. What moving it said: ${why}`;
 }
 
@@ -579,7 +579,7 @@ async function carriedOut(
 	const quest = await questLoadedIn(id);
 	if (quest === undefined) {
 		throw new Error(
-			"no quest is loaded, and a carry goes in its quest's handover.",
+			"this session extends no hypha, and a carry goes in its hypha's handover.",
 		);
 	}
 	// Its handover is timed as pi-carry times a resting session's, so the
@@ -604,19 +604,19 @@ async function carriedOut(
 		from,
 	);
 	if (late !== undefined) throw new Error(`${late}.`);
-	// Before its log is carried, so the session reads it where it
-	// arrives, and taken back where the carry then doesn't go, or is
-	// found later never to have left.
+	// Before its log is carried, so the session reads it where it arrives,
+	// and taken back where the carry doesn't go or is found never to have left.
 	return toldWhatStays(
 		{
 			exec: spawnExec(),
 			trees: goesWith(gathered),
+			start: gathered.start,
 			room: roomShared(),
 			to,
 			here: thisMachine(),
 			folder: ctx.sessionManager.getCwd(),
 			loose: places.loose,
-			scratch: scratchOf(questWorkspacesRoot(), quest),
+			scratch: scratchHere(quest),
 		},
 		places.note,
 		async (didntGo) => ({
@@ -770,7 +770,7 @@ async function carryWatched(
 		into: handoverOf(questWorkspacesRoot(), quest, thisMachine()),
 		home: places.home ?? homedir(),
 		quest,
-		scratch: scratchOf(questWorkspacesRoot(), quest).folder,
+		scratch: scratchHere(quest).folder,
 		session: {
 			id,
 			cwd: sessions.getCwd(),

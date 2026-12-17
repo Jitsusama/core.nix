@@ -2,14 +2,31 @@
 //! the newest start of each named of it, as the book is read for
 //! them; and what a cell the book doesn't name a hold's starter is
 //! told of who ends it; and the strictest fence the book says a hold
-//! or a session began in.
+//! or a session began in; and which holds a machine keeps as
+//! sprouted, and the lanes one cell sprouted from one hold, read
+//! under a single hold of the book.
 
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
-use super::{Admitted, Kept, Starts};
+use super::{Admitted, Book, Kept, Starts};
 use crate::declared::Kind;
 use crate::wire::By;
+
+#[cfg(test)]
+thread_local! {
+    /// How many times this thread took hold of a book of starts.
+    pub(super) static BOOK_HELD: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
+#[cfg(test)]
+impl Starts {
+    /// How many times this thread has taken hold of a book of starts,
+    /// whichever book: a case counts what one ask costs by it.
+    pub(in crate::node) fn held_by_this_thread() -> usize {
+        BOOK_HELD.get()
+    }
+}
 
 /// Who started each session a node's book of starts names, as
 /// [`super::Starts::starters`] read it: the book's own reading,
@@ -17,6 +34,54 @@ use crate::wire::By;
 /// copied only where a hold is taken from it ([`Self::but_shared`]).
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Starters(pub(super) Arc<BTreeMap<(String, String), String>>);
+
+impl Starts {
+    /// The lanes the cell `starter` sprouted from the hold `below`, as
+    /// the book's newest lines say, each by its machine and its hold,
+    /// in the order of their machines and then their holds: every
+    /// hold they name it the starter of ([`Self::starters`]), in
+    /// whatever case its letters are, and keep as sprouted from that
+    /// hold ([`Self::sprouted`]), on the machine the newest start held
+    /// so landed on ([`Self::landed_on`]). Read under one hold of the
+    /// book, so a cell with many starts costs its node one reading
+    /// of it, and what it is told is the book at one moment.
+    #[must_use]
+    pub fn sprouted_by(&self, starter: &str, below: &str) -> Vec<(String, String)> {
+        let book = self.lock();
+        let starters = self.starters_held(&book);
+        let mut sprouted: BTreeMap<&str, BTreeMap<String, String>> = BTreeMap::new();
+        let mut lanes = Vec::new();
+        for (machine, held) in starters.started_by(starter) {
+            let from = sprouted
+                .entry(machine)
+                .or_insert_with(|| sprouted_on(&book, machine));
+            let landed = book.newest_as(held).and_then(|one| one.machine.as_deref());
+            if from.get(held).map(String::as_str) == Some(below) && landed == Some(machine) {
+                lanes.push((machine.to_owned(), held.to_owned()));
+            }
+        }
+        lanes
+    }
+}
+
+/// Each hold on `machine` that `book` keeps as sprouted below another,
+/// as [`Starts::sprouted`] says it, of a book already held.
+pub(super) fn sprouted_on(book: &Book, machine: &str) -> BTreeMap<String, String> {
+    let mut sprouted = BTreeMap::new();
+    for one in book.lines() {
+        let Some(held) = one.held.as_ref().filter(|_| one.refused.is_none()) else {
+            continue;
+        };
+        if one.machine.as_deref() != Some(machine) {
+            continue;
+        }
+        match &one.sprouted_from {
+            Some(parent) => sprouted.insert(held.clone(), parent.clone()),
+            None => sprouted.remove(held),
+        };
+    }
+    sprouted
+}
 
 impl Starters {
     /// The cell that started the session held as `held` on `machine`, if
@@ -232,14 +297,33 @@ impl Kept {
         self.arrives || self.carried.is_some() || self.left_started_by.is_some()
     }
 
-    /// What its line keeps of who asked that a session is told and
-    /// a record is drawn by: all it keeps, but of a relay taken as
-    /// an agent's. That line says which session asked on the
-    /// relaying node's word, and nothing reads it: it is kept for
-    /// a build that answers which session began a lane beside.
+    /// What its line keeps of who asked that a record is drawn by
+    /// and a session is told whole: all it keeps, but of a relay
+    /// taken as an agent's. That line says which session asked on
+    /// the relaying node's word, and of it the session the start
+    /// began is told the cell alone ([`Self::asked_told_its_session`]).
     pub(in crate::node) fn asked_to_tell(&self) -> Option<&crate::wire::Asked> {
         let an_agents_relay = self.relayed_from.is_some() && self.by != By::Person;
         self.asked.as_ref().filter(|_| !an_agents_relay)
+    }
+
+    /// What its line keeps of who asked that the session its start
+    /// began is told: what a record is drawn by
+    /// ([`Self::asked_to_tell`]), and of a relay taken as an agent's
+    /// what the line keeps where a link's key proved the relay as
+    /// its own end's ([`Kept::relay_proven`]) and it names a cell
+    /// and the session that asked. A node writes such a line only of
+    /// a session it listed on the relaying machine, answering to
+    /// that cell, as it counted the start; so the cell is the word
+    /// of that machine's node, a worker beside, and never the
+    /// person.
+    pub(in crate::node) fn asked_told_its_session(&self) -> Option<&crate::wire::Asked> {
+        let a_cells = |asked: &&crate::wire::Asked| {
+            let named = matches!(asked.by, crate::wire::Maker::Cell(_));
+            self.relay_proven && named && asked.asking_session.is_some()
+        };
+        self.asked_to_tell()
+            .or_else(|| self.asked.as_ref().filter(a_cells))
     }
 }
 

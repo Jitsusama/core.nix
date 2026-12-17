@@ -62,6 +62,7 @@ import {
 	severalAtOnce,
 } from "./several-at-once.ts";
 import { type Stopwatch, type Timed, timedAct } from "./timings.ts";
+import { machinesTurns, TREES_AT_ONCE, type TreeTurn } from "./tree-turns.ts";
 import type { TreesLeft } from "./trees-left.ts";
 import { keepArrivedStanding } from "./waiting-along.ts";
 
@@ -76,15 +77,6 @@ export const WAITING_SAID_MS = 30_000;
 
 /** How often the handover folder is looked at while waiting. */
 const LOOK_MS = 1000;
-
-/**
- * How many of a session's trees are made together in a worker
- * machine's shared trees. Each is one git checkout, which keeps about
- * one core busy: twelve made together on a machine of 48 cores each
- * took the 19 seconds one takes alone, and eight leave the machine's
- * other sessions theirs.
- */
-const TREES_AT_ONCE = 8;
 
 /** A tree the done file names, and the line arriving says of it. */
 interface Brought {
@@ -215,6 +207,8 @@ export interface Arriving extends Placing {
 	readonly wantsLeft?: (why: string) => void;
 	/** Where the work tool cuts trees; its own folder unless a test names one. */
 	readonly trees?: string;
+	/** Makes each tree in this machine's turn (tree-turns.ts); a test gives one. */
+	readonly turns?: TreeTurn;
 	/** The work broker's records; its own folder unless a test names one. */
 	readonly records?: string;
 	/**
@@ -333,6 +327,8 @@ async function arriveTimed(
 	// One record is written at a time, however many trees are made
 	// together: each writing opens the records the one before it wrote.
 	const written = oneAfterAnother();
+	// Every arrival on the machine makes its trees among the same few.
+	const turn = arriving.turns ?? machinesTurns(arriving.clock, arriving.signal);
 	const bring = (tree: HandedTree) => async (): Promise<Brought> => {
 		// Timed since the step before it ended, as every step is: for
 		// trees made together that is the tree before, not its own start.
@@ -376,7 +372,7 @@ async function arriveTimed(
 	await severalAtOnce(
 		handover.trees.map((tree) => ({
 			together: ownInRoom(tree, here),
-			work: bring(tree),
+			work: () => turn(bring(tree)),
 		})),
 		TREES_AT_ONCE,
 		({ tree, line }) => {
@@ -608,7 +604,7 @@ async function notesTaken(
 	} catch (error) {
 		arriving.say({
 			kind: "failed",
-			why: `The quest's ${handover.notes.length} notes weren't taken up: ${messageOf(error)}`,
+			why: `The hypha's ${handover.notes.length} notes weren't taken up: ${messageOf(error)}`,
 		});
 		return false;
 	}

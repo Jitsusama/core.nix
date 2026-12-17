@@ -211,8 +211,8 @@ fn the_waits_are_asked_as_who_needs_him_changes_and_the_list_is_laid_by_them() {
     assert_eq!(opened.read(), ["GATE01 MIRROR NEARBY ZONES1"]);
     let now = cells::wants(&opened.window.held);
     for answered in [
-        Answered::Waited(before, Some(Waits::new())),
-        Answered::Waited(now, None),
+        Answered::Waited(before, Some(Waits::new()), Vec::new()),
+        Answered::Waited(now, None, Vec::new()),
     ] {
         opened.window.hear(Told::Reach(answered)).expect("it hears");
         assert_eq!(at_rest(&opened), "W 4");

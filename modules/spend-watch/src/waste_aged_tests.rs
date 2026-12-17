@@ -3,7 +3,9 @@
 
 use super::tests::{BASE, one, stored};
 use super::*;
+use crate::history::History;
 use crate::time::DAY;
+use crate::wasted::whole::{rebuilt_by_session, share, waste, work};
 
 /// What each figure reads of a span: what was spent, the share rebuilt,
 /// who rebuilt what, and whose work it saw.

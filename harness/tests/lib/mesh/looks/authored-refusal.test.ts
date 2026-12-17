@@ -38,7 +38,7 @@ describe("refusing a look for who wrote its change", () => {
 
 	it("refuses a change this session or its quest proposed", () => {
 		expect(OWN_CHANGE_REFUSED).toBe(
-			`This session or its quest proposed that change. ${OWN}`,
+			`This session or its hypha proposed that change. ${OWN}`,
 		);
 	});
 
@@ -54,7 +54,7 @@ describe("refusing a look for who wrote its change", () => {
 		PR,
 		`${PR}/files`,
 		`${PR}.diff`,
-		"https://delta.harbour.test/quay/world/pull/12",
+		"https://delta.harbour.test/quay/wharf/pull/12",
 	])(
 		"refuses %s when nothing answered, whatever kind the look is",
 		(target) => {

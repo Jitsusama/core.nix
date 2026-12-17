@@ -40,6 +40,10 @@ export const WORK_NAMES = {
 		in: "state",
 		what: "What a tree set aside held that was no checkout's, moved out before the rest went (set-aside/taken.ts).",
 	},
+	"aside-refs": {
+		in: "state",
+		what: "The notes naming each checkout whose repository holds an ended tree's work under refs/pi-aside/, for the sweep that takes it past its days (kept-work/aside-refs.ts).",
+	},
 	"kept-branches": {
 		in: "state",
 		what: "The notes of branches kept for sessions whose tree a sweep took (sweep-kept-branches.ts).",

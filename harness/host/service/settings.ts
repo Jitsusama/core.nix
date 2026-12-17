@@ -229,11 +229,11 @@ export type LetGoBy = "refusal" | "failure";
  * says no key, how it reads that, and that `path` is read again,
  * which is where a command named wrongly is mended. It says the
  * other readings too: a command named rightly whose key grew old,
- * and a refusal come late of a key an earlier command printed,
- * which is said again only where a command was kept in between.
+ * but none of a refusal come late, of a key an earlier command
+ * printed: that one names its key and lets nothing go.
  */
 export function keyRefusedLate(path: string): string {
-	return `A request's error named a 401, which the host reads as the gateway refusing the key the launcher's command ${path} names printed. The host started told none, so it lets that command go and reads ${path} again at its next request: a command named wrongly is mended there with no restart, and one named rightly is kept again once it prints a key. A request still out with an older key may say this once more, where a command was kept again before its own refusal comes.`;
+	return `A request's error named a 401, which the host reads as the gateway refusing the key the launcher's command ${path} names printed. The host started told none, so it lets that command go and reads ${path} again at its next request: a command named wrongly is mended there with no restart, and one named rightly is kept again once it prints a key.`;
 }
 
 /**
@@ -263,7 +263,7 @@ export function keyFailedLate(path: string, why: string): string {
 export function keyGaveNone(path: string, why: string, late: boolean): string {
 	const next = late
 		? `The host started told none, so it reads ${path} again at its next request, and a command named wrongly is mended there with no restart`
-		: `The host was told that command as it started, so it runs it again at each request, and a command named wrongly is mended there and by a restart of the host`;
+		: "The host was told that command as it started, so it runs it again at each request, and a command named wrongly is mended there and by a restart of the host";
 	return `The launcher's command ${path} names gave no key at a request: ${why}. ${next}. This is said once for each command, until it prints a key.`;
 }
 

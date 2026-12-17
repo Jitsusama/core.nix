@@ -18,7 +18,10 @@ sandbox its hour-long tokens.
   the fence they hold it to, so the host's record says what really
   runs under it.
 - **`strict-rules.ts`**: what the strict profile lets a command reach,
-  as landrun's rules, and how far pi's own file tools reach under it.
+  as landrun's rules, and how far pi's own file tools reach under it;
+  and whether a process is itself a strict command, as a pi started
+  inside pi-fence's strict run is, which fences each command it runs
+  once more without the machine's hidden rows, closed to it there.
   Of pi's state it reads the day's counts alone
   (`../counts-folder.ts`).
 - **`sandbox-folders.ts`**: makes the strict profile's own folders
@@ -38,8 +41,9 @@ sandbox its hour-long tokens.
   `PI_STRICT_GRANTS`, by a name and never a path, as `stranger`
   names `/etc/pi-sandbox/strict-stranger-grants.json` for a session
   that runs a stranger's code; a name of another shape, or a named
-  file that isn't there, grants nothing, never the machine's own
-  file. A file that says `"network": false` closes the network to
+  file that isn't there or can't be taken, grants nothing, never
+  the machine's own file, and closes the network, which the file
+  its launcher meant may have closed. A file that says `"network": false` closes the network to
   every strict command under it: landrun is told of no network, so
   Landlock refuses TCP, and the command runs in a network namespace
   of its own, bubblewrap's, since a datagram leaves under Landlock
@@ -51,7 +55,8 @@ sandbox its hour-long tokens.
   folder, in the plain form `fenceRuntimeDir` gives, so a slashed or
   relative `XDG_RUNTIME_DIR` can't slip a grant past the guard),
   through a reader a test may stand in for, and a served sandbox
-  takes no grant. The agent fence reads the same file and binds back
+  takes no grant, though a network the file closes is closed to it
+  too. The agent fence reads the same file and binds back
   only what its own mounts hide (`../fence/fence-grants.ts`): an entry
   below the runtime folder, and a device below `/dev`. Of `/dev`
   only a single device file is laid (`grantArgs`), never a folder, a
@@ -87,7 +92,8 @@ sandbox its hour-long tokens.
   the git folder a call outside the fence is held to there.
 - **`quest-folders.ts`**: the folders a session's quest keeps on this
   machine, as the sandbox binds them: its scratch, its shared folder,
-  and those a fenced command's direnv trusts an `.envrc` in.
+  its temporary folder where those lie apart from the scratches, and
+  those a fenced command's direnv trusts an `.envrc` in.
 - **`sandbox-files.ts`**: the check `sandbox-file-interceptor` holds
   pi's own file tools to, under either sandbox.
 - **`session-file-fence.ts`**: that check asked for a session, with

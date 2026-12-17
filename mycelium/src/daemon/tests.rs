@@ -11,6 +11,8 @@ use tokio::sync::watch;
 
 use super::*;
 
+mod paced;
+
 /// How long a test waits for what it needs before failing, far past
 /// anything a machine under load takes.
 const PATIENCE: Duration = Duration::from_secs(30);

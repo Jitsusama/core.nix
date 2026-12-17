@@ -79,6 +79,24 @@
 //! kept, and with neither evaluates its base as before, saying which. On
 //! 16 December nineteen such machines took gates, no builder was lent, so
 //! this keeper sent nothing, and 37 of 48 gates evaluated their base.
+//!
+//! The keeper's clone stands under the account's state, where a fence
+//! holds a clone's config and hooks and can't hold a name not yet there.
+//! A file named `commondir` in a git folder sends git to another folder
+//! for its config, hooks, refs and objects, as a linked worktree's does
+//! by design, so one a session's command planted in the clone would have
+//! the keeper's next fetch read that folder's config and run its hooks as
+//! the account, outside any fence. The keeper therefore names the clone's
+//! own git folder in `GIT_COMMON_DIR` as it starts, which outranks the
+//! file, for itself and all it starts: each of those runs git in the
+//! clone or in none, the keep sent from it and the Mac's beside it
+//! among them, and nix fetches each input of core's as an archive, with
+//! no git. Of the keep it sends, nix-offload heeds the name in the gits
+//! that find the base and main's quarantine list, and takes it off those
+//! that read the clone to send it. Only the git that makes the clone
+//! isn't told it, since told of a folder not yet there it makes none
+//! ([`asking`]). A clone whose git folder can't be named from the root
+//! is kept from nothing: the keeper says so and ends ([`own`]).
 
 use std::env;
 use std::io;
@@ -212,6 +230,17 @@ pub fn main(follow: Option<&Path>, here: bool) {
     let url =
         env::var("CHANGED_CHECKS_REPOSITORY").unwrap_or_else(|_| crate::REPOSITORY.to_owned());
     let clone = crate::state().join("changed-checks/main");
+    let own = match own(&clone) {
+        Ok(own) => own,
+        Err(why) => {
+            eprintln!("changed-checks: {why}");
+            return;
+        }
+    };
+    // SAFETY: the keeper is this program's whole run and this is its
+    // first act, before it starts a thread or a program, so nothing
+    // reads the environment while it changes.
+    unsafe { env::set_var(COMMON, own) };
     let mut keeper = Keeper::default();
     let mut aside = None;
     eprintln!(
@@ -431,14 +460,51 @@ pub fn check_out(url: &str, clone: &Path, head: &str) -> Result<(), String> {
     Ok(())
 }
 
-/// Run git, in `folder` when one is named, and give what it printed.
-fn git(folder: Option<&Path>, arguments: &[&str]) -> Result<String, String> {
+/// What names the folder a repository's config, hooks, refs and objects
+/// are in, over a `commondir` file in its git folder.
+pub const COMMON: &str = "GIT_COMMON_DIR";
+
+/// The git folder of the keeper's `clone`, named from the root, or why it
+/// can't be: git reads a name that isn't as one from the folder it runs
+/// in, which the keeper changes to the clone, where it would name a
+/// folder inside the tree, which a commit can make.
+pub fn own(clone: &Path) -> Result<PathBuf, String> {
+    named(clone, |own| std::path::absolute(own))
+}
+
+/// [`own`], its name made whole by `absolute`.
+fn named(
+    clone: &Path,
+    absolute: impl FnOnce(&Path) -> io::Result<PathBuf>,
+) -> Result<PathBuf, String> {
+    let own = clone.join(".git");
+    absolute(&own).map_err(|error| {
+        format!(
+            "{} can't be named from the root, so no head is kept from it: {error}",
+            own.display()
+        )
+    })
+}
+
+/// Git asked `arguments`, in `folder` when one is named. Asked to make
+/// the clone, it isn't told where the clone's own git folder is, as the
+/// keeper's environment tells every other ([`COMMON`]): told so of a
+/// folder not yet there, git makes no clone.
+fn asking(folder: Option<&Path>, arguments: &[&str]) -> Command {
     let mut command = Command::new("git");
     if let Some(folder) = folder {
         command.current_dir(folder);
     }
-    let ran = command
-        .args(arguments)
+    if arguments.first() == Some(&"clone") {
+        command.env_remove(COMMON);
+    }
+    command.args(arguments);
+    command
+}
+
+/// Run git, in `folder` when one is named, and give what it printed.
+fn git(folder: Option<&Path>, arguments: &[&str]) -> Result<String, String> {
+    let ran = asking(folder, arguments)
         .output()
         .map_err(|error| format!("running git: {error}"))?;
     if !ran.status.success() {

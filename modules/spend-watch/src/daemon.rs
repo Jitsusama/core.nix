@@ -37,6 +37,9 @@ use std::time::{Duration, Instant};
 mod beats;
 use beats::{Beat, Lapse, said_again, until_next};
 
+#[path = "daemon_pace.rs"]
+mod pace;
+
 /// What wakes the loop.
 enum Wake {
     Line(String, String),
@@ -1229,7 +1232,7 @@ pub fn run(config: &Config) -> Result<(), String> {
     let mut desk = Buses::default();
     let mut kept = crate::picture::Kept::default();
     let mut feeds = feeds(config);
-    let mut pace = Pace::Idle;
+    let (mut pace, mut logs) = (Pace::Idle, pace::Logs::default());
     let mut next = NextPass::at_once(Instant::now(), time::now());
     let mut last_harness = Instant::now();
     let mut refresh = Refresh {
@@ -1242,7 +1245,7 @@ pub fn run(config: &Config) -> Result<(), String> {
     let mut last_status: Option<(status::Status, Instant, Instant)> = None;
     loop {
         let now = time::now();
-        pace = repace(&history, &mut feeds, pace, now);
+        pace = logs.repace(&history, &mut feeds, pace, now);
         start_due(&history, &mut feeds, &wake, pace);
         if last_harness.elapsed() >= HARNESS {
             harness(&history, config);
@@ -1260,6 +1263,7 @@ pub fn run(config: &Config) -> Result<(), String> {
             };
             let came = pass(&history, config, told, &mut kept, now, &mut steps);
             let worked = came.is_ok();
+            logs.passed();
             let opening = ended(came, &mut steps, &mut last_status, &mut start, &mut lapse);
             next = NextPass::after(worked, Instant::now(), time::now());
             journalled(&steps, opening.as_ref());
@@ -1287,7 +1291,7 @@ pub fn run(config: &Config) -> Result<(), String> {
         let mut arrived: Vec<Wake> = first.into_iter().collect();
         arrived.extend(inbox.try_iter());
         let stored_at = time::now();
-        let began = history.begin().is_ok();
+        let began = arrived.iter().any(Wake::stores) && history.begin().is_ok();
         for wake in arrived {
             take(
                 wake,
@@ -1355,27 +1359,6 @@ struct Refresh {
     waiting: Vec<Sender<String>>,
     owed: Vec<String>,
     until: Instant,
-}
-
-/// The pace pi's logs set, working while they moved lately, told to every
-/// feed when it changes.
-fn repace(history: &History, feeds: &mut [Feed], pace: Pace, now: f64) -> Pace {
-    let logs_at: Option<f64> = history
-        .db
-        .query_row("SELECT MAX(at) FROM turns", [], |row| row.get(0))
-        .ok()
-        .flatten();
-    let paced = if logs_at.is_some_and(|at| now - at < ACTIVE) {
-        Pace::Active
-    } else {
-        Pace::Idle
-    };
-    if paced != pace {
-        for feed in feeds {
-            feed.say(&feed::pace_line(paced));
-        }
-    }
-    paced
 }
 
 /// The history, had in this start's turn: its lock waited for and, while

@@ -105,6 +105,19 @@ describe("sleep", () => {
 		);
 	});
 
+	it("names a background only where a call would be handed to one", () => {
+		const handed = sleepRefusal(stripped("sleep 30; cat log"));
+		const inPlace = sleepRefusal(stripped("sleep 30; cat log"), false);
+
+		expect(handed).toContain("with background: true and carry on");
+		expect(inPlace).toContain("no call goes to the background here");
+		expect(inPlace).toContain("each sleeping under 10 s");
+		expect(
+			inPlace?.split(" ").slice(0, 6),
+			"both open alike, so they count as one pain",
+		).toEqual(handed?.split(" ").slice(0, 6));
+	});
+
 	it("goes ahead between short polls", () => {
 		expect(
 			sleepRefusal(

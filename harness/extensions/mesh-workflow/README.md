@@ -65,10 +65,9 @@ Pieces, so a change to one piece touches that piece's note.
   waiting to cross elsewhere (`forRealm`) is shown to nobody.
 - **Scope:** a group a peer is in because of its work rather
   than because it joined: its quest's, named down the parent
-  chain from the root (`#quest/5gv2ah/luq49e`), each
-  repository's its work is in (`#repo/agentic-harness-pi`),
-  and each orchestration's it is in
-  (`#orchestration/wcjqsg`). A message to `#quest/5gv2ah`
+  chain from the root (`#quest/5gv2ah/luq49e`), and each
+  repository's its work is in (`#repo/agentic-harness-pi`).
+  A message to `#quest/5gv2ah`
   reaches every peer on that quest or under it. Scopes follow
   the work and are not left while it is there.
 - **Orchestration:** a quest marked `orchestrator: true`, played
@@ -252,7 +251,25 @@ Pieces, so a change to one piece touches that piece's note.
     (`ends-unfinished-<address>`, a name mesh_wait refuses), and
     their say is their own answer to it, kept as it is taken
     (`wait.ts`): a row gone by any other hand is no say and is
-    laid anew, and one say stands for one end. On a cloud machine it counts as laid only where the
+    laid anew, and one say stands for one end. A row they did not
+    settle, laid while the record named nobody, is the session's
+    own to take back once the record names a cell's address as who
+    asked for the work, by an `asker` line written since or the
+    cell its work split from, and nothing says the work may be
+    theirs: the call says so, the hypha's Journey keeps a line of
+    it where it can be written, and the end goes on as a cell's
+    ask does. What says it may be theirs is read as a hypha's seal
+    reads it: a line of their own in the session's log, a log
+    that can't be read, and on a machine with a node, a node that
+    names no cell as who asked the session's start. Such a session
+    holds on its row whatever its record has come to say, as does
+    one whose row was laid while the record named the person.
+    Nothing tells a held session its record changed, so whoever
+    writes the line asks it to call mesh_end again. No other row
+    is in its reach, a row it can't take back still holds it, and
+    word of the taking back goes to a steward as any settled row's
+    does, unawaited.
+    On a cloud machine it counts as laid only where the
     steward's relay reached. Then its remains (what its quest holds open by
     kind, its own words of what it learnt and leaves undone, and
     what it asks the person, which leaves their list as it ends)
@@ -334,7 +351,14 @@ Pieces, so a change to one piece touches that piece's note.
   lane that did begin is joined and none begun twice. A start
   below its own hold is answered before the lane's program
   stands, so it is said to be asked, not begun, and the node's
-  finding says if it ends at once. A call that
+  finding says if it ends at once. Such a start names no folder:
+  its node takes one only within the folder the asking hold began
+  in, where a room cuts its trees, and only one its own account
+  can read, so a zone's path, the session's own tree and the
+  room's checkout are each refused. The answer to that refusal
+  says the node's words of the folder and then what to ask, the
+  folder left out or a room beside named with the zone, in place
+  of mycelium's own command and of the same ask again. A call that
   brings a name where none is taken starts nothing, since
   mycelium would drop it without a word and the start would read
   as safe to ask again. A call may ask for the strict fence
@@ -353,9 +377,11 @@ Pieces, so a change to one piece touches that piece's note.
   waiting on the person that only they can do, or with `done`
   that it no longer waits ([`mesh_wait`](notes/mesh-wait.md)).
 - `show_person`: point the person at something to look at (a
-  pull request, a page, a file, a diff, a terminal) rather than
-  open it ([`show_person`](notes/show-person.md)). It loads on
-  demand.
+  pull request, a page, a file, a diff) rather than open it, or
+  ask them something with choices at the session's own window;
+  a look that asks nothing back and would open only a session's
+  window is refused ([`show_person`](notes/show-person.md)). It
+  loads on demand.
 - `person_needs`: read what waits on the person across the
   machine ([`person_needs`](notes/person-needs.md)).
 

@@ -85,7 +85,7 @@ describe("a tree a quest holds", () => {
 	it("is not released from here, and says how it is", async () => {
 		const { tree, run } = await workWithClaim();
 		const released = await run({ action: "release", tree });
-		expect(released.content[0]?.text).toContain("quest tree-release");
+		expect(released.content[0]?.text).toContain("hypha tree-release");
 		expect(released.details?.ok).not.toBe(true);
 	});
 
@@ -177,12 +177,12 @@ async function workWithClaimAndAsks() {
 
 /**
  * The work tool, with a quest claiming a tree whose checkout sits in a
- * folder below it, the way `quest tree-add` cuts a World tree: the claim
+ * folder below it, the way `quest tree-add` cuts a Wharf tree: the claim
  * is the tree, and git's checkout is its `src/`.
  */
 async function workWithNestedClaim() {
 	repo = await freshRepo("work-claimed-nested");
-	const tree = join(root, "world-tree");
+	const tree = join(root, "wharf-tree");
 	const checkout = join(tree, "src");
 	cpSync(repo, checkout, { recursive: true });
 	mkdirSync(join(checkout, "areas"), { recursive: true });

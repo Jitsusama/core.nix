@@ -1649,7 +1649,10 @@ Scope {
                 : undefined,
             // One served apart is asked as it's drawn and in a round trip on,
             // so a terminal's show asks again (Launcher.qml's drawerOf).
-            drawerUnread: typeof row.drawer === "string" ? unread(row) : undefined
+            drawerUnread: typeof row.drawer === "string" ? unread(row) : undefined,
+            // And named by its key, which a place says to its daemon as what is out while
+            // the selection rests on the row (MyceliumPlaces.qml's shown).
+            drawerKey: typeof row.drawer === "string" ? row.drawer : undefined
         }, side.waits ? { sideWaits: true } : {}, acting, asking, copying, fields ?? {},
             // A place's own mark, hue, note or graph for the row is made of the row served,
             // so while the side waits what the place gave it last stands over them.

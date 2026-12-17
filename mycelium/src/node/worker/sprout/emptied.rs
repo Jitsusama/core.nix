@@ -8,7 +8,7 @@
 //! a machine named is never changed for another.
 
 use super::Sprouting;
-use super::beside::{Asks, Begins, Known, said_looser};
+use super::beside::{Asks, Begins, Known};
 use crate::declared::{self, Kind};
 use crate::node::{Admits, Counts, Shared, held_screen};
 use crate::placement::{self, Because, DeclaredFence, FenceFrom, FenceKind, Miss, Placement, Work};
@@ -75,8 +75,9 @@ pub(super) fn placed<S: Store>(shared: &Shared<S>, work: &Work) -> Result<Option
 /// # Errors
 ///
 /// Where it names this machine, or a folder of its asker's tree,
-/// which is here alone; where its hold may sprout nothing looser than
-/// strict, which no machine beside this one begins; where which
+/// which is here alone; where it asks for the strict fence or its
+/// hold may sprout nothing looser, which no machine beside this one
+/// begins ([`Sprouting::looser`]); where which
 /// machine made this one can't be read ([`Known::of`]); and where no
 /// such machine takes a lane now. Each says what its asker can do.
 pub(super) fn sent_on<S: Store>(
@@ -109,7 +110,8 @@ pub(super) fn sent_on<S: Store>(
             folder.display()
         ));
     }
-    said_looser(shared, hold).map_err(|why| {
+    asked.looser(shared, hold).map_err(|why| {
+        super::super::unlike::counted(shared, crate::unlike::Kind::SproutFence, None);
         format!(
             "{why}, so its lane would be strict, which no machine beside {this} begins, \
              and that one is being emptied: ask again once {hold}'s session has moved"
